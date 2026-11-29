@@ -41,7 +41,10 @@ import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
 import { applyCharBudget } from "../../../src/core/brain/recall-budget.ts";
 import { guardBrainContextSnippet } from "../../../src/core/brain/safety/context-guard.ts";
-import { wrapUntrustedSource } from "../../../src/core/brain/untrusted-source.ts";
+import {
+  neutralizeStoredText,
+  wrapUntrustedSource,
+} from "../../../src/core/brain/untrusted-source.ts";
 
 let vault: string;
 
@@ -102,6 +105,17 @@ function emitPageReceipt(
     finalText: delivered,
     ...(opts?.budget ? { budget: opts.budget } : {}),
   });
+}
+
+/**
+ * The delimited form a writer before 2.0.10 delivered, spelled out here
+ * rather than built by the code under test: the same wrapper, with only
+ * control characters stripped from the body and only the fence's own
+ * tag escaped (the rule `neutralizeStoredText` keeps).
+ */
+function legacyWrappedText(text: string, rel: string): string {
+  const body = neutralizeStoredText(text);
+  return `<untrusted_source path="${rel}" sha256="${sha256Hex(text)}">\n${body}\n</untrusted_source>`;
 }
 
 describe("receipt verify vocabulary", () => {
@@ -501,6 +515,46 @@ describe("verifyContextReceipt", () => {
     expect(verifyContextReceipt(vault, receipt).items[0]!.verdict).toBe(
       RECEIPT_VERIFY_VERDICT.match,
     );
+  });
+
+  test("a delimited receipt written before 2.0.10 still matches a page holding a tag-like token", () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      ["schema_version: 1", "guardrails:", "  untrusted_source_delimiting: true", ""].join("\n"),
+      "utf8",
+    );
+    const rel = "Brain/preferences/pref-tagged.md";
+    const body = "Wrap the card in <section> and close it with </section>.\n";
+    const abs = writePage(rel, body);
+    const legacy = legacyWrappedText(deliveredText(body), rel);
+    // The two rules deliver different bytes for this page, so the
+    // receipt below can only match through the older form.
+    expect(legacy).not.toBe(wrapUntrustedSource(deliveredText(body), { path: rel }));
+
+    expect(verifyContextReceipt(vault, emitPageReceipt(abs, legacy)).items[0]!.verdict).toBe(
+      RECEIPT_VERIFY_VERDICT.match,
+    );
+    const current = wrapUntrustedSource(deliveredText(body), { path: rel });
+    expect(verifyContextReceipt(vault, emitPageReceipt(abs, current)).items[0]!.verdict).toBe(
+      RECEIPT_VERIFY_VERDICT.match,
+    );
+  });
+
+  test("a delimited receipt written before 2.0.10 reads changed once the page is edited", () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      ["schema_version: 1", "guardrails:", "  untrusted_source_delimiting: true", ""].join("\n"),
+      "utf8",
+    );
+    const rel = "Brain/preferences/pref-tagged.md";
+    const body = "Wrap the card in <section> and close it with </section>.\n";
+    const abs = writePage(rel, body);
+    const receipt = emitPageReceipt(abs, legacyWrappedText(deliveredText(body), rel));
+    writePage(rel, "Wrap the card in <article> and close it with </article>.\n");
+
+    const item = verifyContextReceipt(vault, receipt).items[0]!;
+    expect(item.verdict).toBe(RECEIPT_VERIFY_VERDICT.changed);
+    expect(item.observedHash).not.toBe(item.expectedHash);
   });
 
   test("the pre_compress active item re-projects the raw file the writer guarded", () => {

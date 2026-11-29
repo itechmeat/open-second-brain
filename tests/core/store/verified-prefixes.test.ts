@@ -250,7 +250,11 @@ describe("verified prefixes", () => {
     ]);
     const after = trustingRead(env);
     expect(after.read.records).toHaveLength(35);
-    expect(after.stats.trustedLines).toBe(35);
+    // The memory holds the prefix of whichever read flushed last: all of
+    // it when that read came after the fifth append, as it almost always
+    // does, but a busy machine may let a read end between two appends.
+    expect(after.stats.trustedLines).toBeGreaterThanOrEqual(30);
+    expect(after.stats.trustedLines).toBeLessThanOrEqual(35);
   });
 });
 

@@ -23,6 +23,7 @@ import {
   type TranscriptExportOptions,
   type TranscriptExportSummary,
 } from "../../../src/core/brain/export-transcripts.ts";
+import { dreamSessionTask } from "../../../src/core/brain/dream-queue/dream-session.ts";
 import { redactForEgress } from "../../../src/core/egress/guard.ts";
 import { EGRESS_OUTCOME } from "../../../src/core/egress/guard.ts";
 
@@ -242,6 +243,23 @@ describe("transcript conversation records", () => {
     }
   });
 
+  test("a dream session's transcript is counted and left out, as session capture leaves it", async () => {
+    const dir = tempDir();
+    try {
+      write(dir, "ordinary.jsonl", claudeLines({ at: "2026-08-01T10:00:00.000Z" }));
+      const dream = claudeLines({ at: "2026-08-01T11:00:00.000Z" });
+      (dream[0] as { message: { content: string } }).message.content = dreamSessionTask("run-1");
+      write(dir, "dream.jsonl", dream);
+      const { records, summary } = await drain({ source: dir });
+      expect(records.map((r) => r.session_id)).toEqual(["ordinary.jsonl"]);
+      expect(summary.scanned).toBe(2);
+      expect(summary.exported).toBe(1);
+      expect(summary.dream_sessions).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("a zero-byte transcript is counted, not made into a refusal", async () => {
     // Claude Code leaves these behind whenever a session opens and is
     // killed before the first turn flushes, and "move this file out of
@@ -261,6 +279,7 @@ describe("transcript conversation records", () => {
           summary.other_runtime +
           summary.outside_window +
           summary.no_messages +
+          summary.dream_sessions +
           summary.empty,
       ).toBe(summary.scanned);
     } finally {

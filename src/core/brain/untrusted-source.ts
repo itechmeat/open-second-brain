@@ -238,11 +238,19 @@ export interface UntrustedProvenance {
  * verifier can reproduce from the file); the body is the neutralized
  * form. The `path` is run through {@link canonicalNotePath} so the same
  * note carries one provenance identity across devices.
+ *
+ * `neutralize` is the body rule; every delivery uses the default. A
+ * receipt verifier passes {@link neutralizeStoredText} to rebuild the
+ * form delivered before every tag-like token was escaped (2.0.10).
  */
-export function wrapUntrustedSource(text: string, provenance: UntrustedProvenance): string {
+export function wrapUntrustedSource(
+  text: string,
+  provenance: UntrustedProvenance,
+  neutralize: (text: string) => string = neutralizeUntrustedText,
+): string {
   const path = canonicalNotePath(provenance.path);
   const sha256 = sha256Hex(text);
-  const body = neutralizeUntrustedText(text);
+  const body = neutralize(text);
   const open = `<${UNTRUSTED_SOURCE_TAG} path="${escapeAttribute(path)}" sha256="${sha256}">`;
   return `${open}\n${body}\n</${UNTRUSTED_SOURCE_TAG}>`;
 }

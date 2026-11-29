@@ -298,6 +298,23 @@ describe("the holder record of a store lock", () => {
     expect(fs.readdirSync(dirname(target)).filter((n) => n.endsWith(".tmp"))).toEqual([]);
   });
 
+  test("taking the lock sweeps the old temporary records of holders that no longer run", async () => {
+    const target = join(stateDir, "identity");
+    mkdirSync(stateDir, { recursive: true });
+    const record = `${target}${LOCK_HOLDER_SUFFIX}`;
+    const old = new Date(Date.now() - 120_000);
+    const dead = `${record}.${await deadPid()}.ab12.tmp`;
+    const fresh = `${record}.${await deadPid()}.cd34.tmp`;
+    const live = `${record}.${process.ppid}.ef56.tmp`;
+    for (const path of [dead, fresh, live]) writeFileSync(path, "{}\n");
+    for (const path of [dead, live]) utimesSync(path, old, old);
+    withLocalLock(target, () => undefined);
+    expect(existsSync(dead)).toBe(false);
+    // A young one may still be renamed by its writer; a running holder's is its own.
+    expect(existsSync(fresh)).toBe(true);
+    expect(existsSync(live)).toBe(true);
+  });
+
   test("a holder whose lock was taken over leaves the new holder's record on release", () => {
     const target = join(stateDir, "identity");
     mkdirSync(stateDir, { recursive: true });

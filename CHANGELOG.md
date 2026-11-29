@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-11-29
+
+### Fixed
+
+- **The first session after an update starts as fast as any other.** The store remembers which part of its log it has already checked. That memory was tied to the product version, so every release discarded it and the first hook after an update checked every record again, which on a large store could pass a host's hook time limit. The memory is now tied to the rules of the check, and a test fails when those rules change without a new rules version. A memory written by 2.0.9 or 2.0.10 is not trusted: one full check replaces it.
+- **A hook stopped at its time limit keeps what it checked.** The same memory was written only when the process ended in the ordinary way. It is now written as soon as a whole read of the log ends and after every 4096 newly checked lines, so a stopped hook no longer makes the next start pay for the same check.
+- **`o2b brain export --format transcripts-jsonl` leaves the dream agent's own sessions out,** as session capture already does. The summary counts them in `dream_sessions`.
+- **A catch-up dream worker records its ending on the right day.** With `--catch-up`, a worker that ran passes across UTC midnight recorded its ending against the first pass's day. Each ending now belongs to the day its pass started. The automatic worker, which runs one pass, behaves as before.
+- **The quote check accepts a span copied from text as it was shown.** Since 2.0.10 a tag-like token is shown to the agent with its opening bracket escaped; a quote of such a line no longer raises a false advisory. A span the note does not hold in either form is still reported.
+- **Context receipts written before 2.0.10 verify again.** With `guardrails.untrusted_source_delimiting` on, a receipt for a note holding a tag-like token read as `changed` after 2.0.10 although the note had not changed. Verification now also tries the form the receipt was written in. A note that did change still reads as `changed`.
+- **Taking a store lock removes the temporary holder records of processes that no longer run.**
+- The Hermes install page describes the plugin scan by the state of the default branch.
+
 ## [2.1.0] - 2026-11-28
 
 ### Added
@@ -9252,7 +9265,8 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/itechmeat/open-second-brain/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/itechmeat/open-second-brain/compare/v2.0.10...v2.1.0
 [2.0.10]: https://github.com/itechmeat/open-second-brain/compare/v2.0.9...v2.0.10
 [2.0.9]: https://github.com/itechmeat/open-second-brain/compare/v2.0.8...v2.0.9

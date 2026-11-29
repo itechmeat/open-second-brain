@@ -66,6 +66,7 @@
 import { statSync } from "node:fs";
 import { basename } from "node:path";
 
+import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { readFirstLine } from "./sessions/read-lines.ts";
 import { detectAdapter, getAdapter, SESSION_ADAPTER_REGISTRY } from "./sessions/registry.ts";
 import type { SessionAdapterRegistry } from "./sessions/registry.ts";
@@ -73,6 +74,7 @@ import { sessionFilesUnder } from "./sessions/session-files.ts";
 import {
   SESSION_TIMESTAMP_UNKNOWN,
   SessionImportError,
+  type SessionAdapterId,
   type SessionTurn,
 } from "./sessions/types.ts";
 
@@ -144,6 +146,12 @@ export interface TranscriptExportSummary {
   readonly outside_window: number;
   /** Recognised, and carrying no turn a dataset can learn from. */
   readonly no_messages: number;
+  /**
+   * A dream session's transcript (its first user message is the dream
+   * session line): the dream agent's own work, which session capture
+   * also never records, so it is not a conversation of the operator's.
+   */
+  readonly dream_sessions: number;
   /**
    * Holding no bytes at all, so there was nothing to detect a format
    * from.
@@ -305,6 +313,7 @@ export async function* streamTranscriptConversations(
   let otherRuntime = 0;
   let outsideWindow = 0;
   let noMessages = 0;
+  let dreamSessions = 0;
   let empty = 0;
 
   for (const path of files) {
@@ -333,6 +342,12 @@ export async function* streamTranscriptConversations(
       otherRuntime += 1;
       continue;
     }
+    // The same test session capture applies, so the two never disagree.
+    // oxlint-disable-next-line no-await-in-loop
+    if (await isDreamSessionTranscript(path, adapter.id as SessionAdapterId)) {
+      dreamSessions += 1;
+      continue;
+    }
     // oxlint-disable-next-line no-await-in-loop
     const record = await conversationOf(path, adapter.id, adapter.iterate(path), options);
     if (record === "outside_window") {
@@ -353,6 +368,7 @@ export async function* streamTranscriptConversations(
     other_runtime: otherRuntime,
     outside_window: outsideWindow,
     no_messages: noMessages,
+    dream_sessions: dreamSessions,
     empty,
   });
 }

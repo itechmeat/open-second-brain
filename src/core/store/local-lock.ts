@@ -36,8 +36,8 @@
  * often it loses; a directory that refuses new entries fails at once.
  */
 
-import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
@@ -198,12 +198,47 @@ function recordHolder(lockTarget: string): string | null {
       unlinkQuietly(tmp);
       throw err;
     }
+    sweepDeadHolderTemps(path);
     return text;
   } catch {
     // The record only explains a refusal: one that cannot be written is
     // dropped, so no earlier holder's stays to be read as this one's.
     unlinkQuietly(path);
     return null;
+  }
+}
+
+/** Holder records whose left-over temporary files this process has swept. */
+const sweptHolderTemps = new Set<string>();
+
+/**
+ * Remove the temporary files of the record at `path` that holders left
+ * when they died between writing one and renaming it: once per process
+ * and lock, and only a file older than the takeover age whose process no
+ * longer runs. Never throws.
+ */
+function sweepDeadHolderTemps(path: string): void {
+  if (sweptHolderTemps.has(path)) return;
+  sweptHolderTemps.add(path);
+  const dir = dirname(path);
+  const prefix = `${basename(path)}.`;
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!name.startsWith(prefix) || !name.endsWith(".tmp")) continue;
+    const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pidRuns(pid)) continue;
+    const tmp = join(dir, name);
+    try {
+      if (Date.now() - statSync(tmp).mtimeMs < STORE_LOCK_STALE_MS) continue;
+    } catch {
+      continue;
+    }
+    unlinkQuietly(tmp);
   }
 }
 

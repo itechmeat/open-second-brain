@@ -36,6 +36,13 @@
  * that sourcing in its note instead of pretending precision: a config
  * change since emit reads as changed, and the note says why.
  *
+ * A delimited item whose re-derived hash misses is tried once more in
+ * the form a writer before 2.0.10 delivered (only the fence's own tag
+ * escaped in the body). Receipts record no product version, but the two
+ * forms never blur: the wrapper embeds the sha256 of the page body, so
+ * either form matches only when the page is byte-identical to the one
+ * delivered, and an edited page still reads as changed.
+ *
  * ## One hash, one resolution rule, never a throw
  *
  * Re-hashing calls `sha256Hex` from src/core/integrity/digest.ts - the
@@ -67,6 +74,7 @@ import { loadBrainConfig, loadGuardrailsConfigSafe } from "./policy.ts";
 import { dedupReplacementText } from "./context-transforms.ts";
 import { applyCharBudget } from "./recall-budget.ts";
 import { guardBrainContextSnippet } from "./safety/context-guard.ts";
+import { neutralizeStoredText, wrapUntrustedSource } from "./untrusted-source.ts";
 
 /** The closed verdict vocabulary of a receipt item verification. */
 export const RECEIPT_VERIFY_VERDICT = Object.freeze({
@@ -397,7 +405,17 @@ function verifyItem(
     env.trigger === "pre_compress"
       ? projectPreCompressText(item, absolute, raw.trim(), env)
       : projectContextPackText(vault, item, absolute, body, meta, env);
-  const observedHash = sha256Hex(projected);
+  let observedHash = sha256Hex(projected);
+  if (observedHash !== item.expectedHash && env.trigger !== "pre_compress") {
+    // A receipt written before 2.0.10 hashed the delimited body with only
+    // the fence's own tag escaped. The wrapper carries the sha256 of the
+    // page body itself, so a match on that older form still proves the
+    // page is the one the session saw; a real edit misses both forms.
+    const legacy = projectLegacyDelimitedText(vault, item, absolute, body, meta, env);
+    if (legacy !== null && legacy !== projected && sha256Hex(legacy) === item.expectedHash) {
+      observedHash = item.expectedHash;
+    }
+  }
   const changed = observedHash !== item.expectedHash;
   return Object.freeze({
     id: item.id,
@@ -472,6 +490,30 @@ function projectContextPackText(
       : {}),
   });
   return cutToBudget(item, guarded.safeText, env);
+}
+
+/**
+ * The delivered text of a delimited `context_pack` item as a writer
+ * before 2.0.10 produced it: the same wrapper, with the body escaped by
+ * the old rule ({@link neutralizeStoredText}: control characters
+ * stripped, only the fence's own tag escaped), then the recorded cut.
+ * Null when the item was not delimited, so no older form exists.
+ */
+function projectLegacyDelimitedText(
+  vault: string,
+  item: ReceiptItemData,
+  absolute: string,
+  body: string,
+  meta: Readonly<Record<string, unknown>>,
+  env: VerifyEnvironment,
+): string | null {
+  if (!env.delimitUntrusted || meta["context_safety"] === "trusted-instruction") return null;
+  const wrapped = wrapUntrustedSource(
+    body,
+    { path: canonicalNotePath(relative(vault, absolute)) },
+    neutralizeStoredText,
+  );
+  return cutToBudget(item, wrapped, env);
 }
 
 /**

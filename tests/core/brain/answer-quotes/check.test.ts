@@ -215,6 +215,43 @@ describe("checkAnswerQuotes - the distill suite's verified spans verify here", (
   });
 });
 
+describe("checkAnswerQuotes - the escaped form a model was shown", () => {
+  // Text shown to an agent has the `<` of every tag-like token escaped
+  // to `&lt;`, so an agent copying from it quotes the escaped form.
+  const TAGGED: AnswerQuoteEvidence = {
+    kind: "text",
+    text: "Wrap the card in <section> and close it with </section> before the footer.",
+    truncated: false,
+  };
+
+  test("a span copied from the escaped text verifies against the note that holds the tag", () => {
+    expect(verdictOf('It says "Wrap the card in &lt;section> and close it"', TAGGED)).toBe(
+      ANSWER_QUOTE_VERDICT.verified,
+    );
+    expect(verdictOf('It says "close it with &lt;/section> before the footer"', TAGGED)).toBe(
+      ANSWER_QUOTE_VERDICT.verified,
+    );
+  });
+
+  test("a span quoting the stored tag still verifies", () => {
+    expect(verdictOf('It says "Wrap the card in <section> and close it"', TAGGED)).toBe(
+      ANSWER_QUOTE_VERDICT.verified,
+    );
+  });
+
+  test("an escaped span the note does not hold in either form is still a miss", () => {
+    expect(verdictOf('It says "Wrap the card in &lt;article> and close it"', TAGGED)).toBe(
+      ANSWER_QUOTE_VERDICT.notInNote,
+    );
+    expect(
+      verdictOf('It says "Wrap the card in &lt;article> and close it"', {
+        ...TAGGED,
+        truncated: true,
+      }),
+    ).toBe(ANSWER_QUOTE_VERDICT.sourceTruncated);
+  });
+});
+
 describe("checkAnswerQuotes - the degradation matrix, table-style", () => {
   // The matrix end-to-end: each evidence state with a span that occurs
   // and one that does not. Degradation never upgrades a verdict - a

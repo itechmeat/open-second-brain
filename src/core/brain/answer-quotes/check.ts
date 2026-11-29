@@ -19,6 +19,11 @@
  *   read is `note-unavailable` - "we could not check" is a finding, not
  *   an all-clear.
  *
+ * Text evidence is searched in two forms: as the note stores it, and as
+ * a model is shown it (`neutralizeUntrustedText`, the `<` of every
+ * tag-like token escaped to `&lt;`), so a span copied from either form
+ * verifies and a span in neither still misses.
+ *
  * The verdict table, pinned by the test suite:
  *
  *   evidence                span occurs | verdict
@@ -39,8 +44,10 @@ import {
   normalizeForQuoteComparison,
   quoteHaystack,
   spanOccursIn,
+  type QuoteHaystack,
 } from "../distill/quote-spans.ts";
 import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../distill/quote-verdict.ts";
+import { neutralizeUntrustedText } from "../untrusted-source.ts";
 
 /** The closed vocabulary of per-span verdicts. */
 export const ANSWER_QUOTE_VERDICT = Object.freeze({
@@ -130,9 +137,26 @@ export function previewAnswerQuoteSpan(inner: string): string {
     : codePoints.slice(0, QUOTE_SPAN_PREVIEW_MAX_CHARS).join("");
 }
 
+/**
+ * The forms of one evidence body a span may have been copied from: the
+ * note as stored, and - when it differs - the note as a model was shown
+ * it, every tag-like token's `<` escaped by {@link neutralizeUntrustedText}.
+ * A span the agent copied from the shown text (`&lt;div>`) then matches
+ * the note that holds `<div>`, while a span in neither form still misses.
+ */
+function evidenceHaystacks(text: string): ReadonlyArray<QuoteHaystack> {
+  const stored = quoteHaystack(normalizeForQuoteComparison(text));
+  const shown = neutralizeUntrustedText(text);
+  return shown === text ? [stored] : [stored, quoteHaystack(normalizeForQuoteComparison(shown))];
+}
+
 /** One span against one evidence body, both already settled. */
-function textVerdict(inner: string, text: string, truncated: boolean): AnswerQuoteVerdict {
-  return spanOccursIn(inner, quoteHaystack(normalizeForQuoteComparison(text)))
+function textVerdict(
+  inner: string,
+  haystacks: ReadonlyArray<QuoteHaystack>,
+  truncated: boolean,
+): AnswerQuoteVerdict {
+  return haystacks.some((haystack) => spanOccursIn(inner, haystack))
     ? ANSWER_QUOTE_VERDICT.verified
     : truncated
       ? ANSWER_QUOTE_VERDICT.sourceTruncated
@@ -145,10 +169,11 @@ function textVerdict(inner: string, text: string, truncated: boolean): AnswerQuo
  */
 export function checkAnswerQuotes(input: AnswerQuoteCheckInput): AnswerQuoteCheckResult {
   const evidence = input.evidence;
+  const haystacks = evidence.kind === "text" ? evidenceHaystacks(evidence.text) : [];
   const outcomes = input.spans.map((span, index) => {
     const verdict =
       evidence.kind === "text"
-        ? textVerdict(span, evidence.text, evidence.truncated)
+        ? textVerdict(span, haystacks, evidence.truncated)
         : evidence.kind === "unavailable"
           ? ANSWER_QUOTE_VERDICT.noteUnavailable
           : ANSWER_QUOTE_VERDICT.notText;
