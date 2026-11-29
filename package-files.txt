@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 7571386 bytes
-# Maximum unpacked size: 25771732 bytes
+# Maximum packed size: 7573982 bytes
+# Maximum unpacked size: 25780582 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json

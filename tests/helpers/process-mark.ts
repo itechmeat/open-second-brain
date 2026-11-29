@@ -46,7 +46,8 @@ export function markedProcesses(mark: string): MarkedProcess[] {
     let environ: string;
     try {
       // A process that ended (a zombie included) reads empty or not at all.
-      environ = readFileSync(`/proc/${name}/environ`, "latin1");
+      // UTF-8, as the mark was written: a scratch path outside Latin-1 still matches.
+      environ = readFileSync(`/proc/${name}/environ`, "utf8");
     } catch {
       continue;
     }

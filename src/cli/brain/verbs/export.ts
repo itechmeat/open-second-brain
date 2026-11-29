@@ -398,7 +398,7 @@ function reportEmptyCorpus(summary: TranscriptExportSummary): void {
     `note: no conversation matched; ${summary.scanned} transcript file(s) scanned, ` +
       `${summary.other_runtime} from another runtime, ${summary.outside_window} outside ` +
       `the window, ${summary.no_messages} with no exportable turn, ` +
-      `${summary.empty} empty\n`,
+      `${summary.dream_sessions} dream session(s), ${summary.empty} empty\n`,
   );
 }
 

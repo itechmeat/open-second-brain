@@ -58,6 +58,7 @@ const SUMMARY: TranscriptExportSummary = {
   other_runtime: 0,
   outside_window: 0,
   no_messages: 0,
+  dream_sessions: 0,
   empty: 0,
 };
 

@@ -16,8 +16,8 @@ import {
   spyOn,
   test,
 } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { installWorkerEndings } from "../../src/cli/dream/run.ts";
 import { dreamDayCheck } from "../../src/core/brain/dream-trigger/check.ts";
@@ -56,6 +56,7 @@ function claimPath(): string {
 }
 
 function writeClaim(token: string): void {
+  mkdirSync(dirname(claimPath()), { recursive: true });
   writeFileSync(claimPath(), JSON.stringify({ token, at: Date.now(), pid: 1 }));
 }
 
@@ -299,6 +300,48 @@ describe("o2b dream run --claim", () => {
     expect(existsSync(claimPath())).toBe(false);
   });
 
+  test("a catch-up worker's ending is recorded against the day its pass started, across midnight", async () => {
+    writeClaim("tok1");
+    // The first pass starts before midnight and ends after it, closing its
+    // day; the second starts on the new day and fails with an error no
+    // pass path handles.
+    setSystemTime(new Date("2026-11-27T23:50:00.000Z"));
+    let n = 0;
+    const front = spyOn(decideAuto, "prepareClosedQuestions").mockImplementation(async () => {
+      n += 1;
+      if (n === 2) throw new Error("the second pass broke");
+      setSystemTime(new Date("2026-11-28T00:10:00.000Z"));
+      return {
+        produced: 0,
+        left: 0,
+        asked: {},
+        answered: 0,
+        agent: { status: "ran", answered: 3 },
+      };
+    });
+    let res;
+    try {
+      res = await cli(["--claim", "tok1", "--catch-up", "30"]);
+    } finally {
+      front.mockRestore();
+      setSystemTime();
+    }
+    expect(res.returncode).toBe(1);
+    expect(n).toBe(2);
+    expect(res.stderr).toContain("the dream worker failed: the second pass broke");
+    const r = f.record()!;
+    // The closed day of the first pass is not reopened: the failure is the new day's.
+    expect(r.day).toBe("2026-11-28");
+    expect(r.closed).toBe(false);
+    expect(r.failures).toBe(1);
+    expect(r.last_run).toMatchObject({
+      by: "worker",
+      outcome: "failed",
+      started_at: "2026-11-28T00:10:00.000Z",
+    });
+    expect(existsSync(claimPath())).toBe(false);
+  });
+
   test("a worker stopped by a signal records a failed day, names the signal and gives the claim back", () => {
     writeClaim("tok1");
     const before = process.listenerCount("SIGTERM");
@@ -313,7 +356,7 @@ describe("o2b dream run --claim", () => {
       token: "tok1",
       vault: () => f.vault,
       configOpt: { configPath: f.configPath },
-      startedAt: new Date(),
+      startedAt: () => new Date(),
       exit: (code) => exits.push(code),
     });
     try {

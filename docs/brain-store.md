@@ -48,6 +48,10 @@ the commands should exit; a Markdown viewer does not show it.
   the hooks check only what changed since and finish inside the host's
   time limit on a large store. Only the `active-inject` and `view-render`
   hooks use it: `o2b doctor` and every other command check every record.
+  It is kept across updates as long as the rules a record is checked by
+  stay the same (a new release that changes them checks every record
+  once more), and it is written as soon as a hook has read the log, so a
+  hook stopped at the host's time limit keeps what it verified.
   Deleting the file only costs the next hook one full read.
 - **The human view** is the only part meant for people. It is written by one
   machine, the view writer, and can live inside your vault or anywhere else.

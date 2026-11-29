@@ -287,8 +287,9 @@ Releases up to 2.0.2 scan `caution` under Hermes 0.23 (about 25,000
 findings, 26 of them high: quoted attack strings in old design notes, test
 fixtures and code comments), and Hermes asks before it installs a
 `caution` tree, so an update without a terminal stops at "Requires
-confirmation (caution verdict)". Once the next release is out, the
-update scans that release and goes through with nothing to do. To install
+confirmation (caution verdict)". The default branch has scanned `safe`
+since the fix that shipped in 2.0.4, and an unpinned install or update
+takes that branch, so it goes through with nothing to do. To install
 or update to 2.0.2 or earlier, answer yes in a terminal or add `--force`
 (`hermes plugins update open-second-brain --force`); `--force` accepts
 `caution` only, never a `dangerous` verdict. The same holds for a plugin

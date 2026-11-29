@@ -158,6 +158,9 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
   // The worker records an outcome on every way it ends: an error no pass
   // path handled, a signal, an exit from anywhere. Only a kill that no
   // process can hear (SIGKILL) is left to the next check's lost worker.
+  // An ending belongs to the day its pass started on: a catch-up run's
+  // passes may cross midnight, so each of them moves this start.
+  let passStartedAt = new Date();
   const ending =
     claimPath !== null && token !== undefined
       ? installWorkerEndings({
@@ -165,7 +168,7 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
           token,
           vault: () => (target !== undefined ? target : noVault ? null : resolveVault(configPath)),
           configOpt,
-          startedAt: new Date(),
+          startedAt: () => passStartedAt,
         })
       : null;
   try {
@@ -173,7 +176,16 @@ export async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
     const by = token !== undefined ? "worker" : "cli";
     const ran =
       catchUpMinutes !== undefined
-        ? await runCatchUp(target, configOpt, json, by, Math.round(catchUpMinutes * 60_000))
+        ? await runCatchUp(
+            target,
+            configOpt,
+            json,
+            by,
+            Math.round(catchUpMinutes * 60_000),
+            (at) => {
+              passStartedAt = at;
+            },
+          )
         : await runPass(target, configOpt, json, by);
     keepClaim = ran.unrecorded;
     return ran.code;
@@ -199,7 +211,8 @@ export interface WorkerEndingContext {
   /** The vault the pass runs on, read when an ending is recorded. */
   readonly vault: () => string | null;
   readonly configOpt: { readonly configPath?: string };
-  readonly startedAt: Date;
+  /** The start of the pass an ending belongs to, read when it is recorded. */
+  readonly startedAt: () => Date;
   /** Ends the process (default `process.exit`). */
   readonly exit?: (code: number) => void;
 }
@@ -245,7 +258,7 @@ export function installWorkerEndings(ctx: WorkerEndingContext): WorkerEndings {
     }
     const recording = recordDreamOutcomeResult(vault, {
       ...ctx.configOpt,
-      startedAt: ctx.startedAt,
+      startedAt: ctx.startedAt(),
       result: { threw: err ?? new Error(message) },
       by: "worker",
     });
@@ -318,17 +331,19 @@ async function runCatchUp(
   json: boolean,
   by: "worker" | "cli",
   budgetMs: number,
+  onPassStart: (startedAt: Date) => void = () => {},
 ): Promise<PassRun> {
   const until = Date.now() + budgetMs;
   const passes: Array<Record<string, unknown>> = [];
   let last: PassRun = done(EXIT.ok);
   for (;;) {
     const left = until - Date.now();
-    const started = Date.now();
+    const started = new Date();
+    onPassStart(started);
     // oxlint-disable-next-line no-await-in-loop -- passes run one after another
-    const pass = await runOnePass(vault, configOpt, json, by, left);
+    const pass = await runOnePass(vault, configOpt, json, by, left, started);
     last = pass.run;
-    passes.push({ ms: Date.now() - started, ...pass.report });
+    passes.push({ ms: Date.now() - started.getTime(), ...pass.report });
     if (pass.run.code !== EXIT.ok) break;
     if (until - Date.now() < DREAM_CATCH_UP_NEXT_MIN_MS) break;
     if (pass.agentAnswered === 0) break;
@@ -360,6 +375,7 @@ async function runOnePass(
   json: boolean,
   by: "worker" | "cli",
   catchUpLeftMs: number | undefined,
+  startedAt: Date = new Date(),
 ): Promise<{ run: PassRun; agentAnswered: number; report: Record<string, unknown> }> {
   const out = (run: PassRun, agentAnswered = 0, report: Record<string, unknown> = {}) => ({
     run,
@@ -377,7 +393,6 @@ async function runOnePass(
     code: refuse(json, message, extra, quiet),
     report: { error: message, ...extra },
   });
-  const startedAt = new Date();
   try {
     assertDreamOwner(vault, { live: true, ...configOpt });
   } catch (err) {

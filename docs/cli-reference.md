@@ -1695,14 +1695,19 @@ the basename IS the secret-shaped identifier, where it is named by runtime
 and start instant instead, because printing it is the one thing that code
 path exists to prevent.
 
+**Dream sessions stay out.** A transcript whose first user message begins
+with the dream session line is the dream agent's own work, which session
+capture never records either; the export skips it by the same test and
+counts it (`dream_sessions`).
+
 An export that matched nothing says which filter emptied it, on stderr, with
 every scanned file on exactly one counter:
 
 ```text
-note: no conversation matched; <scanned> transcript file(s) scanned, <n> from another runtime, <n> outside the window, <n> with no exportable turn, <n> empty
+note: no conversation matched; <scanned> transcript file(s) scanned, <n> from another runtime, <n> outside the window, <n> with no exportable turn, <n> dream session(s), <n> empty
 ```
 
-The four reasons sum to `scanned` minus the exported records, so an empty
+The five reasons sum to `scanned` minus the exported records, so an empty
 file under exit `0` can never be read as a machine that recorded nothing.
 
 ### Session hallways (since v1.80.0)

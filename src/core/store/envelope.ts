@@ -194,6 +194,18 @@ export function buildRecord(input: RecordInput): StoreRecord {
   };
 }
 
+/**
+ * The version of the rules {@link verifyEnvelope} judges a line by: the
+ * fields and their shapes, the checksum over the body's canonical JSON
+ * (`integrity/digest.ts`), and the helpers they call. A memory of lines
+ * found valid (`verified-prefixes.ts`) is kept across releases under this
+ * version and the store format version, and only under them, so bump it
+ * with any change that could judge a line differently.
+ * `tests/core/store/envelope-rules-pin.test.ts` pins the source of every
+ * part of the check and fails until it is bumped.
+ */
+export const ENVELOPE_RULES_VERSION = 1;
+
 /** Outcome of {@link verifyEnvelope}. */
 export type EnvelopeCheck =
   | { readonly ok: true; readonly record: StoreRecord }

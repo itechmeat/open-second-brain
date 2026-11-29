@@ -26,7 +26,10 @@ import {
 } from "../src/core/view/auto-render.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookInput } from "./lib/stdin.ts";
-import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
+import {
+  flushVerifiedPrefixes,
+  trustVerifiedPrefixes,
+} from "../src/core/store/verified-prefixes.ts";
 
 const HOOK = "view-render";
 
@@ -75,6 +78,9 @@ async function main(): Promise<void> {
     });
     if (result !== null && needsAudit(result)) audit("view_render", ...autoViewAudit(result));
   } finally {
+    // What the catch-up verified is kept now, not at exit: a hook killed
+    // at its ceiling keeps it.
+    flushVerifiedPrefixes();
     disarm();
   }
 }

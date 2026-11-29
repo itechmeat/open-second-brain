@@ -526,6 +526,35 @@ describe("answer-quote-check hook - citations", () => {
     expect(annotations(run)).toEqual([]);
   });
 
+  test("a span copied from the escaped text a note was shown in verifies silently", async () => {
+    writeConfig("shadow");
+    writeNote("Brain/notes/layout.md", "Wrap the card in <section> before the footer.\n");
+    writeTranscript([
+      ccUser("what does the note say?"),
+      ccAssistant(
+        'The note says "Wrap the card in &lt;section> before the footer" (Brain/notes/layout.md).',
+      ),
+    ]);
+    const run = await runHook();
+    expect(run.exit).toBe(0);
+    expect(annotations(run)).toEqual([]);
+  });
+
+  test("an escaped span the note does not hold is still reported", async () => {
+    writeConfig("shadow");
+    writeNote("Brain/notes/layout.md", "Wrap the card in <section> before the footer.\n");
+    writeTranscript([
+      ccUser("what does the note say?"),
+      ccAssistant(
+        'The note says "Wrap the card in &lt;article> before the footer" (Brain/notes/layout.md).',
+      ),
+    ]);
+    const run = await runHook();
+    const found = annotations(run);
+    expect(found.length).toBe(1);
+    expect(found[0]).toContain("[not-in-note]");
+  });
+
   test("a bare-name wikilink with no resolvable file is note-unavailable, not verified", async () => {
     // Basename resolution needs the link-graph index; a bounded Stop step
     // resolves vault-relative references only, and an unresolvable

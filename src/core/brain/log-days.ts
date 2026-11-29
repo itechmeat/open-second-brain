@@ -23,6 +23,7 @@ import { readSource } from "../store/read/read-context.ts";
 import { listShards } from "../store/shard-list.ts";
 import type { StoreInspection } from "../store/store-open.ts";
 import { partitionDir } from "../store/store-paths.ts";
+import { flushVerifiedPrefixes } from "../store/verified-prefixes.ts";
 import type { BrainLogEntry, BrainLogParseWarning } from "./log.ts";
 import { listLogDates, listLogShardFiles, readLogDay } from "./log-jsonl.ts";
 
@@ -104,6 +105,11 @@ export function withLogReadPass<T>(fn: () => T): T {
  * the digest notice reads the dream events, the active and lessons
  * digests the whole log), so holding it costs nothing more. Inside an
  * open pass it runs `fn` in that pass.
+ *
+ * When the outermost pass ends, what the reads in it verified is written
+ * to this machine's memory of verified prefixes (`verified-prefixes.ts`,
+ * a hook that trusts it), not left to the process exit: a hook the host
+ * kills after its pass keeps it.
  */
 export async function withWholeLogReadPass<T>(fn: () => Promise<T>): Promise<T> {
   if (passCache !== null) return fn();
@@ -114,6 +120,7 @@ export async function withWholeLogReadPass<T>(fn: () => Promise<T>): Promise<T> 
   } finally {
     passCache = null;
     passReadsWhole = false;
+    flushVerifiedPrefixes();
   }
 }
 

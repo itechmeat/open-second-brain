@@ -15,11 +15,11 @@
  *  - the file is at least as long and its first bytes hash to the
  *    remembered sha256 (an append: only the new tail is verified).
  *
- * Anything else (a shorter file, a changed byte in the prefix, a newer
- * build) reads the shard whole and verifies every line, as without the
- * memory. A trusted line is still parsed, its device still checked
- * against the shard's, and a blob body still read and checked: only the
- * envelope check of unchanged bytes is skipped.
+ * Anything else (a shorter file, a changed byte in the prefix, a build
+ * that checks lines by other rules) reads the shard whole and verifies
+ * every line, as without the memory. A trusted line is still parsed, its
+ * device still checked against the shard's, and a blob body still read
+ * and checked: only the envelope check of unchanged bytes is skipped.
  *
  * Only the hooks opt in (`active-inject`, `view-render`): they must answer
  * inside the host's time limit on a large store. No command does, so
@@ -28,10 +28,33 @@
  *
  * The memory is device-local state (the store's directory under the
  * state base, keyed by the store root as the seen-shards ledger is),
- * never in the synced store. It is written by atomic rename, merged with
- * what is on disk at the time, so two sessions writing at once lose at
- * most each other's newest entries; a lost, stale or unreadable file only
- * costs a full read.
+ * never in the synced store. It is written by atomic rename (a temporary
+ * file renamed over it), merged with what is on disk at the time, so two
+ * sessions writing at once lose at most each other's newest entries; a
+ * lost, stale or unreadable file only costs a full read. A kill in the
+ * middle of a write leaves the old file whole, and a file cut short does
+ * not parse, so it is never trusted. Every entry vouches only for the
+ * bytes it hashed, so an old entry a writer puts back after another
+ * dropped it trusts nothing that changed since.
+ *
+ * It is written as soon as what it holds is worth keeping, not only when
+ * the process exits: once the reads have checked many lines since the
+ * last write, and at the end of a hook's read pass
+ * ({@link flushVerifiedPrefixes}). A hook the host kills at its time limit
+ * keeps what it verified before the kill; the exit write is left with
+ * whatever came after.
+ *
+ * The remembered checks are kept across releases: they are made under the
+ * envelope rules version (`ENVELOPE_RULES_VERSION`, next to
+ * `verifyEnvelope`) and the store format version, in a file of this
+ * layout ({@link VERIFIED_PREFIXES_LAYOUT}), and a file made under any
+ * other key (a file of 2.0.9 or 2.0.10, keyed on the release) is read as
+ * empty: one full check, then remembered under the new key.
+ *
+ * The memory is trusted as much as the store is, and no more: it sits in
+ * this user's own state directory, so whoever can write it can write the
+ * store's shards as well. It is not signed, and the state base is not meant
+ * to live in a synced folder.
  */
 
 import { createHash, type Hash } from "node:crypto";
@@ -42,8 +65,8 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import { sameDevIno } from "../fs-identity.ts";
 import { stampVouches } from "../fs-stamp.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
-import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { STORE_FORMAT_VERSION, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { ENVELOPE_RULES_VERSION } from "./envelope.ts";
 import { readStoreId } from "./store-open.ts";
 import { deviceStateDirFor } from "./store-paths.ts";
 
@@ -51,10 +74,30 @@ import { deviceStateDirFor } from "./store-paths.ts";
 const MEMORY_FILE = "verified-prefixes";
 
 /**
- * What the remembered checks were made by: a build that verifies by other
- * rules (a new release, a new format) checks every line again.
+ * Layout of the memory file: what each remembered entry means. A file of
+ * another layout is read as empty. `tests/core/store/envelope-rules-pin.test.ts`
+ * pins the code that writes and reads an entry and fails until this is
+ * raised with any change to it.
  */
-const VERIFIER = `${OPEN_SECOND_BRAIN_VERSION}/${STORE_FORMAT_VERSION}`;
+export const VERIFIED_PREFIXES_LAYOUT = 1;
+
+/**
+ * What the remembered checks were made under: the rules a line is checked
+ * by and the store format, not the release, so an update that leaves both
+ * as they were keeps the memory. A build that checks by other rules checks
+ * every line again. The text never equals the release-keyed one of 2.0.9
+ * and 2.0.10 (`<release>/<format>`), so their files are read as empty.
+ */
+export const VERIFIED_PREFIXES_VERIFIER = `envelope-rules-${ENVELOPE_RULES_VERSION}/format-${STORE_FORMAT_VERSION}`;
+
+/**
+ * Once the reads of this process have checked this many lines since the
+ * memory was last written (in one shard or across several), the next
+ * shard they remember writes it at once: a check that large (a tenth of a
+ * second or more) is worth a write of a few milliseconds, and a hook
+ * killed later keeps it.
+ */
+export const VERIFIED_PREFIXES_EAGER_LINES = 4096;
 
 const HASH_CHUNK_BYTES = 1 << 20;
 
@@ -85,6 +128,8 @@ const memories = new Map<string, Memory>();
 const memoryFileOf = new Map<string, { file: string; partition: StorePartition } | null>();
 
 const stats = { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 0 };
+/** Lines the reads of this process checked since the memory was last written. */
+let checkedSinceWrite = 0;
 
 /**
  * Counters since the process started: lines whose envelope check was
@@ -102,8 +147,11 @@ export function verifiedPrefixStats(): {
 
 /**
  * Let the shard reads of this process trust remembered verifications
- * (the hooks). The memory is written when the process exits, and by
- * {@link flushVerifiedPrefixes}.
+ * (the hooks). The memory is written once the reads have checked many
+ * lines ({@link VERIFIED_PREFIXES_EAGER_LINES}), by
+ * {@link flushVerifiedPrefixes} (called when a whole-log read pass ends,
+ * `brain/log-days.ts`), and when the process exits, if anything is left
+ * unwritten.
  */
 export function trustVerifiedPrefixes(): void {
   trusting = true;
@@ -146,8 +194,17 @@ function locate(partitionRoot: string): { file: string; partition: StorePartitio
 
 function parseEntries(text: string): Map<string, PrefixEntry> {
   const out = new Map<string, PrefixEntry>();
-  const parsed = JSON.parse(text) as { verifier?: unknown; shards?: Record<string, unknown> };
-  if (parsed.verifier !== VERIFIER || typeof parsed.shards !== "object" || parsed.shards === null) {
+  const parsed = JSON.parse(text) as {
+    version?: unknown;
+    verifier?: unknown;
+    shards?: Record<string, unknown>;
+  };
+  if (
+    parsed.version !== VERIFIED_PREFIXES_LAYOUT ||
+    parsed.verifier !== VERIFIED_PREFIXES_VERIFIER ||
+    typeof parsed.shards !== "object" ||
+    parsed.shards === null
+  ) {
     return out;
   }
   for (const [key, raw] of Object.entries(parsed.shards)) {
@@ -210,15 +267,17 @@ function serialise(entries: ReadonlyMap<string, PrefixEntry>): string {
       readAtMs: e.readAtMs,
     };
   }
-  return `${JSON.stringify({ version: 1, verifier: VERIFIER, shards })}\n`;
+  return `${JSON.stringify({ version: VERIFIED_PREFIXES_LAYOUT, verifier: VERIFIED_PREFIXES_VERIFIER, shards })}\n`;
 }
 
 /**
  * Write what this process learned: its changed entries over what the file
  * holds now (another session may have written since this one read it),
- * by atomic rename. Never throws; a write that fails only costs time.
+ * by atomic rename. Writes nothing when nothing changed since the last
+ * write. Never throws; a write that fails only costs time.
  */
 export function flushVerifiedPrefixes(): void {
+  checkedSinceWrite = 0;
   for (const memory of memories.values()) {
     if (memory.touched.size === 0) continue;
     try {
@@ -246,6 +305,7 @@ export function resetVerifiedPrefixesForTests(): void {
   stats.verifiedLines = 0;
   stats.prefixHashes = 0;
   stats.remembered = 0;
+  checkedSinceWrite = 0;
 }
 
 function hashOfPrefix(fd: number, size: number): string | null {
@@ -348,7 +408,10 @@ export function prefixTrustFor(
     hash,
     count(trusted) {
       if (trusted) stats.trustedLines += 1;
-      else stats.verifiedLines += 1;
+      else {
+        stats.verifiedLines += 1;
+        checkedSinceWrite += 1;
+      }
     },
     finish(read) {
       if (!read.clean) {
@@ -385,6 +448,8 @@ export function prefixTrustFor(
       });
       memory.touched.add(key);
       stats.remembered += 1;
+      // A large check is written now, so a kill before the pass ends keeps it.
+      if (checkedSinceWrite >= VERIFIED_PREFIXES_EAGER_LINES) flushVerifiedPrefixes();
     },
   };
 }
