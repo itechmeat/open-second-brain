@@ -73,6 +73,7 @@ Follow these steps in order. Do not skip the stop in step 6. Never ask the perso
 - [How it works](docs/how-it-works.md): capture, the brain store, the dream pass, delivery at session start, the preference lifecycle
 - [Dream](docs/dream.md): the dream owner, how dream starts by itself, waiting, catch-up after missed days, the dream agent and drafts
 - [Brain store](docs/brain-store.md): setup on one or more machines, syncing, the human view, what the store protects and what it does not
+- [Task board](docs/board.md): open work agents capture, the columns and who may change what, how a card gets its project, showing the board, its settings and limits
 - [Features](docs/features.md): what Open Second Brain can do and which page documents each part
 - [Decision models](docs/decision-models.md): the optional judgment model, its uses, privacy and cost gate
 

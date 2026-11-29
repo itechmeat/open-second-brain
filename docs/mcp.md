@@ -480,7 +480,7 @@ unchanged.
 
 ## Tool Highlights
 
-The full server currently advertises 126 tools; the 18 deprecated predecessor
+The full server currently advertises 127 tools; the 18 deprecated predecessor
 names were removed in 1.0.0 and now answer a precise INVALID_PARAMS tombstone
 (see "Consolidated views and deprecated aliases" below). The table highlights
 the operator-facing core,
@@ -518,6 +518,7 @@ flags for a narrower per-process full server.
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
 | `brain_entity`              | Read-only lookup in the entity registry: `view: "get"` resolves one entity by name or alias (`query`, required for `get`) to its canonical record, and `view: "list"` enumerates the registry, optionally filtered by `category` (a slug such as `people`) and `status` (`active`, `archived`, `quarantine`). Writes go through `o2b brain entity` and `brain_intake_entities`. | `view` |
+| `brain_board`               | This machine's private task board (see "The task board" below), at local reach only: `show`, `open`, `why`, `export`, `check` read; `capture` records next steps, requests, promises, waits, discovered work and findings; `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack` and `undo` write, with agent authority. Below local reach every call is refused before anything is read; a machine without the private partition has no board. | `action` |
 | `brain_recall_feedback`     | Record explicit up/down recall feedback for one search result; feeds the deterministic learned-weight fold.                                     | `query`, `result_path`, `verdict`              |
 | `brain_recall_gate`         | Read-only classifier for whether an automatic recall attempt should run; returns `retrieve` plus a stable reason. When the caller passes `scores` AND `match_quality` (the `idf_weighted_coverage` a search outcome reports - the two stand or fall together, and an incomplete pair is refused), also attaches an adequacy verdict (`sufficient` \| `weak` \| `insufficient`), a recommended action (`proceed` \| `re_recall` \| `abstain`), and an optional `escalate` flag. The LEVEL is decided by `match_quality` alone; the scores decide only the usable-result count. Thresholds via `recall_adequacy_sufficient` / `recall_adequacy_weak` / `recall_adequacy_min_results`. Since v1.82.0 a measured call also returns the shared graded surfacing key (`key`, `tier`) beside the binary decision.                              | `prompt`                                       |
 | `brain_context_pack`        | Budgeted context slice; pass `lanes: true` to return directives, constraints, and consider lanes. Filtered items include `safety.reasons`. Each item carries a structural `epistemic` status (`observed` \| `derived` \| `hypothesis` \| `plan` \| `unknown`) plus `evidence_refs` derived from existing graph metadata; fields are absent when the status is `unknown`. Takes the same adequacy pair as `brain_recall_gate` under its own spelling, `recall_scores` AND `match_quality`: both or neither, an incomplete pair is refused, and the schema states it as `dependentRequired` keyed on this tool's own scores name. Since v1.91.0 an opt-in `entity_facts_context_pack` config key (default off, env `OPEN_SECOND_BRAIN_ENTITY_FACTS_CONTEXT_PACK`) adds a conditional `entity_facts` section: the canonical-scope entities anchored from the query, at most three, each listing only ids the pack already kept whose bodies anchor it; the key is absent when off, so the default pack stays byte-identical. Since v1.95.0 an opt-in `tail_trim_context_pack` config key (default off, env `OPEN_SECOND_BRAIN_TAIL_TRIM_CONTEXT_PACK`) adds a score-aware tail trim whenever the call carries a query: the top three delivered items are immune, an item whose query-term overlap nearly matches the top delivered score is kept, the rest drop whole with a `tail-trim` skip reason, and the freed budget is offered back to `over-budget` candidates in priority order; the response carries a conditional `tail_trim` block (`dropped`, `kept_by_query_terms`, `rescued`, `tokens_saved`) only when the trim ran, and with the key off the pack is byte-identical. | `max_tokens`                                   |
@@ -551,13 +552,76 @@ flags for a narrower per-process full server.
 | `brain_scaffold_stub`       | Unresolved wikilink targets. `action: "list"` reads them from the search index and REFUSES - `state` plus a `next_command` - when that index is missing, unreadable or only partially resolved, rather than reporting zero: an empty list from an index nobody finished resolving is a clean bill of health for a vault nobody measured. `action: "write"` materialises a stub for one target through the same `createNote` envelope and `if_exists` semantics as `brain_create_note` - its title is the target the link spelled and its body links back to the `sources` documents, each of which must be an existing Markdown note inside the vault or the call is refused with `unknown_source` - so nothing the stub cites is invented, though whether a cited document really carries the reference is `action: "list"`'s claim, read from the index, not this write's. A target that already resolves, or that names more than one note, is refused with its candidates. Dry-run unless `apply: true`. | `action` |
 | `brain_file_context`        | Given a file path, surface prior vault work that mentions it (decisions, bug notes, refactor history) by querying the index with path-derived terms. Size gate skips trivial files. Read-only; no LLM. | `file_path`                                    |
 | `brain_session_summary`     | Session-scoped structured digest over request/decisions/learnings/next_steps: `write` stores agent-extracted categories, `get` returns a session's latest digest, `list` returns all. Append-only, deduped; an all-empty digest is rejected. | `operation`                                    |
-| `brain_session_checkpoint`  | Save a whole session in one idempotent call keyed by `session_id`: its taste `signals`, a `request` / `decisions` / `learnings` / `next_steps` summary, optional `source_turn_ids` and `host`, and an optional `diary` note. A retry with the same content returns `deduped: true` and writes nothing, and one with different content is refused as `payload_mismatch`. An item that needs review comes back in `partial` with `status: "mixed"`, never dropped; a mixed checkpoint does not record the session key, so a corrected retry writes only what is still missing. | `session_id` |
+| `brain_session_checkpoint`  | Save a whole session in one idempotent call keyed by `session_id`: its taste `signals`, a `request` / `decisions` / `learnings` / `next_steps` summary, optional `source_turn_ids` and `host`, and an optional `diary` note. A retry with the same content returns `deduped: true` and writes nothing, and one with different content is refused as `payload_mismatch`. An item that needs review comes back in `partial` with `status: "mixed"`, never dropped; a mixed checkpoint does not record the session key, so a corrected retry writes only what is still missing. At local reach its `next_steps` also become To do cards of this machine's board, reported in a `board` field that never changes the status, the key or the summary: `{ "skipped": "local-only" }` below local reach, `{ "skipped": "needs-private" }` without the private partition, `{ "skipped": "capture-off" }` while capture is off, and `{ "skipped": "already-recorded" }` on a retry answered early. | `session_id` |
 | `brain_idea_lineage`        | Read-only provenance tracer: reconstruct how a derived artifact was reached as an observation -> synthesis -> conclusion graph. A `ctn_` id walks the sourceRefs graph; a `pref-`/`ret-` id adapts belief-evolution. Cycle-guarded, depth-bounded; unknown id errors. | `id`                                           |
 | `brain_note_history`        | Decompose a note's git history into recallable episodic phases split on a deterministic commit-time gap (default 72h, language-agnostic). Each phase carries subjects/dates/authors. Missing repo → `available: false`; no commits → zero phases. Read-only. | `path`                                         |
 | `schema_inspect`            | Read-only schema inspection for any view: `view: graph \| lint \| stats \| orphans \| explain_type \| active_pack \| packs`.                   | `view` (`token` for `explain_type`)            |
 | `schema_apply_mutations`    | Apply audited, locked schema mutations to the active schema pack: `Brain/_brain.yaml` before the machine is switched to the brain store, the shared `brain.schema.*` settings records after (audited to the store, nothing under `Brain/`). `dry_run: true` previews instead: the pack that would result plus its leaf-level `diff`, no config write, no audit record. The preview runs the same pack validator the apply runs, so a batch that validator rejects raises identically in both. It does NOT cover the two checks that exist only because the apply writes: the vault-identity write guard, and the atomic writer's re-parse of the rendered YAML. A batch that renders to unparseable YAML therefore previews clean and fails on apply. | `mutations` (`dry_run` to preview)             |
 | `brain_watchdog`            | Probe Brain config, required dirs, and search-index health; optionally apply safe directory remediation.                                       | —                                              |
 | `brain_switch_vault`        | Activate a named vault profile; the change takes effect on the next server launch.                                                             | `name`                                         |
+
+### The task board (`brain_board`)
+
+`brain_board` serves this machine's private task board: the cards this
+device keeps in the private partition of the brain store, with the
+pledges, the current obligation occurrences and the topic milestones the
+store holds projected onto the same board. Its CLI twin is
+`o2b brain board` (see [`cli-reference.md`](cli-reference.md)). The tool
+is declared `kind: "write"`, so a server whose install changed under it
+refuses every board call, reads included, with the `server_outdated`
+restart message.
+
+- **Local reach only.** Every action, `show` and `export` included, called
+  over a transport below local reach is refused with `INVALID_PARAMS` and
+  exactly the line `brain_board: the board is served at local reach only`,
+  before anything is read or written. A loopback HTTP bind is local.
+- **No board without the private partition.** On a machine whose store
+  does not hold the private partition (a store opened with `shared` only,
+  or no store), every action answers the refusal `needs-private` with the
+  line `brain_board: the board lives in this machine's private partition,
+  which this machine does not hold`, and writes nothing.
+- **Answers.** An answer carries `action`, `changed` (each identity with
+  its column before and after), `answer` (the object the text is rendered
+  from, keys in snake case), `text` and `refusal`. A board refusal (an
+  unknown or ambiguous id, a hidden item, `needs-relay`, `open-children`,
+  ...) is an answer with `refusal: { code, message, names }`, not an MCP
+  error; a bad argument is refused by the schema.
+- **The current project.** `workspace` names the directory the agent works
+  in; the board resolves its project on every call (the linked project,
+  else the git repository of its verified main working tree, else none).
+  A call that names no `workspace` uses the directory an earlier call of
+  the same `session` named, resolved again; with neither, `show` takes the
+  server's start directory as its default level, says so, and names no
+  capture project. A relative path, a path of two lines or a missing
+  directory is refused `invalid-workspace`.
+
+| Property | Used by | Meaning |
+| --- | --- | --- |
+| `action` | every call | `show`, `open`, `why`, `export`, `check`, `capture`, `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack`, `undo` |
+| `id` | `why` and the writes | an item: a card (`c-...` or a unique prefix), `pledge:<slug>`, `obligation:<slug>@<date>` or `milestone:<topic>/<item>` |
+| `into` | `merge`; `close` as `superseded` or `merged` | the card it goes into |
+| `board` | `show`, `open`, `export` | `common`, `project:<name>`, `no-project` or `topic:<id>` |
+| `slice` | `show`, `open`, `export` | `board`, `next`, `owed`, `waiting-on-me`, `stuck`, `changed`, `done` |
+| `view` | `show` | `board`, `project` (groups by topic), `portfolio` (counts per project) |
+| `layout` | `show`, `open` | `lists` (default) or `table` |
+| `surface`, `new` | `open` | where to show the board (`auto`, `vault`, `html` or `text`), and a request for a new tab, which only a person at the command line gets: an agent's request starts an opener at most once per `board_html_reuse_minutes` for each surface; the answer carries the text, the `surface` used and `action_taken` ([board.md](board.md#show-the-board)) |
+| `format` | `export` | `text`, `json` or `csv`; the export is returned in the answer only, and the tool has no destination property |
+| `items` | `capture` | the items to capture, each `{ kind, title, quote, due?, waiting_for?, waiting_on?, discovered_from?, ref? }`: `next-step`, `promise` and `request` (the quote is the user's words) go to To do, `waiting` to Waiting, `discovered` and `finding` to Inbox; each item answers `created`, `duplicate`, `evidence-added`, `accepted`, `on-board` (a restated pledge, obligation or milestone, or the one `ref` names) or a refusal; `capture-off` while `board.capture` is `off` |
+| `project` | `capture`, `edit` | a project name, or empty for no project |
+| `workspace`, `session` | every call | the agent's working directory and session id (above) |
+| `column`, `waiting_for`, `waiting_on` | `move`, `edit` | `todo`, `doing` or `waiting`; what a waiting card waits for and who has the ball (`user`, `agent`, `other`) |
+| `reason`, `evidence`, `relay` | `close` and the writes that need them | `done` (default), `cancelled`, `dismissed`, `superseded`, `merged`; what shows it is done; the user's own words |
+| `until`, `condition` | `defer` | the date it comes back, or the condition that brings it back |
+| `title`, `due`, `topic`, `parent` | `edit` | the new title, due date (empty clears it), topic and parent card |
+| `progress`, `remainder` | `note` | what is done and what is left |
+| `agent` | every call | the agent's name; the server's when absent |
+
+There is no `privacy` or `include_private` property: every card is
+private. An agent's `close` as `done` of a card in the Inbox needs the
+user's words in `relay`, or it answers `needs-relay` and marks nothing.
+A close as done of a pledge or an obligation occurrence completes it
+through its own page and records the grounds on the board; the same close
+sent again changes nothing.
 
 ### Consolidated views and deprecated aliases
 

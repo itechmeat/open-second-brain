@@ -39,6 +39,7 @@ function pageJson(page: ObligationPage): Record<string, unknown> {
     created_at: page.createdAt,
     anchor: page.anchor,
     last_done: page.lastDone,
+    last_due: page.lastDue,
     next_due: page.nextDue,
     completions: page.completions,
     path: page.path,

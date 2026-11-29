@@ -9,7 +9,7 @@ decides it meanwhile.
 
 This page covers, in order: who owns dream, who answers its model work,
 how it starts by itself, what waiting means, catch-up after missed days,
-the dream agent, and drafts. Every verb is in the
+the dream agent, drafts, and the board. Every verb is in the
 [CLI reference](cli-reference.md); the store side is in
 [brain-store.md](brain-store.md#the-dream-owner).
 
@@ -56,12 +56,26 @@ device until you adopt it with `o2b dream owner --here` (see
    2. the title and goal of a new topic (`topic-wording`);
    3. every closed question whose use is `off` for the decision model, or
       all of them on a machine with no decision model. Its answer carries
-      a confidence, and the use's threshold applies as for any answer.
+      a confidence, and the use's threshold applies as for any answer;
+   4. the task board's work (see [The board](#the-board)): the requests
+      and promises in a session log, whether two cards are one piece of
+      work, and whether a card belongs to a topic. No decision model use
+      is registered for them, so only the dream agent answers them.
 
 Both run before a live pass on the dream owner's device (`o2b dream
 owner`), the decision model first. A new topic needs two answers: the
 approval of its group and its wording. Until the wording exists the topic
 is not created.
+
+Who answers a kind of work, the question its executor is shown and the
+shape of its answer are registered with the work itself (its `ask`): a
+closed question names the decision model use whose mode lets the decision
+model answer it, and one that names no use is answered by the dream agent
+only. The decision model, the dream agent's session, `o2b dream queue` and
+doctor all read that registration, so a kind of work with neither an ask
+nor a text answer is reported as having no executor. The seven closed
+questions above are asked, answered and shaped as before: the same
+questions, the same answer shapes and the same uses.
 
 ## How dream starts
 
@@ -345,6 +359,210 @@ Every text answer is kept with its author. The shared setting
    `o2b dream queue approve <id>` (the next pass applies it) or
    `o2b dream queue reject <id> --reason <text>` (nothing is written and
    the item is closed with the reason).
+
+## The board
+
+A pass keeps this machine's task board (`o2b brain board`) after topic
+planning and before the view is rendered. It needs no model, writes
+nothing on a dry run, and runs only on the dream owner's machine (on a
+brain with no owner, on the machine that runs the pass), only on that
+machine's own board, and only where the machine holds the private
+partition; a machine without it gets no board step and no board line in
+the summary. Each part runs on its own: a part that fails is a warning
+in the summary's board part with the code `board-step-failed` and the
+part's name, never the failure's own text, and the other parts and the
+rest of the pass still run.
+
+1. **Expiry.** An Inbox candidate with no record for
+   `board.inbox_expiry_days` (default 30) goes to history as expired. An
+   accepted card never expires.
+2. **The quiet question.** A card in To do, Doing or Waiting, or one
+   deferred until a condition, with no record for `board.quiet_days`
+   (default 30) gets one question; its status does not change. The
+   question offers three commands: keep (`o2b brain board ack <id>`,
+   which starts a new quiet period), defer (`o2b brain board defer <id>
+   --until <date>`) and close (`o2b brain board close <id> --reason
+   cancelled`). A card deferred until a condition can be neither
+   deferred again nor closed before it is back, so its question offers
+   two: keep, and bring back (`o2b brain board reopen <id>`). The card is asked again only after another full quiet
+   period. Any later record on the card that is not itself a proposal (a
+   move, an edit, a note, a claim) answers the question as well, and a
+   new quiet period starts there. While a shard of this machine's board cannot be read, no
+   question is raised and nothing expires; the next pass that reads it
+   decides.
+3. **Due-soon triggers.** A shared pledge, obligation occurrence or
+   milestone that is overdue or due within `board.due_soon_days` raises a
+   `board_due` trigger, at most `board.trigger_daily_cap` (a positive
+   integer, default 3; it has no "off" value) a day; a card never raises
+   one. On a brain with no owner only the view
+   writer's machine raises them. While a trigger page cannot be read, none
+   is raised, and the summary's board part warns `board-triggers-withheld`
+   with the number of such pages.
+4. **Relayed quotes.** A request captured live keeps its quote as
+   relayed: the server cannot read the running session. When that
+   session's transcript is on this machine, the pass looks for the quote
+   in it with the same check a capture uses; a quote found stays as it is,
+   and a card whose quote is in no turn gets a `quote-missing` mark, shown
+   by `o2b brain board why <id>`. Nothing moves.
+5. **Session logs.** The pass looks at the session logs of this machine's
+   hosts and admits a log to this store only when its working directory
+   is a folder linked to this store's vault, or when the vault already
+   recorded the session (its session import ledger or its session
+   lifecycle); logs of other workspaces are withheld. Dream sessions are
+   skipped, and at most twenty logs are taken a pass, oldest first. The
+   summary's board part says how many logs of this machine were admitted
+   for this machine's board and how many were withheld, and never names a
+   path.
+
+Candidates come only from session logs on the dream owner's machine.
+Sessions of other machines reach their own boards through live capture
+there, never through this machine's pass.
+
+The quiet questions show to readers at local reach only: the session
+start notice, `o2b brain digest`, `brain_brief view=digest` and
+`osb://digest/latest` read locally, `o2b brain morning-brief` and
+`brain_brief view=morning` read locally. A reader over a remote
+transport sees none, the JSON digest never holds them, and so neither
+does the digest's report snapshot. They come the longest quiet first.
+The digest and the morning brief list at most ten, then one line with
+the number left and the command that shows them all,
+`o2b brain board show --slice stuck --board common` (the stuck slice of
+the common board lists every card whose question is pending, whatever
+folder it is run in). The session start notice names at most three and
+the number left; when it does not fit beside a dream digest, it names
+fewer, then drops the line with the number left, then its head, and the
+dream digest's own text and its pointer stay whole. A title is data wherever it is printed: it is one
+line, with `<` and `>` escaped and no backtick. Where an agent reads the
+questions (the session start notice, the MCP tools and the resource), the
+titles stand inside one untrusted-content fence, and the command lines
+below it name only the card's identity; the CLI quotes each title on its
+line. A notice that only quiet questions make pending is
+shown once a UTC day on each machine, and again that day after a new
+quiet question opens: the day it was last shown, or the day a session
+start found no quiet question, is kept in this machine's own state for
+the store, a date and nothing else, and a state that cannot be read or
+written means the notice is shown.
+
+### Work for the dream agent
+
+On the dream owner's machine (on a brain with no owner, none at all),
+the pass also queues three kinds of board work in the dream work queue,
+for that machine's own board. Only the dream agent answers them.
+
+1. **Candidates in a session log** (`board-candidates`). Each admitted
+   log gets one item for its next range of turns, from the first turn
+   not yet scanned to the end of the log, cut at 60000 characters. The
+   agent reads the user and assistant turns of the range and answers with
+   the work the person asked for or the agent promised, each with quotes
+   copied from the turns. The next pass checks every quote in the log
+   with the check a capture uses and puts each candidate in Inbox (or
+   joins it to the card it was captured as); an answer with one quote
+   that is not in its turn writes nothing at all. Under
+   `dream.apply_drafts: review` the answer waits for
+   `o2b dream queue approve <id>` like any other text answer.
+2. **Two cards that may be one** (`board-same`). Two open cards (Inbox
+   included) of one project, or both without one, whose titles hold at
+   least half of the longer title's words in common. `same` adds a merge
+   proposal on both cards, shown by `o2b brain board why <id>`; it never
+   merges them, and acknowledging it (`o2b brain board ack <id>`) keeps
+   both. `different` writes nothing. At most twenty such questions are
+   open at a time, the oldest pairs first.
+3. **A card that may belong to a topic** (`board-route`). An open card
+   with no topic and an active topic of this machine, shared or private,
+   whose name, goal or open milestone titles share a word of four
+   characters or more with the card's title; at most three topics for a
+   card, the most shared words first, and at most twenty such questions
+   open at a time, the oldest cards first. The card's project and the
+   topic's scope play no part. `yes` sets the card's topic and nothing
+   else; `no` writes nothing.
+
+The words of a title are those of its compared form (case folded,
+spaces and punctuation at the ends dropped) as the runtime's word
+segmenter cuts them, the way a quote is checked: there is no word list
+and no rule of one language. A number is a word; a title with no word
+(only punctuation) pairs with nothing; a title in a script written
+without spaces is cut by the segmenter's dictionary, whose words are
+often shorter than four characters, so such a card is seldom asked
+about a topic.
+
+A pair or a route that was answered, or a merge proposal that was
+acknowledged, is not asked again while its titles (and the topic's
+name) stay as they are; a change of either asks again. `board.capture:
+off` does not stop the last two kinds: they ask about cards that exist.
+
+### What a queue item holds
+
+A queue item of the board holds no text of a session or of the board.
+A `board-candidates` item names the log, the session, the range of
+turns, the number of bytes it covers and a hash of those bytes. A
+`board-same` or `board-route` item names its cards and topic by their
+ids. The text the agent reads (the turns, the titles, the topic's goal)
+is read on the producing machine at the moment the item is handed to
+the agent, and is never stored with the item. The agent's answer is
+stored in the private partition: for the two closed questions it is the
+chosen option and the names of the agent and its model, no title.
+
+An item whose subject changed before it is handed is closed as stale
+(`cancelled`, "subject gone"), which is no failure of the day: a log
+whose covered bytes changed or that is gone, a log the session adapter
+no longer reads up to the end of the range, a card retitled, moved to
+Done or routed meanwhile, a topic renamed or no longer active. The
+turns of a closed `board-candidates` item are offered again from the log
+as it is now; a closed question is asked again at a later pass when it
+still holds.
+
+### When turns count as scanned
+
+A turn counts as scanned only after an answer that covered it was
+applied, or ended in the terminal path below. Until then its log gets no
+second item, and an item cancelled for any reason (by a person, as
+stale) leaves its turns to the next offer. This machine keeps what it
+scanned of each log in its own state, never in the store.
+
+### An answer that cannot be applied
+
+An answer the board cannot apply is no error: the item is finished with
+the single effect `rejected:<reason>`, nothing is written to the board,
+no later pass applies it again, and for `board-candidates` the range
+counts as scanned, except after `log-changed` and `other-device`. The
+reasons:
+
+1. `malformed-answer`, `unknown-field`, `turn-outside-range`,
+   `answer-too-large`, `too-many-candidates`, `too-many-quotes`: the
+   answer's shape or bounds;
+2. `quote-missing`, `generated-source`: a quote not found in its turn,
+   or a quote of generated text (a tool's output, a turn the host wrote,
+   or a board copied into a turn, which shows a card's identity);
+3. `log-changed`: the log was gone or changed when the answer was
+   applied; its turns are offered again;
+4. `stale`: a card or topic of a question changed since it was asked;
+5. `other-device`: a second barrier only, since another machine never
+   applies the item (below); its turns are offered again.
+
+A failure of the apply itself (a write that fails, a board shard that
+cannot be read, a log not read before the pass) leaves the answer
+accepted, and the next pass applies it.
+
+### The board's work stays on its machine
+
+Every piece of board work in the dream work queue belongs to the machine
+that produced it. Another machine, even one that holds the private
+partition and becomes the dream owner, never takes, serves, rechecks or
+applies it: `o2b dream queue` there lists it by its operation and state
+only, with no subject, and counts it apart from its own waiting and
+ready work. An answer accepted on the producing machine stays accepted
+until that machine's next pass applies it.
+
+An item whose machine never comes back (one retired with
+`o2b store device retire`, or one that stopped running passes) is not
+ended by anything: retiring a machine does not touch the dream work
+queue, and the queue ends no item by its age. Such an item stays listed
+apart; end it with `o2b dream queue cancel <id> --reason <text>` on the
+dream owner's machine.
+
+An answer accepted before `board.capture` was switched off is still
+applied by the next pass; the setting stops new session logs from being
+offered, not the answers already given.
 
 ## Status and doctor
 

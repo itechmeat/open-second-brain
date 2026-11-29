@@ -386,6 +386,21 @@ export const EGRESS_SITES = Object.freeze({
       "not a page body, and the path is key-gated: with no key configured every call is " +
       "a typed `disabled` error, so an install that never sets one has no egress here.",
   },
+  "brain-board-export": {
+    id: "brain-board-export",
+    verb: "o2b brain board export",
+    module: "src/cli/brain/verbs/board.ts",
+    redaction: R.sharedRedactor,
+    reason:
+      "the task board's snapshot export of a slice, as text, JSON or CSV, to standard output " +
+      "or to the path `--out` names. Every card is a record of this machine's private " +
+      "partition, so the file carries private cards by design and the verb says so; what the " +
+      "guard adds is the secret scan: the one projection `show` computes is redacted as a TREE " +
+      "and the export is rendered from it afterwards, so a credential pasted into a card title " +
+      "leaves as the placeholder and cannot disturb the CSV or JSON quoting. The store keeps the " +
+      "title as written. The MCP tool returns the export in its answer only and names no " +
+      "destination.",
+  },
   "install-adapter-out": {
     id: "install-adapter-out",
     verb: "o2b install --out",

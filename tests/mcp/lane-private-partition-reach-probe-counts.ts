@@ -42,6 +42,11 @@ export const MAY_DIFFER: Readonly<Record<string, MayDiffer>> = {
     reason:
       "the trigger and open-decision sections are the operator queue, rendered at local reach only (`src/mcp/brain/brief-view-tools.ts:119`)",
   },
+  "brain_brief today board": {
+    compare: "below-local-reach",
+    reason:
+      "the board section is computed at local reach only (task-board WP11, design L4; `toolBrainToday` in `src/mcp/brain/brief-view-tools.ts`): below local reach the answer has no `board` field, as the twin's has none there",
+  },
   "brain_brief today recent_activity": {
     compare: "none",
     reason:

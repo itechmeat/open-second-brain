@@ -82,8 +82,11 @@ const AGENT_ARG_NAME = "agent";
  * 26 -> 28: the dated-commitments release adds two - `brain_pledge`
  * (stamps the author or actor of a pledge page) and `brain_intake_pledges`
  * (stamps the agent that posted the extraction), both stamping writers.
+ *
+ * 28 -> 29: the task-board change adds `brain_board`, a stamping writer
+ * (the agent a board record is written under).
  */
-const AGENT_ARGUMENT_TOOL_COUNT = 28;
+const AGENT_ARGUMENT_TOOL_COUNT = 29;
 
 /** Tools that accept a caller-supplied owner scope, derived the same way. */
 const AGENT_SCOPE_TOOL_COUNT = 13;

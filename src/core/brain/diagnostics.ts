@@ -191,6 +191,18 @@ export const DIAGNOSTIC_SIGNALS: ReadonlyMap<string, DiagnosticSignal> = new Map
       },
       // --- Detected-but-not-auto-repairable doctor classes ---
       {
+        code: "board-capture-silent",
+        issueClass: "task board capture silent while sessions ran",
+        nextCommand: "o2b brain board show",
+        autoRepairable: false,
+      },
+      {
+        code: "board-name-taken",
+        issueClass: "every vault board name is a file of the user's",
+        nextCommand: "o2b view render",
+        autoRepairable: false,
+      },
+      {
         code: "config-missing",
         issueClass: "missing Brain config",
         nextCommand: "o2b brain init",

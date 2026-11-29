@@ -70,7 +70,9 @@ import {
 } from "../src/core/config.ts";
 import { healCliSymlinks } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
-import { pendingDreamDigest, recordDreamDigestDelivered } from "../src/core/brain/digest-brief.ts";
+import { pendingDreamDigest } from "../src/core/brain/digest-brief.ts";
+import { sessionBoardSource } from "../src/core/board/session-block.ts";
+import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/brain/paths.ts";
 import { loadInjectContextFailOpen } from "../src/core/brain/inject-failopen.ts";
@@ -90,7 +92,14 @@ import {
   type InjectionMeter,
 } from "./lib/standing-block.ts";
 import { buildAgentContextBlocks } from "./lib/agent-context-blocks.ts";
+import { deliveryWithoutBoard, receiptWithoutBoard } from "./lib/board-receipt.ts";
 import {
+  blocksForDelivery,
+  boardPayloadParts,
+  recordNoticeDelivered,
+} from "./lib/board-session.ts";
+import {
+  agentContextLimits,
   assembleActiveContext,
   BLOCK_SEPARATOR,
   createInjectionMeter,
@@ -103,7 +112,6 @@ import {
   SOURCE_DIGEST_CUT_NOTE,
   SOURCE_LESSONS_BODY,
   SOURCE_SESSION_NOTICES,
-  type InjectionLimits,
 } from "./lib/active-context.ts";
 import { pruneHookStateFiles } from "./lib/session-state.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
@@ -281,7 +289,11 @@ async function main(): Promise<void> {
     // fits its own ceiling there.
     const startsEpoch = hookEventName === "SessionStart";
     const splits = startsEpoch && regroundSplitApplies(payload);
-    const pendingDigest = startsEpoch ? pendingDreamDigest(vault) : null;
+    // This device's board, read once and only where the notice or the block can show it.
+    const sessionBoard = startsEpoch ? sessionBoardSource(vault) : undefined;
+    const pendingDigest = startsEpoch
+      ? pendingDreamDigest(vault, undefined, TRANSPORT_REACH.local, sessionBoard)
+      : null;
     const dayNotice =
       dayNote === null
         ? []
@@ -337,15 +349,18 @@ async function main(): Promise<void> {
       meter,
       remainingMs,
       measure,
+      ...(sessionBoard !== undefined ? { board: sessionBoard } : {}),
     });
     const headsBlock = agentBlocks.headsBlock;
     const pinnedBlock = agentBlocks.pinnedBlock;
+    const boardBlock = agentBlocks.boardBlock;
     const memoryBudget = Math.max(
       0,
       limits.injectBudgetChars -
         scopedBlock.length -
         headsBlock.length -
         pinnedBlock.length -
+        boardBlock.length -
         digestBlock.length,
     );
     // What the blocks ahead of the memory context leave of the ceiling.
@@ -357,7 +372,14 @@ async function main(): Promise<void> {
             ceiling -
               separated(
                 measure(
-                  joinBlocks([standingBlock, scopedBlock, headsBlock, pinnedBlock, digestBlock]),
+                  joinBlocks([
+                    standingBlock,
+                    scopedBlock,
+                    headsBlock,
+                    pinnedBlock,
+                    boardBlock,
+                    digestBlock,
+                  ]),
                 ),
               ),
           );
@@ -407,15 +429,28 @@ async function main(): Promise<void> {
         outsideBoundary: true,
       });
     }
-    const blocks = [
+    const boardParts = boardPayloadParts({
+      boardBlock,
+      digestBlock,
+      noteOnlyBlock,
+      digest: pendingDigest,
+    });
+    // No board content in a part the re-delivery lane keeps (hooks/lib/board-session.ts).
+    const built = [
       standingBlock,
       scopedBlock,
       headsBlock,
       pinnedBlock,
+      boardBlock,
       digestBlock,
       memoryContext,
       cutNote,
     ];
+    const blocks = blocksForDelivery(built, boardParts, (planned) =>
+      startsEpoch
+        ? planDelivery(payload, planned, joinBlocks(planned), measure).parts
+        : [joinBlocks(planned)],
+    );
     const context = joinBlocks(blocks);
 
     // Only a SessionStart starts an injection epoch: the same hook run on
@@ -459,9 +494,14 @@ async function main(): Promise<void> {
     );
     let ledgerWritten: boolean | null = null;
     if (delivery.parts.length > 1) {
-      ledgerWritten = recordInjectionEpoch(vault, epochInput, delivery);
-      if (!ledgerWritten)
-        delivery = fitDelivery(unsplitDelivery(delivery, context), context, measure);
+      ledgerWritten = recordInjectionEpoch(
+        vault,
+        epochInput,
+        deliveryWithoutBoard(delivery, boardParts),
+      );
+      // Given up, the split keeps nothing: the whole payload as built goes out (review of WP13, finding 3).
+      const whole = joinBlocks(built);
+      if (!ledgerWritten) delivery = fitDelivery(unsplitDelivery(delivery, whole), whole, measure);
     }
 
     const out = {
@@ -472,13 +512,7 @@ async function main(): Promise<void> {
     };
     process.stdout.write(JSON.stringify(out) + "\n");
     unshowDayNote(delivery.parts[0]!);
-    if (
-      pendingDigest !== null &&
-      digestBlock.length > 0 &&
-      delivery.parts[0]!.includes(pendingDigest.text)
-    ) {
-      recordDreamDigestDelivered(vault, pendingDigest.key);
-    }
+    recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, delivery.parts[0]!);
 
     // After stdout, like the meter: the ledger serves later hooks in this
     // session and must never delay or alter what was injected. A split
@@ -486,7 +520,11 @@ async function main(): Promise<void> {
     // with that unsplit delivery (no queue) still clears the previous
     // epoch's queue and recall set when the failure was transient.
     if (startsEpoch && ledgerWritten !== true) {
-      ledgerWritten = recordInjectionEpoch(vault, epochInput, delivery);
+      ledgerWritten = recordInjectionEpoch(
+        vault,
+        epochInput,
+        deliveryWithoutBoard(delivery, boardParts),
+      );
     }
     if (ledgerWritten === true && startSourceOf(payload.source) === "startup") {
       pruneHookStateFilesSafe(vault);
@@ -494,16 +532,21 @@ async function main(): Promise<void> {
 
     // Measure LAST, so the injected context is already on stdout before the
     // meter can spend a millisecond of the ceiling. See recordInjectionSize.
-    recordInjectionSize(vault, {
-      hookEventName,
-      loaderSource: source,
-      // What went out: the payload cut to the host's ceiling when it was
-      // cut, the whole context when it was split.
-      context: delivery.parts.length === 1 ? delivery.parts[0]! : context,
-      meter,
-      reground: delivery.meter,
-      sessionId: isRealSessionId(payload.session_id) ? payload.session_id : undefined,
-    });
+    // Nothing of the board's titles in the receipt (hooks/lib/board-receipt.ts).
+    const receipt = receiptWithoutBoard(
+      {
+        hookEventName,
+        loaderSource: source,
+        // What went out: the payload cut to the host's ceiling when it was
+        // cut, the whole context when it was split.
+        context: delivery.parts.length === 1 ? delivery.parts[0]! : context,
+        meter,
+        reground: delivery.meter,
+        sessionId: isRealSessionId(payload.session_id) ? payload.session_id : undefined,
+      },
+      boardParts,
+    );
+    if (receipt !== null) recordInjectionSize(vault, receipt);
   } finally {
     disarm();
   }
@@ -968,35 +1011,3 @@ withWholeLogReadPass(main).catch(() => {
   // Never crash the runtime; the session start should proceed
   // regardless of any hook misbehaviour.
 });
-
-/**
- * The heads and pinned caps inside the injection budget: together they
- * take at most half of what the budget leaves after the scoped rules, so
- * the confirmed preferences keep the other half. When the two caps
- * together exceed that half, both shrink in proportion (each block fits
- * its cap whole, fence and cut line included). At the default budget the
- * caps stay as configured while the scoped rules take at most 2400
- * characters. Under the host's ceiling (`hostRoom`, what the standing
- * rules leave of it; `null` when the payload will be split) the budget is
- * the smaller of the two, so large standing rules shrink the heads and
- * the pinned context before they crowd out the preferences.
- */
-function agentContextLimits(
-  limits: InjectionLimits,
-  scopedChars: number,
-  hostRoom: number | null,
-): InjectionLimits {
-  // Under the host's ceiling the budget is what the standing rules leave
-  // of it, when that is less than the configured injection budget.
-  const budget =
-    hostRoom === null ? limits.injectBudgetChars : Math.min(limits.injectBudgetChars, hostRoom);
-  const room = Math.floor(Math.max(0, budget - scopedChars) / 2);
-  const wanted = limits.topicHeadsMaxChars + limits.pinnedMaxChars;
-  if (wanted <= room) return limits;
-  const share = (cap: number): number => Math.floor((cap * room) / wanted);
-  return {
-    ...limits,
-    topicHeadsMaxChars: share(limits.topicHeadsMaxChars),
-    pinnedMaxChars: share(limits.pinnedMaxChars),
-  };
-}

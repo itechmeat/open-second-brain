@@ -181,6 +181,8 @@ const NON_LITERAL_CODE_SITES: Readonly<Record<string, string>> = Object.freeze({
  */
 const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "attestation-stale-or-diverged",
+  "board-capture-silent",
+  "board-name-taken",
   "brain-root-absent",
   "broken-backlinks",
   "broken-wikilink",

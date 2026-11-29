@@ -6,6 +6,64 @@ git marketplace snapshot). **An update must never break an existing install or
 the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
+## Upgrading to 2.1.0
+
+2.1.0 adds a task board ([board.md](board.md)). Nothing needs to be run or
+moved; this is what you notice:
+
+1. **Agents are asked to record open work.** The memory rules of every host
+   now ask the agent to capture a session's next steps, the requests of
+   yours it did not finish (in your words), its promises and what waits for
+   someone else, with the `brain_board` tool. Cards appear on the board as
+   they do; `brain_session_checkpoint` turns its next steps into cards too.
+2. **Sessions in a project start with up to three ready titles.** A session
+   whose directory is a linked directory, or a git repository without any
+   link, starts with a `## Ready on the board` block holding the titles of
+   that project's ready cards on this machine. A session with no project
+   gets nothing.
+3. **Every card is private and stays on the machine that created it.** The
+   board is written to this machine's own shards of the private partition
+   and is served at local reach only: another machine of yours starts with
+   an empty board, a remote agent gets one fixed refusal, and a machine
+   without the private partition has no board.
+4. **Nothing of the board is written into the view folder by default.** The
+   vault board is off. With `board.vault_board: on` the view writer writes
+   `board.md`, `board.base`, `board-cards/` and `board-projects/` into the
+   view folder, or `o2b-board.md`, `o2b-board.base`, `o2b-board-cards/` and
+   `o2b-board-projects/` when one of those names is already a file of yours.
+   These files are views: they show the shared pledges, obligations and
+   milestones only, never a card, and an edit of them is replaced at the
+   next render and kept recoverable with `o2b view recover`.
+5. **Obligation pages gain `last_due`.** Every completion now records the
+   due date it completed. A completion before the due date moves the next
+   due date past that occurrence, for `o2b brain obligation done` and the
+   `brain_obligation` tool too: a daily obligation due tomorrow and
+   completed today is next due the day after tomorrow, not tomorrow again.
+6. **"Show the board" may open a browser page or Obsidian.**
+   `o2b brain board open`, or asking your agent to show the board, writes
+   an HTML page into this machine's own state folder and opens it in your
+   browser, on a desktop session of this machine (a remote shell or a
+   session without a display gets the text); with the vault board on, a
+   board of shared items only may open in Obsidian instead.
+7. **Projects are named by their key.** The board names a project by the
+   key of its directory name (`My App (v2)` is `my-app-v2`), so two
+   directories with one name are one project.
+
+The settings that switch each part off, set with
+`o2b brain settings set <key> <value>`:
+
+| Part | Setting |
+| --- | --- |
+| Capture by agents and by the dream pass | `board.capture off` |
+| Ready titles at session start | `board.session_cards 0` |
+| The vault board | `board.vault_board off` (the default) |
+| The item notes and `board.base` of the vault board | `board.vault_notes off` |
+
+Opening a page is a setting of each machine: `board_open_command: none` in
+the machine config (or `OPEN_SECOND_BRAIN_BOARD_OPEN_COMMAND=none`) opens
+nothing, and `board_surface: text` (or `OPEN_SECOND_BRAIN_BOARD_SURFACE=text`)
+keeps the board in the text answer.
+
 ## Upgrading to 2.0.2
 
 2.0.2 renames the folder the readable pages are written into: the vault's

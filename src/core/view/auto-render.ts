@@ -24,12 +24,14 @@
  *    the view could not be rendered.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HTML_REFRESH_MIN_MS, boardHtmlPath } from "../board/html-paths.ts";
 import { readDeviceId, resolveAgentName, resolveVault } from "../config.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
+import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { runAutoTransition } from "../store-migration/auto-transition.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -102,6 +104,12 @@ function storeInUse(configPath: string | undefined): StoreHandle | null {
 export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null {
   const now = options.now ?? Date.now;
   try {
+    // The board's page goes when the private partition is lost, before the
+    // store is looked for: no store opens then (task-board, design D20.7).
+    purgeLostBoardHtml(
+      resolveConfiguredStoreRoot(options.configPath).root,
+      resolveVault(options.configPath),
+    );
     const store = storeInUse(options.configPath);
     if (store === null) return null;
     if (options.trigger === "session-start" && throttled(store, now())) {
@@ -131,7 +139,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
     collectBetweenSteps();
     const target = resolveViewTarget(store.root, options.configPath, vault);
     const budget = options.budgetMs;
-    return runViewPass(store, {
+    const report = runViewPass(store, {
       target: target?.dir ?? null,
       ...(target !== null ? { targetOrigin: target.origin } : {}),
       vault,
@@ -139,6 +147,27 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       ...(options.now !== undefined ? { now: options.now } : {}),
       ...(budget !== undefined ? { shouldStop: () => now() - started > budget } : {}),
     });
+    // The board's page, while it exists, at the end of a dream pass or a
+    // migration worker's pass, inside what is left of the budget (task-board,
+    // design D20.7), failing open; never at a session start, whose hook it
+    // could take past its time limit on a large board. Its publisher is
+    // loaded only then.
+    const left = budget === undefined ? undefined : budget - (now() - started);
+    if (
+      options.trigger !== "session-start" &&
+      (left === undefined || left >= BOARD_HTML_REFRESH_MIN_MS) &&
+      existsSync(boardHtmlPath(store))
+    ) {
+      const { refreshBoardHtml } =
+        require("../board/html-state.ts") as typeof import("../board/html-state.ts");
+      // The deadline too, so the publisher stops past it after the
+      // projection (review of WP17, ruling 3), on the pass's own clock.
+      refreshBoardHtml(store, vault, now(), {
+        ...(left !== undefined ? { waitMs: left, deadlineMs: started + budget!, now } : {}),
+        ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+      });
+    }
+    return report;
   } catch (err) {
     return { status: "error", error: err instanceof Error ? err.message : String(err) };
   }

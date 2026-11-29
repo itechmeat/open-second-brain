@@ -70,6 +70,7 @@ apb runs the agents; Open Second Brain gives those agents memory, so what the ag
 ## Documentation
 
 [The documentation index](https://github.com/itechmeat/open-second-brain/blob/main/docs/README.md) groups the documents by what you want to do: get started, connect an agent, understand how it works, operate, upgrade, contribute.
+Open work your agents leave, promise or wait for is kept on a task board on the machine where it is captured: [`docs/board.md`](https://github.com/itechmeat/open-second-brain/blob/main/docs/board.md).
 Upgrading from 1.x: [`docs/updating.md`](https://github.com/itechmeat/open-second-brain/blob/main/docs/updating.md).
 
 ## Project

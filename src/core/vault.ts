@@ -1452,7 +1452,15 @@ function unescapeDoubleQuoted(inner: string): string {
   // Single pass so `\\n` decodes to `\n` (backslash + n), not a
   // newline - sequential .replace calls would re-scan their own
   // output and corrupt exactly the chains we are trying to preserve.
-  return inner.replace(/\\([\\"nrt])/g, (_, ch: string) => DOUBLE_QUOTED_ESCAPES[ch] ?? `\\${ch}`);
+  // The same pass decodes `\uXXXX` to its code unit, the escape the
+  // vault board writes for `::`, U+0085, U+2028, U+2029 and control
+  // characters, so `\\u003a` still reads as a backslash and `u003a`.
+  // A `\u` without four hex digits stays as written.
+  return inner.replace(/\\(?:([\\"nrt])|u([0-9A-Fa-f]{4}))/g, (all, ch?: string, hex?: string) =>
+    hex !== undefined
+      ? String.fromCharCode(Number.parseInt(hex, 16))
+      : (DOUBLE_QUOTED_ESCAPES[ch ?? ""] ?? all),
+  );
 }
 
 /**

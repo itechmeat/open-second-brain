@@ -454,8 +454,15 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "counter of failed or skipped dual writes the doctor reports, and the human view writer's " +
       "state (render intents, page stats, the hourly hook stamp) with the hook audit of fail-open " +
       "paths, and, per vault, the automatic store migration's worker lock, the record of its last " +
-      "failed or waiting attempt and its one-time success notice (auto-migration/<vault key>/). " +
-      "It is never synced and never " +
+      "failed or waiting attempt and its one-time success notice (auto-migration/<vault key>/), " +
+      "and the task board's ledger of the session logs the dream offered (board/scanned.json: " +
+      "paths, turn numbers and hashes, no text) and the last day the session start needed no " +
+      "read of the board for its quiet questions (board/quiet-notice-day: a date, nothing else, " +
+      "removed when a quiet question can open or the private partition is left), and the " +
+      "board's HTML page with its open stamp, lock and staging folder (board/board.html, " +
+      "board/html-opened.json, board/html-open.lock, board/html-stage/: the whole local board, " +
+      "mode 0600, removed when the private partition is left or lost). It is never " +
+      "synced and never " +
       "lives inside the store, so another machine never sees a lock or a clock of this one.",
     sources: [
       "src/core/store/store-paths.ts",
@@ -463,6 +470,10 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "src/core/search/brain-store/location.ts",
       "src/core/view/auto-render.ts",
       "src/core/store-migration/auto-state.ts",
+      "src/core/board/scan-ledger.ts",
+      "src/core/board/quiet-notice-day.ts",
+      "src/core/board/render-html.ts",
+      "src/core/board/html-state.ts",
     ],
   },
 ]);
@@ -480,6 +491,33 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  * belongs in {@link OUT_OF_VAULT_STATE} instead, no matter how small.
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "src/core/board/obsidian.ts",
+    "it only checks whether the per-user obsidian.json exists in its known places (XDG_CONFIG_HOME, " +
+      "the home folder), to tell whether Obsidian is present (task-board design D11.2); it reads " +
+      "no file's contents and writes nothing outside the vault",
+  ],
+  [
+    "src/core/board/show.ts",
+    "it reads the home folder only to hand it to the Obsidian presence check of show the board " +
+      "(task-board design D11.2), which checks a file's existence; it writes nothing outside the " +
+      "vault beyond the HTML page the publisher owns",
+  ],
+  [
+    "src/cli/brain/verbs/board.ts",
+    "it reads the home folder only to hand it to the board's project resolver, which refuses " +
+      "it as a project (task-board design D27.3); it writes nothing outside the vault",
+  ],
+  [
+    "src/mcp/brain/board-tools.ts",
+    "it reads the home folder only to hand it to the board's project resolver, which refuses " +
+      "it as a project (task-board design D27.3); it writes nothing outside the vault",
+  ],
+  [
+    "hooks/lib/agent-context-blocks.ts",
+    "it reads the home folder only to hand it to the board's project resolver, which refuses " +
+      "it as a project (task-board design D27.3); it writes nothing outside the vault",
+  ],
   [
     "scripts/pack-manifest.ts",
     "a maintainer and CI script: it unpacks a release tarball into a temp-rooted scratch " +
@@ -657,6 +695,13 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "inventory, whose rows are enumerated in their own census",
   ],
   [
+    "src/core/board/dream-reads.ts",
+    "it names this machine's home folder only as the host context of the session roots " +
+      "`host-facts.ts` declares, as `discoverSessions` does, so the board's dream step can " +
+      "read the session logs there before the pass. The agent runtimes wrote those logs and " +
+      "own them; this module reads them and writes nothing",
+  ],
+  [
     "src/core/install/session-paths.ts",
     "it answers `InstallAdapter.sessionPaths` by resolving the session roots `host-facts.ts` " +
       "declares against the home and environment already carried on `InstallEnv`. The agent " +
@@ -704,6 +749,26 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
  * claim about a census.
  */
 export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new Map([
+  [
+    "src/core/board/render-html.ts",
+    "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
+      "resolves from the store",
+  ],
+  [
+    "src/core/board/html-state.ts",
+    "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
+      "resolves from the store",
+  ],
+  [
+    "src/core/board/scan-ledger.ts",
+    "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
+      "resolves from the store",
+  ],
+  [
+    "src/core/board/quiet-notice-day.ts",
+    "writes and removes the quiet notice's day state under the per-store device state through " +
+      "`deviceStateDirFor`, whose root the sweep resolves from the store",
+  ],
   [
     "src/core/view/auto-render.ts",
     "the view writer's hook stamp and fail-open hook audit sit below " +

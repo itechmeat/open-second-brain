@@ -319,16 +319,21 @@ function putBackOther(away: string, path: string): void {
  * `<name>.sync-conflict-<stamp>.md`, and the `<name> (conflicted copy ...).md`
  * form other sync clients use. The names are recognised in one place
  * (`brain/ledger-shards.ts`, `syncConflictOriginalName`): a user's own
- * `about-me (conflict notes).md` is not a copy of the page.
+ * `about-me (conflict notes).md` is not a copy of the page. `listed`, when
+ * given, is the folder's listing the caller already holds, so a writer
+ * that places many pages in one folder lists it once.
  */
-export function conflictCopies(path: string): string[] {
+export function conflictCopies(path: string, listed?: ReadonlyArray<string>): string[] {
   const dir = dirname(path);
   const stem = basename(path, VIEW_PAGE_EXT).toLowerCase();
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return [];
+  let names: ReadonlyArray<string>;
+  if (listed !== undefined) names = listed;
+  else {
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return [];
+    }
   }
   const own = `${stem}${VIEW_PAGE_EXT}`;
   return names

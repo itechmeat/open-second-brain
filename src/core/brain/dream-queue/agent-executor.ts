@@ -31,7 +31,9 @@ import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision
 import { o2bCommand } from "../../maintenance/o2b-command.ts";
 import { findProgram, runProgram, type RunProgramResult } from "../../process/run-program.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import { CLOSED_OPERATIONS, useOfOperation } from "../../topics/decide-operations.ts";
+// The topic operations register at module load, for a caller that never loads `dream.ts`.
+import "../../topics/decide-operations.ts";
+import "../../board/dream-operations.ts";
 import type { DreamOwner } from "../dream-owner/fold.ts";
 import {
   DREAM_EXECUTOR_SERVER_NAME,
@@ -47,8 +49,14 @@ import {
   dreamAgentVerification,
   recordDreamAgentLastRun,
 } from "./agent-verified.ts";
-import { textOperationNames } from "./operations.ts";
-import { readDreamWork, releaseRunWork, type DreamQueue } from "./queue.ts";
+import {
+  askedOperationNames,
+  dreamWorkAsk,
+  dreamWorkElsewhere,
+  isTextOperation,
+  textOperationNames,
+} from "./operations.ts";
+import { releaseRunWork, type DreamQueue } from "./queue.ts";
 import {
   createDreamRun,
   dreamRunsDir,
@@ -57,6 +65,7 @@ import {
   withDreamRunLock,
   type DreamRunCall,
 } from "./run-record.ts";
+import { closeStaleWork, serveReadyWork } from "./serve.ts";
 
 /** Time kept back from the caller's deadline for the pass that follows. */
 export const DREAM_AGENT_RESERVE_MS = 90_000;
@@ -66,6 +75,9 @@ export const DREAM_AGENT_MIN_MS = 30_000;
 export const DREAM_AGENT_FALLBACK_MIN_MS = 10_000;
 /** Below this, what is left of a run's budget starts no next session after one that met its item budget. */
 export const DREAM_AGENT_NEXT_MIN_MS = 20_000;
+/** The one diagnostic line of an offer whose serve of an item threw (fixed words). */
+const AGENT_SERVE_FAILED_LINE =
+  "o2b dream: a work item could not be served for the dream agent; a later take serves it";
 
 export interface AgentExecutorOptions {
   readonly configPath?: string;
@@ -106,7 +118,12 @@ export type AgentExecutorResult =
       readonly answered: number;
     };
 
-/** The operations the session may take now: text always, closed when the decision model does not answer them. */
+/**
+ * The operations the session may take now: text always; an operation with
+ * an ask (design D8 "The executor contract") when no decision model use
+ * answers it: one with no `use`, or whose use the decision model does not
+ * answer.
+ */
 export function agentOperations(
   configPath: string | undefined,
   env: Readonly<Record<string, string | undefined>>,
@@ -116,9 +133,11 @@ export function agentOperations(
     config: discoverConfig(configPath).data,
     vault: resolveVault(configPath),
   });
-  const closed = CLOSED_OPERATIONS.filter((op) => {
-    if (cfg.status !== "active") return true;
-    return decisionModelModeFor(cfg, useOfOperation(op)!) === "off";
+  const closed = askedOperationNames().filter((op) => {
+    if (isTextOperation(op)) return false;
+    const use = dreamWorkAsk(op)?.use;
+    if (use === undefined || cfg.status !== "active") return true;
+    return decisionModelModeFor(cfg, use) === "off";
   });
   return [...textOperationNames(), ...closed];
 }
@@ -303,18 +322,23 @@ export async function runAgentExecutor(
     options.commands ?? (cfg.command === null ? [] : [cfg.command, ...cfg.fallbacks]);
   const operations = options.operations ?? agentOperations(options.configPath, env);
   const allowed = new Set(operations);
-  const readyWork = (): boolean => {
-    const state = readDreamWork(queue.store);
-    const now = Date.now();
-    return [...state.items.values()].some(
-      (item) =>
-        item.ready &&
+  // Ready work the session could be handed now: an item of an operation that
+  // serves only once its serve built what it is handed, a stale one closed,
+  // another device's device-bound item never (`serve.ts`).
+  const readyWork = async (): Promise<boolean> => {
+    const work = await serveReadyWork(queue, {
+      want: 1,
+      now: Date.now(),
+      filter: (item) =>
         allowed.has(item.body.operation) &&
         (cfg.privateAllowed || item.partition !== "private") &&
-        (item.retry_at === null || Date.parse(item.retry_at) <= now),
-    );
+        !dreamWorkElsewhere(item, queue.store.device),
+    });
+    if (work.failed > 0) process.stderr.write(`${AGENT_SERVE_FAILED_LINE}\n`);
+    closeStaleWork(queue, work.stale);
+    return work.handed.length > 0;
   };
-  if (!readyWork()) return { status: "skipped", reason: "no-work" };
+  if (!(await readyWork())) return { status: "skipped", reason: "no-work" };
   if (configured.length === 0) return skip("no-command");
   const commands =
     options.commands ?? configured.filter((c) => dreamAgentVerification(c, stateDir) !== null);
@@ -351,7 +375,9 @@ export async function runAgentExecutor(
       index = 1;
       continue;
     }
-    if (!endedAtItemBudget(session) || leftAfter < DREAM_AGENT_NEXT_MIN_MS || !readyWork()) break;
+    if (!endedAtItemBudget(session) || leftAfter < DREAM_AGENT_NEXT_MIN_MS) break;
+    // oxlint-disable-next-line no-await-in-loop -- the next session only while work is left
+    if (!(await readyWork())) break;
   }
   const last = runs[runs.length - 1]!;
   recordDreamAgentLastRun(

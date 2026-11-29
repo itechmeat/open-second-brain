@@ -181,6 +181,80 @@
       ]
     },
     {
+      "slug": "task-board",
+      "name": "Task board",
+      "summary": "A private board of this machine's cards, with pledges, obligation occurrences and topic milestones beside them.",
+      "status": "stable",
+      "capabilities": [
+        "`brain board show` renders the columns Inbox, To do, Doing, Waiting and Done as lists, a table or JSON",
+        "Shows open pledges, current obligation occurrences and topic milestones of the store as board items",
+        "Resolves the current project on each call: the linked project, else the git repository of the main worktree",
+        "Shows a project's board, the common board, cards without a project or a topic, and slices of each",
+        "`brain_board` acts with agent authority; the CLI twin `o2b brain board` acts with human authority",
+        "Accepts, moves, closes, defers, edits, merges, claims and notes cards; `undo` reverts the latest change",
+        "Closing a pledge or an obligation occurrence as done completes it through its own page",
+        "`why` shows an item's project, rule, evidence, history and the grounds of a completion",
+        "`export` writes a slice as text, JSON or CSV through the shared egress guard, redacting secret-shaped strings",
+        "`capture` and `add` make cards; `check` lists a task's open cards; `open` shows Obsidian, HTML or text"
+      ],
+      "limits": [
+        "Local to this machine: the board reads only this device's private shards and is shown on no other machine",
+        "Needs the private partition: on a machine whose store does not hold it every action is refused",
+        "Served at local reach only: `brain_board` refuses every call over a remote transport before any read",
+        "`open` opens Obsidian or a browser only on a desktop or by a set command; live quotes stay unchecked"
+      ],
+      "surfaces": {
+        "cli": [
+          "brain board",
+          "brain board show",
+          "brain board open",
+          "brain board why",
+          "brain board export",
+          "brain board check",
+          "brain board capture",
+          "brain board add",
+          "brain board accept",
+          "brain board dismiss",
+          "brain board move",
+          "brain board close",
+          "brain board reopen",
+          "brain board defer",
+          "brain board edit",
+          "brain board merge",
+          "brain board claim",
+          "brain board release",
+          "brain board note",
+          "brain board ack",
+          "brain board undo"
+        ],
+        "mcp": ["brain_board"],
+        "config": [
+          "board.capture",
+          "board.done_window_days",
+          "board.due_soon_days",
+          "board.inbox_expiry_days",
+          "board.obligation_lead_days",
+          "board.quiet_days",
+          "board.session_cards",
+          "board.trigger_daily_cap",
+          "board.vault_board",
+          "board.vault_cap",
+          "board.vault_notes"
+        ]
+      },
+      "docs": [
+        "docs/board.md",
+        "docs/mcp.md#the-task-board-brain_board",
+        "docs/cli-reference.md#task-board"
+      ],
+      "code": [
+        "src/core/board/actions.ts",
+        "src/mcp/brain/board-tools.ts",
+        "src/cli/brain/verbs/board.ts"
+      ],
+      "keywords": ["task board", "kanban", "todo list", "task tracking", "agent tasks", "backlog"]
+    },
+    {
       "slug": "current-intentions",
       "name": "Intentions and current state",
       "summary": "Per-workstream current-intention documents with history, and an overwrite-only lane for the exact current state.",

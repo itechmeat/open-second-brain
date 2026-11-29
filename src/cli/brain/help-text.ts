@@ -154,6 +154,7 @@ Brain verbs (observing memory):
   procedural-graph    Rebuild/show procedural graph and hint projections
   recurrence          Inspect and update recurrence/support diagnostics
   attention-flows     Declarative attention recipes for open loops and learnings
+  board               This machine's private task board: show, why, export, and manage its cards
   obligation          Recurring obligations with cadence-driven next-due dates
   agenda              Synthesize agenda conflicts/focus blocks from provided events
   today               Today dashboard: due obligations, open loops, recent activity, totals
@@ -1278,6 +1279,30 @@ export const VERB_HELP: Record<string, string> = {
     "  list [--vault <path>] [--json]\n" +
     "  evaluate <flow-id> [--vault <path>] [--json]\n" +
     "  render <flow-id> [--vault <path>] [--json]\n",
+  board:
+    "usage: o2b brain board [<action>] [<id>] [flags]\n" +
+    "This machine's private task board, the CLI twin of the MCP tool brain_board (human authority).\n" +
+    "The current project comes from the working directory, resolved on every run.\n" +
+    "  show [--board common|project:<name>|no-project|topic:<id>] [--slice <slice>]\n" +
+    "       [--view board|project|portfolio] [--layout lists|table] [--json]   (the default)\n" +
+    "  open [--surface auto|vault|html|text] [--new] [--layout lists|table] [--json]\n" +
+    "  why <id> [--json]\n" +
+    "  export [--board ...] [--slice <slice>] --format text|json|csv [--out <path> [--force]] [--json]\n" +
+    "         (to stdout or to <path>; secret-shaped text is redacted, as in every export)\n" +
+    "  check --session <id> [--json]\n" +
+    "  capture --kind next-step|request|promise|waiting|discovered|finding --title <t> --quote <words>\n" +
+    "          [--due YYYY-MM-DD] [--waiting-for <t>] [--waiting-on user|agent|other] [--discovered-from <id>]\n" +
+    "          [--ref <identity>] [--project <name>] [--session <id>] [--json]   (one item: To do, Waiting or Inbox)\n" +
+    "  add <title> [--quote <words>] [--due YYYY-MM-DD] [--project <name>] [--session <id>] [--json]\n" +
+    "          (one To do card of your own)\n" +
+    "  accept|dismiss|reopen|claim|release|ack|undo <id> [--relay <words>] [--json]\n" +
+    "  move <id> --column todo|doing|waiting [--waiting-for <t>] [--waiting-on user|agent|other]\n" +
+    "  close <id> [--reason done|cancelled|dismissed|superseded|merged] [--into <id>] [--evidence <t>]\n" +
+    "  defer <id> [--until YYYY-MM-DD] [--condition <t>]\n" +
+    "  edit <id> [--title <t>] [--due YYYY-MM-DD] [--topic <id>] [--parent <id>] [--project <name>]\n" +
+    "  merge <id> --into <id>\n" +
+    "  note <id> [--progress <t>] [--remainder <t>]\n" +
+    "A refusal prints its line and exits 1.\n",
   obligation:
     "usage: o2b brain obligation <add|done|list|show|remove> [args]\n" +
     "Recurring obligations as Brain pages with a deterministic cadence-driven next-due date.\n" +

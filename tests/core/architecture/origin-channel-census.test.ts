@@ -212,8 +212,11 @@ describe("the unverifiable surface this rule exists for", () => {
    * (stamps the agent that authored or acted on a pledge page) and
    * `brain_intake_pledges` (stamps the agent that posted the extraction),
    * both the writer's-claim shape the rule was argued from.
+   *
+   * 29 -> 30: the task-board change adds `brain_board` (the agent a board
+   * write is recorded under; the server's own name when absent).
    */
-  const CALLER_SUPPLIED_AGENT_PROPERTIES = 29;
+  const CALLER_SUPPLIED_AGENT_PROPERTIES = 30;
 
   test("is exactly what the rule was argued from, in both directions", () => {
     let count = 0;

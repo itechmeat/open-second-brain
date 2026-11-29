@@ -48,6 +48,8 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     format: flags["json"] ? "json" : "markdown",
     linkOutputFormat: resolveLinkOutputFormat(config),
     ...(config !== undefined ? { configPath: config } : {}),
+    // The CLI's text is read by a person (change task-board, review of WP12, ruling 4).
+    boardReader: "person",
   };
 
   let result;

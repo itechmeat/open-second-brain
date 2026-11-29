@@ -36,6 +36,7 @@ export const STORE_STREAMS = Object.freeze([
   "digests",
   "dream-work",
   "dream-replay",
+  "board",
 ] as const);
 export type StoreStream = (typeof STORE_STREAMS)[number];
 
@@ -258,6 +259,22 @@ export const SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts";
  * `dream-session-trigger`, design D5.
  */
 export const SETTING_DREAM_AUTO = "dream.auto";
+/**
+ * The board's shared settings (change task-board, design D14): `on` or
+ * `off` switches and integers, each with its default and range in
+ * `fold-settings.ts`. `board.vault_board` is `off` by default (design L5).
+ */
+export const SETTING_BOARD_CAPTURE = "board.capture";
+export const SETTING_BOARD_SESSION_CARDS = "board.session_cards";
+export const SETTING_BOARD_VAULT_BOARD = "board.vault_board";
+export const SETTING_BOARD_VAULT_NOTES = "board.vault_notes";
+export const SETTING_BOARD_VAULT_CAP = "board.vault_cap";
+export const SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days";
+export const SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days";
+export const SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days";
+export const SETTING_BOARD_QUIET_DAYS = "board.quiet_days";
+export const SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days";
+export const SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap";
 export const SETTING_KEYS = Object.freeze([
   SETTING_VIEW_LANGUAGE,
   SETTING_TOPIC_MIN_RECORDS,
@@ -266,6 +283,17 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_SILENT_DEVICE_DAYS,
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,
+  SETTING_BOARD_CAPTURE,
+  SETTING_BOARD_SESSION_CARDS,
+  SETTING_BOARD_VAULT_BOARD,
+  SETTING_BOARD_VAULT_NOTES,
+  SETTING_BOARD_VAULT_CAP,
+  SETTING_BOARD_OBLIGATION_LEAD_DAYS,
+  SETTING_BOARD_DUE_SOON_DAYS,
+  SETTING_BOARD_INBOX_EXPIRY_DAYS,
+  SETTING_BOARD_QUIET_DAYS,
+  SETTING_BOARD_DONE_WINDOW_DAYS,
+  SETTING_BOARD_TRIGGER_DAILY_CAP,
 ] as const);
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

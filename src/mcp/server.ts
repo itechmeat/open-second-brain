@@ -713,6 +713,7 @@ export class MCPServer {
       // handshake states what this runtime actually left callable
       // without evaluating the window a second time.
       capabilities: this.capabilityReport,
+      reach: this.reach,
     });
     return {
       protocolVersion: negotiated,

@@ -518,6 +518,26 @@ export function lockDirSync(target: string, options: DirLockAttemptOptions): () 
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
 }
 
+/**
+ * Drop this process's hold on the directory lock of `target` (taken with
+ * {@link lockDirSync}) without removing the lock directory: for a holder
+ * whose lock was taken over as stale, since the directory at the lock's
+ * path is then its new holder's (the library's release removes whatever
+ * directory is there). The library forgets the lock and stops refreshing
+ * it; the removal it then attempts names a path that does not exist.
+ * Nothing happens when this process does not hold the lock.
+ */
+export function abandonDirLockSync(target: string): void {
+  try {
+    lockfile.unlockSync(target, {
+      realpath: false,
+      lockfilePath: `${resolve(target)}.lock.abandoned-${process.pid}-${randomBytes(6).toString("hex")}`,
+    });
+  } catch {
+    // Not held by this process: nothing to forget.
+  }
+}
+
 /** How {@link lockDir} waits between attempts. */
 export interface DirLockWaitOptions extends DirLockAttemptOptions {
   /** Attempts after the first one. */

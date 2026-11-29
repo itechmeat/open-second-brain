@@ -35,6 +35,8 @@
  * retired entries, the log, or the snapshots.
  */
 
+import { quietCardQuestions, renderQuietQuestions } from "../board/dream-step.ts";
+import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { withPrivateWithheld } from "../store/caller-reach.ts";
 import { readTopicReview, renderTopicReview } from "../topics/review.ts";
 import { readerRefView } from "./artifact-ref-view.ts";
@@ -162,9 +164,19 @@ export function renderDigest(vault: string, opts: RenderDigestOptions = {}): Ren
   const topicSection = withPrivateWithheld(opts.withholdsPrivate === true, () =>
     renderTopicReview(readTopicReview(now.getTime(), opts.configPath)),
   );
-  const sections = [baseMd, trustSection, topicSection].filter((part) => part !== "");
+  // The board's quiet questions, after the topic review, for a local
+  // reader only (change task-board, design D10.2, L4.2); the JSON form
+  // above, which the report snapshot persists, never holds them.
+  const boardSection = renderQuietQuestions(
+    quietCardQuestions(vault, {
+      reach: opts.withholdsPrivate === true ? TRANSPORT_REACH.remote : TRANSPORT_REACH.local,
+      now,
+    }),
+    opts.boardReader,
+  );
+  const sections = [baseMd, trustSection, topicSection, boardSection].filter((part) => part !== "");
   const content = sections.join("\n");
-  return Object.freeze({ content, empty: empty && topicSection === "" });
+  return Object.freeze({ content, empty: empty && topicSection === "" && boardSection === "" });
 }
 
 /**

@@ -10,6 +10,8 @@ import { join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
+import { BOARD_SETTINGS } from "../../src/core/board/constants.ts";
+import { BOARD_LOCAL_REACH_ONLY } from "../../src/mcp/brain/board-tools.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
 import { JSONRPC_VERSION, MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
@@ -52,11 +54,8 @@ async function serverFor(
   configPath: string,
   reach?: TransportReach,
 ): Promise<MCPServer> {
-  const server = new MCPServer({
-    vault,
-    configPath,
-    ...(reach !== undefined ? { reach } : {}),
-  });
+  // The reach is a runtime option (`MCPServerRuntimeOptions.reach`); absent, it is fail-closed.
+  const server = new MCPServer({ vault, configPath }, reach !== undefined ? { reach } : {});
   await server.handleRequest({
     jsonrpc: JSONRPC_VERSION,
     id: 1,
@@ -285,5 +284,73 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
     expect(text).not.toContain("private/");
     expect(text).not.toContain("partition leave");
     expect(existsSync(join(env.vault, "Notes", "Blocked.md"))).toBe(false);
+  });
+});
+
+/*
+ * Lead ruling 9 on the review of the WP8 fixes: a caller below local reach
+ * cannot change the board. `set` and `unset` of a `board.*` key from a
+ * remote transport are refused with the board's local-reach line before
+ * anything is written; `get` and `list` are unchanged (the keys hold no
+ * board content); at local reach an agent sets them as before.
+ */
+describe("the board's settings below local reach (lead ruling 9)", () => {
+  test("set and unset of every board key over a remote transport: refused with the local-reach line, nothing written", async () => {
+    env = makeStoreEnv("osb-settool-board-remote-");
+    switchDevice(env.storeRoot);
+    const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.remote);
+    const before = brainTreeDigest(env.storeRoot);
+    for (const setting of BOARD_SETTINGS) {
+      for (const args of [
+        { action: "set", name: setting.key, value: setting.default },
+        { action: "unset", name: setting.key },
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one call at a time over one store
+        const reply = await call(server, args);
+        expect({ args, message: reply.error?.message }).toEqual({
+          args,
+          message: BOARD_LOCAL_REACH_ONLY,
+        });
+      }
+    }
+    expect(brainTreeDigest(env.storeRoot)).toEqual(before);
+  });
+
+  test("a board key spelled with the brain. prefix or spaces, as the settings resolve it, is refused the same", async () => {
+    env = makeStoreEnv("osb-settool-board-remote-spelled-");
+    switchDevice(env.storeRoot);
+    const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.remote);
+    const before = brainTreeDigest(env.storeRoot);
+    for (const name of ["brain.board.capture", " board.capture ", "brain.board.quiet_days"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one call at a time over one store
+      const reply = await call(server, { action: "set", name, value: "off" });
+      expect({ name, message: reply.error?.message }).toEqual({
+        name,
+        message: BOARD_LOCAL_REACH_ONLY,
+      });
+    }
+    expect(brainTreeDigest(env.storeRoot)).toEqual(before);
+  });
+
+  test("get and list over a remote transport still answer; a non-board key is still set remotely", async () => {
+    env = makeStoreEnv("osb-settool-board-remote-read-");
+    switchDevice(env.storeRoot);
+    const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.remote);
+    const got = await call(server, { action: "get", name: "board.capture" });
+    expect(got.error).toBeUndefined();
+    expect((await call(server, { action: "list" })).error).toBeUndefined();
+    const other = await call(server, { action: "set", name: "view.language", value: "en" });
+    expect(other.error).toBeUndefined();
+  });
+
+  test("at local reach an agent sets a board key as before", async () => {
+    env = makeStoreEnv("osb-settool-board-local-");
+    switchDevice(env.storeRoot);
+    const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.local);
+    const reply = await call(server, { action: "set", name: "board.capture", value: "off" });
+    expect(reply.error).toBeUndefined();
+    expect(sets(env)).toHaveLength(1);
+    const got = await call(server, { action: "get", name: "board.capture" });
+    expect(got.result).toMatchObject({ set: true, value: "off", authority: "agent" });
   });
 });

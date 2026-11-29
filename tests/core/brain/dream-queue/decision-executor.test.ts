@@ -8,8 +8,10 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 
+import { takeDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
 import { runDecisionExecutor } from "../../../../src/core/brain/dream-queue/decision-executor.ts";
 import * as dreamOperations from "../../../../src/core/brain/dream-queue/operations.ts";
+import { dreamQueueOn, readDreamWork } from "../../../../src/core/brain/dream-queue/queue.ts";
 import {
   emitDecisionModelCall,
   listDecisionModelCalls,
@@ -373,6 +375,49 @@ describe("runDecisionExecutor", () => {
     for (const item of f.items("topic-route")) {
       expect(item.state).toBe("waiting");
       expect(item.ready).toBe(true);
+    }
+  });
+
+  test("a device-bound operation with a use: an item another device produced is never taken here, and the producing device takes it (lead ruling on the report of WP14's third part, part A point 2.3)", async () => {
+    twoRouteItems();
+    f.tune("topic_route", { route_min: 0.6 });
+    // No registered operation is both device-bound and answered by a use today: mark one so.
+    const operation = dreamOperations.dreamWorkOperation("topic-route") as { deviceBound?: true };
+    operation.deviceBound = true;
+    try {
+      f.m.sync();
+      const b = f.m.open("dev-b");
+      takeDreamOwner(b, "claude", { writer: "o2b", authority: "human", force: true, now: f.now });
+      const there = new FakeDecisionProvider({
+        answer: (id) => (id.startsWith("route_") ? "T0" : undefined),
+        probability: 0.9,
+        model: "enforce-model-3",
+      });
+      const result = await runDecisionExecutor(
+        dreamQueueOn(b, { vault: null, writer: "o2b", now: f.still }),
+        {
+          until: Number.POSITIVE_INFINITY,
+          clock: f.still,
+          configPath: f.configPath,
+          provider: there,
+          env: f.env("topic_route:enforce"),
+        },
+      );
+      expect(there.requests).toEqual([]);
+      expect(result.status === "ran" && [result.answered, result.stopped]).toEqual([0, "empty"]);
+      const onB = readDreamWork(b, { now: f.still() });
+      const routes = onB.order
+        .map((id) => onB.items.get(id)!)
+        .filter((item) => item.body.operation === "topic-route");
+      expect(routes.map((item) => [item.state, item.attempts, item.lease])).toEqual([
+        ["waiting", 0, null],
+        ["waiting", 0, null],
+      ]);
+      const here = routeAnswer();
+      const own = await run(here, "topic_route:enforce");
+      expect(own.status === "ran" && own.answered).toBe(2);
+    } finally {
+      delete operation.deviceBound;
     }
   });
 });

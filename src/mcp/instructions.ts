@@ -16,6 +16,7 @@
 
 import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/brain/digest-brief.ts";
+import type { TransportReach } from "../core/graph/transport-reach.ts";
 import { TOOL_SCOPE, type ToolCapabilityReport, type ToolScope } from "./tool-contract.ts";
 
 export interface BuildInstructionsOpts {
@@ -47,6 +48,12 @@ export interface BuildInstructionsOpts {
    * would have to invent one.
    */
   readonly capabilities: ToolCapabilityReport;
+  /**
+   * The server's transport reach (absent: below local reach). A board's
+   * quiet question counts toward the digest announcement only at
+   * `TRANSPORT_REACH.local` (change task-board, design L4.3).
+   */
+  readonly reach?: TransportReach;
 }
 
 /**
@@ -86,7 +93,9 @@ function identityLine(agent: string | Error): string {
  */
 export function buildInstructions(opts: BuildInstructionsOpts): string {
   const scope = opts.scope ?? TOOL_SCOPE.full;
-  const digest = opts.vault ? pendingDreamDigest(opts.vault, opts.configPath ?? undefined) : null;
+  const digest = opts.vault
+    ? pendingDreamDigest(opts.vault, opts.configPath ?? undefined, opts.reach)
+    : null;
   const announcement = digest
     ? "A dream digest is available: read osb://digest/latest or call brain_brief with view=digest."
     : "";

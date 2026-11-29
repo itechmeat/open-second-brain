@@ -1,10 +1,16 @@
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
-import { buildWeeklySynthesis } from "../../../core/brain/temporal/weekly-brief.ts";
+import { buildWeeklySynthesis, weeklyBoard } from "../../../core/brain/temporal/weekly-brief.ts";
 import { loadTemporalConfigSafe } from "../../../core/brain/policy.ts";
 import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
 
 const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Counts by key, `key n` joined, or `none`. */
+const counts = (by: Readonly<Record<string, number>>): string =>
+  Object.entries(by)
+    .map(([key, count]) => `${key} ${count}`)
+    .join(", ") || "none";
 
 /**
  * `o2b brain weekly [--vault PATH] [--week-end YYYY-MM-DD] [--json]`
@@ -37,10 +43,17 @@ export async function cmdBrainWeekly(argv: string[]): Promise<number> {
     synth,
     config ? { configPath: config } : {},
   );
+  // The board field after the snapshot, never in it (task-board WP11, design L4.1); the shell is local.
+  const board = weeklyBoard(vault, { windowStart: synth.windowStart, windowEnd: synth.windowEnd });
   if (flags["json"]) {
     process.stdout.write(
       JSON.stringify(
-        { ...synth, ...(delta !== null ? { delta } : {}), ...localTimeFields(config) },
+        {
+          ...synth,
+          ...(board !== null ? { board } : {}),
+          ...(delta !== null ? { delta } : {}),
+          ...localTimeFields(config),
+        },
         null,
         2,
       ) + "\n",
@@ -62,6 +75,11 @@ export async function cmdBrainWeekly(argv: string[]): Promise<number> {
   for (const c of synth.contradictions) {
     process.stdout.write(
       `    ${c.at}  ${c.kind}${c.prefId ? `  ${c.prefId}` : ""}${c.reason ? `  (${c.reason})` : ""}\n`,
+    );
+  }
+  if (board !== null) {
+    process.stdout.write(
+      `  board: opened ${counts(board.opened)}; moved ${counts(board.moved)}; closed ${counts(board.closed)}\n`,
     );
   }
   if (delta !== null) process.stdout.write(renderReportDelta(delta) + "\n");

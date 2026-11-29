@@ -16,6 +16,8 @@ import {
 } from "../../../src/core/store/fold-preferences.ts";
 import { canonicalJson } from "../../../src/core/integrity/digest.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
+import { SETTING_KEYS } from "../../../src/core/store/constants.ts";
+import { BOARD_SETTINGS } from "../../../src/core/board/constants.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
@@ -441,6 +443,45 @@ describe("settings fold", () => {
       "view.language must be a language tag such as en or pt-BR",
       "topics.new_min_records must be a positive integer",
     ]);
+  });
+});
+
+describe("settings fold: the board keys (task-board, design D14, L5)", () => {
+  test("board.vault_board defaults to off, and every board key has its D14 default", () => {
+    const empty = foldSettings([]);
+    expect(settingValue(empty, "board.vault_board")).toBe("off");
+    for (const setting of BOARD_SETTINGS) {
+      expect(SETTING_KEYS as ReadonlyArray<string>).toContain(setting.key);
+      expect(settingValue(empty, setting.key)).toBe(setting.default);
+    }
+  });
+
+  test("a board value outside its range or its switch is rejected; one inside it applies", () => {
+    let physical = T;
+    const set = (key: string, value: unknown) =>
+      rec({ physical: physical++, kind: "setting-set", body: authored("human", { key, value }) });
+    const cases: Array<[string, unknown, boolean]> = [];
+    for (const setting of BOARD_SETTINGS) {
+      if (setting.values !== undefined) {
+        cases.push([setting.key, setting.values[1], true], [setting.key, "maybe", false]);
+        continue;
+      }
+      const min = setting.min!;
+      cases.push([setting.key, min, true], [setting.key, min - 1, false]);
+      cases.push([setting.key, 2.5, false], [setting.key, String(min), false]);
+      if (setting.max !== undefined) {
+        cases.push([setting.key, setting.max, true], [setting.key, setting.max + 1, false]);
+      }
+    }
+    for (const [key, value, valid] of cases) {
+      const fold = foldSettings([set(key, value)]);
+      expect({ key, value, rejected: fold.rejected.length }).toEqual({
+        key,
+        value,
+        rejected: valid ? 0 : 1,
+      });
+      if (valid) expect(settingValue(fold, key)).toBe(value);
+    }
   });
 });
 

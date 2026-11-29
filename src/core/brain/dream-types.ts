@@ -51,6 +51,20 @@ export interface DreamWarning {
   readonly message: string;
 }
 
+/** The board part of a dream summary (change task-board, design D8 "Fail open", L4.9). */
+export interface DreamBoardOutcome {
+  /** One line of counts and fixed words. */
+  readonly summary: string;
+  /** Logs of this machine admitted for this machine's board. */
+  readonly offeredLogs: number;
+  /** Logs of this machine not admitted to this store. */
+  readonly withheldLogs: number;
+  /** Whether the pass was handed this machine's session logs (`DreamOptions.boardReads`). */
+  readonly logsRead: boolean;
+  /** A failed board part: the board's code and a message naming the part only. */
+  readonly warnings: ReadonlyArray<DreamWarning>;
+}
+
 /**
  * Entry surfacing a step the dream pass attempted but could not
  * fully verify. Distinct from a `DreamWarning` (which flags
@@ -145,6 +159,13 @@ export interface DreamRunSummary {
    * machine, and on a dry run.
    */
   readonly topics?: DreamTopicsOutcome;
+  /**
+   * The board's step (change task-board, design D8): counts and fixed
+   * words only, never a card's title, a quote or a log's path. Absent on a
+   * dry run, where the store is not in use, and on a machine that does not
+   * hold the private partition.
+   */
+  readonly board?: DreamBoardOutcome;
   /**
    * The dream owner the live pass ran under (change `agent-neutral-dream`):
    * its device and agent. Absent on a brain with no owner and on a dry run.
@@ -332,6 +353,13 @@ export interface DreamOptions {
    * previews, another device): nothing was produced or asked.
    */
   readonly closedQuestions?: ClosedQuestionsRun;
+  /**
+   * This machine's session logs as the board's step needs them, read before
+   * the pass (`readBoardDreamLogs`, change task-board): the session adapters
+   * read asynchronously and the pass is synchronous. Absent: the step checks
+   * no relayed quote and counts no log.
+   */
+  readonly boardReads?: import("../board/dream-step.ts").BoardDreamReads;
   /** Wall clock for the run. Defaults to `new Date()`. */
   readonly now?: Date;
   /** When true, compute the plan but make no writes. */

@@ -28,6 +28,7 @@ The store contains records in plain text JSON. Nothing in it is encrypted. Encry
     digests/<device>/<YYYY-MM>.jsonl         state digests
     dream-work/<device>/<YYYY-MM>.jsonl      dream work that needs a model
     dream-replay/<device>/<YYYY-MM>.jsonl    windows the dream pass admitted, planned and covered
+    board/<device>/<YYYY-MM>.jsonl           task board cards (in `private` only)
     blobs/<sha256[0:2]>/<sha256>             large bodies, immutable
   private/                                   same shape, for private-visibility records
 ```
@@ -65,6 +66,7 @@ A stream is a family of shards inside a partition:
 - `digests`: state digests that let machines compare their folded state.
 - `dream-work`: the queue of dream work that needs a model (see "Dream work").
 - `dream-replay`: the windows the dream pass admitted, planned and covered, and the ledgers it keeps between them (see "Dream replay"). In `shared` only.
+- `board`: the records of the task board: cards, their transitions and the placements of projected items (see "Board"). In `private` only.
 
 ### Shards
 
@@ -185,6 +187,17 @@ Settings every machine must agree on are records in the `settings` stream of the
 - `migration.silent_device_days`: after how many days without evidence of life a device of the migration cohort that has not switched counts as retired by silence, so the legacy tree may leave the vault without it; an integer from 0 to 3650, 0 turns the rule off. Default 30. Only the operator sets it.
 - `dream.apply_drafts`: when text a model wrote for dream is applied: `auto` (the next pass applies it) or `review` (it waits in the state `awaiting-review` until a person approves or rejects it). Default `auto`.
 - `dream.auto`: whether a session on the dream owner's machine starts the day's dream pass by itself: `true` or `false`. Default `true`. A brain with no dream owner is never started.
+- `board.capture`: whether an agent's capture writes cards: `on` or `off`. Default `on`. `off` refuses a capture; every other board action keeps working.
+- `board.session_cards`: how many ready cards the session-start block lists, an integer from 0 to 3. Default 3.
+- `board.vault_board`: whether the view writes the vault board pages: `on` or `off`. Default `off`. They hold the shared projected items only, never a card.
+- `board.vault_notes`: whether the vault board writes a note per item, read only while `board.vault_board` is `on`: `on` or `off`. Default `on`.
+- `board.vault_cap`: how many items the vault board lists, an integer from 50 to 1000. Default 300.
+- `board.obligation_lead_days`: how many days before an obligation occurrence is due it shows on the board, a positive integer. Default 7.
+- `board.due_soon_days`: within how many days a due date counts as due soon, a positive integer. Default 3.
+- `board.inbox_expiry_days`: after how many days without a record an Inbox card expires, a positive integer. Default 30.
+- `board.quiet_days`: after how many days without a record an open card is asked about, a positive integer. Default 30.
+- `board.done_window_days`: for how many days a closed card stays in the Done column, a positive integer. Default 14.
+- `board.trigger_daily_cap`: how many due-date triggers the board raises in a day, a positive integer. Default 3.
 
 Keys `brain.<block>.<field>` (and `brain.<key>` for a scalar) hold the settings of a vault's legacy `_brain.yaml` that every machine must agree on. The migration from the legacy layout writes only the values the user changed from the shipped default, with `authority` `human`; a value equal to its default is not written, and the key falls back to that default. Their values are the JSON the file held.
 
@@ -399,6 +412,32 @@ The dream pass works in windows of one UTC day, oldest first, and keeps what it 
 - `dream-rollup-baseline`: `{ "rung", "baseline", "produced", "window", "effect" }`. A rollup rung's counter after a window fired it. One record per effect counts; the newest window's wins.
 
 The fold of the stream gives the last covered day, the window that has an admission and no coverage (it is finished first), and the positions the next admission reads from. Signal captures and applications of a rule (the `apply-evidence` events of the log and the `preference-evidence` records) are the inputs of a window: each window sees those below its boundary whose time is not after its instant. Every other record is state and is read as it is. The stream is part of format version 1: a reader that does not know it leaves it alone.
+
+## Board
+
+The task board keeps its cards as records in the `board` stream: one record per change, each with its `authority` (`human` from the command line, `agent` from an agent's tool, `model` from the dream queue; a record that names `rule` was written by the dream pass's deterministic code). Every `board` record lies in the `private` partition: a machine that does not hold `private` writes no `board` record and has no board. A reader folds only the `board` shards of its own device (`private/board/<device>/`) and leaves the `board` shards another device wrote, which arrive through the sync of `private`, alone: the board is the device's own. The migration from the legacy layout writes no `board` record: cards have no legacy form. The `board` fold is not one of the folds a state digest hashes. The stream is part of format version 1: a reader that does not know it leaves it alone.
+
+Every body carries `authority`. A card is named by its id, a ULID in `card`, shown as `c-` and the id's last eight characters. A change carries `seen`, `{ "<group>": ["<record id>", ...] }`: the heads of each field group it changes as its writer read them (`lifecycle`, `title`, `due`, `waiting`, `topic`, `parent`, `project`). A change a user asked an agent for carries `relay`, the user's words. A record a capture writes carries `retry`, `<retry key>/<step>` with the step `create`, `evidence`, `accept` or `on-board`: the first record of a retry key in fold order names the card the capture went to, and a later `card-create` of the same key joins that card as an alias of it. An evidence entry is `{ "quote", "session", "turn", "role": "user" | "assistant" | "tool", "span": { "start", "end" }, "lineage_root", "checked", "generated" }`. Kinds:
+
+- `card-create`: `{ "authority", "card", "title", "column": "inbox" | "todo" | "waiting", "origin", "source": "session:<id>" | "note:<path>" | "card:<id>", "evidence": [<entry>, ...], "debtor": "user" | "agent:<name>", "project"?, "project_via"?: "linked" | "repository" | "explicit", "due"?, "waiting_for"?, "waiting_on"?: "user" | "agent" | "other", "parent"?, "discovered_from"?, "topic"?, "retry"? }`. A new card. `project` is a project key: lower-case letters, combining marks, digits and `-`.
+- `card-move`: `{ "authority", "card", "to": "todo" | "doing" | "waiting", "waiting_for"?, "waiting_on"?, "seen", "relay"?, "rule"?, "references"?, "retry"? }`. A move; a move to `waiting` names what the card waits for.
+- `card-close`: `{ "authority", "card", "reason": "done" | "cancelled" | "dismissed" | "superseded" | "merged", "into"?, "evidence"?, "seen", "relay"? }`. A close; `superseded` and `merged` name the card in `into`.
+- `card-reopen`: `{ "authority", "card", "seen", "relay"? }`. The card goes back to the column it had before its close.
+- `card-defer`: `{ "authority", "card", "until": "<YYYY-MM-DD>" | "condition": "<text>", "seen", "relay"? }`. The card leaves its column until a date or a condition.
+- `card-expire`: `{ "authority", "card", "rule": "expiry", "seen" }`. An Inbox card with no record for `board.inbox_expiry_days` goes to history.
+- `card-edit`: `{ "authority", "card", "title"?, "due"?, "waiting_for"?, "waiting_on"?, "topic"?, "parent"?, "project"?, "project_via"?, "seen", "relay"?, "rule"? }`. Changes the fields it names.
+- `card-evidence`: `{ "authority", "card", "evidence": [<entry>, ...], "seen", "retry"? }`. One more quote.
+- `card-claim`: `{ "authority", "card", "session"?, "seen" }`. The writing agent works on the card; a claim older than a day is stale. `session` is the session id of the caller that claimed, one line of at most 500 characters, absent when the caller had none.
+- `card-release`: `{ "authority", "card", "seen" }`. Removes the writing agent's claim.
+- `card-note`: `{ "authority", "card", "progress"?, "remainder"?, "session"? }`. Progress and what is left. `session` is the session id of the caller that wrote the note, as in `card-claim`.
+- `card-proposal`: `{ "authority", "card", "proposal": "looks-done" | "merge" | "quiet" | "quote-missing", "into"? }`. A proposal for a person to decide.
+- `card-ack`: `{ "authority", "card", "proposal": "<record id>" }`. Closes a proposal without a change of the card.
+- `board-placement`: `{ "authority", "identity": "pledge:<id>" | "obligation:<id>" | "milestone:<id>", "column": "todo" | "doing" | "waiting", "waiting_for"?, "waiting_on"?, "claim"?: true | false, "seen" }`. Places a pledge, an obligation occurrence or a milestone on the board; it holds no title, due date or completion of the item.
+- `board-receipt`: `{ "authority", "identity", "retry" }`. A capture that restated a projected item: its retry key names that item, and nothing on the board changes.
+- `board-done`: `{ "authority", "identity", "actor": "human" | "agent:<name>", "evidence"?, "relay"? }`. The grounds of a completion routed to the item's own record.
+- `board-undo`: `{ "authority", "target": "<record id>", "seen", "relay"? }`. Undoes the change of the record it names; an undo of an undo applies that change again.
+
+A record the permission table does not allow, judged against the state its `seen` heads give, is not applied and is listed as refused in the card's history; a record that breaks its kind's shape is refused the same way.
 
 ## Device-local state
 

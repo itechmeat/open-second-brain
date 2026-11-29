@@ -23,9 +23,9 @@
  * a corrupted neighbour.
  */
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export interface GitCommit {
   readonly sha: string;
@@ -93,6 +93,28 @@ interface RunGitOptions {
   readonly timeoutMs?: number;
   /** Discard git's stderr instead of inheriting the parent's. */
   readonly quiet?: boolean;
+  /**
+   * The child's environment: the parent's (`inherit`, the default), or the
+   * parent's without the variables that point git at another repository
+   * (`without-repository`, {@link REPOSITORY_OVERRIDE_VARIABLES}), so a
+   * session started from a git hook cannot aim a probe elsewhere.
+   */
+  readonly env?: "inherit" | "without-repository";
+}
+
+/** The variables that make git read another repository than the directory's own. */
+const REPOSITORY_OVERRIDE_VARIABLES = Object.freeze([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+]);
+
+function childEnv(mode: RunGitOptions["env"]): NodeJS.ProcessEnv | undefined {
+  if (mode !== "without-repository") return undefined;
+  const env = { ...process.env };
+  for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete env[name];
+  return env;
 }
 
 function runGit(
@@ -100,10 +122,12 @@ function runGit(
   args: ReadonlyArray<string>,
   opts: RunGitOptions = {},
 ): string | null {
+  const env = childEnv(opts.env);
   try {
     return execFileSync("git", ["-C", resolve(repoPath), ...args], {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
+      ...(env !== undefined ? { env } : {}),
       // SIGKILL rather than SIGTERM: a git process wedged on a stalled
       // network filesystem is exactly the case the bound exists for, and
       // it is the case least likely to honour a polite signal.
@@ -446,6 +470,125 @@ export function readGitWorkspaceIdentity(
 
   if (repo === null && branch === null && commit === null) return null;
   return Object.freeze({ repo, branch, commit });
+}
+
+// ----- Repository layout (change task-board, WP6, design D27.2) -------------
+//
+// The board names a repository by its verified main working tree. That needs
+// where a directory's working tree, git directory and common directory are,
+// and, for a linked worktree whose common directory is not a `.git` folder,
+// whether the repository is bare and its `core.worktree`.
+
+/** Where a directory's repository lies, as git reports it (design D27.2). */
+export interface GitRepositoryLayout {
+  /** The working tree of the directory (`--show-toplevel`). */
+  readonly topLevel: string;
+  /** The directory's git directory, resolved against the directory. */
+  readonly gitDir: string;
+  /** The repository's common git directory, resolved against the directory. */
+  readonly commonDir: string;
+  /** The superproject's working tree inside a submodule, else `null`. */
+  readonly superproject: string | null;
+  /** `core.bare`, read only when design D27.2 needs it, else `null`. */
+  readonly bare: boolean | null;
+  /** `core.worktree` resolved against the common directory, read only when needed, else `null`. */
+  readonly worktree: string | null;
+}
+
+/** The first fixed run: the working tree, the git dir, the common dir and the superproject. */
+const LAYOUT_ARGS = Object.freeze([
+  "rev-parse",
+  "--show-toplevel",
+  "--git-dir",
+  "--git-common-dir",
+  "--show-superproject-working-tree",
+]);
+
+/** The second fixed run: whether the repository is bare, and its `core.worktree`. */
+const LAYOUT_CONFIG_ARGS = Object.freeze(["config", "--get-regexp", "^core\\.(bare|worktree)$"]);
+
+/** git's spellings of a true boolean. */
+const GIT_TRUE = new Set(["true", "yes", "on", "1"]);
+
+/** The real path, or the resolved path when it cannot be resolved. */
+function realOrResolved(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/**
+ * The repository layout of `dir`, or `null` when it is not inside a working
+ * tree, `git` is absent, fails or answers anything else, or the budget runs
+ * out (design D27.2).
+ *
+ * The first fixed run gives three lines, four inside a submodule. When the
+ * directory is in a linked worktree (its git directory is not the common
+ * directory, by real path), the common directory's own name is not `.git`
+ * and there is no superproject, a second fixed run reads `core.bare` and
+ * `core.worktree`; a relative `core.worktree` is resolved against the
+ * common directory. Both runs leave out the variables that point git at
+ * another repository and discard standard error, and they share ONE
+ * wall-clock budget, as {@link readGitWorkspaceIdentity} does: the second
+ * run gets what the first left, and when nothing is left, it fails or it
+ * runs out, there is no layout.
+ */
+export function readGitRepositoryLayout(
+  dir: string,
+  opts: { readonly timeoutMs?: number } = {},
+): GitRepositoryLayout | null {
+  const budget = opts.timeoutMs ?? GIT_PROBE_TIMEOUT_MS;
+  if (!Number.isFinite(budget)) {
+    throw new TypeError(
+      `readGitRepositoryLayout: timeoutMs must be a finite number, got ${budget}`,
+    );
+  }
+  const deadline = Date.now() + Math.max(0, Math.floor(budget));
+  const run = (args: ReadonlyArray<string>): string | null => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return null;
+    return runGit(dir, args, { timeoutMs: remaining, quiet: true, env: "without-repository" });
+  };
+  const out = run(LAYOUT_ARGS);
+  if (out === null) return null;
+  const lines = out.replace(/\r?\n$/, "").split(/\r?\n/);
+  if ((lines.length !== 3 && lines.length !== 4) || lines.some((line) => line === "")) return null;
+  const [topLevel, gitDirLine, commonDirLine, superproject] = lines as [
+    string,
+    string,
+    string,
+    string | undefined,
+  ];
+  const gitDir = resolve(dir, gitDirLine);
+  const commonDir = resolve(dir, commonDirLine);
+  const layout = {
+    topLevel: resolve(topLevel),
+    gitDir,
+    commonDir,
+    superproject: superproject === undefined ? null : resolve(superproject),
+  };
+  const linked = realOrResolved(gitDir) !== realOrResolved(commonDir);
+  const dotGit = basename(commonDir).toLowerCase() === ".git";
+  if (!linked || dotGit || superproject !== undefined) {
+    return Object.freeze({ ...layout, bare: null, worktree: null });
+  }
+  // A second run that fails or runs out of time gives no layout, never a guess
+  // (D27.5); git writes `core.bare` into every repository it makes.
+  const config = run(LAYOUT_CONFIG_ARGS);
+  if (config === null) return null;
+  let bare = false;
+  let worktree: string | null = null;
+  for (const line of config.split(/\r?\n/)) {
+    const space = line.indexOf(" ");
+    if (space < 0) continue;
+    const key = line.slice(0, space).toLowerCase();
+    const value = line.slice(space + 1);
+    if (key === "core.bare") bare = GIT_TRUE.has(value.trim().toLowerCase());
+    else if (key === "core.worktree" && value !== "") worktree = resolve(commonDir, value);
+  }
+  return Object.freeze({ ...layout, bare, worktree });
 }
 
 /** True when the (validated) sha resolves to a commit in this repo. */

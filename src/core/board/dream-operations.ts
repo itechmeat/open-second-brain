@@ -1,0 +1,28 @@
+/**
+ * The registrations of the board's three dream work operations (change
+ * task-board, WP14; design D8, D29 I2): `board-candidates` (a text
+ * operation: the launched agent reads a range of a session's turns and
+ * names candidates), `board-same` and `board-route` (closed questions with
+ * an `ask` and no `use`: only the launched agent answers them). They are
+ * registered when this module loads, as `src/core/topics/decide-operations.ts`
+ * registers the topic operations; the dream pass, the agent executor, the
+ * status view and the MCP dream executor import it for that.
+ *
+ * An answer the board cannot apply ends its item with the single effect
+ * `rejected:<reason>` ({@link BOARD_APPLY_REJECTED}): `applyAccepted`
+ * records the item applied with it, and no later pass applies or fails it
+ * again (design D8 "One terminal path").
+ */
+
+import { registerDreamWorkOperation } from "../brain/dream-queue/operations.ts";
+import { boardCandidatesOperation } from "./board-candidates-operation.ts";
+import { boardRouteOperation, boardSameOperation } from "./board-questions-operations.ts";
+
+/** The prefix of the terminal effect of a board item whose answer cannot be applied. */
+export const BOARD_APPLY_REJECTED = "rejected:";
+
+const rejected = (reason: string): string => `${BOARD_APPLY_REJECTED}${reason}`;
+
+registerDreamWorkOperation(boardCandidatesOperation({ rejected }));
+registerDreamWorkOperation(boardSameOperation({ rejected }));
+registerDreamWorkOperation(boardRouteOperation({ rejected }));

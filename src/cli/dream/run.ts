@@ -50,6 +50,7 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../core/brain/safeguard.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
+import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { describeErrorChain } from "../brain/helpers.ts";
 import { sortedReplacer } from "../helpers.ts";
@@ -404,6 +405,8 @@ async function runOnePass(
           ...(deadlineMs !== undefined ? { deadlineMs } : {}),
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
         });
+  // The board's reads of this machine's session logs (bounded, never throws; change task-board).
+  const boardReads = (await readBoardDreamLogs(vault)) ?? undefined;
   const safeguard = runSafeguard ?? createSafeguard({ operation: OPERATION.dream, timeoutMs });
   const agentAnswered = closedQuestions?.agent?.answered ?? 0;
   const report = {
@@ -428,6 +431,7 @@ async function runOnePass(
       dream(vault, {
         ...configOpt,
         ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+        ...(boardReads !== undefined ? { boardReads } : {}),
         safeguard,
       }),
     );

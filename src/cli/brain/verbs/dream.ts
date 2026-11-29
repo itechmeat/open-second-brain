@@ -66,6 +66,7 @@ import {
   prepareClosedQuestions,
   type PrepareClosedQuestionsOptions,
 } from "../../../core/topics/decide-auto.ts";
+import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { attachProgress, attachStepProgress, reportProgressRefusal } from "../../progress-rail.ts";
@@ -636,6 +637,8 @@ async function brainDream(argv: string[]): Promise<number> {
   let summary;
   try {
     const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
+    // The board's reads of this machine's session logs (bounded, never throws; change task-board).
+    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault)) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -650,6 +653,7 @@ async function brainDream(argv: string[]): Promise<number> {
         ...(now !== null ? { now } : {}),
         dryRun,
         ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+        ...(boardReads !== undefined ? { boardReads } : {}),
         ...(agent ? { agentName: agent } : {}),
         safeguard: guard(),
         ...(sink !== undefined ? { onProgress: sink } : {}),

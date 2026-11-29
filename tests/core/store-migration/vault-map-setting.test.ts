@@ -173,8 +173,13 @@ test("the archived vault map is not carried over while a settings record waits f
   expect(settingRecords(bench)).toHaveLength(0);
 });
 
-// Captured at module load, before a `mock.module` call can replace it.
-const realCarryOver = settingsWrite.carryOverBrainSetting;
+// A copy of the real exports, taken at module load before a `mock.module`
+// call. bun updates a mocked module's namespace in place, so
+// `() => settingsWrite` would hand the mock back as the "restore" and leave
+// it installed, appending a setting on every later carry-over of the
+// process; the restore below installs this copy instead.
+const realSettingsWrite = { ...settingsWrite };
+const realCarryOver = realSettingsWrite.carryOverBrainSetting;
 
 test("a carry-over refused because the operator set the map meanwhile answers that map", () => {
   bench = makeMigrationBench("osb-vault-map-raced-");
@@ -187,7 +192,7 @@ test("a carry-over refused because the operator set the map meanwhile answers th
   // setting and the carry-over's own read, which then refuses.
   const theirs = "inbox: 01 Their Inbox\n";
   mock.module("../../../src/core/brain/policy/settings-write.ts", () => ({
-    ...settingsWrite,
+    ...realSettingsWrite,
     carryOverBrainSetting(...args: Parameters<typeof realCarryOver>) {
       appendRecord(openStore({ root: storeRoot, device: PEER }), {
         partition: "shared",
@@ -203,7 +208,7 @@ test("a carry-over refused because the operator set the map meanwhile answers th
   try {
     inbox = loadVaultMap(vault)["inbox"];
   } finally {
-    mock.module("../../../src/core/brain/policy/settings-write.ts", () => settingsWrite);
+    mock.module("../../../src/core/brain/policy/settings-write.ts", () => realSettingsWrite);
   }
   expect(inbox).toBe("01 Their Inbox");
   expect(settingRecords(bench).map((r) => r.body["value"])).toEqual([theirs]);

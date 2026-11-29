@@ -11,15 +11,18 @@
  * A few settings are native to the store and have no `_brain.yaml` home
  * ({@link STORE_NATIVE_SETTINGS}): they keep their own key (no `brain.`
  * prefix), are written as store records on every machine, and carry their
- * own validator.
+ * own validator. The task board's eleven settings are among them, built
+ * from `BOARD_SETTINGS` and the settings fold's rules.
  */
 
+import { BOARD_SETTINGS } from "../../board/constants.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,
   SETTING_SILENT_DEVICE_DAYS,
   SETTING_VIEW_LANGUAGE,
+  type SettingKey,
 } from "../../store/constants.ts";
 import {
   parsePermissionsDocumentText,
@@ -79,8 +82,32 @@ export interface StoreNativeSetting {
   readonly operatorOnly?: true;
 }
 
+/**
+ * The task board's shared settings (design D14; change task-board, 9.0):
+ * one entry per key of `BOARD_SETTINGS`, checked by the settings fold's own
+ * rule and defaulting to its fallback, so the names, the validators and the
+ * defaults each have one source. None is operator-only: they hold no
+ * safety boundary and no board content, and they reach a caller as every
+ * other store-native setting does.
+ */
+function boardSettings(): Record<string, StoreNativeSetting> {
+  const out: Record<string, StoreNativeSetting> = {};
+  for (const { key } of BOARD_SETTINGS) {
+    if (!Object.hasOwn(SETTING_RULES, key)) {
+      throw new Error(`the board setting ${key} has no rule in the settings fold`);
+    }
+    const rule = SETTING_RULES[key as SettingKey];
+    out[key] = {
+      invalid: (value: unknown) => (rule.valid(value) ? null : `${key} must be ${rule.expected}`),
+      default: rule.fallback,
+    };
+  }
+  return out;
+}
+
 /** The store-native settings, by name (which is also the store key). */
 export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>> = Object.freeze({
+  ...boardSettings(),
   [SETTING_VIEW_LANGUAGE]: {
     invalid: (value: unknown) =>
       SETTING_RULES[SETTING_VIEW_LANGUAGE].valid(value) && isViewLanguage(value as string)

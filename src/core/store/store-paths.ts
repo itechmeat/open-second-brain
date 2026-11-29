@@ -435,6 +435,19 @@ export function deviceStateDirFor(
 }
 
 /**
+ * The board's HTML page under a store's device state (change task-board,
+ * design D20.1, D20.8), relative to `deviceStateDirFor(storeId)`: the page,
+ * its open stamp, the lock its one publisher and the leave of the private
+ * partition both take (a lock directory: `withLocalLock` names a lock
+ * `<target>.lock`), and the folder its publishers stage their files in.
+ * The board imports them, so the store does not import the board.
+ */
+export const BOARD_HTML_REL = "board/board.html";
+export const BOARD_HTML_STAMP_REL = "board/html-opened.json";
+export const BOARD_HTML_LOCK_REL = "board/html-open.lock";
+export const BOARD_HTML_STAGE_REL = "board/html-stage";
+
+/**
  * The device-local dual-write status file (failure and skip counters):
  * `<state base>/open-second-brain/stores/dual-write.json`. It sits beside
  * the per-store directories because a failure may happen before any store

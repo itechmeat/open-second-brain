@@ -24,6 +24,7 @@ import { join } from "node:path";
 
 import { collectSurfaces } from "../../scripts/feature-catalog.ts";
 import { CLI_COMMAND_MANIFEST, type CliCommandManifest } from "../../src/cli/command-manifest.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 
@@ -86,6 +87,9 @@ beforeAll(async () => {
     XDG_STATE_HOME: join(root, "state"),
     LOCALAPPDATA: join(root, "state"),
     VAULT_DIR: vault,
+    // One store for every run: the one `init` creates, with the private
+    // partition `o2b brain board` shows its board from.
+    [STORE_ROOT_ENV]: join(root, "store"),
   };
   const init = await runCli(
     ["init", "--vault", vault, "--agent-name", "census", "--timezone", "UTC"],

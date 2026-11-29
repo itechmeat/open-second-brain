@@ -9,6 +9,7 @@
  * primary subtag, so `pt-BR` would use a `pt` table.
  */
 
+import { columnLabel, type BoardColumn } from "../board/constants.ts";
 import type { TopicLogClass, TopicStatus } from "../topics/constants.ts";
 
 /** Log classes a topic page shows (every class but `routine`). */
@@ -73,6 +74,10 @@ export interface ViewStrings {
   readonly reportIntro: (day: string) => string;
   readonly sourceTitle: (source: string) => string;
   readonly sourceIntro: (day: string) => string;
+  /** The line every board family file opens with (task-board design D13.1): a view, and where cards are. */
+  readonly boardAbout: string;
+  /** A board column's label, from the board's vocabulary (task-board design D13.2). */
+  readonly boardColumn: (column: BoardColumn) => string;
 }
 
 const EN: ViewStrings = {
@@ -143,6 +148,11 @@ const EN: ViewStrings = {
   reportIntro: (day) => `Research report of ${day}.`,
   sourceTitle: (source) => `Source: ${source}`,
   sourceIntro: (day) => `Summary of a source, updated ${day}.`,
+  boardAbout:
+    "A view kept by Open Second Brain and written again at every render: change a card by " +
+    "asking your agent or with o2b brain board. Cards are kept on the machine that created " +
+    "them and shown by o2b brain board.",
+  boardColumn: (column) => columnLabel(column, "en"),
 };
 
 const RU: ViewStrings = {
@@ -214,6 +224,11 @@ const RU: ViewStrings = {
   reportIntro: (day) => `Исследовательский отчёт от ${day}.`,
   sourceTitle: (source) => `Источник: ${source}`,
   sourceIntro: (day) => `Сводка источника, обновлена ${day}.`,
+  boardAbout:
+    "Вид, который ведёт Open Second Brain и пишет заново при каждой отрисовке: меняйте " +
+    "карточку, попросив агента, или командой o2b brain board. Карточки хранятся на машине, " +
+    "где они созданы, и показываются командой o2b brain board.",
+  boardColumn: (column) => columnLabel(column, "ru"),
 };
 
 const TABLES: Readonly<Record<string, ViewStrings>> = { en: EN, ru: RU };

@@ -32,11 +32,15 @@ The number of files in the view SHALL grow with topics, reports and weeks, not w
 - **THEN** no file's bytes or modification time change
 
 ### Requirement: Plain Markdown
-Pages SHALL be plain Markdown readable in any viewer, without YAML frontmatter and without links that only resolve in Obsidian. Machine identifiers needed to map a page back to the store SHALL sit in one HTML comment line.
+Pages SHALL be plain Markdown readable in any viewer, without YAML frontmatter and without links that only resolve in Obsidian. Machine identifiers needed to map a page back to the store SHALL sit in one HTML comment line. The task board's family files (`board.md`, the project pages and the card notes) SHALL instead carry YAML frontmatter, because the Kanban plugin and Bases need it, and SHALL be identified by it instead of the leading comment; every other page keeps this rule.
 
 #### Scenario: Read in a generic viewer
 - **WHEN** a page is opened in a plain Markdown viewer
 - **THEN** it renders with no frontmatter block and with working relative links
+
+#### Scenario: A board family file carries frontmatter
+- **WHEN** the view writer renders `board.md` with the vault board on
+- **THEN** the file opens with YAML frontmatter naming it a view of this store, and has no leading view comment, while every other page of the view still has no frontmatter and opens with its comment line
 
 ### Requirement: Language of the view
 Generated prose in the view SHALL use the user's configured language. Quoted source text SHALL stay in its original language.

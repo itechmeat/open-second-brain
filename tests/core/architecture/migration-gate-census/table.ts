@@ -146,6 +146,10 @@ export const OUTSIDE = Object.freeze({
   scratch:
     "works on a throwaway vault, config and search store it creates in the temp directory and " +
     "removes; it never opens the configured vault.",
+  opener:
+    "is the program `o2b brain board open` starts to show a page (the platform's opener or the " +
+    "configured `board_open_command`), handed one path or link the product built from fixed " +
+    "names; it writes nothing of the product's, and a census run never starts it.",
 } as const);
 
 export type OutsideReason = keyof typeof OUTSIDE;
@@ -391,6 +395,32 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
     "notes/shared-renamed.md",
     "--apply",
   ]),
+  // The task board: every card is a private store record (outside the
+  // vault); a close as done of a pledge or an obligation writes its page
+  // through the lane writers, which pass the guard. The reads write nothing;
+  // export writes only to the path its --out names (DESTINATION_ARGV);
+  // capture and add answer not-built until WP9.
+  "brain board": r,
+  "brain board accept": o("store"),
+  "brain board ack": o("store"),
+  "brain board add": r,
+  "brain board capture": r,
+  "brain board check": r,
+  "brain board claim": o("store"),
+  "brain board close": u("inputs"),
+  "brain board defer": o("store"),
+  "brain board dismiss": o("store"),
+  "brain board edit": o("store"),
+  "brain board export": o("outPath"),
+  "brain board merge": o("store"),
+  "brain board move": o("store"),
+  "brain board note": o("store"),
+  "brain board open": r,
+  "brain board release": o("store"),
+  "brain board reopen": o("store"),
+  "brain board show": r,
+  "brain board undo": o("store"),
+  "brain board why": r,
   "brain obligation": w(V, [
     "brain",
     "obligation",
@@ -739,6 +769,9 @@ export const MCP_CENSUS: Readonly<Record<string, McpRow>> = Object.freeze({
   brain_audit: { kind: "reader" },
   brain_backlinks: { kind: "reader" },
   brain_benchmark: { kind: "reader" },
+  // A card is a private store record; a close as done of a pledge or an
+  // obligation writes its page through the lane writers, which pass the guard.
+  brain_board: { kind: "writer", guard: V, undriven: true },
   brain_bridges: { kind: "writer", guard: V },
   brain_brief: { kind: "writer", guard: V, undriven: true },
   brain_changes: { kind: "reader" },
@@ -936,6 +969,9 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   // The dream worker the day check starts (change dream-session-trigger):
   // a whole live pass, the same code as the dream verb in the foreground.
   "dream worker (dream run --claim)": { kind: "same-as", entry: "cli:dream run" },
+  // The program "show the board" starts (change task-board, WP18): it
+  // outlives its launcher, and the product never signals it.
+  "board opener program": { kind: "outside", reason: "opener" },
 });
 
 /**
@@ -998,6 +1034,9 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     calls: 1,
     starts: ["search writer-lock heartbeat thread"],
   },
+  // Starts the program that shows the board, detached, through a launcher
+  // that exits by the deadline (change task-board, WP18).
+  "src/core/board/opener.ts": { calls: 1, starts: ["board opener program"] },
 });
 
 /**
@@ -1024,6 +1063,15 @@ export const DESTINATION_ARGV: Readonly<Record<string, ReadonlyArray<string>>> =
   ],
   "brain graph-export": ["brain", "graph-export", "--out", "{dest}/graph.json"],
   "brain bank-export": ["brain", "bank-export", "--out", "{dest}/bank.json"],
+  "brain board export": [
+    "brain",
+    "board",
+    "export",
+    "--format",
+    "json",
+    "--out",
+    "{dest}/board.json",
+  ],
   "brain continuity": [
     "brain",
     "continuity",

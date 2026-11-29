@@ -24,6 +24,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from plugins.hermes import config as cfg  # noqa: E402
+from plugins.hermes._board_contract import BOARD_CONTRACT  # noqa: E402
 from plugins.hermes._base import (  # noqa: E402
     HAS_HERMES_ABC,
     MemoryProvider,
@@ -221,6 +222,17 @@ class ProviderRequiredSurfaceTests(unittest.TestCase):
         names = {t["name"] for t in provider.get_tool_schemas()}
         self.assertEqual(names, {"brain_query", "brain_note"})
         self.assertTrue(names.issubset(set(MEMORY_TOOLS)))
+
+    def test_the_board_is_on_the_curated_surface(self):
+        # task-board WP7: capture works on hosts without hooks, so the board
+        # tool is on the allowlist; twelve names, none twice.
+        self.assertIn("brain_board", MEMORY_TOOLS)
+        self.assertEqual(len(MEMORY_TOOLS), 12)
+        self.assertEqual(len(set(MEMORY_TOOLS)), 12)
+        bridge = FakeBrainBridge(tools=[{"name": "brain_board"}, {"name": "vault_health"}])
+        provider = self._provider(bridge)
+        provider.initialize("s", hermes_home="/tmp/hh")
+        self.assertEqual({t["name"] for t in provider.get_tool_schemas()}, {"brain_board"})
 
     def test_handle_tool_call_forwards_to_bridge(self):
         bridge = FakeBrainBridge(results={"brain_note": {"ok": True}})
@@ -833,11 +845,27 @@ class ProviderLifecycleTests(unittest.TestCase):
         return provider
 
     def test_system_prompt_block_returns_active_content(self):
+        # The brain_context body, then the board contract (task-board WP10 10.2).
         bridge = FakeBrainBridge(
             results={"brain_context": {"structuredContent": {"content": "ACTIVE PREFS"}}}
         )
         provider = self._init(bridge, hermes_home="/tmp/hh")
-        self.assertEqual(provider.system_prompt_block(), "ACTIVE PREFS")
+        self.assertEqual(provider.system_prompt_block(), "ACTIVE PREFS\n\n" + BOARD_CONTRACT)
+
+    def test_system_prompt_block_appends_the_board_contract_after_the_body(self):
+        bridge = FakeBrainBridge(
+            results={"brain_context": {"structuredContent": {"content": "BODY"}}}
+        )
+        provider = self._init(bridge, hermes_home="/tmp/hh")
+        block = provider.system_prompt_block()
+        self.assertTrue(block.startswith("BODY\n\n"))
+        self.assertTrue(block.endswith(BOARD_CONTRACT))
+        self.assertIn("brain_board", BOARD_CONTRACT)
+        empty = self._init(
+            FakeBrainBridge(results={"brain_context": {"structuredContent": {"content": ""}}}),
+            hermes_home="/tmp/hh",
+        )
+        self.assertEqual(empty.system_prompt_block(), BOARD_CONTRACT)
 
     def test_prefetch_returns_recall_and_reminder_when_gate_retrieves(self):
         os.environ["VAULT_AGENT_NAME"] = "pf-agent"
@@ -1465,8 +1493,9 @@ class ProviderLifecycleTests(unittest.TestCase):
     def test_hooks_are_exception_safe(self):
         os.environ["VAULT_AGENT_NAME"] = "safe-agent"
         provider = self._init(_RaisingBridge(), hermes_home="/tmp/hh")
-        # None of these may raise even though every bridge call fails.
-        self.assertEqual(provider.system_prompt_block(), "")
+        # None of these may raise even though every bridge call fails; the
+        # block keeps the static board contract (task-board WP10 10.2).
+        self.assertEqual(provider.system_prompt_block(), BOARD_CONTRACT)
         self.assertIn("@safe-agent", provider.prefetch("q"))
         provider.sync_turn("u", "a")
         provider._drain_captures()

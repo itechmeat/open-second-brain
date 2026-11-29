@@ -166,6 +166,49 @@ export interface InjectionLimits {
   readonly topicHeadsMaxChars: number;
   /** Characters for the pinned context block. */
   readonly pinnedMaxChars: number;
+  /**
+   * The agent context's room the heads, the pinned context and the board's
+   * ready titles share (`agentContextLimits`); absent outside that share,
+   * where the board block takes at most its own bound.
+   */
+  readonly agentRoomChars?: number;
+}
+
+/**
+ * The heads, pinned and board caps inside the injection budget (task 4.2;
+ * task-board WP11, closing review part 3 finding 1): together they take at
+ * most half of what the budget leaves after the scoped rules, so the
+ * confirmed preferences keep the other half. When the heads and pinned
+ * caps together exceed that half, both shrink in proportion (each block
+ * fits its cap whole, fence and cut line included). At the default budget
+ * the caps stay as configured while the scoped rules take at most 2400
+ * characters. Under the host's ceiling (`hostRoom`, what the standing rules
+ * leave of it; `null` when the payload will be split) the budget is the
+ * smaller of the two, so large standing rules shrink the heads and the
+ * pinned context before they crowd out the preferences. The board's ready
+ * titles come third: the answer's `agentRoomChars` is the half, and the
+ * board block takes only what the heads and pinned blocks leave of it, so
+ * the heads and the pinned context are never shrunk for it.
+ */
+export function agentContextLimits(
+  limits: InjectionLimits,
+  scopedChars: number,
+  hostRoom: number | null,
+): InjectionLimits {
+  // Under the host's ceiling the budget is what the standing rules leave
+  // of it, when that is less than the configured injection budget.
+  const budget =
+    hostRoom === null ? limits.injectBudgetChars : Math.min(limits.injectBudgetChars, hostRoom);
+  const room = Math.floor(Math.max(0, budget - scopedChars) / 2);
+  const wanted = limits.topicHeadsMaxChars + limits.pinnedMaxChars;
+  if (wanted <= room) return { ...limits, agentRoomChars: room };
+  const share = (cap: number): number => Math.floor((cap * room) / wanted);
+  return {
+    ...limits,
+    topicHeadsMaxChars: share(limits.topicHeadsMaxChars),
+    pinnedMaxChars: share(limits.pinnedMaxChars),
+    agentRoomChars: room,
+  };
 }
 
 /**

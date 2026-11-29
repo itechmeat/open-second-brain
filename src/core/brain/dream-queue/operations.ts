@@ -8,8 +8,23 @@
  * `finally`. An item whose operation is not registered on this build is
  * waiting and never ready, and doctor names the operation: an older
  * binary must not guess.
+ *
+ * Who answers an operation, its question and its answer shape are
+ * registered with it (its {@link DreamWorkAsk}, read through
+ * {@link dreamWorkAsk}; change task-board, design D8 "The executor
+ * contract"): the decision executor, the launched agent's offer, the MCP
+ * dream executor and the status view read it, not a list of operations.
+ *
+ * Two optional traits bound what an executor hands out and where (change
+ * task-board, lead ruling on the report of WP14's second part, part B):
+ * {@link DreamWorkOperation.serve} builds what an agent is handed for an
+ * item right before it is handed (read through {@link dreamWorkServe}),
+ * and {@link DreamWorkOperation.deviceBound} leaves an item to the device
+ * that produced it (read through {@link dreamWorkElsewhere}). An
+ * operation without them is handed out and listed as before.
  */
 
+import type { DecisionModelUse } from "../../decision-model/contract.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import type { DreamWorkAnswer, DreamWorkItem, DreamWorkTraits } from "./fold.ts";
@@ -59,8 +74,27 @@ export interface DreamWorkInput {
   readonly evidence?: ReadonlyArray<string>;
 }
 
+/**
+ * What an executor needs to know about a closed operation: the question a
+ * launched agent is shown for an item of it (an item's own `prompt` comes
+ * first), the shape of its answer (one of the item's options, or the
+ * probability of yes), and the decision model use whose mode lets a
+ * decision model answer it. Without `use`, only the launched agent does.
+ */
+export interface DreamWorkAsk {
+  readonly question: string;
+  readonly answer: "choice" | "probability";
+  readonly use?: DecisionModelUse;
+}
+
 export interface DreamWorkOperation extends DreamWorkTraits {
   readonly name: string;
+  /**
+   * Who answers the operation, its question and its answer shape (design
+   * D8 "The executor contract"). An operation with neither `ask` nor
+   * `text` has no executor in this version.
+   */
+  readonly ask?: DreamWorkAsk;
   /**
    * `planning`: topic planning applies the answers under its own lock and
    * marks the items applied (`markAppliedByPlanning`); `applyAccepted`
@@ -73,6 +107,24 @@ export interface DreamWorkOperation extends DreamWorkTraits {
    * `dream.apply_drafts: review` holds it until a person approves it.
    */
   readonly text?: boolean;
+  /**
+   * What an agent is handed for `item`, built right before the take hands
+   * it (the MCP dream executor's take, the agent executor's offer), when
+   * the item's stored payload is not what an agent may read; `null` when
+   * it cannot be served now. A `null` costs the item no attempt and holds
+   * no lease; an item whose `currentInput` is `null` as well is closed by
+   * the queue's recheck. Absent: the stored payload is handed.
+   */
+  readonly serve?: (
+    item: DreamWorkItem,
+    context: DreamWorkContext,
+  ) => Promise<Readonly<Record<string, unknown>> | null>;
+  /**
+   * An item is the work of the device that produced it (the device of its
+   * record): any other device never leases or serves it, and lists it
+   * without its subject or an answer's text, apart from its own counts.
+   */
+  readonly deviceBound?: true;
   /**
    * Why the answer does not fit the answer schema, or `null` when it does.
    * `item` is the item answered (its options live in its schema).
@@ -118,6 +170,30 @@ export function dreamWorkTraits(name: string): DreamWorkTraits | undefined {
         closedPredecessor: operation.closedPredecessor,
         ...(operation.text === true ? { text: true } : {}),
       };
+}
+
+/** The ask registered with operation `name`, or `null` when it has none or is not registered. */
+export function dreamWorkAsk(name: string): DreamWorkAsk | null {
+  return registry.get(name)?.ask ?? null;
+}
+
+/** The names of every registered operation with an ask, in the order they were registered. */
+export function askedOperationNames(): string[] {
+  return [...registry.values()].filter((op) => op.ask !== undefined).map((op) => op.name);
+}
+
+/** The serve registered with operation `name`, or `null` when it has none or is not registered. */
+export function dreamWorkServe(name: string): DreamWorkOperation["serve"] | null {
+  return registry.get(name)?.serve ?? null;
+}
+
+/**
+ * Whether `item` is another device's work on `device`: its operation is
+ * device-bound and its record was written by another device (`device`
+ * `null`, a device not known: every device-bound item).
+ */
+export function dreamWorkElsewhere(item: DreamWorkItem, device: string | null): boolean {
+  return registry.get(item.body.operation)?.deviceBound === true && item.record.device !== device;
 }
 
 /** Whether `name` is a registered text operation. */

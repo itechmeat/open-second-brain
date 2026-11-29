@@ -163,6 +163,37 @@ describe("parseFrontmatterText on an unclosed opener", () => {
   });
 });
 
+/** The `title` a frontmatter block holding only `title: <scalar>` reads as. */
+function titleOf(scalar: string) {
+  return parseFrontmatterText(`---\ntitle: ${scalar}\n---\nbody`)[0]["title"];
+}
+
+describe("parseFrontmatterText on \\u escapes in a double-quoted scalar", () => {
+  test("a \\u escape reads as its code unit", () => {
+    expect(titleOf('"a:\\u003ab"')).toBe("a::b");
+    expect(titleOf('"x\\u0085y"')).toBe("x\u0085y");
+    expect(titleOf('"p\\u2028q\\u2029r\\u0001s"')).toBe("p\u2028q\u2029r\u0001s");
+  });
+
+  test("an escaped backslash before u003a reads as a backslash and u003a", () => {
+    expect(titleOf('"a\\\\u003ab"')).toBe("a\\u003ab");
+  });
+
+  test("a \\u with fewer than four hex digits stays as written", () => {
+    expect(titleOf('"a\\u12 b"')).toBe("a\\u12 b");
+    expect(titleOf('"a\\u12"')).toBe("a\\u12");
+  });
+
+  test("a literal backslash-u value round-trips through formatFrontmatter", () => {
+    const value = "C:\\u0041 and \\\\u003a";
+    const text = formatFrontmatter({ title: value, tags: [value, "plain"] }, "body");
+    const [meta] = parseFrontmatterText(text);
+    expect(meta["title"]).toBe(value);
+    expect(meta["tags"]).toEqual([value, "plain"]);
+    expect(formatFrontmatter(meta, "body")).toBe(text);
+  });
+});
+
 describe("parseFrontmatterWithNotices", () => {
   test("a dash-prefixed non-list line yields exactly one notice naming the line", () => {
     // `-foo` is pinned above as "simply ignored as a non-key/value line".

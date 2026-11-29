@@ -13,6 +13,13 @@
  * recall-budget primitive so one oversized entry cannot dominate.
  */
 
+import {
+  quietCardQuestions,
+  renderQuietQuestions,
+  type QuietQuestion,
+  type QuietReader,
+} from "../board/dream-step.ts";
+import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { posix } from "node:path";
 
 import { type ArtifactRefView, readerRefView } from "./artifact-ref-view.ts";
@@ -49,6 +56,11 @@ export interface MorningBrief {
   readonly openQuestions: ReadonlyArray<MorningBriefOpenQuestion>;
   readonly recentNotes: ReadonlyArray<string>;
   readonly totalChars: number;
+  /**
+   * The board's pending quiet questions (change task-board, design L4.4):
+   * present only under {@link MorningBriefOptions.includePrivateBoard}.
+   */
+  readonly board?: ReadonlyArray<QuietQuestion>;
 }
 
 export interface MorningBriefOptions {
@@ -79,6 +91,19 @@ export interface MorningBriefOptions {
    * partition are left out of the open questions and the notes.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * List the board's quiet questions after the other sections. Passed only
+   * by a caller at local reach (the CLI verb, and `brain_brief view=morning`
+   * at local reach); the callers that write a page (the profile document,
+   * idea discovery) never pass it (change task-board, design L4.4).
+   */
+  readonly includePrivateBoard?: boolean;
+  /**
+   * Who reads those questions: `person` for the CLI's text; absent, an
+   * agent (their titles inside an untrusted-content fence; review of
+   * WP12, ruling 4).
+   */
+  readonly boardReader?: QuietReader;
 }
 
 interface ConfirmedPref {
@@ -267,7 +292,13 @@ export function buildMorningBrief(vault: string, opts: MorningBriefOptions): Mor
   }
 
   const timelineText = renderActivityTimeline(timeline, opts.now);
-  const text = timelineText === "" ? "" : `${TIMELINE_HEADER}\n${timelineText}`;
+  const brief = timelineText === "" ? "" : `${TIMELINE_HEADER}\n${timelineText}`;
+  const board =
+    opts.includePrivateBoard === true
+      ? quietCardQuestions(vault, { reach: TRANSPORT_REACH.local, now: opts.now })
+      : null;
+  const boardText = board === null ? "" : renderQuietQuestions(board, opts.boardReader);
+  const text = [brief, boardText].filter((part) => part !== "").join("\n\n");
 
   return Object.freeze({
     text,
@@ -275,5 +306,6 @@ export function buildMorningBrief(vault: string, opts: MorningBriefOptions): Mor
     openQuestions: Object.freeze(keptQuestions),
     recentNotes: Object.freeze(keptNotes),
     totalChars: budgeted.totalChars,
+    ...(board !== null ? { board: Object.freeze(board) } : {}),
   });
 }

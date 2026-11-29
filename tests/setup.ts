@@ -172,6 +172,15 @@ if (process.env["OPEN_SECOND_BRAIN_DREAM_AUTO"] === undefined) {
   process.env["OPEN_SECOND_BRAIN_DREAM_AUTO"] = "false";
 }
 
+// "Show the board" (change task-board, WP18) starts the platform's opener
+// (a browser, Obsidian) or the configured `board_open_command` on a
+// desktop session. A test suite must never start one, whatever a developer
+// exports, so opening is off here for every test; the tests of the feature
+// set the variable to a fake launcher while they run. The name is spelled
+// out for the reason given above (`board_open_command`'s twin in
+// `src/core/board/machine-settings.ts`).
+process.env["OPEN_SECOND_BRAIN_BOARD_OPEN_COMMAND"] = "none";
+
 {
   const root = mkdtempSync(join(tmpdir(), "osb-test-default-"));
   realHomeGuard.attributeTo([root]);

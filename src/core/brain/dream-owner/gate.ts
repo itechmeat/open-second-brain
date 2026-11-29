@@ -22,6 +22,7 @@
 
 import { readDeviceId, resolveAgentName } from "../../config.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
+import { purgeLostBoardHtml } from "../../store/partition-leave.ts";
 import {
   inspectStore,
   openStore,
@@ -137,6 +138,8 @@ export function openDreamOwnerStore(
   const context = { vault, ...(configPath !== undefined ? { configPath } : {}) };
   if (vault !== null && !isStoreOnly(context)) return { store: null, reason: "legacy-tree" };
   const { root } = resolveConfiguredStoreRoot(configPath);
+  // The board's page goes first when the private partition is lost (task-board, D20.7).
+  purgeLostBoardHtml(root, vault);
   if (inspectStore(root) === null) return { store: null, reason: "no-store" };
   const device = readDeviceId(configPath ?? null);
   if (device === null) return { store: null, reason: "no-device" };

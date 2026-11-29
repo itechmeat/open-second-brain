@@ -93,6 +93,14 @@ export interface SessionCheckpointInput {
    * summary's project.
    */
   readonly origin?: RecordOrigin;
+  /**
+   * The board step (change task-board, WP9; design D6.5): turns the next
+   * steps into cards and answers what it did. The MCP tool gives it only
+   * at local reach; it runs on a call the idempotency does not answer
+   * early, never changes the status, the key or the summary, and its
+   * answer never enters the receipt the idempotency remembers.
+   */
+  readonly boardStep?: (nextSteps: ReadonlyArray<string>) => Readonly<Record<string, unknown>>;
 }
 
 /** One item that needs review — never silently dropped. */
@@ -120,6 +128,8 @@ export interface SessionCheckpointResult {
   readonly summary: { readonly id: string } | null;
   readonly diaryWritten: boolean;
   readonly partial: ReadonlyArray<CheckpointPartialItem>;
+  /** What the board step did; absent when it did not run (no step given, or a deduped retry). */
+  readonly board?: Readonly<Record<string, unknown>>;
 }
 
 export class SessionCheckpointError extends Error {
@@ -332,6 +342,8 @@ export function saveSessionCheckpoint(
     }
   }
 
+  const board = runBoardStep(input);
+
   const status =
     partial.length === 0 ? SESSION_CHECKPOINT_STATUS.ok : SESSION_CHECKPOINT_STATUS.mixed;
 
@@ -356,5 +368,24 @@ export function saveSessionCheckpoint(
     summary,
     diaryWritten,
     partial: Object.freeze(partial),
+    ...(board !== undefined ? { board } : {}),
   });
+}
+
+/**
+ * The board step of a checkpoint that was not answered early (design
+ * D6.5): its answer, or `undefined` when no step was given. A step that
+ * throws is reported in the answer; it never fails the checkpoint.
+ */
+function runBoardStep(
+  input: SessionCheckpointInput,
+): Readonly<Record<string, unknown>> | undefined {
+  if (input.boardStep === undefined) return undefined;
+  const steps = input.nextSteps ?? [];
+  if (steps.length === 0) return Object.freeze({ results: [] });
+  try {
+    return input.boardStep(steps);
+  } catch (err) {
+    return Object.freeze({ failed: err instanceof Error ? err.message : String(err) });
+  }
 }

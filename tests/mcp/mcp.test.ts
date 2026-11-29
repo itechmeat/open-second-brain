@@ -386,6 +386,8 @@ describe("tool listing", () => {
         "brain_token_impact",
         // Topics (brain-store-and-topics phase 3).
         "brain_topic",
+        // The task board (task-board): this machine's private board, local reach only.
+        "brain_board",
       ].toSorted(),
     );
     // Explicit grep: legacy writable tools are no longer advertised.

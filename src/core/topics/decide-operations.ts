@@ -56,6 +56,7 @@ import {
   type ViewCatchUp,
 } from "../view/catch-up.ts";
 import { isTopicPlanningInput, topicCandidates, type TopicCandidate } from "./candidates.ts";
+import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
 import { planTopics, topicPairsForSame, type PlanSettings, type TopicPlan } from "./plan.ts";
@@ -948,6 +949,7 @@ for (const name of CLOSED_OPERATIONS) {
     name,
     closedPredecessor: "release",
     appliedBy: "planning",
+    ask: DECIDE_ASKS[name],
     validate: (answer, item) => closedAnswerRejection(answer.value, item),
     currentInput: currentInput(name),
     apply: () => {

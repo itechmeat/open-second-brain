@@ -13,6 +13,7 @@ import {
   prepareClosedQuestions,
   type PrepareClosedQuestionsOptions,
 } from "../../core/topics/decide-auto.ts";
+import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import {
   DREAM_GATE_NAMES,
@@ -424,6 +425,9 @@ export async function toolBrainDream(
   try {
     const closedQuestions =
       dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
+    // The board's reads of this machine's session logs: none below local
+    // reach, bounded, never throws (change task-board).
+    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault)) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -442,6 +446,7 @@ export async function toolBrainDream(
         ...previewScope,
         ...(nowDate ? { now: nowDate } : {}),
         ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+        ...(boardReads !== undefined ? { boardReads } : {}),
         ...(agent ? { agentName: agent } : {}),
         ...(gates !== undefined ? { gates } : {}),
         ...(onProgress ? { onProgress } : {}),

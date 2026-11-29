@@ -10,17 +10,159 @@
  * the machine still holding the partition (it fails closed, and
  * `HeldPartitionLostError` still names the verb). A `store.json` that
  * returns is held again by `recordHeldPartitions`.
+ *
+ * The board's HTML page (change task-board, design D20.7, D20.8) leaves
+ * with the private partition: the leave first runs
+ * {@link purgeLostBoardHtml}, then, on its clearing path, takes the page's
+ * lock, removes the page's staging folder, the page and its stamp with the
+ * digest caches, and releases the lock only after the held marker is gone.
+ * A page lock that stays busy past the wait never stops the store's own
+ * clearing: the page is left, the clearing runs to the end, and the answer
+ * says the page was not removed (`boardPage: "not-removed"`); the next
+ * board command, view pass or dream gate removes it, since the purge
+ * removes a page wherever this machine does not hold the private partition.
+ * The quiet notice's day state (`board/quiet-notice-day`, a date) goes on
+ * the same clearing path; a removal that fails stops nothing.
  */
 
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  utimesSync,
+} from "node:fs";
 import { join } from "node:path";
 
+import { clearQuietNoticeDay } from "../board/quiet-notice-day.ts";
 import { digestCacheRoot } from "../brain/compiled-digest-path.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
-import { readStoreId } from "./store-open.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "./local-lock.ts";
+import { heldPartitions, readStoreId } from "./store-open.ts";
 import { forgetSeenPartition } from "./seen-shards.ts";
-import { partitionDir } from "./store-paths.ts";
+import {
+  BOARD_HTML_LOCK_REL,
+  BOARD_HTML_REL,
+  BOARD_HTML_STAGE_REL,
+  BOARD_HTML_STAMP_REL,
+  deviceStateDirFor,
+  isPathInsideResolved,
+  partitionDir,
+} from "./store-paths.ts";
+
+/** The target of the page's lock in `stateDir`: the lock directory is `<target>.lock`. */
+export function boardHtmlLockTarget(stateDir: string): string {
+  return join(stateDir, BOARD_HTML_LOCK_REL.slice(0, -".lock".length));
+}
+
+/**
+ * Remove the board's HTML page of `stateDir`: its staging folder (every
+ * publisher's staging directory in it), then the page, then its stamp.
+ * Returns whether the page was there; throws when a removal fails.
+ */
+export function removeBoardHtml(stateDir: string): boolean {
+  rmSync(join(stateDir, BOARD_HTML_STAGE_REL), { recursive: true, force: true });
+  const page = join(stateDir, BOARD_HTML_REL);
+  const existed = existsSync(page);
+  rmSync(page, { force: true });
+  rmSync(join(stateDir, BOARD_HTML_STAMP_REL), { force: true });
+  return existed;
+}
+
+function boardHtmlPresent(stateDir: string): boolean {
+  return [BOARD_HTML_STAGE_REL, BOARD_HTML_REL, BOARD_HTML_STAMP_REL].some((rel) =>
+    existsSync(join(stateDir, rel)),
+  );
+}
+
+/** Take the page's lock of `stateDir` within `budgetMs`; its release. Throws `ELOCKED` when busy. */
+/** The file a page publisher writes into the page's lock directory: its random mark (WP18 review, finding 6). */
+export const BOARD_HTML_LOCK_MARK = "mark";
+
+/**
+ * Remove the mark of a stale page lock, so the lock library's take-over,
+ * which removes only an empty directory, can take it: a publisher that
+ * died holding the lock left its mark there. A lock that is not stale is
+ * left alone.
+ */
+export function clearStaleBoardLockMark(stateDir: string): boolean {
+  const lockDir = join(stateDir, BOARD_HTML_LOCK_REL);
+  try {
+    const stat = statSync(lockDir);
+    if (Date.now() - stat.mtimeMs < STORE_LOCK_STALE_MS) return false;
+    unlinkSync(join(lockDir, BOARD_HTML_LOCK_MARK));
+    // The removal renewed the directory's age: it is put back, so the lock stays stale.
+    utimesSync(lockDir, stat.atime, stat.mtime);
+    return true;
+  } catch {
+    // No lock, or no mark in it.
+    return false;
+  }
+}
+
+/**
+ * Take the page's lock of `stateDir` within `budgetMs`; its release. A
+ * lock that went stale with a dead publisher's mark in it during the wait
+ * has its mark removed and is tried again within the budget.
+ */
+export function takeBoardHtmlLock(
+  stateDir: string,
+  budgetMs: number,
+  remedy = "retry once the board page is no longer being written",
+): () => void {
+  const started = Date.now();
+  clearStaleBoardLockMark(stateDir);
+  for (;;) {
+    try {
+      return acquireDirLock(boardHtmlLockTarget(stateDir), {
+        staleMs: STORE_LOCK_STALE_MS,
+        budgetMs: Math.max(0, budgetMs - (Date.now() - started)),
+        label: "board page lock",
+        remedy,
+      });
+    } catch (err) {
+      if (!clearStaleBoardLockMark(stateDir)) throw err;
+    }
+  }
+}
+
+/**
+ * Remove the board's HTML page when this machine does not hold the private
+ * partition: lost (its `store.json` gone, its held marker still here) or
+ * left (both gone, the page outliving a leave whose page lock was busy),
+ * with no store handle, since no store can be opened when it is lost
+ * (design D20.7, D26). The held partitions are read from `root` with
+ * `heldPartitions`, never with the check that throws; the store id that
+ * names the device state comes from any partition that still shows it,
+ * and when none does nothing is removed. The page's lock is tried once:
+ * on a busy lock nothing is removed, because its holder is a publisher,
+ * whose own reads find the loss, or the leave. When the device state lies
+ * inside `vault` (where no page is ever written) no lock is taken there.
+ * Returns `true` when it removed the page; never throws.
+ */
+export function purgeLostBoardHtml(root: string, vault: string | null = null): boolean {
+  try {
+    const found = heldPartitions(root);
+    if (found.held.has("private")) return false;
+    if (found.storeId === null) return false;
+    const stateDir = deviceStateDirFor(found.storeId);
+    if (!boardHtmlPresent(stateDir)) return false;
+    if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
+      return removeBoardHtml(stateDir);
+    }
+    const release = takeBoardHtmlLock(stateDir, 0);
+    try {
+      return removeBoardHtml(stateDir);
+    } finally {
+      release();
+    }
+  } catch {
+    return false;
+  }
+}
 
 /** Why {@link leavePartition} refuses. */
 export class PartitionLeaveRefusal extends Error {
@@ -42,6 +184,11 @@ export interface LeavePartitionResult {
     readonly seenShards: number;
     readonly digestCaches: boolean;
   };
+  /**
+   * Set when the board's HTML page could not be removed because its lock
+   * stayed busy past the wait; the store's clearing ran to the end anyway.
+   */
+  readonly boardPage?: "not-removed";
 }
 
 /**
@@ -53,8 +200,11 @@ export function leavePartition(options: {
   readonly root: string;
   readonly partition: StorePartition;
   readonly force?: boolean;
+  /** The configured vault: no lock of the board's page is taken inside it. */
+  readonly vault?: string | null;
 }): LeavePartitionResult {
   const { root, partition } = options;
+  const purged = purgeLostBoardHtml(root, options.vault ?? null);
   if (partition === "shared") {
     throw new PartitionLeaveRefusal(
       "shared",
@@ -121,13 +271,41 @@ export function leavePartition(options: {
   }
   let digestCaches = false;
   let seenShards = 0;
+  // The board's page (design D20.8): its lock is held from before the page
+  // goes until after the held marker is gone, so no publisher computes in
+  // between; none is taken inside the vault, where no page is written.
+  // Only when something of the page is present, or was until the purge
+  // above (review of WP17, ruling 1): a store that never had a page is left
+  // exactly as before the page existed, with no folder made and no lock
+  // taken. The leave runs with `store.json` gone, so no publisher can make
+  // a page after this check.
+  const stateDir = deviceStateDirFor(storeId);
+  const vault = options.vault ?? null;
+  const boardPage = partition === "private" && (purged || boardHtmlPresent(stateDir));
+  const lockPage =
+    boardPage && !(vault !== null && isPathInsideResolved(stateDir, vault, process.platform));
+  let releasePage: (() => void) | null = null;
+  // A page lock that stays busy leaves the page and stops nothing else.
+  let pageBusy = false;
+  if (lockPage) {
+    try {
+      mkdirSync(join(stateDir, "board"), { recursive: true, mode: 0o700 });
+      releasePage = takeBoardHtmlLock(stateDir, storeLockWaitMs());
+    } catch {
+      pageBusy = true;
+    }
+  }
   try {
+    if (boardPage && !pageBusy) removeBoardHtml(stateDir);
+    // The quiet notice's day state leaves with the board (quiet-notice-day.ts); never throws.
+    if (partition === "private") clearQuietNoticeDay(storeId);
     const cacheDir = digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     rmSync(cacheDir, { recursive: true, force: true });
     digestCaches = existed;
     seenShards = forgetSeenPartition(root, storeId, partition);
   } catch (err) {
+    releasePage?.();
     throw new PartitionLeaveRefusal(
       "clear-failed",
       `could not clear this machine's state of the ${partition} partition ` +
@@ -135,23 +313,28 @@ export function leavePartition(options: {
         "here; fix the cause, then run the command again",
     );
   }
-  // A sync tool may have brought the identity file back while the caches
-  // were cleared: the marker goes only while the file is still absent.
-  refuseStillHeld();
-  let heldMarker: boolean;
   try {
-    heldMarker = forgetHeldPartition(root, partition);
-  } catch (err) {
-    throw new PartitionLeaveRefusal(
-      "clear-failed",
-      `could not remove the held marker of the ${partition} partition ` +
-        `(${err instanceof Error ? err.message : String(err)}); the partition is still held ` +
-        "here; fix the cause, then run the command again",
-    );
+    // A sync tool may have brought the identity file back while the caches
+    // were cleared: the marker goes only while the file is still absent.
+    refuseStillHeld();
+    let heldMarker: boolean;
+    try {
+      heldMarker = forgetHeldPartition(root, partition);
+    } catch (err) {
+      throw new PartitionLeaveRefusal(
+        "clear-failed",
+        `could not remove the held marker of the ${partition} partition ` +
+          `(${err instanceof Error ? err.message : String(err)}); the partition is still held ` +
+          "here; fix the cause, then run the command again",
+      );
+    }
+    return {
+      left: true,
+      partition,
+      cleared: { heldMarker, seenShards, digestCaches },
+      ...(pageBusy ? { boardPage: "not-removed" as const } : {}),
+    };
+  } finally {
+    releasePage?.();
   }
-  return {
-    left: true,
-    partition,
-    cleared: { heldMarker, seenShards, digestCaches },
-  };
 }

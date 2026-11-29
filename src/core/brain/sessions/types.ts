@@ -140,6 +140,17 @@ export interface SessionTurn {
    * what it was before the boundary was readable.
    */
   readonly sidechain?: boolean;
+  /**
+   * True when the runtime marked this turn's text as written by the host
+   * or a model into the user's role (a slash command's expansion, a
+   * skill's body, a compaction summary, an environment envelope), not
+   * typed by the person.
+   *
+   * Only `true` is carried, as for {@link sidechain}: an ordinary turn
+   * emits no key and keeps its shape. Set only where the format marks such
+   * a line; text a host places inside a typed turn is not told apart.
+   */
+  readonly inserted?: true;
 }
 
 export interface SessionAdapter {

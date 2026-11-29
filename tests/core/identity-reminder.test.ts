@@ -130,3 +130,40 @@ describe("buildReminder env-based resolution", () => {
     expect(out).not.toContain("OpenClaw has no session boundary");
   });
 });
+
+describe("the board line (task-board WP10 10.3; design D6.2)", () => {
+  const targets = [undefined, ...KNOWN_RUNTIME_TARGETS] as const;
+  for (const target of targets) {
+    test(`target=${target ?? "common"}: exactly one line names brain_board capture`, () => {
+      const lines = buildReminder("test-agent", target).split("\n");
+      const board = lines.filter((line) => line.includes("brain_board"));
+      expect(board.length).toBe(1);
+      expect(board[0]).toContain("`capture`");
+      expect(board[0]).toContain("`workspace`");
+      // The identity line stays the first line.
+      expect(lines[0]).toStartWith("[open-second-brain] Identity: @test-agent.");
+    });
+  }
+
+  test("the three templates carry the same board line", () => {
+    const lines = targets.map((t) =>
+      buildReminder("test-agent", t)
+        .split("\n")
+        .find((l) => l.includes("brain_board")),
+    );
+    expect(new Set(lines).size).toBe(1);
+  });
+
+  test("the user's own words attach to a request alone; a promise is the agent's own words (lead ruling 6 on the review of WP10)", () => {
+    const line = buildReminder("test-agent")
+      .split("\n")
+      .find((l) => l.includes("brain_board"));
+    expect(line).toBe(
+      "Task board: when a session leaves work, capture its next steps, every promise you made, " +
+        "and every request of the user not yet finished, each request in the user's own words, " +
+        "with `brain_board` action `capture`, passing `workspace`; the board is this machine's " +
+        "private board, served at local reach only.",
+    );
+    expect(line).not.toContain("own words) and every promise");
+  });
+});

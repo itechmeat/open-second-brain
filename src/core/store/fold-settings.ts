@@ -25,6 +25,17 @@
  */
 
 import {
+  SETTING_BOARD_CAPTURE,
+  SETTING_BOARD_DONE_WINDOW_DAYS,
+  SETTING_BOARD_DUE_SOON_DAYS,
+  SETTING_BOARD_INBOX_EXPIRY_DAYS,
+  SETTING_BOARD_OBLIGATION_LEAD_DAYS,
+  SETTING_BOARD_QUIET_DAYS,
+  SETTING_BOARD_SESSION_CARDS,
+  SETTING_BOARD_TRIGGER_DAILY_CAP,
+  SETTING_BOARD_VAULT_BOARD,
+  SETTING_BOARD_VAULT_CAP,
+  SETTING_BOARD_VAULT_NOTES,
   SETTING_ENTRY_KIND,
   SETTING_SET_KIND,
   SETTING_SILENT_DEVICE_DAYS,
@@ -75,6 +86,22 @@ const silenceDays = (value: unknown): boolean =>
   value >= 0 &&
   value <= SILENT_DEVICE_DAYS_MAX;
 
+/** An integer from `min` to `max`, both included. */
+function intRange(min: number, max: number): (value: unknown) => boolean {
+  return (value) =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+/** A board switch (design D14): `on` or `off`, with its default. */
+function boardSwitch(fallback: "on" | "off"): SettingRule {
+  return { valid: (value) => value === "on" || value === "off", expected: "on or off", fallback };
+}
+
+/** A board day or count setting with no upper bound named by design D14: a positive integer. */
+function boardPositive(fallback: number): SettingRule {
+  return { valid: positiveInt, expected: "a positive integer", fallback };
+}
+
 /** Language tags such as `en`, `ru` or `pt-BR`. */
 const LANGUAGE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
@@ -103,6 +130,25 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
     expected: "true or false",
     fallback: true,
   },
+  [SETTING_BOARD_CAPTURE]: boardSwitch("on"),
+  [SETTING_BOARD_SESSION_CARDS]: {
+    valid: intRange(0, 3),
+    expected: "an integer from 0 to 3",
+    fallback: 3,
+  },
+  [SETTING_BOARD_VAULT_BOARD]: boardSwitch("off"),
+  [SETTING_BOARD_VAULT_NOTES]: boardSwitch("on"),
+  [SETTING_BOARD_VAULT_CAP]: {
+    valid: intRange(50, 1000),
+    expected: "an integer from 50 to 1000",
+    fallback: 300,
+  },
+  [SETTING_BOARD_OBLIGATION_LEAD_DAYS]: boardPositive(7),
+  [SETTING_BOARD_DUE_SOON_DAYS]: boardPositive(3),
+  [SETTING_BOARD_INBOX_EXPIRY_DAYS]: boardPositive(30),
+  [SETTING_BOARD_QUIET_DAYS]: boardPositive(30),
+  [SETTING_BOARD_DONE_WINDOW_DAYS]: boardPositive(14),
+  [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
 });
 
 function ruleOf(key: string): SettingRule | undefined {

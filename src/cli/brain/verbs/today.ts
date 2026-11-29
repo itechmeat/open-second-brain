@@ -42,8 +42,10 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
   const limitFlag = nonNegativeInt("limit");
   if (limitFlag.error) return usageError(limitFlag.error);
 
+  // The operator's own shell is at local reach: the board section is asked for (task-board WP11).
   const dashboard = buildTodayDashboard(vault, {
     now: new Date(),
+    board: true,
     ...(lookbackFlag.value !== null ? { activityLookbackDays: lookbackFlag.value } : {}),
     ...(limitFlag.value !== null ? { activityLimit: limitFlag.value } : {}),
   });
@@ -53,9 +55,11 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
       JSON.stringify(
         {
           obligations: dashboard.obligations,
+          pledges: dashboard.pledges,
           open_loops: dashboard.openLoops,
           recent_activity: dashboard.recentActivity,
           totals: dashboard.totals,
+          ...(dashboard.board !== undefined ? { board: dashboard.board } : {}),
           errors: dashboard.errors,
           text: dashboard.text,
           ...localTimeFields(config),
