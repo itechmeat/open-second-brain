@@ -355,8 +355,8 @@ describe("the capability report states the ceiling it runs under", () => {
     // brain_skill_rewrite_status (122); the brain-store wave added
     // brain_changes (123); the shared-settings change added brain_settings
     // (124); topics added brain_topic (125); the dream owner added
-    // brain_dream_owner (126).
-    expect(evaluated.available_tool_count).toBe(126);
+    // brain_dream_owner (126); the task board added brain_board (127).
+    expect(evaluated.available_tool_count).toBe(127);
     expect(evaluated.advertised_tool_count).toBe(7);
   });
 });

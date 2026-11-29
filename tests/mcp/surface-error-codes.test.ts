@@ -526,6 +526,11 @@ describe("every operation-dispatching tool answers unknown_operation", () => {
       "brain_topic: 'action' must be one of list, show, review, create, rename, status, goal, assign, unassign, merge, split, link, archive, undo, record",
     ],
     [
+      "brain_board",
+      { action: BOGUS },
+      "brain_board: 'action' must be one of show, open, why, export, check, capture, accept, dismiss, move, close, reopen, defer, edit, merge, claim, release, note, ack, undo",
+    ],
+    [
       "brain_note_lifecycle",
       { action: BOGUS },
       "brain_note_lifecycle: 'action' must be one of rename, move, archive, delete, move-folder, rename-folder",

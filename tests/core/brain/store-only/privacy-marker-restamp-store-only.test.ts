@@ -90,8 +90,12 @@ test("a lane page whose stored text holds lines its fields omit is skipped by na
   expect(readLaneText(vault, commented)).toBe(commentedText);
 });
 
-// Captured at module load, before a `mock.module` call can replace it.
-const realParseText = vaultModule.parseFrontmatterTextWithNotices;
+// A copy of the real exports, taken at module load before any `mock.module`
+// call. bun updates a mocked module's namespace in place, so
+// `() => vaultModule` would hand the mock back as the "restore" and leave it
+// installed for every later test file of the process; the restore below
+// installs this copy instead.
+const realVault = { ...vaultModule };
 
 test("a lane entry edited while the apply reads it is skipped and reported, not overwritten", () => {
   env = makeStoreEnv("osb-restamp-race-", { legacyTree: false });
@@ -109,20 +113,22 @@ test("a lane entry edited while the apply reads it is skipped and reported, not 
   // read and before the write.
   let landed = false;
   mock.module("../../../../src/core/vault.ts", () => ({
-    ...vaultModule,
-    parseFrontmatterTextWithNotices(text: string) {
-      if (!landed && text === before) {
+    ...realVault,
+    parseFrontmatterTextWithNotices(
+      ...args: Parameters<typeof realVault.parseFrontmatterTextWithNotices>
+    ) {
+      if (!landed && args[0] === before) {
         landed = true;
         writeLaneText(vault, lanePage, edited);
       }
-      return realParseText(text);
+      return realVault.parseFrontmatterTextWithNotices(...args);
     },
   }));
   let applied: ReturnType<typeof planPrivacyMarkerRestamp>;
   try {
     applied = planPrivacyMarkerRestamp(vault, { apply: true });
   } finally {
-    mock.module("../../../../src/core/vault.ts", () => vaultModule);
+    mock.module("../../../../src/core/vault.ts", () => realVault);
   }
   expect(landed).toBe(true);
   expect(applied.updated).toBe(0);

@@ -4,7 +4,7 @@
  * sleep, clock) so the policy is pinned on any host, not only on Windows.
  */
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { renameWithRetry, unlinkWithRetry } from "../../src/core/fs-atomic.ts";
 
@@ -13,6 +13,10 @@ function errno(code: string): NodeJS.ErrnoException {
   e.code = code;
   return e;
 }
+
+afterEach(() => {
+  setSystemTime();
+});
 
 /** A fake clock that advances only when the retry loop sleeps. */
 function fakeTime() {
@@ -88,6 +92,37 @@ describe("renameWithRetry on win32", () => {
     // The backoff is capped at 250 ms.
     expect(Math.max(...clock.sleeps)).toBe(250);
     expect(calls).toBe(clock.sleeps.length + 1);
+  });
+
+  test("a wall clock that stands still does not stretch the budget: under a frozen Date.now (a test's setSystemTime, a clock stepped back) a lock that never clears is rethrown once the budget is spent", () => {
+    setSystemTime(new Date("2026-11-01T12:00:00Z"));
+    // Above the 250 ms backoff cap, as the default 2 s is: a budget timed on
+    // the frozen wall clock is never spent, and the loop would never end.
+    const budgetMs = 300;
+    // A bound of this test's own, so a retry timed on the wall clock fails
+    // here, naming the cause, instead of blocking the test process for ever.
+    const maxCalls = 12;
+    let calls = 0;
+    let thrown: unknown;
+    const started = performance.now();
+    try {
+      renameWithRetry("a", "b", {
+        platform: "win32",
+        budgetMs,
+        rename: () => {
+          calls += 1;
+          if (calls > maxCalls) {
+            throw errno(`ESTILLRETRYING: ${maxCalls} attempts and the budget is not spent`);
+          }
+          throw errno("EPERM");
+        },
+      });
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as NodeJS.ErrnoException).code).toBe("EPERM");
+    expect(calls).toBeLessThanOrEqual(maxCalls);
+    expect(performance.now() - started).toBeLessThan(budgetMs * 4);
   });
 
   test("off Windows it is a single rename: a POSIX EPERM is a real error", () => {

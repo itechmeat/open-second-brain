@@ -85,7 +85,10 @@
  * added `brain_settings` (get, list, set or unset one shared brain setting;
  * a write carries agent authority and never outvotes the operator); the
  * agent-neutral dream change added `brain_dream_owner` (the dream owner's
- * status, and take or release of the role at local reach).
+ * status, and take or release of the role at local reach); the task-board
+ * change added `brain_board` (this machine's private board, every action
+ * at local reach only; declared write, so the stale-server guard refuses
+ * its reads too).
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -110,6 +113,7 @@ const FROZEN_BRAIN_TOOL_NAMES = [
   "brain_audit",
   "brain_backlinks",
   "brain_benchmark",
+  "brain_board",
   "brain_bridges",
   "brain_brief",
   "brain_changes",
@@ -272,6 +276,7 @@ const FROZEN_BRAIN_WRITE_TOOL_NAMES = [
   "brain_anticipatory_context",
   "brain_append_note",
   "brain_apply_evidence",
+  "brain_board",
   "brain_bridges",
   "brain_brief",
   "brain_claims",

@@ -11,7 +11,7 @@
  * on stdout.
  */
 
-import { ConfigReadError } from "../core/config.ts";
+import { ConfigReadError, resolveVault } from "../core/config.ts";
 import { join } from "node:path";
 import {
   leavePartition,
@@ -110,6 +110,12 @@ function renderText(result: LeavePartitionResult, root: string): string {
   );
 }
 
+/** The warning of a leave that left the board's HTML page (its lock stayed busy). */
+const BOARD_PAGE_NOT_REMOVED = "board-page-not-removed";
+const BOARD_PAGE_WARNING =
+  "the board's HTML page could not be removed, because another process held its lock; " +
+  "the next board command, session start or dream pass on this machine removes it";
+
 function cmdLeave(argv: ReadonlyArray<string>): number {
   const parsed = parse(argv);
   if (typeof parsed === "number") return parsed;
@@ -131,6 +137,7 @@ function cmdLeave(argv: ReadonlyArray<string>): number {
       root,
       partition: partition as StorePartition,
       ...(parsed.flags["force"] === true ? { force: true } : {}),
+      vault: resolveVault(configPath),
     });
     process.stdout.write(
       json
@@ -145,12 +152,18 @@ function cmdLeave(argv: ReadonlyArray<string>): number {
                 seen_shards: result.cleared.seenShards,
                 digest_caches: result.cleared.digestCaches,
               },
+              ...(result.boardPage === "not-removed"
+                ? { warnings: [{ code: BOARD_PAGE_NOT_REMOVED, message: BOARD_PAGE_WARNING }] }
+                : {}),
             },
             sortedReplacer,
             2,
           )}\n`
         : renderText(result, root),
     );
+    if (!json && result.boardPage === "not-removed") {
+      process.stderr.write(`warning: ${BOARD_PAGE_NOT_REMOVED}: ${BOARD_PAGE_WARNING}\n`);
+    }
     return EXIT.ok;
   } catch (err) {
     if (err instanceof PartitionLeaveRefusal) return refuse(err, err.reason, json);

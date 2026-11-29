@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-11-28
+
+### Added
+
+- **A task board.** Open Second Brain now keeps a board of open work on each machine: cards in the columns Inbox, To do, Doing, Waiting and Done, with your open pledges, the current occurrences of your obligations and the milestones of your topics shown beside them. Agents record the next steps of a session, the requests of yours they did not finish (in your words), their promises and what waits for someone else with the `brain_board` tool, and `brain_session_checkpoint` turns its next steps into cards; you do the same with `o2b brain board add "<title>"`. What an agent finds along the way, and what the dream pass finds in your session logs, waits in Inbox until you accept it; an Inbox card nobody touches expires after 30 days. Every card has a reason to be there, which `o2b brain board why <id>` shows with its history, and `o2b brain board undo <id>` takes back a card's latest change. See [docs/board.md](docs/board.md).
+- **Show the board.** Ask your agent to show the board, or run `o2b brain board`: the board answers as text in chat and in the terminal, as lists or one table, for all your work, one project, the cards without a project or one topic, with slices such as `next`, `stuck` and `waiting-on-me`. `o2b brain board open` also shows it where it reads best: on a desktop session of this machine it writes a local HTML page that reloads itself and opens it in your browser, or opens the vault board in Obsidian; on a remote shell or a machine without a display it answers with the text. An agent opens a page at most once per `board_html_reuse_minutes` (30 by default). `o2b brain board export` writes a slice as text, JSON or CSV.
+- **Sessions in a project start with its ready cards.** A session in a linked directory, or in a git repository without a link, starts with a `## Ready on the board` block holding up to three titles of that project's ready cards on this machine; `board.session_cards 0` turns it off. Cards are named by project key: the key of the directory name (`My App (v2)` is `my-app-v2`), so two directories with one name are one project.
+- **The dream pass keeps the board.** On the dream owner's machine the daily pass expires old Inbox cards, asks once about a card with no activity for `board.quiet_days` (keep, defer or close it; a card deferred until a condition is kept or brought back), checks the quotes agents relayed against the session logs, raises reminders for pledges, obligations and milestones that are due soon, and finds candidates in that machine's session logs. The questions show in the digest, the morning brief and the session start notice.
+- **A vault board, off by default.** With `board.vault_board on` the view writer also writes `board.md` (a board of the Obsidian Kanban plugin), one page per project, one note per item and an Obsidian Bases file `board.base` into the view folder. These files show the shared pledges, obligations and milestones only, never a card, and an edit there is replaced at the next render and stays recoverable with `o2b view recover`.
+- **Board settings in three places.** The board's shared settings (`board.capture`, `board.session_cards`, `board.vault_board` and the others) are set with `o2b brain settings set <key> <value>` or the `brain_settings` tool and reach every machine of the store; four machine settings (`board_surface`, `board_open_command`, `board_obsidian_page`, `board_html_reuse_minutes`) live in this machine's config, each with an `OPEN_SECOND_BRAIN_BOARD_*` environment variable that overrides it. `board_open_command: none` opens nothing, and `board_surface: text` keeps the board in the text answer.
+
+### Changed
+
+- **The board is local to one machine in this release.** Every card is private and stays on the machine that created it: the board is written to this machine's own shards of the private partition and is served at local reach only, so another machine of yours starts with an empty board, a remote agent gets one fixed refusal, and a machine without the private partition has no board.
+- **Agents are asked to record open work.** The memory rules of every host now ask the agent to capture a session's next steps, your unfinished requests, its promises and what waits for someone else on the board, to claim a card before working on it, and to check the board before saying everything is done.
+- **A completion before the due date moves an obligation past that occurrence.** `o2b brain obligation done` and the `brain_obligation` tool now set the next due date one cadence step after the occurrence that was completed: a daily obligation due tomorrow and completed today is next due the day after tomorrow, not tomorrow again. Every completion now records `last_due`, the due date it completed.
+- **The JSON of `o2b brain obligation show` and of `brain_obligation`'s `show` carries `last_due`.**
+
 ## [2.0.10] - 2026-11-27
 
 ### Fixed
@@ -9234,7 +9252,8 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.0.10...HEAD
+[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/itechmeat/open-second-brain/compare/v2.0.10...v2.1.0
 [2.0.10]: https://github.com/itechmeat/open-second-brain/compare/v2.0.9...v2.0.10
 [2.0.9]: https://github.com/itechmeat/open-second-brain/compare/v2.0.8...v2.0.9
 [2.0.8]: https://github.com/itechmeat/open-second-brain/compare/v2.0.7...v2.0.8

@@ -4,6 +4,9 @@
  *
  * Importing this module registers the production operations, so a
  * surface never reports this build's own work as an unknown operation.
+ * Who answers an operation is read from its ask (`dreamWorkAsk`; design D8
+ * "The executor contract"): a decision model for an ask with a `use`, the
+ * launched agent for a text operation and for an ask nothing else answers.
  */
 
 import "./rollup-work.ts";
@@ -11,7 +14,10 @@ import { discoverConfig, resolveVault } from "../../config.ts";
 import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision-model/config.ts";
 import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
 import { mayShareRecord } from "../../decision-model/egress-guard.ts";
-import { useOfOperation, type ClosedUse } from "../../topics/decide-operations.ts";
+// The topic operations register at module load.
+import "../../topics/decide-operations.ts";
+import "../../board/dream-operations.ts";
+import type { ClosedUse } from "../../topics/decide-operations.ts";
 import { DREAM_QUEUE_COMMAND } from "./constants.ts";
 import { RELEASE_COST_GATE, RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "./decision-executor.ts";
 import {
@@ -19,7 +25,7 @@ import {
   type DreamQueueListing,
   type DreamQueueStatus,
 } from "./queue.ts";
-import { isTextOperation } from "./operations.ts";
+import { dreamWorkAsk, isTextOperation } from "./operations.ts";
 import { resolveDreamAgentConfig } from "./agent-config.ts";
 import {
   dreamAgentVerification,
@@ -117,10 +123,11 @@ function waitingReason(
 ): DreamWaitingReason {
   // The agent never takes private work it is not allowed (agent-executor).
   const agentReady = agent.ready && (agent.privateAllowed || item.partition !== "private");
-  const use = useOfOperation(item.operation);
+  const ask = dreamWorkAsk(item.operation);
+  const use = ask?.use ?? null;
   if (use === null) {
-    // A text operation: only the launched agent answers it.
-    if (!isTextOperation(item.operation)) return "no-executor";
+    // A text operation, or an ask with no decision model use: only the launched agent answers it.
+    if (!isTextOperation(item.operation) && ask === null) return "no-executor";
     if (!agentReady) return "no-agent";
     if (item.retry_at !== null && Date.parse(item.retry_at) > now) return "retry-at";
     return "not-reached";
@@ -211,7 +218,8 @@ export function waitingByOperation(
     { count: number; oldest: number; reasons: Partial<Record<DreamWaitingReason, number>> }
   >();
   for (const item of status.items) {
-    if (item.state !== "waiting") continue;
+    // Another device's item is left to it (a device-bound operation): never this device's wait.
+    if (item.state !== "waiting" || item.elsewhere === true) continue;
     const reason = reasonOf(item);
     const group = groups.get(item.operation) ?? { count: 0, oldest: 0, reasons: {} };
     group.count += 1;
@@ -223,7 +231,7 @@ export function waitingByOperation(
     .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([operation, g]) => ({
       operation,
-      use: useOfOperation(operation),
+      use: (dreamWorkAsk(operation)?.use ?? null) as ClosedUse | null,
       count: g.count,
       oldest_age_ms: g.oldest,
       reasons: g.reasons,
@@ -293,6 +301,7 @@ export function queueSummaryJson(
     rejected: status.rejected,
     private: status.private,
     executor: status.executor,
+    ...(status.elsewhere > 0 ? { elsewhere: status.elsewhere } : {}),
     waiting: waiting.map((g) => ({
       operation: g.operation,
       count: g.count,
@@ -332,6 +341,11 @@ export function describeQueueStatus(
   }
   if (status.private === "unknown") {
     lines.push("  Private work is unknown: this device lost the private partition it held.");
+  }
+  if (status.elsewhere > 0) {
+    lines.push(
+      `  ${status.elsewhere} item(s) another device produced are left to it, in no count here.`,
+    );
   }
   for (const group of waiting) lines.push(`  ${describeWaitingGroup(group)}.`);
   if (c.waiting + c.leased + c.accepted + c.parked > 0) {
@@ -388,9 +402,9 @@ export function describeDreamAgent(agent: DreamAgentStatus): string[] {
 /**
  * Whether something on this machine answers `operation` now (the queue's
  * per-operation `executor`, change `dream-launched-agent` design D8): the
- * decision model for a closed question whose use it answers, the verified
- * dream agent for a text operation and for a closed question nobody else
- * answers.
+ * decision model for an operation whose ask names a use it answers, the
+ * verified dream agent for a text operation and for an operation with an
+ * ask nobody else answers.
  */
 export function executorFor(
   operation: string,
@@ -400,15 +414,16 @@ export function executorFor(
   } = {},
 ): boolean {
   const env = options.env ?? process.env;
-  const use = useOfOperation(operation);
-  if (use !== null) {
+  const ask = dreamWorkAsk(operation);
+  const use = ask?.use;
+  if (use !== undefined) {
     const cfg = resolveDecisionModelConfig({
       env,
       config: discoverConfig(options.configPath).data,
       vault: resolveVault(options.configPath),
     });
     if (cfg.status === "active" && decisionModelModeFor(cfg, use) !== "off") return true;
-  } else if (!isTextOperation(operation)) {
+  } else if (!isTextOperation(operation) && ask === null) {
     return false;
   }
   return dreamAgentReady(options.configPath, env);

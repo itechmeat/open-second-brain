@@ -104,7 +104,7 @@ function withWindowsSharingRetry(op, seams) {
     return;
   }
   const sleep = seams.sleep ?? sleepSync;
-  const now = seams.now ?? Date.now;
+  const now = seams.now ?? (() => performance.now());
   const deadline = now() + (seams.budgetMs ?? WINDOWS_RENAME_RETRY_BUDGET_MS);
   let delay = 10;
   for (;; ) {
@@ -2589,7 +2589,7 @@ var init_format_wikilink = __esm(() => {
 });
 
 // src/core/store/constants.ts
-var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_VIEW_LANGUAGE = "view.language", SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
+var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_VIEW_LANGUAGE = "view.language", SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
 var init_constants = __esm(() => {
   STORE_PARTITIONS = Object.freeze(["shared", "private"]);
   STORE_STREAMS = Object.freeze([
@@ -2600,7 +2600,8 @@ var init_constants = __esm(() => {
     "settings",
     "digests",
     "dream-work",
-    "dream-replay"
+    "dream-replay",
+    "board"
   ]);
   ENVELOPE_FIELDS = Object.freeze([
     "v",
@@ -2643,7 +2644,18 @@ var init_constants = __esm(() => {
     SETTING_TOPIC_QUIET_DAYS,
     SETTING_SILENT_DEVICE_DAYS,
     SETTING_DREAM_APPLY_DRAFTS,
-    SETTING_DREAM_AUTO
+    SETTING_DREAM_AUTO,
+    SETTING_BOARD_CAPTURE,
+    SETTING_BOARD_SESSION_CARDS,
+    SETTING_BOARD_VAULT_BOARD,
+    SETTING_BOARD_VAULT_NOTES,
+    SETTING_BOARD_VAULT_CAP,
+    SETTING_BOARD_OBLIGATION_LEAD_DAYS,
+    SETTING_BOARD_DUE_SOON_DAYS,
+    SETTING_BOARD_INBOX_EXPIRY_DAYS,
+    SETTING_BOARD_QUIET_DAYS,
+    SETTING_BOARD_DONE_WINDOW_DAYS,
+    SETTING_BOARD_TRIGGER_DAILY_CAP
   ]);
   STATE_DIGEST_FOLDS = Object.freeze([
     "preferences",
@@ -6745,6 +6757,15 @@ var init_fold_setting_lists = __esm(() => {
 });
 
 // src/core/store/fold-settings.ts
+function intRange(min, max) {
+  return (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+function boardSwitch(fallback) {
+  return { valid: (value) => value === "on" || value === "off", expected: "on or off", fallback };
+}
+function boardPositive(fallback) {
+  return { valid: positiveInt, expected: "a positive integer", fallback };
+}
 var positiveInt = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 1, SILENT_DEVICE_DAYS_MAX = 3650, silenceDays = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= SILENT_DEVICE_DAYS_MAX, LANGUAGE_RE, SETTING_RULES;
 var init_fold_settings = __esm(() => {
   init_constants();
@@ -6774,7 +6795,26 @@ var init_fold_settings = __esm(() => {
       valid: (value) => typeof value === "boolean",
       expected: "true or false",
       fallback: true
-    }
+    },
+    [SETTING_BOARD_CAPTURE]: boardSwitch("on"),
+    [SETTING_BOARD_SESSION_CARDS]: {
+      valid: intRange(0, 3),
+      expected: "an integer from 0 to 3",
+      fallback: 3
+    },
+    [SETTING_BOARD_VAULT_BOARD]: boardSwitch("off"),
+    [SETTING_BOARD_VAULT_NOTES]: boardSwitch("on"),
+    [SETTING_BOARD_VAULT_CAP]: {
+      valid: intRange(50, 1000),
+      expected: "an integer from 50 to 1000",
+      fallback: 300
+    },
+    [SETTING_BOARD_OBLIGATION_LEAD_DAYS]: boardPositive(7),
+    [SETTING_BOARD_DUE_SOON_DAYS]: boardPositive(3),
+    [SETTING_BOARD_INBOX_EXPIRY_DAYS]: boardPositive(30),
+    [SETTING_BOARD_QUIET_DAYS]: boardPositive(30),
+    [SETTING_BOARD_DONE_WINDOW_DAYS]: boardPositive(14),
+    [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3)
   });
 });
 
@@ -7205,7 +7245,7 @@ var package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "open-second-brain",
-    version: "2.0.10",
+    version: "2.1.0",
     private: false,
     description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
     keywords: [
@@ -9908,7 +9948,7 @@ function stripQuotes(s) {
   return s;
 }
 function unescapeDoubleQuoted(inner) {
-  return inner.replace(/\\([\\"nrt])/g, (_, ch) => DOUBLE_QUOTED_ESCAPES[ch] ?? `\\${ch}`);
+  return inner.replace(/\\(?:([\\"nrt])|u([0-9A-Fa-f]{4}))/g, (all, ch, hex) => hex !== undefined ? String.fromCharCode(Number.parseInt(hex, 16)) : DOUBLE_QUOTED_ESCAPES[ch ?? ""] ?? all);
 }
 function splitInlineArray(inner) {
   const out = [];
@@ -13095,6 +13135,13 @@ var EGRESS_SITES = Object.freeze({
     module: "src/core/brain/research/external-fetch.ts",
     redaction: R.unscannedNetworkPayload,
     reason: "the one transport every research provider's POST goes through, which is why it is " + "declared here rather than at the provider modules that name the endpoints and " + "never call the network themselves. What leaves is an agent-composed search query, " + "not a page body, and the path is key-gated: with no key configured every call is " + "a typed `disabled` error, so an install that never sets one has no egress here."
+  },
+  "brain-board-export": {
+    id: "brain-board-export",
+    verb: "o2b brain board export",
+    module: "src/cli/brain/verbs/board.ts",
+    redaction: R.sharedRedactor,
+    reason: "the task board's snapshot export of a slice, as text, JSON or CSV, to standard output " + "or to the path `--out` names. Every card is a record of this machine's private " + "partition, so the file carries private cards by design and the verb says so; what the " + "guard adds is the secret scan: the one projection `show` computes is redacted as a TREE " + "and the export is rendered from it afterwards, so a credential pasted into a card title " + "leaves as the placeholder and cannot disturb the CSV or JSON quoting. The store keeps the " + "title as written. The MCP tool returns the export in its answer only and names no " + "destination."
   },
   "install-adapter-out": {
     id: "install-adapter-out",

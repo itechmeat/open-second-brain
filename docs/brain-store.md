@@ -400,6 +400,117 @@ batch and the note and folder lifecycle) refuse a path in it, as they refuse
 folder is the vault root, only the view's own pages, their conflict copies and
 `history/` are refused.
 
+### The vault board
+
+The task board (`o2b brain board`) keeps its records in the `board`
+stream of the `private` partition, in this device's own shards only: every
+card, move, claim, note and placement stays on the machine that created it,
+and a `board` shard another device wrote is never read. The view can show
+a board in the vault as well, but only of what the view already shows: the
+shared pledges, obligations and topic milestones, each in the column its own
+record gives. It never holds a card, a placement, a claim or a board note,
+so the vault board stays the same whatever happens on the task board.
+
+It is off by default. Turn it on once, on any machine, with
+`o2b brain settings set board.vault_board on`, and the view writer renders
+it at its next pass.
+
+The pages, in the view folder:
+
+| File | What it holds |
+| --- | --- |
+| `board.md` | The common board: every shared item of every project and of none |
+| `board-projects/<project>-<hash>.md` | One page per project with an item on the board |
+| `board-cards/o2b-<key>.md` | One note per item on the board |
+| `board.base` | An Obsidian Bases file that shows the notes as a kanban |
+
+Each page is a board of the Obsidian Kanban plugin in plain Markdown: YAML
+frontmatter first (`kanban-plugin: board`, then `o2b_about`, `o2b_view`,
+`o2b_store`, `o2b_project` on a project page, and `o2b_not_shown`), one `##`
+heading per column (Inbox, To do, Doing, Waiting, Done), and one line per
+item, `- [ ] <title> · <facts>` (ticked in Done). These pages are the one
+exception to the view's rule of pages without frontmatter: the plugin opens
+nothing else. Any Markdown viewer reads them as headings and task lists.
+The `o2b_about` line says that the page is a view, that cards are kept on
+the machine that created them and shown by `o2b brain board`. Inside a
+column the lines are ordered by project, then by topic, then in ready
+order, with the items without a project last; Done holds the items done in
+the last `board.done_window_days` days, newest first. A title is written as
+literal text: no character of it becomes a link (a web address included), a
+tag, a date, a field (a Dataview `key:: value` included), a comment or a
+heading. Its punctuation is written behind a backslash and its middle dot as
+`&#183;`, so a reader sees the title as typed while the file's source shows
+the escapes.
+
+A project page's name is the project key cut at forty characters, a dash
+and six characters of a hash of the whole key, so no two keys share a page
+and no name differs from another only by case.
+
+The board shows at most `board.vault_cap` items (300 by default, 50 to
+1000), one selection for every page: Doing, then Waiting, then To do in
+ready order, then Done and Inbox newest first. Each project (and the items
+without one) first gets up to ten places, fewer when there are many
+projects, so one busy project cannot push the others off the board. Each
+page's `o2b_not_shown` says how many of its items the cap left out.
+
+The pages are views. An edit of one, in any editor, a save by the Kanban
+plugin or a write by an agent, is never read as a change of the board:
+the next render keeps the edited bytes, which `o2b view recover <page>`
+lists, and writes the page again. Change a card by asking your agent or
+with `o2b brain board`. An edit holding a `<private>` region is kept in the
+`private` partition; on a machine without it the page is left as it is and
+the render report says why. A project page whose project left the board is
+removed by the next render, after any edit on it is kept.
+
+The names `board.md`, `board.base`, `board-cards/` and `board-projects/`
+belong to the view in the view folder, and the note tools refuse them. When
+one of them is already a file of yours on the first render (a `board.md` of
+your own at the vault root, say), your file stays as it is and the board
+uses `o2b-board.md`, `o2b-board.base`, `o2b-board-cards/` and
+`o2b-board-projects/` for good; `o2b view render --json` says so for each
+file. A name that differs from one of these only by case, by its Unicode
+form or by a trailing dot or space counts as that name on every system, so
+a `Board.md` of yours takes `board.md`. When those names are taken too,
+there is no vault board on that machine and `o2b brain doctor` reports
+`board-name-taken`. A file of yours under a name the board has not written
+yet (a `board.base` made before the notes were switched on, say) is never
+written over, even an empty one, and the render report says so.
+
+Each item on the board has a note, `board-cards/o2b-<key>.md`, named by a
+key of twelve letters and digits taken from a hash of the item's identity,
+never by its title, so a retitle renames nothing and no name holds a
+character a file system refuses. Each line of `board.md` ends with
+` · [note](board-cards/o2b-<key>.md)`, and of a project page with
+`../board-cards/o2b-<key>.md`. A note's frontmatter holds `o2b_about`,
+`o2b_view` (`board-card`), `o2b_store`, `board_id` (the item's identity),
+`title`, `status` (the column), `kind` (`pledge`, `obligation` or
+`milestone`), `project` and `topic` when the item has them, `due`,
+`waiting_for` when it waits, and `marks` (`overdue`, `looks-done`,
+`conflict`); every value is a quoted string or a bare date. Its body holds
+the title as a heading, the item's own evidence quotes and its own
+completions, as plain text. The notes hold the shared items only, never a
+card: a card's history, placement, claim and notes are private board
+records and stay on its machine.
+
+`board.base` selects the notes by their properties (`o2b_view` and
+`o2b_store`), wherever the view folder sits, and has an `All` kanban view
+grouped by `status` in column order, then one view per project on the
+board, named by its key. A Bases kanban cannot group cards inside a column,
+so `All` does not show the ordering by project and topic that `board.md`
+has; sort or filter by the `project` and `topic` properties instead. A
+drag in Bases changes a note's `status`, which the next render puts back,
+like any edit. To keep a base of your own, copy `board.base` under another
+name: the view never touches it, and its filters still select the notes.
+A note you make in `board-cards/` (with the plus button of a Bases column,
+say) is yours: it creates no card and the view leaves it in place. A note
+whose item left the board is removed by the next render, after any edit on
+it is kept. `o2b brain settings set board.vault_notes off` stops the notes
+and the base: the next render removes the notes and `board.base`, after any
+edit on them is kept, and drops the links.
+
+`o2b brain settings set board.vault_board off` stops the board: the next
+renders write nothing for it and leave its last files in place.
+
 ### The view writer
 
 Exactly one machine writes the view: the **view writer**. The machine that

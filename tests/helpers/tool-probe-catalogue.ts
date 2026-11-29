@@ -275,6 +275,10 @@ export const REASON = Object.freeze({
     "What it PUBLISHES is a digest, a path, an action token and a refusal reason, never a byte " +
     "of the page, so an owner-private note reaches this surface as the same path the listing " +
     "beside it already reports and as nothing more.",
+  localReachOnly:
+    "served at local reach only: below it every call is refused with one fixed line before " +
+    "anything is read, so the probe's caller reaches nothing. At local reach the pledges and " +
+    "obligations it projects pass the caller's predicate, which `owner-scope.test.ts` holds.",
   signalAuthorship:
     "groups SIGNALS by the `agent:` that wrote them. A signal carries no `owner:` anywhere in " +
     "this product, so the agent column names the author of a SHARED artifact - the same fact " +
@@ -307,8 +311,10 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // records with no `owner:`, and their privacy is the partition's.
 // 111 -> 112, the dream owner: brain_dream_owner, one ownerless recipe -
 // the role is one device and agent for the whole brain, never owner-tagged.
-export const PROBE_ENTRY_COUNT = 112;
-export const PROBE_RECIPE_COUNT = 255;
+// 112 -> 113, the task board: brain_board, one recipe - served at local
+// reach only, so the probe's caller is refused before anything is read.
+export const PROBE_ENTRY_COUNT = 113;
+export const PROBE_RECIPE_COUNT = 256;
 export const PROBE_TWO_SIDED_COUNT = 32;
 
 /**
@@ -556,6 +562,12 @@ export const NON_CONTENT: ReadonlyArray<ProbeEntry> = [
     // is its partition, withheld whole below local reach.
     name: "brain_topic",
     calls: one({ action: "list" }, REASON.ownerlessLane),
+  },
+  {
+    // The board is served at local reach only; its cards are this device's
+    // private records, and its projected items pass the caller's predicate.
+    name: "brain_board",
+    calls: one({ action: "show" }, REASON.localReachOnly),
   },
   {
     name: "brain_claims",

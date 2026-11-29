@@ -86,6 +86,20 @@ export const VIEW_PAGE_EXT = ".md";
  */
 export const VIEW_TEMP_PREFIX = ".o2b-view-";
 
+/**
+ * The board family's names in the view folder (change task-board, design
+ * D13 "Owned names", D18, D22): the common board, its base, the folder of
+ * item notes and the folder of project pages. With a name already taken
+ * the family uses each with {@link VIEW_BOARD_PREFIX} for good ("A name
+ * already taken"). Membership is decided by `isBoardFamilyPath`
+ * (`board-names.ts`), never by these names alone.
+ */
+export const VIEW_BOARD_PAGE = "board.md";
+export const VIEW_BOARD_BASE = "board.base";
+export const VIEW_BOARD_CARDS_DIR = "board-cards";
+export const VIEW_BOARD_PROJECTS_DIR = "board-projects";
+export const VIEW_BOARD_PREFIX = "o2b-";
+
 /** Settings stream: the first machine records itself as the view writer. */
 export const VIEW_WRITER_CLAIM_KIND = "view-writer-claim";
 /** Settings stream: the user asks to move the role to the device that writes it. */

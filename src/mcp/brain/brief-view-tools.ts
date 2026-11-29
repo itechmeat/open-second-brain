@@ -33,7 +33,7 @@ import { type ArtifactRef, type ArtifactRefView } from "../../core/brain/artifac
 import { PREF_ID_PREFIX } from "../../core/brain/dream-plan.ts";
 import { buildTodayDashboard } from "../../core/brain/today-dashboard.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
-import { buildWeeklySynthesis } from "../../core/brain/temporal/weekly-brief.ts";
+import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
 import { loadTemporalConfigSafe } from "../../core/brain/policy.ts";
 import { resolveOwnerScopeDelivery } from "../../core/brain/preferences-collect.ts";
 import { renderDigest, type DigestFormat } from "../../core/brain/digest.ts";
@@ -98,6 +98,8 @@ export async function toolBrainMorningBrief(
     ...(agentScope !== undefined ? { agentScope } : {}),
     ...(readable !== undefined ? { readable } : {}),
     withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+    // The board's quiet questions at local reach only (change task-board, design L4.4).
+    includePrivateBoard: contextReach(ctx) === TRANSPORT_REACH.local,
     lookbackDays,
     ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
     ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
@@ -440,7 +442,16 @@ export async function toolBrainWeeklySynthesis(
     envelope,
     ctx.configPath ? { configPath: ctx.configPath } : {},
   );
-  return delta !== null ? { ...envelope, delta } : envelope;
+  // The board field after the snapshot, at local reach only (task-board WP11, design L4.1).
+  const board =
+    contextReach(ctx) === TRANSPORT_REACH.local
+      ? weeklyBoard(ctx.vault, { windowStart: synth.windowStart, windowEnd: synth.windowEnd })
+      : null;
+  return {
+    ...envelope,
+    ...(board !== null ? { board } : {}),
+    ...(delta !== null ? { delta } : {}),
+  };
 }
 
 // ----- brain_intention (Agent Surface Suite) --------------------------------
@@ -637,6 +648,8 @@ export async function toolBrainToday(
   const readable = readableAtContextReachOrUndefined(ctx);
   const dashboard = buildTodayDashboard(ctx.vault, {
     now: new Date(),
+    // The board section at local reach only (task-board WP11, design L4).
+    board: contextReach(ctx) === TRANSPORT_REACH.local,
     ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
     ...(readable === undefined ? {} : { readable }),
     ...(lookbackDays !== undefined ? { activityLookbackDays: lookbackDays } : {}),
@@ -650,6 +663,7 @@ export async function toolBrainToday(
     open_loops: dashboard.openLoops,
     recent_activity: dashboard.recentActivity,
     totals: dashboard.totals,
+    ...(dashboard.board !== undefined ? { board: dashboard.board } : {}),
     errors: dashboard.errors,
   };
 }

@@ -49,14 +49,12 @@ import { clip, estimateTokens } from "../../decision-model/state.ts";
 import { appliedThreshold } from "../../decision-model/use-thresholds.ts";
 import { stripPrivateRegions } from "../../redactor.ts";
 import {
-  CLOSED_OPERATIONS,
-  isChoiceOperation,
   THRESHOLD_NAME,
-  useOfOperation,
   type ClosedOperation,
   type ClosedUse,
 } from "../../topics/decide-operations.ts";
 import type { DreamWorkItem } from "./fold.ts";
+import { askedOperationNames, dreamWorkAsk, dreamWorkElsewhere } from "./operations.ts";
 import {
   answerWork,
   failWork,
@@ -113,8 +111,10 @@ function takeable(
   item: DreamWorkItem,
   releasedThisRun: ReadonlySet<string>,
 ): boolean {
-  const use = useOfOperation(item.body.operation);
-  if (use === null) return false;
+  // Only an operation whose ask names a decision model use (design D8 "The executor contract"),
+  // and that this executor builds a request for (review of WP13, finding 5).
+  const use = dreamWorkAsk(item.body.operation)?.use;
+  if (use === undefined || !builds(item.body.operation)) return false;
   if (releasedThisRun.has(item.id)) return false;
   const mode = decisionModelModeFor(cfg, use);
   if (mode === "off") return false;
@@ -140,8 +140,12 @@ interface Built {
 }
 
 /** The request for one item, built from its payload. */
-function buildRequest(item: TakenItem): Built {
-  const p = item.payload as Record<string, unknown>;
+/**
+ * The request of `item`, or `null` for an operation this executor builds
+ * no request for: such an operation is never taken ({@link builds}).
+ */
+function buildRequest(item: Pick<TakenItem, "operation" | "payload">): Built | null {
+  const p = (item.payload ?? {}) as Record<string, unknown>;
   const records = TOPIC_DECISION_LIMITS.recordClipChars;
   const head = TOPIC_DECISION_LIMITS.headFieldClipChars;
   switch (item.operation as ClosedOperation) {
@@ -258,7 +262,14 @@ function buildRequest(item: TakenItem): Built {
         id: HUMAN_READABLE_QUESTIONS.historyId(0),
         question: HUMAN_READABLE_QUESTIONS.history(0),
       };
+    default:
+      return null;
   }
+}
+
+/** Whether this executor builds a request for `operation` (every builder reads an empty payload). */
+function builds(operation: string): boolean {
+  return buildRequest({ operation, payload: {} }) !== null;
 }
 
 /** Ask the decision model chain about ready closed questions until the deadline. */
@@ -274,10 +285,11 @@ export async function runDecisionExecutor(
   });
   if (cfg.status !== "active") return { status: "not-configured" };
   const run = options.run ?? randomUUID();
-  const asked = Object.fromEntries(CLOSED_OPERATIONS.map((op) => [op, 0])) as Record<
-    ClosedOperation,
-    number
-  >;
+  const asked = Object.fromEntries(
+    askedOperationNames()
+      .filter((op) => dreamWorkAsk(op)?.use !== undefined && builds(op))
+      .map((op) => [op, 0]),
+  ) as Record<ClosedOperation, number>;
   const counts = { answered: 0, shadow: 0, refused: 0, failed: 0 };
   const releasedThisRun = new Set<string>();
   const done = (stopped: "empty" | "deadline" | "cost_gate" | "busy"): DecisionExecutorResult => ({
@@ -291,12 +303,14 @@ export async function runDecisionExecutor(
     // Sequential by design: one item at a time, the deadline checked before each.
     const taken = takeWork(queue, {
       run,
-      filter: (item) => takeable(cfg, item, releasedThisRun),
+      // Another device's item of a device-bound operation is never taken here (design L7).
+      filter: (item) =>
+        !dreamWorkElsewhere(item, queue.store.device) && takeable(cfg, item, releasedThisRun),
     });
     if (taken.item === null) return done(taken.reason === "busy" ? "busy" : "empty");
     const item = taken.item;
     const operation = item.operation as ClosedOperation;
-    const use = useOfOperation(operation) as ClosedUse;
+    const use = dreamWorkAsk(operation)!.use as ClosedUse;
     const lease = {
       item: item.id,
       generation: item.generation,
@@ -308,7 +322,8 @@ export async function runDecisionExecutor(
       if (released) counts.refused += 1;
       continue;
     }
-    const built = buildRequest(item);
+    // Taken only when built (takeable).
+    const built = buildRequest(item)!;
     // oxlint-disable-next-line no-await-in-loop -- one item at a time, the deadline checked before each
     const result = await runDecision<null>(
       use,
@@ -403,7 +418,7 @@ export async function runDecisionExecutor(
     };
     let value: Record<string, unknown> | null = null;
     if (answer !== undefined && answer.valid) {
-      if (isChoiceOperation(operation)) {
+      if (dreamWorkAsk(operation)?.answer === "choice") {
         const chosen =
           typeof answer.value === "string" ? built.options?.get(answer.value) : undefined;
         const confidence =

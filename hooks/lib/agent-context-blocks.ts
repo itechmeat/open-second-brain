@@ -6,6 +6,18 @@
  * `head_select` decision use) and builds the pinned block. Returns the
  * two blocks plus the meter entries the digest charges them with.
  *
+ * Then the board's ready titles (change task-board, WP11; design D10.1):
+ * the board's project of the session's directory (`resolveBoardProject`,
+ * its git probe bounded by `BOARD_SESSION_PROBE_MS` or by what is left of
+ * the hook's decision wait, whichever is less) and
+ * the block of `boardSessionBlock` within the room the heads and pinned
+ * blocks leave of their share (`agentRoomChars`), so neither of them ever
+ * changes for it. A block whose read or probe ends past that deadline is
+ * left out. The session start hook hands in its source of the board
+ * (`board`), whose one read its notice's quiet questions share (lead ruling
+ * on the report of WP12, item 4); the block asks for it only once it has a
+ * project and a count above 0.
+ *
  * Fail-open everywhere: no store, no project, no topics, an unreadable
  * fold or a spent budget all answer empty blocks, and the digest stays
  * byte-identical to before.
@@ -13,6 +25,7 @@
 
 import { basename } from "node:path";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 
 import { resolveProjectScope } from "../../src/core/brain/scope-identity.ts";
 import { discoverConfig } from "../../src/core/config.ts";
@@ -24,6 +37,15 @@ import { budgetCutLine } from "../../src/core/agent-context/budget-line.ts";
 import { buildPinnedBlock } from "../../src/core/agent-context/pinned-block.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
+import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
+import {
+  BOARD_READY_ORIGIN,
+  boardSessionBlock,
+  boardSessionStore,
+  SESSION_BLOCK_MAX_CHARS,
+  type SessionBoardSource,
+} from "../../src/core/board/session-block.ts";
+import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import type { InjectionMeter } from "./standing-block.ts";
 import { LANE_BUDGETED } from "./standing-block.ts";
 import type { InjectionLimits } from "./active-context.ts";
@@ -40,7 +62,15 @@ export interface AgentContextBlocksOptions {
   readonly configPath?: string;
   /** The host's measure the caps are applied in (UTF-16 by default, UTF-8 bytes for Codex). */
   readonly measure?: (text: string) => number;
+  /**
+   * The caller's source of this device's board (`sessionBoardSource`), or
+   * `null` when it found no board to read; absent, the board is read here.
+   */
+  readonly board?: SessionBoardSource | null;
 }
+
+/** The board's git probe at session start: the hook's hosts end a session start hook at 3 s. */
+export const BOARD_SESSION_PROBE_MS = 500;
 
 /** The branch the workspace's `.git/HEAD` names, or null. */
 function workspaceBranch(workspaceDir: string | null): string | null {
@@ -59,6 +89,8 @@ export interface AgentContextBlocks {
   readonly headsBlock: string;
   /** The pinned block, or "" when there is no pinned context. */
   readonly pinnedBlock: string;
+  /** The board's ready titles, or "" (task-board WP11). */
+  readonly boardBlock: string;
   /** Candidate topics the digest does not show, whatever the reason. */
   readonly droppedHeads: number;
 }
@@ -67,9 +99,68 @@ export interface AgentContextBlocks {
 export async function buildAgentContextBlocks(
   options: AgentContextBlocksOptions,
 ): Promise<AgentContextBlocks> {
+  const deadline = Date.now() + Math.max(0, options.remainingMs);
   const heads = await buildHeads(options);
   const pinned = buildPinned(options);
-  return { headsBlock: heads.block, pinnedBlock: pinned.block, droppedHeads: heads.dropped };
+  const board = buildBoard(options, deadline, [heads.block, pinned.block]);
+  return {
+    headsBlock: heads.block,
+    pinnedBlock: pinned.block,
+    boardBlock: board,
+    droppedHeads: heads.dropped,
+  };
+}
+
+/**
+ * The board's ready titles in the room the heads and pinned blocks leave
+ * of their share; "" when there is none, when the session's directory is
+ * no project, or when the probe or the read ends past `deadline`.
+ */
+function buildBoard(
+  options: AgentContextBlocksOptions,
+  deadline: number,
+  before: ReadonlyArray<string>,
+): string {
+  try {
+    const measure = options.measure ?? ((text: string) => text.length);
+    const room =
+      options.limits.agentRoomChars === undefined
+        ? SESSION_BLOCK_MAX_CHARS
+        : options.limits.agentRoomChars - before.reduce((sum, block) => sum + measure(block), 0);
+    if (room <= 0 || options.workspaceDir === null) return "";
+    // Refusals first: below local reach, or where the board is not held, no project is resolved.
+    const store =
+      options.board === undefined ? boardSessionStore() : (options.board?.store ?? null);
+    if (store === null) return "";
+    const probeMs = Math.min(BOARD_SESSION_PROBE_MS, deadline - Date.now());
+    if (probeMs <= 0) return "";
+    const project = resolveBoardProject(options.workspaceDir, options.vault, {
+      reach: TRANSPORT_REACH.local,
+      // The home folder as the board's tool and verb read it (`boardHomeDir`), never a project.
+      homeDir: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
+      timeoutMs: probeMs,
+    });
+    if (project === null || Date.now() >= deadline) return "";
+    const board = options.board;
+    const block = boardSessionBlock(options.vault, {
+      project: project.key,
+      now: new Date(),
+      store,
+      ...(board ? { read: () => board.readOnce()?.read ?? null } : {}),
+      maxChars: room,
+      measure,
+    });
+    if (block === "" || Date.now() >= deadline) return "";
+    options.meter.sources.push({
+      name: BOARD_READY_ORIGIN,
+      text: block,
+      lane: LANE_BUDGETED,
+      outsideBoundary: false,
+    });
+    return block;
+  } catch {
+    return "";
+  }
 }
 
 function buildPinned(options: AgentContextBlocksOptions): { block: string } {

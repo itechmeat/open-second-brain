@@ -729,12 +729,61 @@ o2b brain refresh             --stale [--dry-run] [--json] - targeted recompile 
 o2b brain anticipate          --session <id> [--refresh] [--signal <text>] [--json] - read or warm the anticipatory context cache for the session's lineage root (since v1.3.0)
 o2b brain intention           set|show|list|move [--scope S] [--text T] [--json] - scoped current-intention chains under Brain/intentions/ (since v0.37.0)
 o2b brain obligation          add|done|list|show|remove [--title T] [--cadence C] [--anchor YYYY-MM-DD] [--date YYYY-MM-DD] [--slug S] [--notes N] [--overdue] [--json] - recurring obligations under Brain/obligations/ with a deterministic cadence-driven next-due date; cadences: daily|weekly|biweekly|monthly|quarterly|yearly|every-<N>-days (since v1.15.0); show, done and remove take the slug list prints or the title itself, and a title reaches only the obligation that stores exactly that title (whitespace runs and Unicode form aside), at its slug or at the Latin-only slug an older release gave it, so "Water, the plants" never completes or archives "Water the plants"; a value that is both a slug and a stored title reaches the obligation that stores it as its title, and add refuses a title whose slug is the exact title of an obligation under its old slug; the slug a title keys to, with no page at it, reaches the one obligation under an old slug (Latin-only or hashed) whose title keys to it; a decision's review obligation opened beside another obligation that held its slug sits at review-decision-<slug>-<hex>, which show, done and remove reach by its title or that slug
+o2b brain board               [<action>] [<id>] [flags] - this machine's private task board, the CLI twin of the MCP tool brain_board (human authority; see "Task board" below)
 o2b brain agenda              --events <file|-> [--focus-min N] [--owner-domain D[,D2]] [--workday-start HH:MM --workday-end HH:MM] [--json] - stateless agenda synthesis over caller-provided calendar events: overlap conflicts, free focus blocks, external-organizer flags; no vault writes (since v1.15.0)
 o2b brain okf-export          --out <dir> [--force] [--json] - write a portable Open Knowledge Format bundle (concepts/queries/references + date-grouped log.md + okf.json manifest) to a directory; read-only on the vault (since v1.15.0)
 o2b brain okf-import          <bundle-dir> [--trusted] [--json] - import an Open Knowledge Format bundle; default stages pages under OKF Review/ as review candidates, --trusted writes them to their recorded paths; foreign-producer provenance is stamped (since v1.15.0); the manifest producer is never trusted - without --trusted, machinery frontmatter (_status, owner, origin_channel, ...) is stripped from every bundle, and only --trusted admits the Brain/sources/ and Brain/reports/ lanes
 ```
 
 Receipts, telemetry, transforms, and session recall import are opt-in. Receipt and telemetry records store redaction-safe payloads, source references, hashes, counters, and bounded snippets rather than raw private prompt context; session recall stores redacted turn text only when explicitly imported for later expansion.
+
+### Task board
+
+`o2b brain board` shows and manages this machine's private task board,
+with the same actions as the MCP tool `brain_board` (see
+[`mcp.md`](mcp.md)), served by the same code, with human authority. The
+current project is resolved from the working directory on every run (the
+linked project, else the git repository of its verified main working
+tree, else none). `--json` prints the answer object the text is rendered
+from. A refusal prints its line on stderr (under `--json`, `{ "refusal":
+... }` on stdout) and exits 1, having written nothing; on a machine whose
+store does not hold the private partition every subcommand refuses with
+`brain_board: the board lives in this machine's private partition, which
+this machine does not hold`.
+
+```text
+o2b brain board [show]        [--board common|project:<name>|no-project|topic:<id>] [--slice board|next|owed|waiting-on-me|stuck|changed|done] [--view board|project|portfolio] [--layout lists|table] [--json] - the board (the default subcommand)
+o2b brain board open          [--surface auto|vault|html|text] [--new] [--layout lists|table] [--json] - the board where it is best read: the vault board in Obsidian, the HTML page in the browser, or the text; the answer names the surface and action_taken
+o2b brain board why           <id> [--json] - why an item is where it is: its rule, its history, the grounds of a completion
+o2b brain board export        [--board ...] [--slice <slice>] --format text|json|csv [--out <path> [--force]] [--json] - a snapshot of the slice
+o2b brain board check         --session <id> [--json] - the open cards of the session's task; changes nothing
+o2b brain board capture       --kind next-step|request|promise|waiting|discovered|finding --title <text> --quote <words> [--due <date>] [--waiting-for <text>] [--waiting-on user|agent|other] [--discovered-from <id>] [--ref <pledge:...|obligation:...|milestone:...>] [--project <name>|""] [--session <id>] [--json] - capture one item: To do, Waiting or Inbox by its kind; a retry of the same capture answers duplicate, a restatement of an open card adds evidence, a restated pledge, obligation or milestone answers on-board; refused capture-off while board.capture is off
+o2b brain board add           <title> [--quote <words>] [--due <date>] [--project <name>|""] [--session <id>] [--json] - a person's own To do card
+o2b brain board accept        <id> - accept an Inbox card onto the board
+o2b brain board dismiss       <id> - dismiss an Inbox card
+o2b brain board move          <id> --column todo|doing|waiting [--waiting-for <text>] [--waiting-on user|agent|other]
+o2b brain board close         <id> [--reason done|cancelled|dismissed|superseded|merged] [--into <id>] [--evidence <text>] - a pledge or an obligation occurrence closed as done is completed through its own page
+o2b brain board reopen        <id>
+o2b brain board defer         <id> [--until YYYY-MM-DD] [--condition <text>]
+o2b brain board edit          <id> [--title <t>] [--due YYYY-MM-DD] [--topic <id>] [--parent <id>] [--project <name>] [--waiting-for <t>] [--waiting-on user|agent|other]
+o2b brain board merge         <id> --into <id>
+o2b brain board claim         <id>
+o2b brain board release       <id>
+o2b brain board note          <id> [--progress <text>] [--remainder <text>]
+o2b brain board ack           <id> - keep the card: closes its open proposal and starts a new quiet period
+o2b brain board undo          <id> - undo the latest change to the card that is still in force; an undo can itself be undone
+```
+
+`export` prints the export on standard output, or writes it to `--out
+<path>` under the rules of `o2b brain export --out`: a path inside the
+vault is refused while a migration of that vault holds the gate, an
+existing file is kept unless `--force` is passed, and the file is written
+atomically. The export passes the shared egress guard like every other
+export (registry entry `brain-board-export`): a secret-shaped string in a
+card title is redacted in the export, a note on stderr says so, and the
+store keeps the title as written. The export holds this machine's private
+cards and goes wherever your own sync takes the folder it is written to.
+Every subcommand also takes `--vault`, `--agent` and `--session`.
 
 ### Workspace reach and proactive insight (since v0.38.0)
 

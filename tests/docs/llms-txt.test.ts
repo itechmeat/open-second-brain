@@ -6,13 +6,14 @@
  * document fails here instead of sending an agent to a missing page.
  *
  * The README and the features page, which route readers to the same
- * documents, are held to the same rule for their repository links.
+ * documents, are held to the same rule for their repository links, and so
+ * is the task board guide, whose commands an agent runs as well.
  *
  * An agent also runs the commands these pages name, so every `o2b ...`
- * command in `llms.txt` and the README must name a verb path the command
- * manifest (the source of `o2b help --json` and the shell completions)
- * declares: a renamed or removed verb fails here instead of in an agent's
- * terminal.
+ * command in `llms.txt`, the README and the task board guide must name a
+ * verb path the command manifest (the source of `o2b help --json` and the
+ * shell completions) declares: a renamed or removed verb fails here
+ * instead of in an agent's terminal.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -137,7 +138,7 @@ describe("llms.txt", () => {
 });
 
 describe("repository links of the landing pages", () => {
-  for (const file of ["README.md", "docs/features.md"]) {
+  for (const file of ["README.md", "docs/features.md", "docs/board.md"]) {
     test(`${file} links only to files that exist`, () => {
       expect(brokenLinks(file)).toEqual([]);
     });
@@ -145,7 +146,7 @@ describe("repository links of the landing pages", () => {
 });
 
 describe("o2b commands of the agent-facing pages", () => {
-  for (const file of ["llms.txt", "README.md"]) {
+  for (const file of ["llms.txt", "README.md", "docs/board.md"]) {
     test(`${file} names only verbs the command manifest declares`, () => {
       const commands = o2bCommands(readFileSync(join(REPO_ROOT, file), "utf8"));
       expect(commands.length).toBeGreaterThan(0);

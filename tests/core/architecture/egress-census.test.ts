@@ -461,6 +461,23 @@ describe("the credential-bundle export site (t_592d9e91)", () => {
   });
 });
 
+describe("the board's export site (task-board WP7, design D9.7)", () => {
+  const BOARD_SITE: EgressSite = EGRESS_SITES["brain-board-export"];
+
+  test("is declared over the verb that names the destination, as redacting", () => {
+    expect(BOARD_SITE.id).toBe("brain-board-export");
+    expect(BOARD_SITE.module).toBe("src/cli/brain/verbs/board.ts");
+    expect(BOARD_SITE.verb).toBe("o2b brain board export");
+    expect(BOARD_SITE.redaction).toBe(EGRESS_REDACTION.sharedRedactor);
+  });
+
+  test("the verb declares the --out destination and the guard call stands beside it", () => {
+    const text = moduleText(BOARD_SITE.module);
+    expect(DESTINATION_FLAG_RE.test(text)).toBe(true);
+    expect(EGRESS_GUARD_CALL_RE.test(text)).toBe(true);
+  });
+});
+
 describe("the census cannot pass by finding nothing", () => {
   /**
    * Run the REAL census over the real tree plus one synthetic module, and

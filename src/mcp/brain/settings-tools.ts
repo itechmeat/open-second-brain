@@ -10,7 +10,9 @@
  * refused rather than written and outvoted by the fold. On an unswitched
  * machine it edits the vault's settings file. A setting that holds a
  * safety or privacy boundary (`OPERATOR_ONLY_SETTINGS`) is refused in
- * both modes with `operator_only_setting`.
+ * both modes with `operator_only_setting`. A key of the task board
+ * (`BOARD_SETTINGS`) is set or unset at local reach only: below it the
+ * board's local-reach line answers before anything is written.
  */
 
 import {
@@ -20,10 +22,32 @@ import {
   setBrainSetting,
   unsetBrainSetting,
 } from "../../core/brain/policy/settings-write.ts";
+import { resolveSettingName } from "../../core/brain/policy/settings-names.ts";
+import { BOARD_SETTINGS } from "../../core/board/constants.ts";
 import { resolveAgentName } from "../../core/config.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
-import { contextVault, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import {
+  contextReach,
+  contextVault,
+  type ServerContext,
+  type ToolDefinition,
+} from "../tool-contract.ts";
+import { BOARD_LOCAL_REACH_ONLY } from "./board-tools.ts";
+
+/** The board's settings by name: a caller below local reach cannot change them (design D14). */
+const BOARD_SETTING_KEYS: ReadonlySet<string> = new Set(BOARD_SETTINGS.map((s) => s.key));
+
+/** Whether `name`, resolved as the settings resolve it (spaces, the `brain.` prefix), is a board key. */
+function namesBoardSetting(name: string): boolean {
+  try {
+    return BOARD_SETTING_KEYS.has(resolveSettingName(name).key);
+  } catch {
+    // A name that resolves to no setting is refused by the write itself.
+    return false;
+  }
+}
 
 const ACTIONS = ["get", "list", "set", "unset"] as const;
 type SettingsAction = (typeof ACTIONS)[number];
@@ -49,6 +73,16 @@ async function toolBrainSettings(
   }
   if (action === "set" && !("value" in args)) {
     throw new MCPError(INVALID_PARAMS, "brain_settings: action=set needs value");
+  }
+  // A caller below local reach cannot change the board (lead ruling 9 on the
+  // review of the WP8 fixes): the board's local-reach line, before anything
+  // is written; get and list are unchanged, the keys hold no board content.
+  if (
+    (action === "set" || action === "unset") &&
+    contextReach(ctx) !== TRANSPORT_REACH.local &&
+    namesBoardSetting(name!)
+  ) {
+    throw new MCPError(INVALID_PARAMS, BOARD_LOCAL_REACH_ONLY);
   }
   const read = {
     vault: contextVault(ctx),

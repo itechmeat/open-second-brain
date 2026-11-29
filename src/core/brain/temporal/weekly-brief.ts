@@ -17,6 +17,22 @@
  */
 
 import { STORE_VAULT_DIR } from "../../store/constants.ts";
+import { privateWithheld } from "../../store/caller-reach.ts";
+import type { StoreHandle } from "../../store/store-open.ts";
+import {
+  BOARD_DONE_KIND,
+  CARD_CLOSE_KIND,
+  CARD_CREATE_KIND,
+  CARD_MOVE_KIND,
+  HISTORY_ALIAS,
+} from "../../board/constants.ts";
+import { foldBoard } from "../../board/fold.ts";
+import {
+  boardHeld,
+  boardShardsUnread,
+  configuredBoardStore,
+  readBoardRecords,
+} from "../../board/read.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -34,6 +50,90 @@ import {
   type PeriodVaultDelta,
 } from "./period-common.ts";
 import type { TemporalEvent, TimelineIndex } from "./types.ts";
+
+/**
+ * What moved on this device's board in the weekly window (task-board WP11;
+ * design D10.2, L4.1). Never a field of {@link buildWeeklySynthesis}'s
+ * answer: its two callers add it after the report snapshot was taken, at
+ * local reach only, so it never enters `Brain/reports/weekly/<date>.json`.
+ */
+export interface WeeklyBoardField {
+  /** Cards created in the window, by the column they were created in. */
+  readonly opened: Readonly<Record<string, number>>;
+  /** Moves applied in the window, by the column moved to. */
+  readonly moved: Readonly<Record<string, number>>;
+  /**
+   * Items closed in the window, by kind: `card` for a card's close, and
+   * `pledge`, `obligation` or `milestone` for a projected item completed
+   * through the board (its `board-done` record, design D5.5).
+   */
+  readonly closed: Readonly<Record<string, number>>;
+  /** This device's board shards not read whole; `null` when every one was. */
+  readonly partial: ReadonlyArray<string> | null;
+}
+
+/** One more of `key` in `into`. */
+function bump(into: Record<string, number>, key: string): void {
+  into[key] = (into[key] ?? 0) + 1;
+}
+
+/** The kind of a completed item by its identity: `pledge:`, `obligation:`, `milestone:`, else a card. */
+function completedKind(identity: string): string {
+  const prefix = /^(pledge|obligation|milestone):/u.exec(identity);
+  return prefix === null ? "card" : prefix[1]!;
+}
+
+/**
+ * The weekly `board` field of [`windowStart`, `windowEnd`), or `null`:
+ * below local reach, and on a machine with no store or without the private
+ * partition, before anything of the board is read (design L2, L4). Counts
+ * the records this device's board fold applied in the window, by the time
+ * their device stamped them.
+ */
+export function weeklyBoard(
+  vault: string | null,
+  options: {
+    readonly windowStart: string;
+    readonly windowEnd: string;
+    readonly store?: StoreHandle;
+  },
+): WeeklyBoardField | null {
+  if (privateWithheld()) return null;
+  const store = options.store ?? configuredBoardStore();
+  if (store === null || !boardHeld(store)) return null;
+  void vault;
+  const read = readBoardRecords(store);
+  const fold = foldBoard(read.placed, {
+    inboxExpiryDays: read.inboxExpiryDays,
+    device: store.device,
+  });
+  const bodies = new Map(read.placed.map((placed) => [placed.record.id, placed.record.body]));
+  const start = Date.parse(options.windowStart);
+  const end = Date.parse(options.windowEnd);
+  const opened: Record<string, number> = {};
+  const moved: Record<string, number> = {};
+  const closed: Record<string, number> = {};
+  for (const [key, entries] of fold.history) {
+    for (const entry of entries) {
+      if (entry.outcome !== "applied" || entry.reason === HISTORY_ALIAS) continue;
+      if (entry.atMs < start || entry.atMs >= end) continue;
+      const body = bodies.get(entry.record) ?? {};
+      if (entry.kind === CARD_CREATE_KIND) bump(opened, String(body["column"] ?? "inbox"));
+      else if (entry.kind === CARD_MOVE_KIND) bump(moved, String(body["to"]));
+      else if (entry.kind === CARD_CLOSE_KIND) bump(closed, "card");
+      else if (entry.kind === BOARD_DONE_KIND) {
+        bump(closed, completedKind(String(body["identity"] ?? key)));
+      }
+    }
+  }
+  const unread = boardShardsUnread(read.unreadable);
+  return Object.freeze({
+    opened: Object.freeze(opened),
+    moved: Object.freeze(moved),
+    closed: Object.freeze(closed),
+    partial: unread.length === 0 ? null : Object.freeze(unread),
+  });
+}
 
 /** Window length of the weekly synthesis, in days. */
 const WEEK_DAYS = 7;

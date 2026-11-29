@@ -1,0 +1,237 @@
+/**
+ * The board's project resolver (change task-board, WP6; design D27,
+ * Context 15 and 21, Limits 13).
+ *
+ * A card's project without `o2b brain project link`: the linked project,
+ * else the git repository named by its verified main working tree, else
+ * none. The resolver is the board's own: `resolveProjectScope`,
+ * `recordOriginOf`, the scoped rules and the topic records keep their
+ * linked-only rule (D27.10), so a record that is not a card still has a
+ * project only under a link.
+ *
+ *  1. **Linked.** `resolveProjectScope(dir, vault)`; when it names a key,
+ *     that key with `via: "linked"`. Nothing else is consulted.
+ *  2. **Repository.** One `git` run through the git reader
+ *     (`readGitRepositoryLayout`, a second one only when the layout needs
+ *     it), and the project directory {@link projectDirOfLayout} names; the
+ *     key is `scopedRuleKey` of its base name, a bare repository's losing a
+ *     trailing `.git`, with `via: "repository"`.
+ *  3. **Not a project.** No repository project when `dir` lies inside the
+ *     serving vault, or when the working tree of `dir` or the project
+ *     directory is the home folder, a file system root, or lies inside the
+ *     vault. Paths are compared by their real paths, case-folded where the
+ *     file system folds case.
+ *  4. **No directory.** No vault, or a caller below local reach, resolves
+ *     nothing (L3).
+ *
+ * Every call resolves the directory again; nothing is kept (D27.5). A
+ * failure or a timeout gives no project, never a guess, and so does a
+ * layout whose working tree is not a directory holding `dir` (a path with
+ * a line break splits git's answer) and a `.git` file under
+ * `core.worktree` that is not a small regular file. The resolver
+ * resolves only the directory it is given: the caller decides which
+ * directory is verified (D27.5, D27.6).
+ */
+
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+
+import {
+  GIT_PROBE_TIMEOUT_MS,
+  readGitRepositoryLayout,
+  type GitRepositoryLayout,
+} from "../brain/git/reader.ts";
+import { resolveProjectScope } from "../brain/scope-identity.ts";
+import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import type { TransportReach } from "../graph/transport-reach.ts";
+import { privateWithheld } from "../store/caller-reach.ts";
+import { isPathInside } from "../store/store-paths.ts";
+
+/** A card's project as the resolver found it. */
+export interface BoardProjectResolution {
+  readonly key: string;
+  readonly via: "linked" | "repository";
+}
+
+export interface ResolveBoardProjectOptions {
+  /** The caller's reach; below local reach nothing is resolved (L3). */
+  readonly reach: TransportReach;
+  /**
+   * The user's home folder, named by the caller (design D26): the resolver
+   * builds no path outside the vault of its own.
+   */
+  readonly homeDir: string;
+  /** The wall-clock budget of the git runs; `GIT_PROBE_TIMEOUT_MS` when absent. */
+  readonly timeoutMs?: number;
+}
+
+/** The real path, or the resolved path when it cannot be resolved. */
+function real(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Whether `a` and `b` are one directory, by real path, case-folded where the platform folds case. */
+function samePath(a: string, b: string): boolean {
+  const ra = real(a);
+  const rb = real(b);
+  return isPathInside(ra, rb, process.platform) && isPathInside(rb, ra, process.platform);
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** The largest `.git` file read: `gitdir: ` and a path of any length a platform allows. */
+const DOT_GIT_FILE_MAX_BYTES = 8 * 1024;
+
+/**
+ * The text of the regular file at `path` when it holds at most `max`
+ * bytes, else `null`. A FIFO, a device or a folder is never read: the path
+ * is checked first, opened without waiting for a FIFO's writer where the
+ * platform has that flag, and checked again on the open handle, so what is
+ * read is what was checked (review of WP6 and WP7, finding 4).
+ */
+function readSmallRegularFile(path: string, max: number): string | null {
+  let stat;
+  try {
+    stat = statSync(path);
+  } catch {
+    return null;
+  }
+  if (!stat.isFile() || stat.size > max) return null;
+  let fd: number | null = null;
+  try {
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    const opened = fstatSync(fd);
+    if (!opened.isFile() || opened.size > max) return null;
+    const buffer = Buffer.alloc(max + 1);
+    const read = readSync(fd, buffer, 0, max + 1, 0);
+    return read > max ? null : buffer.subarray(0, read).toString("utf8");
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
+/**
+ * The git directory a checkout names: its `.git` folder, or the `gitdir:`
+ * of its `.git` file (a regular file of at most a few KiB) resolved
+ * against the checkout; `null` when it has neither.
+ */
+function checkoutGitDir(checkout: string): string | null {
+  const dotGit = join(checkout, ".git");
+  if (isDirectory(dotGit)) return dotGit;
+  const text = readSmallRegularFile(dotGit, DOT_GIT_FILE_MAX_BYTES);
+  if (text === null) return null;
+  const match = /^gitdir:\s*(.+?)\s*$/m.exec(text);
+  return match === null ? null : resolve(checkout, match[1]!);
+}
+
+/**
+ * The project directory of a repository layout (design D27.2), or `null`
+ * when it cannot be verified:
+ *
+ *  1. inside a submodule, the submodule's own working tree;
+ *  2. in the main working tree (its git directory is the common
+ *     directory), that working tree, whatever its metadata folder is
+ *     named;
+ *  3. in a linked worktree whose common directory is named `.git`, the
+ *     folder that holds it, verified to be a directory whose own `.git` is
+ *     that common directory;
+ *  4. in a linked worktree of a bare repository, the common directory;
+ *  5. in a linked worktree with `core.worktree` (a worktree of a
+ *     submodule), that checkout, verified to be a directory whose own git
+ *     directory is the common directory;
+ *  6. otherwise (a linked worktree of a repository whose metadata was
+ *     moved), the worktree itself: its main working tree cannot be
+ *     verified (Limits 13).
+ */
+export function projectDirOfLayout(layout: GitRepositoryLayout): string | null {
+  if (layout.superproject !== null) return layout.topLevel;
+  if (samePath(layout.gitDir, layout.commonDir)) return layout.topLevel;
+  if (basename(layout.commonDir).toLowerCase() === ".git") {
+    const main = dirname(layout.commonDir);
+    return isDirectory(main) && samePath(join(main, ".git"), layout.commonDir) ? main : null;
+  }
+  if (layout.bare === true) return layout.commonDir;
+  if (layout.worktree !== null) {
+    const checkout = layout.worktree;
+    if (!isDirectory(checkout)) return null;
+    const own = checkoutGitDir(checkout);
+    return own !== null && samePath(own, layout.commonDir) ? checkout : null;
+  }
+  return layout.topLevel;
+}
+
+/** Whether `path` is no project's directory: the home folder, a file system root, or inside the vault. */
+function notAProject(path: string, home: string, vault: string): boolean {
+  const realPath = real(path);
+  return (
+    samePath(realPath, home) ||
+    dirname(realPath) === realPath ||
+    isPathInside(realPath, real(vault), process.platform)
+  );
+}
+
+/**
+ * The project of a card written from `dir` (see the module docblock):
+ * `{ key, via }`, or `null` for none. Never throws for a directory that
+ * cannot be read or a `git` that fails.
+ */
+export function resolveBoardProject(
+  dir: string,
+  vault: string | null,
+  options: ResolveBoardProjectOptions,
+): BoardProjectResolution | null {
+  if (vault === null || options.reach !== "local" || privateWithheld()) return null;
+  try {
+    const linked = resolveProjectScope(dir, vault);
+    if (linked !== null) return { key: linked, via: "linked" };
+  } catch {
+    // A pointer that cannot be read is no link; the repository rule still runs.
+  }
+  if (isPathInside(real(dir), real(vault), process.platform)) return null;
+  const layout = readGitRepositoryLayout(dir, {
+    timeoutMs: options.timeoutMs ?? GIT_PROBE_TIMEOUT_MS,
+  });
+  if (layout === null) return null;
+  // The working tree git names must be a directory holding `dir`: a path whose
+  // name holds a line break splits git's answer, and its first line names
+  // another directory (review of WP6 and WP7, finding 3).
+  if (
+    !isDirectory(layout.topLevel) ||
+    !isPathInside(real(dir), real(layout.topLevel), process.platform)
+  ) {
+    return null;
+  }
+  const projectDir = projectDirOfLayout(layout);
+  if (projectDir === null) return null;
+  const home = options.homeDir;
+  if (notAProject(layout.topLevel, home, vault) || notAProject(projectDir, home, vault)) {
+    return null;
+  }
+  let name = basename(projectDir);
+  // A bare repository's folder loses a trailing `.git` before keying (D27.2 item 4).
+  if (layout.bare === true && samePath(projectDir, layout.commonDir)) {
+    name = name.replace(/\.git$/i, "");
+  }
+  const key = scopedRuleKey(name);
+  return key === null ? null : { key, via: "repository" };
+}

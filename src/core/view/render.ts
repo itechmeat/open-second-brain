@@ -34,6 +34,7 @@
  */
 
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { renderBoardFamily } from "./board-family.ts";
 import { SETTING_VIEW_LANGUAGE } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { withLocalLock } from "../store/local-lock.ts";
@@ -489,6 +490,11 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     const defaultFolder = target !== null && options.targetOrigin === "default" ? target : null;
     if (defaultFolder !== null) prepareDefaultFolder(defaultFolder);
     const pages = target === null ? [] : renderPages(ctx, target);
+    // The board family never throws: a family that failed as a whole is one
+    // refused line, and the pages' stats and heartbeat are as without it
+    // (review of WP15 and WP16, finding 2).
+    const family = target === null ? null : renderBoardFamily(ctx, target);
+    const reports = family === null ? pages : [...pages, ...family.reports];
     let notice: string | undefined;
     if (defaultFolder !== null) {
       // Only a page that is on disk (written, unchanged, or removed on
@@ -497,7 +503,7 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
       // refused) or was deferred is not there, and the legacy copy of it
       // must not be deleted for a page that was never written.
       const rendered = new Set(
-        pages
+        reports
           .filter(
             (p) => p.status === "written" || p.status === "unchanged" || p.status === "removed",
           )
@@ -513,10 +519,11 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     // folder to render to, and every page already as rendered. A writer
     // that renders nothing (no folder, pages refused or busy) stays
     // silent, so the doctor's silent-writer check can say so.
-    const idle = target !== null && pages.every((p) => p.status === "unchanged");
+    const counted = family === null || family.failed ? pages : reports;
+    const idle = target !== null && counted.every((p) => p.status === "unchanged");
     if (idle) heartbeat(store, ctx.read, options);
     return target === null
       ? { status: "no-target" }
-      : { status: "rendered", pages, ...(notice !== undefined ? { notice } : {}) };
+      : { status: "rendered", pages: reports, ...(notice !== undefined ? { notice } : {}) };
   });
 }

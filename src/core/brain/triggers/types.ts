@@ -99,6 +99,8 @@ export const TRIGGER_KINDS = [
   "orphan_research",
   "idea_direction",
   "agent_collision",
+  // A due-soon projected item of the board (task-board WP11, design D10.3); never a card.
+  "board_due",
 ] as const;
 export type TriggerKind = (typeof TRIGGER_KINDS)[number];
 

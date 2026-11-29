@@ -109,6 +109,9 @@ export class PledgeError extends Error {
   }
 }
 
+/** A second fulfilment of a pledge, refused under its lock (task-board design D5.1). */
+export class PledgeAlreadyFulfilledError extends PledgeError {}
+
 /** The refusal for a slug that names no active pledge page. */
 export function noPledgeError(slug: string): PledgeError {
   return new PledgeError(`no pledge: ${slug}`);
@@ -870,7 +873,9 @@ export function fulfillPledge(vault: string, input: FulfillPledgeInput): PledgeP
     const prior = parsePage(vault, slug);
     if (prior === null) throw noPledgeError(slug);
     if (prior.fulfilled !== null) {
-      throw new PledgeError(`pledge already fulfilled: ${slug} (on ${prior.fulfilled})`);
+      throw new PledgeAlreadyFulfilledError(
+        `pledge already fulfilled: ${slug} (on ${prior.fulfilled})`,
+      );
     }
     const now = input.now ?? new Date();
     const date = input.date ? requireIsoDate(input.date, "date") : isoDate(now);

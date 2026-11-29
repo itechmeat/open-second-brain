@@ -1,0 +1,108 @@
+/**
+ * The session start does not rewrite the board's HTML page (task-board
+ * WP17, lead ruling 2.4 on the WP17 report; design D20.7, Limits 9 and
+ * 38): on a store with a year of records a changed board costs the
+ * session-start hook far more than the ruling's 100 ms, so the page is
+ * rewritten by the board commands and at the end of a dream pass only. The
+ * view pass loads the page's publisher only when it rewrites (ruling 2.3).
+ */
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import * as htmlState from "../../../src/core/board/html-state.ts";
+import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
+import * as projection from "../../../src/core/board/projection.ts";
+import * as localLock from "../../../src/core/store/local-lock.ts";
+import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
+import { card, writeSource } from "./fixtures/projection.ts";
+
+const REPO = join(import.meta.dir, "..", "..", "..");
+
+let env: StoreEnv | undefined;
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+});
+
+/** A store with one card; its page written when `withPage`. */
+function store(prefix: string, withPage: boolean) {
+  env = makeStoreEnv(prefix);
+  writeSource(env.vault);
+  card(env.vault, "Card on the page");
+  if (withPage) {
+    const published = publishBoardHtml(
+      handle(env.storeRoot),
+      env.vault,
+      writeAlways(stampAt("2026-06-19T10:00:00.000Z")),
+    );
+    if (!("answer" in published)) throw new Error(JSON.stringify(published));
+  }
+  return { e: env, paths: pagePaths(handle(env.storeRoot)) };
+}
+
+describe("the session start", () => {
+  test("a session start (not throttled) after a new card neither computes, locks nor rewrites the page; the dream pass after it does", () => {
+    const { e, paths } = store("osb-html-start-none-", true);
+    card(e.vault, "Added after the page");
+    const before = `${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`;
+    const spies = [
+      spyOn(htmlState, "refreshBoardHtml"),
+      spyOn(htmlState, "publishBoardHtml"),
+      spyOn(projection, "buildBoard"),
+      spyOn(localLock, "acquireDirLock"),
+    ];
+    try {
+      const result = runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+      expect(result?.status).not.toBe("error");
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
+    runAutoViewPass({ trigger: "dream", configPath: e.configPath });
+    expect(readFileSync(paths.page, "utf8")).toContain("Added after the page");
+  });
+
+  test("the page says what rewrites it, and names no session start", () => {
+    const { paths } = store("osb-html-start-text-", true);
+    const text = readFileSync(paths.page, "utf8");
+    expect(text).toContain("rewritten by a board command on this machine");
+    expect(text).toContain("at the end of a dream pass");
+    expect(text).not.toContain("session start");
+  });
+});
+
+describe("the view pass loads the publisher only when it rewrites", () => {
+  test("auto-render.ts names html-state.ts in no static import; in a fresh process a session start with a page and a dream pass without one leave it unloaded, a dream pass with a page loads it", async () => {
+    const source = readFileSync(join(REPO, "src", "core", "view", "auto-render.ts"), "utf8");
+    expect(source).not.toMatch(/^import[^;]*from "\.\.\/board\/html-state\.ts";/mu);
+    const { e } = store("osb-html-start-lazy-", false);
+    const loaded = async (trigger: "session-start" | "dream"): Promise<string> => {
+      const script = [
+        `const { runAutoViewPass } = await import(${JSON.stringify(
+          join(REPO, "src", "core", "view", "auto-render.ts"),
+        )});`,
+        `runAutoViewPass({ trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)} });`,
+        `console.log(Object.keys(require.cache).some((k) => k.endsWith("html-state.ts")));`,
+      ].join("\n");
+      const proc = Bun.spawn(["bun", "-e", script], {
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...process.env },
+      });
+      const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+      return out.trim();
+    };
+    expect(await loaded("dream")).toBe("false");
+    publishBoardHtml(
+      handle(e.storeRoot),
+      e.vault,
+      writeAlways(stampAt("2026-06-19T10:00:00.000Z")),
+    );
+    expect(await loaded("session-start")).toBe("false");
+    expect(await loaded("dream")).toBe("true");
+  });
+});

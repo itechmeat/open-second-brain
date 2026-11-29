@@ -21,8 +21,27 @@ import {
   resolveObligationTarget,
   showObligation,
   ObligationError,
+  ObligationOccurrenceDone,
 } from "../../../src/core/brain/obligations.ts";
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import {
+  clearOriginChannel,
+  ORIGIN_CHANNEL,
+  setOriginChannel,
+} from "../../../src/core/origin-channel.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
+import { wholeLaneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
+import { LaneEntryChangedError } from "../../../src/core/store/lane-standing.ts";
+import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
+import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
+import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { runCli } from "../../helpers/run-cli.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { switchDevice } from "./store-only/fixtures.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
 
@@ -298,3 +317,304 @@ test("adding the title of an obligation stored under its old Latin-only slug is 
   });
   expect(other.slug).toBe("тема-release-checklist");
 });
+
+// ---------------------------------------------------------------------------
+// The occurrence guard, `last_due` and the successor rule (task-board design
+// D5.2; closing review part 1 findings 2 and 3).
+// ---------------------------------------------------------------------------
+
+/** A daily obligation whose first occurrence is due the day after `NOW`. */
+function dailyDueTomorrow(title = "Water Plants"): string {
+  return addObligation(vault, {
+    title,
+    cadence: "daily",
+    agent: "a",
+    anchor: "2026-06-20",
+    now: NOW,
+  }).slug;
+}
+
+/** A weekly obligation whose first occurrence is due on 2026-06-10. */
+function weeklyDueOnTheTenth(title = "Weekly Sync"): string {
+  return addObligation(vault, {
+    title,
+    cadence: "weekly",
+    agent: "a",
+    anchor: "2026-06-10",
+    now: NOW,
+  }).slug;
+}
+
+/** What `fn` throws, or null. */
+function thrownBy(fn: () => unknown): unknown {
+  try {
+    fn();
+    return null;
+  } catch (err) {
+    return err;
+  }
+}
+
+test("a completion naming the page's next_due completes it and writes last_due", () => {
+  const slug = weeklyDueOnTheTenth();
+  const done = completeObligation(vault, { slug, occurrence: "2026-06-10", date: "2026-06-10" });
+  expect(done.lastDue).toBe("2026-06-10");
+  expect(readFileSync(done.path, "utf8")).toContain("last_due: 2026-06-10\n");
+  expect(showObligation(vault, slug)?.lastDue).toBe("2026-06-10");
+});
+
+test("last_due is the occurrence completed and last_done the completion date, early and late", () => {
+  const early = dailyDueTomorrow();
+  const earlyDone = completeObligation(vault, {
+    slug: early,
+    occurrence: "2026-06-20",
+    date: "2026-06-19",
+  });
+  expect({ lastDue: earlyDone.lastDue, lastDone: earlyDone.lastDone }).toEqual({
+    lastDue: "2026-06-20",
+    lastDone: "2026-06-19",
+  });
+  const late = weeklyDueOnTheTenth();
+  const lateDone = completeObligation(vault, {
+    slug: late,
+    occurrence: "2026-06-10",
+    date: "2026-06-13",
+  });
+  expect({ lastDue: lateDone.lastDue, lastDone: lateDone.lastDone }).toEqual({
+    lastDue: "2026-06-10",
+    lastDone: "2026-06-13",
+  });
+  expect(showObligation(vault, late)).toMatchObject({
+    lastDue: "2026-06-10",
+    lastDone: "2026-06-13",
+  });
+});
+
+test("a completion naming another occurrence throws ObligationOccurrenceDone and leaves the file", () => {
+  const slug = weeklyDueOnTheTenth();
+  const path = showObligation(vault, slug)!.path;
+  const before = readFileSync(path);
+  const err = thrownBy(() =>
+    completeObligation(vault, { slug, occurrence: "2026-06-17", date: "2026-06-10" }),
+  );
+  expect(err).toBeInstanceOf(ObligationOccurrenceDone);
+  expect(err).toBeInstanceOf(ObligationError);
+  expect(readFileSync(path).equals(before)).toBe(true);
+});
+
+test("without an occurrence the completed occurrence is the page's next_due", () => {
+  const slug = weeklyDueOnTheTenth();
+  const done = completeObligation(vault, { slug, date: "2026-06-11" });
+  expect(done.lastDue).toBe("2026-06-10");
+  expect(done.lastDone).toBe("2026-06-11");
+});
+
+test("the successor follows the occurrence completed early, with and without the occurrence", () => {
+  const named = dailyDueTomorrow("Water Plants");
+  const viaOccurrence = completeObligation(vault, {
+    slug: named,
+    occurrence: "2026-06-20",
+    date: "2026-06-19",
+  });
+  expect(viaOccurrence.nextDue).toBe("2026-06-21");
+  const bare = dailyDueTomorrow("Feed Fish");
+  expect(completeObligation(vault, { slug: bare, date: "2026-06-19" }).nextDue).toBe("2026-06-21");
+});
+
+test("the board-first retry: a second completion of the same occurrence throws and writes nothing", () => {
+  const slug = dailyDueTomorrow();
+  completeObligation(vault, { slug, occurrence: "2026-06-20", date: "2026-06-19" });
+  const path = showObligation(vault, slug)!.path;
+  const before = readFileSync(path);
+  const err = thrownBy(() =>
+    completeObligation(vault, { slug, occurrence: "2026-06-20", date: "2026-06-19" }),
+  );
+  expect(err).toBeInstanceOf(ObligationOccurrenceDone);
+  expect(readFileSync(path).equals(before)).toBe(true);
+  expect(showObligation(vault, slug)).toMatchObject({
+    nextDue: "2026-06-21",
+    completions: ["2026-06-19"],
+  });
+});
+
+test("the obligation command first: a later completion naming that occurrence throws", () => {
+  const slug = dailyDueTomorrow();
+  completeObligation(vault, { slug, date: "2026-06-19" });
+  const path = showObligation(vault, slug)!.path;
+  const before = readFileSync(path);
+  expect(
+    thrownBy(() =>
+      completeObligation(vault, { slug, occurrence: "2026-06-20", date: "2026-06-19" }),
+    ),
+  ).toBeInstanceOf(ObligationOccurrenceDone);
+  expect(readFileSync(path).equals(before)).toBe(true);
+});
+
+test("a weekly occurrence completed early steps from the completion date, late keeps today's rule", () => {
+  const early = weeklyDueOnTheTenth("Early Sync");
+  expect(completeObligation(vault, { slug: early, date: "2026-06-08" }).nextDue).toBe("2026-06-15");
+  const late = weeklyDueOnTheTenth("Late Sync");
+  const lateDone = completeObligation(vault, { slug: late, date: "2026-06-13" });
+  expect(lateDone.nextDue).toBe("2026-06-20");
+  expect(lateDone.lastDue).toBe("2026-06-10");
+});
+
+test("a page written without last_due reads with lastDue null", () => {
+  const slug = weeklyDueOnTheTenth();
+  const path = showObligation(vault, slug)!.path;
+  expect(readFileSync(path, "utf8")).not.toContain("last_due");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace("last_done: \n", "last_done: 2026-06-03\n"),
+    "utf8",
+  );
+  expect(showObligation(vault, slug)).toMatchObject({ lastDue: null, lastDone: "2026-06-03" });
+});
+
+test("two completions of one occurrence started together through a barrier complete it once", async () => {
+  const slug = dailyDueTomorrow();
+  const script = join(vault, "complete-occurrence.ts");
+  const modulePath = join(import.meta.dir, "../../../src/core/brain/obligations.ts");
+  writeFileSync(
+    script,
+    [
+      `import { completeObligation, ObligationOccurrenceDone } from ${JSON.stringify(modulePath)};`,
+      "const [vault, slug, startAt] = process.argv.slice(2);",
+      "while (Date.now() < Number(startAt)) Bun.sleepSync(1);",
+      "try {",
+      '  completeObligation(vault, { slug, occurrence: "2026-06-20", date: "2026-06-19" });',
+      '  console.log("done");',
+      "} catch (err) {",
+      "  if (!(err instanceof ObligationOccurrenceDone)) throw err;",
+      '  console.log("already");',
+      "}",
+    ].join("\n"),
+    "utf8",
+  );
+  const startAt = String(Date.now() + 1_500);
+  const children = [0, 1].map(() =>
+    Bun.spawn([process.execPath, script, vault, slug, startAt], {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env },
+    }),
+  );
+  const answers = await Promise.all(
+    children.map(async (child) => {
+      const out = await new Response(child.stdout).text();
+      const err = await new Response(child.stderr).text();
+      expect({ code: await child.exited, err }).toEqual({ code: 0, err: "" });
+      return out.trim();
+    }),
+  );
+  expect(answers.toSorted()).toEqual(["already", "done"]);
+  expect(showObligation(vault, slug)).toMatchObject({
+    nextDue: "2026-06-21",
+    completions: ["2026-06-19"],
+  });
+}, 60_000);
+
+/**
+ * A shard another device wrote that this process has read, then gone, so
+ * the next lane base is read while the fold may miss a record: the 2.0.5
+ * version check refuses a write over it as incomplete (the same fixture as
+ * `tests/core/store/lane-standing.test.ts` case (i)).
+ */
+function openLaneGap(storeRoot: string): void {
+  const peerShard = appendRecord(openStore({ root: storeRoot, device: "dev-b" }), {
+    partition: "shared",
+    stream: "events",
+    kind: SIGNAL_STATE_KIND,
+    agent: "u",
+    body: { authority: "human", signal: "sig-elsewhere", fields: { topic: "elsewhere" } },
+  }).path;
+  readStoreEntities();
+  wholeLaneStoreFold();
+  rmSync(peerShard);
+}
+
+test("on a switched store the occurrence guard answers before the 2.0.5 version check", () => {
+  const env = makeStoreEnv("osb-obligation-occurrence-switched-", { legacyTree: false });
+  try {
+    switchDevice(env.storeRoot);
+    expect(storeOnlyMode({ vault: env.vault }).storeOnly).toBe(true);
+    const slug = addObligation(env.vault, {
+      title: "Weekly Sync",
+      cadence: "weekly",
+      agent: "a",
+      anchor: "2026-06-10",
+      now: NOW,
+    }).slug;
+    openLaneGap(env.storeRoot);
+    const stale = thrownBy(() =>
+      completeObligation(env.vault, { slug, occurrence: "2026-06-03", date: "2026-06-10" }),
+    );
+    const current = thrownBy(() =>
+      completeObligation(env.vault, { slug, occurrence: "2026-06-10", date: "2026-06-10" }),
+    );
+    expect({
+      staleIsOccurrenceDone: stale instanceof ObligationOccurrenceDone,
+      staleIsChanged: stale instanceof LaneEntryChangedError,
+      currentIsChanged: current instanceof LaneEntryChangedError,
+      nextDue: showObligation(env.vault, slug)?.nextDue,
+    }).toEqual({
+      staleIsOccurrenceDone: true,
+      staleIsChanged: false,
+      currentIsChanged: true,
+      nextDue: "2026-06-10",
+    });
+  } finally {
+    env.cleanup();
+  }
+});
+
+test("o2b brain obligation done and brain_obligation show the corrected successor", async () => {
+  const env = makeStoreEnv("osb-obligation-successor-surfaces-");
+  try {
+    const add = (title: string) =>
+      runCli(
+        [
+          "brain",
+          "obligation",
+          "add",
+          "--title",
+          title,
+          "--cadence",
+          "daily",
+          "--anchor",
+          "2026-06-20",
+          "--json",
+        ],
+        { env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath } },
+      );
+    // In-process CLI runs cannot overlap: one after the other.
+    const water = await add("Water Plants");
+    const fish = await add("Feed Fish");
+    expect([water.returncode, fish.returncode]).toEqual([0, 0]);
+    const viaCli = await runCli(
+      ["brain", "obligation", "done", "--slug", "water-plants", "--date", "2026-06-19", "--json"],
+      { env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath } },
+    );
+    expect(viaCli.returncode).toBe(0);
+    expect(JSON.parse(viaCli.stdout).obligation.next_due).toBe("2026-06-21");
+    const ctx: ServerContext = {
+      vault: env.vault,
+      configPath: env.configPath,
+      repoRoot: null,
+      reach: TRANSPORT_REACH.local,
+    };
+    setOriginChannel(ORIGIN_CHANNEL.mcpTool);
+    try {
+      const viaTool = (await findTool(buildToolTable("full"), "brain_obligation").handler(ctx, {
+        operation: "done",
+        slug: "feed-fish",
+        date: "2026-06-19",
+      })) as { obligation: { next_due: string } };
+      expect(viaTool.obligation.next_due).toBe("2026-06-21");
+    } finally {
+      clearOriginChannel();
+    }
+  } finally {
+    env.cleanup();
+  }
+}, 60_000);

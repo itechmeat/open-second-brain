@@ -58,6 +58,9 @@ export async function cmdBrainMorningBrief(argv: string[]): Promise<number> {
       lookbackDays: lookbackFlag.value ?? 7,
       ...(perMemFlag.value !== null ? { maxCharsPerMemory: perMemFlag.value } : {}),
       ...(totalFlag.value !== null ? { maxTotalChars: totalFlag.value } : {}),
+      // A CLI verb runs at local reach (change task-board, design L4.4), read by a person.
+      includePrivateBoard: true,
+      boardReader: "person",
     });
   } catch (exc) {
     return fail(`morning-brief failed: ${(exc as Error).message ?? exc}`);

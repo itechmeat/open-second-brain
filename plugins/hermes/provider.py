@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
 from . import config
 from ._base import MemoryProvider
+from ._board_contract import BOARD_CONTRACT
 from ._schemas import static_tool_schemas
 from .bridge import BrainBridge, BridgeError, McpBrainBridge, resolve_request_timeout
 
@@ -51,6 +52,8 @@ MEMORY_TOOLS: tuple[str, ...] = (
     "brain_context_pack_outcome",
     # continuity
     "brain_pre_compact_extract",
+    # the task board (capture works on hosts without hooks)
+    "brain_board",
 )
 
 class _ConfigField(NamedTuple):
@@ -811,9 +814,15 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 logger.warning("%s: brain_context_pack: %s", self.PROVIDER_NAME, text)
 
     def system_prompt_block(self) -> str:
-        """Static provider context: the current active-preferences body."""
+        """Static provider context: the active-preferences body, then the board contract.
+
+        The board contract (``_board_contract.py``, task-board WP10) is the
+        segment the server renders in its instructions, which Hermes does not
+        read; it stands after the body, and alone when the body is empty.
+        """
         result = self._safe_call("brain_context", {})
-        return str(self._structured(result).get("content", "") or "")
+        body = str(self._structured(result).get("content", "") or "")
+        return f"{body}\n\n{BOARD_CONTRACT}" if body else BOARD_CONTRACT
 
     def prefetch(self, query: str, *, session_id: str = "", **_kwargs: Any) -> str:
         """Recall context before an API call, plus the per-turn identity reminder.

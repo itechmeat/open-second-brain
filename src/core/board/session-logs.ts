@@ -1,0 +1,455 @@
+/**
+ * The session logs the dream may read for this store, and the device-local
+ * ledger of what was offered of each (change task-board, WP12 12.1; design
+ * D8 item 1 `board-candidates`, D8.1, L1, L7; spec board-dream "The dream
+ * finds candidates in this store's sessions").
+ *
+ *  - **Enumeration** ({@link enumerateSessionLogs}). Every log under the
+ *    host roots and adapters `discoverSessions` uses
+ *    (`resolveSessionRootsFor`), imported or not, with its path, runtime,
+ *    size, content hash, session id and the working directory the log
+ *    records. `discoverSessions` is not changed: it reports coverage, this
+ *    walk admits logs to one store.
+ *  - **Admission.** A log is admitted only when its working directory
+ *    resolves through `resolveProjectScope` to a project of the vault this
+ *    store serves (a linked folder), or when that vault recorded the
+ *    session: its session import ledger (`sessionLedgerPath`) holds the
+ *    log's path, or its session lifecycle names the log's session id. With
+ *    no vault a log is admitted only through its working directory. Logs
+ *    of other workspaces are never offered: they are counted as withheld.
+ *    The project of an admitted log is its link's, else the board
+ *    resolver's (`resolveBoardProject`, D27): a worktree of an unlinked
+ *    repository `app` gives `app`, a working directory gone before the
+ *    pass gives none.
+ *  - **What is read** (review of WP12, rulings 5 and 7). Regular files
+ *    only (`regular-file.ts`): a FIFO, a socket, a device or a directory
+ *    under a root is skipped, a symlink is followed only to a regular file.
+ *    The working directory and the session id come from the lines the
+ *    runtime's own format defines, the adapter detected from the first line
+ *    deciding ({@link recorded}); a log whose first line no shipped adapter
+ *    detects is no session log and is neither admitted nor withheld.
+ *  - **Bounds.** Dream sessions are skipped. At most twenty logs a call:
+ *    fifteen the scan ledger never named, oldest first (by modification
+ *    time, then path), and five it names that may hold turns after their
+ *    `completed` turn, the most recently written first, a kind that does
+ *    not fill its share leaving it to the other; a log with an open offer
+ *    takes no slot (review of WP14, ruling 5). Only the admitted logs
+ *    returned are hashed, in chunks, and a log past
+ *    {@link SESSION_LOG_HASH_MAX_BYTES} gets no hash and is not admitted.
+ *    A root that exists and cannot be read, and such a log, are reported
+ *    in `unreadable`, never fatal.
+ *  - **The ledger** of what was offered of each log lives in
+ *    `scan-ledger.ts`, a module that writes only under the per-store
+ *    device state and names no vault path; its fixed names are exported
+ *    here too, with the two pure functions the production reads it with
+ *    (WP14 14.1a, design D8.1): `reconcileOffers` (each open offer
+ *    against the queue's fold) and `offerRange` (the turns a log's next
+ *    offer covers). They live beside the ledger, so the dream step's
+ *    production reaches them without this module. This module writes
+ *    nothing.
+ */
+
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
+
+import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
+import { brainDirs } from "../brain/paths.ts";
+import { resolveProjectScope } from "../brain/scope-identity.ts";
+import { isDreamSessionTranscript } from "../brain/sessions/dream-transcript.ts";
+import { readSessionLedger } from "../brain/sessions/discover.ts";
+import { detectAdapter } from "../brain/sessions/registry.ts";
+import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
+import {
+  resolveSessionRootsFor,
+  SESSION_RUNTIME_IDS,
+  type HostContext,
+  type ResolvedSessionRoot,
+  type SessionRuntimeId,
+} from "../runtime/host-facts.ts";
+import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
+import { laneVaultRoot } from "../store/lane-pages.ts";
+import { readLedgerRows } from "../store/read/ledger-rows.ts";
+import type { StoreHandle } from "../store/store-open.ts";
+import { resolveBoardProject } from "./project-resolver.ts";
+import { hashRegularFile, readRegularHead } from "./regular-file.ts";
+
+export {
+  OFFER_PAYLOAD_MAX_CHARS,
+  offerRange,
+  readScanLedger,
+  reconcileOffers,
+  scanLedgerPath,
+  writeScanLedger,
+  type OfferLog,
+  type OfferQueueFold,
+  type ScanEntry,
+  type ScanLedger,
+  type ScanLedgerWrite,
+  type ScanOutstanding,
+} from "./scan-ledger.ts";
+
+/** At most this many logs a call (design D8 item 1). */
+export const SESSION_LOGS_PER_PASS = 20;
+
+/** How much of a log's head is read for its working directory and session id. */
+const HEAD_BYTES = 16 * 1024;
+/** A first line longer than the head is read whole up to this bound (as `detectedSessionAdapter` reads it). */
+const FIRST_LINE_MAX_BYTES = 1024 * 1024;
+/**
+ * A log larger than this gets no content hash and is not admitted: it is
+ * reported in `unreadable` (review of WP12, ruling 5). A hash of its head
+ * would not change when turns are appended past the head, so it could not
+ * tell the log's content apart, and the session adapters read a whole log
+ * into memory; no admission is the fail-safe side (nothing of it is
+ * offered, nothing of it counts as scanned).
+ */
+export const SESSION_LOG_HASH_MAX_BYTES = 64 * 1024 * 1024;
+
+/** One admitted session log. */
+export interface SessionLog {
+  readonly path: string;
+  readonly runtime: SessionRuntimeId;
+  readonly size: number;
+  /** SHA-256 hex of the log's bytes. */
+  readonly hash: string;
+  /** The session id the log records, else its file name without the extension. */
+  readonly session: string;
+  /** The working directory the log records; `null` when it records none. */
+  readonly cwd: string | null;
+  readonly mtimeMs: number;
+  /** The project key its cards get; `null` for none. */
+  readonly project: string | null;
+  /** How the project was found: the linked folder's, or the repository's; `null` for none. */
+  readonly projectVia: "linked" | "repository" | null;
+}
+
+export interface EnumerateSessionLogsOptions {
+  /** The vault this store serves; `null` on a machine with none. */
+  readonly vault: string | null;
+  readonly store: StoreHandle;
+  /** The machine to ask, named by the caller (its home folder and environment). */
+  readonly host: HostContext;
+  /** At most this many logs; {@link SESSION_LOGS_PER_PASS} when absent. */
+  readonly limit?: number;
+  /**
+   * Session ids whose logs are wanted by id, admitted or not (the
+   * relayed-quote check of the dream step); answered in `named`.
+   */
+  readonly sessions?: ReadonlySet<string>;
+  /**
+   * Paths the scan ledger already names (WP14; review of WP14, ruling 5).
+   * Of the limit, a quarter ({@link SEEN_SHARE}: five of twenty) is kept for
+   * these that may hold turns after their `completed` turn, the most
+   * recently written first, and the rest for logs the ledger never named,
+   * the oldest first; a kind that does not fill its share leaves it to the
+   * other. A seen log no larger than its {@link offeredSizes} entry holds
+   * no such turn and takes no slot.
+   */
+  readonly seen?: ReadonlySet<string>;
+  /** Paths with an open offer: never returned, and no slot of the limit (ruling 5). */
+  readonly open?: ReadonlySet<string>;
+  /** Per seen path, the byte count through which every turn was offered (the ledger's `size`). */
+  readonly offeredSizes?: ReadonlyMap<string, number>;
+}
+
+/** The share of the limit kept for seen logs with turns after `completed` (ruling 5). */
+export const SEEN_SHARE = 1 / 4;
+
+export interface SessionLogEnumeration {
+  /** The admitted logs, at most the limit: the never named oldest first, then the seen newest first. */
+  readonly logs: ReadonlyArray<SessionLog>;
+  /** How many logs of this machine were found and not admitted (another workspace's). */
+  readonly withheld: number;
+  /** Roots and files that exist and could not be read. */
+  readonly unreadable: ReadonlyArray<string>;
+  /**
+   * Every log of this machine that names each id of `options.sessions`,
+   * oldest first (a Claude sub-agent's log names its parent's id inside
+   * it; a resumed Codex session writes a second rollout; review of WP12,
+   * ruling 6).
+   */
+  readonly named: ReadonlyMap<string, ReadonlyArray<string>>;
+}
+
+/** Every file of `root`'s declared glob, or a read failure (as `discoverSessions` walks). */
+function filesUnder(root: ResolvedSessionRoot): { files: string[]; unreadable: string[] } {
+  try {
+    if (!statSync(root.path).isDirectory()) return { files: [], unreadable: [] };
+  } catch {
+    return { files: [], unreadable: [] };
+  }
+  try {
+    const files = [
+      ...new Bun.Glob(root.glob).scanSync({
+        cwd: root.path,
+        onlyFiles: true,
+        followSymlinks: false,
+        dot: true,
+      }),
+    ].map((rel) => join(root.path, rel));
+    return { files, unreadable: [] };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { files: [], unreadable: [`${root.path}: ${detail}`] };
+  }
+}
+
+const text = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value : null;
+
+const objectOf = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+
+/** `line` parsed as one JSON object, or `null`. */
+function parsed(line: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(line);
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A Claude Code message line: the shape its adapter detects (`parentUuid`, `sessionId`, `entrypoint`). */
+const claudeShaped = (o: Record<string, unknown>): boolean =>
+  "parentUuid" in o && "sessionId" in o && "entrypoint" in o;
+
+/**
+ * What a log records, read from the lines its runtime's own format
+ * defines (review of WP12, ruling 7): the adapter detected from its first
+ * line decides, and a first line no shipped adapter detects records
+ * nothing (`adapter: null`, never admitted).
+ *
+ *  - Claude Code: the session id of the first line, the working directory
+ *    of the first line of the Claude shape that names that session;
+ *  - Codex: the `session_meta` first line's `payload.cwd` and `payload.id`;
+ *  - Grok: the first update's `params.sessionId`, else the session folder,
+ *    and the directory the path encodes
+ *    (`<root>/<url-encoded-cwd>/<id>/updates.jsonl`);
+ *  - any other adapter: the first line's `cwd` and `session_id` (or
+ *    `sessionId`).
+ */
+function recorded(
+  path: string,
+  root: ResolvedSessionRoot,
+): { adapter: string | null; cwd: string | null; session: string | null } {
+  const lines = (readRegularHead(path, HEAD_BYTES, FIRST_LINE_MAX_BYTES) ?? "").split("\n");
+  const first = (lines[0] ?? "").replace(/\r$/u, "");
+  const adapter = detectAdapter(first)?.id ?? null;
+  const head = parsed(first);
+  if (adapter === null || head === null) return { adapter: null, cwd: null, session: null };
+  if (adapter === "claude") {
+    let session = text(head["sessionId"]);
+    for (const line of lines) {
+      const o = parsed(line.replace(/\r$/u, ""));
+      if (o === null || !claudeShaped(o)) continue;
+      session ??= text(o["sessionId"]);
+      if (text(o["sessionId"]) !== session) continue;
+      return { adapter, cwd: text(o["cwd"]), session };
+    }
+    return { adapter, cwd: null, session };
+  }
+  if (adapter === "codex") {
+    const payload = objectOf(head["payload"]);
+    return { adapter, cwd: text(payload["cwd"]), session: text(payload["id"]) };
+  }
+  if (adapter === "grok") {
+    let session = text(objectOf(head["params"])["sessionId"]);
+    let cwd: string | null = null;
+    const parts = relative(root.path, path).split(sep);
+    if (parts.length >= 3) {
+      session ??= text(parts[1]!);
+      try {
+        cwd = text(decodeURIComponent(parts[0]!));
+      } catch {
+        cwd = null;
+      }
+    }
+    return { adapter, cwd, session };
+  }
+  return {
+    adapter,
+    cwd: text(head["cwd"]),
+    session: text(head["session_id"]) ?? text(head["sessionId"]),
+  };
+}
+
+/** Every row of the legacy week files of the session lifecycle of `vault`, as store-shaped rows. */
+function legacyLifecycleRows(vault: string): unknown[] {
+  const dir = join(brainDirs(vault).log, SESSION_LIFECYCLE_AUDIT_DIR);
+  if (!existsSync(dir)) return [];
+  const rows: unknown[] = [];
+  for (const name of new Bun.Glob("*.jsonl").scanSync({ cwd: dir, onlyFiles: true })) {
+    let body: string;
+    try {
+      body = readFileSync(join(dir, name), "utf8");
+    } catch {
+      continue;
+    }
+    for (const line of body.split("\n")) {
+      try {
+        rows.push({ audit_dir: SESSION_LIFECYCLE_AUDIT_DIR, record: JSON.parse(line) });
+      } catch {
+        // A torn line names no session.
+      }
+    }
+  }
+  return rows;
+}
+
+/** The session ids the session lifecycle of `vault` names (every device's rows). */
+function lifecycleSessions(vault: string): Set<string> {
+  const out = new Set<string>();
+  const rows = readLedgerRows<unknown>(DUAL_WRITE_LEDGERS.reliabilityAudit, legacyLifecycleRows, {
+    vault,
+  });
+  for (const row of rows) {
+    if (typeof row !== "object" || row === null) continue;
+    const { audit_dir: dir, record } = row as { audit_dir?: unknown; record?: unknown };
+    if (dir !== SESSION_LIFECYCLE_AUDIT_DIR || typeof record !== "object" || record === null) {
+      continue;
+    }
+    const id = text((record as { details?: { session_id?: unknown } }).details?.session_id);
+    if (id !== null) out.add(id);
+  }
+  return out;
+}
+
+/** The link's project key of `cwd` in the vault this store serves, or `null`. */
+function linkedProject(cwd: string | null, vault: string | null): string | null {
+  if (cwd === null) return null;
+  try {
+    return resolveProjectScope(cwd, laneVaultRoot(vault));
+  } catch {
+    return null;
+  }
+}
+
+/** See the module docblock. */
+export async function enumerateSessionLogs(
+  options: EnumerateSessionLogsOptions,
+): Promise<SessionLogEnumeration> {
+  const host = options.host;
+  const limit = options.limit ?? SESSION_LOGS_PER_PASS;
+  const unreadable: string[] = [];
+  const found: Array<{
+    path: string;
+    root: ResolvedSessionRoot;
+    runtime: SessionRuntimeId;
+    mtimeMs: number;
+    size: number;
+  }> = [];
+  for (const runtime of SESSION_RUNTIME_IDS) {
+    for (const root of resolveSessionRootsFor(runtime, host)) {
+      if (root.adapter === null) continue;
+      const scan = filesUnder(root);
+      unreadable.push(...scan.unreadable);
+      for (const path of scan.files) {
+        try {
+          // A regular file only: a FIFO, a socket, a device or a directory is
+          // skipped, a symlink followed only to a regular file (ruling 5).
+          const link = lstatSync(path);
+          const stat = link.isSymbolicLink() ? statSync(path) : link;
+          if (!stat.isFile()) continue;
+          found.push({ path, root, runtime, mtimeMs: stat.mtimeMs, size: stat.size });
+        } catch (err) {
+          unreadable.push(`${path}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+  }
+  found.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.path < b.path ? -1 : 1));
+  const seen = options.seen ?? new Set<string>();
+  const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
+  let lifecycle: Set<string> | null = null;
+  const named = new Map<string, string[]>();
+  let withheld = 0;
+  type Admitted = (typeof found)[number] & {
+    readonly cwd: string | null;
+    readonly session: string;
+    readonly linked: string | null;
+  };
+  // The admitted logs of each kind, in the order the window takes them (ruling 5).
+  const fresh: Admitted[] = [];
+  const grown: Admitted[] = [];
+  for (const file of found) {
+    const { adapter, cwd, session: recordedSession } = recorded(file.path, file.root);
+    // No shipped adapter reads it: no session log of a known format (ruling 7).
+    if (adapter === null) continue;
+    const stem = basename(file.path).replace(/\.[^.]+$/u, "");
+    const session = recordedSession ?? stem;
+    if (options.sessions?.has(session) === true) {
+      named.set(session, [...(named.get(session) ?? []), file.path]);
+    }
+    const linked = linkedProject(cwd, options.vault);
+    let admitted = linked !== null;
+    if (!admitted && options.vault !== null) {
+      lifecycle ??= lifecycleSessions(options.vault);
+      admitted = imported[file.path] !== undefined || lifecycle.has(session);
+    }
+    if (!admitted) {
+      withheld += 1;
+      continue;
+    }
+    if (options.open?.has(file.path) === true) continue;
+    const candidate = { ...file, cwd, session, linked };
+    if (!seen.has(file.path)) fresh.push(candidate);
+    else if (file.size > (options.offeredSizes?.get(file.path) ?? -1)) grown.push(candidate);
+  }
+  grown.reverse();
+  /** The log `file` gives, or `null` when it is not read (too large, a dream's, unreadable). */
+  const accept = async (file: Admitted): Promise<SessionLog | null> => {
+    const { cwd, session, linked } = file;
+    const tooLarge = `${file.path}: larger than ${SESSION_LOG_HASH_MAX_BYTES} bytes, not read`;
+    if (file.size > SESSION_LOG_HASH_MAX_BYTES) {
+      unreadable.push(tooLarge);
+      return null;
+    }
+    if (await isDreamSessionTranscript(file.path, file.root.adapter ?? undefined)) return null;
+    const hashed = hashRegularFile(file.path, SESSION_LOG_HASH_MAX_BYTES);
+    if (hashed === null || "over" in hashed) {
+      unreadable.push(hashed === null ? `${file.path}: not a regular file that reads` : tooLarge);
+      return null;
+    }
+    const hash = hashed.hash;
+    const resolved =
+      linked !== null || cwd === null
+        ? null
+        : (resolveBoardProject(cwd, options.vault, {
+            reach: TRANSPORT_REACH.local,
+            homeDir: host.home,
+          })?.key ?? null);
+    const project = linked ?? resolved;
+    return {
+      path: file.path,
+      runtime: file.runtime,
+      size: file.size,
+      hash,
+      session,
+      cwd,
+      mtimeMs: file.mtimeMs,
+      project,
+      projectVia: linked !== null ? "linked" : resolved !== null ? "repository" : null,
+    };
+  };
+  const taken = { fresh: [] as SessionLog[], grown: [] as SessionLog[] };
+  const queues = { fresh, grown };
+  /** Take logs of `kind` in its order until it holds `max` or has none left. */
+  const fill = async (kind: "fresh" | "grown", max: number): Promise<void> => {
+    while (taken[kind].length < max && queues[kind].length > 0) {
+      // oxlint-disable-next-line no-await-in-loop -- one log at a time, in the window's order, bounded by the limit
+      const log = await accept(queues[kind].shift()!);
+      if (log !== null) taken[kind].push(log);
+    }
+  };
+  const grownShare = Math.min(limit, Math.round(limit * SEEN_SHARE));
+  await fill("fresh", limit - grownShare);
+  await fill("grown", grownShare);
+  // A kind that did not fill its share leaves the rest to the other.
+  await fill("fresh", limit - taken.grown.length);
+  await fill("grown", limit - taken.fresh.length);
+  const logs = [...taken.fresh, ...taken.grown];
+  return { logs, withheld, unreadable: unreadable.toSorted(), named };
+}

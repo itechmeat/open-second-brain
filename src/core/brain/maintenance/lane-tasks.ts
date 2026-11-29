@@ -18,6 +18,7 @@
 import { dream } from "../dream.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../dream-owner/gate.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
+import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { holdDreamRunClaim, recordDreamOutcome } from "../dream-trigger/outcome.ts";
 import {
   discoverBridges,
@@ -152,11 +153,14 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
+          // The board's reads of this machine's session logs (bounded, never throws; change task-board).
+          const boardReads = (await readBoardDreamLogs(vault)) ?? undefined;
           try {
             dream(vault, {
               now,
               ...configOpt,
               ...(closedQuestions !== undefined ? { closedQuestions } : {}),
+              ...(boardReads !== undefined ? { boardReads } : {}),
               safeguard,
               ...laneProgress,
             });

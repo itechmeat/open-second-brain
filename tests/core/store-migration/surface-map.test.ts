@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { BOARD_RECORD_KINDS, BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import { STATE_SURFACE_ID, STATE_SURFACE_IDS } from "../../../src/core/state/surfaces.ts";
 import { DUAL_WRITE_RECORD_KINDS, FOLD_RECORD_KINDS } from "../../../src/core/store/constants.ts";
 import { DUAL_WRITE_LEDGERS } from "../../../src/core/store/dual-write-records.ts";
@@ -78,5 +79,15 @@ describe("migration surface map", () => {
     expect(SURFACE_MAP[STATE_SURFACE_ID.continuityLedger].destination.to).toBe(
       DESTINATION_KIND.stream,
     );
+  });
+
+  test("no surface maps into the board stream: cards have no legacy surface (task-board D1)", () => {
+    const board = new Set<string>(BOARD_RECORD_KINDS);
+    const intoBoard = ALL.filter(({ mapping }) => {
+      const destination = mapping.destination;
+      if (destination.to !== DESTINATION_KIND.stream) return false;
+      return (destination.stream as string) === BOARD_STREAM || board.has(destination.kind);
+    }).map(({ id }) => id);
+    expect(intoBoard).toEqual([]);
   });
 });

@@ -24,6 +24,12 @@
  * every nested array are frozen.
  */
 
+import { COLUMN_DONE, COLUMN_INBOX } from "../board/constants.ts";
+import { buildBoard } from "../board/projection.ts";
+import { boardHeld, configuredBoardStore } from "../board/read.ts";
+import { boardDueSoonDays } from "../board/triggers.ts";
+import { privateWithheld } from "../store/caller-reach.ts";
+import { neutralizeSingleLine } from "./untrusted-source.ts";
 import { listObligations } from "./obligations.ts";
 import { listPledges, type PledgeListItem } from "./pledges.ts";
 import { BRAIN_OBLIGATIONS_REL } from "./path-constants.ts";
@@ -55,7 +61,41 @@ export interface TodayDashboardOptions {
    * operator's own shell).
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * Ask for the board section (task-board WP11; design D10.2, L4). It is
+   * computed only for a caller at local reach on a machine that holds the
+   * private partition: below local reach, or without the partition, it is
+   * left out before anything of the board is read. A caller that cannot
+   * tell its reach does not ask.
+   */
+  readonly board?: boolean;
 }
+
+/** One overdue or due-soon item of the board section: a card or a projected item. */
+export interface TodayBoardItem {
+  readonly identity: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly due: string;
+  readonly project: string | null;
+}
+
+/**
+ * The board section: overdue and due-soon items (Inbox candidates are
+ * counted, never listed), the ready and Inbox counts, the window, and the
+ * sources not read whole (`null` when every source was).
+ */
+export interface TodayBoardSection {
+  readonly overdue: ReadonlyArray<TodayBoardItem>;
+  readonly dueSoon: ReadonlyArray<TodayBoardItem>;
+  readonly dueSoonDays: number;
+  readonly ready: number;
+  readonly inbox: number;
+  readonly partial: ReadonlyArray<string> | null;
+}
+
+/** The last line of a board section that lists a card (design Limits 3). */
+export const BOARD_NO_REMINDER_LINE = "Cards raise no reminder; they are shown here instead.";
 
 /** One obligation row surfaced on the dashboard. */
 export interface TodayDashboardObligationItem {
@@ -107,7 +147,8 @@ export type TodayDashboardSectionName =
   | "pledges"
   | "openLoops"
   | "recentActivity"
-  | "totals";
+  | "totals"
+  | "board";
 
 /** One per-section computation failure. */
 export interface TodayDashboardSectionError {
@@ -122,6 +163,8 @@ export interface TodayDashboard {
   readonly openLoops: OpenLoopScan;
   readonly recentActivity: ActivityTimeline;
   readonly totals: TodayDashboardTotals;
+  /** The board section; absent unless asked for at local reach with the board held. */
+  readonly board?: TodayBoardSection;
   /** Per-section failures; empty when every section computed cleanly. */
   readonly errors: ReadonlyArray<TodayDashboardSectionError>;
   /** Rendered Markdown: `## Obligations`, `## Pledges`, `## Open loops`, `## Recent activity`, `## Totals`, in that order. */
@@ -326,6 +369,78 @@ function computeTotals(
   });
 }
 
+/**
+ * The board section, or `null`: below local reach, and on a machine with
+ * no store or without the private partition, before anything of the board
+ * is read (design L2, L4). The common board of this device, its open items
+ * with a date: overdue before today, due soon from today through
+ * `board.due_soon_days` days on; Inbox items counted only.
+ */
+function buildBoardSection(
+  vault: string,
+  now: Date,
+  readable?: (rel: string) => boolean,
+): TodayBoardSection | null {
+  if (privateWithheld()) return null;
+  const store = configuredBoardStore();
+  if (store === null || !boardHeld(store)) return null;
+  const board = buildBoard(vault, {
+    store,
+    audience: "local",
+    readable: readable ?? (() => true),
+    now,
+    level: { kind: "common" },
+    project: null,
+    captureProject: null,
+    health: false,
+  });
+  if ("refused" in board) return null;
+  const today = now.toISOString().slice(0, 10);
+  const days = boardDueSoonDays(store);
+  const last = new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+  const listed = board.items
+    .filter(
+      (item) => item.column !== COLUMN_INBOX && item.column !== COLUMN_DONE && item.due !== null,
+    )
+    .map((item) => ({
+      identity: item.identity,
+      kind: item.kind,
+      title: item.title,
+      due: item.due!,
+      project: item.project,
+    }))
+    .toSorted((a, b) => a.due.localeCompare(b.due) || a.identity.localeCompare(b.identity));
+  return Object.freeze({
+    overdue: Object.freeze(listed.filter((item) => item.due < today)),
+    dueSoon: Object.freeze(listed.filter((item) => item.due >= today && item.due <= last)),
+    dueSoonDays: days,
+    ready: board.items.filter((item) => item.ready).length,
+    inbox: board.items.filter((item) => item.column === COLUMN_INBOX).length,
+    partial: board.partial === null ? null : Object.freeze([...board.partial.sources]),
+  });
+}
+
+/** One item line of the board section: its title as one line, its identity and date. */
+const boardLine = (item: TodayBoardItem, state: string): string =>
+  `- ${neutralizeSingleLine(item.title)} (${item.identity}) - ${state} ${item.due}`;
+
+/** The `## Board` section's text; with a card listed, the fixed line last (Limits 3). */
+function renderBoardSection(board: TodayBoardSection, errorMessage: string | undefined): string {
+  const lines = [
+    ...board.overdue.map((item) => boardLine(item, "overdue since")),
+    ...board.dueSoon.map((item) => boardLine(item, "due")),
+    `- ready: ${board.ready}; in Inbox: ${board.inbox}`,
+    ...(board.partial === null ? [] : [`- not read whole: ${board.partial.join(", ")}`]),
+  ];
+  const cardListed = [...board.overdue, ...board.dueSoon].some((item) => item.kind === "card");
+  const section = renderSection("## Board", errorMessage, lines);
+  return errorMessage === undefined && cardListed
+    ? `${section}\n${BOARD_NO_REMINDER_LINE}`
+    : section;
+}
+
 function renderObligationLine(item: TodayDashboardObligationItem): string {
   const state = item.overdue
     ? `overdue by ${Math.abs(item.daysUntilDue)}d`
@@ -449,7 +564,24 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
     EMPTY_TOTALS,
   );
 
-  const text = renderDashboardText(obligations, pledges, openLoops, recentActivity, totals, errors);
+  // The board section last, after every other section, at local reach only (design L4).
+  const board =
+    opts.board === true
+      ? computeSection(
+          "board",
+          errors,
+          () => buildBoardSection(vault, opts.now, opts.readable),
+          null,
+        )
+      : null;
+  const base = renderDashboardText(obligations, pledges, openLoops, recentActivity, totals, errors);
+  const boardError = errors.find((e) => e.section === "board")?.message;
+  const text =
+    board !== null
+      ? `${base}\n\n${renderBoardSection(board, boardError)}`
+      : boardError !== undefined
+        ? `${base}\n\n${renderSection("## Board", boardError, [])}`
+        : base;
 
   return Object.freeze({
     obligations,
@@ -457,6 +589,7 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
     openLoops,
     recentActivity,
     totals,
+    ...(board !== null ? { board } : {}),
     errors: Object.freeze(errors.slice()),
     text,
   });

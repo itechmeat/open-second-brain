@@ -932,6 +932,251 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                                'summary.'}},
                            'required': ['operation'],
                            'additionalProperties': False}},
+    {   'name': 'brain_board',
+        'description': "This machine's private task board, at local reach only: show, open, "
+                       'why, export, check; capture; accept, dismiss, move, close, reopen, '
+                       'defer, edit, merge, claim, release, note, ack, undo. Writes are yours '
+                       '(agent). Pass workspace, your working directory.',
+        'inputSchema': {   'type': 'object',
+                           'properties': {   'action': {   'type': 'string',
+                                                           'enum': [   'show',
+                                                                       'open',
+                                                                       'why',
+                                                                       'export',
+                                                                       'check',
+                                                                       'capture',
+                                                                       'accept',
+                                                                       'dismiss',
+                                                                       'move',
+                                                                       'close',
+                                                                       'reopen',
+                                                                       'defer',
+                                                                       'edit',
+                                                                       'merge',
+                                                                       'claim',
+                                                                       'release',
+                                                                       'note',
+                                                                       'ack',
+                                                                       'undo'],
+                                                           'description': 'Action to perform.'},
+                                             'id': {   'type': 'string',
+                                                       'description': 'An item: a card (c-…, '
+                                                                      'or a short prefix), '
+                                                                      'pledge:…, '
+                                                                      'obligation:…@<date> or '
+                                                                      'milestone:<topic>/<item>.'},
+                                             'into': {   'type': 'string',
+                                                         'description': 'merge, and close as '
+                                                                        'superseded or merged: '
+                                                                        'the card it goes '
+                                                                        'into.'},
+                                             'board': {   'type': 'string',
+                                                          'description': 'show, open, export: '
+                                                                         'common, '
+                                                                         'project:<name>, '
+                                                                         'no-project or '
+                                                                         'topic:<id>.'},
+                                             'slice': {   'type': 'string',
+                                                          'enum': [   'board',
+                                                                      'next',
+                                                                      'owed',
+                                                                      'waiting-on-me',
+                                                                      'stuck',
+                                                                      'changed',
+                                                                      'done'],
+                                                          'description': 'show, open, export: '
+                                                                         'a slice.'},
+                                             'view': {   'type': 'string',
+                                                         'enum': [   'board',
+                                                                     'project',
+                                                                     'portfolio'],
+                                                         'description': 'show: project groups '
+                                                                        'by topic; portfolio '
+                                                                        'counts per project.'},
+                                             'layout': {   'type': 'string',
+                                                           'enum': ['lists', 'table'],
+                                                           'description': 'show, open: lists '
+                                                                          '(default) or one '
+                                                                          'table.'},
+                                             'surface': {   'type': 'string',
+                                                            'enum': [   'auto',
+                                                                        'vault',
+                                                                        'html',
+                                                                        'text'],
+                                                            'description': 'open: where to '
+                                                                           'show the board.'},
+                                             'new': {   'type': 'boolean',
+                                                        'description': 'open: ask for a new '
+                                                                       'tab; honoured for a '
+                                                                       'person at the command '
+                                                                       "line only, an agent's "
+                                                                       'request opens at most '
+                                                                       'once per reuse '
+                                                                       'window.'},
+                                             'format': {   'type': 'string',
+                                                           'enum': ['text', 'json', 'csv'],
+                                                           'description': 'export: the format; '
+                                                                          'the export is '
+                                                                          'returned in the '
+                                                                          'answer.'},
+                                             'items': {   'type': 'array',
+                                                          'description': 'capture: the items, '
+                                                                         'each with kind, '
+                                                                         'title and the quote '
+                                                                         'that grounds it.',
+                                                          'items': {   'type': 'object',
+                                                                       'properties': {   'kind': {   'type': 'string',
+                                                                                                     'enum': [   'next-step',
+                                                                                                                 'request',
+                                                                                                                 'promise',
+                                                                                                                 'discovered',
+                                                                                                                 'finding',
+                                                                                                                 'waiting'],
+                                                                                                     'description': 'The '
+                                                                                                                    'kind '
+                                                                                                                    'of '
+                                                                                                                    'item.'},
+                                                                                         'title': {   'type': 'string',
+                                                                                                      'description': 'A '
+                                                                                                                     'short '
+                                                                                                                     'title.'},
+                                                                                         'quote': {   'type': 'string',
+                                                                                                      'description': 'The '
+                                                                                                                     'words '
+                                                                                                                     'in '
+                                                                                                                     'the '
+                                                                                                                     'conversation '
+                                                                                                                     'that '
+                                                                                                                     'ground '
+                                                                                                                     'it.'},
+                                                                                         'due': {   'type': 'string',
+                                                                                                    'description': 'The '
+                                                                                                                   'due '
+                                                                                                                   'date '
+                                                                                                                   'YYYY-MM-DD, '
+                                                                                                                   'when '
+                                                                                                                   'one '
+                                                                                                                   'was '
+                                                                                                                   'said.'},
+                                                                                         'waiting_for': {   'type': 'string',
+                                                                                                            'description': 'waiting: '
+                                                                                                                           'what '
+                                                                                                                           'it '
+                                                                                                                           'waits '
+                                                                                                                           'for.'},
+                                                                                         'waiting_on': {   'type': 'string',
+                                                                                                           'enum': [   'user',
+                                                                                                                       'agent',
+                                                                                                                       'other'],
+                                                                                                           'description': 'waiting: '
+                                                                                                                          'who '
+                                                                                                                          'has '
+                                                                                                                          'the '
+                                                                                                                          'ball.'},
+                                                                                         'discovered_from': {   'type': 'string',
+                                                                                                                'description': 'discovered: '
+                                                                                                                               'the '
+                                                                                                                               'card '
+                                                                                                                               'the '
+                                                                                                                               'work '
+                                                                                                                               'came '
+                                                                                                                               'from.'},
+                                                                                         'ref': {   'type': 'string',
+                                                                                                    'description': 'The '
+                                                                                                                   'pledge:, '
+                                                                                                                   'obligation: '
+                                                                                                                   'or '
+                                                                                                                   'milestone: '
+                                                                                                                   'identity '
+                                                                                                                   'this '
+                                                                                                                   'item '
+                                                                                                                   'restates.'}},
+                                                                       'required': [   'kind',
+                                                                                       'title',
+                                                                                       'quote'],
+                                                                       'additionalProperties': False}},
+                                             'project': {   'type': 'string',
+                                                            'description': 'capture, edit: a '
+                                                                           'project name, or '
+                                                                           'empty for no '
+                                                                           'project; absent: '
+                                                                           'resolved from '
+                                                                           'workspace.'},
+                                             'workspace': {   'type': 'string',
+                                                              'description': 'The absolute '
+                                                                             'path of the '
+                                                                             'directory you '
+                                                                             'work in; the '
+                                                                             'board resolves '
+                                                                             'its project.'},
+                                             'session': {   'type': 'string',
+                                                            'description': 'capture, check: '
+                                                                           'your session id; '
+                                                                           'it also keeps your '
+                                                                           'workspace.'},
+                                             'column': {   'type': 'string',
+                                                           'enum': ['todo', 'doing', 'waiting'],
+                                                           'description': 'move: the column.'},
+                                             'reason': {   'type': 'string',
+                                                           'enum': [   'done',
+                                                                       'cancelled',
+                                                                       'dismissed',
+                                                                       'superseded',
+                                                                       'merged'],
+                                                           'description': 'close: why (done by '
+                                                                          'default).'},
+                                             'relay': {   'type': 'string',
+                                                          'description': "The user's own "
+                                                                         'words, for a write '
+                                                                         'that needs them.'},
+                                             'evidence': {   'type': 'string',
+                                                             'description': 'close as done: '
+                                                                            'what shows it is '
+                                                                            'done.'},
+                                             'until': {   'type': 'string',
+                                                          'description': 'defer: the date '
+                                                                         'YYYY-MM-DD.'},
+                                             'condition': {   'type': 'string',
+                                                              'description': 'defer: the '
+                                                                             'condition that '
+                                                                             'brings it back.'},
+                                             'waiting_for': {   'type': 'string',
+                                                                'description': 'move to '
+                                                                               'waiting, edit: '
+                                                                               'what it waits '
+                                                                               'for.'},
+                                             'waiting_on': {   'type': 'string',
+                                                               'enum': [   'user',
+                                                                           'agent',
+                                                                           'other'],
+                                                               'description': 'move to '
+                                                                              'waiting, edit: '
+                                                                              'who has the '
+                                                                              'ball.'},
+                                             'title': {   'type': 'string',
+                                                          'description': 'edit: the new '
+                                                                         'title.'},
+                                             'due': {   'type': 'string',
+                                                        'description': 'edit: the due date '
+                                                                       'YYYY-MM-DD, or empty '
+                                                                       'to clear it.'},
+                                             'topic': {   'type': 'string',
+                                                          'description': 'edit: the topic id.'},
+                                             'parent': {   'type': 'string',
+                                                           'description': 'edit: the parent '
+                                                                          'card.'},
+                                             'progress': {   'type': 'string',
+                                                             'description': 'note: what is '
+                                                                            'done.'},
+                                             'remainder': {   'type': 'string',
+                                                              'description': 'note: what is '
+                                                                             'left.'},
+                                             'agent': {   'type': 'string',
+                                                          'description': 'Your agent name; the '
+                                                                         "server's when "
+                                                                         'absent.'}},
+                           'required': ['action'],
+                           'additionalProperties': False}},
     {   'name': 'brain_recall_gate',
         'description': 'Classify whether recall should run. Diagnostics only; does not search. '
                        'Pass `scores` AND `match_quality` together for an adequacy verdict; '

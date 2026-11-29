@@ -34,7 +34,15 @@ import { decomposeNoteHistory } from "../../core/brain/note-history.ts";
 import { coerceStringOptional, unknownOperationError } from "../coerce.ts";
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import {
+  contextReach,
+  contextVault,
+  type ServerContext,
+  type ToolDefinition,
+} from "../tool-contract.ts";
+import { captureItems } from "../../core/board/capture.ts";
+import { BOARD_NEEDS_PRIVATE, REFUSAL_NEEDS_PRIVATE } from "../../core/board/constants.ts";
+import { boardCallWorkspace, boardHomeDir } from "./board-tools.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 
@@ -221,7 +229,60 @@ function stringArrayField(value: unknown, name: string): ReadonlyArray<string> |
   return value as ReadonlyArray<string>;
 }
 
-function serializeCheckpoint(result: SessionCheckpointResult): Record<string, unknown> {
+/** The skips of the checkpoint's `board` field (design D6.5, L2, L3). */
+const BOARD_SKIPPED_LOCAL_ONLY = Object.freeze({ skipped: "local-only" });
+const BOARD_SKIPPED_ALREADY_RECORDED = Object.freeze({ skipped: "already-recorded" });
+
+/**
+ * The checkpoint's board step at local reach (design D6.5): its next steps
+ * captured as `next-step` items of the checkpoint's session, on the
+ * `checkpoint` channel, from the workspace the session named to
+ * `brain_board` (the board call context's directory, resolved by the
+ * capture right before it writes; never the record origin). The answer's
+ * `board` field: the results, or why no card was written.
+ */
+function checkpointBoardStep(ctx: ServerContext, sessionId: string, agent: string) {
+  return (steps: ReadonlyArray<string>): Readonly<Record<string, unknown>> => {
+    const answer = captureItems(
+      contextVault(ctx),
+      steps.map((step) => ({ kind: "next-step", title: step, quote: step })),
+      {
+        channel: "checkpoint",
+        checkpointSteps: true,
+        agent,
+        readable: readableAtContextReach(ctx),
+        now: new Date(),
+        directory: boardCallWorkspace({ session: sessionId }),
+        homeDir: boardHomeDir(),
+        session: sessionId,
+        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+      },
+    );
+    if (answer.refused !== null) {
+      return answer.refused.code === REFUSAL_NEEDS_PRIVATE
+        ? { skipped: REFUSAL_NEEDS_PRIVATE, line: BOARD_NEEDS_PRIVATE }
+        : { skipped: answer.refused.code, message: answer.refused.message };
+    }
+    return {
+      results: answer.results.map((r) => ({
+        item: r.item,
+        title: r.title,
+        result: r.result,
+        identity: r.identity,
+        state: r.state,
+        project: r.project,
+        project_via: r.projectVia,
+        ...(r.refusal !== null ? { refusal: r.refusal } : {}),
+        ...(r.notRecorded === true ? { not_recorded: true } : {}),
+      })),
+    };
+  };
+}
+
+function serializeCheckpoint(
+  result: SessionCheckpointResult,
+  local: boolean,
+): Record<string, unknown> {
   return {
     status: result.status,
     session_id: result.sessionId,
@@ -235,6 +296,11 @@ function serializeCheckpoint(result: SessionCheckpointResult): Record<string, un
       ...(p.topic !== undefined ? { topic: p.topic } : {}),
       reason: p.reason,
     })),
+    board: !local
+      ? BOARD_SKIPPED_LOCAL_ONLY
+      : result.deduped
+        ? BOARD_SKIPPED_ALREADY_RECORDED
+        : (result.board ?? BOARD_SKIPPED_LOCAL_ONLY),
   };
 }
 
@@ -257,8 +323,11 @@ async function toolBrainSessionCheckpoint(
   const host = typeof args["host"] === "string" ? args["host"] : undefined;
   const diary = typeof args["diary"] === "string" ? args["diary"] : undefined;
 
+  // Below local reach the board step does not run and nothing of the board is read (L3).
+  const local = contextReach(ctx) === TRANSPORT_REACH.local;
   try {
     const result = saveSessionCheckpoint(ctx.vault, {
+      ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
       sessionId: sessionIdRaw.trim(),
       agent,
       signals,
@@ -271,7 +340,7 @@ async function toolBrainSessionCheckpoint(
       ...(diary !== undefined ? { diary } : {}),
       origin: contextRecordOrigin(ctx, sessionIdRaw.trim()),
     });
-    return serializeCheckpoint(result);
+    return serializeCheckpoint(result, local);
   } catch (error) {
     if (
       error instanceof SessionCheckpointError ||

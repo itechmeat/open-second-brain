@@ -15,6 +15,10 @@
  * Everything else (`event_msg`, `token_count`, `session_meta`,
  * `reasoning`, ...) is skipped.
  *
+ * A user message that opens with an envelope Codex writes itself
+ * (`<environment_context>`, `<user_instructions>`) is kept as a user turn
+ * marked `inserted`: the host wrote it, not the person.
+ *
  * Function-call turns are emitted under `role: "assistant"` because
  * the agent is the one issuing the call. We keep the original turn
  * id (`payload.call_id` falls back to a synthetic seq) so the
@@ -56,7 +60,18 @@ function buildMessageTurn(obj: Record<string, unknown>, fallbackIndex: number): 
     timestamp,
     role: role as SessionTurn["role"],
     ...(texts.length > 0 ? { text: texts.join("\n") } : {}),
+    ...(role === "user" && isHostEnvelope(texts.join("")) ? { inserted: true as const } : {}),
   };
+}
+
+/**
+ * Whether a user message is an envelope Codex writes into the user's role
+ * (`<environment_context>`, `<user_instructions>`), not the person's
+ * words: the same two openings the hooks' transcript reader skips
+ * (`hooks/lib/transcript.ts`, `isCodexEnvelope`).
+ */
+function isHostEnvelope(text: string): boolean {
+  return text.startsWith("<environment_context>") || text.startsWith("<user_instructions>");
 }
 
 function buildFunctionCallTurn(

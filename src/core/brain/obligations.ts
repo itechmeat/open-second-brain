@@ -13,7 +13,8 @@
  *
  *   - `add`    creates the page; `next_due` starts at the anchor date.
  *   - `done`   records a completion and advances `next_due` by one cadence
- *              interval from the completion date.
+ *              interval from the completion date, strictly after the
+ *              occurrence completed (`obligation-occurrence.ts`).
  *   - `list`   reads every page, sorted by next-due, with an overdue flag.
  *   - `show`   reads one page.
  *   - `remove` retires the page into `Brain/obligations/archive/`.
@@ -54,6 +55,15 @@ import { privateWithheld } from "../store/caller-reach.ts";
 import { assertCreateMatchAtReach, takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded, completionRepeated } from "./repeat-call.ts";
 import { addMatches, slotPlanOf, type ObligationIdentityReads } from "./obligation-create-reach.ts";
+import {
+  completedOccurrence,
+  lastDueLines,
+  ObligationError,
+  readLastDue,
+  successorDue,
+} from "./obligation-occurrence.ts";
+
+export { ObligationError, ObligationOccurrenceDone } from "./obligation-occurrence.ts";
 
 /**
  * Supported cadences. Day-based cadences add a fixed number of days;
@@ -94,6 +104,8 @@ export interface ObligationPage {
   readonly anchor: string;
   /** Most recent completion date, or null if never completed. */
   readonly lastDone: string | null;
+  /** The occurrence the latest completion completed, or null (never, or before `last_due`). */
+  readonly lastDue: string | null;
   /** Deterministically computed next due date (`YYYY-MM-DD`). */
   readonly nextDue: string;
   readonly agent: string;
@@ -146,14 +158,14 @@ export interface CompleteObligationInput {
   /** Completion date (`YYYY-MM-DD`); defaults to today (UTC). */
   readonly date?: string;
   readonly now?: Date;
+  /** The due date of the occurrence completed; absent, the page's current `next_due`. */
+  readonly occurrence?: string;
 }
 
 export interface RemoveObligationResult {
   readonly slug: string;
   readonly archivePath: string;
 }
-
-export class ObligationError extends Error {}
 
 /** The refusal for a slug that names no active obligation page. */
 export function noObligationError(slug: string): ObligationError {
@@ -257,6 +269,7 @@ function render(page: Omit<ObligationPage, "path">): string {
     `created_at: ${page.createdAt}`,
     `anchor: ${page.anchor}`,
     `last_done: ${page.lastDone ?? ""}`,
+    ...lastDueLines(page.lastDue),
     `next_due: ${page.nextDue}`,
     `agent: ${JSON.stringify(page.agent)}`,
     "---",
@@ -339,6 +352,7 @@ function pageOf(
     createdAt: typeof meta["created_at"] === "string" ? meta["created_at"] : "",
     anchor,
     lastDone: lastDoneRaw.length > 0 ? lastDoneRaw : null,
+    lastDue: readLastDue(meta),
     nextDue,
     agent: typeof meta["agent"] === "string" ? meta["agent"] : "",
     completions: Object.freeze(completions),
@@ -401,6 +415,7 @@ export function addObligation(vault: string, input: AddObligationInput): Obligat
     createdAt: isoSecond(now),
     anchor,
     lastDone: null,
+    lastDue: null,
     // The first occurrence is the anchor itself.
     nextDue: anchor,
     agent: input.agent,
@@ -564,7 +579,12 @@ export function completeObligation(vault: string, input: CompleteObligationInput
     if (prior === null) throw noObligationError(slug);
     const now = input.now ?? new Date();
     const date = input.date ? requireIsoDate(input.date, "date") : isoDate(now);
-    if (completionRepeated(prior.completions, date)) return alreadyRecorded(prior);
+    // The occurrence guard (task-board design D5.2): before the version check.
+    const occurrence = completedOccurrence(prior, input.occurrence);
+    // A named occurrence is its own repeat guard; a bare repeat on one date is answered as recorded.
+    if (input.occurrence === undefined && completionRepeated(prior.completions, date)) {
+      return alreadyRecorded(prior);
+    }
     const page = {
       slug: prior.slug,
       title: prior.title,
@@ -572,7 +592,8 @@ export function completeObligation(vault: string, input: CompleteObligationInput
       createdAt: prior.createdAt,
       anchor: prior.anchor,
       lastDone: date,
-      nextDue: nextDueDate(prior.cadence, date),
+      lastDue: occurrence,
+      nextDue: successorDue(occurrence, date, (from) => nextDueDate(prior.cadence, from)),
       agent: prior.agent,
       completions: Object.freeze([date, ...prior.completions]),
       notes: prior.notes,

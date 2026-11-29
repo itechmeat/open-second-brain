@@ -10,7 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { saveSessionCheckpoint } from "../../../src/core/brain/session-checkpoint.ts";
-import { IdempotencyPayloadMismatchError } from "../../../src/core/brain/idempotency-ledger.ts";
+import {
+  IdempotencyPayloadMismatchError,
+  lookupKey,
+} from "../../../src/core/brain/idempotency-ledger.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -77,5 +80,64 @@ describe("checkpoint signals of non-Latin topics", () => {
       "不要感叹号",
     ]);
     expect(saveSessionCheckpoint(vault, input).deduped).toBe(true);
+  });
+});
+
+/** A board step that names a card per next step, as the tool's does; its titles carry a marker. */
+const step = (steps: ReadonlyArray<string>) => ({
+  results: steps.map((title, item) => ({
+    item,
+    title: `${title} zqboardzq`,
+    result: "created",
+    identity: `c-0000000${item}`,
+  })),
+});
+
+describe("the board step never enters the receipt (task-board WP9 9.2; closing review part 2 findings 2 and 9)", () => {
+  test("after a checkpoint with next steps, the ledger's record of its key names no card identity, title or count", () => {
+    const first = saveSessionCheckpoint(vault, {
+      ...base,
+      nextSteps: ["Ship the beta"],
+      boardStep: step,
+    });
+    expect(first.board).toEqual(step(["Ship the beta"]));
+    const said = JSON.stringify(lookupKey(vault, "checkpoint:sess-1"));
+    expect(said).not.toContain("c-00000000");
+    expect(said).not.toContain("results");
+    expect(said).not.toContain("board");
+    // No title the board step answered (ruling 10 on the review of WP9).
+    expect(said).not.toContain("zqboardzq");
+    // The retry is answered early: the board step does not run, and its answer has no board part.
+    let ran = 0;
+    const retry = saveSessionCheckpoint(vault, {
+      ...base,
+      nextSteps: ["Ship the beta"],
+      boardStep: (steps) => {
+        ran += 1;
+        return step(steps);
+      },
+    });
+    expect([retry.deduped, retry.board, ran]).toEqual([true, undefined, 0]);
+  });
+
+  test("a board step that throws changes neither the status, the key nor the summary", () => {
+    const failing = saveSessionCheckpoint(vault, {
+      ...base,
+      nextSteps: ["Ship the beta"],
+      boardStep: () => {
+        throw new Error("the board folder cannot be written zqfailedzq");
+      },
+    });
+    expect([failing.status, failing.summary === null, failing.board]).toEqual([
+      "ok",
+      false,
+      { failed: "the board folder cannot be written zqfailedzq" },
+    ]);
+    expect(lookupKey(vault, "checkpoint:sess-1")).not.toBeNull();
+    // The failed message is in the answer only, never in the ledger (ruling 9 on the review of WP9).
+    expect(JSON.stringify(lookupKey(vault, "checkpoint:sess-1"))).not.toContain("zqfailedzq");
+    expect(saveSessionCheckpoint(vault, { ...base, nextSteps: ["Ship the beta"] }).deduped).toBe(
+      true,
+    );
   });
 });

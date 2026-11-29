@@ -245,31 +245,34 @@ describe("apply refuses pages the scanner cannot round-trip", () => {
  * operator edit on disk the instant the page is parsed for the SECOND time -
  * the scan has seen the old bytes, the apply loop sees the new ones.
  */
-// Captured at module load, before any `mock.module` call can replace the
-// namespace's function: a capture inside the helper would pick up the
-// previous test's mock and chain the mocks instead of restoring.
-const realParseFrontmatterWithNotices = vaultModule.parseFrontmatterWithNotices;
+// A copy of the real exports, taken at module load before any `mock.module`
+// call: a capture inside the helper would pick up the previous test's mock
+// and chain the mocks instead of restoring. bun updates a mocked module's
+// namespace in place, so `() => vaultModule` would hand the mock back as the
+// "restore" and leave it installed for every later test file of the
+// process; the helpers restore this copy instead.
+const realVault = { ...vaultModule };
 
 function withEditAtWriteTime(rel: string, nextFrontmatter: string, run: () => void): void {
-  const realParse = realParseFrontmatterWithNotices;
   const target = join(vault, rel);
   let parses = 0;
   mock.module("../../../src/core/vault.ts", () => ({
-    ...vaultModule,
-    parseFrontmatterWithNotices(path: string) {
+    ...realVault,
+    parseFrontmatterWithNotices(...args: Parameters<typeof realVault.parseFrontmatterWithNotices>) {
+      const [path] = args;
       if (path === target) {
         parses += 1;
         if (parses === 2) {
           writeFileSync(target, `---\n${nextFrontmatter}\n---\n\nbody text\n`);
         }
       }
-      return realParse(path);
+      return realVault.parseFrontmatterWithNotices(...args);
     },
   }));
   try {
     run();
   } finally {
-    mock.module("../../../src/core/vault.ts", () => vaultModule);
+    mock.module("../../../src/core/vault.ts", () => realVault);
   }
 }
 
@@ -281,12 +284,12 @@ function withEditAtWriteTime(rel: string, nextFrontmatter: string, run: () => vo
  * core module's reason selection runs against real data.
  */
 function withUnreadableAtWriteTime(rel: string, run: () => void): void {
-  const realParse = realParseFrontmatterWithNotices;
   const target = join(vault, rel);
   let parses = 0;
   mock.module("../../../src/core/vault.ts", () => ({
-    ...vaultModule,
-    parseFrontmatterWithNotices(path: string) {
+    ...realVault,
+    parseFrontmatterWithNotices(...args: Parameters<typeof realVault.parseFrontmatterWithNotices>) {
+      const [path] = args;
       if (path === target) {
         parses += 1;
         if (parses === 2) {
@@ -304,13 +307,13 @@ function withUnreadableAtWriteTime(rel: string, run: () => void): void {
           ];
         }
       }
-      return realParse(path);
+      return realVault.parseFrontmatterWithNotices(...args);
     },
   }));
   try {
     run();
   } finally {
-    mock.module("../../../src/core/vault.ts", () => vaultModule);
+    mock.module("../../../src/core/vault.ts", () => realVault);
   }
 }
 

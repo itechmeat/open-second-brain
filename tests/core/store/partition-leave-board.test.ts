@@ -1,0 +1,397 @@
+/**
+ * The board's HTML page leaves with the private partition (task-board
+ * WP17, task 17.4; design D20.7, D20.8, D26 `purgeLostBoardHtml`, Limits
+ * 17; spec board-html-page "The HTML page leaves with the private
+ * partition", "Every publisher computes the page inside the lock", "A lost
+ * private partition removes the page without the store"; lead brief point
+ * 5).
+ */
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { publishBoardHtml, refreshBoardHtml } from "../../../src/core/board/html-state.ts";
+import * as projection from "../../../src/core/board/projection.ts";
+import { dream } from "../../../src/core/brain/dream.ts";
+import * as heldLedger from "../../../src/core/store/held-ledger.ts";
+import * as localLock from "../../../src/core/store/local-lock.ts";
+import { acquireDirLock, withBackgroundLockWait } from "../../../src/core/store/local-lock.ts";
+import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";
+import * as storeOpen from "../../../src/core/store/store-open.ts";
+import { sleepSync } from "../../../src/core/fs-atomic.ts";
+import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { runCli } from "../../helpers/run-cli.ts";
+import { run } from "../board/fixtures/actions.ts";
+import {
+  dropPrivateIdentity,
+  handle,
+  holdLockElsewhere,
+  pagePaths,
+  stampAt,
+  withLockTimersCleared,
+  writeAlways,
+} from "../board/fixtures/html-publish.ts";
+import { card, writeSource } from "../board/fixtures/projection.ts";
+import { switchDevice } from "../brain/store-only/fixtures.ts";
+import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
+
+/** The real lock, for spies that forward to it. */
+const realAcquireDirLock = localLock.acquireDirLock;
+
+let env: StoreEnv | undefined;
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+});
+
+const S1 = stampAt("2026-06-19T10:00:00.000Z");
+
+/** A store whose page holds a private card; the page's paths. */
+function withPrivatePage(prefix: string, options: Parameters<typeof makeStoreEnv>[1] = {}) {
+  env = makeStoreEnv(prefix, options);
+  writeSource(env.vault);
+  card(env.vault, "A private card", { project: "app" });
+  const store = handle(env.storeRoot);
+  const published = publishBoardHtml(store, env.vault, writeAlways(S1), {});
+  if (!("answer" in published)) throw new Error(JSON.stringify(published));
+  return { e: env, store, paths: pagePaths(store) };
+}
+
+function leaveCli(e: StoreEnv) {
+  return runCli(["store", "partition", "leave", "private", "--json"], {
+    cwd: e.parent,
+    env: { OPEN_SECOND_BRAIN_CONFIG: e.configPath },
+  });
+}
+
+describe("the leave removes the page", () => {
+  test("o2b store partition leave private removes the staging folder with a publisher's staging directory in it, then board.html and html-opened.json, under the page's lock, before the held marker goes; the old path then holds nothing", async () => {
+    const { e, store, paths } = withPrivatePage("osb-leave-page-");
+    mkdirSync(paths.stage, { recursive: true });
+    const leftBehind = mkdtempSync(join(paths.stage, "p-"));
+    writeFileSync(join(leftBehind, "board.html"), "staged");
+    dropPrivateIdentity(e.storeRoot);
+    const atLock: boolean[] = [];
+    const atMarker: Array<Record<string, boolean>> = [];
+    const realAcquire = localLock.acquireDirLock;
+    const realForget = heldLedger.forgetHeldPartition;
+    const spies = [
+      spyOn(localLock, "acquireDirLock").mockImplementation((target, options) => {
+        if (`${target}.lock` === paths.lock) atLock.push(existsSync(paths.page));
+        return realAcquire(target, options);
+      }),
+      spyOn(heldLedger, "forgetHeldPartition").mockImplementation((root, partition) => {
+        atMarker.push({
+          lock: existsSync(paths.lock),
+          stage: existsSync(paths.stage),
+          page: existsSync(paths.page),
+          stamp: existsSync(paths.stamp),
+        });
+        return realForget(root, partition);
+      }),
+    ];
+    let res: Awaited<ReturnType<typeof leaveCli>>;
+    try {
+      res = await leaveCli(e);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect({ code: res.returncode, stderr: res.stderr }).toEqual({ code: 0, stderr: "" });
+    expect(JSON.parse(res.stdout)).toMatchObject({ left: true, partition: "private" });
+    // The purge took the lock first with the page there; at the marker every file was gone, the lock still held.
+    expect(atLock[0]).toBe(true);
+    expect(atMarker).toEqual([{ lock: true, stage: false, page: false, stamp: false }]);
+    expect(existsSync(paths.lock)).toBe(false);
+    expect(existsSync(paths.page)).toBe(false);
+    expect(existsSync(store.deviceStateDir)).toBe(true);
+  });
+
+  test("the order: the staging folder first, then the page, then the stamp; a page that cannot be removed refuses the leave with clear-failed and the partition is still held", () => {
+    const { e, paths } = withPrivatePage("osb-leave-order-");
+    mkdirSync(paths.stage, { recursive: true });
+    mkdtempSync(join(paths.stage, "p-"));
+    // The page's path made a folder with a file in it: removing the page fails.
+    rmSync(paths.page);
+    mkdirSync(paths.page);
+    writeFileSync(join(paths.page, "keep"), "x");
+    dropPrivateIdentity(e.storeRoot);
+    expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
+      expect.objectContaining({ reason: "clear-failed" }),
+    );
+    expect(existsSync(paths.stage)).toBe(false);
+    expect(existsSync(paths.page)).toBe(true);
+    expect(existsSync(paths.stamp)).toBe(true);
+    expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
+    expect(existsSync(paths.lock)).toBe(false);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a staging folder made read-only (POSIX only): the leave is refused with clear-failed, the partition is still held, and no rewrite publishes while the leave holds the lock",
+    () => {
+      const { e, store, paths } = withPrivatePage("osb-leave-readonly-");
+      mkdirSync(paths.stage, { recursive: true });
+      const staged = mkdtempSync(join(paths.stage, "p-"));
+      writeFileSync(join(staged, "board.html"), "staged");
+      chmodSync(paths.stage, 0o500);
+      dropPrivateIdentity(e.storeRoot);
+      const during: unknown[] = [];
+      let inside = false;
+      const realAcquire = localLock.acquireDirLock;
+      const acquires = spyOn(localLock, "acquireDirLock").mockImplementation((target, options) => {
+        const release = realAcquire(target, options);
+        if (!inside && `${target}.lock` === paths.lock) {
+          inside = true;
+          during.push(publishBoardHtml(store, e.vault, writeAlways(S1), { waitMs: 100 }));
+          inside = false;
+        }
+        return release;
+      });
+      try {
+        expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
+          expect.objectContaining({ reason: "clear-failed" }),
+        );
+      } finally {
+        acquires.mockRestore();
+        chmodSync(paths.stage, 0o700);
+      }
+      expect(during.length).toBeGreaterThanOrEqual(1);
+      for (const answer of during) expect(answer).toEqual({ busy: true });
+      expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
+      expect(existsSync(paths.page)).toBe(true);
+    },
+  );
+});
+
+describe("a publisher in flight during the leave", () => {
+  test("a rewrite waiting on the lock while the leave runs to success computes nothing until the leave is done, then publishes nothing; a later show writes no page", () => {
+    const { e, store, paths } = withPrivatePage("osb-leave-inflight-");
+    dropPrivateIdentity(e.storeRoot);
+    const target = paths.lock.slice(0, -".lock".length);
+    const holder = acquireDirLock(target, {
+      staleMs: 60_000,
+      budgetMs: 0,
+      label: "test",
+      remedy: "none",
+    });
+    let left = false;
+    const builds = spyOn(projection, "buildBoard");
+    let result: ReturnType<typeof refreshBoardHtml>;
+    try {
+      result = withLockTimersCleared(() =>
+        withBackgroundLockWait(
+          () => refreshBoardHtml(store, e.vault, Date.now(), { waitMs: 5_000 }),
+          {
+            sleep: (ms) => {
+              expect(builds).not.toHaveBeenCalled();
+              if (!left) {
+                holder();
+                leavePartition({ root: e.storeRoot, partition: "private" });
+                left = true;
+              }
+              sleepSync(ms);
+            },
+          },
+        ),
+      );
+    } finally {
+      builds.mockRestore();
+    }
+    expect(left).toBe(true);
+    expect(builds).not.toHaveBeenCalled();
+    expect(result).toEqual({ refused: "needs-private" });
+    expect(existsSync(paths.page)).toBe(false);
+    const later = run(e.vault, { action: "show" });
+    expect(later.refusal?.code).toBe("needs-private");
+    expect(existsSync(paths.page)).toBe(false);
+  });
+});
+
+describe("after the leave (finding 5 of the closure review, design L2)", () => {
+  test("a project page with cards: the leave removes the page and the held marker; publishBoardHtml for that project's board then answers needs-private and writes no page", () => {
+    const { e, store, paths } = withPrivatePage("osb-leave-project-");
+    expect(
+      "answer" in
+        publishBoardHtml(
+          store,
+          e.vault,
+          {
+            ...writeAlways(stampAt("2026-06-19T11:00:00.000Z")),
+            level: { kind: "project", key: "app" },
+          },
+          {},
+        ),
+    ).toBe(true);
+    dropPrivateIdentity(e.storeRoot);
+    withLockTimersCleared(() => leavePartition({ root: e.storeRoot, partition: "private" }));
+    expect(existsSync(paths.page)).toBe(false);
+    expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
+    const builds = spyOn(projection, "buildBoard");
+    try {
+      expect(
+        publishBoardHtml(
+          store,
+          e.vault,
+          { ...writeAlways(S1), level: { kind: "project", key: "app" } },
+          {},
+        ),
+      ).toEqual({ refused: "needs-private" });
+      expect(builds).not.toHaveBeenCalled();
+    } finally {
+      builds.mockRestore();
+    }
+    expect(existsSync(paths.page)).toBe(false);
+  });
+});
+
+describe("a lost private partition, with no store handle", () => {
+  test.each(["show", "session-start", "dream"] as const)(
+    "store.json removed by hand, no leave: a %s removes board.html and html-opened.json although the store cannot be opened",
+    async (entry) => {
+      const { e, paths } = withPrivatePage(`osb-leave-lost-${entry}-`);
+      dropPrivateIdentity(e.storeRoot);
+      if (entry === "show") {
+        const res = await runCli(["brain", "board", "show"], {
+          cwd: e.parent,
+          env: { OPEN_SECOND_BRAIN_CONFIG: e.configPath },
+        });
+        expect(res.returncode).not.toBe(0);
+        expect(res.stderr).toContain("o2b store partition leave private");
+      } else if (entry === "session-start") {
+        const result = runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
+        expect(result?.status).toBe("error");
+      } else {
+        try {
+          dream(e.vault, { configPath: e.configPath });
+        } catch {
+          // The pass reports the store's refusal its own way.
+        }
+      }
+      expect(existsSync(paths.page)).toBe(false);
+      expect(existsSync(paths.stamp)).toBe(false);
+    },
+  );
+
+  test("purgeLostBoardHtml(root) removes the page and returns true; with the lock held by another process it removes nothing and returns false; with no partition showing the store id it removes nothing", () => {
+    const first = withPrivatePage("osb-leave-purge-");
+    dropPrivateIdentity(first.e.storeRoot);
+    const free = holdLockElsewhere(first.store);
+    try {
+      expect(purgeLostBoardHtml(first.e.storeRoot)).toBe(false);
+      expect(existsSync(first.paths.page)).toBe(true);
+    } finally {
+      free();
+    }
+    expect(purgeLostBoardHtml(first.e.storeRoot)).toBe(true);
+    expect(existsSync(first.paths.page)).toBe(false);
+    expect(existsSync(first.paths.stamp)).toBe(false);
+    expect(existsSync(first.paths.lock)).toBe(false);
+    env?.cleanup();
+    const second = withPrivatePage("osb-leave-purge-noid-");
+    dropPrivateIdentity(second.e.storeRoot);
+    rmSync(join(second.e.storeRoot, "shared", "store.json"));
+    expect(purgeLostBoardHtml(second.e.storeRoot)).toBe(false);
+    expect(existsSync(second.paths.page)).toBe(true);
+    // A private partition still held: nothing to purge.
+    env?.cleanup();
+    const third = withPrivatePage("osb-leave-purge-held-");
+    expect(purgeLostBoardHtml(third.e.storeRoot)).toBe(false);
+    expect(existsSync(third.paths.page)).toBe(true);
+  });
+
+  test("the leave runs the purge first, before its held-marker check: also when it answers { left: false }, and when it refuses for files left; the page's lock only on the clearing path", () => {
+    const { e, paths } = withPrivatePage("osb-leave-first-");
+    // Refused for files left: the purge had already removed the page.
+    rmSync(join(e.storeRoot, "private", "store.json"));
+    expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
+      expect.objectContaining({ reason: "files-left" }),
+    );
+    expect(existsSync(paths.page)).toBe(false);
+    rmSync(join(e.storeRoot, "private"), { recursive: true });
+    withLockTimersCleared(() => leavePartition({ root: e.storeRoot, partition: "private" }));
+    // Not marked held any more: { left: false }, the purge read first, no lock taken.
+    const order: string[] = [];
+    const realHeld = storeOpen.heldPartitions;
+    const realMarked = heldLedger.isHeldPartitionMarked;
+    const spies = [
+      spyOn(storeOpen, "heldPartitions").mockImplementation((root) => {
+        order.push("purge-read");
+        return realHeld(root);
+      }),
+      spyOn(heldLedger, "isHeldPartitionMarked").mockImplementation((root, partition) => {
+        order.push("marker");
+        return realMarked(root, partition);
+      }),
+      spyOn(localLock, "acquireDirLock").mockImplementation(realAcquireDirLock),
+    ];
+    try {
+      expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(false);
+      expect(order.slice(0, 2)).toEqual(["purge-read", "marker"]);
+      expect(spies[2]).not.toHaveBeenCalled();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(existsSync(paths.lock)).toBe(false);
+  });
+
+  test("a device state inside the configured vault: the leave through its command takes no lock there and the purge runs without it, creating no lock directory in the vault", async () => {
+    env = makeStoreEnv("osb-leave-in-vault-");
+    writeSource(env.vault);
+    const state = join(env.vault, "state-here");
+    process.env["XDG_STATE_HOME"] = state;
+    process.env["LOCALAPPDATA"] = state;
+    const store = handle(env.storeRoot);
+    const paths = pagePaths(store);
+    // No publisher writes here (html-refused); a page from before the move stands in for one.
+    mkdirSync(paths.dir, { recursive: true });
+    writeFileSync(paths.page, "old page");
+    dropPrivateIdentity(env.storeRoot);
+    // While the leave clears the held marker it would hold the page's lock: no lock directory there.
+    const atMarker: boolean[] = [];
+    const realForget = heldLedger.forgetHeldPartition;
+    const forget = spyOn(heldLedger, "forgetHeldPartition").mockImplementation(
+      (root, partition) => {
+        atMarker.push(existsSync(paths.lock) || existsSync(paths.lock.slice(0, -".lock".length)));
+        return realForget(root, partition);
+      },
+    );
+    // And over the whole leave, the purge and the clearing path included: no
+    // attempt at the page's lock at all (review of WP17, ruling 7).
+    const realLock = localLock.acquireDirLock;
+    const pageLocks: string[] = [];
+    const locks = spyOn(localLock, "acquireDirLock").mockImplementation((target, options) => {
+      if (`${target}.lock` === paths.lock) pageLocks.push(String(target));
+      return realLock(target, options);
+    });
+    let res: Awaited<ReturnType<typeof leaveCli>>;
+    try {
+      res = await leaveCli(env);
+    } finally {
+      forget.mockRestore();
+      locks.mockRestore();
+    }
+    expect(res.returncode).toBe(0);
+    expect(atMarker).toEqual([false]);
+    expect(pageLocks).toEqual([]);
+    expect(existsSync(paths.page)).toBe(false);
+    expect(existsSync(paths.lock)).toBe(false);
+  });
+
+  test("a live dream pass on a store-only machine purges the page in the owner gate", () => {
+    const { e, paths } = withPrivatePage("osb-leave-gate-", {
+      configureVault: false,
+      legacyTree: false,
+    });
+    switchDevice(e.storeRoot);
+    dropPrivateIdentity(e.storeRoot);
+    let thrown: unknown = null;
+    try {
+      dream(null, { configPath: e.configPath });
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(storeOpen.HeldPartitionLostError);
+    expect(existsSync(paths.page)).toBe(false);
+    expect(existsSync(paths.stamp)).toBe(false);
+  });
+});

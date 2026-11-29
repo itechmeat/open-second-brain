@@ -46,6 +46,17 @@ class StaticSchemaIntegrityTests(unittest.TestCase):
         )
         self.assertEqual(len(STATIC_TOOL_SCHEMAS), len(MEMORY_TOOLS))
 
+    def test_the_board_has_a_static_schema(self):
+        # task-board WP7: brain_board is vendored like every curated tool; the
+        # anti-drift test below holds it equal to the live server's.
+        board = [s for s in STATIC_TOOL_SCHEMAS if s["name"] == "brain_board"]
+        self.assertEqual(len(board), 1)
+        schema = board[0]["inputSchema"]
+        self.assertEqual(schema.get("required"), ["action"])
+        self.assertIs(schema.get("additionalProperties"), False)
+        self.assertIn("show", schema["properties"]["action"]["enum"])
+        self.assertNotIn("privacy", schema["properties"])
+
     def test_every_static_schema_is_complete(self):
         for schema in STATIC_TOOL_SCHEMAS:
             with self.subTest(tool=schema.get("name")):

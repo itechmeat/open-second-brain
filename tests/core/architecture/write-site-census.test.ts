@@ -1783,8 +1783,11 @@ const DIRECT_WRITE_ROWS = 92;
  * 124 -> 125: `src/core/brain/runtime-notices.ts` stamps when the session
  * notice about another device's store that has not arrived was last shown
  * (once a day), through the shared atomic writer in device-local state.
+ * 125 -> 126: `src/cli/brain/verbs/board.ts` writes the board's export to
+ * the path the operator names with `--out` through the shared atomic writer
+ * (change task-board, design D9.7), after the shared egress guard.
  */
-const SHARED_HELPER_ROWS = 125;
+const SHARED_HELPER_ROWS = 126;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2083,8 +2086,10 @@ const UNSTAMPED_DIRECT_ROWS = 91;
  * through the shared atomic writer, machine state and no note.
  * 120 -> 121: the once-a-day stamp of the session notice about a store
  * that has not arrived, device-local state and no note.
+ * 121 -> 122: the board's export to an operator-named path (`o2b brain
+ * board export --out`, change task-board), an export file and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 121;
+const UNSTAMPED_SHARED_ROWS = 122;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

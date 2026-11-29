@@ -22,6 +22,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 
+import { readDeviceId } from "../../config.ts";
 import { appendRecord, appendRecords, type AppendInput } from "../../store/appender.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
@@ -64,6 +65,7 @@ import {
 } from "./constants.ts";
 import { foldDreamWork, type DreamWorkItem, type DreamWorkState } from "./fold.ts";
 import {
+  dreamWorkElsewhere,
   dreamWorkOperation,
   dreamWorkTraits,
   type DreamWorkContext,
@@ -1369,6 +1371,7 @@ export function applyAccepted(queue: DreamQueue): ApplyResult {
       if (item.state !== "accepted" || item.answer === null) continue;
       if (item.blocked_by.length > 0) continue;
       if (!step.store.partitions.has(item.partition)) continue;
+      if (dreamWorkElsewhere(item, step.store.device)) continue;
       const operation = dreamWorkOperation(item.body.operation);
       if (operation === undefined) continue;
       // Topic planning applies these under its own lock.
@@ -1674,6 +1677,12 @@ export interface DreamQueueListing {
   /** The answer's text, its agent and model, for a text answer not applied yet. */
   readonly text?: string;
   readonly author?: { readonly agent: string; readonly model: string };
+  /**
+   * Another device's item of a device-bound operation: listed by its
+   * operation and state only (no subject, occurrence, reason or text),
+   * outside the counts (`elsewhere`).
+   */
+  readonly elsewhere?: true;
 }
 
 export interface DreamQueueParked {
@@ -1710,6 +1719,8 @@ export type DreamQueueStatus =
        * settings; `false` from a bare read).
        */
       readonly executor: Readonly<Record<string, boolean>>;
+      /** Items of device-bound operations another device produced: in no other count here. */
+      readonly elsewhere: number;
       readonly items: ReadonlyArray<DreamQueueListing>;
     }
   | {
@@ -1734,6 +1745,8 @@ export function queueStatusAt(
     readonly now?: number;
     /** Below local reach: show nothing of the private partition. */
     readonly withholdPrivate?: boolean;
+    /** This device's id: another device's items of a device-bound operation are listed apart. */
+    readonly device?: string | null;
   } = {},
 ): DreamQueueStatus {
   const now = options.now ?? Date.now();
@@ -1760,8 +1773,28 @@ export function queueStatusAt(
   const unknown = new Set<string>();
   let ready = 0;
   let oldest: { id: string; age_ms: number } | null = null;
+  let elsewhere = 0;
   for (const id of state.order) {
     const item = state.items.get(id)!;
+    if (dreamWorkElsewhere(item, options.device ?? null)) {
+      elsewhere += 1;
+      items.push({
+        id,
+        operation: item.body.operation,
+        subject: "",
+        occurrence: "",
+        partition: item.partition,
+        state: item.state,
+        ready: false,
+        attempts: item.attempts,
+        retry_at: item.retry_at,
+        age_ms: ageOf(item, now),
+        reason: null,
+        release: null,
+        elsewhere: true,
+      });
+      continue;
+    }
     counts[item.state] += 1;
     const age = ageOf(item, now);
     if (item.unknown_operation && item.state === "waiting") unknown.add(item.body.operation);
@@ -1828,6 +1861,7 @@ export function queueStatusAt(
     executor: Object.fromEntries(
       [...new Set(items.map((i) => i.operation))].map((op) => [op, false]),
     ),
+    elsewhere,
     items,
   };
 }
@@ -1859,5 +1893,6 @@ export function queueStatus(
   return queueStatusAt(root, {
     ...(options.now !== undefined ? { now: options.now } : {}),
     ...(options.withholdPrivate !== undefined ? { withholdPrivate: options.withholdPrivate } : {}),
+    device: readDeviceId(options.configPath ?? null),
   });
 }

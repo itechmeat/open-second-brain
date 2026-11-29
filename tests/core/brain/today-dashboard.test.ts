@@ -9,7 +9,7 @@
  * day files (per `tests/core/brain/temporal/activity-timeline.test.ts`).
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,7 +19,30 @@ import { addPledge, fulfillPledge } from "../../../src/core/brain/pledges.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { buildTodayDashboard } from "../../../src/core/brain/today-dashboard.ts";
+import {
+  BOARD_NO_REMINDER_LINE,
+  buildTodayDashboard,
+} from "../../../src/core/brain/today-dashboard.ts";
+import { weeklyBoard } from "../../../src/core/brain/temporal/weekly-brief.ts";
+import * as boardRead from "../../../src/core/board/read.ts";
+import * as projection from "../../../src/core/board/projection.ts";
+import { raiseDueTriggers } from "../../../src/core/board/triggers.ts";
+import { readTriggers } from "../../../src/core/brain/triggers/store.ts";
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
+import { switchDevice } from "./store-only/fixtures.ts";
+import { cmdBrainToday } from "../../../src/cli/brain/verbs/today.ts";
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { pledge, writeSource } from "../board/fixtures/projection.ts";
+import {
+  BOARD_MARKER,
+  briefThrough,
+  dayAfter,
+  datedBoard,
+  dueSoonDays,
+  verbOutput,
+} from "./fixtures/board-briefs.ts";
 
 const NOW = new Date("2026-07-17T12:00:00Z");
 
@@ -475,5 +498,194 @@ describe("buildTodayDashboard - option validation", () => {
 
   test("a non-integer activityLimit is a fail-closed rejection", () => {
     expect(() => buildTodayDashboard(vault, { now: NOW, activityLimit: 1.5 })).toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The board section (task-board WP11 11.2; design D10.2, L2, L4, Limits 3)
+// ---------------------------------------------------------------------------
+
+/** The `## Board` section of a rendered brief: its lines, heading first; [] when absent. */
+const boardLines = (text: string): string[] => {
+  const lines = text.split("\n");
+  const start = lines.indexOf("## Board");
+  if (start < 0) return [];
+  const end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
+  return lines.slice(start, end < 0 ? undefined : end).filter((line) => line !== "");
+};
+/** Every key of `value`, at any depth. */
+const keysOf = (value: unknown): string[] =>
+  value === null || typeof value !== "object"
+    ? []
+    : Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]);
+
+/** Restores of the spies a test made, run in `afterEach`. */
+const restores: Array<() => void> = [];
+
+/** Spies on the board readers, restored after the test: their calls, counted together. */
+const readers = (): (() => number) => {
+  const made = [
+    spyOn(boardRead, "readBoardFold"),
+    spyOn(boardRead, "readBoardRecords"),
+    spyOn(projection, "buildBoard"),
+  ];
+  restores.push(() => made.forEach((spy) => spy.mockRestore()));
+  return () => made.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+};
+
+describe("the board section of the today brief (task-board 11.2)", () => {
+  const BOARD_NOW = new Date("2026-11-20T12:00:00Z");
+  const TODAY = "2026-11-20";
+  let env: StoreEnv | undefined;
+  afterEach(() => {
+    for (const restore of restores.splice(0).toReversed()) restore();
+    setSystemTime();
+    env?.cleanup();
+    env = undefined;
+  });
+  const setup = (prefix: string, options: Parameters<typeof makeStoreEnv>[1] = {}): StoreEnv => {
+    setSystemTime(BOARD_NOW);
+    const e = (env = makeStoreEnv(prefix, options));
+    writeSource(e.vault);
+    return e;
+  };
+  test("overdue and due-soon items, the ready and Inbox counts; the Inbox counted, never listed; the fixed line last", () => {
+    const e = setup("o2b-today-board-");
+    const { title } = datedBoard(e, TODAY, 3);
+    const d = buildTodayDashboard(e.vault, { now: BOARD_NOW, board: true });
+    const section = boardLines(d.text);
+    expect(d.board?.overdue.map((i) => i.title)).toEqual([title("Overdue card")]);
+    expect(d.board?.dueSoon.map((i) => [i.kind, i.title])).toEqual([
+      ["pledge", "Send the signed form"],
+      ["card", title("Edge card")],
+    ]);
+    // Ready: the four To do cards and the pledge in its column; the candidate is in Inbox.
+    expect({ days: d.board?.dueSoonDays, ready: d.board?.ready, inbox: d.board?.inbox }).toEqual({
+      days: 3,
+      ready: 5,
+      inbox: 1,
+    });
+    expect(section).toContain("- ready: 5; in Inbox: 1");
+    expect(section[0]).toBe("## Board");
+    expect(section.at(-1)).toBe(BOARD_NO_REMINDER_LINE);
+    expect(section.some((line) => line.includes("Later card"))).toBe(false);
+    expect(JSON.stringify({ text: d.text, board: d.board })).not.toContain("Candidate card");
+  });
+
+  test("a private pledge due tomorrow, which raises no trigger (11.3), is listed by the local today brief", () => {
+    setSystemTime(BOARD_NOW);
+    const e = (env = makeStoreEnv("o2b-today-board-private-", { legacyTree: false }));
+    switchDevice(e.storeRoot);
+    writeSource(e.vault);
+    const slug = withOperationPrivacy(true, () =>
+      pledge(e.vault, "Private errand", dayAfter(TODAY, 1)),
+    );
+    const d = buildTodayDashboard(e.vault, { now: BOARD_NOW, board: true });
+    expect(d.board?.dueSoon.map((i) => i.identity)).toEqual([`pledge:${slug}`]);
+    raiseDueTriggers(e.vault, BOARD_NOW.getTime());
+    const due = readTriggers(e.vault, { now: BOARD_NOW }).records.filter(
+      (r) => r.kind === "board_due",
+    );
+    expect(due).toEqual([]);
+  });
+
+  test("with no card listed the fixed line is left out", () => {
+    const e = setup("o2b-today-board-pledge-only-");
+    pledge(e.vault, "Send the signed form", dayAfter(TODAY, 1));
+    const section = boardLines(buildTodayDashboard(e.vault, { now: BOARD_NOW, board: true }).text);
+    expect(section.some((line) => line.includes("Send the signed form"))).toBe(true);
+    expect(section).not.toContain(BOARD_NO_REMINDER_LINE);
+  });
+
+  test("an item due in exactly board.due_soon_days is listed and one a day later is not, alike in chat, CLI text and JSON; both JSON answers carry board and pledges", async () => {
+    const e = setup("o2b-today-board-edge-");
+    dueSoonDays(e, 2);
+    const { title } = datedBoard(e, TODAY, 2);
+    const chat = await briefThrough(e, TRANSPORT_REACH.local, { view: "today" });
+    const cliText = (await verbOutput(cmdBrainToday, ["--vault", e.vault])).out;
+    const cliJson = JSON.parse(
+      (await verbOutput(cmdBrainToday, ["--vault", e.vault, "--json"])).out,
+    );
+    for (const text of [String(chat["text"]), cliText]) {
+      const section = boardLines(text).join("\n");
+      expect(section).toContain(title("Edge card"));
+      expect(section).not.toContain(title("Later card"));
+    }
+    for (const json of [chat, cliJson]) {
+      const board = json["board"] as { dueSoon: Array<{ title: string }> };
+      expect(board.dueSoon.map((i) => i.title)).toEqual([
+        "Send the signed form",
+        title("Edge card"),
+      ]);
+      expect(Object.keys(json)).toContain("pledges");
+    }
+  });
+
+  test("over a remote transport view=today and view=weekly hold no board key, section, title or count", async () => {
+    const e = setup("o2b-today-board-remote-");
+    datedBoard(e, TODAY, 3);
+    for (const view of ["today", "weekly"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one server at a time over the same store
+      const answer = await briefThrough(e, TRANSPORT_REACH.remote, { view });
+      const whole = JSON.stringify(answer);
+      expect({ view, board: keysOf(answer).includes("board") }).toEqual({ view, board: false });
+      for (const absent of [BOARD_MARKER, "## Board", BOARD_NO_REMINDER_LINE, "in Inbox:"]) {
+        expect({ view, absent, found: whole.includes(absent) }).toEqual({
+          view,
+          absent,
+          found: false,
+        });
+      }
+    }
+  });
+
+  test("on a store opened with shared only the local answers hold no board section, and buildBoard is never reached", async () => {
+    const e = setup("o2b-today-board-shared-", { partitions: ["shared"] });
+    pledge(e.vault, "Send the signed form", dayAfter(TODAY, 1));
+    const builds = spyOn(projection, "buildBoard");
+    restores.push(() => builds.mockRestore());
+    const d = buildTodayDashboard(e.vault, { now: BOARD_NOW, board: true });
+    const chat = await briefThrough(e, TRANSPORT_REACH.local, { view: "today" });
+    const cliJson = JSON.parse(
+      (await verbOutput(cmdBrainToday, ["--vault", e.vault, "--json"])).out,
+    );
+    expect([d.board, boardLines(d.text)]).toEqual([undefined, []]);
+    for (const json of [chat, cliJson]) {
+      expect(keysOf(json).includes("board")).toBe(false);
+      expect(boardLines(String(json["text"]))).toEqual([]);
+    }
+    expect(builds).not.toHaveBeenCalled();
+  });
+
+  test("below local reach and without the private partition nothing of the board is read, for the today and the weekly brief (brief point 2)", () => {
+    const window = {
+      windowStart: `${dayAfter(TODAY, -7)}T00:00:00Z`,
+      windowEnd: `${TODAY}T00:00:00Z`,
+    };
+    const e = setup("o2b-today-board-order-");
+    datedBoard(e, TODAY, 3);
+    const stores = spyOn(boardRead, "configuredBoardStore");
+    restores.push(() => stores.mockRestore());
+    const below = readers();
+    const today = withPrivateWithheld(true, () =>
+      buildTodayDashboard(e.vault, { now: BOARD_NOW, board: true }),
+    );
+    const weekly = withPrivateWithheld(true, () => weeklyBoard(e.vault, window));
+    expect([today.board, weekly, below(), stores.mock.calls.length]).toEqual([
+      undefined,
+      null,
+      0,
+      0,
+    ]);
+    for (const restore of restores.splice(0).toReversed()) restore();
+    env?.cleanup();
+    const shared = setup("o2b-today-board-order-shared-", { partitions: ["shared"] });
+    const unheld = readers();
+    const unheldToday = buildTodayDashboard(shared.vault, { now: BOARD_NOW, board: true });
+    expect([unheldToday.board, weeklyBoard(shared.vault, window), unheld()]).toEqual([
+      undefined,
+      null,
+      0,
+    ]);
   });
 });

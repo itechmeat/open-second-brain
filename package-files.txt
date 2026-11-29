@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 7271543 bytes
-# Maximum unpacked size: 24728036 bytes
+# Maximum packed size: 7571386 bytes
+# Maximum unpacked size: 25771732 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -23,6 +23,8 @@ hooks/hygiene-digest.ts
 hooks/lib/active-context.ts
 hooks/lib/agent-context-blocks.ts
 hooks/lib/backlog-nudge-state.ts
+hooks/lib/board-receipt.ts
+hooks/lib/board-session.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
 hooks/lib/hook-vault.ts
@@ -69,6 +71,7 @@ plugins/codex/skills/open-second-brain/SKILL.md
 plugins/codex/skills/schema-author/SKILL.md
 plugins/hermes/__init__.py
 plugins/hermes/_base.py
+plugins/hermes/_board_contract.py
 plugins/hermes/_schemas.py
 plugins/hermes/bridge.py
 plugins/hermes/cli.py
@@ -135,6 +138,7 @@ src/cli/brain/verbs/bank-import.ts
 src/cli/brain/verbs/batch-plan.ts
 src/cli/brain/verbs/bench.ts
 src/cli/brain/verbs/benchmark.ts
+src/cli/brain/verbs/board.ts
 src/cli/brain/verbs/bridges.ts
 src/cli/brain/verbs/capture.ts
 src/cli/brain/verbs/changes.ts
@@ -377,6 +381,62 @@ src/core/bench/replay-fixture.ts
 src/core/bench/replay.ts
 src/core/bench/run-store.ts
 src/core/bench/types.ts
+src/core/board/action-writes.ts
+src/core/board/actions.ts
+src/core/board/board-candidates-operation.ts
+src/core/board/board-item-spec.ts
+src/core/board/board-questions-operations.ts
+src/core/board/capture-action.ts
+src/core/board/capture-check.ts
+src/core/board/capture-health.ts
+src/core/board/capture-match.ts
+src/core/board/capture.ts
+src/core/board/check.ts
+src/core/board/constants.ts
+src/core/board/desktop.ts
+src/core/board/dream-operations.ts
+src/core/board/dream-reads.ts
+src/core/board/dream-step.ts
+src/core/board/expire.ts
+src/core/board/export.ts
+src/core/board/fold-card.ts
+src/core/board/fold-index.ts
+src/core/board/fold-types.ts
+src/core/board/fold.ts
+src/core/board/heads.ts
+src/core/board/html-paths.ts
+src/core/board/html-state.ts
+src/core/board/intake-join.ts
+src/core/board/intake.ts
+src/core/board/machine-settings.ts
+src/core/board/normalise.ts
+src/core/board/obsidian.ts
+src/core/board/opener.ts
+src/core/board/permissions.ts
+src/core/board/project-resolver.ts
+src/core/board/project.ts
+src/core/board/projection-rows.ts
+src/core/board/projection-sources.ts
+src/core/board/projection.ts
+src/core/board/provenance.ts
+src/core/board/quiet-notice-day.ts
+src/core/board/read.ts
+src/core/board/ready.ts
+src/core/board/records.ts
+src/core/board/regular-file.ts
+src/core/board/render-html.ts
+src/core/board/render-text.ts
+src/core/board/route-candidates.ts
+src/core/board/route-completion.ts
+src/core/board/scan-ledger.ts
+src/core/board/session-block.ts
+src/core/board/session-logs.ts
+src/core/board/show-answer.ts
+src/core/board/show.ts
+src/core/board/slices.ts
+src/core/board/triggers.ts
+src/core/board/why.ts
+src/core/board/write.ts
 src/core/brain/active-budget-pressure.ts
 src/core/brain/active-budget.ts
 src/core/brain/active.ts
@@ -491,6 +551,7 @@ src/core/brain/doctor.ts
 src/core/brain/doctor/active-budget-check.ts
 src/core/brain/doctor/adopt-conflicts-check.ts
 src/core/brain/doctor/attestation-check.ts
+src/core/brain/doctor/board-check.ts
 src/core/brain/doctor/check.ts
 src/core/brain/doctor/chunk-holds-check.ts
 src/core/brain/doctor/config-checks.ts
@@ -578,6 +639,7 @@ src/core/brain/dream-queue/queue.ts
 src/core/brain/dream-queue/records.ts
 src/core/brain/dream-queue/rollup-work.ts
 src/core/brain/dream-queue/run-record.ts
+src/core/brain/dream-queue/serve.ts
 src/core/brain/dream-queue/status-view.ts
 src/core/brain/dream-refresh.ts
 src/core/brain/dream-replay/admission.ts
@@ -829,6 +891,7 @@ src/core/brain/notes/write-destinations.ts
 src/core/brain/notes/write-log.ts
 src/core/brain/notes/write-record.ts
 src/core/brain/obligation-create-reach.ts
+src/core/brain/obligation-occurrence.ts
 src/core/brain/obligations.ts
 src/core/brain/observed-use.ts
 src/core/brain/offset-cursor.ts
@@ -1679,6 +1742,7 @@ src/core/topics/constants.ts
 src/core/topics/decide-auto.ts
 src/core/topics/decide-operations.ts
 src/core/topics/decide-produce.ts
+src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
@@ -1712,6 +1776,12 @@ src/core/vault-unexaminable.ts
 src/core/vault.ts
 src/core/version.ts
 src/core/view/auto-render.ts
+src/core/view/board-base.ts
+src/core/view/board-escape.ts
+src/core/view/board-family.ts
+src/core/view/board-names.ts
+src/core/view/board-notes.ts
+src/core/view/board-page.ts
 src/core/view/catch-up.ts
 src/core/view/constants.ts
 src/core/view/corrections.ts
@@ -1745,6 +1815,7 @@ src/mcp/brain/admin-tools.ts
 src/mcp/brain/agent-claim.ts
 src/mcp/brain/analytics-tools.ts
 src/mcp/brain/attest-tools.ts
+src/mcp/brain/board-tools.ts
 src/mcp/brain/brief-tools.ts
 src/mcp/brain/brief-view-tools.ts
 src/mcp/brain/calendar-tools.ts

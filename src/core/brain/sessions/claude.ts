@@ -22,6 +22,13 @@
  * fields are the only record that a turn crossed a delegation boundary,
  * so the adapter lifts them onto {@link SessionTurn}; without them a
  * sub-agent transcript parses as an ordinary session of its parent.
+ *
+ * A `"type": "user"` line is not always the person's: the host writes
+ * lines of that type marked `isMeta` (a slash command's expansion, a
+ * skill's body) and `isCompactSummary` (a compaction's summary, written by
+ * a model). The adapter keeps them as user turns and marks them
+ * `inserted`, so a reader that needs the person's own words can leave them
+ * out (the task board's intake does).
  */
 
 import { readLines } from "./read-lines.ts";
@@ -50,6 +57,15 @@ function delegationOf(o: Record<string, unknown>): Pick<SessionTurn, "agentId" |
   };
 }
 
+/**
+ * The mark of a line whose text the host or a model wrote into a turn:
+ * `isMeta` (a slash command's expansion, a skill's body) and
+ * `isCompactSummary` (the summary of a compaction). Absent on a typed line.
+ */
+function insertedOf(o: Record<string, unknown>): Pick<SessionTurn, "inserted"> {
+  return o["isMeta"] === true || o["isCompactSummary"] === true ? { inserted: true } : {};
+}
+
 /** Parse a single Claude JSONL line into a `SessionTurn`, or null to skip. */
 function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
   if (obj === null || typeof obj !== "object") return null;
@@ -59,7 +75,7 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
   const role = o["type"];
   if (role !== "user" && role !== "assistant") return null;
 
-  const delegation = delegationOf(o);
+  const marks = { ...delegationOf(o), ...insertedOf(o) };
   const turnId =
     typeof o["uuid"] === "string" && o["uuid"].length > 0 ? o["uuid"] : `synth-${fallbackIndex}`;
   const timestamp =
@@ -70,15 +86,15 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
   const message = o["message"];
   if (message === null || typeof message !== "object") {
     // Turn without payload — emit empty (still distinguishes user-vs-assistant).
-    return { turnId, timestamp, role, ...delegation };
+    return { turnId, timestamp, role, ...marks };
   }
   const content = (message as Record<string, unknown>)["content"];
 
   if (typeof content === "string") {
-    return { turnId, timestamp, role, text: content, ...delegation };
+    return { turnId, timestamp, role, text: content, ...marks };
   }
   if (!Array.isArray(content)) {
-    return { turnId, timestamp, role, ...delegation };
+    return { turnId, timestamp, role, ...marks };
   }
   const texts: string[] = [];
   const tools: SessionToolCall[] = [];
@@ -101,7 +117,7 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
     role,
     ...(texts.length > 0 ? { text: texts.join("\n") } : {}),
     ...(tools.length > 0 ? { toolCalls: tools } : {}),
-    ...delegation,
+    ...marks,
   };
   return turn;
 }

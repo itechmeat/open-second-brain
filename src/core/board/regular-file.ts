@@ -1,0 +1,199 @@
+/**
+ * Reads of a session log that is a regular file and nothing else (change
+ * task-board; review of WP12, ruling 5). A FIFO, a socket, a device or a
+ * directory under a session root is never opened for a read: a FIFO would
+ * hold the read until a writer comes. A symlink is followed only to a
+ * regular file. The descriptor is opened without waiting
+ * (`O_NONBLOCK` where the platform has it) and checked again on the
+ * descriptor itself, so a path swapped for a FIFO after the check is not
+ * read either. Nothing here throws, and nothing here writes.
+ *
+ * {@link readOwnRegularFile} follows no link at all (review of WP18,
+ * finding 3): it reads the vault board's files and the vault's plugin
+ * lists for "show the board", where a link, a FIFO or a device at the name
+ * means the file is not there.
+ */
+
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+
+/** `O_NONBLOCK` where the platform defines it (POSIX); 0 elsewhere. */
+const NONBLOCK = (constants as { O_NONBLOCK?: number }).O_NONBLOCK ?? 0;
+/** `O_NOFOLLOW` where the platform defines it (POSIX); 0 elsewhere. */
+const NOFOLLOW = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0;
+
+/** Whether `path` itself is a regular file: a link is not followed. Never throws. */
+export function isOwnRegularFile(path: string): boolean {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `path` itself is a directory: a link is not followed. Never throws. */
+export function isOwnDirectory(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The first `maxBytes` of the regular file at `path` as text, no link
+ * followed and nothing waited for; `null` when it is no regular file, a
+ * link, cannot be read, or, with `whole`, is larger than `maxBytes`.
+ */
+export function readOwnRegularFile(
+  path: string,
+  maxBytes: number,
+  options: { readonly whole?: boolean } = {},
+): string | null {
+  if (!isOwnRegularFile(path)) return null;
+  let fd: number | null = null;
+  try {
+    fd = openSync(path, constants.O_RDONLY | NONBLOCK | NOFOLLOW);
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) return null;
+    if (options.whole === true && stat.size > maxBytes) return null;
+    const want = Math.min(stat.size, maxBytes);
+    const buffer = Buffer.alloc(want);
+    let offset = 0;
+    while (offset < want) {
+      const read = readSync(fd, buffer, offset, want - offset, offset);
+      if (read === 0) break;
+      offset += read;
+    }
+    return buffer.subarray(0, offset).toString("utf8");
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+const CHUNK_BYTES = 1024 * 1024;
+
+/** Whether `path` names a regular file, a symlink followed only to one. Never throws. */
+export function isRegularFile(path: string): boolean {
+  try {
+    const link = lstatSync(path);
+    return link.isSymbolicLink() ? statSync(path).isFile() : link.isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** `path` opened for reading when it is a regular file: its descriptor and size, or `null`. */
+function openRegularFile(path: string): { readonly fd: number; readonly size: number } | null {
+  if (!isRegularFile(path)) return null;
+  let fd: number | null = null;
+  try {
+    fd = openSync(path, constants.O_RDONLY | NONBLOCK);
+    const stat = fstatSync(fd);
+    if (stat.isFile()) return { fd, size: stat.size };
+  } catch {
+    // Not opened, or not looked at: no read.
+  }
+  if (fd !== null) closeSync(fd);
+  return null;
+}
+
+/**
+ * The head of the regular file at `path` as text: at least `headBytes`
+ * (fewer when the file is shorter), and its whole first line when that is
+ * longer, up to `firstLineMaxBytes`; `null` when it is no regular file or
+ * cannot be read.
+ */
+export function readRegularHead(
+  path: string,
+  headBytes: number,
+  firstLineMaxBytes: number,
+): string | null {
+  const file = openRegularFile(path);
+  if (file === null) return null;
+  try {
+    const parts: Buffer[] = [];
+    const chunk = Buffer.alloc(64 * 1024);
+    let offset = 0;
+    let lineEnded = false;
+    while (offset < (lineEnded ? headBytes : firstLineMaxBytes)) {
+      const want = Math.min(chunk.length, (lineEnded ? headBytes : firstLineMaxBytes) - offset);
+      const read = readSync(file.fd, chunk, 0, want, offset);
+      if (read === 0) break;
+      const piece = Buffer.from(chunk.subarray(0, read));
+      lineEnded ||= piece.includes(0x0a);
+      parts.push(piece);
+      offset += read;
+    }
+    return Buffer.concat(parts).toString("utf8");
+  } catch {
+    return null;
+  } finally {
+    closeSync(file.fd);
+  }
+}
+
+/** What {@link hashRegularFile} answers: the SHA-256 hex, or the size past the bound. */
+export type BoundedHash = { readonly hash: string } | { readonly over: number };
+
+/**
+ * The SHA-256 hex of the regular file at `path`, read in chunks of a
+ * mebibyte; `{ over }` when it holds more than `maxBytes` (at open, or
+ * once its reading passes the bound while it grows), with nothing hashed;
+ * `null` when it is no regular file or cannot be read.
+ */
+export function hashRegularFile(path: string, maxBytes: number): BoundedHash | null {
+  const file = openRegularFile(path);
+  if (file === null) return null;
+  try {
+    if (file.size > maxBytes) return { over: file.size };
+    const hash = createHash("sha256");
+    const chunk = Buffer.alloc(CHUNK_BYTES);
+    let offset = 0;
+    for (;;) {
+      const read = readSync(file.fd, chunk, 0, chunk.length, offset);
+      if (read === 0) break;
+      offset += read;
+      if (offset > maxBytes) return { over: offset };
+      hash.update(chunk.subarray(0, read));
+    }
+    return { hash: hash.digest("hex") };
+  } catch {
+    return null;
+  } finally {
+    closeSync(file.fd);
+  }
+}
+
+/**
+ * The SHA-256 hex of the first `bytes` bytes of the regular file at
+ * `path`, read in chunks of a mebibyte; `{ short }` when it holds fewer
+ * (its size then); `null` when it is no regular file or cannot be read.
+ * What a board item's recheck compares (`board-item-spec.ts`): bytes
+ * appended after them leave the hash as it was.
+ */
+export function hashRegularPrefix(
+  path: string,
+  bytes: number,
+): { readonly hash: string } | { readonly short: number } | null {
+  const file = openRegularFile(path);
+  if (file === null) return null;
+  try {
+    if (file.size < bytes) return { short: file.size };
+    const hash = createHash("sha256");
+    const chunk = Buffer.alloc(CHUNK_BYTES);
+    let offset = 0;
+    while (offset < bytes) {
+      const read = readSync(file.fd, chunk, 0, Math.min(chunk.length, bytes - offset), offset);
+      if (read === 0) return { short: offset };
+      hash.update(chunk.subarray(0, read));
+      offset += read;
+    }
+    return { hash: hash.digest("hex") };
+  } catch {
+    return null;
+  } finally {
+    closeSync(file.fd);
+  }
+}

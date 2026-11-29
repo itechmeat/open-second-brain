@@ -103,6 +103,7 @@ import { deviceStateCheck } from "./doctor/device-state-check.ts";
 import { adoptConflictsCheck } from "./doctor/adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./doctor/lane-id-check.ts";
 import { migrationCheck } from "./doctor/migration-check.ts";
+import { boardCheck } from "./doctor/board-check.ts";
 import { storeCheck } from "./doctor/store-check.ts";
 import { runStoreSideDoctor, STORE_SIDE_CHECKS } from "./doctor/store-side-pass.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
@@ -306,6 +307,8 @@ const DOCTOR_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
   laneIdMisfiledCheck,
   laneFolderCollisionCheck,
   denyConsultedLanesCheck,
+  // The task board's capture health (task-board WP10): silent below local reach.
+  boardCheck,
 ]);
 
 // ----- Entry point ----------------------------------------------------------

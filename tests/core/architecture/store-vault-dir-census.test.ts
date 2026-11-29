@@ -102,6 +102,10 @@ const EXEMPT: ReadonlyMap<string, string> = new Map([
     "a reference scan, not a note walk: a store record that names a payload keeps it alive",
   ],
   ["src/cli/install/init-interactive.ts", "looks for `.obsidian` to find vaults; not a skip list"],
+  [
+    "src/core/board/obsidian.ts",
+    "looks for `.obsidian` to tell whether Obsidian opens the vault (task-board WP18); not a skip list",
+  ],
 ]);
 
 function sources(dir: string): string[] {

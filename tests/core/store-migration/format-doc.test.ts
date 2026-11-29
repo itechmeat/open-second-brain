@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
 import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
 import { LANE_RECORD_KINDS, STANDING_RULE_LANE } from "../../../src/core/store/lane-records.ts";
 import { MIGRATION_LEDGERS } from "../../../src/core/store-migration/destinations.ts";
@@ -36,5 +37,11 @@ describe("FORMAT.md for the migration", () => {
 
   test("names the standing-rule lane", () => {
     expect(doc).toContain(`\`${STANDING_RULE_LANE}\``);
+  });
+
+  test("the migration writes no board record: the board has no legacy form (task-board D1)", () => {
+    expect(doc).toContain("The migration from the legacy layout writes no `board` record");
+    const board = new Set<string>(BOARD_RECORD_KINDS);
+    expect([...MIGRATION_RECORD_KINDS].filter((kind) => board.has(kind))).toEqual([]);
   });
 });

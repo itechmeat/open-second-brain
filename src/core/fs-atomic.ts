@@ -112,7 +112,10 @@ function withWindowsSharingRetry(op: () => void, seams: RenameRetrySeams): void 
     return;
   }
   const sleep = seams.sleep ?? sleepSync;
-  const now = seams.now ?? Date.now;
+  // The monotonic clock: a wall clock that stands still (a test's frozen
+  // clock) or steps back would never spend the budget, and the loop would
+  // block its thread for ever.
+  const now = seams.now ?? (() => performance.now());
   const deadline = now() + (seams.budgetMs ?? WINDOWS_RENAME_RETRY_BUDGET_MS);
   let delay = 10;
   for (;;) {

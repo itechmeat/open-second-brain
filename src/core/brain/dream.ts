@@ -84,6 +84,8 @@ import {
   recheckUnboundDreamOwner,
 } from "./dream-owner/gate.ts";
 import { withDreamPassLock } from "./dream-owner/owner.ts";
+import { withBoardApplyReads } from "../board/board-candidates-operation.ts";
+import { withBoardPass } from "../board/dream-step.ts";
 import {
   dreamOwnerGateOptions,
   withOwnerTag,
@@ -297,22 +299,28 @@ function dreamPass(
     // added it to their peak memory.
     const summary = withViewPass(
       afterStep(
-        withTopicPass(
-          afterStep(
-            withLogReadPass(() =>
-              dreamRun(vault, opts, progress, progressFaults, owner, queue, store),
+        withBoardPass(
+          withTopicPass(
+            afterStep(
+              withLogReadPass(() =>
+                dreamRun(vault, opts, progress, progressFaults, owner, queue, store),
+              ),
             ),
+            opts,
+            {
+              start: () => progress.start(DREAM_STAGE.topics),
+              done: () => progress.advance(DREAM_STAGE.topics),
+              stopped: (error) => {
+                stopped = true;
+                progress.stop(progressReasonForError(error) ?? PROGRESS_REASON.failed);
+              },
+            },
+            queue,
           ),
           opts,
-          {
-            start: () => progress.start(DREAM_STAGE.topics),
-            done: () => progress.advance(DREAM_STAGE.topics),
-            stopped: (error) => {
-              stopped = true;
-              progress.stop(progressReasonForError(error) ?? PROGRESS_REASON.failed);
-            },
-          },
-          queue,
+          vault,
+          store,
+          owner !== null,
         ),
       ),
       opts,
@@ -470,7 +478,9 @@ function dreamRun(
   }
   // Answers accepted since the last pass are applied first, on the
   // owner's device only (dream-queue/pass.ts; never on a dry run).
-  if (queue !== null && !dryRun) applyAtPassStart(queue);
+  // A board-candidates apply takes its log's turns from the reads made before the pass.
+  if (queue !== null && !dryRun)
+    withBoardApplyReads(opts.boardReads, () => applyAtPassStart(queue));
   const runId = formatRunId(now);
   const base = {
     vault,

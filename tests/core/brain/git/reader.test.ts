@@ -3,9 +3,9 @@
  * (Project History Suite, t_c812752c).
  */
 
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,11 +13,14 @@ import { repoKey } from "../../../../src/core/brain/git/identity.ts";
 import {
   isFullSha,
   readCommits,
+  readGitRepositoryLayout,
   readTags,
   revListRange,
   shaExists,
 } from "../../../../src/core/brain/git/reader.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "./fixtures/layouts.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -208,4 +211,156 @@ test("shaExists validates input and probes the object store", () => {
   expect(shaExists(repo, sha)).toBe(true);
   expect(shaExists(repo, "0".repeat(40))).toBe(false);
   expect(shaExists(repo, "not-a-sha")).toBe(false);
+});
+
+// ── repository layout (task-board WP6, design D27.2) ──────────────────────────
+
+let sandbox: GitSandbox | undefined;
+afterEach(() => {
+  sandbox?.cleanup();
+  sandbox = undefined;
+});
+
+/** The layout of `dir`, failing the test when there is none. */
+function layoutOf(dir: string) {
+  const layout = readGitRepositoryLayout(dir);
+  if (layout === null) throw new Error(`no layout for ${dir}`);
+  return layout;
+}
+
+const real = (path: string): string => realpathSync.native(path);
+
+describe("readGitRepositoryLayout", () => {
+  test("a submodule: its working tree, git dir, common dir and superproject; no second run", () => {
+    const sb = (sandbox = gitSandbox("o2b-layout-sub-"));
+    sb.repo("lib");
+    const app = sb.repo("app");
+    sb.git("app", "submodule", "add", "-q", "--name", "lib", "../lib", "lib");
+    const layout = layoutOf(join(app, "lib"));
+    expect(layout).toEqual({
+      topLevel: join(app, "lib"),
+      gitDir: join(app, ".git", "modules", "lib"),
+      commonDir: join(app, ".git", "modules", "lib"),
+      superproject: app,
+      bare: null,
+      worktree: null,
+    });
+  });
+
+  test("a plain repository: one git dir in its main checkout, two in a linked worktree", () => {
+    const sb = (sandbox = gitSandbox("o2b-layout-plain-"));
+    const app = sb.repo("app");
+    sb.path("app/src/deep", true);
+    sb.git("app", "worktree", "add", "-q", "../app-feature");
+    const main = layoutOf(join(app, "src", "deep"));
+    expect(main).toEqual({
+      topLevel: app,
+      gitDir: join(app, ".git"),
+      commonDir: join(app, ".git"),
+      superproject: null,
+      bare: null,
+      worktree: null,
+    });
+    const linked = layoutOf(sb.path("app-feature"));
+    expect(linked).toEqual({
+      topLevel: sb.path("app-feature"),
+      gitDir: join(app, ".git", "worktrees", "app-feature"),
+      commonDir: join(app, ".git"),
+      superproject: null,
+      bare: null,
+      worktree: null,
+    });
+  });
+
+  test.skipIf(IS_WINDOWS || REAL_GIT === null)(
+    "POSIX only: a plain repository and its linked worktree are read with one git run",
+    () => {
+      const sb = (sandbox = gitSandbox("o2b-layout-count-"));
+      sb.repo("app");
+      sb.git("app", "worktree", "add", "-q", "../app-feature");
+      const count = sb.path("runs.log");
+      const fake = sb.fakeGit(`echo run >> ${JSON.stringify(count)}\nexec ${REAL_GIT} "$@"`);
+      for (const dir of [sb.path("app"), sb.path("app-feature")]) {
+        writeFileSync(count, "");
+        const answer = sb.child(
+          `import { readGitRepositoryLayout } from ${srcModule("core/brain/git/reader.ts")};
+console.log(JSON.stringify(readGitRepositoryLayout(${JSON.stringify(dir)})));`,
+          fake,
+        ) as { topLevel: string } | null;
+        expect(answer?.topLevel).toBe(dir);
+        expect(readFileSync(count, "utf8").split("\n").filter(Boolean)).toEqual(["run"]);
+      }
+    },
+  );
+
+  test("a worktree of a bare repository is bare", () => {
+    const sb = (sandbox = gitSandbox("o2b-layout-bare-"));
+    sb.repo("app");
+    sb.git(".", "clone", "-q", "--bare", "app", "app.git");
+    sb.git("app.git", "worktree", "add", "-q", "../wt1");
+    const layout = layoutOf(sb.path("wt1"));
+    expect(layout).toMatchObject({
+      topLevel: sb.path("wt1"),
+      commonDir: sb.path("app.git"),
+      superproject: null,
+      bare: true,
+      worktree: null,
+    });
+  });
+
+  test("a worktree of a submodule: not bare, with its relative core.worktree resolved against the common dir", () => {
+    const sb = (sandbox = gitSandbox("o2b-layout-subwt-"));
+    sb.repo("lib");
+    const app = sb.repo("app");
+    sb.git("app", "submodule", "add", "-q", "--name", "lib", "../lib", "libs/vendor-lib");
+    expect(sb.git("app/.git/modules/lib", "config", "--get", "core.worktree")).toBe(
+      "../../../libs/vendor-lib",
+    );
+    sb.git("app/libs/vendor-lib", "worktree", "add", "-q", "../../../lib-feature");
+    const layout = layoutOf(sb.path("lib-feature"));
+    expect(layout).toEqual({
+      topLevel: sb.path("lib-feature"),
+      gitDir: join(app, ".git", "modules", "lib", "worktrees", "lib-feature"),
+      commonDir: join(app, ".git", "modules", "lib"),
+      superproject: null,
+      bare: false,
+      worktree: join(app, "libs", "vendor-lib"),
+    });
+  });
+
+  test("a moved-metadata checkout: its linked worktree is not bare and has no core.worktree", () => {
+    const sb = (sandbox = gitSandbox("o2b-layout-moved-"));
+    sb.path("src", true);
+    sb.path("meta", true);
+    sb.git(".", "init", "-q", "--separate-git-dir", "meta/site.git", "src/site");
+    writeFileSync(sb.path("src/site/s.txt"), "s\n");
+    sb.git("src/site", "add", "s.txt");
+    sb.git("src/site", "commit", "-q", "-m", "s");
+    sb.git("src/site", "worktree", "add", "-q", "../../site-wt");
+    // The main checkout: one git dir, so nothing more is read.
+    expect(layoutOf(sb.path("src/site"))).toEqual({
+      topLevel: sb.path("src/site"),
+      gitDir: sb.path("meta/site.git"),
+      commonDir: sb.path("meta/site.git"),
+      superproject: null,
+      bare: null,
+      worktree: null,
+    });
+    expect(layoutOf(sb.path("site-wt"))).toMatchObject({
+      topLevel: sb.path("site-wt"),
+      commonDir: sb.path("meta/site.git"),
+      bare: false,
+      worktree: null,
+    });
+  });
+
+  test("null outside a work tree: a plain folder, a bare repository, a .git folder", () => {
+    const sb = (sandbox = gitSandbox("o2b-layout-none-"));
+    sb.repo("app");
+    sb.git(".", "clone", "-q", "--bare", "app", "app.git");
+    for (const dir of [sb.path("plain", true), sb.path("app.git"), sb.path("app/.git")]) {
+      expect({ dir, layout: readGitRepositoryLayout(dir) }).toEqual({ dir, layout: null });
+    }
+    expect(real(sb.root)).toBe(sb.root);
+  });
 });

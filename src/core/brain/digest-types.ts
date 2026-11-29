@@ -14,6 +14,7 @@ import {
 } from "./maintenance/collect.ts";
 import type { ActionItem } from "./maintenance/action-scorer.ts";
 import { type LinkOutputFormat } from "./wikilink.ts";
+import type { QuietReader } from "../board/dream-step.ts";
 import type { BrainConfidence, TrustVerdict } from "./types.ts";
 
 // ----- Public types ---------------------------------------------------------
@@ -69,6 +70,13 @@ export interface RenderDigestOptions {
   readonly withholdsPrivate?: boolean;
   /** The machine config whose store the topic section reads (default: the process's). */
   readonly configPath?: string;
+  /**
+   * Who reads the board's quiet questions of the Markdown digest:
+   * `person` for the CLI's text (each title quoted on its line); absent,
+   * an agent (the titles inside an untrusted-content fence; change
+   * task-board, review of WP12, ruling 4).
+   */
+  readonly boardReader?: QuietReader;
 }
 
 export interface RenderDigestResult {

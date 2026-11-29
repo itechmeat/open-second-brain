@@ -38,7 +38,12 @@ import {
   dreamSessionTask,
 } from "../core/brain/dream-queue/dream-session.ts";
 import type { DreamWorkItem } from "../core/brain/dream-queue/fold.ts";
-import { dreamWorkReads, type DreamWorkReads } from "../core/brain/dream-queue/operations.ts";
+import {
+  dreamWorkAsk,
+  dreamWorkReads,
+  dreamWorkServe,
+  type DreamWorkReads,
+} from "../core/brain/dream-queue/operations.ts";
 import {
   answerWork,
   answerWorkBatch,
@@ -59,11 +64,14 @@ import {
   type DreamRunRecord,
   type DreamRunLease,
 } from "../core/brain/dream-queue/run-record.ts";
+import * as serving from "../core/brain/dream-queue/serve.ts";
 import type { StoreHandle } from "../core/store/store-open.ts";
 // The operations a session may answer register at module load.
 import "../core/brain/dream-queue/rollup-work.ts";
 import "../core/brain/dream-queue/agent-check.ts";
-import { isChoiceOperation, isClosedOperation } from "../core/topics/decide-operations.ts";
+// The only load of the topic operations in this process.
+import "../core/topics/decide-operations.ts";
+import "../core/board/dream-operations.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";
@@ -164,35 +172,26 @@ function toolsFor(batch: number): ReadonlyArray<(typeof TOOLS)[number] | Record<
   ];
 }
 
-/** What a closed question asks, by operation. */
-const QUESTIONS: Readonly<Record<string, string>> = {
-  "topic-route":
-    "Which of the listed topics does the record belong to? Answer with one option, or `none`.",
-  "topic-new":
-    "Is this group of records a real topic worth tracking? Answer p, the probability of yes.",
-  "topic-same": "Are these two topics the same topic? Answer `same` or `different`.",
-  "event-kind": "What kind of event is this record within its topic? Answer with one option.",
-  "question-resolved":
-    "Does the record resolve one of the topic's open questions? Answer with its key, or `none`.",
-  "milestone-done": "Do the records show the milestone is done? Answer p, the probability of yes.",
-  "human-readable":
-    "Is this note worth showing to a person in the history? Answer p, the probability of yes.",
-};
-
+/**
+ * What an item asks: its own prompt, else the question registered with its
+ * operation (its ask, design D8 "The executor contract").
+ */
 function questionOf(item: {
   operation: string;
   payload: Readonly<Record<string, unknown>>;
 }): string {
   const prompt = item.payload["prompt"];
   if (typeof prompt === "string" && prompt !== "") return prompt;
-  return QUESTIONS[item.operation] ?? "Answer the item in its answer shape.";
+  return dreamWorkAsk(item.operation)?.question ?? "Answer the item in its answer shape.";
 }
 
+/** The answer shape of an item: the one its operation's ask registers, else its own schema. */
 function answerShape(operation: string, schema: Readonly<Record<string, unknown>>): unknown {
-  if (!isClosedOperation(operation)) {
+  const ask = dreamWorkAsk(operation);
+  if (ask === null) {
     return { ...schema, answer_with: schema["type"] === "text" ? "text" : "value" };
   }
-  if (isChoiceOperation(operation)) {
+  if (ask.answer === "choice") {
     return {
       ...schema,
       answer_with: "value",
@@ -254,6 +253,8 @@ export class DreamExecutorServer {
    * written since the previous call is read.
    */
   readonly #reads: DreamWorkReads = dreamWorkReads();
+  /** What the serve of the take being handled built, by item id (`handleAsync`, `serve.ts`). */
+  #served: ReadonlyMap<string, Readonly<Record<string, unknown>>> | null = null;
 
   constructor(store: StoreHandle, run: string, token: string, options: DreamExecutorOptions) {
     this.#store = store;
@@ -319,7 +320,7 @@ export class DreamExecutorServer {
   }
 
   /** Log a protocol step while the run is live (a refused run logs nothing). */
-  #logIfLive(step: string): void {
+  #logIfLive(step: string, outcome = "ok"): void {
     withAuthorizedDreamRun(
       this.#store.deviceStateDir,
       {
@@ -328,8 +329,26 @@ export class DreamExecutorServer {
         ownerRevision: this.#ownerRevision(),
         now: this.#now(),
       },
-      () => this.#log(step, "ok"),
+      () => this.#log(step, outcome),
     );
+  }
+
+  /** {@link handle} for the stdio server: a take first serves what it may hand (`serve.ts`). */
+  async handleAsync(message: unknown): Promise<Record<string, unknown> | null> {
+    const check = serving.isTakeCall(message) ? this.check() : null;
+    if (check?.ok === true) {
+      this.#served = await serving.serveTake(this.#queue(check.record), {
+        admits: serving.runAdmits(check.record, this.#store.device),
+        want: check.record.batch,
+        now: this.#now(),
+        failed: () => this.#logIfLive(DREAM_WORK_TAKE, serving.DREAM_WORK_SERVE_FAILED),
+      });
+    }
+    try {
+      return this.handle(message);
+    } finally {
+      this.#served = null;
+    }
   }
 
   /** Dispatch one JSON-RPC message; `null` for a notification. */
@@ -442,10 +461,11 @@ export class DreamExecutorServer {
         : typeof max === "number" && Number.isInteger(max) && max >= 1
           ? Math.min(max, record.batch)
           : record.batch;
-    const operations = new Set(record.operations);
+    // An item of an operation that serves is handed only with what its serve built now.
+    const admits = serving.runAdmits(record, this.#store.device);
     const filter = (item: DreamWorkItem): boolean =>
-      operations.has(item.body.operation) &&
-      (record.private_allowed || item.partition !== "private");
+      admits(item) &&
+      (dreamWorkServe(item.body.operation) === null || !!this.#served?.has(item.id));
     const items: Array<Record<string, unknown>> = [];
     let reason: string | null = null;
     const keep = (item: TakenItem): void => {
@@ -457,7 +477,7 @@ export class DreamExecutorServer {
         generation: item.generation,
         operation: item.operation,
         question: questionOf(item),
-        payload: item.payload,
+        payload: this.#served?.get(item.id) ?? item.payload,
         evidence: item.evidence,
         answer_shape: answerShape(item.operation, item.answer_schema),
       });
@@ -588,7 +608,7 @@ export class DreamExecutorServer {
     }
     const operation = item.body.operation;
     let answer: { value?: unknown; text?: string };
-    if (isClosedOperation(operation)) {
+    if (dreamWorkAsk(operation) !== null) {
       answer = { value: closedValue(operation, args, record.agent, model) };
     } else if (typeof args["text"] === "string") {
       answer = { text: args["text"] };
@@ -644,7 +664,7 @@ function closedValue(
       ? (raw as Record<string, unknown>)
       : {};
   const confidence = args["confidence"] ?? obj["confidence"];
-  if (isChoiceOperation(operation)) {
+  if (dreamWorkAsk(operation)?.answer === "choice") {
     const choice = typeof raw === "string" ? raw : obj["choice"];
     return {
       choice,
@@ -690,7 +710,8 @@ export async function serveDreamExecutor(
       );
       continue;
     }
-    const response = opened.server.handle(message);
+    // oxlint-disable-next-line no-await-in-loop -- one message after the other, in order
+    const response = await opened.server.handleAsync(message);
     if (response !== null) stdout.write(JSON.stringify(response) + "\n");
   }
   return 0;
