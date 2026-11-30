@@ -139,6 +139,9 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/doctor/migration-check.ts":
     'opens files read-only (`openSync(path, "r")`) to read the head of a page in a ' +
     "reappeared legacy tree for its writer; it writes nothing.",
+  "src/core/brain/git/repo-root.ts":
+    'never writes. It names `openSync` only to open a `.git` file read-only (`openSync(path, "r")`) ' +
+    "and read a bounded head of it, to find the repository a session's folder belongs to.",
   "src/core/brain/gitignore-guard.ts":
     "bootstrap beside the identity stamp, and outside the guarded tree: it writes " +
     "the vault-root `.gitignore`, not anything under `Brain/`, so there is no " +
@@ -228,6 +231,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/brain/ingest/tail-read.ts": "never writes",
   "src/core/brain/intake/source-trust.ts": "never writes",
   "src/core/brain/doctor/migration-check.ts": "never writes",
+  "src/core/brain/git/repo-root.ts": "never writes",
   "src/core/brain/runtime-notices.ts":
     "writes only outside the vault (the device-local automatic-migration state)",
   "src/core/brain/dedup-index-cache.ts": "writes only outside the vault (the user cache dir)",

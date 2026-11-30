@@ -48,7 +48,9 @@ test("catalog profile: compact list, hydrate schemas, call a hidden tool", async
   const server = new MCPServer({ vault, repoRoot }, { scope: surface.scope });
 
   const list = await rpc(server, 1, "tools/list", {});
-  expect(list.result.tools.length).toBe(7);
+  // The capability diagnostic, the six always-loaded Brain tools (the
+  // pulse board added brain_pulse) and tool_hydrate.
+  expect(list.result.tools.length).toBe(8);
 
   const catalog = await rpc(server, 2, "tools/call", { name: "tool_hydrate", arguments: {} });
   const catalogPayload = catalog.result.structuredContent as { count: number };

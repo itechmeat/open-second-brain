@@ -684,6 +684,94 @@ whose records still live in the legacy tree runs its single pass as
 before and is never shown as covered; its first live pass after the move
 to the store is the inventory that starts the replay.
 
+### The pulse board
+
+The agents of each project ask the owner for something on the pulse
+board (the tool `brain_pulse`, described in
+[mcp.md](mcp.md#the-pulse-board), and the owner's verb
+`o2b brain pulse`, in
+[cli-reference.md](cli-reference.md#the-pulse-board)). Its records go
+to the store's `pulse` stream, in the `shared` partition only: every
+group is on every machine, a server that holds only `shared` works the
+whole board, and nothing of the board is ever written to `private`. Each
+device appends to its own shards, as for every stream, and every machine
+folds the same board from them. The stream is not searched and dream does
+not read it; an older release leaves it alone.
+
+Each machine keeps the folded board as a snapshot in its device-local state
+directory, `pulse/board.json`, with its locks beside it
+(`pulse/write` for numbers and appends, `pulse/refresh` for the
+snapshot). A board call, a board write, `brain_context` and the session
+start compare the stream's shards with the sizes and times the snapshot
+recorded, and fold the stream again only when a shard changed, appeared or
+went, or a retention end or a stale mark fell due; a shard from another
+device is trusted once it has not changed for two seconds. The snapshot is
+never synced and holds nothing the store does not: delete it and the next
+board call rebuilds it from the records. When a shard of the stream cannot
+be read whole, no snapshot is written, a board write is refused
+`incomplete-read` with the shard named, and a read answers what could be
+read.
+
+#### The change command's payload
+
+A machine whose config names a `pulse_command` (the keys are in
+[cli-reference.md](cli-reference.md#the-change-command)) runs it after
+board changes with one JSON document on standard input:
+
+```json
+{
+  "schema": 1,
+  "event": "pulse-changed",
+  "store_id": "<store id>",
+  "device": "<this device>",
+  "language": "en",
+  "changes": [
+    {
+      "op": "raised",
+      "number": "14",
+      "previous_number": null,
+      "kind": "question",
+      "project": "alpha",
+      "summary": "Which database should the index use?",
+      "waiting": "blocked",
+      "state": "open",
+      "origin": "local",
+      "at": "2026-11-29T10:05:30.000Z"
+    }
+  ],
+  "line_changes": [],
+  "previous_change_at": "2026-11-29T10:00:00.000Z",
+  "seconds_since_previous": 330,
+  "snapshot": "<absolute path of pulse/board.json>",
+  "counts": { "groups": 1, "open": 1, "answered": 0, "blocked": 1, "stale": 0 }
+}
+```
+
+One rebuild of the snapshot gives at most one change per item and one line
+change per group; a batch holds the changes of every rebuild since its
+first change. An item change's `op` is the first of these that holds:
+`raised` (new on the board in its first round, also when it was closed
+before the rebuild saw it), `archived` (it left the board), `reopened` (a
+new round), `closed` or `withdrawn`, `answered` (an owner answer of the
+current round the previous snapshot did not show), `renumbered` (its shown
+number changed, `previous_number` holding the old one, a displaced form
+included), `edited` (its kind, summary, details, waiting, meanwhile or
+deadline) and `stale`. An item that stops being stale, an older round's
+answer and a newer update time alone are no change. A line change carries
+the group's `project`, `now`, `recent` and `next`, with `origin` and `at`.
+
+`at` is the clock of the record that made the change, or, for a change no
+record made, the instant it took effect: a retention end for an archive,
+the author's last board record in the group plus three days for a stale
+mark. `origin` is `local` for this device's record, `sync` for another
+device's and `time` for a change no record made. `previous_change_at` is
+the time of the latest change the machine had sent or seen before the
+batch, `null` when there is none, and `seconds_since_previous` counts whole
+seconds from it to the batch's earliest `at`, never below 0 (a record from
+a device whose clock runs behind), `null` with no previous change.
+`o2b brain pulse trigger test` sends the same document with `event`
+`pulse-test` and one sample change.
+
 ### Editing pages on a phone
 
 Sync the view folder to your phone and edit a page in any Markdown editor.

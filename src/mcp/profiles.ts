@@ -30,6 +30,7 @@ export interface ToolSurfaceProfile {
 /** The always-loaded Brain writer/reader set (writer scope parity). */
 const WRITER_SET = [
   "brain_apply_evidence",
+  "brain_pulse",
   "brain_context",
   "brain_feedback",
   "brain_note",

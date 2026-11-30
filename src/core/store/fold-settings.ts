@@ -25,6 +25,7 @@
  */
 
 import {
+  SETTING_PULSE_LANGUAGE,
   SETTING_BOARD_CAPTURE,
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_DUE_SOON_DAYS,
@@ -149,6 +150,11 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
   [SETTING_BOARD_QUIET_DAYS]: boardPositive(30),
   [SETTING_BOARD_DONE_WINDOW_DAYS]: boardPositive(14),
   [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
+  [SETTING_PULSE_LANGUAGE]: {
+    valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
+    expected: "a language tag such as en or pt-BR",
+    fallback: null,
+  },
 });
 
 function ruleOf(key: string): SettingRule | undefined {

@@ -24,6 +24,7 @@ const ADVERTISED = [
   "brain_feedback",
   "brain_note",
   "brain_pinned_context",
+  "brain_pulse",
   "tool_hydrate",
 ];
 

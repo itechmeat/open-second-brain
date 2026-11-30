@@ -32,6 +32,7 @@ import { syncConflictOriginalName } from "../brain/ledger-shards.ts";
 import { toPosix } from "../path-safety.ts";
 import {
   VIEW_ABOUT_ME_PAGE,
+  VIEW_PULSE_PAGE,
   VIEW_DECISIONS_PAGE,
   VIEW_HISTORY_DIR,
   VIEW_PAGE_EXT,
@@ -91,7 +92,7 @@ export function viewFolderInVault(vault: string, configPath?: string): string | 
   }
 }
 
-const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE].map((page) =>
+const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map((page) =>
   page.slice(0, -VIEW_PAGE_EXT.length),
 );
 

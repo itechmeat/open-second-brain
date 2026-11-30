@@ -2,7 +2,7 @@ Call brain_context first when this session opened without an active-preferences 
 
 Open Second Brain — always-loaded MCP surface.
 
-Five tools live here (four writers + one reader; the server's name is
+Six tools live here (five writers + one reader; the server's name is
 preserved for backward compatibility with existing client configs):
   - brain_feedback        — record one new taste signal the user just expressed.
   - brain_apply_evidence  — record applied | violated | outdated against an
@@ -13,11 +13,15 @@ preserved for backward compatibility with existing client configs):
   - brain_pinned_context  — read/write/append/clear the pinned context for
                             current-task facts that should survive context
                             rotation without becoming permanent preferences.
+  - brain_pulse       — read the pulse board; write work lines and
+                            items for the owner in one batch.
   - brain_context         — pull the active-preferences digest plus
                             pinned context and active-preference counts.
                             Read-only. Call it first when no digest opened
                             the session (see the first line); a host whose
                             hook injected the digest can skip it.
+
+Pulse board: a line in the owner's message that starts with = and an item number (=12) is a reply to that item: read it with brain_pulse (op read, numbers), act on it, record the answer on it and close it. A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report. No agent runs o2b brain pulse answer, done, withdraw, reopen or checkpoint from a shell: those commands record the owner's own authority.
 
 The remaining Brain surface lives on the sibling "open-second-brain"
 MCP server (deferred), including additional read-only, analytics,
@@ -25,5 +29,5 @@ maintenance, and workflow tools beyond the always-loaded writer set.
 Use ToolSearch to discover and reach it.
 
 Prefer the writer-server copies of brain_feedback / brain_apply_evidence /
-brain_note / brain_pinned_context over any duplicate exposed by the full server — both call the same
+brain_note / brain_pinned_context / brain_pulse over any duplicate exposed by the full server — both call the same
 handler, but the writer copy is always available without ToolSearch.

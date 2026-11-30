@@ -72,7 +72,7 @@
  * The block closes by saying where the complete report is - but only on
  * a surface that has one. No capability WINDOW ever withholds
  * {@link CAPABILITY_DIAGNOSTIC_TOOL}, and the writer scope does not
- * register it at all: `buildToolTable("writer")` is the five always-
+ * register it at all: `buildToolTable("writer")` is the six always-
  * loaded tools and nothing else. Pointing an agent there would be the
  * defect this module exists to remove, reintroduced by the sentence
  * that explains the removal, so the pointer is emitted only when the
@@ -170,6 +170,7 @@ const WRITER_TOOLS = Object.freeze([
   "brain_apply_evidence",
   "brain_note",
   "brain_pinned_context",
+  "brain_pulse",
   "brain_context",
 ]);
 
@@ -248,6 +249,26 @@ const BOOTSTRAP_PARAGRAPH: InstructionParagraph = Object.freeze({
   ],
 });
 
+/**
+ * The reply rule of the pulse board (design D8): the one rule a host
+ * without the reply hook has, the child and subagent rule, and the rule
+ * that keeps the verb's writing subcommands the owner's.
+ */
+const PULSE_PARAGRAPH: InstructionParagraph = Object.freeze({
+  segments: [
+    {
+      tools: ["brain_pulse"],
+      text:
+        "Pulse board: a line in the owner's message that starts with = and an item number " +
+        "(=12) is a reply to that item: read it with brain_pulse (op read, numbers), act on " +
+        "it, record the answer on it and close it. A child session or a subagent never writes " +
+        "the board: it reads it and puts its questions for the owner into its report. No agent " +
+        "runs o2b brain pulse answer, done, withdraw, reopen or checkpoint from a shell: " +
+        "those commands record the owner's own authority.",
+    },
+  ],
+});
+
 const FULL_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
   BOOTSTRAP_PARAGRAPH,
   {
@@ -283,6 +304,7 @@ const FULL_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
     ],
   },
   BOARD_PARAGRAPH,
+  PULSE_PARAGRAPH,
   {
     end: ".",
     segments: [
@@ -339,7 +361,7 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
         // member does; the bullets that survive still say what is here.
         tools: WRITER_TOOLS,
         text:
-          "Five tools live here (four writers + one reader; the server's name is\n" +
+          "Six tools live here (five writers + one reader; the server's name is\n" +
           "preserved for backward compatibility with existing client configs):",
         separator: LINE_BREAK,
       },
@@ -372,6 +394,13 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
         separator: LINE_BREAK,
       },
       {
+        tools: ["brain_pulse"],
+        text:
+          `${BULLET}brain_pulse       — read the pulse board; write work lines and\n` +
+          "                            items for the owner in one batch.",
+        separator: LINE_BREAK,
+      },
+      {
         tools: ["brain_context"],
         text:
           `${BULLET}brain_context         — pull the active-preferences digest plus\n` +
@@ -382,6 +411,7 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
       },
     ],
   },
+  PULSE_PARAGRAPH,
   {
     segments: [
       unconditional(
@@ -398,7 +428,7 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
         tools: WRITER_TOOLS.filter((name) => name !== "brain_context"),
         text:
           "Prefer the writer-server copies of brain_feedback / brain_apply_evidence /\n" +
-          "brain_note / brain_pinned_context over any duplicate exposed by the full server — both call the same\n" +
+          "brain_note / brain_pinned_context / brain_pulse over any duplicate exposed by the full server — both call the same\n" +
           "handler, but the writer copy is always available without ToolSearch.",
       },
     ],
@@ -415,7 +445,7 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
         tools: [...WRITER_TOOLS, HYDRATE_TOOL],
         text:
           "This server advertises a compact first-pass tool set: the capability\n" +
-          "diagnostic, the five always-loaded Brain writers/readers, and\n" +
+          "diagnostic, the six always-loaded Brain writers/readers, and\n" +
           "tool_hydrate",
         separator: SENTENCE,
       },
@@ -433,6 +463,7 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
       },
     ],
   },
+  PULSE_PARAGRAPH,
   {
     segments: [
       {

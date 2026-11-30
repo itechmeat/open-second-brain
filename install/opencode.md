@@ -150,7 +150,13 @@ fresh install never reports drift against itself.
   the shim's `permissionDecisionReason` as the error text; a flag that
   is off (which also means zero spawns), a missing binary, a spawn
   failure, a timeout, or malformed shim output all pass the tool call
-  untouched. Both flags are default-OFF.
+  untouched. Both flags are default-OFF. The pulse board's write
+  gate, `o2b-hook pulse-gate`, answers to no flag and is relayed
+  for `brain_pulse` calls only: it denies a board write in a child
+  session (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`). opencode gives no
+  subagent marker and the plugin maps no shell tool name, so the
+  subagent and shell cases of that gate rest on the server
+  instructions here.
 
 - **Prompt-time injection** - on `chat.message` (V1) /
   `session.hook("prompt")` (V2) the plugin relays the opt-in
@@ -169,7 +175,10 @@ fresh install never reports drift against itself.
   per-turn queue that the context delivery points drain on the first
   model request of the turn, beside the cached active inject, exactly
   once per turn. All four flags are default-OFF; with them off the
-  prompt lane spawns nothing.
+  prompt lane spawns nothing of theirs. The pulse board's reply
+  hook, `o2b-hook pulse-reply`, answers to no flag and runs on every
+  prompt: for each line that starts with `=` and an item number it
+  queues one line naming that item, and it writes no board record.
 
 ### Live verification
 

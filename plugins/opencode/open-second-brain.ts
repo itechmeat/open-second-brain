@@ -116,9 +116,9 @@ const PRETOOL_TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /**
- * The MCP server names this project registers under (`OSB_KEY_FULL` and
- * its underscore spelling), which is how opencode prefixes its MCP tool
- * names: `<server>_<tool>` with a single underscore. The decision
+ * The MCP server names this project registers under (the full server and
+ * the always-loaded writer server, each also in its underscore spelling),
+ * which is how opencode prefixes its MCP tool names: `<server>_<tool>` with a single underscore. The decision
  * cores' brain-tool matchers are built for the `mcp__` double-underscore
  * spellings and never fire on those names, so the relay strips a KNOWN
  * server prefix from a Brain tool name - never a prefix-shaped suffix of
@@ -126,6 +126,12 @@ const PRETOOL_TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
  * brain-tool branch of the cores see the bare name.
  */
 const BRAIN_SERVER_PREFIXES: ReadonlyArray<string> = Object.freeze([
+  // The writer server's two spellings, then the full server's. The
+  // underscore writer prefix starts with the full server's; the order is
+  // safe either way, because a match also needs the rest of the name to
+  // start with `brain_`, which `writer_brain_...` never does.
+  "open-second-brain-writer_",
+  "open_second_brain_writer_",
   "open-second-brain_",
   "open_second_brain_",
 ]);
@@ -146,20 +152,34 @@ const ACTIVE_CONTEXT_NEGATIVE_TTL_MS = 30 * 1000;
 const HOOK_TIMEOUT_MS = 10_000;
 
 /**
+ * A relay shim's flag: an env/config key pair, or neither (a shim that
+ * answers to no flag and always runs). A shim with only one of the two is
+ * not a type, so a half-configured entry cannot become always-on by mistake.
+ */
+type ShimFlag =
+  | { readonly envKey: string; readonly configKey: string }
+  | { readonly envKey?: never; readonly configKey?: never };
+
+/**
  * The PreToolUse relay: the shims the execute.before gate spawns and the
  * default-OFF flag each one answers to. The env/config key pairs restate
  * the canonical resolvers in src/core/config.ts exactly as the hook
  * wrappers' stdlib twins do, so a flag the shim would honor is one this
- * gate spawns for (and flags off mean zero spawns). `mutatingOnly`
+ * gate spawns for (and flags off mean zero spawns of those shims). A shim
+ * with no key pair answers to no flag and is always on. `mutatingOnly`
  * mirrors the Claude Code host-backup row matcher
- * (Write|Edit|MultiEdit|apply_patch).
+ * (Write|Edit|MultiEdit|apply_patch); `tool` spawns the shim only for that
+ * translated tool name, as the pulse gate's row matcher narrows it
+ * (the tree maps no opencode shell tool, so only the board tool is
+ * relayed to it).
  */
-const PRETOOL_SHIMS: ReadonlyArray<{
-  readonly name: string;
-  readonly envKey: string;
-  readonly configKey: string;
-  readonly mutatingOnly?: boolean;
-}> = [
+const PRETOOL_SHIMS: ReadonlyArray<
+  ShimFlag & {
+    readonly name: string;
+    readonly mutatingOnly?: boolean;
+    readonly tool?: string;
+  }
+> = [
   {
     name: "pretool-orient",
     envKey: "OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED",
@@ -171,6 +191,8 @@ const PRETOOL_SHIMS: ReadonlyArray<{
     configKey: "host_settings_backup",
     mutatingOnly: true,
   },
+  // The pulse board's write gate: no flag; it denies a child session's board write.
+  { name: "pulse-gate", tool: "brain_pulse" },
 ];
 
 /**
@@ -179,14 +201,16 @@ const PRETOOL_SHIMS: ReadonlyArray<{
  * pairs above. Every flag is default-OFF except the ones marked
  * `defaultOn` (neighbour updates run on every host unless turned off). The opencode prompt hook observes the prompt
  * before durable admission and is not a delivery channel, so the shims'
- * additionalContext rides the per-turn queue below instead.
+ * additionalContext rides the per-turn queue below instead. A shim with no
+ * key pair answers to no flag and always runs (the pulse board's reply
+ * hook).
  */
-const PROMPT_SHIMS: ReadonlyArray<{
-  readonly name: string;
-  readonly envKey: string;
-  readonly configKey: string;
-  readonly defaultOn?: boolean;
-}> = [
+const PROMPT_SHIMS: ReadonlyArray<
+  ShimFlag & {
+    readonly name: string;
+    readonly defaultOn?: boolean;
+  }
+> = [
   {
     name: "recall-inject",
     envKey: "OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED",
@@ -208,6 +232,8 @@ const PROMPT_SHIMS: ReadonlyArray<{
     envKey: "OPEN_SECOND_BRAIN_COUNTERPARTY_BRIEF_ENABLED",
     configKey: "counterparty_brief_enabled",
   },
+  // The pulse board's reply hook: no flag; it names the item a `=<number>` line answers.
+  { name: "pulse-reply" },
   {
     name: "reground-deliver",
     envKey: "OPEN_SECOND_BRAIN_REGROUND_PARTS_ENABLED",
@@ -465,6 +491,18 @@ function stripUnquotedComment(value: string): string {
 }
 
 /**
+ * Whether a relay shim runs: a shim with no env/config key pair always
+ * does; one marked `defaultOn` runs unless its flag says off; any other
+ * only when its flag is on.
+ */
+function shimFlagOn(shim: ShimFlag & { readonly defaultOn?: boolean }): boolean {
+  if (shim.envKey === undefined) return true;
+  return shim.defaultOn === true
+    ? configFlagNotOff(shim.envKey, shim.configKey)
+    : configFlagOn(shim.envKey, shim.configKey);
+}
+
+/**
  * Default-OFF flag read: env (trimmed) wins, then a top-level `key:` in
  * the machine config; only literal `true`/`1` is truthy. The stdlib twin
  * of `resolveConfigFlag` in src/core/config.ts (this file is copied
@@ -649,8 +687,9 @@ function runPretoolGate(call: {
   }
   const mutating = MUTATING_TOOLS.has(call.tool.toLowerCase());
   for (const shim of PRETOOL_SHIMS) {
-    if (!configFlagOn(shim.envKey, shim.configKey)) continue;
+    if (!shimFlagOn(shim)) continue;
     if (shim.mutatingOnly === true && !mutating) continue;
+    if (shim.tool !== undefined && payload["tool_name"] !== shim.tool) continue;
     const verdict = spawnHookVerdict(shim.name, payload);
     if (verdict.deny) {
       throw new Error(
@@ -803,11 +842,7 @@ function runPromptShims(call: {
     cwd: call.cwd,
   };
   for (const shim of PROMPT_SHIMS) {
-    const on =
-      shim.defaultOn === true
-        ? configFlagNotOff(shim.envKey, shim.configKey)
-        : configFlagOn(shim.envKey, shim.configKey);
-    if (!on) continue;
+    if (!shimFlagOn(shim)) continue;
     const verdict = spawnHookVerdict(shim.name, payload);
     if (verdict.context !== null) call.queue.offer(call.sessionId, verdict.context);
   }

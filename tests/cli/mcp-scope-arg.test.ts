@@ -109,6 +109,7 @@ describe("o2b mcp --host-target arg validation", () => {
         "brain_feedback",
         "brain_note",
         "brain_pinned_context",
+        "brain_pulse",
       ]);
     });
   });

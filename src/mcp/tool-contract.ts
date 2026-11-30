@@ -91,15 +91,15 @@ export interface ToolCapabilityReport {
   /**
    * The tools a host actually LISTS: `available_tool_count` minus the
    * ones marked `hidden`, which `tools/list` filters out. Under the
-   * `catalog` surface it is seven whatever the tool table's size - the
-   * capability diagnostic, the five always-loaded Brain tools and
+   * `catalog` surface it is eight whatever the tool table's size - the
+   * capability diagnostic, the six always-loaded Brain tools and
    * `tool_hydrate` - and it is this number the host's ceiling applies
    * to. Stated as the relation rather than as the gap, which was a
    * figure that went stale on the next tool added and twice had.
    *
-   * Seven is the NO-WINDOW count. `evaluateToolCapabilities` applies
+   * Eight is the NO-WINDOW count. `evaluateToolCapabilities` applies
    * the runtime capability window before counting, so a window that
-   * withholds one of those seven lowers this number with it - the only
+   * withholds one of those eight lowers this number with it - the only
    * exception being the capability diagnostic, which no window
    * withholds.
    */

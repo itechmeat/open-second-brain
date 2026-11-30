@@ -144,8 +144,11 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       ...(target !== null ? { targetOrigin: target.origin } : {}),
       vault,
       agent,
+      ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
       ...(options.now !== undefined ? { now: options.now } : {}),
-      ...(budget !== undefined ? { shouldStop: () => now() - started > budget } : {}),
+      ...(budget !== undefined
+        ? { shouldStop: () => now() - started > budget, deadlineMs: started + budget }
+        : {}),
     });
     // The board's page, while it exists, at the end of a dream pass or a
     // migration worker's pass, inside what is left of the budget (task-board,

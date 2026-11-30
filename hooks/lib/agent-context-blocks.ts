@@ -36,6 +36,8 @@ import { buildHeadsBlock, candidateTopicHeads } from "../../src/core/agent-conte
 import { budgetCutLine } from "../../src/core/agent-context/budget-line.ts";
 import { buildPinnedBlock } from "../../src/core/agent-context/pinned-block.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
+import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
+import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
 import {
@@ -283,6 +285,21 @@ async function buildHeads(
   } catch {
     return { block: "", dropped: 0 };
   }
+}
+
+/**
+ * The pulse block of the session's group (design D11): the snapshot
+ * refreshed within the hooks' lock budget, the block rendered within its
+ * budget in the host's measure and fenced as untrusted, or "" off the
+ * store, with no group or with nothing to show. Never throws.
+ */
+export function buildPulseBlock(options: {
+  readonly vault: string;
+  readonly workspaceDir: string | null;
+  readonly configPath?: string;
+  readonly measure?: (text: string) => number;
+}): string {
+  return pulseSessionBlock({ ...options, budgetMs: PULSE_HOOK_LOCK_BUDGET_MS });
 }
 
 /** The basename of a workspace dir, as the project key's source. */

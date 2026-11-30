@@ -43,6 +43,7 @@ describe("o2b mcp --writer-only alias", () => {
         "brain_feedback",
         "brain_note",
         "brain_pinned_context",
+        "brain_pulse",
       ]);
     } finally {
       if (tmp) rmSync(tmp, { recursive: true, force: true });

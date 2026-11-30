@@ -1041,13 +1041,14 @@ describe("brain_note tool schema visibility", () => {
         "brain_apply_evidence",
         "brain_note",
         "brain_pinned_context",
+        "brain_pulse",
         // v0.10.10 added the `brain_context` reader to the same scope
         // so runtimes without a SessionStart hook can fetch active.md
         // without going through ToolSearch.
         "brain_context",
       ]),
     );
-    expect(writer).toHaveLength(5);
+    expect(writer).toHaveLength(6);
   });
 });
 

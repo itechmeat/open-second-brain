@@ -31,6 +31,8 @@ const DEPENDENCY_TREE = "src/core/maintenance/dependency-tree.ts";
 const SITES: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/dream-queue/agent-executor.ts":
     "the dream agent session's MCP server (`o2b mcp --tool-profile dream-executor`), started by the agent",
+  "src/core/pulse/trigger.ts":
+    "the pulse board's change command dispatcher (`o2b brain pulse trigger run`), started after a board change on a machine with a `pulse_command`",
   "src/core/brain/dream-trigger/due.ts":
     "the dream worker (`o2b dream run --claim <token>`), started by the dream day check at a session start or an MCP server's first call of a day",
   "src/core/maintenance/ensure-current.ts":

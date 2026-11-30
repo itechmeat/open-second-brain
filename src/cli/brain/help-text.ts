@@ -16,6 +16,7 @@
  * `parse` / `resolveBrainVault`.
  */
 
+import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/brain/hygiene/types.ts";
 import {
@@ -153,8 +154,9 @@ Brain verbs (observing memory):
   procedural-memory   Reconcile/list procedural memory index and usage
   procedural-graph    Rebuild/show procedural graph and hint projections
   recurrence          Inspect and update recurrence/support diagnostics
-  attention-flows     Declarative attention recipes for open loops and learnings
+  attention-flows     Declarative attention recipes for open loops and learnings (not the pulse board: see pulse)
   board               This machine's private task board: show, why, export, and manage its cards
+  pulse           The pulse board: what the agents need from the owner (not attention-flows)
   obligation          Recurring obligations with cadence-driven next-due dates
   agenda              Synthesize agenda conflicts/focus blocks from provided events
   today               Today dashboard: due obligations, open loops, recent activity, totals
@@ -1276,6 +1278,7 @@ export const VERB_HELP: Record<string, string> = {
   "attention-flows":
     "usage: o2b brain attention-flows <list|evaluate|render> [args]\n" +
     "Declarative attention-flow recipes and evaluation surfaces.\n" +
+    "Not the pulse board, where agents ask the owner: that is o2b brain pulse.\n" +
     "  list [--vault <path>] [--json]\n" +
     "  evaluate <flow-id> [--vault <path>] [--json]\n" +
     "  render <flow-id> [--vault <path>] [--json]\n",
@@ -1303,6 +1306,35 @@ export const VERB_HELP: Record<string, string> = {
     "  merge <id> --into <id>\n" +
     "  note <id> [--progress <t>] [--remainder <t>]\n" +
     "A refusal prints its line and exits 1.\n",
+  pulse:
+    "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|trigger] [args]\n" +
+    "The pulse board: what the agents of every project need from the owner. Every write\n" +
+    "here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
+    "A number is 12, 2.1, or <number>@<device> for an item displaced by another device's claim.\n" +
+    "  [list] [--json]                        every group's work lines and items\n" +
+    "  show <number> [--json]                 one item in full, archived or displaced included\n" +
+    "  answer <number> <text> | --text-file <path> [--json]\n" +
+    "                                         answer an open or answered item\n" +
+    "  done <number> [--note <text>] [--keep-until <YYYY-MM-DD>] [--checkpoint <label>] [--json]\n" +
+    "  withdraw <number> [--note <text>] [--keep-until <YYYY-MM-DD>] [--checkpoint <label>] [--json]\n" +
+    "                                         close it; kept seven days unless --keep-until or\n" +
+    "                                         --checkpoint says otherwise\n" +
+    "  reopen <number> --reason <text> [--json]\n" +
+    "  checkpoint <label> --project <key> [--json]\n" +
+    "                                         declare a label reached for a group\n" +
+    "  trigger test [--json]                  run this machine's change command once with a\n" +
+    "                                         sample change; print its exit status and output\n" +
+    "  trigger run                            the change command's dispatcher (a board change\n" +
+    "                                         starts it in the background)\n" +
+    "The change command is the machine config key pulse_command, with\n" +
+    "pulse_command_timeout_ms (100 to 600000, default 30000) and\n" +
+    "pulse_command_window_ms (0 to 60000, default 2000); none has an environment twin.\n" +
+    "Each subcommand takes only the flags shown with it; any other is a usage error.\n" +
+    `--text-file holds at most ${PULSE_TEXT_FILE_MAX_BYTES} bytes; a file that cannot be read is a usage error.\n` +
+    "Exit 0 on success, 1 on a refusal (child-session, not-on-store, invalid, unknown-number,\n" +
+    "closed, not-closed; with --json printed as the refusal, show of an unknown number too)\n" +
+    "or a failed trigger test (its failure line on stderr), 2 on a usage error.\n",
   obligation:
     "usage: o2b brain obligation <add|done|list|show|remove> [args]\n" +
     "Recurring obligations as Brain pages with a deterministic cadence-driven next-due date.\n" +

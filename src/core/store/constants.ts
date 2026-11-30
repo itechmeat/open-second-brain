@@ -37,6 +37,7 @@ export const STORE_STREAMS = Object.freeze([
   "dream-work",
   "dream-replay",
   "board",
+  "pulse",
 ] as const);
 export type StoreStream = (typeof STORE_STREAMS)[number];
 
@@ -275,6 +276,12 @@ export const SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days";
 export const SETTING_BOARD_QUIET_DAYS = "board.quiet_days";
 export const SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days";
 export const SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap";
+/**
+ * The language tag of the pulse board's text; when it is not set, the
+ * board falls back to `view.language`, then to `en` (change
+ * pulse-board, design D14).
+ */
+export const SETTING_PULSE_LANGUAGE = "pulse.language";
 export const SETTING_KEYS = Object.freeze([
   SETTING_VIEW_LANGUAGE,
   SETTING_TOPIC_MIN_RECORDS,
@@ -294,6 +301,7 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_BOARD_QUIET_DAYS,
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_TRIGGER_DAILY_CAP,
+  SETTING_PULSE_LANGUAGE,
 ] as const);
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

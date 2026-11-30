@@ -129,6 +129,10 @@ const HOOK_SPEC: ReadonlyArray<{ event: string; groups: ReadonlyArray<HookGroupS
           // session through the injection ledger, one additionalContext
           // envelope at most.
           "counterparty-brief",
+          // The pulse board's reply hook, in the plugin's own order:
+          // names the item each `=<number>` line replies to, writes no
+          // board record, fail-open.
+          "pulse-reply",
         ],
       },
     ],
@@ -145,6 +149,10 @@ const HOOK_SPEC: ReadonlyArray<{ event: string; groups: ReadonlyArray<HookGroupS
           // carries none, so a non-write tool call reaches it and is
           // waved through by the hook itself).
           "pretool-host-backup",
+          // The pulse board's write gate: its own tool-name check does
+          // the narrowing the plugin spells as a matcher, so every other
+          // tool call is waved through by the hook itself.
+          "pulse-gate",
         ],
       },
     ],

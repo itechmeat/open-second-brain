@@ -26,7 +26,10 @@
  * event.
  *
  * Payload (composed by hooks/lib/active-context.ts, the same assembly
- * the session-start lane uses): the operator's standing rules first,
+ * the session-start lane uses), led on SubagentStart by one product line
+ * when this machine's brain store opens: the subagent reads the pulse
+ * board but never writes it, and puts its questions for the owner into its
+ * report. Then the operator's standing rules,
  * then the scoped operator rules for this project and this device, then
  * the budgeted active context - runtime notices, the rendered
  * Brain/active.md body, lessons - under the same
@@ -70,9 +73,9 @@
  * (the main thread is served by active-inject), on PostToolUse a tool
  * outside the write set, no real session id (the ledger needs a session
  * scope; a sessionless host would re-deliver on every call), no vault,
- * or an entirely empty payload - no standing rules, no scoped rules,
- * no learned context (the steady state is an operator whose vault says
- * nothing yet).
+ * or an entirely empty payload - no pulse line, no standing rules,
+ * no scoped rules, no learned context (the steady state is an operator
+ * whose vault says nothing yet).
  *
  * Quiet on failures: we never block the agent here. If we crash, we
  * exit 0 so the turn proceeds. No self-watchdog is armed: every step is
@@ -114,6 +117,8 @@ import {
 import { readScopedRules } from "../src/core/brain/scoped-rules.ts";
 import { resolveHostScope, resolveProjectScope } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/brain/standing-rules.ts";
+import { readDeviceId } from "../src/core/config.ts";
+import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
 import {
@@ -143,6 +148,28 @@ const START_EVENT = "SubagentStart";
 const FALLBACK_EVENT = "PostToolUse";
 
 type CarrierEvent = typeof START_EVENT | typeof FALLBACK_EVENT;
+
+/**
+ * The pulse board line of the SubagentStart delivery: a subagent
+ * reads the board but never writes it, with the tool or the verb.
+ */
+const PULSE_SUBAGENT_LINE =
+  "Do not write to the pulse board (brain_pulse or o2b brain pulse); " +
+  "put questions for the owner into your report.";
+
+/**
+ * Whether this machine's brain store opens: a store at the configured
+ * root and a device id. Read-only, the look the hook target already
+ * takes (`resolveHookTarget`), so a subagent start never writes the
+ * store; anything that cannot be read answers no.
+ */
+function storeOpens(): boolean {
+  try {
+    return configuredStore() !== null && readDeviceId() !== null;
+  } catch {
+    return false;
+  }
+}
 
 function isCarrierEvent(name: unknown): name is CarrierEvent {
   return name === START_EVENT || name === FALLBACK_EVENT;
@@ -248,6 +275,7 @@ function composeCarrierPayload(
   vault: string,
   workspaceDir: string,
   measure: HostMeasure,
+  pulseLine: string,
 ): CarrierPayload {
   const limits = resolveInjectionLimits(vault);
   const meter = createInjectionMeter(limits.injectBudgetChars);
@@ -264,8 +292,10 @@ function composeCarrierPayload(
   // guard when the operator's rules alone run past it.
   // The payload ends in one note for every body the budget cut
   // (src/core/agent-context/digest-cut-note.ts); its room comes off the
-  // ceiling first, so the note never pushes the payload past it.
-  const rules = joinBlocks([standingBlock, scopedBlock]);
+  // ceiling first, so the note never pushes the payload past it. The
+  // pulse line leads, so the last guard never cuts it, and its room
+  // comes off the ceiling with the rules lanes.
+  const rules = joinBlocks([pulseLine, standingBlock, scopedBlock]);
   const roomChars = Math.max(
     0,
     HOST_CONTEXT_CEILING_CHARS -
@@ -285,7 +315,7 @@ function composeCarrierPayload(
   const cutNote = renderDigestCutNote(assembled ? meter.cuts : []);
   const emitted = (name: string): boolean => meter.sources.some((s) => s.name === name);
   const cut = fitHostContextCut(
-    joinBlocks([standingBlock, scopedBlock, memoryContext, cutNote]),
+    joinBlocks([pulseLine, standingBlock, scopedBlock, memoryContext, cutNote]),
     " Call `brain_context` for the full preference set.",
     HOST_CONTEXT_CEILING_CHARS,
     measure,
@@ -293,13 +323,14 @@ function composeCarrierPayload(
   // The evidence is what the emitted block carries, after the last guard:
   // a lane the cut removed is not delivered, and one it cut into delivered
   // a prefix, so the quote check never accepts a span from cut content.
-  const lanes = deliveredLanes([standingBlock, scopedBlock, memoryContext], cut.kept);
+  // The pulse line is product text, not a note: it is no evidence.
+  const lanes = deliveredLanes([pulseLine, standingBlock, scopedBlock, memoryContext], cut.kept);
   return {
     block: cut.text,
     evidencePaths: [
-      ...carried(lanes[0]!, standingEvidencePaths(vault, limits.standingRulesMaxChars)),
-      ...carried(lanes[1]!, scopedEvidencePaths(vault, workspaceDir, sectionCap)),
-      ...carried(lanes[2]!, [
+      ...carried(lanes[1]!, standingEvidencePaths(vault, limits.standingRulesMaxChars)),
+      ...carried(lanes[2]!, scopedEvidencePaths(vault, workspaceDir, sectionCap)),
+      ...carried(lanes[3]!, [
         ...(emitted(SOURCE_ACTIVE_BODY) ? [posix.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE)] : []),
         ...(emitted(SOURCE_LESSONS_BODY) ? [posix.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE)] : []),
       ]),
@@ -397,10 +428,14 @@ async function main(): Promise<void> {
   // resolves the same field the same way).
   const workspaceDir =
     typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
+  // The pulse line rides the SubagentStart delivery only, and only
+  // on a machine whose brain store opens.
+  const pulseLine = event === START_EVENT && storeOpens() ? PULSE_SUBAGENT_LINE : "";
   const carrier = composeCarrierPayload(
     vault,
     workspaceDir,
     hostMeasureFor(detectHookRuntime(payload)),
+    pulseLine,
   );
   // Silent only when the ENTIRE payload is empty: an absent rules file is
   // no longer silence on a vault whose operator has learned preferences.

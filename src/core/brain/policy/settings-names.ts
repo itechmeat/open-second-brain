@@ -18,6 +18,7 @@
 import { BOARD_SETTINGS } from "../../board/constants.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
+  SETTING_PULSE_LANGUAGE,
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,
   SETTING_SILENT_DEVICE_DAYS,
@@ -169,6 +170,17 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         : `${SETTING_SILENT_DEVICE_DAYS} must be ${SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].expected}`,
     default: SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].fallback,
     operatorOnly: true,
+  },
+  // The language of the pulse board's text (change pulse-board,
+  // design D14). Only the shape of the tag is checked: the board's text is
+  // written by people and agents, not drawn from the view's strings. Not
+  // set, the board falls back to view.language, then to en.
+  [SETTING_PULSE_LANGUAGE]: {
+    invalid: (value: unknown) =>
+      SETTING_RULES[SETTING_PULSE_LANGUAGE].valid(value)
+        ? null
+        : `${SETTING_PULSE_LANGUAGE} must be ${SETTING_RULES[SETTING_PULSE_LANGUAGE].expected}`,
+    default: SETTING_RULES[SETTING_PULSE_LANGUAGE].fallback,
   },
 });
 
