@@ -2281,6 +2281,77 @@ export function resolveBenchJudgeCmd(configPath?: string): string | undefined {
   return raw !== undefined && raw !== "" ? raw : undefined;
 }
 
+/** The change command's time limit: default, least and greatest, in milliseconds. */
+export const PULSE_COMMAND_TIMEOUT_MS = Object.freeze({
+  fallback: 30_000,
+  min: 100,
+  max: 600_000,
+});
+
+/** The change command's batching window: default, least and greatest, in milliseconds. */
+export const PULSE_COMMAND_WINDOW_MS = Object.freeze({ fallback: 2000, min: 0, max: 60_000 });
+
+/**
+ * The pulse board's change command (design D7): the command line the
+ * operator of this machine runs after board changes. Read from the
+ * machine config only: no environment twin, no shared setting, no MCP
+ * argument. Unset or blank means no command.
+ */
+export function resolvePulseCommand(configPath?: string): string | undefined {
+  const raw = discoverConfig(configPath).data["pulse_command"]?.trim();
+  return raw !== undefined && raw !== "" ? raw : undefined;
+}
+
+/**
+ * A whole number of milliseconds from the machine config, inside
+ * `range`; anything else gives the default, handing the ignored text to
+ * `onIgnored` (the change command's dispatcher logs it).
+ */
+function resolvePulseMs(
+  key: string,
+  range: { readonly fallback: number; readonly min: number; readonly max: number },
+  configPath: string | undefined,
+  onIgnored: ((raw: string) => void) | undefined,
+): number {
+  const raw = discoverConfig(configPath).data[key]?.trim();
+  if (raw === undefined || raw === "") return range.fallback;
+  const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isSafeInteger(value) || value < range.min || value > range.max) {
+    onIgnored?.(raw);
+    return range.fallback;
+  }
+  return value;
+}
+
+/**
+ * The change command's time limit in milliseconds (design D7): the
+ * machine config key `pulse_command_timeout_ms`, a whole number from
+ * 100 to 600000, default 30000; no environment twin.
+ */
+export function resolvePulseCommandTimeoutMs(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): number {
+  return resolvePulseMs(
+    "pulse_command_timeout_ms",
+    PULSE_COMMAND_TIMEOUT_MS,
+    configPath,
+    onIgnored,
+  );
+}
+
+/**
+ * The change command's batching window in milliseconds (design D7): the
+ * machine config key `pulse_command_window_ms`, a whole number from
+ * 0 to 60000, default 2000; no environment twin.
+ */
+export function resolvePulseCommandWindowMs(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): number {
+  return resolvePulseMs("pulse_command_window_ms", PULSE_COMMAND_WINDOW_MS, configPath, onIgnored);
+}
+
 export const SESSION_CAPTURE_ROLES = ["user", "assistant", "system", "tool", "meta"] as const;
 
 export type SessionCaptureRole = (typeof SESSION_CAPTURE_ROLES)[number];

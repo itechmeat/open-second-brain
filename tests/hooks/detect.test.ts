@@ -4,6 +4,7 @@ import {
   detectHookRuntime,
   isArtifactToolName,
   isBrainEventToolName,
+  runsPulseWrite,
   summarizeTurn,
 } from "../../hooks/lib/detect.ts";
 
@@ -352,5 +353,259 @@ describe("detectHookRuntime", () => {
     expect(detectHookRuntime(42)).toBe("unknown");
     expect(detectHookRuntime({})).toBe("unknown");
     expect(detectHookRuntime({ transcript_path: 42 })).toBe("unknown");
+  });
+});
+
+describe("runsPulseWrite", () => {
+  // The writing subcommands of `o2b brain pulse` record the owner's
+  // own authority, so the pre-tool gate denies them to every agent. The
+  // command is split into segments on unquoted `;`, `&`, `|`, newline and
+  // carriage return (a backslash-newline joins lines first), and an
+  // unquoted `(`, `{`, `$(` or backtick starts a segment too. Each segment
+  // drops keywords, launchers with their flags, variable assignments and
+  // package runners in front, then matches the command word with its
+  // quotes removed by base name, case-insensitive. A shell or `eval`
+  // inside the command string is followed into its script.
+  test.each([
+    // The verb itself, with a path, a Windows suffix and odd spacing.
+    ["o2b brain pulse done 5"],
+    ["/usr/local/bin/o2b brain pulse withdraw 5"],
+    ["true; o2b.exe brain pulse done 5"],
+    ["o2b.cmd brain pulse done 5"],
+    ["C:\\tools\\o2b.exe brain pulse answer 5 ok"],
+    ["o2b  brain\tpulse   done"],
+    ["./bin/o2b.js brain pulse done 3"],
+    ["O2B brain pulse done 5"],
+    // Separators.
+    ["cd repo && o2b brain pulse done 5 --note x"],
+    ["cd x && o2b brain pulse reopen 5 --reason y"],
+    ["o2b brain pulse list | o2b brain pulse withdraw 5"],
+    ["cd repo\no2b brain pulse done 5"],
+    ['git status\no2b brain pulse answer 3 "yes, ship it"'],
+    ["cd repo\r\no2b brain pulse answer 5 ok"],
+    ["cd repo\ro2b brain pulse done 5"],
+    ["o2b brain \\\npulse done 5"],
+    ["echo start \\\n&& o2b brain pulse done 5"],
+    ["sleep 1 & o2b brain pulse done 5"],
+    ["o2b brain pulse done 5 2>&1"],
+    // Subshells, groups and substitutions.
+    ["(o2b brain pulse done 5)"],
+    ["( cd repo; o2b brain pulse done 5 )"],
+    ["{ o2b brain pulse done 5; }"],
+    ["echo $(o2b brain pulse done 5)"],
+    ['echo "$(o2b brain pulse done 5)"'],
+    ["x=$(o2b brain pulse answer 5 ok)"],
+    ["echo `o2b brain pulse done 5`"],
+    // Keywords.
+    ["! o2b brain pulse done 5"],
+    ["if true; then o2b brain pulse done 5; fi"],
+    ["if o2b brain pulse done 5; then echo ok; fi"],
+    ["for n in 5 6; do o2b brain pulse done $n; done"],
+    ["while false; do :; done; until false; do o2b brain pulse done 5; done"],
+    ["if false; then :; else o2b brain pulse done 5; fi"],
+    ["if false; then :; elif o2b brain pulse done 5; then :; fi"],
+    // Variable assignments, an empty one included.
+    ["FOO=1 o2b brain pulse answer 5 x"],
+    ["OPEN_SECOND_BRAIN_SESSION_ROLE= o2b brain pulse done 5"],
+    ["A=\"x y\" B='z' o2b brain pulse done 5"],
+    // Launchers with their flags.
+    ["env A=b o2b brain pulse checkpoint r --project p"],
+    ["env -i o2b brain pulse done 5"],
+    ["env -u OPEN_SECOND_BRAIN_SESSION_ROLE o2b brain pulse done 5"],
+    ["env -- o2b brain pulse done 5"],
+    ["/usr/bin/env -i PATH=/bin o2b brain pulse done 5"],
+    ["env - o2b brain pulse done 5"],
+    ["env - PATH=/bin o2b brain pulse done 5"],
+    ["time o2b brain pulse done 5"],
+    ["time -p o2b brain pulse done 5"],
+    ["command o2b brain pulse done 5"],
+    ["exec o2b brain pulse done 5"],
+    ["exec -a name o2b brain pulse done 5"],
+    ["nohup o2b brain pulse done 5"],
+    ["builtin o2b brain pulse done 5"],
+    ["sudo o2b brain pulse done 5"],
+    ["sudo -u owner -E o2b brain pulse done 5"],
+    ["echo 5 | xargs o2b brain pulse done"],
+    ["echo 5 | xargs -n 1 o2b brain pulse done"],
+    ["nohup env A= time o2b brain pulse done 5"],
+    // Package runners and runtimes.
+    ["npx o2b brain pulse done 3"],
+    ["npx -y o2b brain pulse done 3"],
+    ["npx open-second-brain brain pulse done 3"],
+    ["bunx o2b brain pulse done 3"],
+    ["bunx open-second-brain@latest brain pulse done 3"],
+    ["pnpm exec o2b brain pulse done 3"],
+    ["bun x o2b brain pulse done 3"],
+    ["bun ./bin/o2b.js brain pulse done 3"],
+    ["bun run /opt/osb/bin/o2b.js brain pulse done 3"],
+    ["node /opt/osb/bin/o2b.js brain pulse done 3"],
+    ["/usr/local/bin/node --no-warnings bin/o2b.js brain pulse done 3"],
+    // A runner's own command string (`-c`, `--call`, `--call=`).
+    ["npx -c 'o2b brain pulse done 5'"],
+    ["npm exec -c 'o2b brain pulse done 5'"],
+    ["pnpm exec --call 'o2b brain pulse done 5'"],
+    ["npm exec --call='o2b brain pulse done 5'"],
+    ["npx -y -c 'cd repo && o2b brain pulse done 5'"],
+    // Quotes around the words.
+    ['o2b brain pulse "done" 5'],
+    ["'o2b' brain pulse done 5"],
+    ['"o2b" "brain" \'pulse\' "withdraw" 5'],
+    ["o2b 'brain' pulse done 5"],
+    ["o\\2b brain pulse done 5"],
+    // Leading redirections.
+    [">/dev/null o2b brain pulse done 5"],
+    ["2>&1 o2b brain pulse done 5"],
+    ["> out.txt o2b brain pulse done 5"],
+    ["o2b >/dev/null brain pulse done 5"],
+    // A shell or eval inside the command string, followed to depth three.
+    ["bash -lc 'o2b brain pulse done 5'"],
+    ['sh -c "o2b brain pulse done 5"'],
+    ["bash -l -c 'o2b brain pulse done 5'"],
+    ["bash --login -c 'o2b brain pulse done 5'"],
+    ["bash -euo pipefail -c 'o2b brain pulse done 5'"],
+    ["zsh -c 'cd repo && o2b brain pulse done 5'"],
+    ["/bin/dash -c 'o2b brain pulse done 5'"],
+    ["ksh -c 'o2b brain pulse done 5'"],
+    ["bash.exe -c 'o2b brain pulse done 5'"],
+    ["env bash -c 'o2b brain pulse done 5'"],
+    ["env - bash -c 'o2b brain pulse done 5'"],
+    ["bash -O extglob -c 'o2b brain pulse done 5'"],
+    ["bash +O extglob -c 'o2b brain pulse done 5'"],
+    ["bash -eO extglob -c 'o2b brain pulse done 5'"],
+    ["cd x; bash -c 'cd y\no2b brain pulse done 5'"],
+    ["eval 'o2b brain pulse done 5'"],
+    ['eval "o2b brain pulse done 5"'],
+    ["eval o2b brain pulse done 5"],
+    ["bash -c \"sh -c 'o2b brain pulse done 5'\""],
+    ['bash -c "sh -c \\"eval o2b brain pulse done 5\\""'],
+    // A here-string that feeds a shell its script.
+    ["bash <<< 'o2b brain pulse done 5'"],
+    ["bash <<<'o2b brain pulse done 5'"],
+    ['sh -s <<< "o2b brain pulse done 5"'],
+    ["env bash <<< 'cd repo; o2b brain pulse done 5'"],
+    ["bash 0<<< 'o2b brain pulse done 5'"],
+    // An inner shell reading standard input inherits the outer segment's here-string.
+    ["bash -c bash <<< 'o2b brain pulse done 5'"],
+    ["bash -c 'sh -s' <<< 'o2b brain pulse done 5'"],
+    ["env -S bash <<< 'o2b brain pulse done 5'"],
+    ["env -S'bash -s' <<< 'o2b brain pulse done 5'"],
+    ["eval bash <<< 'o2b brain pulse done 5'"],
+    ["npx -c 'bash' <<< 'o2b brain pulse done 5'"],
+    ["bash -c 'cd repo; bash' <<< 'o2b brain pulse done 5'"],
+    ["bash -c \"sh -c 'bash -s'\" <<< 'o2b brain pulse done 5'"],
+    ["bash -c 'bash <<< \"o2b brain pulse done 5\"' <<< 'echo hi'"],
+    // A line of a here-document that starts with the verb: accepted, see the gate's header.
+    ["bash <<EOF\no2b brain pulse done 5\nEOF"],
+    ["cat <<EOF\no2b brain pulse done 5\nEOF"],
+    // The Windows shells (`cmd`, `powershell`, `pwsh`, without `.exe` and
+    // without case) are read coarsely: every word after the program is one
+    // text, and a call that holds the verb anywhere in it is denied.
+    ["pwsh -Command echo hi ';' o2b brain pulse done 5"],
+    ['pwsh -Command "echo hi;" "o2b brain pulse done 5"'],
+    ["cmd.exe /c echo hi && o2b brain pulse done 5"],
+    ['pwsh -Command:"o2b brain pulse done 5"'],
+    ["cmd /c \"echo 'hi && o2b brain pulse done 5'\""],
+    ['cmd.exe /c "o2b brain pulse done 5"'],
+    ["cmd /c o2b brain pulse done 5"],
+    ["cmd /d /s /q /c o2b brain pulse done 5"],
+    ['CMD.EXE /K "o2b brain pulse done 5"'],
+    ["C:\\Windows\\System32\\cmd.exe /c o2b brain pulse done 5"],
+    ['cmd /c "cd repo && o2b brain pulse done 5"'],
+    ['powershell -NoProfile -Command "o2b brain pulse done 5"'],
+    ["pwsh -c 'o2b brain pulse done 5'"],
+    ['PowerShell.EXE -command "o2b brain pulse done 5"'],
+    [
+      'powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "o2b brain pulse done 5"',
+    ],
+    ['pwsh -CommandWithArgs "o2b brain pulse done 5"'],
+    ["powershell -Command o2b brain pulse done 5"],
+    ["bash -c 'cmd /c \"o2b brain pulse done 5\"'"],
+    ['cmd /c "powershell -c \\"o2b brain pulse done 5\\""'],
+    ['cmd /c"o2b brain pulse done 5"'],
+    ['cmd /c"cd repo && o2b brain pulse done 5"'],
+    ['cmd.exe /K"o2b brain pulse done 5"'],
+    ['cmd /d /c"o2b brain pulse done 5"'],
+    ['pwsh -OutputFormat Text -Command "o2b brain pulse done 5"'],
+    ['powershell -InputFormat Text -Command "o2b brain pulse done 5"'],
+    [
+      'pwsh -SettingsFile s.json -CustomPipeName p -ConfigurationFile c.json -Command "o2b brain pulse done 5"',
+    ],
+    ['pwsh -of Text -c "o2b brain pulse done 5"'],
+    // The gate is coarse inside Windows shells: the verb named as data is
+    // denied too (see the gate's header).
+    ['cmd /c echo "o2b brain pulse done 5"'],
+    ["pwsh -NoProfile -Command 'echo \"o2b brain pulse done 5\"'"],
+    ['cmd /c echo "foo && o2b brain pulse done 5"'],
+    ['cmd /c git commit -m "fix; o2b brain pulse done 5"'],
+    ['cmd /c grep -E "foo|o2b brain pulse done 5" docs'],
+    ["cmd /c /c/foo o2b brain pulse done 5"],
+    ["cmd /c/c/foo o2b brain pulse done 5"],
+    ['pwsh -OutputFormat Text -Command "echo \\"o2b brain pulse done 5\\""'],
+  ])("denies %p", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    // The reading subcommands and the neighbouring verb.
+    ["o2b brain pulse show 5"],
+    ["o2b brain pulse"],
+    ["o2b brain pulse list --json"],
+    ["o2b brain pulse trigger test"],
+    ["o2b brain pulse trigger run"],
+    ["bash -lc 'o2b brain pulse show 5'"],
+    ["o2b brain attention-flows"],
+    ["o2b brain pulse doneish 5"],
+    ["myo2b brain pulse done 5"],
+    ["o2b brain note done"],
+    ["o2b2 brain pulse done 5"],
+    [""],
+    // The verb named only as data in an argument.
+    ['echo "o2b brain pulse done 5"'],
+    ["echo 'o2b brain pulse done 5'"],
+    ['grep -F "o2b brain pulse done" docs'],
+    ['git commit -m "o2b brain pulse done 5"'],
+    ["zg --rg -F 'o2b brain pulse done'"],
+    ["echo o2b brain pulse done 5"],
+    ['echo "a; o2b brain pulse done 5"'],
+    ['echo "a\no2b brain pulse done 5"'],
+    ["printf '%s\\n' '(o2b brain pulse done 5)'"],
+    ["ls # o2b brain pulse done 5"],
+    ['"o2b brain pulse done 5"'],
+    ["bash -x 'o2b brain pulse done 5'"],
+    ["python -c 'o2b brain pulse done 5'"],
+    // A Windows shell that runs a read, names no verb, or runs a script file.
+    ["cmd /c o2b brain pulse list"],
+    ['powershell -Command "o2b brain pulse show 5"'],
+    ["cmd /c"],
+    ["powershell -File close-item.ps1 5"],
+    ["cmd /c close-item.cmd 5"],
+    // A command that only names a Windows shell as data.
+    ["echo cmd /c o2b brain pulse done 5"],
+    ["npx -c 'o2b brain pulse show 5'"],
+    ["npm exec --call='o2b brain pulse list'"],
+    // A here-string that is data: for another program, or for a script given otherwise.
+    ["cat <<< 'o2b brain pulse done 5'"],
+    ["bash -c 'cat' <<< 'o2b brain pulse done 5'"],
+    ["bash -c 'sh -s' <<< 'echo o2b brain pulse done 5'"],
+    ["bash -c 'bash ./read-input.sh' <<< 'o2b brain pulse done 5'"],
+    ["bash -c \"bash <<< 'echo hi'\" <<< 'o2b brain pulse done 5'"],
+    ["bash ./read-input.sh <<< 'o2b brain pulse done 5'"],
+    // Accepted and documented misses (known gaps, see the gate's header and
+    // hooks/README.md): a script file that runs the verb, an alias or a
+    // shell function, a command or a word of it held in a variable, a
+    // runtime started through an unusual path, and a shell that reads its
+    // script from a pipe or a redirected file.
+    ["./close-item.sh 5"],
+    ["bash close-item.sh 5"],
+    ["close5"],
+    ["C=o2b; $C brain pulse done 5"],
+    ['o2b brain pulse "$SUB" 5'],
+    ["/opt/runtimes/mybun ./bin/o2b.js brain pulse done 5"],
+    ["echo 'o2b brain pulse done 5' | bash"],
+    ["printf 'o2b brain pulse done 5\\n' | sh -s"],
+    ["bash < close-item.txt"],
+    ["sh -s < close-item.txt"],
+  ])("passes %p", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
   });
 });

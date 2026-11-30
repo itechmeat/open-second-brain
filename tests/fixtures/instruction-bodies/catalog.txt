@@ -1,11 +1,13 @@
 Open Second Brain — two-pass catalog MCP surface.
 
 This server advertises a compact first-pass tool set: the capability
-diagnostic, the five always-loaded Brain writers/readers, and
+diagnostic, the six always-loaded Brain writers/readers, and
 tool_hydrate. A tool the catalog surface alone omits from
 tools/list stays CALLABLE via tools/call — the omission keeps schema
 tokens out of your prompt until needed. A tool a runtime capability
 window withholds is not callable at all.
+
+Pulse board: a line in the owner's message that starts with = and an item number (=12) is a reply to that item: read it with brain_pulse (op read, numbers), act on it, record the answer on it and close it. A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report. No agent runs o2b brain pulse answer, done, withdraw, reopen or checkpoint from a shell: those commands record the owner's own authority.
 
 Second pass: call tool_hydrate with no arguments to get the compact
 catalog (name, one-line description, group) of every tool in this

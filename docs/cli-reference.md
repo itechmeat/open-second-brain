@@ -628,6 +628,21 @@ o2b brain semantics-backfill  Dry-run typed preference-edge backfill preview (si
 o2b brain mcp-landscape       List MCP servers configured across the vault (since v0.19.0): name, source file, packages, required env-var names (values never read)
 o2b brain scan-inline         Capture `@osb` markers from folders listed under `notes.read_paths` in _brain.yaml
 o2b brain today               Read-only today dashboard: due and overdue obligations, one-off pledges, open loops (`@osb loop <text>` markers, closed by `@osb loop close id=<id>`), merged recent activity, totals; --lookback-days (default 7), --limit (default 20), --json. Each section derives live; a failing section is reported and the rest still render (pledges section since v1.91.0)
+o2b brain pulse [list]    The pulse board (see "The pulse board" below): every group's work lines and items in board order; --json prints the brain_pulse read of every group. Not `o2b brain attention-flows`, the attention-flow recipes over open loops
+o2b brain pulse show <number> [--json]
+                              One item in full, archived or displaced included, with its answers by round and its former numbers; exit 1 when no item has the number
+o2b brain pulse answer <number> (<text> | --text-file <path>) [--json]
+                              The owner's answer to an open or answered item; a closed item takes no answer until it is reopened (refused `closed`)
+o2b brain pulse done|withdraw <number> [--note <text>] [--keep-until <YYYY-MM-DD>] [--checkpoint <label>] [--json]
+                              Close an item as done or withdrawn; --note is kept as the close's answer; the item stays on the board for seven days unless --keep-until or --checkpoint says otherwise
+o2b brain pulse reopen <number> --reason <text> [--json]
+                              Reopen a closed item with the reason; it starts a new round
+o2b brain pulse checkpoint <label> --project <key> [--json]
+                              Declare a label reached for one group; the closed items of that group kept until that label leave the board
+o2b brain pulse trigger test [--json]
+                              Run this machine's change command once, within its time limit, with a sample change (`event` `pulse-test`); print its exit status and the first 2000 characters of its standard output and error. Writes no record. Exit 1 when the command fails or when no `pulse_command` is configured
+o2b brain pulse trigger run
+                              The change command's dispatcher: a board change on a machine with a `pulse_command` starts it in the background; it sends the queued changes, one call at a time, and exits when the queue is empty
 o2b brain apply-markers       Turn `@osb set note=<target> field=<field> value=<value>` markers into schema-validated frontmatter writes. Report mode by default (writes nothing); --apply needs `guardrails.marker_writeback` in _brain.yaml, consumes applied markers so a re-run is idempotent, and leaves unresolvable or refused targets unconsumed; --path <subdir> (repeatable) or notes.read_paths
 o2b brain import-session      Replay signals from a registered agent session .jsonl (or directory); --recall also stores turns in the session recall DAG. Since v1.50.0 the path argument has a machine-wide sibling: --status reports per-runtime coverage, --discover lists what has never been imported, --discover --all imports it, and --propose-backlog batches the already-imported undistilled backlog into one ask-once distill envelope (see "Session logs this machine already has" below)
 o2b brain session-hook        Internal hook bridge: read one lifecycle payload from stdin, capture prompt markers / brain_feedback, append lifecycle audit/log rows
@@ -665,6 +680,113 @@ works on vault files (`doctor --repair`, `doctor --remediate`,
 `dream --step`, the staged `dream` lifecycle, `search watch`,
 `search query --global`, the search provider registries) says it needs a
 vault and exits 1 inside `o2b brain`.
+
+### The pulse board
+
+`o2b brain pulse` is the owner's side of the pulse board, where the
+agents of each project ask the owner for something: a question, an
+approval, an action or a notice. The agents' side is the MCP tool
+`brain_pulse` ([mcp.md](mcp.md#the-pulse-board) describes the
+board, its groups, rounds and refusals). The verb needs the brain store: a
+machine that is not on it refuses with `not-on-store` and the cause.
+
+A number is `12` (the first slot), `2.1` (an item numbered by a device that
+claimed a later slot), or the displaced form `<number>@<device>`. When two
+devices claimed one slot while offline, the claim first in the store's
+order keeps it, and the items the other device numbered under the lost
+claim show as the number they lost and the device that issued it, until
+that device's next board write gives them new numbers. `show`, `answer`,
+`done`, `withdraw` and `reopen` take a plain or a displaced number. A plain
+number names the item that holds it now, and `show` also lists every item
+that held it or was displaced from it; a displaced form that names more
+than one item is listed whole by `show` and refuses a write `invalid`
+naming `<number>`.
+
+Every write is the owner's (human authority) and may change any item of any
+group: like every CLI write, the verb's run is an operator's, so an agent
+writes the board with `brain_pulse` and never with this verb. In a child session
+(`OPEN_SECOND_BRAIN_SESSION_ROLE=child`) every write is refused
+`child-session`; reads work. The texts have the tool's limits, counted in
+Unicode code points: the answer text and `--note` 1 to 1500 characters of
+Markdown (no heading, image or HTML tag), `--reason` 1 to 400 characters on
+one line, `--checkpoint` and the checkpoint label 1 to 60 characters on one
+line, `--keep-until` a calendar date. A text that holds a `<private>` region
+or the placeholder `***PRIVATE***` is refused `invalid` naming its flag, on
+every machine, since the board is written to the `shared` partition only.
+`checkpoint --project <key>` keys the name with the rule that keys every
+group and is refused `invalid` naming `--project` when the board has no
+group of that key.
+
+Each subcommand takes only the flags its usage shows; a flag of another
+subcommand (`answer 12 x --keep-until 2099-01-01`, `done 3 --project beta`)
+is a usage error that names the flag and the subcommand, never dropped.
+`--text-file` names a regular file of at most 6002 bytes (1500 characters
+of four bytes and a final line break); a missing file, a folder, a file it
+cannot read or a larger one is a usage error that names the path.
+
+Exit 0 on success; 1 on a refusal, printed with its reason and the refused
+flag (`child-session`, `not-on-store`, `busy`, `incomplete-read`,
+`invalid`, `unknown-number`, `closed`, `not-closed`); 2 on a usage error.
+`--json` prints the tool's answer, and a refusal still exits 1, printed as
+the refusal (`status`, `reason`, `message`, `refusals`): `show` of a number
+no item holds prints `unknown-number` that way. A listing
+over a shard of the board that cannot be read whole prints what could be
+read, with a warning on stderr that names the shard and `o2b brain doctor`
+(`--json` carries the shards in `incomplete`); a write is refused
+`incomplete-read`.
+
+#### The change command
+
+The operator of a machine can have a command of their own run whenever the
+board changes, to re-render it elsewhere or announce it. Three keys of the
+machine config set it, and only the machine config: none has an
+environment variable twin, none is a shared setting (`o2b brain settings
+set pulse_command ...` is refused), and no MCP argument reaches them.
+
+| Key | Value | Default |
+|---|---|---|
+| `pulse_command` | the command line, run through the platform shell (`sh -c`, or `cmd.exe /d /s /c` on Windows) | none: nothing runs |
+| `pulse_command_timeout_ms` | the time limit of one run, a whole number from 100 to 600000 | 30000 |
+| `pulse_command_window_ms` | the batching window, a whole number from 0 to 60000 | 2000 |
+
+A number outside its range, or not a whole number, gives the default and
+one line in the trigger log naming the ignored value.
+
+After a board entry point (a tool call, a verb run, a hook, `brain_context`
+or a view render pass) writes a snapshot with changes, the changes are
+queued and a dispatcher (`o2b brain pulse trigger run`) is started in
+a detached process when none runs, so the write never waits for the
+command. The dispatcher waits for the window after the batch's first change,
+then runs the command once with every queued change as one JSON document on
+standard input (the payload is in
+[brain-store.md](brain-store.md#the-change-commands-payload)); changes that
+arrive during a run make the next call after it ends. At most one call runs
+at a time on a machine. A run past its time limit stops the command with
+the processes of its process group, even one that ignores the termination
+signal: on Linux and macOS the command runs in a process group of its own,
+which gets the kill signal, and on Windows its process tree is ended; a
+process that left the group (a new session) is not stopped, and the run
+still ends shortly after the limit. `trigger test` stops it the same way. A child the command leaves running after it exits before
+the limit is its own, except under `trigger test`, which waits for the
+command's output to close: a child left holding that output is stopped at
+the limit. A run ends at most a second after the limit even when a process
+the stop cannot reach (one that left the command's process group) still
+holds its output. A non-zero exit, a stop at the limit and a failure to
+start are logged and never reach the write. A machine's first snapshot is
+a baseline and runs nothing, and a change that arrives by sync runs the command once, on each machine that
+has one, at that machine's next board entry point.
+
+The files are device-local, in the board's folder of the store's
+device-local state: `pulse/trigger-pending.json` (the queue),
+`pulse/trigger-state.json` (which dispatcher runs),
+`pulse/trigger.log` (one line per failure, its last 200 kept) and
+`pulse/trigger-run.log` (the dispatcher's own error output). `o2b brain
+pulse trigger test` runs the command once with a sample change and
+prints what it did: the command's output on stdout (at most 1 MiB of each
+stream is kept; a line says when more was dropped, and `--json` carries it
+as `truncated`, apart from `error`, which names only a failure to start),
+and when the run failed (a non-zero exit, a stop at the limit, a failure to
+start) the failure line on stderr and exit 1.
 
 ### Time axis (since v0.10.18)
 

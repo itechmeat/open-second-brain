@@ -199,6 +199,7 @@ function stubPromptLane(active: string | null, recall: string | null, nav: strin
           }),
     "neighbour-updates": null,
     "counterparty-brief": null,
+    "pulse-reply": null,
     "reground-deliver": null,
   });
 }
@@ -1188,6 +1189,71 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
     expect(recordedCalls()).toEqual(["pretool-orient", "pretool-orient", "pretool-host-backup"]);
   });
 
+  dispatchTest("the pulse gate spawns for the board tool only, with no flag", async () => {
+    process.env["OSB_HOOK_BIN"] = stubHookDispatch({ "pulse-gate": null });
+    const hooks = await makeHooks(fakeClient(MESSAGES));
+    hooks["tool.execute.before"]!(
+      { tool: "read", sessionID: "sess-gate", callID: "c1" } as never,
+      { args: {} } as never,
+    );
+    expect(recordedCalls()).toEqual([]);
+    hooks["tool.execute.before"]!(
+      { tool: "open-second-brain_brain_pulse", sessionID: "sess-gate", callID: "c2" } as never,
+      { args: { op: "write" } } as never,
+    );
+    expect(recordedCalls()).toEqual(["pulse-gate"]);
+    expect(recordedStdin("pulse-gate")).toMatchObject({
+      hook_event_name: "PreToolUse",
+      tool_name: "brain_pulse",
+      tool_input: { op: "write" },
+    });
+  });
+
+  dispatchTest("the writer server's board tool starts the pulse gate too", async () => {
+    // `opencode install` registers the full server and the always-loaded
+    // writer server, whose scope holds `brain_pulse`; opencode names its
+    // tools `<server>_<tool>`.
+    process.env["OSB_HOOK_BIN"] = stubHookDispatch({ "pulse-gate": null });
+    const hooks = await makeHooks(fakeClient(MESSAGES));
+    for (const tool of [
+      "open-second-brain-writer_brain_pulse",
+      "open_second_brain_writer_brain_pulse",
+    ]) {
+      hooks["tool.execute.before"]!(
+        { tool, sessionID: "sess-gate", callID: tool } as never,
+        { args: { op: "write" } } as never,
+      );
+    }
+    expect(recordedCalls()).toEqual(["pulse-gate", "pulse-gate"]);
+    expect(recordedStdin("pulse-gate")).toMatchObject({
+      hook_event_name: "PreToolUse",
+      tool_name: "brain_pulse",
+      tool_input: { op: "write" },
+    });
+  });
+
+  dispatchTest("a pulse gate deny verdict blocks the board write", async () => {
+    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+      "pulse-gate": JSON.stringify({
+        hookSpecificOutput: {
+          permissionDecision: "deny",
+          permissionDecisionReason: "A subagent or child session may read the pulse board.",
+        },
+      }),
+    });
+    const hooks = await makeHooks(fakeClient(MESSAGES));
+    expect(() =>
+      hooks["tool.execute.before"]!(
+        {
+          tool: "open-second-brain_brain_pulse",
+          sessionID: "sess-gate",
+          callID: "c1",
+        } as never,
+        { args: { op: "write" } } as never,
+      ),
+    ).toThrow("A subagent or child session may read the pulse board.");
+  });
+
   dispatchTest(
     "spawned payloads carry the synthetic PreToolUse shape with the opencode session id",
     async () => {
@@ -1343,6 +1409,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
         }),
         "nav-inject": null,
         "counterparty-brief": null,
+        "pulse-reply": null,
         "reground-deliver": null,
       });
       prompt({ sessionID: "sess-turn", prompt: "second" } as never);
@@ -1372,6 +1439,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
           "nav-inject",
           "neighbour-updates",
           "counterparty-brief",
+          "pulse-reply",
           "reground-deliver",
         ]);
         expect(recordedStdin("reground-deliver")).toEqual({
@@ -1386,7 +1454,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
     },
   );
 
-  dispatchTest("the prompt flags off mean zero spawns and no queued delivery", async () => {
+  dispatchTest("the prompt flags off spawn only the reply hook and queue nothing", async () => {
     process.env["OSB_HOOK_BIN"] = stubPromptLane("ACTIVE BLOCK", "RECALL BLOCK", null);
     // The default-on lane is off only when its key says so.
     process.env["OPEN_SECOND_BRAIN_NEIGHBOUR_UPDATES_ENABLED"] = "false";
@@ -1394,7 +1462,8 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
     try {
       const prompt = plugin.sessionHooks.get("prompt")!;
       prompt({ sessionID: "sess-turn", prompt: "find my notes" } as never);
-      expect(recordedCalls()).toEqual([]);
+      // The pulse board's reply hook answers to no flag: it always runs.
+      expect(recordedCalls()).toEqual(["pulse-reply"]);
       const request = { system: [] as Array<{ type: "text"; text: string }> };
       plugin.contextHook(request);
       expect(systemTexts(request)).toEqual("ACTIVE BLOCK");
@@ -1408,12 +1477,13 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
     async () => {
       process.env["OSB_HOOK_BIN"] = stubPromptLane(null, null, null);
       // No key at all: the default-off shims stay silent, this one runs.
-      expect(await promptShimCalls()).toEqual(["neighbour-updates"]);
+      expect(await promptShimCalls()).toEqual(["neighbour-updates", "pulse-reply"]);
       resetRecordedCalls();
       process.env["OPEN_SECOND_BRAIN_NEIGHBOUR_UPDATES_ENABLED"] = "false";
-      expect(await promptShimCalls()).toEqual([]);
+      expect(await promptShimCalls()).toEqual(["pulse-reply"]);
+      resetRecordedCalls();
       process.env["OPEN_SECOND_BRAIN_NEIGHBOUR_UPDATES_ENABLED"] = "0";
-      expect(await promptShimCalls()).toEqual([]);
+      expect(await promptShimCalls()).toEqual(["pulse-reply"]);
     },
   );
 

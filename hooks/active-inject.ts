@@ -91,7 +91,7 @@ import {
   renderStandingBlock,
   type InjectionMeter,
 } from "./lib/standing-block.ts";
-import { buildAgentContextBlocks } from "./lib/agent-context-blocks.ts";
+import { buildAgentContextBlocks, buildPulseBlock } from "./lib/agent-context-blocks.ts";
 import { deliveryWithoutBoard, receiptWithoutBoard } from "./lib/board-receipt.ts";
 import {
   blocksForDelivery,
@@ -278,9 +278,6 @@ async function main(): Promise<void> {
     // charged against the injection budget, between the scoped rules and
     // the memory context. Fail-open: without a store, a project, topics
     // or pinned context the digest is byte-identical to before.
-    // The head_select wait ends at half the ceiling, so the memory
-    // context and the output still fit before the ceiling exits.
-    const remainingMs = decisionWaitMs(resolveHookCeilingMs(), Date.now() - hookStartedAtMs);
     // The host takes at most HOST_CONTEXT_CEILING_CHARS of context from one
     // hook (hooks/lib/host-context-ceiling.ts), so everything this run
     // emits - the operator's rules, the topic heads, the pinned context,
@@ -342,10 +339,39 @@ async function main(): Promise<void> {
         outsideBoundary: false,
       });
     }
+    // The pulse block of the session's group (design D11): delivered
+    // only when it fits beside the standing rules, the scoped rules and the
+    // notices under the ceiling, and charged before the heads and the
+    // pinned context are sized, so they shrink to make room for it.
+    const pulseCandidate = buildPulseBlock({ vault, workspaceDir, measure });
+    const pulseBlock =
+      pulseCandidate.length > 0 &&
+      (hostRoom === null ||
+        separated(measure(joinBlocks([standingBlock, scopedBlock, digestBlock, pulseCandidate]))) <=
+          ceiling)
+        ? pulseCandidate
+        : "";
+    if (pulseBlock.length > 0) {
+      meter.sources.push({
+        name: "pulse-board",
+        text: pulseBlock,
+        lane: LANE_BUDGETED,
+        outsideBoundary: false,
+      });
+    }
+    // The head_select wait ends at half the ceiling, so the memory
+    // context and the output still fit before the ceiling exits. Measured
+    // here, after the pulse block (which opens the store and may wait
+    // for its refresh lock), so the wait is what is really left.
+    const remainingMs = decisionWaitMs(resolveHookCeilingMs(), Date.now() - hookStartedAtMs);
     const agentBlocks = await buildAgentContextBlocks({
       vault,
       workspaceDir,
-      limits: agentContextLimits(limits, scopedBlock.length + digestBlock.length, hostRoom),
+      limits: agentContextLimits(
+        limits,
+        scopedBlock.length + pulseBlock.length + digestBlock.length,
+        hostRoom,
+      ),
       meter,
       remainingMs,
       measure,
@@ -358,6 +384,7 @@ async function main(): Promise<void> {
       0,
       limits.injectBudgetChars -
         scopedBlock.length -
+        pulseBlock.length -
         headsBlock.length -
         pinnedBlock.length -
         boardBlock.length -
@@ -375,6 +402,7 @@ async function main(): Promise<void> {
                   joinBlocks([
                     standingBlock,
                     scopedBlock,
+                    pulseBlock,
                     headsBlock,
                     pinnedBlock,
                     boardBlock,
@@ -439,6 +467,7 @@ async function main(): Promise<void> {
     const built = [
       standingBlock,
       scopedBlock,
+      pulseBlock,
       headsBlock,
       pinnedBlock,
       boardBlock,

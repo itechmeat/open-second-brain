@@ -51,6 +51,7 @@ import { parseFrontmatter } from "../../core/vault.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/brain/pinned.ts";
 import { VaultUnexaminableError } from "../../core/vault-unexaminable.ts";
+import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
 import {
   contextReach,
   contextVault,
@@ -119,6 +120,15 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
           : unreachableStandingBlock(ctx.vaultUnreachable)
         : readStandingBlock(vault);
   const scoped = readScopedBlock(ctx);
+  // The pulse block of the server's group (design D11), the text the
+  // session start hook injects, for hosts without hooks; "" when empty,
+  // with no group or off the store. Computed before the memory layer is
+  // looked at, so every return below carries it.
+  const pulse = pulseSessionBlock({
+    vault,
+    workspaceDir: ctx.ruleScope?.workspaceDir ?? null,
+    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+  });
   let activePath: string;
   let onDemand: boolean;
   try {
@@ -146,6 +156,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       }),
       maintenance_overdue: null,
       error: err.message,
+      pulse,
       ...standingRulesField(ctx, standing),
       ...scopedRulesField(scoped),
     };
@@ -196,6 +207,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
         delivery,
       }),
       maintenance_overdue: maintenanceOverdue,
+      pulse,
       ...standingRulesField(ctx, standing),
       ...scopedRulesField(scoped),
     };
@@ -305,6 +317,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
     }),
     maintenance_overdue: maintenanceOverdue,
     ...(error ? { error } : {}),
+    pulse,
     ...standingRulesField(ctx, standing),
     ...scopedRulesField(scoped),
     ...(vaultInstruction

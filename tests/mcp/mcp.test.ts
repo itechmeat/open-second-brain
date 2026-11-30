@@ -212,6 +212,8 @@ describe("tool listing", () => {
         "brain_dream",
         // The dream owner: status, take and release (agent-neutral dream).
         "brain_dream_owner",
+        // The pulse board: what the agents need from the owner (pulse board change).
+        "brain_pulse",
         "brain_intent_review",
         "brain_retention",
         "brain_review_candidates",
@@ -884,6 +886,7 @@ describe("serveStdioFromString respects scope+name", () => {
       "brain_feedback",
       "brain_note",
       "brain_pinned_context",
+      "brain_pulse",
     ]);
   });
 

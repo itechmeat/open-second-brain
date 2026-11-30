@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-11-29
+
+### Added
+
+- **A pulse board.** Open Second Brain now keeps one board where the agents of every project tell you what they are working on and what they need from you. Each project is a group with no setup: the folder linked to your vault, else the git repository's root folder (the main repository's for a worktree), else the name of the working directory. A group shows its work lines (now, recently, next) and numbered items: a question, an approval, an action only you can take, or a notice, each `open`, `answered`, `done` or `withdrawn`, and an item says whether its agent is blocked or carries on meanwhile. It is not the task board of 2.1.0: the task board keeps open work on one machine, while the pulse board holds what the agents ask of you and is shared by every machine of the store. It needs the brain store; a machine that is not on it is told so. See "The pulse board" in [docs/mcp.md](docs/mcp.md#the-pulse-board) and [docs/cli-reference.md](docs/cli-reference.md#the-pulse-board).
+- **Agents write it with `brain_pulse`.** The tool is on the always-loaded writer server. `op: read` shows the caller's group, every group or items by number; `op: write` replaces the group's work lines and raises, edits, closes, withdraws and reopens items in one batch of up to 20 changes, and answers with the group's compact board. The server stamps the group, agent, device and session itself, and a retried call writes nothing twice. A child session started with `OPEN_SECOND_BRAIN_SESSION_ROLE=child` may read and is refused every write. The board lives in the shared partition only, so a text that holds a private region is refused.
+- **Numbers every machine agrees on.** Item numbers are global and never reused: the first machine issues `1`, `2`, `3`, every other machine `<slot>.<n>` under a slot it claims once. When two machines numbered items while offline, an item that lost its number shows as `<number>@<device>` until its machine gives it a new number at its next board write.
+- **You answer in your chat or in the terminal.** A line of your message that starts with `=` and an item number (`=12 use the second option`) is a reply: the prompt hook adds the item to the context, and the agent records your answer and closes the item. `o2b brain pulse` lists every group, shows an item in full, answers, closes (`done`, `withdraw`) or reopens it and declares a checkpoint for a group, always with your authority. Agents never run those writes from a shell. On Claude Code a pre-tool hook denies a subagent's board write and every agent's shell run of them, in the everyday forms too: a multi-line command, a subshell or a command substitution, a launcher such as `env`, `nohup` or `sudo`, a package runner such as `npx` (its `-c` command string too), a `bash -c` or `eval` inside the command, a here-string fed to a shell, and a call through `cmd` or PowerShell. On Codex the hook acts where Codex reports the call; on Grok Build and opencode it holds a child session's board write only. Everywhere else, and for a script, an alias or a variable that runs the verb or a shell reading its script from a pipe or a file, it is a rule in the instructions.
+- **Sessions start with their group's board.** A session starts with a block of about 400 characters for its project's group, with stale items and waiting replies marked, and hosts without hooks get the same block from `brain_context`. The instructions of every server scope carry the reply rule, and a subagent is told at its start not to write the board.
+- **Items leave the board when their agent says so, never by themselves.** A closed item stays seven days, until a date, or until a checkpoint label of its group is declared, as its agent decides; then it is archived, never deleted, and stays readable by its number. An open item never closes by itself; an item whose agent has written nothing in the group for three days is marked stale.
+- **A page in the human view.** The machine that writes the view renders the board into `pulse.md` in the view folder: every group, read-only, rewritten at the next render, and a hand edit is never read. A note of your own already named `pulse.md` there is left alone, and `o2b view render` says the page waits for it to move. Every machine keeps a device-local snapshot of the board and notices a change that arrived by sync at its next board call, hook run or render, with no daemon.
+- **A change command per machine.** With `pulse_command` in a machine's config, Open Second Brain runs that command after the board changes, detached from the write, with the batch of changes as one JSON document on standard input. `pulse_command_window_ms` sets the batching window (2 seconds by default) and `pulse_command_timeout_ms` the time limit of a run (30 seconds by default), at which the command is stopped with the processes of its process group (its process tree on Windows), even one that ignores the termination signal; a process that left the group (a new session) is not stopped, and the run still ends shortly after the limit. A failure goes to the trigger log, never to the write, and `o2b brain pulse trigger test` runs the command once with a sample change.
+- **A board language.** The shared setting `pulse.language` names the language of the board's text; when it is not set, the board follows `view.language`, else `en`.
+
+### Changed
+
+- **The writer server lists six tools.** `open-second-brain-writer` and the catalog surface now include `brain_pulse` beside the five always-loaded Brain tools, so a host with a tool ceiling counts one more tool.
+
 ## [2.1.1] - 2026-11-29
 
 ### Fixed
@@ -9265,7 +9283,8 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/itechmeat/open-second-brain/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/itechmeat/open-second-brain/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/itechmeat/open-second-brain/compare/v2.0.10...v2.1.0
 [2.0.10]: https://github.com/itechmeat/open-second-brain/compare/v2.0.9...v2.0.10

@@ -150,6 +150,20 @@ export const OUTSIDE = Object.freeze({
     "is the program `o2b brain board open` starts to show a page (the platform's opener or the " +
     "configured `board_open_command`), handed one path or link the product built from fixed " +
     "names; it writes nothing of the product's, and a census run never starts it.",
+  pulseDevice:
+    "writes the pulse board's device-local files (the change command's queue, state and " +
+    "log) in the store's device-local state directory, outside every vault, and runs the " +
+    "operator's own change command, which a census run never configures.",
+  pulseView:
+    "reads the pulse board and, doing so, rewrites the board's device-local snapshot in " +
+    "the store's device-local state directory, outside every vault; on the machine that " +
+    "writes the human view, which only a switched machine does, it also renders the board's " +
+    "page into the view folder, so on a machine that has not switched it changes nothing in " +
+    "the vault.",
+  pulseCommand:
+    "is the operator's own change command of the pulse board (`pulse_command` in the " +
+    "machine config), handed one JSON document on standard input; it writes nothing of the " +
+    "product's, and a census run never configures it.",
 } as const);
 
 export type OutsideReason = keyof typeof OUTSIDE;
@@ -237,6 +251,16 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   ]),
   "brain apply-markers": u("fixtureState"),
   "brain architect": u("inputs"),
+  "brain pulse": o("pulseView"),
+  "brain pulse answer": o("store"),
+  "brain pulse checkpoint": o("store"),
+  "brain pulse done": o("store"),
+  "brain pulse list": o("pulseView"),
+  "brain pulse reopen": o("store"),
+  "brain pulse show": o("pulseView"),
+  "brain pulse trigger run": o("pulseDevice"),
+  "brain pulse trigger test": o("pulseDevice"),
+  "brain pulse withdraw": o("store"),
   "brain attention-flows": u("inputs"),
   "brain attest keygen": w(V, ["brain", "attest", "keygen"]),
   "brain attest list": r,
@@ -765,6 +789,7 @@ export const MCP_CENSUS: Readonly<Record<string, McpRow>> = Object.freeze({
   brain_append_note: { kind: "writer", guard: V },
   brain_apply_evidence: { kind: "writer", guard: V },
   brain_artifact_get: { kind: "reader" },
+  brain_pulse: { kind: "outside", reason: "store" },
   brain_attestations: { kind: "reader" },
   brain_audit: { kind: "reader" },
   brain_backlinks: { kind: "reader" },
@@ -906,6 +931,7 @@ export const HOOK_CENSUS: Readonly<Record<string, HookRow>> = Object.freeze({
   "PostToolUse:reground-deliver": { kind: "reader" },
   "PostToolUse:session-capture": { kind: "writer", guard: V },
   "PostToolUse:subagent-inject": { kind: "reader" },
+  "PreToolUse:pulse-gate": { kind: "reader" },
   "PreToolUse:pretool-host-backup": { kind: "reader" },
   "PreToolUse:pretool-orient": { kind: "reader" },
   "SessionEnd:gap-promote": { kind: "reader" },
@@ -923,6 +949,7 @@ export const HOOK_CENSUS: Readonly<Record<string, HookRow>> = Object.freeze({
   "Stop:stop-log-guardrail": { kind: "reader" },
   "SubagentStart:subagent-inject": { kind: "reader" },
   "SubagentStop:session-capture": { kind: "writer", guard: V },
+  "UserPromptSubmit:pulse-reply": { kind: "reader" },
   "UserPromptSubmit:counterparty-brief": { kind: "reader" },
   "UserPromptSubmit:nav-inject": { kind: "reader" },
   "UserPromptSubmit:neighbour-updates": { kind: "writer", guard: B },
@@ -972,6 +999,15 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   // The program "show the board" starts (change task-board, WP18): it
   // outlives its launcher, and the product never signals it.
   "board opener program": { kind: "outside", reason: "opener" },
+  // The pulse board's change command dispatcher (design D7): the same
+  // code as the trigger verb in the foreground.
+  "pulse change command dispatcher (brain pulse trigger run)": {
+    kind: "same-as",
+    entry: "cli:brain pulse trigger run",
+  },
+  // The operator's change command the dispatcher runs, in a process group of
+  // its own so its time limit stops what it started (design D7).
+  "pulse change command (the operator's own)": { kind: "outside", reason: "pulseCommand" },
 });
 
 /**
@@ -1037,6 +1073,18 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   // Starts the program that shows the board, detached, through a launcher
   // that exits by the deadline (change task-board, WP18).
   "src/core/board/opener.ts": { calls: 1, starts: ["board opener program"] },
+  // A board change on a machine with a change command starts its
+  // dispatcher (design D7).
+  "src/core/pulse/trigger.ts": {
+    calls: 1,
+    starts: ["pulse change command dispatcher (brain pulse trigger run)"],
+  },
+  // Runs the operator's change command in a process group of its own,
+  // awaited and stopped with what it started at its time limit (design D7).
+  "src/core/pulse/trigger-run.ts": {
+    calls: 1,
+    starts: ["pulse change command (the operator's own)"],
+  },
 });
 
 /**

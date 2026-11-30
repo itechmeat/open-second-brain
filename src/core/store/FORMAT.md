@@ -29,6 +29,7 @@ The store contains records in plain text JSON. Nothing in it is encrypted. Encry
     dream-work/<device>/<YYYY-MM>.jsonl      dream work that needs a model
     dream-replay/<device>/<YYYY-MM>.jsonl    windows the dream pass admitted, planned and covered
     board/<device>/<YYYY-MM>.jsonl           task board cards (in `private` only)
+    pulse/<device>/<YYYY-MM>.jsonl       the pulse board, in shared only
     blobs/<sha256[0:2]>/<sha256>             large bodies, immutable
   private/                                   same shape, for private-visibility records
 ```
@@ -67,6 +68,7 @@ A stream is a family of shards inside a partition:
 - `dream-work`: the queue of dream work that needs a model (see "Dream work").
 - `dream-replay`: the windows the dream pass admitted, planned and covered, and the ledgers it keeps between them (see "Dream replay"). In `shared` only.
 - `board`: the records of the task board: cards, their transitions and the placements of projected items (see "Board"). In `private` only.
+- `pulse`: the pulse board (see "Pulse board"). In `shared` only.
 
 ### Shards
 
@@ -198,6 +200,7 @@ Settings every machine must agree on are records in the `settings` stream of the
 - `board.quiet_days`: after how many days without a record an open card is asked about, a positive integer. Default 30.
 - `board.done_window_days`: for how many days a closed card stays in the Done column, a positive integer. Default 14.
 - `board.trigger_daily_cap`: how many due-date triggers the board raises in a day, a positive integer. Default 3.
+- `pulse.language`: the language tag (for example `en`, `ru` or `pt-BR`) of the pulse board's text, named in every board answer, the session start block and the page. Only the shape of the tag is checked. No default: when it is not set, the board language is that of `view.language`, else `en`. A change shows from the next rebuild of the board's snapshot that writes it, the next board write on that machine at the latest.
 
 Keys `brain.<block>.<field>` (and `brain.<key>` for a scalar) hold the settings of a vault's legacy `_brain.yaml` that every machine must agree on. The migration from the legacy layout writes only the values the user changed from the shipped default, with `authority` `human`; a value equal to its default is not written, and the key falls back to that default. Their values are the JSON the file held.
 
@@ -439,6 +442,35 @@ Every body carries `authority`. A card is named by its id, a ULID in `card`, sho
 
 A record the permission table does not allow, judged against the state its `seen` heads give, is not applied and is listed as refused in the card's history; a record that breaks its kind's shape is refused the same way.
 
+## Pulse board
+
+The pulse board is where agents tell the owner, per project, what is being worked on and what needs them: work lines per group and numbered items. Its records are written to the `pulse` stream of `shared` only, by every device into its own shards; a store without them has an empty board. Every record carries `authority` in its body (`agent` from an agent's tool, `human` from the owner's command) and has `scope` and `topic` `null`. `project` is the group key: a name folded by the scoped-rule key rule (Unicode normalized, lower case, every run of characters other than letters, marks and digits joined into one `-`, at most 64 characters). A claim, an item and a close carry a `ref`, a ULID their writer mints before the append; every reference inside the board names a `ref`, never an envelope id, and points to a record earlier in fold order, with one exception: a close's `sees` names the envelope id of a `pulse-answer`, which has no body `ref` (the id of a close that carried a note is not a substitute: `sees` names an owner answer only). The kinds:
+
+- `pulse-slot`: `{ "ref", "slot": <n>, "replaces": "<ref>" | null, "authority" }`. A device claims a numbering slot, `replaces` naming its own claim that lost, if any.
+- `pulse-item`: `{ "ref", "claim": "<slot ref>", "n": <n>, "project", "kind": "question" | "approval" | "action" | "notice", "summary", "details" | null, "waiting": "blocked" | "continuing" | null, "meanwhile" | null, "deadline": "<YYYY-MM-DD>" | null, "key" | null, "session" | null, "authority" }`. An item, numbered `n` under the claim. The item's id is its `ref`; its agent and device are those of this record's envelope. A notice carries no `waiting` and no `meanwhile`; every other kind carries `waiting`, and `continuing` carries `meanwhile`.
+- `pulse-number`: `{ "item", "claim", "n", "authority" }`. A new number for a displaced item, written by the item's own device.
+- `pulse-edit`: `{ "item", "fields": { ... }, "authority" }`. Changes any of `summary`, `details`, `kind`, `waiting`, `meanwhile` and `deadline`; `null` clears `details`, `deadline`, `meanwhile` or `waiting`.
+- `pulse-state`: `{ "ref", "item", "round": <n>, "state": "done" | "withdrawn", "answer" | null, "keep_until": "<YYYY-MM-DD>" | null, "checkpoint" | null, "sees": <ulid> | null, "authority" }`. A close; `round` is the round its writer's fold showed current, and `sees` is the id of the latest owner answer (`pulse-answer`) its writer's working copy held, or `null` (a human close writes `null`; a record without the field reads as `null`).
+- `pulse-answer`: `{ "item", "text", "authority": "human" }`. The owner's answer.
+- `pulse-reopen`: `{ "item", "closes": "<state ref>", "reason", "waiting" | null, "meanwhile" | null, "authority" }`. Reopens the item, naming the close it undoes.
+- `pulse-lines`: `{ "project", "now" | null, "recent": [...], "next": [...], "authority" }`. The group's work lines, replaced whole; `recent` and `next` hold at most three lines each.
+- `pulse-checkpoint`: `{ "project", "label", "authority" }`. A label declared reached for the group.
+- `pulse-archive`: `{ "item", "round": <n>, "reason": "retention" | "checkpoint", "closes", "authority" }`, `closes` the `ref` of the close whose retention ran out, `null` or absent when the writer names none. Records that the round left the board. One whose `closes` names a close that is not the winning close of its round at its place archives nothing.
+
+The fold takes every record of the stream in fold order, with the time of the fold:
+
+1. A record of a kind whose body defines a `ref` (a slot, an item, a close) whose `ref` repeats one earlier in fold order, a record that names an unknown item, claim or close, and a body that fails its shape are rejected: listed, never applied. A stray `ref` on another kind's body is not a repeat.
+2. Fields: one register per item field, seeded by the item record, changed by `pulse-edit`, and offered `waiting` and `meanwhile` by an accepted reopen that gives them, resolved by authority, then clock (see "Authority"). Each field resolves on its own, so edits that were each valid where they were written may merge into a shape the item rule forbids (a `notice` with a `meanwhile`, a `question` with no `waiting`); the fold shows a shape the rule accepts: a `notice` shows neither, a kind that needs `waiting` and has none shows `blocked`, and `continuing` with no `meanwhile` shows `blocked`. An item valid after the merge is shown as it merged. A write compares the values it is given with the registers as they merged, not with the shown repair, so an edit of a repaired shape writes what it was asked for.
+3. Rounds: round 1 starts with the item record. Every close, answer and reopen belongs to the round current at its place in fold order, whatever round its writer had seen. An agent's close whose `round` is lower than the round at its place is rejected: its writer had not seen the reopen that ended that round. An agent's close is rejected whenever its round holds an owner answer at its place, whatever the round's status, and its `sees` is not the id of that latest owner answer: its writer had not seen the answer. A human record is never rejected for its round and a human close is never judged by `sees`. A close wins its round when the round has no winner, when its authority is not below the winner's, or when the winner's place is before the round's latest owner answer: a close that orders after that answer supersedes a winner from before it, whatever the authorities. A close that loses a closed round changes nothing but the round's list of closes: the place of the last counted close, which the state and the archive rule read, moves only when the close wins the round or the round is not closed at its place. A reopen is accepted when the current round is closed at its place, `closes` names that round's winning close, and no earlier reopen named that close; it starts the next round, so a round is reopened once per close.
+4. State: a round that holds a close, with no owner answer of the round ordering after its last close, is closed in the state of its winning close (authority, then clock), which also gives its retention and note; else a round with an owner answer is `answered`; else it is `open`.
+5. Answers: every `pulse-answer` and the non-null `answer` of each round's winning close, each with its round, authority and clock, and the id of the record it comes from, which a close's `sees` names. A close without an answer removes none.
+6. Archive: an item leaves the board when its current round is closed and its retention has passed at the time of the fold, or a `pulse-archive` names that round and names in `closes` the winning close or nothing (an archive never archives another round, nor a close another close superseded). A close's retention ends at the end of the UTC day `keep_until`, at the first `pulse-checkpoint` of the item's group with its `checkpoint` label that orders after the close, or, when it names neither, seven days after the close's clock; with both, at whichever comes first. An archived item stays readable by its number, and a reopen brings it back in a new round. The write path appends one `pulse-archive` per archived round that has none; a second one changes nothing.
+7. Numbers: for each slot, the claim first in fold order wins and the others lost. An item prints as `n` under slot 1 and `<slot>.<n>` under another slot. Every item numbered under a lost claim, and the later of two numberings of one number under one winning claim, is displaced and prints as `<number>@<device>` (the number it lost and the device that issued it) until a `pulse-number` of its own device gives it a new number; the old numbers stay its former numbers. A number is never given to another item.
+8. Stale: an open or answered item whose raising agent has written no board record in the item's group for three days is marked stale. The mark is derived at fold time, never written, and never changes a state.
+9. Work lines: one register per `project`, authority then clock. Checkpoints: the set of `(project, label, clock)`.
+
+The fold is pure and appends nothing; claims, renumberings and archive records are appended only by a board write, with its own records. The board's fold is not one of the folds a state digest hashes. The stream is part of format version 1: a reader that does not know it leaves it alone.
+
 ## Device-local state
 
 Each machine keeps a device-local directory outside the store, keyed by the store id: append locks, the persisted clock, blob temp files, the search index, caches, hook state and snapshots. A `decide-asked.json` an earlier version kept there is no longer read or written: the dream work queue remembers what was asked. It is never synced.
@@ -448,6 +480,8 @@ Some state that a legacy install kept inside the vault is device-local once a ma
 - search activation: the access events of this machine's searches and the activation state folded from them, which decay and are swept;
 - dream workruns: the per-pass checkpoint files of this machine's dream process, kept as crash evidence;
 - the learned search weights: a cache folded from the `search-feedback` rows, recomputed at will.
+
+The pulse board keeps its snapshot, the fold of the `pulse` stream that every board entry point compares with the shards before it folds again, in `pulse/board.json`, with its locks `pulse/write.lock`, `pulse/refresh.lock` and `pulse/page.lock` beside it, and `pulse/page-pending`, an empty file present while a page is left for a later refresh (its page lock stayed busy, its write failed, or the view writer role could not be read), removed once the page is written or a whole read of the settings shows this machine is not the view writer. On a machine whose config names a `pulse_command`, the change command keeps its files there too: `pulse/trigger-pending.json`, the queue of changes not yet sent (`{ "schema": 1, "previous_change_at", "first_queued_at", "changes", "line_changes" }`, rewritten atomically under the refresh lock); `pulse/trigger-state.json`, which dispatcher runs (`{ "pid", "started", "beat_at" }`, and while it runs the command that command too, `command` with its `pid` and `started`, so the dispatcher that takes the file over from one that was killed stops it); `pulse/trigger.log`, one line per failure of the command, kept to its last 200 lines; and `pulse/trigger-run.log`, the dispatcher's own error output, emptied at each start. None is a record, and none is ever synced.
 
 Never sync the device-local directory, and never put it inside the store root: in the vault's reserved folder, everything travels. A store root outside the vault is synced partition by partition, never as a whole.
 

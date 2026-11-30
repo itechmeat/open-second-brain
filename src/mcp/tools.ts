@@ -492,6 +492,7 @@ export { REMOVED_TOOLS };
 // see `docs/plans/2026-05-20-v0.10.10-design.md` §12.
 const WRITER_TOOL_NAMES: ReadonlySet<string> = new Set([
   "brain_apply_evidence",
+  "brain_pulse",
   "brain_context",
   "brain_feedback",
   "brain_note",

@@ -104,6 +104,18 @@ describe("a view folder inside the vault", () => {
     },
   );
 
+  test("with the view folder at the vault root the board page and its copies are refused", () => {
+    process.env[VIEW_TARGET_ENV] = vault;
+    for (const path of ["pulse.md", "pulse (1).md"]) {
+      const err = refusal(() => createNote(vault, { path, content: "- forged item\n" }));
+      expect(`${path}: ${err.code}`).toBe(`${path}: excluded`);
+      expect(err.message).toContain("human view folder");
+    }
+    expect(createNote(vault, { path: "notes/pulse.md", content: "x" }).created).toBe(true);
+    expect(isInViewFolder("", "pulse.md")).toBe(true);
+    expect(isInViewFolder("", "notes/pulse.md")).toBe(false);
+  });
+
   test("with no view folder configured the same page is an ordinary note", () => {
     delete process.env[VIEW_TARGET_ENV];
     expect(createNote(vault, { path: "Views/brain/decisions.md", content: "x" }).created).toBe(

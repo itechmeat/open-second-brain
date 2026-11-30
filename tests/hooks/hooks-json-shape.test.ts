@@ -365,8 +365,25 @@ describe("hooks.json PreToolUse host-settings backup entry (t_f4555087)", () => 
       (g) => g.matcher === "*" && g.hooks.some((h) => h.command.includes("pretool-orient")),
     );
     expect(orient.length).toBe(1);
-    // Two PreToolUse groups now: the orient gate and the backup gate.
-    expect(groups.length).toBe(2);
+    // Three PreToolUse groups now: the orient gate, the backup gate and
+    // the pulse gate.
+    expect(groups.length).toBe(3);
+  });
+
+  test("the pulse gate group names the board tool and the shell tools, with one pulse-gate entry", () => {
+    const group = groups.find((g) => g.hooks.some((h) => h.command.includes("pulse-gate")));
+    expect(group).toBeDefined();
+    expect(group?.matcher).toBe("(^|__)brain_pulse$|^(Bash|exec_command|shell)$");
+    expect(group?.hooks.length).toBe(1);
+    const entry = group!.hooks[0]!;
+    expect(entry.type).toBe("command");
+    expect(entry.timeout).toBe(10);
+    // It runs on every shell call, so it shows no status line.
+    expect(entry.statusMessage).toBeUndefined();
+    expect(entry.command.trimEnd()).toEndWith(
+      "command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-gate; exit 0",
+    );
+    expect(existsSync(join(REPO, "hooks", "pulse-gate.ts"))).toBe(true);
   });
 
   test("the dispatch target resolves to an existing hook file", () => {

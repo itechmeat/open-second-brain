@@ -313,8 +313,10 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // the role is one device and agent for the whole brain, never owner-tagged.
 // 112 -> 113, the task board: brain_board, one recipe - served at local
 // reach only, so the probe's caller is refused before anything is read.
-export const PROBE_ENTRY_COUNT = 113;
-export const PROBE_RECIPE_COUNT = 256;
+// 113 -> 114, the pulse board: brain_pulse, one ownerless recipe -
+// its records carry no `owner:`, and every group is in `shared`.
+export const PROBE_ENTRY_COUNT = 114;
+export const PROBE_RECIPE_COUNT = 257;
 export const PROBE_TWO_SIDED_COUNT = 32;
 
 /**
@@ -568,6 +570,12 @@ export const NON_CONTENT: ReadonlyArray<ProbeEntry> = [
     // private records, and its projected items pass the caller's predicate.
     name: "brain_board",
     calls: one({ action: "show" }, REASON.localReachOnly),
+  },
+  {
+    // Pulse board records carry no owner: every group is in `shared`,
+    // and the probe only reads the board.
+    name: "brain_pulse",
+    calls: one({ op: "read" }, REASON.ownerlessLane),
   },
   {
     name: "brain_claims",

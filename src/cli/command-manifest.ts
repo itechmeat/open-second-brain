@@ -962,6 +962,52 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
           ].map(([name, summary]) => command(name!, summary!)),
         ),
         command("obligation", "Recurring obligations with cadence-driven next-due dates"),
+        runnable(
+          "pulse",
+          "The pulse board: what the agents need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, trigger)",
+          [flag("json", "boolean")],
+          [
+            command("list", "Every group's work lines and items", [flag("json", "boolean")]),
+            command("show", "One item in full, archived or displaced included", [
+              flag("json", "boolean"),
+            ]),
+            command("answer", "Answer an item as the owner", [
+              flag("text-file", "string"),
+              flag("json", "boolean"),
+            ]),
+            command("done", "Close an item as done", [
+              flag("note", "string"),
+              flag("keep-until", "string"),
+              flag("checkpoint", "string"),
+              flag("json", "boolean"),
+            ]),
+            command("withdraw", "Close an item as withdrawn", [
+              flag("note", "string"),
+              flag("keep-until", "string"),
+              flag("checkpoint", "string"),
+              flag("json", "boolean"),
+            ]),
+            command("reopen", "Reopen a closed item with a reason", [
+              flag("reason", "string"),
+              flag("json", "boolean"),
+            ]),
+            command("checkpoint", "Declare a checkpoint label reached for a group", [
+              flag("project", "string"),
+              flag("json", "boolean"),
+            ]),
+            command(
+              "trigger",
+              "This machine's change command after board changes (test, run)",
+              [],
+              [
+                command("test", "Run the change command once with a sample change", [
+                  flag("json", "boolean"),
+                ]),
+                command("run", "The change command's dispatcher, started after board changes"),
+              ],
+            ),
+          ],
+        ),
         command("agenda", "Synthesize agenda conflicts and focus blocks from provided events"),
         command("today", "Today dashboard: due obligations, open loops, recent activity, totals"),
         command("apply-markers", "Apply @osb set frontmatter write-backs (report by default)"),

@@ -42,6 +42,12 @@ const RUN_WITH: Readonly<Record<string, ReadonlyArray<string>>> = Object.freeze(
   "brain skill-proposals": ["brain", "skill-proposals", "list"],
 });
 
+/**
+ * Runnable commands whose bare run needs the brain store: they run on the
+ * store `init` creates, with a fixed device.
+ */
+const RUNS_ON_STORE: ReadonlySet<string> = new Set(["brain pulse"]);
+
 interface Parent {
   readonly path: string;
   readonly runnable: boolean;
@@ -77,6 +83,7 @@ function parents(): Parent[] {
 
 let root: string;
 let env: Record<string, string>;
+let storeEnv: Record<string, string>;
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "o2b-manifest-runnable-"));
@@ -99,6 +106,11 @@ beforeAll(async () => {
   // A query needs an index to answer from.
   const index = await runCli(["search", "index"], { env });
   expect({ code: index.returncode, stderr: index.stderr }).toEqual({ code: 0, stderr: "" });
+  // The store `init` created, with a fixed device for the runs on it.
+  storeEnv = {
+    ...env,
+    O2B_DEVICE_ID: "census-dev",
+  };
 });
 afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 
@@ -130,7 +142,7 @@ describe("the manifest's runnable commands", () => {
     if (parent.runnable) {
       test(`${parent.path} runs by itself`, async () => {
         const args = RUN_WITH[parent.path] ?? parent.path.split(" ");
-        const result = await runCli(args, { env });
+        const result = await runCli(args, { env: RUNS_ON_STORE.has(parent.path) ? storeEnv : env });
         expect({ args, code: result.returncode, stderr: result.stderr.slice(0, 300) }).toEqual({
           args,
           code: 0,

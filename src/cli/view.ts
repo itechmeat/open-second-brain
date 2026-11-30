@@ -190,6 +190,7 @@ function cmdRender(argv: ReadonlyArray<string>): number {
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,
     agent: resolveAgentName(configPath),
+    ...(configPath !== undefined ? { configPath } : {}),
   });
   // One exit rule for both forms: a pass that could not read is refused.
   const refused = report.status === "incomplete-read";

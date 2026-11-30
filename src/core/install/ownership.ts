@@ -419,14 +419,17 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     carries_memory: true,
     created_by:
       "a render pass on the view writer device (o2b view render, the end of a dream pass, or the " +
-      "session-start hook at most once an hour), only when a view folder is configured",
+      "session-start hook at most once an hour), only when a view folder is configured; " +
+      "pulse.md also after a change of the pulse board on that device",
     removed_by:
       "deleting the pages yourself; the next render on the view writer writes them again from " +
       "the store, and edits already rendered are kept as store records",
     note:
       "Readable Markdown pages (about-me.md, decisions.md, history/) rendered from the brain " +
       "store by the one view writer device. The folder may be inside the vault or anywhere else; " +
-      "a folder inside the store is refused. Edits made to a page become human records in the store.",
+      "a folder inside the store is refused. Edits made to a page become human records in the " +
+      "store, except pulse.md, the pulse board's read-only page, whose edits are " +
+      "overwritten and never read.",
     sources: ["src/core/view/target.ts"],
   },
   {
@@ -438,7 +441,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     carries_memory: true,
     created_by:
       "the first write to a brain store from this machine, the first search index build while a " +
-      "brain store is in use, the first failed or skipped dual write (dual-write.json), or the " +
+      "brain store is in use, the first failed or skipped dual write (dual-write.json), the " +
+      "first pulse board call or session start that reads the board (pulse/), or the " +
       "first automatic store migration attempt for a vault (auto-migration/<vault key>/)",
     removed_by:
       "deleting that directory yourself while nothing writes to the store; locks and the clock " +
@@ -453,7 +457,14 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "a copy of every indexed chunk), in one directory per store id, plus dual-write.json, the " +
       "counter of failed or skipped dual writes the doctor reports, and the human view writer's " +
       "state (render intents, page stats, the hourly hook stamp) with the hook audit of fail-open " +
-      "paths, and, per vault, the automatic store migration's worker lock, the record of its last " +
+      "paths, the pulse board's snapshot (pulse/board.json, the folded board, rebuilt " +
+      "from the store when it is missing) and its locks (pulse/write for numbers and " +
+      "appends, pulse/refresh for the snapshot), on a machine whose config names an " +
+      "pulse_command the change command's files (pulse/trigger-pending.json, the queue " +
+      "of changes not yet sent; pulse/trigger-state.json, which dispatcher runs; " +
+      "pulse/trigger.log, its failures, last 200 lines; pulse/trigger-run.log, the " +
+      "dispatcher's own error output), " +
+      "and, per vault, the automatic store migration's worker lock, the record of its last " +
       "failed or waiting attempt and its one-time success notice (auto-migration/<vault key>/), " +
       "and the task board's ledger of the session logs the dream offered (board/scanned.json: " +
       "paths, turn numbers and hashes, no text) and the last day the session start needed no " +

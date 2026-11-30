@@ -52,6 +52,7 @@ import { CHANGES_TOOLS } from "./brain/changes-tools.ts";
 import { SETTINGS_TOOLS } from "./brain/settings-tools.ts";
 import { DREAM_OWNER_TOOLS } from "./brain/dream-owner-tool.ts";
 import { BOARD_TOOLS } from "./brain/board-tools.ts";
+import { PULSE_TOOLS } from "./brain/pulse-tools.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 
 export { vaultRelativeSafe } from "./brain/shared.ts";
@@ -107,4 +108,6 @@ export const BRAIN_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   ...DREAM_OWNER_TOOLS,
   // The task board (change task-board, design D9.1): local reach only.
   ...BOARD_TOOLS,
+  // The pulse board (design D8): what the agents need from the owner.
+  ...PULSE_TOOLS,
 ]);

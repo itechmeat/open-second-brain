@@ -552,6 +552,7 @@ describe("every operation-dispatching tool answers unknown_operation", () => {
       { operation: BOGUS },
       "brain_session_grep: operation must be 'match' or 'coverage'",
     ],
+    ["brain_pulse", { op: BOGUS }, "brain_pulse: 'op' must be one of read, write"],
   ];
 
   for (const [tool, args, message] of CASES) {

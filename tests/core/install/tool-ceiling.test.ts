@@ -122,7 +122,7 @@ function advertisedToolCount(profileName: string): number {
  * below, so a new row cannot be added without pinning its number.
  */
 const PINNED_ADVERTISED_TOOLS: Readonly<Record<string, number>> = Object.freeze({
-  cursor: 7,
+  cursor: 8,
 });
 
 /** The targets whose row publishes a number, derived from the table. */
@@ -355,9 +355,10 @@ describe("the capability report states the ceiling it runs under", () => {
     // brain_skill_rewrite_status (122); the brain-store wave added
     // brain_changes (123); the shared-settings change added brain_settings
     // (124); topics added brain_topic (125); the dream owner added
-    // brain_dream_owner (126); the task board added brain_board (127).
-    expect(evaluated.available_tool_count).toBe(127);
-    expect(evaluated.advertised_tool_count).toBe(7);
+    // brain_dream_owner (126); the task board added brain_board (127); the
+    // pulse board added brain_pulse (128).
+    expect(evaluated.available_tool_count).toBe(128);
+    expect(evaluated.advertised_tool_count).toBe(8);
   });
 });
 

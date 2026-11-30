@@ -86,7 +86,7 @@ function identityLine(agent: string | Error): string {
  * Build the `initialize.instructions` block for one server process.
  *
  * Every scope opens with the identity line. The writer scope is the
- * always-loaded surface and its four writers are exactly the
+ * always-loaded surface and its five writers are exactly the
  * identity-bearing ones, so the surface where the name matters most was
  * the one that used to omit it; the catalog scope hydrates into the same
  * writers.

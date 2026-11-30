@@ -80,6 +80,9 @@ const BRAIN_CONTEXT_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> =
     // cost bound; it is NOT the precise `maintenance_debt` figure that
     // `second_brain_status` / `osb://status` report.
     maintenance_overdue: {},
+    // The pulse block of the server's group (design D11): the text the
+    // session start hook injects, "" when there is none. Optional.
+    pulse: { type: "string" },
     // Declared but deliberately NOT required: a vault whose operator has
     // written no standing rules omits the key entirely, exactly as the
     // vault-instruction field does, so hosts that strip unknown fields

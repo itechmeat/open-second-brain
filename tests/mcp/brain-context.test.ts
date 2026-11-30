@@ -100,6 +100,7 @@ describe("brain_context tool registration", () => {
     expect(names).toEqual(
       [
         "brain_apply_evidence",
+        "brain_pulse",
         "brain_context",
         "brain_feedback",
         "brain_note",

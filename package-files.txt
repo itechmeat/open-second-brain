@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 7573982 bytes
-# Maximum unpacked size: 25780582 bytes
+# Maximum packed size: 7651683 bytes
+# Maximum unpacked size: 26057105 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -46,6 +46,8 @@ hooks/neighbour-updates.ts
 hooks/post-write-reminder.ts
 hooks/pretool-host-backup.ts
 hooks/pretool-orient.ts
+hooks/pulse-gate.ts
+hooks/pulse-reply.ts
 hooks/recall-inject.ts
 hooks/reground-deliver.ts
 hooks/session-capture.ts
@@ -230,6 +232,7 @@ src/cli/brain/verbs/procedural-memory.ts
 src/cli/brain/verbs/profile.ts
 src/cli/brain/verbs/project.ts
 src/cli/brain/verbs/protect.ts
+src/cli/brain/verbs/pulse.ts
 src/cli/brain/verbs/query.ts
 src/cli/brain/verbs/recall-telemetry.ts
 src/cli/brain/verbs/receipts.ts
@@ -721,6 +724,7 @@ src/core/brain/git/digest.ts
 src/core/brain/git/identity.ts
 src/core/brain/git/ingest.ts
 src/core/brain/git/reader.ts
+src/core/brain/git/repo-root.ts
 src/core/brain/git/store.ts
 src/core/brain/gitignore-guard.ts
 src/core/brain/governance/forget-plan.ts
@@ -1379,6 +1383,21 @@ src/core/path-safety.ts
 src/core/platform-dirs.ts
 src/core/process/run-program.ts
 src/core/project-manifests.ts
+src/core/pulse/constants.ts
+src/core/pulse/fold.ts
+src/core/pulse/handler.ts
+src/core/pulse/identity.ts
+src/core/pulse/numbers.ts
+src/core/pulse/outcomes.ts
+src/core/pulse/read.ts
+src/core/pulse/records.ts
+src/core/pulse/reply.ts
+src/core/pulse/session-block.ts
+src/core/pulse/snapshot.ts
+src/core/pulse/text-shape.ts
+src/core/pulse/trigger-run.ts
+src/core/pulse/trigger.ts
+src/core/pulse/types.ts
 src/core/reconciliation-report.ts
 src/core/record-path.ts
 src/core/redactor.ts
@@ -1794,6 +1813,7 @@ src/core/view/page-io.ts
 src/core/view/page-path.ts
 src/core/view/page-stats.ts
 src/core/view/pages.ts
+src/core/view/pulse-page.ts
 src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
@@ -1867,6 +1887,7 @@ src/mcp/brain/pagination.ts
 src/mcp/brain/pledge-tools.ts
 src/mcp/brain/procedural-projection-filter.ts
 src/mcp/brain/procedure-tools.ts
+src/mcp/brain/pulse-tools.ts
 src/mcp/brain/query-agent-tools.ts
 src/mcp/brain/query-serialize.ts
 src/mcp/brain/query-tools.ts

@@ -78,6 +78,7 @@ test("minimal profile is the floor: writers, context, search, diagnostic", () =>
     "brain_feedback",
     "brain_note",
     "brain_pinned_context",
+    "brain_pulse",
     "brain_search",
     "second_brain_capabilities",
   ]);

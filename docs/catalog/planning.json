@@ -329,6 +329,65 @@
         "search analytics",
         "query logs"
       ]
+    },
+    {
+      "slug": "pulse-board",
+      "name": "Pulse board",
+      "summary": "A shared board where each project's agents ask the owner for something and the owner answers by number.",
+      "status": "stable",
+      "capabilities": [
+        "Agents batch items and work lines in `brain_pulse`; the owner answers and closes in `o2b brain pulse`",
+        "An item has a kind, a summary, optional details, whether its agent waits, and a deadline; no priority",
+        "Numbers are global and never reused: `12`, `2.1` for a later slot, `<n>@<device>` for a displaced item",
+        "The group is the linked project, else the repository root, else the folder, with no setup",
+        "An owner close beats an agent's; a reopen starts a new round, once per close; every answer is kept",
+        "A closed item stays seven days, until its `keep_until` date, or until its group declares its checkpoint",
+        "`pulse_command` (`pulse_command_timeout_ms`, `pulse_command_window_ms`) runs after board changes",
+        "Session start and `brain_context` carry the group's items; a prompt hook names the item an `=<n>` line answers",
+        "A child session or a subagent may read the board, not write it; a pre-tool hook denies an agent's shell writes",
+        "Each machine folds a device-local snapshot when a shard changed; the view writer renders a read-only page"
+      ],
+      "limits": [
+        "Needs the brain store; records live in `shared` only, and a text holding a private region is refused",
+        "A write is refused `incomplete-read` when a shard of the board's stream cannot be read whole",
+        "An owner record from a device whose clock runs behind lands in the round before a later reopen",
+        "Folders whose names key alike share a group; the verb cannot tell the owner from an agent's shell"
+      ],
+      "surfaces": {
+        "cli": [
+          "brain pulse",
+          "brain pulse list",
+          "brain pulse show",
+          "brain pulse answer",
+          "brain pulse done",
+          "brain pulse withdraw",
+          "brain pulse reopen",
+          "brain pulse checkpoint",
+          "brain pulse trigger test",
+          "brain pulse trigger run"
+        ],
+        "mcp": ["brain_pulse"],
+        "hooks": ["pulse-reply", "pulse-gate"],
+        "config": ["pulse.language"]
+      },
+      "docs": [
+        "docs/mcp.md#the-pulse-board",
+        "docs/cli-reference.md#the-pulse-board",
+        "docs/brain-store.md#the-pulse-board"
+      ],
+      "code": [
+        "src/core/pulse/handler.ts",
+        "src/mcp/brain/pulse-tools.ts",
+        "src/cli/brain/verbs/pulse.ts"
+      ],
+      "keywords": [
+        "human in the loop",
+        "approval queue",
+        "agent questions",
+        "owner inbox",
+        "action items",
+        "status board"
+      ]
     }
   ]
 }

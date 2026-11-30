@@ -30,6 +30,7 @@
  */
 
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -40,10 +41,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import {
   LEGACY_VIEW_DEFAULT_DIR,
+  VIEW_PULSE_MARKER,
+  VIEW_PULSE_PAGE,
   VIEW_PAGE_EXT,
   VIEW_STATE_DIR,
   VIEW_TEMP_PREFIX,
@@ -70,7 +73,21 @@ interface FolderScan {
 
 const EMPTY_SCAN: FolderScan = { written: [], foreign: [] };
 
-/** Whether the file at `path` is a page the view writer wrote. */
+/**
+ * Whether `head`, the first bytes of a file, opens the pulse board's
+ * page: its marker, after any leading white space. A file at the page's
+ * path that does not is a note of the person's own, which the view writer
+ * never replaces, makes writable or removes.
+ */
+export function opensPulsePage(head: Buffer): boolean {
+  return head.subarray(0, 200).toString("utf8").trimStart().startsWith(VIEW_PULSE_MARKER);
+}
+
+/**
+ * Whether the file at `path` is a page the view writer wrote: it starts
+ * with the view's marker, or it is the pulse board's page and starts
+ * with that page's own marker.
+ */
 function isViewPage(path: string): boolean {
   let stat;
   try {
@@ -87,7 +104,9 @@ function isViewPage(path: string): boolean {
   } catch {
     return false;
   }
-  return head.toString("utf8").trimStart().startsWith(VIEW_MARKER);
+  const text = head.toString("utf8").trimStart();
+  if (text.startsWith(VIEW_MARKER)) return true;
+  return basename(path) === VIEW_PULSE_PAGE && opensPulsePage(head);
 }
 
 /**
@@ -243,6 +262,8 @@ export function finishDefaultFolder(
   // ingested or kept elsewhere. An older render (the brain changed since
   // the old folder was written) is no edit.
   const divergent = scan.written.filter((rel) => {
+    // The pulse board's page is never read as an edit, so it holds none.
+    if (rel === VIEW_PULSE_PAGE) return false;
     const other = copies.get(rel);
     if (!(other instanceof Buffer)) return false; // removed on purpose by this pass
     const old = bytesOf(join(legacy, rel));
@@ -260,6 +281,13 @@ export function finishDefaultFolder(
     : { status: "incomplete" };
 }
 
+/** The pulse board's page, or a temp file its writer left beside it. */
+function isPulsePageFile(rel: string): boolean {
+  if (rel === VIEW_PULSE_PAGE) return true;
+  const name = basename(rel);
+  return name.startsWith(VIEW_TEMP_PREFIX) && name.endsWith(`-pulse${VIEW_PAGE_EXT}`);
+}
+
 /**
  * Removes the pages of `dir` its scan classified as written by the view,
  * then its directories, deepest first, each only when it is empty: a file
@@ -269,6 +297,16 @@ export function finishDefaultFolder(
 function removeScanned(dir: string, written: ReadonlyArray<string>): void {
   for (const rel of written) {
     try {
+      // The pulse board's page is asked again right before it goes: a
+      // note of the person's own put in its place since the scan stays.
+      if (rel === VIEW_PULSE_PAGE && !isViewPage(join(dir, rel))) continue;
+      // The pulse board's page and a temp file its writer left are
+      // read-only, and Windows refuses to delete a file that carries the
+      // read-only attribute. Elsewhere a removal needs no write permission
+      // on the file, so no mode is changed on a path a link could redirect.
+      if (process.platform === "win32" && isPulsePageFile(rel)) {
+        chmodSync(join(dir, rel), 0o644);
+      }
       rmSync(join(dir, rel), { force: true });
     } catch {
       // a page that cannot be removed keeps its folder

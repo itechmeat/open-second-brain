@@ -33,6 +33,7 @@
  * not retire every rule on it); it is rendered again.
  */
 
+import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { SETTING_VIEW_LANGUAGE } from "../store/constants.ts";
@@ -48,7 +49,7 @@ import {
   type ViewCatchUp,
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
-import { VIEW_RENDER_ATTEMPTS } from "./constants.ts";
+import { VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
 import { applyCorrections, foldCorrections, pageLines, reviewedEdits } from "./corrections.ts";
 import {
   finishDefaultFolder,
@@ -56,6 +57,7 @@ import {
   takeDefaultFolderNotice,
 } from "./default-folder.ts";
 import { viewStrings } from "./i18n.ts";
+import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
 import { matchLines, mergeLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
 import {
@@ -126,6 +128,17 @@ export interface ViewPassOptions extends RecordOptions {
    * ever stops between pages.
    */
   readonly shouldStop?: () => boolean;
+  /**
+   * The epoch millisecond, on the pass's clock (`now`), at which a hook's
+   * time budget ends; set with {@link shouldStop}. The pulse board's
+   * refresh waits for its lock only until then.
+   */
+  readonly deadlineMs?: number;
+  /**
+   * The machine config of the pass's caller, which the pulse board's
+   * refresh reads (its page goes to the pass's own folder either way).
+   */
+  readonly configPath?: string;
 }
 
 /** What happened to one page. */
@@ -449,6 +462,58 @@ function pageFailure(page: string, err: unknown): PageReport {
   throw err;
 }
 
+/**
+ * The pulse board's page in this pass (design D6): the board's
+ * snapshot refreshed as the view writer, into the pass's folder and with
+ * the pass's machine config, then the page rewritten when its bytes differ
+ * from the render. A pass already told to stop renders nothing, and one
+ * with a deadline waits for the refresh lock only until it (then it takes
+ * the snapshot on disk), and for the page lock only for what is left of
+ * it. A board stream that cannot be read whole renders
+ * nothing; a failure is noted and never fails the pass. Returns the
+ * page's report line only when a note of the person's own holds its path
+ * (`refused`, the page not written), else `null`.
+ */
+function renderBoardPage(
+  store: StoreHandle,
+  options: ViewPassOptions,
+  target: string,
+  stats: PageStats,
+): PageReport | null {
+  if (options.shouldStop?.() === true) return null;
+  try {
+    const now = options.now ?? Date.now;
+    const budgetMs =
+      options.deadlineMs === undefined ? undefined : Math.max(0, options.deadlineMs - now());
+    const started = now();
+    const board = refreshPulse(store, {
+      now,
+      viewWriter: true,
+      viewTarget: target,
+      ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+      ...(budgetMs !== undefined ? { budgetMs } : {}),
+    });
+    if (board.incomplete.length === 0) {
+      // The page lock too waits only for what is left of the budget.
+      const left = budgetMs === undefined ? undefined : Math.max(0, budgetMs - (now() - started));
+      const detail = passPulsePage(
+        store,
+        target,
+        board.snapshot,
+        stats,
+        () => readPulseSnapshot(store),
+        left,
+      );
+      if (detail !== null) {
+        return { page: VIEW_PULSE_PAGE, status: "refused", ingested: 0, detail };
+      }
+    }
+  } catch (err) {
+    notePulsePageFailure(store, err);
+  }
+  return null;
+}
+
 /** One render pass on this machine. */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
   // The writer records first: a machine that is not the writer reads
@@ -495,6 +560,12 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     // (review of WP15 and WP16, finding 2).
     const family = target === null ? null : renderBoardFamily(ctx, target);
     const reports = family === null ? pages : [...pages, ...family.reports];
+    // The pulse board's page: no page model (an edit of it is never
+    // ingested), rendered before the default folder is settled, so the new
+    // folder holds it; kept out of `pages`, so an idle pass stays idle. Its
+    // one report line, a note of the person's own holding its path, is
+    // added to the result only, never to the idle count.
+    const boardPage = target === null ? null : renderBoardPage(store, options, target, ctx.stats);
     let notice: string | undefined;
     if (defaultFolder !== null) {
       // Only a page that is on disk (written, unchanged, or removed on
@@ -524,6 +595,10 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     if (idle) heartbeat(store, ctx.read, options);
     return target === null
       ? { status: "no-target" }
-      : { status: "rendered", pages: reports, ...(notice !== undefined ? { notice } : {}) };
+      : {
+          status: "rendered",
+          pages: boardPage === null ? reports : [...reports, boardPage],
+          ...(notice !== undefined ? { notice } : {}),
+        };
   });
 }

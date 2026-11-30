@@ -20,7 +20,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   watch,
   writeFileSync,
@@ -40,8 +39,10 @@ import {
   autoMigrationStateDir,
   autoMigrationWorkerLogPath,
 } from "../../../src/core/store-migration/auto-state.ts";
+import { makeTreeWritable } from "../../helpers/writable-tree.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { markedProcessesEnded, PROCESS_MARK_ENV } from "../../helpers/process-mark.ts";
+import { removeScratchFolder } from "../../helpers/scratch-removal.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOK = resolve(HERE, "..", "..", "..", "hooks", "active-inject.ts");
@@ -52,16 +53,10 @@ const WORKER_DEADLINE_MS = 90_000;
 /**
  * The timeout an `afterEach` that calls {@link removeScratch} passes: the
  * wait for the test's processes runs to {@link WORKER_DEADLINE_MS}, past
- * bun's 5 s hook default, and the removal comes after it.
+ * bun's 5 s hook default, and the removal (retried for up to 15 s) comes
+ * after it.
  */
 export const REMOVE_SCRATCH_TIMEOUT_MS = WORKER_DEADLINE_MS + 30_000;
-
-export const REMOVE_TREE = {
-  recursive: true,
-  force: true,
-  maxRetries: 5,
-  retryDelay: 100,
-} as const;
 
 export interface Machine {
   readonly root: string;
@@ -529,12 +524,20 @@ export function dataFolderEntries(m: Machine): string[] {
  * makes after the removal is the leftover `tests/setup.ts` fails the run
  * on. The scratch goes even when the wait gives up, which then fails the
  * test with the processes still running.
+ *
+ * A removal the operating system refuses (a handle still open somewhere,
+ * which the Windows runner has shown without naming its holder) is retried
+ * for up to 15 s and, once, described on standard error: see
+ * `tests/helpers/scratch-removal.ts`.
  */
 export async function removeScratch(parent: string | null): Promise<void> {
   if (parent === null) return;
   try {
     await markedProcessesEnded(parent, WORKER_DEADLINE_MS);
   } finally {
-    rmSync(parent, REMOVE_TREE);
+    // The pulse board's page is written read-only by a session start and
+    // a view pass; Windows does not remove a read-only file.
+    makeTreeWritable(parent);
+    await removeScratchFolder(parent);
   }
 }
