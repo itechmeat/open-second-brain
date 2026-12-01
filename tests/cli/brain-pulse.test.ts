@@ -24,8 +24,14 @@ import { partitionDir } from "../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
-import { appendForeignItem } from "../core/pulse/fixtures/foreign-item.ts";
+import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
+import {
+  appendForeignItem,
+  appendHeldItem,
+  settleForeignItem,
+} from "../core/pulse/fixtures/foreign-item.ts";
 import { commandLine, writeMachineConfig } from "../core/pulse/fixtures/trigger.ts";
+import { repoProject } from "../core/pulse/fixtures/project.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -75,10 +81,17 @@ function agentWrite(group: string, input: PulseWriteInput): PulseWriteAnswer {
   return onMachine(() =>
     pulseWrite(
       {
-        caller: { group, agent: "agent-1", session: null, authority: "agent" },
+        caller: {
+          project: repoProject(group),
+          agent: "agent-1",
+          // A session of its own: its work lines are kept per session (design D11).
+          session: "cli-agent-session",
+          authority: "agent",
+        },
         configPath: env["OPEN_SECOND_BRAIN_CONFIG"]!,
       },
-      input,
+      // Every change of an item an agent makes carries its change text (design D15).
+      withChangeText(input),
     ),
   );
 }
@@ -88,7 +101,7 @@ function raise(group: string, summary: string, extra: Record<string, unknown> = 
     changes: [{ action: "raise", kind: "question", summary, waiting: "blocked", ...extra }],
   });
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
-  return answer.results[0]!.number!;
+  return answer.results[0]!.token!;
 }
 
 function close(group: string, number: string, extra: Record<string, unknown> = {}): void {
@@ -101,13 +114,25 @@ const records = () =>
 
 const yesterday = (): string => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
-/** An item of `dev-b` displaced from 1 by `dev-a`'s earlier claim of slot 1. */
-function displacedOnDevB(summary: string): void {
-  const b = onMachine(() => openStore({ root: join(parent, "store"), device: "dev-b" }));
-  appendForeignItem(b, { project: "alpha", summary });
+/**
+ * Two 2.2.0 items numbered 1: `dev-a`'s, which holds the number, and an
+ * item of `dev-b` displaced from 1 by `dev-a`'s earlier claim of slot 1.
+ */
+function displacedOnDevB(summary: string, project = "alpha", settled = false): void {
+  const root = join(parent, "store");
+  const a = onMachine(() => openStore({ root, device: "dev-a" }));
+  appendHeldItem(a, { project: "alpha", summary: "Held by dev-a" });
+  const b = onMachine(() => openStore({ root, device: "dev-b" }));
+  appendForeignItem(b, { project, summary });
+  // dev-b, under 2.2.0, numbers its item 2.1: the number 1 names both for seven days.
+  if (settled) settleForeignItem(b);
 }
 
-const lastState = () => records().findLast((r) => r.kind === "pulse-state")!;
+/** The newest change of `op` written as the kind beside 2.2.0 (design D12.1). */
+const lastTransition = (...ops: string[]) =>
+  records().findLast((r) => r.kind === "pulse-transition" && ops.includes(r.body["op"] as string))!;
+/** The newest close, done or withdrawn. */
+const lastState = () => lastTransition("closed", "withdrawn");
 
 describe("reading", () => {
   test("the bare verb and list print every group; --json is the tool's read of every group", async () => {
@@ -142,9 +167,31 @@ describe("reading", () => {
     const displaced = await o2b(["show", "1@dev-b"]);
     expect(displaced.returncode).toBe(0);
     expect(displaced.stdout).toContain("From dev-b");
-    expect(displaced.stdout).toContain("1@dev-b");
+    // The displaced form is an input spelling only: the item is shown by the number it claimed.
+    expect(displaced.stdout).toContain("=1 notice, open");
+    expect(displaced.stdout).toContain(
+      "number is changing: another item holds the number it claimed",
+    );
+    expect(displaced.stdout).not.toContain("1@dev-b");
     const json = JSON.parse((await o2b(["show", "1@dev-b", "--json"])).stdout);
-    expect(json.items[0]).toMatchObject({ number: "1@dev-b", displaced: true, project: "alpha" });
+    expect(json.items[0]).toMatchObject({ token: "1", displaced: true, project: "alpha" });
+  });
+
+  test("show of a number two items name lists each with its current number, never n@device", async () => {
+    await init();
+    displacedOnDevB("Lost one", "beta", true);
+    const shown = await o2b(["show", "1"]);
+    expect(shown.returncode).toBe(0);
+    // docs/cli-reference.md: each item with its current token, project, summary and raise
+    // time and never as `<number>@<device>`.
+    expect(shown.stdout).toContain("=1 notice, open (round 1), project alpha");
+    expect(shown.stdout).toContain("Held by dev-a");
+    expect(shown.stdout).toContain("=2.1 notice, open (round 1), project beta");
+    expect(shown.stdout).toContain("Lost one");
+    expect(shown.stdout).not.toContain("@");
+    const json = JSON.parse((await o2b(["show", "1", "--json"])).stdout);
+    expect(json.items.map((i: { token: string }) => i.token)).toEqual(["1", "2.1"]);
+    expect(json.items.map((i: { project: string }) => i.project)).toEqual(["alpha", "beta"]);
   });
 
   test("a listing over a shard that cannot be read whole warns on stderr, naming the shard", async () => {
@@ -200,6 +247,15 @@ describe("reading", () => {
     });
   });
 
+  test("--help names the three forms of a reply typed in an agent's session (design D6)", async () => {
+    const help = await o2b(["--help"]);
+    expect(help.returncode).toBe(0);
+    const flat = help.stdout.replace(/\s+/gu, " ");
+    expect(flat).toContain("a prompt line =<token> <text> replies to the item");
+    expect(flat).toContain("=<token> ? shows it");
+    expect(flat).toContain("=<token> ! <text> answers an item of another project from there");
+  });
+
   test("on a machine without a store it exits 1 naming o2b store init", async () => {
     const result = await o2b(["list"]);
     expect(result.returncode).toBe(1);
@@ -213,13 +269,13 @@ describe("writing with the owner's authority", () => {
     const number = raise("alpha", "Which database?");
     const answered = await o2b(["answer", number, "Postgres"]);
     expect(answered.returncode).toBe(0);
-    const answer = records().findLast((r) => r.kind === "pulse-answer")!;
-    expect(answer.body).toMatchObject({ text: "Postgres", authority: "human" });
+    const answer = lastTransition("answered");
+    expect(answer.body).toMatchObject({ answer: "Postgres", authority: "human" });
     const next = agentWrite("alpha", { lines: { now: "reading replies" } });
     expect(next).toMatchObject({
       status: "ok",
-      board: { items: [{ number, state: "answered" }] },
-      replies: [{ number, answer: "Postgres" }],
+      board: { items: [{ token: number, state: "answered" }] },
+      replies: [{ token: number, answer: "Postgres" }],
     });
   });
 
@@ -229,7 +285,7 @@ describe("writing with the owner's authority", () => {
     const file = join(parent, "answer.txt");
     writeFileSync(file, "SQLite\n");
     expect((await o2b(["answer", number, "--text-file", file])).returncode).toBe(0);
-    expect(records().findLast((r) => r.kind === "pulse-answer")!.body["text"]).toBe("SQLite");
+    expect(lastTransition("answered").body["answer"]).toBe("SQLite");
   });
 
   test("done from a folder outside the item's project closes it with human authority", async () => {
@@ -239,7 +295,7 @@ describe("writing with the owner's authority", () => {
     mkdirSync(elsewhere);
     const result = await runCli(["brain", "pulse", "done", number], { env, cwd: elsewhere });
     expect(result.returncode).toBe(0);
-    expect(lastState().body).toMatchObject({ state: "done", authority: "human" });
+    expect(lastState().body).toMatchObject({ op: "closed", authority: "human" });
   });
 
   test("done 1@dev-b closes the displaced item only", async () => {
@@ -252,6 +308,32 @@ describe("writing with the owner's authority", () => {
       JSON.parse((await o2b(["show", n, "--json"])).stdout).items[0].state;
     expect(await state(own)).toBe("open");
     expect(await state("1@dev-b")).toBe("done");
+  });
+
+  test("answer on a number two items name exits 1, lists both, and writes nothing", async () => {
+    await init();
+    displacedOnDevB("dev-b's", "beta", true);
+    const before = records().length;
+    const result = await o2b(["answer", "1", "yes"]);
+    expect(result.returncode).toBe(1);
+    expect(result.stderr).toContain(
+      "pulse answer refused: invalid (<token>): 1 names more than one item: ",
+    );
+    // Each item with its current token, project, summary and raise time; no `n@device` form.
+    expect(result.stderr).toContain("1 (project alpha, raised ");
+    expect(result.stderr).toContain("): Held by dev-a; 2.1 (project beta, raised ");
+    expect(result.stderr).toContain("): dev-b's. Ask the owner which one is meant");
+    expect(result.stderr).not.toContain("@");
+    expect(result.stdout).toBe("");
+    expect(records()).toHaveLength(before);
+    const json = await o2b(["answer", "1", "yes", "--json"]);
+    expect(json.returncode).toBe(1);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "answer", number: "1", reason: "invalid", field: "number" }],
+    });
+    expect(records()).toHaveLength(before);
   });
 
   test("withdraw takes --keep-until, --checkpoint and --note, with human authority", async () => {
@@ -269,7 +351,7 @@ describe("writing with the owner's authority", () => {
     ]);
     expect(result.returncode).toBe(0);
     expect(lastState().body).toMatchObject({
-      state: "withdrawn",
+      op: "withdrawn",
       keep_until: "2099-01-01",
       checkpoint: "release 3",
       answer: "not needed",
@@ -322,7 +404,7 @@ describe("writing with the owner's authority", () => {
     expect(open.stderr).toContain("not-closed");
     close("alpha", number);
     expect((await o2b(["reopen", number, "--reason", "one more case"])).returncode).toBe(0);
-    expect(records().findLast((r) => r.kind === "pulse-reopen")!.body).toMatchObject({
+    expect(lastTransition("reopened").body).toMatchObject({
       reason: "one more case",
       authority: "human",
     });
@@ -334,9 +416,10 @@ describe("writing with the owner's authority", () => {
     close("alpha", number, { checkpoint: "release 3" });
     const declared = await o2b(["checkpoint", "release 3", "--project", "alpha"]);
     expect(declared.returncode).toBe(0);
-    expect(records().map((r) => r.kind)).toContain("pulse-archive");
-    expect(records().findLast((r) => r.kind === "pulse-checkpoint")!.body).toMatchObject({
-      project: "alpha",
+    expect(records().map((r) => r.kind)).toContain("pulse-archive-2");
+    const project = records().find((r) => r.kind === "pulse-project")!.body["id"];
+    expect(records().findLast((r) => r.kind === "pulse-checkpoint-declared")!.body).toMatchObject({
+      project_id: project,
       label: "release 3",
       authority: "human",
     });
@@ -346,6 +429,16 @@ describe("writing with the owner's authority", () => {
     expect(records()).toHaveLength(declaredCount);
     expect(nosuch.stderr).toContain("invalid");
     expect(nosuch.stderr).toContain("--project");
+  });
+
+  test("checkpoint --project takes the project's letters as well as its key", async () => {
+    await init();
+    const number = raise("alpha", "Which database?");
+    close("alpha", number, { checkpoint: "release 4" });
+    const declared = await o2b(["checkpoint", "release 4", "--project", "al"]);
+    expect(declared.returncode).toBe(0);
+    expect(records().filter((r) => r.kind === "pulse-checkpoint-declared")).toHaveLength(1);
+    expect(records().map((r) => r.kind)).toContain("pulse-archive-2");
   });
 
   test("a child session's write exits 1 with child-session; without the role it writes", async () => {
@@ -358,7 +451,19 @@ describe("writing with the owner's authority", () => {
     expect(records()).toHaveLength(before);
     expect((await o2b(["list"], { [SESSION_ROLE_ENV]: "child" })).returncode).toBe(0);
     expect((await o2b(["withdraw", number])).returncode).toBe(0);
-    expect(lastState().body).toMatchObject({ state: "withdrawn", authority: "human" });
+    expect(lastState().body).toMatchObject({ op: "withdrawn", authority: "human" });
+  });
+
+  test("a rename in a child session exits 1 with child-session and writes nothing (A13)", async () => {
+    await init();
+    raise("alpha", "Which database?");
+    const before = records().length;
+    const child = await o2b(["rename", "al", "ax"], { [SESSION_ROLE_ENV]: "child" });
+    expect(child.returncode).toBe(1);
+    expect(child.stderr).toContain("child-session");
+    expect(records()).toHaveLength(before);
+    const shown = JSON.parse((await o2b(["show", "al1", "--json"])).stdout);
+    expect(shown.items[0]).toMatchObject({ token: "al1" });
   });
 
   test("usage errors exit 2", async () => {
@@ -473,5 +578,53 @@ describe("writing with the owner's authority", () => {
     const result = await o2b(["trigger", "test"]);
     expect(result.returncode).toBe(1);
     expect(result.stderr).toContain("pulse_command");
+  });
+});
+
+describe("the board language on the command line (design D9; A9)", () => {
+  test("every answer names the board language, the command line never seeds it, and in ru every fixed word is Russian", async () => {
+    await init();
+    const empty = JSON.parse((await o2b(["--json"])).stdout);
+    expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
+    expect(empty.language_note).toContain("Board language: en.");
+    // The owner's own write names no owner language: nothing is seeded.
+    raise("alpha", "First, in English");
+    const human = JSON.parse((await o2b(["answer", "al1", "fine", "--json"])).stdout);
+    expect(human).toMatchObject({ status: "ok", language: "en" });
+    expect((await o2b([])).stdout.split("\n")[0]).toBe("Pulse board (en)");
+    // An agent's write naming the owner's language seeds it.
+    const seeded = agentWrite("alpha", {
+      owner_language: "ru",
+      changes: [
+        { action: "raise", kind: "question", summary: "Какую базу взять?", waiting: "blocked" },
+      ],
+    });
+    expect(seeded).toMatchObject({ status: "ok", language: "ru" });
+    const listed = await o2b([]);
+    expect(listed.returncode).toBe(0);
+    expect(listed.stdout.split("\n")[0]).toBe("Пульс (ru)");
+    expect(listed.stdout).toContain(
+      "  =al2 вопрос открыт работа стоит: Какую базу взять? [agent-1]",
+    );
+    const answered = await o2b(["answer", "al2", "Берите вторую"]);
+    expect(answered.stdout).toBe("=al2 answer: записано\n");
+    const shown = await o2b(["show", "al2"]);
+    expect(shown.stdout).toContain("=al2 вопрос, отвечен (раунд 1), проект alpha");
+    expect(shown.stdout).toContain("  тема: Какую базу взять?");
+    expect(shown.stdout).toContain("  ожидание: работа стоит");
+    expect(shown.stdout).toMatch(/  ответ, раунд 1, владелец, \S+: Берите вторую/u);
+    // Past the record texts, the names, the times and the subcommand the
+    // owner typed, no English fixed word is printed.
+    const printed = [listed.stdout, shown.stdout, answered.stdout]
+      .join("\n")
+      .replaceAll(
+        /First, in English|fine|agent-1|owner-agent|alpha|dev-a|\bru\b|\banswer\b|\bal[0-9]+\b/gu,
+        "",
+      )
+      .replaceAll(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, "");
+    expect(printed).not.toMatch(/[A-Za-z]{2,}/u);
+    const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
+    expect(json).toMatchObject({ status: "ok", language: "ru" });
+    expect(json.language_note).toContain("ru");
   });
 });

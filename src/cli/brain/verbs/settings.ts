@@ -38,8 +38,9 @@ function viewLine(view: BrainSettingView): string {
     return `${view.name} is not set${fallback}`;
   }
   const authority = view.authority !== undefined ? `, ${view.authority}` : "";
+  const seeded = view.seeded === true ? ", seeded" : "";
   const record = view.record !== undefined ? ` record ${view.record}` : "";
-  const where = view.source === "store" ? `store${authority}${record}` : "settings file";
+  const where = view.source === "store" ? `store${authority}${seeded}${record}` : "settings file";
   return `${view.name} = ${show(view.value)} (${where})`;
 }
 

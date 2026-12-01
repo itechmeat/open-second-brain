@@ -19,7 +19,8 @@
  *      `OPEN_SECOND_BRAIN_SESSION_ROLE` to `child`. A read, and every call
  *      of a main session, passes.
  *   3. A shell call whose command line runs `o2b brain pulse answer`,
- *      `done`, `withdraw`, `reopen` or `checkpoint` is denied for every
+ *      `done`, `withdraw`, `reopen`, `checkpoint` or `rename` (the owner's
+ *      rename of a project's letters, design D3) is denied for every
  *      agent, the main thread included (`runsPulseWrite` in
  *      hooks/lib/detect.ts, whose header states the grammar). The command
  *      is `tool_input.command` for `Bash`, and `cmd` or `command` (a
@@ -43,7 +44,9 @@
  * a few more), variable assignments (an empty one included), package
  * runners (`npx`, `bunx`, `pnpm exec`, `bun x`) and a runner's command
  * string (the short and the long flag that carry it), a runtime in front
- * of a path (`bun`, `node`), quoted words, a shell or `eval` inside the
+ * of a path (`bun`, `node`), every word as the shell passes it after quote
+ * removal (single and double quotes, a backslash, ANSI-C quoting `$'...'`
+ * with its escapes, locale quoting `$"..."`), a shell or `eval` inside the
  * command string, to a depth of three, and a here-string that feeds a
  * shell its script (`bash <<< '...'`), also one inside the command string
  * (`bash -c bash <<< '...'`). Inside a Windows shell (`cmd`, `powershell`,
@@ -54,7 +57,9 @@
  * pass.
  * Accepted misses, held by the rule in
  * the server instructions: a script file that runs the verb, an alias or a
- * shell function, a command or a word of it held in a variable (`$C`), a
+ * shell function, a command or a word of it held in a variable (`$C`) or
+ * computed when the shell runs (a command substitution, a glob, a brace
+ * expansion), a
  * runtime or launcher started through a name the matcher does not list,
  * and a shell that reads its script from a pipe or a redirected file
  * (an echo piped into it, a script file fed to its standard input). A line of a here-document that starts
@@ -102,7 +107,7 @@ const SUBAGENT_WRITE_REASON =
   "put the question for the owner into your report.";
 
 const SHELL_WRITE_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen and checkpoint record the " +
+  "o2b brain pulse answer, done, withdraw, reopen, checkpoint and rename record the " +
   "owner's own authority: an agent writes the board with brain_pulse.";
 
 function asRecord(value: unknown): Record<string, unknown> | null {

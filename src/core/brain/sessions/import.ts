@@ -81,8 +81,9 @@ import {
   SESSION_CHECKPOINT_TURN_INTERVAL,
   type SessionResumeDiscard,
 } from "./checkpoint.ts";
+import { tryReadSessionDetectHead } from "./head.ts";
 import { readFirstLine } from "./read-lines.ts";
-import { detectAdapter, getAdapter } from "./registry.ts";
+import { detectAdapterFromHead, getAdapter } from "./registry.ts";
 import { isDreamSessionTranscript } from "./dream-transcript.ts";
 import { sessionFilesUnder } from "./session-files.ts";
 import {
@@ -322,23 +323,37 @@ export function sessionRefIdentity(absPath: string, recallSessionId?: string): s
 /**
  * Pick an adapter — by explicit format, or autodetect.
  *
- * Autodetect needs exactly one line, and `readFirstLine` stops at the first
- * newline: the file used to be read whole here and then read a second time by
- * `adapter.iterate`. An explicit `--format` reads nothing at all - hence the
- * lazy `readHead`, shared with the resume checkpoint's file-identity probe so
- * the head line is read at most once per import and not at all when neither
- * caller needs it.
+ * Autodetect decides from the log's bounded detection head
+ * (`readSessionDetectHead`), not from one line: current Claude Code writes
+ * metadata lines above the first message line, and a decision from the
+ * first line answered null for almost every log of the last weeks. An
+ * explicit `--format` reads nothing at all - hence the lazy `readHead`,
+ * read at most once per import and not at all when autodetect is not
+ * needed. The resume checkpoint's hash keeps its own former first-line
+ * read (`readFirstLineForHash`), so the bytes it hashes never changed.
  */
 async function chooseAdapter(
   path: string,
-  readHead: () => Promise<string>,
+  readHead: () => Promise<string[] | null>,
   format?: SessionAdapterId,
 ): Promise<SessionAdapter> {
   if (format !== undefined) {
     return getAdapter(format);
   }
-  const first = await readHead();
-  const a = detectAdapter(first);
+  const head = await readHead();
+  if (head === null) {
+    // An existing transcript that cannot be read reports the read failure
+    // the way the former first-line read did: the `IO` error with its
+    // detail, re-read through the line reader so the errno reaches the
+    // message. `DETECT_FAIL` stays for a readable file whose format is
+    // not recognised.
+    await readFirstLine(path);
+    throw new SessionImportError(
+      "IO",
+      `cannot read session file ${path}; check the path exists and is readable`,
+    );
+  }
+  const a = detectAdapterFromHead(head);
   if (!a) {
     throw new SessionImportError(
       "DETECT_FAIL",
@@ -356,8 +371,18 @@ export async function importSession(
   if (!existsSync(path)) {
     throw new SessionImportError("IO", `session file does not exist: ${path}`);
   }
-  let headLine: string | null = null;
-  const readHead = async (): Promise<string> => (headLine ??= await readFirstLine(path));
+  let headLines: string[] | null | undefined;
+  const readHead = async (): Promise<string[] | null> => {
+    if (headLines === undefined) headLines = tryReadSessionDetectHead(path);
+    return headLines;
+  };
+  // The resume checkpoint's `headHash` must hash exactly the bytes it
+  // hashed before the detection head existed: the former first-line read
+  // (`readFirstLine`), independent of the detection head, so a checkpoint
+  // written by an earlier build still matches and its progress survives.
+  let hashLine: string | null = null;
+  const readFirstLineForHash = async (): Promise<string> =>
+    (hashLine ??= await readFirstLine(path));
   const adapter = await chooseAdapter(path, readHead, opts.format);
   // Reuse the caller-supplied index when present (directory walk lifts
   // the build out of the per-file loop). Otherwise build our own.
@@ -578,7 +603,7 @@ export async function importSession(
   let fileIdentity = { headHash: "", bytes: 0 };
   if (checkpointActive) {
     fileIdentity = {
-      headHash: computeSessionHeadHash(await readHead()),
+      headHash: computeSessionHeadHash(await readFirstLineForHash()),
       bytes: statSync(absPath).size,
     };
     const decision = resolveSessionResume(vault, importId, fileIdentity);

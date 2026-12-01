@@ -1,27 +1,18 @@
 /**
- * Numbers on one device are allocated under the board lock (design D3;
- * spec `pulse-board` "Numbers on one device are allocated under a
- * lock"): two real processes raising at once never issue one number, and
- * a raise that waits past the store lock wait answers `busy` and writes
- * nothing.
+ * Two real processes on one device refreshing the snapshot at once take
+ * the change of one new record once (design D5). The two processes that
+ * raise at once under the board lock, and the raise that answers `busy`,
+ * are in `tokens.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  PULSE_STATE_DIR,
-  PULSE_STREAM,
-  PULSE_WRITE_LOCK,
-} from "../../../src/core/pulse/constants.ts";
-import { foldPulse, readPulseRecords } from "../../../src/core/pulse/fold.ts";
-import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
+import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 
 const WORKER = join(import.meta.dir, "fixtures", "raise-worker.ts");
@@ -91,50 +82,6 @@ async function answers(
     .filter((l) => l !== "")
     .map((l) => JSON.parse(l) as Record<string, unknown>);
 }
-
-describe("two processes on one device", () => {
-  test("20 raises from each process give 40 distinct numbers", async () => {
-    const go = join(scratch, "go");
-    const a = worker(20, "a", go);
-    const b = worker(20, "b", go);
-    await allReady([a.ready, b.ready]);
-    writeFileSync(go, "go\n");
-    const all = [...(await answers(a.child)), ...(await answers(b.child))];
-    expect(all.map((x) => x["status"])).toEqual(Array.from({ length: 40 }, () => "ok"));
-    const numbers = all.map((x) => (x["results"] as Array<{ number: string }>)[0]!.number);
-    expect(new Set(numbers).size).toBe(40);
-    const read = readPulseRecords(handle);
-    expect(read.unreadable).toEqual([]);
-    const fold = foldPulse(read.records, { now: Date.now() });
-    const shown = [...fold.items.values()].map((i) => i.number);
-    expect(shown.toSorted()).toEqual(numbers.toSorted());
-    expect(shown.every((n) => /^[1-9][0-9]*$/.test(n))).toBe(true);
-  }, 120_000);
-
-  test("a raise that waits past the store lock wait answers busy and writes nothing", async () => {
-    const lockDir = join(handle.deviceStateDir, PULSE_STATE_DIR);
-    const target = join(lockDir, PULSE_WRITE_LOCK);
-    mkdirSync(lockDir, { recursive: true });
-    const release = acquireDirLock(target, {
-      staleMs: STORE_LOCK_STALE_MS,
-      budgetMs: 0,
-      label: "store lock",
-      remedy: "-",
-    });
-    try {
-      const go = join(scratch, "go-busy");
-      writeFileSync(go, "go\n");
-      const w = worker(1, "busy", go, { [LOCK_WAIT_BUDGET_ENV]: "200" });
-      const [answer] = await answers(w.child);
-      expect(answer).toMatchObject({ status: "refused", reason: "busy", refusals: [] });
-      expect(String(answer!["message"])).toContain("retry");
-    } finally {
-      release();
-    }
-    expect(existsSync(join(partitionDir(store.root, "shared"), PULSE_STREAM))).toBe(false);
-    expect(readdirSync(partitionDir(store.root, "shared"))).not.toContain(PULSE_STREAM);
-  }, 60_000);
-});
 
 describe("two processes refreshing at once", () => {
   test("take the change of one new record once", async () => {

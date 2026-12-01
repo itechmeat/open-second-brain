@@ -9,11 +9,13 @@ import * as fs from "node:fs";
 import { join, resolve } from "node:path";
 
 import { pulseWrite } from "../../src/core/pulse/handler.ts";
+import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { toolBrainContext } from "../../src/mcp/brain/context-active-tools.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { repoProject } from "../core/pulse/fixtures/project.ts";
 
 let env: StoreEnv;
 let alpha: string;
@@ -22,7 +24,8 @@ const restore: Array<() => void> = [];
 function setup(options: Parameters<typeof makeStoreEnv>[1] = {}): void {
   env = makeStoreEnv("o2b-brain-context-pulse-", options);
   alpha = join(env.parent, "work", "alpha");
-  fs.mkdirSync(alpha, { recursive: true });
+  // A repository: a plain folder is outside projects.
+  fs.mkdirSync(join(alpha, ".git"), { recursive: true });
 }
 
 beforeEach(() => setup());
@@ -33,8 +36,17 @@ afterEach(() => {
 
 function raise(summary: string): void {
   const answer = pulseWrite(
-    { caller: { group: "alpha", agent: "agent-1", session: null, authority: "agent" } },
-    { changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }] },
+    {
+      caller: {
+        project: repoProject("alpha"),
+        agent: "agent-1",
+        session: null,
+        authority: "agent",
+      },
+    },
+    withChangeText({
+      changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
+    }),
   );
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
 }
@@ -75,7 +87,7 @@ describe("brain_context's pulse field", () => {
     const block = present["pulse"] as string;
     expect(block).toContain('<untrusted_source origin="pulse-board">');
     expect(block).toContain("Pulse board (en), project alpha: 1 open, 0 answered, 0 stale.");
-    expect(block).toContain("=1 question blocked: Which database?");
+    expect(block).toContain("=al1 question blocked: Which database?");
 
     // A vault whose memory cannot be examined: its Brain/ refuses a stat.
     const ctx: ServerContext = {

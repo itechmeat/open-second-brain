@@ -25,9 +25,10 @@
  *    only (`regular-file.ts`): a FIFO, a socket, a device or a directory
  *    under a root is skipped, a symlink is followed only to a regular file.
  *    The working directory and the session id come from the lines the
- *    runtime's own format defines, the adapter detected from the first line
- *    deciding ({@link recorded}); a log whose first line no shipped adapter
- *    detects is no session log and is neither admitted nor withheld.
+ *    runtime's own format defines, the adapter decided from the log's head
+ *    ({@link recorded} and `detectAdapterFromHead`); a log whose head no
+ *    shipped adapter decides is no session log and is neither admitted nor
+ *    withheld.
  *  - **Bounds.** Dream sessions are skipped. At most twenty logs a call:
  *    fifteen the scan ledger never named, oldest first (by modification
  *    time, then path), and five it names that may hold turns after their
@@ -57,7 +58,8 @@ import { brainDirs } from "../brain/paths.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { isDreamSessionTranscript } from "../brain/sessions/dream-transcript.ts";
 import { readSessionLedger } from "../brain/sessions/discover.ts";
-import { detectAdapter } from "../brain/sessions/registry.ts";
+import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
+import { readSessionDetectHead } from "../brain/sessions/head.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
   resolveSessionRootsFor,
@@ -91,10 +93,11 @@ export {
 /** At most this many logs a call (design D8 item 1). */
 export const SESSION_LOGS_PER_PASS = 20;
 
-/** How much of a log's head is read for its working directory and session id. */
+/** Most of a log read for its recorded session id and working directory. */
 const HEAD_BYTES = 16 * 1024;
-/** A first line longer than the head is read whole up to this bound (as `detectedSessionAdapter` reads it). */
+/** Most of a log's first line read for the same scan. */
 const FIRST_LINE_MAX_BYTES = 1024 * 1024;
+
 /**
  * A log larger than this gets no content hash and is not admitted: it is
  * reported in `unreadable` (review of WP12, ruling 5). A hash of its head
@@ -218,9 +221,9 @@ const claudeShaped = (o: Record<string, unknown>): boolean =>
 
 /**
  * What a log records, read from the lines its runtime's own format
- * defines (review of WP12, ruling 7): the adapter detected from its first
- * line decides, and a first line no shipped adapter detects records
- * nothing (`adapter: null`, never admitted).
+ * defines (review of WP12, ruling 7): the adapter decided from its head
+ * (`detectAdapterFromHead`) decides, and a head no shipped adapter decides
+ * records nothing (`adapter: null`, never admitted).
  *
  *  - Claude Code: the session id of the first line, the working directory
  *    of the first line of the Claude shape that names that session;
@@ -235,10 +238,20 @@ function recorded(
   path: string,
   root: ResolvedSessionRoot,
 ): { adapter: string | null; cwd: string | null; session: string | null } {
+  // Detection decides from the bounded head; the scan for the session id
+  // and the working directory keeps its former bounds - the 16 KiB head,
+  // a first line read up to 1 MiB, no line cap - so a `cwd` below the
+  // twenty-line head still records.
   const lines = (readRegularHead(path, HEAD_BYTES, FIRST_LINE_MAX_BYTES) ?? "").split("\n");
-  const first = (lines[0] ?? "").replace(/\r$/u, "");
-  const adapter = detectAdapter(first)?.id ?? null;
-  const head = parsed(first);
+  const headLines = readSessionDetectHead(path);
+  // The first line the host wrote may open with a byte order mark, as the
+  // detection head strips one: it is removed from `lines` itself before
+  // any line is parsed, or the session id and working directory of that
+  // line are lost.
+  if ((lines[0] ?? "").startsWith("\uFEFF")) lines[0] = lines[0]!.slice(1);
+  const trimmed = (lines[0] ?? "").replace(/\r$/u, "");
+  const adapter = detectAdapterFromHead(headLines)?.id ?? null;
+  const head = parsed(trimmed);
   if (adapter === null || head === null) return { adapter: null, cwd: null, session: null };
   if (adapter === "claude") {
     let session = text(head["sessionId"]);

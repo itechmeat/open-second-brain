@@ -964,7 +964,7 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
         command("obligation", "Recurring obligations with cadence-driven next-due dates"),
         runnable(
           "pulse",
-          "The pulse board: what the agents need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, trigger)",
+          "The pulse board: what the agents need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, rename, trigger, watch, open)",
           [flag("json", "boolean")],
           [
             command("list", "Every group's work lines and items", [flag("json", "boolean")]),
@@ -973,6 +973,7 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
             ]),
             command("answer", "Answer an item as the owner", [
               flag("text-file", "string"),
+              flag("item", "string"),
               flag("json", "boolean"),
             ]),
             command("done", "Close an item as done", [
@@ -995,6 +996,9 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
               flag("project", "string"),
               flag("json", "boolean"),
             ]),
+            command("rename", "Give a project new letters for its tokens", [
+              flag("json", "boolean"),
+            ]),
             command(
               "trigger",
               "This machine's change command after board changes (test, run)",
@@ -1006,6 +1010,17 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
                 command("run", "The change command's dispatcher, started after board changes"),
               ],
             ),
+            runnable(
+              "watch",
+              "The watch service in the foreground: keeps the board and its pages current (status)",
+              [],
+              [
+                command("status", "Whether the watch service runs, its web page and last check", [
+                  flag("json", "boolean"),
+                ]),
+              ],
+            ),
+            command("open", "Open the live web page, starting the watch service when none runs"),
           ],
         ),
         command("agenda", "Synthesize agenda conflicts and focus blocks from provided events"),

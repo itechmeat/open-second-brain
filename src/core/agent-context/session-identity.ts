@@ -54,7 +54,7 @@ export const SESSION_FIELD = "session";
 export const SESSION_ENV = "OPEN_SECOND_BRAIN_SESSION_ID";
 
 /** Claude Code's session variable in the environment of its MCP servers. */
-const CLAUDE_CODE_SESSION_ENV = "CLAUDE_CODE_SESSION_ID";
+export const CLAUDE_CODE_SESSION_ENV = "CLAUDE_CODE_SESSION_ID";
 
 /** Longest session id taken, in characters; a longer one is ignored. */
 const SESSION_ID_MAX = 512;

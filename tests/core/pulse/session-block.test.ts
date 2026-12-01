@@ -9,6 +9,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  PULSE_REFRESH_LOCK,
   PULSE_SNAPSHOT_FILE,
   PULSE_STATE_DIR,
   PULSE_STREAM,
@@ -16,6 +17,7 @@ import {
 import { pulseWrite } from "../../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
@@ -26,24 +28,35 @@ import { boardStore } from "./fixtures/board-store.ts";
 import {
   answerRec,
   at,
+  claimAndItem,
   closeRec,
   DAY,
   itemRec,
   linesRec,
+  projectRec,
+  raiseRec,
   ref,
   slotRec,
   type ItemSpec,
 } from "./fixtures/records.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 
 /**
  * The session block of `group` for `records` at `now`, through
- * `pulseSessionBlock` on a test store whose working directory is named
- * `group`, with the untrusted fence taken off.
+ * `pulseSessionBlock` on a test store whose working directory is a
+ * repository named `group`, with the untrusted fence taken off.
  */
 function blockOf(
   records: StoreRecord[],
   group: string | null,
-  options: { now?: number; language?: string; measure?: (text: string) => number } = {},
+  options: {
+    now?: number;
+    language?: string;
+    measure?: (text: string) => number;
+    /** The working directory is a plain folder: outside projects. */
+    plain?: true;
+  } = {},
 ): string {
   const board = boardStore("osb-pulse-session-block-");
   setSystemTime(new Date(options.now ?? at(60)));
@@ -53,7 +66,9 @@ function blockOf(
     let workspaceDir: string | null = null;
     if (group !== null) {
       workspaceDir = join(dirname(board.root), group);
-      mkdirSync(workspaceDir, { recursive: true });
+      mkdirSync(options.plain === true ? workspaceDir : join(workspaceDir, ".git"), {
+        recursive: true,
+      });
     }
     const fenced = pulseSessionBlock({
       vault: null,
@@ -117,7 +132,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
     }
   });
 
-  test("blocked items come first, stale items are marked, answered items are replies waiting", () => {
+  test("items come in number order, stale items are marked, answered items are replies waiting", () => {
     const { records, ids } = items([
       { summary: "goes on meanwhile", waiting: "continuing", meanwhile: "writing tests" },
       { summary: "stops until told", waiting: "blocked" },
@@ -128,19 +143,96 @@ describe("the block of a group (pulseSessionBlock)", () => {
     const lines = block.split("\n");
     expect(lines[0]).toBe("Pulse board (en), project alpha: 2 open, 1 answered, 3 stale.");
     expect(lines.slice(1, 4)).toEqual([
+      "=1 question continuing stale: goes on meanwhile",
       "=2 question blocked stale: stops until told",
       "=3 question blocked stale: answered one",
-      "=1 question continuing stale: goes on meanwhile",
     ]);
     expect(lines[4]).toBe("Replies waiting: =3. Read and write with brain_pulse.");
   });
 
   test("the board language is named", () => {
     const { records } = items([{ summary: "x", kind: "notice", waiting: null }]);
-    expect(blockOf(records, "alpha", { language: "ru" })).toStartWith(
-      "Pulse board (ru), project alpha: 1 open",
-    );
     expect(blockOf(records, "alpha")).toContain("\n=1 notice: x\n");
+    expect(blockOf(records, "alpha")).toStartWith("Pulse board (en), project alpha: 1 open");
+  });
+
+  test("in ru every fixed word is Russian and the block stays within 400 characters", () => {
+    const { records, ids } = items([
+      { summary: "Продолжаем работу", waiting: "continuing", meanwhile: "пишем тесты" },
+      { summary: "Стоит до указания", waiting: "blocked" },
+      { summary: "Отвеченный пункт", waiting: "blocked" },
+    ]);
+    const answered = [...records, answerRec({ item: ids[2]!, text: "да", at: at(10) })];
+    const block = blockOf(answered, "alpha", { now: at(0) + 4 * DAY, language: "ru" });
+    const lines = block.split("\n");
+    expect(lines[0]).toBe("Пульс (ru), проект alpha: открыто: 2, отвечено: 1, давно ждут: 3.");
+    expect(lines.slice(1, 4)).toEqual([
+      "=1 вопрос работа идёт давно ждёт: Продолжаем работу",
+      "=2 вопрос работа стоит давно ждёт: Стоит до указания",
+      "=3 вопрос работа стоит давно ждёт: Отвеченный пункт",
+    ]);
+    expect(lines[4]).toBe("Ответы ждут: =3. Читайте и пишите через brain_pulse.");
+    for (const word of [
+      "open",
+      "answered",
+      "stale",
+      "question",
+      "blocked",
+      "continuing",
+      "Pulse board",
+      "Replies waiting",
+      "more",
+    ]) {
+      expect(new RegExp(`\\b${word}\\b`, "u").test(block), word).toBe(false);
+    }
+  });
+
+  test("2.2.0 numbers first, then tokens; a plain folder's block is outside projects, by q", () => {
+    const old = items([{ summary: "raised under 2.2.0" }]);
+    const project = ref(at(10));
+    const records = [
+      ...old.records,
+      projectRec({ at: at(10), key: "alpha", id: project, letters: "al" }),
+      raiseRec({ at: at(11), item: ref(at(11)), project_id: project, n: 1, summary: "by token" }),
+      raiseRec({ at: at(12), item: ref(at(12)), project_id: "outside", n: 1, summary: "loose" }),
+    ];
+    expect(blockOf(records, "alpha").split("\n").slice(0, 3)).toEqual([
+      "Pulse board (en), project alpha: 2 open, 0 answered, 0 stale.",
+      "=1 question blocked: raised under 2.2.0",
+      "=al1 question blocked: by token",
+    ]);
+    expect(blockOf(records, "notes", { plain: true }).split("\n").slice(0, 2)).toEqual([
+      "Pulse board (en), project Outside projects: 1 open, 0 answered, 0 stale.",
+      "=q1 question blocked: loose",
+    ]);
+  });
+
+  test("a plain folder whose 2.2.0 group no write adopted yet gets that group's open and answered items", () => {
+    const open = claimAndItem({ at: at(1), project: "notes", summary: "Old open question" });
+    const answered = itemRec({
+      ref: ref(at(3)),
+      claim: open.claim,
+      n: 2,
+      at: at(3),
+      project: "notes",
+      summary: "Old answered question",
+    });
+    const records = [
+      ...open.records,
+      answered,
+      answerRec({ item: answered.body["ref"] as string, text: "use B", at: at(4) }),
+    ];
+    const block = blockOf(records, "notes", { plain: true });
+    expect(block).toContain("=1 question blocked: Old open question");
+    expect(block).toContain("=2 question blocked: Old answered question");
+    expect(block).toContain("=2.");
+  });
+
+  test("a language with no table is named with the table it used", () => {
+    const { records } = items([{ summary: "x" }]);
+    expect(blockOf(records, "alpha", { language: "de" })).toStartWith(
+      "Pulse board (de; en), project alpha: 1 open",
+    );
   });
 });
 
@@ -150,7 +242,7 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
     try {
       withDeviceId("dev-a", () => {
         const caller = {
-          group: "alpha",
+          project: repoProject("alpha"),
           agent: "agent-1",
           session: null,
           authority: "agent",
@@ -158,9 +250,16 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
         const answer = pulseWrite(
           { caller },
           {
-            changes: [
-              { action: "raise", kind: "question", summary: "Which database?", waiting: "blocked" },
-            ],
+            ...withChangeText({
+              changes: [
+                {
+                  action: "raise",
+                  kind: "question",
+                  summary: "Which database?",
+                  waiting: "blocked",
+                },
+              ],
+            }),
           },
         );
         expect(answer.status).toBe("ok");
@@ -170,11 +269,11 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
         rmSync(shard!.path);
         mkdirSync(shard!.path);
         const workspaceDir = join(dirname(store.root), "alpha");
-        mkdirSync(workspaceDir);
+        mkdirSync(join(workspaceDir, ".git"), { recursive: true });
 
         // A hook passes a lock budget: the snapshot on disk still shows the item.
         const hook = pulseSessionBlock({ vault: null, workspaceDir, budgetMs: 250 });
-        expect(hook).toContain("=1 question blocked: Which database?");
+        expect(hook).toContain("=al1 question blocked: Which database?");
         // brain_context waits the store lock wait: the fold of what was read holds nothing.
         expect(pulseSessionBlock({ vault: null, workspaceDir })).toBe("");
 
@@ -187,4 +286,48 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
       store.cleanup();
     }
   });
+});
+
+describe("pulseSessionBlock past its budget with no snapshot on disk (review of step S5)", () => {
+  test("a hook gets no block and folds nothing; brain_context still folds in memory", () => {
+    const store = makeTestStore("osb-pulse-session-block-");
+    try {
+      withDeviceId("dev-a", () => {
+        const caller = {
+          project: repoProject("alpha"),
+          agent: "agent-1",
+          session: null,
+          authority: "agent",
+        } as const;
+        const answer = pulseWrite(
+          { caller },
+          withChangeText({
+            changes: [
+              { action: "raise", kind: "question", summary: "Which database?", waiting: "blocked" },
+            ],
+          }),
+        );
+        expect(answer.status).toBe("ok");
+        const handle = openStore({ root: store.root, device: "dev-a" });
+        rmSync(join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_SNAPSHOT_FILE));
+        const workspaceDir = join(dirname(store.root), "alpha");
+        mkdirSync(join(workspaceDir, ".git"), { recursive: true });
+        const release = acquireDirLock(
+          join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_REFRESH_LOCK),
+          { staleMs: STORE_LOCK_STALE_MS, budgetMs: 0, label: "store lock", remedy: "-" },
+        );
+        try {
+          expect(pulseSessionBlock({ vault: null, workspaceDir, budgetMs: 0 })).toBe("");
+          expect(pulseSessionBlock({ vault: null, workspaceDir })).toContain(
+            "=al1 question blocked: Which database?",
+          );
+        } finally {
+          release();
+        }
+      });
+    } finally {
+      store.cleanup();
+    }
+    // The call without a budget waits out the store's lock wait before it folds in memory.
+  }, 30_000);
 });

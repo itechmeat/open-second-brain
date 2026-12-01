@@ -69,10 +69,16 @@ const FENCE_CLOSE = `</${UNTRUSTED_SOURCE_TAG}>`;
 /** Opening words of the notice a cut payload ends with. */
 const CUT_NOTICE_OPEN = "_Injection truncated to budget:";
 
-/** The notice a cut payload ends with. */
-function cutNotice(kept: number, total: number, pointer: string): string {
-  return `${CUT_NOTICE_OPEN} kept ${kept} of ${total} characters to fit the host's context limit.${pointer}_`;
-}
+/**
+ * The notice a cut payload ends with: how many characters of how many
+ * were kept, and the pointer sentence. A hook whose context is in another
+ * language than English (the pulse board's reply lines) passes its own.
+ */
+export type CutNotice = (kept: number, total: number, pointer: string) => string;
+
+/** The notice a cut payload ends with, by default. */
+const cutNotice: CutNotice = (kept, total, pointer) =>
+  `${CUT_NOTICE_OPEN} kept ${kept} of ${total} characters to fit the host's context limit.${pointer}_`;
 
 /**
  * `text` when it fits `ceiling`; otherwise its head, cut at the last line
@@ -86,22 +92,29 @@ export function fitHostContext(
   pointer = "",
   ceiling: number = HOST_CONTEXT_CEILING_CHARS,
   measure: HostMeasure = utf16Length,
+  notice: CutNotice = cutNotice,
 ): string {
-  return fitHostContextCut(text, pointer, ceiling, measure).text;
+  return fitHostContextCut(text, pointer, ceiling, measure, notice).text;
+}
+
+/** The measure of the host that sent `payload` ({@link hostMeasureFor}). */
+export function hostMeasureOf(payload: unknown): HostMeasure {
+  return hostMeasureFor(detectHookRuntime(payload));
 }
 
 /**
  * {@link fitHostContext} under the ceiling of the host that sent
  * `payload`, in that host's measure ({@link hostMeasureFor}): the last
- * guard every hook applies to the context it emits.
+ * guard every hook applies to the context it emits. `notice` is the
+ * notice a cut ends with, English by default.
  */
-export function fitHostContextFor(payload: unknown, text: string, pointer = ""): string {
-  return fitHostContext(
-    text,
-    pointer,
-    HOST_CONTEXT_CEILING_CHARS,
-    hostMeasureFor(detectHookRuntime(payload)),
-  );
+export function fitHostContextFor(
+  payload: unknown,
+  text: string,
+  pointer = "",
+  notice: CutNotice = cutNotice,
+): string {
+  return fitHostContext(text, pointer, HOST_CONTEXT_CEILING_CHARS, hostMeasureOf(payload), notice);
 }
 
 /** What {@link fitHostContextCut} emits, and how much of the input it kept. */
@@ -123,12 +136,14 @@ export function fitHostContextCut(
   pointer = "",
   ceiling: number = HOST_CONTEXT_CEILING_CHARS,
   measure: HostMeasure = utf16Length,
+  notice: CutNotice = cutNotice,
 ): HostContextCut {
   if (measure(text) <= ceiling) return { text, kept: text.length };
   // The kept count has as many digits as the total at most; room is kept
   // for the closing fence a cut inside an untrusted-source fence needs.
-  // The notice and the fence are ASCII, so their length is their measure.
-  const reserve = cutNotice(text.length, text.length, pointer).length + 2 + FENCE_CLOSE.length + 1;
+  // The fence and the line breaks are ASCII, so their length is their
+  // measure; the notice is measured, since it may be in another language.
+  const reserve = measure(notice(text.length, text.length, pointer)) + 2 + FENCE_CLOSE.length + 1;
   const room = headWithin(text, Math.max(0, ceiling - reserve), measure);
   const lineEnd = text.lastIndexOf("\n", room);
   let head = (
@@ -139,7 +154,7 @@ export function fitHostContextCut(
   // on past its delimiter into the notice or whatever the host adds next.
   if (head.lastIndexOf(FENCE_OPEN) > head.lastIndexOf(FENCE_CLOSE))
     head = `${head}\n${FENCE_CLOSE}`;
-  return { text: `${head}\n\n${cutNotice(kept, text.length, pointer)}`, kept };
+  return { text: `${head}\n\n${notice(kept, text.length, pointer)}`, kept };
 }
 
 /**

@@ -114,6 +114,7 @@ import {
   SOURCE_SESSION_NOTICES,
 } from "./lib/active-context.ts";
 import { pruneHookStateFiles } from "./lib/session-state.ts";
+import { startPulseWatchAtSessionStart } from "./lib/pulse-watch-start.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
 import { splitRegroundParts } from "../src/core/brain/reground-parts.ts";
 import { isContextEventName } from "./lib/context-events.ts";
@@ -204,6 +205,15 @@ async function main(): Promise<void> {
       } catch {
         // ignore — opportunistic; must never disrupt the session
       }
+    }
+
+    // The pulse board's watch service (design D10.2): where no unit runs
+    // it, a session start starts it detached, on a machine on the brain
+    // store that serves the board's web page or writes its Markdown page,
+    // and does not wait for it. It opens no tab. Before the vault is
+    // resolved: a store-only machine needs the service as well. Never throws.
+    if (hookEventName === "SessionStart") {
+      startPulseWatchAtSessionStart(undefined, { agentId: payload.agent_id });
     }
 
     // With no vault the hook injects what the store's folds render and

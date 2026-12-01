@@ -34,6 +34,8 @@ export const INSTALL_STEP_KINDS = new Set([
   "file-copy",
   "symlink",
   "print",
+  // The login unit of the pulse board's watch service (design D10.1).
+  "service-unit",
 ] as const);
 export type InstallStepKind = typeof INSTALL_STEP_KINDS extends Set<infer U> ? U : never;
 

@@ -34,19 +34,21 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
  * How a runnable command is run when its bare form needs input: `search`
  * runs a query given as its positional, `brain skill-proposals` takes its
  * operation as a positional, and `mcp` serves until stopped, so its probe
- * stands in for it. Every other runnable command runs bare.
+ * stands in for it; `brain pulse watch` runs its service until stopped, so
+ * its status stands in for it. Every other runnable command runs bare.
  */
 const RUN_WITH: Readonly<Record<string, ReadonlyArray<string>>> = Object.freeze({
   mcp: ["mcp", "--probe"],
   search: ["search", "anything"],
   "brain skill-proposals": ["brain", "skill-proposals", "list"],
+  "brain pulse watch": ["brain", "pulse", "watch", "status"],
 });
 
 /**
  * Runnable commands whose bare run needs the brain store: they run on the
  * store `init` creates, with a fixed device.
  */
-const RUNS_ON_STORE: ReadonlySet<string> = new Set(["brain pulse"]);
+const RUNS_ON_STORE: ReadonlySet<string> = new Set(["brain pulse", "brain pulse watch"]);
 
 interface Parent {
   readonly path: string;

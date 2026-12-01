@@ -13,8 +13,8 @@
 import { existsSync } from "node:fs";
 
 import { beginsWithDreamSessionLine } from "../dream-queue/dream-session.ts";
-import { readFirstLine } from "./read-lines.ts";
-import { detectAdapter, getAdapter } from "./registry.ts";
+import { readSessionDetectHead } from "./head.ts";
+import { detectAdapterFromHead, getAdapter } from "./registry.ts";
 import type { SessionAdapterId } from "./types.ts";
 
 /** Whether the transcript at `path` opens with the dream session line. */
@@ -25,7 +25,9 @@ export async function isDreamSessionTranscript(
   if (path === undefined || !existsSync(path)) return false;
   try {
     const adapter =
-      format !== undefined ? getAdapter(format) : detectAdapter(await readFirstLine(path));
+      format !== undefined
+        ? getAdapter(format)
+        : detectAdapterFromHead(readSessionDetectHead(path));
     if (!adapter) return false;
     for await (const turn of adapter.iterate(path)) {
       if (turn.role !== "user") continue;

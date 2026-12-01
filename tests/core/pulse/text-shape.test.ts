@@ -36,7 +36,7 @@ const ONE_LINE: ReadonlyArray<readonly [PulseTextKind, number]> = [
   ["line", PULSE_LINE_MAX],
 ];
 
-/** Texts in the Markdown shape of details. */
+/** The plain texts of several lines. */
 const MARKDOWN: ReadonlyArray<readonly [PulseTextKind, number]> = [
   ["details", PULSE_DETAILS_MAX],
   ["answer", PULSE_ANSWER_MAX],
@@ -130,126 +130,44 @@ function table(rows: number, cols: number): string {
   return lines.join("\n");
 }
 
-/** The table of `table` with every line behind `prefix` (a quote marker). */
-function quotedTable(rows: number, cols: number, prefix = "> "): string {
-  return table(rows, cols)
-    .split("\n")
-    .map((line) => `${prefix}${line}`)
-    .join("\n");
-}
-
-/** The table of `table` in a list item: the header after the marker, the rest indented under it. */
-function listedTable(rows: number, cols: number): string {
-  const [header, ...rest] = table(rows, cols).split("\n");
-  return [`- ${header}`, ...rest.map((line) => `  ${line}`)].join("\n");
-}
-
 /** A fenced code block holding `lines` lines. */
 function fence(lines: number, marker = "```"): string {
   return [marker, ...Array.from({ length: lines }, (_, i) => `line ${i}`), marker].join("\n");
 }
 
-describe("details shape", () => {
+describe("details and answers are plain text", () => {
+  // No Markdown contract: whatever a line holds is recorded, and the page
+  // writes it as literal text (tests/core/view/pulse-render.test.ts).
   test.each([
     ["an ATX heading", "Intro\n\n## Plan\n\ntext"],
-    ["an ATX heading of one mark", "# Plan"],
-    ["a setext heading with =", "Plan\n===="],
-    ["a setext heading with -", "Plan\n----"],
     ["an image", "see ![x](y.png) here"],
-    ["a line break tag", "first<br>second"],
-    ["a closing tag", "text</div>"],
+    ["a reference image and its definition", "see ![x][r]\n\n[r]: https://example.com/p.png"],
+    ["an HTML tag", "first<br>second"],
     ["an HTML comment", "a <!-- note --> b"],
+    ["a fenced code block of 21 lines", fence(21)],
     ["two fenced code blocks", `${fence(2)}\n\ntext\n\n${fence(2)}`],
-    ["a code block of 21 lines", fence(21)],
-    ["a tilde code block of 21 lines", fence(21, "~~~")],
-    [
-      "an unclosed code block of 21 lines",
-      ["```", ...Array.from({ length: 21 }, () => "x")].join("\n"),
-    ],
     ["a table of 11 rows", table(11, 3)],
-    ["a table of 7 columns", table(3, 7)],
     ["two tables", `${table(2, 2)}\n\ntext\n\n${table(2, 2)}`],
-    // Headings inside a container block: CommonMark renders them as headings.
     ["a heading in a quote", "> # Title"],
-    ["a heading in a list item", "- ## Title"],
-    ["a heading in a numbered list item", "1. # Title"],
-    ["a heading in a nested quote", "> > ### Title"],
-    ["a setext heading in a quote", "> foo\n> ==="],
-    // A shallower paragraph line is a lazy continuation: the paragraph keeps its depth.
-    ["a setext heading in a quote after a lazy continuation line", "> foo\nbar\n> ==="],
-    ["a dash underline in a quote after a lazy continuation line", "> foo\nbar\n> ---"],
-    ["a setext heading in a nested quote after a lazy line", ">> foo\n> bar\n>> ==="],
-    // Reference-style images.
-    ["a reference-style image", "see ![x][ref]\n\n[ref]: https://example.com/p.png"],
-    ["a collapsed reference image", "see ![x][]\n\n[x]: https://example.com/p.png"],
-    ["a shortcut reference image", "see ![x]\n\n[x]: https://example.com/p.png"],
-    // A header row and a delimiter row of unequal cells are no table: a setext heading.
-    ["a pipe line over a one-cell delimiter", "a | b\n---"],
-    // A table inside a container block is a table: its row limit applies.
-    ["a quoted table of 12 rows", quotedTable(12, 3)],
-    ["a quoted table of 7 columns", quotedTable(3, 7)],
-    ["a table of 12 rows in a list item", listedTable(12, 3)],
-    ["a table of 12 rows in a nested quote", quotedTable(12, 3, "> > ")],
-  ])("%s fails", (_name, details) => {
-    expect(textProblem("details", details)?.field).toBe("details");
-    expect(textProblem("answer", details)?.field).toBe("answer");
+    ["a comparison without spaces", "Check if x<y before merging"],
+    ["an image tag split over two lines", "see\n<img\nsrc=x>"],
+  ])("%s is recorded", (_name, text) => {
+    expect(textProblem("details", text)).toBeNull();
+    expect(textProblem("answer", text)).toBeNull();
   });
 
-  test.each([
-    ["paragraphs", "First paragraph.\n\nSecond paragraph."],
-    ["a list", "- one\n- two\n- three"],
-    ["a numbered list", "1. one\n2. two"],
-    ["bold", "a **bold** word"],
-    ["inline code holding a tag", "use `<b>` for bold"],
-    ["a code block of 20 lines", fence(20)],
-    ["a code block holding a tag and a heading", "```\n<div>\n## not a heading\n```"],
-    ["a 3x3 table", table(3, 3)],
-    ["a 10x6 table", table(10, 6)],
-    ["a quoted table of 3 rows", quotedTable(3, 3)],
-    ["a quoted table of 10 rows", quotedTable(10, 3)],
-    ["a table of 3 rows in a list item", listedTable(3, 3)],
-    // A comparison, also one whose less-than sign ends a line or has no
-    // spaces: only a tag complete on one line is refused.
-    ["a comparison split over two lines", "a <\nb and c > d"],
-    ["a comparison across lines", "Check if x<y before merging\nOtherwise a > b fails"],
-    ["a loop condition and an arrow across lines", "Loop while i<n\n\nUpgrade path: v1 -> v2"],
-    ["a comparison and a menu path across lines", "Check if x<y\n\nSee Settings > Privacy"],
-    ["a less-than sign before a space at a line end", "x <\ny"],
-    ["a digit after a less-than sign at a line end", "x <3\ny"],
-    ["a less-than sign at a line end in a quote", "> a <\n> b"],
-    ["a comparison without spaces", "Check if x<y before merging"],
-    ["two comparisons", "Requires a<b and b<c"],
-    ["a loop condition", "Loop while i<n"],
-    ["a count below a limit", "Count is n<max_retries"],
-    ["a comparison with a sum", "Note: a<b+1"],
-    ["an exclamation mark after a less-than sign", "Wait: a<! b"],
-    ["a tag left open at the text end", "x <b"],
-    ["a tag start no later line closes", "x <b\ny"],
-    ["a tag start closed only inside a code block", "x <b\n```\ny > z\n```"],
-    // A tag split over lines is not checked: the page writes every agent
-    // text escaped, so it cannot become markup there.
-    ["an image tag split over two lines", "see\n<img\nsrc=x>"],
-    ["a tag opened in a list item and closed on the next line", "- x <b\n  class=x> more"],
-    ["a tag opened at a line end in a table row", `${table(2, 2)}\n| <img | b |\n| src=x> | b |`],
-    ["a thematic break after a blank line", "text\n\n---\n\nmore"],
-    ["a comparison", "a < b and c > d"],
-    ["a quote", "> quoted text\n> more"],
-    ["a list item holding a hash", "- item #2"],
-    ["a link", "see [the docs](https://example.com)"],
-    // A line that changes quote depth from the paragraph above underlines nothing.
-    ["a thematic break in a quote after a paragraph", "text\n> ---"],
-    ["equals signs after a quoted paragraph", "> foo\n==="],
-    ["a thematic break after a quoted paragraph", "> foo\n---"],
-    ["equals signs in a nested quote after a quoted paragraph", "> foo\n> > ==="],
-    ["equals signs as a lazy continuation line", "> foo\nbar\n==="],
-    ["a thematic break after a lazy continuation line", "> foo\n===\n---"],
-    [
-      "a paragraph, a list and a small table",
-      `Context for the decision.\n\n- first\n- second\n- third\n\n${table(3, 3)}`,
-    ],
-  ])("%s passes", (_name, details) => {
-    expect(textProblem("details", details)).toBeNull();
-    expect(textProblem("answer", details)).toBeNull();
+  test.each(MARKDOWN)("%s of 1500 characters passes and 1501 is refused", (kind, max) => {
+    expect(max).toBe(1500);
+    expect(textProblem(kind, "x".repeat(1500))).toBeNull();
+    const past = textProblem(kind, "x".repeat(1501));
+    expect(past?.field).toBe(kind);
+    expect(past?.message).toContain("1500");
+  });
+
+  test("a non-string and a private region are still refused", () => {
+    expect(textProblem("details", 5)?.field).toBe("details");
+    expect(textProblem("answer", "<private>x</private>")?.field).toBe("answer");
+    expect(textProblem("details", "x\ny\nz")).toBeNull();
   });
 });
 

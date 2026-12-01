@@ -1,0 +1,1095 @@
+/**
+ * The pulse board's watch service (design D10, D13): one process per store
+ * and machine that keeps the device-local snapshot current, rewrites the
+ * Markdown page on the machine that holds the view writer role, feeds the
+ * change command, appends the renumbers a collision owes, and serves the
+ * live web page, with no agent session, tool server or model.
+ *
+ * One check ({@link runWatchTick}):
+ *
+ *  1. the board's refresh (`refreshPulse`): the cheap check of the
+ *     `pulse` and `settings` shards and of the next time-driven change,
+ *     then, when something changed, the rebuild under the refresh lock,
+ *     held for that check only, which also writes the page on the writer
+ *     machine and queues the change command (design D5, D7). A shard that
+ *     cannot be read whole writes nothing: the last complete snapshot and
+ *     page stay, and the next check tries again;
+ *  2. a displaced item with no renumber (design D2): one `pulse-renumber`
+ *     each, under the board's write lock (`pulseRenumberDisplaced`), and
+ *     the refresh again; the check appends no other record;
+ *  3. on the writer machine, the page written again when its file is
+ *     missing, and at the service's first check and a writer hand-over
+ *     whatever its bytes.
+ *
+ * The loop ({@link startPulseWatch}) checks at its start, then at the
+ * interval (`pulse_watch_interval_s`, 5 to 3600 seconds, default 60, read
+ * again at every check) or at the next time-driven change of the snapshot
+ * when that comes first, at once on a byte of the wake channel (a local
+ * board write), and at once after the machine slept, which it tells by
+ * the wall clock running ahead of the monotonic clock across one wait.
+ * Each wait lasts at most {@link WATCH_SLICE_MS}, so a jump is seen soon
+ * after the wake.
+ *
+ * The web page is served by the same process (`web-server.ts` through the
+ * port rule of `web-port.ts`) when `pulse_web` allows it: every machine
+ * serves its own complete board, the writer role limits only the Markdown
+ * file, and a listener that fails leaves the loop and the page working.
+ * The four web page settings are read again at every check: a new access
+ * token or host list ends the open event streams and applies to the next
+ * request, and a change of `pulse_web` or of the bind closes the listener
+ * and starts it again by the port rule.
+ * The document `/board.json` serves is built from the snapshot the last
+ * check left ({@link boardForBrowser}); the revision is raised whenever
+ * that document changes, which is every snapshot that was written anew and
+ * every change of the page's place. On the writer machine the Markdown
+ * page names the listener's address while it serves (`watch-state.ts`
+ * holds the state every renderer reads): the page is rendered again once
+ * the listener runs and once the service stopped.
+ *
+ * Device-local files, in the board's folder of the store's device-local
+ * state: `watch-state.json` (which service runs, its process start
+ * identity, its interval, the writer role, the last successful check, the
+ * snapshot's state and the web listener's state and address), `watch.log`
+ * (its last 200 lines: the start, values of the machine config it
+ * ignored, each change it wrote with the record time, the arrival time,
+ * the page rewrite time and the snapshot time, a partial read, the
+ * renumbers, a wake, a failed check, the stop) and the wake channel. A
+ * second start for the same store finds a running service named in the
+ * state file, or proves the listener on its port as this product's, and
+ * starts no second loop or listener and leaves the first's wake channel
+ * alone: only the one running service makes or takes over the channel. A
+ * start that cannot write the state file starts no service.
+ */
+
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { PULSE_WATCH_INTERVAL_S, resolvePulseWatchIntervalS } from "../config.ts";
+import { atomicWriteText } from "../fs-atomic.ts";
+import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
+import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
+import type { StoreHandle } from "../store/store-open.ts";
+import { processStartIdentity } from "../store-migration/process-identity.ts";
+import { pulsePageFile, pulsePageLocation, refreshPulsePage } from "../view/pulse-page.ts";
+import { processDirsEnv } from "../platform-dirs.ts";
+import {
+  PULSE_STREAM,
+  PULSE_WATCH_ERRORS_FILE,
+  PULSE_WATCH_LOG_LINES,
+  pulseOneLine,
+} from "./constants.ts";
+import { pulseRenumberDisplaced } from "./handler.ts";
+import {
+  pulseViewWriterRole,
+  readPulseSnapshot,
+  refreshPulse,
+  type RefreshResult,
+} from "./snapshot.ts";
+import type { PulseSnapshot } from "./types.ts";
+import { boardForBrowser } from "./web-board.ts";
+import type { PulseWebBoardBody } from "./web-page.ts";
+import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
+import { PulseWebRevision, type PulseWebListener } from "./web-server.ts";
+import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
+import { listenPulseWake } from "./web-wake.ts";
+import {
+  markPulseWatchRunningHere,
+  PULSE_WATCH_STATE_SCHEMA,
+  pulseWatchFiles,
+  pulseWatchServiceRuns,
+  pulseWatchStateWrittenAt,
+  readPulseWatchState,
+  unmarkPulseWatchRunningHere,
+  type PulseWatchState,
+  type PulseWatchWebState,
+} from "./watch-state.ts";
+import { pulseWatchUnitInstalled } from "./watch-unit.ts";
+
+/** The longest one wait of the loop lasts before it compares the two clocks. */
+export const WATCH_SLICE_MS = 5000;
+
+/** How far the wall clock may run ahead of the monotonic clock across one wait before it counts as a wake. */
+export const WATCH_WAKE_JUMP_MS = 10_000;
+
+const isoOf = (ms: number): string => new Date(ms).toISOString();
+
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+// ---------------------------------------------------------------------------
+// One check
+// ---------------------------------------------------------------------------
+
+/** What {@link runWatchTick} takes. */
+export interface WatchTickOptions {
+  /** Epoch milliseconds now. */
+  readonly now: () => number;
+  readonly configPath?: string;
+  /**
+   * The writer role the previous check found: absent at the service's
+   * first check. The page is written whatever its bytes at the first
+   * check and when the role arrived since the previous one.
+   */
+  readonly previousWriter?: boolean | null;
+}
+
+/** The four times of a change the check wrote (design D10, "The four times"). */
+export interface WatchChangeTimes {
+  /** The clock of the newest record of the change. */
+  readonly recordAt: string;
+  /** When the board's shards were last complete on this machine: their newest modification. */
+  readonly arrivedAt: string | null;
+  /** When the check rewrote the page, `null` when it did not. */
+  readonly pageAt: string | null;
+  /** When the snapshot on disk changed. */
+  readonly snapshotAt: string;
+}
+
+/** What one check found and did. */
+export interface WatchTick {
+  /** Partition-relative paths of the board shards that could not be read whole. */
+  readonly incomplete: ReadonlyArray<string>;
+  /** Whether the check wrote a new snapshot. */
+  readonly rebuilt: boolean;
+  /** How many renumbers the check appended. */
+  readonly renumbered: number;
+  /** Whether this machine writes the Markdown page; `null` when the settings cannot be read whole. */
+  readonly writer: boolean | null;
+  /** The last complete snapshot on disk, `null` when none was ever written. */
+  readonly snapshot: PulseSnapshot | null;
+  /** The times of the change the check wrote, `null` when it wrote none. */
+  readonly change: WatchChangeTimes | null;
+}
+
+/** The modification time of `path`, `null` when there is no file. */
+function mtimeOf(path: string | null): number | null {
+  if (path === null) return null;
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/** The clock of the newest change a refresh took, `null` for none. */
+function newestChange(result: RefreshResult): number | null {
+  let newest: number | null = null;
+  for (const change of [...result.changes.changes, ...result.changes.line_changes]) {
+    const ms = Date.parse(change.at);
+    if (Number.isFinite(ms) && (newest === null || ms > newest)) newest = ms;
+  }
+  return newest;
+}
+
+/** The newest modification of the board's shards the snapshot was built from. */
+function arrivedAt(snapshot: PulseSnapshot): number | null {
+  let newest: number | null = null;
+  for (const [key, stamp] of Object.entries(snapshot.source)) {
+    if (!key.startsWith(`shared/${PULSE_STREAM}/`)) continue;
+    if (newest === null || stamp.mtime_ms > newest) newest = stamp.mtime_ms;
+  }
+  return newest;
+}
+
+/** Whether the snapshot shows an item displaced by a collision (design D2), of a token or of a number of 2.2.0. */
+function hasDisplaced(snapshot: PulseSnapshot): boolean {
+  return snapshot.groups.some((g) => g.items.some((i) => i.displaced));
+}
+
+/**
+ * One check of the board (see the module docblock). Throws what the
+ * store's reads throw; a board lock busy past its wait leaves the
+ * renumbers to the next check.
+ */
+export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
+  const { configPath } = options;
+  const refreshOptions = { now: options.now, ...(configPath !== undefined ? { configPath } : {}) };
+  const pageFile = pulsePageFile(store, configPath);
+  const pageBefore = mtimeOf(pageFile);
+  let result = refreshPulse(store, refreshOptions);
+  if (result.incomplete.length > 0) {
+    return {
+      incomplete: result.incomplete,
+      rebuilt: false,
+      renumbered: 0,
+      writer: pulseViewWriterRole(store),
+      snapshot: readPulseSnapshot(store),
+      change: null,
+    };
+  }
+  let rebuilt = result.rebuilt;
+  let changedAt = newestChange(result);
+  let renumbered = 0;
+  if (hasDisplaced(result.snapshot)) {
+    try {
+      renumbered = pulseRenumberDisplaced(store, configPath);
+    } catch (err) {
+      if (!(err instanceof LockBusyError)) throw err;
+    }
+    if (renumbered > 0) {
+      const again = refreshPulse(store, refreshOptions);
+      if (again.incomplete.length > 0) {
+        // The refresh after the renumber decides the check: the board could not be read whole.
+        return {
+          incomplete: again.incomplete,
+          rebuilt,
+          renumbered,
+          writer: pulseViewWriterRole(store),
+          snapshot: readPulseSnapshot(store),
+          change: null,
+        };
+      }
+      result = again;
+      rebuilt ||= again.rebuilt;
+      const later = newestChange(again);
+      if (later !== null && (changedAt === null || later > changedAt)) changedAt = later;
+    }
+  }
+  const writer = pulseViewWriterRole(store);
+  const handOver = writer === true && options.previousWriter !== true;
+  if (writer === true && pageFile !== null && (handOver || !existsSync(pageFile))) {
+    refreshPulsePage(store, {
+      viewWriter: true,
+      current: () => readPulseSnapshot(store),
+      ...(configPath !== undefined ? { configPath } : {}),
+    });
+  }
+  const snapshot = readPulseSnapshot(store);
+  const pageAfter = mtimeOf(pageFile);
+  const pageAt = pageAfter !== null && pageAfter !== pageBefore ? isoOf(pageAfter) : null;
+  const arrived = snapshot === null ? null : arrivedAt(snapshot);
+  return {
+    incomplete: [],
+    rebuilt,
+    renumbered,
+    writer,
+    snapshot,
+    change:
+      rebuilt && changedAt !== null && snapshot !== null
+        ? {
+            recordAt: isoOf(changedAt),
+            arrivedAt: arrived === null ? null : isoOf(arrived),
+            pageAt,
+            snapshotAt: snapshot.built_at,
+          }
+        : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The device-local files
+// ---------------------------------------------------------------------------
+
+export {
+  pulseWatchFiles,
+  readPulseWatchState,
+  type PulseWatchFiles,
+  type PulseWatchState,
+  type PulseWatchWebState,
+} from "./watch-state.ts";
+
+/**
+ * Append one line to the watch log, keeping its last 200 lines by
+ * rewriting it atomically. Never throws.
+ */
+export function appendPulseWatchLog(store: StoreHandle, message: string, now: number): void {
+  const files = pulseWatchFiles(store);
+  try {
+    let lines: string[] = [];
+    try {
+      lines = readFileSync(files.log, "utf8")
+        .split("\n")
+        .filter((line) => line !== "");
+    } catch {
+      // no log yet
+    }
+    lines.push(`${isoOf(now)} ${pulseOneLine(message)}`);
+    mkdirSync(files.dir, { recursive: true });
+    atomicWriteText(files.log, `${lines.slice(-PULSE_WATCH_LOG_LINES).join("\n")}\n`);
+  } catch {
+    // the log is best effort
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Status
+// ---------------------------------------------------------------------------
+
+/** The web page's state as `watch status` reports it. */
+export type PulseWatchWeb = "off" | "not-running" | PulseWatchWebState;
+
+/** What `o2b brain pulse watch status` prints (design D10.1, D13). */
+export interface PulseWatchStatus {
+  readonly running: boolean;
+  readonly pid: number | null;
+  /**
+   * Whether the installer's operating-system unit of the service is on
+   * this machine (its file is there: `watch-unit.ts`).
+   */
+  readonly installed: boolean;
+  readonly interval_s: number;
+  /** Whether this machine writes the Markdown page; `null` when the settings cannot be read whole. */
+  readonly writer: boolean | null;
+  readonly last_check_at: string | null;
+  readonly web: PulseWatchWeb;
+  /** The bound address, while the listener runs. */
+  readonly web_address: string | null;
+  readonly web_message: string | null;
+  /** Whether the last check read the board whole, while the service runs. */
+  readonly snapshot: "complete" | "incomplete" | null;
+  /** Why the machine config cannot be read (the defaults are shown then), `null` when it can. */
+  readonly config_problem: string | null;
+}
+
+/** The state of the watch service of `store` on this machine. Never throws. */
+export function pulseWatchStatus(store: StoreHandle, configPath?: string): PulseWatchStatus {
+  const path = pulseWatchFiles(store).state;
+  const state = readPulseWatchState(path);
+  const running =
+    state !== null && pulseWatchServiceRuns(state, pulseWatchStateWrittenAt(path), Date.now());
+  const installed = pulseWatchUnitInstalled(processDirsEnv());
+  // A machine config that cannot be read shows the defaults, and says why.
+  let configProblem: string | null = null;
+  let webEnabled = true;
+  try {
+    webEnabled = readPulseWebSettings(configPath).enabled;
+  } catch (err) {
+    configProblem = messageOf(err);
+  }
+  let interval: number = PULSE_WATCH_INTERVAL_S.fallback;
+  try {
+    interval = resolvePulseWatchIntervalS(configPath);
+  } catch (err) {
+    configProblem ??= messageOf(err);
+  }
+  if (!running) {
+    return {
+      running: false,
+      pid: null,
+      installed,
+      interval_s: interval,
+      writer: pulseViewWriterRole(store),
+      last_check_at: state?.last_check_at ?? null,
+      web: webEnabled ? "not-running" : "off",
+      web_address: null,
+      web_message: null,
+      snapshot: null,
+      config_problem: configProblem,
+    };
+  }
+  return {
+    running: true,
+    pid: state.pid,
+    installed,
+    interval_s: state.interval_s,
+    writer: state.writer,
+    last_check_at: state.last_check_at,
+    web: state.web,
+    web_address: state.web === "running" ? state.web_address : null,
+    web_message: state.web_message,
+    snapshot: state.snapshot,
+    config_problem: configProblem,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The service
+// ---------------------------------------------------------------------------
+
+/** The clocks and the wait of the loop. */
+export interface WatchClock {
+  /** The wall clock, epoch milliseconds. */
+  now(): number;
+  /** A clock that does not run while the machine sleeps, in milliseconds. */
+  monotonic(): number;
+  /** Wait `ms`, or less when `signal` aborts. */
+  sleep(ms: number, signal: AbortSignal): Promise<void>;
+}
+
+/** The system's clocks and timers. */
+export const SYSTEM_WATCH_CLOCK: WatchClock = Object.freeze({
+  now: () => Date.now(),
+  monotonic: () => performance.now(),
+  sleep: (ms: number, signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
+      const done = (): void => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      signal.addEventListener("abort", done, { once: true });
+    }),
+});
+
+/** The size past which a background start cuts the service's error log. */
+export const PULSE_WATCH_RUN_LOG_MAX_BYTES = 256 * 1024;
+
+/** How much of the error log's end a cut keeps. */
+export const PULSE_WATCH_RUN_LOG_KEPT_BYTES = 128 * 1024;
+
+/**
+ * Bound the error log of the background service at each background start
+ * (not while the service runs): past {@link PULSE_WATCH_RUN_LOG_MAX_BYTES}
+ * only its last {@link PULSE_WATCH_RUN_LOG_KEPT_BYTES} stay, from a line
+ * start. Never throws; a log that cannot be read or written is left as it is.
+ */
+function boundPulseWatchRunLog(path: string): void {
+  try {
+    if (statSync(path).size <= PULSE_WATCH_RUN_LOG_MAX_BYTES) return;
+    const bytes = readFileSync(path);
+    let from = bytes.length - PULSE_WATCH_RUN_LOG_KEPT_BYTES;
+    // The kept part starts at a line start; a byte before it ends a line.
+    const newline = bytes.indexOf(0x0a, from - 1);
+    from = newline === -1 ? bytes.length : newline + 1;
+    atomicWriteText(path, bytes.subarray(from).toString("utf8"));
+  } catch {
+    // no log yet, or one this start cannot touch
+  }
+}
+
+/**
+ * Start the watch service of `store` detached (`o2b brain pulse watch`),
+ * reading the machine config `configPath`, its error output appended to
+ * the board's device-local folder (bounded by
+ * {@link PULSE_WATCH_RUN_LOG_MAX_BYTES}); returns its pid. The service
+ * itself makes sure it is the only one of the store. Throws when it
+ * cannot be started.
+ */
+export function spawnPulseWatch(store: StoreHandle, configPath?: string): number {
+  const stderrLog = join(pulseWatchFiles(store).dir, PULSE_WATCH_ERRORS_FILE);
+  boundPulseWatchRunLog(stderrLog);
+  const { pid } = spawnSelfDetached([...o2bCommand(), "brain", "pulse", "watch"], {
+    stderrLog,
+    // Appended: the error output of an earlier service is still there to read.
+    appendStderrLog: true,
+    // The service reads the machine config this command read.
+    ...(configPath !== undefined
+      ? { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: configPath } }
+      : {}),
+  });
+  return pid;
+}
+
+/** What {@link startPulseWatch} takes. */
+export interface PulseWatchOptions {
+  readonly configPath?: string;
+  /** The clocks and the wait; the system's when absent. */
+  readonly clock?: WatchClock;
+}
+
+/** The web page of a service: its listener's state and address as the last check left them. */
+export interface PulseWatchWebInfo {
+  readonly state: Exclude<PulseWatchWebState, "starting">;
+  readonly address: string | null;
+  readonly message: string | null;
+}
+
+/** A service that runs. */
+export interface PulseWatchService {
+  readonly intervalS: number;
+  readonly writer: boolean | null;
+  readonly web: PulseWatchWebInfo;
+  /** Stop the loop, the listener and the wake channel; resolves once they ended. */
+  stop(): Promise<void>;
+  /** Settles when the service ended. */
+  readonly done: Promise<void>;
+  /** Why it ended (`stop` while it runs). */
+  endReason(): PulseWatchEndReason;
+}
+
+/**
+ * Why a service ended: stopped (a signal, a stop), its store root gone for
+ * ten minutes (the command exits on its configuration), or its place taken
+ * by another start's claim.
+ */
+export type PulseWatchEndReason = "stop" | "store-gone" | "taken";
+
+/** How long a store root may be absent at every check before the service stops. */
+export const PULSE_WATCH_STORE_GONE_MS = 10 * 60_000;
+
+/** What a start found: a service of its own, or the one that already runs for this store. */
+export type PulseWatchStart =
+  | { readonly kind: "started"; readonly service: PulseWatchService }
+  | { readonly kind: "running"; readonly pid: number | null; readonly address: string | null };
+
+/** A value of the machine config the service replaced by its default, as its log names it. */
+function ignoredLine(key: string, raw: string, rule: string): string {
+  return `ignored ${key} ${JSON.stringify(raw)} in the machine config: ${rule}; the default is used`;
+}
+
+const IGNORED_RULES: Readonly<Record<string, string>> = Object.freeze({
+  pulse_watch_interval_s: "a whole number of seconds from 5 to 3600",
+  pulse_web: "on or off",
+  pulse_web_bind: "one IPv4 or IPv6 address",
+  pulse_web_hosts: "host names separated by commas",
+  pulse_web_token: "16 or more letters, digits, '-', '.', '_' or '~'",
+});
+
+/** The code of a file system error, else its message. */
+function reasonOf(err: unknown): string {
+  const code =
+    typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+  return typeof code === "string" ? code : messageOf(err);
+}
+
+/** Why a start that cannot write the state file starts no service. */
+function stateFileRefusal(err: unknown): Error {
+  return new Error(
+    `the state file cannot be written (${reasonOf(err)}), and a service that watch status ` +
+      "and every other start cannot see is not started",
+  );
+}
+
+/** The web page of a listener's start, as the service reports it. */
+function webInfoOf(start: PulseWebStart): PulseWatchWebInfo {
+  if (start.kind === "bound") return { state: "running", address: start.address, message: null };
+  if (start.kind === "off") return { state: "off", address: null, message: null };
+  return { state: "listener-failed", address: null, message: start.message };
+}
+
+/** The web page's state in the words of the service's log. */
+function webWords(info: PulseWatchWebInfo): string {
+  if (info.state === "running") return `running at ${info.address}`;
+  if (info.state === "off") return "off";
+  return `listener failed: ${info.message}`;
+}
+
+/** Whether two lists of host names are the same, in order. */
+const sameHosts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
+  a.length === b.length && a.every((name, i) => name === b[i]);
+
+/**
+ * Start the watch service of `store`: claim it for this process, check
+ * once, start the web listener, open the wake channel, then loop until
+ * {@link PulseWatchService.stop}. A service that already runs for the
+ * store is reported, and nothing is started; a state file that cannot be
+ * written starts nothing either (the promise rejects with the reason),
+ * since no other start could see the service.
+ */
+export async function startPulseWatch(
+  store: StoreHandle,
+  options: PulseWatchOptions = {},
+): Promise<PulseWatchStart> {
+  const { configPath } = options;
+  const clock = options.clock ?? SYSTEM_WATCH_CLOCK;
+  const files = pulseWatchFiles(store);
+  const instance = randomBytes(9).toString("base64url");
+  const started = processStartIdentity(process.pid);
+  const logged = new Set<string>();
+  // Since when the store root has been absent at every check, `null` while
+  // it is there. While it is absent nothing makes its device-local folder
+  // again: the log is written only while that folder is still there.
+  let storeGoneSince: number | null = null;
+  // Why the service ended, for the command's exit code.
+  let endReason: PulseWatchEndReason = "stop";
+  const log = (message: string): void => {
+    if (storeGoneSince !== null && !existsSync(files.dir)) return;
+    appendPulseWatchLog(store, message, clock.now());
+  };
+  const logOnce = (message: string): void => {
+    if (logged.has(message)) return;
+    logged.add(message);
+    log(message);
+  };
+  const ignored = (key: string) => (raw: string) =>
+    logOnce(ignoredLine(key, raw, IGNORED_RULES[key] ?? "a value of another shape"));
+  const ignoredWeb = (key: string, raw: string): void => ignored(key)(raw);
+  const readInterval = (): number =>
+    resolvePulseWatchIntervalS(configPath, ignored("pulse_watch_interval_s"));
+  // A machine config the start cannot read ends the start (exit 78); one
+  // that cannot be read while the service runs never ends it: the loop keeps
+  // the last good interval and web settings and names the trouble once in
+  // its log, and once more when it clears.
+  let lastIntervalS = readInterval();
+  let configTrouble = false;
+  const noteConfig = (err: unknown): void => {
+    if (err !== null) {
+      if (configTrouble) return;
+      configTrouble = true;
+      log(
+        `the machine config cannot be read (${messageOf(err)}); the service keeps its last ` +
+          "interval and web page settings",
+      );
+    } else if (configTrouble) {
+      configTrouble = false;
+      log("the machine config can be read again");
+    }
+  };
+  /** The interval, read again; the last good one while the config cannot be read. */
+  const intervalS = (): number => {
+    try {
+      lastIntervalS = readInterval();
+      noteConfig(null);
+    } catch (err) {
+      noteConfig(err);
+    }
+    return lastIntervalS;
+  };
+
+  let state: PulseWatchState = {
+    schema: PULSE_WATCH_STATE_SCHEMA,
+    pid: process.pid,
+    started,
+    instance,
+    since: isoOf(clock.now()),
+    interval_s: lastIntervalS,
+    writer: null,
+    last_check_at: null,
+    snapshot: "complete",
+    web: "starting",
+    web_address: null,
+    web_message: null,
+  };
+  // The loop's wait: woken by a byte of the channel or by a stop.
+  let stopping = false;
+  let woken = false;
+  let waiting: AbortController | null = null;
+
+  // Whether the state file still names this service: set at the claim,
+  // cleared once another start's claim is found in its place.
+  let ownsClaim = false;
+
+  /** What one write of the state file found. */
+  type Commit =
+    | { readonly kind: "written" }
+    /** The file names a running service of another start (a claim only). */
+    | { readonly kind: "running"; readonly other: PulseWatchState }
+    /** The file names another start's claim, running by the rule: this service's place is taken. */
+    | { readonly kind: "taken"; readonly by: PulseWatchState }
+    /** The file named the claim of a start that does not run: taken back and written. */
+    | { readonly kind: "reclaimed"; readonly from: PulseWatchState };
+
+  /**
+   * The one writer of the state file, under the start lock (design D10.1,
+   * "one service per store"): it never overwrites a claim that is not this
+   * start's own (by the instance id this start wrote). The claim
+   * (`claim`) takes over a file whose service does not run by the running
+   * rule, and reports one that runs, touching nothing. Every later write
+   * finds the place taken only when another start's claim is there and
+   * that start runs by the same rule; the claim of a start that does not
+   * run (one that died before its listener) is taken back. Throws what the
+   * lock and the write throw.
+   */
+  const commit = (claim: boolean): Commit =>
+    withLocalLock(files.lock, (): Commit => {
+      const current = readPulseWatchState(files.state);
+      let reclaimed: PulseWatchState | null = null;
+      if (current !== null && current.instance !== instance) {
+        const runs = pulseWatchServiceRuns(current, pulseWatchStateWrittenAt(files.state));
+        if (runs)
+          return claim ? { kind: "running", other: current } : { kind: "taken", by: current };
+        if (!claim) reclaimed = current;
+      }
+      mkdirSync(files.dir, { recursive: true });
+      atomicWriteText(files.state, `${JSON.stringify(state)}\n`);
+      return reclaimed === null ? { kind: "written" } : { kind: "reclaimed", from: reclaimed };
+    });
+
+  /** The claim of a start that does not run was in the file: one line, and this service goes on. */
+  const noteReclaimed = (from: PulseWatchState): void => {
+    log(
+      `took the state file back from the claim of a start that does not run (pid ${from.pid}); ` +
+        "this service goes on",
+    );
+  };
+
+  /** Another start's claim holds the file: this service stops, leaving that claim alone. */
+  const yieldTo = (by: PulseWatchState): void => {
+    if (!ownsClaim) return;
+    ownsClaim = false;
+    endReason = "taken";
+    unmarkPulseWatchRunningHere(instance);
+    log(
+      `another start (pid ${by.pid}) claimed this store's service; this one stops and leaves ` +
+        "its claim and the wake channel alone",
+    );
+    stopping = true;
+    waiting?.abort();
+  };
+
+  /** The state file written again at a check: a failure is named in the log once. */
+  const save = (): void => {
+    try {
+      const result = commit(false);
+      if (result.kind === "taken") yieldTo(result.by);
+      if (result.kind === "reclaimed") noteReclaimed(result.from);
+    } catch (err) {
+      logOnce(
+        `the state file cannot be written (${reasonOf(err)}): watch status does not show ` +
+          "what this service last found",
+      );
+    }
+  };
+
+  // One service per store and machine: the claim, under the start lock. A
+  // running service of another start is reported, its file untouched; a
+  // claim that cannot be written starts nothing.
+  mkdirSync(files.dir, { recursive: true });
+  let claimed: Commit;
+  try {
+    claimed = commit(true);
+  } catch (err) {
+    throw stateFileRefusal(err);
+  }
+  // A claim is written or finds a running service; nothing else.
+  if (claimed.kind === "running") {
+    const other = claimed.other;
+    return {
+      kind: "running",
+      pid: other.pid,
+      address: other.web === "running" ? other.web_address : null,
+    };
+  }
+  ownsClaim = true;
+  markPulseWatchRunningHere(instance);
+  /** The state file is let go, when it still names this service. */
+  const release = (): void => {
+    unmarkPulseWatchRunningHere(instance);
+    // A folder that went with its store is not made again for the lock.
+    if (!existsSync(files.dir)) return;
+    try {
+      withLocalLock(files.lock, () => {
+        if (readPulseWatchState(files.state)?.instance === instance) {
+          rmSync(files.state, { force: true });
+        }
+      });
+    } catch {
+      // the next start judges the file by the pid
+    }
+  };
+
+  /** The ports a listener's start passed over because a former service of this store holds them. */
+  const logProven = (ports: ReadonlyArray<number>, address: string): void => {
+    if (ports.length === 0) return;
+    log(
+      `web page: port ${ports.join(", ")} is held by this store's former service, which stops ` +
+        `at its next check; this one serves at ${address}`,
+    );
+  };
+
+  /** The page of the writer machine rendered again from the snapshot on disk; never throws. */
+  const rewritePage = (): void => {
+    if (state.writer !== true) return;
+    refreshPulsePage(store, {
+      viewWriter: true,
+      current: () => readPulseSnapshot(store),
+      ...(configPath !== undefined ? { configPath } : {}),
+    });
+  };
+
+  // The board document the listener serves, and its revision.
+  const revision = new PulseWebRevision();
+  let body: PulseWebBoardBody | null = null;
+  let bodyKey: string | null = null;
+  let markdownPage: string | null = null;
+  // Set once a listener could have served a document: from then on every
+  // change of the document is announced, the first board after a time with
+  // none included, so a tab that was told "not available" fetches it.
+  let announce = false;
+  const takeBoard = (tick: WatchTick): void => {
+    if (tick.snapshot === null) return;
+    if (tick.writer !== null) {
+      markdownPage = tick.writer ? pulsePageLocation(store, configPath) : null;
+    }
+    const next = boardForBrowser(tick.snapshot, { markdownPage });
+    const key = JSON.stringify(next);
+    if (key === bodyKey) return;
+    body = next;
+    bodyKey = key;
+    if (announce) revision.raise();
+  };
+  const board = (): PulseWebBoardBody => {
+    if (body === null) throw new Error("the board has not been read whole yet");
+    return body;
+  };
+
+  let previousWriter: boolean | null | undefined;
+  /**
+   * Whether the store root is there at this check. Absent at every check
+   * for {@link PULSE_WATCH_STORE_GONE_MS}, the service stops on its
+   * configuration; back sooner, it is followed again with no restart.
+   */
+  const storeThere = (at: number): boolean => {
+    if (existsSync(store.root)) {
+      if (storeGoneSince !== null) {
+        storeGoneSince = null;
+        log("the store root is back; the service follows it again");
+      }
+      return true;
+    }
+    if (storeGoneSince === null) {
+      storeGoneSince = at;
+      log(
+        "the store root is gone; the service waits for it ten minutes and stops if it does " +
+          "not come back",
+      );
+    } else if (at - storeGoneSince >= PULSE_WATCH_STORE_GONE_MS && !stopping) {
+      log("the store root has been gone for ten minutes; the service stops");
+      endReason = "store-gone";
+      stopping = true;
+      waiting?.abort();
+    }
+    return false;
+  };
+  const check = (): WatchTick | null => {
+    const at = clock.now();
+    // A store that is gone is not checked, and its state is not written.
+    if (!storeThere(at)) return null;
+    try {
+      const tick = runWatchTick(store, {
+        now: () => clock.now(),
+        ...(configPath !== undefined ? { configPath } : {}),
+        ...(previousWriter !== undefined ? { previousWriter } : {}),
+      });
+      previousWriter = tick.writer;
+      if (tick.incomplete.length > 0) {
+        log(
+          `incomplete: ${tick.incomplete.join(", ")} could not be read whole; the last ` +
+            "complete page is kept and the next check tries again",
+        );
+      }
+      if (tick.renumbered > 0) {
+        log(`renumbered ${tick.renumbered} item(s) displaced by a collision`);
+      }
+      if (tick.change !== null) {
+        const c = tick.change;
+        log(
+          `change: record ${c.recordAt}, arrived ${c.arrivedAt ?? "-"}, page ${c.pageAt ?? "-"}, ` +
+            `snapshot ${c.snapshotAt}`,
+        );
+      }
+      state = {
+        ...state,
+        interval_s: intervalS(),
+        writer: tick.writer,
+        snapshot: tick.incomplete.length > 0 ? "incomplete" : "complete",
+        last_check_at: tick.incomplete.length > 0 ? state.last_check_at : isoOf(at),
+      };
+      save();
+      takeBoard(tick);
+      return tick;
+    } catch (err) {
+      log(`check failed: ${messageOf(err)}`);
+      // The file still says that this service runs.
+      save();
+      return null;
+    }
+  };
+
+  /** How long to wait after `tick`: the interval, or the next time-driven change when sooner. */
+  const nextWaitMs = (tick: WatchTick | null): number => {
+    const interval = intervalS() * 1000;
+    const next = tick?.snapshot?.next_change_at;
+    if (tick === null || tick.incomplete.length > 0 || next === null || next === undefined) {
+      return interval;
+    }
+    const left = Date.parse(next) - clock.now();
+    return left > 0 && left < interval ? left : interval;
+  };
+
+  /** Wait `ms` in slices; what ended the wait. */
+  const wait = async (ms: number): Promise<"timer" | "wake" | "jump" | "stop"> => {
+    let left = ms;
+    while (left > 0) {
+      if (stopping) return "stop";
+      if (woken) {
+        woken = false;
+        return "wake";
+      }
+      const slice = Math.min(left, WATCH_SLICE_MS);
+      const wall = clock.now();
+      const mono = clock.monotonic();
+      waiting = new AbortController();
+      // oxlint-disable-next-line no-await-in-loop -- one slice at a time: the clocks are compared after each
+      await clock.sleep(slice, waiting.signal);
+      waiting = null;
+      if (stopping) return "stop";
+      if (woken) {
+        woken = false;
+        return "wake";
+      }
+      const ahead = clock.now() - wall - (clock.monotonic() - mono);
+      if (ahead > WATCH_WAKE_JUMP_MS) {
+        log(`wake: the wall clock ran ${Math.round(ahead / 1000)} s ahead while the machine slept`);
+        return "jump";
+      }
+      left -= slice;
+    }
+    return "timer";
+  };
+
+  // The first check, before the listener, so the page never serves an empty board.
+  let tick = check();
+
+  // The web page (design D13). A machine config that cannot be read gives
+  // up the start: the claim is let go first.
+  let applied: PulseWebSettings;
+  try {
+    applied = readPulseWebSettings(configPath, ignoredWeb);
+  } catch (err) {
+    release();
+    throw err;
+  }
+  // This start holds the claim: it never defers to a port's occupant, even
+  // one that proves to be a former service of this store (that one stops at
+  // its next check, seeing the claim is not its own).
+  const web = await startPulseWeb({ store, settings: applied, board, revision });
+  if (web.kind === "bound") logProven(web.proven, web.address);
+  let listener: PulseWebListener | null = web.kind === "bound" ? web.listener : null;
+  let webInfo = webInfoOf(web);
+  announce = true;
+
+  // The wake channel, made or taken over only now that this is the one
+  // service of the store, so a start that found another leaves its channel
+  // alone. A write made while the listener started, before the channel was
+  // there, is caught by one more check now.
+  const wake = listenPulseWake(store.deviceStateDir, () => {
+    woken = true;
+    waiting?.abort();
+  });
+  if (wake === null) log("no wake channel could be made: local writes wait for the interval");
+  else tick = check();
+
+  state = {
+    ...state,
+    web: webInfo.state,
+    web_address: webInfo.address,
+    web_message: webInfo.message,
+  };
+  let written: Commit | null = null;
+  if (ownsClaim) {
+    try {
+      written = commit(false);
+    } catch (err) {
+      await listener?.close().catch(() => undefined);
+      wake?.close();
+      release();
+      throw stateFileRefusal(err);
+    }
+    if (written.kind === "taken") yieldTo(written.by);
+    if (written.kind === "reclaimed") noteReclaimed(written.from);
+  }
+  if (!ownsClaim) {
+    // Another start claimed the store while this one started: it ends here,
+    // leaving that claim and the wake channel alone.
+    await listener?.close().catch(() => undefined);
+    wake?.close({ keepChannel: true });
+    release();
+    const by = readPulseWatchState(files.state);
+    return {
+      kind: "running",
+      pid: by?.pid ?? null,
+      address: by?.web === "running" ? by.web_address : null,
+    };
+  }
+
+  // The page of the writer machine names the address while this service
+  // serves it (design D13): written again now that the state file names it.
+  rewritePage();
+  log(
+    `start: every ${state.interval_s} s; writes the Markdown page: ` +
+      `${state.writer === null ? "unknown" : state.writer ? "yes" : "no"}; web page: ` +
+      webWords(webInfo),
+  );
+
+  /**
+   * The web page's settings read again at a check (design D13), so a change
+   * applies within one interval: a new access token or host list ends every
+   * open event stream and judges each request by the new values; a change
+   * of `pulse_web` or of the bind closes the listener and starts it again
+   * by the port rule. The same settings leave everything as it is, a
+   * listener that failed included.
+   */
+  const followSettings = async (): Promise<void> => {
+    let next: PulseWebSettings;
+    try {
+      next = readPulseWebSettings(configPath, ignoredWeb);
+      noteConfig(null);
+    } catch (err) {
+      noteConfig(err);
+      return;
+    }
+    const sameListener =
+      next.enabled === applied.enabled &&
+      next.bind === applied.bind &&
+      next.refusal === applied.refusal;
+    if (sameListener) {
+      if (next.token === applied.token && sameHosts(next.hosts, applied.hosts)) return;
+      applied = next;
+      if (listener === null) return;
+      listener.configure({ hosts: next.hosts, token: next.token });
+      log(
+        "web page: the access token or the host names changed; the open event streams were ended",
+      );
+      return;
+    }
+    applied = next;
+    if (listener !== null) {
+      await listener.close().catch(() => undefined);
+      listener = null;
+    }
+    const restarted = await startPulseWeb({ store, settings: next, board, revision });
+    if (restarted.kind === "bound") {
+      listener = restarted.listener;
+      logProven(restarted.proven, restarted.address);
+    }
+    webInfo = webInfoOf(restarted);
+    state = {
+      ...state,
+      web: webInfo.state,
+      web_address: webInfo.address,
+      web_message: webInfo.message,
+    };
+    save();
+    rewritePage();
+    log(`web page: the settings changed; ${webWords(webInfo)}`);
+  };
+
+  const done = (async () => {
+    try {
+      // `stopping` is set by `stop`, which runs while the loop awaits its wait.
+      // oxlint-disable-next-line no-unmodified-loop-condition -- set by `stop` between two awaits
+      while (!stopping) {
+        // oxlint-disable-next-line no-await-in-loop -- the loop waits between its checks
+        const ended = await wait(nextWaitMs(tick));
+        if (ended === "stop") break;
+        tick = check();
+        // oxlint-disable-next-line no-await-in-loop -- a changed listener is in place before the next wait
+        await followSettings();
+      }
+    } finally {
+      await listener?.close().catch(() => undefined);
+      // A service whose place another start took leaves that start's channel.
+      wake?.close({ keepChannel: !ownsClaim });
+      log("stop");
+      release();
+      // No service serves the page any more: its address leaves the page
+      // (not when the store went, whose device-local folder stays gone).
+      // (Set by `storeThere` between two awaits.)
+      if ((endReason as PulseWatchEndReason) !== "store-gone") rewritePage();
+    }
+  })();
+
+  return {
+    kind: "started",
+    service: {
+      intervalS: state.interval_s,
+      writer: state.writer,
+      get web() {
+        return webInfo;
+      },
+      stop: async () => {
+        stopping = true;
+        waiting?.abort();
+        await done;
+      },
+      done,
+      endReason: () => endReason,
+    },
+  };
+}

@@ -24,7 +24,7 @@ import {
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
 import type { PulseChangeInput } from "../../../src/core/pulse/outcomes.ts";
-import { pulseGroupOf } from "../../../src/core/pulse/identity.ts";
+import { pulseProjectOf } from "../../../src/core/pulse/identity.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { compareRecords, type StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -35,7 +35,9 @@ import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { appendForeignItem } from "./fixtures/foreign-item.ts";
+import { appendForeignItem, appendHeldItem } from "./fixtures/foreign-item.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 
 const DEVICE = "dev-a";
 const mkTemp = tempDirs();
@@ -56,19 +58,20 @@ afterEach(() => {
 });
 
 const agent = (group: string | null = "alpha", name = "agent-1"): PulseCaller => ({
-  group,
+  project: group === null ? null : repoProject(group),
   agent: name,
-  session: null,
+  // A session of its own: its work lines are kept per session (design D11).
+  session: `write-session-${name}`,
   authority: "agent",
 });
-const owner: PulseCaller = { group: null, agent: "agent-1", session: null, authority: "human" };
+const owner: PulseCaller = { project: null, agent: "agent-1", session: null, authority: "human" };
 
 function write(
   input: PulseWriteInput,
   caller: PulseCaller = agent(),
   device = DEVICE,
 ): PulseWriteAnswer {
-  return withDeviceId(device, () => pulseWrite({ caller }, input));
+  return withDeviceId(device, () => pulseWrite({ caller }, withChangeText(input)));
 }
 
 type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
@@ -93,7 +96,7 @@ const question = (summary: string, extra: Record<string, unknown> = {}) => ({
 
 /** Raise one item and return its number. */
 function raised(change: PulseChangeInput, caller: PulseCaller = agent()): string {
-  return ok(write({ changes: [change] }, caller)).results[0]!.number!;
+  return ok(write({ changes: [change] }, caller)).results[0]!.token!;
 }
 
 function records(partition: "shared" | "private" = "shared", device = DEVICE): StoreRecord[] {
@@ -108,12 +111,23 @@ function fold() {
 }
 
 function itemByNumber(number: string): FoldedItem {
-  const found = [...fold().items.values()].find((i) => i.number === number);
+  const found = [...fold().items.values()].find((i) => i.number === number && !i.displaced);
   if (found === undefined) throw new Error(`no item ${number}`);
   return found;
 }
 
+/** The item displaced from `number`: shown by the number it claimed, with no device. */
+function displacedFrom(number: string): FoldedItem {
+  const found = [...fold().items.values()].find((i) => i.number === number && i.displaced);
+  if (found === undefined) throw new Error(`no item displaced from ${number}`);
+  return found;
+}
+
 const count = (): number => records("shared", "*").length;
+
+/** The op of a `pulse-transition`, or `null` for a record of another kind. */
+const transitionOp = (r: StoreRecord): string | null =>
+  r.kind === "pulse-transition" ? (r.body["op"] as string) : null;
 
 /**
  * Run `fn` as device `dev-b` on a machine of its own: its own device-local
@@ -163,19 +177,35 @@ describe("the store", () => {
   test("every record goes to shared, also from an unlinked folder and on a shared-only store", () => {
     const folder = join(mkTemp("o2b-pulse-unlinked-"), "Unlinked Repo");
     mkdirSync(join(folder, ".git"), { recursive: true });
-    const group = pulseGroupOf(folder, null);
-    expect(group).toBe("unlinked-repo");
-    raised(notice("from an unlinked repository"), agent(group));
-    expect(records("shared").map((r) => r.kind)).toEqual(["pulse-slot", "pulse-item"]);
+    const project = pulseProjectOf(folder, null);
+    expect(project).toEqual({ origin: "repository", name: "Unlinked Repo", key: "unlinked-repo" });
+    raised(notice("from an unlinked repository"), { ...agent(), project });
+    expect(records("shared").map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise"]);
     expect(existsSync(join(partitionDir(store!.root, "private"), PULSE_STREAM))).toBe(false);
 
     store!.cleanup();
     store = makeTestStore("osb-pulse-shared-only-", { partitions: ["shared"] });
     raised(notice("shared only"));
-    expect(records("shared").map((r) => r.kind)).toEqual(["pulse-slot", "pulse-item"]);
+    expect(records("shared").map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise"]);
     expect(
       withDeviceId(DEVICE, () => pulseRead({ caller: agent() }, { scope: "all" })).status,
     ).toBe("ok");
+  });
+});
+
+describe("outside projects", () => {
+  test("raises by q, keeps the session's work lines and declares a checkpoint by the id outside", () => {
+    const outside: PulseCaller = { ...agent(), project: "outside" };
+    expect(raised(notice("loose"), outside)).toBe("q1");
+    expect(ok(write({ lines: { now: "working" } }, outside)).lines).toBe("recorded");
+    ok(write({ changes: [{ action: "close", number: "q1", checkpoint: "r1" }] }, outside));
+    const checkpoint = ok(write({ changes: [{ action: "checkpoint", label: "r1" }] }, outside));
+    expect(checkpoint.results[0]!.outcome).toBe("recorded");
+    expect(records().find((r) => r.kind === "pulse-checkpoint-declared")!.body).toMatchObject({
+      project_id: "outside",
+      label: "r1",
+    });
+    expect(itemByNumber("q1").archived).toBe(true);
   });
 });
 
@@ -299,12 +329,12 @@ describe("changes", () => {
       write({ changes: [question("first", { key: "k" }), question("second", { key: "k" })] }),
     );
     expect(answer.results.map((r) => r.outcome)).toEqual(["recorded", "updated"]);
-    expect(answer.results[0]!.number).toBe(answer.results[1]!.number);
-    expect(itemByNumber(answer.results[0]!.number!).fields.summary).toBe("second");
+    expect(answer.results[0]!.token).toBe(answer.results[1]!.token);
+    expect(itemByNumber(answer.results[0]!.token!).fields.summary).toBe("second");
     const kinds = records().map((r) => r.kind);
-    expect(kinds).toEqual(["pulse-slot", "pulse-item", "pulse-edit"]);
+    expect(kinds).toEqual(["pulse-project", "pulse-raise", "pulse-transition"]);
     const [, item, edit] = records();
-    expect(edit!.body["item"]).toBe(item!.body["ref"]);
+    expect(edit!.body["item"]).toBe(item!.body["item"]);
   });
 });
 
@@ -315,8 +345,8 @@ describe("outcomes", () => {
     const first = ok(write(call));
     const before = count();
     const second = ok(write(call));
-    expect(second.results.map((r) => [r.number, r.outcome])).toEqual(
-      first.results.map((r) => [r.number, "already_recorded"]),
+    expect(second.results.map((r) => [r.token, r.outcome])).toEqual(
+      first.results.map((r) => [r.token, "already_recorded"]),
     );
     expect(count()).toBe(before);
   });
@@ -334,25 +364,25 @@ describe("outcomes", () => {
     const retry = ok(write({ changes: [raise] }));
     expect(retry.results[0]).toMatchObject({
       outcome: "already_recorded",
-      number: first.results[0]!.number,
+      token: first.results[0]!.token,
     });
     expect(count()).toBe(before);
     const updated = ok(write({ changes: [{ ...raise, summary: "s2" }] }));
     expect(updated.results[0]).toMatchObject({
       outcome: "updated",
-      number: first.results[0]!.number,
+      token: first.results[0]!.token,
     });
-    ok(write({ changes: [{ action: "close", number: first.results[0]!.number }] }));
+    ok(write({ changes: [{ action: "close", number: first.results[0]!.token }] }));
     const again = ok(write({ changes: [raise] }));
     expect(again.results[0]!.outcome).toBe("recorded");
-    expect(again.results[0]!.number).not.toBe(first.results[0]!.number);
+    expect(again.results[0]!.token).not.toBe(first.results[0]!.token);
   });
 
   test("a keyless raise with the summary of an open item answers already_recorded", () => {
     const n = raised(question("same"));
     const before = count();
     const again = ok(write({ changes: [question("same", { deadline: "2026-12-01" })] }));
-    expect(again.results[0]).toMatchObject({ outcome: "already_recorded", number: n });
+    expect(again.results[0]).toMatchObject({ outcome: "already_recorded", token: n });
     expect(count()).toBe(before);
     expect(itemByNumber(n).fields.deadline).toBeNull();
   });
@@ -377,11 +407,11 @@ describe("outcomes", () => {
   test("an agent close of an answered item names the owner's answer record; a retry records nothing", () => {
     const n = raised(question("which option?"));
     ok(write({ changes: [{ action: "answer", number: n, text: "actually use option B" }] }, owner));
-    const answer = records("shared", "*").find((r) => r.kind === "pulse-answer")!;
+    const answer = records("shared", "*").find((r) => transitionOp(r) === "answered")!;
     expect(ok(write({ changes: [{ action: "close", number: n }] })).results[0]!.outcome).toBe(
       "recorded",
     );
-    const close = records("shared", "*").find((r) => r.kind === "pulse-state")!;
+    const close = records("shared", "*").find((r) => transitionOp(r) === "closed")!;
     expect(close.body["sees"]).toBe(answer.id);
     expect(itemByNumber(n)).toMatchObject({ state: "done" });
     expect(itemByNumber(n).answers.map((a) => a.text)).toEqual(["actually use option B"]);
@@ -395,7 +425,9 @@ describe("outcomes", () => {
   test("the owner's close carries sees null", () => {
     const n = raised(question("which option?"));
     ok(write({ changes: [{ action: "close", number: n }] }, owner));
-    expect(records("shared", "*").find((r) => r.kind === "pulse-state")!.body["sees"]).toBeNull();
+    expect(
+      records("shared", "*").find((r) => transitionOp(r) === "closed")!.body["sees"],
+    ).toBeNull();
   });
 
   test("an edit is compared with the stored waiting, not the repaired shown one", () => {
@@ -528,7 +560,7 @@ describe("outcomes", () => {
     const answer = ok(write({ changes: [{ action: "checkpoint", label: "release 3" }] }));
     expect(answer.results[0]).toMatchObject({
       action: "checkpoint",
-      number: null,
+      token: null,
       outcome: "already_recorded",
     });
     expect(count()).toBe(0);
@@ -608,31 +640,48 @@ describe("the answer", () => {
       lines: "recorded",
     });
     expect(answer.results).toEqual([
-      { index: 0, action: "checkpoint", number: null, outcome: "already_recorded" },
+      { index: 0, action: "checkpoint", token: null, outcome: "already_recorded" },
     ]);
     expect(answer.board.items).toHaveLength(15);
     expect(answer.board.more).toBe(6);
+    // Open items first in number order; the answered one after them (design D7.3).
     expect(answer.board.items[0]).toMatchObject({
-      number: asked,
-      kind: "question",
-      state: "answered",
-      waiting: "blocked",
+      token: "al1",
+      kind: "notice",
+      state: "open",
+      waiting: null,
     });
     expect(Object.keys(answer.board.items[0]!).toSorted()).toEqual(
-      ["agent", "deadline", "kind", "number", "stale", "state", "summary", "waiting"].toSorted(),
+      [
+        "agent",
+        "deadline",
+        "displaced",
+        "kind",
+        "stale",
+        "state",
+        "summary",
+        "token",
+        "waiting",
+        "was",
+      ].toSorted(),
     );
     expect(answer.board.items.every((i) => [...i.summary].length <= 120)).toBe(true);
     expect(answer.replies).toHaveLength(1);
-    expect(answer.replies[0]).toMatchObject({ number: asked });
+    expect(answer.replies[0]).toMatchObject({ token: asked });
     expect([...answer.replies[0]!.answer].length).toBeLessThanOrEqual(400);
     expect(typeof answer.replies[0]!.answered_at).toBe("string");
   });
 });
 
 describe("what is due", () => {
-  test("a read appends nothing; the next write appends the renumber and the archive record", () => {
+  test("a read appends nothing; the next write appends the archive record and gives the displaced 2.2.0 item a token", () => {
     // dev-a raises an item; a close kept until yesterday arrives from dev-b by sync.
     const kept = raised(notice("kept until yesterday"));
+    // Under 2.2.0 dev-a numbered an item 1 first, and dev-b's claim of slot 1 lost.
+    appendHeldItem(openStore({ root: store!.root, device: DEVICE }), {
+      project: "alpha",
+      summary: "held",
+    });
     const b = onMachineB(() => openStore({ root: store!.root, device: "dev-b" }));
     appendRecord(b, {
       partition: "shared",
@@ -651,7 +700,7 @@ describe("what is due", () => {
       },
     });
     const item = appendForeignItem(b, { project: "alpha", summary: "from dev-b" });
-    expect(itemByNumber("1@dev-b").id).toBe(item);
+    expect(displacedFrom("1").id).toBe(item);
     expect(itemByNumber(kept)).toMatchObject({
       state: "done",
       archived: true,
@@ -659,7 +708,7 @@ describe("what is due", () => {
     });
     const before = count();
     expect(onMachineB(() => pulseRead({ caller: agent() }, { scope: "all" })).status).toBe("ok");
-    expect(onMachineB(() => pulseRead({ caller: agent() }, { numbers: ["1@dev-b"] })).status).toBe(
+    expect(onMachineB(() => pulseRead({ caller: agent() }, { tokens: ["1@dev-b"] })).status).toBe(
       "ok",
     );
     expect(count()).toBe(before);
@@ -678,27 +727,39 @@ describe("what is due", () => {
       .slice(3)
       .map((r) => r.kind);
     // The archive names the close whose retention ran out.
-    expect(records("shared", "dev-b").find((r) => r.kind === "pulse-archive")?.body["closes"]).toBe(
-      "01KB00000000000000000000S1",
-    );
-    // One append holds them; their order inside it is the handler's own.
+    expect(
+      records("shared", "dev-b").find((r) => r.kind === "pulse-archive-2")?.body["closes"],
+    ).toBe("01KB00000000000000000000S1");
+    // One append holds them; their order inside it is the handler's own. An
+    // updated machine writes no 2.2.0 kind (design D12.1): no slot claim or
+    // number for the displaced item but a renumber to a token of the project
+    // its group is adopted into (design D2, D5), its archive as the kind
+    // beside 2.2.0, and the adoption of the 2.2.0 group of its folder (design
+    // D4.3).
     expect(appended.toSorted()).toEqual([
-      "pulse-archive",
-      "pulse-lines",
-      "pulse-number",
-      "pulse-slot",
+      "pulse-adopt",
+      "pulse-archive-2",
+      "pulse-lines-session",
+      "pulse-renumber",
     ]);
-    expect(itemByNumber("2.1").id).toBe(item);
-    expect(itemByNumber("2.1").formerNumbers).toEqual(["1@dev-b"]);
+    expect(fold().items.get(item)).toMatchObject({
+      number: expect.stringMatching(/^al[1-9][0-9]*$/),
+      displaced: false,
+      was: "1",
+    });
   });
 
   test("a write naming 1@dev-b closes that item only", () => {
-    raised(notice("dev-a's first"));
+    appendHeldItem(openStore({ root: store!.root, device: DEVICE }), {
+      project: "alpha",
+      summary: "dev-a's first",
+    });
     const b = openStore({ root: store!.root, device: "dev-b" });
-    appendForeignItem(b, { project: "alpha", summary: "dev-b's" });
+    const lost = appendForeignItem(b, { project: "alpha", summary: "dev-b's" });
     const answer = ok(write({ changes: [{ action: "close", number: "1@dev-b" }] }));
-    expect(answer.results[0]).toMatchObject({ number: "1@dev-b", outcome: "recorded" });
-    expect(itemByNumber("1@dev-b").state).toBe("done");
+    expect(answer.results[0]).toMatchObject({ token: "1", outcome: "recorded" });
+    // The same write gives the displaced item a token (design D2, D5).
+    expect(fold().items.get(lost)).toMatchObject({ state: "done", displaced: false });
     expect(itemByNumber("1").state).toBe("open");
   });
 });
@@ -729,9 +790,6 @@ describe("item-shape refusals at the handler", () => {
     ],
     ["an unknown kind", { action: "raise", kind: "todo", summary: "s" }, "kind"],
     ["a date that does not exist", { ...question("s"), deadline: "2026-02-30" }, "deadline"],
-    ["details with a heading", { ...question("s"), details: "## Plan" }, "details"],
-    ["details with HTML", { ...question("s"), details: "a<br>b" }, "details"],
-    ["details with an image", { ...question("s"), details: "![x](y.png)" }, "details"],
     ["details too long", { ...question("s"), details: long(1501) }, "details"],
     [
       "a meanwhile too long",
@@ -745,6 +803,37 @@ describe("item-shape refusals at the handler", () => {
     const answer = write({ changes: [change as unknown as PulseChangeInput] });
     expect(answer).toMatchObject({ status: "refused", reason: "invalid" });
     expect(refusedField(answer)).toBe(field);
+    expect(count()).toBe(before);
+  });
+
+  test.each([
+    ["a heading", "## Plan"],
+    ["an image", "![x](y.png)"],
+    ["a tag", "a<br>b"],
+  ])("details with %s are plain text: recorded as given", (_name, details) => {
+    const before = count();
+    const answer = write({ changes: [{ ...question("s"), details }] });
+    expect(answer.status).toBe("ok");
+    expect(count()).toBeGreaterThan(before);
+    expect(itemByNumber("al1").fields.details).toBe(details);
+    expect(records("shared").find((r) => r.kind === "pulse-raise")?.body["details"]).toBe(details);
+  });
+
+  test("an answer text with a heading is recorded as given", () => {
+    raised(question("s"));
+    const answer = write(
+      { changes: [{ action: "answer", number: "al1", text: "## Yes\n<br>" }] },
+      owner,
+    );
+    expect(answer.status).toBe("ok");
+    expect(itemByNumber("al1").answers[0]?.text).toBe("## Yes\n<br>");
+  });
+
+  test("details of 1501 characters are refused naming details", () => {
+    const before = count();
+    const answer = write({ changes: [{ ...question("s"), details: long(1501) }] });
+    expect(answer).toMatchObject({ status: "refused", reason: "invalid" });
+    expect(refusedField(answer)).toBe("details");
     expect(count()).toBe(before);
   });
 
@@ -789,7 +878,7 @@ describe("an agent reopens the owner's close", () => {
     const number = raised(question("asked"));
     ok(write({ changes: [{ action: "close", number, answer: "use B" }] }, owner));
     const answer = ok(write({ changes: [{ action: "reopen", number, reason: "one more case" }] }));
-    expect(answer.results[0]).toMatchObject({ number, outcome: "recorded" });
+    expect(answer.results[0]).toMatchObject({ token: number, outcome: "recorded" });
     expect(itemByNumber(number)).toMatchObject({ round: 2, state: "open" });
   });
 });
@@ -806,7 +895,7 @@ describe("a refresh that fails after the write", () => {
     const answer = write({ changes: [notice("during the failure")] });
     expect(answer).toMatchObject({
       status: "ok",
-      results: [{ index: 0, action: "raise", number: "2", outcome: "recorded" }],
+      results: [{ index: 0, action: "raise", token: "al2", outcome: "recorded" }],
     });
     expect(count()).toBe(before + 1);
     const okAnswer = ok(answer);
@@ -814,19 +903,20 @@ describe("a refresh that fails after the write", () => {
     expect(okAnswer.board_error).toContain("recorded");
     // A retry is answered from the records: nothing is written twice.
     const again = ok(write({ changes: [notice("during the failure")] }));
-    expect(again.results[0]).toMatchObject({ number: "2", outcome: "already_recorded" });
+    expect(again.results[0]).toMatchObject({ token: "al2", outcome: "already_recorded" });
     expect(count()).toBe(before + 1);
   });
 });
 
 describe("write steps", () => {
-  test("a first raise writes a claim and an item naming it, in one append", () => {
+  test("a first raise writes its project and an item naming it, in one append", () => {
     raised(notice("first"));
-    const [slot, item] = records();
-    expect(slot!.kind).toBe("pulse-slot");
-    expect(item!.kind).toBe("pulse-item");
-    expect(item!.body["claim"]).toBe(slot!.body["ref"]);
-    expect(compareRecords(slot!, item!)).toBeLessThan(0);
+    const [project, item] = records();
+    expect(project!.kind).toBe("pulse-project");
+    expect(item!.kind).toBe("pulse-raise");
+    expect(item!.body["project_id"]).toBe(project!.body["id"]);
+    expect(item!.body["claim"]).toEqual({ n: 1 });
+    expect(compareRecords(project!, item!)).toBeLessThan(0);
     const shards = listShards(partitionDir(store!.root, "shared"), { stream: PULSE_STREAM });
     expect(shards).toHaveLength(1);
     expect(readFileSync(shards[0]!.path, "utf8").trim().split("\n")).toHaveLength(2);
@@ -843,8 +933,8 @@ describe("write steps", () => {
       }),
     );
     const [close, reopen] = records().slice(-2);
-    expect(close!.kind).toBe("pulse-state");
-    expect(reopen!.kind).toBe("pulse-reopen");
+    expect(transitionOp(close!)).toBe("closed");
+    expect(transitionOp(reopen!)).toBe("reopened");
     expect(reopen!.body["closes"]).toBe(close!.body["ref"]);
     expect(itemByNumber(n)).toMatchObject({ round: 2, state: "open" });
   });
@@ -854,7 +944,7 @@ describe("write steps", () => {
     ok(write({ changes: [{ action: "close", number: n }] }));
     ok(write({ changes: [{ action: "reopen", number: n, reason: "again" }] }));
     ok(write({ changes: [{ action: "withdraw", number: n }] }));
-    const closes = records().filter((r) => r.kind === "pulse-state");
+    const closes = records().filter((r) => ["closed", "withdrawn"].includes(transitionOp(r)!));
     expect(closes.map((r) => r.body["round"])).toEqual([1, 2]);
   });
 

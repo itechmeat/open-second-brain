@@ -45,7 +45,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSessions } from "./fixtures/capture-health.ts";
 import { MARKER } from "./fixtures/capture-health.ts";
-import { claudeLog, T0 } from "./fixtures/session-logs.ts";
+import { claudeLine, claudeLog, metadataLine, T0, writeLog } from "./fixtures/session-logs.ts";
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;
@@ -235,6 +235,66 @@ describe("enumerateSessionLogs (12.1)", () => {
       [feature, "app"],
       [gone, null],
     ]);
+  });
+
+  test("an extra root the host names: an ordinary log is admitted, a dream session's is skipped", async () => {
+    const { e, sb, home, store } = setup("o2b-logs-extra-root-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const extra = join(home, "claude-profile", "projects");
+    const kept = writeLog(
+      join(extra, "-p", "s-extra.jsonl"),
+      [claudeLine("s-extra", cafe, `please ${MARKER} rename the button`)],
+      1,
+    );
+    writeLog(
+      join(extra, "-p", "s-extra-dream.jsonl"),
+      [claudeLine("s-extra-dream", cafe, "open-second-brain-dream-session run-1 do the work")],
+      2,
+    );
+    const found = await enumerateSessionLogs({
+      vault: e.vault,
+      store,
+      host: { home, env: {}, claudeSessionRoots: [extra] },
+    });
+    expect(found.logs.map((log) => log.path)).toEqual([kept]);
+    expect(found.unreadable).toEqual([]);
+  });
+
+  test("a log whose first line starts with a byte order mark records its session id and cwd, and is admitted", async () => {
+    const { e, sb, home, store, host } = setup("o2b-logs-bom-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const path = join(home, ".claude", "projects", "-p", "s-bom.jsonl");
+    mkdirSync(dirname(path), { recursive: true });
+    const body =
+      [
+        metadataLine("session-owner"),
+        claudeLine("s-bom", cafe, `please ${MARKER} rename the button`),
+      ]
+        .map((line) => JSON.stringify(line))
+        .join("\n") + "\n";
+    writeFileSync(path, `\uFEFF${body}`, "utf8");
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const row = found.logs.find((log) => log.path === path);
+    expect(row?.runtime).toBe("claude-code");
+    expect(row?.session).toBe("s-bom");
+    expect(row?.cwd).toBe(cafe);
+  });
+
+  test("a log of one Claude message line with a byte order mark records its session id and cwd, and is admitted", async () => {
+    const { e, sb, home, store, host } = setup("o2b-logs-bom-one-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const path = join(home, ".claude", "projects", "-p", "s-bom-one.jsonl");
+    mkdirSync(dirname(path), { recursive: true });
+    const body = `${JSON.stringify(claudeLine("s-bom-one", cafe, `please ${MARKER} rename the button`))}\n`;
+    writeFileSync(path, `\uFEFF${body}`, "utf8");
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    const row = found.logs.find((log) => log.path === path);
+    expect(row?.runtime).toBe("claude-code");
+    expect(row?.session).toBe("s-bom-one");
+    expect(row?.cwd).toBe(cafe);
   });
 
   test("a dream session is skipped", async () => {

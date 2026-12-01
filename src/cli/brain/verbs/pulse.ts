@@ -2,17 +2,22 @@
  * `o2b brain pulse` (design D9): the owner works the pulse board
  * from a terminal.
  *
- *  - bare, or `list`: every group; `--json` is the tool's read of every group;
- *  - `show <number>`: the full item, archived and displaced included;
- *  - `answer <number> <text>` (or `--text-file <path>`): the owner's answer;
- *  - `done <number>` and `withdraw <number>`, with `--note`, `--keep-until`
+ *  - bare, or `list`: every project; `--json` is the tool's read of every project;
+ *  - `show <token>`: the full item, archived and displaced included;
+ *  - `answer <token> <text>` (or `--text-file <path>`): the owner's answer;
+ *    `--item <id>` names the item meant when the token names several;
+ *  - `done <token>` and `withdraw <token>`, with `--note`, `--keep-until`
  *    and `--checkpoint`;
- *  - `reopen <number> --reason <text>`;
- *  - `checkpoint <label> --project <key>`: a label reached for a group;
+ *  - `reopen <token> --reason <text>`;
+ *  - `checkpoint <label> --project <letters|key>`: a label reached for a project;
+ *  - `rename <old> <new>`: a project's letters, the owner's own word (design D3);
  *  - `trigger test`: run this machine's change command once with a sample
  *    change and print its exit status and output (design D7);
  *  - `trigger run`: the change command's dispatcher, which a board change
- *    starts in the background on a machine with a command.
+ *    starts in the background on a machine with a command;
+ *  - `watch` and `watch status`: the watch service in the foreground and
+ *    its state; `open`: the live web page in the browser, the service
+ *    started detached when none runs (design D10, D13; `pulse-watch.ts`).
  *
  * Every write runs the shared handler with human authority, the tree's
  * rule for an `o2b` run, and is refused `child-session` in a child
@@ -37,6 +42,7 @@ import {
   type PulseWriteAnswer,
 } from "../../../core/pulse/handler.ts";
 import type { PulseChangeInput, ChangeRefusal } from "../../../core/pulse/outcomes.ts";
+import { pulseLanguage, pulseTokenMarks, type PulseStrings } from "../../../core/pulse/i18n.ts";
 import type { CompactItem, FullItem } from "../../../core/pulse/read.ts";
 import {
   pulseCommandFailure,
@@ -44,10 +50,11 @@ import {
   testPulseCommand,
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
+import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
 
-const WRITES = new Set(["answer", "done", "withdraw", "reopen", "checkpoint"]);
+const WRITES = new Set(["answer", "done", "withdraw", "reopen", "checkpoint", "rename"]);
 const READS = new Set(["list", "show"]);
 
 const JSON_FLAG: FlagsSchema = { json: { type: "boolean" } };
@@ -62,11 +69,12 @@ const CLOSE_FLAGS: FlagsSchema = {
 const SUB_FLAGS: Readonly<Record<string, FlagsSchema>> = {
   list: JSON_FLAG,
   show: JSON_FLAG,
-  answer: { ...JSON_FLAG, "text-file": { type: "string" } },
+  answer: { ...JSON_FLAG, "text-file": { type: "string" }, item: { type: "string" } },
   done: CLOSE_FLAGS,
   withdraw: CLOSE_FLAGS,
   reopen: { ...JSON_FLAG, reason: { type: "string" } },
   checkpoint: { ...JSON_FLAG, project: { type: "string" } },
+  rename: JSON_FLAG,
 };
 
 /** The text of `--text-file`, its final line break dropped, or a usage error message naming the path. */
@@ -88,7 +96,7 @@ function readTextFile(path: string): { readonly text: string } | { readonly erro
 }
 
 const USAGE =
-  "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|trigger] [args]; " +
+  "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|trigger|watch|open] [args]; " +
   "see `o2b brain help pulse`";
 
 const TRIGGER_USAGE = "usage: o2b brain pulse trigger test [--json] | trigger run";
@@ -167,7 +175,13 @@ function flagFor(sub: string, field: string | null): string {
     case "label":
       return "<label>";
     case "number":
-      return "<number>";
+      return "<token>";
+    case "item":
+      return "--item";
+    case "from":
+      return "<old>";
+    case "letters":
+      return "<new>";
     default:
       return field ?? sub;
   }
@@ -179,7 +193,13 @@ function refusalLine(sub: string, refusal: ChangeRefusal): string {
     refusal.field !== null && refusal.message.startsWith(`${refusal.field} `)
       ? `${flag}${refusal.message.slice(refusal.field.length)}`
       : refusal.message;
-  return `${refusal.reason} (${flag}): ${message}`;
+  // A spelling that names several items (design D2): the owner answers the
+  // one meant by naming its id with the spelling.
+  const choice =
+    sub === "answer" && refusal.candidates !== undefined
+      ? `; to answer one of them, run o2b brain pulse answer --item <item> ${refusal.number ?? "<token>"} <text>`
+      : "";
+  return `${refusal.reason} (${flag}): ${message}${choice}`;
 }
 
 function refuse(sub: string, answer: PulseRefusal, json: boolean): number {
@@ -193,22 +213,46 @@ function refuse(sub: string, answer: PulseRefusal, json: boolean): number {
   );
 }
 
-function itemLine(item: CompactItem): string {
-  const waiting = item.waiting === null ? "" : ` ${item.waiting}`;
-  const stale = item.stale ? " stale" : "";
-  const deadline = item.deadline === null ? "" : ` (by ${item.deadline})`;
-  return `  =${item.number} ${item.kind} ${item.state}${waiting}${stale}: ${item.summary}${deadline} [${item.agent}]`;
+/**
+ * One item of the listing: its token with the marks of the token
+ * ("number is changing", "was <token>"; design D2, D7.4), never a device
+ * id, then its kind, state, waiting, stale mark, summary, deadline and agent.
+ */
+function itemLine(item: CompactItem, w: PulseStrings): string {
+  const marks = pulseTokenMarks(item, w);
+  const marked = marks.length === 0 ? "" : ` (${marks.join(", ")})`;
+  const waiting = item.waiting === null ? "" : ` ${w.waiting[item.waiting]}`;
+  const stale = item.stale ? ` ${w.stale}` : "";
+  const deadline = item.deadline === null ? "" : ` (${w.deadline(item.deadline)})`;
+  return `  =${item.token}${marked} ${w.kind[item.kind]} ${w.state[item.state]}${waiting}${stale}: ${item.summary}${deadline} [${item.agent}]`;
 }
 
+/**
+ * The listing in the board language (design D9): a first line naming the
+ * board and its language, then every group with its work lines and its
+ * items in the page's order. Record texts are printed as written.
+ */
 function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void {
-  if (answer.groups.length === 0) ok("the pulse board is empty");
+  const { tag, strings: w, noTable } = pulseLanguage(answer.language);
+  ok(`${w.title} (${tag})${noTable === "" ? "" : `: ${noTable}`}`);
+  if (answer.groups.length === 0) ok(w.emptyBoard);
   for (const group of answer.groups) {
     ok(group.project);
-    if (group.lines.now !== null) ok(`  now: ${group.lines.now}`);
-    if (group.lines.recent.length > 0) ok(`  recent: ${group.lines.recent.join("; ")}`);
-    if (group.lines.next.length > 0) ok(`  next: ${group.lines.next.join("; ")}`);
-    for (const item of group.items) ok(itemLine(item));
-    if (group.more > 0) ok(`  +${group.more} more`);
+    // Each block of work lines (design D11), a labelled one under its agent's name.
+    for (const block of group.sessions) {
+      let indent = "  ";
+      if (block.label !== null) {
+        ok(`  ${block.label}${block.tag === null ? "" : ` (${block.tag})`}:`);
+        indent = "    ";
+      }
+      const { now, recent, next } = block.lines;
+      if (now !== null) ok(`${indent}${w.line.now}: ${now}`);
+      if (recent.length > 0) ok(`${indent}${w.line.recent}: ${recent.join("; ")}`);
+      if (next.length > 0) ok(`${indent}${w.line.next}: ${next.join("; ")}`);
+    }
+    if (group.more_sessions > 0) ok(`  ${w.moreSessions(group.more_sessions)}`);
+    for (const item of group.items) ok(itemLine(item, w));
+    if (group.more > 0) ok(`  ${w.blockMore(group.more)}`);
   }
   if (answer.incomplete !== undefined) {
     // A partial read is a warning beside the board, on stderr.
@@ -219,25 +263,32 @@ function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void 
   }
 }
 
-function printItem(item: FullItem): void {
-  ok(`=${item.number} ${item.kind}, ${item.state} (round ${item.round}), project ${item.project}`);
-  ok(`  summary: ${item.summary}`);
-  if (item.details !== null) ok(`  details: ${item.details.replaceAll("\n", "\n    ")}`);
-  if (item.waiting !== null) ok(`  waiting: ${item.waiting}`);
-  if (item.meanwhile !== null) ok(`  meanwhile: ${item.meanwhile}`);
-  if (item.deadline !== null) ok(`  deadline: ${item.deadline}`);
-  if (item.key !== null) ok(`  key: ${item.key}`);
+function printItem(item: FullItem, w: PulseStrings): void {
+  const l = w.itemLabels;
   ok(
-    `  agent: ${item.agent} on ${item.device}; raised ${item.raised_at}, updated ${item.updated_at}`,
+    `=${item.token} ${w.kind[item.kind]}, ${w.state[item.state]} (${l.round} ${item.round}), ` +
+      `${l.project} ${item.project}`,
   );
-  if (item.former_numbers.length > 0) ok(`  former numbers: ${item.former_numbers.join(", ")}`);
-  if (item.displaced) ok("  displaced: its device renumbers it at its next board write");
-  if (item.stale) ok("  stale");
-  if (item.archived) ok("  archived");
-  if (item.keep_until !== null) ok(`  kept until: ${item.keep_until}`);
-  if (item.checkpoint !== null) ok(`  kept until checkpoint: ${item.checkpoint}`);
+  ok(`  ${l.summary}: ${item.summary}`);
+  if (item.details !== null) ok(`  ${l.details}: ${item.details.replaceAll("\n", "\n    ")}`);
+  if (item.waiting !== null) ok(`  ${l.waiting}: ${w.waiting[item.waiting]}`);
+  if (item.meanwhile !== null) ok(`  ${l.meanwhile}: ${item.meanwhile}`);
+  if (item.deadline !== null) ok(`  ${l.deadline}: ${item.deadline}`);
+  if (item.key !== null) ok(`  ${l.key}: ${item.key}`);
+  ok(
+    `  ${l.agent}: ${item.agent}; ${l.raised} ${item.raised_at}, ` +
+      `${l.updated} ${item.updated_at}`,
+  );
+  if (item.former_tokens.length > 0) ok(`  ${l.formerNumbers}: ${item.former_tokens.join(", ")}`);
+  if (item.displaced) ok(`  ${l.displaced}`);
+  if (item.was !== null) ok(`  ${w.was(item.was)}`);
+  if (item.stale) ok(`  ${l.stale}`);
+  if (item.archived) ok(`  ${l.archived}`);
+  if (item.keep_until !== null) ok(`  ${l.keptUntil}: ${item.keep_until}`);
+  if (item.checkpoint !== null) ok(`  ${l.keptUntilCheckpoint}: ${item.checkpoint}`);
   for (const answer of item.answers) {
-    ok(`  answer, round ${answer.round}, ${answer.authority}, ${answer.at}: ${answer.text}`);
+    const who = answer.authority === "human" ? l.human : l.byAgent;
+    ok(`  ${l.answer}, ${l.round} ${answer.round}, ${who}, ${answer.at}: ${answer.text}`);
   }
 }
 
@@ -253,17 +304,19 @@ function changeOf(
     case "answer": {
       const file = str("text-file");
       if (positional.length !== (file === undefined ? 2 : 1))
-        return "usage: o2b brain pulse answer <number> <text> | --text-file <path>";
+        return "usage: o2b brain pulse answer [--item <item>] <token> <text> | --text-file <path>";
+      // The listed choice of a spelling that names several items (design D2).
+      const item = str("item") === undefined ? {} : { item: str("item") };
       if (file === undefined)
-        return { action: "answer", number: positional[0]!, text: positional[1]! };
+        return { action: "answer", number: positional[0]!, text: positional[1]!, ...item };
       const read = readTextFile(file);
       if ("error" in read) return read.error;
-      return { action: "answer", number: positional[0]!, text: read.text };
+      return { action: "answer", number: positional[0]!, text: read.text, ...item };
     }
     case "done":
     case "withdraw": {
       if (positional.length !== 1)
-        return `usage: o2b brain pulse ${sub} <number> [--note <text>] [--keep-until <YYYY-MM-DD>] [--checkpoint <label>]`;
+        return `usage: o2b brain pulse ${sub} <token> [--note <text>] [--keep-until <YYYY-MM-DD>] [--checkpoint <label>]`;
       return {
         action: sub === "done" ? "close" : "withdraw",
         number: positional[0]!,
@@ -274,19 +327,29 @@ function changeOf(
     }
     case "reopen":
       if (positional.length !== 1 || str("reason") === undefined)
-        return "usage: o2b brain pulse reopen <number> --reason <text>";
+        return "usage: o2b brain pulse reopen <token> --reason <text>";
       return { action: "reopen", number: positional[0]!, reason: str("reason") };
+    case "rename":
+      // The owner's own word (design D3): no quote is asked for.
+      if (positional.length !== 2) return "usage: o2b brain pulse rename <old> <new>";
+      return { action: "rename", from: positional[0]!, letters: positional[1]! };
     default:
       if (positional.length !== 1 || str("project") === undefined)
-        return "usage: o2b brain pulse checkpoint <label> --project <key>";
+        return "usage: o2b brain pulse checkpoint <label> --project <letters|key>";
       return { action: "checkpoint", label: positional[0]!, project: str("project") };
   }
 }
 
 function printWrite(sub: string, answer: Extract<PulseWriteAnswer, { status: "ok" }>): void {
+  const { strings: w } = pulseLanguage(answer.language);
   for (const result of answer.results) {
-    const what = result.number === null ? `checkpoint` : `=${result.number}`;
-    ok(`${what} ${sub}: ${result.outcome}`);
+    const what =
+      result.letters !== undefined
+        ? result.letters
+        : result.token === null
+          ? `checkpoint`
+          : `=${result.token}`;
+    ok(`${what} ${sub}: ${w.written(result.outcome)}`);
   }
   // A write that stands while its board could not be rebuilt: a warning on stderr.
   if (answer.board_error !== undefined) process.stderr.write(`warning: ${answer.board_error}\n`);
@@ -295,6 +358,8 @@ function printWrite(sub: string, answer: Extract<PulseWriteAnswer, { status: "ok
 export async function cmdBrainPulse(argv: string[]): Promise<number> {
   const first = argv[0];
   if (first === "trigger") return await cmdTrigger(argv.slice(1));
+  if (first === "watch") return await cmdPulseWatch(argv.slice(1));
+  if (first === "open") return await cmdPulseOpen(argv.slice(1));
   const sub = first === undefined || first.startsWith("--") ? "list" : first;
   if (!READS.has(sub) && !WRITES.has(sub)) return usageError(USAGE);
   const rest = first === undefined || first.startsWith("--") ? argv : argv.slice(1);
@@ -309,7 +374,7 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
   const { flags, positional } = parsed;
   const json = Boolean(flags["json"]);
   const call: PulseCall = {
-    caller: { group: null, session: null, authority: "human" },
+    caller: { project: null, session: null, authority: "human" },
     configPath: defaultConfigPath(),
   };
 
@@ -322,16 +387,18 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
     return 0;
   }
   if (sub === "show") {
-    if (positional.length !== 1) return usageError("usage: o2b brain pulse show <number> [--json]");
-    const answer = pulseRead(call, { numbers: positional });
+    if (positional.length !== 1) return usageError("usage: o2b brain pulse show <token> [--json]");
+    const answer = pulseRead(call, { tokens: positional });
     if (answer.status === "refused") return refuse(sub, answer, json);
     if (!("items" in answer) || answer.items.length === 0) {
-      const message = `no item has the number ${positional[0]}`;
+      const message = pulseLanguage(answer.language).strings.noSuchNumber(positional[0]!);
       // The refusal shape every other refusal of the verb prints.
       const unknown: PulseRefusal = {
         status: "refused",
         reason: "unknown-number",
         message,
+        language: answer.language,
+        language_note: answer.language_note,
         refusals: [
           {
             index: null,
@@ -349,7 +416,8 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
       okJson({ ...answer });
       return 0;
     }
-    for (const item of answer.items) printItem(item);
+    const { strings } = pulseLanguage(answer.language);
+    for (const item of answer.items) printItem(item, strings);
     return 0;
   }
 

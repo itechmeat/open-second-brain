@@ -1,6 +1,6 @@
 import { beginsWithDreamSessionLine, insideDreamSession } from "./dream-queue/dream-session.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
 import { basename, join } from "node:path";
 
@@ -29,7 +29,8 @@ import { resolveSearchConfig } from "../search/index.ts";
 import { clearSessionFocus, sessionFocusPath } from "../search/session-focus.ts";
 import { resolveSessionHandoff } from "../config.ts";
 import { writeHandoffNote, type HandoffNoteResult } from "./handoff.ts";
-import { detectAdapter } from "./sessions/registry.ts";
+import { detectAdapterFromHead } from "./sessions/registry.ts";
+import { readSessionDetectHead } from "./sessions/head.ts";
 import type { SessionTurn } from "./sessions/types.ts";
 import {
   lineageGapSessionIds,
@@ -679,9 +680,7 @@ async function writeHandoffNoteFromTranscript(
 async function readTranscriptTurns(path: string): Promise<SessionTurn[]> {
   try {
     if (!existsSync(path)) return [];
-    const text = readFileSync(path, "utf8");
-    const nl = text.indexOf("\n");
-    const adapter = detectAdapter(nl < 0 ? text : text.slice(0, nl));
+    const adapter = detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return [];
     const turns: SessionTurn[] = [];
     for await (const turn of adapter.iterate(path)) turns.push(turn);

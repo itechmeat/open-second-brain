@@ -247,6 +247,26 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: ["src/cli/install-cli.ts", "src/cli/install-cli-windows.ts", "hooks/active-inject.ts"],
   },
   {
+    id: "pulse_watch_unit",
+    label: "pulse board watch service unit",
+    location: WINDOWS
+      ? "none on Windows: a scheduled task you create yourself (docs/cli-reference.md)"
+      : "${XDG_CONFIG_HOME:-~/.config}/systemd/user/open-second-brain-pulse-watch.service on " +
+        "Linux, ~/Library/LaunchAgents/open-second-brain.pulse-watch.plist on macOS",
+    carries_memory: false,
+    created_by:
+      "`o2b install --target <t> --apply` and `o2b update`, on a machine on the brain store that " +
+      "serves the pulse board's web page or writes its Markdown page",
+    removed_by:
+      "`o2b uninstall --apply-local`, or the next `o2b install --apply` or `o2b update` once the " +
+      "machine needs the service no more (or OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO=false is set)",
+    note:
+      "The operating-system service that starts `o2b brain pulse watch` at login and restarts it " +
+      "on failure. It holds the installed command, the machine config's path and a PATH, never " +
+      "vault text.",
+    sources: ["src/core/pulse/watch-unit.ts", "src/cli/install/pulse-watch-unit.ts"],
+  },
+  {
     id: "codex_instruction_fence",
     label: "managed instruction fence in Codex's config",
     location: "~/.codex/config.toml",
@@ -458,12 +478,17 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "counter of failed or skipped dual writes the doctor reports, and the human view writer's " +
       "state (render intents, page stats, the hourly hook stamp) with the hook audit of fail-open " +
       "paths, the pulse board's snapshot (pulse/board.json, the folded board, rebuilt " +
-      "from the store when it is missing) and its locks (pulse/write for numbers and " +
+      "from the store when it is missing) and the index of its item spellings beside it " +
+      "(pulse/spellings.json, written with the snapshot), and its locks (pulse/write for numbers and " +
       "appends, pulse/refresh for the snapshot), on a machine whose config names an " +
       "pulse_command the change command's files (pulse/trigger-pending.json, the queue " +
       "of changes not yet sent; pulse/trigger-state.json, which dispatcher runs; " +
       "pulse/trigger.log, its failures, last 200 lines; pulse/trigger-run.log, the " +
-      "dispatcher's own error output), " +
+      "dispatcher's own error output), the watch service's files (pulse/watch-state.json, " +
+      "which service runs and where its web page is; pulse/watch.log, its last 200 lines; " +
+      "pulse/watch-run.log, its error output when started in the background; pulse/wake, its " +
+      "wake channel; pulse/web-secret, mode 0600, the secret its port proof uses; " +
+      "pulse/web-port, the port it bound last), " +
       "and, per vault, the automatic store migration's worker lock, the record of its last " +
       "failed or waiting attempt and its one-time success notice (auto-migration/<vault key>/), " +
       "and the task board's ledger of the session logs the dream offered (board/scanned.json: " +
@@ -502,6 +527,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  * belongs in {@link OUT_OF_VAULT_STATE} instead, no matter how small.
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "src/mcp/brain/pulse-tools.ts",
+    "it reads the home folder only to find the calling session's own log for a relayed rename " +
+      "of the pulse board (design D3), whose quote it looks for; it reads that log and writes " +
+      "nothing outside the vault or the brain store",
+  ],
   [
     "src/core/board/obsidian.ts",
     "it only checks whether the per-user obsidian.json exists in its known places (XDG_CONFIG_HOME, " +

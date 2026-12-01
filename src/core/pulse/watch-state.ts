@@ -1,0 +1,296 @@
+/**
+ * The state file of the pulse board's watch service (design D10, D13),
+ * read by everyone who asks whether a service of this machine runs for a
+ * store and where its web page is: `watch status`, `open`, the session
+ * start, the Markdown page and the session block. The service itself
+ * (`watch.ts`) writes it.
+ *
+ * `watch-state.json`, in the board's folder of the store's device-local
+ * state, names the process that runs the service (its pid and start
+ * identity), its interval, the writer role, the last successful check,
+ * the snapshot's state and the web listener's state and address. The
+ * service rewrites it at every check. A service runs while that process is
+ * alive with the recorded start identity, however old the file; where the
+ * identity cannot be read, while the file is also fresh (written within
+ * three intervals, at least five minutes); a service of this very process,
+ * while it is registered here.
+ */
+
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import type { StoreHandle } from "../store/store-open.ts";
+import { holderLiveness } from "../store-migration/holder-liveness.ts";
+import {
+  PULSE_STATE_DIR,
+  PULSE_WATCH_LOCK,
+  PULSE_WATCH_LOG_FILE,
+  PULSE_WATCH_STATE_FILE,
+} from "./constants.ts";
+
+/** The schema of the state file. */
+export const PULSE_WATCH_STATE_SCHEMA = 1;
+
+/** The watch service's files of this machine's board. */
+export interface PulseWatchFiles {
+  readonly dir: string;
+  readonly state: string;
+  readonly log: string;
+  readonly lock: string;
+}
+
+/** The watch service's files of `store`. */
+export function pulseWatchFiles(store: Pick<StoreHandle, "deviceStateDir">): PulseWatchFiles {
+  const dir = join(store.deviceStateDir, PULSE_STATE_DIR);
+  return {
+    dir,
+    state: join(dir, PULSE_WATCH_STATE_FILE),
+    log: join(dir, PULSE_WATCH_LOG_FILE),
+    lock: join(dir, PULSE_WATCH_LOCK),
+  };
+}
+
+/** The state of the web listener a service reports. */
+export type PulseWatchWebState = "starting" | "running" | "listener-failed" | "off";
+
+/** The state file: which service runs and what it last found. */
+export interface PulseWatchState {
+  readonly schema: typeof PULSE_WATCH_STATE_SCHEMA;
+  readonly pid: number;
+  /** The process start identity, `null` when it cannot be read. */
+  readonly started: string | null;
+  /** This service's own id, so two services of one process are told apart. */
+  readonly instance: string;
+  readonly since: string;
+  readonly interval_s: number;
+  readonly writer: boolean | null;
+  /** The last check that read the board whole. */
+  readonly last_check_at: string | null;
+  readonly snapshot: "complete" | "incomplete";
+  readonly web: PulseWatchWebState;
+  /** The address a browser on this machine opens the page at (without the token), while the listener runs. */
+  readonly web_address: string | null;
+  /** Why the listener failed, `null` otherwise. */
+  readonly web_message: string | null;
+}
+
+const WEB_STATES: ReadonlySet<string> = new Set(["starting", "running", "listener-failed", "off"]);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isNullableString = (value: unknown): boolean => value === null || typeof value === "string";
+
+/** The state file, `null` when there is none or it does not parse. */
+export function readPulseWatchState(path: string): PulseWatchState | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+  if (
+    !isRecord(parsed) ||
+    parsed["schema"] !== PULSE_WATCH_STATE_SCHEMA ||
+    !Number.isInteger(parsed["pid"]) ||
+    (parsed["pid"] as number) <= 0 ||
+    !isNullableString(parsed["started"]) ||
+    typeof parsed["instance"] !== "string" ||
+    typeof parsed["since"] !== "string" ||
+    !Number.isInteger(parsed["interval_s"]) ||
+    !(parsed["writer"] === null || typeof parsed["writer"] === "boolean") ||
+    !isNullableString(parsed["last_check_at"]) ||
+    (parsed["snapshot"] !== "complete" && parsed["snapshot"] !== "incomplete") ||
+    typeof parsed["web"] !== "string" ||
+    !WEB_STATES.has(parsed["web"]) ||
+    !isNullableString(parsed["web_address"]) ||
+    !isNullableString(parsed["web_message"])
+  ) {
+    return null;
+  }
+  return parsed as unknown as PulseWatchState;
+}
+
+/** The services of this process that run now, by instance. */
+const RUNNING_HERE = new Set<string>();
+
+/** Register a service of this process as running (the service's start). */
+export function markPulseWatchRunningHere(instance: string): void {
+  RUNNING_HERE.add(instance);
+}
+
+/** Register a service of this process as ended (the service's stop). */
+export function unmarkPulseWatchRunningHere(instance: string): void {
+  RUNNING_HERE.delete(instance);
+}
+
+/** The least age past which a state file of an unconfirmable process names no running service. */
+export const PULSE_WATCH_STALE_MIN_MS = 5 * 60_000;
+
+/**
+ * How long the state file of a service whose start identity cannot be
+ * read names a running service after its last write: three of the
+ * service's intervals, and at least five minutes. The service rewrites the
+ * file at every check.
+ */
+export function pulseWatchStaleAfterMs(intervalS: number): number {
+  return Math.max(3 * intervalS * 1000, PULSE_WATCH_STALE_MIN_MS);
+}
+
+/** When the file at `path` was last written, `null` when there is none. */
+export function pulseWatchStateWrittenAt(path: string): number | null {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the file of a service whose identity cannot be read is fresh:
+ * written within {@link pulseWatchStaleAfterMs}, and not more than one
+ * interval in the future (a clock stepped back).
+ */
+function freshEnough(state: PulseWatchState, writtenAt: number | null, now: number): boolean {
+  if (writtenAt === null) return false;
+  const age = now - writtenAt;
+  return age <= pulseWatchStaleAfterMs(state.interval_s) && -age <= state.interval_s * 1000;
+}
+
+/**
+ * Whether the service `state` names runs (the one rule every reader and
+ * every start applies). In this process: while it is one of the services
+ * this process runs. In another: while its pid is alive and its start
+ * identity is the recorded one, however old its file (a machine that
+ * slept or a long check never costs a live service its place); only when
+ * the identity cannot be read (none recorded, or none readable now) must
+ * the file, last written at `writtenAt`, also be fresh.
+ */
+export function pulseWatchServiceRuns(
+  state: PulseWatchState,
+  writtenAt: number | null,
+  now: number = Date.now(),
+): boolean {
+  if (state.pid === process.pid) return RUNNING_HERE.has(state.instance);
+  const liveness = holderLiveness(state.pid, state.started);
+  if (liveness === "dead") return false;
+  if (liveness === "alive") return true;
+  return freshEnough(state, writtenAt, now);
+}
+
+/** The state file at `path` when it names a running service, else `null`. Never throws. */
+export function runningPulseWatchAt(
+  path: string,
+  now: number = Date.now(),
+): PulseWatchState | null {
+  try {
+    const state = readPulseWatchState(path);
+    return state !== null && pulseWatchServiceRuns(state, pulseWatchStateWrittenAt(path), now)
+      ? state
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The state of the service that runs for `store` on this machine, `null` when none runs. Never throws. */
+export function runningPulseWatch(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  now: number = Date.now(),
+): PulseWatchState | null {
+  return runningPulseWatchAt(pulseWatchFiles(store).state, now);
+}
+
+/**
+ * The address of the web page a service of this machine serves for
+ * `store`, as a browser on this machine opens it (never with the access
+ * token); `null` when no service runs, its page is off, or its listener
+ * failed or has not started yet. Never throws.
+ */
+export function servedPulseWebAddress(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  now: number = Date.now(),
+): string | null {
+  const state = runningPulseWatch(store, now);
+  return state !== null && state.web === "running" ? state.web_address : null;
+}
+
+/** What {@link stopPulseWatchService} did. */
+export type PulseWatchStop =
+  /** No service runs for the store. */
+  | { readonly kind: "none" }
+  /** The service stopped. */
+  | { readonly kind: "stopped"; readonly pid: number; readonly killed: boolean }
+  /** A process runs under the pid the file names, but it is not proven to be the service: left alone. */
+  | { readonly kind: "unconfirmed"; readonly pid: number }
+  /** The service still runs after the request to stop and the kill. */
+  | { readonly kind: "still-running"; readonly pid: number };
+
+/** How long a stop waits for the service after asking it to end. */
+export const PULSE_WATCH_STOP_WAIT_MS = 10_000;
+
+/** How long a stop waits for the service after killing it. */
+export const PULSE_WATCH_KILL_WAIT_MS = 2000;
+
+/** Whether `pid` ended, or became another process, within `waitMs` of elapsed monotonic time. */
+function endsWithin(pid: number, started: string | null, waitMs: number): boolean {
+  const from = performance.now();
+  while (performance.now() - from < waitMs) {
+    if (holderLiveness(pid, started) === "dead") return true;
+    Bun.sleepSync(50);
+  }
+  return holderLiveness(pid, started) === "dead";
+}
+
+/**
+ * Confirm that `pid` is still the process with the recorded start
+ * identity and signal it, with nothing awaited between the two; whether
+ * the signal was sent.
+ */
+function signalConfirmed(pid: number, started: string | null, signal: NodeJS.Signals): boolean {
+  if (holderLiveness(pid, started) !== "alive") return false;
+  try {
+    // The instant between the confirmation above and this signal is accepted:
+    // a pid reused in it is the one case the start identity cannot rule out.
+    process.kill(pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stop the service that runs for `store` on this machine (`o2b uninstall
+ * --apply-local`): the process its state file names by the running rule,
+ * only while its start identity proves it the process that wrote the file,
+ * by its own pid and never by a name. Asked to end (SIGTERM) and waited
+ * for by elapsed time; still there, confirmed again and killed (SIGKILL)
+ * and waited for again. A service of this very process is never
+ * signalled. Never throws.
+ */
+export function stopPulseWatchService(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  waits: { readonly termMs?: number; readonly killMs?: number } = {},
+): PulseWatchStop {
+  const state = runningPulseWatch(store);
+  if (state === null) return { kind: "none" };
+  const { pid, started } = state;
+  if (pid === process.pid) return { kind: "unconfirmed", pid };
+  if (!signalConfirmed(pid, started, "SIGTERM")) {
+    return holderLiveness(pid, started) === "dead"
+      ? { kind: "none" }
+      : { kind: "unconfirmed", pid };
+  }
+  if (endsWithin(pid, started, waits.termMs ?? PULSE_WATCH_STOP_WAIT_MS)) {
+    return { kind: "stopped", pid, killed: false };
+  }
+  if (signalConfirmed(pid, started, "SIGKILL")) {
+    if (endsWithin(pid, started, waits.killMs ?? PULSE_WATCH_KILL_WAIT_MS)) {
+      return { kind: "stopped", pid, killed: true };
+    }
+    return { kind: "still-running", pid };
+  }
+  return holderLiveness(pid, started) === "dead"
+    ? { kind: "stopped", pid, killed: false }
+    : { kind: "still-running", pid };
+}

@@ -315,6 +315,7 @@ These four settings describe the machine, not the store. Each is a key of the ma
 | `board_open_command` | `OPEN_SECOND_BRAIN_BOARD_OPEN_COMMAND` | unset (the system's opener) | `none` opens nothing; a JSON array with `{target}` opens with that program, on any session |
 | `board_obsidian_page` | `OPEN_SECOND_BRAIN_BOARD_OBSIDIAN_PAGE` | `auto` | which file the common board opens in Obsidian: `auto`, `board` or `base` |
 | `board_html_reuse_minutes` | `OPEN_SECOND_BRAIN_BOARD_HTML_REUSE_MINUTES` | `30` (0 to 1440) | the window in which the HTML page is refreshed instead of opened; `0` opens it on every request of yours at the command line, while an agent's request keeps the default 30 minutes |
+| `claude_session_roots` | `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS` | unset (no extra root) | a JSON array of absolute directories, each a Claude Code `projects` folder, scanned for session logs after the roots the host declares; see [the dream's session logs](dream.md#the-board) |
 
 How to switch each surface off:
 

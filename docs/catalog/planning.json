@@ -333,25 +333,25 @@
     {
       "slug": "pulse-board",
       "name": "Pulse board",
-      "summary": "A shared board where each project's agents ask the owner for something and the owner answers by number.",
+      "summary": "A shared board where each project's agents ask the owner for something and the owner answers by token.",
       "status": "stable",
       "capabilities": [
-        "Agents batch items and work lines in `brain_pulse`; the owner answers and closes in `o2b brain pulse`",
+        "Agents write in `brain_pulse`, each item change with a one-line text; the owner works in `o2b brain pulse`",
         "An item has a kind, a summary, optional details, whether its agent waits, and a deadline; no priority",
-        "Numbers are global and never reused: `12`, `2.1` for a later slot, `<n>@<device>` for a displaced item",
-        "The group is the linked project, else the repository root, else the folder, with no setup",
-        "An owner close beats an agent's; a reopen starts a new round, once per close; every answer is kept",
-        "A closed item stays seven days, until its `keep_until` date, or until its group declares its checkpoint",
+        "Tokens are letters and a number, never reused: `osb4`, `q3` outside projects; `rename` sets the letters",
+        "The group is the linked project or repository, else Outside projects; work lines are kept per session",
+        "An owner close beats an agent's; a reopen starts a new round; a closed item stays seven days by default",
         "`pulse_command` (`pulse_command_timeout_ms`, `pulse_command_window_ms`) runs after board changes",
-        "Session start and `brain_context` carry the group's items; a prompt hook names the item an `=<n>` line answers",
+        "Session start and `brain_context` carry the project's items; a prompt hook names the item `=osb4` answers",
         "A child session or a subagent may read the board, not write it; a pre-tool hook denies an agent's shell writes",
-        "Each machine folds a device-local snapshot when a shard changed; the view writer renders a read-only page"
+        "`watch` keeps the snapshot and the Markdown page current with no session (see `pulse-web-page`)",
+        "Answers, page and hook lines use `pulse.language`, seeded by an agent's first `owner_language`"
       ],
       "limits": [
         "Needs the brain store; records live in `shared` only, and a text holding a private region is refused",
         "A write is refused `incomplete-read` when a shard of the board's stream cannot be read whole",
         "An owner record from a device whose clock runs behind lands in the round before a later reopen",
-        "Folders whose names key alike share a group; the verb cannot tell the owner from an agent's shell"
+        "A change text is checked for its shape, not its meaning; the verb cannot tell the owner from an agent's shell"
       ],
       "surfaces": {
         "cli": [
@@ -363,11 +363,12 @@
           "brain pulse withdraw",
           "brain pulse reopen",
           "brain pulse checkpoint",
+          "brain pulse rename",
           "brain pulse trigger test",
           "brain pulse trigger run"
         ],
         "mcp": ["brain_pulse"],
-        "hooks": ["pulse-reply", "pulse-gate"],
+        "hooks": ["pulse-reply", "pulse-gate", "pulse-session-end"],
         "config": ["pulse.language"]
       },
       "docs": [
@@ -387,6 +388,50 @@
         "owner inbox",
         "action items",
         "status board"
+      ]
+    },
+    {
+      "slug": "pulse-web-page",
+      "name": "Pulse watch service and web page",
+      "summary": "A background service that keeps the pulse board current with no session and serves it as a live web page.",
+      "status": "stable",
+      "capabilities": [
+        "`watch` checks the board every `pulse_watch_interval_s`, after wake and at once after a local write",
+        "Rewrites the Markdown page on the writer machine and keeps the last complete page during a partial sync",
+        "Serves a read-only page on loopback, port 7857 or the next free one, updated live by revision events",
+        "`pulse_web`, `pulse_web_bind`, `pulse_web_hosts`, `pulse_web_token` set where and to whom the page answers",
+        "Refuses foreign hosts and origins; a non-loopback bind needs the token, sent as a prefix or a header",
+        "The installer keeps a systemd user unit or launchd agent; a session start runs the service where none is",
+        "`watch status` names the unit, the listener state and the address; `open` opens it in the browser",
+        "The page and the Markdown page header name the bound address, never the token",
+        "Browser notifications for an item that needs the owner or starts blocking, with its change text"
+      ],
+      "limits": [
+        "Windows gets no unit; a scheduled task from the documented recipe keeps the service running",
+        "A synced change waits for the syncer and then up to one interval; the syncer's delay is outside the product",
+        "Notifications need the tab open, a granted permission, and a loopback or HTTPS address",
+        "Nothing is answered or changed through the page"
+      ],
+      "surfaces": {
+        "cli": ["brain pulse watch", "brain pulse watch status", "brain pulse open"]
+      },
+      "docs": [
+        "docs/pulse-web.md",
+        "docs/cli-reference.md#the-watch-service-and-the-web-page",
+        "docs/brain-store.md#the-pulse-board"
+      ],
+      "code": [
+        "src/core/pulse/watch.ts",
+        "src/core/pulse/web-server.ts",
+        "src/cli/install/pulse-watch-unit.ts"
+      ],
+      "keywords": [
+        "live dashboard",
+        "status page",
+        "background service",
+        "browser notifications",
+        "systemd unit",
+        "launchd agent"
       ]
     }
   ]

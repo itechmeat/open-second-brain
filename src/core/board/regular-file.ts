@@ -134,6 +134,72 @@ export function readRegularHead(
   }
 }
 
+/**
+ * What {@link readRegularHeadBytes} answers: the bytes it read from the
+ * one open descriptor, and whether that read reached the end of the file
+ * (a head reader needs both - the bytes to decode, the flag to decide
+ * whether a trailing line without a newline is complete).
+ */
+export interface RegularHeadRead {
+  /** Every byte the read took from the file, in order. */
+  readonly bytes: Buffer;
+  /** Whether the read ran into the end of the file rather than a bound. */
+  readonly atEndOfFile: boolean;
+}
+
+/**
+ * Up to `maxBytes` bytes of the regular file at `path`, read in chunks of
+ * 64 KiB from the one open descriptor, and stopping at the first of: the
+ * file's end, `maxBytes` read, or `maxLines` newline-terminated lines
+ * found. The end of the file is stated only by a read that returns 0
+ * bytes, so `atEndOfFile` is stated beside the bytes instead of left to a
+ * second look at the path: a read smaller than the one asked for is no
+ * end, for a file appended to while it is read may answer a short read
+ * well before its end. When the loop ends because the byte bound was
+ * reached, `atEndOfFile` is `false`; when the line bound ends it, one
+ * more read decides. `null` when it is no regular file, a link to
+ * something else, or cannot be read. Nothing here throws, and nothing
+ * here writes.
+ */
+export function readRegularHeadBytes(
+  path: string,
+  maxBytes: number,
+  maxLines: number,
+): RegularHeadRead | null {
+  const file = openRegularFile(path);
+  if (file === null) return null;
+  try {
+    const parts: Buffer[] = [];
+    const chunk = Buffer.alloc(64 * 1024);
+    let offset = 0;
+    let newlines = 0;
+    let atEndOfFile = false;
+    while (offset < maxBytes && newlines < maxLines) {
+      const want = Math.min(chunk.length, maxBytes - offset);
+      const read = readSync(file.fd, chunk, 0, want, offset);
+      if (read === 0) {
+        atEndOfFile = true;
+        break;
+      }
+      const piece = Buffer.from(chunk.subarray(0, read));
+      for (let i = piece.indexOf(0x0a); i >= 0; i = piece.indexOf(0x0a, i + 1)) newlines += 1;
+      parts.push(piece);
+      offset += read;
+    }
+    // The line bound ended the loop: whether the file also ends there is
+    // stated only by a read that returns 0 bytes, so one more read asks.
+    if (!atEndOfFile && newlines >= maxLines && offset < maxBytes) {
+      const more = readSync(file.fd, chunk, 0, 1, offset);
+      if (more === 0) atEndOfFile = true;
+    }
+    return { bytes: Buffer.concat(parts), atEndOfFile };
+  } catch {
+    return null;
+  } finally {
+    closeSync(file.fd);
+  }
+}
+
 /** What {@link hashRegularFile} answers: the SHA-256 hex, or the size past the bound. */
 export type BoundedHash = { readonly hash: string } | { readonly over: number };
 

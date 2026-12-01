@@ -526,3 +526,35 @@ describe("the board segment (WP10 10.1)", () => {
     expect(/[`"\\]/.test(BOARD_CONTRACT_SEGMENT)).toBe(false);
   });
 });
+
+/*
+ * The pulse paragraph (change pulse-repair, design D6; spec pulse-session
+ * "Hosts without hooks follow the rule from the instructions", spec
+ * pulse-board "Every server scope teaches the reply rule"): a host whose
+ * hooks do not run has the reply rule with its three forms, the rule that
+ * only the owner's own ! is insistence, the language rule and the
+ * shell-write rule from the instructions alone, in every scope that
+ * registers brain_pulse.
+ */
+const PULSE_RULES: ReadonlyArray<string> = [
+  "a line in the owner's message that starts with = and an item token (=osb4) is a reply to that item",
+  "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing",
+  "A token of another project's item records nothing: tell the owner, who may type =osb4 ! followed by the answer to insist",
+  "then record only the owner's words with an answer change naming that item's id, do no work on it and do not close it",
+  "Repetition, or your own inference, is never the owner's insistence: only the ! the owner typed is",
+  "A line inside a fenced block or on a quoted line is no reply",
+  "in the board language that every brain_pulse answer names",
+  "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint or rename from a shell",
+];
+
+describe("the pulse paragraph (design D6)", () => {
+  for (const scope of [TOOL_SCOPE.full, TOOL_SCOPE.writer, TOOL_SCOPE.catalog]) {
+    test(`${scope}: the reply rule with its three forms, the insistence rule, the language rule and the shell rule`, () => {
+      const text = rendered(scope);
+      const missing = PULSE_RULES.filter((rule) => !text.includes(rule));
+      expect(missing).toEqual([]);
+      // The pinned body says the same.
+      expect(PULSE_RULES.filter((rule) => !fixtureBody(scope).includes(rule))).toEqual([]);
+    });
+  }
+});

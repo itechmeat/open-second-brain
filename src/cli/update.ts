@@ -13,6 +13,11 @@
  * progress on stderr; its outcome never changes the exit code, it is
  * named in the text and in the `store_migration` field of `--json`.
  * `--skip-store-migration` skips it once.
+ *
+ * Then the upkeep of the pulse board watch service's unit (design D10.1,
+ * `install/pulse-watch-unit.ts`): installed while the machine needs the
+ * service, removed when it does not; one line of the text and the
+ * `pulse_watch_unit` field of `--json`, never the exit code.
  */
 
 import { parseFlags } from "./argparse.ts";
@@ -37,6 +42,11 @@ import {
   type UpdateStoreMigration,
 } from "../core/store-migration/update-step.ts";
 import type { InstallEnv, VerifyResult } from "../core/install/types.ts";
+import {
+  describePulseWatchUnit,
+  pulseWatchUnitUpkeep,
+  type PulseWatchUnitResult,
+} from "./install/pulse-watch-unit.ts";
 
 interface ParsedUpdateArgs {
   readonly target: string | null;
@@ -89,11 +99,16 @@ function statusIcon(status: UpdateTargetResult["status"]): string {
 function renderResult(
   result: UpdateResult,
   storeMigration: UpdateStoreMigration,
+  watchUnit: PulseWatchUnitResult,
   json: boolean,
 ): void {
   if (json) {
     process.stdout.write(
-      JSON.stringify({ ...result, store_migration: storeMigration }, null, 2) + "\n",
+      JSON.stringify(
+        { ...result, store_migration: storeMigration, pulse_watch_unit: watchUnit },
+        null,
+        2,
+      ) + "\n",
     );
     return;
   }
@@ -117,6 +132,7 @@ function renderResult(
   if (errors > 0) process.stdout.write(`, ${errors} errors`);
   process.stdout.write("\n");
   process.stdout.write(`${describeUpdateStoreMigration(storeMigration)}\n`);
+  process.stdout.write(`${describePulseWatchUnit(watchUnit)}\n`);
 }
 
 export async function cmdUpdate(argv: string[]): Promise<number> {
@@ -155,7 +171,14 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     progress: (line) => process.stderr.write(`store migration: ${line}\n`),
   });
 
-  renderResult(result, storeMigration, args.json);
+  // The upkeep of the pulse board watch service's unit (design D10.1):
+  // kept while the machine needs the service, removed when it does not.
+  const watchUnit = pulseWatchUnitUpkeep({
+    configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+    dryRun: args.dryRun,
+  });
+
+  renderResult(result, storeMigration, watchUnit, args.json);
 
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();

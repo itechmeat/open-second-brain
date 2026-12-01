@@ -34,6 +34,7 @@ The user documentation, grouped by what you are trying to do. Agents that instal
 - [Brain store](brain-store.md): where records live, syncing between machines, the readable pages, what the store protects
 - [Topics](topics.md): one readable page per area of work, and how to take it back
 - [Task board](board.md): open work agents capture, on a board that stays on the machine that holds it
+- [Pulse web page](pulse-web.md): the pulse board live in a browser, the service that serves it, its settings, and how to publish it under a host name of your own
 - [Architecture](architecture.md): the core and the runtime adapters
 - [The original idea](idea.md): the historical starting point, kept as written
 

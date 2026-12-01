@@ -63,6 +63,8 @@ function hookEnv(e: StoreEnv): Record<string, string> {
     [STORE_DUAL_WRITE_ENV]: process.env[STORE_DUAL_WRITE_ENV] ?? "",
     OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false",
     OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S: "0",
+    // No pulse board watch service outlives the test.
+    OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
     // The synchronous form prints the annotation from the Stop hook itself.
     OPEN_SECOND_BRAIN_STOP_ADVISORY_DELIVERY: "sync",
     OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "false",

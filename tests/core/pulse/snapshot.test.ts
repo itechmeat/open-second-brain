@@ -20,19 +20,28 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import {
+  PULSE_INDEX_FILE,
+  PULSE_INDEX_SUMMARY,
   PULSE_PAGE_LOCK,
   PULSE_REFRESH_LOCK,
   PULSE_SNAPSHOT_FILE,
   PULSE_STATE_DIR,
   PULSE_STREAM,
+  PULSE_SUMMARY_MAX,
 } from "../../../src/core/pulse/constants.ts";
-import { readPulseRecords } from "../../../src/core/pulse/fold.ts";
+import { foldPulse, readPulseRecords } from "../../../src/core/pulse/fold.ts";
 import { pulseWrite, type PulseWriteAnswer } from "../../../src/core/pulse/handler.ts";
 import type { PulseChangeInput } from "../../../src/core/pulse/outcomes.ts";
-import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
+import { itemsBySpellings } from "../../../src/core/pulse/read.ts";
+import {
+  pulseIndexPath,
+  readPulseIndex,
+  readPulseSnapshot,
+  refreshPulse,
+} from "../../../src/core/pulse/snapshot.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -51,8 +60,10 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { changesBetween } from "./fixtures/board-store.ts";
+import { appendForeignItem } from "./fixtures/foreign-item.ts";
 import {
   answerRec,
+  archiveRec,
   at,
   checkpointRec,
   claimAndItem,
@@ -68,6 +79,8 @@ import {
   slotRec,
 } from "./fixtures/records.ts";
 import { on, streamDir } from "./fixtures/store-on.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 
 const DEVICE = "dev-a";
 const SECOND = 1000;
@@ -85,16 +98,21 @@ afterEach(() => {
   for (const s of stores.splice(0).toReversed()) s.cleanup();
 });
 
-const caller = { group: "alpha", agent: "agent-1", session: null, authority: "agent" } as const;
+const caller = {
+  project: repoProject("alpha"),
+  agent: "agent-1",
+  session: null,
+  authority: "agent",
+} as const;
 
 function write(changes: ReadonlyArray<PulseChangeInput>): PulseWriteAnswer {
-  return withDeviceId(DEVICE, () => pulseWrite({ caller }, { changes }));
+  return withDeviceId(DEVICE, () => pulseWrite({ caller }, withChangeText({ changes })));
 }
 
 function raise(summary: string): string {
   const answer = write([{ action: "raise", kind: "question", summary, waiting: "blocked" }]);
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
-  return answer.results[0]!.number!;
+  return answer.results[0]!.token!;
 }
 
 const snapshotPath = (h: StoreHandle = handle): string =>
@@ -116,8 +134,11 @@ function filesUnder(dir: string): string[] {
     .map((e) => relative(dir, join(e.parentPath, e.name)));
 }
 
-const refresh = (now: number = Date.now(), h: StoreHandle = handle) =>
-  refreshPulse(h, { now: () => now });
+const refresh = (
+  now: number = Date.now(),
+  h: StoreHandle = handle,
+  more: { viewWriter?: true; viewTarget?: string } = {},
+) => refreshPulse(h, { now: () => now, ...more });
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -131,7 +152,7 @@ function raisedOnDevB(summary: string): string {
   const answer = on(other.root, "dev-b", () =>
     pulseWrite(
       { caller: { ...caller, agent: "agent-b" } },
-      { changes: [{ action: "raise", kind: "notice", summary }] },
+      withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
     ),
   );
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
@@ -160,17 +181,17 @@ describe("the snapshot file", () => {
     process.env["VAULT_DIR"] = vault;
     const before = new Set(filesUnder(store.root));
     try {
-      expect(raise("Which database?")).toBe("1");
+      expect(raise("Which database?")).toBe("al1");
     } finally {
       if (savedVault === undefined) delete process.env["VAULT_DIR"];
       else process.env["VAULT_DIR"] = savedVault;
     }
     const snapshot = onDisk();
-    expect(snapshot).toMatchObject({ schema: 1, store_id: handle.storeId, device: DEVICE });
+    expect(snapshot).toMatchObject({ schema: 2, store_id: handle.storeId, device: DEVICE });
     expect(snapshot.groups.map((g) => g.project)).toEqual(["alpha"]);
     expect(snapshot.groups[0]!.items).toEqual([
       expect.objectContaining({
-        number: "1",
+        number: "al1",
         kind: "question",
         state: "open",
         waiting: "blocked",
@@ -195,6 +216,69 @@ describe("the snapshot file", () => {
     expect(fileState()).toEqual(kept);
   });
 
+  test("it carries no index: the index of every spelling, archived items included, is a file of its own beside it", () => {
+    const kept = raise("Still here");
+    const gone = raise("Long gone");
+    const goneShown = onDisk().groups[0]!.items.find((i) => i.number === gone)!;
+    const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10);
+    write([{ action: "close", number: gone, keep_until: yesterday }]);
+    // An item dev-b raised under 2.2.0, numbered 1 there.
+    appendForeignItem(openStore({ root: store.root, device: "dev-b" }), {
+      project: "beta",
+      summary: "From dev-b",
+    });
+    const snapshot = refresh().snapshot;
+    const onBoard = snapshot.groups.flatMap((g) => g.items);
+    const byNumber = (number: string) => onBoard.find((i) => i.number === number)!;
+    expect(snapshot.groups.map((g) => g.project)).toEqual(["alpha", "beta"]);
+    expect(onBoard.map((i) => i.number)).toEqual([kept, "1"]);
+    // The snapshot document carries no index.
+    expect(JSON.parse(readFileSync(snapshotPath(), "utf8"))).not.toHaveProperty("spellings");
+    expect(pulseIndexPath(handle)).toBe(join(dirname(snapshotPath()), PULSE_INDEX_FILE));
+    const index = readPulseIndex(handle);
+    // Each item's metadata once, keyed by its id; each spelling maps to item ids in fold order.
+    expect(index.items).toEqual({
+      [byNumber(kept).id]: {
+        number: kept,
+        project: "alpha",
+        summary: "Still here",
+        raised_at: byNumber(kept).raised_at,
+      },
+      [byNumber("1").id]: {
+        number: "1",
+        project: "beta",
+        summary: "From dev-b",
+        raised_at: byNumber("1").raised_at,
+      },
+      // The archived item is on no page and still resolves.
+      [goneShown.id]: {
+        number: gone,
+        project: "alpha",
+        summary: "Long gone",
+        raised_at: goneShown.raised_at,
+      },
+    });
+    expect(index.spellings).toEqual({
+      "1": [byNumber("1").id],
+      [kept]: [byNumber(kept).id],
+      [gone]: [goneShown.id],
+    });
+    expect(readFileSync(pulseIndexPath(handle), "utf8").split("Long gone")).toHaveLength(2);
+  });
+
+  test("the index keeps 120 code points of a summary; the read of the item keeps the whole", () => {
+    const summary = "\u{1F600}".repeat(PULSE_SUMMARY_MAX);
+    expect(raise(summary)).toBe("al1");
+    refresh();
+    const index = readPulseIndex(handle);
+    const [id] = index.spellings["al1"]!;
+    const kept = index.items[id!]!.summary;
+    expect([...kept].length).toBe(PULSE_INDEX_SUMMARY);
+    expect(kept.endsWith("…")).toBe(true);
+    const fold = foldPulse(readPulseRecords(handle).records, { now: Date.now() });
+    expect([...itemsBySpellings(fold, ["al1"]).items[0]!.summary].length).toBe(PULSE_SUMMARY_MAX);
+  });
+
   test("a retention end passing rebuilds without the item", () => {
     const number = raise("kept seven days");
     const closed = write([{ action: "close", number }]);
@@ -210,7 +294,7 @@ describe("the snapshot file", () => {
     expect(later.changes.changes).toEqual([
       expect.objectContaining({
         op: "archived",
-        number,
+        token: number,
         state: "done",
         origin: "time",
         at: iso(end),
@@ -229,12 +313,15 @@ describe("the snapshot file", () => {
     mkdirSync(path);
 
     const answer = write([{ action: "raise", kind: "notice", summary: "during the failure" }]);
-    expect(answer).toMatchObject({ status: "ok", results: [{ number: "2", outcome: "recorded" }] });
+    expect(answer).toMatchObject({
+      status: "ok",
+      results: [{ token: "al2", outcome: "recorded" }],
+    });
     expect(readPulseRecords(handle).records.length).toBeGreaterThan(0);
     const failed = refresh();
     expect(failed.rebuilt).toBe(true);
     expect(failed.changes).toEqual({ changes: [], line_changes: [] });
-    expect(failed.snapshot.groups[0]!.items.map((i) => i.number)).toEqual(["1", "2"]);
+    expect(failed.snapshot.groups[0]!.items.map((i) => i.number)).toEqual(["al1", "al2"]);
     expect(statSync(path).isDirectory()).toBe(true);
     const audit = join(handle.deviceStateDir, DEVICE_HOOK_AUDIT_DIR);
     expect(
@@ -248,9 +335,9 @@ describe("the snapshot file", () => {
     const next = refresh();
     expect(next.rebuilt).toBe(true);
     expect(next.changes.changes).toEqual([
-      expect.objectContaining({ op: "raised", number: "2", summary: "during the failure" }),
+      expect.objectContaining({ op: "raised", token: "al2", summary: "during the failure" }),
     ]);
-    expect(onDisk().groups[0]!.items.map((i) => i.number)).toEqual(["1", "2"]);
+    expect(onDisk().groups[0]!.items.map((i) => i.number)).toEqual(["al1", "al2"]);
     const once = refresh();
     expect(once.rebuilt).toBe(false);
     expect(once.changes.changes).toEqual([]);
@@ -293,9 +380,10 @@ describe("a shard from another device", () => {
     const first = refresh(stamp + 500);
     expect(first.rebuilt).toBe(true);
     expect(first.changes.changes).toEqual([
+      // dev-b raised its first item of the project offline: it claimed the number dev-a holds.
       expect.objectContaining({
         op: "raised",
-        number: "1@dev-b",
+        token: "al1",
         summary: "dev-b's",
         origin: "sync",
       }),
@@ -318,7 +406,7 @@ describe("a shard from another device", () => {
     const first = refresh(stamp + 3 * SECOND);
     expect(first.rebuilt).toBe(true);
     expect(first.changes.changes).toEqual([
-      expect.objectContaining({ op: "raised", number: "1@dev-b", origin: "sync" }),
+      expect.objectContaining({ op: "raised", token: "al1", origin: "sync" }),
     ]);
     const kept = fileState();
     const next = refresh(stamp + 4 * SECOND);
@@ -338,11 +426,11 @@ describe("a baseline", () => {
     ["no snapshot on disk", (path: string) => rmSync(path)],
     ["a snapshot that does not parse", (path: string) => writeFileSync(path, "{ not json")],
     [
-      "a snapshot of another schema",
+      "a snapshot of schema 1, as 2.2.0 wrote it",
       (path: string) =>
         writeFileSync(
           path,
-          JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), schema: 2 }),
+          JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), schema: 1 }),
         ),
     ],
     [
@@ -394,8 +482,70 @@ describe("a baseline", () => {
     expect(base.rebuilt).toBe(true);
     expect(base.changes).toEqual({ changes: [], line_changes: [] });
     expect(base.snapshot.last_change_at).toBe(newestClock());
-    expect(onDisk()).toMatchObject({ schema: 1, store_id: handle.storeId, device: DEVICE });
+    expect(onDisk()).toMatchObject({ schema: 2, store_id: handle.storeId, device: DEVICE });
     expect(onDisk().last_change_at).toBe(newestClock());
+  });
+
+  test("a snapshot of the previous build, which wrote no index, is no baseline: the diff goes on", () => {
+    raise("first");
+    rmSync(pulseIndexPath(handle));
+    const first = readPulseSnapshot(handle);
+    expect(first).not.toBeNull();
+    expect(readPulseIndex(handle)).toEqual({ items: {}, spellings: {} });
+    // A record the diff would otherwise report.
+    appendRecord(handle, {
+      partition: "shared",
+      stream: PULSE_STREAM,
+      kind: "pulse-lines",
+      agent: "agent-1",
+      body: { project: "alpha", now: "building", recent: [], next: [], authority: "agent" },
+    });
+    const next = refresh();
+    expect(next.rebuilt).toBe(true);
+    expect(next.changes.line_changes).toHaveLength(1);
+    expect(Object.keys(readPulseIndex(handle).spellings)).toEqual(["al1"]);
+  });
+});
+
+describe("a snapshot of the previous build while no rebuild is possible", () => {
+  test("it is a valid snapshot, answered with an empty index, and replaced with its index by the next rebuild", () => {
+    expect(raise("Kept on disk")).toBe("al1");
+    const id = onDisk().groups[0]!.items[0]!.id;
+    // The previous build wrote the snapshot and no index file.
+    rmSync(pulseIndexPath(handle));
+    // A shard that cannot be read whole: no rebuild.
+    const [shard] = listShards(partitionDir(store.root, "shared"), { stream: PULSE_STREAM });
+    const bytes = readFileSync(shard!.path, "utf8");
+    rmSync(shard!.path);
+    mkdirSync(shard!.path);
+    const kept = fileState();
+    const result = refresh();
+    expect(result.rebuilt).toBe(false);
+    expect(result.incomplete).toEqual([shard!.rel]);
+    expect(fileState()).toEqual(kept);
+    expect(existsSync(pulseIndexPath(handle))).toBe(false);
+    const disk = readPulseSnapshot(handle);
+    expect(disk).not.toBeNull();
+    expect(disk!.groups[0]!.items[0]).toMatchObject({ id, number: "al1", summary: "Kept on disk" });
+    expect(readPulseIndex(handle)).toEqual({ items: {}, spellings: {} });
+    // Readable again: the rebuild replaces the snapshot and writes the index beside it.
+    rmSync(shard!.path, { recursive: true });
+    writeFileSync(shard!.path, bytes);
+    const next = refresh();
+    expect(next.rebuilt).toBe(true);
+    expect(next.incomplete).toEqual([]);
+    expect(fileState()).not.toEqual(kept);
+    expect(readPulseIndex(handle)).toEqual({
+      items: {
+        [id]: {
+          number: "al1",
+          project: "alpha",
+          summary: "Kept on disk",
+          raised_at: expect.any(String),
+        },
+      },
+      spellings: { al1: [id] },
+    });
   });
 });
 
@@ -411,7 +561,9 @@ describe("agents named like members of Object.prototype", () => {
       const answer = withDeviceId(DEVICE, () =>
         pulseWrite(
           { caller: { ...caller, agent } },
-          { changes: [{ action: "raise", kind: "notice", summary: `raised by ${agent}` }] },
+          withChangeText({
+            changes: [{ action: "raise", kind: "notice", summary: `raised by ${agent}` }],
+          }),
         ),
       );
       expect(answer.status).toBe("ok");
@@ -498,8 +650,9 @@ describe("changes between two snapshots", () => {
       changes: [
         {
           op: "raised",
-          number: "1",
-          previous_number: null,
+          token: "1",
+          previous_token: null,
+          item: base.item,
           kind: "question",
           project: "alpha",
           summary: "Which database?",
@@ -507,17 +660,27 @@ describe("changes between two snapshots", () => {
           state: "open",
           origin: "local",
           at: iso(at(0)),
+          // A 2.2.0 record: its id and time, and the fixed sentence (design D15).
+          id: base.records.find((r) => r.kind === "pulse-item")!.id,
+          text: "Raised by an earlier version.",
         },
       ],
       line_changes: [],
     });
   });
 
-  test("an item raised and closed between two rebuilds is raised with its state", () => {
+  test("an item raised and closed between two rebuilds is one change, its newest entry with its state", () => {
     const base = claimAndItem({ at: at(0) });
     const close = closeRec({ item: base.item, ref: ref(at(5)), at: at(5) });
     expect(between([], [...base.records, close]).changes).toEqual([
-      expect.objectContaining({ op: "raised", state: "done", at: iso(at(5)) }),
+      // An item the previous snapshot did not hold: its newest entry, whole (design D15).
+      expect.objectContaining({
+        op: "closed",
+        state: "done",
+        at: iso(at(5)),
+        id: close.id,
+        text: "Closed by an earlier version.",
+      }),
     ]);
   });
 
@@ -528,10 +691,34 @@ describe("changes between two snapshots", () => {
     expect(between(records, records, at(10), end + MINUTE).changes).toEqual([
       expect.objectContaining({
         op: "archived",
-        number: "1",
+        token: "1",
         state: "done",
+        id: null,
+        text: "Archived after its retention ended.",
         origin: "time",
         at: iso(end),
+      }),
+    ]);
+  });
+
+  test("an archive record written a day after the retention end gives the change its own id, time, device and text", () => {
+    const base = claimAndItem({ at: at(0) });
+    const closeRef = ref(at(5));
+    const closed = [...base.records, closeRec({ item: base.item, ref: closeRef, at: at(5) })];
+    const end = at(5) + 7 * DAY;
+    const archive = archiveRec({
+      item: base.item,
+      closes: closeRef,
+      at: end + DAY,
+      device: "dev-b",
+    });
+    expect(between(closed, [...closed, archive], at(10), end + DAY + MINUTE).changes).toEqual([
+      expect.objectContaining({
+        op: "archived",
+        id: archive.id,
+        at: iso(end + DAY),
+        origin: "sync",
+        text: "Archived after its retention ended.",
       }),
     ]);
   });
@@ -561,7 +748,7 @@ describe("changes between two snapshots", () => {
     expect(between(closed, [...closed, back], late - MINUTE, late + MINUTE).changes).toEqual([
       expect.objectContaining({
         op: "reopened",
-        previous_number: null,
+        previous_token: null,
         state: "open",
         origin: "sync",
         at: iso(late),
@@ -587,8 +774,8 @@ describe("changes between two snapshots", () => {
     expect(between(d.records, [...d.records, ...renumbered(d), answer]).changes).toEqual([
       expect.objectContaining({
         op: "answered",
-        number: "2.1",
-        previous_number: "1@dev-b",
+        token: "2.1",
+        previous_token: "1",
         state: "answered",
         origin: "local",
         at: iso(at(12)),
@@ -601,8 +788,8 @@ describe("changes between two snapshots", () => {
     expect(between(d.records, [...d.records, ...renumbered(d)]).changes).toEqual([
       expect.objectContaining({
         op: "renumbered",
-        number: "2.1",
-        previous_number: "1@dev-b",
+        token: "2.1",
+        previous_token: "1",
         origin: "sync",
         at: iso(at(11)),
       }),
@@ -673,6 +860,8 @@ describe("changes between two snapshots", () => {
       line_changes: [
         {
           project: "alpha",
+          // The lines 2.2.0 wrote name no session.
+          session: null,
           now: "building",
           recent: [],
           next: ["release"],
@@ -760,6 +949,80 @@ describe("a hook's refresh stays within its budget", () => {
     const next = refreshPulse(handle, { now: Date.now, ...asWriter });
     expect(next.changes.changes).toEqual([]);
     expect(board()).toContain("second from dev-b");
+  });
+});
+
+/** The owner sets the board language, as `o2b brain settings set pulse.language` would. */
+function setLanguage(value: string): void {
+  appendRecord(handle, {
+    partition: "shared",
+    stream: "settings",
+    kind: "setting-set",
+    agent: "owner",
+    body: { key: "pulse.language", value, authority: "human" },
+  });
+}
+
+describe("a change of the settings alone (A9, A11)", () => {
+  test("rebuilds the snapshot in the new language, rewrites the page on the writer and appends no board record", () => {
+    const view = mkTemp("osb-pulse-snapshot-view-");
+    const asWriter = { viewWriter: true as const, viewTarget: view };
+    const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
+    raise("First item");
+    // A work line appended by this device: the next refresh rebuilds with a
+    // change and writes the page.
+    writeLines("a line of work");
+    const first = refresh(Date.now() + SECOND, handle, asWriter);
+    expect(first.changes.line_changes.length).toBeGreaterThan(0);
+    expect(board()).toContain("First item");
+    expect(board()).toContain("# Pulse board");
+    const pulseShards = shardBytes();
+    setLanguage("ru");
+    const result = refresh(Date.now() + 5 * SECOND, handle, asWriter);
+    expect(result.rebuilt).toBe(true);
+    expect(result.changes).toEqual({ changes: [], line_changes: [] });
+    expect(onDisk()).toMatchObject({ language: "ru", language_seeded: false });
+    expect(board()).toContain("# Пульс");
+    expect(board()).not.toContain("# Pulse board");
+    expect(shardBytes()).toEqual(pulseShards);
+    expect(listShards(partitionDir(store.root, "shared"), { stream: PULSE_STREAM }).length).toBe(
+      pulseShards.length,
+    );
+    // Nothing changed since: the next refresh rebuilds nothing.
+    const kept = fileState();
+    expect(refresh(Date.now() + 6 * SECOND).rebuilt).toBe(false);
+    expect(fileState()).toEqual(kept);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "settings that cannot be read whole keep the language on disk, and are read again at the next entry point",
+    () => {
+      raise("first");
+      setLanguage("ru");
+      expect(refresh(Date.now() + SECOND).snapshot.language).toBe("ru");
+      const [shard] = listShards(partitionDir(store.root, "shared"), { stream: "settings" });
+      chmodSync(shard!.path, 0o000);
+      try {
+        const unreadable = refresh(Date.now() + 2 * SECOND);
+        expect(unreadable.rebuilt).toBe(true);
+        expect(onDisk().language).toBe("ru");
+        // Not trusted by its stamp: the next entry point reads it again.
+        expect(refresh(Date.now() + 3 * SECOND).rebuilt).toBe(true);
+      } finally {
+        chmodSync(shard!.path, 0o644);
+      }
+      expect(refresh(Date.now() + 4 * SECOND).snapshot.language).toBe("ru");
+      expect(refresh(Date.now() + 5 * SECOND).rebuilt).toBe(false);
+    },
+  );
+
+  test("the cheap check alone sees the new settings shard, with no board entry point", () => {
+    raise("first");
+    expect(refresh().rebuilt).toBe(false);
+    setLanguage("ru");
+    const result = refresh(Date.now() + 5 * SECOND);
+    expect(result.rebuilt).toBe(true);
+    expect(result.snapshot.language).toBe("ru");
   });
 });
 
@@ -880,8 +1143,12 @@ describe("a page left for later", () => {
       const [shard] = listShards(partitionDir(store.root, "shared"), { stream: "settings" });
       chmodSync(shard!.path, 0o000);
       try {
+        // The mode change is a new stamp of a settings shard, which the cheap
+        // check covers (design D10.3): the board is folded again with the
+        // language on disk, and the page stays pending.
         const unreadable = refreshPulse(handle, { now: Date.now, ...asConfigured });
-        expect(unreadable.rebuilt).toBe(false);
+        expect(unreadable.rebuilt).toBe(true);
+        expect(unreadable.snapshot.language).toBe("en");
         expect(existsSync(pendingNote())).toBe(true);
       } finally {
         chmodSync(shard!.path, 0o644);

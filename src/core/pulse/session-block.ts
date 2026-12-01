@@ -4,26 +4,41 @@
  * `PULSE_BLOCK_CHARS` in the host's own measure:
  *
  *     Pulse board (<language>), project <p>: <o> open, <a> answered, <s> stale.
- *     =<n> <kind>[ <blocked|continuing>][ stale]: <summary cut to fit>
+ *     =<n>[ (<marks>)] <kind>[ <blocked|continuing>][ stale]: <summary cut to fit>
  *     ...
  *     Replies waiting: =<n>, =<n>. Read and write with brain_pulse.
  *     +<k> more
+ *     Web page: <address>
  *
- * Items in board order (blocked first); a group with no open or answered
- * item, and a session with no group, get no block at all. The session
- * start hook and `brain_context` deliver the same text, fenced as
- * untrusted: the agents wrote the summaries.
+ * The last line names the address of the board's web page while a
+ * service of this machine serves it (design D13), and only when it fits
+ * the budget whole; it never takes an item's place.
+ *
+ * Items in the page's order (open items by number, then the answered
+ * ones); a group with no open or answered item, and a session with no
+ * group, get no block at all. Every fixed word comes from the language
+ * table of the board language (`i18n.ts`, design D9). The session start
+ * hook and `brain_context` deliver the same text, fenced as untrusted:
+ * the agents wrote the summaries.
  */
 
 import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
-import { PULSE_BLOCK_CHARS } from "./constants.ts";
+import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
-import { pulseGroupOf } from "./identity.ts";
+import { pulseFolderKeyOf, pulseGroupOf } from "./identity.ts";
+import {
+  PULSE_DEFAULT_LANGUAGE,
+  pulseGroupLabel,
+  pulseLanguage,
+  pulseTokenMarks,
+  type PulseStrings,
+} from "./i18n.ts";
 import { readPulseSnapshot, refreshPulse } from "./snapshot.ts";
+import { servedPulseWebAddress } from "./watch-state.ts";
 import type { PulseSnapshot, SnapshotItem } from "./types.ts";
 
-/** The fence origin of the block. */
-export const PULSE_BLOCK_ORIGIN = "pulse-board";
+/** The fence origin of the block, kept here for its importers. */
+export { PULSE_BLOCK_ORIGIN };
 
 const CUT = "...";
 /** Fewer code points of a summary than this are not worth a line. */
@@ -36,40 +51,66 @@ export interface PulseBlockOptions {
   readonly maxChars?: number;
 }
 
-const utf16 = (text: string): number => text.length;
-
-function itemPrefix(item: SnapshotItem): string {
-  const waiting = item.waiting === null ? "" : ` ${item.waiting}`;
-  return `=${item.number} ${item.kind}${waiting}${item.stale ? " stale" : ""}: `;
+/** What the block's render takes beside the budget. */
+interface PulseBlockRender extends PulseBlockOptions {
+  /** The web page's address while a service of this machine serves it. */
+  readonly webAddress?: string | null;
 }
 
-/** The block's text for `group`, or "" when it has no open or answered item. */
+const utf16 = (text: string): number => text.length;
+
+/**
+ * The start of an item's line: its token with the marks of the token
+ * ("number is changing", "was <token>"; design D2, D7.4), its kind, its
+ * waiting and the stale mark. The marks count against the budget like
+ * every other word, so a marked item's summary is cut sooner.
+ */
+function itemPrefix(item: SnapshotItem, strings: PulseStrings): string {
+  const marks = pulseTokenMarks(item, strings);
+  const marked = marks.length === 0 ? "" : ` (${marks.join(", ")})`;
+  const waiting = item.waiting === null ? "" : ` ${strings.waiting[item.waiting]}`;
+  return `=${item.number}${marked} ${strings.kind[item.kind]}${waiting}${item.stale ? ` ${strings.stale}` : ""}: `;
+}
+
+/**
+ * The block's text for `group`, or "" when it has no open or answered
+ * item. The 2.2.0 group of the folder's key `folderKey` that no write has
+ * adopted yet is the session's own too (design D4.3): its items follow the
+ * group's, as the reply hook reads them.
+ */
 function renderPulseBlock(
   snapshot: PulseSnapshot,
   group: string | null,
-  options: PulseBlockOptions = {},
+  folderKey: string | null,
+  options: PulseBlockRender = {},
 ): string {
   if (group === null) return "";
-  const live = (snapshot.groups.find((g) => g.project === group)?.items ?? []).filter(
-    (i) => i.state === "open" || i.state === "answered",
-  );
+  const live = snapshot.groups
+    .filter((g) => g.project === group || (g.kind === "old" && g.project === folderKey))
+    .toSorted((a, b) => Number(a.project !== group) - Number(b.project !== group))
+    .flatMap((g) => g.items)
+    .filter((i) => i.state === "open" || i.state === "answered");
   if (live.length === 0) return "";
   const measure = options.measure ?? utf16;
   const max = options.maxChars ?? PULSE_BLOCK_CHARS;
+  const { tag, strings, fallback } = pulseLanguage(snapshot.language);
   const answered = live.filter((i) => i.state === "answered");
-  const header =
-    `Pulse board (${snapshot.language}), project ${group}: ` +
-    `${live.length - answered.length} open, ${answered.length} answered, ` +
-    `${live.filter((i) => i.stale).length} stale.`;
+  // A language with no table: the header names the tag and the table it
+  // used (`de; en`), so the agent knows the fixed words are English.
+  const label = pulseGroupLabel(group, strings);
+  const header = strings.blockHeader(fallback ? `${tag}; ${PULSE_DEFAULT_LANGUAGE}` : tag, label, {
+    open: live.length - answered.length,
+    answered: answered.length,
+    stale: live.filter((i) => i.stale).length,
+  });
   const text = (lines: ReadonlyArray<string>, footer: string, more: number): string =>
-    [header, ...lines, footer, ...(more > 0 ? [`+${more} more`] : [])].join("\n");
+    [header, ...lines, footer, ...(more > 0 ? [strings.blockMore(more)] : [])].join("\n");
 
   // The replies line names every answered item that fits, and counts the rest.
   const footerOf = (shown: number): string => {
-    if (answered.length === 0) return "Read and write with brain_pulse.";
+    if (answered.length === 0) return strings.blockFooter;
     const names = answered.slice(0, shown).map((i) => `=${i.number}`);
-    const rest = answered.length - shown;
-    return `Replies waiting: ${[...names, ...(rest > 0 ? [`+${rest}`] : [])].join(", ")}. Read and write with brain_pulse.`;
+    return strings.blockReplies(names, answered.length - shown);
   };
   let replies = answered.length;
   while (replies > 0 && measure(text([], footerOf(replies), live.length)) > max) replies -= 1;
@@ -78,7 +119,7 @@ function renderPulseBlock(
   const lines: string[] = [];
   for (const item of live) {
     const more = live.length - lines.length - 1;
-    const prefix = itemPrefix(item);
+    const prefix = itemPrefix(item, strings);
     const whole = prefix + item.summary;
     if (measure(text([...lines, whole], footer, more)) <= max) {
       lines.push(whole);
@@ -102,7 +143,12 @@ function renderPulseBlock(
     if (best !== null) lines.push(best);
     break;
   }
-  return text(lines, footer, live.length - lines.length);
+  const block = text(lines, footer, live.length - lines.length);
+  // The web page's address last, only when it fits whole: it never takes
+  // the place of an item.
+  if (options.webAddress === undefined || options.webAddress === null) return block;
+  const withAddress = `${block}\n${strings.webPage(options.webAddress)}`;
+  return measure(withAddress) <= max ? withAddress : block;
 }
 
 /** What {@link pulseSessionBlock} takes. */
@@ -139,9 +185,11 @@ export function pulseSessionBlock(input: PulseSessionInput): string {
         : refreshed.snapshot;
     if (snapshot === null) return "";
     const group = pulseGroupOf(input.workspaceDir, input.vault);
-    const text = renderPulseBlock(snapshot, group, {
+    const folderKey = pulseFolderKeyOf(input.workspaceDir, input.vault);
+    const text = renderPulseBlock(snapshot, group, folderKey, {
       ...(input.measure !== undefined ? { measure: input.measure } : {}),
       ...(input.maxChars !== undefined ? { maxChars: input.maxChars } : {}),
+      webAddress: servedPulseWebAddress(opened.store),
     });
     return text === "" ? "" : fenceUntrustedContent(text, PULSE_BLOCK_ORIGIN);
   } catch {
