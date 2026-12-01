@@ -1,18 +1,16 @@
 /**
- * Item numbers of the pulse board (design D3; spec `pulse-board`
- * "Item numbers are global and never reused", "Devices that numbered
- * offline converge on distinct numbers", "A displaced item stays
- * addressable", "Numbers on one device are allocated under a lock").
+ * The item numbers 2.2.0 issued (design D5; spec `pulse-board` "Items
+ * raised under 2.2.0 keep their numbers and every former spelling
+ * resolves"), read as that release folded them. An updated machine
+ * issues none: a raise is named by a token (`tokens.ts`), and no slot
+ * claim or number record is written again (design D12).
  *
  * A number is formatted from a slot claim and `n`: slot 1 prints `n`, slot
  * `s >= 2` prints `s.n`. For each slot value the claim first in fold order
  * wins. A numbering (an item record or a `pulse-number`) holds its
  * number when its claim won and no earlier numbering holds that number;
  * otherwise it is displaced, and the item prints as `<number>@<device>`
- * (the number it lost and the device that issued it) until its own device
- * gives it a new number at its next board write. Nothing is cached outside
- * the store: every allocation is decided from the fold, under the board
- * lock the caller holds.
+ * (the number it lost and the device that issued it).
  */
 
 import type { StoreRecord } from "../store/envelope.ts";
@@ -194,72 +192,4 @@ export function lookupPulseNumber(
     ...entries.filter((e) => !e.holds),
   ]);
   return { items, holder, ambiguous: false };
-}
-
-/** Items of `device` that are displaced now and owe a renumbering, in fold order. */
-export function dueRenumbers(
-  fold: {
-    readonly numbers: NumberFold;
-    readonly items: ReadonlyMap<string, { readonly device: string }>;
-  },
-  device: string,
-): string[] {
-  const due: string[] = [];
-  for (const [item, shown] of fold.numbers.shown) {
-    if (shown.displaced && fold.items.get(item)?.device === device) due.push(item);
-  }
-  return due;
-}
-
-/** A slot claim a call appends before the records that name it. */
-export interface NewClaim {
-  readonly ref: string;
-  readonly slot: number;
-  readonly replaces: string | null;
-}
-
-/** Numbers for one call, decided from the fold. */
-export interface PulseAllocator {
-  /** The claim to append first, when this device has no winning claim. */
-  readonly claim: NewClaim | null;
-  /** The next number under this device's live claim. */
-  take(): { readonly claim: string; readonly n: number; readonly number: string };
-}
-
-/**
- * The allocator of `device` for one call: its live claim is its newest
- * winning claim; with none it claims `max(slot) + 1` (1 when there is no
- * claim at all), replacing its newest lost claim, with a `ref` from
- * `mintRef`. `n` is one more than the largest `n` numbered under the live
- * claim, archived items included, so a number is never issued twice.
- */
-export function pulseAllocator(
-  fold: { readonly numbers: NumberFold },
-  device: string,
-  mintRef: () => string,
-): PulseAllocator {
-  const claims = [...fold.numbers.claims.values()];
-  const own = claims.filter((c) => c.device === device);
-  const live = own.findLast((c) => c.won);
-  let claim: NewClaim | null = null;
-  let liveRef: string;
-  let slot: number;
-  let n: number;
-  if (live !== undefined) {
-    liveRef = live.ref;
-    slot = live.slot;
-    n = fold.numbers.maxN.get(live.ref) ?? 0;
-  } else {
-    slot = claims.reduce((max, c) => Math.max(max, c.slot), 0) + 1;
-    claim = { ref: mintRef(), slot, replaces: own.findLast((c) => !c.won)?.ref ?? null };
-    liveRef = claim.ref;
-    n = 0;
-  }
-  return {
-    claim,
-    take() {
-      n += 1;
-      return { claim: liveRef, n, number: formatPulseNumber(slot, n) };
-    },
-  };
 }

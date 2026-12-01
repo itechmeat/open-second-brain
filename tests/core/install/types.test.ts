@@ -13,9 +13,17 @@ describe("install types", () => {
     );
   });
 
-  test("INSTALL_STEP_KINDS covers the six operation kinds", () => {
+  test("INSTALL_STEP_KINDS covers the seven operation kinds", () => {
     expect(new Set(INSTALL_STEP_KINDS)).toEqual(
-      new Set(["json-merge", "managed-block", "subprocess", "file-copy", "symlink", "print"]),
+      new Set([
+        "json-merge",
+        "managed-block",
+        "subprocess",
+        "file-copy",
+        "symlink",
+        "print",
+        "service-unit",
+      ]),
     );
   });
 

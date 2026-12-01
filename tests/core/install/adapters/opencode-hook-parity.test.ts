@@ -73,6 +73,8 @@ const DECLARED_OPENCODE_DIVERGENCES: Readonly<Record<string, string>> = Object.f
     "opencode exposes no session-start hook to a loaded plugin; the human view render runs there at the end of every dream pass instead",
   "SessionEnd:gap-promote":
     "opencode exposes no session-end hook; gap promotion runs only where the Claude Code lane fires it",
+  "SessionEnd:pulse-session-end":
+    "opencode exposes no session-end hook; a session's block of pulse work lines leaves the board after four hours of silence instead",
   "SubagentStop:session-capture":
     "opencode has no subagent lifecycle events, so a delegated sub-agent's turns never enter a capturable session",
 });

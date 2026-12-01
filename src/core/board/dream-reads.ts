@@ -42,6 +42,7 @@
 
 import { homedir } from "node:os";
 
+import { claudeSessionRootsSettingOfProcess } from "./machine-settings.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { HostContext } from "../runtime/host-facts.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -119,8 +120,16 @@ export async function readBoardDreamLogs(
     if (privateWithheld()) return null;
     const store = options.store ?? configuredBoardStore();
     if (store === null || !boardHeld(store)) return null;
-    // As `discoverSessions` asks this machine: the home folder its environment names.
-    const host = options.host ?? { home: process.env["HOME"] ?? homedir(), env: process.env };
+    // As `discoverSessions` asks this machine: the home folder its environment
+    // names, and the operator's extra Claude Code session roots carried in
+    // (`claude_session_roots` in the machine config, or its environment twin).
+    // The reads are fail-soft, so a machine config that cannot be read leaves
+    // the extra roots out rather than failing the pass.
+    const host = options.host ?? {
+      home: process.env["HOME"] ?? homedir(),
+      env: process.env,
+      claudeSessionRoots: claudeSessionRootsSettingOfProcess().roots,
+    };
     const bound = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), BOARD_DREAM_READS_BOUND_MS);
     });

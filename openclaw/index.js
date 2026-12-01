@@ -2710,6 +2710,9 @@ __export(exports_config, {
   PARTNER_CODEGRAPH_DISABLED_ENV: () => PARTNER_CODEGRAPH_DISABLED_ENV,
   PULSE_COMMAND_TIMEOUT_MS: () => PULSE_COMMAND_TIMEOUT_MS,
   PULSE_COMMAND_WINDOW_MS: () => PULSE_COMMAND_WINDOW_MS,
+  PULSE_WATCH_INTERVAL_S: () => PULSE_WATCH_INTERVAL_S,
+  PULSE_WEB_DEFAULT_BIND: () => PULSE_WEB_DEFAULT_BIND,
+  PULSE_WEB_TOKEN_MIN_CHARS: () => PULSE_WEB_TOKEN_MIN_CHARS,
   REGROUND_PART_CHARS_DEFAULT: () => REGROUND_PART_CHARS_DEFAULT,
   SESSION_CAPTURE_ROLES: () => SESSION_CAPTURE_ROLES,
   SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY: () => SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY,
@@ -2776,6 +2779,11 @@ __export(exports_config, {
   resolvePulseCommand: () => resolvePulseCommand,
   resolvePulseCommandTimeoutMs: () => resolvePulseCommandTimeoutMs,
   resolvePulseCommandWindowMs: () => resolvePulseCommandWindowMs,
+  resolvePulseWatchIntervalS: () => resolvePulseWatchIntervalS,
+  resolvePulseWeb: () => resolvePulseWeb,
+  resolvePulseWebBind: () => resolvePulseWebBind,
+  resolvePulseWebHosts: () => resolvePulseWebHosts,
+  resolvePulseWebToken: () => resolvePulseWebToken,
   resolveQuoteCheckEnabled: () => resolveQuoteCheckEnabled,
   resolveRecallAdequacyThresholds: () => resolveRecallAdequacyThresholds,
   resolveRecallGateTelemetry: () => resolveRecallGateTelemetry,
@@ -2813,6 +2821,7 @@ __export(exports_config, {
 });
 import { mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync3 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
+import { isIP } from "node:net";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname5, isAbsolute, join as join6, resolve as resolve4 } from "node:path";
 function installNamedSecretResolver(resolver) {
@@ -3575,6 +3584,46 @@ function resolvePulseCommandTimeoutMs(configPath, onIgnored) {
 function resolvePulseCommandWindowMs(configPath, onIgnored) {
   return resolvePulseMs("pulse_command_window_ms", PULSE_COMMAND_WINDOW_MS, configPath, onIgnored);
 }
+function resolvePulseWatchIntervalS(configPath, onIgnored) {
+  return resolvePulseMs("pulse_watch_interval_s", PULSE_WATCH_INTERVAL_S, configPath, onIgnored);
+}
+function resolvePulseWeb(configPath, onIgnored) {
+  const raw = discoverConfig(configPath).data["pulse_web"]?.trim();
+  if (raw === undefined || raw === "")
+    return true;
+  if (raw === "on" || raw === "off")
+    return raw === "on";
+  onIgnored?.(raw);
+  return true;
+}
+function resolvePulseWebBind(configPath, onIgnored) {
+  const raw = discoverConfig(configPath).data["pulse_web_bind"]?.trim();
+  if (raw === undefined || raw === "")
+    return PULSE_WEB_DEFAULT_BIND;
+  if (isIP(raw) !== 0)
+    return raw.toLowerCase();
+  onIgnored?.(raw);
+  return PULSE_WEB_DEFAULT_BIND;
+}
+function resolvePulseWebHosts(configPath, onIgnored) {
+  const raw = discoverConfig(configPath).data["pulse_web_hosts"]?.trim();
+  if (raw === undefined || raw === "")
+    return [];
+  const names = raw.split(",").map((part) => part.trim().toLowerCase()).filter((part) => part !== "");
+  if (names.every((name) => HOST_NAME_RE.test(name)))
+    return [...new Set(names)];
+  onIgnored?.(raw);
+  return [];
+}
+function resolvePulseWebToken(configPath, onIgnored) {
+  const raw = discoverConfig(configPath).data["pulse_web_token"]?.trim();
+  if (raw === undefined || raw === "")
+    return;
+  if (raw.length >= PULSE_WEB_TOKEN_MIN_CHARS && /^[A-Za-z0-9._~-]+$/.test(raw))
+    return raw;
+  onIgnored?.(raw);
+  return;
+}
 function isSessionCaptureRole(value) {
   return SESSION_CAPTURE_ROLES.includes(value);
 }
@@ -3638,7 +3687,7 @@ function expandTilde(p, platform = process.platform, home = homedir2()) {
     return join6(home, p.slice(2));
   return p;
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, UNCONFIGURED_AGENT_NAME = "agent", SHARED_NAMESPACE_KEY = "shared_namespace", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION", AUTO_STORE_MIGRATION_KEY = "auto_store_migration", AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, AUTO_LEGACY_REMOVAL_ENV = "OPEN_SECOND_BRAIN_AUTO_LEGACY_REMOVAL", AUTO_LEGACY_REMOVAL_KEY = "auto_legacy_removal", DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY = "decision_recall.max_per_session", DECISION_RECALL_MAX_PER_SESSION_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MAX_PER_SESSION", DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY = "decision_recall.min_spacing_turns", DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MIN_SPACING_TURNS", LESSONS_PROMOTION_SCOPES_ENV_KEY = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES", MODEL_CONTEXT_WINDOW_ENV_KEY = "OPEN_SECOND_BRAIN_MODEL_CONTEXT_WINDOW", ANSWER_QUOTE_CHECK_MODES, QUOTE_CHECK_BLOCK = "quote_check", ANSWER_QUOTE_CHECK_PHASES, ANSWER_QUOTE_CHECK_DEFAULT = "shadow", QUOTE_CHECK_DEFAULT, quoteCheckWarnedUnknownKeys, RECALL_INJECT_CAP_SPECS, REGROUND_PART_CHARS_DEFAULT = 9000, MAINTENANCE_EMBEDDINGS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_EMBEDDINGS", MAINTENANCE_EMBEDDINGS_CONFIG_KEY = "maintenance_embeddings", MAINTENANCE_CUSTOM_TASKS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_CUSTOM_TASKS", MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY = "maintenance_custom_tasks", PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, SESSION_CAPTURE_ROLES, SKILL_REWRITE_MODE_CONFIG_KEY = "skill_rewrite.mode", SKILL_REWRITE_MODE_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE", SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd", SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, UNCONFIGURED_AGENT_NAME = "agent", SHARED_NAMESPACE_KEY = "shared_namespace", DEVICE_ID_RE, WINDOWS_RESERVED_DEVICE_NAME_RE, DEVICE_ID_ENV = "O2B_DEVICE_ID", INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION", AUTO_STORE_MIGRATION_KEY = "auto_store_migration", AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, AUTO_LEGACY_REMOVAL_ENV = "OPEN_SECOND_BRAIN_AUTO_LEGACY_REMOVAL", AUTO_LEGACY_REMOVAL_KEY = "auto_legacy_removal", DECISION_RECALL_MAX_PER_SESSION_CONFIG_KEY = "decision_recall.max_per_session", DECISION_RECALL_MAX_PER_SESSION_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MAX_PER_SESSION", DECISION_RECALL_MIN_SPACING_TURNS_CONFIG_KEY = "decision_recall.min_spacing_turns", DECISION_RECALL_MIN_SPACING_TURNS_ENV_KEY = "OPEN_SECOND_BRAIN_DECISION_RECALL_MIN_SPACING_TURNS", LESSONS_PROMOTION_SCOPES_ENV_KEY = "OPEN_SECOND_BRAIN_LESSONS_PROMOTION_SCOPES", MODEL_CONTEXT_WINDOW_ENV_KEY = "OPEN_SECOND_BRAIN_MODEL_CONTEXT_WINDOW", ANSWER_QUOTE_CHECK_MODES, QUOTE_CHECK_BLOCK = "quote_check", ANSWER_QUOTE_CHECK_PHASES, ANSWER_QUOTE_CHECK_DEFAULT = "shadow", QUOTE_CHECK_DEFAULT, quoteCheckWarnedUnknownKeys, RECALL_INJECT_CAP_SPECS, REGROUND_PART_CHARS_DEFAULT = 9000, MAINTENANCE_EMBEDDINGS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_EMBEDDINGS", MAINTENANCE_EMBEDDINGS_CONFIG_KEY = "maintenance_embeddings", MAINTENANCE_CUSTOM_TASKS_ENV = "OPEN_SECOND_BRAIN_MAINTENANCE_CUSTOM_TASKS", MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY = "maintenance_custom_tasks", PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, PULSE_WEB_DEFAULT_BIND = "127.0.0.1", PULSE_WEB_TOKEN_MIN_CHARS = 16, HOST_NAME_RE, SESSION_CAPTURE_ROLES, SKILL_REWRITE_MODE_CONFIG_KEY = "skill_rewrite.mode", SKILL_REWRITE_MODE_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_MODE", SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY = "skill_rewrite_judge_cmd", SKILL_REWRITE_JUDGE_CMD_ENV_KEY = "OPEN_SECOND_BRAIN_SKILL_REWRITE_JUDGE_CMD";
 var init_config = __esm(() => {
   init_fs_atomic();
   init_secret_ref();
@@ -3729,6 +3778,8 @@ var init_config = __esm(() => {
     max: 600000
   });
   PULSE_COMMAND_WINDOW_MS = Object.freeze({ fallback: 2000, min: 0, max: 60000 });
+  PULSE_WATCH_INTERVAL_S = Object.freeze({ fallback: 60, min: 5, max: 3600 });
+  HOST_NAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
   SESSION_CAPTURE_ROLES = ["user", "assistant", "system", "tool", "meta"];
 });
 
@@ -4487,9 +4538,8 @@ import { mkdirSync as mkdirSync7, readdirSync as readdirSync2, readFileSync as r
 import { basename as basename4, dirname as dirname7, join as join8, resolve as resolve8 } from "node:path";
 function storeLockWaitMs() {
   const configured = resolveLockWaitBudgetMs();
-  if (background === null)
-    return configured;
-  return Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
+  const wait = background === null ? configured : Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
+  return cap === null ? wait : Math.min(wait, cap);
 }
 function holderPath(lockTarget) {
   return `${resolve8(lockTarget)}${LOCK_HOLDER_SUFFIX}`;
@@ -4649,7 +4699,7 @@ function withLocalLock(lockTarget, fn, budgetMs) {
     release();
   }
 }
-var STORE_LOCK_STALE_MS = 60000, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptHolderTemps;
+var STORE_LOCK_STALE_MS = 60000, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptHolderTemps;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();

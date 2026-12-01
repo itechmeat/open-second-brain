@@ -21,16 +21,21 @@
  *
  * Both decide and write under the device-local page lock, from the
  * snapshot on disk at that moment, so a caller holding an older snapshot
- * never puts an older board back over a newer page. A caller with a
+ * never puts an older board back over a newer page. Both read the watch
+ * service's state file at that moment too: the header names the web
+ * page's address while a service of this machine serves it (design D13),
+ * and the service rewrites the page when its listener starts and when it
+ * stops, so every writer renders the same bytes meanwhile. A caller with a
  * budget (`budgetMs`) waits for that lock only until it: a write it then
  * skips keeps nothing in the pass's stats, so the next pass, refresh or
  * render, looks at the page again.
  *
- * Every text an agent wrote (a summary, a work line, each line of the
- * details) and the group's name are written as literal text with the task
- * board's rule ({@link escapeBoardText}), so no image, link, HTML tag,
- * comment or heading forms from a record, also one that never passed the
- * write check.
+ * Every text a record holds (a summary, a work line, the details, the
+ * group's name) is written through the pulse renderer
+ * ({@link renderPulseText}): ordinary punctuation as written, and every
+ * fragment that could form an image, link, HTML tag, comment, heading,
+ * list, emphasis or code as one code span, so nothing of a record renders,
+ * also a record that never passed the write check.
  *
  * Protection: the first line says the page is generated; every write puts
  * a temp file beside it, makes it read-only (on Windows Node maps this to
@@ -59,17 +64,23 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
-import { PULSE_PAGE_LOCK, PULSE_STATE_DIR } from "../pulse/constants.ts";
-import type { PulseSnapshot, SnapshotGroup, SnapshotItem } from "../pulse/types.ts";
+import { PULSE_OUTSIDE_GROUP, PULSE_PAGE_LOCK, PULSE_STATE_DIR } from "../pulse/constants.ts";
+import { pulseLanguage, pulseTokenMarks, type PulseStrings } from "../pulse/i18n.ts";
+import { servedPulseWebAddress } from "../pulse/watch-state.ts";
+import type {
+  PulseSnapshot,
+  SnapshotGroup,
+  SnapshotItem,
+  SnapshotSession,
+} from "../pulse/types.ts";
 import { resolveVault } from "../config.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/digest.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { escapeBoardText } from "./board-escape.ts";
 import { opensPulsePage } from "./default-folder.ts";
 import {
   DEVICE_HOOK_AUDIT_DIR,
@@ -78,72 +89,175 @@ import {
   VIEW_PAGE_EXT,
   VIEW_TEMP_PREFIX,
 } from "./constants.ts";
-import { viewStrings } from "./i18n.ts";
 import { pageFileInside } from "./page-path.ts";
+import { renderPulseText } from "./pulse-render.ts";
 import { sameStat, settledStat, statPage, type PageStats } from "./page-stats.ts";
 import { resolveViewTarget } from "./target.ts";
 
-const literal = escapeBoardText;
+const literal = renderPulseText;
 
-function workLines(group: SnapshotGroup): string[] {
-  const { now, recent, next } = group.lines;
+/** The most closed items a group lists. */
+export const PULSE_PAGE_CLOSED_SHOWN = 3;
+
+/** The day of an ISO instant, as the page shows it. */
+const dayOf = (iso: string): string => iso.slice(0, 10);
+
+/**
+ * An ISO instant as the page's header shows it: the same UTC day the item
+ * lines show, its time to the minute (seconds dropped, never rounded),
+ * and the zone, worded by the language table.
+ */
+const instantOf = (iso: string, strings: PulseStrings): string =>
+  strings.instant(dayOf(iso), iso.slice(11, 16));
+
+/** The lines of one block of work lines, each a list item under `indent`. */
+function blockLines(block: SnapshotSession, strings: PulseStrings, indent: string): string[] {
+  const { now, recent, next } = block.lines;
   return [
-    ...(now === null ? [] : [`- now: ${literal(now)}`]),
-    ...recent.map((line) => `- recent: ${literal(line)}`),
-    ...next.map((line) => `- next: ${literal(line)}`),
+    ...(now === null ? [] : [`${indent}- ${strings.line.now}: ${literal(now)}`]),
+    ...recent.map((line) => `${indent}- ${strings.line.recent}: ${literal(line)}`),
+    ...next.map((line) => `${indent}- ${strings.line.next}: ${literal(line)}`),
   ];
-}
-
-function itemLines(item: SnapshotItem): string[] {
-  const facts = [
-    item.state,
-    ...(item.waiting === null ? [] : [item.waiting]),
-    ...(item.deadline === null ? [] : [`deadline ${item.deadline}`]),
-    ...(item.stale ? ["stale"] : []),
-  ];
-  const out = [
-    `### =${item.number} ${item.kind}: ${literal(item.summary)}`,
-    "",
-    `${facts.join(", ")}.`,
-  ];
-  // The details go in a quote, each line as literal text, as the task
-  // board writes a quote: whatever a record holds, nothing in it renders.
-  if (item.details !== null && item.details.trim() !== "") {
-    out.push(
-      "",
-      ...item.details.split(/\r\n|\r|\n/u).map((line) => {
-        const shown = literal(line);
-        return shown === "" ? ">" : `> ${shown}`;
-      }),
-    );
-  }
-  return out;
 }
 
 /**
- * The page's text for `snapshot`: the marker, the board language and the
- * time of the board's last change (never the time of the rebuild, so a
- * rebuild with no visible change renders the same bytes), then every group
- * with its work lines and its items.
+ * The blocks of work lines of `group` (design D11), each its own list:
+ * an unlabelled block (one live session, or the lines 2.2.0 wrote) as
+ * plain items; a labelled one under its agent's name and, when two names
+ * match, its session tag; then the count of the blocks not shown.
  */
-export function renderPulsePage(snapshot: PulseSnapshot): string {
-  const strings = viewStrings(snapshot.language);
+function workBlocks(group: SnapshotGroup, strings: PulseStrings): string[][] {
+  const blocks = group.sessions.map((block) => {
+    if (block.label === null) return blockLines(block, strings, "");
+    const tag = block.tag === null ? "" : ` (${literal(block.tag)})`;
+    return [`- ${literal(block.label)}${tag}:`, ...blockLines(block, strings, "  ")];
+  });
+  return [
+    ...blocks.filter((b) => b.length > 0),
+    ...(group.more_sessions > 0 ? [[strings.moreSessions(group.more_sessions)]] : []),
+  ];
+}
+
+const isClosed = (item: SnapshotItem): boolean =>
+  item.state === "done" || item.state === "withdrawn";
+
+/** An open or answered item: its line, the meanwhile line when present, and its details folded under it. */
+function openItemLines(item: SnapshotItem, strings: PulseStrings): string[] {
+  const facts = [
+    ...pulseTokenMarks(item, strings),
+    item.state === "answered" ? strings.answered : strings.state.open,
+    strings.kind[item.kind],
+    ...(item.waiting === null ? [] : [strings.waiting[item.waiting]]),
+    literal(item.agent),
+    strings.since(dayOf(item.raised_at)),
+    ...(item.deadline === null ? [] : [strings.deadline(literal(item.deadline))]),
+    ...(item.stale ? [strings.stale] : []),
+  ];
+  const out = [`=${item.number} ${facts.join(" · ")}: ${literal(item.summary)}`];
+  if (item.meanwhile !== null) out.push(`${strings.meanwhile}: ${literal(item.meanwhile)}`);
+  // The details are plain text, shown line by line in a quote the
+  // renderer owns (each line under `> `): whatever a record holds,
+  // nothing in it renders.
+  const details = item.details === null ? "" : renderPulseText(item.details, "details");
+  if (details !== "") out.push(...details.split("\n"));
+  return out;
+}
+
+/** A closed item: one line, its outcome and day, kind, summary and answer; no waiting, deadline or stale mark. */
+function closedItemLine(item: SnapshotItem, strings: PulseStrings): string {
+  const state = item.state === "withdrawn" ? "withdrawn" : "done";
+  const facts = [
+    ...pulseTokenMarks(item, strings),
+    strings.closed(state, dayOf(item.closed_at ?? item.updated_at)),
+    strings.kind[item.kind],
+  ];
+  const out = `=${item.number} ${facts.join(" · ")}: ${literal(item.summary)}`;
+  const answer = item.answers.at(-1)?.text;
+  return answer === undefined ? out : `${out} — ${strings.answer}: ${literal(answer)}`;
+}
+
+/**
+ * The blocks of `group`, in the order of design D7.3: open items in
+ * number order, answered items, the work lines, the three most recently
+ * closed items and a count of the rest (the snapshot lists its items in
+ * that order already, the closed ones most recently closed first). Each
+ * block is its own paragraph, quote or list on the page, so no item line
+ * is ever read as the continuation of the block above it.
+ */
+function groupBlocks(group: SnapshotGroup, strings: PulseStrings): string[][] {
+  const live = group.items.filter((i) => !isClosed(i));
+  const closed = group.items.filter(isClosed);
+  const blocks = [
+    ...live.map((item) => openItemLines(item, strings)),
+    ...workBlocks(group, strings),
+    ...closed.slice(0, PULSE_PAGE_CLOSED_SHOWN).map((item) => [closedItemLine(item, strings)]),
+  ];
+  const rest = closed.length - PULSE_PAGE_CLOSED_SHOWN;
+  if (rest > 0) blocks.push([strings.closedMore(rest)]);
+  if (blocks.length === 0) blocks.push([strings.emptyGroup]);
+  return blocks;
+}
+
+/** What the page's render takes beside the snapshot. */
+export interface PulsePageRenderOptions {
+  /**
+   * The address of the web page a service of this machine serves, as a
+   * browser on this machine opens it (never with the access token: the
+   * page is a synced file); `null` or absent while none serves it.
+   */
+  readonly webAddress?: string | null;
+}
+
+/**
+ * The page's text for `snapshot` (design D7; spec `pulse-page` "The page
+ * is written in the board language with the layout of the owner"): the
+ * marker, the title, one header line naming the board language, the time
+ * of the board's last change (never the time of the rebuild, so a
+ * rebuild with no visible change renders the same bytes) and the counts
+ * of what waits for the owner, what blocks work and what closed
+ * recently; the line naming the web page's address while a service of
+ * this machine serves it (design D13, `options.webAddress`); the notice
+ * line while a machine still on 2.2.0 writes the
+ * board (design D12.3); then every group in the snapshot's order (the
+ * projects, the 2.2.0 groups nobody adopted yet under their old label,
+ * design D4.3), "Outside projects" last. Every fixed word comes from the
+ * language table of the board language; no device id is written.
+ */
+export function renderPulsePage(
+  snapshot: PulseSnapshot,
+  options: PulsePageRenderOptions = {},
+): string {
+  const { tag, strings, noTable } = pulseLanguage(snapshot.language);
+  const webAddress = options.webAddress ?? null;
   const c = snapshot.counts;
   const lines = [
     VIEW_PULSE_MARKER,
     "",
-    "# Pulse board",
+    `# ${strings.title}`,
     "",
-    `Language: ${snapshot.language}. Last change ${snapshot.last_change_at ?? "none"}: ` +
-      `${c.open} open, ${c.answered} answered, ${c.blocked} blocked, ${c.stale} stale.`,
+    `${strings.language}: ${tag}${noTable === "" ? "" : ` (${noTable})`}. ` +
+      `${strings.lastChange}: ${
+        snapshot.last_change_at === null
+          ? strings.noChange
+          : instantOf(snapshot.last_change_at, strings)
+      }. ` +
+      strings.counts({ owner: c.open, blocked: c.blocked, closed: c.closed }),
+    // The address of the web page while a service of this machine serves it (design D13).
+    ...(webAddress === null ? [] : ["", strings.webPage(webAddress)]),
+    // One line while a machine still on 2.2.0 writes the board (design D12.3).
+    ...(snapshot.notice ? ["", strings.notice220] : []),
   ];
-  if (snapshot.groups.length === 0) lines.push("", "No item is on the board.");
   for (const group of snapshot.groups) {
-    lines.push("", `## ${strings.scopeProject(literal(group.project))}`);
-    const work = workLines(group);
-    if (work.length > 0) lines.push("", ...work);
-    if (group.items.length === 0) lines.push("", "No item is on the board.");
-    for (const item of group.items) lines.push("", ...itemLines(item));
+    if (group.project === PULSE_OUTSIDE_GROUP) continue;
+    lines.push("", `## ${literal(group.project)}`);
+    for (const block of groupBlocks(group, strings)) lines.push("", ...block);
+  }
+  // The group of what lies outside every project (design D4), last: its
+  // heading alone while nothing is there.
+  lines.push("", `## ${strings.outsideProjects}`);
+  const outside = snapshot.groups.find((g) => g.project === PULSE_OUTSIDE_GROUP);
+  if (outside !== undefined) {
+    for (const block of groupBlocks(outside, strings)) lines.push("", ...block);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -277,7 +391,7 @@ function writeCurrentPage(
         if (held !== null && !opensPulsePage(held)) return { status: "own-note" };
         const snapshot = current();
         if (snapshot === null) return { status: "no-snapshot" };
-        const text = renderPulsePage(snapshot);
+        const text = renderPulsePage(snapshot, { webAddress: servedPulseWebAddress(store) });
         if (held === null || !held.equals(Buffer.from(text, "utf8"))) {
           placePage(path, text, createFolder);
         }
@@ -289,6 +403,51 @@ function writeCurrentPage(
     if (budgetMs === undefined || !(err instanceof LockBusyError)) throw err;
     return null;
   }
+}
+
+/** The view folder the machine config at `configPath` names, or `null` for none or one refused. */
+function configuredTarget(store: StoreHandle, configPath: string | undefined): string | null {
+  try {
+    return resolveViewTarget(store.root, configPath, resolveVault(configPath))?.dir ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The page's file in the view folder the machine config at `configPath`
+ * names, or `null` when it names none (or one that cannot be used). The
+ * watch service looks whether the file is still there (design D10.3).
+ * Never throws.
+ */
+export function pulsePageFile(store: StoreHandle, configPath?: string): string | null {
+  const target = configuredTarget(store, configPath);
+  if (target === null) return null;
+  return pageFileInside(target, VIEW_PULSE_PAGE);
+}
+
+/**
+ * Where the page lies as the web page names it (design D13.8): its path
+ * inside the vault with `/` between the folders, or, for a view folder
+ * outside the vault, the page's file name alone; never a path of the
+ * machine. `null` when no view folder is configured. Never throws.
+ */
+export function pulsePageLocation(store: StoreHandle, configPath?: string): string | null {
+  const file = pulsePageFile(store, configPath);
+  if (file === null) return null;
+  let vault: string | null = null;
+  try {
+    vault = resolveVault(configPath);
+  } catch {
+    vault = null;
+  }
+  if (vault !== null) {
+    const inside = relative(vault, file);
+    if (inside !== "" && !inside.startsWith("..") && !isAbsolute(inside)) {
+      return inside.split(sep).join("/");
+    }
+  }
+  return VIEW_PULSE_PAGE;
 }
 
 /** What the board's refresh made of the page. */
@@ -369,7 +528,7 @@ export function passPulsePage(
   try {
     const path = pagePath(target);
     const kept = stats.get(VIEW_PULSE_PAGE);
-    const sum = sha256Hex(renderPulsePage(snapshot));
+    const sum = sha256Hex(renderPulsePage(snapshot, { webAddress: servedPulseWebAddress(store) }));
     if (kept !== undefined && kept.sum === sum && sameStat(kept, statPage(path))) return null;
     // Captured before the page is read or written: a stat taken later
     // vouches for the bytes only once its times are older than this.

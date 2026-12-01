@@ -234,11 +234,13 @@ export function makeCensusTemplate(
       APPDATA: join(dir, "data"),
       OPEN_SECOND_BRAIN_CONFIG: configPath,
       VAULT_DIR: vault,
-      // No background worker may outlive a run: the automatic migration and
-      // the freshen-on-read indexer stay off, and a captured session event is
-      // written inline rather than by a detached worker.
+      // No background worker may outlive a run: the automatic migration,
+      // the freshen-on-read indexer and the pulse board's watch service
+      // stay off, and a captured session event is written inline rather
+      // than by a detached worker.
       OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION: "false",
       OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S: "0",
+      OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
       OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
       // The value `brain secret set --from-env` stores in the census.
       CENSUS_SEALED_VALUE: "census-sealed",

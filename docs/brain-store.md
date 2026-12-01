@@ -702,12 +702,79 @@ Each machine keeps the folded board as a snapshot in its device-local state
 directory, `pulse/board.json`, with its locks beside it
 (`pulse/write` for numbers and appends, `pulse/refresh` for the
 snapshot). A board call, a board write, `brain_context` and the session
-start compare the stream's shards with the sizes and times the snapshot
-recorded, and fold the stream again only when a shard changed, appeared or
-went, or a retention end or a stale mark fell due; a shard from another
-device is trusted once it has not changed for two seconds. The snapshot is
+start compare the stream's shards, and the shards of the `settings` stream
+of `shared` (the board language and the view writer role), with the sizes
+and times the snapshot recorded, and fold the stream again only when a
+shard changed, appeared or went, or a retention end or a stale mark fell
+due; a shard from another device is trusted once it has not changed for
+two seconds. A change of the board language alone is such a change: the
+snapshot is rebuilt with the new language and the view writer's page is
+rewritten in it, with no board record written. The snapshot names the
+board language and whether it was seeded from an agent's `owner_language`;
+when the `settings` stream cannot be read whole, the rebuild keeps the
+language of the snapshot before it and the next board call reads the
+settings again. The snapshot is
 never synced and holds nothing the store does not: delete it and the next
-board call rebuilds it from the records. When a shard of the stream cannot
+board call rebuilds it from the records.
+
+The board's watch service (`o2b brain pulse watch`,
+[cli-reference.md](cli-reference.md#the-watch-service-and-the-web-page),
+[pulse-web.md](pulse-web.md)) keeps its own files in the same device-local
+folder, none of them synced:
+
+1. `pulse/watch-state.json`: which service runs for the store on this
+   machine (its pid and process start identity), its interval, whether the
+   machine writes the Markdown page, the last successful check, whether
+   that check read the board whole, and the web page's state with the
+   address a browser on the machine opens (never the access token). A
+   start reads it, under the lock `pulse/watch`, and starts nothing while
+   the process it names is alive with the recorded start identity, however
+   old the file; where that identity cannot be read, only while the file is
+   also fresh (the service rewrites it at every check: written within three
+   intervals and at least five minutes). Any other file is taken over by the
+   start's claim, and no write of a service overwrites a claim not its own;
+   the service removes it when it stops.
+2. `pulse/watch.log`: the service's log, its last 200 lines: the start,
+   each machine config value it ignored, each change it wrote with the
+   record's time, the arrival time, the page rewrite time and the snapshot
+   time, a partial read, the renumbers it appended, a wake, a failed check,
+   a start by a session, the stop.
+3. `pulse/watch-run.log`: the error output of a service that `o2b brain
+   pulse open` or a session start started in the background, appended; at
+   each background start (not while the service runs) a log past 256 KiB
+   keeps only its last 128 KiB, from a line start.
+4. `pulse/wake`: the wake channel, a named pipe (a FIFO) of mode 0600 the
+   service makes at its start and removes when it stops. A board write on
+   this machine and the session-end hook write one byte to it and never
+   wait; with no service listening they write nothing. On Windows the
+   channel is a named pipe of the system's pipe namespace, named after this
+   folder, and leaves no file here.
+5. `pulse/web-secret`: 32 random bytes of mode 0600 (the folder is narrowed
+   to 0700), made at the first start that serves the page: the secret a
+   start uses to prove that a port's occupant is this product's service for
+   the same store and user. Delete it and the next start makes another.
+6. `pulse/web-port`: the port the page bound last, tried first at the next
+   start.
+7. `pulse/page`: the lock under which the Markdown page is written.
+
+The records of the board are the kinds of `src/core/store/FORMAT.md`
+("Pulse board"): the ten kinds this release writes (`pulse-project`,
+`pulse-adopt`, `pulse-rename`, `pulse-raise`, `pulse-transition`,
+`pulse-renumber`, `pulse-checkpoint-declared`, `pulse-archive-2`,
+`pulse-lines-session`, `pulse-session-end`), which release 2.2.0 skips
+unread, and the kinds 2.2.0 wrote, which this release still folds and
+never writes again. Each record that changes an item (`pulse-raise`,
+`pulse-transition`, `pulse-archive-2`) carries `text`, the one sentence
+the owner reads for that change: the agent's change text, written in the
+same call as the change, or the product's fixed sentence in the board
+language where no agent acts (the owner's command, an archive). Each item
+of the snapshot carries `diff`, its ten newest changes in record order,
+newest last, each `{ id, at, op, text }` with the id of the record that
+made it; a renumber, a rename of letters, an adoption of a 2.2.0 group
+and a record of 2.2.0 carry no sentence and add the fixed sentence of
+their op in the board language the snapshot is built in. The list is
+derived from the records, the same on every machine, and nothing else of
+it is kept: no feed, no cursor. No page shows it. When a shard of the stream cannot
 be read whole, no snapshot is written, a board write is refused
 `incomplete-read` with the shard named, and a read answers what could be
 read.
@@ -720,7 +787,7 @@ board changes with one JSON document on standard input:
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "event": "pulse-changed",
   "store_id": "<store id>",
   "device": "<this device>",
@@ -728,15 +795,18 @@ board changes with one JSON document on standard input:
   "changes": [
     {
       "op": "raised",
-      "number": "14",
-      "previous_number": null,
+      "token": "al14",
+      "previous_token": null,
+      "item": "01JD3F5Q8Z0000000000000000",
       "kind": "question",
       "project": "alpha",
       "summary": "Which database should the index use?",
       "waiting": "blocked",
       "state": "open",
       "origin": "local",
-      "at": "2026-11-29T10:05:30.000Z"
+      "at": "2026-11-29T10:05:30.000Z",
+      "id": "01JD3F5Q8Z0000000000000001",
+      "text": "Need your choice of database before the index is built."
     }
   ],
   "line_changes": [],
@@ -747,26 +817,75 @@ board changes with one JSON document on standard input:
 }
 ```
 
-One rebuild of the snapshot gives at most one change per item and one line
-change per group; a batch holds the changes of every rebuild since its
-first change. An item change's `op` is the first of these that holds:
-`raised` (new on the board in its first round, also when it was closed
-before the rebuild saw it), `archived` (it left the board), `reopened` (a
-new round), `closed` or `withdrawn`, `answered` (an owner answer of the
-current round the previous snapshot did not show), `renumbered` (its shown
-number changed, `previous_number` holding the old one, a displaced form
-included), `edited` (its kind, summary, details, waiting, meanwhile or
-deadline) and `stale`. An item that stops being stale, an older round's
-answer and a newer update time alone are no change. A line change carries
-the group's `project`, `now`, `recent` and `next`, with `origin` and `at`.
+Schema 2 replaced the fields `number` and `previous_number` of schema 1
+by `token` and `previous_token`, and added `item`, `id` and `text`: a
+command written for schema 1 needs adapting. A queue the previous build
+left (schema 1) waits, whole, for the first refresh of this release: a
+dispatcher that meets it before a snapshot of this release and its index
+of spellings exist leaves it and sends nothing, and that first refresh
+starts one. It is then delivered once in the shape of schema 2: `item` the
+one item its number names, `token` and `previous_token` the spellings the
+page shows today for its numbers (a displaced `1@dev-b` is delivered as
+`1`, so no device name reaches the document), `id`, `at` and `text` those
+of one entry of the item's recent changes (the n-th queued change of an
+item, op and time takes the n-th entry of that op at that time), and
+`session` `null` on its line changes; a `stale` change and an archive,
+which a 2.2.0 record never made, keep `id` `null` and the fixed sentence.
+A change whose fields do not allow that (its number names no single item,
+its former number names another item, no entry is left for it, a field is
+missing) is dropped, with one line in `pulse/trigger.log` that says how
+many.
+
+One rebuild of the snapshot gives one change per item, two for an item
+both renumbered and renamed, and one line change per session block; a
+batch holds the changes of every rebuild since its first change. An item
+the previous snapshot did not hold (new to this machine, or back on the
+board after its retention ended) is one change: its newest entry among
+the item's recent changes, with that entry's `op`, so it is `raised` only
+when its newest entry is the raise. For an item the previous snapshot
+held, `op` is the first of these that holds: `archived` (it left the
+board), `reopened` (a new round), `closed` or `withdrawn`, `answered` (an
+owner answer of the current round the previous snapshot did not show),
+`renumbered` (its number changed, `previous_token` holding the old token),
+`renamed` (the letters of its token changed, `previous_token` holding the
+old token), `adopted` (an item of a 2.2.0 group moved to its project; its
+2.2.0 number stays), `edited` (its kind, summary, details, waiting,
+meanwhile or deadline) and `stale`. An item renumbered and renamed between
+two rebuilds is two changes, `renumbered` then `renamed`, each with its
+own record and its own pair of tokens (`al1` to `al2`, then `al2` to
+`ax2`). An item that stops being stale, an older round's answer and a
+newer update time alone are no change. `token` is the item's token as the
+page shows it (`al14`, `q3`, or the number an item raised by 2.2.0 keeps)
+and `item` its immutable id. A line change carries the block's `project`
+and `session` (the session stamp, `null` for the lines 2.2.0 wrote),
+`now`, `recent` and `next`, with `origin` and `at`.
+
+`id`, `at` and `text` are those of one entry among the item's recent
+changes in the snapshot (for an item the previous snapshot held, the
+newest entry of the change's `op`; when that entry is no longer among the
+ten, the newest entry, whose `op` the change then takes): `id` is the
+identifier of the record that made the change, the same on every machine,
+and `text` the sentence that record carries for the owner (the agent's
+change text, or the product's fixed sentence). A handler that keeps no
+state of its own can show the owner `text` with its `at` from the
+document alone, and tells two changes apart by `id`; the product keeps no
+record of what a handler has seen. A change queued before the board
+language changed keeps the sentence of the language it was built in,
+whatever `language` the document names. A `stale` change has no record:
+its `id` is `null` and its `text` the fixed sentence of the stale mark.
+An archive that retention or a checkpoint made with no archive record yet
+has `id` `null` and the fixed sentence of an archive; once an archive
+record took the item off, the change carries that record's `id`, time
+and device.
 
 `at` is the clock of the record that made the change, or, for a change no
 record made, the instant it took effect: a retention end for an archive,
-the author's last board record in the group plus three days for a stale
-mark. `origin` is `local` for this device's record, `sync` for another
-device's and `time` for a change no record made. `previous_change_at` is
-the time of the latest change the machine had sent or seen before the
-batch, `null` when there is none, and `seconds_since_previous` counts whole
+the author's last board record in the project plus three days for a stale
+mark. `origin` is `local` when that record is this device's, `sync` when
+it is another device's and `time` for a change no record made.
+`previous_change_at` is the time of the latest change the machine had
+sent or seen before the batch, `null` when there is none, and
+`seconds_since_previous` counts whole
 seconds from it to the batch's earliest `at`, never below 0 (a record from
 a device whose clock runs behind), `null` with no previous change.
 `o2b brain pulse trigger test` sends the same document with `event`

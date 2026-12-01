@@ -8,6 +8,13 @@
  * A validator checks the fields it names and ignores every other field,
  * `vault_id` included, which the appender adds to every body. References
  * inside the board name `ref`s the write path mints, never envelope ids.
+ * The kinds beside 2.2.0 that change an item, `pulse-raise` and
+ * `pulse-transition`, `pulse-renumber` and `pulse-archive-2`, carry
+ * `text`, the sentence the owner reads for that change (design D15): the
+ * agent's `change_text`, or the fixed sentence the product writes where
+ * no agent acts. The sentence is
+ * stored resolved, so the board shows the same list whatever the board
+ * language later becomes.
  * Text limits are the write path's (`text-shape.ts`); here a text is only
  * a string, so a record a later release wrote with a longer text still
  * folds. A close's `sees` (the id of the latest owner answer the writing
@@ -17,26 +24,44 @@
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { isUlid } from "../store/ulid.ts";
 import {
+  PULSE_ADOPT_KIND,
   PULSE_ANSWER_KIND,
+  PULSE_ARCHIVE_2_KIND,
   PULSE_ARCHIVE_KIND,
   PULSE_ARCHIVE_REASONS,
   PULSE_AUTHORITIES,
+  PULSE_CHECKPOINT_DECLARED_KIND,
   PULSE_CHECKPOINT_KIND,
   PULSE_CLOSE_STATES,
   PULSE_EDIT_KIND,
   PULSE_ITEM_KIND,
   PULSE_ITEM_KINDS,
+  PULSE_LETTERS_RE,
   PULSE_LINES_KIND,
   PULSE_LINES_MAX,
+  PULSE_LINES_SESSION_KIND,
   PULSE_NUMBER_KIND,
+  PULSE_OUTSIDE_ID,
+  PULSE_OUTSIDE_LETTERS,
+  PULSE_PROJECT_KIND,
+  PULSE_PROJECT_ORIGINS,
+  PULSE_RAISE_KIND,
   PULSE_RECORD_KINDS,
+  PULSE_RENAME_KIND,
+  PULSE_RENUMBER_KIND,
   PULSE_REOPEN_KIND,
+  PULSE_SESSION_END_KIND,
   PULSE_SLOT_KIND,
   PULSE_STATE_KIND,
+  PULSE_TRANSITION_KIND,
+  PULSE_TRANSITION_OPS,
+  PULSE_V2_RECORD_KINDS,
   PULSE_WAITING,
   type PulseRecordKind,
+  type PulseTransitionOp,
+  type PulseV2RecordKind,
 } from "./constants.ts";
-import { isPulseKey, isCalendarDate } from "./text-shape.ts";
+import { isCalendarDate, isLanguageTag, isPulseKey } from "./text-shape.ts";
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -140,6 +165,177 @@ function linesRejection(body: Body): string | null {
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// The kinds beside 2.2.0 (design D12)
+// ---------------------------------------------------------------------------
+
+export function isPulseV2RecordKind(kind: string): kind is PulseV2RecordKind {
+  return (PULSE_V2_RECORD_KINDS as ReadonlyArray<string>).includes(kind);
+}
+
+/** A project's letters: two to four lower-case ASCII letters, never the `q` of outside projects. */
+export const isPulseLetters = (value: unknown): value is string =>
+  typeof value === "string" && PULSE_LETTERS_RE.test(value) && value !== PULSE_OUTSIDE_LETTERS;
+
+/** A project id a record names a group by: a project's ULID, or `outside`. */
+const projectIdOrOutside = (value: unknown): boolean => value === PULSE_OUTSIDE_ID || isUlid(value);
+
+/** `agent` or `human`: the authority every new kind carries. */
+const anyAuthority = (value: unknown): boolean => oneOf(PULSE_AUTHORITIES, value);
+
+/** A number claim: `{ n }` with `n` a positive whole number. */
+const claimOf = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  positive((value as Record<string, unknown>)["n"]);
+
+const optionalUlid = (body: Body, field: string): string | null =>
+  field in body && body[field] !== null && !isUlid(body[field]) ? `${field} is invalid` : null;
+
+/** The fields of a `pulse-transition`, by its op. */
+function transitionRejection(body: Body, authority: (v: unknown) => boolean): string | null {
+  const head = firstBad(body, {
+    item: isUlid,
+    op: (v) => oneOf(PULSE_TRANSITION_OPS, v),
+    text,
+    authority,
+  });
+  if (head !== null) return head;
+  switch (body["op"] as PulseTransitionOp) {
+    case "edited":
+      return firstBad(body, { fields: () => true }) ?? editRejection(body["fields"]);
+    case "closed":
+    case "withdrawn":
+      return (
+        firstBad(body, {
+          ref: isUlid,
+          round: positive,
+          answer: textOrNull,
+          keep_until: dateOrNull,
+          checkpoint: textOrNull,
+        }) ?? optionalUlid(body, "sees")
+      );
+    case "reopened":
+      return firstBad(body, {
+        closes: isUlid,
+        reason: text,
+        waiting: waitingOrNull,
+        meanwhile: textOrNull,
+      });
+    case "answered":
+      return firstBad(body, { answer: text });
+  }
+}
+
+/** An adoption names exactly one target: a project, or outside projects. */
+function adoptRejection(body: Body): string | null {
+  const hasProject = "project_id" in body;
+  const hasOutside = "outside" in body;
+  if (hasProject === hasOutside) return "names a project_id or outside: true, exactly one";
+  if (hasProject) return isUlid(body["project_id"]) ? null : "project_id is invalid";
+  return body["outside"] === true ? null : "outside is invalid";
+}
+
+/**
+ * Why a body of a kind of {@link PULSE_V2_RECORD_KINDS} is refused, or
+ * `null` when it is valid. Every kind carries `authority` (`agent` or
+ * `human`). A record names a group by its project's id (`outside` for
+ * outside projects), never by a name; `pulse-raise` and
+ * `pulse-transition` carry the change text of design D15.
+ */
+export function pulseV2BodyRejection(kind: string, body: Body): string | null {
+  if (!isPulseV2RecordKind(kind)) return `unknown pulse record kind ${kind}`;
+  const authority = anyAuthority;
+  switch (kind) {
+    case PULSE_PROJECT_KIND:
+      return firstBad(body, {
+        key: isGroupKey,
+        id: isUlid,
+        name: text,
+        letters: isPulseLetters,
+        origin: (v) => oneOf(PULSE_PROJECT_ORIGINS, v),
+        authority,
+      });
+    case PULSE_ADOPT_KIND:
+      return firstBad(body, { old_key: isGroupKey, authority }) ?? adoptRejection(body);
+    case PULSE_RENAME_KIND:
+      return firstBad(body, {
+        project_id: isUlid,
+        letters: isPulseLetters,
+        was: isPulseLetters,
+        quote: textOrNull,
+        authority,
+      });
+    case PULSE_RAISE_KIND:
+      return (
+        firstBad(body, {
+          item: isUlid,
+          project_id: projectIdOrOutside,
+          claim: claimOf,
+          kind: (v) => oneOf(PULSE_ITEM_KINDS, v),
+          summary: text,
+          details: textOrNull,
+          waiting: waitingOrNull,
+          meanwhile: textOrNull,
+          deadline: dateOrNull,
+          key: (v) => v === null || isPulseKey(v),
+          session: textOrNull,
+          text,
+          authority,
+        }) ??
+        itemRuleProblem(body["kind"], body["waiting"], body["meanwhile"])?.message ??
+        ("owner_language" in body && !isLanguageTag(body["owner_language"])
+          ? "owner_language is invalid"
+          : null)
+      );
+    case PULSE_TRANSITION_KIND:
+      return transitionRejection(body, authority);
+    case PULSE_RENUMBER_KIND:
+      // A renumber carries no sentence: its fixed one is rendered in the
+      // board language (design D15); a `text` an earlier build wrote is
+      // a field the check does not name. A renumber of an item 2.2.0
+      // numbered names the project whose tokens it claims from (design D2,
+      // D5): its group's project, or outside projects.
+      return (
+        firstBad(body, { item: isUlid, claim: claimOf, authority }) ??
+        ("project_id" in body && !projectIdOrOutside(body["project_id"])
+          ? "project_id is invalid"
+          : null)
+      );
+    case PULSE_CHECKPOINT_DECLARED_KIND:
+      return firstBad(body, { project_id: projectIdOrOutside, label: text, authority });
+    case PULSE_ARCHIVE_2_KIND:
+      // The product writes the fixed sentence of an archive (design D15).
+      return firstBad(body, {
+        item: isUlid,
+        text,
+        round: positive,
+        reason: (v) => oneOf(PULSE_ARCHIVE_REASONS, v),
+        closes: (v) => v === null || isUlid(v),
+        authority,
+      });
+    case PULSE_LINES_SESSION_KIND:
+      return (
+        firstBad(body, {
+          project_id: projectIdOrOutside,
+          session: text,
+          now: textOrNull,
+          recent: () => true,
+          next: () => true,
+          authority,
+        }) ?? linesRejection(body)
+      );
+    case PULSE_SESSION_END_KIND:
+      return firstBad(body, {
+        project_id: projectIdOrOutside,
+        session: text,
+        agent: text,
+        authority,
+      });
+  }
 }
 
 /**

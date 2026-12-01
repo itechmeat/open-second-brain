@@ -71,6 +71,7 @@ import { acquireLockSyncWithRetry, ingestLockRemedy } from "../sync-lockfile.ts"
 import { isoSecond } from "../time.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
+import { claudeSessionRootsSettingOfProcess } from "../../board/machine-settings.ts";
 
 /** Only ledger schema this build understands. Anything else is refused. */
 export const SESSION_LEDGER_SCHEMA_VERSION = 1 as const;
@@ -176,9 +177,25 @@ export interface SessionImportRecord {
   readonly sessionId?: string;
 }
 
-/** The host this process is running on, when the caller named none. */
-function currentHost(): HostContext {
-  return { home: process.env["HOME"] ?? "", env: process.env };
+/**
+ * The host this process is running on, with the operator's extra Claude
+ * Code session roots carried in: the machine config's `claude_session_roots`
+ * and its environment twin, parsed here because the caller named no context.
+ * A config that is present and cannot be read or parsed is named among the
+ * setting's problems, in fixed words that hold nothing of the file's
+ * content; the environment twin is still parsed, so the usable roots are
+ * still walked.
+ */
+function currentHost(): { host: HostContext; settingProblems: ReadonlyArray<string> } {
+  const setting = claudeSessionRootsSettingOfProcess();
+  return {
+    host: {
+      home: process.env["HOME"] ?? "",
+      env: process.env,
+      claudeSessionRoots: setting.roots,
+    },
+    settingProblems: setting.problems,
+  };
 }
 
 /**
@@ -357,9 +374,13 @@ export function discoverSessions(
   vault: string,
   opts: DiscoverSessionsOptions = {},
 ): SessionDiscovery {
-  const host = opts.host ?? currentHost();
+  const machine = opts.host === undefined ? currentHost() : null;
+  const host = opts.host ?? machine!.host;
   const ledger = readSessionLedger(vault);
   const unreadable: string[] = [];
+  // A machine setting this sweep could not use is named where the sweep
+  // names every other thing it could not read.
+  if (machine !== null) unreadable.push(...machine.settingProblems);
 
   // Walk first, so the counter has a denominator before it starts.
   const perRuntime = SESSION_RUNTIME_IDS.map((runtime) => {
@@ -445,7 +466,7 @@ export function discoverSessions(
  * look for again.
  */
 export function runtimeForPath(path: string, host?: HostContext): SessionRuntimeId | null {
-  const ctx = host ?? currentHost();
+  const ctx = host ?? currentHost().host;
   for (const runtime of SESSION_RUNTIME_IDS) {
     for (const root of resolveSessionRootsFor(runtime, ctx)) {
       // `pathIsInside`, not a `${root}/` prefix test: on Windows the

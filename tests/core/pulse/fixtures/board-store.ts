@@ -10,7 +10,13 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { PULSE_STREAM } from "../../../../src/core/pulse/constants.ts";
-import { refreshPulse, type RefreshResult } from "../../../../src/core/pulse/snapshot.ts";
+import type { SpellingIndex } from "../../../../src/core/pulse/resolver.ts";
+import {
+  readPulseIndex,
+  readPulseSnapshot,
+  refreshPulse,
+  type RefreshResult,
+} from "../../../../src/core/pulse/snapshot.ts";
 import type { PulseSnapshot } from "../../../../src/core/pulse/types.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
@@ -61,6 +67,32 @@ export function boardStore(prefix = "osb-pulse-board-store-"): BoardStore {
     refresh: (now) => refreshPulse(handle, { now: () => now }),
     cleanup: () => store.cleanup(),
   };
+}
+
+/** A board as the prompt hook reads it: the snapshot on disk and the index file beside it. */
+export interface BoardFiles {
+  readonly snapshot: PulseSnapshot;
+  readonly index: SpellingIndex;
+}
+
+/**
+ * The snapshot and the index file `refreshPulse` writes for `records` at
+ * `now`, in `language`, read back from disk as the hook reads them.
+ */
+export function boardOfRecords(
+  records: ReadonlyArray<StoreRecord>,
+  now: number,
+  language = "en",
+): BoardFiles {
+  const board = boardStore();
+  try {
+    if (language !== "en") board.setting("pulse.language", language);
+    board.put(records);
+    board.refresh(now);
+    return { snapshot: readPulseSnapshot(board.handle)!, index: readPulseIndex(board.handle) };
+  } finally {
+    board.cleanup();
+  }
 }
 
 /** The snapshot `refreshPulse` builds for `records` at `now`, in `language`. */

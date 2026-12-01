@@ -90,6 +90,8 @@ async function runHookEnv(
       ...hookBaseEnv(),
       OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false",
       OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S: "0",
+      // No pulse board watch service outlives the test.
+      OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
       ...extra,
     },
   });
@@ -304,6 +306,10 @@ describe("hooks with no vault", () => {
     },
     "session-capture": {
       payload: () => ({ hook_event_name: "SessionEnd", reason: "exit" }),
+      flags: {},
+    },
+    "pulse-session-end": {
+      payload: () => ({ hook_event_name: "SessionEnd", reason: "exit", session_id: "s1" }),
       flags: {},
     },
   };

@@ -664,7 +664,11 @@ function view(f: PulseFold): string {
       i.fields,
       i.answers,
     ]),
-    groups: [...f.groups.values()].map((g) => [g.project, g.lines?.now, g.items.map((i) => i.id)]),
+    groups: [...f.groups.values()].map((g) => [
+      g.project,
+      g.sessions[0]?.lines.now,
+      g.items.map((i) => i.id),
+    ]),
     rejected: f.rejected.map((r) => r.id).toSorted(),
   });
 }
@@ -883,13 +887,17 @@ describe("order independence", () => {
   });
 });
 
-describe("board order", () => {
-  test("blocked first, then deadline, then age, then number", () => {
+describe("board order (design D7.3)", () => {
+  test("open items by slot then number, then answered ones, then closed ones most recently closed first; never by waiting, deadline or age", () => {
     const claim = ref(at(0));
+    const second = ref(at(-2));
     const ids = Array.from({ length: 5 }, (_, i) => ref(at(i + 1)));
+    const early = ref(at(-1));
     const records = [
       slotRec({ ref: claim, at: at(0) }),
-      // A: continuing, deadline tomorrow; B: blocked, no deadline; C: continuing, no deadline, older than A.
+      slotRec({ ref: second, at: at(-2), slot: 2, device: "dev-b" }),
+      // Raised first of all and blocked, but of the second slot: after every slot-1 item.
+      itemRec({ ref: early, claim: second, n: 1, at: at(-1), device: "dev-b", waiting: "blocked" }),
       itemRec({
         ref: ids[2]!,
         claim,
@@ -901,7 +909,6 @@ describe("board order", () => {
       }),
       itemRec({ ref: ids[3]!, claim, n: 4, at: at(4), waiting: "blocked" }),
       itemRec({ ref: ids[0]!, claim, n: 1, at: at(1), waiting: "continuing", meanwhile: "m" }),
-      // D: continuing, an earlier deadline; E: a notice raised with C's clock.
       itemRec({
         ref: ids[1]!,
         claim,
@@ -912,11 +919,34 @@ describe("board order", () => {
         deadline: "2026-11-02",
       }),
       itemRec({ ref: ids[4]!, claim, n: 5, at: at(1), kind: "notice" }),
+      answerRec({ item: ids[1]!, text: "yes", at: at(6) }),
+      closeRec({ item: ids[3]!, ref: ref(at(10)), at: at(10) }),
+      closeRec({ item: ids[4]!, ref: ref(at(20)), at: at(20) }),
     ];
     const order = fold(records)
       .groups.get("alpha")!
       .items.map((i) => i.number);
-    expect(order).toEqual(["4", "2", "3", "1", "5"]);
+    expect(order).toEqual(["1", "3", "2.1", "2", "5", "4"]);
+  });
+
+  test("groups in the order of their first appearance on the board, never by name", () => {
+    const claim = ref(at(0));
+    const records = [
+      slotRec({ ref: claim, at: at(0) }),
+      linesRec({ project: "gamma", now: "x", at: at(1) }),
+      itemRec({ ref: ref(at(2)), claim, n: 1, at: at(2), project: "alpha" }),
+      itemRec({ ref: ref(at(3)), claim, n: 2, at: at(3), project: "delta" }),
+      itemRec({ ref: ref(at(4)), claim, n: 3, at: at(4), project: "beta" }),
+      // A later record of the first group moves nothing.
+      itemRec({ ref: ref(at(5)), claim, n: 4, at: at(5), project: "gamma" }),
+    ];
+    expect([...fold(records).groups.keys()]).toEqual(["gamma", "alpha", "delta", "beta"]);
+    expect([...fold(records.toReversed()).groups.keys()]).toEqual([
+      "gamma",
+      "alpha",
+      "delta",
+      "beta",
+    ]);
   });
 });
 
@@ -927,7 +957,7 @@ describe("record refs", () => {
     const stray = { ...lines, body: { ...lines.body, ref: base.item } };
     const f = fold([...base.records, stray]);
     expect(f.rejected).toEqual([]);
-    expect(f.groups.get("alpha")?.lines?.now).toBe("x");
+    expect(f.groups.get("alpha")?.sessions[0]?.lines.now).toBe("x");
   });
 });
 

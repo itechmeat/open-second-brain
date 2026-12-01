@@ -30,7 +30,7 @@ const SUBAGENT_REASON =
   "A subagent or child session may read the pulse board but not write it: " +
   "put the question for the owner into your report.";
 const SHELL_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen and checkpoint record the " +
+  "o2b brain pulse answer, done, withdraw, reopen, checkpoint and rename record the " +
   "owner's own authority: an agent writes the board with brain_pulse.";
 
 const ROLE_ENV = "OPEN_SECOND_BRAIN_SESSION_ROLE";
@@ -124,6 +124,19 @@ describe("pulse-gate: brain_pulse writes", () => {
     },
   );
 
+  test("a relayed rename from a subagent or in a child session is denied (A13)", async () => {
+    const rename = {
+      op: "write",
+      changes: [{ action: "rename", letters: "fx", quote: "call the project fx" }],
+    };
+    expect(denyReason(await runHook(toolPayload("brain_pulse", rename, { agentId: AGENT })))).toBe(
+      SUBAGENT_REASON,
+    );
+    expect(
+      denyReason(await runHook(toolPayload("brain_pulse", rename), { [ROLE_ENV]: "child" })),
+    ).toBe(SUBAGENT_REASON);
+  });
+
   test("op write in a child session is denied", async () => {
     const run = await runHook(toolPayload("brain_pulse", WRITE_INPUT), { [ROLE_ENV]: "child" });
     expect(denyReason(run)).toBe(SUBAGENT_REASON);
@@ -195,6 +208,16 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     expect(denyReason(await runHook(toolPayload("Bash", { command }, { agentId: AGENT })))).toBe(
       SHELL_REASON,
     );
+  });
+
+  test("Bash with a rename of a project's letters is denied on the main thread", async () => {
+    const command = "cd repo && o2b brain pulse rename gf fx";
+    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+  });
+
+  test("Bash with a subcommand in ANSI-C quoting is denied on the main thread", async () => {
+    const command = "o2b brain pulse $'rename' gf fx";
+    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
   });
 
   test("Bash with a reading subcommand prints nothing", async () => {

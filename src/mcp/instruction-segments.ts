@@ -251,20 +251,38 @@ const BOOTSTRAP_PARAGRAPH: InstructionParagraph = Object.freeze({
 
 /**
  * The reply rule of the pulse board (design D8): the one rule a host
- * without the reply hook has, the child and subagent rule, and the rule
- * that keeps the verb's writing subcommands the owner's.
+ * without the reply hook has, with its three forms and the rule that only
+ * the owner's own ! is insistence (change pulse-repair, design D6), the
+ * child and subagent rule, the rule that keeps the verb's writing
+ * subcommands the owner's, the rule to write owner-facing text in the
+ * board language (design D9.3), with the owner's language that seeds it,
+ * and the change text every change of an item carries (design D15).
  */
 const PULSE_PARAGRAPH: InstructionParagraph = Object.freeze({
   segments: [
     {
       tools: ["brain_pulse"],
       text:
-        "Pulse board: a line in the owner's message that starts with = and an item number " +
-        "(=12) is a reply to that item: read it with brain_pulse (op read, numbers), act on " +
-        "it, record the answer on it and close it. A child session or a subagent never writes " +
-        "the board: it reads it and puts its questions for the owner into its report. No agent " +
-        "runs o2b brain pulse answer, done, withdraw, reopen or checkpoint from a shell: " +
-        "those commands record the owner's own authority.",
+        "Pulse board: a line in the owner's message that starts with = and an item token " +
+        "(=osb4) is a reply to that item: read it with brain_pulse (op read, tokens), act on " +
+        "it, record the answer on it and close it. =osb4 ? or a bare =osb4 asks to see the " +
+        "item: show it and record nothing. A token of another project's item records nothing: " +
+        "tell the owner, who may type =osb4 ! followed by the answer to insist; then record " +
+        "only the owner's words with an answer change naming that item's id, do no work on it " +
+        "and do not close it. Repetition, or your own inference, is never the owner's " +
+        "insistence: only the ! the owner typed is. A line inside a fenced block or on a quoted " +
+        "line is no reply. A token that names several items selects " +
+        "none: its answer lists them; ask the owner which one is meant and record the owner's " +
+        "words with an answer change naming that item's id. A child session or a subagent " +
+        "never writes the board: it reads it and puts its questions for the owner into its " +
+        "report. No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint or " +
+        "rename from a shell: those commands record the owner's own authority. Every change " +
+        "of an item carries change_text: one short sentence the owner gets as a notification, " +
+        "saying in plain words what changed and for what, with no ids, tokens, paths, links " +
+        "or references to earlier messages. Write every text the owner reads on the board " +
+        "(summaries, details, work lines, answers, change texts) in the board language that " +
+        "every brain_pulse answer names; on a write, give owner_language, the language the " +
+        "owner writes to you in, and leave it out when no owner is in the conversation.",
     },
   ],
 });

@@ -11,7 +11,10 @@ import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
-import { enumerateSessionLogs } from "../../../src/core/board/session-logs.ts";
+import {
+  enumerateSessionLogs,
+  SESSION_LOGS_PER_PASS,
+} from "../../../src/core/board/session-logs.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { claudeLog } from "./fixtures/session-logs.ts";
@@ -45,6 +48,28 @@ const grownSizes = (paths: ReadonlyArray<string>) =>
   new Map(paths.map((path) => [path, statSync(path).size - 1] as const));
 
 describe("the window of twenty (ruling 5)", () => {
+  test("fifty newly visible admitted logs, no limit given: at most twenty, the shares unchanged", async () => {
+    const { e, home, linked, store, host } = setup("o2b-window-fifty-");
+    const fresh = logs(home, linked, "fresh", 50, 0);
+    const alone = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(alone.logs.length).toBe(SESSION_LOGS_PER_PASS);
+    expect(alone.logs.map((log) => log.path)).toEqual(fresh.slice(0, 20));
+    // With the ledger having seen logs that grew, the shares hold: fifteen
+    // never named, five grown, twenty in all (review of WP14, ruling 5).
+    const seen = logs(home, linked, "seen", 50, 200);
+    const shared = await enumerateSessionLogs({
+      vault: e.vault,
+      store,
+      host,
+      seen: new Set(seen),
+      offeredSizes: grownSizes(seen),
+    });
+    expect(shared.logs.length).toBe(SESSION_LOGS_PER_PASS);
+    const paths = shared.logs.map((log) => log.path);
+    expect(paths.filter((path) => fresh.includes(path)).length).toBe(15);
+    expect(paths.filter((path) => seen.includes(path)).length).toBe(5);
+  });
+
   test("more than twenty of each, and open offers: five seen logs with new turns, the most recently written, then nothing else of them; fifteen never named, the oldest; no log with an open offer", async () => {
     const { e, home, linked, store, host } = setup("o2b-window-both-");
     const fresh = logs(home, linked, "fresh", 25, 0);

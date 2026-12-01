@@ -71,6 +71,8 @@ import {
   sessionCheckpointPath,
 } from "../../../../src/core/brain/sessions/checkpoint.ts";
 import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
+import { SESSION_ADAPTER_ID } from "../../../../src/core/brain/sessions/types.ts";
+import { SESSION_DETECT_HEAD_BYTES } from "../../../../src/core/brain/sessions/registry.ts";
 import { RECONCILIATION_OUTCOME } from "../../../../src/core/reconciliation-report.ts";
 
 let vault: string;
@@ -414,6 +416,115 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     expect(result.signals_created).toBe(2);
     // The opt-out suppresses writes; it must not delete a checkpoint either.
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(true);
+  });
+});
+
+/** A first line longer than the detection head's byte bound, as text. */
+function longFirstLine(seed: string): string {
+  return JSON.stringify({ pad: seed + "x".repeat(SESSION_DETECT_HEAD_BYTES + 64) });
+}
+
+/** The hash the build before the detection head took: SHA-256 over the whole first line. */
+function formerHeadHash(path: string): string {
+  const text = new TextDecoder().decode(readFileSync(path));
+  const nl = text.indexOf("\n");
+  return computeSessionHeadHash(nl < 0 ? text : text.slice(0, nl));
+}
+
+/** A transcript whose first line is `first`, then the standard turn count. */
+function transcriptWithFirstLine(name: string, first: string): string {
+  const path = join(vault, name);
+  const lines = [first];
+  for (let turn = 1; turn <= TURNS; turn++) {
+    lines.push(
+      JSON.stringify({
+        type: "assistant",
+        parentUuid: null,
+        entrypoint: "cli",
+        uuid: `u${turn}`,
+        timestamp: "2026-08-15T09:00:00.000Z",
+        sessionId: "s1",
+        message: { role: "assistant", content: [{ type: "text", text: `turn ${turn}` }] },
+      }),
+    );
+  }
+  writeFileSync(path, lines.join("\n") + "\n", "utf8");
+  return path;
+}
+
+describe("the resume checkpoint hashes the former first line", () => {
+  test("a checkpoint hashed by the former rule resumes a log whose first line exceeds the detection head bound", async () => {
+    const path = transcriptWithFirstLine("long-first.jsonl", longFirstLine("one"));
+    const opts = { agent: AGENT, now: NOW, format: SESSION_ADAPTER_ID.claude };
+    // A first line past the bound eats the whole detection head, so the
+    // format is explicit - the reviewer probe that found the regression.
+    const importId = computeSessionImportId(path, opts);
+    recordSessionProgress(
+      vault,
+      importId,
+      {
+        sessionFile: path,
+        headHash: formerHeadHash(path),
+        bytes: statSync(path).size,
+        turnsCompleted: SESSION_CHECKPOINT_TURN_INTERVAL,
+      },
+      NOW,
+    );
+    const result = await importSession(vault, path, opts);
+    expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
+    expect(result.resume_discarded).toBeNull();
+  });
+
+  test("a checkpoint hashed by the former rule resumes a log whose first line carries a byte order mark", async () => {
+    const path = transcriptWithFirstLine("bom-first.jsonl", `\uFEFF${longFirstLine("bom")}`);
+    const opts = { agent: AGENT, now: NOW, format: SESSION_ADAPTER_ID.claude };
+    // A first line past the bound eats the whole detection head, so the
+    // format is explicit - the reviewer probe that found the regression.
+    const importId = computeSessionImportId(path, opts);
+    recordSessionProgress(
+      vault,
+      importId,
+      {
+        sessionFile: path,
+        headHash: formerHeadHash(path),
+        bytes: statSync(path).size,
+        turnsCompleted: SESSION_CHECKPOINT_TURN_INTERVAL,
+      },
+      NOW,
+    );
+    const result = await importSession(vault, path, opts);
+    expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
+    expect(result.resume_discarded).toBeNull();
+  });
+
+  test("two logs whose first lines both exceed the bound do not share a checkpoint", async () => {
+    const a = longFirstLine("alpha");
+    const b = longFirstLine("beta" + "x".repeat(256));
+    const path = transcriptWithFirstLine("swap.jsonl", a);
+    const opts = { agent: AGENT, now: NOW, format: SESSION_ADAPTER_ID.claude };
+    // A first line past the bound eats the whole detection head, so the
+    // format is explicit - the reviewer probe that found the regression.
+    const importId = computeSessionImportId(path, opts);
+    recordSessionProgress(
+      vault,
+      importId,
+      {
+        sessionFile: path,
+        headHash: formerHeadHash(path),
+        bytes: statSync(path).size,
+        turnsCompleted: SESSION_CHECKPOINT_TURN_INTERVAL,
+      },
+      NOW,
+    );
+    // Replace the transcript with another whose first line also exceeds the
+    // bound and whose bytes are no fewer: only the content can tell them apart.
+    const recordedBytes = statSync(path).size;
+    transcriptWithFirstLine("swap.jsonl", b);
+    expect(statSync(path).size).toBeGreaterThanOrEqual(recordedBytes);
+    expect(formerHeadHash(path)).not.toBe(computeSessionHeadHash(a));
+    const result = await importSession(vault, path, opts);
+    expect(result.turns_resumed).toBe(0);
+    expect(result.resume_discarded).toBe("head_changed");
   });
 });
 

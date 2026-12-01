@@ -1,0 +1,585 @@
+/**
+ * Test helper: the cases of the pulse page's renderer (design D8; spec
+ * `pulse-page` "Agent text on the page is literal"), one table per group
+ * of the rule, shared by the renderer's test files, with the CommonMark
+ * render the assertions read.
+ *
+ * The expected text is the Markdown the renderer writes for the field on
+ * its own (no line prefix of the page around it): a fragment is one code
+ * span, text between fragments is as written, details lines are under
+ * `> `.
+ */
+import { HtmlRenderer, Parser } from "commonmark";
+
+import { PULSE_SNAPSHOT_SCHEMA } from "../../src/core/pulse/constants.ts";
+import type {
+  PulseSnapshot,
+  SnapshotGroup,
+  SnapshotItem,
+  SnapshotLines,
+} from "../../src/core/pulse/types.ts";
+
+/** A case of one field: its text as a record holds it and the Markdown the renderer writes. */
+export interface RenderCase {
+  readonly name: string;
+  readonly text: string;
+  readonly expected: string;
+}
+
+/** One case: what the record holds and what the renderer writes. */
+const c = (name: string, text: string, expected: string): RenderCase => ({ name, text, expected });
+
+/** Ordinary text, written exactly as the record holds it (D8.2). */
+export const ORDINARY: ReadonlyArray<RenderCase> = [
+  c(
+    "the summary of the spec",
+    "Fix: the page (v2.2.1). See docs, please.",
+    "Fix: the page (v2.2.1). See docs, please.",
+  ),
+  c(
+    "a question and parentheses",
+    "Which one (a or b)? Tell me, please: I wait.",
+    "Which one (a or b)? Tell me, please: I wait.",
+  ),
+  c(
+    "quotes, a dash and a slash",
+    'It\'s the "so-called" fix - a/b, c; d+e=f & more',
+    'It\'s the "so-called" fix - a/b, c; d+e=f & more',
+  ),
+  c("a sentence with an exclamation mark", "Done. Onwards!", "Done. Onwards!"),
+  c("a hash inside a word", "C# and R&D & more stay", "C# and R&D & more stay"),
+  c("comparison signs", "a < b and c > d, a <= b", "a < b and c > d, a <= b"),
+  c("an exclamation mark after a less-than sign", "a<! b", "a<! b"),
+  c("an underscore inside a word", "snake_case stays as written", "snake_case stays as written"),
+  c("a decimal number", "Version 1.5 and 3 of the list", "Version 1.5 and 3 of the list"),
+];
+
+/** Each of F1 to F15 as one code span (D8 fragments). */
+export const FRAGMENTS: ReadonlyArray<readonly [group: string, cases: ReadonlyArray<RenderCase>]> =
+  [
+    [
+      "F1 code spans and fences",
+      [
+        c("one backtick", "use `x` here", "use `` ` ``x`` ` `` here"),
+        c("a double backtick", "a ``b`` c", "a ``` `` ```b``` `` ``` c"),
+        c("a run of three backticks", "a ``` b", "a ```` ``` ```` b"),
+      ],
+    ],
+    [
+      "F2 HTML comment",
+      [
+        c("a comment", "a <!--c--> b", "a `<!--c-->` b"),
+        c("a comment cut at the end", "a <!--c", "a `<!--c`"),
+      ],
+    ],
+    [
+      "F3 HTML tag",
+      [
+        c("a bold tag", "<b>", "`<b>`"),
+        c("an image tag with an attribute", 'x <img src="x"> y', 'x `<img src="x">` y'),
+        c("a generic type", "Fix Promise<void> return", "Fix Promise`<void>` return"),
+        c("a less-than sign before a letter", "x<y", "x`<y`"),
+        c("a processing instruction", "a <?php x ?> b", "a `<?php x ?>` b"),
+        c("a processing instruction cut at the end", "<?x", "`<?x`"),
+        c("a declaration", "a <!DOCTYPE x> b", "a `<!DOCTYPE x>` b"),
+        c("a character data section", "a <![CDATA[x]]> b", "a `<![CDATA[x]]>` b"),
+        c("an email autolink", "mail <1@e.co> now", "mail `<1@e.co>` now"),
+      ],
+    ],
+    [
+      "F4 bare links",
+      [
+        c("an address", "see http://e/x now", "see `http://e/x` now"),
+        c("a secured address", "see https://e/y, then", "see `https://e/y,` then"),
+        c("a www address", "see www.e/x.", "see `www.e/x.`"),
+        c("an application address", "open obsidian://open here", "open `obsidian://open` here"),
+        c("a mail address", "write mailto:a@e now", "write `mailto:a@e` now"),
+      ],
+    ],
+    [
+      "F5 embed and wikilink",
+      [
+        c("an embed", "![[n]]", "`![[n]]`"),
+        c("a wikilink with an alias", "[[Note|alias]]", "`[[Note|alias]]`"),
+      ],
+    ],
+    [
+      "F6 link and image",
+      [
+        c("a link", "[x](http://e)", "`[x](http://e)`"),
+        c("an image", "![x](y.png)", "`![x](y.png)`"),
+        c("a link inside text", "see [x](http://e) now", "see `[x](http://e)` now"),
+        c("a reference image", "see ![x][r] here", "see `![x][r]` here"),
+        c("a collapsed reference image", "see ![x][] here", "see `![x][]` here"),
+        c("a shortcut image", "see ![x] here", "see `![x]` here"),
+        c("a reference link", "see [x][r] here", "see `[x][r]` here"),
+        c("a collapsed reference link", "see [x][] here", "see `[x][]` here"),
+        c("a shortcut link", "see [x] here", "see `[x]` here"),
+        c("a link definition", "[r]: http://e/p.png", "`[r]: http://e/p.png`"),
+        c(
+          "a link definition with a title",
+          '[r]: http://e/p.png "the title"',
+          '`[r]: http://e/p.png "the title"`',
+        ),
+        c("a link definition of an empty label", "[]: http://e", "`[]: http://e`"),
+        c(
+          "a link definition inside a line is none",
+          "see [r]: http://e/p.png here",
+          "see `[r]`: `http://e/p.png` here",
+        ),
+        c("a bracket with no closing one", "see [x then", "see `[`x then"),
+        c("an image bracket with no closing one", "see ![x then", "see `![`x then"),
+      ],
+    ],
+    [
+      "F7 Obsidian comment",
+      [
+        c("a comment", "50% %%done%% rest", "50% `%%done%%` rest"),
+        c("a comment cut at the end", "a %%open", "a `%%open`"),
+      ],
+    ],
+    [
+      "F8 Obsidian tag",
+      [
+        c("a tag", "see #tag here", "see `#tag` here"),
+        c("a hash before a space", "item # 2", "item `#` 2"),
+      ],
+    ],
+    ["F9 block identifier", [c("a block identifier", "see ^blk-1 here", "see `^blk-1` here")]],
+    [
+      "F10 asterisks",
+      [
+        c("emphasis", "*stars*", "`*`stars`*`"),
+        c("strong text", "**bold**", "`**`bold`**`"),
+        c("a rule", "***", "`***`"),
+      ],
+    ],
+    [
+      "F11 underscores outside a word",
+      [
+        c("emphasis", "_b_", "`_`b`_`"),
+        c("strong text", "__x__", "`__`x`__`"),
+        c("a rule", "___", "`___`"),
+      ],
+    ],
+    ["F12 highlight", [c("a highlight", "==hi==", "`==`hi`==`")]],
+    [
+      "F13 strikethrough and subscript",
+      [
+        c("strikethrough", "~~gone~~", "`~~`gone`~~`"),
+        c("subscript", "x~2~", "x`~2~`"),
+        c("a run of tildes", "~~~", "`~~~`"),
+      ],
+    ],
+    ["F14 math", [c("inline and display math", "$x$ and $$y$$", "`$x$` and `$$y$`$")]],
+    [
+      "F15 backslash",
+      [
+        c("an escaped full stop", "3\\.5", "3`\\`.5"),
+        c("an escaped backslash", "a \\\\ b", "a `\\\\` b"),
+        c("an escaped bracket", "\\[x", "`\\[`x"),
+        c(
+          "a backslash before an Obsidian comment",
+          "\\%%![x](https://e/p.png)%%",
+          "`\\%%![x](https://e/p.png)%%`",
+        ),
+        c(
+          "a backslash before a comment and a plain sentence",
+          "\\%%hello%% plain sentence *x*",
+          "`\\%%hello%%` plain sentence `*`x`*`",
+        ),
+        c("a backslash before a colon", "A \\: B", "A `\\`: B"),
+        c("a backslash before math", "\\$x$ y", "`\\$x$` y"),
+        c("a backslash at the end", "x\\", "x`\\`"),
+        c("a run of three backslashes", "a \\\\\\ b", "a `\\\\\\` b"),
+      ],
+    ],
+    [
+      "F16 character references",
+      [
+        c("a named reference", "Wait &copy; please.", "Wait `&copy;` please."),
+        c("a decimal reference", "item &#35;2", "item `&#35;`2"),
+        c("a hexadecimal reference", "item &#x23;2", "item `&#x23;`2"),
+        c("a reference of a control character", "it &#27; stays", "it `&#27;` stays"),
+      ],
+    ],
+  ];
+
+/** The fence one longer than the inner run, and the padding rule (D8 code span). */
+export const FENCES: ReadonlyArray<RenderCase> = [
+  c("a fragment that is one backtick", "`", "`` ` ``"),
+  c("a fragment that is two backticks", "``", "``` `` ```"),
+  c("two fragments next to each other", "a``b", "a``` `` ```b"),
+];
+
+/** Every line-start case (D8 line start). */
+export const LINE_START: ReadonlyArray<RenderCase> = [
+  c("a heading of one mark", "# h", "`# `h"),
+  c("a heading of two marks", "## h", "`## `h"),
+  c("a heading of seven marks is no heading", "####### h", "`#######` h"),
+  c("a dash item", "- i", "`-` i"),
+  c("a plus item", "+ i", "`+` i"),
+  c("a table row", "| a | b |", "`|` a | b |"),
+  c("a quote", "> quoted", "`>` quoted"),
+  c("a callout", "[!note] Title", "`[!note]` Title"),
+  c("an ordered item with a full stop", "1. one", "`1.` one"),
+  c("an ordered item with a bracket", "1) one", "`1)` one"),
+  c("a decimal number is no item", "1.5 is a number", "1.5 is a number"),
+  c("a setext underline", "===", "`===`"),
+  c("a rule of dashes", "---", "`---`"),
+  c("a rule of underscores", "___", "`___`"),
+  c("a rule of tildes", "~~~", "`~~~`"),
+  c("math at the start", "$x$ costs", "`$x$` costs"),
+  c("a display math marker", "$$", "`$$`"),
+  c("a dollar at the start", "$5 costs", "`$`5 costs"),
+  c("a link at the start", "[x](http://e)", "`[x](http://e)`"),
+  c("a heading and a tag", "#tag", "`#tag`"),
+  c("a table delimiter row led by a colon", ":--- | ---:", "`:--- | ---:`"),
+  c("a table delimiter row with outer pipes", "|:---|---:|", "`|:---|---:|`"),
+  c("a table delimiter row with spaced pipes", "| --- | :-: |", "`| --- | :-: |`"),
+  c("a table delimiter row without colons", "--- | ---", "`--- | ---`"),
+  c("a delimiter row of one cell", ":-:", "`:-:`"),
+  c("a colon before a word is no row", ":-) fine", ":-) fine"),
+];
+
+/** Every opener of a CommonMark HTML block, at the start of a details line (D8 fragments, F2 and F3). */
+export const HTML_BLOCK_OPENERS: ReadonlyArray<readonly [opener: string, written: string]> = [
+  ["<?x", "`<?x`"],
+  ["<?", "`<?`"],
+  ["<!DOCTYPE html>", "`<!DOCTYPE html>`"],
+  ['<!b"', '`<!b"`'],
+  ["<![CDATA[", "`<![CDATA[`"],
+  ["<!--", "`<!--`"],
+  ["</div>", "`</div>`"],
+  ["</x-y", "`</x-y`"],
+  ["<div>", "`<div>`"],
+  ["<div", "`<div`"],
+  ["<table class=t>", "`<table class=t>`"],
+  ["<hr/>", "`<hr/>`"],
+  ["<script>", "`<script>`"],
+  ["<script", "`<script`"],
+  ["<pre", "`<pre`"],
+  ["<style type=x>", "`<style type=x>`"],
+  ["<textarea>", "`<textarea>`"],
+  ["<x-y>", "`<x-y>`"],
+  ["<a href=x>", "`<a href=x>`"],
+];
+
+/** Normalisation of the two kinds (D8 normalise). */
+export const NORMALISE: ReadonlyArray<RenderCase> = [
+  c("spaces, a tab and a break collapse", "  a\t b\r\n c  ", "a b c"),
+  c("a carriage return collapses", "a\rb", "a b"),
+];
+
+/** Details line by line under `> ` (D8 normalise and prefixes). */
+export const DETAILS: ReadonlyArray<RenderCase> = [
+  c(
+    "the details of the spec",
+    '## Plan\n- first\n<img src="x">',
+    '> `## `Plan\n> `-` first\n> `<img src="x">`',
+  ),
+  c(
+    "trimmed lines and dropped end lines",
+    "  \n ## Plan \n\n- first  \n\n",
+    "> `## `Plan\n>\n> `-` first",
+  ),
+  c("carriage returns", "a\r\nb\rc", "> a\n> b\n> c"),
+  c("one empty line", "\n", ""),
+  c("a setext heading inside the quote", "Plan\n====", "> Plan\n> `====`"),
+  c("an ordinary line", "See docs, please.", "> See docs, please."),
+  c(
+    "a table under its header row",
+    "a | b\n:--- | ---:\nx | y",
+    "> a | b\n> `:--- | ---:`\n> x | y",
+  ),
+  c(
+    "a table with outer pipes",
+    "| a | b |\n|:---|---:|\n| x | y |",
+    "> `|` a | b |\n> `|:---|---:|`\n> `|` x | y |",
+  ),
+  c(
+    "a processing instruction keeps the next line",
+    "<?x\nKeep this visible.",
+    "> `<?x`\n> Keep this visible.",
+  ),
+  c("a backslash at the end of a line", "a\\\nb", "> a`\\`\n> b"),
+  c("an image split over two lines", "![x\n](//e/p.png)", "> `![`x\n> ](//e/p.png)"),
+  c("line and paragraph separators break the line", "a\u2028# h\u2029- i", "> a\n> `# `h\n> `-` i"),
+  c(
+    "a paragraph separator before the backticks of a long code span",
+    "%%\u2029a ``` b",
+    "> `%%`\n> a ```` ``` ```` b",
+  ),
+  c("display math over lines", "$$\n\\href{x}{y}\n$$", "> `$$`\n> `\\`href{x}{y}\n> `$$`"),
+];
+
+/**
+ * Text that attacks the renderer's own delimiters: backslashes of every
+ * run length before each kind of fragment and at the end of a field,
+ * backticks beside backslashes, and Unicode line separators. Each must
+ * render to plain text whose visible characters are the record's.
+ */
+export const BACKSLASH_ATTACKS: ReadonlyArray<string> = [
+  "\\`x`",
+  "\\\\`x`",
+  "\\\\\\`x`",
+  "`\\`",
+  "``\\``",
+  "\\``\\",
+  "\\```x```",
+  "a\\",
+  "a\\\\",
+  "a\\\\\\",
+  "\\",
+  "\\\\\\\\",
+  "\\ \\ \\",
+  "x\u2028\\[a](http://e)",
+  "x\u2029\\# h",
+  "x\u0085\\- i",
+];
+
+/** Two halves of a link or an image, each harmless alone, for two fields written on one line. */
+export const SPLIT_CONSTRUCTS: ReadonlyArray<readonly [first: string, second: string]> = [
+  ["![x", "](//e/p.png)"],
+  ["[a", "](http://e)"],
+  ["[a", "][r]"],
+  ["![[n", "]]"],
+  ["<", "1@e.co>"],
+  ["&copy", ";"],
+  ["\\", "`x`"],
+];
+
+/** The constructs of scenario A8, each inside one code span on the page. */
+export const A8_CONSTRUCTS: ReadonlyArray<string> = [
+  "[x](http://e)",
+  "<b>",
+  "# h",
+  "- i",
+  "![[n]]",
+  "%%c%%",
+  "<!--c-->",
+];
+
+/** The constructs of Obsidian only: they must sit inside a code span on the page. */
+export const OBSIDIAN_ONLY: ReadonlyArray<string> = ["![[n]]", "%%c%%"];
+
+/** The summary of scenario A8: every construct in one text, with a run of backticks. */
+export const A8_SUMMARY = A8_CONSTRUCTS.join(" ") + " and `` `x` `` here";
+
+/** A snapshot item with `summary` and the fields `over` sets. */
+export function pageItem(summary: string, over: Partial<SnapshotItem> = {}): SnapshotItem {
+  const at = "2026-11-02T09:00:00.000Z";
+  return {
+    id: "01KB00000000000000000000T1",
+    number: "1",
+    diff: [],
+    former_numbers: [],
+    displaced: false,
+    was: null,
+    was_until: null,
+    kind: "question",
+    state: "open",
+    round: 1,
+    waiting: "blocked",
+    meanwhile: null,
+    deadline: null,
+    summary,
+    details: null,
+    agent: "agent-1",
+    device: "dev-b",
+    raised_at: at,
+    updated_at: at,
+    updated_device: "dev-b",
+    stale: false,
+    answers: [],
+    closed_at: null,
+    keep_until: null,
+    checkpoint: null,
+    ...over,
+  };
+}
+
+const NO_LINES: SnapshotLines = { now: null, recent: [], next: [] };
+
+/** A snapshot of `groups`, each with a project name, work lines and items, in `language`. */
+export function pageSnapshot(
+  groups: ReadonlyArray<{
+    readonly project: string;
+    readonly lines?: Partial<SnapshotLines>;
+    readonly items: ReadonlyArray<SnapshotItem>;
+  }>,
+  language = "en",
+): PulseSnapshot {
+  const builtAt = "2026-11-02T10:00:00.000Z";
+  const snapshotGroups: SnapshotGroup[] = groups.map((group) => ({
+    project: group.project,
+    id: null,
+    kind: "old",
+    name: group.project,
+    letters: null,
+    // One unlabelled block of work lines (design D11), when the group has lines.
+    sessions:
+      group.lines === undefined
+        ? []
+        : [
+            {
+              label: null,
+              tag: null,
+              agent: "agent-1",
+              session: null,
+              lines: { ...NO_LINES, ...group.lines },
+              at: builtAt,
+              device: "dev-a",
+            },
+          ],
+    more_sessions: 0,
+    open_by_agent: {},
+    items: group.items,
+  }));
+  const items = snapshotGroups.flatMap((group) => group.items);
+  return {
+    schema: PULSE_SNAPSHOT_SCHEMA,
+    store_id: "store-1",
+    device: "dev-a",
+    built_at: builtAt,
+    generation: null,
+    language,
+    language_seeded: false,
+    notice: false,
+    last_change_at: builtAt,
+    next_change_at: null,
+    source: {},
+    counts: {
+      groups: snapshotGroups.length,
+      open: items.filter((item) => item.state === "open").length,
+      answered: items.filter((item) => item.state === "answered").length,
+      blocked: items.filter((item) => item.waiting === "blocked").length,
+      stale: 0,
+      closed: items.filter((item) => item.closed_at !== null).length,
+    },
+    groups: snapshotGroups,
+  };
+}
+
+/** The CommonMark render of `markdown` as HTML, raw HTML left out. */
+export function commonMarkHtml(markdown: string): string {
+  return new HtmlRenderer({ safe: true }).render(new Parser().parse(markdown));
+}
+
+/**
+ * Every node of the CommonMark parse of `markdown` in document order, as
+ * its type; a heading carries its level (`heading2`).
+ */
+export function commonMarkNodes(markdown: string): string[] {
+  const walker = new Parser().parse(markdown).walker();
+  const nodes: string[] = [];
+  for (let event = walker.next(); event !== null; event = walker.next()) {
+    if (!event.entering) continue;
+    const { node } = event;
+    nodes.push(node.type === "heading" ? `heading${node.level}` : node.type);
+  }
+  return nodes;
+}
+
+/** The node types a record's text never forms on its own: what renders, opens a block or loads. */
+const FORMED = new Set([
+  "link",
+  "image",
+  "html_inline",
+  "html_block",
+  "emph",
+  "strong",
+  "linebreak",
+  "code_block",
+  "thematic_break",
+  "list",
+  "item",
+  "block_quote",
+  "custom_inline",
+  "custom_block",
+]);
+
+/**
+ * The nodes of `markdown` that a record's text must never form: links,
+ * images, raw HTML, emphasis, hard breaks, code blocks, rules, lists,
+ * quotes and headings. The details' own quote is one of them, so a
+ * rendered details field holds exactly `["block_quote"]`.
+ */
+export function formedNodes(markdown: string): string[] {
+  return commonMarkNodes(markdown).filter((type) => FORMED.has(type) || type.startsWith("heading"));
+}
+
+/** A delimiter row of a GFM table: cells of hyphens with optional colons, between pipes. */
+const DELIMITER_ROW = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/u;
+
+/**
+ * The lines of `markdown` that, without the quote prefixes before them,
+ * read as the delimiter row of a GFM table (Obsidian and GitHub render a
+ * table from it and the line above): a record must never produce one.
+ */
+export function delimiterRows(markdown: string): string[] {
+  return markdown
+    .split("\n")
+    .map((line) => line.replace(/^(?:[ \t]*>[ \t]?)+/u, ""))
+    .filter((line) => DELIMITER_ROW.test(line));
+}
+
+/** `text` without its white space: what a reader sees, whatever the padding of a code span. */
+/** `text` without white space; U+0085, a line break of the board's one rule, counts as one. */
+export const withoutSpace = (text: string): string => text.replace(/[\s\u0085]+/gu, "");
+
+const ENTITIES: ReadonlyArray<readonly [string, string]> = [
+  ["&lt;", "<"],
+  ["&gt;", ">"],
+  ["&quot;", '"'],
+  ["&#39;", "'"],
+  ["&amp;", "&"],
+];
+
+/** `html` with every tag removed and the entities the renderer writes decoded. */
+export function visibleText(html: string): string {
+  let text = html.replace(/<[^>]*>/gu, "");
+  for (const [entity, char] of ENTITIES) text = text.replaceAll(entity, char);
+  return text.trimEnd();
+}
+
+/** One code span of a Markdown line: its fence length, its content and where it stands. */
+export interface CodeSpan {
+  readonly fence: number;
+  readonly content: string;
+  /** The index of the opening fence and the index after the closing fence. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The code spans of `markdown` in order, read as CommonMark reads them. */
+export function codeSpansOf(markdown: string): CodeSpan[] {
+  const spans: CodeSpan[] = [];
+  const runs = [...markdown.matchAll(/`+/gu)];
+  let i = 0;
+  while (i < runs.length) {
+    const open = runs[i++]!;
+    let j = i;
+    while (j < runs.length && runs[j]![0]!.length !== open[0]!.length) j += 1;
+    if (j >= runs.length) break;
+    spans.push({
+      fence: open[0]!.length,
+      content: markdown.slice(open.index! + open[0]!.length, runs[j]!.index!),
+      from: open.index!,
+      to: runs[j]!.index! + runs[j]![0]!.length,
+    });
+    i = j + 1;
+  }
+  return spans;
+}
+
+/** `markdown` without its code spans (fences included): the text a reader sees around them. */
+export function outsideSpans(markdown: string): string {
+  let text = "";
+  let at = 0;
+  for (const span of codeSpansOf(markdown)) {
+    text += markdown.slice(at, span.from);
+    at = span.to;
+  }
+  return text + markdown.slice(at);
+}

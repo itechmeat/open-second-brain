@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import {
   PULSE_PREVIEW_BUDGET,
+  PULSE_RENAME_KIND,
   PULSE_SNAPSHOT_FILE,
   PULSE_STATE_DIR,
   PULSE_STREAM,
@@ -36,8 +37,16 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { TOOL_ERROR_CODE } from "../../src/mcp/tool-error-codes.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
+import { claudeSession } from "../core/pulse/fixtures/claude-session.ts";
+import {
+  appendForeignItem,
+  appendHeldItem,
+  settleForeignItem,
+} from "../core/pulse/fixtures/foreign-item.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
 
+const mkTemp = tempDirs();
 let env: StoreEnv;
 let alpha: string;
 let beta: string;
@@ -45,8 +54,9 @@ beforeEach(() => {
   env = makeStoreEnv("o2b-brain-pulse-", { legacyTree: false });
   alpha = join(env.parent, "work", "alpha");
   beta = join(env.parent, "work", "beta");
-  mkdirSync(alpha, { recursive: true });
-  mkdirSync(beta, { recursive: true });
+  // Two repositories: a plain folder is outside projects.
+  mkdirSync(join(alpha, ".git"), { recursive: true });
+  mkdirSync(join(beta, ".git"), { recursive: true });
 });
 afterEach(() => {
   delete process.env[SESSION_ROLE_ENV];
@@ -87,9 +97,14 @@ const snapshotPath = (): string =>
     PULSE_SNAPSHOT_FILE,
   );
 
+/** The sentence a change of an item carries when the text is not the test's subject (design D15). */
+const CHANGE = "A question for the owner changed.";
+
 const raise = (summary: string) => ({
   op: "write",
-  changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
+  changes: [
+    { action: "raise", kind: "question", summary, waiting: "blocked", change_text: CHANGE },
+  ],
 });
 
 describe("brain_pulse round trips", () => {
@@ -98,22 +113,64 @@ describe("brain_pulse round trips", () => {
     expect(written).toMatchObject({
       status: "ok",
       group: "alpha",
-      results: [{ index: 0, action: "raise", number: "1", outcome: "recorded" }],
-      board: { items: [{ number: "1", summary: "Which database?", state: "open" }], more: 0 },
+      results: [{ index: 0, action: "raise", token: "al1", outcome: "recorded" }],
+      board: { items: [{ token: "al1", summary: "Which database?", state: "open" }], more: 0 },
     });
     const board = await call({ op: "read" });
     expect(board).toMatchObject({ status: "ok", group: "alpha", scope: "project" });
     expect((board["groups"] as Answer[]).map((g) => g["project"])).toEqual(["alpha"]);
-    const byNumber = await call({ op: "read", numbers: ["1"] });
-    expect(byNumber).toMatchObject({
+    const byToken = await call({ op: "read", tokens: ["al1"] });
+    expect(byToken).toMatchObject({
       status: "ok",
-      items: [{ number: "1", summary: "Which database?", project: "alpha", round: 1 }],
+      items: [{ token: "al1", summary: "Which database?", project: "alpha", round: 1 }],
       unknown: [],
     });
     expect(records().map((r) => [r.kind, r.body["authority"]])).toEqual([
-      ["pulse-slot", "agent"],
-      ["pulse-item", "agent"],
+      ["pulse-project", "agent"],
+      ["pulse-raise", "agent"],
     ]);
+  });
+
+  test("a write naming a number two items name is refused invalid naming number, lists both and writes nothing", async () => {
+    // Under 2.2.0 dev-a numbered an item 1 first; dev-b claimed slot 1 offline and lost.
+    appendHeldItem(openStore({ root: env.storeRoot, device: "dev-a" }), {
+      project: "alpha",
+      summary: "dev-a's",
+    });
+    const b = openStore({ root: env.storeRoot, device: "dev-b" });
+    appendForeignItem(b, { project: "beta", summary: "dev-b's" });
+    // dev-b, still on 2.2.0, numbers its item 2.1: the number 1 names both for seven days.
+    settleForeignItem(b);
+    const before = records().length;
+    const answer = await call({
+      op: "write",
+      changes: [{ action: "close", number: "1", change_text: CHANGE }],
+    });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "close", number: "1", reason: "invalid", field: "number" }],
+    });
+    const message = (answer["refusals"] as Answer[])[0]!["message"] as string;
+    expect(message).toContain("1 names more than one item: 1 (project alpha, raised ");
+    expect(message).toContain("): dev-a's; 2.1 (project beta, raised ");
+    expect(message).toContain("): dev-b's.");
+    expect(message).not.toContain("@");
+    expect(records()).toHaveLength(before);
+    // The same spelling read lists both items, and names it under `several`
+    // with each item's immutable id, which an answer of a listed choice names.
+    const read = await call({ op: "read", tokens: ["1"] });
+    const items = read["items"] as Answer[];
+    expect(items.map((i) => [i["project"], i["token"]])).toEqual([
+      ["alpha", "1"],
+      ["beta", "2.1"],
+    ]);
+    const ids = records()
+      .filter((r) => r.kind === "pulse-item")
+      .map((r) => r.body["ref"]);
+    expect(items.map((i) => i["id"])).toEqual(ids);
+    expect(read["several"]).toEqual([{ spelling: "1", items: ids }]);
+    expect((answer["refusals"] as Answer[])[0]!["candidates"]).toEqual(ids);
   });
 
   test("a child session reads and is refused a write", async () => {
@@ -134,8 +191,9 @@ describe("brain_pulse round trips", () => {
     const all = await call({ op: "read", scope: "all" }, remote);
     expect((all["groups"] as Answer[]).map((g) => g["project"])).toEqual(["alpha", "beta"]);
     expect(await call(raise("from afar"), remote)).toMatchObject({ status: "ok", group: "alpha" });
-    const item = records().findLast((r) => r.kind === "pulse-item")!;
-    expect(item.body["project"]).toBe("alpha");
+    const item = records().findLast((r) => r.kind === "pulse-raise")!;
+    const project = records().find((r) => r.kind === "pulse-project" && r.body["key"] === "alpha")!;
+    expect(item.body["project_id"]).toBe(project.body["id"]);
     expect(item.body["session"]).toBeNull();
   });
 });
@@ -167,7 +225,7 @@ describe("the server stamps the caller", () => {
       if (saved === undefined) delete process.env[SESSION_ENV];
       else process.env[SESSION_ENV] = saved;
     }
-    const item = records().findLast((r) => r.kind === "pulse-item")!;
+    const item = records().findLast((r) => r.kind === "pulse-raise")!;
     expect(item.agent).toBe("remote-agent");
     expect(item.body["session"]).toBeNull();
   });
@@ -181,7 +239,7 @@ describe("the server stamps the caller", () => {
       if (saved === undefined) delete process.env[SESSION_ENV];
       else process.env[SESSION_ENV] = saved;
     }
-    const item = records().findLast((r) => r.kind === "pulse-item")!;
+    const item = records().findLast((r) => r.kind === "pulse-raise")!;
     expect(item.body["session"]).toBe(sessionKey("session-of-the-host"));
   });
 });
@@ -233,19 +291,29 @@ describe("the shape of the arguments", () => {
     },
   );
 
-  const change = { action: "raise", kind: "notice", summary: "x" };
+  const change = { action: "raise", kind: "notice", summary: "x", change_text: CHANGE };
   test.each([
     ["21 changes", { op: "write", changes: Array.from({ length: 21 }, () => change) }],
-    ["21 numbers", { op: "read", numbers: Array.from({ length: 21 }, (_, i) => String(i + 1)) }],
+    ["21 tokens", { op: "read", tokens: Array.from({ length: 21 }, (_, i) => String(i + 1)) }],
     ["four recent lines", { op: "write", lines: { recent: ["a", "b", "c", "d"] } }],
     [
       "summary on a close",
-      { op: "write", changes: [{ action: "close", number: "1", summary: "x" }] },
+      {
+        op: "write",
+        changes: [{ action: "close", number: "1", summary: "x", change_text: CHANGE }],
+      },
     ],
-    ["scope with numbers", { op: "read", scope: "all", numbers: ["1"] }],
+    ["scope with tokens", { op: "read", scope: "all", tokens: ["1"] }],
+    ["numbers, which tokens replaced", { op: "read", numbers: ["1"] }],
     ["changes on a read", { op: "read", changes: [change] }],
     ["a write with neither lines nor changes", { op: "write" }],
-    ["summary: 5", { op: "write", changes: [{ action: "raise", kind: "notice", summary: 5 }] }],
+    [
+      "summary: 5",
+      {
+        op: "write",
+        changes: [{ action: "raise", kind: "notice", summary: 5, change_text: CHANGE }],
+      },
+    ],
     ["an action outside its list", { op: "write", changes: [{ action: "delete", number: "1" }] }],
     ...["toString", "constructor", "__proto__", "hasOwnProperty"].map(
       (action) =>
@@ -255,6 +323,8 @@ describe("the shape of the arguments", () => {
         ] as const,
     ),
     ["a scope outside its list", { op: "read", scope: "mine" }],
+    ["owner_language on a read", { op: "read", owner_language: "ru" }],
+    ["owner_language: 5", { op: "write", owner_language: 5, changes: [change] }],
   ] as const)("%s fails as invalid parameters", async (_name, args) => {
     const err = await refusal(args as unknown as Answer);
     expect(err.code).toBe(INVALID_PARAMS);
@@ -274,16 +344,26 @@ describe("the shape of the arguments", () => {
           meanwhile: null,
           details: null,
           deadline: null,
+          change_text: CHANGE,
         },
       ],
     });
     expect(raised).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
-    const number = (raised["results"] as Answer[])[0]!["number"] as string;
-    await call({ op: "write", changes: [{ action: "close", number }] });
+    const number = (raised["results"] as Answer[])[0]!["token"] as string;
+    await call({ op: "write", changes: [{ action: "close", number, change_text: CHANGE }] });
     expect(
       await call({
         op: "write",
-        changes: [{ action: "reopen", number, reason: "again", waiting: null, meanwhile: null }],
+        changes: [
+          {
+            action: "reopen",
+            number,
+            reason: "again",
+            waiting: null,
+            meanwhile: null,
+            change_text: CHANGE,
+          },
+        ],
       }),
     ).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
   });
@@ -296,7 +376,408 @@ describe("the shape of the arguments", () => {
   });
 });
 
+/** The id of the item raised with `summary`, from the records. */
+const itemId = (summary: string): string =>
+  records().find((r) => r.kind === "pulse-raise" && r.body["summary"] === summary)!.body[
+    "item"
+  ] as string;
+
+/** `body` run with `vars` set in the environment, each put back as it was after it. */
+async function withEnv<T>(vars: Record<string, string>, body: () => Promise<T>): Promise<T> {
+  const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, vars);
+  try {
+    return await body();
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
+
+describe("tokens, renames, answers by item and change texts (design D3, D6, D15)", () => {
+  /** One change of an item of each action, with every property it needs but `change_text`. */
+  const ITEM_CHANGES: ReadonlyArray<readonly [string, Answer]> = [
+    ["raise", { action: "raise", kind: "notice", summary: "x" }],
+    ["edit", { action: "edit", number: "al1", summary: "y" }],
+    ["close", { action: "close", number: "al1" }],
+    ["withdraw", { action: "withdraw", number: "al1" }],
+    ["reopen", { action: "reopen", number: "al1", reason: "again" }],
+    ["answer", { action: "answer", item: "01JD0000000000000000000000", text: "use B" }],
+  ];
+
+  test.each(ITEM_CHANGES)(
+    "a %s without change_text fails as invalid parameters naming change_text; nothing is read or written",
+    async (_action, change) => {
+      const err = await refusal({ op: "write", changes: [change] });
+      expect(err.code).toBe(INVALID_PARAMS);
+      expect(err.message).toContain("changes[0].change_text");
+      expect(records()).toEqual([]);
+      expect(existsSync(snapshotPath())).toBe(false);
+    },
+  );
+
+  test.each([
+    ["change_text on a checkpoint", { action: "checkpoint", label: "x", change_text: CHANGE }],
+    [
+      "change_text on a rename",
+      { action: "rename", letters: "ax", quote: "x y", change_text: CHANGE },
+    ],
+    ["a rename without letters", { action: "rename", quote: "rename it to ax please" }],
+    ["a rename naming a number", { action: "rename", letters: "ax", number: "al1" }],
+    ["an answer without an item", { action: "answer", text: "use B", change_text: CHANGE }],
+    ["an answer without text", { action: "answer", item: "x", change_text: CHANGE }],
+    [
+      "an answer naming a number",
+      { action: "answer", item: "x", number: "al1", text: "use B", change_text: CHANGE },
+    ],
+    ["change_text: 5", { action: "close", number: "al1", change_text: 5 }],
+  ] as const)("%s fails as invalid parameters", async (_name, change) => {
+    const err = await refusal({ op: "write", changes: [change] });
+    expect(err.code).toBe(INVALID_PARAMS);
+    expect(records()).toEqual([]);
+  });
+
+  test("a change naming a token no item has is refused unknown-number, an item of another project other-project, values first, every refusal collected", async () => {
+    await call(raise("alpha's"));
+    await call(raise("beta's"), server(TRANSPORT_REACH.local, beta));
+    const before = records().length;
+    expect(
+      await call({
+        op: "write",
+        changes: [{ action: "close", number: "al9", change_text: CHANGE }],
+      }),
+    ).toMatchObject({
+      status: "refused",
+      reason: "unknown-number",
+      refusals: [{ index: 0, reason: "unknown-number", field: "number" }],
+    });
+    expect(
+      await call({
+        op: "write",
+        changes: [{ action: "close", number: "bt1", change_text: CHANGE }],
+      }),
+    ).toMatchObject({
+      status: "refused",
+      reason: "other-project",
+      refusals: [{ index: 0, reason: "other-project" }],
+    });
+    // Values before the token: a bad deadline on a token no item has is invalid.
+    expect(
+      await call({
+        op: "write",
+        changes: [{ action: "edit", number: "al9", deadline: "2026-02-30", change_text: CHANGE }],
+      }),
+    ).toMatchObject({ status: "refused", reason: "invalid", refusals: [{ field: "deadline" }] });
+    const both = await call({
+      op: "write",
+      changes: [
+        { action: "close", number: "bt1", change_text: CHANGE },
+        { action: "close", number: "al9", change_text: CHANGE },
+      ],
+    });
+    expect((both["refusals"] as Answer[]).map((r) => [r["index"], r["reason"]])).toEqual([
+      [0, "other-project"],
+      [1, "unknown-number"],
+    ]);
+    expect(records()).toHaveLength(before);
+  });
+
+  test("an answer naming an item records the owner's words on it, also from another project's session", async () => {
+    await call(raise("Which schema?"), server(TRANSPORT_REACH.local, beta));
+    const answer = await call({
+      op: "write",
+      changes: [
+        {
+          action: "answer",
+          item: itemId("Which schema?"),
+          text: "use the second one",
+          change_text: "The owner chose the second schema.",
+        },
+      ],
+    });
+    expect(answer).toMatchObject({
+      status: "ok",
+      results: [{ index: 0, action: "answer", token: "bt1", outcome: "recorded" }],
+    });
+    const read = await call({ op: "read", tokens: ["bt1"] });
+    expect(read).toMatchObject({
+      items: [{ token: "bt1", state: "answered", answers: [{ text: "use the second one" }] }],
+    });
+  });
+
+  test("an insisted answer from another project's session stores the owner's words with its change text; that session's close, edit and withdrawal of the item stay refused other-project (design D6, A6)", async () => {
+    await call(raise("Which schema?"), server(TRANSPORT_REACH.local, beta));
+    const id = itemId("Which schema?");
+    const text = "The owner said to go ahead with the second schema.";
+    const answered = await call({
+      op: "write",
+      changes: [{ action: "answer", item: id, text: "do it", change_text: text }],
+    });
+    expect(answered).toMatchObject({
+      status: "ok",
+      group: "alpha",
+      results: [{ index: 0, action: "answer", token: "bt1", outcome: "recorded" }],
+    });
+    expect(records().findLast((r) => r.kind === "pulse-transition")!.body).toMatchObject({
+      item: id,
+      op: "answered",
+      answer: "do it",
+      text,
+    });
+    // The item shows as answered, and its own project's agent finds the owner's words.
+    const own = await call({ op: "read" }, server(TRANSPORT_REACH.local, beta));
+    expect(own).toMatchObject({
+      groups: [{ project: "beta", items: [{ token: "bt1", state: "answered" }] }],
+      replies: [{ token: "bt1", answer: "do it", project: "beta" }],
+    });
+    const before = records().length;
+    for (const change of [
+      { action: "close", number: "bt1" },
+      { action: "edit", number: "bt1", summary: "Which schema now?" },
+      { action: "withdraw", number: "bt1" },
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one server, one call at a time
+      const refused = await call({ op: "write", changes: [{ ...change, change_text: CHANGE }] });
+      expect(refused, change.action).toMatchObject({
+        status: "refused",
+        reason: "other-project",
+        refusals: [{ index: 0, action: change.action, reason: "other-project" }],
+      });
+    }
+    expect(records()).toHaveLength(before);
+  });
+
+  test("an answer naming an id no item has is refused unknown-number naming item", async () => {
+    await call(raise("alpha's"));
+    expect(
+      await call({
+        op: "write",
+        changes: [
+          {
+            action: "answer",
+            item: "01JD0000000000000000000000",
+            text: "use B",
+            change_text: CHANGE,
+          },
+        ],
+      }),
+    ).toMatchObject({
+      status: "refused",
+      reason: "unknown-number",
+      refusals: [{ index: 0, reason: "unknown-number", field: "item" }],
+    });
+  });
+
+  /** A server started for Claude Code, whose session's log holds `turns`. */
+  async function relayed(
+    turns: ReadonlyArray<readonly ["user" | "assistant", string]>,
+    change: Answer,
+    harness: "claude-code" | null = "claude-code",
+  ): Promise<Answer> {
+    const session = claudeSession(mkTemp, turns);
+    return withEnv({ ...session.env, HOME: session.home, USERPROFILE: session.home }, () =>
+      call(
+        { op: "write", changes: [change] },
+        new MCPServer(
+          { vault: env.vault, configPath: env.configPath },
+          {
+            reach: TRANSPORT_REACH.local,
+            workspaceDir: alpha,
+            ...(harness === null ? {} : { harness }),
+          },
+        ),
+      ),
+    );
+  }
+
+  const OWNER = "Please call the alpha project ax from now on.";
+
+  test("a relayed rename is recorded when its quote stands in an owner's turn of the calling session's log", async () => {
+    await call(raise("alpha's"));
+    const answer = await relayed(
+      [
+        ["user", OWNER],
+        ["assistant", "I will rename the letters."],
+      ],
+      { action: "rename", letters: "ax", quote: "call the alpha project ax" },
+    );
+    expect(answer).toMatchObject({
+      status: "ok",
+      results: [{ index: 0, action: "rename", token: null, letters: "ax", outcome: "recorded" }],
+    });
+    expect(
+      records()
+        .filter((r) => r.kind === PULSE_RENAME_KIND)
+        .map((r) => r.body),
+    ).toEqual([
+      expect.objectContaining({ letters: "ax", was: "al", quote: "call the alpha project ax" }),
+    ]);
+    expect(await call({ op: "read", tokens: ["al1"] })).toMatchObject({
+      items: [{ token: "ax1" }],
+    });
+  });
+
+  test("a rename relayed by a child session is refused child-session and writes nothing, its quote found or not (A13)", async () => {
+    await call(raise("alpha's"));
+    const before = records().length;
+    process.env[SESSION_ROLE_ENV] = "child";
+    const answer = await relayed(
+      [
+        ["user", OWNER],
+        ["assistant", "I will rename the letters."],
+      ],
+      { action: "rename", letters: "ax", quote: "call the alpha project ax" },
+    );
+    expect(answer).toMatchObject({ status: "refused", reason: "child-session" });
+    expect(records()).toHaveLength(before);
+    delete process.env[SESSION_ROLE_ENV];
+    expect(await call({ op: "read", tokens: ["al1"] })).toMatchObject({
+      items: [{ token: "al1" }],
+    });
+  });
+
+  test.each([
+    ["a quote the owner never wrote", "call the alpha project ay", "claude-code"],
+    ["a quote of the agent's own turn", "I will rename the letters", "claude-code"],
+    ["a host whose session log cannot be read", "call the alpha project ax", null],
+  ] as const)("a relayed rename with %s is refused invalid naming quote", async (_n, quote, h) => {
+    await call(raise("alpha's"));
+    const before = records().length;
+    const answer = await relayed(
+      [
+        ["user", OWNER],
+        ["assistant", "I will rename the letters."],
+      ],
+      { action: "rename", letters: "ax", quote },
+      h,
+    );
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "rename", field: "quote" }],
+    });
+    expect(records()).toHaveLength(before);
+  });
+});
+
+describe("the board language (design D9)", () => {
+  test("every read and write answer names the board language and the rule to write in it, also for an empty board", async () => {
+    const empty = await call({ op: "read" });
+    expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
+    expect(empty["language_note"]).toContain("Board language: en.");
+    expect(empty["language_note"]).toContain("in en");
+    const written = await call({ ...raise("Какую базу взять?"), owner_language: "ru" });
+    expect(written).toMatchObject({ status: "ok", language: "ru" });
+    expect(written["language_note"]).toContain("Язык доски: ru.");
+    for (const args of [
+      { op: "read" },
+      { op: "read", scope: "all" },
+      { op: "read", tokens: ["1"] },
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one server, one call at a time
+      const answer = await call(args);
+      expect(answer).toMatchObject({ status: "ok", language: "ru" });
+      expect(answer["language_note"]).toContain("ru");
+    }
+  });
+
+  test("a write naming a language that is no tag is refused invalid naming owner_language and writes nothing", async () => {
+    const answer = await call({ ...raise("x"), owner_language: "not a tag" });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ field: "owner_language", reason: "invalid" }],
+    });
+    expect(records()).toEqual([]);
+  });
+
+  test("the tool and every owner-facing text field name the board language; details are plain text", () => {
+    const tool = PULSE_TOOLS[0]!;
+    expect(tool.description).toContain("board language");
+    const schema = tool.inputSchema as {
+      properties: Record<
+        string,
+        {
+          description: string;
+          properties?: Record<string, { description: string }>;
+          items?: { properties: Record<string, { description: string }> };
+        }
+      >;
+    };
+    const lines = schema.properties["lines"]!.properties!;
+    const change = schema.properties["changes"]!.items!.properties;
+    const texts = {
+      now: lines["now"]!,
+      recent: lines["recent"]!,
+      next: lines["next"]!,
+      summary: change["summary"]!,
+      details: change["details"]!,
+      meanwhile: change["meanwhile"]!,
+      answer: change["answer"]!,
+      reason: change["reason"]!,
+    };
+    for (const [name, property] of Object.entries(texts)) {
+      expect(property.description, name).toContain("board language");
+    }
+    expect(change["details"]!.description).toContain("plain text");
+    expect(change["details"]!.description).not.toContain("Markdown");
+    // The change text (design D15): a notification in plain words, what it may not hold.
+    const changeText = change["change_text"]!.description;
+    for (const words of [
+      "notification",
+      "what changed and for what",
+      "board language",
+      "one line",
+      "max 200",
+      "no ids, tokens, paths, code, links, own abbreviations",
+    ])
+      expect(changeText, words).toContain(words);
+    expect(schema.properties["changes"]!.description).toContain("no reference to earlier messages");
+    expect(schema.properties["owner_language"]!.description).toContain("no owner");
+  });
+});
+
 describe("the tool's place", () => {
+  test("the description names the reply's forms, and answer's item and text name the insisting reply (design D6)", () => {
+    const tool = PULSE_TOOLS[0]!;
+    for (const words of [
+      "'=<token> text' replies",
+      "'?' shows",
+      "'!' answers from another project",
+    ])
+      expect(tool.description, words).toContain(words);
+    const change = (
+      tool.inputSchema as {
+        properties: { changes: { items: { properties: Record<string, { description: string }> } } };
+      }
+    ).properties.changes.items.properties;
+    expect(change["item"]!.description).toContain("'=<token> !' reply from another project");
+    expect(change["text"]!.description).toContain("after the !");
+  });
+
+  test("the descriptions name the changes that carry change_text, and a rename takes letters and quote only (review of step S5)", () => {
+    const tool = PULSE_TOOLS[0]!;
+    expect(tool.description).toContain(
+      "raise, edit, close, withdraw, reopen, answer carry change_text; rename takes only letters, quote",
+    );
+    expect(tool.description).not.toContain("each with change_text");
+    const change = (
+      tool.inputSchema as {
+        properties: { changes: { items: { properties: Record<string, { description: string }> } } };
+      }
+    ).properties.changes.items.properties;
+    expect(change["change_text"]!.description).toStartWith("Every change but rename, checkpoint:");
+    expect(change["action"]!.description).toContain("rename (letters and quote only)");
+    // The list's own description names the same changes and nothing looser.
+    const changes = (tool.inputSchema as { properties: Record<string, { description: string }> })
+      .properties["changes"]!;
+    for (const words of ["raise, edit, close, withdraw, reopen, answer need change_text"])
+      expect(changes.description, words).toContain(words);
+    expect(changes.description).not.toMatch(/[Ee]ach change/);
+  });
+
   test("descriptions stay within their caps and the answer has a preview budget", () => {
     expect(auditToolDescriptions(PULSE_TOOLS)).toEqual([]);
     expect(PULSE_TOOLS[0]!.description.length).toBeLessThanOrEqual(300);
@@ -318,9 +799,17 @@ const render = (scope: ToolScope, window?: RuntimeCapabilityWindow): string =>
 
 describe("the instructions", () => {
   const RULES = [
-    "a line in the owner's message that starts with = and an item number (=12) is a reply to that item",
+    "a line in the owner's message that starts with = and an item token (=osb4) is a reply to that item",
+    "record the owner's words with an answer change naming that item's id",
+    // The three forms and the insistence rule (design D6).
+    "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing",
+    "A token of another project's item records nothing: tell the owner, who may type =osb4 ! followed by the answer to insist",
+    "Repetition, or your own inference, is never the owner's insistence",
     "A child session or a subagent never writes the board",
-    "No agent runs o2b brain pulse answer, done, withdraw, reopen or checkpoint from a shell",
+    "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint or rename from a shell",
+    "Every change of an item carries change_text: one short sentence the owner gets as a notification",
+    "Write every text the owner reads on the board (summaries, details, work lines, answers, change texts) in the board language that every brain_pulse answer names",
+    "give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation",
   ];
   // The full, writer and catalog bodies are byte-pinned in
   // tests/fixtures/instruction-bodies; the two profiles are new here.

@@ -22,6 +22,16 @@
  * an invalid value is rejected and does not take effect. Unknown keys
  * (written by a newer release) fold as plain JSON values, so an older
  * machine keeps them instead of losing them.
+ *
+ * A `setting-set` that carries `seeded: true` is a seed (design D9 of
+ * change pulse-repair: the pulse board's language, from the owner's
+ * language an agent named), not a value set by someone: the register is
+ * resolved over the explicit records alone (every set without the mark,
+ * every unset), and a seed takes the key only while that register holds
+ * no value. Then the first seed in record order that comes after the
+ * register's winning unset (any seed, when the key has no explicit
+ * record) holds: a later seed never replaces an earlier one, an explicit
+ * set always wins, and after an explicit unset the next seed holds again.
  */
 
 import {
@@ -61,6 +71,7 @@ import {
   recordAuthority,
   RegisterSet,
   TOMBSTONE,
+  type RegisterEntry,
   type RegisterState,
   type RejectedRecord,
 } from "./fold.ts";
@@ -184,9 +195,33 @@ function rejection(record: StoreRecord): string | null {
   return null;
 }
 
+/** Whether `record` is a seed: a `setting-set` its writer marked `seeded: true`. */
+const isSeed = (record: StoreRecord): boolean =>
+  record.kind === SETTING_SET_KIND && record.body["seeded"] === true;
+
+/**
+ * The state of a key that holds seeds: the explicit register's when it
+ * holds a value; else the first seed in record order after the
+ * register's winning unset (every seed counts when there is none); else
+ * the register's removal. `place` is a record's place in record order.
+ */
+function seededState(
+  explicit: RegisterState<unknown> | undefined,
+  seeds: ReadonlyArray<RegisterEntry<unknown>>,
+  place: (entry: RegisterEntry<unknown>) => number,
+): RegisterState<unknown> {
+  const history = [...(explicit?.history ?? []), ...seeds].toSorted((a, b) => place(a) - place(b));
+  if (explicit !== undefined && !explicit.removed) return { ...explicit, history };
+  const after = explicit === undefined ? -1 : place(explicit.winner);
+  const holding = seeds.find((entry) => place(entry) > after);
+  if (holding === undefined) return { ...explicit!, history };
+  return { value: holding.value, removed: false, winner: holding, history };
+}
+
 /** Fold setting records (any order, duplicates allowed). */
 export function foldSettings(input: Iterable<StoreRecord>): SettingsFold {
   const { records } = prepareRecords(input);
+  const places = new Map(records.map((record, i) => [record.id, i]));
   const valid: StoreRecord[] = [];
   const listKeys = new Set<string>();
   const rejected: RejectedRecord[] = [];
@@ -207,6 +242,7 @@ export function foldSettings(input: Iterable<StoreRecord>): SettingsFold {
   }
   const registers = new RegisterSet<unknown>();
   const byListKey = new Map<string, StoreRecord[]>();
+  const seeds = new Map<string, RegisterEntry<unknown>[]>();
   for (const record of valid) {
     const key = record.body["key"] as string;
     if (listKeys.has(key)) {
@@ -216,10 +252,19 @@ export function foldSettings(input: Iterable<StoreRecord>): SettingsFold {
       continue;
     }
     const value = record.kind === SETTING_UNSET_KIND ? TOMBSTONE : record.body["value"];
-    registers.offer(key, { record, authority: recordAuthority(record)!, value });
+    const entry = { record, authority: recordAuthority(record)!, value };
+    if (isSeed(record)) {
+      const list = seeds.get(key) ?? [];
+      list.push(entry);
+      seeds.set(key, list);
+      continue;
+    }
+    registers.offer(key, entry);
   }
   const resolved = new Map<string, RegisterState<unknown>>();
   for (const key of registers.keys()) resolved.set(key, registers.get(key)!);
+  const place = (entry: RegisterEntry<unknown>): number => places.get(entry.record.id)!;
+  for (const [key, list] of seeds) resolved.set(key, seededState(resolved.get(key), list, place));
   const lists = new Map<string, ReadonlyMap<string, RegisterState<string>>>();
   for (const [key, list] of byListKey) {
     const folded = foldListSetting(key, list);
@@ -240,6 +285,17 @@ export function settingValue(fold: SettingsFold, key: string): unknown {
   const state = fold.settings.get(key);
   if (state !== undefined && !state.removed) return state.value;
   return ruleOf(key)?.fallback ?? null;
+}
+
+/**
+ * Whether the value of `key` in force was seeded (design D9): its
+ * winning record carries `seeded: true`, as the pulse board's write
+ * does for `pulse.language` from the owner's language. A record written
+ * by the settings command carries no mark, so an explicit set clears it.
+ */
+export function settingSeeded(fold: SettingsFold, key: string): boolean {
+  const state = fold.settings.get(key);
+  return state !== undefined && !state.removed && state.winner.record.body["seeded"] === true;
 }
 
 /** The resolved settings as plain JSON, for the state digest. */

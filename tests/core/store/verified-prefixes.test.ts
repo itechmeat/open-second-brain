@@ -69,6 +69,13 @@ function append(e: StoreEnv, from: number, count: number): string {
   return results[0]!.path;
 }
 
+/**
+ * The log shard of device `dev-a` this month, relative to its partition:
+ * the appender names a shard by the month it writes in, not by the
+ * timestamp inside a record's body.
+ */
+const SHARD = `log/dev-a/${new Date().toISOString().slice(0, 7)}.jsonl`;
+
 const readLog = (e: StoreEnv) => readStreamRecords(e.storeRoot, "shared", { stream: "log" });
 
 /**
@@ -161,7 +168,7 @@ describe("verified prefixes", () => {
     expect(after.stats.trustedLines).toBe(0);
     expect(after.stats.verifiedLines).toBe(10);
     expect(after.read.records).toHaveLength(9);
-    expect(after.read.unreadable).toEqual(["log/dev-a/2026-11.jsonl"]);
+    expect(after.read.unreadable).toEqual([SHARD]);
     // A read that was not clean is not remembered: the next one checks again.
     expect(trustingRead(env).stats).toMatchObject({ trustedLines: 0, verifiedLines: 10 });
   });
@@ -179,8 +186,8 @@ describe("verified prefixes", () => {
       shards: Record<string, Record<string, unknown>>;
     };
     const stat = statSync(path, { bigint: true });
-    memory.shards["shared/log/dev-a/2026-11.jsonl"] = {
-      ...memory.shards["shared/log/dev-a/2026-11.jsonl"],
+    memory.shards[`shared/${SHARD}`] = {
+      ...memory.shards[`shared/${SHARD}`],
       size: Number(stat.size),
       sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
       dev: String(stat.dev),
@@ -196,7 +203,7 @@ describe("verified prefixes", () => {
     const read = readShard(path, { partitionRoot: partitionDir(env.storeRoot, "shared") });
     expect(read.records).toHaveLength(5);
     expect(read.diagnostics.map((d) => d.kind)).toEqual(["corrupt-line"]);
-    expect(readLog(env).unreadable).toEqual(["log/dev-a/2026-11.jsonl"]);
+    expect(readLog(env).unreadable).toEqual([SHARD]);
   });
 
   test("an unreadable memory costs a full read and is written anew", () => {
@@ -243,7 +250,7 @@ describe("verified prefixes", () => {
     const files = memoryFiles(env);
     expect(files).toHaveLength(1);
     const parsed = JSON.parse(readFileSync(files[0]!, "utf8")) as { shards: object };
-    expect(Object.keys(parsed.shards)).toEqual(["shared/log/dev-a/2026-11.jsonl"]);
+    expect(Object.keys(parsed.shards)).toEqual([`shared/${SHARD}`]);
     // No temporary file of an atomic write is left beside it.
     expect(readdirSync(dirname(files[0]!)).filter((n) => n.includes("verified-prefixes"))).toEqual([
       files[0]!.slice(dirname(files[0]!).length + 1),

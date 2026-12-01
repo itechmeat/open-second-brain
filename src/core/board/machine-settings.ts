@@ -18,7 +18,20 @@
  *
  * A value a key does not take leaves that key at the source below it and
  * is named in `problems`, so the answer can say it was ignored.
+ *
+ * One key of this file is not about showing the board but about where the
+ * session logs the board's dream step reads live:
+ *
+ *  - `claude_session_roots`: unset (no extra root), or a JSON array of
+ *    absolute directories, each a Claude Code `projects` folder; the
+ *    environment twin is `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS`. The
+ *    scanners walk the roots the host declares itself
+ *    (`resolveSessionRootsFor`) plus these.
  */
+
+import { isAbsolute } from "node:path";
+
+import { discoverConfig } from "../config.ts";
 
 /** The surfaces "show the board" can use (design D11). */
 export const BOARD_SURFACES = Object.freeze(["auto", "vault", "html", "text"] as const);
@@ -38,6 +51,12 @@ const OBSIDIAN_PAGE_KEY = ["OPEN_SECOND_BRAIN_BOARD_OBSIDIAN_PAGE", "board_obsid
 const REUSE_MINUTES_KEY = [
   "OPEN_SECOND_BRAIN_BOARD_HTML_REUSE_MINUTES",
   "board_html_reuse_minutes",
+] as const;
+
+/** The machine config key of the extra Claude Code session roots, with its environment twin. */
+export const CLAUDE_SESSION_ROOTS_KEY = [
+  "OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS",
+  "claude_session_roots",
 ] as const;
 
 /** The four machine config keys (design D14). */
@@ -126,6 +145,73 @@ function resolve<T>(
     else value = parsed;
   }
   return value;
+}
+
+/** What the extra Claude Code session roots setting gives. */
+export interface ClaudeSessionRootsSetting {
+  /** The extra `projects` folders, absolute paths, in the order they were named. */
+  readonly roots: ReadonlyArray<string>;
+  /** The values that were ignored, one line each naming the key and its source. */
+  readonly problems: ReadonlyArray<string>;
+}
+
+/** The array of absolute directories `claude_session_roots` takes, or `null`. */
+const claudeRoots: Parse<string[]> = (raw) => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  if (!parsed.every((part): part is string => typeof part === "string")) return null;
+  if (!parsed.every((part) => part.trim() !== "" && isAbsolute(part))) return null;
+  return [...parsed];
+};
+
+/**
+ * The extra Claude Code session roots from the machine config's value and
+ * the environment (the environment wins), with a value the key does not
+ * take ignored and named (see the module docblock).
+ */
+export function claudeSessionRootsSetting(
+  config: Readonly<Record<string, string | undefined>>,
+  env: Readonly<Record<string, string | undefined>>,
+): ClaudeSessionRootsSetting {
+  const problems: string[] = [];
+  const roots = resolve(CLAUDE_SESSION_ROOTS_KEY, claudeRoots, { config, env }, [], problems);
+  return { roots, problems };
+}
+
+/**
+ * The line named when the machine config of this process is present but
+ * cannot be read or parsed. Fixed words that hold nothing of the file's
+ * content: a report that echoes the failure's detail echoes the operator's
+ * file, and the scanners have no place for that.
+ */
+export const MACHINE_CONFIG_UNREADABLE_PROBLEM =
+  "machine config could not be read; its settings are not in force";
+
+/**
+ * The extra Claude Code session roots of this process, read from the
+ * machine config the process discovers and its environment twin. A config
+ * that is absent reads as no setting; a config that is present and cannot
+ * be read is named in `problems` and its settings are not in force - the
+ * environment twin is still parsed, so a root named there still holds.
+ */
+export function claudeSessionRootsSettingOfProcess(): ClaudeSessionRootsSetting {
+  try {
+    return claudeSessionRootsSetting(discoverConfig().data, process.env);
+  } catch {
+    // A config that is absent does not throw: the catch is only the
+    // present-but-unreadable condition, and the environment twin is still
+    // parsed there, so a root named there still holds.
+    const twin = claudeSessionRootsSetting({}, process.env);
+    return {
+      roots: twin.roots,
+      problems: [MACHINE_CONFIG_UNREADABLE_PROBLEM, ...twin.problems],
+    };
+  }
 }
 
 /**

@@ -24,7 +24,9 @@
  * blocking sleep, like every other synchronous lock in this tree. The
  * synchronous store work of a long background operation (a dream pass's
  * apply step, its session's take and answer calls) waits up to two
- * minutes instead ({@link withBackgroundLockWait}). A holder records
+ * minutes instead ({@link withBackgroundLockWait}); the synchronous store
+ * work of a hook the host stops after a few seconds waits less
+ * ({@link withLockWaitCap}). A holder records
  * itself beside the lock ({@link LOCK_HOLDER_SUFFIX}), so a waiter that
  * gives up names it.
  *
@@ -110,11 +112,41 @@ export function withBackgroundLockWait<T>(fn: () => T, wait: BackgroundLockWait 
   return out;
 }
 
+/** The longest wait the synchronous call {@link withLockWaitCap} runs now allows, if any. */
+let cap: number | null = null;
+
+/**
+ * Run the synchronous `fn` with every store lock it takes without its own
+ * budget waiting at most `capMs` (a shorter `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`
+ * still wins): for a hook the host stops after a few seconds, which must
+ * give up on a busy lock rather than delay the host. Set for the
+ * synchronous run of `fn` only, as {@link withBackgroundLockWait} is; the
+ * shorter of two nested caps holds.
+ */
+export function withLockWaitCap<T>(fn: () => T, capMs: number): T {
+  const previous = cap;
+  cap = previous === null ? capMs : Math.min(previous, capMs);
+  let out: T;
+  try {
+    out = fn();
+  } finally {
+    cap = previous;
+  }
+  if (typeof (out as { then?: unknown } | null)?.then === "function") {
+    (out as PromiseLike<unknown>).then(undefined, () => {});
+    throw new TypeError("withLockWaitCap runs synchronous work only");
+  }
+  return out;
+}
+
 /** The wait budget of a store lock taken without its own budget. */
 export function storeLockWaitMs(): number {
   const configured = resolveLockWaitBudgetMs();
-  if (background === null) return configured;
-  return Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
+  const wait =
+    background === null
+      ? configured
+      : Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
+  return cap === null ? wait : Math.min(wait, cap);
 }
 
 /**

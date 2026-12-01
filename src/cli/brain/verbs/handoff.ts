@@ -3,16 +3,17 @@
  * render an operator-readable handoff note from a recorded session.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename } from "node:path";
 
 import { resolveAgentName } from "../../../core/config.ts";
 import { writeHandoffNote } from "../../../core/brain/handoff.ts";
 import {
-  detectAdapter,
+  detectAdapterFromHead,
   getAdapter,
   isSessionAdapterId,
 } from "../../../core/brain/sessions/registry.ts";
+import { readSessionDetectHead } from "../../../core/brain/sessions/head.ts";
 import type { SessionTurn } from "../../../core/brain/sessions/types.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 
@@ -41,9 +42,7 @@ export async function cmdBrainHandoff(argv: string[]): Promise<number> {
       if (!isSessionAdapterId(formatRaw)) return fail(`unknown --format: ${formatRaw}`);
       adapter = getAdapter(formatRaw);
     } else {
-      const text = readFileSync(sessionPath, "utf8");
-      const nl = text.indexOf("\n");
-      adapter = detectAdapter(nl < 0 ? text : text.slice(0, nl));
+      adapter = detectAdapterFromHead(readSessionDetectHead(sessionPath));
       if (adapter === null) {
         return fail(`could not autodetect session format for ${sessionPath}; pass --format`);
       }

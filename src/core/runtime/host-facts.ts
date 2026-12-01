@@ -30,6 +30,7 @@
  * `tests/core/architecture/import-cycles.test.ts` gates.
  */
 
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -159,6 +160,13 @@ export interface HostContext {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** `process.platform`; absent means the running process's. */
   readonly platform?: string;
+  /**
+   * The extra Claude Code `projects` roots the operator named with the
+   * `claude_session_roots` machine setting (or its environment twin),
+   * parsed and carried in by the caller: this module never reads the
+   * machine config itself. Absent means none.
+   */
+  readonly claudeSessionRoots?: ReadonlyArray<string>;
 }
 
 /**
@@ -461,14 +469,29 @@ const OPENCODE_SESSION_ROOTS: ReadonlyArray<SessionRootSpec> = Object.freeze([
  * by `src/core/brain/claude-memory-paths.ts`; declared here so the two
  * subsystems stop knowing different halves of one fact.
  */
-const CLAUDE_CODE_SESSION_ROOTS: ReadonlyArray<SessionRootSpec> = Object.freeze([
-  Object.freeze({
-    id: "claude-code-projects",
-    resolve: (ctx: HostContext) => join(ctx.home, ".claude", "projects"),
-    glob: "*/*.jsonl",
+/** One `.jsonl` per session under a per-project directory of a `projects` root. */
+const CLAUDE_CODE_SESSION_GLOB = "*/*.jsonl";
+/** The on-disk format of a Claude Code session log. */
+const CLAUDE_CODE_SESSION_FORMAT = "claude-code-transcript-jsonl";
+
+/** One `projects` root of Claude Code, in the shape every declared root is declared in. */
+function claudeCodeProjectsRoot(
+  id: string,
+  resolve: (ctx: HostContext) => string,
+): SessionRootSpec {
+  return Object.freeze({
+    id,
+    resolve,
+    glob: CLAUDE_CODE_SESSION_GLOB,
     adapter: SESSION_ADAPTER_ID.claude,
-    format: "claude-code-transcript-jsonl",
-  }),
+    format: CLAUDE_CODE_SESSION_FORMAT,
+  });
+}
+
+const CLAUDE_CODE_SESSION_ROOTS: ReadonlyArray<SessionRootSpec> = Object.freeze([
+  claudeCodeProjectsRoot("claude-code-projects", (ctx: HostContext) =>
+    join(ctx.home, ".claude", "projects"),
+  ),
 ]);
 
 /** No transcripts, no roots: an empty list is the stated answer. */
@@ -710,12 +733,90 @@ export function resolveSessionRoots(
  * The runtime-keyed sibling of {@link resolveSessionRoots}, and the one
  * the two sweeps use: neither of them starts from an install target, and
  * Claude Code has no install target to start from.
+ *
+ * For Claude Code the answer is the roots of the machine, in this order
+ * and deduplicated by real path: a profile's `projects` under
+ * `CLAUDE_CONFIG_DIR` when the host context's environment names one, the
+ * declared `~/.claude/projects`, then the operator's extra roots carried
+ * in on the context. Nothing is scanned but these: a sibling directory
+ * (`~/.claude-other` or any other) is never walked.
  */
 export function resolveSessionRootsFor(
   runtime: SessionRuntimeId,
   ctx: HostContext,
 ): ReadonlyArray<ResolvedSessionRoot> {
-  return SESSION_ROOTS[runtime]
+  const resolved = SESSION_ROOTS[runtime]
     .filter((root) => onPlatform(root, ctx))
     .map((root) => resolveRoot(root, ctx));
+  if (runtime !== SESSION_RUNTIME_ID.claudeCode) return resolved;
+  return claudeCodeRoots(resolved, ctx);
+}
+
+/**
+ * The Claude Code roots of one host, deduplicated by real path: the
+ * profile's `projects` first, then the declared default, then the
+ * operator's extras in the order they were named, numbered after the
+ * dedup so a report reads them without a gap. An entry equal in fact to
+ * one already kept is dropped and the present spelling kept - and when
+ * the profile's `projects` is the default one in fact, the profile entry
+ * is the one dropped: the ledgers are keyed by path, and logs recorded
+ * under the default spelling must not become new.
+ */
+function claudeCodeRoots(
+  declared: ReadonlyArray<ResolvedSessionRoot>,
+  ctx: HostContext,
+): ReadonlyArray<ResolvedSessionRoot> {
+  const seen = new Set<string>();
+  const out: ResolvedSessionRoot[] = [];
+  const push = (root: ResolvedSessionRoot): boolean => {
+    const key = realPathOf(root.path);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    out.push(root);
+    return true;
+  };
+  const configDir = ctx.env["CLAUDE_CONFIG_DIR"];
+  const declaredDefault = declared[0];
+  if (configDir !== undefined && configDir.trim() !== "") {
+    const profile: ResolvedSessionRoot = {
+      id: "claude-code-projects-profile",
+      path: join(configDir, "projects"),
+      glob: CLAUDE_CODE_SESSION_GLOB,
+      adapter: SESSION_ADAPTER_ID.claude,
+      format: CLAUDE_CODE_SESSION_FORMAT,
+    };
+    // The default root is about to claim its real path; when the profile
+    // resolves to the same one, the default spelling wins and the profile
+    // entry never goes in.
+    if (
+      declaredDefault === undefined ||
+      realPathOf(profile.path) !== realPathOf(declaredDefault.path)
+    ) {
+      push(profile);
+    }
+  }
+  for (const root of declared) push(root);
+  let extras = 0;
+  for (const dir of ctx.claudeSessionRoots ?? []) {
+    const root: ResolvedSessionRoot = {
+      id: "",
+      path: dir,
+      glob: CLAUDE_CODE_SESSION_GLOB,
+      adapter: SESSION_ADAPTER_ID.claude,
+      format: CLAUDE_CODE_SESSION_FORMAT,
+    };
+    if (!push(root)) continue;
+    extras += 1;
+    out[out.length - 1] = { ...root, id: `claude-code-projects-extra-${extras}` };
+  }
+  return out;
+}
+
+/** The real path of `path` when the file system can name one, else the path as given. */
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }

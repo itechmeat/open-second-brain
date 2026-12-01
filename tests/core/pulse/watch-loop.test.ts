@@ -1,0 +1,399 @@
+/**
+ * The watch loop of the pulse board (design D10, D2.2; spec `pulse-watch`
+ * "A watch command keeps the page current with no session", "The loop
+ * checks at an interval and at every boundary", "A partial sync keeps the
+ * last complete page", "The four times of a change are recorded";
+ * scenarios A11, A13, A4).
+ *
+ * The service runs in this process with no agent session, on a clock the
+ * test moves, so a minute of the loop passes in a moment; the web page is
+ * off here (`watch-web.test.ts` serves it). Another machine is a store of
+ * its own whose shard folder the simulated syncer copies in. Everything
+ * is read from what the service leaves: the page file, the snapshot, the
+ * records of the store and the service's log.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { PULSE_RENUMBER_KIND, PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
+import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
+import { pulseLanguage } from "../../../src/core/pulse/i18n.ts";
+import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
+import {
+  pulseWatchFiles,
+  pulseWatchStatus,
+  runWatchTick,
+  startPulseWatch,
+  WATCH_SLICE_MS,
+  type PulseWatchService,
+} from "../../../src/core/pulse/watch.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { listShards } from "../../../src/core/store/shard-list.ts";
+import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
+import type { TestStore } from "../../helpers/test-store.ts";
+import {
+  deliver,
+  machines,
+  raiseOn,
+  recordsOn,
+  writeOn,
+  type Machine,
+} from "./fixtures/machines.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { enterMachine, TestClock, until, watchedMachine, type Watched } from "./fixtures/watch.ts";
+
+const mkTemp = tempDirs();
+const stores: TestStore[] = [];
+const services: PulseWatchService[] = [];
+const leave: Array<() => void> = [];
+afterEach(async () => {
+  // oxlint-disable-next-line no-await-in-loop -- each service stops before its store goes
+  for (const s of services.splice(0)) await s.stop();
+  for (const restore of leave.splice(0).toReversed()) restore();
+  for (const s of stores.splice(0).toReversed()) s.cleanup();
+});
+
+const caller: PulseCaller = {
+  project: repoProject("open-second-brain"),
+  agent: "agent-one",
+  session: "watch-loop-session",
+  authority: "agent",
+};
+
+/** A writer machine with the web page off and the machine config's further `keys`. */
+function writerMachine(
+  device = "dev-a",
+  keys: Readonly<Record<string, string>> = {},
+  writer = true,
+): Watched {
+  return watchedMachine(stores, mkTemp, device, {
+    writer,
+    keys: { pulse_web: "off", ...keys },
+  });
+}
+
+/**
+ * Start the service on `w` with `clock`, `w` being this process's machine
+ * from now on; fails the test unless it started. Every store of the test
+ * is made before.
+ */
+async function start(w: Watched, clock: TestClock): Promise<PulseWatchService> {
+  leave.push(enterMachine(w));
+  const started = await startPulseWatch(w.store, { configPath: w.config, clock });
+  if (started.kind !== "started") throw new Error(`not started: ${JSON.stringify(started)}`);
+  services.push(started.service);
+  return started.service;
+}
+
+/** Another machine of the same board. */
+const other = (device = "dev-b"): Machine => machines(stores, device)[0]!;
+
+/** The lines of the log that report a change the loop wrote. */
+const changeLines = (w: Watched): string[] => w.log().filter((l) => / change: /.test(l));
+
+describe("the loop keeps the page current with no session (A11)", () => {
+  test("a record that arrives by sync is on the page within one interval, and its four times are logged", async () => {
+    const a = writerMachine();
+    const b = other();
+    const clock = new TestClock();
+    await start(a, clock);
+    expect(a.page()).toContain(pulseLanguage("en").strings.title);
+
+    raiseOn(b, caller, "Written on the other machine");
+    deliver(b, a.machine);
+    const arrivedAt = clock.now();
+    expect(await until(() => (a.page() ?? "").includes("Written on the other machine"))).toBe(true);
+    expect(readPulseSnapshot(a.store)!.groups[0]!.items[0]!.summary).toBe(
+      "Written on the other machine",
+    );
+    // One line with the record time, the arrival time, the page rewrite
+    // time and the snapshot time, in that order.
+    const iso = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z";
+    const line = changeLines(a).at(-1)!;
+    expect(line).toMatch(
+      new RegExp(`^${iso} change: record ${iso}, arrived ${iso}, page ${iso}, snapshot ${iso}$`),
+    );
+    // The check that wrote it came within one interval of the arrival.
+    const checkedAt = Date.parse(line.slice(line.lastIndexOf(" ") + 1));
+    expect(checkedAt - arrivedAt).toBeLessThanOrEqual(60_000);
+    // No conflict copy of the page appears.
+    expect(readdirSync(a.view)).toEqual([VIEW_PULSE_PAGE]);
+  });
+
+  test("a change of the board language alone is on the next page", async () => {
+    const a = writerMachine();
+    raiseOn(a.machine, caller, "One item");
+    await start(a, new TestClock());
+    expect(a.page()).toContain(pulseLanguage("en").strings.title);
+    appendRecord(a.store, {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-set",
+      agent: "owner",
+      body: { key: "pulse.language", value: "ru", authority: "human" },
+    });
+    expect(await until(() => (a.page() ?? "").includes(pulseLanguage("ru").strings.title))).toBe(
+      true,
+    );
+  });
+
+  test("a deleted page is written again at the next check", async () => {
+    const a = writerMachine();
+    raiseOn(a.machine, caller, "Kept on the page");
+    await start(a, new TestClock());
+    expect(a.page()).toContain("Kept on the page");
+    rmSync(join(a.view, VIEW_PULSE_PAGE));
+    expect(await until(() => (a.page() ?? "").includes("Kept on the page"))).toBe(true);
+  });
+
+  test("a machine that does not write the page keeps the snapshot current and writes no page", async () => {
+    const a = writerMachine("dev-a", {}, false);
+    const b = other();
+    await start(a, new TestClock());
+    raiseOn(b, caller, "Seen here");
+    deliver(b, a.machine);
+    expect(
+      await until(() => readPulseSnapshot(a.store)?.groups[0]?.items[0]?.summary === "Seen here"),
+    ).toBe(true);
+    expect(a.page()).toBeNull();
+  });
+});
+
+describe("the loop checks at the interval and at every boundary", () => {
+  test("it waits the interval of pulse_watch_interval_s, in slices", async () => {
+    const a = writerMachine("dev-a", { pulse_watch_interval_s: "7" });
+    const clock = new TestClock();
+    await start(a, clock);
+    expect(await until(() => clock.sleeps.length >= 4)).toBe(true);
+    expect(clock.sleeps.slice(0, 4)).toEqual([WATCH_SLICE_MS, 2000, WATCH_SLICE_MS, 2000]);
+  });
+
+  test("a value outside 5 to 3600 is replaced by 60 and named in the log", async () => {
+    const a = writerMachine("dev-a", { pulse_watch_interval_s: "3" });
+    const clock = new TestClock();
+    const service = await start(a, clock);
+    expect(service.intervalS).toBe(60);
+    expect(a.log().some((l) => l.includes('ignored pulse_watch_interval_s "3"'))).toBe(true);
+    expect(await until(() => clock.sleeps.length >= 13)).toBe(true);
+    // Twelve slices of the minute, then the next minute's first: no wait of 3 seconds.
+    expect(clock.sleeps.slice(0, 13).every((ms) => ms === WATCH_SLICE_MS)).toBe(true);
+  });
+
+  test("a stale boundary before the interval ends the wait, and the page shows the mark", async () => {
+    const a = writerMachine();
+    raiseOn(a.machine, caller, "Waits for days");
+    const boundary = Date.parse(
+      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+    );
+    const clock = new TestClock(boundary - 32_500);
+    await start(a, clock);
+    expect(a.page()).not.toContain(pulseLanguage("en").strings.stale);
+    expect(
+      await until(() =>
+        (a.page() ?? "")
+          .split("\n")
+          .some(
+            (l) => l.includes("Waits for days") && l.includes(pulseLanguage("en").strings.stale),
+          ),
+      ),
+    ).toBe(true);
+    // The first wait ended at the boundary, 32.5 seconds on, not at the minute.
+    expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
+  });
+
+  test("the end of a closed item's retention takes it off the page at the boundary, with no record", async () => {
+    const a = writerMachine();
+    const token = raiseOn(a.machine, caller, "Closed a while ago");
+    writeOn(
+      a.machine,
+      { project: null, session: null, authority: "human" },
+      {
+        changes: [{ action: "close", number: token }],
+      },
+    );
+    const boundary = Date.parse(
+      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+    );
+    const kinds = recordsOn(a.machine).map((r) => r.kind);
+    const clock = new TestClock(boundary - 32_500);
+    await start(a, clock);
+    expect(a.page()).toContain("Closed a while ago");
+    expect(await until(() => !(a.page() ?? "").includes("Closed a while ago"))).toBe(true);
+    expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
+    // The check appends nothing: the archive record waits for the next board write.
+    expect(recordsOn(a.machine).map((r) => r.kind)).toEqual(kinds);
+  });
+
+  test("a session's work lines leave the page when the session went silent, at the boundary", async () => {
+    const a = writerMachine();
+    writeOn(a.machine, caller, { lines: { now: "Working on the parser" } });
+    const boundary = Date.parse(
+      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+    );
+    const clock = new TestClock(boundary - 32_500);
+    await start(a, clock);
+    expect(a.page()).toContain("Working on the parser");
+    expect(await until(() => !(a.page() ?? "").includes("Working on the parser"))).toBe(true);
+    expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
+  });
+
+  test("after the machine slept, it checks at once and says so", async () => {
+    const a = writerMachine("dev-a", { pulse_watch_interval_s: "3600" });
+    const b = other();
+    const clock = new TestClock();
+    await start(a, clock);
+    raiseOn(b, caller, "Written while asleep");
+    deliver(b, a.machine);
+    clock.suspend(3 * 60 * 60 * 1000);
+    expect(await until(() => (a.page() ?? "").includes("Written while asleep"))).toBe(true);
+    expect(a.log().some((l) => / wake: the wall clock ran \d+ s ahead/.test(l))).toBe(true);
+    // Long before the hour of its interval.
+    expect(clock.mono).toBeLessThan(3_600_000);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a board write on this machine wakes it at once, long before its interval",
+    async () => {
+      const a = writerMachine("dev-a", { pulse_watch_interval_s: "3600" });
+      const clock = new TestClock();
+      await start(a, clock);
+      const checks = (): number => a.log().length + clock.sleeps.length;
+      const lastCheck = () => pulseWatchStatus(a.store, a.config).last_check_at;
+      const first = lastCheck();
+      expect(first).not.toBeNull();
+      // The loop is in its hour's wait; the write cuts it short.
+      expect(await until(() => checks() >= 2)).toBe(true);
+      raiseOn(a.machine, caller, "Written here");
+      expect(await until(() => lastCheck() !== first, 1000)).toBe(true);
+      expect(clock.mono).toBeLessThan(3_600_000);
+    },
+  );
+});
+
+describe("a partial sync keeps the last complete page (A11)", () => {
+  test("a shard that cannot be read whole writes nothing; the next complete check writes the page", async () => {
+    const a = writerMachine();
+    const b = other();
+    const onB: PulseCaller = { ...caller, project: repoProject("golden-fish") };
+    raiseOn(a.machine, caller, "Item one");
+    await start(a, new TestClock());
+    raiseOn(b, onB, "Item two");
+    deliver(b, a.machine);
+    expect(await until(() => (a.page() ?? "").includes("Item two"))).toBe(true);
+    const kept = a.page();
+
+    // Midway through the next delivery the other device's shard is not
+    // there whole: the board cannot be read whole.
+    raiseOn(b, onB, "Item three");
+    const shard = listShards(partitionDir(a.machine.root, "shared"), {
+      stream: PULSE_STREAM,
+    }).find((s) => s.device === b.device);
+    rmSync(shard!.path);
+    mkdirSync(shard!.path);
+    expect(await until(() => a.log().some((l) => / incomplete: /.test(l)))).toBe(true);
+    expect(a.page()).toBe(kept);
+    expect(pulseWatchStatus(a.store, a.config).snapshot).toBe("incomplete");
+
+    // Whole again: the next check writes the page.
+    rmSync(shard!.path, { recursive: true });
+    deliver(b, a.machine);
+    expect(await until(() => (a.page() ?? "").includes("Item three"))).toBe(true);
+    expect(pulseWatchStatus(a.store, a.config).snapshot).toBe("complete");
+    expect(readdirSync(a.view)).toEqual([VIEW_PULSE_PAGE]);
+  });
+});
+
+describe("a collision that arrives by sync (D2.2, A4)", () => {
+  test("the check appends one renumber for the displaced item, and no other record", async () => {
+    const a = writerMachine();
+    const b = other();
+    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("osb1");
+    expect(raiseOn(b, caller, "Raised on b")).toBe("osb1");
+    deliver(b, a.machine);
+    const before = new Set(recordsOn(a.machine).map((r) => r.id));
+    await start(a, new TestClock());
+    expect(await until(() => (a.page() ?? "").includes("=osb2"))).toBe(true);
+    const added = recordsOn(a.machine).filter((r) => !before.has(r.id));
+    expect(added.map((r) => [r.kind, r.device])).toEqual([[PULSE_RENUMBER_KIND, a.machine.device]]);
+    expect(added[0]!.body).toMatchObject({ claim: { n: 2 }, authority: "agent" });
+    const line = (a.page() ?? "").split("\n").find((l) => l.includes("Raised on b"))!;
+    expect(line).toContain("=osb2");
+    expect(line).toContain(pulseLanguage("en").strings.was("osb1"));
+    expect(a.log().some((l) => l.includes("renumbered 1 item(s)"))).toBe(true);
+  });
+});
+
+describe("a check that cannot read the board whole after its renumber (D2.2)", () => {
+  test("the refresh after the renumber decides the check: incomplete, with its list", () => {
+    const a = writerMachine();
+    const b = other();
+    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("osb1");
+    expect(raiseOn(b, caller, "Raised on b")).toBe("osb1");
+    deliver(b, a.machine);
+    leave.push(enterMachine(a));
+    const shard = listShards(partitionDir(a.machine.root, "shared"), {
+      stream: PULSE_STREAM,
+    }).find((s) => s.device === b.device)!;
+    // Once the renumber is on disk, the other device's shard stops being whole.
+    let broken = false;
+    const now = (): number => {
+      if (!broken && recordsOn(a.machine).some((r) => r.kind === PULSE_RENUMBER_KIND)) {
+        appendFileSync(shard.path, 'not a record\n{"x":1}\n');
+        broken = true;
+      }
+      return Date.now();
+    };
+    const tick = runWatchTick(a.store, { now, configPath: a.config });
+    expect(broken).toBe(true);
+    expect(tick.renumbered).toBe(1);
+    expect(tick.incomplete).toHaveLength(1);
+    expect(tick.incomplete[0]).toContain(b.device);
+    expect(tick.change).toBeNull();
+  });
+});
+
+describe("a state file that cannot be written", () => {
+  test("starts no service and says why, so no two services run unseen", async () => {
+    const a = writerMachine();
+    mkdirSync(pulseWatchFiles(a.store).state, { recursive: true });
+    leave.push(enterMachine(a));
+    const outcomes: string[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one start after the other
+      const outcome = await startPulseWatch(a.store, {
+        configPath: a.config,
+        clock: new TestClock(),
+      }).then(
+        (started) => {
+          if (started.kind === "started") services.push(started.service);
+          return started.kind;
+        },
+        (err: unknown) => (err instanceof Error ? err.message : String(err)),
+      );
+      outcomes.push(outcome);
+    }
+    for (const outcome of outcomes) expect(outcome).toContain("state file cannot be written");
+    expect(pulseWatchStatus(a.store, a.config).running).toBe(false);
+  });
+});
+
+describe("a state file that stops being writable while the service runs", () => {
+  test("the service goes on and its log names the failure once", async () => {
+    const a = writerMachine();
+    const b = other();
+    const clock = new TestClock();
+    await start(a, clock);
+    const state = pulseWatchFiles(a.store).state;
+    rmSync(state);
+    mkdirSync(state);
+    raiseOn(b, caller, "Still followed");
+    deliver(b, a.machine);
+    expect(await until(() => (a.page() ?? "").includes("Still followed"))).toBe(true);
+    expect(await until(() => clock.sleeps.length >= 40)).toBe(true);
+    const named = a.log().filter((l) => l.includes("the state file cannot be written"));
+    expect(named).toHaveLength(1);
+  });
+});

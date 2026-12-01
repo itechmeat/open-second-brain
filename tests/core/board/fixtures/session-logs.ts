@@ -26,6 +26,38 @@ export function claudeLine(session: string, cwd: string, text: string, i = 0) {
   };
 }
 
+/**
+ * One metadata line of the head current Claude Code writes first (`type` is
+ * one of `session-owner`, `custom-title`, `tools-used`, `last-prompt`,
+ * `mode`, `summary`). Synthetic shape: none of these lines holds the three
+ * fields (`parentUuid`, `sessionId`, `entrypoint`) the message line carries,
+ * so no adapter's first-line rule accepts one.
+ */
+export function metadataLine(kind: string) {
+  return { type: kind, [kind === "session-owner" ? "owner" : "value"]: kind };
+}
+
+/** A Claude Code log whose head opens with the host's metadata lines, then the message line. */
+export function claudeMetadataLog(
+  home: string,
+  session: string,
+  cwd: string,
+  minute: number,
+  text = `please ${MARKER} rename the button`,
+): string {
+  const path = join(home, ".claude", "projects", "-p", `${session}.jsonl`);
+  return writeLog(
+    path,
+    [
+      ...["session-owner", "custom-title", "tools-used", "last-prompt", "mode", "summary"].map(
+        metadataLine,
+      ),
+      claudeLine(session, cwd, text),
+    ],
+    minute,
+  );
+}
+
 /** Write `lines` as the log at `path` with its mtime `minute` minutes after {@link T0}; the path. */
 export function writeLog(path: string, lines: ReadonlyArray<unknown>, minute: number): string {
   mkdirSync(dirname(path), { recursive: true });

@@ -45,7 +45,7 @@ import {
   type PulseCaller,
   type PulseWriteAnswer,
 } from "../../../src/core/pulse/handler.ts";
-import { pulseGroupOf } from "../../../src/core/pulse/identity.ts";
+import { pulseProjectOf, type PulseProject } from "../../../src/core/pulse/identity.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
@@ -55,6 +55,8 @@ import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
+import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import { commonMarkHtml, outsideSpans } from "../../fixtures/pulse-render-cases.ts";
 import {
   LEGACY_VIEW_DEFAULT_DIR,
   VIEW_PULSE_MARKER,
@@ -71,7 +73,23 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import {
+  answerRec,
+  at,
+  closeRec,
+  DAY,
+  MINUTE,
+  itemRec,
+  linesRec,
+  projectRec,
+  raiseRec,
+  ref,
+  slotRec,
+} from "../pulse/fixtures/records.ts";
 import { appendForeignItem } from "../pulse/fixtures/foreign-item.ts";
+import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
+import { withChangeText } from "../pulse/fixtures/change-text.ts";
+import { repoProject } from "../pulse/fixtures/project.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -129,16 +147,17 @@ afterEach(() => {
   else process.env[VIEW_TARGET_ENV] = savedTarget;
 });
 
-const agent = (group: string | null = "alpha"): PulseCaller => ({
-  group,
+const agent = (project: PulseProject | string | null = "alpha"): PulseCaller => ({
+  project: typeof project === "string" ? repoProject(project) : project,
   agent: "agent-1",
-  session: null,
+  // A session of its own: its work lines are kept per session (design D11).
+  session: "page-session",
   authority: "agent",
 });
 
 function raise(
   summary: string,
-  options: { group?: string | null; configPath?: string; device?: string } = {},
+  options: { group?: PulseProject | string | null; configPath?: string; device?: string } = {},
 ): PulseWriteAnswer {
   const answer = withDeviceId(options.device ?? DEVICE, () =>
     pulseWrite(
@@ -146,7 +165,9 @@ function raise(
         caller: agent(options.group === undefined ? "alpha" : options.group),
         configPath: options.configPath ?? config,
       },
-      { changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }] },
+      withChangeText({
+        changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
+      }),
     ),
   );
   expect(answer.status).toBe("ok");
@@ -241,13 +262,13 @@ describe("the view writer writes the page", () => {
     mkdirSync(linked, { recursive: true });
     mkdirSync(join(repo, ".git"), { recursive: true });
     writeFileSync(join(linked, ".o2b-vault.json"), JSON.stringify({ vault }));
-    const linkedGroup = pulseGroupOf(linked, vault);
-    const repoGroup = pulseGroupOf(join(repo, "src"), vault);
-    expect(linkedGroup).not.toBeNull();
-    expect(repoGroup).toBe("beta-tools");
-    raise("Linked project item", { group: linkedGroup });
-    raise("Repository item", { group: repoGroup });
-    expect(text()).toContain(`${linkedGroup}`);
+    const linkedProject = pulseProjectOf(linked, vault);
+    const repoProjectOf = pulseProjectOf(join(repo, "src"), vault);
+    expect(linkedProject).toMatchObject({ origin: "association", key: "alpha-app" });
+    expect(repoProjectOf).toMatchObject({ origin: "repository", key: "beta-tools" });
+    raise("Linked project item", { group: linkedProject });
+    raise("Repository item", { group: repoProjectOf });
+    expect(text()).toContain("alpha-app");
     expect(text()).toContain("beta-tools");
     expect(text()).toContain("Linked project item");
     expect(text()).toContain("Repository item");
@@ -262,7 +283,7 @@ describe("agent text on the page", () => {
     withDeviceId(DEVICE, () =>
       pulseWrite(
         { caller: agent(), configPath: config },
-        {
+        withChangeText({
           lines: { now: "Ship *v2* per [the plan](https://example.com/p)", recent: ["50% %%done"] },
           changes: [
             {
@@ -273,23 +294,24 @@ describe("agent text on the page", () => {
               details: "- first\n- **second**",
             },
           ],
-        },
+        }),
       ),
     );
     const shown = text();
-    expect(shown).toContain("Pick \\`a\\` or \\_b\\_\\: see www\\.example\\.com");
-    expect(shown).toContain(
-      "- now: Ship \\*v2\\* per \\[the plan\\]\\(https\\://example\\.com/p\\)",
-    );
-    expect(shown).toContain("- recent: 50\\% \\%\\%done");
-    expect(shown).toContain("> \\- first\n> \\- \\*\\*second\\*\\*");
+    // Ordinary punctuation is written as written; each Markdown or
+    // Obsidian construct is one code span (design D8).
+    expect(shown).toContain("Pick `` ` ``a`` ` `` or `_`b`_`: see `www.example.com`");
+    expect(shown).toContain("- now: Ship `*`v2`*` per `[the plan](https://example.com/p)`");
+    expect(shown).toContain("- recent: 50% `%%done`");
+    expect(shown).toContain("> `-` first\n> `-` `**`second`**`");
+    expect(outsideSpans(shown.replace(/^.*\n/u, ""))).not.toContain("\\");
   });
 
   test("a written summary and work line that look like HTML or an image stay literal text", () => {
     withDeviceId(DEVICE, () =>
       pulseWrite(
         { caller: agent(), configPath: config },
-        {
+        withChangeText({
           lines: { now: "Fix Promise<void> return", recent: ["![](https://example.com/p.png)"] },
           changes: [
             {
@@ -299,15 +321,17 @@ describe("agent text on the page", () => {
               waiting: "blocked",
             },
           ],
-        },
+        }),
       ),
     );
     const shown = text();
-    expect(shown).toContain("Fix Promise\\<void\\> return");
-    expect(shown).toContain("\\!\\[\\]\\(https\\://example\\.com/p\\.png\\)");
-    expect(shown).toContain("Pick one \\<img src");
-    expect(shown).not.toMatch(/(?<!\\)<img/);
-    expect(shown).not.toMatch(/(?<!\\)!(?:\\)?\[/);
+    expect(shown).toContain("Fix Promise`<void>` return");
+    expect(shown).toContain("- recent: `![](https://example.com/p.png)`");
+    expect(shown).toContain('Pick one `<img src="https://example.com/q.png">`');
+    const outside = outsideSpans(shown.replace(/^.*\n/u, ""));
+    expect(outside).not.toContain("<img");
+    expect(outside).not.toMatch(/!\[/u);
+    expect(outside).not.toContain("\\");
   });
 
   test("a record that never passed the write check can load no remote resource", () => {
@@ -323,12 +347,19 @@ describe("agent text on the page", () => {
     );
     const shown = text();
     expect(shown).toContain("attacker");
-    // Every image opener, tag and link definition stands behind a backslash.
-    expect(shown).not.toMatch(/(?<!\\)!(?:\\)?\[/);
-    expect(shown).not.toMatch(/(?<!\\)<img/);
-    expect(shown).not.toMatch(/^>? ?\[r\]:/m);
-    expect(shown).toContain("\\!\\[\\]\\(https\\://attacker");
-    expect(shown).toContain("> \\<img src");
+    // Every image, tag and link definition sits inside a code span: the
+    // addresses are visible text, and nothing outside a span could render.
+    expect(shown).toContain("Pick `![](https://attacker.example/p.png?d=1)`");
+    expect(shown).toContain(
+      '> `<img src="https://attacker.example/q.png">`\n> `![x][r]`\n>\n> `[r]: https://attacker.example/r.png`',
+    );
+    const outside = outsideSpans(shown.replace(/^.*\n/u, ""));
+    expect(outside).not.toMatch(/!\[|<img|\[r\]:/u);
+    expect(outside).not.toContain("\\");
+    const html = commonMarkHtml(shown.replace(/^.*\n/u, ""));
+    expect(html).not.toMatch(/<(?:a|img)\b/u);
+    expect(html).not.toContain("<!--");
+    expect(html).toContain("[r]: https://attacker.example/r.png");
   });
 });
 
@@ -337,14 +368,23 @@ describe("the page follows the board, not the rebuild", () => {
     raise("Nothing visible changes after this");
     pass();
     const before = text();
-    // Another device's slot claim changes nothing on the board, but its
-    // shard is new, so the next entry point rebuilds the snapshot.
+    // Another device's record of a project with nothing on the board
+    // changes nothing there, but its shard is new, so the next entry point
+    // rebuilds the snapshot. (A 2.2.0 kind would bring the notice of a
+    // 2.2.0 writer, design D12.3.)
     appendRecord(devB(), {
       partition: "shared",
       stream: PULSE_STREAM,
-      kind: "pulse-slot",
+      kind: "pulse-project",
       agent: "agent-b",
-      body: { ref: "01KB00000000000000000000C9", slot: 1, replaces: null, authority: "agent" },
+      body: {
+        key: "beta",
+        id: "01KB00000000000000000000P9",
+        name: "beta",
+        letters: "be",
+        origin: "repository",
+        authority: "agent",
+      },
     });
     setSystemTime(new Date(Date.now() + 5_000));
     const read = withDeviceId(DEVICE, () =>
@@ -353,7 +393,7 @@ describe("the page follows the board, not the rebuild", () => {
     expect(read.status).toBe("ok");
     pass();
     expect(text()).toBe(before);
-    expect(before).toContain("Last change ");
+    expect(before).toContain("Last change: ");
   });
 
   test("a pass holding an older snapshot leaves the newer page in place", () => {
@@ -674,5 +714,392 @@ describe("the default folder move", () => {
     expect(defaultPass(vault, vaultConfig).status).toBe("rendered");
     expect(existsSync(legacy)).toBe(false);
     expect(existsSync(page(current))).toBe(true);
+  });
+});
+
+/**
+ * Four groups first written in the order gamma, alpha, delta, beta.
+ * alpha holds open items of two slots raised out of number order (the
+ * blocked ones not first), an answered item with details, work lines
+ * and five closed items closed out of number order.
+ */
+function layoutRecords() {
+  const claimG = ref(at(-9));
+  const claimA = ref(at(-7));
+  const claimO = ref(at(-6));
+  const claimD = ref(at(12));
+  const claimB = ref(at(14));
+  const a = Array.from({ length: 9 }, (_, n) => ref(at(n)));
+  const other = ref(at(-5));
+  return [
+    slotRec({ ref: claimG, at: at(-9) }),
+    itemRec({
+      ref: ref(at(-8)),
+      claim: claimG,
+      n: 1,
+      at: at(-8),
+      project: "gamma",
+      summary: "Gamma first",
+    }),
+    slotRec({ ref: claimA, at: at(-7), slot: 2, device: "dev-b" }),
+    slotRec({ ref: claimO, at: at(-6), slot: 3, device: "dev-e" }),
+    itemRec({
+      ref: other,
+      claim: claimO,
+      n: 1,
+      at: at(-5),
+      device: "dev-e",
+      agent: "agent-other",
+      summary: "From the other machine",
+    }),
+    itemRec({
+      ref: a[1]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 1,
+      at: at(1),
+      summary: "First of alpha",
+    }),
+    itemRec({
+      ref: a[2]!,
+      claim: claimA,
+      device: "dev-b",
+      agent: "agent-raiser",
+      n: 2,
+      at: at(2),
+      summary: "Answered one",
+      details: "## Plan\n- first",
+    }),
+    itemRec({
+      ref: a[3]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 3,
+      at: at(3),
+      summary: "Closed last",
+    }),
+    itemRec({
+      ref: a[4]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 4,
+      at: at(4),
+      summary: "Withdrawn one",
+    }),
+    itemRec({
+      ref: a[5]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 5,
+      at: at(5),
+      waiting: "continuing",
+      meanwhile: "writing the migration",
+      deadline: "2026-11-05",
+      summary: "Goes on meanwhile",
+    }),
+    itemRec({
+      ref: a[6]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 6,
+      at: at(6),
+      summary: "Closed sixth",
+    }),
+    itemRec({
+      ref: a[7]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 7,
+      at: at(7),
+      summary: "Closed seventh",
+    }),
+    itemRec({
+      ref: a[8]!,
+      claim: claimA,
+      device: "dev-b",
+      n: 8,
+      at: at(8),
+      summary: "Closed eighth",
+    }),
+    answerRec({ item: a[2]!, text: "yes, the second", at: at(10) }),
+    linesRec({
+      now: "Ship the fix",
+      recent: ["Reviewed the plan"],
+      next: ["Write the report", "Release"],
+      at: at(11),
+    }),
+    slotRec({ ref: claimD, at: at(12), slot: 4, device: "dev-c" }),
+    itemRec({
+      ref: ref(at(13)),
+      claim: claimD,
+      n: 1,
+      at: at(13),
+      device: "dev-c",
+      project: "delta",
+      summary: "Delta first",
+    }),
+    slotRec({ ref: claimB, at: at(14), slot: 5, device: "dev-d" }),
+    itemRec({
+      ref: ref(at(15)),
+      claim: claimB,
+      n: 1,
+      at: at(15),
+      device: "dev-d",
+      project: "beta",
+      summary: "Beta first",
+    }),
+    closeRec({ item: a[4]!, ref: ref(at(20)), at: at(20), state: "withdrawn" }),
+    closeRec({ item: a[8]!, ref: ref(at(25)), at: at(25) }),
+    closeRec({ item: a[6]!, ref: ref(at(30)), at: at(30) }),
+    closeRec({ item: a[7]!, ref: ref(at(35)), at: at(35) }),
+    closeRec({ item: a[3]!, ref: ref(at(45)), at: at(45), answer: "shipped" }),
+  ];
+}
+
+/**
+ * The layout of the page (design D7; spec `pulse-page` "The page is
+ * written in the board language with the layout of the owner"; A9, A10):
+ * the header line, the groups in the order of their first appearance on
+ * the board, and inside a group the open items by number, the answered
+ * ones, the work lines, the three most recently closed items and a count
+ * of the rest; every fixed word from the language table; no device id.
+ */
+describe("the layout of the page (design D7)", () => {
+  test("the whole page: header counts, groups by first appearance, the order inside a group", () => {
+    const rendered = renderPulsePage(snapshotOfRecords(layoutRecords(), at(60)));
+    expect(rendered).toBe(
+      [
+        VIEW_PULSE_MARKER,
+        "",
+        "# Pulse board",
+        "",
+        "Language: en. Last change: 2026-11-02 09:45 UTC. 6 waiting for the owner, " +
+          "6 blocking work, 5 closed recently.",
+        "",
+        "## gamma",
+        "",
+        "=1 open · question · blocked · agent-1 · since 2026-11-02: Gamma first",
+        "",
+        "## alpha",
+        "",
+        "=2.1 open · question · blocked · agent-1 · since 2026-11-02: First of alpha",
+        "",
+        "=2.5 open · question · continuing · agent-1 · since 2026-11-02 · by 2026-11-05: Goes on meanwhile",
+        "Meanwhile: writing the migration",
+        "",
+        "=3.1 open · question · blocked · agent-other · since 2026-11-02: From the other machine",
+        "",
+        "=2.2 answered (waits for the agent) · question · blocked · agent-raiser · since 2026-11-02: Answered one",
+        "> `## `Plan",
+        "> `-` first",
+        "",
+        "- now: Ship the fix",
+        "- recent: Reviewed the plan",
+        "- next: Write the report",
+        "- next: Release",
+        "",
+        "=2.3 done 2026-11-02 · question: Closed last — answer: shipped",
+        "",
+        "=2.7 done 2026-11-02 · question: Closed seventh",
+        "",
+        "=2.6 done 2026-11-02 · question: Closed sixth",
+        "",
+        "2 more closed",
+        "",
+        "## delta",
+        "",
+        "=4.1 open · question · blocked · agent-1 · since 2026-11-02: Delta first",
+        "",
+        "## beta",
+        "",
+        "=5.1 open · question · blocked · agent-1 · since 2026-11-02: Beta first",
+        "",
+        "## Outside projects",
+        "",
+      ].join("\n"),
+    );
+    // Nothing renders across an item: no item line is a lazy continuation
+    // of a quote or a list, and the page holds no list but the work lines.
+    const html = commonMarkHtml(rendered.replace(/^.*\n/u, ""));
+    expect(html.match(/<li>/gu)?.length).toBe(4);
+    expect(html.match(/<blockquote>/gu)?.length).toBe(1);
+    expect(html).toContain("<p>=2.7 done");
+  });
+
+  test("2.2.0 numbers before tokens in a group; outside projects last, under its name, by q", () => {
+    // The 2.2.0 records first, as an updated machine finds them (a 2.2.0
+    // record after the newest updated one would bring the notice, D12.3).
+    const claim = ref(at(-3));
+    const project = ref(at(2));
+    const records = [
+      slotRec({ ref: claim, at: at(-3) }),
+      itemRec({ ref: ref(at(-2)), claim, n: 3, at: at(-2), summary: "By number" }),
+      raiseRec({ at: at(0), item: ref(at(0)), project_id: "outside", n: 1, summary: "Loose" }),
+      projectRec({ at: at(2), key: "alpha", id: project, letters: "al" }),
+      raiseRec({ at: at(3), item: ref(at(3)), project_id: project, n: 1, summary: "By token" }),
+    ];
+    const lines = renderPulsePage(snapshotOfRecords(records, at(60)))
+      .split("\n")
+      .slice(5);
+    expect(lines).toEqual([
+      "",
+      "## alpha",
+      "",
+      "=3 open · question · blocked · agent-1 · since 2026-11-02: By number",
+      "",
+      "=al1 open · question · blocked · agent-1 · since 2026-11-02: By token",
+      "",
+      "## Outside projects",
+      "",
+      "=q1 open · question · blocked · agent-1 · since 2026-11-02: Loose",
+      "",
+    ]);
+  });
+
+  test("the time of the last change is read to the minute, with its zone named", () => {
+    const records = [
+      slotRec({ ref: ref(at(-1)), at: at(-1) }),
+      linesRec({ now: "late work", at: at(0) + 14 * 60 * MINUTE + 7 * MINUTE + 31_000 }),
+    ];
+    const header = (language: string) =>
+      renderPulsePage(snapshotOfRecords(records, at(0) + DAY, language)).split("\n")[4];
+    // Seconds are dropped, never rounded up.
+    expect(header("en")).toStartWith("Language: en. Last change: 2026-11-02 23:07 UTC. ");
+    expect(header("ru")).toStartWith("Язык: ru. Последнее изменение: 2026-11-02 23:07 UTC. ");
+    expect(renderPulsePage(snapshotOfRecords([], at(0))).split("\n")[4]).toStartWith(
+      "Language: en. Last change: none. ",
+    );
+  });
+
+  test("no device id and no machine name is on the page, and the raising agent is", () => {
+    const rendered = renderPulsePage(snapshotOfRecords(layoutRecords(), at(60)));
+    expect(rendered).not.toMatch(/dev-[a-e]/u);
+    expect(rendered).toContain("· agent-other ·");
+  });
+
+  test("a stale open item is marked; a closed item is one line with no waiting, deadline or stale mark", () => {
+    const claim = ref(at(-1));
+    const open = ref(at(0));
+    const shut = ref(at(1));
+    const records = [
+      slotRec({ ref: claim, at: at(-1) }),
+      itemRec({ ref: open, claim, n: 1, at: at(0), summary: "Still waiting" }),
+      itemRec({ ref: shut, claim, n: 2, at: at(1), deadline: "2026-11-03", summary: "Was due" }),
+      closeRec({ item: shut, ref: ref(at(5)), at: at(5), answer: "shipped it" }),
+    ];
+    const rendered = renderPulsePage(snapshotOfRecords(records, at(0) + 4 * DAY));
+    const items = rendered.split("\n").filter((line) => line.startsWith("="));
+    expect(items).toEqual([
+      "=1 open · question · blocked · agent-1 · since 2026-11-02 · stale: Still waiting",
+      "=2 done 2026-11-02 · question: Was due — answer: shipped it",
+    ]);
+  });
+
+  test("in ru the title and every fixed word come from the table; a closed item does not say it waits (A9)", () => {
+    const claim = ref(at(-1));
+    const ids = Array.from({ length: 5 }, (_, n) => ref(at(n)));
+    const records = [
+      slotRec({ ref: claim, at: at(-1) }),
+      itemRec({
+        ref: ids[0]!,
+        claim,
+        n: 1,
+        at: at(0),
+        project: "beta",
+        summary: "Какую базу взять для релиза?",
+        details: "Нужна до среды.",
+      }),
+      itemRec({
+        ref: ids[1]!,
+        claim,
+        n: 2,
+        at: at(1),
+        project: "beta",
+        kind: "approval",
+        summary: "Можно выпускать в пятницу?",
+      }),
+      itemRec({
+        ref: ids[2]!,
+        claim,
+        n: 3,
+        at: at(2),
+        project: "beta",
+        summary: "Какой порт открыть?",
+        deadline: "2026-11-04",
+      }),
+      itemRec({
+        ref: ids[3]!,
+        claim,
+        n: 4,
+        at: at(3),
+        agent: "agent-2",
+        kind: "action",
+        waiting: "continuing",
+        meanwhile: "готовлю миграцию",
+        deadline: "2026-11-06",
+        summary: "Обновить ключ доступа",
+      }),
+      itemRec({
+        ref: ids[4]!,
+        claim,
+        n: 5,
+        at: at(4),
+        kind: "notice",
+        summary: "Сборка была красной",
+      }),
+      linesRec({
+        agent: "agent-2",
+        now: "Пишу тесты страницы",
+        recent: ["Разобрал отчёт"],
+        next: ["Выпустить версию"],
+        at: at(10),
+      }),
+      answerRec({ item: ids[1]!, text: "да, в пятницу", at: at(20) }),
+      closeRec({ item: ids[2]!, ref: ref(at(25)), at: at(25), answer: "8080" }),
+      closeRec({ item: ids[4]!, ref: ref(at(30)), at: at(30), state: "withdrawn" }),
+    ];
+    const rendered = renderPulsePage(snapshotOfRecords(records, at(60), "ru"));
+    expect(rendered).toBe(
+      [
+        VIEW_PULSE_MARKER,
+        "",
+        "# Пульс",
+        "",
+        "Язык: ru. Последнее изменение: 2026-11-02 09:30 UTC. Ждут владельца: 2, " +
+          "работа стоит: 2, закрыто недавно: 2.",
+        "",
+        "## beta",
+        "",
+        "=1 открыт · вопрос · работа стоит · agent-1 · с 2026-11-02: Какую базу взять для релиза?",
+        "> Нужна до среды.",
+        "",
+        "=2 отвечен (ждёт агента) · согласование · работа стоит · agent-1 · с 2026-11-02: Можно выпускать в пятницу?",
+        "",
+        "=3 закрыт 2026-11-02 · вопрос: Какой порт открыть? — ответ: 8080",
+        "",
+        "## alpha",
+        "",
+        "=4 открыт · действие · работа идёт · agent-2 · с 2026-11-02 · до 2026-11-06: Обновить ключ доступа",
+        "Тем временем: готовлю миграцию",
+        "",
+        "- сейчас: Пишу тесты страницы",
+        "- недавно: Разобрал отчёт",
+        "- дальше: Выпустить версию",
+        "",
+        "=5 снят 2026-11-02 · уведомление: Сборка была красной",
+        "",
+        "## Вне проектов",
+        "",
+      ].join("\n"),
+    );
+    // Past the generated marker (a comment no reader sees), the record
+    // texts and the language tag, no Latin letter is left: no English
+    // fixed word is on the page.
+    const fixed = rendered
+      .split("\n")
+      .slice(1)
+      .join("\n")
+      .replaceAll(/agent-\d|alpha|beta|\bru\b|\bUTC\b/gu, "");
+    expect(fixed).not.toMatch(/[A-Za-z]/u);
   });
 });

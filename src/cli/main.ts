@@ -91,6 +91,7 @@ import { ROOT_VERSION_FLAG_TOKEN, cmdVersion } from "./version.ts";
 import { planUninstall, renderPlan } from "./uninstall.ts";
 import { cmdBootstrap, handleMcpTokenCommand } from "./bootstrap/index.ts";
 import { cmdInstall } from "./install/install.ts";
+import { pulseWatchUninstall } from "./install/pulse-watch-unit.ts";
 import { cmdUninstallTarget } from "./install/uninstall-target.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { ensureBrainStore, type EnsureBrainStoreResult } from "../core/brain/init-store.ts";
@@ -1387,12 +1388,19 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     "remove-cli": { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  // The pulse board's watch service and its unit go with the machine-local
+  // state (design D10.1): stopped and removed before the config that
+  // finds the store goes.
+  const watch = flags["apply-local"] ? pulseWatchUninstall(config) : null;
+  // A service that still runs keeps its configuration: nothing machine-local
+  // is removed under it, and the run exits non-zero.
   const plan = planUninstall({
     configPath: config,
-    applyLocal: Boolean(flags["apply-local"]),
+    applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
   });
   process.stdout.write(renderPlan(plan));
-  let returnCode = 0;
+  for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
+  let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {
     const result = uninstallCli();
     process.stdout.write("\n" + renderUninstallResult(result));

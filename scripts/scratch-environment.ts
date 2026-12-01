@@ -159,6 +159,9 @@ export function makeEnvironment(
     npm_config_globalconfig: globalConfig,
     OPEN_SECOND_BRAIN_CONFIG: configPath,
     OPEN_SECOND_BRAIN_STORE_ROOT: storeRoot,
+    // A scratch install leaves no background service behind: a session start
+    // there starts no pulse board watch service, and its installer sets up no unit.
+    OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
     CODEX_HOME: codexHome,
     GROK_HOME: grokHome,
     PI_HOME: piHome,

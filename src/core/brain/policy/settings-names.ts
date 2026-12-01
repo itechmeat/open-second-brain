@@ -172,9 +172,12 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
     operatorOnly: true,
   },
   // The language of the pulse board's text (change pulse-board,
-  // design D14). Only the shape of the tag is checked: the board's text is
-  // written by people and agents, not drawn from the view's strings. Not
-  // set, the board falls back to view.language, then to en.
+  // design D14; change pulse-repair, design D9). Only the shape of the tag
+  // is checked: the fixed words come from the board's own tables, the
+  // record texts are written by people and agents. Not set, the board is
+  // en (view.language is no fallback) until an agent's write that names
+  // the owner's language seeds it, marked seeded; a set by hand clears the
+  // mark.
   [SETTING_PULSE_LANGUAGE]: {
     invalid: (value: unknown) =>
       SETTING_RULES[SETTING_PULSE_LANGUAGE].valid(value)

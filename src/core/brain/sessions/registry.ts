@@ -99,6 +99,46 @@ export function detectAdapter(
   return null;
 }
 
+/**
+ * The head a session log is recognised from: the first this many complete
+ * lines, read within the byte bound below.
+ */
+export const SESSION_DETECT_HEAD_LINES = 20;
+/** The head read is capped at this many bytes; a last line cut by it is ignored. */
+export const SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
+
+/**
+ * Decide the adapter from the head's lines. The first line keeps its
+ * priority: the adapter whose existing first-line rule accepts it wins, so
+ * a Codex, Grok, Hermes or opencode log is decided exactly as before. Only
+ * when no adapter accepts the first line is the head scanned for one line
+ * the Claude rule accepts - current Claude Code writes metadata lines
+ * (`session-owner`, `custom-title`, `tools-used`, `last-prompt`, `mode`,
+ * `summary`) above the first message line, and the Claude rule accepts
+ * `queue-operation` lines and lines holding `parentUuid`, `sessionId` and
+ * `entrypoint`, so the scan answers Claude for those logs. The scan uses
+ * only the registry it was given: a registry without the Claude adapter
+ * answers no adapter for such a head, never a Claude entry the caller
+ * excluded. The adapters
+ * stay disjoint: a first line another adapter accepts is never
+ * second-guessed.
+ */
+export function detectAdapterFromHead(
+  lines: ReadonlyArray<string>,
+  registry: SessionAdapterRegistry = SESSION_ADAPTER_REGISTRY,
+): SessionAdapter | null {
+  const first = lines[0] ?? "";
+  for (const adapter of registry.values()) {
+    if (adapter.detect(first)) return adapter;
+  }
+  const claude = registry.get("claude");
+  if (claude === undefined) return null;
+  for (const line of lines) {
+    if (claude.detect(line)) return claude;
+  }
+  return null;
+}
+
 /** Adapter by id; throws with the registered list on an unknown id. */
 export function getAdapter(
   id: string,

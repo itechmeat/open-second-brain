@@ -42,8 +42,10 @@ import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLiveness, processAlive } from "../store-migration/holder-liveness.ts";
 import {
+  PULSE_ITEM_KINDS,
   PULSE_REFRESH_LOCK,
   PULSE_STATE_DIR,
+  PULSE_STATES,
   PULSE_TRIGGER_ERRORS_FILE,
   PULSE_TRIGGER_GRACE_MS,
   PULSE_TRIGGER_LOG_FILE,
@@ -51,13 +53,23 @@ import {
   PULSE_TRIGGER_PENDING_FILE,
   PULSE_TRIGGER_SCHEMA,
   PULSE_TRIGGER_STATE_FILE,
+  PULSE_WAITING,
+  pulseOneLine,
 } from "./constants.ts";
-import type {
-  PulseChanges,
-  PulseTriggerCommand,
-  PulseTriggerHolder,
-  PulseTriggerQueue,
-  PulseTriggerState,
+import { PULSE_DEFAULT_LANGUAGE, pulseLanguage } from "./i18n.ts";
+import { parseSpelling, resolveSpelling } from "./resolver.ts";
+import {
+  PULSE_CHANGE_OPS,
+  type PulseChangeOrigin,
+  type PulseChanges,
+  type PulseItemChange,
+  type PulseLineChange,
+  type PulseSnapshot,
+  type PulseTriggerCommand,
+  type PulseTriggerHolder,
+  type PulseTriggerQueue,
+  type PulseTriggerState,
+  type SpellingIndex,
 } from "./types.ts";
 
 /** The change command's files and the refresh lock beside them. */
@@ -124,15 +136,61 @@ export interface UnreadableTriggerQueue {
   readonly unreadable: string;
 }
 
+/** The schema of the queue the previous build wrote (release 2.2.0). */
+const PULSE_TRIGGER_SCHEMA_1 = 1;
+
+/**
+ * What carries a queue of the previous build over (design D15): the
+ * board's index of spellings, through which the one resolver names the
+ * item a change of it numbers and the token the page shows it by, and the
+ * snapshot on disk, whose items' recent changes give the record, the time
+ * and the sentence of the change, and whose language gives the fixed
+ * sentence of a change no record made. Read only when such a queue is
+ * found.
+ */
+export interface EarlierQueueContext {
+  readonly index: SpellingIndex;
+  readonly snapshot: PulseSnapshot | null;
+}
+
+/**
+ * A queue of the previous build, in the shape of schema 2: the changes
+ * whose fields allow it, and how many did not and were dropped.
+ */
+export interface CarriedTriggerQueue {
+  readonly carried: PulseTriggerQueue;
+  readonly dropped: number;
+}
+
+/**
+ * A queue the previous build wrote, met before this build wrote a
+ * snapshot and its index: it is left as it is, for the first refresh.
+ */
+export interface WaitingTriggerQueue {
+  readonly waiting: true;
+}
+
 /**
  * The queue: `null` when there is none, `"corrupt"` when content that was
- * read does not parse (only that is removed as corrupt), and
+ * read does not parse (only that is removed as corrupt),
  * {@link UnreadableTriggerQueue} when the file is there and cannot be
- * read: its content may be a whole batch, so it is left in place.
+ * read (its content may be a whole batch, so it is left in place), and
+ * {@link CarriedTriggerQueue} for a queue the previous build wrote
+ * (schema 1), which `earlier` carries over to schema 2;
+ * {@link WaitingTriggerQueue} for such a queue while `earlier` has no
+ * snapshot of this build and its index to carry it with (`null`): no
+ * change of it is dropped for want of them.
  */
 export function readTriggerQueue(
   path: string,
-): PulseTriggerQueue | null | "corrupt" | UnreadableTriggerQueue {
+  earlier: () => EarlierQueueContext | null,
+):
+  | PulseTriggerQueue
+  | null
+  | "corrupt"
+  | UnreadableTriggerQueue
+  | CarriedTriggerQueue
+  | WaitingTriggerQueue {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -149,7 +207,7 @@ export function readTriggerQueue(
   }
   if (
     !isRecord(parsed) ||
-    parsed["schema"] !== PULSE_TRIGGER_SCHEMA ||
+    (parsed["schema"] !== PULSE_TRIGGER_SCHEMA && parsed["schema"] !== PULSE_TRIGGER_SCHEMA_1) ||
     typeof parsed["first_queued_at"] !== "string" ||
     (parsed["previous_change_at"] !== null && typeof parsed["previous_change_at"] !== "string") ||
     !Array.isArray(parsed["changes"]) ||
@@ -157,7 +215,188 @@ export function readTriggerQueue(
   ) {
     return "corrupt";
   }
+  if (parsed["schema"] === PULSE_TRIGGER_SCHEMA_1) {
+    const context = earlier();
+    return context === null ? { waiting: true } : carryOver(parsed, context);
+  }
   return parsed as unknown as PulseTriggerQueue;
+}
+
+/** The line a carried queue leaves in the log when some of its changes were dropped, else `null`. */
+export function carriedQueueLine(queue: CarriedTriggerQueue): string | null {
+  if (queue.dropped === 0) return null;
+  return (
+    `dropped ${queue.dropped} of the changes an earlier version queued in ` +
+    `${PULSE_TRIGGER_PENDING_FILE}: their fields name no single item of the board, match no ` +
+    "recent change of the item one to one, or do not fit the shape of schema 2; the others are " +
+    "delivered"
+  );
+}
+
+const isString = (value: unknown): value is string => typeof value === "string";
+const isStringOrNull = (value: unknown): value is string | null =>
+  value === null || typeof value === "string";
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(isString);
+const isOneOf = <T extends string>(list: ReadonlyArray<T>, value: unknown): value is T =>
+  typeof value === "string" && (list as ReadonlyArray<string>).includes(value);
+const CHANGE_ORIGINS: ReadonlyArray<PulseChangeOrigin> = ["local", "sync", "time"];
+
+/** A change of the previous build's queue whose fields have their shape, its item resolved. */
+interface ResolvedChange {
+  readonly change: PulseItemChange;
+  /** Whether a record made it, one of the item's recent changes: every op but `stale` and `archived`. */
+  readonly recorded: boolean;
+}
+
+/**
+ * The spelling the page showed for a former spelling of `item`, through
+ * the one resolver (design D5.3): a token as it is, a 2.2.0 number
+ * without the `@device` part of a displaced form; `null` when the
+ * spelling does not name `item` among the items it names.
+ */
+function formerPageSpelling(spelling: string, item: string, index: SpellingIndex): string | null {
+  const parsed = parseSpelling(spelling);
+  if (parsed === null) return null;
+  if (!resolveSpelling(spelling, index).items.some((e) => e.item === item)) return null;
+  return parsed.form === "token" ? parsed.text : parsed.number;
+}
+
+/**
+ * One change of the previous build's queue with its fields checked and
+ * its spellings resolved, or `null` when they do not allow it: a field is
+ * missing or of another type, its number names no item of the index or
+ * more than one holder, or its former number does not name that item. Its token and
+ * former token are the spellings the page shows today, so no device
+ * reaches a payload of schema 2. Its record is matched apart
+ * ({@link carryOver}); a `stale` change and an `archived` one have none
+ * (a 2.2.0 archive is a retention end or a checkpoint, never its record).
+ */
+function resolvedChange(change: unknown, context: EarlierQueueContext): ResolvedChange | null {
+  if (!isRecord(change)) return null;
+  const { op, number, at } = change;
+  const previous = change["previous_number"];
+  if (
+    !isOneOf(PULSE_CHANGE_OPS, op) ||
+    !isString(number) ||
+    !isStringOrNull(previous) ||
+    !isOneOf(PULSE_ITEM_KINDS, change["kind"]) ||
+    !isString(change["project"]) ||
+    !isString(change["summary"]) ||
+    !(change["waiting"] === null || isOneOf(PULSE_WAITING, change["waiting"])) ||
+    !isOneOf(PULSE_STATES, change["state"]) ||
+    !isOneOf(CHANGE_ORIGINS, change["origin"]) ||
+    !isString(at)
+  ) {
+    return null;
+  }
+  // The one resolver names the item and the token the page shows it by
+  // today: a plain number as 2.2.0 meant it, its holder (also while the
+  // board names two items by it), and `n@device` the item that lost it,
+  // never the device.
+  const named = resolveSpelling(number, context.index, { holder: true });
+  if (named.kind !== "one") return null;
+  const { item, number: token } = named.items[0]!;
+  const previousToken =
+    previous === null ? null : formerPageSpelling(previous, item, context.index);
+  if (previous !== null && previousToken === null) return null;
+  const strings = pulseLanguage(context.snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
+  const recorded = op !== "stale" && op !== "archived";
+  return {
+    recorded,
+    change: {
+      op,
+      token,
+      previous_token: previousToken,
+      item,
+      kind: change["kind"],
+      project: change["project"],
+      summary: pulseOneLine(change["summary"]),
+      waiting: change["waiting"],
+      state: change["state"],
+      origin: change["origin"],
+      at,
+      // A change with a record takes its record's id and text in carryOver;
+      // a stale change and an archive keep these.
+      id: null,
+      text: op === "stale" ? strings.staleSentence : strings.changeSentence.archived,
+    },
+  };
+}
+
+/** One work line change of the previous build's queue in the shape of schema 2 (the lines of 2.2.0 name no session), or `null`. */
+function carriedLineChange(change: unknown): PulseLineChange | null {
+  if (
+    !isRecord(change) ||
+    !isString(change["project"]) ||
+    !isStringOrNull(change["now"]) ||
+    !isStringList(change["recent"]) ||
+    !isStringList(change["next"]) ||
+    !isOneOf(CHANGE_ORIGINS, change["origin"]) ||
+    !isString(change["at"])
+  ) {
+    return null;
+  }
+  // 2.2.0 refused only CR and LF: the board's one line-break rule is
+  // applied here, so no other break reaches a schema 2 payload.
+  return {
+    project: change["project"],
+    session: null,
+    now: change["now"] === null ? null : pulseOneLine(change["now"]),
+    recent: change["recent"].map(pulseOneLine),
+    next: change["next"].map(pulseOneLine),
+    origin: change["origin"],
+    at: change["at"],
+  };
+}
+
+/**
+ * A queue of schema 1, its batch kept, its changes in the shape of schema
+ * 2 where their fields allow it. A change with a record takes its id, its
+ * time and its sentence from one entry of the item's recent changes in
+ * the snapshot (design D15): the n-th queued change of an item and op is
+ * the n-th entry of that op, entries ordered by their own time, so two
+ * deliveries never share an id. The queued change's own `at` is no
+ * condition: a 2.2.0 queue carries the item's `updated_at`, the time of
+ * its newest record of any kind, not of the record that made the change,
+ * so a raise queued under a later edit's time still takes its raise
+ * entry. A queued change with no such entry (more queued than the list
+ * holds at that time, an item no longer on the board, or a change no
+ * record made, as a 2.2.0 `renumbered` of a letters rename) is dropped.
+ */
+function carryOver(
+  parsed: Record<string, unknown>,
+  context: EarlierQueueContext,
+): CarriedTriggerQueue {
+  const items = new Map(
+    (context.snapshot?.groups ?? []).flatMap((g) => g.items.map((i) => [i.id, i] as const)),
+  );
+  const taken = new Map<string, number>();
+  const changes = (parsed["changes"] as unknown[]).map((raw): PulseItemChange | null => {
+    const resolved = resolvedChange(raw, context);
+    if (resolved === null || !resolved.recorded) return resolved?.change ?? null;
+    const { change } = resolved;
+    const key = `${change.item}\u0000${change.op}`;
+    const n = taken.get(key) ?? 0;
+    taken.set(key, n + 1);
+    const entry = (items.get(change.item)?.diff ?? [])
+      .filter((e) => e.op === change.op)
+      .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))[n];
+    return entry === undefined ? null : { ...change, at: entry.at, id: entry.id, text: entry.text };
+  });
+  const lines = (parsed["line_changes"] as unknown[]).map(carriedLineChange);
+  const kept = changes.filter((c): c is PulseItemChange => c !== null);
+  const keptLines = lines.filter((c): c is PulseLineChange => c !== null);
+  return {
+    carried: {
+      schema: PULSE_TRIGGER_SCHEMA,
+      previous_change_at: parsed["previous_change_at"] as string | null,
+      first_queued_at: parsed["first_queued_at"] as string,
+      changes: kept,
+      line_changes: keptLines,
+    },
+    dropped: changes.length - kept.length + lines.length - keptLines.length,
+  };
 }
 
 /** Whether `value` names a dispatcher: a positive pid, a start identity or `null`, a beat. */
@@ -348,6 +587,8 @@ export interface QueueChangesInput {
   readonly changes: PulseChanges;
   readonly now: number;
   readonly configPath?: string;
+  /** What carries a queue of the previous build over: the rebuild's index and snapshot. */
+  readonly earlier: EarlierQueueContext;
 }
 
 /**
@@ -358,7 +599,9 @@ export interface QueueChangesInput {
  * cannot be read it queues the changes but starts no dispatcher (design
  * D7). A queue that is absent or empty
  * starts a batch (`previous_change_at` and `first_queued_at` set now);
- * otherwise the changes are appended. A queue file whose read content does
+ * otherwise the changes are appended. A queue the previous build wrote is
+ * carried over to schema 2 first, the changes its fields do not allow
+ * dropped with one line in the log. A queue file whose read content does
  * not parse is replaced and named in the log; one that cannot be read is
  * left as it is, the failure is logged and no dispatcher is started for
  * it (it could not read the queue either). Never throws.
@@ -368,7 +611,14 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
   if (configured.kind === "none") return;
   const files = pulseTriggerFiles(store);
   try {
-    const read = readTriggerQueue(files.pending);
+    let read = readTriggerQueue(files.pending, () => input.earlier);
+    // The rebuild that queues wrote the snapshot and its index: never waiting here.
+    if (read !== null && typeof read === "object" && "waiting" in read) return;
+    if (read !== null && typeof read === "object" && "carried" in read) {
+      const line = carriedQueueLine(read);
+      if (line !== null) appendPulseTriggerLog(store, line, input.now);
+      read = read.carried;
+    }
     if (read !== null && typeof read === "object" && "unreadable" in read) {
       appendPulseTriggerLog(
         store,

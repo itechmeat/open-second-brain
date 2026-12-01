@@ -1,8 +1,9 @@
 /**
- * The board language (design D14; spec `pulse-board` "The board has a
- * language"): `pulse.language`, else `view.language`, else `en`, read
- * from the `settings` stream at every rebuild that writes a snapshot and
- * named in every answer.
+ * The board language (design D9 of change pulse-repair; spec
+ * `pulse-board` "The board has a language"): `pulse.language`, else
+ * `en` (`view.language` is no fallback), read from the `settings`
+ * stream at every rebuild that writes a snapshot and named in every
+ * answer.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
@@ -17,6 +18,8 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 
 const DEVICE = "dev-a";
 let store: TestStore;
@@ -38,11 +41,19 @@ function setting(key: string, value: string): void {
   });
 }
 
-const caller = { group: "alpha", agent: "agent-1", session: null, authority: "agent" } as const;
+const caller = {
+  project: repoProject("alpha"),
+  agent: "agent-1",
+  session: null,
+  authority: "agent",
+} as const;
 
 function write(summary: string) {
   return withDeviceId(DEVICE, () =>
-    pulseWrite({ caller }, { changes: [{ action: "raise", kind: "notice", summary }] }),
+    pulseWrite(
+      { caller },
+      withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
+    ),
   );
 }
 
@@ -55,13 +66,13 @@ describe("the board language", () => {
     setting("view.language", "de");
     expect(write("first")).toMatchObject({ status: "ok", language: "ru" });
     expect(read({ scope: "all" })).toMatchObject({ status: "ok", language: "ru" });
-    expect(read({ numbers: ["1"] })).toMatchObject({ status: "ok", language: "ru" });
+    expect(read({ tokens: ["al1"] })).toMatchObject({ status: "ok", language: "ru" });
   });
 
-  test("unset, it falls back to view.language, then to en", () => {
+  test("unset, it is en, and view.language is no fallback", () => {
     expect(write("first")).toMatchObject({ language: "en" });
     setting("view.language", "de");
-    expect(write("second")).toMatchObject({ language: "de" });
+    expect(write("second")).toMatchObject({ language: "en" });
   });
 
   test("a fresh machine's first snapshot names the language of the settings", () => {

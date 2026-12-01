@@ -33,6 +33,8 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
     "the dream agent session's MCP server (`o2b mcp --tool-profile dream-executor`), started by the agent",
   "src/core/pulse/trigger.ts":
     "the pulse board's change command dispatcher (`o2b brain pulse trigger run`), started after a board change on a machine with a `pulse_command`",
+  "src/core/pulse/watch.ts":
+    "the pulse board's watch service (`o2b brain pulse watch`), started by `o2b brain pulse open` and by a session start when none runs for the store",
   "src/core/brain/dream-trigger/due.ts":
     "the dream worker (`o2b dream run --claim <token>`), started by the dream day check at a session start or an MCP server's first call of a day",
   "src/core/maintenance/ensure-current.ts":
@@ -52,6 +54,8 @@ const EXEC_PATH_ELSEWHERE: Readonly<Record<string, string>> = Object.freeze({
     "writes the absolute command grok runs into its host config; nothing is spawned",
   "src/core/install/payload.ts":
     "writes the absolute command registered in an agent host config; nothing is spawned",
+  "src/cli/install/pulse-watch-unit.ts":
+    "puts the folder of the runtime the installer runs under first on the PATH of the watch service's operating-system unit, which runs the installed `o2b`; nothing is spawned from it",
 });
 
 function sourceFiles(dir: string): string[] {

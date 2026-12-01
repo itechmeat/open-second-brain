@@ -3,6 +3,7 @@
  * clocks and devices, for the fold, numbering and retention tests.
  */
 import {
+  PULSE_ADOPT_KIND,
   PULSE_ANSWER_KIND,
   PULSE_ARCHIVE_KIND,
   PULSE_CHECKPOINT_KIND,
@@ -10,7 +11,10 @@ import {
   PULSE_ITEM_KIND,
   PULSE_LINES_KIND,
   PULSE_NUMBER_KIND,
+  PULSE_PROJECT_KIND,
+  PULSE_RAISE_KIND,
   PULSE_REOPEN_KIND,
+  PULSE_SESSION_END_KIND,
   PULSE_SLOT_KIND,
   PULSE_STATE_KIND,
 } from "../../../../src/core/pulse/constants.ts";
@@ -209,4 +213,77 @@ export function claimAndItem(o: Omit<ItemSpec, "claim" | "n" | "ref"> & { readon
       itemRec({ ...o, ref: item, claim, n: o.n ?? 1 }),
     ],
   };
+}
+
+/** A project record (design D1, D4): `key`, `id`, `name`, `letters` and `origin`. */
+export function projectRec(
+  o: Common & {
+    readonly key: string;
+    readonly id: string;
+    readonly letters: string;
+    readonly name?: string;
+    readonly origin?: "association" | "repository";
+  },
+): StoreRecord {
+  return make(PULSE_PROJECT_KIND, o, {
+    key: o.key,
+    id: o.id,
+    name: o.name ?? o.key,
+    letters: o.letters,
+    origin: o.origin ?? "repository",
+  });
+}
+
+/** A raise (design D1): item `item` of project `project_id` claiming number `n`. */
+export function raiseRec(
+  o: Omit<ItemSpec, "ref" | "claim" | "project"> & {
+    readonly item: string;
+    readonly project_id: string;
+    /** The sentence the owner reads for the raise (design D15); a plain one unless given. */
+    readonly text?: string;
+  },
+): StoreRecord {
+  const kind = o.kind ?? "question";
+  return make(PULSE_RAISE_KIND, o, {
+    item: o.item,
+    project_id: o.project_id,
+    claim: { n: o.n },
+    kind,
+    summary: o.summary ?? `item ${o.n}`,
+    details: o.details ?? null,
+    waiting: o.waiting !== undefined ? o.waiting : kind === "notice" ? null : "blocked",
+    meanwhile: o.meanwhile ?? null,
+    deadline: o.deadline ?? null,
+    key: o.key ?? null,
+    session: o.session ?? null,
+    text: o.text ?? `Raised for the test: item ${o.n}`,
+  });
+}
+
+/** The end of a session (design D11.2): its blocks of work lines in project `project_id` end. */
+export function sessionEndRec(
+  o: Common & {
+    readonly project_id: string;
+    readonly session: string;
+    readonly agent?: string;
+  },
+): StoreRecord {
+  return make(PULSE_SESSION_END_KIND, o, {
+    project_id: o.project_id,
+    session: o.session,
+    agent: o.agent ?? "agent-1",
+  });
+}
+
+/** An adoption (design D4.3): the 2.2.0 group `old_key` bound to project `project_id`, or to outside projects. */
+export function adoptRec(
+  o: Common & { readonly old_key: string } & (
+      | { readonly project_id: string }
+      | { readonly outside: true }
+    ),
+): StoreRecord {
+  return make(PULSE_ADOPT_KIND, o, {
+    old_key: o.old_key,
+    ...("outside" in o ? { outside: true } : { project_id: o.project_id }),
+  });
 }

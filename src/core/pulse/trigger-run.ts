@@ -18,7 +18,10 @@
  *     in the same lock hold and exit (a refresh that queues after that
  *     finds no dispatcher and starts one); when the queue cannot be read,
  *     log the read failure, remove the liveness file and exit, the queue
- *     left whole (only content that does not parse is removed as corrupt);
+ *     left whole (only content that does not parse is removed as corrupt;
+ *     a queue the previous build wrote is carried over to schema 2, the
+ *     changes whose fields or recent changes do not allow it dropped with
+ *     one log line);
  *     else beat; when the batch's
  *     window is still ahead, sleep until it ends; else take the queue,
  *     run the command, log a failure, and loop. A machine config that
@@ -43,16 +46,17 @@ import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLiveness } from "../store-migration/holder-liveness.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
-import { DEFAULT_VIEW_LANGUAGE } from "../view/i18n.ts";
 import {
   PULSE_COMMAND_SETTLE_MS,
   PULSE_TRIGGER_PENDING_FILE,
   PULSE_TRIGGER_SCHEMA,
   PULSE_TRIGGER_TEST_BUFFER,
 } from "./constants.ts";
-import { pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
+import { PULSE_DEFAULT_LANGUAGE } from "./i18n.ts";
+import { pulseSnapshotIndex, pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
 import {
   appendPulseTriggerLog,
+  carriedQueueLine,
   pulseTriggerFiles,
   configuredPulseCommand,
   type PulseTriggerFiles,
@@ -475,6 +479,11 @@ type Step =
 const NO_COMMAND_LINE =
   "pulse_command is not set in the machine config: removed the queue and ran nothing";
 
+/** The dispatcher's log line for a queue an earlier version wrote, met before the first refresh of this one. */
+const WAITING_QUEUE_LINE =
+  `${PULSE_TRIGGER_PENDING_FILE} was written by an earlier version: left it whole until the ` +
+  "first refresh of the board writes the snapshot it is delivered with";
+
 /**
  * Give up after this many lock waits in a row, each of {@link LOCK_WAIT_MS}
  * and {@link BUSY_SLEEP_MS} (about twelve seconds in all): a lock held
@@ -631,7 +640,27 @@ export async function runPulseDispatcher(
         const now = options.now();
         const state = readTriggerState(files.state);
         if (state === null || state.pid !== process.pid) return { kind: "exit" };
-        const read = readTriggerQueue(files.pending);
+        // A queue the previous build wrote is carried over with the snapshot
+        // of this build and the index of its generation; before the first
+        // refresh wrote them, it is left whole for that refresh.
+        let read = readTriggerQueue(files.pending, () => {
+          const snapshot = readPulseSnapshot(store);
+          const index = snapshot === null ? null : pulseSnapshotIndex(store, snapshot);
+          return snapshot === null || index === null ? null : { index, snapshot };
+        });
+        if (read !== null && typeof read === "object" && "waiting" in read) {
+          removeQuietly(files.state);
+          appendPulseTriggerLog(store, WAITING_QUEUE_LINE, now);
+          return { kind: "exit" };
+        }
+        // A queue the previous build wrote is delivered in the shape of
+        // schema 2; the changes its fields do not allow are dropped, once,
+        // with one line in the log.
+        if (read !== null && typeof read === "object" && "carried" in read) {
+          const line = carriedQueueLine(read);
+          if (line !== null) appendPulseTriggerLog(store, line, now);
+          read = read.carried;
+        }
         if (read !== null && typeof read === "object" && "unreadable" in read) {
           // Not a corrupt file: its content may be a whole batch, so it
           // stays for the next entry point, and nothing runs.
@@ -707,7 +736,7 @@ export async function runPulseDispatcher(
         event: "pulse-changed",
         storeId: store.storeId,
         device: store.device,
-        language: snapshot?.language ?? DEFAULT_VIEW_LANGUAGE,
+        language: snapshot?.language ?? PULSE_DEFAULT_LANGUAGE,
         snapshotPath: resolve(pulseSnapshotPath(store)),
         counts: snapshot?.counts ?? null,
         previousChangeAt: step.queue.previous_change_at,
@@ -773,15 +802,16 @@ export async function testPulseCommand(
     event: "pulse-test",
     storeId: store?.storeId ?? null,
     device: store?.device ?? null,
-    language: snapshot?.language ?? DEFAULT_VIEW_LANGUAGE,
+    language: snapshot?.language ?? PULSE_DEFAULT_LANGUAGE,
     snapshotPath: store === null ? null : resolve(pulseSnapshotPath(store)),
     counts: snapshot?.counts ?? null,
     previousChangeAt: null,
     changes: [
       {
         op: "raised",
-        number: "1",
-        previous_number: null,
+        token: "osb1",
+        previous_token: null,
+        item: "01JD0000000000000000000000",
         kind: "question",
         project: "example",
         summary: "A sample change to test the change command",
@@ -789,6 +819,8 @@ export async function testPulseCommand(
         state: "open",
         origin: "local",
         at: now,
+        id: "01JD0000000000000000000001",
+        text: "A sample change to test the change command",
       },
     ],
     lineChanges: [],

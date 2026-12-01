@@ -47,8 +47,8 @@ import { realpathSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 
 import { normalizeForQuoteComparison, quoteHaystack } from "../brain/distill/quote-spans.ts";
-import { readFirstLine } from "../brain/sessions/read-lines.ts";
-import { detectAdapter } from "../brain/sessions/registry.ts";
+import { readSessionDetectHead } from "../brain/sessions/head.ts";
+import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
 import { SESSION_ADAPTER_ID, type SessionTurn } from "../brain/sessions/types.ts";
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
 import { isBoardFamilyPath } from "../view/board-names.ts";
@@ -109,26 +109,20 @@ export function marksDelegation(adapter: string | null | undefined): boolean {
   return adapter !== undefined && adapter !== null && DELEGATION_MARKING_ADAPTERS.has(adapter);
 }
 
-/** The most of a transcript's head read for its first line; a longer line detects no adapter. */
-const FIRST_LINE_MAX_BYTES = 1024 * 1024;
-
 /**
- * The id of the session adapter that recognises the first line of the
- * transcript at `path`, read synchronously (the intake is synchronous);
- * `null` with no path, when no shipped adapter recognises it, when the line
- * is longer than {@link FIRST_LINE_MAX_BYTES}, or when the file cannot be
- * read. The adapter that counts for the corroboration is this one, never a
- * name a caller passes (review of WP11, ruling 3).
+ * The id of the session adapter that recognises the head of the transcript
+ * at `path`, read synchronously (the intake is synchronous); `null` with no
+ * path, when no shipped adapter recognises any line of the head, or when
+ * the file cannot be read. The head is the bounded detection head
+ * (`readSessionDetectHead`), so a transcript that opens with the metadata
+ * lines current Claude Code writes is recognised. The adapter that counts
+ * for the corroboration is this one, never a name a caller passes (review
+ * of WP11, ruling 3).
  */
 export function detectedSessionAdapter(path: string | undefined): string | null {
   if (path === undefined) return null;
   // A regular file only: a FIFO is never opened for a read (review of WP12, ruling 5).
-  const head = readRegularHead(path, 0, FIRST_LINE_MAX_BYTES);
-  if (head === null) return null;
-  const end = head.indexOf("\n");
-  if (end < 0 && Buffer.byteLength(head) >= FIRST_LINE_MAX_BYTES) return null;
-  const line = end >= 0 ? head.slice(0, end) : head;
-  return detectAdapter(line.endsWith("\r") ? line.slice(0, -1) : line)?.id ?? null;
+  return detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
 }
 
 /** The turns of a session transcript and the id of the adapter that read them. */
@@ -139,12 +133,12 @@ export interface SessionTurnsRead {
 
 /**
  * The turns of the session transcript at `path`, read through the session
- * adapter that recognises its first line, with that adapter's id; `null`
- * when no adapter does, or the file cannot be read or parsed.
+ * adapter that recognises its head, with that adapter's id; `null` when no
+ * adapter does, or the file cannot be read or parsed.
  */
 export async function readSessionTurns(path: string): Promise<SessionTurnsRead | null> {
   try {
-    const adapter = detectAdapter(await readFirstLine(path));
+    const adapter = detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
     const turns: SourceTurn[] = [];
     for await (const turn of adapter.iterate(path)) {

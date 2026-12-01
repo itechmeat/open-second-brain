@@ -1,0 +1,286 @@
+/**
+ * `o2b brain pulse watch`, `watch status` and `open` (design D10, D13):
+ * the pulse board's watch service from a terminal.
+ *
+ *  - `watch`: the service in the foreground until SIGINT or SIGTERM: it
+ *    keeps the snapshot current, rewrites the Markdown page on the
+ *    machine that writes it, feeds the change command, appends the
+ *    renumbers a collision owes, and serves the live web page when
+ *    `pulse_web` allows it. A second `watch` for the same store reports
+ *    the first and exits 0.
+ *  - `watch status [--json]`: whether the service runs, whether the
+ *    installer's unit is on this machine, its interval, whether this machine writes
+ *    the Markdown page, the last successful check, the web listener's
+ *    state and bound address, and whether the snapshot is complete.
+ *  - `open`: start the service detached when none runs for this store,
+ *    wait until it serves, print the page's address and open it with the
+ *    program the board's pages open with (`board_open_command`, else the
+ *    platform's opener). Nothing is opened when the page is off on this
+ *    machine, when the listener failed, or with no desktop to open on.
+ *
+ * Every subcommand refuses `not-on-store` off the brain store: `watch`
+ * with exit 78 (`PULSE_WATCH_CONFIG_EXIT`, also for a state file it
+ * cannot write: its unit does not restart on it), the others with exit 1.
+ */
+
+import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
+import { noDesktopReason } from "../../../core/board/desktop.ts";
+import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
+import { openerProgram, openTarget } from "../../../core/board/opener.ts";
+import { openPulseStore } from "../../../core/pulse/handler.ts";
+import {
+  pulseWatchStatus,
+  spawnPulseWatch,
+  startPulseWatch,
+  SYSTEM_WATCH_CLOCK,
+  type PulseWatchStatus,
+} from "../../../core/pulse/watch.ts";
+import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
+import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
+import type { FlagsSchema } from "../../argparse.ts";
+import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
+
+const JSON_FLAG: FlagsSchema = { json: { type: "boolean" } };
+
+const WATCH_USAGE = "usage: o2b brain pulse watch | watch status [--json]";
+const OPEN_USAGE = "usage: o2b brain pulse open";
+
+/** How long `open` waits for a service it started to serve, in milliseconds. */
+const OPEN_READY_MS = 20_000;
+/** How often `open` looks whether the service it started serves. */
+const OPEN_POLL_MS = 100;
+
+const notOnStore = (sub: string, cause: string): number =>
+  fail(
+    `pulse ${sub}: the pulse board needs the brain store, and this machine is not on it: ${cause}`,
+  );
+
+/** A yes, no or unknown answer of the writer role. */
+const yesNo = (value: boolean | null): string =>
+  value === null ? "unknown" : value ? "yes" : "no";
+
+/** The first line of the text status: the four answers told apart (design D10.1). */
+function stateLine(status: PulseWatchStatus): string {
+  if (!status.running) return "pulse watch: not running";
+  const marks = [
+    ...(status.web === "listener-failed" ? ["listener failed"] : []),
+    ...(status.snapshot === "incomplete" ? ["snapshot incomplete"] : []),
+  ];
+  return `pulse watch: running${marks.length === 0 ? "" : `, ${marks.join(", ")}`} (pid ${status.pid})`;
+}
+
+/** The web page's line of the text status. */
+function webLine(status: PulseWatchStatus): string {
+  switch (status.web) {
+    case "running":
+      return `web page: running at ${status.web_address}`;
+    case "listener-failed":
+      return `web page: listener failed: ${status.web_message}`;
+    case "off":
+      return "web page: off (pulse_web: off)";
+    case "starting":
+      return "web page: starting";
+    default:
+      return "web page: not running";
+  }
+}
+
+/** The JSON status: `web_address` while the listener runs, `snapshot` while the service runs. */
+function statusDocument(status: PulseWatchStatus): Record<string, unknown> {
+  return {
+    running: status.running,
+    pid: status.pid,
+    installed: status.installed,
+    interval_s: status.interval_s,
+    writer: status.writer,
+    last_check_at: status.last_check_at,
+    web: status.web,
+    ...(status.web_address !== null ? { web_address: status.web_address } : {}),
+    ...(status.web_message !== null ? { web_message: status.web_message } : {}),
+    ...(status.snapshot !== null ? { snapshot: status.snapshot } : {}),
+    ...(status.config_problem !== null ? { config_problem: status.config_problem } : {}),
+  };
+}
+
+/** `watch status [--json]`. */
+function cmdStatus(argv: ReadonlyArray<string>): number {
+  let parsed: ReturnType<typeof parse>;
+  try {
+    parsed = parse([...argv], JSON_FLAG);
+  } catch (err) {
+    if (!(err instanceof CliError)) throw err;
+    return usageError(`pulse watch status: ${err.message}; see \`o2b brain help pulse\``);
+  }
+  if (parsed.positional.length > 0) return usageError(WATCH_USAGE);
+  const configPath = defaultConfigPath();
+  const opened = openPulseStore(configPath);
+  if (opened.store === null) return notOnStore("watch status", opened.cause);
+  const status = pulseWatchStatus(opened.store, configPath);
+  if (parsed.flags["json"]) {
+    okJson(statusDocument(status));
+    return 0;
+  }
+  ok(stateLine(status));
+  ok(`installed: ${status.installed ? "yes" : "no"}`);
+  ok(`interval: ${status.interval_s} s`);
+  ok(`writes the Markdown page: ${yesNo(status.writer)}`);
+  ok(`last check: ${status.last_check_at ?? "never"}`);
+  ok(webLine(status));
+  if (status.snapshot !== null) ok(`snapshot: ${status.snapshot}`);
+  if (status.config_problem !== null) {
+    ok(`machine config: cannot be read, the defaults are shown (${status.config_problem})`);
+  }
+  return 0;
+}
+
+/** `watch`: the service in the foreground until a signal stops it. */
+async function cmdRun(argv: ReadonlyArray<string>): Promise<number> {
+  if (argv.length > 0) return usageError(WATCH_USAGE);
+  const configPath = defaultConfigPath();
+  const opened = openPulseStore(configPath);
+  // A start that fails on its configuration exits with the one code its
+  // unit does not restart on (`PULSE_WATCH_CONFIG_EXIT`).
+  if (opened.store === null) {
+    notOnStore("watch", opened.cause);
+    return PULSE_WATCH_CONFIG_EXIT;
+  }
+  let start: Awaited<ReturnType<typeof startPulseWatch>>;
+  try {
+    start = await startPulseWatch(opened.store, { configPath, clock: SYSTEM_WATCH_CLOCK });
+  } catch (err) {
+    fail(`pulse watch: ${err instanceof Error ? err.message : String(err)}`);
+    return PULSE_WATCH_CONFIG_EXIT;
+  }
+  if (start.kind === "running") {
+    const pid = start.pid === null ? "" : ` (pid ${start.pid})`;
+    const at = start.address === null ? "" : `; its web page is at ${start.address}`;
+    ok(`pulse watch: already running for this store${pid}${at}`);
+    return 0;
+  }
+  const { service } = start;
+  ok(`pulse watch: checking the board every ${service.intervalS} s; press Ctrl+C to stop`);
+  ok(`writes the Markdown page: ${yesNo(service.writer)}`);
+  ok(
+    service.web.state === "running"
+      ? `web page: ${service.web.address}`
+      : service.web.state === "off"
+        ? "web page: off (pulse_web: off)"
+        : `web page: listener failed: ${service.web.message}`,
+  );
+  const stop = (): void => {
+    void service.stop();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  try {
+    await service.done;
+  } finally {
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+  }
+  // A store root gone for ten minutes ends the service on its configuration.
+  if (service.endReason() === "store-gone") {
+    fail("pulse watch: the store root has been gone for ten minutes; the service stopped");
+    return PULSE_WATCH_CONFIG_EXIT;
+  }
+  return 0;
+}
+
+/** `watch` and `watch status`. */
+export async function cmdPulseWatch(argv: ReadonlyArray<string>): Promise<number> {
+  if (argv[0] === "status") return cmdStatus(argv.slice(1));
+  return await cmdRun(argv);
+}
+
+/** The status once the service `open` found or started serves, or `null` past the wait. */
+async function servingStatus(
+  read: () => PulseWatchStatus,
+  waitMs: number,
+): Promise<PulseWatchStatus | null> {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const status = read();
+    if (status.running && status.web !== "starting") return status;
+    if (Date.now() >= end) return null;
+    // oxlint-disable-next-line no-await-in-loop -- a poll of the service's state file
+    await Bun.sleep(OPEN_POLL_MS);
+  }
+}
+
+/** `open`. */
+export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number> {
+  if (argv.length > 0) return usageError(OPEN_USAGE);
+  const configPath = defaultConfigPath();
+  const opened = openPulseStore(configPath);
+  if (opened.store === null) return notOnStore("open", opened.cause);
+  const store = opened.store;
+  if (!readPulseWebSettings(configPath).enabled) {
+    ok("pulse open: the web page is off on this machine (pulse_web: off); nothing was opened");
+    return 0;
+  }
+  const read = (): PulseWatchStatus => pulseWatchStatus(store, configPath);
+  let status = read();
+  if (!status.running) {
+    try {
+      spawnPulseWatch(store, configPath);
+    } catch (err) {
+      return fail(
+        `pulse open: the watch service could not be started: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  // A service that runs answers at once; one just started (here or by
+  // another start) is waited for while its listener starts.
+  const serving = await servingStatus(read, OPEN_READY_MS);
+  if (serving === null) {
+    return fail(
+      "pulse open: the watch service did not start; run `o2b brain pulse watch` to see why",
+    );
+  }
+  status = serving;
+  if (status.web === "listener-failed") {
+    ok(
+      `pulse open: the watch service runs, but its web page could not listen: ${status.web_message}; ` +
+        "nothing was opened",
+    );
+    return 0;
+  }
+  if (status.web !== "running" || status.web_address === null) {
+    ok(
+      "pulse open: the watch service that runs serves no web page yet (pulse_web was off at " +
+        `its last check); it takes the change within ${status.interval_s} s, then run this ` +
+        "again; nothing was opened",
+    );
+    return 0;
+  }
+  const address = status.web_address;
+  ok(`pulse open: ${address}`);
+  const settings = readPulseWebSettings(configPath);
+  // With an access token the page answers under its prefix only.
+  const target = settings.token === null ? address : `${address}${settings.token}/`;
+  let config: Readonly<Record<string, string>> = {};
+  try {
+    config = discoverConfig(configPath).data;
+  } catch {
+    // an unreadable config: the platform's opener
+  }
+  const openCommand = boardMachineSettings(config, process.env, {}).openCommand;
+  const program = openerProgram(openCommand, process.platform, process.env);
+  if (program === null) {
+    ok("pulse open: opening is off on this machine (board_open_command: none); nothing was opened");
+    return 0;
+  }
+  const noDesktop =
+    openCommand.kind === "command" ? null : noDesktopReason(process.env, process.platform);
+  if (noDesktop !== null) {
+    ok(`pulse open: no desktop to open the page on (${noDesktop}); open the address in a browser`);
+    return 0;
+  }
+  const result = openTarget(program, target);
+  if (result.result === "opener-failed") {
+    return fail(
+      `pulse open: the page could not be opened with ${result.program}: ${result.reason}`,
+    );
+  }
+  return 0;
+}

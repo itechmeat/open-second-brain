@@ -189,11 +189,20 @@ export function summarizeTurn(
 //      `pnpm exec`, `bun x` and their kin) and a runtime (`bun`, `node`)
 //      in front of the binary. A runner's command string (`-c`, `--call`,
 //      `--call=`) is matched as a command.
-//   3. The command word, quotes removed, matches by base name (`o2b`,
-//      `o2b.js`, `o2b.exe`, `o2b.cmd`), case-insensitive, with or without a
-//      folder; after a package runner the package name `open-second-brain`
-//      counts too. The words `brain`, `pulse` and the subcommand are
-//      compared with their quotes removed.
+//   3. Every word is compared as the shell would pass it for a simple
+//      command, after its quote removal: single and double quotes around
+//      or inside the word, a backslash, ANSI-C quoting (`$'...'`, its
+//      escapes such as `\n`, `\x72`, `\162`, `r` decoded) and locale
+//      quoting (`$"..."`, read as double quotes). The command word matches
+//      by base name (`o2b`, `o2b.js`, `o2b.exe`, `o2b.cmd`),
+//      case-insensitive, with or without a folder; after a package runner
+//      the package name `open-second-brain` counts too. The words `brain`,
+//      `pulse` and the subcommand are compared exactly. A word whose value
+//      the shell computes when it runs (a parameter or arithmetic
+//      expansion, a command substitution, a glob, a brace expansion) is
+//      compared as written, so it names no subcommand: the substitution's
+//      body is still matched as a command of its own, and the arguments of
+//      `eval` are matched again as a command string (item 4).
 //   4. A shell (`sh`, `bash`, `zsh`, `dash`, `ksh`) with an option cluster
 //      holding `c` (a cluster ending in `o` or `O` takes the option's name
 //      as its argument), `env -S` and `eval` inside a command string: the
@@ -217,7 +226,8 @@ export function summarizeTurn(
 //
 // Accepted misses, carried by the instructions instead: a script file that
 // runs the verb, an alias or a shell function, a command or a word of it
-// held in a variable (`$C`), a runtime or a launcher started through a name
+// held in a variable (`$C`) or computed when the shell runs (item 3), a
+// runtime or a launcher started through a name
 // not listed here, and a shell that reads its script from a pipe or a
 // redirected file (`echo ... | bash`, `bash < file`). A line of a
 // here-document that starts with the verb is denied even when the document
@@ -230,6 +240,7 @@ const PULSE_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set([
   "withdraw",
   "reopen",
   "checkpoint",
+  "rename",
 ]);
 
 /** Base names of the verb's binary, lower case. */
@@ -346,7 +357,7 @@ const WINDOWS_SHELLS: ReadonlySet<string> = new Set(["cmd", "powershell", "pwsh"
  * `pulse` and a writing subcommand at a word end.
  */
 const WINDOWS_VERB_RE =
-  /(?:^|[\s;&|(){}:=])[^\s;&|(){}:=]*o2b(?:\.(?:js|exe|cmd))?\s+brain\s+pulse\s+(?:answer|done|withdraw|reopen|checkpoint)\b/i;
+  /(?:^|[\s;&|(){}:=])[^\s;&|(){}:=]*o2b(?:\.(?:js|exe|cmd))?\s+brain\s+pulse\s+(?:answer|done|withdraw|reopen|checkpoint|rename)\b/i;
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
 const WINDOWS_QUOTE_CHARS_RE = /["'`^]/g;
 /** A shell's long options that take a separate argument. */
@@ -374,6 +385,76 @@ function programName(word: string): string {
   return baseName(word).replace(/\.exe$/, "");
 }
 
+/** The one-character escapes of ANSI-C quoting (`$'...'`) and what each stands for. */
+const ANSI_C_ESCAPES: ReadonlyMap<string, string> = new Map([
+  ["a", "\x07"],
+  ["b", "\b"],
+  ["e", "\x1b"],
+  ["E", "\x1b"],
+  ["f", "\f"],
+  ["n", "\n"],
+  ["r", "\r"],
+  ["t", "\t"],
+  ["v", "\v"],
+  ["\\", "\\"],
+  ["'", "'"],
+  ['"', '"'],
+  ["?", "?"],
+]);
+
+/** The numeric escapes of ANSI-C quoting: the digits each reads, and how many at most. */
+const ANSI_C_NUMERIC: ReadonlyMap<string, { readonly digits: RegExp; readonly radix: number }> =
+  new Map([
+    ["x", { digits: /^[0-9A-Fa-f]{1,2}/, radix: 16 }],
+    ["u", { digits: /^[0-9A-Fa-f]{1,4}/, radix: 16 }],
+    ["U", { digits: /^[0-9A-Fa-f]{1,8}/, radix: 16 }],
+  ]);
+
+/**
+ * The ANSI-C quoted string whose body starts at `from` (just after `$'`):
+ * the index of its closing quote (the text's end when none) and its value
+ * with the escapes decoded as the shell decodes them (`\n`, `\'`, `\x72`,
+ * `\162`, `r`, `\cX`); an escape the shell does not know keeps its
+ * backslash.
+ */
+function ansiCQuoted(text: string, from: number): { readonly end: number; readonly value: string } {
+  let value = "";
+  let i = from;
+  while (i < text.length && text[i] !== "'") {
+    const ch = text[i]!;
+    if (ch !== "\\" || i + 1 >= text.length) {
+      value += ch;
+      i += 1;
+      continue;
+    }
+    const code = text[i + 1]!;
+    const simple = ANSI_C_ESCAPES.get(code);
+    const octal = /^[0-7]{1,3}/.exec(text.slice(i + 1, i + 4));
+    const numeric = ANSI_C_NUMERIC.get(code);
+    const digits = numeric === undefined ? null : numeric.digits.exec(text.slice(i + 2, i + 10));
+    if (simple !== undefined) {
+      value += simple;
+      i += 2;
+    } else if (octal !== null) {
+      value += String.fromCharCode(parseInt(octal[0], 8) & 0xff);
+      i += 1 + octal[0].length;
+    } else if (numeric !== undefined && digits !== null) {
+      const point = parseInt(digits[0], numeric.radix);
+      value += point <= 0x10ffff ? String.fromCodePoint(point) : `\\${code}${digits[0]}`;
+      i += 2 + digits[0].length;
+    } else if (code === "c" && i + 2 < text.length && text[i + 2] !== "'") {
+      const target = text[i + 2]!;
+      value +=
+        target === "?" ? "\x7f" : String.fromCharCode(target.toUpperCase().charCodeAt(0) & 0x1f);
+      i += 3;
+    } else {
+      value += ch + code;
+      i += 2;
+    }
+  }
+  return { end: i, value };
+}
+
 /** Index of the `)` that closes a `$(` whose body starts at `from`, or the text's end. */
 function closingParen(text: string, from: number): number {
   let depth = 1;
@@ -381,6 +462,8 @@ function closingParen(text: string, from: number): number {
     const ch = text[i]!;
     if (ch === "\\") {
       i += 1;
+    } else if (ch === "$" && text[i + 1] === "'") {
+      i = ansiCQuoted(text, i + 2).end;
     } else if (ch === "'") {
       const end = text.indexOf("'", i + 1);
       i = end === -1 ? text.length : end;
@@ -444,15 +527,34 @@ function shellSegments(command: string, substitutions: string[]): ShellWord[][] 
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
-    if (ch === "'") {
+    if (ch === "$" && text[i + 1] === "$") {
+      // The shell's own process id: two characters of the word, no quoting.
+      raw += "$$";
+      value += "$$";
+      inWord = true;
+      i += 2;
+    } else if (ch === "$" && text[i + 1] === "'") {
+      // ANSI-C quoting: the value is the string with its escapes decoded.
+      const quoted = ansiCQuoted(text, i + 2);
+      raw += text.slice(i, quoted.end + 1);
+      value += quoted.value;
+      inWord = true;
+      i = quoted.end + 1;
+    } else if (ch === "'") {
       const end = text.indexOf("'", i + 1);
       const stop = end === -1 ? text.length : end;
       raw += text.slice(i, stop + 1);
       value += text.slice(i + 1, stop);
       inWord = true;
       i = stop + 1;
-    } else if (ch === '"') {
-      raw += ch;
+    } else if (ch === '"' || (ch === "$" && text[i + 1] === '"')) {
+      // Double quotes, and locale quoting (`$"..."`), which reads the same
+      // where no message catalogue translates the string.
+      if (ch === "$") {
+        raw += ch;
+        i += 1;
+      }
+      raw += '"';
       inWord = true;
       i += 1;
       while (i < text.length && text[i] !== '"') {
@@ -825,7 +927,7 @@ function runsPulseWriteAt(command: string, depth: number, stdin: ReadonlyArray<s
 
 /**
  * True when `command` runs `o2b brain pulse answer`, `done`,
- * `withdraw`, `reopen` or `checkpoint` in any of its segments, by the
+ * `withdraw`, `reopen`, `checkpoint` or `rename` in any of its segments, by the
  * grammar above. What it does not see is listed there as accepted misses;
  * the server instructions carry the rule for those.
  */

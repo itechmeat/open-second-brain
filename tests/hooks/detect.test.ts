@@ -356,6 +356,10 @@ describe("detectHookRuntime", () => {
   });
 });
 
+/** A character's code in hexadecimal and in octal, as ANSI-C escapes spell it. */
+const hex = (ch: string): string => ch.charCodeAt(0).toString(16);
+const oct = (ch: string): string => ch.charCodeAt(0).toString(8);
+
 describe("runsPulseWrite", () => {
   // The writing subcommands of `o2b brain pulse` record the owner's
   // own authority, so the pre-tool gate denies them to every agent. The
@@ -410,6 +414,11 @@ describe("runsPulseWrite", () => {
     ["A=\"x y\" B='z' o2b brain pulse done 5"],
     // Launchers with their flags.
     ["env A=b o2b brain pulse checkpoint r --project p"],
+    // The rename of a project's letters is the owner's word too (design D3).
+    ["o2b brain pulse rename gf fx"],
+    ["cd repo && o2b brain pulse rename gf fx"],
+    ["bash -lc 'o2b brain pulse rename gf fx'"],
+    ['cmd /c "o2b brain pulse rename gf fx"'],
     ["env -i o2b brain pulse done 5"],
     ["env -u OPEN_SECOND_BRAIN_SESSION_ROLE o2b brain pulse done 5"],
     ["env -- o2b brain pulse done 5"],
@@ -605,6 +614,75 @@ describe("runsPulseWrite", () => {
     ["printf 'o2b brain pulse done 5\\n' | sh -s"],
     ["bash < close-item.txt"],
     ["sh -s < close-item.txt"],
+  ])("passes %p", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
+  });
+
+  // Every word of the verb is compared with what the shell would run for a
+  // simple command: after its quote removal, ANSI-C quoting (`$'...'`, its
+  // escapes decoded) and locale quoting (`$"..."`) included. One table: each
+  // form, for each of the six writing subcommands, on each of the four
+  // words (the program, `brain`, `pulse`, the subcommand).
+  const VERBS = ["answer", "done", "withdraw", "reopen", "checkpoint", "rename"] as const;
+  const FORMS: ReadonlyArray<readonly [string, (word: string) => string]> = [
+    ["ANSI-C quoting around", (w) => `$'${w}'`],
+    ["ANSI-C quoting inside", (w) => `${w.slice(0, 1)}$'${w.slice(1)}'`],
+    ["ANSI-C hexadecimal escape", (w) => `$'\\x${hex(w[0]!)}${w.slice(1)}'`],
+    ["ANSI-C octal escape", (w) => `$'\\${oct(w[0]!)}${w.slice(1)}'`],
+    ["ANSI-C unicode escape", (w) => `$'\\u00${hex(w[0]!)}${w.slice(1)}'`],
+    ["locale quoting", (w) => `$"${w}"`],
+    ["single quotes around", (w) => `'${w}'`],
+    ["single quotes inside", (w) => `${w.slice(0, 1)}'${w.slice(1, -1)}'${w.slice(-1)}`],
+    ["double quotes around", (w) => `"${w}"`],
+    ["double quotes inside", (w) => `${w.slice(0, 1)}"${w.slice(1, -1)}"${w.slice(-1)}`],
+    ["empty quotes inside", (w) => `${w.slice(0, 1)}''""$''${w.slice(1)}`],
+    ["a backslash inside", (w) => `${w.slice(0, 1)}\\${w.slice(1)}`],
+  ];
+  const WORDS = ["program", "brain", "pulse", "subcommand"] as const;
+  const QUOTED_CASES: Array<[string, string, string, string]> = [];
+  for (const verb of VERBS) {
+    for (const [form, write] of FORMS) {
+      for (const [slot, name] of WORDS.entries()) {
+        const words = ["o2b", "brain", "pulse", verb];
+        words[slot] = write(words[slot]!);
+        QUOTED_CASES.push([verb, form, name, `${words.join(" ")} x`]);
+      }
+    }
+  }
+
+  test("the reviewer's ANSI-C quoted rename is denied", () => {
+    expect(runsPulseWrite("o2b brain pulse $'rename' gf fx")).toBe(true);
+  });
+
+  test.each(QUOTED_CASES)(
+    "%s: %s on the %s word is denied (%p)",
+    (_verb, _form, _word, command) => {
+      expect(runsPulseWrite(command)).toBe(true);
+    },
+  );
+
+  test.each([
+    // The same forms inside a command string and an eval are read the same way.
+    ["bash -c \"o2b brain pulse \\$'rename' gf fx\""],
+    ["eval \"o2b brain pulse \\$'done' 5\""],
+    ["echo $(o2b brain pulse $'withdraw' 5)"],
+    // An escaped quote stays inside the ANSI-C string, so the next segment is seen.
+    ["o2b brain pulse $'re\\'name' gf fx; o2b brain pulse $'done' 5"],
+  ])("a quoted subcommand is denied in context (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    // A quoted word that the shell does not turn into a writing subcommand.
+    ["o2b brain pulse $'show' 5"],
+    ["o2b brain pulse $'done\\n' 5"],
+    ["o2b brain pulse 'done ' 5"],
+    // `$'...'` inside double quotes is not ANSI-C quoting: the word keeps its `$`.
+    ["o2b brain pulse \"$'done'\" 5"],
+    // A word that holds a parameter expansion is not decided (accepted miss).
+    ['o2b brain pulse "${SUB}" 5'],
+    // Data stays data.
+    ["echo o2b brain pulse $'done' 5"],
   ])("passes %p", (command) => {
     expect(runsPulseWrite(command)).toBe(false);
   });

@@ -35,7 +35,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { canonicalJson } from "../../integrity/digest.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { foldSettings, type SettingsFold } from "../../store/fold-settings.ts";
+import { foldSettings, settingSeeded, type SettingsFold } from "../../store/fold-settings.ts";
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { storeOnlyMode } from "../../store/store-only.ts";
@@ -112,6 +112,12 @@ export interface BrainSettingView {
   readonly authority?: string;
   /** The id of the record in force (store only). */
   readonly record?: string;
+  /**
+   * Present when the value in force was seeded rather than set (design D9
+   * of change pulse-repair: the pulse board's language, from the owner's
+   * language an agent named); an explicit set clears it.
+   */
+  readonly seeded?: true;
   readonly source: "store" | "brain-yaml" | "default";
 }
 
@@ -205,6 +211,7 @@ function storeView(target: SettingTarget, fold: SettingsFold): BrainSettingView 
     value: state.value,
     authority: state.winner.authority,
     record: state.winner.record.id,
+    ...(settingSeeded(fold, target.key) ? { seeded: true as const } : {}),
     source: "store",
   };
 }
@@ -712,9 +719,13 @@ function write(
     refuseUnseen(target, read, ctx.authority);
     const fold = read.fold;
     const before = storeView(target, fold);
+    // A seeded value set again by hand is a change: the new record carries
+    // no seed mark, so the value is the owner's from then on.
     const same = removing
       ? !before.set
-      : before.set && canonicalJson(before.value) === canonicalJson(value);
+      : before.set &&
+        before.seeded !== true &&
+        canonicalJson(before.value) === canonicalJson(value);
     const result = {
       name: target.name,
       key: target.key,

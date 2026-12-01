@@ -28,6 +28,7 @@ import type {
   InstallPlan,
   VerifyResult,
 } from "../../core/install/types.ts";
+import type { PulseWatchUnitResult } from "./pulse-watch-unit.ts";
 
 /**
  * The version every payload below declares.
@@ -230,11 +231,15 @@ export function renderApplyJson(
   ownership: DataOwnership,
   consent: LaneConsentVerdict,
   instructionBlock: ApplyInstructionBlockOutcome,
+  pulseWatchUnit: PulseWatchUnitResult,
 ): string {
   return installJson({
     consent,
     ...result,
     instruction_block: instructionBlock,
+    // The machine's unit of the pulse board's watch service (design
+    // D10.1), additive under schema_version 1 as the fields above.
+    pulse_watch_unit: pulseWatchUnit,
     [DATA_OWNERSHIP_KEY]: ownership,
   });
 }

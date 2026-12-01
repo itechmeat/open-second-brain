@@ -12,7 +12,7 @@
  * whole plan with zero writes.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 
 import { appendAuditRecord } from "../reliability/audit.ts";
@@ -22,7 +22,8 @@ import { legacyActiveIsStale, regenerateActive } from "./active.ts";
 import { writeHandoffNote } from "./handoff.ts";
 import { brainActivePath, brainDirsForWrite, snapshotsDir } from "./paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-import { detectAdapter } from "./sessions/registry.ts";
+import { detectAdapterFromHead } from "./sessions/registry.ts";
+import { readSessionDetectHead } from "./sessions/head.ts";
 import type { SessionTurn } from "./sessions/types.ts";
 import { isoDate } from "./time.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
@@ -143,9 +144,7 @@ export function planRecompile(
  * parsed as.
  */
 async function readTranscriptTurns(transcript: string): Promise<SessionTurn[] | null> {
-  const text = readFileSync(transcript, "utf8");
-  const nl = text.indexOf("\n");
-  const adapter = detectAdapter(nl < 0 ? text : text.slice(0, nl));
+  const adapter = detectAdapterFromHead(readSessionDetectHead(transcript));
   if (adapter === null) return null;
   const turns: SessionTurn[] = [];
   for await (const turn of adapter.iterate(transcript)) turns.push(turn);

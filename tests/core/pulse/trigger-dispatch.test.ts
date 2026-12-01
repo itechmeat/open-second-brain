@@ -33,6 +33,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { pulseWrite } from "../../../src/core/pulse/handler.ts";
+import { pulseSnapshotPath, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
@@ -47,6 +48,10 @@ import { processAlive } from "../../../src/core/store-migration/holder-liveness.
 import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { commandCalls, commandLine, commandMarks, writeMachineConfig } from "./fixtures/trigger.ts";
+import { putRecords } from "./fixtures/machines.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { claimAndItem } from "./fixtures/records.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 
 setDefaultTimeout(60_000);
 
@@ -190,20 +195,25 @@ async function waitFor(check: () => boolean, ms = 15_000): Promise<void> {
   }
 }
 
-/** Seed `count` open items in group alpha while no command is configured (the baseline). */
+/** Seed `count` open items in repository alpha while no command is configured (the baseline). */
 function seed(count: number): void {
   onMachine(() => {
     for (let i = 0; i < count; i++) {
       const written = pulseWrite(
         {
-          caller: { group: "alpha", agent: "agent-1", session: null, authority: "agent" },
+          caller: {
+            project: repoProject("alpha"),
+            agent: "agent-1",
+            session: null,
+            authority: "agent",
+          },
           configPath: config,
         },
-        {
+        withChangeText({
           changes: [
             { action: "raise", kind: "question", summary: `item ${i + 1}`, waiting: "blocked" },
           ],
-        },
+        }),
       );
       if (written.status !== "ok") throw new Error(`refused: ${JSON.stringify(written)}`);
     }
@@ -242,10 +252,10 @@ function endRun(): void {
   writeFileSync(releaseFile, "");
 }
 
-/** The owner answers item `number` through the CLI; the dispatcher it names is remembered. */
-async function answer(number: number | string): Promise<{ ms: number; stdout: string }> {
+/** The owner answers the `n`-th item seeded through the CLI; the dispatcher it names is remembered. */
+async function answer(n: number): Promise<{ ms: number; stdout: string }> {
   const started = Date.now();
-  const result = await runCli(["brain", "pulse", "answer", String(number), `answer ${number}`], {
+  const result = await runCli(["brain", "pulse", "answer", `al${n}`, `answer ${n}`], {
     env,
   });
   const ms = Date.now() - started;
@@ -259,7 +269,7 @@ async function answer(number: number | string): Promise<{ ms: number; stdout: st
 }
 
 const numbersOf = (call: { changes: ReadonlyArray<Record<string, unknown>> }) =>
-  call.changes.map((c) => c["number"]);
+  call.changes.map((c) => c["token"]);
 
 /** Wait for the running dispatcher's command to start, and return the dispatcher's pid. */
 async function runningDispatcher(): Promise<number> {
@@ -382,7 +392,7 @@ describe("batching", () => {
     await waitFor(() => commandCalls(out).length === 1 && !existsSync(files().state));
     const calls = commandCalls(out);
     expect(calls).toHaveLength(1);
-    expect(numbersOf(calls[0]!)).toEqual(["1", "2", "3", "4"]);
+    expect(numbersOf(calls[0]!)).toEqual(["al1", "al2", "al3", "al4"]);
     expect(calls[0]!.changes.every((c) => c["op"] === "answered" && c["origin"] === "local")).toBe(
       true,
     );
@@ -403,7 +413,7 @@ describe("batching", () => {
     await waitFor(() => commandMarks(out).filter((m) => m.mark === "start").length === 2);
     endRun();
     await waitFor(() => commandCalls(out).length === 2);
-    expect(commandCalls(out).map(numbersOf)).toEqual([["1"], ["2"]]);
+    expect(commandCalls(out).map(numbersOf)).toEqual([["al1"], ["al2"]]);
     // The change arrived during the first run: one dispatcher served both,
     // and the second call started after the first ended.
     expect(dispatchers.size).toBe(1);
@@ -422,7 +432,7 @@ describe("failures never reach the write", () => {
     seed(1);
     useCommand(3);
     const { stdout } = await answer(1);
-    expect(stdout).toContain("=1 answer: recorded");
+    expect(stdout).toContain("=al1 answer: recorded");
     await waitFor(() => log().includes("status 3"));
     expect(
       log()
@@ -503,7 +513,7 @@ describe("a busy refresh lock", () => {
     }
     // It serves the queue once the lock is free, and no other was started.
     await waitFor(() => commandCalls(out).length === 1 && !existsSync(files().state));
-    expect(commandCalls(out).map(numbersOf)).toEqual([["1"]]);
+    expect(commandCalls(out).map(numbersOf)).toEqual([["al1"]]);
     expect(dispatchers.size).toBe(1);
   });
 });
@@ -530,7 +540,7 @@ describe("one dispatcher at a time", () => {
     await waitFor(() => !existsSync(files().state));
     const sent = commandCalls(out).flatMap(numbersOf);
     expect(sent.toSorted()).toEqual(
-      Array.from({ length: count }, (_, i) => String(i + 1)).toSorted(),
+      Array.from({ length: count }, (_, i) => `al${i + 1}`).toSorted(),
     );
     const marks = commandMarks(out).filter((m) => m.mark !== "payload");
     marks.forEach((m, i) => expect(m.mark).toBe(i % 2 === 0 ? "start" : "end"));
@@ -549,7 +559,7 @@ describe("one dispatcher at a time", () => {
     await waitFor(() => commandCalls(out).length === 1 && !existsSync(files().state));
     await answer(2);
     await waitFor(() => commandCalls(out).length === 2);
-    expect(commandCalls(out).map(numbersOf)).toEqual([["1"], ["2"]]);
+    expect(commandCalls(out).map(numbersOf)).toEqual([["al1"], ["al2"]]);
   });
 
   // The dispatcher records its running command in the liveness file, so
@@ -593,7 +603,7 @@ describe("one dispatcher at a time", () => {
       await answer(3);
       expect(readState()?.pid).not.toBe(pid);
       await waitFor(() => commandCalls(out).length === 2);
-      expect(commandCalls(out).map(numbersOf)).toEqual([["1"], ["2", "3"]]);
+      expect(commandCalls(out).map(numbersOf)).toEqual([["al1"], ["al2", "al3"]]);
       // The command left running was stopped before the second call, and named in the log.
       // A stopped process stays visible until it is reaped: wait, do not look once.
       await waitFor(() => !processAlive(orphan), 5000);
@@ -721,7 +731,7 @@ describe("one dispatcher at a time", () => {
     await waitFor(() => !existsSync(files().state));
     expect(endMarks()).toBe(calls);
     expect(commandCalls(out).flatMap(numbersOf)).toEqual(
-      Array.from({ length: calls }, (_, i) => String(i + 1)),
+      Array.from({ length: calls }, (_, i) => `al${i + 1}`),
     );
   });
 
@@ -853,7 +863,7 @@ describe("one dispatcher at a time", () => {
       await waitFor(() => commandMarks(out).filter((m) => m.mark === "start").length === 2);
       endRun();
       await waitFor(() => commandCalls(out).length === 2);
-      expect(commandCalls(out).map(numbersOf)).toEqual([["1"], ["2"]]);
+      expect(commandCalls(out).map(numbersOf)).toEqual([["al1"], ["al2"]]);
     },
   );
 
@@ -892,7 +902,7 @@ describe("one dispatcher at a time", () => {
       expect(log()).toContain(NO_COMMAND_LINE);
       expect(log()).toContain(`stopped the change command ${orphan}`);
       expect(commandMarks(out).filter((m) => m.mark === "end")).toHaveLength(0);
-      expect(commandCalls(out).map(numbersOf)).toEqual([["1"]]);
+      expect(commandCalls(out).map(numbersOf)).toEqual([["al1"]]);
     },
   );
 
@@ -914,7 +924,7 @@ describe("one dispatcher at a time", () => {
     await waitFor(() => !existsSync(files().pending) && !existsSync(files().state));
     expect(log()).toContain(NO_COMMAND_LINE);
     await waitFor(() => commandMarks(out).filter((m) => m.mark === "end").length === 1);
-    expect(commandCalls(out).map(numbersOf)).toEqual([["1"]]);
+    expect(commandCalls(out).map(numbersOf)).toEqual([["al1"]]);
     expect(dispatchers.size).toBe(1);
   });
 
@@ -936,7 +946,7 @@ describe("one dispatcher at a time", () => {
       JSON.stringify({ pid: process.pid, started: null, beat_at: new Date().toISOString() }),
     );
     dispatchers.delete(process.pid);
-    await runCli(["brain", "pulse", "answer", "2", "answer 2"], { env });
+    await runCli(["brain", "pulse", "answer", "al2", "answer 2"], { env });
     expect(readState()?.pid).toBe(process.pid);
     // A second, and no call: a dispatcher started by the write would have
     // run its command within a few hundred milliseconds (five times less);
@@ -961,7 +971,7 @@ describe("one dispatcher at a time", () => {
     expect(existsSync(files().pending)).toBe(false);
     // An idle read of the board, with the command configured: nothing is
     // queued and none was left running, so no dispatcher has work.
-    const read = await runCli(["brain", "pulse", "show", "1"], { env });
+    const read = await runCli(["brain", "pulse", "show", "al1"], { env });
     expect({ code: read.returncode, stderr: read.stderr }).toEqual({ code: 0, stderr: "" });
     expect(existsSync(files().state)).toBe(false);
     // A second, and no dispatcher: one started by the read would have
@@ -980,7 +990,7 @@ describe("one dispatcher at a time", () => {
     useCommand();
     const holder = liveHolder(45_000);
     try {
-      await runCli(["brain", "pulse", "answer", "1", "answer 1"], { env });
+      await runCli(["brain", "pulse", "answer", "al1", "answer 1"], { env });
       // The started dispatcher hands the file back to the holder and leaves.
       await waitFor(() => readState()?.pid === holder.pid, 10_000);
       // A second, and nothing else: a dispatcher started after the hand-back
@@ -1006,7 +1016,7 @@ describe("one dispatcher at a time", () => {
     try {
       await answer(1);
       await waitFor(() => commandCalls(out).length === 1, 10_000);
-      expect(commandCalls(out).map(numbersOf)).toEqual([["1"]]);
+      expect(commandCalls(out).map(numbersOf)).toEqual([["al1"]]);
       expect(processAlive(holder.pid)).toBe(true);
     } finally {
       holder.stop();
@@ -1034,10 +1044,58 @@ describe("one dispatcher at a time", () => {
       );
       await answer(1);
       await waitFor(() => commandCalls(out).length === 1, 10_000);
-      expect(commandCalls(out).map(numbersOf)).toEqual([["1"]]);
+      expect(commandCalls(out).map(numbersOf)).toEqual([["al1"]]);
       expect(processAlive(unrelated.pid)).toBe(true);
     } finally {
       unrelated.kill("SIGKILL");
     }
+  });
+});
+
+describe("a queue and a snapshot 2.2.0 left, the refresh first", () => {
+  test("the first refresh replaces the snapshot of schema 1 and starts a dispatcher, which delivers the queue once", async () => {
+    useCommand();
+    const at = Date.now() - 60 * 60 * 1000;
+    const old = claimAndItem({ at, device: "dev-b", project: "notes", summary: "Old question" });
+    putRecords({ root: env[STORE_ROOT_ENV]!, device: DEVICE }, old.records);
+    const raisedAt = new Date(at).toISOString();
+    mkdirSync(join(store().deviceStateDir, "pulse"), { recursive: true });
+    writeFileSync(
+      pulseSnapshotPath(store()),
+      `${JSON.stringify({ schema: 1, store_id: store().storeId, device: DEVICE, groups: [] })}\n`,
+    );
+    writeFileSync(
+      files().pending,
+      `${JSON.stringify({
+        schema: 1,
+        previous_change_at: null,
+        first_queued_at: raisedAt,
+        changes: [
+          {
+            op: "raised",
+            number: "1",
+            previous_number: null,
+            kind: "question",
+            project: "notes",
+            summary: "Old question",
+            waiting: "blocked",
+            state: "open",
+            origin: "sync",
+            at: raisedAt,
+          },
+        ],
+        line_changes: [],
+      })}\n`,
+    );
+    onMachine(() => refreshPulse(store(), { now: Date.now, configPath: config }));
+    const state = readState();
+    if (state !== null) own(state.pid);
+    await waitFor(() => commandCalls(out).length === 1);
+    expect(commandCalls(out)[0]!.changes).toEqual([
+      expect.objectContaining({ op: "raised", token: "1", item: old.item, id: old.records[1]!.id }),
+    ]);
+    await waitFor(() => !existsSync(files().state), 5000);
+    expect(existsSync(files().pending)).toBe(false);
+    expect(commandCalls(out)).toHaveLength(1);
   });
 });

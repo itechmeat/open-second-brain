@@ -67,8 +67,12 @@ import { statSync } from "node:fs";
 import { basename } from "node:path";
 
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
-import { readFirstLine } from "./sessions/read-lines.ts";
-import { detectAdapter, getAdapter, SESSION_ADAPTER_REGISTRY } from "./sessions/registry.ts";
+import { readSessionDetectHead } from "./sessions/head.ts";
+import {
+  detectAdapterFromHead,
+  getAdapter,
+  SESSION_ADAPTER_REGISTRY,
+} from "./sessions/registry.ts";
 import type { SessionAdapterRegistry } from "./sessions/registry.ts";
 import { sessionFilesUnder } from "./sessions/session-files.ts";
 import {
@@ -317,19 +321,18 @@ export async function* streamTranscriptConversations(
   let empty = 0;
 
   for (const path of files) {
-    // oxlint-disable-next-line no-await-in-loop
-    const firstLine = await readFirstLine(path);
-    if (firstLine === "" && holdsNoBytes(path)) {
+    const lines = readSessionDetectHead(path);
+    if (lines.length === 0 && holdsNoBytes(path)) {
       // Accounted for and stepped over - see `empty` on the summary for
       // why this one case is not the refusal below. The size check is what
-      // keeps it to that case: `readFirstLine` also returns `""` for a
-      // file whose first line is blank and whose second line is a turn,
-      // and skipping THAT would be the silent omission the refusal exists
-      // to prevent.
+      // keeps it to that case: a head with no complete line also comes
+      // from a file that cannot be read or whose one line fills the whole
+      // bound, and skipping THAT would be the silent omission the refusal
+      // exists to prevent.
       empty += 1;
       continue;
     }
-    const adapter = detectAdapter(firstLine, registry);
+    const adapter = detectAdapterFromHead(lines, registry);
     if (adapter === null) {
       throw new SessionImportError(
         "DETECT_FAIL",

@@ -257,6 +257,21 @@ describe("the exceptions are named as a catalogue, never as a scan", () => {
     expect(many).toContain("installable targets: aider, cursor, kiro");
   });
 
+  test("the pulse board watch service's unit files are named, with the verbs that keep and remove them", () => {
+    const row = OUT_OF_VAULT_STATE.find((e) => e.id === "pulse_watch_unit");
+    expect(row).toBeDefined();
+    if (process.platform !== "win32") {
+      expect(row!.location).toContain("systemd/user/open-second-brain-pulse-watch.service");
+      expect(row!.location).toContain("Library/LaunchAgents/open-second-brain.pulse-watch.plist");
+    }
+    expect(row!.created_by).toContain("o2b update");
+    expect(row!.removed_by).toContain("o2b uninstall --apply-local");
+    expect(row!.sources).toEqual([
+      "src/core/pulse/watch-unit.ts",
+      "src/cli/install/pulse-watch-unit.ts",
+    ]);
+  });
+
   test("no id is spelled twice", () => {
     const ids = OUT_OF_VAULT_STATE.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);

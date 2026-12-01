@@ -517,7 +517,7 @@ flags for a narrower per-process full server.
 | `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` (`en`, `ru`, or a regional tag of one) names the language of the human view; it is a store record on every machine, switched or not. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling and the trust and owner-scope toggles of `guardrails`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it. A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
-| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project need from the owner. `op: read` shows the caller's group, every group (`scope: all`) or items by `numbers`; `op: write` replaces the group's work lines and raises, edits, closes, withdraws and reopens items in one batch of up to 20 changes. The server stamps the group, agent, device and session; a child session may read and not write. A line `=<number>` from the owner is a reply to that item. | `op` |
+| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project need from the owner. `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and relays an owner's rename of the project's letters, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
 | `brain_entity`              | Read-only lookup in the entity registry: `view: "get"` resolves one entity by name or alias (`query`, required for `get`) to its canonical record, and `view: "list"` enumerates the registry, optionally filtered by `category` (a slug such as `people`) and `status` (`active`, `archived`, `quarantine`). Writes go through `o2b brain entity` and `brain_intake_entities`. | `view` |
 | `brain_board`               | This machine's private task board (see "The task board" below), at local reach only: `show`, `open`, `why`, `export`, `check` read; `capture` records next steps, requests, promises, waits, discovered work and findings; `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack` and `undo` write, with agent authority. Below local reach every call is refused before anything is read; a machine without the private partition has no board. | `action` |
 | `brain_recall_feedback`     | Record explicit up/down recall feedback for one search result; feeds the deterministic learned-weight fold.                                     | `query`, `result_path`, `verdict`              |
@@ -1821,65 +1821,191 @@ same board from a terminal with `o2b brain pulse` (see
 
 ### Reading the board
 
-`op: "read"` takes `scope` or `numbers`, not both:
+`op: "read"` takes `scope` or `tokens`, not both:
 
-1. `scope: "project"` (the default) answers the caller's group, and every
-   group when the caller has none; `scope: "all"` answers every group. The
-   answer is `{ status: "ok", language, group, scope, groups: [ { project,
-   lines, items, more, open_by_agent } ], replies: [ { number, project,
-   answer, answered_at } ] }`. `lines` are the group's work lines (`now`,
-   `recent`, `next`); `items` are its open and answered items in board
-   order, at most 15, each with
-   `number`, `kind`, `state`, `waiting`, `summary` (cut to 120 characters),
-   `agent`, `deadline` and `stale`; `more` counts the rest.
-2. `numbers` (1 to 20 numbers) answers the full items they name, archived
-   and displaced ones included: `{ status: "ok", language, items: [ {
-   number, former_numbers, displaced, project, kind, state, round, waiting,
-   meanwhile, deadline, summary, details, key, agent, device, session,
-   raised_at, updated_at, stale, archived, keep_until, checkpoint, answers:
-   [ { round, text, authority, at } ] } ], unknown: [ ... ] }`. A number
-   that names nothing is listed under `unknown`; a number of the wrong form
-   refuses the read `invalid` naming `numbers`, with its position as
-   `index`.
+1. `scope: "project"` (the default) answers the caller's project, and every
+   project when the caller has none; `scope: "all"` answers every project.
+   The answer is `{ status: "ok", language, language_note, group, scope,
+   groups: [ { project, lines, sessions, more_sessions, items, more,
+   open_by_agent } ], replies: [ { token, project, answer, answered_at } ]
+   }`. The groups come in the page's order; `sessions` are the project's
+   blocks of work lines shown (at most three, the most recently active
+   first, each `{ label, tag, lines }`: `label` is the agent's name while
+   the project shows two blocks or more, `tag` the first six characters of
+   the session stamp when two labels match), `more_sessions` counts the
+   other live blocks, and `lines` (`now`, `recent`, `next`) is the caller's
+   own block, else the most recently active one; `items` are its open and
+   answered items in the page's order, at most 15, each with `token`,
+   `displaced`, `was`, `kind`, `state`, `waiting`, `summary` (cut to 120
+   characters), `agent`, `deadline` and `stale`; `more` counts the rest.
+   `displaced` is true while another item holds the number the item
+   claimed (the page marks it "number is changing"), and `was` names the
+   token a renumbered item was shown by, for seven days after its renumber
+   (else `null`); no token ever holds a device id.
+2. `tokens` (1 to 20 spellings of any form: a token, a 2.2.0 number, a
+   former spelling) answers the full items they name, archived and
+   displaced ones included: `{ status: "ok", language, language_note,
+   items: [ { id, token, former_tokens, displaced, was, project, kind,
+   state, round, waiting, meanwhile, deadline, summary, details, key,
+   agent, device, session, raised_at, updated_at, stale, archived,
+   keep_until, checkpoint, answers: [ { round, text, authority, at } ] }
+   ], unknown: [ ... ], several: [ { spelling, items: [ <id>, ... ] } ]
+   }`. `id` is the item's immutable id. The items come in the page's
+   order (the groups in board order, and in a group the open items, then
+   the answered ones, then the closed ones), whatever order the spellings
+   name them in; archived items, which are on no page, come last. A
+   spelling that names nothing is listed under `unknown`; one that names
+   several items lists them all under `items` and is listed under
+   `several` with their ids; a spelling of the wrong form refuses the read
+   `invalid` naming `tokens`, with its position as `index`.
 
-Board order: blocked items first, then by deadline (earliest first, items
-without one after), then by age (oldest first), then by number. There is no
-priority field and no cap on the number of items.
+Board order, the same on the page, in a read, in a write's compact board
+and in the session start block: the projects in the order of their first
+project record, then the groups 2.2.0 wrote that no write from their
+folder has adopted yet, under their old label, then "Outside projects";
+never by name or by activity; inside a group the open items in number
+order (2.2.0 numbers first, by slot, then by number; tokens by number),
+then the answered items that wait for the agent, then the work lines,
+then the closed items, the most recently closed first (the page shows
+three and counts the rest). Nothing is ordered by waiting, deadline, age
+or activity. There is no priority field and no cap on the number of
+items.
+
+Every answer, read or write, a refusal too, names the board language in
+`language` and carries `language_note`, the instruction to write every
+text the owner reads (summaries, details, work lines, answers, change
+texts) in that language, also for an empty board. A refusal off the store
+names `en`.
 
 ### Writing the board
 
 `op: "write"` takes `lines`, `changes` (1 to 20), or both:
 
-1. `lines` (`{ now, recent, next }`, each optional) replaces the group's
-   work lines whole: `now` is one line or `null`, `recent` and `next` up to
-   three lines each; an absent `now` means none, an absent `recent` or
-   `next` means empty. Lines equal to the current ones write nothing and
-   answer `already_recorded`.
+1. `lines` (`{ now, recent, next }`, each optional) replaces the calling
+   session's block of work lines whole: `now` is one line or `null`,
+   `recent` and `next` up to three lines each; an absent `now` means none,
+   an absent `recent` or `next` means empty. Lines equal to the session's
+   own block write nothing and answer `already_recorded`. A block is kept
+   by the project and the session stamp, never by the machine; it leaves
+   the board when the session ends (the `pulse-session-end` hook) or four
+   hours after the session's last board write, and comes back with its
+   next one. Where the host gives the session no identity, `lines` is
+   refused `invalid` naming `session` and items are accepted. What each
+   host gives: Claude Code, its session id; any host whose writer and hooks
+   both see `OPEN_SECOND_BRAIN_SESSION_ID`, that value; Codex, Hermes, Grok
+   Build, OpenClaw and opencode without that variable, none.
 2. `changes` is a batch of actions, each an object with `action` and the
    properties that action takes; any other property is a shape error.
+3. `owner_language` (optional): the language the owner writes to the agent
+   in, as a language tag (`en`, `ru`, `pt-BR`), left out when no owner is in
+   the conversation. It seeds the board language (see "Language, session
+   start and `brain_context`" below); a value that is no tag is refused
+   `invalid` naming `owner_language`.
 
 | `action` | Required | Optional |
 | --- | --- | --- |
-| `raise` | `kind`, `summary`; `waiting` unless `kind` is `notice`; `meanwhile` when `waiting` is `continuing` | `key`, `details`, `deadline` |
-| `edit` | `number` and at least one optional field | `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline` (`null` clears `details`, `deadline`, `meanwhile` or `waiting`) |
-| `close`, `withdraw` | `number` | `answer`, `keep_until`, `checkpoint` |
-| `reopen` | `number`, `reason`; `meanwhile` when `waiting` is `continuing` | `waiting`, `meanwhile` |
+| `raise` | `kind`, `summary`, `change_text`; `waiting` unless `kind` is `notice`; `meanwhile` when `waiting` is `continuing` | `key`, `details`, `deadline` |
+| `edit` | `number`, `change_text` and at least one optional field | `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline` (`null` clears `details`, `deadline`, `meanwhile` or `waiting`) |
+| `close`, `withdraw` | `number`, `change_text` | `answer`, `keep_until`, `checkpoint` |
+| `reopen` | `number`, `reason`, `change_text`; `meanwhile` when `waiting` is `continuing` | `waiting`, `meanwhile` |
+| `answer` | `item`, `text`, `change_text` | none |
+| `rename` | `letters` | `quote` |
 | `checkpoint` | `label` | none |
 
-On a `raise`, `null` for `waiting`, `meanwhile`, `details` or `deadline`,
-and on a `reopen` for `waiting` or `meanwhile`, is the same as leaving the
-property out. An `action` outside the list is a shape error.
+`number` names the item by any spelling of it: its token (`osb4`), the
+number an item raised by 2.2.0 keeps (`12`, `2.1`), or a spelling it had
+before a rename or a renumber. On a `raise`, `null` for `waiting`,
+`meanwhile`, `details` or `deadline`, and on a `reopen` for `waiting` or
+`meanwhile`, is the same as leaving the property out. An `action` outside
+the list is a shape error.
 
-The values, counted in Unicode code points, with `\n` or `\r` as a line
-break:
+`answer` records the owner's words (`text`) on the item whose immutable id
+`item` names, as the owner's answer: the listed choice of a spelling that
+names several items (the agent asks the owner which one is meant, and the
+read lists each candidate's `id`), or a reply the owner insists on from
+another project's session. It is the one change an agent makes to an item
+of another project; doing the work and closing stay with the item's
+project. An id no item has is refused `unknown-number` naming `item`.
+
+`rename` relays the owner's request for new letters of the caller's
+project: `letters` are the new letters, `quote` the owner's own words that
+ask for them. The server reads the calling session's log (Claude Code
+names it to a local caller; it is looked for in the profile's `projects`
+folder and in the machine's extra roots, `claude_session_roots` or its
+environment twin) and records the rename only when `quote`
+stands in one of the owner's turns there, with the check the task board
+applies to a relayed request; otherwise, and on a host whose session log
+it cannot read, the rename is refused `invalid` naming `quote`, and only
+the owner's command `o2b brain pulse rename` renames. Letters another
+project holds or held are refused `invalid` naming `letters` and that
+project.
+
+#### The change text
+
+Every change an agent makes to an item (`raise`, `edit`, `close`,
+`withdraw`, `reopen`, `answer`) carries `change_text`, in the same call as
+the change: one short sentence in the board language that the owner gets
+as a notification, possibly read aloud. It says what changed and for what
+and names the thing in words, so it stands by itself: no identifiers,
+tokens, paths, code, links, abbreviations of the agent's own or references
+to earlier messages. A change of an item without it fails as invalid
+parameters naming `changes[<i>].change_text`, before the store is touched.
+After both ends are trimmed it is refused `invalid` naming `change_text`
+when it is empty, longer than 200 code points, holds a line break (`\n` or
+`\r`), a square bracket, a backtick or an address (`://`), or holds,
+whatever the case, a phrase of the board language that refers to an
+earlier reading (a language with no row uses `en`):
+
+| Language | Phrases |
+| --- | --- |
+| `en` | `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously` |
+| `ru` | `с прошлого раза`, `как в прошлый раз`, `как раньше`, `как ранее`, `как прежде`, `то же что раньше`, `как выше`, `см. выше`, `смотри выше`, `как упоминалось`, `как обсуждалось`, `как сказано выше` |
+
+The rule checks the shape of the sentence, not its meaning. The text is
+stored on the change's record, trimmed. `rename` and `checkpoint` take
+none. A change no agent makes gets one fixed sentence of the board
+language, stored the same way: the owner's commands (`answer`, `done`,
+`withdraw`, `reopen` of `o2b brain pulse`), a renumber, a rename of
+letters, an adoption of a 2.2.0 group and an archive (`en`: "Answered by
+the owner from a terminal.", "Closed by the owner from a terminal.",
+"Withdrawn by the owner from a terminal.", "Reopened by the owner from a
+terminal.", "Given a new number after two machines raised at once.",
+"Given new letters for its project.", "Moved to its project.", "Archived
+after its retention ended."). A change a record of 2.2.0 made carries no
+text and may have been made by an agent or by the owner, so its sentence
+claims neither: "Raised by an earlier version.", "Edited by an earlier
+version.", "Closed by an earlier version.", "Withdrawn by an earlier
+version.", "Reopened by an earlier version.", "Answered by an earlier
+version."; any other op of such a record gets the sentence of its op.
+
+Each item of the board's snapshot (the device-local `pulse/board.json`)
+carries `diff`, its ten newest changes in record order, newest last, each
+`{ id, at, op, text }`: the id of the record that made the change (the
+same on every machine), that record's time, the op (`raised`, `edited`,
+`closed`, `withdrawn`, `reopened`, `answered`, `renumbered`, `renamed`,
+`adopted`, `archived`) and the sentence. The eleventh change drops the
+oldest; nothing else is kept, and the list leaves with the item. A
+renumber the fold ignores, a rename it rejects and a work line add
+nothing. Neither the page nor a read answer shows it; the change command
+receives the same `id`, `at` and `text` for each change
+([brain-store.md](brain-store.md#the-change-commands-payload)).
+
+#### Values
+
+The values, counted in Unicode code points. A line break is any of a
+line feed, a carriage return, a vertical tab, a form feed, U+0085, U+2028
+and U+2029: a one-line field holding one is refused, and one that a record
+already holds (written by an earlier version, or arriving by sync) is shown
+with each run of them as one space, on the page, in the board document for
+the browser, in the session block and in the prompt hook's lines.
 
 1. `kind`: `question`, `approval`, `action` or `notice`.
 2. `summary`: 1 to 400 characters, one line; text such as `Promise<void>`
    is fine, since the page shows it as literal text.
-3. `details` and a close's `answer`: 1 to 1500 characters of Markdown:
-   paragraphs, lists, bold, inline code, one fenced code block of at most 20
-   lines and one table of at most 10 rows and 6 columns; no heading, image
-   or HTML tag.
+3. `details`, a close's `answer` and an `answer`'s `text`: 1 to 1500
+   characters of plain text, several lines allowed. Nothing in them
+   renders: the page shows the details line by line as written, so a
+   heading, an image or a tag is recorded and shown as text.
 4. `waiting`: `blocked` (the agent stopped this line of work) or
    `continuing`, with `meanwhile` (1 to 200 characters, one line) saying
    what the agent does meanwhile and on which assumption. A `notice`
@@ -1889,20 +2015,28 @@ break:
 6. `key`: 1 to 64 lower-case letters, digits and hyphens, starting with a
    letter or digit.
 7. `reason`: 1 to 400 characters, one line; `checkpoint` and `label`: 1 to
-   60 characters, one line; a work line: 1 to 200 characters, one line.
+   60 characters, one line; a work line: 1 to 200 characters, one line;
+   `change_text`: 1 to 200 characters, one line, by the rule above;
+   `letters`: two to four lower-case letters, never `q`; `quote`: 1 to 400
+   characters.
 
-A successful write answers `{ status: "ok", language, group, lines:
-"recorded" | "already_recorded" | null, results: [ { index, action, number,
-outcome } ], board: { lines, items, more }, replies: [ { number, answer,
-answered_at } ], open_by_agent }`: one result per change, with the number
-as shown (`null` only for a `checkpoint`) and its outcome, `recorded`,
-`updated` or `already_recorded`; the group's compact board as in a read;
-the replies of the group not yet picked up (below); and the open items per
-agent. When the records were appended but the board could not be folded
-again after them, the answer is still `ok` with its results and adds
+A successful write answers `{ status: "ok", language, language_note, group, lines:
+"recorded" | "already_recorded" | null, results: [ { index, action, token,
+outcome } ], board: { lines, items, more }, replies: [ { token, answer,
+answered_at } ], open_by_agent }`: one result per change, with the token
+as shown (`null` for a `checkpoint` and a `rename`, whose result carries
+the new `letters`) and its outcome, `recorded`, `updated` or
+`already_recorded`; the project's compact board as in a read; the replies
+of the project not yet picked up (below); and the open items per agent.
+When the records were appended but the board could not be folded again
+after them, the answer is still `ok` with its results and adds
 `board_error`, the reason, with an empty board, no replies and no counts;
-the write stands. Repeating a call is safe: a raise without `key` matches an open or
-answered item of the group with exactly the same summary, a raise with
+the write stands. When the write named `owner_language` to seed the board
+language and the seed could not be appended, the answer is still `ok` and
+adds `seed_warning`, the reason: the board records are the write and
+stand, the language stays unset, and a later write that names it seeds
+it. Repeating a call is safe: a raise without `key` matches an open or
+answered item of the project with exactly the same summary, a raise with
 `key` matches by key only and restates the item; an edit whose fields all
 hold their values, a reopen of an item whose current round a reopen with
 the same reason started, a close of a round already closed in the same
@@ -1911,40 +2045,48 @@ state and a checkpoint that would archive nothing new all answer
 
 A closed item stays on the board until its `keep_until` day (UTC) has
 passed, or until a checkpoint with its `checkpoint` label is declared for
-the group after the close, or, with neither, for seven days; then it is
-archived, and a reopen brings it back. An open item never closes by itself.
-An open or answered item whose raising agent has written no board record in
-the item's group for three days is marked `stale`; the mark is derived when
-the board is folded and never written.
+the project after the close, or, with neither, for seven days; then it is
+archived, and a reopen brings it back. An open item never closes by
+itself. An open or answered item whose raising agent has written no board
+record in the item's project for three days is marked `stale`; the mark
+is derived when the board is folded and never written.
 
 A write waits for the board lock, reads only the `pulse` stream of
 `shared` (the board's refresh also reads the `settings` stream, for the
-language), and appends every record of the call in one append. No read,
-hook or refresh appends a record.
+language), and appends every record of the call in one append. No read
+or refresh appends a record; of the hooks only the session end hook
+appends one, its `pulse-session-end`, and only for a session that has a
+block of work lines on the board.
 
 ### Refusals
 
 A call of the wrong shape fails as invalid parameters, naming the path
 (`changes[0].project`), before the store is touched: an unknown property at
 any level, a wrong type, a value outside its list, an empty or oversized
-list, a property the action does not take, `scope` with `numbers`, or a
-write with neither `lines` nor `changes`. An `op` other than `read` or
-`write` answers `unknown_operation`.
+list, a property the action does not take (`rename` takes `letters` and
+`quote`; an `answer` takes `item`, `text` and `change_text`), a change of
+an item without `change_text`, `scope` with `tokens`, `numbers` (which
+`tokens` replaced), or a write with neither `lines` nor `changes`. An
+`op` other than `read` or `write` answers `unknown_operation`.
 
 A call of the right shape is refused as a whole, in this order, for
 `child-session`, `not-on-store`, `no-group` (an agent write with no
-group), `busy` (the board lock stayed held past the store lock wait,
-`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`) and `incomplete-read`. Then the work lines
-and each change, in index order, are checked against the board as the
-earlier accepted changes of the call leave it: the values (`invalid`), the
-number (`unknown-number`), the group (`other-project`), the state
-(`closed`, `not-closed`). Every refusal is collected, and a call with any
-refusal writes nothing: `{ status: "refused", reason, message, refusals: [
-{ index, action, number, reason, field, message } ] }`, where `reason` is
+project), `busy` (the board lock stayed held past the store lock wait,
+`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`) and `incomplete-read`. Then the work
+lines and each change, in index order, are checked against the board as
+the earlier accepted changes of the call leave it, and within a change in
+this order: the values (`invalid`), the token
+(`unknown-number`, or `invalid` naming `number` when the spelling names
+several items), the project (`other-project`), the state (`closed`,
+`not-closed`). Every refusal is collected, and a call with any refusal
+writes nothing: `{ status: "refused", reason, message, refusals: [ {
+index, action, number, reason, field, message } ] }`, where `reason` is
 the whole-call reason or that of the first refusal (`lines` first, with
-`index` `null`, then by index) and `field` names the property.
+`index` `null`, then by index) and `field` names the property. A refusal
+for a spelling that names several items adds `candidates`, the ids of
+those items.
 
-`incomplete-read`: numbers and outcomes need the whole stream, so when a
+`incomplete-read`: tokens and outcomes need the whole stream, so when a
 shard of the `pulse` stream of `shared` cannot be read whole, a write
 is refused and its message names the shards and `o2b brain doctor`. A read
 answers what could be read and adds `incomplete`, the partition-relative
@@ -1959,74 +2101,172 @@ and the verb's text and flags) is refused `invalid` naming the field before
 any record is built, so no board write is ever sent to `private` or refused
 for a missing partition.
 
-### Numbers
+### Tokens
 
-Every item has a short number that is global across machines and never
-reused. The first device that numbers items claims slot 1 and prints `12`;
-a device that claims a later slot prints `2.1`. Two devices that both
-claimed one slot while offline converge after sync: the claim first in the
-store's order keeps the slot, and the other device's items show as
-`<number>@<device>` (the number they lost and the device that issued it)
-until that device's next board write renumbers them. A displaced form is
-accepted in `numbers` and in `changes[].number`; a plain number names the
-item that holds it now, and a lookup also lists every item that held it or
-was displaced from it. A displaced form that names more than one item lists
-them all in a read and refuses a write `invalid` naming `number`.
+An item is named by a token: its project's letters followed by a decimal
+number of at most nine digits, `osb4`; "Outside projects" has the single
+letter `q` (`q3`). The
+letters, two to four lower-case letters, are proposed from the project's
+name at its first write and are unique over the board; `q` is reserved.
+The number is a counter per project: a raise takes the largest number
+this machine has folded for the project, archived items included, plus
+one, under the board lock, so a number is never reused. A token does not
+change on close, reopen, archive, edit, sync, or a rename of another
+project. No token holds a device id.
 
-### Groups
+Two machines that raise in one project before they sync both claim the
+same number. After the sync every machine folds the same result from the
+record order: the earlier raise holds the token, and the other is shown
+with the token it claimed and the mark "number is changing", and cannot be
+answered by it. The first machine that folds the collision at a board
+write appends a renumber giving it the next number; for seven days the
+renumbered item is marked "was `osb4`", and in that time `osb4` alone
+names both items, so a reply or a change by it lists both (each with its
+current token, project, summary and raise time) and records nothing; the
+owner's answer to the holder is then recorded by the item's id. After the
+seven days `osb4` names its holder plainly again.
+
+Items raised by 2.2.0 keep their number (`12`, `2.1`) as their token and
+answer to it; its displaced form `<number>@<device>` is accepted as input
+and never shown. An item 2.2.0 numbered that lost its number to another
+device's claim is shown with the number it claimed and the mark "number
+is changing" until a board write appends a renumber giving it a token:
+of the project its 2.2.0 group is adopted into, else of "Outside
+projects" (`q3`); a write of its group's project does so, and for a group
+no write adopted yet, any write. A number an item lost names it beside
+the holder only for the seven days after the record that gave it another
+number (that renumber, or a renumber 2.2.0 made), with the mark "was
+`1`"; otherwise the plain number names its holder alone, and
+`<number>@<device>` keeps naming the item that lost it. The tool, the verb and the prompt hook resolve a
+spelling one way, over the whole board and before the caller's project is
+compared, archived items and every former spelling (old letters, a
+number before a renumber, a 2.2.0 number) included: a spelling that names
+exactly one item is that item; one that names several lists them all and
+selects none.
+
+A project's letters change only by the owner's word: `o2b brain pulse
+rename <old> <new>`, or a `rename` an agent relays with the owner's
+words. Every item of the project, closed ones too, then shows the new
+letters, the old spelling keeps reaching the same item, and the old
+letters stay reserved to the project. Of two renames of one project made
+on two machines the first in record order holds.
+
+### Projects
 
 The caller never names a project, an agent, a device or a session: no
-argument at any level takes one. The server stamps them: the group from its
-launch directory, the agent from the configured agent name, the device from
-the device id, the session when the host exposes one. The group is the
-first that gives a key of:
+argument at any level takes one. The server stamps them: the project from
+its launch directory, the agent from the configured agent name, the device
+from the device id, the session when the host exposes one. The project is,
+in this order:
 
-1. the linked project: the folder holding the nearest `.o2b-vault.json` that
-   names the serving vault;
-2. the repository: the name of its root folder, and for a linked worktree
-   the main repository's, found by reading files (no `git` process);
-3. the folder: the name of the directory itself.
+1. the linked project: the folder holding the nearest `.o2b-vault.json`
+   that names the serving vault (a folder that is no repository too);
+2. the repository: its root folder, and for a linked worktree the main
+   repository, found by reading files (no `git` process).
 
-All three are keyed by one rule: the name in NFC lower case, every run of
-characters other than letters, marks and digits joined into one `-`, at most
-64 code units. A server with no launch directory, or one whose names give no
-key, has no group: it may read every group and may not write.
+Any other working folder belongs to the one group "Outside projects"
+(letters `q`), shown last on the page, also when empty. A folder name
+alone is never a project. A server with no launch directory has no
+project: it may read every project and may not write.
 
-One key space is the trade-off. A linked checkout and its worktree
-elsewhere on disk are one group, as is a repository linked on one machine
-and not on another, and a folder's items stay in its group when it is
-linked later. The cost: an unrelated folder whose name keys like a linked
-project, or like a folder on another machine, shares that group. Every
-record carries its device and agent, so the owner can tell items apart.
+A project is a record with an immutable id, a name and letters; two
+machines that write the same project before they sync each mint a record,
+and after the sync every item of either belongs to the one project whose
+record is first in record order. The groups 2.2.0 wrote carry only a key
+made from a folder's name. The first write after the update from a folder
+whose 2.2.0 key is such a group's key adopts it into what that folder is
+now, a project or "Outside projects", with its 2.2.0 numbers; until then
+the group is shown under its old label, after the projects and before
+"Outside projects", and that folder's session takes it as its own: a
+reply typed there is a reply in the item's own project, and the session
+start block and `op: read` with the caller's scope show its open and
+answered items. The owner is not asked to place anything.
 
 An agent may edit, close, withdraw and reopen only the items of its own
-group (`other-project` otherwise). A caller below local reach reads every
-group and every number and writes to the server's group under the same
-rules; its records carry the agent of the token its transport resolved,
-else the server's agent, and no session.
+project (`other-project` otherwise); it may record the owner's answer by
+an item's id on an item of any project. A caller below local reach reads
+every project and every token and writes to the server's project under
+the same rules; its records carry the agent of the token its transport
+resolved, else the server's agent, and no session.
 
 ### Replies
 
-A line of the owner's message that starts with `=` and an item number
-(`=12`) is a reply to that item: the agent reads the item with `op:
-"read"` and `numbers`, acts on the reply, records the answer on the item
-and closes it. The handshake instructions of every scope carry this rule.
-An answer the owner gives with `o2b brain pulse answer` puts the item
-in the state `answered`, and the agent of its group finds it under
-`replies` in the answer of its next read or write (the newest owner answer
-of the item's current round, cut to 400 characters) until a close settles
-the round.
+A line of the owner's message that starts with `=` and an item token
+(`=osb4`, or the number of an item raised by 2.2.0, `=12`) is a reply to
+that item. It has one of three forms, and what it asks of the agent
+depends on whether the session is in the item's own project:
+
+| The owner types | In the item's own project | In another project's session |
+| --- | --- | --- |
+| `=osb4 <text>` | the reply: the agent reads the item with `op: "read"` and `tokens`, acts on it, records the answer on the item and closes it | nothing is recorded: the agent tells the owner that the item belongs to its project, and names the two forms below |
+| `=osb4 ?`, or `=osb4` with no words | the item is shown; nothing is recorded | the same |
+| `=osb4 ! <text>` | the same as `=osb4 <text>` | the agent records the owner's words as the answer, with an `answer` change naming the item's immutable id and its `change_text`, and does no work on the item and no close: those stay with the item's project |
+| a token no item has, or one that names several items | the agent is told that no item has it, or given the list of the items; nothing is recorded | the same |
+
+`?` and `!` are marks only when white space or the end of the line
+follows them, so `=osb4 ?why` is a reply whose words are `?why`; a `!`
+with no words after it has nothing to record and shows the item. Only a
+`!` the owner typed is insistence: a repetition of a reply, or an agent's
+own inference that the owner would want the answer recorded, never is. A
+closed item takes no answer, so an insistence on it from another
+project's session records nothing, and the owner is told to reopen it in
+its own project first. The handshake instructions of every scope carry
+these rules, for hosts whose hooks do not run. An answer the owner gives
+with `o2b brain pulse answer` puts the item in the state `answered`, and
+the agent of its project finds it under `replies` in the answer of its
+next read or write (the newest owner answer of the item's current round,
+cut to 400 characters) until a close settles the round; an answer
+recorded through `!` from another project's session reaches it the same
+way.
 
 On a host with hooks the prompt hook `pulse-reply` names the item for
-the agent: for each reply line (at most five; lines inside fenced code
-blocks and lines starting with `>` are none) it injects one fenced line
-with the item's number, kind, state, project and summary (cut to 300
-characters) and the rule to act, record and close, or says that the
-number belongs to another project and was left alone, that no item has
-it, or every item that holds, held or lost it. The number must be
-followed by the end of the line or white space, so `=1.0`, `=12abc` and
-`=1@dev-b` are no replies. The hook appends no record and never blocks the
-prompt.
+the agent: for each distinct reply line (a token and a form; lines inside
+fenced code blocks and lines starting with `>` are none) it injects one
+fenced line with the item's token, kind, state and project, its summary
+(cut to 300 characters) in quotation marks after the fixed label
+`summary` (one line, every quotation mark of its own made a single quote,
+so the item's text reads as data and cannot stand as an instruction of its
+own), and then what the form asks: to act, record and close; to show the
+item and record nothing; or, for `!` in another project's session, to
+record the owner's words by the item's id with a change text and to do no
+work and no close. Otherwise it says that the token belongs to another
+project and that nothing was recorded, naming `=<token> ?` and
+`=<token> !`, that no item has it, that the item is archived, or lists the
+items a spelling names when it names several (at most five, each with its
+current token, project, summary cut to 80 characters and raise time, then
+how many more the tool lists). The hook resolves from the snapshot's index
+of spellings, so it reads no stream; while no index file stands beside a
+snapshot of the previous build and no rebuild is possible yet, it
+resolves from the snapshot's own items, as the previous build did. When
+the refresh lock stays held past the hook's budget and no usable snapshot
+is on disk, it folds nothing and injects one line saying that the board
+could not be read just now and that the agent reads the item with
+`brain_pulse` before acting on the owner's line. Its lines are in the
+board language.
+
+The hook reads at most five reply lines of a prompt and keeps its whole
+context within the host's budget, so the host never cuts it. The lines
+are chosen and given their room in the order of survival: an insistence
+and a reply first, a show next, a token that names no item last. A line
+that does not fit its share lists fewer candidates or a shorter summary,
+never losing its instruction or an item's id; a line that cannot fit at
+all is not read, nor is any line after it in that order. The lines come
+in prompt order, and when any reply line was not read the last line says
+how many and asks the agent to have the owner send them again.
+
+The spelling must be one the resolver accepts (a token with a number of
+at most nine digits, a 2.2.0 number, or its displaced form
+`<number>@<device>` as input), followed by the end of the line or white
+space, so `=1.0`, `=osb4x`, `=osb4!do it` and a token with ten digits are
+no replies. Lines split on line breaks with a trailing carriage return
+removed, so a prompt with CRLF line ends works. The hook appends no record
+and never blocks the prompt.
+
+Text the owner pastes into a message without a fence or a quote mark
+cannot be told from text the owner typed in what the host gives the hook:
+a pasted line that starts with `=` and a token is read as a reply, in its
+form, a `!` included. Put pasted board text in a fenced block or on
+quoted lines.
 
 ### Rounds
 
@@ -2057,14 +2297,16 @@ the owner's, so the verb keeps that rule, may change any item, and has no
 group rule. Nothing tells the owner's terminal from a command an agent runs
 through its shell tool, and the board adds no guess: an agent writes the
 board with the tool, and the instructions of every scope say that no agent
-runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen` or
-`checkpoint` from a shell.
+runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`,
+`checkpoint` or `rename` from a shell.
 
 A child session or a subagent reads the board and puts its questions for the
 owner into its report. A process whose environment sets
 `OPEN_SECOND_BRAIN_SESSION_ROLE=child` gets every write of the tool and of
-the verb refused `child-session`, writing nothing, and its reads work. Where
-the server sees that variable depends on the host:
+the verb refused `child-session`, writing nothing, and its reads work; a
+relayed `rename` is such a write, and a subagent's is denied by the
+pre-tool hook below, since the server cannot tell a subagent's call from
+its session's. Where the server sees that variable depends on the host:
 
 1. Claude Code gives its MCP servers the session's whole environment, so a
    child session's write is refused in the server.
@@ -2111,29 +2353,72 @@ with its device and can reopen or answer over; nothing stricter is built.
 
 The board language is the shared setting `pulse.language` (a language
 tag, set with `o2b brain settings set pulse.language <tag>` or
-`brain_settings`), else `view.language`, else `en`, and every answer names
-it in `language`. Only the shape of the tag is checked. The board reads it
-when it rebuilds its device-local snapshot, so a change shows from the next
-board write on this machine at the latest.
+`brain_settings`), else `en`; `view.language` is no fallback. Every answer
+names it in `language`, with the instruction to write owner-facing text in
+it in `language_note`. Only the shape of the tag is checked.
+
+The server sees no conversation, so the agent is the one source of the
+owner's language: while `pulse.language` is not set, the first agent write
+that carries `owner_language` sets it through the settings store, marked
+as seeded (`o2b brain settings get pulse.language` shows `seeded`). A write
+without the field never seeds, and the board stays at `en` with the setting
+unset, so the first real seed still applies; the command line never seeds.
+Of the seeds two machines append before they sync, the first in the store's
+record order holds on every machine, and a later seed never replaces it or
+an explicit value; an explicit setting always wins. After
+`o2b brain settings unset pulse.language` the next write that names the
+owner's language seeds it again.
+An explicit `o2b brain settings set pulse.language` always wins, can be
+changed at any time and clears the mark, also when it sets the seeded
+value again.
+
+The board's cheap check covers the `settings` shards beside the `pulse`
+ones, so a change of the language alone rebuilds the snapshot at the next
+board entry point and rewrites the page in the new language, with no board
+record written. Every fixed word of the page, the session start block, the
+prompt hook's lines and the verb follows the board language, from the
+tables `en` and `ru`; a language with no table uses the English words and
+says so (the page's header, the block's header as `<tag>; en`). The
+generated first line of the page stays as it is in every language: it is
+how the page is recognised. Record texts are shown as written.
 
 The session start hook adds the group's block to the session context,
-charged before the topic heads and the pinned context: its counts, its open
-and answered items in board order, the replies waiting, within 400
-characters. `brain_context` answers the same block in `pulse` for
+charged before the topic heads and the pinned context: in the board
+language, its counts, its open and answered items in the page's order, the
+replies waiting, within 400 characters, and last, while a watch service
+of this machine serves the board's web page and the line fits whole, the
+page's address ("Web page: <address>", never with the access token;
+[pulse-web.md](pulse-web.md)). `brain_context` answers the same block in `pulse` for
 hosts without hooks; it is empty with no group, with nothing open or
-answered, and off the store.
+answered, and off the store. The session start also starts the watch
+service in the background where no unit of the installer runs it
+([cli-reference.md](cli-reference.md#the-watch-service-and-the-web-page)).
 
 ### The page
 
 On the machine that holds the view writer role, with a view folder
 configured, the board is also a page of the human view: `pulse.md` at
-the root of the view folder, every group with its work lines and its items
-in board order (number, kind, state, waiting, deadline, the stale mark,
-summary and details), the board language and the time of the board's last
-change. Every text an agent wrote is written as literal text, as the task
-board's pages write card text, so a summary, a work line or details never
-render as an image, a link or HTML, and the details' Markdown shows as
-typed. It is written after every board change on that machine, when the
+the root of the view folder, in the board language. Its header line names
+the board language, the time of the board's last change (its UTC day and
+time to the minute, `2026-11-02 09:30 UTC`) and three counts:
+what waits for the owner (open items), what blocks work (open and answered
+items that are `blocked`) and what closed recently (closed items still on
+the board). While a watch service of that machine serves the board's web
+page, one more header line names its address ("Web page: <address>", never
+with the access token: the page is a synced file); it goes when the service
+stops or its listener failed. Then every group in the board order above, "Outside projects"
+last (one line while nothing is there). Inside a group each open item is
+one line with its token, state, kind, `blocked` or `continuing`, the name
+of the agent that raised it, since when, its deadline and the stale mark,
+then the summary; the meanwhile line and the details (each line under
+`> `) follow under it. No device id and no machine name is shown: the agent
+names tell the machines apart. An item's recent changes and their change
+texts are never shown. The answered items come next, then the work
+lines, then the three most recently closed items, each one line with its
+token, `done` or `withdrawn` and the day, kind, summary and answer (no
+waiting state, deadline or stale mark), and a count of the rest. Every text
+an agent wrote is written as literal text, so a summary, a work line or
+details never render as an image, a link, HTML, a heading or a list. It is written after every board change on that machine, when the
 view folder exists, and by every render pass (`o2b view render`, the end
 of a dream pass, the session start hook), which rewrites it when its bytes
 differ, so a change from another machine shows after the next board call

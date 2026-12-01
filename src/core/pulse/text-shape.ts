@@ -5,17 +5,14 @@
  * carries a private region is refused"; design D4 "Partition", D8 layer
  * 4).
  *
- * Characters are counted as Unicode code points, and a line break is `\n`
- * or `\r`. Details and answer texts may hold paragraphs, lists, bold,
- * inline code, one fenced code block of at most 20 lines and one table of
- * at most 10 rows and 6 columns (inside a block quote or a list item too),
- * and no heading (also none inside a quote or a list item), image (inline
- * or by reference) or HTML tag (one complete on a line; the page writes
- * every agent text escaped, so a tag split over lines cannot become markup
- * there and is not checked). A summary,
- * a meanwhile text and a work line are one line with no Markdown rule:
- * agents mention code in them (`Promise<void>`), and the page writes every
- * agent text as literal text (design D6), which is their protection.
+ * Characters are counted as Unicode code points, and a line break is any
+ * character of the board's one rule (`PULSE_LINE_BREAK_RE`: `\n`, `\r`, a
+ * vertical tab, a form feed, U+0085, U+2028, U+2029). Details and answer texts are plain text of several lines: line
+ * breaks are allowed and there is no Markdown contract and no shape check
+ * beyond the length and the private-region rule (design D8); the page
+ * writes every record text as literal text, which is their protection. A
+ * summary, a meanwhile text and a work line are one line with no Markdown
+ * rule: agents mention code in them (`Promise<void>`).
  *
  * Every caller text is refused when it carries a `<private>` region or
  * the placeholder a stripped one leaves, with the predicate the store's
@@ -25,19 +22,20 @@
  */
 
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
+import { pulseChangePhrases } from "./i18n.ts";
 import {
   PULSE_ANSWER_MAX,
-  PULSE_CODE_LINES_MAX,
+  PULSE_CHANGE_TEXT_MAX,
   PULSE_DETAILS_MAX,
+  LANGUAGE_TAG_RE,
   PULSE_KEY_RE,
   PULSE_LABEL_MAX,
+  PULSE_LINE_BREAK_RE,
   PULSE_LINE_MAX,
   PULSE_LINES_MAX,
   PULSE_MEANWHILE_MAX,
   PULSE_REASON_MAX,
   PULSE_SUMMARY_MAX,
-  PULSE_TABLE_COLUMNS_MAX,
-  PULSE_TABLE_ROWS_MAX,
 } from "./constants.ts";
 
 /** The kinds of caller text the board checks. */
@@ -59,22 +57,27 @@ export interface ShapeProblem {
   readonly message: string;
 }
 
+/** The shape of a free text: one line, or plain text of several lines. */
+type TextShape = "one-line" | "plain";
+
 /** The limit and the shape of each free text. */
 const TEXT_RULES: Readonly<
-  Record<Exclude<PulseTextKind, "key" | "date">, { max: number; markdown: boolean }>
+  Record<
+    Exclude<PulseTextKind, "key" | "date">,
+    { readonly max: number; readonly shape: TextShape }
+  >
 > = {
-  summary: { max: PULSE_SUMMARY_MAX, markdown: false },
-  details: { max: PULSE_DETAILS_MAX, markdown: true },
-  answer: { max: PULSE_ANSWER_MAX, markdown: true },
-  meanwhile: { max: PULSE_MEANWHILE_MAX, markdown: false },
-  reason: { max: PULSE_REASON_MAX, markdown: false },
-  checkpoint: { max: PULSE_LABEL_MAX, markdown: false },
-  label: { max: PULSE_LABEL_MAX, markdown: false },
-  line: { max: PULSE_LINE_MAX, markdown: false },
+  summary: { max: PULSE_SUMMARY_MAX, shape: "one-line" },
+  details: { max: PULSE_DETAILS_MAX, shape: "plain" },
+  answer: { max: PULSE_ANSWER_MAX, shape: "plain" },
+  meanwhile: { max: PULSE_MEANWHILE_MAX, shape: "one-line" },
+  reason: { max: PULSE_REASON_MAX, shape: "one-line" },
+  checkpoint: { max: PULSE_LABEL_MAX, shape: "one-line" },
+  label: { max: PULSE_LABEL_MAX, shape: "one-line" },
+  line: { max: PULSE_LINE_MAX, shape: "one-line" },
 };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const LINE_BREAK_RE = /[\r\n]/;
 
 /** The number of Unicode code points of `text`. */
 export function codePoints(text: string): number {
@@ -94,6 +97,11 @@ export function isCalendarDate(value: unknown): value is string {
   return (
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
+}
+
+/** Whether `value` is a language tag (`en`, `ru`, `pt-BR`): the shape `owner_language` takes (design D9). */
+export function isLanguageTag(value: unknown): value is string {
+  return typeof value === "string" && LANGUAGE_TAG_RE.test(value);
 }
 
 /** Whether `value` is an item key. */
@@ -141,11 +149,56 @@ export function textProblem(
       message: `${field} must hold 1 to ${rule.max} characters (it holds ${length})`,
     };
   }
-  if (!rule.markdown) {
-    return LINE_BREAK_RE.test(value) ? { field, message: `${field} must be one line` } : null;
+  if (rule.shape === "one-line" && PULSE_LINE_BREAK_RE.test(value)) {
+    return { field, message: `${field} must be one line` };
   }
-  const shape = markdownShapeProblem(value);
-  return shape === null ? null : { field, message: `${field} ${shape}` };
+  return null;
+}
+
+/** What, in a change text, refers to an earlier reading: the phrases of the board language's row, as a substring, whatever their case. */
+const EARLIER_READING_RE = /\[|\]|`|:\/\//;
+
+/**
+ * Why a change text is refused (design D15; spec `pulse-board` "A change
+ * text is refused by an exact rule"), naming `field`, or `null` when it
+ * is accepted. After both ends are trimmed: empty; more than 200 code
+ * points; a line break; a square bracket; a backtick; an address (`://`);
+ * a phrase of the board language `language` that refers to an earlier
+ * reading, case-insensitively and as a substring (a language with no row
+ * uses `en`). The text is stored as trimmed.
+ */
+export function changeTextProblem(
+  value: unknown,
+  language: string,
+  field: string = "change_text",
+): ShapeProblem | null {
+  const required = {
+    field,
+    message: `${field} is required: one short sentence the owner gets as a notification of this change`,
+  };
+  if (value === undefined) return required;
+  if (typeof value !== "string") return { field, message: `${field} must be a string` };
+  const text = value.trim();
+  if (text === "") return required;
+  if (codePoints(text) > PULSE_CHANGE_TEXT_MAX)
+    return {
+      field,
+      message: `${field} must hold at most ${PULSE_CHANGE_TEXT_MAX} characters (it holds ${codePoints(text)})`,
+    };
+  if (PULSE_LINE_BREAK_RE.test(text)) return { field, message: `${field} must be one line` };
+  if (EARLIER_READING_RE.test(text))
+    return {
+      field,
+      message: `${field} holds no square bracket, no backtick and no address: name the thing in words`,
+    };
+  const lower = text.toLowerCase();
+  const phrase = pulseChangePhrases(language).find((p) => lower.includes(p.toLowerCase()));
+  if (phrase !== undefined)
+    return {
+      field,
+      message: `${field} refers to an earlier reading (${JSON.stringify(phrase)}): say what changed so it stands by itself`,
+    };
+  return null;
 }
 
 /** The work lines of a write, as the caller gave them. */
@@ -177,154 +230,6 @@ export function linesProblem(lines: LinesInput): ShapeProblem | null {
       const problem = textProblem("line", line, `${field}[${index}]`);
       if (problem !== null) return problem;
     }
-  }
-  return null;
-}
-
-const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-const ATX_HEADING_RE = /^ {0,3}#{1,6}(?:[ \t]|$)/;
-const SETEXT_UNDERLINE_RE = /^ {0,3}(?:=+|-+)[ \t]*$/;
-const LIST_ITEM_RE = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
-const THEMATIC_BREAK_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
-const TABLE_DELIMITER_RE = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
-const INLINE_CODE_RE = /(`+)(?:(?!\1)[\s\S])*?\1/g;
-/** An image: inline (`![x](url)`), full or collapsed reference (`![x][ref]`, `![x][]`), or shortcut (`![x]`). */
-const IMAGE_RE = /!\[[^\]]*\]/;
-/** The block quote and list item markers in front of a line's content. */
-const CONTAINER_PREFIX_RE = /^(?: {0,3}(?:>[ \t]?|(?:[-*+]|\d{1,9}[.)])[ \t]+))+/;
-/** The block quote markers in front of a line's content. */
-const QUOTE_PREFIX_RE = /^(?: {0,3}>[ \t]?)+/;
-
-/** The line without its block quote markers, and how many there were. */
-function unquoted(line: string): { readonly text: string; readonly depth: number } {
-  const prefix = QUOTE_PREFIX_RE.exec(line)?.[0] ?? "";
-  return { text: line.slice(prefix.length), depth: prefix.split(">").length - 1 };
-}
-const HTML_RE = /<\/?[A-Za-z][A-Za-z0-9-]*(?:[ \t][^<>]*)?\/?>|<!--|<![A-Za-z]|<\?/;
-/** The line without its block quote and list item markers. */
-function unprefixed(line: string): string {
-  return line.slice(CONTAINER_PREFIX_RE.exec(line)?.[0].length ?? 0);
-}
-
-/** Cells of one table row, its outer pipes dropped. */
-function tableCells(line: string): number {
-  let text = line.trim();
-  if (text.startsWith("|")) text = text.slice(1);
-  if (text.endsWith("|") && !text.endsWith("\\|")) text = text.slice(0, -1);
-  return text.split(/(?<!\\)\|/).length;
-}
-
-/** What a line outside a code block holds that details may not, or `null`. */
-function inlineProblem(line: string): string | null {
-  const text = line.replace(INLINE_CODE_RE, "");
-  if (IMAGE_RE.test(text)) return "may not hold an image";
-  if (HTML_RE.test(text)) return "may not hold an HTML tag";
-  return null;
-}
-
-/**
- * Why a details or answer text is not in the allowed Markdown shape, or
- * `null`. The fence rule is CommonMark's: a fence opens on at most three
- * spaces and a run of three or more backticks (the rest of the line
- * holding no backtick) or tildes, and closes on a run of the same
- * character at least as long followed only by spaces or tabs; an unclosed
- * fence runs to the end.
- */
-export function markdownShapeProblem(text: string): string | null {
-  const lines = text.split(/\r\n|\r|\n/);
-  let fence: { char: string; length: number } | null = null;
-  let fences = 0;
-  let codeLines = 0;
-  let tables = 0;
-  let previousIsParagraph = false;
-  /** The quote depth of the paragraph line above, which a setext underline must share. */
-  let previousDepth = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (fence !== null) {
-      const close = FENCE_CLOSE_RE.exec(line);
-      if (close !== null && close[1]![0] === fence.char && close[1]!.length >= fence.length) {
-        fence = null;
-        previousIsParagraph = false;
-        continue;
-      }
-      codeLines += 1;
-      if (codeLines > PULSE_CODE_LINES_MAX) {
-        return `may hold a fenced code block of at most ${PULSE_CODE_LINES_MAX} lines`;
-      }
-      continue;
-    }
-    const open = FENCE_OPEN_RE.exec(line);
-    if (open !== null && !(open[1]![0] === "`" && open[2]!.includes("`"))) {
-      fences += 1;
-      if (fences > 1) return "may hold at most one fenced code block";
-      fence = { char: open[1]![0]!, length: open[1]!.length };
-      codeLines = 0;
-      previousIsParagraph = false;
-      continue;
-    }
-    // A heading inside a block quote or a list item is a heading too.
-    if (ATX_HEADING_RE.test(line) || ATX_HEADING_RE.test(line.replace(CONTAINER_PREFIX_RE, "")))
-      return "may not hold a heading";
-    // A setext underline needs the paragraph above at its own quote depth:
-    // `text` then `> ---` is a break in a new quote, `> foo` then `===` is
-    // paragraph text (CommonMark's lazy continuation).
-    const { text: quoted, depth } = unquoted(line);
-    if (previousIsParagraph && depth === previousDepth && SETEXT_UNDERLINE_RE.test(quoted))
-      return "may not hold a heading";
-    // A shallower line after a paragraph that starts no block of its own is
-    // a lazy continuation: the paragraph keeps its depth, so `> foo`, `bar`,
-    // `> ===` is a heading inside the quote.
-    const lazy =
-      previousIsParagraph &&
-      depth < previousDepth &&
-      quoted.trim() !== "" &&
-      !LIST_ITEM_RE.test(quoted) &&
-      !THEMATIC_BREAK_RE.test(quoted);
-    const next = lines[i + 1];
-    // GFM: a table's header row and delimiter row hold the same number of
-    // cells. A table inside a block quote or a list item is a table too:
-    // both lines are tested without their markers, and the rows that
-    // follow, each without its own, count.
-    const header = unprefixed(line);
-    const delimiter = next === undefined ? "" : unprefixed(next);
-    if (
-      header.includes("|") &&
-      next !== undefined &&
-      TABLE_DELIMITER_RE.test(delimiter) &&
-      delimiter.includes("-") &&
-      tableCells(header) === tableCells(delimiter)
-    ) {
-      tables += 1;
-      if (tables > 1) return "may hold at most one table";
-      const columns = Math.max(tableCells(header), tableCells(delimiter));
-      let rows = 1;
-      let j = i + 2;
-      while (j < lines.length) {
-        const row = unprefixed(lines[j]!);
-        if (row.trim() === "" || !row.includes("|")) break;
-        const problem = inlineProblem(lines[j]!);
-        if (problem !== null) return problem;
-        rows += 1;
-        j += 1;
-      }
-      if (rows > PULSE_TABLE_ROWS_MAX || columns > PULSE_TABLE_COLUMNS_MAX) {
-        return (
-          `may hold a table of at most ${PULSE_TABLE_ROWS_MAX} rows and ` +
-          `${PULSE_TABLE_COLUMNS_MAX} columns`
-        );
-      }
-      const problem = inlineProblem(line);
-      if (problem !== null) return problem;
-      i = j - 1;
-      previousIsParagraph = false;
-      continue;
-    }
-    const problem = inlineProblem(line);
-    if (problem !== null) return problem;
-    previousIsParagraph = quoted.trim() !== "" && !LIST_ITEM_RE.test(quoted);
-    if (!lazy) previousDepth = depth;
   }
   return null;
 }

@@ -414,6 +414,19 @@ rest of the pass still run.
    for this machine's board and how many were withheld, and never names a
    path.
 
+   Which logs of Claude Code are looked at: a log's format is decided
+   from its head, the first twenty complete lines of the file within one
+   mebibyte, because the host writes metadata lines above the first
+   message line. The roots are the `projects` folder of `CLAUDE_CONFIG_DIR`
+   when that variable names one, then `~/.claude/projects`, then the
+   folders the machine setting `claude_session_roots` names (or its
+   environment twin `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS`, a JSON array
+   of absolute directories, for example
+   `claude_session_roots: '["/srv/claude/projects"]'` in the machine
+   config); the same folder is never walked twice, and nothing else of
+   the home is scanned. See the machine settings of
+   [the board](board.md).
+
 Candidates come only from session logs on the dream owner's machine.
 Sessions of other machines reach their own boards through live capture
 there, never through this machine's pass.

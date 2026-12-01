@@ -9,6 +9,7 @@
 
 import { mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -2303,9 +2304,10 @@ export function resolvePulseCommand(configPath?: string): string | undefined {
 }
 
 /**
- * A whole number of milliseconds from the machine config, inside
- * `range`; anything else gives the default, handing the ignored text to
- * `onIgnored` (the change command's dispatcher logs it).
+ * A whole number (milliseconds, or the watch interval's seconds) from the
+ * machine config, inside `range`; anything else gives the default,
+ * handing the ignored text to `onIgnored` (the change command's
+ * dispatcher and the watch service log it).
  */
 function resolvePulseMs(
   key: string,
@@ -2350,6 +2352,105 @@ export function resolvePulseCommandWindowMs(
   onIgnored?: (raw: string) => void,
 ): number {
   return resolvePulseMs("pulse_command_window_ms", PULSE_COMMAND_WINDOW_MS, configPath, onIgnored);
+}
+
+/** The watch service's interval: default, least and greatest, in seconds (design D10.3). */
+export const PULSE_WATCH_INTERVAL_S = Object.freeze({ fallback: 60, min: 5, max: 3600 });
+
+/**
+ * How often the pulse board's watch service checks the board (design
+ * D10.3): the machine config key `pulse_watch_interval_s`, a whole number
+ * of seconds from 5 to 3600, default 60; anything else gives the default,
+ * handing the ignored text to `onIgnored` (the service names it in its
+ * log). No environment twin.
+ */
+export function resolvePulseWatchIntervalS(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): number {
+  return resolvePulseMs("pulse_watch_interval_s", PULSE_WATCH_INTERVAL_S, configPath, onIgnored);
+}
+
+/** The address the pulse web page binds by default: the IPv4 loopback address. */
+export const PULSE_WEB_DEFAULT_BIND = "127.0.0.1";
+
+/** The least length of the pulse web page's access token. */
+export const PULSE_WEB_TOKEN_MIN_CHARS = 16;
+
+/**
+ * Whether this machine serves the pulse board's web page (design D13):
+ * the machine config key `pulse_web`, `on` or `off`, default `on`; any
+ * other value gives the default, handing the ignored text to `onIgnored`.
+ * No environment twin.
+ */
+export function resolvePulseWeb(configPath?: string, onIgnored?: (raw: string) => void): boolean {
+  const raw = discoverConfig(configPath).data["pulse_web"]?.trim();
+  if (raw === undefined || raw === "") return true;
+  if (raw === "on" || raw === "off") return raw === "on";
+  onIgnored?.(raw);
+  return true;
+}
+
+/**
+ * The address the pulse web page binds (design D13): the machine config
+ * key `pulse_web_bind`, one IPv4 or IPv6 address, default the IPv4
+ * loopback address. A name, a port or brackets are the wrong shape and
+ * give the default. No environment twin.
+ */
+export function resolvePulseWebBind(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): string {
+  const raw = discoverConfig(configPath).data["pulse_web_bind"]?.trim();
+  if (raw === undefined || raw === "") return PULSE_WEB_DEFAULT_BIND;
+  if (isIP(raw) !== 0) return raw.toLowerCase();
+  onIgnored?.(raw);
+  return PULSE_WEB_DEFAULT_BIND;
+}
+
+/** One DNS host name: dot-separated labels of letters, digits and inner hyphens. */
+const HOST_NAME_RE =
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+/**
+ * The host names, beside the bound loopback authority, that a request to
+ * the pulse web page may carry (design D13): the machine config key
+ * `pulse_web_hosts`, comma-separated, lower-cased, default none. One name
+ * of the wrong shape makes the whole value the default. No environment
+ * twin.
+ */
+export function resolvePulseWebHosts(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): string[] {
+  const raw = discoverConfig(configPath).data["pulse_web_hosts"]?.trim();
+  if (raw === undefined || raw === "") return [];
+  const names = raw
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter((part) => part !== "");
+  if (names.every((name) => HOST_NAME_RE.test(name))) return [...new Set(names)];
+  onIgnored?.(raw);
+  return [];
+}
+
+/**
+ * The pulse web page's access token (design D13): the machine config key
+ * `pulse_web_token`, at least {@link PULSE_WEB_TOKEN_MIN_CHARS} characters
+ * that an address path and an `Authorization` header carry unchanged
+ * (letters, digits, `-`, `.`, `_`, `~`); unset by default. A value of
+ * another shape gives no token and is handed to `onIgnored`. No
+ * environment twin.
+ */
+export function resolvePulseWebToken(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): string | undefined {
+  const raw = discoverConfig(configPath).data["pulse_web_token"]?.trim();
+  if (raw === undefined || raw === "") return undefined;
+  if (raw.length >= PULSE_WEB_TOKEN_MIN_CHARS && /^[A-Za-z0-9._~-]+$/.test(raw)) return raw;
+  onIgnored?.(raw);
+  return undefined;
 }
 
 export const SESSION_CAPTURE_ROLES = ["user", "assistant", "system", "tool", "meta"] as const;

@@ -24,9 +24,11 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { isSessionAdapterId, SESSION_ADAPTER_ID } from "../../../src/core/brain/sessions/types.ts";
 import {
   INSTALL_TARGET_ID,
@@ -36,6 +38,8 @@ import {
   resolveSessionRoots,
   runtimeFactsFor,
   RUNTIME_FACTS,
+  SESSION_RUNTIME_ID,
+  resolveSessionRootsFor,
   TOOL_CEILING_KIND,
   TOOL_CEILING_KINDS,
   type HostContext,
@@ -470,5 +474,111 @@ describe("the module stays a leaf that reads nothing", () => {
       "../brain/sessions/types.ts",
       "../platform-dirs.ts",
     ]);
+  });
+});
+
+describe("the claude code session roots", () => {
+  test("no variable and no setting: one root, ~/.claude/projects", () => {
+    const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, ONE);
+    expect(roots.map((root) => [root.id, root.path])).toEqual([
+      ["claude-code-projects", join("/home/one", ".claude", "projects")],
+    ]);
+    expect(roots[0]?.adapter).toBe(SESSION_ADAPTER_ID.claude);
+  });
+
+  test("CLAUDE_CONFIG_DIR set: two roots, the profile's first; set to the default home: one root", () => {
+    const profile: HostContext = {
+      home: "/home/one",
+      env: { CLAUDE_CONFIG_DIR: "/profile/claude" },
+    };
+    expect(
+      resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile).map((r) => r.path),
+    ).toEqual([join("/profile/claude", "projects"), join("/home/one", ".claude", "projects")]);
+    const same: HostContext = {
+      home: "/home/one",
+      env: { CLAUDE_CONFIG_DIR: "/home/one/.claude" },
+    };
+    expect(resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, same).map((r) => r.path)).toEqual([
+      join("/home/one", ".claude", "projects"),
+    ]);
+  });
+
+  test.skipIf(IS_WINDOWS)(
+    "the operator's extra roots are added once, after the declared ones, deduplicated by real path",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "o2b-host-facts-extra-"));
+      try {
+        const projects = join(dir, "projects");
+        mkdirSync(projects, { recursive: true });
+        // A symlink to the same folder under a different name: the dedup
+        // has to resolve the real path, or both spellings are kept.
+        const linked = join(dir, "linked-projects");
+        symlinkSync(projects, linked);
+        const ctx: HostContext = {
+          home: "/home/one",
+          env: { CLAUDE_CONFIG_DIR: dir },
+          // The same folder twice - once through the link - plus a third,
+          // so the extra numbering stays checked.
+          claudeSessionRoots: [linked, projects, join(dir, "elsewhere")],
+        };
+        const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, ctx);
+        expect(roots.map((root) => root.id)).toEqual([
+          "claude-code-projects-profile",
+          "claude-code-projects",
+          "claude-code-projects-extra-1",
+        ]);
+        expect(roots[0]?.path).toBe(join(dir, "projects"));
+        expect(roots[1]?.path).toBe(join("/home/one", ".claude", "projects"));
+        expect(roots[2]?.path).toBe(join(dir, "elsewhere"));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test.skipIf(IS_WINDOWS)(
+    "a CLAUDE_CONFIG_DIR whose projects is the default one in fact keeps the default spelling",
+    () => {
+      const home = mkdtempSync(join(tmpdir(), "o2b-host-facts-spelling-"));
+      try {
+        mkdirSync(join(home, ".claude", "projects"), { recursive: true });
+        // `CLAUDE_CONFIG_DIR` names the same `.claude` through a link: the
+        // ledgers are keyed by path, so the one root must keep the default
+        // spelling and logs recorded under it do not become new.
+        symlinkSync(join(home, ".claude"), join(home, ".claude-linked"));
+        const ctx: HostContext = {
+          home,
+          env: { CLAUDE_CONFIG_DIR: join(home, ".claude-linked") },
+        };
+        expect(resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, ctx)).toEqual([
+          {
+            id: "claude-code-projects",
+            path: join(home, ".claude", "projects"),
+            glob: "*/*.jsonl",
+            adapter: SESSION_ADAPTER_ID.claude,
+            format: "claude-code-transcript-jsonl",
+          },
+        ]);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test("an empty CLAUDE_CONFIG_DIR is no profile root", () => {
+    const empty: HostContext = { home: "/home/one", env: { CLAUDE_CONFIG_DIR: "" } };
+    expect(resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, empty).map((r) => r.path)).toEqual(
+      [join("/home/one", ".claude", "projects")],
+    );
+  });
+
+  test("a profile root's glob and adapter are the declared log shape", () => {
+    const profile: HostContext = {
+      home: "/home/one",
+      env: { CLAUDE_CONFIG_DIR: "/profile/claude" },
+    };
+    const [root] = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile);
+    expect(root?.glob).toBe("*/*.jsonl");
+    expect(root?.adapter).toBe(SESSION_ADAPTER_ID.claude);
   });
 });

@@ -22,6 +22,12 @@
  *   5  --check found a runtime it proved unreachable
  *   6  apply refused for want of consent in non-interactive mode (use --yes)
  *
+ * An apply also keeps the machine's unit of the pulse board's watch
+ * service (`pulse-watch-unit.ts`, design D10.1), a step of the plan the
+ * operator consents to: one line of the run (the `pulse_watch_unit` field
+ * under `--json`), never the exit code. A run that names its config with
+ * `--config` leaves the machine's unit alone and says so.
+ *
  * Code 5 exists because 0 was wrong. `--check` used to exit 0 for both
  * `not-installed` and `mcp-unreachable`, so `o2b install --check` reported
  * success for a runtime whose own adapter had just failed to reach it -
@@ -79,6 +85,13 @@ import {
   renderVerifyTable,
 } from "./render.ts";
 import { assertDestinationOutsideGatedVault } from "../../core/migration-gate.ts";
+import {
+  describePulseWatchUnit,
+  planPulseWatchUnit,
+  PULSE_WATCH_UNIT_LEFT_FOR_CONFIG,
+  pulseWatchUnitLeftAlone,
+  pulseWatchUnitUpkeep,
+} from "./pulse-watch-unit.ts";
 
 /**
  * Every code this verb can return, named once so the docblock above, the
@@ -109,6 +122,8 @@ interface ParsedInstallArgs {
   readonly format: "json" | "yaml" | null;
   readonly vault: string | null;
   readonly config: string;
+  /** Whether `--config` named the config: the machine's own unit is then left alone. */
+  readonly configExplicit: boolean;
 }
 
 function parseInstallArgs(argv: string[]): ParsedInstallArgs {
@@ -151,6 +166,7 @@ function parseInstallArgs(argv: string[]): ParsedInstallArgs {
     format,
     vault: (flags["vault"] as string | undefined) ?? null,
     config: (flags["config"] as string | undefined) ?? defaultConfigPath(),
+    configExplicit: flags["config"] !== undefined,
   };
 }
 
@@ -495,10 +511,21 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     }
     throw e;
   }
-  const renderedPlan =
+  const withInstruction =
     instruction === null
       ? augmentPlanWithInstructionStep(plan, args.target as InstallTargetId, null)
       : augmentPlanWithInstructionStep(plan, args.target as InstallTargetId, instruction.step);
+  // The machine's unit of the pulse board's watch service and its listener
+  // (design D10.1) are steps of the plan the operator consents to; a run
+  // that names its config with --config leaves the unit alone.
+  const unitPlan = args.configExplicit
+    ? { step: null, note: `pulse watch service: ${PULSE_WATCH_UNIT_LEFT_FOR_CONFIG}` }
+    : planPulseWatchUnit(args.config);
+  const renderedPlan: InstallPlan = {
+    ...withInstruction,
+    steps: [...withInstruction.steps, ...(unitPlan.step === null ? [] : [unitPlan.step])],
+    postNotes: [...withInstruction.postNotes, ...(unitPlan.note === null ? [] : [unitPlan.note])],
+  };
 
   // Plan-only (no --apply, no --check) — print and return.
   if (!args.apply) {
@@ -575,6 +602,13 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
         approved: instruction.plan,
       });
     }
+    // The machine's unit of the pulse board's watch service (design
+    // D10.1): kept while the machine needs the service, removed when it
+    // does not. One line of the run; it never changes the exit code. A
+    // dry run writes and runs nothing.
+    const watchUnit = args.configExplicit
+      ? pulseWatchUnitLeftAlone()
+      : pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
@@ -601,7 +635,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               backup_path: instructionApply?.backupPath ?? null,
               skipped_reason: null,
             };
-      process.stdout.write(renderApplyJson(result, ownership, consent, instructionBlock));
+      process.stdout.write(
+        renderApplyJson(result, ownership, consent, instructionBlock, watchUnit),
+      );
     } else {
       process.stdout.write(renderApplyResult(result, consent));
       // The instruction write is invisible in the adapter's own summary
@@ -621,6 +657,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               : `instruction block: ${path} already carries the current write-gate block\n`,
         );
       }
+      process.stdout.write(`${describePulseWatchUnit(watchUnit)}\n`);
       process.stdout.write(renderDataOwnership(ownership));
     }
     return INSTALL_EXIT.ok;

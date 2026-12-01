@@ -11,7 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { isDesktop, noDesktopReason } from "../../../src/core/board/desktop.ts";
-import { boardMachineSettings } from "../../../src/core/board/machine-settings.ts";
+import {
+  boardMachineSettings,
+  claudeSessionRootsSetting,
+  CLAUDE_SESSION_ROOTS_KEY,
+} from "../../../src/core/board/machine-settings.ts";
 import {
   obsidianConfigPlaces,
   obsidianPresent,
@@ -286,5 +290,50 @@ describe("the machine settings (D14)", () => {
     const defaults = boardMachineSettings({}, {}, {});
     expect({ ...settings, problems: [] as ReadonlyArray<string> }).toEqual(defaults);
     expect(settings.problems).toEqual([expect.stringContaining(key)]);
+  });
+});
+
+describe("the claude session roots setting", () => {
+  const KEY = CLAUDE_SESSION_ROOTS_KEY[1];
+  const TWIN = CLAUDE_SESSION_ROOTS_KEY[0];
+
+  test("unset: no extra roots and no problems", () => {
+    expect(claudeSessionRootsSetting({}, {})).toEqual({ roots: [], problems: [] });
+  });
+
+  test("the machine config names two directories; the twin overrides it", () => {
+    const config = { [KEY]: '["/roots/one", "/roots/two"]' };
+    expect(claudeSessionRootsSetting(config, {}).roots).toEqual(["/roots/one", "/roots/two"]);
+    expect(claudeSessionRootsSetting(config, { [TWIN]: '["/roots/env"]' }).roots).toEqual([
+      "/roots/env",
+    ]);
+    expect(claudeSessionRootsSetting(config, { [TWIN]: '["/roots/env"]' }).problems).toEqual([]);
+  });
+
+  test.each([
+    ["not json"],
+    ["[1, 2]"],
+    ['["relative/path"]'],
+    ['["/absolute", "also/relative"]'],
+    ['["/absolute", 7]'],
+    ['"/absolute"'],
+    ["{}"],
+  ])("%s is a value it does not take: ignored, named", (value: string) => {
+    const setting = claudeSessionRootsSetting({ [KEY]: value }, {});
+    expect(setting.roots).toEqual([]);
+    expect(setting.problems).toEqual([
+      `${KEY}: ${KEY} in the machine config holds a value it does not take`,
+    ]);
+    const viaTwin = claudeSessionRootsSetting({}, { [TWIN]: value });
+    expect(viaTwin.roots).toEqual([]);
+    expect(viaTwin.problems).toEqual([`${KEY}: ${TWIN} holds a value it does not take`]);
+  });
+
+  test("an invalid config and a valid twin: the twin stands, the config is named", () => {
+    const setting = claudeSessionRootsSetting({ [KEY]: "broken" }, { [TWIN]: '["/roots/env"]' });
+    expect(setting.roots).toEqual(["/roots/env"]);
+    expect(setting.problems).toEqual([
+      `${KEY}: ${KEY} in the machine config holds a value it does not take`,
+    ]);
   });
 });

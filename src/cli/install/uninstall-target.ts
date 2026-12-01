@@ -152,6 +152,12 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
     ) {
       lines.push("  (nothing to do)");
     }
+    // The pulse board's watch service and its login unit serve every host of
+    // the machine: this per-host removal leaves them (design D10.1).
+    lines.push(
+      "  kept: the pulse board's watch service and its login unit, which are machine-wide; " +
+        "`o2b uninstall --apply-local` removes them",
+    );
     lines.push("");
     process.stdout.write(lines.join("\n"));
     return 0;
