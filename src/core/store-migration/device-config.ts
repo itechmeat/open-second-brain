@@ -25,13 +25,22 @@
 
 import { createHash } from "node:crypto";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 
 import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
 import { restrictToOwner } from "../brain/secrets/owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
-import { discoverConfig } from "../config.ts";
+import { discoverConfig, privateConfigMode } from "../config.ts";
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 
 const TOKEN_COPY_NOTE = "device-tokens.json";
@@ -159,7 +168,19 @@ export function writeDeviceSettings(
   }
   if (written.length > 0) {
     const sep = before === "" || before.endsWith("\n") ? "" : "\n";
-    atomicWriteFileSync(path, `${before}${sep}${written.join("\n")}\n`);
+    let mode = 0o600;
+    if (process.platform !== "win32") {
+      const dir = dirname(path);
+      const existed = existsSync(dir);
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      if (!existed) chmodSync(dir, 0o700);
+      if (existsSync(path)) mode = privateConfigMode(statSync(path).mode);
+    }
+    atomicWriteFileSync(
+      path,
+      `${before}${sep}${written.join("\n")}\n`,
+      process.platform === "win32" ? {} : { mode },
+    );
   }
   return { path, written, kept };
 }

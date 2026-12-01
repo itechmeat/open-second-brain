@@ -16,15 +16,27 @@
  *
  * Standalone module (no import of config.ts) so config.ts can depend on
  * it without a cycle - same constraint as `profiles.ts`.
+ *
+ * A pointer is read only as a regular file of at most
+ * {@link VAULT_POINTER_MAX_BYTES} that is itself no link, opened without
+ * waiting (`readOwnRegularFile`): a FIFO, a socket, a device, a folder or
+ * a link at its name is no pointer there, and the walk goes on to the
+ * parent, so a working folder can never hold a read (the end-of-turn
+ * check of the Stop hook resolves the vault through it). A regular file
+ * over the cap is a malformed pointer.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
+import { isOwnRegularFile, readOwnRegularFile } from "../../board/regular-file.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { isDir as isDirectory } from "../../fs-utils.ts";
 
 export const VAULT_POINTER_FILE = ".o2b-vault.json";
+
+/** The largest pointer file read; a pointer is about a hundred bytes. */
+export const VAULT_POINTER_MAX_BYTES = 64 * 1024;
 
 export interface VaultPointer {
   readonly vault: string;
@@ -77,9 +89,19 @@ export function writeVaultPointer(
 
 function probeAt(dir: string): PointerProbe | null {
   const path = join(dir, VAULT_POINTER_FILE);
-  if (!existsSync(path)) return null;
+  // Only a regular file that is no link: anything else at the name is no pointer here.
+  if (!isOwnRegularFile(path)) return null;
+  const text = readOwnRegularFile(path, VAULT_POINTER_MAX_BYTES, { whole: true });
+  if (text === null) {
+    return Object.freeze({
+      path,
+      dir,
+      pointer: null,
+      error: `pointer cannot be read whole within ${VAULT_POINTER_MAX_BYTES} bytes`,
+    });
+  }
   try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    const raw = JSON.parse(text) as Record<string, unknown>;
     const vault = raw["vault"];
     if (typeof vault !== "string" || vault.trim() === "") {
       return Object.freeze({ path, dir, pointer: null, error: "pointer has no vault field" });

@@ -38,7 +38,15 @@ import { join } from "node:path";
 
 import { atomicWriteText } from "../fs-atomic.ts";
 import { PULSE_STATE_DIR } from "./constants.ts";
-import { loadPulseWebShell, type PulseWebBoardBody, type PulseWebShell } from "./web-page.ts";
+import { loadPulseWebApp, PULSE_WEB_ICONS_FOLDER, type PulseWebApp } from "./web-app.ts";
+import {
+  loadPulseWebShell,
+  PULSE_WEB_DIR,
+  PULSE_WEB_SHELL_FILE,
+  PulseWebFileRefused,
+  type PulseWebBoardBody,
+  type PulseWebShell,
+} from "./web-page.ts";
 import {
   PULSE_WEB_CHALLENGE_HEADER,
   PULSE_WEB_NONCE_BYTES,
@@ -47,6 +55,7 @@ import {
   pulseStoreFingerprint,
   servePulseWeb,
   type PulseWebListener,
+  type PulseWebOrderWriter,
   type PulseWebRevision,
 } from "./web-server.ts";
 import { webAuthority, type PulseWebSettings } from "./web-settings.ts";
@@ -292,12 +301,20 @@ export interface PulseWebStartOptions {
   readonly settings: PulseWebSettings;
   readonly board: () => PulseWebBoardBody;
   readonly revision: PulseWebRevision;
-  /** The page shell; the packaged one when absent. */
+  /** The page shell; read from {@link webDir} when absent. */
   readonly shell?: PulseWebShell;
+  /**
+   * The folder the page shell (`shell.html`) and the icons of the
+   * installable page (`icons/`) are read from; the packaged one,
+   * {@link PULSE_WEB_DIR}, when absent.
+   */
+  readonly webDir?: string;
   /** The first port of the run, {@link PULSE_WEB_PORT} when absent. */
   readonly basePort?: number;
   readonly keepAliveMs?: number;
   readonly challengeTimeoutMs?: number;
+  /** The writer of the owner's order of the projects (`POST /order`; change pulse-project-order). */
+  readonly order?: PulseWebOrderWriter;
 }
 
 const errorCode = (err: unknown): string | undefined =>
@@ -312,11 +329,30 @@ export async function startPulseWeb(options: PulseWebStartOptions): Promise<Puls
   if (!settings.enabled) return { kind: "off" };
   if (settings.refusal !== null) return { kind: "listener-failed", message: settings.refusal };
   const stateDir = join(options.store.deviceStateDir, PULSE_STATE_DIR);
+  // Each packaged file is read only when the file itself is a regular
+  // file of a bounded size, not a link, with no wait: a file that is itself
+  // a link, a FIFO or oversized ends the start here with the reason, never
+  // holds it. The folders above it are taken as they are.
+  const webDir = options.webDir ?? PULSE_WEB_DIR;
   let shell: PulseWebShell;
   try {
-    shell = options.shell ?? loadPulseWebShell();
-  } catch {
-    return { kind: "listener-failed", message: "the packaged page shell is missing or malformed" };
+    shell = options.shell ?? loadPulseWebShell(join(webDir, PULSE_WEB_SHELL_FILE));
+  } catch (err) {
+    return {
+      kind: "listener-failed",
+      message:
+        err instanceof PulseWebFileRefused ? err.message : "the packaged page shell is malformed",
+    };
+  }
+  let app: PulseWebApp;
+  try {
+    app = loadPulseWebApp(join(webDir, PULSE_WEB_ICONS_FOLDER));
+  } catch (err) {
+    return {
+      kind: "listener-failed",
+      message:
+        err instanceof PulseWebFileRefused ? err.message : "the packaged page icons cannot be read",
+    };
   }
   let secret: Uint8Array;
   try {
@@ -336,9 +372,11 @@ export async function startPulseWeb(options: PulseWebStartOptions): Promise<Puls
         storeId: options.store.storeId,
         secret,
         shell,
+        app,
         board: options.board,
         revision: options.revision,
         ...(options.keepAliveMs === undefined ? {} : { keepAliveMs: options.keepAliveMs }),
+        ...(options.order === undefined ? {} : { order: options.order }),
       });
       rememberPort(stateDir, listener.port);
       return { kind: "bound", listener, port: listener.port, address: listener.address, proven };

@@ -105,6 +105,13 @@ describe("pulseNotifications", () => {
     expect(raised.map((n) => n.title)).toEqual(["Open Second Brain: Outside projects needs you"]);
   });
 
+  test("a named project is titled by its display name (change pulse-project-names, D6)", () => {
+    const c = byName("a named project");
+    expect(pulseNotifications(c.previous, c.next).map((n) => n.title)).toEqual([
+      "Open Second Brain: My App needs you",
+    ]);
+  });
+
   test("an answer by the owner is a change like any other", () => {
     const c = byName("an answer");
     expect(pulseNotifications(c.previous, c.next).map((n) => n.title)).toEqual([

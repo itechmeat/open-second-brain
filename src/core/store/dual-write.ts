@@ -45,7 +45,7 @@
  * and their bodies are built in `dual-write-records.ts`.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { resolveAgentName, resolveStoreDualWrite } from "../config.ts";
@@ -128,6 +128,40 @@ export interface DualWriteContext {
   readonly vault?: string | null;
   /** The machine config the flag and the store root are read from. */
   readonly configPath?: string;
+  /**
+   * The store a caller already opened and checked (the pulse board's
+   * owner settings: the store the board was read from). The write goes to
+   * it and the configuration is not read again for the store, so a switch
+   * of the configuration between the caller's check and the append never
+   * sends the record to another store.
+   */
+  readonly store?: StoreHandle;
+  /**
+   * The store a caller read from to decide what to write, when it passes
+   * no {@link store} (`null`: it found none): the store-only write goes to
+   * the store the configuration names at the append only when that is the
+   * same store, and is refused otherwise, so a decision made from one store
+   * is never appended to another (second review of change
+   * pulse-project-names, finding 3).
+   */
+  readonly readFrom?: StoreIdentity | null;
+}
+
+/** A store by its folder and its identity. */
+export interface StoreIdentity {
+  readonly root: string;
+  readonly storeId: string;
+}
+
+/** Whether `handle` is the store `identity` names: the same identity in the same folder. */
+export function isSameStore(handle: StoreIdentity, identity: StoreIdentity): boolean {
+  if (handle.storeId !== identity.storeId) return false;
+  if (handle.root === identity.root) return true;
+  try {
+    return realpathSync(handle.root) === realpathSync(identity.root);
+  } catch {
+    return false;
+  }
 }
 
 /** What {@link dualWrite} builds lazily, only when the flag is on. */
@@ -292,6 +326,18 @@ function recordNoStore(root: string): void {
  * sits inside the vault written, and the open's error otherwise.
  */
 export function storeFor(device: string, context: DualWriteContext): StoreHandle {
+  const given = context.store;
+  if (given !== undefined) {
+    const vault = context.vault?.trim();
+    if (
+      vault !== undefined &&
+      vault !== "" &&
+      storeRootForbiddenInVault(given.root, vault, process.platform)
+    ) {
+      throw new StoreRootInsideVaultError(given.root, vault, "config");
+    }
+    return given;
+  }
   const { root, origin } = resolveConfiguredStoreRoot(context.configPath);
   // The resolver checks the configured vault; the vault actually written
   // may be another one, and a root inside it is just as wrong.

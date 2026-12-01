@@ -265,6 +265,14 @@ describe("a rename relayed by an agent", () => {
     ["a quote the owner never wrote", "change the golden fish letters to fy", "fx"],
     ["a quote of the agent's own turn", "rename the project's letters", "fx"],
     ["no quote", undefined, "fx"],
+    // The letters as the owner typed them, in the quote and in the turn it
+    // stands in (second review of the project names, finding 2, swept).
+    [
+      "a quote of the owner's that does not hold the letters",
+      "change the golden fish letters",
+      "fx",
+    ],
+    ["letters the owner's turn holds only inside a word", "Please change the golden", "ol"],
   ])("is refused invalid naming quote for %s", async (_label, quote, letters) => {
     const [a] = machines(stores, "dev-a") as [Machine];
     board(a);
@@ -287,6 +295,33 @@ describe("a rename relayed by an agent", () => {
       refusals: [{ field: "quote" }],
     });
     expect(recordsOn(a).length).toBe(before);
+  });
+
+  // The letters stand in the quote only behind Markdown the quote check reads
+  // past: the owner's own turn does not hold them (closure review, finding 4).
+  test("is refused invalid naming quote for letters only a link of the quote holds", async () => {
+    const [a] = machines(stores, "dev-a") as [Machine];
+    board(a);
+    const session = claudeSession([
+      ["user", "Please rename to foo"],
+      ["assistant", "I will rename the project's letters."],
+    ]);
+    const transcript = await readCallerTranscript({
+      env: session.env,
+      harness: "claude-code",
+      home: session.home,
+    });
+    const before = recordsOn(a).length;
+    const answer = writeOn(a, agentIn(GF, transcript), {
+      changes: [{ action: "rename", letters: "fx", quote: "Please rename to [foo](fx)" }],
+    });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ field: "quote" }],
+    });
+    expect(recordsOn(a).length).toBe(before);
+    expect(recordsOfKind(a, PULSE_RENAME_KIND)).toEqual([]);
   });
 
   test("finds the calling session's log under an extra session root of the machine", async () => {

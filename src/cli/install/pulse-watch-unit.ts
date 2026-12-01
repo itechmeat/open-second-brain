@@ -34,15 +34,20 @@
  *
  * The step ({@link keepPulseWatchUnit}) takes every fact of the machine and
  * the runner of `systemctl` and `launchctl` as its input; the installer's
- * callers hand it this machine's ({@link pulseWatchUnitUpkeep}). The step
+ * callers hand it this machine's ({@link pulseWatchUnitUpkeep}). `o2b
+ * update` runs it on an existing unit only once the unit is established
+ * to serve the update's own store ({@link pulseWatchUpkeep}). The step
  * never changes an exit code: its outcome is one line of the run.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { findVaultPointer } from "../../core/brain/portability/pointer.ts";
+import { discoverConfig, machineConfiguredVault } from "../../core/config.ts";
 import { atomicWriteText } from "../../core/fs-atomic.ts";
+import { isDir as isDirectory } from "../../core/fs-utils.ts";
 import { processDirsEnv, userBinDir, type PlatformDirsEnv } from "../../core/platform-dirs.ts";
 import { openPulseStore } from "../../core/pulse/handler.ts";
 import { pulseViewWriterRole } from "../../core/pulse/snapshot.ts";
@@ -56,10 +61,19 @@ import {
   pulseWatchUnitWantsLink,
   type PulseWatchUnitPlace,
 } from "../../core/pulse/watch-unit.ts";
-import { runningPulseWatch, stopPulseWatchService } from "../../core/pulse/watch-state.ts";
+import {
+  runningPulseWatch,
+  stopPulseWatchService,
+  type PulseWatchState,
+} from "../../core/pulse/watch-state.ts";
 import { PULSE_WEB_PORT } from "../../core/pulse/web-port.ts";
 import { readPulseWebSettings } from "../../core/pulse/web-settings.ts";
+import { compareVersions } from "../../core/install/semver.ts";
 import type { InstallStep } from "../../core/install/types.ts";
+import type { ConfigDiscovery } from "../../core/types.ts";
+import { STORE_ROOT_ENV } from "../../core/store/constants.ts";
+import { resolveStoreRoot } from "../../core/store/store-paths.ts";
+import type { StoreHandle } from "../../core/store/store-open.ts";
 
 /** What one command of the service manager answered. */
 export interface UnitCommandResult {
@@ -147,6 +161,10 @@ export type PulseWatchUnitAction =
   | "unsupported"
   | "no-command"
   | "config-path"
+  /** An existing unit serves another store than this machine config's: left as it is. */
+  | "other-store"
+  /** An existing unit whose store, or this update's, cannot be established: left as it is. */
+  | "store-unknown"
   | "failed";
 
 /** The step's outcome: one line of the run. */
@@ -354,7 +372,10 @@ function runAll(
 /** One command of the user's systemd service manager. */
 const sc = (...args: string[]): string[] => ["systemctl", "--user", ...args];
 
-function managerOf(place: PulseWatchUnitPlace, input: PulseWatchUnitInput): Manager {
+function managerOf(
+  place: PulseWatchUnitPlace,
+  input: Pick<PulseWatchUnitInput, "runner" | "uid">,
+): Manager {
   const { runner } = input;
   if (place.kind === "systemd") {
     return {
@@ -383,17 +404,18 @@ function managerOf(place: PulseWatchUnitPlace, input: PulseWatchUnitInput): Mana
   }
   const domain = `gui/${input.uid ?? ""}`;
   const service = `${domain}/${place.name}`;
+  const load = (): UnitCommandResult | null => {
+    // An earlier copy is unloaded first: a loaded agent is not read again.
+    runner.run(["launchctl", "bootout", service]);
+    return runAll(runner, [
+      ["launchctl", "enable", service],
+      ["launchctl", "bootstrap", domain, place.path],
+    ]);
+  };
   return {
     available: () =>
       input.uid !== null && runner.run(["launchctl", "print", domain]).exitCode === 0,
-    load: () => {
-      // An earlier copy is unloaded first: a loaded agent is not read again.
-      runner.run(["launchctl", "bootout", service]);
-      return runAll(runner, [
-        ["launchctl", "enable", service],
-        ["launchctl", "bootstrap", domain, place.path],
-      ]);
-    },
+    load,
     keep: () => {
       if (runner.run(["launchctl", "print", service]).exitCode === 0) return null;
       return runAll(runner, [
@@ -583,6 +605,295 @@ export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitRe
 }
 
 // ---------------------------------------------------------------------------
+// An older running service (change stale-session-after-update, design D7.6)
+// ---------------------------------------------------------------------------
+
+/** What `o2b update` did with the running watch service. */
+export type PulseWatchRestartAction =
+  /** No service runs for the store. */
+  | "none"
+  /** The service runs this update's version: left. */
+  | "current"
+  /** The service runs a newer version, or one that is no version: never touched. */
+  | "newer"
+  /** An older service that no unit of this product runs for this user: left, with what the owner can run. */
+  | "detached"
+  /** The unit is not active, or runs another process than this store's service: left, with what the owner can run. */
+  | "not-the-unit"
+  | "would-restart"
+  /** The unit was restarted and the new state names this update's version. */
+  | "restarted"
+  /** The unit was restarted, but no new service of this update's version answered. */
+  | "did-not-take"
+  /** A command of the service manager failed. */
+  | "failed";
+
+/** The outcome of {@link restartOlderPulseWatch}: one line of the run. */
+export interface PulseWatchRestart {
+  readonly action: PulseWatchRestartAction;
+  /** The version the running service named, `null` when it named none or none runs. */
+  readonly version: string | null;
+  /** The sentence the run prints after `pulse watch service: `. */
+  readonly detail: string;
+}
+
+/** What {@link restartOlderPulseWatch} takes: the machine's facts and its service manager. */
+export interface PulseWatchRestartInput {
+  /** The store whose service is looked at. */
+  readonly store: Pick<StoreHandle, "deviceStateDir">;
+  readonly dirs: PlatformDirsEnv;
+  readonly runner: UnitCommandRunner;
+  /** The user's id, for the launchd domain; `null` where there is none. */
+  readonly uid: number | null;
+  /** The version this update installs: its own. */
+  readonly running: string;
+  /** Report what would be done, run nothing. */
+  readonly dryRun: boolean;
+  /** How long to wait, after a restart, for the new service's state to name a new process. */
+  readonly answerWaitMs: number;
+}
+
+/** What the service manager says of the unit: whether it is loaded and active, and its main process. */
+interface UnitMain {
+  readonly loaded: boolean;
+  readonly active: boolean;
+  readonly pid: number | null;
+}
+
+/** The unit's state as `systemctl --user show` or `launchctl print` tells it; `null` when the manager does not answer. */
+function unitMainOf(
+  place: PulseWatchUnitPlace,
+  input: Pick<PulseWatchRestartInput, "runner" | "uid">,
+): UnitMain | null {
+  if (place.kind === "systemd") {
+    const shown = input.runner.run(sc("show", "-p", "ActiveState", "-p", "MainPID", place.name));
+    if (shown.exitCode !== 0) return null;
+    const pid = Number(/^MainPID=(\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
+    return {
+      loaded: true,
+      active: /^ActiveState=active$/m.test(shown.stdout),
+      pid: Number.isInteger(pid) && pid > 0 ? pid : null,
+    };
+  }
+  if (input.uid === null) return null;
+  const shown = input.runner.run(["launchctl", "print", `gui/${input.uid}/${place.name}`]);
+  // Not loaded: launchd knows no such service.
+  if (shown.exitCode !== 0) return { loaded: false, active: false, pid: null };
+  const pid = Number(/^\s*pid = (\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
+  return {
+    loaded: true,
+    active: /^\s*state = running$/m.test(shown.stdout),
+    pid: Number.isInteger(pid) && pid > 0 ? pid : null,
+  };
+}
+
+/**
+ * The command that starts the unit again, as the owner types it: on macOS
+ * an agent that is not loaded is bootstrapped, a loaded one kickstarted.
+ */
+function restartCommandOf(place: PulseWatchUnitPlace, uid: number | null, loaded: boolean): string {
+  if (place.kind === "systemd") return `systemctl --user restart ${place.name}`;
+  const domain = `gui/${uid ?? "<uid>"}`;
+  return loaded
+    ? `launchctl kickstart -k ${domain}/${place.name}`
+    : `launchctl bootstrap ${domain} ${place.path}`;
+}
+
+/** The command that stops a process by its id, as the owner types it on `platform`. */
+function stopCommandOf(platform: string, pid: number): string {
+  return platform === "win32" ? `Stop-Process -Id ${pid}` : `kill ${pid}`;
+}
+
+/**
+ * Restart the unit through its manager: on Linux `systemctl --user
+ * restart`; on macOS the agent booted out, enabled and bootstrapped again,
+ * and, when a step after the stop fails, loaded once more. `null` when it
+ * went through, else the failed command with its error and, on macOS, what
+ * the second load did.
+ */
+function restartUnit(
+  place: PulseWatchUnitPlace,
+  input: Pick<PulseWatchRestartInput, "runner" | "uid">,
+): { readonly command: string; readonly error: string; readonly again: string | null } | null {
+  const { runner } = input;
+  if (place.kind === "systemd") {
+    const failed = runAll(runner, [sc("restart", place.name)]);
+    return failed === null
+      ? null
+      : { command: failed.stdout, error: firstLine(failed.stderr), again: null };
+  }
+  const domain = `gui/${input.uid ?? ""}`;
+  const service = `${domain}/${place.name}`;
+  const loadSteps = [
+    ["launchctl", "enable", service],
+    ["launchctl", "bootstrap", domain, place.path],
+  ];
+  const stopped = runner.run(["launchctl", "bootout", service]);
+  if (stopped.exitCode !== 0) {
+    return {
+      command: `launchctl bootout ${service}`,
+      error: firstLine(stopped.stderr),
+      again: null,
+    };
+  }
+  const failed = runAll(runner, loadSteps);
+  if (failed === null) return null;
+  // The service is stopped now: one more load, so it does not stay stopped.
+  const again = runAll(runner, loadSteps);
+  return {
+    command: failed.stdout,
+    error: firstLine(failed.stderr),
+    again:
+      again === null
+        ? "a second load went through"
+        : `a second load failed too (\`${again.stdout}\`)`,
+  };
+}
+
+/** The service's state once it names another process than `pid`, or the last one read when the wait ends. */
+function stateAfterRestart(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  pid: number,
+  waitMs: number,
+): PulseWatchState | null {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const state = runningPulseWatch(store);
+    if (state !== null && state.pid !== pid) return state;
+    if (Date.now() >= end) return state;
+    Bun.sleepSync(100);
+  }
+}
+
+/**
+ * Replace an older watch service its unit runs (design D7.6). The step
+ * acts only when every one of these holds: a unit of this product exists
+ * for this user (its file); the manager reports the unit active with a
+ * main process; that process is the one the watch state of this store
+ * names; and the state's version is older than this update's (a state
+ * with no version, of 2.3.0 or earlier, counts as older; an equal or newer
+ * version, or one that is no version, is never touched). It then restarts
+ * the unit (on macOS a failure after the stop is followed by one more
+ * load) and reads the state again: `restarted` only when a new process
+ * answers naming this update's version, else `did-not-take` with the
+ * command to run. In every other case it runs nothing but the manager's
+ * read of the unit and says what it found and what the owner can run. A
+ * dry run asks the manager nothing. Never throws for a command, whose
+ * failure is the outcome `failed`.
+ */
+export function restartOlderPulseWatch(input: PulseWatchRestartInput): PulseWatchRestart {
+  const state = runningPulseWatch(input.store);
+  if (state === null) return { action: "none", version: null, detail: "no service runs" };
+  const version = typeof state.version === "string" ? state.version : null;
+  const order = version === null ? -1 : compareVersions(version, input.running);
+  if (order === 0) {
+    return {
+      action: "current",
+      version,
+      detail: `the running service is ${version}; left as it is`,
+    };
+  }
+  if (order === null || order > 0) {
+    return {
+      action: "newer",
+      version,
+      detail:
+        `the running service is ${version}, not older than this update's ${input.running}; ` +
+        "left as it is, nothing to run",
+    };
+  }
+  const ran = version ?? `a version before ${input.running}`;
+  const stop = stopCommandOf(input.dirs.platform, state.pid);
+  const place = pulseWatchUnitPlace(input.dirs);
+  if (place === null || !isFile(place.path)) {
+    return {
+      action: "detached",
+      version,
+      detail:
+        `a service of ${ran} runs (pid ${state.pid}) and no unit of Open Second Brain runs it ` +
+        `for this user; left as it is: stop it with \`${stop}\`, and the next session start ` +
+        `starts ${input.running}`,
+    };
+  }
+  const label = kindLabel(place);
+  if (input.dryRun) {
+    return {
+      action: "would-restart",
+      version,
+      detail:
+        `would restart the ${label} ${place.path} if it runs the service of ${ran} ` +
+        `(pid ${state.pid})`,
+    };
+  }
+  const main = unitMainOf(place, input);
+  const restart = restartCommandOf(place, input.uid, main?.loaded ?? true);
+  if (main === null || !main.active || main.pid === null) {
+    return {
+      action: "not-the-unit",
+      version,
+      detail:
+        `a service of ${ran} runs (pid ${state.pid}), but the ${label} ${place.path} is not ` +
+        `active; left as it is: stop it with \`${stop}\`, then start the unit with \`${restart}\``,
+    };
+  }
+  if (main.pid !== state.pid) {
+    return {
+      action: "not-the-unit",
+      version,
+      detail:
+        `the ${label} ${place.path} runs pid ${main.pid}, but this store's service of ${ran} is ` +
+        `pid ${state.pid}; left as it is: stop it with \`${stop}\`, and when the unit serves ` +
+        `this store, restart it with \`${restart}\``,
+    };
+  }
+  const failed = restartUnit(place, input);
+  if (failed !== null) {
+    const after = unitMainOf(place, input);
+    const runs = after !== null && after.active && after.pid !== null;
+    const start = restartCommandOf(place, input.uid, after?.loaded ?? true);
+    return {
+      action: "failed",
+      version,
+      detail:
+        `the ${label} ${place.path} ran the service of ${ran}, but \`${failed.command}\` ` +
+        `failed: ${failed.error}${failed.again === null ? "" : `; ${failed.again}`}; the service ` +
+        (runs ? "is running" : `is not running: start it with \`${start}\``),
+    };
+  }
+  const now = stateAfterRestart(input.store, state.pid, input.answerWaitMs);
+  if (now !== null && now.pid !== state.pid && now.version === input.running) {
+    return {
+      action: "restarted",
+      version,
+      detail:
+        `restarted the ${label} ${place.path}; its service ran ${ran} and now runs ` +
+        `${input.running} (pid ${now.pid})`,
+    };
+  }
+  const found =
+    now === null
+      ? "no service answers"
+      : now.pid === state.pid
+        ? `the service of ${ran} (pid ${now.pid}) still runs`
+        : `the service runs ${now.version ?? "a version before 2.3.1"} (pid ${now.pid})`;
+  return {
+    action: "did-not-take",
+    version,
+    detail:
+      `restarted the ${label} ${place.path}, but the restart did not take: ${found}; run ` +
+      `\`${restart}\`, then \`o2b brain pulse watch status\``,
+  };
+}
+
+/** The line a run prints for the outcome of {@link restartOlderPulseWatch}. */
+export function describePulseWatchRestart(result: PulseWatchRestart): string {
+  return `pulse watch service: ${result.detail}`;
+}
+
+/** How long `o2b update` waits for a restarted service to answer. */
+const RESTART_ANSWER_WAIT_MS = 10_000;
+
+// ---------------------------------------------------------------------------
 // This machine
 // ---------------------------------------------------------------------------
 
@@ -643,6 +954,489 @@ function runtimeDirOf(): string | null {
   return typeof process.versions["bun"] === "string" && isAbsolute(process.execPath)
     ? dirname(process.execPath)
     : null;
+}
+
+// ---------------------------------------------------------------------------
+// Both steps of `o2b update`, with what the existing unit serves
+// ---------------------------------------------------------------------------
+
+/** The marker line of a unit this product wrote. */
+const OWN_MARKER = "Kept by Open Second Brain";
+
+/** A unit's own recorded environment, or why it cannot be read from the unit. */
+type UnitFacts =
+  | { readonly environment: Readonly<Record<string, string>> }
+  | { readonly unknown: string };
+
+/** The sections of a systemd unit this product writes. */
+const OWN_SYSTEMD_SECTIONS: ReadonlySet<string> = new Set(["[Unit]", "[Service]", "[Install]"]);
+
+/** The settings of a systemd unit this product writes; any other one may change what its service reads. */
+const OWN_SYSTEMD_SETTINGS: ReadonlySet<string> = new Set([
+  "Description",
+  "Type",
+  "ExecStart",
+  "Environment",
+  "Restart",
+  "RestartSec",
+  "RestartPreventExitStatus",
+  "WantedBy",
+]);
+
+/** The keys of a launchd agent this product writes, the names in `EnvironmentVariables` aside. */
+const OWN_LAUNCHD_KEYS: ReadonlySet<string> = new Set([
+  "Label",
+  "ProgramArguments",
+  "EnvironmentVariables",
+  "RunAtLoad",
+  "KeepAlive",
+  "SuccessfulExit",
+  "ThrottleInterval",
+  "ProcessType",
+]);
+
+/** A name a process environment can carry. */
+const ENVIRONMENT_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+
+/** A string of a property list, unescaped as {@link xmlText} escaped it. */
+function xmlUnescaped(text: string): string {
+  return text
+    .replace(/&quot;/gu, '"')
+    .replace(/&apos;/gu, "'")
+    .replace(/&lt;/gu, "<")
+    .replace(/&gt;/gu, ">")
+    .replace(/&amp;/gu, "&");
+}
+
+/** Unknown facts: the unit carries `what`, which this product does not write. */
+const refused = (what: string): UnitFacts => ({
+  unknown: `it carries ${what} Open Second Brain does not write`,
+});
+
+/**
+ * The environment a systemd unit records (closure review of the asks,
+ * second round, finding 6). Each line is read as systemd reads it: a
+ * comment, a section, or a setting whose name and value may have spaces
+ * around `=`. Only what this product writes is understood: its three
+ * sections, its eight settings, one `ExecStart` of a quoted command and
+ * `brain pulse watch`, and each `Environment` as one double-quoted
+ * `NAME=value`, unescaped as {@link systemdQuoted} escaped it. Anything
+ * else (another setting such as `EnvironmentFile` or `WorkingDirectory`,
+ * another section, a continued line, an unquoted or multiple assignment,
+ * a specifier such as `%h`, another command, a drop-in folder beside the
+ * unit or for every service) makes the facts unknown: the update cannot
+ * tell what the service reads.
+ */
+function systemdFacts(text: string, place: PulseWatchUnitPlace): UnitFacts {
+  for (const dropIn of [`${place.path}.d`, join(dirname(place.path), "service.d")]) {
+    if (existsSync(dropIn)) return { unknown: `it has drop-in settings in ${dropIn}` };
+  }
+  const environment: Record<string, string> = {};
+  let watch = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#") || line.startsWith(";")) continue;
+    if (line.endsWith("\\")) return refused("a line continued on the next one, which");
+    if (line.startsWith("[")) {
+      if (!OWN_SYSTEMD_SECTIONS.has(line)) return refused(`a section (${line})`);
+      continue;
+    }
+    const setting = /^([A-Za-z][A-Za-z0-9]*)\s*=\s*(.*)$/u.exec(line);
+    if (setting === null) return refused("a line");
+    const [, name, value] = setting as unknown as [string, string, string];
+    if (!OWN_SYSTEMD_SETTINGS.has(name)) {
+      return { unknown: `it carries a setting Open Second Brain does not write (${name}=)` };
+    }
+    if (name === "ExecStart") {
+      if (watch || !/^"(?:[^"\\]|\\.)*" brain pulse watch$/u.test(value)) {
+        return { unknown: "its command is not the watch service's" };
+      }
+      watch = true;
+      continue;
+    }
+    if (name !== "Environment") continue;
+    const quoted = /^"((?:[^"\\]|\\.)*)"$/u.exec(value)?.[1];
+    // A specifier (`%h`, `%u`) would be expanded by systemd: only `%%` is this product's.
+    if (quoted === undefined || quoted.replace(/%%/gu, "").includes("%")) {
+      return refused("an environment setting");
+    }
+    const assigned = quoted.replace(/\\(.)/gu, "$1").replace(/%%/gu, "%");
+    const eq = assigned.indexOf("=");
+    if (eq <= 0 || !ENVIRONMENT_NAME_RE.test(assigned.slice(0, eq))) {
+      return refused("an environment setting");
+    }
+    environment[assigned.slice(0, eq)] = assigned.slice(eq + 1);
+  }
+  return watch ? { environment } : { unknown: "it starts no watch service" };
+}
+
+/**
+ * The environment a launchd agent records in `EnvironmentVariables`. Only
+ * what this product writes is understood: its keys, a program of one
+ * command and `brain pulse watch`, and string values in the environment;
+ * another key, a value of another type there, or an XML form this product
+ * never writes (a character reference, a CDATA section, an entity) makes
+ * the facts unknown.
+ */
+function launchdFacts(text: string): UnitFacts {
+  if (/&#|<!\[CDATA\[|<!ENTITY/u.test(text)) {
+    return { unknown: "it carries an XML form Open Second Brain does not write" };
+  }
+  const block = /<key>EnvironmentVariables<\/key>\s*<dict>([\s\S]*?)<\/dict>/u.exec(text);
+  if (block === null) return { unknown: "it names no environment" };
+  const outside = text.replace(block[0], "");
+  for (const key of outside.matchAll(/<key>([^<]*)<\/key>/gu)) {
+    if (!OWN_LAUNCHD_KEYS.has(key[1]!)) {
+      return { unknown: `it carries a setting Open Second Brain does not write (${key[1]})` };
+    }
+  }
+  const args = /<key>ProgramArguments<\/key>\s*<array>([\s\S]*?)<\/array>/u.exec(text)?.[1] ?? "";
+  const words = [...args.matchAll(/<string>([^<]*)<\/string>/gu)].map((m) => xmlUnescaped(m[1]!));
+  if (words.length !== WATCH_ARGS.length + 1 || words.slice(1).join(" ") !== WATCH_ARGS.join(" ")) {
+    return { unknown: "its command is not the watch service's" };
+  }
+  const PAIR = /\s*<key>([^<]+)<\/key>\s*<string>([^<]*)<\/string>\s*/gu;
+  if (block[1]!.replace(PAIR, "") !== "") {
+    return { unknown: "it carries an environment entry Open Second Brain does not write" };
+  }
+  const environment: Record<string, string> = {};
+  for (const m of block[1]!.matchAll(PAIR)) {
+    environment[xmlUnescaped(m[1]!)] = xmlUnescaped(m[2]!);
+  }
+  return { environment };
+}
+
+/** `value` with a leading `~` or `~/` expanded against `home`. */
+function homeExpanded(value: string, home: string): string {
+  if (value === "~") return home;
+  return value.startsWith("~/") ? join(home, value.slice(2)) : value;
+}
+
+/** What a unit's own facts say of the store its service serves. */
+export type UnitStore = { readonly root: string } | { readonly unknown: string };
+
+/**
+ * The store an existing unit of this product serves, resolved from the
+ * unit's own recorded facts and never from the environment of the run
+ * that asks (closure review of the asks, findings 1 and 3): the
+ * environment its file records, with the home its manager gives it; the
+ * machine config its file names; and the vault its service resolves as
+ * every command does: its own `VAULT_DIR`, else a pointer file of the
+ * folder its manager starts it in (the home for a systemd user unit, `/`
+ * for a launchd agent) or above, else the config's profile or vault. A
+ * vault-local default store so resolves the same way for the unit as for
+ * this update. Unknown, with the reason, when the text is no unit of this
+ * product, carries a setting this product does not write, names no
+ * machine config, or that config is gone or cannot be read.
+ */
+export function unitStoreOf(
+  text: string,
+  place: PulseWatchUnitPlace,
+  dirs: PlatformDirsEnv,
+): UnitStore {
+  if (!text.includes(OWN_MARKER)) return { unknown: "it is not a unit Open Second Brain wrote" };
+  // The folder its manager starts it in: where its process resolves every relative path.
+  const start = place.kind === "systemd" ? dirs.home : "/";
+  if (!posix.isAbsolute(start)) {
+    return { unknown: "the folder its service manager starts it in cannot be known" };
+  }
+  const facts = place.kind === "systemd" ? systemdFacts(text, place) : launchdFacts(text);
+  if ("unknown" in facts) return facts;
+  /** `value` as its process reads it: `~` expanded (with `tilde`), then anchored at `start`. */
+  const at = (value: string, tilde: boolean): string => {
+    const expanded = tilde ? homeExpanded(value, dirs.home) : value;
+    return posix.isAbsolute(expanded) ? posix.normalize(expanded) : posix.resolve(start, expanded);
+  };
+  const env: Record<string, string> = { ...facts.environment };
+  for (const name of [STORE_ROOT_ENV, "VAULT_DIR", "OPEN_SECOND_BRAIN_CONFIG"]) {
+    if (env[name]) env[name] = at(env[name], true);
+  }
+  for (const name of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"]) {
+    if (env[name]) env[name] = at(env[name], false);
+  }
+  const configPath = env["OPEN_SECOND_BRAIN_CONFIG"];
+  if (configPath === undefined || configPath === "") {
+    return { unknown: "it names no machine config" };
+  }
+  let discovery: ConfigDiscovery;
+  try {
+    discovery = discoverConfig(configPath);
+  } catch {
+    return { unknown: `its machine config ${configPath} cannot be read` };
+  }
+  if (!discovery.exists) return { unknown: `its machine config ${configPath} is gone` };
+  try {
+    // The vault its process resolves: its own `VAULT_DIR`, a pointer at or
+    // above its start folder whose vault is a folder, then the config's.
+    let vault: string | null = env["VAULT_DIR"] || null;
+    if (vault === null) {
+      const probe = findVaultPointer(start);
+      const named = probe?.pointer?.vault ?? null;
+      if (named !== null && isDirectory(at(named, false))) vault = at(named, true);
+    }
+    if (vault === null) {
+      const configured = machineConfiguredVault(discovery);
+      vault = configured === null ? null : at(configured, true);
+    }
+    return {
+      root: resolveStoreRoot({
+        platform: dirs.platform,
+        home: dirs.home,
+        env: { HOME: dirs.home, ...env },
+        config: discovery.data,
+        configPath,
+        vault,
+      }).root,
+    };
+  } catch (err) {
+    return {
+      unknown:
+        "the store its service serves cannot be resolved: " +
+        (err instanceof Error ? err.message : String(err)),
+    };
+  }
+}
+
+/** Whether two store roots are one folder: as written, or once links are resolved. */
+function sameStoreRoot(a: string, b: string): boolean {
+  if (resolve(a) === resolve(b)) return true;
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
+/** What {@link pulseWatchUpkeep} takes: every fact of the machine both steps act on. */
+export interface PulseWatchUpkeepInput {
+  /** The store this update resolves; `null` when the machine is on no store. */
+  readonly store: Pick<StoreHandle, "root" | "deviceStateDir"> | null;
+  /** The machine config this update resolves the store from. */
+  readonly configPath: string;
+  readonly dirs: PlatformDirsEnv;
+  readonly uid: number | null;
+  readonly runner: UnitCommandRunner;
+  /** The version this update installs: its own. */
+  readonly running: string;
+  readonly dryRun: boolean;
+  /** Whether the machine needs the service (by default {@link pulseWatchNeedOf}). */
+  readonly need?: PulseWatchNeed;
+  /** The installed `o2b` command (by default {@link installedO2bCommand}). */
+  readonly command?: string | null;
+  /** The folder of the runtime (by default this process's). */
+  readonly runtimeDir?: string | null;
+  /** Whether the service answers for the store after the unit started it (by default a bounded wait). */
+  readonly serviceAnswers?: () => boolean;
+  /** How long to wait for a restarted service to answer (default 10 s). */
+  readonly answerWaitMs?: number;
+}
+
+/** What the two steps did: one line each. */
+export interface PulseWatchUpkeep {
+  readonly unit: PulseWatchUnitResult;
+  readonly restart: PulseWatchRestart;
+}
+
+/**
+ * The watch service's two steps of `o2b update` (design D7.6). An existing
+ * unit is rewritten, restarted or removed only once the step has
+ * established that it serves the same store as this update: the unit's
+ * store from its own facts ({@link unitStoreOf}), this update's from
+ * `input.store`. Then the unit's upkeep ({@link keepPulseWatchUnit}) runs,
+ * then the restart of an older service ({@link restartOlderPulseWatch}),
+ * which restarts the unit only when its main process is the one this
+ * store's state names. Never throws for a file or a command.
+ *
+ * The decision table, in the order the step asks (closure review of the
+ * asks, second round, finding 2); "left" changes nothing and asks the
+ * manager no more:
+ *
+ * | The unit | Its store | What the manager says | This store's state | Outcome |
+ * | --- | --- | --- | --- | --- |
+ * | none | - | - | - | upkeep: installed while the machine needs it |
+ * | present | not established (no store for this update, unreadable, not this product's, facts not understood) | not asked | - | left (`store-unknown`) |
+ * | present | another store | not asked | - | left (`other-store`) |
+ * | present | this store | not asked | names a newer service | left |
+ * | present | this store | lookup fails | - | left |
+ * | present | this store | stopped | - | upkeep: rewritten and started, or kept, or removed |
+ * | present | this store | running, no main process | - | left |
+ * | present | this store | running pid P | none running, unreadable or missing | left |
+ * | present | this store | running pid P | names another pid | left; the restart step says which |
+ * | present | this store | running pid P | names P | upkeep, then the restart of an older service |
+ *
+ * A dry run asks the manager nothing and reports what the upkeep would do
+ * for a unit of this store.
+ */
+export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep {
+  const place = pulseWatchUnitPlace(input.dirs);
+  const store = input.store;
+  const restartInput = (dryRun: boolean): PulseWatchRestartInput => ({
+    store: store!,
+    dirs: input.dirs,
+    runner: input.runner,
+    uid: input.uid,
+    running: input.running,
+    dryRun,
+    answerWaitMs: input.answerWaitMs ?? RESTART_ANSWER_WAIT_MS,
+  });
+  if (place !== null && isFile(place.path)) {
+    const label = kindLabel(place);
+    const leave = (
+      action: PulseWatchUnitAction,
+      detail: string,
+      restart: PulseWatchRestart = {
+        action: "none",
+        version: null,
+        detail: "the unit is left as it is",
+      },
+    ): PulseWatchUpkeep => ({
+      unit: { action, kind: place.kind, path: place.path, detail },
+      restart,
+    });
+    // Ownership not established either way: nothing changes, and the line says why.
+    const unknown = (why: string): PulseWatchUpkeep =>
+      leave(
+        "store-unknown",
+        `the ${label} ${place.path} is left as it is: ${why}; to run a store's service under a ` +
+          "unit on purpose, run `o2b install --target <host> --apply` with that store's machine " +
+          "config",
+      );
+    if (store === null) {
+      return unknown(
+        "this update finds no brain store, so the store the unit serves cannot be compared with " +
+          "this update's",
+      );
+    }
+    const text = readText(place.path);
+    if (text === null) return unknown("the unit cannot be read");
+    const served = unitStoreOf(text, place, input.dirs);
+    if ("unknown" in served) return unknown(served.unknown);
+    if (!sameStoreRoot(served.root, store.root)) {
+      return leave(
+        "other-store",
+        `the ${label} ${place.path} serves another store than the one this machine config ` +
+          "names; left as it is: to run this store's service under a unit, run " +
+          "`o2b install --target <host> --apply` with this machine config",
+      );
+    }
+    // The version check before any change: a service newer than this update is never touched.
+    const look = restartOlderPulseWatch(restartInput(true));
+    if (look.action === "newer") {
+      return leave(
+        "left",
+        `the ${label} ${place.path} is left as it is: its service runs ${look.version}, newer ` +
+          `than this update's ${input.running}`,
+      );
+    }
+    // A running unit is changed only with this store's state naming its main process.
+    if (!input.dryRun) {
+      const main = unitMainOf(place, input);
+      if (main === null) {
+        return leave(
+          "left",
+          `the ${label} ${place.path} is left as it is: the service manager does not say ` +
+            "whether it runs",
+        );
+      }
+      if (main.active) {
+        const state = runningPulseWatch(store);
+        if (main.pid === null) {
+          return leave(
+            "left",
+            `the ${label} ${place.path} is left as it is: it runs, and the service manager ` +
+              "names no main process of it",
+          );
+        }
+        if (state === null) {
+          return leave(
+            "left",
+            `the ${label} ${place.path} is left as it is: it runs pid ${main.pid}, and this ` +
+              "store's watch state names no running service, so that process is not confirmed " +
+              "as this store's",
+          );
+        }
+        if (main.pid !== state.pid) {
+          return leave(
+            "left",
+            `the ${label} ${place.path} is left as it is: it runs pid ${main.pid}, but this ` +
+              `store's service is pid ${state.pid}`,
+            restartOlderPulseWatch(restartInput(false)),
+          );
+        }
+      }
+    }
+  }
+  let need: PulseWatchNeed;
+  if (input.need !== undefined) need = input.need;
+  else {
+    try {
+      need = pulseWatchNeedOf(input.configPath);
+    } catch (err) {
+      need = {
+        need: "unknown",
+        reason: `the machine needs could not be read: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
+  const unit = keepPulseWatchUnit({
+    dirs: input.dirs,
+    need,
+    command: input.command === undefined ? null : input.command,
+    configPath: resolve(input.configPath),
+    runtimeDir: input.runtimeDir === undefined ? null : input.runtimeDir,
+    uid: input.uid,
+    runner: input.runner,
+    dryRun: input.dryRun,
+    serviceAnswers: input.serviceAnswers ?? (() => false),
+  });
+  if (store === null)
+    return { unit, restart: { action: "none", version: null, detail: "no service runs" } };
+  return { unit, restart: restartOlderPulseWatch(restartInput(input.dryRun)) };
+}
+
+/**
+ * Both steps on this machine, as `o2b update` runs them: the store of the
+ * machine config at `configPath`, this machine's folders, service manager
+ * and installed command. Never throws.
+ */
+export function pulseWatchUpkeepOnMachine(options: {
+  readonly configPath: string;
+  readonly dryRun: boolean;
+  readonly running: string;
+}): PulseWatchUpkeep {
+  try {
+    const configPath = resolve(options.configPath);
+    const dirs = processDirsEnv();
+    const uid = typeof process.getuid === "function" ? process.getuid() : null;
+    return pulseWatchUpkeep({
+      store: openPulseStore(configPath).store,
+      configPath,
+      dirs,
+      uid,
+      runner: SYSTEM_UNIT_RUNNER,
+      running: options.running,
+      dryRun: options.dryRun,
+      need: pulseWatchNeedOf(configPath),
+      command: installedO2bCommand(dirs),
+      runtimeDir: runtimeDirOf(),
+      serviceAnswers: () => serviceAnswersWithin(configPath, UNIT_ANSWER_WAIT_MS),
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return {
+      unit: {
+        action: "failed",
+        kind: null,
+        path: null,
+        detail: `the unit could not be kept: ${detail}`,
+      },
+      restart: {
+        action: "failed",
+        version: null,
+        detail: `the running service could not be looked at: ${detail}`,
+      },
+    };
+  }
 }
 
 /** The step on this machine, with `need` (by default {@link pulseWatchNeedOf}). */

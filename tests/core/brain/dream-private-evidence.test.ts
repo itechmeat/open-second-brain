@@ -27,6 +27,12 @@ afterEach(() => {
 });
 
 const NOW = new Date("2026-11-10T12:00:00Z");
+/**
+ * When the dream pass's evidence was recorded: inside the trial window of
+ * {@link prefInput}, before the pass. Recorded at the wall clock instead,
+ * a use stops confirming once that clock passes `unconfirmed_until`.
+ */
+const EVIDENCE_AT = new Date("2026-11-09T12:00:00Z");
 
 const prefInput = (slug: string) => ({
   slug,
@@ -40,13 +46,17 @@ const prefInput = (slug: string) => ({
 
 /** Evidence whose note names a preference the store cannot resolve: judged private. */
 function privateEvidence(e: StoreEnv, slug: string): void {
-  appendApplyEvidence(e.vault, {
-    pref_id: `pref-${slug}`,
-    artifact: "[[notes/work]]",
-    agent: "claude",
-    result: "applied",
-    note: "[[pref-unknown-private]]",
-  });
+  appendApplyEvidence(
+    e.vault,
+    {
+      pref_id: `pref-${slug}`,
+      artifact: "[[notes/work]]",
+      agent: "claude",
+      result: "applied",
+      note: "[[pref-unknown-private]]",
+    },
+    { now: EVIDENCE_AT },
+  );
 }
 
 /** The fields of `pref-<slug>` as a machine that holds only `shared` folds them. */
@@ -86,12 +96,16 @@ describe("private evidence in a dream pass on a switched machine", () => {
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), { authority: "agent" });
     privateEvidence(env, "tabs");
-    appendApplyEvidence(env.vault, {
-      pref_id: "pref-tabs",
-      artifact: "[[notes/open]]",
-      agent: "claude",
-      result: "applied",
-    });
+    appendApplyEvidence(
+      env.vault,
+      {
+        pref_id: "pref-tabs",
+        artifact: "[[notes/open]]",
+        agent: "claude",
+        result: "applied",
+      },
+      { now: EVIDENCE_AT },
+    );
     dream(env.vault, { now: NOW });
     expect(sharedView(env, "tabs")["status"]).toBe("confirmed");
   });
@@ -100,12 +114,16 @@ describe("private evidence in a dream pass on a switched machine", () => {
     env = makeStoreEnv("osb-dream-private-ev-settle-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), { authority: "agent" });
-    appendApplyEvidence(env.vault, {
-      pref_id: "pref-tabs",
-      artifact: "[[notes/open]]",
-      agent: "claude",
-      result: "applied",
-    });
+    appendApplyEvidence(
+      env.vault,
+      {
+        pref_id: "pref-tabs",
+        artifact: "[[notes/open]]",
+        agent: "claude",
+        result: "applied",
+      },
+      { now: EVIDENCE_AT },
+    );
     privateEvidence(env, "tabs");
     dream(env.vault, { now: NOW });
     const shared = () => readPartition(join(env!.storeRoot, "shared")).flatMap((s) => s.records);

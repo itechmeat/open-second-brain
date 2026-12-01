@@ -192,7 +192,12 @@ async function take(s: DreamExecutorServer, args: Record<string, unknown> = {}):
   return text(await s.handleAsync({ ...TAKE, params: { ...TAKE.params, arguments: args } }));
 }
 
-const itemOf = (id: string): DreamWorkItem => readDreamWork(f.a).items.get(id)!;
+/**
+ * An item as the queue folds it at the fixture's clock, the one its leases
+ * were taken on: folded at the wall clock, a lease reads as expired once the
+ * fixture's fixed time is fifteen minutes past.
+ */
+const itemOf = (id: string): DreamWorkItem => readDreamWork(f.a, { now: f.still() }).items.get(id)!;
 
 describe("serve: called right before an item is handed to an agent (conditions 1, 2, 5)", () => {
   test("a null serve costs the item no attempt and holds no lease, and the next ready item is served in the same take, its served payload handed out", async () => {

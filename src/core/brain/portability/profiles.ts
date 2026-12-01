@@ -10,11 +10,17 @@
  *
  * This module is standalone (no import of config.ts) so config.ts can
  * depend on it without a cycle.
+ *
+ * The registry is read only as a regular file (a link followed only to
+ * one) of at most {@link PROFILES_MAX_BYTES}, opened without waiting: a
+ * FIFO or a device at its place is read as a malformed registry, so
+ * resolving the vault (the Stop hook does) never waits on it.
  */
 
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { readRegularHeadBytes } from "../../board/regular-file.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { lockDirSync } from "../../fs-lock.ts";
 
@@ -41,6 +47,17 @@ interface ProfilesFile {
 
 const EMPTY: ProfilesFile = { active: null, profiles: {} };
 
+/** The largest registry read; one holds a name and a path per profile. */
+export const PROFILES_MAX_BYTES = 1024 * 1024;
+
+/** The registry's text, read as the module docblock says; throws when it is no such file. */
+function readRegistryText(path: string): string {
+  const read = readRegularHeadBytes(path, PROFILES_MAX_BYTES, Number.MAX_SAFE_INTEGER);
+  if (read === null) throw new Error("not a regular file that can be read");
+  if (!read.atEndOfFile) throw new Error(`larger than ${PROFILES_MAX_BYTES} bytes`);
+  return read.bytes.toString("utf8");
+}
+
 /** Path of the profiles registry that accompanies a config file. */
 export function profilesPath(configPath: string): string {
   return join(dirname(configPath), "profiles.json");
@@ -50,7 +67,7 @@ function load(configPath: string, opts: { tolerateParseError?: boolean } = {}): 
   const path = profilesPath(configPath);
   if (!existsSync(path)) return { active: null, profiles: {} };
   try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as Partial<ProfilesFile>;
+    const raw = JSON.parse(readRegistryText(path)) as Partial<ProfilesFile>;
     // Keep only well-shaped entries so a hand-edited file can't yield a
     // profile whose `vault` is undefined downstream.
     const profiles: Record<string, { vault: string }> = {};

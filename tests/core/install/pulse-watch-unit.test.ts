@@ -11,10 +11,20 @@
  * to a recording runner: no real `systemctl` or `launchctl` runs.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
-import { keepPulseWatchUnit } from "../../../src/cli/install/pulse-watch-unit.ts";
+import {
+  installedO2bCommand,
+  keepPulseWatchUnit,
+} from "../../../src/cli/install/pulse-watch-unit.ts";
 import {
   PULSE_WATCH_AUTO_ENV,
   PULSE_WATCH_LAUNCHD_LABEL,
@@ -22,6 +32,7 @@ import {
   pulseWatchUnitInstalled,
   pulseWatchUnitPlace,
 } from "../../../src/core/pulse/watch-unit.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
   INSTALLED_O2B,
@@ -34,6 +45,38 @@ import {
 const mkTemp = tempDirs();
 const U = PULSE_WATCH_SYSTEMD_UNIT;
 const L = PULSE_WATCH_LAUNCHD_LABEL;
+
+describe.skipIf(IS_WINDOWS)("the installed command behind a launcher", () => {
+  test("with ~/.local/bin/o2b leading to the launcher, the unit names the bin entry, not the launcher file or a cache folder", () => {
+    const dirs = machineDirs(mkTemp, "linux");
+    const bin = join(dirs.home, ".local", "bin");
+    const launcher = join(dirs.home, "data", "open-second-brain", "launcher");
+    const cache = join(
+      dirs.home,
+      ".claude",
+      "plugins",
+      "cache",
+      "market",
+      "open-second-brain",
+      "2.3.1",
+    );
+    mkdirSync(bin, { recursive: true });
+    mkdirSync(launcher, { recursive: true });
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(launcher, "pointer"), `${cache}\n`);
+    writeFileSync(join(launcher, "o2b"), "#!/usr/bin/env bash\n");
+    symlinkSync(join(launcher, "o2b"), join(bin, "o2b"));
+    const command = installedO2bCommand({ ...dirs, env: { ...dirs.env, PATH: "" } });
+    expect(command).toBe(join(bin, "o2b"));
+    const result = keepPulseWatchUnit(
+      unitInput(dirs, new RecordingRunner(), { command: command! }),
+    );
+    const unit = readFileSync(result.path!, "utf8");
+    expect(unit).toContain(`ExecStart="${inUnit(join(bin, "o2b"))}" brain pulse watch\n`);
+    expect(unit).not.toContain(launcher);
+    expect(unit).not.toContain("plugins/cache");
+  });
+});
 
 /**
  * A path as a systemd unit line holds it: a backslash is written twice

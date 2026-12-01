@@ -18,7 +18,9 @@ import {
 } from "../../../src/core/pulse/reply.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { boardOfRecords, type BoardFiles } from "./fixtures/board-store.ts";
+import { namedBoardRecords } from "./fixtures/named-board.ts";
 import {
+  adoptRec,
   at,
   closeRec,
   itemRec,
@@ -798,4 +800,33 @@ describe("the lines of the three forms in either project (design D6, A6)", () =>
       }
     },
   );
+});
+
+describe("a named project in an injected line (change pulse-project-names, D6)", () => {
+  test("the line of an item of another project names its display name", () => {
+    const board = boardOfRecords(namedBoardRecords(), at(60), "en", { "my-app": "My App" });
+    expect(renderReplyLine(board, "site", "ma1")).toBe(
+      "Pulse =ma1 belongs to project My App. Nothing was recorded. Tell the owner, and that " +
+        "=ma1 ? shows the item here and =ma1 ! followed by the answer records the answer on it from here.",
+    );
+    const plain = boardOfRecords(namedBoardRecords(), at(60));
+    expect(renderReplyLine(plain, "site", "ma1")).toContain("belongs to project my-app.");
+  });
+
+  test("a candidate of a spelling that names several items names its project's display name", () => {
+    const c = collision();
+    const claim2 = ref(at(10));
+    const alpha = ref(at(20));
+    const records = [
+      ...c.records,
+      slotRec({ ref: claim2, at: at(10), slot: 2, replaces: c.claimB, device: "dev-b" }),
+      numberRec({ item: c.b1, claim: claim2, n: 1, at: at(11), device: "dev-b" }),
+      projectRec({ key: "alpha", id: alpha, letters: "al", at: at(20) }),
+      adoptRec({ old_key: "alpha", project_id: alpha, at: at(21) }),
+    ];
+    const board = boardOfRecords(records, at(60), "en", { alpha: "Alpha Site" });
+    expect(renderReplyLine(board, "beta", "1")).toContain(
+      '1 (project Alpha Site, raised 2026-11-02T09:02:00.000Z), summary "Pick A"; 2.1 (project beta,',
+    );
+  });
 });

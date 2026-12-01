@@ -307,6 +307,9 @@ describe.skipIf(process.platform === "win32")("a session start starts the watch 
     const others = answers.map((a) => a.pid).filter((p): p is number => p !== null && p !== pid);
     expect(await until(() => others.every((p) => !processAlive(p)), 20_000)).toBe(true);
     expect(processAlive(pid)).toBe(true);
-    expect(m.log().filter((line) => / start: every /.test(line))).toHaveLength(1);
+    // The service publishes its state before it logs its start line, so wait for the line.
+    const starts = (): string[] => m.log().filter((line) => / start: every /.test(line));
+    expect(await until(() => starts().length > 0)).toBe(true);
+    expect(starts()).toHaveLength(1);
   });
 });

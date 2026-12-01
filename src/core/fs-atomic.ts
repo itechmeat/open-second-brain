@@ -27,6 +27,8 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 
 export interface AtomicWriteOptions {
+  /** File mode for the new inode; omitted callers keep the existing 0644 default. */
+  readonly mode?: number;
   /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
@@ -47,6 +49,20 @@ export interface AtomicWriteOptions {
    * OS lock that vault sync tools do not honour.
    */
   readonly expectBefore?: string | null;
+  /**
+   * Runs once the temporary file is written, immediately before each
+   * attempt at the rename that publishes it, a retry after a Windows
+   * sharing violation included; a throw abandons the write, the temporary
+   * file is removed and the target is left untouched. The launcher's
+   * steps ask here whether they still hold their lock.
+   */
+  readonly beforeRename?: () => void;
+  /**
+   * The rename's retry policy ({@link renameWithRetry}): the platform whose
+   * policy applies (the running one by default), and the seams its tests
+   * pin it with.
+   */
+  readonly retry?: RenameRetrySeams;
 }
 
 /**
@@ -91,9 +107,14 @@ export function sleepSync(ms: number): void {
  * `seams` exist for tests only: the platform, the rename, the sleep and the
  * clock, so the retry policy is pinned on any host.
  */
-export function renameWithRetry(from: string, to: string, seams: RenameRetrySeams = {}): void {
+export function renameWithRetry(
+  from: string,
+  to: string,
+  seams: RenameRetrySeams = {},
+  beforeAttempt?: () => void,
+): void {
   const rename = seams.rename ?? ((a: string, b: string) => renameSync(a, b));
-  withWindowsSharingRetry(() => rename(from, to), seams);
+  withWindowsSharingRetry(() => rename(from, to), seams, beforeAttempt);
 }
 
 /**
@@ -101,13 +122,28 @@ export function renameWithRetry(from: string, to: string, seams: RenameRetrySeam
  * delete fails with EPERM/EBUSY while another process holds the file open
  * without `FILE_SHARE_DELETE`. POSIX: plain `unlinkSync`.
  */
-export function unlinkWithRetry(path: string, seams: RenameRetrySeams = {}): void {
+export function unlinkWithRetry(
+  path: string,
+  seams: RenameRetrySeams = {},
+  beforeAttempt?: () => void,
+): void {
   const unlink = seams.unlink ?? ((p: string) => unlinkSync(p));
-  withWindowsSharingRetry(() => unlink(path), seams);
+  withWindowsSharingRetry(() => unlink(path), seams, beforeAttempt);
 }
 
-function withWindowsSharingRetry(op: () => void, seams: RenameRetrySeams): void {
+/**
+ * Runs `op`, on Windows again while it meets a sharing violation.
+ * `beforeAttempt` runs immediately before every attempt, so a check it
+ * makes (a lock still held) is never older than the backoff; its throw
+ * ends the loop at once and is never retried.
+ */
+function withWindowsSharingRetry(
+  op: () => void,
+  seams: RenameRetrySeams,
+  beforeAttempt?: () => void,
+): void {
   if ((seams.platform ?? process.platform) !== "win32") {
+    beforeAttempt?.();
     op();
     return;
   }
@@ -119,6 +155,7 @@ function withWindowsSharingRetry(op: () => void, seams: RenameRetrySeams): void 
   const deadline = now() + (seams.budgetMs ?? WINDOWS_RENAME_RETRY_BUDGET_MS);
   let delay = 10;
   for (;;) {
+    beforeAttempt?.();
     try {
       op();
       return;
@@ -159,16 +196,22 @@ export function atomicWriteFileSync(
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
-  withTempFile(target, contents, (tmpPath) => {
-    // Re-read right before the rename: the temp write and fsync are the
-    // slow part, and an edit that landed during them must not be lost.
-    if (expected !== undefined) assertExpectedBefore(target, expected);
-    // POSIX `rename(2)` is atomic and clobbers an existing target — that's
-    // exactly the "overwrite" semantic we want. No exclusivity guarantee.
-    // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds
-    // the target; renameWithRetry waits that out.
-    renameWithRetry(tmpPath, target);
-  });
+  withTempFile(
+    target,
+    contents,
+    (tmpPath) => {
+      // Re-read right before the rename: the temp write and fsync are the
+      // slow part, and an edit that landed during them must not be lost.
+      if (expected !== undefined) assertExpectedBefore(target, expected);
+      // POSIX `rename(2)` is atomic and clobbers an existing target — that's
+      // exactly the "overwrite" semantic we want. No exclusivity guarantee.
+      // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds
+      // the target; renameWithRetry waits that out, and asks `beforeRename`
+      // again before each attempt.
+      renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
+    },
+    opts.mode,
+  );
   return true;
 }
 

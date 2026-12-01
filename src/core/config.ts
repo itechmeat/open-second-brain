@@ -7,7 +7,7 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
-import { mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
@@ -347,6 +347,7 @@ export function setConfigValue(key: string, value: string, path?: string): strin
     Object.entries(data)
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
+  ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
   return resolved;
 }
@@ -370,18 +371,44 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
     Object.entries(data)
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
+  ensureConfigDirectory(resolved);
   atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
   return resolved;
 }
 
-/** Preserve an existing machine config's permissions; new configs are owner-only. */
+/**
+ * New POSIX configs are 0600; a rewrite keeps the owner's read and write
+ * bits and drops every other bit, so the file is never wider than 0600 and
+ * never wider than it was (0400 stays 0400). Windows keeps its prior mode
+ * behavior.
+ */
 function configWriteMode(path: string, exists: boolean): number {
   if (!exists) return 0o600;
   const stat = statConfigPath(path);
   if (stat === undefined || !stat.isFile()) {
     throw new ConfigReadError(path, "path changed while preparing a write");
   }
-  return stat.mode & 0o7777;
+  return process.platform === "win32" ? stat.mode & 0o7777 : privateConfigMode(stat.mode);
+}
+
+/**
+ * The mode a rewrite gives an existing POSIX machine config: the owner's
+ * read and write bits of `mode`, or 0600 when it has neither.
+ */
+export function privateConfigMode(mode: number): number {
+  return mode & 0o600 || 0o600;
+}
+
+/** Create a missing config directory privately without changing an existing directory. */
+function ensureConfigDirectory(path: string): void {
+  const dir = dirname(path);
+  if (process.platform === "win32") {
+    mkdirSync(dir, { recursive: true });
+    return;
+  }
+  const existed = existsSync(dir);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!existed) chmodSync(dir, 0o700);
 }
 
 export interface TimezoneValidationResult {
@@ -646,7 +673,7 @@ export function resolveDeviceId(configPath?: string): string {
   // unlocked path - losing the lock costs at most a duplicate generation,
   // which is not worth failing over.
   const dir = dirname(resolved);
-  mkdirSync(dir, { recursive: true });
+  ensureConfigDirectory(resolved);
   let release: (() => void) | undefined;
   try {
     for (let attempt = 0; attempt < 10; attempt++) {
@@ -761,7 +788,7 @@ export function resolveInstallationSecret(configPath?: string, secretsVault?: st
   // in both halves: a lock failure falls through to the unlocked path,
   // while a config that could not be READ never reaches here at all.
   const dir = dirname(resolved);
-  mkdirSync(dir, { recursive: true });
+  ensureConfigDirectory(resolved);
   let release: (() => void) | undefined;
   try {
     for (let attempt = 0; attempt < 10; attempt++) {
@@ -2010,6 +2037,21 @@ export function resolveStopGuardrailEnabled(configPath?: string): boolean {
   return resolveConfigSwitchDefaultOn(
     "OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED",
     "stop_guardrail_enabled",
+    configPath,
+  );
+}
+
+/**
+ * End-of-turn ask check (`hooks/lib/pulse-ask-check.ts`, run inside the
+ * Stop log guardrail's hook). Default ON: a final message whose question
+ * lines name no pulse item continues the turn once. `pulse_ask_check_enabled:
+ * "false"` (or `"0"`, or the env override) turns it off on this machine; the
+ * guardrail itself keeps its own switch.
+ */
+export function resolvePulseAskCheckEnabled(configPath?: string): boolean {
+  return resolveConfigSwitchDefaultOn(
+    "OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED",
+    "pulse_ask_check_enabled",
     configPath,
   );
 }

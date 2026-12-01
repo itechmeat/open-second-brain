@@ -18,6 +18,8 @@ import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
 import { IF_DECIDED_BY_FIELD } from "../../store/fold-setting-lists.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
+import type { StoreIdentity } from "../../store/dual-write.ts";
+import type { StoreHandle } from "../../store/store-open.ts";
 import { storeWrite } from "../../store/store-write.ts";
 import { BrainSettingError, type SettingTarget } from "./settings-names.ts";
 import { REMOVE_KEY } from "./settings-yaml-edit.ts";
@@ -29,6 +31,19 @@ export interface SettingsCommitContext {
   readonly configPath?: string;
   readonly authority: SettingAuthority;
   readonly agent: string;
+  /**
+   * The store a caller opened and checked: the records go to it, and the
+   * configuration is not read again for the store (the pulse board's
+   * owner settings, written to the store the board was read from).
+   */
+  readonly store?: StoreHandle;
+  /**
+   * The store the settings were read from to decide this write, when no
+   * {@link store} is given (`null`: none was found): the records go to
+   * the store the configuration names at the append only when it is that
+   * one, else the write is refused (`storeWrite`'s `readFrom`).
+   */
+  readonly readFrom?: StoreIdentity | null;
 }
 
 /** One change of a multi-key store write: a value, {@link REMOVE_KEY}, or one list entry. */
@@ -58,32 +73,11 @@ export function storeCommit(
   changes: ReadonlyArray<StoreChange>,
 ): string[] {
   assertStoreContentWrite(ctx.vault);
-  const bodies = changes.map(({ target, value, entry }) => {
-    const body: Record<string, unknown> = { [AUTHORITY_FIELD]: ctx.authority, key: target.key };
-    if (entry !== undefined) {
-      body["entry"] = entry.text;
-      body["present"] = entry.present;
-      if (entry.ifDecidedBy !== undefined) body[IF_DECIDED_BY_FIELD] = entry.ifDecidedBy;
-    } else if (value !== REMOVE_KEY) body["value"] = value;
-    const kind =
-      entry !== undefined
-        ? SETTING_ENTRY_KIND
-        : value === REMOVE_KEY
-          ? SETTING_UNSET_KIND
-          : SETTING_SET_KIND;
-    return { target, kind, body };
-  });
+  const bodies = bodiesOf(ctx, changes);
   // A shared setting is read from `shared` only, so a value that would
   // route the record to `private` is refused rather than written where no
   // reader looks (one verdict over the whole caller input, fail closed).
-  const verdict = operationPrivacy(ctx.vault, {
-    content: [
-      callerInput(
-        bodies.map(({ body }) => ({ key: body["key"], value: body["value"] ?? body["entry"] })),
-        opaqueFields("key"),
-      ),
-    ],
-  });
+  const verdict = verdictOf(ctx, bodies);
   if (verdict()) {
     throw new BrainSettingError(
       "private_setting_value",
@@ -103,6 +97,8 @@ export function storeCommit(
       {
         vault: ctx.vault,
         ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+        ...(ctx.store !== undefined ? { store: ctx.store } : {}),
+        ...(ctx.readFrom !== undefined ? { readFrom: ctx.readFrom } : {}),
       },
     ),
   );
@@ -112,4 +108,53 @@ export function storeCommit(
     forgetDreamOwnerCheck(ctx.configPath);
   }
   return written.map((w) => w.record.id);
+}
+
+/**
+ * Whether the operation privacy verdict over `changes` is private, so
+ * {@link storeCommit} would refuse them `private_setting_value`: a caller
+ * that must know it before it writes anything else (the pulse board's
+ * relayed display name, change pulse-project-names, design D8) asks here.
+ */
+export function storeCommitPrivate(
+  ctx: SettingsCommitContext,
+  changes: ReadonlyArray<StoreChange>,
+): boolean {
+  return verdictOf(ctx, bodiesOf(ctx, changes))();
+}
+
+interface CommitBody {
+  readonly target: SettingTarget;
+  readonly kind: string;
+  readonly body: Record<string, unknown>;
+}
+
+function bodiesOf(ctx: SettingsCommitContext, changes: ReadonlyArray<StoreChange>): CommitBody[] {
+  return changes.map(({ target, value, entry }) => {
+    const body: Record<string, unknown> = { [AUTHORITY_FIELD]: ctx.authority, key: target.key };
+    if (entry !== undefined) {
+      body["entry"] = entry.text;
+      body["present"] = entry.present;
+      if (entry.ifDecidedBy !== undefined) body[IF_DECIDED_BY_FIELD] = entry.ifDecidedBy;
+    } else if (value !== REMOVE_KEY) body["value"] = value;
+    const kind =
+      entry !== undefined
+        ? SETTING_ENTRY_KIND
+        : value === REMOVE_KEY
+          ? SETTING_UNSET_KIND
+          : SETTING_SET_KIND;
+    return { target, kind, body };
+  });
+}
+
+/** The one privacy verdict over the whole caller input of a commit. */
+function verdictOf(ctx: SettingsCommitContext, bodies: ReadonlyArray<CommitBody>): () => boolean {
+  return operationPrivacy(ctx.vault, {
+    content: [
+      callerInput(
+        bodies.map(({ body }) => ({ key: body["key"], value: body["value"] ?? body["entry"] })),
+        opaqueFields("key"),
+      ),
+    ],
+  });
 }

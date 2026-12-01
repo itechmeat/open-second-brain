@@ -6,6 +6,135 @@ git marketplace snapshot). **An update must never break an existing install or
 the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
+## Upgrading to 2.3.1
+
+2.3.1 changes what applies an update of the Claude Code plugin and how
+the commands on PATH follow it.
+
+**Only a new host process applies an update or a rollback.** Claude Code
+starts a session's hooks and tool servers from the plugin folder of the
+version that was installed when its process started (`$CLAUDE_PLUGIN_ROOT`),
+and keeps that folder for the life of the process. A reconnect of the
+servers (`/mcp`), a resume, a clear or a compaction inside the same process
+starts the same folder again, so the session keeps its old version.
+
+After `claude plugin update open-second-brain@open-second-brain` (or an
+install of an earlier version):
+
+1. Quit every running host process and start it again: every Claude Code
+   window, terminal session and background session. A reconnect or a
+   resume is not enough.
+2. The first session of the installed version moves the commands on PATH
+   (`o2b`, `o2b-hook`, `vault-log`) to that version: `o2b --version` shows
+   it from then on.
+3. On a machine that runs the pulse board's watch service, run
+   `o2b update` once after that session, so the service runs the installed
+   version too: it restarts a service that the installer's unit runs, and
+   says `restarted` once the new service names the installed version. A
+   service a session started (no unit) is left as it is, and the update's
+   `pulse watch service:` line names the command to stop it; the next
+   session start then starts the installed version. The checks run before
+   anything is changed in an existing unit, which the update rewrites,
+   restarts or removes only once it has established that the unit serves
+   the same brain store: the unit's store is read from the unit's own file
+   (the environment it records and the machine config it names, with that
+   config's vault), never from the shell `o2b update` runs in, so a store
+   root or a vault set only in that shell changes nothing, and a relative
+   path the unit records is read from the folder its service starts in
+   (the home for a systemd user unit, `/` for a launchd agent), not from
+   the folder the update runs in. A unit that
+   serves another store (a machine with two stores) is left as it is, and
+   so is one whose store, or this update's, cannot be established: no
+   initialized store for this update, a unit that cannot be read, is not
+   this product's or was edited with settings this product does not
+   write (another setting, section or value form, a continued line, or a
+   drop-in folder). A running unit is changed only when this store's
+   watch state names its main process: when the manager cannot say
+   whether it runs, or the state is missing or names another process, it
+   is left as it is with one line; a stopped unit of this store is
+   rewritten and started as before. Each such line names `o2b install --target <host> --apply` with
+   the right machine config as the way to install the unit for a store on
+   purpose. A unit whose service runs a version newer than the update's,
+   or whose main process is not the service this store's state names, is
+   left as it is too.
+4. A machine whose commands on PATH lead to a checkout (a Codex
+   marketplace clone, a Hermes server checkout) does none of this: its
+   update replaces the checkout in place.
+
+**An outdated session says so.** From 2.3.1 on, a session whose own hooks
+run another version than the one installed for its working folder opens
+every session start with one line, also with no vault, and gives it once
+more on its next prompt:
+
+```text
+Open Second Brain 2.3.2 is installed, this session runs 2.3.1: restart the session to run 2.3.2. A reconnect of the servers or a resume in the same host process keeps 2.3.1.
+```
+
+The line names no direction, so it reads the same after a rollback. Its
+tool servers refuse every write with `server_outdated`, judged by the
+host's install record for their working folder
+([`mcp.md`](mcp.md#the-outdated-server-refusal-server_outdated)). A host
+whose hooks run through the launcher below (Codex and the adapter hosts)
+runs the installed version in its hooks while its server may still be
+older: no hook there prints the line, and its agent learns of an outdated
+server only from the server's `server_outdated` refusal.
+
+**Sessions of 2.2.0 and 2.3.0 keep their code.** A session of an earlier
+release that outlives the update runs and writes with its own version,
+may start dream passes, runs its vault maintenance at each of its session
+starts and prints no line. Until the first session of 2.3.1 has moved the
+commands on PATH, its session start can also point them back at its own
+folder. Quitting those processes is the only protection.
+
+**The commands on PATH follow a launcher.** For a plugin-cache install,
+`~/.local/bin/o2b`, `o2b-hook` and `vault-log` (the `.cmd` files of that
+folder on Windows) now lead to a launcher of the same name in
+`open-second-brain/launcher` of the user data folder (`$XDG_DATA_HOME`, by
+default `~/.local/share`, on Linux and macOS; `%LOCALAPPDATA%` on
+Windows). The launcher runs `scripts/<name>` of the version folder its
+`pointer` file names, and nothing else. Only the installed version moves
+the pointer. A session start sets it to its own folder when no pointer
+exists, or when the host's install record names that folder: the `user`
+entry, or else the entry of the session's project (an install for one
+project only follows the last session started there). `o2b install-cli`
+and `o2b update` run from that folder set it too. While the record cannot
+be read, a session start only repairs a missing or dead pointer, and only
+with a version at least as new as the one the dead pointer named. A
+session of an older version leaves a pointer that works alone, so it can
+no longer move the commands back.
+
+When the host removed the folder the pointer names before a session of
+the installed version started, the commands stop with one line on
+standard error (exit 127 on Linux and macOS, 9009 on Windows; `o2b-hook`
+exits 0 with the same line, so no hook blocks):
+
+```text
+Open Second Brain: the version this launcher names is not installed (<root>); start a session of the installed version or run its scripts/o2b install-cli
+```
+
+(`<root>` is the folder the pointer names, `no pointer` when the file
+is missing, or `an unusable pointer` when it does not hold exactly one
+absolute path on one line; the Windows line names no root and names
+`scripts\o2b.cmd install-cli`.) Start a session of the installed version, or
+run `scripts/o2b install-cli` from its folder under `~/.claude/plugins/cache/`.
+
+The launcher folder and its pointer are this product's own files (mode
+0700 and 0600 on Linux and macOS). A launcher whose folder or pointer is
+another user's, or another user could change (writable by its group or by
+others), or whose pointer is a symbolic link, runs nothing, as root too,
+and says so in one line naming `install-cli`, which resets the modes.
+
+`o2b install-cli` run from a plugin-cache folder also moves entries that
+lead to a checkout to the launcher. On a Codex or Hermes machine whose
+commands lead to its checkout, run `o2b install-cli` only from that
+checkout.
+
+**The machine config is private to its user.** On Linux and macOS
+`o2b doctor` fails on a machine config that group or other users can
+access, until it is narrowed (`chmod 600 <path>`); `o2b update` narrows
+such a file itself and says so in its `machine config permissions:` line.
+See [the brain store](brain-store.md) for every writer's mode.
+
 ## Upgrading to 2.1.0
 
 2.1.0 adds a task board ([board.md](board.md)). Nothing needs to be run or
@@ -1338,7 +1467,7 @@ Normal updates need no manual steps:
 
 ```bash
 # Claude Code
-claude plugin update open-second-brain@open-second-brain   # restart to apply
+claude plugin update open-second-brain@open-second-brain   # then quit and start every Claude Code process
 
 # Codex
 codex plugin marketplace upgrade        # git marketplaces
@@ -1347,6 +1476,13 @@ codex plugin add open-second-brain@open-second-brain   # re-stage local marketpl
 # Hermes (server: the plugin dir is a symlink to the checkout)
 hermes plugins update open-second-brain
 ```
+
+Only a new host process applies an update or a rollback of the Claude
+Code plugin: after the update, quit and start every Claude Code process.
+A reconnect of the servers (`/mcp`) or a resume in the same process keeps
+the version that process started with, and its session start says so in
+one line. The commands on PATH follow at the first session of the
+installed version (see [Upgrading to 2.3.1](#upgrading-to-231)).
 
 Hermes scans the new tree before it keeps an update. Releases up to 2.0.2
 scan `caution` under Hermes 0.23, so their update asks for a confirmation
@@ -1363,16 +1499,21 @@ manual command; running `bun install --frozen-lockfile` inside the clone
 yourself is the fallback. See [`install/codex.md`](../install/codex.md).
 
 You do **not** need to delete or re-create any `~/.local/bin` symlink by hand.
-The hooks resolve the current version on their own, and the global
-`o2b`/`o2b-hook`/`vault-log` symlinks self-heal on the next session start. If
-you ever want to force a re-point explicitly:
+The hooks of a new host process run the installed version on their own. For
+a plugin-cache install the global `o2b`/`o2b-hook`/`vault-log` entries lead
+to the launcher, whose pointer the first session start of the installed
+version moves; entries of an earlier release that still lead into a cache
+folder are moved to the launcher at that start. If you ever want to force
+it explicitly, run it from the installed version's folder:
 
 ```bash
-o2b install-cli      # idempotent: re-points dangling or stale OSB symlinks
+o2b install-cli      # idempotent: moves the pointer and re-points Open Second Brain entries
 ```
 
 `o2b install-cli` only touches its own (Open Second Brain) symlinks or dangling
 links; it never overwrites a real file or a symlink owned by another tool.
+Run from a plugin-cache folder that is not the installed one, it changes
+nothing, exits 1 and names the installed folder's `scripts/o2b install-cli`.
 
 ### Vault state migrates itself
 
@@ -1473,22 +1614,39 @@ If you are an agent (or human) editing `hooks/`, `scripts/o2b-hook`,
 version — never assume a clean prior state.**
 
 1. **Resolve version-currently, never version-pinned.** Resolve the launcher
-   via `$CLAUDE_PLUGIN_ROOT` first (Claude Code sets it to the active version
-   and re-reads `hooks.json` from that version every session — so a correct
-   command shape here repairs an already-broken install on the next update),
-   then the script's own realpath, then `$OSB_PLUGIN_ROOT`. Never hard-code a
-   version, a cache path, or a stored absolute path that a future update will
-   orphan.
+   via `$CLAUDE_PLUGIN_ROOT` first (Claude Code sets it to the version
+   installed when its process started and reads `hooks.json` from that
+   version in every new host process; a reconnect, a resume, a clear or a
+   compaction inside one process keeps it, so a correct command shape here
+   repairs an already-broken install at the first new host process after the
+   next update), then the script's own realpath, then `$OSB_PLUGIN_ROOT`.
+   Never hard-code a version, a cache path, or a stored absolute path that a
+   future update will orphan; the launcher's `pointer` is the one stored root,
+   and only the installed version writes it (item 3).
 2. **Hooks fail soft — never block.** `scripts/o2b-hook` and every
    `hooks.json` command must `exit 0` on any internal error (unresolved hook,
    missing Bun, missing launcher). Never `exit 2`; never let a hard
    `command not found` be the only outcome. A broken hook must degrade to a
    no-op, not a bricked agent.
-3. **Self-heal conservatively.** Symlink repair (`healCliSymlinks`, and
-   `install-cli`'s reclaim path) may re-point only dangling links or stale
-   Open Second Brain `scripts/<name>` links; it must never touch a real file,
-   a foreign tool's symlink, or a stable-directory install (e.g. a server
-   checkout under `/srv/...` shared by Hermes/Codex).
+3. **Self-heal conservatively, and follow the pointer.** For a plugin-cache
+   install the entries on PATH lead to the launcher, which runs what its
+   `pointer` names, and only the installed version moves it: a session start
+   sets it to its own folder only when it is missing, when the host's usable
+   record installs that folder for the user (with no `user` entry, the
+   `project` or `local` entry of the working folder or its nearest parent:
+   a project-only install), or, while the record cannot be
+   used, when the pointed root is gone and its path names a version not
+   newer than the running one; `o2b install-cli` and `o2b update` follow the
+   same rule. A session of an older version never moves it. The automatic
+   entry repair of a session start and of `o2b update` may re-point only
+   dangling links or Open Second Brain `scripts/<name>` links under a
+   plugin cache; it must never touch a real file, a foreign tool's symlink,
+   or a stable-directory install (e.g. a server checkout under `/srv/...`
+   shared by Hermes/Codex). An explicit `o2b install-cli` is run on
+   purpose and reclaims every Open Second Brain `scripts/<name>` link, a
+   stable checkout's included, for the install it runs from: it still
+   never touches a real file or a foreign tool's symlink, and a machine
+   whose commands lead to a stable checkout runs it only from that checkout.
 4. **Codex has no plugin-root env var.** Keep the PATH `o2b-hook` fallback so
    Codex (and any runtime without `CLAUDE_PLUGIN_ROOT`) still works.
 5. **Post-upgrade migration is state-driven and best-effort.** `ensureVaultCurrent`

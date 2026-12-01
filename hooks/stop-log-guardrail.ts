@@ -30,18 +30,37 @@
  * live in the `brain-memory` skill.
  *
  * `stop_guardrail_enabled: "false"` (machine config, env
- * `OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED`) turns the hook off.
+ * `OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED`) turns the guardrail off.
+ *
+ * The end-of-turn ask check (`lib/pulse-ask-check.ts`, change
+ * stale-session-after-update, design D7.2) runs in the same hook, with its
+ * own switch `pulse_ask_check_enabled` (default on): a final message of a
+ * person's main session whose question lines name no item of the pulse
+ * board continues the turn once, in the synchronous form on every runtime
+ * (`additionalContext` on Claude Code, whatever the delivery setting, since
+ * a hand-over would reach the model only after the owner answered;
+ * `decision: "block"` elsewhere). When both fire in one Stop event the hook
+ * prints one continuation, the ask text, a blank line and
+ * `STOP_GUARDRAIL_TEXT`, and the guardrail's hand-over is then written with
+ * no text, so the line is not delivered twice. When the ask check does not
+ * fire, the guardrail runs exactly as above.
  *
  * Fires at most once per turn: when the runtime reports
  * `stop_hook_active === true` (this turn was already continued by a
  * Stop hook) the hook exits 0 silently. No artifact, or a recorded
- * brain event, also exits 0 silently. Crashes exit 0 - never deadlock.
+ * brain event, and no uncovered question, also exit 0 silently. It never
+ * exits 2 and never throws into the host: crashes exit 0 - never deadlock.
  */
 
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { readTranscript } from "./lib/transcript.ts";
 import { detectHookRuntime, summarizeTurn } from "./lib/detect.ts";
-import { STOP_GUARDRAIL_DEFERRED_TEXT, stopGuardrailOutput } from "./lib/messages.ts";
+import {
+  STOP_GUARDRAIL_DEFERRED_TEXT,
+  STOP_GUARDRAIL_TEXT,
+  stopGuardrailOutput,
+} from "./lib/messages.ts";
+import { pulseAskCheck } from "./lib/pulse-ask-check.ts";
 import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
 import { resolveStopGuardrailEnabled } from "../src/core/config.ts";
 
@@ -67,26 +86,36 @@ async function main(): Promise<void> {
   }
 
   if (payload.stop_hook_active === true) return;
-  if (!resolveStopGuardrailEnabled()) return;
 
-  const handsOver = stopAdvisoryHandsOver(payload);
+  const guardrail = resolveStopGuardrailEnabled();
+  // Past the guardrail's switch the deliver hook waits for this producer.
+  const handsOver = guardrail && stopAdvisoryHandsOver(payload);
   let fires = false;
+  let ask: string | null = null;
   try {
-    fires = guardrailFires(payload.transcript_path);
+    fires = guardrail && guardrailFires(payload.transcript_path);
+    ask = await pulseAskCheck(payload);
   } finally {
-    // Past the switch the deliver hook waits for this producer, so the
-    // hand-over is written on every path, "nothing" included.
+    // The hand-over is written on every path, "nothing" included; with the
+    // ask check's continuation printed it carries no text, since that
+    // continuation holds the guardrail's line.
     if (handsOver) {
       writeStopAdvisoryHandover(
         payload,
         "stop-log-guardrail",
-        fires ? STOP_GUARDRAIL_DEFERRED_TEXT : null,
+        fires && ask === null ? STOP_GUARDRAIL_DEFERRED_TEXT : null,
       );
     }
   }
+  const runtime = detectHookRuntime(payload);
+  if (ask !== null) {
+    const text = fires ? `${ask}\n\n${STOP_GUARDRAIL_TEXT}` : ask;
+    process.stdout.write(JSON.stringify(stopGuardrailOutput(runtime, text)) + "\n");
+    return;
+  }
   if (handsOver || !fires) return;
 
-  process.stdout.write(JSON.stringify(stopGuardrailOutput(detectHookRuntime(payload))) + "\n");
+  process.stdout.write(JSON.stringify(stopGuardrailOutput(runtime)) + "\n");
 }
 
 main().catch(() => {

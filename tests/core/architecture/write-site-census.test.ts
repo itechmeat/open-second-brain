@@ -1147,6 +1147,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "narrows non-owner permission bits on an existing file or directory. No bytes " +
       "are written, so there is nothing for a writer to make atomic.",
   },
+  "src/core/config.ts": {
+    categories: [C.metadataOnly],
+    calls: ["chmodSync"],
+    reason:
+      "sets mode 0700 only on a newly created machine-config directory. Existing directories are " +
+      "left alone, and no file bytes are written by this metadata change.",
+  },
   "src/core/brain/payload-registry.ts": {
     categories: [C.metadataOnly],
     calls: ["utimesSync"],
@@ -1158,12 +1165,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
 
   // --- Write probes: bytes written to learn whether writing works --------
   "src/core/doctor.ts": {
-    categories: [C.writeProbe],
-    calls: ["rmSync", "writeSync"],
+    categories: [C.metadataOnly, C.writeProbe],
+    calls: ["chmodSync", "rmSync", "writeSync"],
     reason:
       "`checkVaultWriteable` opens `<vault>/.open-second-brain-doctor-test` and removes it again, " +
       "and `checkConfigWriteable` does the same to the config path, creating it only if it was " +
-      "absent. The QUESTION is whether the open and the write succeed, so routing them through a " +
+      "absent; chmodSync applies mode 0700 only to a newly created config directory. The QUESTION " +
+      "is whether the open and the write succeed, so routing them through a " +
       "helper that reports success or throws would answer a different question - and the answer " +
       "the doctor gives is the raw errno, which is what the fix line it prints is derived from. " +
       "Zero bytes are written and the probe never outlives the check.",
@@ -1501,8 +1509,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 86 -> 90: the dream agent's run record, session files, verifications and check store (change dream-launched-agent), all device-local.
  * 90 -> 91: `src/core/brain/dream-trigger/claim.ts` creates and removes the dream trigger's claim beside the day record, machine state.
  * 91 -> 92: `src/core/brain/dream-trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
+ * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  */
-const DIRECT_WRITE_ROWS = 92;
+const DIRECT_WRITE_ROWS = 93;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1922,8 +1931,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 85 -> 89: the dream agent's device-local run, session, verification and check files (no note).
  * 89 -> 90: the dream trigger's claim file beside the day record (machine state, no note).
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
+ * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  */
-const UNSTAMPED_DIRECT_ROWS = 91;
+const UNSTAMPED_DIRECT_ROWS = 92;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

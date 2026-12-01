@@ -9,11 +9,14 @@ entrypoint re-export, and the identity-reminder template source of truth.
 
 import importlib
 import importlib.util
+import os
 import sys
+import tempfile
 import tomllib
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -94,6 +97,63 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(len(registered), 1)
         self.assertIsInstance(registered[0], OpenSecondBrainMemoryProvider)
         self.assertEqual(registered[0].name, PLUGIN_NAME)
+
+
+class ConfigWritePermissionsTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "POSIX permission modes are not applicable on Windows")
+    def test_set_config_values_creates_private_file_and_directory_and_narrows_rewrites(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "private" / "config.yaml"
+            cfg.set_config_values({"agent_name": "first"}, path)
+            self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+            path.chmod(0o644)
+            cfg.set_config_values({"agent_name": "second"}, path)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertIn('agent_name: "second"', path.read_text(encoding="utf-8"))
+
+    @unittest.skipIf(os.name == "nt", "POSIX temporary-file cleanup is exercised on POSIX")
+    def test_failed_atomic_replace_removes_temporary_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "config.yaml"
+            path.write_text("agent_name: old\n", encoding="utf-8")
+            with patch("plugins.hermes.config.os.replace", side_effect=OSError("replace failed")):
+                with self.assertRaises(OSError):
+                    cfg.set_config_values({"agent_name": "new"}, path)
+            self.assertEqual(path.read_text(encoding="utf-8"), "agent_name: old\n")
+            self.assertEqual(list(Path(root).glob(".*.tmp")), [])
+
+    @unittest.skipIf(os.name == "nt", "POSIX permission modes are not applicable on Windows")
+    def test_rewrite_keeps_a_narrower_mode_and_never_widens(self):
+        with tempfile.TemporaryDirectory() as root:
+            for before, after in ((0o400, 0o400), (0o444, 0o400), (0o755, 0o600)):
+                path = Path(root) / f"config-{before:o}.yaml"
+                path.write_text("agent_name: old\n", encoding="utf-8")
+                path.chmod(before)
+                cfg.set_config_values({"agent_name": "new"}, path)
+                self.assertEqual(path.stat().st_mode & 0o777, after)
+                self.assertIn('agent_name: "new"', path.read_text(encoding="utf-8"))
+
+    @unittest.skipIf(os.name == "nt", "symbolic links to files need a privilege on Windows")
+    def test_symlinked_config_is_written_through_the_link(self):
+        with tempfile.TemporaryDirectory() as root:
+            target = Path(root) / "dotfiles" / "config.yaml"
+            target.parent.mkdir()
+            target.write_text("# kept by hand\nagent_name: old\n", encoding="utf-8")
+            target.chmod(0o644)
+            link = Path(root) / "config.yaml"
+            link.symlink_to(target)
+
+            cfg.set_config_values({"agent_name": "new"}, link)
+
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(os.readlink(link), str(target))
+            self.assertEqual(
+                target.read_text(encoding="utf-8"), '# kept by hand\nagent_name: "new"\n'
+            )
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(list(target.parent.glob(".*.tmp")), [])
 
 
 class HermesLoaderContractTests(unittest.TestCase):

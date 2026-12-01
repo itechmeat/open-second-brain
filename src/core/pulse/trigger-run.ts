@@ -61,6 +61,7 @@ import {
   configuredPulseCommand,
   type PulseTriggerFiles,
   dispatcherTrulyRuns,
+  namedQueueChanges,
   readTriggerQueue,
   readTriggerState,
   writeTriggerState,
@@ -732,6 +733,8 @@ export async function runPulseDispatcher(
         continue;
       }
       const snapshot = readPulseSnapshot(store);
+      // A queue an earlier release wrote names no display name: it gets one here.
+      const named = namedQueueChanges(step.queue, snapshot);
       const payload = pulsePayload({
         event: "pulse-changed",
         storeId: store.storeId,
@@ -740,8 +743,8 @@ export async function runPulseDispatcher(
         snapshotPath: resolve(pulseSnapshotPath(store)),
         counts: snapshot?.counts ?? null,
         previousChangeAt: step.queue.previous_change_at,
-        changes: step.queue.changes,
-        lineChanges: step.queue.line_changes,
+        changes: named.changes,
+        lineChanges: named.line_changes,
       });
       // oxlint-disable-next-line no-await-in-loop -- one call at a time, by design
       const run = await runPulseCommandOnce(
@@ -814,6 +817,7 @@ export async function testPulseCommand(
         item: "01JD0000000000000000000000",
         kind: "question",
         project: "example",
+        project_name: "Example",
         summary: "A sample change to test the change command",
         waiting: "blocked",
         state: "open",

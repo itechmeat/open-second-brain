@@ -19,10 +19,15 @@
  * store id and the device of the snapshot, the generation stamp, the
  * agents' open counts, and every other change of an item. The one path is
  * `markdown_page`, which the caller gives as the page's place in the
- * vault, never a path of the machine.
+ * vault, never a path of the machine. `outdated_servers` is the count of
+ * this machine's outdated servers that cannot write the board (change
+ * stale-session-after-update, design D7.5), which the page words itself,
+ * and `outdated_servers_at_least` says the check stopped at its bounds.
  */
 
 import { PULSE_OUTSIDE_GROUP, PULSE_OUTSIDE_ID, PULSE_OUTSIDE_LETTERS } from "./constants.ts";
+import { orderPulseGroups } from "./group-order.ts";
+import { pulseShownName } from "./name-rule.ts";
 import type { PulseSnapshot, SnapshotGroup, SnapshotItem, SnapshotSession } from "./types.ts";
 import { PULSE_WEB_OUTSIDE_NAME } from "./web-notify.ts";
 import {
@@ -45,6 +50,13 @@ export interface BrowserBoardOptions {
    * `o2b-memory/pulse.md`), or `null` when this machine writes no page.
    */
   readonly markdownPage: string | null;
+  /**
+   * How many outdated servers of this machine cannot write the board (the
+   * live marks, change stale-session-after-update, design D7.5); absent: 0.
+   */
+  readonly outdatedServers?: number;
+  /** Whether the check of the marks stopped at its bounds; absent: false. */
+  readonly outdatedServersAtLeast?: boolean;
 }
 
 const isClosed = (item: SnapshotItem): boolean =>
@@ -112,6 +124,9 @@ function groupOf(group: SnapshotGroup): PulseWebGroup {
   return {
     id: outside ? PULSE_OUTSIDE_ID : (group.id ?? `old:${group.project}`),
     name: outside ? PULSE_WEB_OUTSIDE_NAME : (group.name ?? group.project),
+    // The display name through the board's one defensive rule (change
+    // pulse-project-names, D6): the page puts it in a text node as it is.
+    display_name: group.kind === "project" ? pulseShownName(group.display_name) : null,
     letters: outside ? PULSE_OUTSIDE_LETTERS : group.letters,
     kind: outside ? "outside" : group.kind,
     sessions: group.sessions
@@ -127,6 +142,7 @@ function groupOf(group: SnapshotGroup): PulseWebGroup {
 const EMPTY_OUTSIDE: PulseWebGroup = Object.freeze({
   id: PULSE_OUTSIDE_ID,
   name: PULSE_WEB_OUTSIDE_NAME,
+  display_name: null,
   letters: PULSE_OUTSIDE_LETTERS,
   kind: "outside",
   sessions: [],
@@ -140,11 +156,17 @@ export function boardForBrowser(
   snapshot: PulseSnapshot,
   options: BrowserBoardOptions,
 ): PulseWebBoardBody {
+  // The groups in the board's order, "Outside projects" (empty while
+  // nothing is outside a project) where the owner's order puts it, else
+  // last (change pulse-project-order, design D2).
   const outside = snapshot.groups.find((g) => g.project === PULSE_OUTSIDE_GROUP);
-  const groups = [
-    ...snapshot.groups.filter((g) => g.project !== PULSE_OUTSIDE_GROUP).map(groupOf),
-    outside === undefined ? EMPTY_OUTSIDE : groupOf(outside),
-  ];
+  const groups = orderPulseGroups(
+    [
+      ...snapshot.groups.filter((g) => g.project !== PULSE_OUTSIDE_GROUP).map(groupOf),
+      outside === undefined ? EMPTY_OUTSIDE : groupOf(outside),
+    ],
+    snapshot.project_order,
+  );
   const c = snapshot.counts;
   return {
     schema: PULSE_WEB_SCHEMA,
@@ -153,6 +175,8 @@ export function boardForBrowser(
     last_change_at: snapshot.last_change_at,
     markdown_page: options.markdownPage,
     notice: snapshot.notice,
+    outdated_servers: Math.max(0, Math.floor(options.outdatedServers ?? 0)),
+    outdated_servers_at_least: options.outdatedServersAtLeast === true,
     counts: { waiting_for_owner: c.open, blocking_work: c.blocked, closed_recently: c.closed },
     groups,
   };

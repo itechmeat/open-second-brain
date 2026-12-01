@@ -16,6 +16,7 @@ import {
   type PulseWriteAnswer,
   type PulseWriteInput,
 } from "../../src/core/pulse/handler.ts";
+import { appendRecord } from "../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
@@ -626,5 +627,70 @@ describe("the board language on the command line (design D9; A9)", () => {
     const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
     expect(json).toMatchObject({ status: "ok", language: "ru" });
     expect(json.language_note).toContain("ru");
+  });
+});
+
+describe("the display name of a project (change pulse-project-names, D6)", () => {
+  /** The owner names the project of `key` `name`, as `o2b brain pulse name` would. */
+  function nameProject(key: string, name: string): void {
+    appendRecord(openStore({ root: join(parent, "store"), device: "dev-a" }), {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-entry",
+      agent: "owner",
+      body: {
+        key: "pulse.project_names",
+        entry: `${key} ${name}`,
+        present: true,
+        authority: "human",
+      },
+    });
+  }
+
+  test("the listing prints the name on the group line and the item label, in the same order", async () => {
+    await init();
+    raise("my-app", "Which database?");
+    const token = raise("site", "Ship the page?");
+    const before = (await o2b([])).stdout;
+    nameProject("my-app", "My App");
+    const listed = await o2b([]);
+    expect(listed.returncode).toBe(0);
+    expect(listed.stdout).toBe(before.replace("\nmy-app\n", "\nMy App\n"));
+    const shown = await o2b(["show", token]);
+    expect(shown.stdout).toContain("project site");
+    nameProject("site", "Aardvark");
+    const named = (await o2b([])).stdout.split("\n");
+    expect(named.indexOf("My App")).toBeLessThan(named.indexOf("Aardvark"));
+    expect((await o2b(["show", token])).stdout).toContain("project Aardvark");
+  });
+
+  test("--json keeps every field and adds project_name beside every project", async () => {
+    await init();
+    const mine = raise("my-app", "Which database?");
+    raise("site", "Ship the page?");
+    const answered = await o2b(["answer", mine, "Postgres"]);
+    expect(answered.returncode).toBe(0);
+    const before = JSON.parse((await o2b(["--json"])).stdout) as Record<string, unknown>;
+    nameProject("my-app", "My App");
+    const after = JSON.parse((await o2b(["--json"])).stdout) as {
+      groups: Array<Record<string, unknown>>;
+      replies: Array<Record<string, unknown>>;
+    };
+    expect(after.groups.map((g) => [g["project"], g["project_name"]])).toEqual([
+      ["my-app", "My App"],
+      ["site", null],
+    ]);
+    expect(after.replies.map((r) => [r["project"], r["project_name"]])).toEqual([
+      ["my-app", "My App"],
+    ]);
+    const strip = (doc: Record<string, unknown>) =>
+      JSON.parse(JSON.stringify(doc, (key, value) => (key === "project_name" ? undefined : value)));
+    expect(strip(after)).toEqual(strip(before));
+    expect(before["groups"]).toEqual(
+      (before["groups"] as Array<Record<string, unknown>>).map((g) => ({
+        ...g,
+        project_name: null,
+      })),
+    );
   });
 });

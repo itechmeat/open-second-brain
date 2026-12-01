@@ -29,6 +29,7 @@ import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { pulsePageLocation } from "../../../src/core/view/pulse-page.ts";
+import { runCli } from "../../helpers/run-cli.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { deliver, machines, raiseOn, type Machine } from "./fixtures/machines.ts";
@@ -164,6 +165,53 @@ describe("the page follows the board by revision (A17)", () => {
     const board = await boardOf(service);
     expect(board.revision).toBe(1);
     expect(summaries(board)).toContain("Item from the other machine");
+  });
+
+  test("an order posted by the page is saved, announced on the stream and served in that order (pulse-project-order D3)", async () => {
+    const w = webMachine();
+    raiseOn(w.machine, caller, "Item one");
+    raiseOn(w.machine, { ...caller, project: repoProject("golden-fish") }, "Item of the fish");
+    raiseOn(w.machine, { ...caller, project: "outside" }, "Item outside");
+    const service = await start(w);
+    const before = await boardOf(service);
+    expect(before.groups.map((g) => g.name)).toEqual([
+      "open-second-brain",
+      "golden-fish",
+      "Outside projects",
+    ]);
+    const fish = before.groups.find((g) => g.name === "golden-fish")!.id;
+    const events = await fetch(`${service.web.address}events`);
+    const stream = readStream(events, (text) => revisionsOf(text).includes(1));
+    const origin = (service.web.address ?? "").replace(/\/$/, "");
+    const res = await fetch(`${service.web.address}order`, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ order: ["outside", fish, "no-such-project"] }),
+    });
+    expect(res.status).toBe(204);
+    expect(revisionsOf(await stream)).toEqual([0, 1]);
+    const after = await boardOf(service);
+    expect(after.groups.map((g) => g.name)).toEqual([
+      "Outside projects",
+      "golden-fish",
+      "open-second-brain",
+    ]);
+    expect(pageTokens(w.page()!)).toEqual(after.groups.map((g) => g.items.map((i) => i.token)));
+  });
+
+  test("a name the owner's command sets is announced and served (change pulse-project-names, D7)", async () => {
+    const w = webMachine();
+    raiseOn(w.machine, { ...caller, project: repoProject("my-app") }, "Item of my app");
+    const service = await start(w);
+    expect((await boardOf(service)).groups[0]?.display_name).toBeNull();
+    const events = await fetch(`${service.web.address}events`);
+    const stream = readStream(events, (text) => revisionsOf(text).includes(1));
+    const named = await runCli(["brain", "pulse", "name", "my-app", "My App"]);
+    expect({ code: named.returncode, stderr: named.stderr }).toEqual({ code: 0, stderr: "" });
+    expect(revisionsOf(await stream)).toEqual([0, 1]);
+    const board = await boardOf(service);
+    expect(board.groups.map((g) => [g.name, g.display_name])[0]).toEqual(["my-app", "My App"]);
+    expect(w.page()).toContain("## My App");
   });
 
   test("the first complete board after a time with none is announced, so an open tab fetches it", async () => {

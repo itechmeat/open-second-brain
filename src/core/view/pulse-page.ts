@@ -66,8 +66,16 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
-import { PULSE_OUTSIDE_GROUP, PULSE_PAGE_LOCK, PULSE_STATE_DIR } from "../pulse/constants.ts";
+import {
+  PULSE_OUTSIDE_GROUP,
+  PULSE_OUTSIDE_ID,
+  PULSE_PAGE_LOCK,
+  PULSE_STATE_DIR,
+} from "../pulse/constants.ts";
+import { orderPulseGroups } from "../pulse/group-order.ts";
+import { pulseShownName } from "../pulse/name-rule.ts";
 import { pulseLanguage, pulseTokenMarks, type PulseStrings } from "../pulse/i18n.ts";
+import { countOutdatedServers } from "../pulse/outdated-marks.ts";
 import { servedPulseWebAddress } from "../pulse/watch-state.ts";
 import type {
   PulseSnapshot,
@@ -206,6 +214,18 @@ export interface PulsePageRenderOptions {
    * page is a synced file); `null` or absent while none serves it.
    */
   readonly webAddress?: string | null;
+  /**
+   * How many outdated servers of this machine cannot write the board (the
+   * live marks of `outdated-marks.ts`, change stale-session-after-update,
+   * design D7.5); no line at zero or absent, unless the check stopped at
+   * its bounds.
+   */
+  readonly outdatedServers?: number;
+  /**
+   * Whether the check of the marks stopped at its bounds: the line says
+   * "at least", or, at zero, that the count is unknown.
+   */
+  readonly outdatedServersAtLeast?: boolean;
 }
 
 /**
@@ -215,7 +235,10 @@ export interface PulsePageRenderOptions {
  * of the board's last change (never the time of the rebuild, so a
  * rebuild with no visible change renders the same bytes) and the counts
  * of what waits for the owner, what blocks work and what closed
- * recently; the line naming the web page's address while a service of
+ * recently; the line naming how many outdated servers of this machine
+ * cannot write the board, while there are any (change
+ * stale-session-after-update, design D7.5, `options.outdatedServers`); the
+ * line naming the web page's address while a service of
  * this machine serves it (design D13, `options.webAddress`); the notice
  * line while a machine still on 2.2.0 writes the
  * board (design D12.3); then every group in the snapshot's order (the
@@ -229,6 +252,7 @@ export function renderPulsePage(
 ): string {
   const { tag, strings, noTable } = pulseLanguage(snapshot.language);
   const webAddress = options.webAddress ?? null;
+  const outdated = Math.max(0, Math.floor(options.outdatedServers ?? 0));
   const c = snapshot.counts;
   const lines = [
     VIEW_PULSE_MARKER,
@@ -242,24 +266,62 @@ export function renderPulsePage(
           : instantOf(snapshot.last_change_at, strings)
       }. ` +
       strings.counts({ owner: c.open, blocked: c.blocked, closed: c.closed }),
+    // How many outdated servers of this machine cannot write the board (change
+    // stale-session-after-update, design D7.5), first after the header; a
+    // check that stopped at its bounds says so also at zero.
+    ...(outdated > 0
+      ? ["", strings.outdatedServers(outdated, options.outdatedServersAtLeast === true)]
+      : options.outdatedServersAtLeast === true
+        ? ["", strings.outdatedServersUncompleted()]
+        : []),
     // The address of the web page while a service of this machine serves it (design D13).
     ...(webAddress === null ? [] : ["", strings.webPage(webAddress)]),
     // One line while a machine still on 2.2.0 writes the board (design D12.3).
     ...(snapshot.notice ? ["", strings.notice220] : []),
   ];
-  for (const group of snapshot.groups) {
-    if (group.project === PULSE_OUTSIDE_GROUP) continue;
-    lines.push("", `## ${literal(group.project)}`);
+  // The groups in the board's order; the group of what lies outside every
+  // project (design D4) where the owner's order puts it, else last, its
+  // heading alone while nothing is there (change pulse-project-order, D2).
+  const outside = snapshot.groups.find((g) => g.project === PULSE_OUTSIDE_GROUP) ?? null;
+  const placed = orderPulseGroups(
+    [
+      ...snapshot.groups
+        .filter((g) => g.project !== PULSE_OUTSIDE_GROUP)
+        .map((group) => ({ id: group.id, kind: group.kind, project: group.project, group })),
+      { id: PULSE_OUTSIDE_ID, kind: "outside", group: outside },
+    ],
+    snapshot.project_order,
+  );
+  for (const { kind, group } of placed) {
+    if (kind === "outside") {
+      lines.push("", `## ${strings.outsideProjects}`);
+      if (group !== null) for (const block of groupBlocks(group, strings)) lines.push("", ...block);
+      continue;
+    }
+    if (group === null) continue;
+    // A project's display name (change pulse-project-names, D6), rendered
+    // defensively, then through the same literal renderer as the key.
+    const label = group.kind === "project" ? pulseShownName(group.display_name) : null;
+    lines.push("", `## ${literal(label ?? group.project)}`);
     for (const block of groupBlocks(group, strings)) lines.push("", ...block);
   }
-  // The group of what lies outside every project (design D4), last: its
-  // heading alone while nothing is there.
-  lines.push("", `## ${strings.outsideProjects}`);
-  const outside = snapshot.groups.find((g) => g.project === PULSE_OUTSIDE_GROUP);
-  if (outside !== undefined) {
-    for (const block of groupBlocks(outside, strings)) lines.push("", ...block);
-  }
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * What a page build of this machine adds to the snapshot: the web page's
+ * address while a service serves it, and the count of the outdated servers
+ * that cannot write the board, which is a check of the marks (change
+ * stale-session-after-update, design D7.5: each Markdown page build counts
+ * them and removes the ones that do not count).
+ */
+function pageExtras(store: StoreHandle): PulsePageRenderOptions {
+  const outdated = countOutdatedServers(store);
+  return {
+    webAddress: servedPulseWebAddress(store),
+    outdatedServers: outdated.count,
+    outdatedServersAtLeast: outdated.atLeast,
+  };
 }
 
 /** A failure of the page: one line in the device-local hook audit, never thrown. */
@@ -391,7 +453,7 @@ function writeCurrentPage(
         if (held !== null && !opensPulsePage(held)) return { status: "own-note" };
         const snapshot = current();
         if (snapshot === null) return { status: "no-snapshot" };
-        const text = renderPulsePage(snapshot, { webAddress: servedPulseWebAddress(store) });
+        const text = renderPulsePage(snapshot, pageExtras(store));
         if (held === null || !held.equals(Buffer.from(text, "utf8"))) {
           placePage(path, text, createFolder);
         }
@@ -528,7 +590,7 @@ export function passPulsePage(
   try {
     const path = pagePath(target);
     const kept = stats.get(VIEW_PULSE_PAGE);
-    const sum = sha256Hex(renderPulsePage(snapshot, { webAddress: servedPulseWebAddress(store) }));
+    const sum = sha256Hex(renderPulsePage(snapshot, pageExtras(store)));
     if (kept !== undefined && kept.sum === sum && sameStat(kept, statPage(path))) return null;
     // Captured before the page is read or written: a stat taken later
     // vouches for the bytes only once its times are older than this.

@@ -33,20 +33,25 @@ export function tempDirs(): (prefix: string) => string {
 }
 
 /**
- * Pin HOME to a fresh temp directory for the rest of this file.
+ * Pin HOME (and USERPROFILE on Windows, which names the home there) to a
+ * fresh temp directory for the rest of this file.
  *
  * Bun runs many files in one process, so a module-scope
  * `process.env["HOME"] = mkdtempSync(...)` both leaks the directory and
- * leaks the pin into every later file. This hands HOME back and removes
- * the directory once the file's tests are done. Returns the pinned path.
+ * leaks the pin into every later file. This hands the variables back and
+ * removes the directory once the file's tests are done. Returns the pinned
+ * path. `os.homedir()` is fixed when the process starts and does not move.
  */
 export function pinHome(prefix: string): string {
-  const saved = process.env["HOME"];
+  const names = process.platform === "win32" ? ["HOME", "USERPROFILE"] : ["HOME"];
+  const saved = names.map((name) => [name, process.env[name]] as const);
   const home = mkdtempSync(join(tmpdir(), prefix));
-  process.env["HOME"] = home;
+  for (const name of names) process.env[name] = home;
   afterAll(() => {
-    if (saved === undefined) delete process.env["HOME"];
-    else process.env["HOME"] = saved;
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     rmSync(home, REMOVE_TREE);
   });
   return home;

@@ -41,6 +41,7 @@ import {
 } from "./fixtures/records.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { MY_APP_ID, namedBoardRecords } from "./fixtures/named-board.ts";
 
 /**
  * The session block of `group` for `records` at `now`, through
@@ -56,12 +57,15 @@ function blockOf(
     measure?: (text: string) => number;
     /** The working directory is a plain folder: outside projects. */
     plain?: true;
+    /** Display names by project key (change pulse-project-names). */
+    names?: Readonly<Record<string, string>>;
   } = {},
 ): string {
   const board = boardStore("osb-pulse-session-block-");
   setSystemTime(new Date(options.now ?? at(60)));
   try {
     if (options.language !== undefined) board.setting("pulse.language", options.language);
+    for (const [key, name] of Object.entries(options.names ?? {})) board.nameProject(key, name);
     board.put(records);
     let workspaceDir: string | null = null;
     if (group !== null) {
@@ -330,4 +334,79 @@ describe("pulseSessionBlock past its budget with no snapshot on disk (review of 
     }
     // The call without a budget waits out the store's lock wait before it folds in memory.
   }, 30_000);
+});
+
+describe("the block of a named project (change pulse-project-names, D6)", () => {
+  test("the header names the display name, and the key without one", () => {
+    const records = namedBoardRecords();
+    expect(blockOf(records, "my-app", { names: { "my-app": "My App" } }).split("\n")[0]).toBe(
+      "Pulse board (en), project My App: 1 open, 0 answered, 0 stale.",
+    );
+    expect(blockOf(records, "my-app").split("\n")[0]).toBe(
+      "Pulse board (en), project my-app: 1 open, 0 answered, 0 stale.",
+    );
+  });
+
+  test("with a name of 64 code points the block stays within 400 characters", () => {
+    const long = "😀".repeat(64);
+    const many = Array.from({ length: 20 }, (_, i) =>
+      raiseRec({
+        at: at(10 + i),
+        item: ref(at(10 + i)),
+        project_id: MY_APP_ID,
+        n: 2 + i,
+        summary: `A question of four hundred characters ${i} `.padEnd(400, "x"),
+      }),
+    );
+    for (const measure of [utf16Length, utf8Bytes]) {
+      const block = blockOf([...namedBoardRecords(), ...many], "my-app", {
+        names: { "my-app": long },
+        measure,
+      });
+      expect(block.split("\n")[0]).toContain(`project ${long}:`);
+      expect(measure(block)).toBeLessThanOrEqual(400);
+    }
+  });
+
+  test("a name and summaries that grow when the text is neutralised stay within 400 as printed", () => {
+    // 64 code points: every `<` is printed as `&lt;`, three characters more each.
+    const tags = `${"<b>".repeat(21)}x`;
+    const many = Array.from({ length: 20 }, (_, i) =>
+      raiseRec({
+        at: at(10 + i),
+        item: ref(at(10 + i)),
+        project_id: MY_APP_ID,
+        n: 2 + i,
+        summary: `<i>A question ${i} <b>with tags</b> `.padEnd(120, "<b>"),
+      }),
+    );
+    for (const measure of [utf16Length, utf8Bytes]) {
+      const block = blockOf([...namedBoardRecords(), ...many], "my-app", {
+        names: { "my-app": tags },
+        measure,
+      });
+      expect(block.split("\n")[0]).toContain(`project ${"&lt;b>".repeat(21)}x:`);
+      expect(block.split("\n").some((line) => line.startsWith("=ma2 "))).toBe(true);
+      expect(measure(block)).toBeLessThanOrEqual(400);
+    }
+  });
+
+  test("in ru a name of 64 emoji too long for the block is cut with the ellipsis, and the block stays within 400 bytes", () => {
+    const long = "😀".repeat(64);
+    const named = (measure: (text: string) => number) =>
+      blockOf(namedBoardRecords(), "my-app", {
+        names: { "my-app": long },
+        language: "ru",
+        measure,
+      });
+    // In bytes the least block with the whole name takes 415: the name is cut.
+    const bytes = named(utf8Bytes);
+    expect(utf8Bytes(bytes)).toBeLessThanOrEqual(400);
+    expect(bytes.split("\n")[0]).toMatch(/^Пульс \(ru\), проект (😀)+\.\.\.: открыто: 1, /u);
+    expect(bytes).not.toContain(long);
+    // In UTF-16 code units it fits whole.
+    const units = named(utf16Length);
+    expect(utf16Length(units)).toBeLessThanOrEqual(400);
+    expect(units.split("\n")[0]).toContain(`проект ${long}:`);
+  });
 });

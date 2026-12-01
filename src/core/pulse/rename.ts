@@ -10,9 +10,10 @@
  * calling session by the check the task board applies to a relayed
  * request (`locateQuote`, then `checkCaptureQuote` on the turn it stands
  * in: at least two words, no board identity, a turn the owner wrote, not
- * one the host, a model or a sub-agent wrote into the user's role). A
- * relayed rename with no such quote, or on a host whose session log
- * cannot be read, is refused `invalid` naming `quote`.
+ * one the host, a model or a sub-agent wrote into the user's role), and
+ * whose letters stand as a word of their own in the quote and in that turn
+ * as the owner typed it. A relayed rename with no such quote, or on a host
+ * whose session log cannot be read, is refused `invalid` naming `quote`.
  *
  * {@link readCallerTranscript} reads the calling session's log where the
  * host names it to its server: Claude Code gives a server it starts the
@@ -124,19 +125,23 @@ function sessionLogPath(roots: ReadonlyArray<string>, name: string): string | nu
 }
 
 /**
- * Why `quote` is no word of the owner in `transcript`, or `null` when an
- * owner's turn holds it and the task board's check of a relayed request
- * passes on that turn.
+ * The owner's turns of `transcript` that `quote` stands in, by the task
+ * board's check of a relayed request, newest first, as the owner typed
+ * them; or why there is none. The check reads past Markdown, white space
+ * runs and quote variants, so a value the relay carries (a name, letters)
+ * is looked for in these texts, never in the agent's quote alone (second
+ * review of change pulse-project-names, finding 2).
  */
-export function ownerQuoteProblem(
+export function ownerQuoteTurns(
   quote: string,
   transcript: SessionTurnsRead | null | undefined,
-): string | null {
+): { readonly problem: string } | { readonly turns: ReadonlyArray<string> } {
   if (transcript === null || transcript === undefined) {
-    return (
-      "the log of this session cannot be read on this host, so the owner's words cannot be " +
-      "found; only the owner's command o2b brain pulse rename renames here"
-    );
+    return {
+      problem:
+        "the log of this session cannot be read on this host, so the owner's words cannot be " +
+        "found; only the owner's command o2b brain pulse rename renames here",
+    };
   }
   const source: SessionIntakeSource = {
     kind: "session",
@@ -146,13 +151,35 @@ export function ownerQuoteProblem(
     lineageRoot: null,
   };
   let first: string | null = null;
+  const turns: string[] = [];
   for (const turn of transcript.turns.toReversed()) {
     if (turn.role !== "user" || locateQuote(quote, turn.text) === null) continue;
     const checked = checkCaptureQuote({ quote, turn: turn.index, role: "user" }, source, "mcp");
-    if ("quote" in checked) return null;
-    first ??= checked.message;
+    if ("quote" in checked) turns.push(turn.text);
+    else first ??= checked.message;
   }
-  return first ?? `"${quote}" stands in none of the owner's turns of this session`;
+  if (turns.length > 0) return { turns };
+  return { problem: first ?? `"${quote}" stands in none of the owner's turns of this session` };
+}
+
+/**
+ * Why `quote` is no word of the owner in `transcript`, or `null` when an
+ * owner's turn holds it and the task board's check of a relayed request
+ * passes on that turn.
+ */
+export function ownerQuoteProblem(
+  quote: string,
+  transcript: SessionTurnsRead | null | undefined,
+): string | null {
+  const found = ownerQuoteTurns(quote, transcript);
+  return "problem" in found ? found.problem : null;
+}
+
+/** Whether `text` holds `letters` as a word of its own: no letter or digit right before or after. */
+function holdsLetters(text: string, letters: string): boolean {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${letters}(?![\\p{L}\\p{N}])`, "u").test(
+    text.normalize("NFC"),
+  );
 }
 
 /** What a rename does: a refusal, or its records and the letters it gives. */
@@ -241,8 +268,18 @@ export function planRename(
     return refuse("letters", `the letters ${letters} are project ${holder.key}'s`);
   }
   if (agent) {
-    const problem = ownerQuoteProblem(quote as string, ctx.transcript);
-    if (problem !== null) return refuse("quote", problem);
+    const found = ownerQuoteTurns(quote as string, ctx.transcript);
+    if ("problem" in found) return refuse("quote", found.problem);
+    // The letters as the owner typed them, in the quote and in a turn it stands in.
+    if (
+      !holdsLetters(quote as string, letters) ||
+      !found.turns.some((text) => holdsLetters(text, letters))
+    ) {
+      return refuse(
+        "quote",
+        `the owner's words in quote must hold the letters ${letters} as they are written`,
+      );
+    }
   }
   return {
     refusal: null,

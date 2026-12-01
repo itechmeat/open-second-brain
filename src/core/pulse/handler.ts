@@ -18,7 +18,9 @@
  *     every change in index order, each against the working copy that
  *     holds the effects of the earlier accepted ones (`outcomes.ts`; a
  *     rename by `rename.ts`); any refusal refuses the whole call;
- *  4. one append of every record: the adoption, the lines, each change's
+ *  4. one append of every record, to the store the board was read from
+ *     (never to one the configuration names by then; the seed and the
+ *     name of step 5 too): the adoption, the lines, each change's
  *     records (a raise as `pulse-raise` with its token; a project's record
  *     before the first record that names its id), then what the fold shows
  *     as due: a `pulse-renumber` for each displaced item of the write's
@@ -98,6 +100,9 @@ import {
   type ItemsBySpellings,
 } from "./read.ts";
 import { planRename, type SessionTurnsRead } from "./rename.ts";
+import { planName } from "./name-change.ts";
+import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
+import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
 import {
   pulseBoardLanguage,
@@ -151,6 +156,12 @@ export interface PulseCall {
   readonly caller: PulseCaller;
   /** The machine config the store root, the device and the agent name are read from. */
   readonly configPath?: string;
+  /**
+   * The vault of the caller (`null`: none), against which a relayed
+   * display name's privacy verdict is judged (change pulse-project-names,
+   * design D4.4); absent: none.
+   */
+  readonly vault?: string | null;
 }
 
 export interface PulseWriteInput {
@@ -210,6 +221,11 @@ export type PulseWriteAnswer =
       /** The instruction to write owner-facing text in the board language (design D9.3). */
       readonly language_note: string;
       readonly group: string | null;
+      /**
+       * The display name of `group` (change pulse-project-names, design
+       * D6); `null` when none is set, for outside projects and no group.
+       */
+      readonly project_name: string | null;
       readonly lines: PulseOutcome | null;
       readonly results: ReadonlyArray<PulseResult>;
       readonly board: CompactBoard;
@@ -234,10 +250,19 @@ export type PulseWriteAnswer =
        * twice), the board, replies and counts are then empty.
        */
       readonly board_error?: string;
+      /**
+       * Present when a relayed `name` change passed but its settings record
+       * could not be appended after the board records (change
+       * pulse-project-names, design D8): the board records stand, the name
+       * is not set, and the next `name` change sets it.
+       */
+      readonly name_warning?: string;
     };
 
 export interface PulseReadGroup extends CompactBoard {
   readonly project: string;
+  /** The project's display name; `null` without one, for a 2.2.0 group and outside projects. */
+  readonly project_name: string | null;
   readonly open_by_agent: Readonly<Record<string, number>>;
 }
 
@@ -250,7 +275,9 @@ export type PulseReadAnswer =
       readonly group: string | null;
       readonly scope: "project" | "all";
       readonly groups: ReadonlyArray<PulseReadGroup>;
-      readonly replies: ReadonlyArray<PulseReply & { readonly project: string }>;
+      readonly replies: ReadonlyArray<
+        PulseReply & { readonly project: string; readonly project_name: string | null }
+      >;
       readonly incomplete?: ReadonlyArray<string>;
     }
   | {
@@ -340,6 +367,8 @@ interface WriteDone {
   readonly notApplied: ReadonlyArray<PulseRenameNotApplied>;
   /** Why the seed of the board language could not be appended; `null` when it was, or none was due. */
   readonly seedWarning: string | null;
+  /** Why a relayed display name could not be set after the board records; `null` when it was, or none was due. */
+  readonly nameWarning: string | null;
 }
 
 /** Write to the board (design D8). Every answer names the board language, a refusal too. */
@@ -418,6 +447,10 @@ function writeBoard(
     language,
     language_note: pulseLanguageNote(language),
     group: callerGroup,
+    project_name:
+      caller.project === null || caller.project === "outside"
+        ? null
+        : (group?.display_name ?? namesInForce(store, snapshot).get(callerGroup!) ?? null),
     lines: done.lines,
     results: done.results,
     board: compactBoard(group, caller.session),
@@ -426,6 +459,7 @@ function writeBoard(
     ...(done.notApplied.length > 0 ? { renames_not_applied: done.notApplied } : {}),
     ...(done.seedWarning !== null ? { seed_warning: done.seedWarning } : {}),
     ...(boardError !== null ? { board_error: boardError } : {}),
+    ...(done.nameWarning !== null ? { name_warning: done.nameWarning } : {}),
   };
 }
 
@@ -472,7 +506,9 @@ function writeLocked(
   // project's record when the project has none yet. Applied to the working
   // copy first, so the changes of this call find the adopted items in the
   // caller's group.
-  const adoption = adoptionDue(view, call.caller, mint);
+  const owed = adoptionDue(view, call.caller, mint, pulseBoardLanguage(store));
+  if ("refusal" in owed) return owed.refusal;
+  const adoption = owed.records;
   apply(adoption);
 
   const refusals: ChangeRefusal[] = [];
@@ -505,7 +541,47 @@ function writeLocked(
   // The items and projects the changes name: their projects are the write's, with the caller's.
   const touched = new Set<string>();
   const renamed = new Set<string>();
+  // The display names the relayed `name` changes set after the board
+  // records (design D8 of change pulse-project-names): each planned against
+  // the name the earlier ones staged, all written in call order, so the
+  // last one holds.
+  const names = {
+    vault: call.vault ?? null,
+    ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+    agent,
+  };
+  let nameKey: string | null = null;
+  // The names to write after the board records, each with its change's index.
+  const nameWrites: Array<{ readonly index: number; readonly name: string }> = [];
   for (const [index, change] of (input.changes ?? []).entries()) {
+    if (change.action === "name") {
+      const staged = nameWrites.at(-1)?.name;
+      const plan = planName(
+        {
+          group: groupOf(call.caller),
+          authority,
+          transcript: call.caller.transcript ?? null,
+          store,
+          names,
+          ...(staged !== undefined ? { staged } : {}),
+        },
+        change,
+        index,
+      );
+      if (plan.refusal !== null) {
+        if (plan.incomplete !== undefined) {
+          return refused("incomplete-read", incompleteMessage(plan.incomplete));
+        }
+        refusals.push(plan.refusal);
+        continue;
+      }
+      if (plan.write !== null) {
+        nameKey = plan.write.key;
+        nameWrites.push({ index, name: plan.write.name });
+      }
+      results.push({ index, action: "name", token: null, outcome: plan.outcome });
+      continue;
+    }
     if (change.action === "rename") {
       // The owner's word only (design D3): the command's, or an agent's relay with its quote.
       const rename = planRename(
@@ -635,23 +711,93 @@ function writeLocked(
       topic: null,
       body: { ...r.body, authority },
     }));
-    storeWrite(() => records, call.configPath !== undefined ? { configPath: call.configPath } : {});
+    // To the store the board was read from and the adoption checked
+    // against, never to one the configuration names by now.
+    storeWrite(() => records, storeOf(store, call.configPath));
   }
   // The board records are the write; the seed is appended after them, on
   // its own, so it can neither fail them nor be half of them.
-  const seedWarning = seed === null ? null : appendLanguageSeed(seed, call.configPath);
-  return { lines: linesOutcome, results, notApplied, seedWarning };
+  const seedWarning = seed === null ? null : appendLanguageSeed(store, seed, call.configPath);
+  // The relayed display names the same way, under the board's write lock held here.
+  const named =
+    nameKey === null
+      ? { warning: null, outcomes: [] }
+      : appendNames(
+          store,
+          nameKey,
+          nameWrites.map((w) => w.name),
+          names,
+        );
+  // A name another device set since the plan is answered as it is: already recorded.
+  const settled = results.map((result) => {
+    const at = nameWrites.findIndex((w) => w.index === result.index);
+    const outcome = at === -1 ? undefined : named.outcomes[at];
+    return outcome === undefined ? result : { ...result, outcome };
+  });
+  return {
+    lines: linesOutcome,
+    results: settled,
+    notApplied,
+    seedWarning,
+    nameWarning: named.warning,
+  };
+}
+
+/** The warning of a relayed display name that was not set after the board records. */
+const why = (cause: string): string =>
+  `the write is recorded, but the display name was not set (${cause}); a later name change sets it`;
+
+/**
+ * Append the relayed display names `written` of the project of `key`, in
+ * call order (design D8 of change pulse-project-names), after a write's
+ * board records, under the board's write lock the caller holds: the
+ * outcome of each name (`already_recorded` for one another device set
+ * since the plan), and `warning` `null` when they are set, else the
+ * warning the answer carries (no outcome then: nothing was written).
+ */
+function appendNames(
+  store: StoreHandle,
+  key: string,
+  written: ReadonlyArray<string>,
+  ctx: PulseNameContext,
+): { readonly warning: string | null; readonly outcomes: ReadonlyArray<PulseOutcome> } {
+  try {
+    const done = pulseNamesWriteLocked(store, key, written, ctx);
+    return done.kind === "saved" || done.kind === "unchanged"
+      ? { warning: null, outcomes: done.outcomes }
+      : { warning: why(done.kind), outcomes: [] };
+  } catch (err) {
+    return { warning: why(err instanceof Error ? err.message : String(err)), outcomes: [] };
+  }
 }
 
 /**
- * Append the seed of the board language (design D9) after a write's board
- * records: `null` when it is appended, else the warning the answer
- * carries. The write stands either way; the board language stays unset,
- * so a later write that names the owner's language seeds it.
+ * The append context of a board write: the store `store` the board was
+ * read from and the write checked against, whatever the configuration
+ * names by the time of the append (change pulse-project-names, design D5).
  */
-function appendLanguageSeed(seed: DualWriteRecord, configPath: string | undefined): string | null {
+const storeOf = (
+  store: StoreHandle,
+  configPath: string | undefined,
+): { readonly store: StoreHandle; readonly configPath?: string } => ({
+  store,
+  ...(configPath !== undefined ? { configPath } : {}),
+});
+
+/**
+ * Append the seed of the board language (design D9) after a write's board
+ * records, to the store `store` the write read and checked: `null` when
+ * it is appended, else the warning the answer carries. The write stands
+ * either way; the board language stays unset, so a later write that names
+ * the owner's language seeds it.
+ */
+function appendLanguageSeed(
+  store: StoreHandle,
+  seed: DualWriteRecord,
+  configPath: string | undefined,
+): string | null {
   try {
-    storeWrite(() => [seed], configPath !== undefined ? { configPath } : {});
+    storeWrite(() => [seed], storeOf(store, configPath));
     return null;
   } catch (err) {
     return (
@@ -667,19 +813,60 @@ function appendLanguageSeed(seed: DualWriteRecord, configPath: string | undefine
  * binds it to what the folder resolves to now, a project (after the
  * project's record when it has none) or outside projects. Nothing for the
  * verb, which has no folder, and nothing once an adoption of the key holds.
+ *
+ * A binding into outside projects while an item raised under 2.2.0 with
+ * that key is open or answered, wherever the fold shows it now (its old
+ * group, or the project of the same key), is refused instead, the whole
+ * call before any record is planned (change pulse-project-names, design
+ * D9): the move is one-way, and the owner places the group with
+ * `o2b brain pulse adopt`.
  */
-function adoptionDue(view: PulseFold, caller: PulseCaller, mint: () => string): PlannedRecord[] {
+function adoptionDue(
+  view: PulseFold,
+  caller: PulseCaller,
+  mint: () => string,
+  language: string,
+): { readonly records: PlannedRecord[] } | { readonly refusal: Refused } {
   const project = caller.project;
-  if (caller.authority !== "agent" || project === null) return [];
+  if (caller.authority !== "agent" || project === null) return { records: [] };
   const key = folderKeyOf(caller);
-  if (key === null || !view.legacyKeys.has(key) || view.adoptions.has(key)) return [];
-  if (project === "outside")
-    return [{ kind: PULSE_ADOPT_KIND, body: { old_key: key, outside: true } }];
+  if (key === null || !view.legacyKeys.has(key) || view.adoptions.has(key)) return { records: [] };
+  if (project === "outside") {
+    const live = [...view.items.values()].filter(
+      (item) =>
+        item.legacyKey === key &&
+        !item.archived &&
+        (item.state === "open" || item.state === "answered"),
+    );
+    if (live.length > 0) {
+      const answered = live.filter((item) => item.state === "answered").length;
+      const message = pulseLanguage(language).strings.adoptionRefused(
+        key,
+        live.length - answered,
+        answered,
+      );
+      return {
+        refusal: refused("invalid", message, [
+          {
+            index: null,
+            action: null,
+            number: null,
+            reason: "invalid",
+            field: "adoption",
+            message,
+          },
+        ]),
+      };
+    }
+    return { records: [{ kind: PULSE_ADOPT_KIND, body: { old_key: key, outside: true } }] };
+  }
   const take = projectIdOf(view, project, mint);
-  return [
-    ...projectRecordOf(take),
-    { kind: PULSE_ADOPT_KIND, body: { old_key: key, project_id: take.projectId } },
-  ];
+  return {
+    records: [
+      ...projectRecordOf(take),
+      { kind: PULSE_ADOPT_KIND, body: { old_key: key, project_id: take.projectId } },
+    ],
+  };
 }
 
 /** The project record a take mints, or none when the project has one already. */
@@ -853,8 +1040,9 @@ export type PulseSessionEndOutcome = "recorded" | "nothing";
  * on the board (it holds no block to end). The project's id is read from the snapshot,
  * refreshed within the hooks' lock budget; outside projects has its fixed
  * id. The record claims no number, so it is appended without the board's
- * write lock, after the device clock has seen the newest record the
- * refresh read; a second end record of one session changes nothing. It is
+ * write lock, to the store the block was read from, after the device
+ * clock has seen the newest record the refresh read; a second end record
+ * of one session changes nothing. It is
  * the one record a hook writes, and the only kind it writes. After it the
  * watch service's wake channel gets one byte, as after a board write. A
  * store that cannot be read or written throws, for the hook to note in its
@@ -911,7 +1099,8 @@ function sessionEnd(call: PulseCall): PulseSessionEndOutcome {
         body: { project_id: projectId, session: caller.session, agent, authority: "agent" },
       },
     ],
-    call.configPath !== undefined ? { configPath: call.configPath } : {},
+    // To the store the block was read from, never to one the configuration names by now.
+    storeOf(store, call.configPath),
   );
   try {
     // The snapshot and the page follow the end at once; the next entry point would too.
@@ -922,6 +1111,29 @@ function sessionEnd(call: PulseCall): PulseSessionEndOutcome {
   // The watch service, when one listens, checks at once (design D13).
   pokePulseWake(store.deviceStateDir);
   return "recorded";
+}
+
+/**
+ * The display names in force by project key (change pulse-project-names,
+ * design D6): from the `settings` stream read whole, else those the
+ * snapshot `shown` carries. Never throws.
+ */
+function namesInForce(
+  store: StoreHandle,
+  shown: PulseSnapshot | null,
+): ReadonlyMap<string, string> {
+  try {
+    const records = readSettingsRecords(store);
+    if (records !== null) return pulseProjectNamesOf(records);
+  } catch {
+    // a stream that cannot be listed: the snapshot names them
+  }
+  const names = new Map<string, string>();
+  for (const g of shown?.groups ?? []) {
+    if (g.kind === "project" && typeof g.display_name === "string")
+      names.set(g.project, g.display_name);
+  }
+  return names;
 }
 
 /** Read the board (design D8). Every answer names the board language, a refusal too. */
@@ -962,7 +1174,12 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
       status: "ok",
       language,
       language_note: pulseLanguageNote(language),
-      ...itemsBySpellings(fold, input.tokens),
+      ...itemsBySpellings(
+        fold,
+        input.tokens,
+        refreshed.snapshot.project_order,
+        namesInForce(store, refreshed.snapshot),
+      ),
       ...incomplete,
     };
   }
@@ -983,10 +1200,13 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
     scope,
     groups: groups.map((g) => ({
       project: g.project,
+      project_name: g.display_name ?? null,
       ...compactBoard(g, call.caller.session),
       open_by_agent: g.open_by_agent,
     })),
-    replies: groups.flatMap((g) => repliesOf(g).map((r) => ({ ...r, project: g.project }))),
+    replies: groups.flatMap((g) =>
+      repliesOf(g).map((r) => ({ ...r, project: g.project, project_name: g.display_name ?? null })),
+    ),
     ...incomplete,
   };
 }

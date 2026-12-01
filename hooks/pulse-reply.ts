@@ -33,13 +33,23 @@
  *      its closing instruction, and the notice of a cut is in the board
  *      language.
  *
+ * Before all of it, on every prompt of a machine with a vault or a store
+ * (with neither there is no hook state to keep it in, and the session
+ * start gives the line), it tells an outdated session once that only a
+ * restart runs the installed version (design D4.2,
+ * `lib/outdated-session.ts`): the line goes first, once per session and
+ * installed version, recorded in the injection ledger with the install
+ * record's file time and size, so the record is parsed again only when
+ * it changed. A payload without a session id gets no line.
+ *
  * Guarantees:
  *   - IT WRITES NO BOARD RECORD, whatever the board shows: answering and
  *     closing are the agent's calls of `brain_pulse`.
- *   - FAIL-OPEN: no store (or a machine not on it) prints nothing; any
- *     other failure prints nothing and is one line in the device-local
- *     hook audit (the vault's hook audit when no store can be inspected).
- *     The prompt always proceeds.
+ *   - FAIL-OPEN: no store (or a machine not on it) prints nothing of the
+ *     board; any other failure prints nothing of it and is one line in the
+ *     device-local hook audit (the vault's hook audit when no store can be
+ *     inspected). The outdated-session line never fails the hook: what
+ *     cannot be read gives no line. The prompt always proceeds.
  *   - A board stream that cannot be read whole is answered from the
  *     snapshot on disk, never from a partial fold. A refresh lock busy
  *     past the budget with no usable snapshot on disk folds nothing: a
@@ -70,12 +80,20 @@ import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import {
-  fitHostContextFor,
+  fitHostContext,
   HOST_CONTEXT_CEILING_CHARS,
   hostMeasureOf,
+  type HostMeasure,
 } from "./lib/host-context-ceiling.ts";
+import { recordOutdatedSessionNoticed } from "./lib/injection-ledger.ts";
+import {
+  hookSessionInput,
+  outdatedLineReserve,
+  promptOutdatedNotice,
+  withOutdatedLine,
+} from "./lib/outdated-session.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
-import { asHookPayload, readHookInput } from "./lib/stdin.ts";
+import { asHookPayload, readHookInput, type HookPayloadBase } from "./lib/stdin.ts";
 
 const HOOK = "pulse-reply";
 
@@ -104,6 +122,76 @@ function emit(hookEventName: string, context: string): void {
   );
 }
 
+/** The room the board's lines have: the host's ceiling, less what the line ahead of them takes. */
+interface ReplyRoom {
+  readonly measure: HostMeasure;
+  readonly ceiling: number;
+}
+
+/**
+ * The board's answer to the reply lines of `payload`, or `null` when it
+ * has nothing to say: no store, no reply line, no snapshot. A failure is
+ * one line in the hook audit and no answer.
+ */
+function boardReply(
+  payload: HookPayloadBase,
+  vault: string | null,
+  room: ReplyRoom,
+): string | null {
+  const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
+  try {
+    const opened = openPulseStore();
+    if (opened.store === null) return null; // not on the store: the board is not here
+    const replies = replyLines(prompt);
+    let refreshed;
+    try {
+      refreshed = refreshPulse(opened.store, {
+        now: Date.now,
+        budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+      });
+    } catch (err) {
+      if (!(err instanceof PulseBoardBusyError)) throw err;
+      // The refresh lock stayed busy past the budget and no snapshot is
+      // on disk: no fold here, one line telling the agent to read the
+      // item itself before it acts on the owner's line.
+      return replies.length > 0 ? renderReplyBusy(pulseBoardLanguage(opened.store)) : null;
+    }
+    // No reply line: the index of spellings is not read, so the prompt costs what it did.
+    if (replies.length === 0) return null;
+    // A stream that cannot be read whole: the snapshot on disk answers, not a partial fold.
+    const snapshot =
+      refreshed.incomplete.length > 0 ? readPulseSnapshot(opened.store) : refreshed.snapshot;
+    if (snapshot === null) return null;
+    // The index file of the snapshot's generation; with none (a snapshot
+    // of the previous build, a write that failed between the two files),
+    // the spellings are resolved from the snapshot's own items.
+    const index = pulseReplyIndex(opened.store, snapshot);
+    const cwd =
+      typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
+    // The session's group, and the key 2.2.0 gave its folder: a 2.2.0
+    // group of that key no write adopted yet is the session's own.
+    const text = renderReplyContext(
+      snapshot,
+      index,
+      pulseGroupOf(cwd, vault),
+      replies,
+      { measure: room.measure, ceiling: room.ceiling },
+      pulseFolderKeyOf(cwd, vault),
+    );
+    // The last guard, as every hook applies it; its notice in the board language.
+    // The context is built within the same ceiling, so the guard cuts nothing.
+    const { strings } = pulseLanguage(snapshot.language);
+    return fitHostContext(text, "", room.ceiling, room.measure, (kept, total) =>
+      strings.contextCut(kept, total),
+    );
+  } catch (err) {
+    audit(vault, "pulse_reply", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
 async function main(): Promise<void> {
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({
@@ -122,64 +210,29 @@ async function main(): Promise<void> {
         ? payload.hook_event_name
         : "UserPromptSubmit";
     if (!isContextEventName(hookEventName)) return;
-    const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
 
+    // Neither a vault nor a store: no board and no hook state to keep the
+    // notice's ledger in, so nothing (the session start gives the line).
     const target = resolveHookTarget();
     if (target === null) return;
     const vault = target.hasVault ? target.vault : null;
     auditVault = vault;
-    try {
-      const opened = openPulseStore();
-      if (opened.store === null) return; // not on the store: the board is not here
-      const replies = replyLines(prompt);
-      let refreshed;
-      try {
-        refreshed = refreshPulse(opened.store, {
-          now: Date.now,
-          budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
-        });
-      } catch (err) {
-        if (!(err instanceof PulseBoardBusyError)) throw err;
-        // The refresh lock stayed busy past the budget and no snapshot is
-        // on disk: no fold here, one line telling the agent to read the
-        // item itself before it acts on the owner's line.
-        if (replies.length > 0)
-          emit(hookEventName, renderReplyBusy(pulseBoardLanguage(opened.store)));
-        return;
-      }
-      // No reply line: the index of spellings is not read, so the prompt costs what it did.
-      if (replies.length === 0) return;
-      // A stream that cannot be read whole: the snapshot on disk answers, not a partial fold.
-      const snapshot =
-        refreshed.incomplete.length > 0 ? readPulseSnapshot(opened.store) : refreshed.snapshot;
-      if (snapshot === null) return;
-      // The index file of the snapshot's generation; with none (a snapshot
-      // of the previous build, a write that failed between the two files),
-      // the spellings are resolved from the snapshot's own items.
-      const index = pulseReplyIndex(opened.store, snapshot);
-      const cwd =
-        typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
-      // The session's group, and the key 2.2.0 gave its folder: a 2.2.0
-      // group of that key no write adopted yet is the session's own.
-      const text = renderReplyContext(
-        snapshot,
-        index,
-        pulseGroupOf(cwd, vault),
-        replies,
-        { measure: hostMeasureOf(payload), ceiling: HOST_CONTEXT_CEILING_CHARS },
-        pulseFolderKeyOf(cwd, vault),
-      );
-      // The last guard, as every hook applies it; its notice in the board language.
-      // The context is built within the same ceiling, so the guard cuts nothing.
-      const { strings } = pulseLanguage(snapshot.language);
-      emit(
-        hookEventName,
-        fitHostContextFor(payload, text, "", (kept, total) => strings.contextCut(kept, total)),
-      );
-    } catch (err) {
-      audit(vault, "pulse_reply", {
-        error: err instanceof Error ? err.message : String(err),
-      });
+    // The line to an outdated session, once per session and installed
+    // version, kept in the session's hook state beside the other ledger keys.
+    const notice = promptOutdatedNotice({
+      ...hookSessionInput(payload),
+      sessionId: payload.session_id,
+      ledgerVault: target.vault,
+    });
+    const measure = hostMeasureOf(payload);
+    const reply = boardReply(payload, vault, {
+      measure,
+      ceiling: HOST_CONTEXT_CEILING_CHARS - outdatedLineReserve(notice.line, measure),
+    });
+    const context = withOutdatedLine(notice.line, reply ?? "", measure);
+    if (context.length > 0) emit(hookEventName, context);
+    if (notice.stamp !== null && typeof payload.session_id === "string") {
+      recordOutdatedSessionNoticed(target.vault, payload.session_id, notice.stamp);
     }
   } finally {
     disarm();

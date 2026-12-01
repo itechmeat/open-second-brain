@@ -11,6 +11,9 @@
  *  - `reopen <token> --reason <text>`;
  *  - `checkpoint <label> --project <letters|key>`: a label reached for a project;
  *  - `rename <old> <new>`: a project's letters, the owner's own word (design D3);
+ *  - `order <project>...` and `order --clear`: the owner's order of the
+ *    projects, by letters, name, id or `q` (change pulse-project-order,
+ *    design D4);
  *  - `trigger test`: run this machine's change command once with a sample
  *    change and print its exit status and output (design D7);
  *  - `trigger run`: the change command's dispatcher, which a board change
@@ -32,6 +35,7 @@ import {
   PULSE_TRIGGER_TEST_BUFFER,
   PULSE_TRIGGER_TEST_OUTPUT_CHARS,
 } from "../../../core/pulse/constants.ts";
+import { pulseShownName } from "../../../core/pulse/name-rule.ts";
 import {
   pulseRead,
   pulseWrite,
@@ -51,6 +55,7 @@ import {
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
+import { cmdPulseAdopt, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
 
@@ -96,7 +101,7 @@ function readTextFile(path: string): { readonly text: string } | { readonly erro
 }
 
 const USAGE =
-  "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|trigger|watch|open] [args]; " +
+  "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|trigger|watch|open] [args]; " +
   "see `o2b brain help pulse`";
 
 const TRIGGER_USAGE = "usage: o2b brain pulse trigger test [--json] | trigger run";
@@ -237,7 +242,8 @@ function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void 
   ok(`${w.title} (${tag})${noTable === "" ? "" : `: ${noTable}`}`);
   if (answer.groups.length === 0) ok(w.emptyBoard);
   for (const group of answer.groups) {
-    ok(group.project);
+    // A project's display name in place of its key (change pulse-project-names, D6).
+    ok(pulseShownName(group.project_name) ?? group.project);
     // Each block of work lines (design D11), a labelled one under its agent's name.
     for (const block of group.sessions) {
       let indent = "  ";
@@ -267,7 +273,7 @@ function printItem(item: FullItem, w: PulseStrings): void {
   const l = w.itemLabels;
   ok(
     `=${item.token} ${w.kind[item.kind]}, ${w.state[item.state]} (${l.round} ${item.round}), ` +
-      `${l.project} ${item.project}`,
+      `${l.project} ${pulseShownName(item.project_name) ?? item.project}`,
   );
   ok(`  ${l.summary}: ${item.summary}`);
   if (item.details !== null) ok(`  ${l.details}: ${item.details.replaceAll("\n", "\n    ")}`);
@@ -360,6 +366,9 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
   if (first === "trigger") return await cmdTrigger(argv.slice(1));
   if (first === "watch") return await cmdPulseWatch(argv.slice(1));
   if (first === "open") return await cmdPulseOpen(argv.slice(1));
+  if (first === "order") return cmdPulseOrder(argv.slice(1));
+  if (first === "name") return cmdPulseName(argv.slice(1));
+  if (first === "adopt") return cmdPulseAdopt(argv.slice(1));
   const sub = first === undefined || first.startsWith("--") ? "list" : first;
   if (!READS.has(sub) && !WRITES.has(sub)) return usageError(USAGE);
   const rest = first === undefined || first.startsWith("--") ? argv : argv.slice(1);

@@ -6,7 +6,10 @@
  * `EventSource`, `Notification`, the clipboard and storage that record
  * what the script asked for. The script's timers run only when the test
  * runs them, and `fetch` answers with the board or with a failure, as the
- * test sets it.
+ * test sets it, or holds the answer until the test gives it or the page
+ * aborts the request; a save that succeeds writes its order to the board
+ * the fake serves. As in a browser, an element taken out of the page loses
+ * the keyboard focus, and a focus that moves fires `focusout`.
  *
  * Every fake object is sealed and the script runs in strict mode, so an
  * assignment the fakes do not define (`innerHTML`, `src`, `href`, `style`,
@@ -46,6 +49,7 @@ export const ALLOWED_TAGS: ReadonlySet<string> = new Set([
  */
 export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "aria-busy",
+  "aria-describedby",
   "aria-hidden",
   "aria-label",
   "aria-pressed",
@@ -69,6 +73,9 @@ export class FakeText {
 
 type Listener = (event: Record<string, unknown>) => void;
 
+/** The document of the shell run last, whose `activeElement` a `focus()` call moves. */
+let focusedIn: FakeDocument | null = null;
+
 export class FakeElement {
   readonly nodeType = 1;
   readonly tagName: string;
@@ -79,7 +86,15 @@ export class FakeElement {
   parent: FakeElement | null = null;
   hidden = false;
   disabled = false;
+  /** The open state of a `details` element. */
+  open = false;
   value = "";
+  /** The box a test gives the element, for the page's own hit tests. */
+  rect = { left: 0, top: 0, width: 0, height: 0 };
+  scrollLeft = 0;
+  scrollWidth = 0;
+  clientWidth = 0;
+  readonly captured: unknown[] = [];
   readonly classList: {
     add(name: string): void;
     remove(name: string): void;
@@ -127,6 +142,7 @@ export class FakeElement {
     if (child.parent !== null) {
       const siblings = child.parent.childList;
       siblings.splice(siblings.indexOf(child), 1);
+      if (child instanceof FakeElement) child.blurWithin();
     }
     child.parent = this;
     this.childList.push(child);
@@ -134,7 +150,10 @@ export class FakeElement {
   }
 
   replaceChildren(...children: Array<FakeElement | FakeText>): void {
-    for (const c of this.childList.splice(0)) c.parent = null;
+    for (const c of this.childList.splice(0)) {
+      c.parent = null;
+      if (c instanceof FakeElement) c.blurWithin();
+    }
     for (const c of children) this.appendChild(c);
   }
 
@@ -143,6 +162,38 @@ export class FakeElement {
     const siblings = this.parent.childList;
     siblings.splice(siblings.indexOf(this), 1);
     this.parent = null;
+    this.blurWithin();
+  }
+
+  /*
+   * As in a browser: a focused element taken out of the document loses the
+   * focus, also when it is put back at once, and `focusout` fires on it with
+   * no related target.
+   */
+  private blurWithin(): void {
+    const doc = focusedIn;
+    const active = doc?.activeElement;
+    if (!doc || !active) return;
+    for (let node: FakeElement | null = active; node !== null; node = node.parent) {
+      if (node === this) {
+        doc.activeElement = null;
+        bubble(active, "focusout", { target: active, relatedTarget: null });
+        return;
+      }
+    }
+  }
+
+  /** The parent element, as the DOM names it. */
+  get parentNode(): FakeElement | null {
+    return this.parent;
+  }
+
+  /** Whether the element is in the document: under its body. */
+  get isConnected(): boolean {
+    let top: FakeElement | null = this.parent;
+    if (top === null) return this.tagName === "body";
+    while (top.parent !== null) top = top.parent;
+    return top.tagName === "body";
   }
 
   setAttribute(name: string, value: unknown): void {
@@ -167,9 +218,63 @@ export class FakeElement {
     this.scrolled.push(options);
   }
 
-  focus(): void {}
+  /** As in a browser: the element that had the focus gets `focusout` naming this one; a detached element takes no focus. */
+  focus(_options?: unknown): void {
+    const doc = focusedIn;
+    if (doc === null || !this.isConnected) return;
+    const before = doc.activeElement;
+    if (before === this) return;
+    if (before !== null) {
+      doc.activeElement = null;
+      bubble(before, "focusout", { target: before, relatedTarget: this });
+      // A listener that moved the focus elsewhere wins, as in a browser.
+      if (doc.activeElement !== null) return;
+    }
+    doc.activeElement = this;
+  }
 
   select(): void {}
+
+  getBoundingClientRect(): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+  } {
+    const r = this.rect;
+    return { ...r, right: r.left + r.width, bottom: r.top + r.height };
+  }
+
+  setPointerCapture(id: unknown): void {
+    this.captured.push(id);
+  }
+
+  releasePointerCapture(): void {}
+
+  scrollBy(options: { left?: number }): void {
+    this.scrollLeft += Number(options?.left ?? 0);
+  }
+
+  /** A copy of the element with its attributes (and its children when `deep`), as the markup's templates are cloned. */
+  cloneNode(deep?: boolean): FakeElement {
+    const copy = new FakeElement(this.tagName);
+    for (const [name, value] of this.attributes) copy.attributes.set(name, value);
+    if (deep === true) {
+      for (const c of this.childList) {
+        copy.appendChild(c instanceof FakeText ? new FakeText(c.data) : c.cloneNode(true));
+      }
+    }
+    return copy;
+  }
+}
+
+/** Fire `type` on `el` and then on each of its ancestors, as a bubbling event does. */
+export function bubble(el: FakeElement, type: string, event: Record<string, unknown>): void {
+  for (let node: FakeElement | null = el; node !== null; node = node.parent) {
+    for (const l of node.listeners.get(type) ?? []) l(event);
+  }
 }
 
 /** Every element below `root`, depth first, `root` included. */
@@ -215,12 +320,14 @@ export class FakeDocument {
   readonly body = new FakeElement("body");
   visibilityState = "visible";
   copyCommands = 0;
+  /** The element `focus()` was last called on, null once it leaves the document. */
+  activeElement: FakeElement | null = null;
 
   /** The elements of the shell's own markup that carry an id, with their tags. */
   constructor(shellHtml: string) {
     for (const m of shellHtml.matchAll(/<([a-z0-9]+)\b[^>]*\sid="([^"]+)"[^>]*>/g)) {
       const el = new FakeElement(m[1] ?? "div");
-      el.attributes.set("id", m[2] ?? "");
+      for (const a of m[0].matchAll(/\s([a-z-]+)="([^"]*)"/g)) el.attributes.set(a[1]!, a[2]!);
       if (/\shidden[\s>]/.test(m[0])) el.hidden = true;
       this.body.appendChild(el);
       this.byId.set(m[2] ?? "", el);
@@ -316,6 +423,23 @@ export interface Browser {
   board: unknown;
   /** How `fetch` answers: with the board, or with a failure status. */
   fetchAnswer: "board" | "fail";
+  /** Every POST the page sent, with its address, headers and body. */
+  readonly posts: Array<{ url: string; headers: Record<string, string>; body: string }>;
+  /** The status a POST is answered with. */
+  postStatus: number;
+  /** While true, a POST waits until the test answers it with `answerPost`. */
+  holdPosts: boolean;
+  /**
+   * Answer the oldest POST still waiting with `status`. A `2xx` answer
+   * writes the posted order to the board the service serves, as the
+   * service does, unless `keepBoard`: the board the test set meanwhile
+   * was written after that post (another tab saved later).
+   */
+  answerPost(status: number, options?: { readonly keepBoard?: boolean }): void;
+  /** While true, a fetch of the board waits until the test answers it with `answerBoard`, or the page aborts it. */
+  holdBoards: boolean;
+  /** Answer the oldest fetch of the board still waiting, with the board. */
+  answerBoard(): void;
   /** The waits of the timers the script set and has not cleared, in the order set. */
   timers(): number[];
   /** Run every timer pending now, in the order set. */
@@ -339,6 +463,17 @@ export interface BrowserOptions {
   readonly pathname?: string;
 }
 
+/** As a browser's fetch: a request whose signal is aborted fails with an AbortError. */
+function abortable<T>(signal: AbortSignal | undefined, answer: Promise<T>): Promise<T> {
+  if (signal === undefined) return answer;
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new DOMException("The operation was aborted.", "AbortError"));
+    if (signal.aborted) abort();
+    signal.addEventListener("abort", abort, { once: true });
+    answer.then(resolve, reject);
+  });
+}
+
 /** The text of the shell's one script element. */
 export function scriptOf(shellHtml: string): string {
   const m = /<script>([\s\S]*?)<\/script>/.exec(shellHtml);
@@ -349,6 +484,7 @@ export function scriptOf(shellHtml: string): string {
 /** Run the shell's script against the fakes. */
 export function runShell(shellHtml: string, options: BrowserOptions): Browser {
   const document = new FakeDocument(shellHtml);
+  focusedIn = document;
   const sources: FakeEventSource[] = [];
   const requests: string[] = [];
   const clipboard: string[] = [];
@@ -358,6 +494,8 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
   let permission = options.permission ?? "default";
   // Timers run only when the test says so: the script's own clock.
   const pending = new Map<number, { fn: () => void; ms: number }>();
+  const held: Array<(status: number, keepBoard: boolean) => void> = [];
+  const heldBoards: Array<() => void> = [];
   let nextTimer = 0;
 
   const browser = {
@@ -371,6 +509,20 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
     permissionAsked: 0,
     board: options.board,
     fetchAnswer: "board" as "board" | "fail",
+    posts: [] as Array<{ url: string; headers: Record<string, string>; body: string }>,
+    postStatus: 204,
+    holdPosts: false,
+    answerPost: (status: number, how?: { readonly keepBoard?: boolean }): void => {
+      const next = held.shift();
+      if (next === undefined) throw new Error("no POST waits for an answer");
+      next(status, how?.keepBoard === true);
+    },
+    holdBoards: false,
+    answerBoard: (): void => {
+      const next = heldBoards.shift();
+      if (next === undefined) throw new Error("no fetch of the board waits for an answer");
+      next();
+    },
     timers: () => [...pending.values()].map((t) => t.ms),
     runTimers: () => {
       const due = [...pending.entries()];
@@ -415,7 +567,44 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
     }),
   });
   const location = Object.freeze({ pathname: options.pathname ?? "/" });
-  const fetchFake = (url: string) => {
+  /* The service's write: the posted ids first, in their order, then every other group as it was. */
+  const writeOrder = (body: string): void => {
+    const board = browser.board as { groups?: Array<{ id?: unknown }> } | null;
+    if (board === null || typeof board !== "object" || !Array.isArray(board.groups)) return;
+    const order = (JSON.parse(body) as { order: string[] }).order;
+    const groups = board.groups;
+    const named = order
+      .map((id) => groups.find((g) => g.id === id))
+      .filter((g): g is { id?: unknown } => g !== undefined);
+    browser.board = { ...board, groups: [...named, ...groups.filter((g) => !named.includes(g))] };
+  };
+  const fetchFake = (
+    url: string,
+    init?: {
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      signal?: AbortSignal;
+    },
+  ) => {
+    if (init?.method === "POST") {
+      const body = String(init.body);
+      browser.posts.push({ url: String(url), headers: { ...init.headers }, body });
+      const answer = (status: number) => ({ ok: status >= 200 && status < 300, status });
+      if (browser.holdPosts) {
+        return abortable(
+          init.signal,
+          new Promise((resolve) =>
+            held.push((s, keepBoard) => {
+              if (s >= 200 && s < 300 && !keepBoard) writeOrder(body);
+              resolve(answer(s));
+            }),
+          ),
+        );
+      }
+      if (browser.postStatus >= 200 && browser.postStatus < 300) writeOrder(body);
+      return Promise.resolve(answer(browser.postStatus));
+    }
     requests.push(String(url));
     if (browser.fetchAnswer === "fail") {
       return Promise.resolve({
@@ -424,8 +613,17 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
         json: () => Promise.resolve({ error: "the board is not available" }),
       });
     }
-    const board = JSON.parse(JSON.stringify(browser.board)) as unknown;
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(board) });
+    const served = () => {
+      const board = JSON.parse(JSON.stringify(browser.board)) as unknown;
+      return { ok: true, status: 200, json: () => Promise.resolve(board) };
+    };
+    if (browser.holdBoards) {
+      return abortable(
+        init?.signal,
+        new Promise((resolve) => heldBoards.push(() => resolve(served()))),
+      );
+    }
+    return Promise.resolve(served());
   };
   class EventSourceFake extends FakeEventSource {
     constructor(url: string) {

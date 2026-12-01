@@ -311,6 +311,7 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       item,
       kind: change["kind"],
       project: change["project"],
+      project_name: displayNameIn(context.snapshot, change["project"]),
       summary: pulseOneLine(change["summary"]),
       waiting: change["waiting"],
       state: change["state"],
@@ -322,6 +323,36 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       text: op === "stale" ? strings.staleSentence : strings.changeSentence.archived,
     },
   };
+}
+
+/**
+ * The display name the snapshot `snapshot` shows for the project of key
+ * `project` (change pulse-project-names); `null` for none, a 2.2.0 group
+ * and outside projects.
+ */
+function displayNameIn(snapshot: PulseSnapshot | null | undefined, project: string): string | null {
+  const group = snapshot?.groups.find((g) => g.project === project && g.kind === "project");
+  return group?.display_name ?? null;
+}
+
+/**
+ * The changes of `queue` as the dispatcher delivers them (change
+ * pulse-project-names): each change and line change with `project_name`.
+ * A queue release 2.3.0 wrote is of schema 2 too and holds none, also
+ * when a rebuild of this release queued behind it: such a change gets the
+ * display name `snapshot`, the snapshot read for the delivery, shows for
+ * its project, `null` when the project has none or names no project of
+ * the snapshot. A change that carries the field keeps it.
+ */
+export function namedQueueChanges(
+  queue: PulseTriggerQueue,
+  snapshot: PulseSnapshot | null,
+): PulseChanges {
+  const named = <T extends { readonly project: string }>(change: T): T =>
+    Object.hasOwn(change, "project_name")
+      ? change
+      : { ...change, project_name: displayNameIn(snapshot, change.project) };
+  return { changes: queue.changes.map(named), line_changes: queue.line_changes.map(named) };
 }
 
 /** One work line change of the previous build's queue in the shape of schema 2 (the lines of 2.2.0 name no session), or `null`. */
@@ -341,6 +372,8 @@ function carriedLineChange(change: unknown): PulseLineChange | null {
   // applied here, so no other break reaches a schema 2 payload.
   return {
     project: change["project"],
+    // A change 2.2.0 queued names a group key; its display name, if any, is not known here.
+    project_name: null,
     session: null,
     now: change["now"] === null ? null : pulseOneLine(change["now"]),
     recent: change["recent"].map(pulseOneLine),

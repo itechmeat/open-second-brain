@@ -14,13 +14,55 @@
  * named in the text and in the `store_migration` field of `--json`.
  * `--skip-store-migration` skips it once.
  *
- * Then the upkeep of the pulse board watch service's unit (design D10.1,
- * `install/pulse-watch-unit.ts`): installed while the machine needs the
- * service, removed when it does not; one line of the text and the
- * `pulse_watch_unit` field of `--json`, never the exit code.
+ * Then the launcher of a plugin-cache install (design D2.11): the pointer
+ * step under the rule of an explicit command and the entries step, from the
+ * running code's root; one line of the text and the `cli_links` field of
+ * `--json`, never the exit code. For code outside a plugin cache the
+ * pointer state is `not-plugin-cache` and nothing is written. `--dry-run`
+ * does not run the step and reports no `cli_links`. It runs before the
+ * watch service's steps, so a unit (re)started below runs through the
+ * pointer this run moved, never the one it found (review of group 5,
+ * finding 14).
+ *
+ * Then the pulse board watch service's two steps, in this order
+ * (`install/pulse-watch-unit.ts`): first the ownership and version checks
+ * on an existing unit, before any change to it: the unit is changed only
+ * once its store, resolved from its own recorded facts and never from
+ * this run's environment, is established to be the one this update
+ * resolves; a unit of another store, one whose store or this update's
+ * cannot be established, one whose service runs a version newer than this
+ * update's, or one whose main process is not this store's service, is
+ * left as it is with one line; then the upkeep of the unit (design
+ * D10.1): installed while the machine needs the service, removed when it
+ * does not; one line of the text and the `pulse_watch_unit` field of
+ * `--json`, never the exit code.
+ *
+ * Then an older watch service its unit runs (design D7.6): restarted only
+ * when the unit is this product's, active, runs the process the store's
+ * watch state names, and that state names a version older than this
+ * update's (none counts as older); `restarted` only once the new state
+ * names this update's version. Every other case is left as it is with one
+ * line saying what was found and what the owner can run; the line and
+ * the `pulse_watch_restart` field of `--json`, never the exit code.
+ *
+ * Last, the machine config's permissions (POSIX only): a regular file that
+ * grants group or other users any access keeps only its owner's read and
+ * write bits, so the step never widens a mode and never creates the file;
+ * a symbolic link, a missing file, a dry run and Windows are reported as
+ * `skipped` and left alone. One `machine config permissions:` line of the
+ * text and the `machine_config_permissions` field of `--json` (`status`
+ * `ok`, `changed`, `skipped` or `error`, `path`, `reason`), never the
+ * exit code.
  */
 
 import { parseFlags } from "./argparse.ts";
+import { constants, closeSync, fchmodSync, fstatSync, lstatSync, openSync } from "node:fs";
+import {
+  cliLinksReportOf,
+  describeCliLinks,
+  keepLauncher,
+  type CliLinksReport,
+} from "./launcher.ts";
 import { defaultConfigPath, resolveVault } from "../core/config.ts";
 import { defaultRegistry } from "../core/install/registry.ts";
 import "../core/install/adapters/aider.ts";
@@ -43,10 +85,14 @@ import {
 } from "../core/store-migration/update-step.ts";
 import type { InstallEnv, VerifyResult } from "../core/install/types.ts";
 import {
+  describePulseWatchRestart,
   describePulseWatchUnit,
-  pulseWatchUnitUpkeep,
+  pulseWatchUpkeepOnMachine,
+  type PulseWatchRestart,
   type PulseWatchUnitResult,
 } from "./install/pulse-watch-unit.ts";
+import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
+import { isWindows, type PlatformDirsEnv } from "../core/platform-dirs.ts";
 
 interface ParsedUpdateArgs {
   readonly target: string | null;
@@ -54,6 +100,59 @@ interface ParsedUpdateArgs {
   readonly force: boolean;
   readonly json: boolean;
   readonly skipStoreMigration: boolean;
+}
+
+export interface MachineConfigPermissions {
+  readonly status: "ok" | "changed" | "skipped" | "error";
+  readonly path: string;
+  readonly reason: string;
+}
+
+/**
+ * Narrow group and other bits without following a symbolic link: the file
+ * keeps only its owner's read and write bits, which never widens it.
+ */
+export function restrictMachineConfigPermissions(
+  path: string,
+  source: Pick<PlatformDirsEnv, "platform"> = process,
+): MachineConfigPermissions {
+  if (isWindows(source)) {
+    return { status: "skipped", path, reason: "POSIX permissions do not apply on Windows" };
+  }
+  try {
+    const before = lstatSync(path);
+    if (before.isSymbolicLink()) {
+      return { status: "skipped", path, reason: "path is a symbolic link" };
+    }
+    if (!before.isFile()) return { status: "skipped", path, reason: "path is not a regular file" };
+    const mode = before.mode & 0o777;
+    if ((mode & 0o077) === 0) return { status: "ok", path, reason: "already private" };
+
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const opened = fstatSync(fd);
+      if (opened.dev !== before.dev || opened.ino !== before.ino || !opened.isFile()) {
+        return { status: "skipped", path, reason: "path changed during inspection" };
+      }
+      fchmodSync(fd, mode & 0o600);
+      return { status: "changed", path, reason: "removed group and other permissions" };
+    } finally {
+      closeSync(fd);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { status: "skipped", path, reason: "file is missing" };
+    }
+    return {
+      status: "error",
+      path,
+      reason: (error as Error).message ?? String(error),
+    };
+  }
+}
+
+function describeMachineConfigPermissions(result: MachineConfigPermissions): string {
+  return `machine config permissions: ${result.status} (${result.path}; ${result.reason})`;
 }
 
 export function parseUpdateArgs(argv: string[]): ParsedUpdateArgs {
@@ -100,12 +199,22 @@ function renderResult(
   result: UpdateResult,
   storeMigration: UpdateStoreMigration,
   watchUnit: PulseWatchUnitResult,
+  watchRestart: PulseWatchRestart,
+  cliLinks: CliLinksReport | null,
+  machineConfigPermissions: MachineConfigPermissions,
   json: boolean,
 ): void {
   if (json) {
     process.stdout.write(
       JSON.stringify(
-        { ...result, store_migration: storeMigration, pulse_watch_unit: watchUnit },
+        {
+          ...result,
+          store_migration: storeMigration,
+          pulse_watch_unit: watchUnit,
+          pulse_watch_restart: watchRestart,
+          cli_links: cliLinks,
+          machine_config_permissions: machineConfigPermissions,
+        },
         null,
         2,
       ) + "\n",
@@ -133,6 +242,30 @@ function renderResult(
   process.stdout.write("\n");
   process.stdout.write(`${describeUpdateStoreMigration(storeMigration)}\n`);
   process.stdout.write(`${describePulseWatchUnit(watchUnit)}\n`);
+  if (watchRestart.action !== "none") {
+    process.stdout.write(`${describePulseWatchRestart(watchRestart)}\n`);
+  }
+  if (cliLinks !== null) process.stdout.write(`${describeCliLinks(cliLinks)}\n`);
+  process.stdout.write(`${describeMachineConfigPermissions(machineConfigPermissions)}\n`);
+}
+
+/**
+ * The pointer step and the entries step of the launcher, as `o2b update`
+ * runs them: an explicit command's rule, the process's working folder. A
+ * step that throws is a refusal with its message, so the update's exit
+ * code stays the update's own.
+ */
+async function cliLinksStep(): Promise<CliLinksReport> {
+  try {
+    return cliLinksReportOf(await keepLauncher({ trigger: "update", cwd: process.cwd() }));
+  } catch (error) {
+    return {
+      pointer: "refused",
+      root: null,
+      entries: [],
+      reason: `the launcher's step could not run: ${(error as Error).message ?? String(error)}`,
+    };
+  }
 }
 
 export async function cmdUpdate(argv: string[]): Promise<number> {
@@ -171,14 +304,38 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     progress: (line) => process.stderr.write(`store migration: ${line}\n`),
   });
 
-  // The upkeep of the pulse board watch service's unit (design D10.1):
-  // kept while the machine needs the service, removed when it does not.
-  const watchUnit = pulseWatchUnitUpkeep({
+  // The launcher of a plugin-cache install (design D2.11): the outcome
+  // is reported, never thrown, and never changes the exit code. First, so
+  // the watch unit started below runs through the pointer this run moved.
+  const cliLinks = args.dryRun ? null : await cliLinksStep();
+
+  // The pulse board watch service's unit and its older service (designs
+  // D10.1 and D7.6): the ownership and version checks before any change to
+  // an existing unit, then the upkeep, then the restart.
+  const watch = pulseWatchUpkeepOnMachine({
     configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     dryRun: args.dryRun,
+    running: OPEN_SECOND_BRAIN_VERSION,
   });
+  const watchUnit = watch.unit;
+  const watchRestart = watch.restart;
+  const machineConfigPermissions = args.dryRun
+    ? {
+        status: "skipped" as const,
+        path: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+        reason: "dry run",
+      }
+    : restrictMachineConfigPermissions(env.env["OPEN_SECOND_BRAIN_CONFIG"]!);
 
-  renderResult(result, storeMigration, watchUnit, args.json);
+  renderResult(
+    result,
+    storeMigration,
+    watchUnit,
+    watchRestart,
+    cliLinks,
+    machineConfigPermissions,
+    args.json,
+  );
 
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();

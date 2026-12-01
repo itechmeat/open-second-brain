@@ -9,6 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -194,6 +195,56 @@ describe("profile registry", () => {
     // The original bytes are left untouched.
     expect(readFileSync(registry, "utf8")).toBe("{ this is not valid json");
   });
+
+  /*
+   * The registry is read only when it is a regular file (closure review of
+   * the asks, finding 4: the Stop hook resolves the vault through it): a
+   * FIFO at its place is no registry for a reader and a refusal for a
+   * mutating call, and nothing waits on it. In a process of its own,
+   * killed after a bound: a read of the FIFO would never end. POSIX only.
+   */
+  test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
+    "a FIFO at the registry's place is no registry: the read ends in time",
+    async () => {
+      const KILL_AFTER_MS = 10_000;
+      expect(spawnSync("mkfifo", [join(home, "profiles.json")]).status).toBe(0);
+      const module = join(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "..",
+        "src",
+        "core",
+        "brain",
+        "portability",
+        "profiles.ts",
+      );
+      const proc = Bun.spawn(
+        [
+          process.execPath,
+          "-e",
+          `const p = await import(${JSON.stringify(module)});` +
+            `const read = p.resolveActiveProfileVault(${JSON.stringify(configPath)});` +
+            "let refused = false;" +
+            `try { p.createProfile(${JSON.stringify(configPath)}, "work", ${JSON.stringify(home)}); } catch { refused = true; }` +
+            "process.stdout.write(JSON.stringify({ read, refused }));",
+        ],
+        { stdout: "pipe", stderr: "ignore", env: { ...process.env } },
+      );
+      let killed = false;
+      const timer = setTimeout(() => {
+        killed = true;
+        proc.kill("SIGKILL");
+      }, KILL_AFTER_MS);
+      const stdout = await new Response(proc.stdout).text();
+      await proc.exited;
+      clearTimeout(timer);
+      expect(killed).toBe(false);
+      expect(JSON.parse(stdout)).toEqual({ read: null, refused: true });
+    },
+    15_000,
+  );
 });
 
 describe("resolveVault integration", () => {

@@ -73,9 +73,12 @@ export function compareTokens(a: string, b: string): number {
   return 0;
 }
 
-/** The name a group carries in a title. */
+/** The name a group carries in a title: its display name when it has one (change pulse-project-names, D6). */
 function projectName(group: PulseWebGroup): string {
-  return group.kind === "outside" ? PULSE_WEB_OUTSIDE_NAME : group.name;
+  if (group.kind === "outside") return PULSE_WEB_OUTSIDE_NAME;
+  return typeof group.display_name === "string" && group.display_name !== ""
+    ? group.display_name
+    : group.name;
 }
 
 /** Every item of a board with its group. */

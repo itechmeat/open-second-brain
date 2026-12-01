@@ -1,7 +1,8 @@
 /**
  * The pulse block of a session (design D11): the open and answered
  * items of the session's group, rendered from the snapshot within
- * `PULSE_BLOCK_CHARS` in the host's own measure:
+ * `PULSE_BLOCK_CHARS` in the host's own measure, counted on the text as
+ * it is printed (neutralised inside the untrusted fence):
  *
  *     Pulse board (<language>), project <p>: <o> open, <a> answered, <s> stale.
  *     =<n>[ (<marks>)] <kind>[ <blocked|continuing>][ stale]: <summary cut to fit>
@@ -22,7 +23,7 @@
  * the agents wrote the summaries.
  */
 
-import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeUntrustedText } from "../brain/untrusted-source.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "./identity.ts";
@@ -91,18 +92,35 @@ function renderPulseBlock(
     .flatMap((g) => g.items)
     .filter((i) => i.state === "open" || i.state === "answered");
   if (live.length === 0) return "";
-  const measure = options.measure ?? utf16;
+  const host = options.measure ?? utf16;
+  // The text is measured as it is printed: the fence neutralises it, and
+  // every tag-like `<` of a summary or a name is printed as `&lt;`.
+  const measure = (printed: string): number => host(neutralizeUntrustedText(printed));
   const max = options.maxChars ?? PULSE_BLOCK_CHARS;
   const { tag, strings, fallback } = pulseLanguage(snapshot.language);
   const answered = live.filter((i) => i.state === "answered");
   // A language with no table: the header names the tag and the table it
   // used (`de; en`), so the agent knows the fixed words are English.
-  const label = pulseGroupLabel(group, strings);
-  const header = strings.blockHeader(fallback ? `${tag}; ${PULSE_DEFAULT_LANGUAGE}` : tag, label, {
-    open: live.length - answered.length,
-    answered: answered.length,
-    stale: live.filter((i) => i.stale).length,
-  });
+  const headerOf = (label: string): string =>
+    strings.blockHeader(fallback ? `${tag}; ${PULSE_DEFAULT_LANGUAGE}` : tag, label, {
+      open: live.length - answered.length,
+      answered: answered.length,
+      stale: live.filter((i) => i.stale).length,
+    });
+  const own = snapshot.groups.find((g) => g.project === group && g.kind === "project");
+  const header = headerOf(
+    labelThatFits(
+      pulseGroupLabel(group, strings, own?.display_name ?? null),
+      (label) =>
+        measure(
+          [
+            headerOf(label),
+            answered.length === 0 ? strings.blockFooter : strings.blockReplies([], answered.length),
+            strings.blockMore(live.length),
+          ].join("\n"),
+        ) <= max,
+    ),
+  );
   const text = (lines: ReadonlyArray<string>, footer: string, more: number): string =>
     [header, ...lines, footer, ...(more > 0 ? [strings.blockMore(more)] : [])].join("\n");
 
@@ -149,6 +167,32 @@ function renderPulseBlock(
   if (options.webAddress === undefined || options.webAddress === null) return block;
   const withAddress = `${block}\n${strings.webPage(options.webAddress)}`;
   return measure(withAddress) <= max ? withAddress : block;
+}
+
+/**
+ * The project's label `label` as the header can hold it: whole when the
+ * least block with it fits (`fits`: the header, the replies line naming no
+ * item, the count of every item), else cut with the ellipsis of a summary
+ * to the longest prefix of code points with which it fits; the block's
+ * budget is never raised for it.
+ */
+function labelThatFits(label: string, fits: (label: string) => boolean): string {
+  if (fits(label)) return label;
+  const points = [...label];
+  let low = 0;
+  let high = points.length - 1;
+  let best = CUT;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const cut = points.slice(0, mid).join("").trimEnd() + CUT;
+    if (fits(cut)) {
+      best = cut;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
 }
 
 /** What {@link pulseSessionBlock} takes. */

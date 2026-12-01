@@ -8,21 +8,61 @@
  * files on a switched machine and brought `Brain/` back into the vault.
  *
  * So before a write the server compares what it started with to what the
- * machine has now: the version of the code installed on disk (the
- * `package.json` beside this module) and, for a server that started on an
- * unswitched machine whose vault held a legacy tree, whether the sticky
- * switch marker names this machine's device now (`store-only.ts`). When
- * either changed, it
- * refuses the write and every later one, with a plain message to restart
- * the agent session. The look costs two small file reads and runs on a
- * write at most once a {@link STALE_SERVER_CHECK_MS}; a read looks only
- * at the day's dream check, which would start a worker that writes.
- * What cannot be read counts as unchanged: an unknown is never a refusal.
+ * machine has now:
+ *
+ * - the version installed for its working folder: the `installed-version`
+ *   verdict (`src/core/install/installed-version.ts`) for the code root and
+ *   the working folder the server recorded at its start. In a Claude Code
+ *   plugin cache it is taken from the host's checked install record, so a
+ *   server is outdated when the entry that applies to its folder names
+ *   another version folder (after an update or a rollback), when its own
+ *   folder was replaced in place, or when its own folder is gone beside a
+ *   version folder. For a checkout, a marketplace clone or a registry
+ *   package the `package.json` at the root decides, as before. A server
+ *   another host starts through the launcher runs from a cache folder and
+ *   is judged by that cache;
+ * - for a server that started on an unswitched machine whose vault held a
+ *   legacy tree, whether the sticky switch marker names this machine's
+ *   device now (`store-only.ts`).
+ *
+ * When either says so, it refuses the write and every later one, with a
+ * plain message to restart the agent session. A refusal for a version ends
+ * with the way the session can still reach the owner (change
+ * stale-session-after-update, design D7.4): the shell bridge of the pulse
+ * board, named by the full path of the installed version's own `o2b`
+ * script in its `scripts` folder, taken from the verdict's folder and
+ * never from what PATH leads to; on Windows no command line (the inline
+ * JSON of the changes was never run through PowerShell or cmd.exe there),
+ * but the restart and the documentation's section on this refusal; when
+ * the script (`o2b.cmd` on Windows) is missing the sentence is left out. A server `o2b mcp` started
+ * (`keepsMark`, never the short-lived server of `o2b tool-call`) keeps one
+ * mark of the store it serves while it refuses for a version
+ * (`src/core/pulse/outdated-marks.ts`, design D7.5), written at a refused
+ * call whenever the mark is missing, so the pages count the servers that
+ * cannot write the board. The look reads one record
+ * of a few kilobytes, stats a few folders and reads the switch marker; it
+ * runs on a write at most once a {@link STALE_SERVER_CHECK_MS}; a read
+ * looks only at the day's dream check, which would start a worker that
+ * writes. What cannot be read counts as unchanged: an `unknown` verdict
+ * (no usable record or applying entry while the own folder is in place,
+ * an own folder gone with no version folder, a root of another shape
+ * under a plugin cache, an unreadable `package.json` of a checkout, a code
+ * root that could not be found) is never a refusal, and the next look
+ * comes a minute later.
  */
 
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
+import { installedVerdict, type InstalledVerdict } from "../core/install/installed-version.ts";
+import { installOrigin } from "../core/install/origin.ts";
+import { openPulseStore } from "../core/pulse/handler.ts";
+import {
+  OUTDATED_MARK_FORMAT,
+  outdatedServerMarkExists,
+  writeOutdatedServerMark,
+} from "../core/pulse/outdated-marks.ts";
+import { processStartIdentity } from "../core/store-migration/process-identity.ts";
 import { hasLegacyTree, storeOnlyAnswer } from "../core/store/store-only.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { INVALID_PARAMS, MCPError } from "./protocol.ts";
@@ -33,38 +73,56 @@ export const STALE_SERVER_REFUSAL = "server_outdated";
 /** A write looks at the install at most this often. */
 export const STALE_SERVER_CHECK_MS = 60_000;
 
-const PACKAGE_NAME = "open-second-brain";
+/** What the guard keeps of the `installed-version` verdict. */
+export type ServerVerdict = Pick<InstalledVerdict, "state" | "installed" | "folder">;
+
+/** The verdict for a code root that could not be found: never a refusal. */
+const UNKNOWN_VERDICT: ServerVerdict = Object.freeze({
+  state: "unknown",
+  installed: null,
+  folder: null,
+});
 
 /** What a server compares: the installed version and the machine's layout. */
 export interface ServerFingerprint {
-  /** The version of the code on disk; `null` when it cannot be read. */
-  readonly version: string | null;
+  /** The `installed-version` verdict for the server's code root and working folder. */
+  readonly verdict: ServerVerdict;
   /** Whether this machine's device switched to the brain store (its marker or its record). */
   readonly switched: boolean;
   /** Whether the served vault holds a legacy tree (`Brain/`) an older layout writes to. */
   readonly legacy: boolean;
 }
 
-/** The version of the install on disk, or `null` when its manifest cannot be read. */
-export function installedVersionOnDisk(): string | null {
+/** Where the server's code runs and what it runs, recorded at its start. */
+export interface ServerInstall {
+  /** The server's code root, or `null` when it could not be found. */
+  readonly root: string | null;
+  /** The version this process runs. */
+  readonly running: string;
+  /** The server's working folder, or `null` for none. */
+  readonly workspaceDir: string | null;
+}
+
+/** The verdict for a server's install; `unknown` when its root is not known or cannot be judged. */
+export function readServerVerdict(install: ServerInstall): ServerVerdict {
+  if (install.root === null) return UNKNOWN_VERDICT;
   try {
-    const path = fileURLToPath(new URL("../../package.json", import.meta.url));
-    const manifest = JSON.parse(readFileSync(path, "utf8")) as {
-      name?: unknown;
-      version?: unknown;
-    };
-    return manifest.name === PACKAGE_NAME && typeof manifest.version === "string"
-      ? manifest.version
-      : null;
+    const { state, installed, folder } = installedVerdict({
+      root: install.root,
+      running: install.running,
+      cwd: install.workspaceDir,
+    });
+    return { state, installed, folder };
   } catch {
-    return null;
+    return UNKNOWN_VERDICT;
   }
 }
 
-/** The machine as a server serving `vault` sees it now. */
+/** The machine as a server of `install` serving `vault` sees it now. */
 export function readServerFingerprint(
   configPath: string | undefined,
   vault: string | null,
+  install: ServerInstall,
 ): ServerFingerprint {
   let switched = false;
   try {
@@ -82,7 +140,16 @@ export function readServerFingerprint(
   } catch {
     legacy = false;
   }
-  return { version: installedVersionOnDisk(), switched, legacy };
+  return { verdict: readServerVerdict(install), switched, legacy };
+}
+
+/** The running code's root, or `null` when it cannot be found. */
+function ownRoot(): string | null {
+  try {
+    return installOrigin().root;
+  } catch {
+    return null;
+  }
 }
 
 export interface StaleServerGuardOptions {
@@ -95,6 +162,71 @@ export interface StaleServerGuardOptions {
   readonly running?: string;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
+  /**
+   * The server's code root (default `installOrigin().root`; a root that
+   * cannot be found is `unknown` for the process's life).
+   */
+  readonly root?: string;
+  /** The server's working folder, the applying entry's key (default none). */
+  readonly workspaceDir?: string | null;
+  /**
+   * Whether a refusal for a version keeps this server's mark of the pulse
+   * board's count (design D7.5): set for a server `o2b mcp` started, never
+   * for the short-lived server of `o2b tool-call` (default `false`).
+   */
+  readonly keepsMark?: boolean;
+}
+
+/** What a refusal for a version names: the installed version and its folder. */
+interface VersionRefusal {
+  readonly installed: string;
+  readonly folder: string | null;
+}
+
+/** The installed folder's own script, as a shell of `platform` runs it. Pure. */
+function installedScript(folder: string, platform: string): string {
+  return join(folder, "scripts", platform === "win32" ? "o2b.cmd" : "o2b");
+}
+
+/**
+ * The bridge command for the installed folder `folder` in a POSIX shell
+ * (design D7.4): the script quoted, the changes a placeholder in single
+ * quotes. Pure.
+ */
+export function bridgeCommandOf(folder: string): string {
+  return (
+    `"${installedScript(folder, "linux")}" tool-call brain_pulse --tool-arg op=write ` +
+    "--tool-arg 'changes=[...]'"
+  );
+}
+
+/**
+ * The sentence that ends a refusal for a version (design D7.4); `""` when
+ * the installed folder holds no script of `platform`. On a POSIX system it
+ * names the shell bridge of the pulse board through the installed folder's
+ * own script. On Windows it names no command line: `o2b tool-call` takes
+ * the changes only as an inline JSON argument, whose quoting in PowerShell
+ * and cmd.exe was never run there, so the sentence says that the restart
+ * is what lets the session write the board again and where the
+ * documentation shows the command line.
+ */
+export function wayToTheBoard(
+  refusal: VersionRefusal | null,
+  platform: string = process.platform,
+): string {
+  if (refusal === null || refusal.folder === null) return "";
+  if (!existsSync(installedScript(refusal.folder, platform))) return "";
+  if (platform === "win32") {
+    return (
+      " Until then, the restart is what lets this session write the pulse board again; the " +
+      "board can also be written from Open Second Brain's command line, as the section " +
+      '"The outdated-server refusal" of docs/mcp.md describes.'
+    );
+  }
+  return (
+    " Until then, questions, approvals and actions for the owner can still go on the pulse " +
+    `board: from the project folder run ${bridgeCommandOf(refusal.folder)} in this session's shell.`
+  );
 }
 
 /** Decides, write by write, whether this server is older than the machine it serves. */
@@ -104,15 +236,26 @@ export class StaleServerGuard {
   readonly #running: string;
   /** The server started unswitched on a vault with a legacy tree: a switch strands it. */
   readonly #legacyAtStart: boolean;
+  readonly #configPath: string | undefined;
+  readonly #keepsMark: boolean;
   #lastLook = Number.NEGATIVE_INFINITY;
   #reason: string | null = null;
+  /** The installed version and folder of a refusal for a version; `null` otherwise. */
+  #refusal: VersionRefusal | null = null;
 
   constructor(options: StaleServerGuardOptions = {}) {
     const configPath = options.configPath;
     const vault = options.vault ?? null;
-    this.#read = options.read ?? (() => readServerFingerprint(configPath, vault));
-    this.#now = options.now ?? Date.now;
+    this.#configPath = configPath;
+    this.#keepsMark = options.keepsMark === true;
     this.#running = options.running ?? OPEN_SECOND_BRAIN_VERSION;
+    const install: ServerInstall = {
+      root: options.root ?? ownRoot(),
+      running: this.#running,
+      workspaceDir: options.workspaceDir ?? null,
+    };
+    this.#read = options.read ?? (() => readServerFingerprint(configPath, vault, install));
+    this.#now = options.now ?? Date.now;
     const start = this.#read();
     this.#legacyAtStart = !start.switched && start.legacy;
   }
@@ -124,9 +267,10 @@ export class StaleServerGuard {
     if (now - this.#lastLook < STALE_SERVER_CHECK_MS) return null;
     this.#lastLook = now;
     const seen = this.#read();
-    if (seen.version !== null && seen.version !== this.#running) {
+    if (seen.verdict.state === "outdated" && seen.verdict.installed !== null) {
+      this.#refusal = { installed: seen.verdict.installed, folder: seen.verdict.folder };
       this.#reason =
-        `Open Second Brain ${seen.version} is installed, but this server still runs ` +
+        `Open Second Brain ${seen.verdict.installed} is installed, but this server still runs ` +
         `${this.#running}, the version it started with`;
     } else if (this.#legacyAtStart && seen.switched) {
       this.#reason =
@@ -136,14 +280,37 @@ export class StaleServerGuard {
     return this.#reason;
   }
 
+  /**
+   * The mark of this server in the device-local pulse state of its store,
+   * written when it is missing (design D7.5); a write that fails is made at
+   * the next refused call. Never throws.
+   */
+  #keepMark(refusal: VersionRefusal): void {
+    try {
+      const store = openPulseStore(this.#configPath).store;
+      if (store === null || outdatedServerMarkExists(store, process.pid)) return;
+      writeOutdatedServerMark(store, {
+        format: OUTDATED_MARK_FORMAT,
+        pid: process.pid,
+        started: processStartIdentity(process.pid),
+        running: this.#running,
+        installed: refusal.installed,
+        at: new Date(this.#now()).toISOString(),
+      });
+    } catch {
+      // the next refused call tries again
+    }
+  }
+
   /** Throw the refusal when this server must not write. */
   assertMayWrite(tool: string): void {
     const reason = this.reason();
     if (reason === null) return;
+    if (this.#keepsMark && this.#refusal !== null) this.#keepMark(this.#refusal);
     throw new MCPError(
       INVALID_PARAMS,
       `${tool}: refused (${STALE_SERVER_REFUSAL}). ${reason}. Nothing was written: restart the ` +
-        "agent session so it starts the installed Open Second Brain.",
+        `agent session so it starts the installed Open Second Brain.${wayToTheBoard(this.#refusal)}`,
       Object.freeze({ code: STALE_SERVER_REFUSAL, tool, running: this.#running, reason }),
     );
   }

@@ -173,6 +173,13 @@ export interface FoldedItem {
    * `null` for an item raised under 2.2.0, which names a group key only.
    */
   readonly projectId: string | null;
+  /**
+   * The 2.2.0 group key an item raised under 2.2.0 names, wherever it is
+   * shown now; `null` for an item of a token (change pulse-project-names,
+   * design D9: the live items a first write from that key's folder would
+   * move).
+   */
+  readonly legacyKey: string | null;
   readonly form: ItemForm;
   readonly agent: string;
   readonly device: string;
@@ -389,6 +396,12 @@ export interface PulseFold {
   readonly dueArchives: ReadonlyArray<DueArchive>;
   /** Every project, by key, in the order of its first record (design D4). */
   readonly projects: ReadonlyMap<string, FoldedProject>;
+  /**
+   * Every id a project record carried, mapped to its project's canonical
+   * id: an alias minted by a machine that wrote the project before it
+   * synced resolves to the one project (change pulse-project-order, D2).
+   */
+  readonly projectIds: ReadonlyMap<string, string>;
   /**
    * The largest number any claim named, per project (its canonical id,
    * `outside` for outside projects): raise and renumber claims alike,
@@ -1580,6 +1593,7 @@ export class PulseFolder {
       nextChangeAt,
       dueArchives,
       projects: new Map(this.#projectRecords.list().map((p) => [p.key, p])),
+      projectIds: this.#projectRecords.ids(),
       tokenMax: tokens.max,
       legacyKeys: new Set(this.#legacyKeys),
       adoptions: new Map(this.#adoptions),
@@ -1922,6 +1936,7 @@ function finishItem(
     id: acc.id,
     project: group.key,
     projectId: group.id,
+    legacyKey: acc.form === "number" ? acc.project : null,
     form: acc.form,
     agent: acc.agent,
     device: acc.device,

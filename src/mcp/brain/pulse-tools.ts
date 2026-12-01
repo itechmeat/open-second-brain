@@ -4,7 +4,9 @@
  * project) or items by token; `write` replaces this session's work lines
  * and raises, edits, closes, withdraws and reopens items, relays an
  * owner's answer on an item named by its id (design D2, D6) and an
- * owner's rename of the project's letters (design D3), in one batch.
+ * owner's rename of the project's letters (design D3) and the owner's
+ * naming of the project (change pulse-project-names, design D8), in one
+ * batch.
  *
  * The caller never names a project, an agent, a device or a session: the
  * project is resolved from the server's launch directory, the agent is the
@@ -14,8 +16,8 @@
  * D15), written by the agent in the same call. The shape of the arguments
  * is checked here, at every level, before the store is touched; the values
  * and the outcomes are the shared handler's (`core/pulse/handler.ts`). A
- * write that relays a rename reads the calling session's log first, where
- * the owner's words are looked for (`readCallerTranscript`).
+ * write that relays a rename or a name reads the calling session's log
+ * first, where the owner's words are looked for (`readCallerTranscript`).
  */
 
 import { homedir } from "node:os";
@@ -106,6 +108,7 @@ const ACTION_PROPERTIES: Readonly<
   },
   answer: { item: "required", text: "required", change_text: "required" },
   rename: { letters: "required", quote: "string" },
+  name: { name: "required", quote: "required" },
   checkpoint: { label: "string" },
 };
 
@@ -252,11 +255,13 @@ const homeDir = (): string =>
 
 /**
  * The calling session's log, read only for a write that relays a rename
- * (design D3): where the host names it to a local caller, else `null`, so
- * the relayed rename is refused naming `quote`.
+ * (design D3) or a name (change pulse-project-names, D8): where the host
+ * names it to a local caller, else `null`, so the relayed change is
+ * refused naming `quote`.
  */
 async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
-  if (!(input.changes ?? []).some((c) => c.action === "rename")) return undefined;
+  if (!(input.changes ?? []).some((c) => c.action === "rename" || c.action === "name"))
+    return undefined;
   if (!isLocal(ctx)) return null;
   return await readCallerTranscript({
     env: process.env,
@@ -276,7 +281,11 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
   const transcript = await transcriptFor(ctx, input);
   const caller = callerOf(ctx);
   return pulseWrite(
-    { caller: transcript === undefined ? caller : { ...caller, transcript }, ...configPath },
+    {
+      caller: transcript === undefined ? caller : { ...caller, transcript },
+      ...configPath,
+      vault: contextVault(ctx),
+    },
     input,
   );
 }
@@ -288,7 +297,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Pulse board: what agents need from the owner. read: board or items by token. write: lines and changes (raise, edit, close, withdraw, reopen, answer carry change_text; rename takes only letters, quote). '=<token> text' replies, '?' shows, '!' answers from another project. Text in the board language.",
+      "Pulse board: what agents need from the owner. read: board or items by token. write: lines, changes (raise, edit, close, withdraw, reopen, answer carry change_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.",
     inputSchema: {
       type: "object",
       properties: {
@@ -350,7 +359,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
                 type: "string",
                 enum: [...PULSE_ACTIONS],
                 description:
-                  "raise, edit, close, withdraw, reopen, answer (the owner's words on an item named by id), rename (letters and quote only), or checkpoint.",
+                  "raise, edit, close, withdraw, reopen, answer (the owner's words on an item named by id), rename (letters and quote only), name (name and quote only), or checkpoint.",
               },
               number: {
                 type: "string",
@@ -360,7 +369,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               change_text: {
                 type: "string",
                 description:
-                  "Every change but rename, checkpoint: notification: what changed and for what; board language, one line, max 200; no ids, tokens, paths, code, links, own abbreviations",
+                  "All but rename, name, checkpoint: notification: what changed and for what; board language, one line, max 200; no ids, tokens, paths, code, links, own abbreviations",
               },
               item: {
                 type: "string",
@@ -376,10 +385,15 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
                 type: "string",
                 description: "rename: the project's new letters, two to four lower-case letters.",
               },
+              name: {
+                type: "string",
+                description:
+                  "name: this project's display name the owner gave, 1 to 64 code points, written in quote as it is; a clear is the owner's command.",
+              },
               quote: {
                 type: "string",
                 description:
-                  "rename: the owner's own words asking for the new letters, as they stand in this session.",
+                  "rename, name: the owner's own words asking for the new letters or the name, as they stand in this session.",
               },
               kind: {
                 type: "string",

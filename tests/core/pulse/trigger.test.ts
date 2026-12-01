@@ -27,6 +27,7 @@ import {
 import { dirname, isAbsolute, join } from "node:path";
 
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
+import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { recordMs } from "../../../src/core/pulse/fold.ts";
 import {
   pulseWrite,
@@ -46,6 +47,7 @@ import {
   resolvePulseCommandTimeoutMs,
   resolvePulseCommandWindowMs,
 } from "../../../src/core/config.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
@@ -59,7 +61,15 @@ import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { CHANGE_TEXT, withChangeText } from "./fixtures/change-text.ts";
-import { claimAndItem, editRec, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
+import {
+  claimAndItem,
+  closeRec,
+  editRec,
+  itemRec,
+  numberRec,
+  ref,
+  slotRec,
+} from "./fixtures/records.ts";
 import { putRecords } from "./fixtures/machines.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
 import { repoProject } from "./fixtures/project.ts";
@@ -392,6 +402,7 @@ const change = (at: string): PulseItemChange => ({
   item: "01JD0000000000000000000000",
   kind: "question",
   project: "alpha",
+  project_name: null,
   summary: "Which database?",
   waiting: "blocked",
   state: "open",
@@ -546,6 +557,7 @@ describe("the payload", () => {
         item: raised.body["item"],
         kind: "question",
         project: "alpha",
+        project_name: null,
         summary: "Which database?",
         waiting: "blocked",
         state: "open",
@@ -667,7 +679,13 @@ describe("the changes of schema 2 (design D15)", () => {
     );
     refresh();
     expect(await dispatch()).toBe(0);
-    // The first write from that folder after the update adopts it into outside projects.
+    // Its item is open, so the owner allows its move into outside projects
+    // (change pulse-project-names, D9, D10), then the folder writes.
+    withDeviceId(DEVICE, () =>
+      adoptPulseGroup(openStore({ root: store.root, device: DEVICE }), "notes", "outside", {
+        agent: "owner",
+      }),
+    );
     write(
       { changes: [{ action: "raise", kind: "notice", summary: "from the folder" }] },
       { ...caller, project: "outside", folderKey: "notes" },
@@ -678,6 +696,63 @@ describe("the changes of schema 2 (design D15)", () => {
       ["raised", "q1", null, "outside projects"],
     ]);
     expect(queue().changes[0]).toMatchObject({ id: adopt.id, text: "Moved to its project." });
+  });
+
+  // An adoption that is still automatic: the first write of an agent adopts
+  // with its own authority, and the adopted change names its record.
+  test("the first write from a repository adopts its 2.2.0 group, one adopted change with the adoption's record", async () => {
+    withCommand();
+    holdDispatcher();
+    // A group 2.2.0 named after the repository "my-app", with one open item.
+    putRecords(
+      { root: store.root, device: DEVICE },
+      claimAndItem({ at: Date.now() - 60_000, project: "my-app", summary: "an old question" })
+        .records,
+    );
+    refresh();
+    expect(await dispatch()).toBe(0);
+    holdDispatcher();
+    write(
+      { changes: [{ action: "raise", kind: "notice", summary: "from the repository" }] },
+      { ...caller, project: repoProject("my-app") },
+    );
+    const adopt = boardRecords().find((r) => r.kind === "pulse-adopt")!;
+    expect(adopt.body).toMatchObject({ old_key: "my-app", authority: "agent" });
+    expect(queue().changes.map((c) => [c.op, c.summary, c.project])).toEqual([
+      ["adopted", "an old question", "my-app"],
+      ["raised", "from the repository", "my-app"],
+    ]);
+    expect(queue().changes[0]).toMatchObject({ id: adopt.id, text: "Moved to its project." });
+  });
+
+  test("the first write from a folder whose 2.2.0 group holds closed items only moves it outside, one adopted change with the adoption's record", async () => {
+    withCommand();
+    holdDispatcher();
+    const at = Date.now() - 60_000;
+    const old = claimAndItem({ at, project: "notes", summary: "a closed question" });
+    putRecords({ root: store.root, device: DEVICE }, [
+      ...old.records,
+      closeRec({ item: old.item, ref: ref(at + 1000), at: at + 1000 }),
+    ]);
+    refresh();
+    expect(await dispatch()).toBe(0);
+    holdDispatcher();
+    write(
+      { changes: [{ action: "raise", kind: "notice", summary: "from the folder" }] },
+      { ...caller, project: "outside", folderKey: "notes" },
+    );
+    const adopt = boardRecords().find((r) => r.kind === "pulse-adopt")!;
+    expect(adopt.body).toMatchObject({ old_key: "notes", outside: true, authority: "agent" });
+    // The closed item follows the open one, as the page orders them.
+    expect(queue().changes.map((c) => [c.op, c.summary, c.project])).toEqual([
+      ["raised", "from the folder", "outside projects"],
+      ["adopted", "a closed question", "outside projects"],
+    ]);
+    expect(queue().changes[1]).toMatchObject({
+      state: "done",
+      id: adopt.id,
+      text: "Moved to its project.",
+    });
   });
 
   test("a work line change names its session", () => {
@@ -876,6 +951,7 @@ describe("a queue the previous build left (schema 1)", () => {
         item,
         kind: "question",
         project: "notes",
+        project_name: null,
         summary: "Old question",
         waiting: "blocked",
         state: "open",
@@ -888,6 +964,7 @@ describe("a queue the previous build left (schema 1)", () => {
     expect(calls[0]!.line_changes).toEqual([
       {
         project: "notes",
+        project_name: null,
         session: null,
         now: "Old work line",
         recent: [],
@@ -1025,6 +1102,7 @@ describe("a queue the previous build left (schema 1)", () => {
         item,
         kind: "question",
         project: "notes",
+        project_name: null,
         summary: "Old question",
         waiting: "blocked",
         state: "open",
@@ -1074,6 +1152,7 @@ describe("a queue the previous build left (schema 1)", () => {
     expect(calls[0]!.line_changes).toEqual([
       {
         project: "notes",
+        project_name: null,
         session: null,
         now: "One two",
         recent: ["Three four"],
@@ -1331,5 +1410,220 @@ describe("the trigger log", () => {
     expect(lines).toHaveLength(200);
     expect(lines[0]).toEndWith("line 5");
     expect(lines[199]).toEndWith("line 204");
+  });
+});
+
+describe("the display name in the payload (change pulse-project-names, pulse-trigger)", () => {
+  const inMyApp: PulseCaller = {
+    ...caller,
+    project: repoProject("my-app"),
+    session: "my-app-session",
+  };
+  const CHANGE_KEYS = [
+    "at",
+    "id",
+    "item",
+    "kind",
+    "op",
+    "origin",
+    "previous_token",
+    "project",
+    "project_name",
+    "state",
+    "summary",
+    "text",
+    "token",
+    "waiting",
+  ];
+
+  function nameProject(key: string, name: string): void {
+    appendRecord(handle, {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-entry",
+      agent: "owner",
+      body: {
+        key: "pulse.project_names",
+        entry: `${key} ${name}`,
+        present: true,
+        authority: "human",
+      },
+    });
+  }
+
+  test("a raise in a project with no name carries project_name null and every other field as before", () => {
+    withCommand();
+    holdDispatcher();
+    raise("Which database?");
+    const [change] = queue().changes.filter((c) => c.op === "raised");
+    expect(change).toMatchObject({ project: "alpha", project_name: null });
+    expect(Object.keys(change!).toSorted()).toEqual(CHANGE_KEYS);
+  });
+
+  test("an answered change and a line change of a named project carry its display name", async () => {
+    withCommand();
+    holdDispatcher();
+    write(
+      {
+        changes: [
+          { action: "raise", kind: "question", summary: "Which host?", waiting: "blocked" },
+        ],
+      },
+      inMyApp,
+    );
+    nameProject("my-app", "My App");
+    expect(await dispatch()).toBe(0);
+    holdDispatcher();
+    write(
+      { changes: [{ action: "answer", number: "ma1", text: "The first one" }] },
+      { project: null, session: null, authority: "human" },
+    );
+    write({ lines: { now: "Setting up the host" } }, inMyApp);
+    expect(queue().changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ project: "my-app", project_name: "My App" }),
+    ]);
+    expect(queue().line_changes).toEqual([
+      expect.objectContaining({
+        project: "my-app",
+        project_name: "My App",
+        session: "my-app-session",
+      }),
+    ]);
+  });
+
+  test("outside projects carries null; an archive with no record keeps id null and gains only the name", () => {
+    withCommand();
+    holdDispatcher();
+    write(
+      { changes: [{ action: "raise", kind: "notice", summary: "A one-off" }] },
+      { ...caller, project: "outside" },
+    );
+    write({ changes: [{ action: "raise", kind: "notice", summary: "Closed soon" }] }, inMyApp);
+    nameProject("my-app", "My App");
+    expect(queue().changes.filter((c) => c.summary === "A one-off")).toEqual([
+      expect.objectContaining({ project: "outside projects", project_name: null }),
+    ]);
+    write({ changes: [{ action: "close", number: "ma1" }] }, inMyApp);
+    holdDispatcher();
+    const closedAt = Date.parse(onDisk().last_change_at!);
+    refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
+    const archived = queue().changes.filter(
+      (c) => c.op === "archived" && c.summary === "Closed soon",
+    );
+    expect(archived).toEqual([
+      expect.objectContaining({
+        id: null,
+        project: "my-app",
+        project_name: "My App",
+        text: "Archived after its retention ended.",
+      }),
+    ]);
+    expect(Object.keys(archived[0]!).toSorted()).toEqual(CHANGE_KEYS);
+  });
+
+  /**
+   * The queue as release 2.3.0 wrote it (schema 2, no `project_name`): a
+   * raise of the item `item` of `my-app` and one of alpha's seed, the work
+   * lines of a `my-app` session and of a project the board no longer holds.
+   */
+  function queueOf230(item: string, seed: string): void {
+    const at = new Date(Date.now() - 60_000).toISOString();
+    const raised = (id: string, project: string, summary: string, token: string) => ({
+      op: "raised",
+      token,
+      previous_token: null,
+      item: id,
+      kind: "question",
+      project,
+      summary,
+      waiting: "blocked",
+      state: "open",
+      origin: "local",
+      at,
+      id: null,
+      text: CHANGE_TEXT,
+    });
+    const line = (project: string) => ({
+      project,
+      session: "my-app-session",
+      now: "Setting up the host",
+      recent: [],
+      next: [],
+      origin: "local",
+      at,
+    });
+    mkdirSync(dirname(files().pending), { recursive: true });
+    writeFileSync(
+      files().pending,
+      `${JSON.stringify({
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: at,
+        changes: [
+          raised(item, "my-app", "Which host?", "ma1"),
+          raised(seed, "alpha", "seed", "al1"),
+        ],
+        line_changes: [line("my-app"), line("gone")],
+      })}\n`,
+    );
+  }
+
+  const idOf = (summary: string): string =>
+    boardRecords().find((r) => r.kind === "pulse-raise" && r.body["summary"] === summary)!.body[
+      "item"
+    ] as string;
+
+  test("a queue 2.3.0 left gets project_name when it is dispatched: the name in force, else null", async () => {
+    withCommand();
+    holdDispatcher();
+    write(
+      {
+        changes: [
+          { action: "raise", kind: "question", summary: "Which host?", waiting: "blocked" },
+        ],
+      },
+      inMyApp,
+    );
+    nameProject("my-app", "My App");
+    refresh();
+    queueOf230(idOf("Which host?"), idOf("seed"));
+    holdDispatcher();
+    expect(await dispatch()).toBe(0);
+    const [payload] = commandCalls(out).slice(-1);
+    expect(payload!.changes.map((c) => [c.project, c["project_name"]])).toEqual([
+      ["my-app", "My App"],
+      ["alpha", null],
+    ]);
+    expect(payload!.line_changes.map((c) => [c["project"], c["project_name"]])).toEqual([
+      ["my-app", "My App"],
+      ["gone", null],
+    ]);
+  });
+
+  test("a rebuild that queues behind a queue 2.3.0 left delivers every change with project_name", async () => {
+    withCommand();
+    holdDispatcher();
+    write(
+      {
+        changes: [
+          { action: "raise", kind: "question", summary: "Which host?", waiting: "blocked" },
+        ],
+      },
+      inMyApp,
+    );
+    nameProject("my-app", "My App");
+    refresh();
+    queueOf230(idOf("Which host?"), idOf("seed"));
+    holdDispatcher();
+    write({ changes: [{ action: "edit", number: "ma1", deadline: "2026-12-24" }] }, inMyApp);
+    expect(queue().changes.map((c) => c.op)).toEqual(["raised", "raised", "edited"]);
+    expect(await dispatch()).toBe(0);
+    const [payload] = commandCalls(out).slice(-1);
+    expect(payload!.changes.map((c) => [c.op, c.project, c["project_name"]])).toEqual([
+      ["raised", "my-app", "My App"],
+      ["raised", "alpha", null],
+      ["edited", "my-app", "My App"],
+    ]);
+    expect(payload!.line_changes.every((c) => Object.hasOwn(c, "project_name"))).toBe(true);
   });
 });

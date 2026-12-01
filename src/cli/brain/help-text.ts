@@ -1307,7 +1307,7 @@ export const VERB_HELP: Record<string, string> = {
     "  note <id> [--progress <t>] [--remainder <t>]\n" +
     "A refusal prints its line and exits 1.\n",
   pulse:
-    "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|trigger|watch|open] [args]\n" +
+    "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|trigger|watch|open] [args]\n" +
     "The pulse board: what the agents of every project need from the owner. Every write\n" +
     "here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
@@ -1327,8 +1327,21 @@ export const VERB_HELP: Record<string, string> = {
     "  reopen <token> --reason <text> [--json]\n" +
     "  checkpoint <label> --project <letters|key> [--json]\n" +
     "                                         declare a label reached for a project\n" +
-    "  rename <old> <new> [--json]            give the project of the letters <old> the letters\n" +
-    "                                         <new>; the old ones stay reserved to it\n" +
+    "  rename <old> <new> [--json]            give the project of the letters or the key <old>\n" +
+    "                                         the letters <new>; the old ones stay reserved to it\n" +
+    "  name <project> <name> | <project> --clear [--json]\n" +
+    "                                         the name a project is shown by on every page, in\n" +
+    "                                         the listing and in the agents' lines; the project\n" +
+    "                                         by its letters, folder name or id, never by a name\n" +
+    "  order <project>... | --clear [--json]  the order of the projects on every page: each by\n" +
+    "                                         its letters, folder name or id, q for outside\n" +
+    "                                         projects; the projects not named follow; --clear\n" +
+    "                                         removes it\n" +
+    "  adopt <key> <project|q> [--json]       place the group an earlier version wrote under\n" +
+    "                                         <key> in a project (by letters, folder name or id),\n" +
+    "                                         or allow its move into outside projects with q;\n" +
+    "                                         an agent's first write from its folder is refused\n" +
+    "                                         while it holds open or answered items\n" +
     "  trigger test [--json]                  run this machine's change command once with a\n" +
     "                                         sample change; print its exit status and output\n" +
     "  trigger run                            the change command's dispatcher (a board change\n" +
@@ -1360,7 +1373,8 @@ export const VERB_HELP: Record<string, string> = {
     "Each subcommand takes only the flags shown with it; any other is a usage error.\n" +
     `--text-file holds at most ${PULSE_TEXT_FILE_MAX_BYTES} bytes; a file that cannot be read is a usage error.\n` +
     "Exit 0 on success, 1 on a refusal (child-session, not-on-store, invalid, unknown-number,\n" +
-    "closed, not-closed; with --json printed as the refusal, show of an unknown number too)\n" +
+    "closed, not-closed, unknown-project; with --json printed as the refusal, show of an\n" +
+    "unknown number too)\n" +
     "or a failed trigger test (its failure line on stderr), 2 on a usage error. watch,\n" +
     "watch status and open exit 0 when they ran, also when the service already runs, its\n" +
     "listener failed or the page is off; watch exits 78 when it cannot start on its\n" +

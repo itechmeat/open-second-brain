@@ -338,18 +338,18 @@
       "capabilities": [
         "Agents write in `brain_pulse`, each item change with a one-line text; the owner works in `o2b brain pulse`",
         "An item has a kind, a summary, optional details, whether its agent waits, and a deadline; no priority",
-        "Tokens are letters and a number, never reused: `osb4`, `q3` outside projects; `rename` sets the letters",
+        "Tokens never reused (`osb4`, `q3` outside); the owner's `rename`, `order`, display `name` and `adopt`",
         "The group is the linked project or repository, else Outside projects; work lines are kept per session",
         "An owner close beats an agent's; a reopen starts a new round; a closed item stays seven days by default",
         "`pulse_command` (`pulse_command_timeout_ms`, `pulse_command_window_ms`) runs after board changes",
         "Session start and `brain_context` carry the project's items; a prompt hook names the item `=osb4` answers",
         "A child session or a subagent may read the board, not write it; a pre-tool hook denies an agent's shell writes",
-        "`watch` keeps the snapshot and the Markdown page current with no session (see `pulse-web-page`)",
+        "A Stop check continues a turn once when an ask of the owner names no item token (`pulse_ask_check_enabled`)",
         "Answers, page and hook lines use `pulse.language`, seeded by an agent's first `owner_language`"
       ],
       "limits": [
         "Needs the brain store; records live in `shared` only, and a text holding a private region is refused",
-        "A write is refused `incomplete-read` when a shard of the board's stream cannot be read whole",
+        "A write is refused on a partial read, and from a folder whose 2.2.0 items it would move outside",
         "An owner record from a device whose clock runs behind lands in the round before a later reopen",
         "A change text is checked for its shape, not its meaning; the verb cannot tell the owner from an agent's shell"
       ],
@@ -364,12 +364,15 @@
           "brain pulse reopen",
           "brain pulse checkpoint",
           "brain pulse rename",
+          "brain pulse order",
+          "brain pulse name",
+          "brain pulse adopt",
           "brain pulse trigger test",
           "brain pulse trigger run"
         ],
         "mcp": ["brain_pulse"],
         "hooks": ["pulse-reply", "pulse-gate", "pulse-session-end"],
-        "config": ["pulse.language"]
+        "config": ["pulse.language", "pulse.project_order", "pulse.project_names"]
       },
       "docs": [
         "docs/mcp.md#the-pulse-board",
@@ -398,19 +401,20 @@
       "capabilities": [
         "`watch` checks the board every `pulse_watch_interval_s`, after wake and at once after a local write",
         "Rewrites the Markdown page on the writer machine and keeps the last complete page during a partial sync",
-        "Serves a read-only page on loopback, port 7857 or the next free one, updated live by revision events",
+        "Serves the page on loopback, port 7857 or the next free one, live by revision events, installable as an app",
         "`pulse_web`, `pulse_web_bind`, `pulse_web_hosts`, `pulse_web_token` set where and to whom the page answers",
         "Refuses foreign hosts and origins; a non-loopback bind needs the token, sent as a prefix or a header",
         "The installer keeps a systemd user unit or launchd agent; a session start runs the service where none is",
         "`watch status` names the unit, the listener state and the address; `open` opens it in the browser",
-        "The page and the Markdown page header name the bound address, never the token",
-        "Browser notifications for an item that needs the owner or starts blocking, with its change text"
+        "Both pages name the bound address, never the token, and count this machine's outdated servers",
+        "Browser notifications for an item that needs the owner or starts blocking, with its change text",
+        "Dragging the project chips sets the order of the projects, the page's one write (`POST /order`)"
       ],
       "limits": [
         "Windows gets no unit; a scheduled task from the documented recipe keeps the service running",
         "A synced change waits for the syncer and then up to one interval; the syncer's delay is outside the product",
-        "Notifications need the tab open, a granted permission, and a loopback or HTTPS address",
-        "Nothing is answered or changed through the page"
+        "Notifications need the open tab and a permission, the install no token in the address; both HTTPS or loopback",
+        "Nothing is answered through the page; the order of the projects is the one thing it changes"
       ],
       "surfaces": {
         "cli": ["brain pulse watch", "brain pulse watch status", "brain pulse open"]
@@ -431,7 +435,9 @@
         "background service",
         "browser notifications",
         "systemd unit",
-        "launchd agent"
+        "launchd agent",
+        "installable web app",
+        "home screen"
       ]
     }
   ]

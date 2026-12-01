@@ -101,17 +101,51 @@ same. The browser computes none of them itself:
 
 1. A strong title, then the counts: what waits for the owner, what blocks
    work, what closed recently.
-2. Per project, in the page's order: what needs the owner first (open
-   items, each with its kind, its waiting, its agent, its times, its
-   deadline, its summary, details and meanwhile line), then the work lines
-   of the sessions (now, recent, next, one block per live session), then
-   the closed tail (the three most recently closed items and a count of
-   the rest). The group of what lies outside every project is last.
-3. Each item's token as a button that copies `=<token>` to the clipboard,
+2. While this machine has outdated Open Second Brain servers that cannot
+   write the board, one line first under the header, for example `2
+   outdated Open Second Brain servers on this machine cannot write the
+   board: restart their sessions.`, with "At least" in front when the
+   check of their marks was not exact (it met more entries than it reads,
+   or its deadline), and, when such a check counted none, `The check of
+   the outdated Open Second Brain servers on this machine could not be
+   completed: their count is unknown.` instead of hiding the line (board
+   JSON `outdated_servers`
+   and `outdated_servers_at_least`; see [the
+   outdated-server refusal](mcp.md#the-outdated-server-refusal-server_outdated)).
+   The count trusts whoever can write this machine's own state folder: a
+   process of the same user can write a mark that names any live process,
+   and the line counts it while that process lives.
+3. Per project, in the page's order: what needs the owner first (open
+   items, each with its token, an icon of its kind (question, notice,
+   approval, action; the kind word is its label and tooltip), its summary,
+   its agent and times, its deadline, and "blocking work" beside its time
+   when it blocks work; its details and meanwhile line open on a click on
+   the summary and stay open across live updates), then the work lines
+   of the sessions: one line, "Work lines: N sessions", which opens on a
+   click to each live session's now, recent and next and stays open
+   across live updates, then
+   the closed tail: one line with the count of closed items, which opens
+   on a click like an item's details (the three most recently closed
+   items and a count of the rest) and stays open across live updates. The
+   group of what lies outside every project is last, unless the owner's
+   order of the projects puts it elsewhere (below).
+4. Each item's token as a button that copies `=<token>` to the clipboard,
    the reply you type in a session; it is disabled while the item is
-   marked "number is changing".
-4. Without script, one line that says the same board is the Markdown page
+   marked "number is changing", a mark that stands under it with "was
+   `=<token>`" after a renumber.
+5. Without script, one line that says the same board is the Markdown page
    `pulse.md` in the view folder of the vault.
+
+A project is named by its display name where the owner set one with
+`o2b brain pulse name`, else by the name of its folder: on its chip, its
+card's title and a notification's title. The letters badge and the chip's
+anchor (`#g1`, by position) stay as they are. The board JSON keeps each
+group's `name`, the folder's name a project was first written from, and
+adds `display_name`: the name in force, already passed through the
+board's one rule for showing a stored name (line breaks collapsed, control
+and bidirectional characters removed), or `null` for a project without
+one, a group an earlier version wrote and "Outside projects". The page
+puts it in a text node marked `dir="auto"`, never as markup.
 
 The page's fixed words are English whatever the board language; every text
 an agent wrote is shown exactly as stored, inserted as text and never as
@@ -119,13 +153,21 @@ markup, so a summary that holds HTML, Markdown or an address is shown as
 those characters and runs or loads nothing. Times are shown in the
 browser's zone, with the exact instant on hover; deadlines stay the
 calendar dates the agent gave. Light and dark themes follow the browser's
-setting, and the page fits a phone's width.
+setting, and the page fits a phone's width. The page carries its tab
+icon, the Open Second Brain logo, inside itself, so the tab icon adds no
+route (a browser's own `/favicon.ico` request gets the same plain refusal
+as any other unknown address); the icons of a phone's home screen and of
+an installed application are served beside the page with its manifest
+([Install the page as an application](#install-the-page-as-an-application)).
+Its head asks search engines neither to index nor to follow it and carries
+no sharing preview.
 
 What the page never shows: device ids, shard paths, the store id, any path
 of the machine (the Markdown page's place is named inside the vault, or by
 its file name alone), and the change text of an item, which reaches the
 browser for notifications only. Nothing can be answered, configured or
-stopped through the page: it has no form and no route with an effect. The
+stopped through the page, and it has no form: its one write is the order
+of the projects (below). The
 owner answers in a session (`=<token> ...`) or with `o2b brain pulse
 answer`.
 
@@ -141,6 +183,15 @@ service, a wake of the machine and a restored tab all end on the latest
 board with no further write. While the connection is down the page keeps
 the last board and says "Live updates disconnected; showing the board of
 <time>".
+
+A browser keeps at most six connections to one host over plain HTTP, and
+every open tab of the page holds one for its live updates. With six tabs of
+the page open in one browser, every other request waits for a free
+connection: a fetch of the board or live updates that do not come within
+ten seconds turn the status to "not connected" with a line that says the
+page could not connect and that several open tabs can cause it, a save
+that waits as long is put back, and a seventh tab does not load at all.
+Close the tabs you do not need; the page connects again by itself.
 
 A write on the same machine (an agent's `brain_pulse` call, `o2b brain
 pulse answer`, the session-end hook) pokes the service through its wake
@@ -182,6 +233,80 @@ another machine run `o2b brain pulse open` there. A bind to every address
 of the machine (`0.0.0.0` or `::`) is printed as the loopback address,
 which a browser on the machine opens.
 
+## The order of the projects
+
+The chips above the cards name the projects, the groups an earlier
+version wrote and nobody adopted, and "Outside projects"; a click on one
+jumps to its card. A chip's count is what waits for you there, in the
+question's orange when one of them is a question, in the notice's blue
+when all of them are notices, and plain otherwise; a chip whose project
+has blocking work has a dark edge; the chip says the same
+in words to a screen reader. Every chip moves. Dragging a chip (with a mouse or a pen after a small movement, with
+a finger after a short still press, so a tap still jumps) moves it and
+its card at once, and a focused chip moves with the keyboard: Space lifts
+it, the arrow keys move it one place, Space drops it, Escape puts it
+back. A live update that arrives while a chip is pressed or held waits until it is
+let go; a chip held while the page is hidden, the window loses the focus
+or the browser takes the pointer away goes back to its place, and the
+waiting update is shown. A chip lifted with the keyboard goes back to its
+place the same way, nothing saved, when the focus leaves it (a click
+elsewhere, Tab). A live update keeps the keyboard focus on the control it
+was on: the chip of the same project, the summary or the number of the same
+item. The page then saves the order of the chips, one save at a time;
+a save that fails, or that the service has not answered within ten
+seconds, puts back the last order the service confirmed, ends a
+drag begun meanwhile at that order, and says so in one line. When the last
+save is answered, the page shows the order the service serves, so two
+tabs that save at once both end on the order that was written last. The order names at most 64 groups: on a board with
+more, the first 64 chips move and the others follow them in their usual
+order, and the page says so. A group an earlier version wrote is named in
+the order by its old key behind the prefix `old:`; when a project adopts
+it later, its place passes to that project when the project has none. The order is one for
+the whole board, the shared setting `pulse.project_order`: every
+machine's page, the Markdown page, `o2b brain pulse` and the tool show
+the projects it names first, then the others in their order of first
+appearance (a new project goes to the end), then "Outside projects"
+unless it is named. `o2b brain pulse order` sets the same order from a
+terminal. Only records with the owner's authority set the order: a
+record any other authority wrote is ignored. A machine still on an older
+release keeps its own order until it is updated.
+
+The save is the page's one write, `POST order` (also under the token
+prefix), and it is held to more than the reads. In this order, before
+anything is written:
+
+1. Any other method on it is `405` with `Allow: POST`; `POST` on any other
+   route is `405` with `Allow: GET, HEAD`.
+2. With a token set, a request without it is `401`.
+3. A `Host` that is not the bound address or a listed name is `403`, so a
+   name another site points at your machine (a rebinding attack) is
+   refused.
+4. The `Origin` must be there and be the request's own, and
+   `Sec-Fetch-Site`, when the browser sends it, `same-origin`; otherwise
+   `403`. A page of another site cannot send it: its form posts are refused
+   here, and its scripts' requests stop at the browser's preflight, which
+   is `405` and carries no permission header.
+5. A body that is not `application/json` is `415`.
+6. While two bodies are being read, another save is `503`, and it counts
+   toward no limit.
+7. More than ten saves a minute is `429` with `Retry-After`.
+8. A body larger than the largest valid order (64 ids of the longest form,
+   every character written as a six-byte JSON escape, about 27 KB) is `413`
+   as soon as it is that long; a body that has not
+   arrived whole within five seconds of its admission, however it
+   trickles, is `408`.
+9. Anything but `{"order": [<id>, ...]}` (at most 64 ids: a project id of
+   letters, digits, `-` and `_`, `outside`, or `old:<key>` with the key of
+   the group as the board keys a folder, in any script) is `400`.
+
+Then the board is read: when a part of it cannot be read whole (a sync in
+progress), or the configuration now names another brain store than the
+one the service serves, nothing is written and the answer is `503` with a
+line saying which. Otherwise ids that name nothing on the board are
+dropped, and the rest replaces the order with the owner's authority; the
+answer is `204` with no body, and the service checks the board at once,
+so every open tab reorders.
+
 ## Settings
 
 All in the machine configuration file, beside `pulse_command`; none has an
@@ -208,7 +333,8 @@ programs on that machine reach the page. Before anything is served, in this
 order:
 
 1. A method other than GET or HEAD is refused `405` (with
-   `Allow: GET, HEAD`).
+   `Allow: GET, HEAD`), except `POST` on the one write, `order`, which
+   takes `POST` only (above).
 2. With `pulse_web_token` set, a request that carries the token neither as
    the address prefix `/<token>/` nor as `Authorization: Bearer <token>` is
    refused `401`. `/health` alone needs no token.
@@ -223,13 +349,32 @@ order:
 A request whose `Host` cannot be read as an address at all is refused `403`
 before the token is looked at.
 
-Any other path is `404`. Every answer carries a content security policy
-that allows only the page's own script and style (by their hashes) and
-connections to its own origin, and forbids framing, form posts and any
-other source; `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+The manifest and the icons of the installable page pass the same checks
+as the page, before a cached copy's `ETag` is compared, so a request
+refused by a check gets its refusal and never `304`. There is one
+exception: under the token's address prefix the manifest is `404`
+([Install the page as an
+application](#install-the-page-as-an-application)).
+
+Any other path is `404`. The one write, the order of the projects, takes
+more checks (above). Every answer carries a content security policy
+that allows only the page's own script and style (by their hashes), images
+from `data:` addresses (the page's inline tab icon) and from its own origin
+(the application icons), its own manifest and connections to its own
+origin, and forbids framing, form posts and any other source;
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`
 and `Cache-Control: no-store`, so neither the browser nor a proxy keeps a
-copy.
+copy of the board. The manifest and the icons, which hold nothing of the
+board and change only with the software, carry `Cache-Control: private,
+no-cache` and an `ETag` instead: the browser keeps them, asks again on
+every use and gets `304` while they are unchanged, and a shared proxy
+keeps nothing (`private`). At start the service reads the shell and each
+icon once, only when the file itself is a regular file, not a symbolic
+link, of at most 1 MiB (the shell) or 256 KiB (an icon), and without
+waiting on it: a file that is itself a link, a FIFO or larger ends the
+start as `web` `listener-failed`, its message naming the file and the
+reason. The folders that hold them are not checked.
 
 A bind to any address other than loopback is a machine setting of its own
 and needs the token: with `pulse_web_bind` set and `pulse_web_token` unset,
@@ -288,6 +433,63 @@ Put access control of the proxy or the tunnel in front as well when the
 name is reachable from the internet: the token is one secret in an address,
 and anyone who learns it reads the board.
 
+## Install the page as an application
+
+The page can be installed as an application with its own icon, its own
+window and no address bar. The service serves a web app manifest
+(`manifest.webmanifest`) and the icons it names beside the page. There is
+no service worker: nothing is kept for offline use, and the application
+shows the live board exactly as the tab does.
+
+A browser offers the install only on a secure origin: the machine itself
+(`127.0.0.1`, `localhost`) or HTTPS. On a phone the page therefore needs a
+host name of its own with HTTPS ([above](#publishing-it-under-a-host-name-of-your-own)),
+and that name must be listed in `pulse_web_hosts`, or the manifest and the
+icons are refused like the page.
+
+1. **Android, Chrome.** Open the page, open the menu, choose "Add to Home
+   screen" and then "Install" (some versions name the item "Install
+   app"). The application opens in its own window and is listed with the
+   other applications of the phone.
+2. **iOS and iPadOS, Safari.** Open the page, choose Share, then "Add to
+   Home Screen". The icon opens the page in its own window under a black
+   status bar.
+3. **Desktop, Chromium browsers.** Use the install button at the right end
+   of the address bar, or the install item of the browser's menu.
+
+Install from an address that does not carry the token: the loopback
+page of the machine itself with `pulse_web_token` unset, or a reverse
+proxy that sends `Authorization: Bearer <token>`
+([above](#publishing-it-under-a-host-name-of-your-own)) and limits who can
+reach it, at `https://pulse.example.org/`. A proxy that sends the header
+serves the page to anyone who reaches the name, so keep its own access
+control in front of it (a private network, or a login of the proxy); the
+page asks for its manifest with the browser's credentials, so a login of
+the proxy does not stop the install.
+
+Under the token's address prefix (`https://pulse.example.org/<token>/`)
+the page works as before, but the service does not serve the manifest
+there. That covers only an install from the manifest: such an install
+never starts at an address that carries the token, so Chrome on Android
+never sends one to Google's WebAPK service for it. It does not keep the
+token out of anything that saves the address the page was opened at:
+Safari's "Add to Home Screen", which needs no manifest; Chromium's manual
+install ("Install Page as App" in the menu, or a shortcut), which falls
+back to the page's own address and metadata when no manifest is served;
+and a bookmark in any browser. An address with the token is kept, token
+included, by whatever you save it in.
+
+The installed window follows the phone's light or dark setting like the
+page. With a notch or a home indicator, the header bar runs under the top
+edge and the page keeps its content inside the safe area.
+
+The icons are the Open Second Brain logo, the drawing of the page's tab
+icon, as PNG files in `src/core/pulse/web/icons/`. After a change of the
+logo in `src/core/pulse/web/shell.html`, regenerate them from a checkout
+with `bun run scripts/pulse-web-icons.ts` (it needs `resvg` and
+ImageMagick 7). An installed application takes a new name, colour or icon
+when its browser next checks the manifest.
+
 ## Browser notifications
 
 A "Notify me" button asks the browser for the permission to show
@@ -302,7 +504,7 @@ The rule compares the board the page shows with the board it fetches next:
 
 1. An item that comes to need the owner (newly open for the owner), or
    that starts blocking work, raises "Open Second Brain: <project> needs
-   you".
+   you", the project by its display name when it has one.
 2. An item whose newest change differs raises "Open Second Brain:
    <project>: <change>", except a close, a withdrawal and an archive, which
    raise nothing.
@@ -331,3 +533,8 @@ describes a few parts differently from what the product does:
 3. `watch status` reports `web` as `running`, `starting`, `listener-failed`,
    `off` or `not-running`; `starting` is the moment between the service's
    start and its listener's bind.
+4. The content security policy also holds `img-src data:`, for the icon
+   the page carries inline, and a fifth route, `POST order`, sets the
+   order of the projects (change `pulse-project-order`). The same change
+   adds the manifest and the icons of the installable page, with
+   `img-src 'self'` and `manifest-src 'self'` in the policy.

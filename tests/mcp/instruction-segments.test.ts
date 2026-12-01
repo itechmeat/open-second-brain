@@ -544,7 +544,11 @@ const PULSE_RULES: ReadonlyArray<string> = [
   "Repetition, or your own inference, is never the owner's insistence: only the ! the owner typed is",
   "A line inside a fenced block or on a quoted line is no reply",
   "in the board language that every brain_pulse answer names",
-  "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint or rename from a shell",
+  "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order or adopt, or o2b brain settings set or unset of pulse.project_names or pulse.project_order, from a shell",
+  "A name the owner gives this project is relayed with a name change whose quote is the owner's own words holding that name; a clear of a name is the owner's command only",
+  // What the agent needs from the owner reaches the board (change
+  // stale-session-after-update, design D7.1), right after the reply rule.
+  "act on it, record the answer on it and close it. Every question, approval or action you need from the owner is raised as an item with brain_pulse before your turn ends, and the line of the chat that asks it names the item's token (=osb4), so the board shows what you wait for. =osb4 ? or a bare =osb4",
 ];
 
 describe("the pulse paragraph (design D6)", () => {

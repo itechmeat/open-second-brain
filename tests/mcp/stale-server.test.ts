@@ -1,33 +1,77 @@
 /**
- * A long-lived MCP server refuses writes once the install or the
- * machine's layout changed under it (`src/mcp/stale-server.ts`): it would
- * otherwise write what its old code knows, the legacy tree on a switched
- * machine included. The look runs on a write at most once a minute.
+ * A long-lived MCP server refuses writes once the version installed for
+ * its working folder is not the one it runs, or the machine's layout
+ * changed under it (`src/mcp/stale-server.ts`): it would otherwise write
+ * what its old code knows, the legacy tree on a switched machine
+ * included. The look runs on a write at most once a minute.
+ *
+ * The guard takes the `installed-version` verdict for its code root and
+ * working folder: in a plugin cache from the host's install record, for
+ * a checkout from the `package.json` at its root. Every cache here is a
+ * temporary Claude Code home (`tests/helpers/installed-cache.ts`), and
+ * the launcher test builds the launcher folder the product writes; no
+ * test reads the real home or the real one.
  */
 
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MCPServer } from "../../src/mcp/index.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import * as o2bCommand from "../../src/core/maintenance/o2b-command.ts";
+import { installedVerdict } from "../../src/core/install/installed-version.ts";
+import { outdatedServersDir } from "../../src/core/pulse/outdated-marks.ts";
+import { processStartIdentity } from "../../src/core/store-migration/process-identity.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import { installCli } from "../../src/cli/install-cli.ts";
 import {
   STALE_SERVER_CHECK_MS,
   STALE_SERVER_REFUSAL,
   StaleServerGuard,
-  installedVersionOnDisk,
+  bridgeCommandOf,
+  wayToTheBoard,
   type ServerFingerprint,
 } from "../../src/mcp/stale-server.ts";
-import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { makeTriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
+import {
+  makeInstalledCache,
+  makeLauncherMachine,
+  projectEntry,
+  userEntry,
+  writePackage,
+  type PluginCache,
+} from "../helpers/installed-cache.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
 let tmp: string;
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "o2b-stale-server-"));
 });
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+const mkLauncherTemp = tempDirs();
+
+const CURRENT: ServerFingerprint["verdict"] = {
+  state: "current",
+  installed: "2.0.2",
+  folder: null,
+};
+
+/** The verdict of an install whose version is `installed`, not the running one. */
+function outdated(installed: string): ServerFingerprint["verdict"] {
+  return { state: "outdated", installed, folder: null };
+}
 
 /** A guard over a machine the test changes, on a clock the test moves. */
 function guarded(start: ServerFingerprint) {
@@ -54,15 +98,28 @@ function guarded(start: ServerFingerprint) {
   };
 }
 
-test("the code on disk is this install's own version", () => {
-  expect(installedVersionOnDisk()).toBe(OPEN_SECOND_BRAIN_VERSION);
+/** A guard over a real code root and working folder, on a clock the test moves. */
+function rooted(root: string, running: string, workspaceDir: string | null = null) {
+  let clock = 1_000_000;
+  const guard = new StaleServerGuard({ root, running, workspaceDir, now: () => clock });
+  return {
+    guard,
+    tick: (ms: number) => {
+      clock += ms;
+    },
+  };
+}
+
+test("a server of this checkout is the version on disk, and writes", () => {
+  const guard = new StaleServerGuard();
+  expect(guard.reason()).toBeNull();
 });
 
 test("a newer install refuses writes from then on, looked at once a minute at most", () => {
-  const g = guarded({ version: "2.0.2", switched: true, legacy: false });
+  const g = guarded({ verdict: CURRENT, switched: true, legacy: false });
   expect(g.guard.reason()).toBeNull();
   const after = g.looks();
-  g.set({ version: "2.0.3", switched: true, legacy: false });
+  g.set({ verdict: outdated("2.0.3"), switched: true, legacy: false });
   // Within the minute the install is not looked at again.
   g.tick(STALE_SERVER_CHECK_MS - 1);
   expect(g.guard.reason()).toBeNull();
@@ -70,36 +127,221 @@ test("a newer install refuses writes from then on, looked at once a minute at mo
   g.tick(1);
   expect(g.guard.reason()).toContain("Open Second Brain 2.0.3 is installed");
   // Refused for good, with no further look.
-  g.set({ version: "2.0.2", switched: true, legacy: false });
+  g.set({ verdict: CURRENT, switched: true, legacy: false });
   g.tick(STALE_SERVER_CHECK_MS);
   expect(g.guard.reason()).toContain("2.0.3");
   expect(g.looks()).toBe(after + 1);
 });
 
 test("a machine that switched to the store after the server started refuses its writes", () => {
-  const g = guarded({ version: "2.0.2", switched: false, legacy: true });
+  const g = guarded({ verdict: CURRENT, switched: false, legacy: true });
   expect(g.guard.reason()).toBeNull();
-  g.set({ version: "2.0.2", switched: true, legacy: false });
+  g.set({ verdict: CURRENT, switched: true, legacy: false });
   g.tick(STALE_SERVER_CHECK_MS);
   expect(g.guard.reason()).toContain("moved into the brain store after this server started");
 });
 
 test("a switch does not strand a server whose vault held no legacy tree", () => {
-  const g = guarded({ version: "2.0.2", switched: false, legacy: false });
-  g.set({ version: "2.0.2", switched: true, legacy: false });
+  const g = guarded({ verdict: CURRENT, switched: false, legacy: false });
+  g.set({ verdict: CURRENT, switched: true, legacy: false });
   g.tick(STALE_SERVER_CHECK_MS);
   expect(g.guard.reason()).toBeNull();
 });
 
-test("an install that cannot be read is not a refusal", () => {
-  const g = guarded({ version: null, switched: false, legacy: true });
+test("an install whose verdict is unknown is not a refusal", () => {
+  const unknown = { state: "unknown", installed: null, folder: null } as const;
+  const g = guarded({ verdict: unknown, switched: false, legacy: true });
   expect(g.guard.reason()).toBeNull();
+  g.tick(STALE_SERVER_CHECK_MS);
+  expect(g.guard.reason()).toBeNull();
+});
+
+/** A project folder of the machine. */
+function project(name: string): string {
+  const dir = join(tmp, "work", name);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+describe("the verdict for the server's code root and working folder", () => {
+  let cache: PluginCache;
+  beforeEach(() => {
+    cache = makeInstalledCache(join(tmp, "machine"));
+  });
+
+  test("an update that keeps the old folder refuses after a minute, naming both versions", () => {
+    const old = cache.install("2.3.1");
+    const next = cache.install("2.3.2");
+    cache.record([userEntry(old)]);
+    const g = rooted(old, "2.3.1", project("alpha"));
+    expect(g.guard.reason()).toBeNull();
+    cache.record([userEntry(next)]);
+    g.tick(STALE_SERVER_CHECK_MS - 1);
+    expect(g.guard.reason()).toBeNull();
+    g.tick(1);
+    expect(g.guard.reason()).toBe(
+      "Open Second Brain 2.3.2 is installed, but this server still runs 2.3.1, the version it started with",
+    );
+  });
+
+  test("a rollback writes, with a newer version folder left in the cache", () => {
+    const own = cache.install("2.3.1");
+    cache.install("2.3.2");
+    cache.record([userEntry(own)]);
+    expect(rooted(own, "2.3.1").guard.reason()).toBeNull();
+  });
+
+  test("a server newer than the record is refused", () => {
+    const old = cache.install("2.3.1");
+    const own = cache.install("2.3.2");
+    cache.record([userEntry(old)]);
+    expect(rooted(own, "2.3.2").guard.reason()).toContain(
+      "Open Second Brain 2.3.1 is installed, but this server still runs 2.3.2",
+    );
+  });
+
+  test("two projects at two versions: A's server is refused, B's writes", () => {
+    const old = cache.install("2.3.1");
+    const next = cache.install("2.3.2");
+    const alpha = project("alpha");
+    const beta = project("beta");
+    mkdirSync(join(beta, "sub"), { recursive: true });
+    cache.record([userEntry(next), projectEntry(old, beta)]);
+    expect(rooted(old, "2.3.1", alpha).guard.reason()).toContain("2.3.2 is installed");
+    expect(rooted(old, "2.3.1", beta).guard.reason()).toBeNull();
+    expect(rooted(old, "2.3.1", join(beta, "sub")).guard.reason()).toBeNull();
+  });
+
+  test("a cache folder replaced in place is refused, never unknown", () => {
+    const own = cache.install("2.3.1");
+    cache.record([userEntry(own)]);
+    const g = rooted(own, "2.3.1");
+    expect(g.guard.reason()).toBeNull();
+    writePackage(own, "2.3.2");
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toContain(
+      "Open Second Brain 2.3.2 is installed, but this server still runs 2.3.1",
+    );
+  });
+
+  test("a removed own folder beside a version folder is refused with no usable record", () => {
+    const own = cache.install("2.3.1");
+    cache.install("2.3.2");
+    const g = rooted(own, "2.3.1");
+    expect(g.guard.reason()).toBeNull();
+    rmSync(own, { recursive: true, force: true });
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toContain("2.3.2 is installed");
+  });
+
+  test("an entry that names a folder outside the cache does not count: unknown, and the server writes", () => {
+    const own = cache.install("2.3.1");
+    const elsewhere = join(tmp, "elsewhere", "2.9.9");
+    mkdirSync(elsewhere, { recursive: true });
+    writePackage(elsewhere, "2.9.9");
+    cache.record([userEntry(elsewhere)]);
+    expect(installedVerdict({ root: own, running: "2.3.1" }).state).toBe("unknown");
+    expect(rooted(own, "2.3.1").guard.reason()).toBeNull();
+  });
+
+  test("nothing can be read: the server writes and looks again a minute later", () => {
+    const own = cache.install("2.3.1");
+    const next = cache.install("2.3.2");
+    const g = rooted(own, "2.3.1");
+    expect(g.guard.reason()).toBeNull();
+    // A record cut off while the host rewrites it is not usable either.
+    writeFileSync(cache.recordPath, '{"plugins": {"open-second-brain@open-sec');
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toBeNull();
+    cache.record([userEntry(next)]);
+    g.tick(STALE_SERVER_CHECK_MS - 1);
+    expect(g.guard.reason()).toBeNull();
+    g.tick(1);
+    expect(g.guard.reason()).toContain("2.3.2 is installed");
+  });
+
+  test("a refusal holds after the record names the server's folder again", () => {
+    const own = cache.install("2.3.1");
+    const next = cache.install("2.3.2");
+    cache.record([userEntry(next)]);
+    const g = rooted(own, "2.3.1");
+    expect(g.guard.reason()).toContain("2.3.2 is installed");
+    cache.record([userEntry(own)]);
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toContain("2.3.2 is installed");
+  });
+
+  // The entry runs the POSIX launcher through bash; Windows runs the `.cmd` form instead.
+  test.skipIf(process.platform === "win32")(
+    "a server started through the real launcher folder is judged by the cache",
+    async () => {
+      // An adapter host starts its server from the PATH entry, which leads to
+      // the launcher `o2b install-cli` wrote; `scripts/o2b` resolves its own
+      // root through the pointer, so the server's code root is the pointed
+      // cache folder.
+      const machine = makeLauncherMachine(mkLauncherTemp);
+      const own = machine.folder("2.3.1");
+      const next = machine.folder("2.3.2");
+      machine.record([{ scope: "user", installPath: own, version: "2.3.1" }]);
+      // `o2b install-cli` of that folder writes the launcher and its entries;
+      // a session start alone moves entries and never creates one.
+      const installed = await installCli({
+        root: own,
+        running: "2.3.1",
+        dirs: machine.dirs,
+        bindir: machine.bin,
+      });
+      expect(installed.errors).toEqual([]);
+      expect(installed.launcher?.pointer).toBe("set");
+      const pointerFile = join(machine.launcherDir, "pointer");
+      expect(realpathSync(readFileSync(pointerFile, "utf8").trim())).toBe(own);
+      const started = Bun.spawnSync(["bash", join(machine.bin, "o2b"), "mcp"], {
+        env: { PATH: "/usr/bin:/bin", FIXTURE_EXIT_CODE: "7" },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      // The entry runs the pointed folder's script, which names its root.
+      expect(started.stdout.toString().split("\n")[0]).toBe(own);
+      expect(started.exitCode).toBe(7);
+
+      const g = rooted(
+        realpathSync(readFileSync(pointerFile, "utf8").trim()),
+        "2.3.1",
+        project("adapter-project"),
+      );
+      expect(g.guard.reason()).toBeNull();
+      machine.record([{ scope: "user", installPath: next, version: "2.3.2" }]);
+      g.tick(STALE_SERVER_CHECK_MS);
+      expect(g.guard.reason()).toContain(
+        "Open Second Brain 2.3.2 is installed, but this server still runs 2.3.1, the version it started with",
+      );
+    },
+  );
+
+  test("a checkout updated in place is refused, as before", () => {
+    const checkout = join(tmp, "checkout");
+    mkdirSync(checkout, { recursive: true });
+    writePackage(checkout, "2.3.1");
+    const g = rooted(checkout, "2.3.1", project("alpha"));
+    expect(g.guard.reason()).toBeNull();
+    writePackage(checkout, "2.3.2");
+    g.tick(STALE_SERVER_CHECK_MS);
+    expect(g.guard.reason()).toContain(
+      "Open Second Brain 2.3.2 is installed, but this server still runs 2.3.1",
+    );
+  });
+
+  test("a checkout whose manifest cannot be read is not a refusal", () => {
+    const checkout = join(tmp, "checkout");
+    mkdirSync(checkout, { recursive: true });
+    expect(rooted(checkout, "2.3.1").guard.reason()).toBeNull();
+  });
 });
 
 test("the server refuses a write tool with a plain message and still answers a read", async () => {
   const vault = join(tmp, "vault");
   mkdirSync(vault, { recursive: true });
-  const g = guarded({ version: "2.0.3", switched: false, legacy: true });
+  const g = guarded({ verdict: outdated("2.0.3"), switched: false, legacy: true });
   const server = new MCPServer({ vault }, { staleGuard: g.guard });
   let refused: unknown = null;
   try {
@@ -110,6 +352,7 @@ test("the server refuses a write tool with a plain message and still answers a r
   expect(refused).toBeInstanceOf(MCPError);
   const error = refused as MCPError;
   expect(error.message).toContain(`refused (${STALE_SERVER_REFUSAL})`);
+  expect(error.message).toContain("Open Second Brain 2.0.3 is installed");
   expect(error.message).toContain("restart the agent session");
   expect((error.data as { code?: string }).code).toBe(STALE_SERVER_REFUSAL);
   const status = await server.callTool("brain_status", {});
@@ -130,7 +373,7 @@ test("a stale server starts no dream pass, on a read call as much as on a write"
   try {
     const vault = join(tmp, "vault");
     mkdirSync(vault, { recursive: true });
-    const g = guarded({ version: "2.0.3", switched: false, legacy: true });
+    const g = guarded({ verdict: outdated("2.0.3"), switched: false, legacy: true });
     const server = new MCPServer({ vault, configPath: f.configPath }, { staleGuard: g.guard });
     // A read call: it must not start a write pass either.
     await server.callTool("brain_status", {});
@@ -139,4 +382,205 @@ test("a stale server starts no dream pass, on a read call as much as on a write"
     spy.mockRestore();
     f.cleanup();
   }
+});
+
+/*
+ * The refusal's way out and the mark (change stale-session-after-update,
+ * design D7.4, D7.5; spec `pulse-owner-asks` "A refusal of an outdated
+ * server names a working way to the board", "The pages count the servers
+ * that cannot write the board"): the refusal names the installed version's
+ * own script for the shell bridge of the board, whatever PATH leads to,
+ * and a server `o2b mcp` started keeps one mark in the device-local pulse
+ * state of its store while it refuses.
+ */
+/** The message a refused write tool carries. */
+function refusalOf(guard: StaleServerGuard): string {
+  try {
+    guard.assertMayWrite("brain_note");
+  } catch (err) {
+    if (err instanceof MCPError) return err.message;
+    throw err;
+  }
+  throw new Error("expected a refusal");
+}
+
+/** The installed folder's own POSIX script, the one a refusal names off Windows. */
+const scriptOf = (root: string): string => join(root, "scripts", "o2b");
+
+/** A guard of a refused server on a clock the test moves. */
+function refusedGuard(keepsMark: boolean) {
+  const cache = makeInstalledCache(join(tmp, "machine"));
+  const old = cache.install("2.3.1");
+  const next = cache.install("2.3.2");
+  cache.record([userEntry(next)]);
+  let clock = Date.parse("2026-12-01T10:00:00.000Z");
+  const guard = new StaleServerGuard({
+    root: old,
+    running: "2.3.1",
+    workspaceDir: project("alpha"),
+    now: () => clock,
+    ...(keepsMark ? { keepsMark } : {}),
+  });
+  return { guard, tick: (ms: number) => (clock += ms) };
+}
+
+/** The sentence that ends a refusal naming the installed folder `root`, off Windows. */
+const wayOut = (root: string): string =>
+  "Until then, questions, approvals and actions for the owner can still go on the pulse " +
+  `board: from the project folder run "${scriptOf(root)}" tool-call brain_pulse --tool-arg ` +
+  "op=write --tool-arg 'changes=[...]' in this session's shell.";
+
+/** The sentence that ends a refusal on Windows, which names no command line. */
+const WINDOWS_WAY_OUT =
+  " Until then, the restart is what lets this session write the pulse board again; " +
+  "the board can also be written from Open Second Brain's command line, as the section " +
+  '"The outdated-server refusal" of docs/mcp.md describes.';
+
+describe("the way out of a refusal, and the mark", () => {
+  test("the refusal ends with the installed folder's own script, whatever PATH leads to", () => {
+    const machine = makeLauncherMachine(mkLauncherTemp);
+    const old = machine.folder("2.3.1");
+    const next = machine.folder("2.3.2");
+    machine.record([userEntry(next)]);
+    // An older checkout first on PATH, as a shell after the update may have it.
+    const checkout = join(tmp, "older-checkout");
+    mkdirSync(join(checkout, "scripts"), { recursive: true });
+    writePackage(checkout, "2.3.0");
+    writeFileSync(join(checkout, "scripts", "o2b"), "#!/usr/bin/env bash\necho old\n");
+    const saved = process.env["PATH"];
+    process.env["PATH"] =
+      `${join(checkout, "scripts")}${process.platform === "win32" ? ";" : ":"}${saved ?? ""}`;
+    try {
+      const message = refusalOf(rooted(old, "2.3.1", project("alpha")).guard);
+      expect(message).toContain("restart the agent session so it starts the installed");
+      // Windows names no command line at all (the describe block below), so
+      // no PATH can lead the sentence to another folder's script there either.
+      const ending = process.platform === "win32" ? WINDOWS_WAY_OUT : wayOut(next);
+      expect(message.endsWith(ending)).toBe(true);
+      expect(message).not.toContain(checkout);
+    } finally {
+      process.env["PATH"] = saved;
+    }
+  });
+
+  /*
+   * The Windows fallback (review of the asks, finding 6; closure review,
+   * finding 9): `o2b tool-call` takes the changes only as an inline JSON
+   * argument, which no command line can pass through PowerShell or cmd.exe
+   * without nested quoting that was never run on Windows. So the Windows
+   * sentence names no command: the restart is the remedy, and the
+   * documentation's section on this refusal says how to write the board
+   * from the command line. The strings are pinned here; nothing was run on
+   * Windows.
+   */
+  describe("on Windows", () => {
+    const folder = join(mkLauncherTemp("o2b-stale-server-win-"), "2.3.2");
+    const script = join(folder, "scripts", "o2b.cmd");
+    mkdirSync(join(folder, "scripts"), { recursive: true });
+    writeFileSync(script, "@echo off\r\n");
+
+    test("the refusal names no command line: the restart, and the documentation's section", () => {
+      const refusal = { installed: "2.3.2", folder };
+      expect(wayToTheBoard(refusal, "win32")).toBe(WINDOWS_WAY_OUT);
+      expect(wayToTheBoard(refusal, "win32")).not.toContain(script);
+      expect(wayToTheBoard(refusal, "win32")).not.toContain("--tool-arg");
+      // Without the script, or with no installed folder, there is no sentence.
+      expect(wayToTheBoard({ installed: "2.3.2", folder: join(folder, "gone") }, "win32")).toBe("");
+      expect(wayToTheBoard(null, "win32")).toBe("");
+      // The other platforms keep the one command of a POSIX shell, here with no script of theirs.
+      expect(wayToTheBoard(refusal, "linux")).toBe("");
+    });
+
+    test("the POSIX command is the one form the bridge command takes", () => {
+      expect(bridgeCommandOf("/opt/o2b/2.3.2")).toBe(
+        `"${join("/opt/o2b/2.3.2", "scripts", "o2b")}" tool-call brain_pulse --tool-arg op=write ` +
+          "--tool-arg 'changes=[...]'",
+      );
+    });
+  });
+
+  test("with no script in the installed folder the sentence is left out", () => {
+    const cache = makeInstalledCache(join(tmp, "machine"));
+    const old = cache.install("2.3.1");
+    const next = cache.install("2.3.2");
+    cache.record([userEntry(next)]);
+    const message = refusalOf(rooted(old, "2.3.1").guard);
+    expect(message).not.toContain("pulse board");
+    expect(
+      message.endsWith("restart the agent session so it starts the installed Open Second Brain."),
+    ).toBe(true);
+  });
+
+  describe("the mark of a refused server", () => {
+    let store: TestStore;
+    beforeEach(() => {
+      store = makeTestStore("o2b-stale-mark-");
+    });
+    afterEach(() => store.cleanup());
+
+    const handle = () => openStore({ root: store.root, device: process.env["O2B_DEVICE_ID"]! });
+    const markFile = () => join(outdatedServersDir(handle()), `${process.pid}.json`);
+
+    test("a server o2b mcp started writes one mark with its six fields, again once it is gone", () => {
+      const { guard, tick } = refusedGuard(true);
+      expect(existsSync(markFile())).toBe(false);
+      refusalOf(guard);
+      expect(JSON.parse(readFileSync(markFile(), "utf8"))).toEqual({
+        format: 1,
+        pid: process.pid,
+        started: processStartIdentity(process.pid),
+        running: "2.3.1",
+        installed: "2.3.2",
+        at: "2026-12-01T10:00:00.000Z",
+      });
+      expect(readdirSync(outdatedServersDir(handle()))).toEqual([`${process.pid}.json`]);
+      rmSync(markFile());
+      tick(5_000);
+      refusalOf(guard);
+      expect(JSON.parse(readFileSync(markFile(), "utf8"))["at"]).toBe("2026-12-01T10:00:05.000Z");
+      // A mark in place is left as it is.
+      tick(5_000);
+      refusalOf(guard);
+      expect(JSON.parse(readFileSync(markFile(), "utf8"))["at"]).toBe("2026-12-01T10:00:05.000Z");
+    });
+
+    test("a first write that failed is made at the next refused call", () => {
+      const { guard } = refusedGuard(true);
+      const dir = outdatedServersDir(handle());
+      mkdirSync(join(dir, ".."), { recursive: true });
+      writeFileSync(dir, "a file where the folder of the marks belongs");
+      refusalOf(guard);
+      rmSync(dir);
+      expect(existsSync(markFile())).toBe(false);
+      refusalOf(guard);
+      expect(existsSync(markFile())).toBe(true);
+    });
+
+    // Review of group 5, finding 16: the mark and the way to the board belong
+    // to the refusal for a version; the refusal for the layout keeps its own text.
+    test("a refusal for the layout keeps its own text: no way to the board and no mark", () => {
+      let machine: ServerFingerprint = { verdict: CURRENT, switched: false, legacy: true };
+      let clock = 1_000_000;
+      const guard = new StaleServerGuard({
+        running: "2.0.2",
+        read: () => machine,
+        now: () => clock,
+        keepsMark: true,
+      });
+      expect(guard.reason()).toBeNull();
+      machine = { verdict: CURRENT, switched: true, legacy: false };
+      clock += STALE_SERVER_CHECK_MS;
+      const message = refusalOf(guard);
+      expect(message).toContain("moved into the brain store after this server started");
+      expect(message).not.toContain("pulse board");
+      expect(existsSync(outdatedServersDir(handle()))).toBe(false);
+    });
+
+    test("a server built for tool-call writes no mark", () => {
+      const { guard } = refusedGuard(false);
+      refusalOf(guard);
+      refusalOf(guard);
+      expect(existsSync(outdatedServersDir(handle()))).toBe(false);
+    });
+  });
 });

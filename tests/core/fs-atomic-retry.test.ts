@@ -5,8 +5,13 @@
  */
 
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { renameWithRetry, unlinkWithRetry } from "../../src/core/fs-atomic.ts";
+import { atomicWriteFileSync, renameWithRetry, unlinkWithRetry } from "../../src/core/fs-atomic.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const mkTemp = tempDirs();
 
 function errno(code: string): NodeJS.ErrnoException {
   const e: NodeJS.ErrnoException = new Error(code);
@@ -171,5 +176,43 @@ describe("unlinkWithRetry", () => {
         },
       }),
     ).toThrow("ENOENT");
+  });
+});
+
+describe("atomicWriteFileSync on win32: the check before the rename", () => {
+  test("is asked before every attempt, so a refusal that comes during the backoff publishes nothing", () => {
+    const dir = mkTemp("o2b-atomic-retry-");
+    const target = join(dir, "entry.cmd");
+    writeFileSync(target, "old");
+    const clock = fakeTime();
+    let held = true;
+    let attempts = 0;
+    const asked: number[] = [];
+    expect(() =>
+      atomicWriteFileSync(target, "new", {
+        // The step's lock: lost while the write waits out the sharing violation.
+        beforeRename: () => {
+          asked.push(attempts);
+          if (!held) throw new Error("the lock was lost");
+        },
+        retry: {
+          platform: "win32",
+          now: clock.now,
+          sleep: (ms) => {
+            clock.sleep(ms);
+            held = false;
+          },
+          rename: (from, to) => {
+            attempts += 1;
+            if (attempts === 1) throw errno("EBUSY");
+            renameSync(from, to);
+          },
+        },
+      }),
+    ).toThrow("the lock was lost");
+    expect(asked).toEqual([0, 1]);
+    expect(attempts).toBe(1);
+    expect(readFileSync(target, "utf8")).toBe("old");
+    expect(readdirSync(dir)).toEqual(["entry.cmd"]);
   });
 });

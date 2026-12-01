@@ -26,15 +26,29 @@
  *    record that decided each, then by its place in that record. When no
  *    entry is present the key is removed.
  *
+ * The display names of the pulse board's projects (`pulse.project_names`,
+ * change pulse-project-names, design D1) fold the same way, with the
+ * project's key (the entry's text before its first ASCII space) as the
+ * slot and the rule of an entry of `../pulse/name-rule.ts`.
+ *
  * A key with no `setting-entry` record folds as the plain register.
  * The fold is a pure function of the record set: every delivery order
  * gives the same list.
  */
 
 import { normalizeSchemaToken, splitCompoundSchemaKey } from "../brain/schema-vocab.ts";
+import {
+  pulseNameEntryProblem,
+  pulseNamesValueProblem,
+  splitPulseNameEntry,
+} from "../pulse/name-rule.ts";
 import type { StoreRecord } from "./envelope.ts";
 import { recordAuthority, RegisterSet, TOMBSTONE, type RegisterState } from "./fold.ts";
-import { SETTING_ENTRY_KIND, SETTING_UNSET_KIND } from "./constants.ts";
+import {
+  SETTING_ENTRY_KIND,
+  SETTING_PULSE_PROJECT_NAMES,
+  SETTING_UNSET_KIND,
+} from "./constants.ts";
 
 /**
  * List settings whose entries are `name=value` lines holding one value per
@@ -49,15 +63,16 @@ export const KEYED_LIST_SETTINGS: ReadonlySet<string> = new Set([
 
 /**
  * The keys that take `setting-entry` records: the schema field lists
- * `brain.schema.<field>` (design D19 item 1). Every other key holds one
- * value and stays on the plain register; an entry record for it is
- * rejected, so it can never turn a human value into a removed list.
+ * `brain.schema.<field>` (design D19 item 1), and the display names of
+ * the pulse board's projects. Every other key holds one value and stays
+ * on the plain register; an entry record for it is rejected, so it can
+ * never turn a human value into a removed list.
  */
 const LIST_SETTING_KEY_RE = /^brain\.schema\.[a-z][a-z0-9_]*$/;
 
 /** Whether `key` is a list setting that folds per entry. */
 export function isListSettingKey(key: string): boolean {
-  return LIST_SETTING_KEY_RE.test(key);
+  return key === SETTING_PULSE_PROJECT_NAMES || LIST_SETTING_KEY_RE.test(key);
 }
 
 /**
@@ -106,6 +121,8 @@ function keyedName(key: string, raw: string): string {
  * last part, unless the quote character also stands inside it.
  */
 export function settingEntrySlot(key: string, entry: string): string {
+  // A display name's slot is its project's key (change pulse-project-names, D1).
+  if (key === SETTING_PULSE_PROJECT_NAMES) return splitPulseNameEntry(entry).key;
   const text = unquotedLine(entry.normalize("NFC").trim());
   const eq = text.indexOf("=");
   if (eq < 0) return canonicalPart(text);
@@ -161,6 +178,10 @@ export function settingEntryRejection(record: StoreRecord): string | null {
   }
   const key = String(record.body["key"]);
   if (!isListSettingKey(key)) return `${key} is not a list setting`;
+  if (key === SETTING_PULSE_PROJECT_NAMES) {
+    const problem = pulseNameEntryProblem(entry, record.body["present"]);
+    if (problem !== null) return `${key}: ${problem}`;
+  }
   return null;
 }
 
@@ -176,6 +197,10 @@ function isOneLineScalar(item: unknown): boolean {
  * and an element with a line break would read as several pack lines.
  */
 export function listValueRejection(key: string, value: unknown): string | null {
+  if (key === SETTING_PULSE_PROJECT_NAMES) {
+    const problem = pulseNamesValueProblem(value);
+    return problem === null ? null : `${key} must be ${problem}`;
+  }
   if (!Array.isArray(value)) return `${key} is a list setting: its value must be a list`;
   if (!value.every(isOneLineScalar))
     return `${key} must list one-line strings, numbers or booleans`;

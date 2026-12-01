@@ -6,7 +6,9 @@
  * work lines, a queue of the change command (schema 1) and a snapshot of
  * schema 1. The entry points then run in each order: the dispatcher
  * before the first refresh or after it, and the session start before the
- * first board write or after it. Whatever the order, every change 2.2.0
+ * first board write or after it; that write is refused while the folder's
+ * group holds open or answered items, until the owner places the group
+ * with `adopt` (change pulse-project-names, D9, D10). Whatever the order, every change 2.2.0
  * queued is delivered once with its record, the session sees every open
  * and answered item of its folder, no change is delivered twice, and no
  * item changes its number without a record that says so; the machine
@@ -28,6 +30,7 @@ import {
   PULSE_STREAM,
 } from "../../../src/core/pulse/constants.ts";
 import { foldPulse, recordMs } from "../../../src/core/pulse/fold.ts";
+import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import { pulseSnapshotPath, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
@@ -200,13 +203,22 @@ const entry = {
   },
   boardWrite: (): void => {
     holdDispatcher();
-    const answer = withDeviceId(DEVICE, () =>
-      pulseWrite(
-        { caller: inNotes, configPath: config },
-        withChangeText({ lines: { now: "Work after the update" } }),
-      ),
+    const once = () =>
+      withDeviceId(DEVICE, () =>
+        pulseWrite(
+          { caller: inNotes, configPath: config },
+          withChangeText({ lines: { now: "Work after the update" } }),
+        ),
+      );
+    const first = once();
+    // The folder's group holds open and answered items: the first write is
+    // refused until the owner places it, here into outside projects
+    // (change pulse-project-names, D9, D10).
+    expect(first.status === "refused" ? first.refusals[0]?.field : null).toBe("adoption");
+    withDeviceId(DEVICE, () =>
+      adoptPulseGroup(handle, "notes", "outside", { agent: "owner", configPath: config }),
     );
-    expect(answer.status).toBe("ok");
+    expect(once().status).toBe("ok");
   },
 };
 

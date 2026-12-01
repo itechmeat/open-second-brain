@@ -35,6 +35,8 @@ export interface BoardStore {
   put(records: ReadonlyArray<StoreRecord>): void;
   /** Set a shared setting, as `o2b brain settings set` would. */
   setting(key: string, value: string): void;
+  /** Name the project of `key` `name`, as `o2b brain pulse name` would (change pulse-project-names). */
+  nameProject(key: string, name: string): void;
   /** Refresh the board at epoch millisecond `now`. */
   refresh(now: number): RefreshResult;
   cleanup(): void;
@@ -64,6 +66,20 @@ export function boardStore(prefix = "osb-pulse-board-store-"): BoardStore {
         body: { key, value, authority: "human" },
       });
     },
+    nameProject(key, name) {
+      appendRecord(handle, {
+        partition: "shared",
+        stream: "settings",
+        kind: "setting-entry",
+        agent: "owner",
+        body: {
+          key: "pulse.project_names",
+          entry: `${key} ${name}`,
+          present: true,
+          authority: "human",
+        },
+      });
+    },
     refresh: (now) => refreshPulse(handle, { now: () => now }),
     cleanup: () => store.cleanup(),
   };
@@ -77,16 +93,19 @@ export interface BoardFiles {
 
 /**
  * The snapshot and the index file `refreshPulse` writes for `records` at
- * `now`, in `language`, read back from disk as the hook reads them.
+ * `now`, in `language`, with the display names `names` set, read back
+ * from disk as the hook reads them.
  */
 export function boardOfRecords(
   records: ReadonlyArray<StoreRecord>,
   now: number,
   language = "en",
+  names: Readonly<Record<string, string>> = {},
 ): BoardFiles {
   const board = boardStore();
   try {
     if (language !== "en") board.setting("pulse.language", language);
+    for (const [key, name] of Object.entries(names)) board.nameProject(key, name);
     board.put(records);
     board.refresh(now);
     return { snapshot: readPulseSnapshot(board.handle)!, index: readPulseIndex(board.handle) };
@@ -95,15 +114,17 @@ export function boardOfRecords(
   }
 }
 
-/** The snapshot `refreshPulse` builds for `records` at `now`, in `language`. */
+/** The snapshot `refreshPulse` builds for `records` at `now`, in `language`, with `names` set. */
 export function snapshotOfRecords(
   records: ReadonlyArray<StoreRecord>,
   now: number,
   language = "en",
+  names: Readonly<Record<string, string>> = {},
 ): PulseSnapshot {
   const board = boardStore();
   try {
     if (language !== "en") board.setting("pulse.language", language);
+    for (const [key, name] of Object.entries(names)) board.nameProject(key, name);
     board.put(records);
     return board.refresh(now).snapshot;
   } finally {

@@ -21,6 +21,12 @@
  *     missing, and at the service's first check and a writer hand-over
  *     whatever its bytes.
  *
+ * After each check the loop counts the marks of this machine's servers
+ * whose outdated-server guard refuses (`outdated-marks.ts`, change
+ * stale-session-after-update, design D7.5), removing the ones that do not
+ * count; a changed count rewrites the Markdown page on the writer machine
+ * and changes the web page's document, so its revision is raised.
+ *
  * The loop ({@link startPulseWatch}) checks at its start, then at the
  * interval (`pulse_watch_interval_s`, 5 to 3600 seconds, default 60, read
  * again at every check) or at the next time-driven change of the snapshot
@@ -49,7 +55,8 @@
  * Device-local files, in the board's folder of the store's device-local
  * state: `watch-state.json` (which service runs, its process start
  * identity, its interval, the writer role, the last successful check, the
- * snapshot's state and the web listener's state and address), `watch.log`
+ * snapshot's state, the web listener's state and address, and the version
+ * it runs), `watch.log`
  * (its last 200 lines: the start, values of the machine config it
  * ignored, each change it wrote with the record time, the arrival time,
  * the page rewrite time and the snapshot time, a partial read, the
@@ -65,7 +72,12 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_WATCH_INTERVAL_S, resolvePulseWatchIntervalS } from "../config.ts";
+import {
+  PULSE_WATCH_INTERVAL_S,
+  resolveAgentName,
+  resolvePulseWatchIntervalS,
+  resolveVault,
+} from "../config.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
@@ -73,6 +85,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
 import { pulsePageFile, pulsePageLocation, refreshPulsePage } from "../view/pulse-page.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
+import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import {
   PULSE_STREAM,
   PULSE_WATCH_ERRORS_FILE,
@@ -80,6 +93,7 @@ import {
   pulseOneLine,
 } from "./constants.ts";
 import { pulseRenumberDisplaced } from "./handler.ts";
+import { countOutdatedServers, type OutdatedServerCount } from "./outdated-marks.ts";
 import {
   pulseViewWriterRole,
   readPulseSnapshot,
@@ -90,7 +104,8 @@ import type { PulseSnapshot } from "./types.ts";
 import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
-import { PulseWebRevision, type PulseWebListener } from "./web-server.ts";
+import { writePulseProjectOrder } from "./project-order.ts";
+import { PulseWebRevision, type PulseWebListener, type PulseWebOrderWriter } from "./web-server.ts";
 import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
 import { listenPulseWake } from "./web-wake.ts";
 import {
@@ -644,6 +659,8 @@ export async function startPulseWatch(
     web: "starting",
     web_address: null,
     web_message: null,
+    // The version this service runs (change stale-session-after-update, D7.6).
+    version: OPEN_SECOND_BRAIN_VERSION,
   };
   // The loop's wait: woken by a byte of the channel or by a stop.
   let stopping = false;
@@ -791,12 +808,19 @@ export async function startPulseWatch(
   // change of the document is announced, the first board after a time with
   // none included, so a tab that was told "not available" fetches it.
   let announce = false;
+  // The count of this machine's outdated servers the last check found
+  // (change stale-session-after-update, design D7.5); `null` before the first.
+  let outdatedServers: OutdatedServerCount | null = null;
   const takeBoard = (tick: WatchTick): void => {
     if (tick.snapshot === null) return;
     if (tick.writer !== null) {
       markdownPage = tick.writer ? pulsePageLocation(store, configPath) : null;
     }
-    const next = boardForBrowser(tick.snapshot, { markdownPage });
+    const next = boardForBrowser(tick.snapshot, {
+      markdownPage,
+      outdatedServers: outdatedServers?.count ?? 0,
+      outdatedServersAtLeast: outdatedServers?.atLeast ?? false,
+    });
     const key = JSON.stringify(next);
     if (key === bodyKey) return;
     body = next;
@@ -806,6 +830,22 @@ export async function startPulseWatch(
   const board = (): PulseWebBoardBody => {
     if (body === null) throw new Error("the board has not been read whole yet");
     return body;
+  };
+  // The page's one write (change pulse-project-order, design D3): the
+  // owner's order of the projects through the settings path, then a check
+  // at once, as on a byte of the wake channel, so the stream announces it.
+  const order: PulseWebOrderWriter = (ids) => {
+    const done = writePulseProjectOrder(store, ids, {
+      vault: resolveVault(configPath),
+      ...(configPath !== undefined ? { configPath } : {}),
+      agent: resolveAgentName(configPath),
+    });
+    woken = true;
+    waiting?.abort();
+    if (done.kind === "incomplete" || done.kind === "other-store" || done.kind === "empty") {
+      return done.kind;
+    }
+    return "saved";
   };
 
   let previousWriter: boolean | null | undefined;
@@ -871,6 +911,15 @@ export async function startPulseWatch(
         last_check_at: tick.incomplete.length > 0 ? state.last_check_at : isoOf(at),
       };
       save();
+      // The marks of the servers that cannot write the board (design D7.5):
+      // counted, the ones that do not count removed; a changed count is on
+      // the Markdown page and in the web page's document at once.
+      const outdated = countOutdatedServers(store, at);
+      const outdatedChanged =
+        outdatedServers !== null &&
+        (outdated.count !== outdatedServers.count || outdated.atLeast !== outdatedServers.atLeast);
+      outdatedServers = outdated;
+      if (outdatedChanged) rewritePage();
       takeBoard(tick);
       return tick;
     } catch (err) {
@@ -938,7 +987,7 @@ export async function startPulseWatch(
   // This start holds the claim: it never defers to a port's occupant, even
   // one that proves to be a former service of this store (that one stops at
   // its next check, seeing the claim is not its own).
-  const web = await startPulseWeb({ store, settings: applied, board, revision });
+  const web = await startPulseWeb({ store, settings: applied, board, revision, order });
   if (web.kind === "bound") logProven(web.proven, web.address);
   let listener: PulseWebListener | null = web.kind === "bound" ? web.listener : null;
   let webInfo = webInfoOf(web);
@@ -1033,7 +1082,7 @@ export async function startPulseWatch(
       await listener.close().catch(() => undefined);
       listener = null;
     }
-    const restarted = await startPulseWeb({ store, settings: next, board, revision });
+    const restarted = await startPulseWeb({ store, settings: next, board, revision, order });
     if (restarted.kind === "bound") {
       listener = restarted.listener;
       logProven(restarted.proven, restarted.address);

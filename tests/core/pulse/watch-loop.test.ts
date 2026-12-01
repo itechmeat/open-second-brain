@@ -43,7 +43,22 @@ import {
   type Machine,
 } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { enterMachine, TestClock, until, watchedMachine, type Watched } from "./fixtures/watch.ts";
+import {
+  enterMachine,
+  rememberFreePort,
+  TestClock,
+  until,
+  watchedMachine,
+  type Watched,
+} from "./fixtures/watch.ts";
+import { readStream, revisionsOf } from "./fixtures/web-http.ts";
+import {
+  OUTDATED_MARK_FORMAT,
+  outdatedServersDir,
+  writeOutdatedServerMark,
+} from "../../../src/core/pulse/outdated-marks.ts";
+import type { PulseWebBoard } from "../../../src/core/pulse/web-page.ts";
+import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -395,5 +410,45 @@ describe("a state file that stops being writable while the service runs", () => 
     expect(await until(() => clock.sleeps.length >= 40)).toBe(true);
     const named = a.log().filter((l) => l.includes("the state file cannot be written"));
     expect(named).toHaveLength(1);
+  });
+});
+
+/*
+ * The count of the outdated servers (change stale-session-after-update,
+ * design D7.5): each check of the service counts the marks of the servers
+ * whose guard refuses; a changed count rewrites the Markdown page and
+ * raises the web page's revision, so both show it within one check.
+ */
+describe("the count of the outdated servers", () => {
+  const LINE =
+    "1 outdated Open Second Brain server on the machine that writes this page cannot write " +
+    "the board: restart its session.";
+
+  test("a changed count rewrites the page and raises the revision", async () => {
+    const a = writerMachine("dev-a", { pulse_web: "on" });
+    rememberFreePort(a.store);
+    raiseOn(a.machine, caller, "One item");
+    const service = await start(a, new TestClock());
+    expect(a.page()).toContain("One item");
+    expect(a.page()).not.toContain("outdated Open Second Brain");
+    const events = await fetch(`${service.web.address}events`);
+    const stream = readStream(events, (text) => revisionsOf(text).includes(1));
+    expect(
+      writeOutdatedServerMark(a.store, {
+        format: OUTDATED_MARK_FORMAT,
+        pid: process.pid,
+        started: processStartIdentity(process.pid),
+        running: "2.3.1",
+        installed: "2.3.2",
+        at: new Date().toISOString(),
+      }),
+    ).toBe(true);
+    expect(await until(() => (a.page() ?? "").includes(LINE))).toBe(true);
+    expect(revisionsOf(await stream)).toEqual([0, 1]);
+    const board = (await (await fetch(`${service.web.address}board.json`)).json()) as PulseWebBoard;
+    expect(board.outdated_servers).toBe(1);
+    // The server's mark goes: the line leaves the page at the next check.
+    rmSync(join(outdatedServersDir(a.store), `${process.pid}.json`));
+    expect(await until(() => !(a.page() ?? "").includes("outdated Open Second Brain"))).toBe(true);
   });
 });

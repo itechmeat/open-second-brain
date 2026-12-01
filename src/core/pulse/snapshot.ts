@@ -62,10 +62,15 @@
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { readOwnRegularFile } from "../board/regular-file.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/digest.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
-import { SETTING_PULSE_LANGUAGE } from "../store/constants.ts";
+import {
+  SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_PROJECT_NAMES,
+  SETTING_PULSE_PROJECT_ORDER,
+} from "../store/constants.ts";
 import { foldSettings, settingSeeded, settingValue } from "../store/fold-settings.ts";
 import { prepareRecords } from "../store/fold.ts";
 import type { StoreRecord } from "../store/envelope.ts";
@@ -103,6 +108,8 @@ import {
   type FoldedItem,
 } from "./fold.ts";
 import { EMPTY_LINES, isoOf } from "./read.ts";
+import { knownProjectOrder, orderPulseGroups, pulseProjectOrderOf } from "./group-order.ts";
+import { pulseProjectNamesOf } from "./project-name-read.ts";
 import {
   buildSpellingIndex,
   EMPTY_INDEX,
@@ -177,6 +184,14 @@ export interface RefreshResult {
 }
 
 const NO_CHANGES: PulseChanges = Object.freeze({ changes: [], line_changes: [] });
+
+/**
+ * The largest snapshot a reader opens (change stale-session-after-update,
+ * review of group 5): a larger file, like one that is no regular file, is
+ * no snapshot, so a hook that reads it never waits on a FIFO or reads
+ * without end.
+ */
+export const PULSE_SNAPSHOT_MAX_BYTES = 16 * 1024 * 1024;
 
 /** The snapshot file of this machine's board. */
 export function pulseSnapshotPath(store: StoreHandle): string {
@@ -266,6 +281,7 @@ const isSnapshotGroup = (g: unknown): boolean =>
   isNullableString(g["id"]) &&
   isOneOf(SNAPSHOT_GROUP_KINDS, g["kind"]) &&
   isNullableString(g["name"]) &&
+  (g["display_name"] === undefined || isNullableString(g["display_name"])) &&
   isNullableString(g["letters"]) &&
   Array.isArray(g["sessions"]) &&
   g["sessions"].every(isSnapshotSession) &&
@@ -315,12 +331,19 @@ const SNAPSHOT_GROUP_KINDS: ReadonlyArray<SnapshotGroupKind> = ["project", "old"
  * its schema, store and device are this machine's, and every field has
  * its shape; `null` otherwise. A snapshot of schema 1 (2.2.0 and the
  * builds before the session blocks of design D11) is none: the next
- * rebuild is a baseline and replaces it.
+ * rebuild is a baseline and replaces it. Only a regular file of at most
+ * {@link PULSE_SNAPSHOT_MAX_BYTES} is read, with no link followed.
  */
 export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
+  // Only a regular file under the cap, opened without following a link or
+  // waiting: a FIFO, a link or a flood at its place is no snapshot.
+  const text = readOwnRegularFile(pulseSnapshotPath(store), PULSE_SNAPSHOT_MAX_BYTES, {
+    whole: true,
+  });
+  if (text === null) return null;
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(pulseSnapshotPath(store), "utf8"));
+    parsed = JSON.parse(text);
   } catch {
     return null;
   }
@@ -340,7 +363,9 @@ export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
     !parsed["groups"].every(isSnapshotGroup) ||
     typeof parsed["language_seeded"] !== "boolean" ||
     typeof parsed["notice"] !== "boolean" ||
-    !isNullableString(parsed["generation"])
+    !isNullableString(parsed["generation"]) ||
+    !(parsed["project_order"] === undefined || isStringList(parsed["project_order"])) ||
+    !(parsed["settings_applied"] === undefined || isStringList(parsed["settings_applied"]))
   ) {
     return null;
   }
@@ -477,6 +502,12 @@ function buildSnapshot(
     readonly languageSeeded: boolean;
     readonly lastChangeAt: string | null;
     readonly source: Readonly<Record<string, SnapshotSource>>;
+    /** The owner's order of the projects, `null` when none is set (change pulse-project-order). */
+    readonly order: ReadonlyArray<string> | null;
+    /** The display names in force by project key (change pulse-project-names, D6). */
+    readonly names: ReadonlyMap<string, string>;
+    /** The shared settings the build applied (D6 "Upgrade"). */
+    readonly settingsApplied: ReadonlyArray<string>;
   },
 ): PulseSnapshot {
   const groups: SnapshotGroup[] = [];
@@ -497,6 +528,8 @@ function buildSnapshot(
       id: group.id,
       kind: group.kind,
       name: oneLineOrNull(group.name),
+      // A project's display name by its key; an old group and outside projects have none.
+      display_name: group.kind === "project" ? (meta.names.get(group.project) ?? null) : null,
       letters: group.letters,
       sessions: group.sessions.slice(0, PULSE_SESSIONS_SHOWN).map((b) => ({
         label: b.label,
@@ -516,6 +549,7 @@ function buildSnapshot(
     });
   }
   counts.groups = groups.length;
+  const order = meta.order === null ? [] : knownProjectOrder(fold, meta.order);
   return {
     schema: PULSE_SNAPSHOT_SCHEMA,
     store_id: meta.storeId,
@@ -529,7 +563,9 @@ function buildSnapshot(
     next_change_at: fold.nextChangeAt === null ? null : isoOf(fold.nextChangeAt),
     source: meta.source,
     counts,
-    groups,
+    ...(order.length > 0 ? { project_order: order } : {}),
+    settings_applied: meta.settingsApplied,
+    groups: orderPulseGroups(groups, order),
   };
 }
 
@@ -675,8 +711,16 @@ function diffPulse(
   previous: PulseSnapshot,
   next: PulseSnapshot,
   fold: PulseFold,
-  context: { readonly device: string; readonly now: number },
+  context: {
+    readonly device: string;
+    readonly now: number;
+    /** The display names in force in this rebuild, by project key (change pulse-project-names). */
+    readonly names: ReadonlyMap<string, string>;
+  },
 ): PulseChanges {
+  // A project's display name; a 2.2.0 group and outside projects have none.
+  const nameOf = (project: string): string | null =>
+    fold.projects.has(project) ? (context.names.get(project) ?? null) : null;
   const origin = (device: string | null): PulseChangeOrigin => {
     if (device === null) return "time";
     return device === context.device ? "local" : "sync";
@@ -706,6 +750,7 @@ function diffPulse(
           item: item.id,
           kind: item.kind,
           project: group.project,
+          project_name: nameOf(group.project),
           summary: item.summary,
           waiting: item.waiting,
           state: item.state,
@@ -746,6 +791,7 @@ function diffPulse(
       item: id,
       kind: item.kind,
       project,
+      project_name: nameOf(project),
       summary: item.summary,
       waiting: item.waiting,
       state: item.state,
@@ -769,6 +815,7 @@ function diffPulse(
       if (sameLines(was, block.lines)) continue;
       lineChanges.push({
         project: group.project,
+        project_name: nameOf(group.project),
         session: block.session,
         now: block.lines.now,
         recent: block.lines.recent,
@@ -818,8 +865,25 @@ function boardShards(store: StoreHandle): ShardEntry[] | null {
 
 const sourceKey = (shard: ShardEntry): string => `shared/${shard.rel}`;
 
+/**
+ * The shared settings a build of this release applies (change
+ * pulse-project-names, design D6 "Upgrade"): a snapshot whose
+ * `settings_applied` lacks one was built by a release that did not apply
+ * it, and is rebuilt once whatever its stamps.
+ */
+export const PULSE_SETTINGS_APPLIED: ReadonlyArray<string> = Object.freeze([
+  SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_PROJECT_ORDER,
+  SETTING_PULSE_PROJECT_NAMES,
+]);
+
+/** Whether `disk` was built applying every setting this release applies. */
+const appliesAll = (disk: PulseSnapshot): boolean =>
+  PULSE_SETTINGS_APPLIED.every((key) => disk.settings_applied?.includes(key) === true);
+
 /** Step 1: whether the snapshot on disk still shows the board at `now`. */
 function unchanged(store: StoreHandle, disk: PulseSnapshot, now: number): boolean {
+  if (!appliesAll(disk)) return false;
   if (disk.next_change_at !== null && Date.parse(disk.next_change_at) <= now) return false;
   const shards = boardShards(store);
   if (shards === null) return false;
@@ -912,6 +976,10 @@ interface BoardSettings {
   readonly viewWriter: boolean;
   /** Whether the `settings` stream was read whole: the role is known, not a caller's guess. */
   readonly whole: boolean;
+  /** The owner's order of the projects, `null` when none is set or the stream was not read whole. */
+  readonly order: ReadonlyArray<string> | null;
+  /** The display names by project key; empty when none is set or the stream was not read whole. */
+  readonly names: ReadonlyMap<string, string>;
 }
 
 /** The board language and the view writer role, from the `settings` stream of `shared`. */
@@ -924,6 +992,8 @@ function readSettings(store: StoreHandle, options: RefreshOptions): BoardSetting
       seeded: false,
       viewWriter: options.viewWriter ?? false,
       whole: false,
+      order: null,
+      names: new Map(),
     };
   const { language, seeded } = boardLanguage(records);
   return {
@@ -931,6 +1001,8 @@ function readSettings(store: StoreHandle, options: RefreshOptions): BoardSetting
     seeded,
     viewWriter: options.viewWriter ?? foldViewWriter(records).writer === store.device,
     whole: true,
+    order: pulseProjectOrderOf(records),
+    names: pulseProjectNamesOf(records),
   };
 }
 
@@ -983,7 +1055,54 @@ function inMemory(
     languageSeeded: disk?.language_seeded ?? false,
     lastChangeAt: disk?.last_change_at ?? newestAt(fold),
     source: {},
+    ...settingsInForce(store, disk),
   });
+}
+
+/**
+ * The display names of the snapshot on disk by project key: what a build
+ * that cannot read the `settings` stream whole keeps (design D6).
+ */
+function namesOnDisk(disk: PulseSnapshot | null): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const group of disk?.groups ?? []) {
+    if (group.kind === "project" && typeof group.display_name === "string") {
+      names.set(group.project, group.display_name);
+    }
+  }
+  return names;
+}
+
+/**
+ * The owner's order of the projects and the display names for a snapshot
+ * made in memory: from the `settings` stream read whole, else those of the
+ * snapshot on disk. Never throws.
+ */
+function settingsInForce(
+  store: StoreHandle,
+  disk: PulseSnapshot | null,
+): {
+  readonly order: ReadonlyArray<string> | null;
+  readonly names: ReadonlyMap<string, string>;
+  readonly settingsApplied: ReadonlyArray<string>;
+} {
+  try {
+    const records = readSettingsRecords(store);
+    if (records !== null) {
+      return {
+        order: pulseProjectOrderOf(records),
+        names: pulseProjectNamesOf(records),
+        settingsApplied: PULSE_SETTINGS_APPLIED,
+      };
+    }
+  } catch {
+    // a stream that cannot be listed: the snapshot on disk names them
+  }
+  return {
+    order: disk?.project_order ?? null,
+    names: namesOnDisk(disk),
+    settingsApplied: disk?.settings_applied ?? [],
+  };
 }
 
 const newestAt = (fold: PulseFold): string | null =>
@@ -1198,9 +1317,20 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
     languageSeeded: settings.whole ? settings.seeded : (disk?.language_seeded ?? false),
     lastChangeAt: disk === null ? newestAt(fold) : disk.last_change_at,
     source: settings.whole ? source : unsettledSettings(source),
+    order: settings.whole ? settings.order : (disk?.project_order ?? null),
+    names: settings.whole ? settings.names : namesOnDisk(disk),
+    // A build that cannot read the settings whole applied only what the
+    // snapshot on disk did; its settings shards are not settled anyway.
+    settingsApplied: settings.whole ? PULSE_SETTINGS_APPLIED : (disk?.settings_applied ?? []),
   });
   const changes =
-    disk === null ? NO_CHANGES : diffPulse(disk, built, fold, { device: store.device, now });
+    disk === null
+      ? NO_CHANGES
+      : diffPulse(disk, built, fold, {
+          device: store.device,
+          now,
+          names: settings.whole ? settings.names : namesOnDisk(disk),
+        });
   const snapshot: PulseSnapshot =
     disk !== null && (changes.changes.length > 0 || changes.line_changes.length > 0)
       ? { ...built, last_change_at: latestChangeAt(disk.last_change_at, changes) }
