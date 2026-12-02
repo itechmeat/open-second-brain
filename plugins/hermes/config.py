@@ -74,6 +74,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import stat
 import threading
 from collections.abc import Mapping
@@ -683,8 +684,43 @@ def set_config_values(values: Mapping[str, str | None], path: Path | None = None
         else:
             lines.append(new_line)
 
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join(lines) + "\n" if lines else "", encoding="utf-8")
+    content = "\n".join(lines) + "\n" if lines else ""
+    if os.name == "nt":
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    else:
+        # A symbolic link names a file the operator keeps elsewhere (a
+        # dotfiles checkout, for one): its target is rewritten and the link
+        # stays, as the in-place write before this one did.
+        destination = target.resolve() if target.is_symlink() else target
+        parent_existed = destination.parent.exists()
+        destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if not parent_existed:
+            os.chmod(destination.parent, 0o700)
+        # Private to its user: an existing file keeps its owner's read and
+        # write bits and loses every other bit (0400 stays 0400), a new one is 0600.
+        try:
+            mode = (destination.stat().st_mode & 0o600) or 0o600
+        except FileNotFoundError:
+            mode = 0o600
+        temporary = destination.parent / f".{destination.name}.{secrets.token_hex(8)}.tmp"
+        fd: int | None = None
+        try:
+            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                fd = None
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+        except BaseException:
+            if fd is not None:
+                os.close(fd)
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+            raise
     return target
 
 

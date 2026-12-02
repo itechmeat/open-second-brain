@@ -19,6 +19,10 @@ import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { FAKE_GITHUB_SECRET } from "../helpers/fake-credentials.ts";
 import { makeTestStore } from "../helpers/test-store.ts";
+import { pinHome } from "../helpers/temp-dir.ts";
+
+// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
+pinHome("osb-cli-test-home-");
 
 const GITHUB_REF = "$secret:GITHUB_TOKEN";
 

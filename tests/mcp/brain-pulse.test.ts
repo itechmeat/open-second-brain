@@ -6,8 +6,8 @@
  * "Hosts without hooks follow the rule from the instructions"), through
  * the MCP server in-process.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -45,6 +45,10 @@ import {
 } from "../core/pulse/fixtures/foreign-item.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import * as renameModule from "../../src/core/pulse/rename.ts";
+import * as projectNamesModule from "../../src/core/pulse/project-names.ts";
+import { writePulseProjectName } from "../../src/core/pulse/project-names.ts";
 
 const mkTemp = tempDirs();
 let env: StoreEnv;
@@ -757,10 +761,10 @@ describe("the tool's place", () => {
     expect(change["text"]!.description).toContain("after the !");
   });
 
-  test("the descriptions name the changes that carry change_text, and a rename takes letters and quote only (review of step S5)", () => {
+  test("the descriptions name the changes that carry change_text, and a rename and a name take their value and quote only (review of step S5)", () => {
     const tool = PULSE_TOOLS[0]!;
     expect(tool.description).toContain(
-      "raise, edit, close, withdraw, reopen, answer carry change_text; rename takes only letters, quote",
+      "raise, edit, close, withdraw, reopen, answer carry change_text; rename: letters, quote; name: name, quote",
     );
     expect(tool.description).not.toContain("each with change_text");
     const change = (
@@ -768,8 +772,10 @@ describe("the tool's place", () => {
         properties: { changes: { items: { properties: Record<string, { description: string }> } } };
       }
     ).properties.changes.items.properties;
-    expect(change["change_text"]!.description).toStartWith("Every change but rename, checkpoint:");
+    expect(change["change_text"]!.description).toStartWith("All but rename, name, checkpoint:");
     expect(change["action"]!.description).toContain("rename (letters and quote only)");
+    expect(change["action"]!.description).toContain("name (name and quote only)");
+    expect(change["name"]!.description).toContain("a clear is the owner's command");
     // The list's own description names the same changes and nothing looser.
     const changes = (tool.inputSchema as { properties: Record<string, { description: string }> })
       .properties["changes"]!;
@@ -806,7 +812,8 @@ describe("the instructions", () => {
     "A token of another project's item records nothing: tell the owner, who may type =osb4 ! followed by the answer to insist",
     "Repetition, or your own inference, is never the owner's insistence",
     "A child session or a subagent never writes the board",
-    "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint or rename from a shell",
+    "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order or adopt, or o2b brain settings set or unset of pulse.project_names or pulse.project_order, from a shell",
+    "A name the owner gives this project is relayed with a name change whose quote is the owner's own words holding that name; a clear of a name is the owner's command only",
     "Every change of an item carries change_text: one short sentence the owner gets as a notification",
     "Write every text the owner reads on the board (summaries, details, work lines, answers, change texts) in the board language that every brain_pulse answer names",
     "give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation",
@@ -832,4 +839,396 @@ describe("the instructions", () => {
       expect(withheld).toContain("brain_pulse");
     },
   );
+});
+
+describe("the relayed display name (change pulse-project-names, D8)", () => {
+  const OWNER_TURN = "Please call this project My App from now on.";
+  const QUOTE = "call this project My App";
+
+  const nameRecords = () =>
+    readStreamRecords(env.storeRoot, "shared", { stream: "settings" }).records.filter(
+      (r) => r.body["key"] === "pulse.project_names",
+    );
+
+  /** A write of `changes` from a server started for Claude Code, whose session's log holds `turns`. */
+  async function relayed(
+    turns: ReadonlyArray<readonly ["user" | "assistant", string]>,
+    changes: ReadonlyArray<Answer>,
+    options: { readonly harness?: "claude-code" | null; readonly dir?: string } = {},
+  ): Promise<Answer> {
+    const session = claudeSession(mkTemp, turns);
+    const harness = options.harness === undefined ? "claude-code" : options.harness;
+    return withEnv({ ...session.env, HOME: session.home, USERPROFILE: session.home }, () =>
+      call(
+        { op: "write", changes },
+        new MCPServer(
+          { vault: env.vault, configPath: env.configPath },
+          {
+            reach: TRANSPORT_REACH.local,
+            workspaceDir: options.dir ?? alpha,
+            ...(harness === null ? {} : { harness }),
+          },
+        ),
+      ),
+    );
+  }
+
+  const nameChange = (name: string, quote: string = QUOTE): Answer => ({
+    action: "name",
+    name,
+    quote,
+  });
+
+  test("a quote of an owner's turn that holds the name is recorded with human authority and the agent's name", async () => {
+    await call(raise("alpha's"));
+    const answer = await relayed(
+      [
+        ["user", OWNER_TURN],
+        ["assistant", "I will name it."],
+      ],
+      [nameChange("  My App ")],
+    );
+    expect(answer).toMatchObject({
+      status: "ok",
+      group: "alpha",
+      project_name: "My App",
+      results: [{ index: 0, action: "name", token: null, outcome: "recorded" }],
+    });
+    expect(answer["name_warning"]).toBeUndefined();
+    const [record] = nameRecords();
+    expect(record?.kind).toBe("setting-entry");
+    expect(record?.body).toMatchObject({
+      authority: "human",
+      entry: "alpha My App",
+      present: true,
+    });
+    expect(record?.agent).toBe(records()[0]!.agent);
+    expect(await call({ op: "read", scope: "all" })).toMatchObject({
+      groups: [{ project: "alpha", project_name: "My App" }],
+    });
+  });
+
+  test.each([
+    [
+      "a quote in none of the owner's turns",
+      "call this project Main Site",
+      "My App",
+      "claude-code",
+    ],
+    ["a session log that cannot be read", QUOTE, "My App", null],
+    ["a quote that does not hold the name", QUOTE, "Shop", "claude-code"],
+  ] as const)(
+    "%s is refused invalid naming quote, and nothing is written",
+    async (_n, quote, name, h) => {
+      await call(raise("alpha's"));
+      const before = records().length;
+      const answer = await relayed([["user", OWNER_TURN]], [nameChange(name, quote)], {
+        harness: h,
+      });
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [{ index: 0, action: "name", field: "quote" }],
+      });
+      expect(records()).toHaveLength(before);
+      expect(nameRecords()).toEqual([]);
+    },
+  );
+
+  // The name stands as typed in the owner's turn the quote stands in, not
+  // only in the agent's quote (second review of the project names, finding
+  // 2): the quote check reads past Markdown, white space runs and quote
+  // variants, so a name differing from the owner's text in those ways must
+  // not pass with it.
+  test.each([
+    ["a Markdown link around the name", "[My App](https://pulse.example.org)"],
+    ["emphasis around the name", "**My App**"],
+    ["a code span around the name", "`My App`"],
+    ["the name with another inner space", "My  App"],
+  ])(
+    "%s, which the owner did not type, is refused invalid naming quote, and nothing is written",
+    async (_n, name) => {
+      await call(raise("alpha's"));
+      const answer = await relayed(
+        [["user", "call this project My App"]],
+        [nameChange(name, `call this project ${name}`)],
+      );
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [{ index: 0, action: "name", field: "quote" }],
+      });
+      expect(nameRecords()).toEqual([]);
+    },
+  );
+
+  test("a name the owner typed inside emphasis is recorded as typed", async () => {
+    await call(raise("alpha's"));
+    const answer = await relayed(
+      [["user", "Please call this project **My App** from now on."]],
+      [nameChange("My App")],
+    );
+    expect(answer).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
+    expect(nameRecords().map((r) => r.body["entry"])).toEqual(["alpha My App"]);
+  });
+
+  test("a caller in Outside projects is refused invalid naming name", async () => {
+    const plain = join(env.parent, "work", "plain");
+    mkdirSync(plain, { recursive: true });
+    const answer = await relayed([["user", OWNER_TURN]], [nameChange("My App")], { dir: plain });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "name", field: "name" }],
+    });
+    expect(nameRecords()).toEqual([]);
+  });
+
+  test.each([
+    ["a bidirectional control", "My‮App"],
+    ["a private region", "<private>x</private> App"],
+  ])("a name with %s is refused invalid naming name", async (_n, name) => {
+    await call(raise("alpha's"));
+    const quote = `call this project ${name}`;
+    const answer = await relayed([["user", `Please ${quote} now.`]], [nameChange(name, quote)]);
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "name", field: "name" }],
+    });
+    expect(nameRecords()).toEqual([]);
+  });
+
+  test("the name in force again answers already_recorded and writes nothing", async () => {
+    await call(raise("alpha's"));
+    await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+    const again = await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+    expect(again).toMatchObject({ status: "ok", results: [{ outcome: "already_recorded" }] });
+    expect(nameRecords()).toHaveLength(1);
+  });
+
+  test("a project or a clear in the change fails as invalid parameters, and nothing is read", async () => {
+    const read = spyOn(renameModule, "readCallerTranscript");
+    try {
+      for (const extra of [{ project: "alpha" }, { clear: true }]) {
+        // oxlint-disable-next-line no-await-in-loop -- one call at a time
+        const err = await refusal({
+          op: "write",
+          changes: [{ ...nameChange("My App"), ...extra }],
+        });
+        expect(err.code).toBe(INVALID_PARAMS);
+      }
+      expect(read).toHaveBeenCalledTimes(0);
+    } finally {
+      read.mockRestore();
+    }
+    expect(nameRecords()).toEqual([]);
+  });
+
+  test("a child session is refused child-session and writes nothing", async () => {
+    await call(raise("alpha's"));
+    process.env[SESSION_ROLE_ENV] = "child";
+    const answer = await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+    delete process.env[SESSION_ROLE_ENV];
+    expect(answer).toMatchObject({ status: "refused", reason: "child-session" });
+    expect(nameRecords()).toEqual([]);
+  });
+
+  test("the session log is read only for a write with a name or a rename change", async () => {
+    const read = spyOn(renameModule, "readCallerTranscript");
+    try {
+      await relayed([["user", OWNER_TURN]], raise("alpha's")["changes"] as ReadonlyArray<Answer>);
+      expect(read).toHaveBeenCalledTimes(0);
+      await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "an entry record that cannot be appended leaves the board records and adds name_warning",
+    async () => {
+      await call(raise("alpha's"));
+      const settings = join(env.storeRoot, "shared", "settings");
+      mkdirSync(settings, { recursive: true });
+      chmodSync(settings, 0o555);
+      let answer: Answer;
+      try {
+        answer = await relayed(
+          [["user", OWNER_TURN]],
+          [
+            {
+              action: "raise",
+              kind: "notice",
+              summary: "Written with the name",
+              change_text: CHANGE,
+            },
+            nameChange("My App"),
+          ],
+        );
+      } finally {
+        chmodSync(settings, 0o755);
+      }
+      expect(answer).toMatchObject({
+        status: "ok",
+        results: [{ outcome: "recorded" }, { outcome: "recorded" }],
+      });
+      expect(String(answer["name_warning"])).toContain("not set");
+      expect(records().some((r) => r.body["summary"] === "Written with the name")).toBe(true);
+      expect(nameRecords()).toEqual([]);
+    },
+  );
+
+  test("a name the owner said early is recorded when relayed after the owner set another (the accepted remainder)", async () => {
+    await call(raise("alpha's"));
+    const store = openStore({ root: env.storeRoot, device: "dev-a" });
+    const turns: ReadonlyArray<readonly ["user" | "assistant", string]> = [
+      ["user", OWNER_TURN],
+      ["assistant", "Noted."],
+      ["user", "Thanks, that is all for now."],
+    ];
+    expect(
+      writePulseProjectName(store, "alpha", "Shop", {
+        vault: env.vault,
+        configPath: env.configPath,
+        agent: "owner",
+      }),
+    ).toMatchObject({ kind: "saved" });
+    const answer = await relayed(turns, [nameChange("My App")]);
+    expect(answer).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
+    expect(await call({ op: "read", scope: "all" })).toMatchObject({
+      groups: [{ project: "alpha", project_name: "My App" }],
+    });
+  });
+
+  describe("several name changes in one call", () => {
+    const BOTH = "Please call this project Shop. No, call this project My App after all.";
+    const SHOP = "call this project Shop";
+    const MY_APP = "call this project My App";
+    const entries = () => nameRecords().map((r) => r.body["entry"]);
+    const shown = async () =>
+      ((await call({ op: "read", scope: "all" }))["groups"] as Answer[])[0]!["project_name"];
+
+    test("each is planned against the name the earlier ones staged, and the last one holds", async () => {
+      await call(raise("alpha's"));
+      await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      const answer = await relayed(
+        [["user", BOTH]],
+        [nameChange("Shop", SHOP), nameChange("My App", MY_APP)],
+      );
+      expect(answer).toMatchObject({
+        status: "ok",
+        project_name: "My App",
+        results: [
+          { index: 0, action: "name", outcome: "recorded" },
+          { index: 1, action: "name", outcome: "recorded" },
+        ],
+      });
+      expect(answer["name_warning"]).toBeUndefined();
+      // One entry record for each change that was recorded, in call order.
+      expect(entries()).toEqual(["alpha My App", "alpha Shop", "alpha My App"]);
+      expect(await shown()).toBe("My App");
+    });
+
+    /*
+     * Another device's entry that arrives between the plan and the append
+     * (second review of the project names, finding 4): an entry it already
+     * set is no reason to drop the rest of the batch. It is made here by the
+     * one function the handler appends through: the arriving entry is
+     * written first, then the batch is appended as planned. The entry is
+     * written by this machine's own writer under the lock the handler
+     * holds, standing in for a record a sync delivers from another device.
+     */
+    async function withArrivalBeforeTheAppend(
+      arriving: string,
+      run: () => Promise<Answer>,
+    ): Promise<Answer> {
+      const original = projectNamesModule.pulseNamesWriteLocked;
+      const append = spyOn(projectNamesModule, "pulseNamesWriteLocked").mockImplementation(
+        (store, key, names, ctx) => {
+          const arrived = projectNamesModule.pulseNameWriteLocked(store, key, arriving, {
+            vault: env.vault,
+            configPath: env.configPath,
+            agent: "owner",
+          });
+          if (arrived.kind !== "saved") throw new Error(JSON.stringify(arrived));
+          return original(store, key, names, ctx);
+        },
+      );
+      try {
+        return await run();
+      } finally {
+        append.mockRestore();
+      }
+    }
+
+    test("the first name of the batch arriving first is already_recorded, and the rest is still written", async () => {
+      await call(raise("alpha's"));
+      await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      const answer = await withArrivalBeforeTheAppend("Shop", () =>
+        relayed([["user", BOTH]], [nameChange("Shop", SHOP), nameChange("My App", MY_APP)]),
+      );
+      expect(answer).toMatchObject({
+        status: "ok",
+        project_name: "My App",
+        results: [
+          { index: 0, action: "name", outcome: "already_recorded" },
+          { index: 1, action: "name", outcome: "recorded" },
+        ],
+      });
+      expect(answer["name_warning"]).toBeUndefined();
+      expect(entries()).toEqual(["alpha My App", "alpha Shop", "alpha My App"]);
+      expect(await shown()).toBe("My App");
+    });
+
+    test("the last name of the batch arriving first still has the batch written in call order", async () => {
+      await call(raise("alpha's"));
+      await relayed(
+        [["user", "Please call this project Main Site."]],
+        [nameChange("Main Site", "call this project Main Site")],
+      );
+      const answer = await withArrivalBeforeTheAppend("My App", () =>
+        relayed([["user", BOTH]], [nameChange("Shop", SHOP), nameChange("My App", MY_APP)]),
+      );
+      expect(answer).toMatchObject({
+        status: "ok",
+        project_name: "My App",
+        results: [{ outcome: "recorded" }, { outcome: "recorded" }],
+      });
+      expect(answer["name_warning"]).toBeUndefined();
+      expect(entries()).toEqual(["alpha Main Site", "alpha My App", "alpha Shop", "alpha My App"]);
+      expect(await shown()).toBe("My App");
+    });
+
+    test("a lone name arriving first answers already_recorded and writes nothing more", async () => {
+      await call(raise("alpha's"));
+      const answer = await withArrivalBeforeTheAppend("My App", () =>
+        relayed([["user", OWNER_TURN]], [nameChange("My App")]),
+      );
+      expect(answer).toMatchObject({
+        status: "ok",
+        project_name: "My App",
+        results: [{ outcome: "already_recorded" }],
+      });
+      expect(answer["name_warning"]).toBeUndefined();
+      expect(entries()).toEqual(["alpha My App"]);
+    });
+
+    test("a change that repeats the name an earlier one staged answers already_recorded and writes nothing more", async () => {
+      await call(raise("alpha's"));
+      await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      const answer = await relayed(
+        [["user", BOTH]],
+        [nameChange("Shop", SHOP), nameChange("Shop", SHOP)],
+      );
+      expect(answer).toMatchObject({
+        status: "ok",
+        project_name: "Shop",
+        results: [{ outcome: "recorded" }, { outcome: "already_recorded" }],
+      });
+      expect(entries()).toEqual(["alpha My App", "alpha Shop"]);
+      expect(await shown()).toBe("Shop");
+    });
+  });
 });

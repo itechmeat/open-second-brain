@@ -42,47 +42,69 @@ function linuxIdentity(pid: number): string | null {
   return `linux:${boot}:${ticks}`;
 }
 
-function query(command: string, args: ReadonlyArray<string>, env?: NodeJS.ProcessEnv): string {
+function query(
+  command: string,
+  args: ReadonlyArray<string>,
+  env?: NodeJS.ProcessEnv,
+  timeoutMs: number = QUERY_TIMEOUT_MS,
+): string {
   const out = spawnSync(command, args, {
     encoding: "utf8",
-    timeout: QUERY_TIMEOUT_MS,
+    timeout: timeoutMs,
     windowsHide: true,
     env: env ?? process.env,
   });
   return out.status === 0 && typeof out.stdout === "string" ? out.stdout.trim() : "";
 }
 
-function windowsIdentity(pid: number): string | null {
-  const out = query("powershell.exe", [
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToFileTimeUtc()`,
-  ]);
+function windowsIdentity(pid: number, timeoutMs: number): string | null {
+  const out = query(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToFileTimeUtc()`,
+    ],
+    undefined,
+    timeoutMs,
+  );
   return /^\d+$/.test(out) ? `win32:${out}` : null;
 }
 
-function psIdentity(pid: number): string | null {
-  const out = query("ps", ["-o", "lstart=", "-p", String(pid)], {
-    ...process.env,
-    LC_ALL: "C",
-    TZ: "UTC",
-  });
+function psIdentity(pid: number, timeoutMs: number): string | null {
+  const out = query(
+    "ps",
+    ["-o", "lstart=", "-p", String(pid)],
+    {
+      ...process.env,
+      LC_ALL: "C",
+      TZ: "UTC",
+    },
+    timeoutMs,
+  );
   return out === "" ? null : `ps:${out.replace(/\s+/g, " ")}`;
 }
 
 let own: string | null | undefined;
 
-/** The start identity of process `pid`, or null when it cannot be read. */
-export function processStartIdentity(pid: number): string | null {
+/**
+ * The start identity of process `pid`, or null when it cannot be read.
+ * `timeoutMs` bounds one external query (PowerShell, ps; default 15 s):
+ * a caller with a deadline of its own passes a shorter bound.
+ */
+export function processStartIdentity(
+  pid: number,
+  timeoutMs: number = QUERY_TIMEOUT_MS,
+): string | null {
   if (!Number.isInteger(pid) || pid <= 0) return null;
   // This process's identity never changes: read it once.
   if (pid === process.pid && own !== undefined) return own;
   let identity: string | null;
   try {
     if (process.platform === "linux") identity = linuxIdentity(pid);
-    else if (process.platform === "win32") identity = windowsIdentity(pid);
-    else identity = psIdentity(pid);
+    else if (process.platform === "win32") identity = windowsIdentity(pid, timeoutMs);
+    else identity = psIdentity(pid, timeoutMs);
   } catch {
     identity = null;
   }

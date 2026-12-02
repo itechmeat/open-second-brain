@@ -185,3 +185,38 @@ test("a discard that stops part way throws and leaves the main file, never a log
   expect(existsSync(live + "-wal")).toBe(false);
   expect(existsSync(live)).toBe(true);
 });
+
+test("an owner lost during a Windows retry backoff is asked again: no move or delete follows", () => {
+  makeSet(live);
+  let held = true;
+  const ownership = (): void => {
+    if (!held) throw new Error("writer lease lost");
+  };
+  let attempts = 0;
+  const seams = {
+    platform: "win32" as NodeJS.Platform,
+    now: () => 0,
+    // The lease is lost while the move waits out a sharing violation.
+    sleep: () => {
+      held = false;
+    },
+    rename: (from: string, to: string) => {
+      attempts += 1;
+      if (attempts === 1) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+      renameSync(from, to);
+    },
+    unlink: (path: string) => {
+      attempts += 1;
+      if (attempts === 1) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+      rmSync(path);
+    },
+  };
+  expect(() => parkSqliteFileSet(live, parked, seams, ownership)).toThrow(SqliteFileSetMoveError);
+  for (const s of ["", "-wal", "-shm"]) expect(existsSync(live + s)).toBe(true);
+  expect(existsSync(parked)).toBe(false);
+
+  held = true;
+  attempts = 0;
+  expect(() => discardSqliteFileSet(live, seams, ownership)).toThrow("writer lease lost");
+  for (const s of ["", "-wal", "-shm"]) expect(existsSync(live + s)).toBe(true);
+});

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 7842704 bytes
-# Maximum unpacked size: 26737178 bytes
+# Maximum packed size: 7997246 bytes
+# Maximum unpacked size: 27134386 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -22,6 +22,7 @@ hooks/hooks.json
 hooks/hygiene-digest.ts
 hooks/lib/active-context.ts
 hooks/lib/agent-context-blocks.ts
+hooks/lib/automated-run.ts
 hooks/lib/backlog-nudge-state.ts
 hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
@@ -34,7 +35,9 @@ hooks/lib/hygiene-digest-text.ts
 hooks/lib/injection-ledger.ts
 hooks/lib/log-cursor-state.ts
 hooks/lib/messages.ts
+hooks/lib/outdated-session.ts
 hooks/lib/process-ceiling.ts
+hooks/lib/pulse-ask-check.ts
 hooks/lib/pulse-watch-start.ts
 hooks/lib/session-state.ts
 hooks/lib/standing-block.ts
@@ -234,6 +237,7 @@ src/cli/brain/verbs/procedural-memory.ts
 src/cli/brain/verbs/profile.ts
 src/cli/brain/verbs/project.ts
 src/cli/brain/verbs/protect.ts
+src/cli/brain/verbs/pulse-owner.ts
 src/cli/brain/verbs/pulse-watch.ts
 src/cli/brain/verbs/pulse.ts
 src/cli/brain/verbs/query.ts
@@ -311,6 +315,10 @@ src/cli/install/render.ts
 src/cli/install/uninstall-target.ts
 src/cli/interrupt.ts
 src/cli/json-helpers.ts
+src/cli/launcher-entries.ts
+src/cli/launcher-layout.ts
+src/cli/launcher-lock.ts
+src/cli/launcher.ts
 src/cli/main.ts
 src/cli/maintenance-cron.ts
 src/cli/mcp-drain.ts
@@ -1349,10 +1357,12 @@ src/core/install/grok-config.ts
 src/core/install/host-kinds.ts
 src/core/install/host-probe.ts
 src/core/install/identity.ts
+src/core/install/installed-version.ts
 src/core/install/instruction-block.ts
 src/core/install/integrations.ts
 src/core/install/json-merge.ts
 src/core/install/jsonc.ts
+src/core/install/launcher-check.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
 src/core/install/opencode-plugin-asset.ts
@@ -1364,6 +1374,7 @@ src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
+src/core/install/semver.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
 src/core/install/types.ts
@@ -1388,14 +1399,22 @@ src/core/path-safety.ts
 src/core/platform-dirs.ts
 src/core/process/run-program.ts
 src/core/project-manifests.ts
+src/core/pulse/adopt.ts
 src/core/pulse/constants.ts
 src/core/pulse/fold.ts
 src/core/pulse/format.ts
+src/core/pulse/group-order.ts
 src/core/pulse/handler.ts
 src/core/pulse/i18n.ts
 src/core/pulse/identity.ts
+src/core/pulse/name-change.ts
+src/core/pulse/name-rule.ts
 src/core/pulse/numbers.ts
 src/core/pulse/outcomes.ts
+src/core/pulse/outdated-marks.ts
+src/core/pulse/project-name-read.ts
+src/core/pulse/project-names.ts
+src/core/pulse/project-order.ts
 src/core/pulse/projects.ts
 src/core/pulse/read.ts
 src/core/pulse/records.ts
@@ -1412,6 +1431,7 @@ src/core/pulse/types.ts
 src/core/pulse/watch-state.ts
 src/core/pulse/watch-unit.ts
 src/core/pulse/watch.ts
+src/core/pulse/web-app.ts
 src/core/pulse/web-board.ts
 src/core/pulse/web-notify.ts
 src/core/pulse/web-page.ts
@@ -1419,6 +1439,10 @@ src/core/pulse/web-port.ts
 src/core/pulse/web-server.ts
 src/core/pulse/web-settings.ts
 src/core/pulse/web-wake.ts
+src/core/pulse/web/icons/apple-touch-icon.png
+src/core/pulse/web/icons/icon-192.png
+src/core/pulse/web/icons/icon-512.png
+src/core/pulse/web/icons/icon-maskable-512.png
 src/core/pulse/web/shell.html
 src/core/reconciliation-report.ts
 src/core/record-path.ts

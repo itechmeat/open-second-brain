@@ -6,12 +6,18 @@
  * Hermes / OpenClaw without taking on doctor's logic themselves.
  */
 
+import { checkLauncher, runningRoot } from "./install/launcher-check.ts";
+import type { PlatformDirsEnv } from "./platform-dirs.ts";
 import {
+  chmodSync,
   existsSync,
+  fchmodSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
   rmSync,
+  statSync,
   writeSync,
   closeSync,
   type Stats,
@@ -83,9 +89,13 @@ export function checkVaultWriteable(vault: string): CheckResult {
 export function checkConfigWriteable(config: string): CheckResult {
   let createdForCheck = false;
   try {
-    mkdirSync(dirname(config), { recursive: true });
+    const dir = dirname(config);
+    const dirExisted = existsSync(dir);
+    mkdirSync(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 0o700 });
+    if (!dirExisted && process.platform !== "win32") chmodSync(dir, 0o700);
     if (!existsSync(config)) createdForCheck = true;
-    const fd = openSync(config, "a");
+    const fd = openSync(config, "a", 0o600);
+    if (createdForCheck && process.platform !== "win32") fchmodSync(fd, 0o600);
     writeSync(fd, "");
     closeSync(fd);
     if (createdForCheck) rmSync(config);
@@ -98,6 +108,58 @@ export function checkConfigWriteable(config: string): CheckResult {
     };
   }
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
+}
+
+/** Report a config file that grants group or other users access. */
+export function checkConfigPermissions(config: string): CheckResult {
+  if (process.platform === "win32") {
+    return {
+      name: "config_permissions",
+      ok: true,
+      message: "config permissions are not applicable on Windows",
+    };
+  }
+  try {
+    const stat = statSync(config, { throwIfNoEntry: false });
+    if (stat === undefined) {
+      return {
+        name: "config_permissions",
+        ok: true,
+        message: `config permissions not checked; file missing: ${config}`,
+      };
+    }
+    if (!stat.isFile()) {
+      return {
+        name: "config_permissions",
+        ok: true,
+        message: `config permissions not checked; not a file: ${config}`,
+      };
+    }
+    if ((stat.mode & 0o077) !== 0) {
+      // `o2b update` narrows a regular file only and leaves a symbolic
+      // link alone, so it is named only where it would repair the file.
+      const updateRepairs = lstatSync(config).isFile();
+      return {
+        name: "config_permissions",
+        ok: false,
+        message:
+          `config is accessible by group or others: ${config}` +
+          (updateRepairs ? "; `o2b update` also narrows it" : ""),
+        fix: `chmod 600 "${config}"`,
+      };
+    }
+    return {
+      name: "config_permissions",
+      ok: true,
+      message: `config permissions are private: ${config}`,
+    };
+  } catch (exc) {
+    return {
+      name: "config_permissions",
+      ok: false,
+      message: `cannot inspect config permissions ${config}: ${(exc as Error).message ?? exc}`,
+    };
+  }
 }
 
 interface ManifestFileProblem {
@@ -409,6 +471,18 @@ export interface DoctorOptions {
   readonly config?: string | null;
   readonly repoRoot?: string | null;
   readonly cwd?: string;
+  /**
+   * The running code's root, for the `cli_launcher` check; the running
+   * package's root by default, and `null` when a caller has none.
+   */
+  readonly root?: string | null;
+  /**
+   * The machine's folders, for the `cli_launcher` check; by default the
+   * process's, with the home as the environment names it.
+   */
+  readonly dirs?: PlatformDirsEnv;
+  /** The bin folder of the CLI entries, for the `cli_launcher` check; `~/.local/bin` by default. */
+  readonly bindir?: string;
   readonly partner?: {
     readonly codegraph?: {
       /**
@@ -458,7 +532,10 @@ function codegraphCheckDisabled(opts: DoctorOptions): boolean {
 export function doctor(opts: DoctorOptions): CheckResult[] {
   const results: CheckResult[] = [];
   results.push(checkVaultWriteable(opts.vault));
-  if (opts.config) results.push(checkConfigWriteable(opts.config));
+  if (opts.config) {
+    results.push(checkConfigWriteable(opts.config));
+    if (process.platform !== "win32") results.push(checkConfigPermissions(opts.config));
+  }
   if (opts.repoRoot) {
     const root = opts.repoRoot;
     results.push(checkClaudeManifest(join(root, ".claude-plugin", "plugin.json")));
@@ -474,5 +551,14 @@ export function doctor(opts: DoctorOptions): CheckResult[] {
     disabled: codegraphCheckDisabled(opts),
   });
   if (cg) results.push(cg);
+  // The launcher of a plugin-cache install (design D2.16): the entries, the
+  // pointer and the version the record installs for the user.
+  results.push(
+    checkLauncher({
+      root: opts.root === undefined ? runningRoot() : opts.root,
+      dirs: opts.dirs,
+      bindir: opts.bindir,
+    }),
+  );
   return results;
 }

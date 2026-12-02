@@ -55,6 +55,30 @@ describe("atomicWriteFileSync", () => {
     const stragglers = readdirSync(tmp).filter((n) => n.startsWith(".") && n.endsWith(".tmp"));
     expect(stragglers).toEqual([]);
   });
+
+  test.skipIf(process.platform === "win32")("keeps the default mode at 0644", () => {
+    const target = join(tmp, "default-mode.txt");
+    atomicWriteFileSync(target, "ordinary");
+    expect(statSync(target).mode & 0o777).toBe(0o644);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "opens a private temp file and publishes it at 0600",
+    () => {
+      const target = join(tmp, "private-mode.txt");
+      let temporaryMode: number | undefined;
+      atomicWriteFileSync(target, "secret", {
+        mode: 0o600,
+        beforeRename: () => {
+          const tempName = readdirSync(tmp).find((name) => name.endsWith(".tmp"));
+          expect(tempName).toBeDefined();
+          temporaryMode = statSync(join(tmp, tempName!)).mode & 0o777;
+        },
+      });
+      expect(temporaryMode).toBe(0o600);
+      expect(statSync(target).mode & 0o777).toBe(0o600);
+    },
+  );
 });
 
 describe("atomicCreateFileSyncExclusive", () => {

@@ -272,6 +272,28 @@ describe("the exceptions are named as a catalogue, never as a scan", () => {
     ]);
   });
 
+  test("the row of the CLI entries names the launcher folder and its pointer, with what creates and removes them", () => {
+    const row = OUT_OF_VAULT_STATE.find((e) => e.id === "cli_symlinks");
+    expect(row).toBeDefined();
+    expect(row!.location).toContain("pointer");
+    // The row spells each platform's own folder, with its own separator.
+    if (process.platform === "win32") {
+      expect(row!.location).toContain("%LOCALAPPDATA%\\open-second-brain\\launcher");
+    } else {
+      expect(row!.location).toContain("open-second-brain/launcher");
+      expect(row!.location).toContain("~/.local/bin/o2b");
+      expect(row!.location).toContain("${XDG_DATA_HOME:-~/.local/share}");
+    }
+    expect(row!.created_by).toContain("o2b install-cli");
+    expect(row!.created_by).toContain("SessionStart");
+    expect(row!.removed_by).toContain("o2b uninstall --remove-cli");
+    expect(row!.note).toContain("pointer");
+    expect(row!.note).toContain("installed version");
+    expect(row!.sources).toContain("src/cli/launcher.ts");
+    expect(row!.sources).toContain("src/cli/launcher-entries.ts");
+    expect(row!.sources).toContain("src/core/install/launcher-check.ts");
+  });
+
   test("no id is spelled twice", () => {
     const ids = OUT_OF_VAULT_STATE.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);

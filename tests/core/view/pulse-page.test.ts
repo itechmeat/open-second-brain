@@ -56,7 +56,17 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import {
+  OUTDATED_MARK_ENTRIES_PER_CHECK,
+  OUTDATED_MARK_FORMAT,
+  outdatedServersDir,
+  writeOutdatedServerMark,
+  type OutdatedServerMark,
+} from "../../../src/core/pulse/outdated-marks.ts";
+import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 import { commonMarkHtml, outsideSpans } from "../../fixtures/pulse-render-cases.ts";
+import { namedBoardRecords } from "../pulse/fixtures/named-board.ts";
+import { at as namedAt } from "../pulse/fixtures/records.ts";
 import {
   LEGACY_VIEW_DEFAULT_DIR,
   VIEW_PULSE_MARKER,
@@ -1101,5 +1111,161 @@ describe("the layout of the page (design D7)", () => {
       .join("\n")
       .replaceAll(/agent-\d|alpha|beta|\bru\b|\bUTC\b/gu, "");
     expect(fixed).not.toMatch(/[A-Za-z]/u);
+  });
+});
+
+describe("a named project's heading (change pulse-project-names, D6)", () => {
+  const headings = (page: string): string[] =>
+    page
+      .split("\n")
+      .filter((l) => l.startsWith("## "))
+      .map((l) => l.slice(3));
+
+  test("is its display name, a project without one its key, and the order is unchanged", () => {
+    const named = renderPulsePage(
+      snapshotOfRecords(namedBoardRecords(), namedAt(60), "en", { "my-app": "My App" }),
+    );
+    const plain = renderPulsePage(snapshotOfRecords(namedBoardRecords(), namedAt(60)));
+    expect(headings(named)).toEqual(["My App", "site", "zz", "Outside projects"]);
+    expect(headings(plain)).toEqual(["my-app", "site", "zz", "Outside projects"]);
+    expect(named.replace("## My App", "## my-app")).toBe(plain);
+  });
+
+  test("a last project named Aardvark stays last", () => {
+    const named = renderPulsePage(
+      snapshotOfRecords(namedBoardRecords(), namedAt(60), "en", { site: "Aardvark" }),
+    );
+    expect(headings(named)).toEqual(["my-app", "Aardvark", "zz", "Outside projects"]);
+  });
+});
+
+/*
+ * The count of the servers that cannot write the board (change
+ * stale-session-after-update, design D7.5; spec `pulse-owner-asks` "The
+ * pages count the servers that cannot write the board", "A mark counts
+ * only while its server lives"): one line under the header in the board
+ * language while this machine has live refused servers, none at zero; each
+ * page build counts the marks and removes the ones that do not count.
+ */
+/** A mark of process `pid`, written now. */
+const markOf = (pid: number): OutdatedServerMark => ({
+  format: OUTDATED_MARK_FORMAT,
+  pid,
+  started: processStartIdentity(pid),
+  running: "2.3.1",
+  installed: "2.3.2",
+  at: new Date().toISOString(),
+});
+
+describe("the line of the outdated servers", () => {
+  const NOW = Date.parse("2026-11-30T10:00:00.000Z");
+  const EN_ONE =
+    "1 outdated Open Second Brain server on the machine that writes this page cannot write " +
+    "the board: restart its session.";
+  const EN_TWO =
+    "2 outdated Open Second Brain servers on the machine that writes this page cannot write " +
+    "the board: restart their sessions.";
+  const RU_ONE =
+    "1 устаревший сервер Open Second Brain на машине, которая пишет эту страницу, не может " +
+    "писать на доску: перезапустите его сеанс.";
+  const RU_THREE =
+    "3 устаревших сервера Open Second Brain на машине, которая пишет эту страницу, не могут " +
+    "писать на доску: перезапустите их сеансы.";
+  const RU_FIVE =
+    "5 устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не могут " +
+    "писать на доску: перезапустите их сеансы.";
+
+  test("the line in English and Russian, singular and plural, after the header", () => {
+    const en = snapshotOfRecords([], NOW);
+    const ru = snapshotOfRecords([], NOW, "ru");
+    const cases: Array<[typeof en, number, string]> = [
+      [en, 1, EN_ONE],
+      [en, 2, EN_TWO],
+      [ru, 1, RU_ONE],
+      [ru, 3, RU_THREE],
+      [ru, 5, RU_FIVE],
+    ];
+    for (const [snapshot, n, line] of cases) {
+      const lines = renderPulsePage(snapshot, { outdatedServers: n }).split("\n");
+      // The marker, a blank line, the title, a blank line, the header, then the line.
+      expect(lines.slice(5, 7)).toEqual(["", line]);
+    }
+  });
+
+  test("no line at zero", () => {
+    const snapshot = snapshotOfRecords([], NOW);
+    const none = renderPulsePage(snapshot, { outdatedServers: 0 });
+    expect(none).toBe(renderPulsePage(snapshot));
+    expect(none).not.toContain("outdated");
+  });
+
+  // A check that stopped at its bounds having counted none (review of the
+  // asks, finding 5): the line says so, in both languages, instead of hiding.
+  test("a check that stopped at its bounds having counted none says the count is unknown", () => {
+    const en = renderPulsePage(snapshotOfRecords([], NOW), {
+      outdatedServers: 0,
+      outdatedServersAtLeast: true,
+    }).split("\n");
+    expect(en.slice(5, 7)).toEqual([
+      "",
+      "The check of the outdated Open Second Brain servers on the machine that writes this page " +
+        "could not be completed: their count is unknown.",
+    ]);
+    const ru = renderPulsePage(snapshotOfRecords([], NOW, "ru"), {
+      outdatedServers: 0,
+      outdatedServersAtLeast: true,
+    }).split("\n");
+    expect(ru.slice(5, 7)).toEqual([
+      "",
+      "Проверка устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не " +
+        "завершена: их число неизвестно.",
+    ]);
+  });
+
+  test("a count past the check's bounds says at least, in both languages", () => {
+    const en = renderPulsePage(snapshotOfRecords([], NOW), {
+      outdatedServers: 16,
+      outdatedServersAtLeast: true,
+    }).split("\n");
+    expect(en.slice(5, 7)).toEqual([
+      "",
+      "At least 16 outdated Open Second Brain servers on the machine that writes this page " +
+        "cannot write the board: restart their sessions.",
+    ]);
+    const ru = renderPulsePage(snapshotOfRecords([], NOW, "ru"), {
+      outdatedServers: 16,
+      outdatedServersAtLeast: true,
+    }).split("\n");
+    expect(ru.slice(5, 7)).toEqual([
+      "",
+      "Как минимум 16 устаревших серверов Open Second Brain на машине, которая пишет эту " +
+        "страницу, не могут писать на доску: перезапустите их сеансы.",
+    ]);
+  });
+
+  test("a page build counts the live marks and removes the others", async () => {
+    const child = Bun.spawn([process.execPath, "-e", "0"], { stdout: "ignore", stderr: "ignore" });
+    const ended = markOf(child.pid);
+    await child.exited;
+    expect(writeOutdatedServerMark(handle, markOf(process.pid))).toBe(true);
+    expect(writeOutdatedServerMark(handle, ended)).toBe(true);
+    raise("Which database should the release use?");
+    expect(text()).toContain(EN_ONE);
+    expect(fs.readdirSync(outdatedServersDir(handle))).toEqual([`${process.pid}.json`]);
+  });
+
+  // A page build whose check could not read the folder whole (closure review
+  // of the asks, findings 5 to 8): at zero the page says the count is unknown.
+  test("a page build whose check met more entries than its cap says the count is unknown", () => {
+    const dir = outdatedServersDir(handle);
+    fs.mkdirSync(dir, { recursive: true });
+    for (let i = 0; i <= OUTDATED_MARK_ENTRIES_PER_CHECK; i += 1) {
+      fs.writeFileSync(join(dir, `filler-${i}.txt`), "");
+    }
+    raise("Which database should the release use?");
+    expect(text()).toContain(
+      "The check of the outdated Open Second Brain servers on the machine that writes this page " +
+        "could not be completed: their count is unknown.",
+    );
   });
 });

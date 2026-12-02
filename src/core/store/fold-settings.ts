@@ -11,7 +11,8 @@
  *  - `setting-unset` `{ authority, key }`: a tombstone; the key falls back
  *    to its default.
  *  - `setting-entry` `{ authority, key, entry, present }`: adds or removes
- *    one entry of a schema field list `brain.schema.<field>` (task 3.12);
+ *    one entry of a schema field list `brain.schema.<field>` (task 3.12)
+ *    or one display name of `pulse.project_names`;
  *    a key that holds one folds per entry (`./fold-setting-lists.ts`). An
  *    entry record for any other key is rejected, and so is a `setting-set`
  *    of a list key whose value is no list: it would hide the stored list
@@ -34,8 +35,12 @@
  * set always wins, and after an explicit unset the next seed holds again.
  */
 
+import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "../pulse/name-rule.ts";
 import {
+  PULSE_OWNER_SETTINGS,
   SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_PROJECT_NAMES,
+  SETTING_PULSE_PROJECT_ORDER,
   SETTING_BOARD_CAPTURE,
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_DUE_SOON_DAYS,
@@ -114,6 +119,41 @@ function boardPositive(fallback: number): SettingRule {
   return { valid: positiveInt, expected: "a positive integer", fallback };
 }
 
+/** The most projects the pulse board's order names (change pulse-project-order, design D1). */
+export const PULSE_PROJECT_ORDER_MAX = 64;
+
+/** A project id of the pulse board's order, `outside` among them: letters, digits, `-` and `_`. */
+const PULSE_PROJECT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The prefix of the order id of a group 2.2.0 wrote and nobody adopted. */
+const PULSE_OLD_ID_PREFIX = "old:";
+
+/**
+ * Whether `id` is one id of the pulse board's order: a project id,
+ * `outside` for "Outside projects", or `old:<key>` for a group 2.2.0
+ * wrote and nobody adopted, its key checked by the board's own group-key
+ * rule, so a key in any script is one (closure review of change
+ * pulse-project-order, finding 3). A project id has no colon, so the two
+ * never collide.
+ */
+export function isPulseOrderId(id: unknown): id is string {
+  if (typeof id !== "string") return false;
+  return id.startsWith(PULSE_OLD_ID_PREFIX)
+    ? isPulseGroupKey(id.slice(PULSE_OLD_ID_PREFIX.length))
+    : PULSE_PROJECT_ID_RE.test(id);
+}
+
+/** The pulse board's order: 1 to {@link PULSE_PROJECT_ORDER_MAX} distinct ids of the id shape. */
+function projectOrder(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= PULSE_PROJECT_ORDER_MAX &&
+    value.every(isPulseOrderId) &&
+    new Set(value).size === value.length
+  );
+}
+
 /** Language tags such as `en`, `ru` or `pt-BR`. */
 const LANGUAGE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
@@ -166,6 +206,19 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
     expected: "a language tag such as en or pt-BR",
     fallback: null,
   },
+  [SETTING_PULSE_PROJECT_ORDER]: {
+    valid: projectOrder,
+    expected: `a list of 1 to ${PULSE_PROJECT_ORDER_MAX} distinct project ids (letters, digits, - and _), outside for Outside projects, old:<key> for a group 2.2.0 wrote (the key as the board keys a folder)`,
+    fallback: null,
+  },
+  // The display names of the projects (change pulse-project-names, D1): a
+  // list key, so the fold checks it with `listValueRejection` and each
+  // entry with `settingEntryRejection`; this rule serves the settings table.
+  [SETTING_PULSE_PROJECT_NAMES]: {
+    valid: (value) => pulseNamesValueProblem(value) === null,
+    expected: `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, each key once`,
+    fallback: null,
+  },
 });
 
 function ruleOf(key: string): SettingRule | undefined {
@@ -184,6 +237,13 @@ function rejection(record: StoreRecord): string | null {
   if (recordAuthority(record) === null) return "missing or invalid authority";
   const key = record.body["key"];
   if (typeof key !== "string" || !SETTING_KEY_RE.test(key)) return "missing or invalid key";
+  // The pulse board's settings only the owner writes (change
+  // pulse-project-names, design D4.1: the order and the display names): a
+  // set, a seed, an unset or an entry of any other authority is ignored,
+  // whatever machine wrote it.
+  if (PULSE_OWNER_SETTINGS.has(key) && recordAuthority(record) !== "human") {
+    return `${key} is the owner's: a record of another authority is ignored`;
+  }
   if (record.kind === SETTING_UNSET_KIND) return null;
   if (record.kind === SETTING_ENTRY_KIND) return settingEntryRejection(record);
   if (!("value" in record.body) || record.body["value"] === null) return "value is required";

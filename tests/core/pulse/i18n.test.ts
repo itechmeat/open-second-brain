@@ -78,12 +78,15 @@ describe("the language tables", () => {
     );
   });
 
-  test("the ru table holds no English fixed word and no Latin letters outside the tool's name", () => {
-    const ru = wordsOf(pulseLanguage("ru").strings).join("\n");
+  test("the ru table holds no English fixed word and no Latin letters outside the tool's and the product's names", () => {
+    // The product's name stays as it is written in every language (the line of
+    // the outdated servers, change stale-session-after-update, D7.5).
+    const ruWords = wordsOf(pulseLanguage("ru").strings).map((w) =>
+      w.replaceAll("Open Second Brain", ""),
+    );
+    const ru = ruWords.join("\n");
     for (const word of ENGLISH_FIXED_WORDS) {
-      const hit = wordsOf(pulseLanguage("ru").strings).find((w) =>
-        new RegExp(`\\b${word}\\b`, "iu").test(w),
-      );
+      const hit = ruWords.find((w) => new RegExp(`\\b${word}\\b`, "iu").test(w));
       expect(hit, `${word}: ${hit ?? ""}`).toBeUndefined();
     }
     // The tool's name and the tag stay as they are; every other word is Cyrillic.
@@ -93,6 +96,9 @@ describe("the language tables", () => {
       const t = w
         .replaceAll("brain_pulse", "")
         .replace(/OPEN_SECOND_BRAIN_SESSION_ROLE=\w+/u, "")
+        // The owner's command a refusal names is a command, not a word (change pulse-project-names, D9).
+        .replaceAll("o2b brain pulse adopt", "")
+        .replaceAll(/\badopt\b/gu, "")
         .replaceAll(/\b[a-z]{2,3}\b/giu, "");
       expect(t, w).not.toMatch(/[A-Za-z]{2,}/u);
     }
@@ -158,5 +164,33 @@ describe("the resolved language", () => {
     expect(pulseLanguage("pt-BR").fallback).toBe(true);
     expect(pulseLanguage("ru-RU").strings).toBe(pulseLanguage("ru").strings);
     expect(pulseLanguage("ru-RU").fallback).toBe(false);
+  });
+});
+
+describe("the refusal of a silent move into Outside projects (change pulse-project-names, D9)", () => {
+  test("en names the key, the counts, the move for good, that nothing was written, and both commands", () => {
+    expect(pulseLanguage("en").strings.adoptionRefused("zz", 2, 1)).toBe(
+      "The first write from this folder would move the 2.2.0 items of zz (2 open, 1 answered) " +
+        "into Outside projects for good. Nothing was written. Ask the owner to run o2b brain " +
+        "pulse adopt zz <project> to place them, or adopt zz q to allow the move; then write again.",
+    );
+  });
+
+  test("ru holds the same facts and no English fixed word", () => {
+    const ru = pulseLanguage("ru").strings.adoptionRefused("zz", 2, 1);
+    for (const fact of [
+      "zz",
+      "открыто: 2",
+      "отвечено: 1",
+      "навсегда",
+      "«Вне проектов»",
+      "Ничего не записано",
+      "o2b brain pulse adopt zz <проект>",
+      "adopt zz q",
+    ])
+      expect(ru, fact).toContain(fact);
+    for (const word of ENGLISH_FIXED_WORDS) {
+      expect(new RegExp(`\\b${word}\\b`, "iu").test(ru), word).toBe(false);
+    }
   });
 });

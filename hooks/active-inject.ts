@@ -68,7 +68,7 @@ import {
   resolveRegroundPartChars,
   resolveRegroundPartsEnabled,
 } from "../src/core/config.ts";
-import { healCliSymlinks } from "../src/cli/install-cli.ts";
+import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { pendingDreamDigest } from "../src/core/brain/digest-brief.ts";
 import { sessionBoardSource } from "../src/core/board/session-block.ts";
@@ -115,6 +115,12 @@ import {
 } from "./lib/active-context.ts";
 import { pruneHookStateFiles } from "./lib/session-state.ts";
 import { startPulseWatchAtSessionStart } from "./lib/pulse-watch-start.ts";
+import {
+  outdatedLineReserve,
+  sessionStartOutdatedLine,
+  withOutdatedLine,
+  writeOutdatedLineAlone,
+} from "./lib/outdated-session.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
 import { splitRegroundParts } from "../src/core/brain/reground-parts.ts";
 import { isContextEventName } from "./lib/context-events.ts";
@@ -194,14 +200,16 @@ async function main(): Promise<void> {
     // post-compaction path is the SessionStart `compact` matcher.
     if (!isContextEventName(hookEventName)) return;
 
-    // Self-heal the ~/.local/bin CLI symlinks on SessionStart only: a plugin
-    // update can leave them dangling or pointing at an old version. Runs from
-    // the current checkout (resolved via $CLAUDE_PLUGIN_ROOT); strictly
-    // best-effort, and gated to SessionStart so PostCompact does not trigger
-    // avoidable filesystem side effects. Never affects the injection below.
+    // Keep the launcher of a plugin-cache install on SessionStart only
+    // (design D2.5, D2.9): move its pointer under the rule of a session
+    // start, then the entries of a plugin cache to the launcher once the
+    // pointer works. For code outside a plugin cache it does nothing. Runs
+    // from the current code root; strictly best-effort, and gated to
+    // SessionStart so PostCompact does not trigger avoidable filesystem side
+    // effects. Never affects the injection below.
     if (hookEventName === "SessionStart") {
       try {
-        healCliSymlinks();
+        await keepCliLauncher({ cwd: typeof payload.cwd === "string" ? payload.cwd : null });
       } catch {
         // ignore — opportunistic; must never disrupt the session
       }
@@ -216,10 +224,18 @@ async function main(): Promise<void> {
       startPulseWatchAtSessionStart(undefined, { agentId: payload.agent_id });
     }
 
+    // The line to an outdated session (design D4.2): first at every
+    // session start, before the vault is resolved, alone with no vault.
+    const outdatedLine =
+      hookEventName === "SessionStart" ? sessionStartOutdatedLine(payload) : null;
+
     // With no vault the hook injects what the store's folds render and
     // skips the vault's own maintenance (design D14, task 2.10).
     const target = resolveHookTarget();
-    if (target === null) return;
+    if (target === null) {
+      writeOutdatedLineAlone(hookEventName, outdatedLine);
+      return;
+    }
     const { vault, hasVault } = target;
     auditVault = vault;
 
@@ -324,7 +340,10 @@ async function main(): Promise<void> {
     // or UTF-8 bytes for Codex, whose cap counts bytes (the note is ASCII,
     // so its length is its measure in both).
     const measure = hostMeasureFor(detectHookRuntime(payload));
-    const ceiling = HOST_CONTEXT_CEILING_CHARS - separated(DIGEST_CUT_NOTE_RESERVE);
+    const ceiling =
+      HOST_CONTEXT_CEILING_CHARS -
+      separated(DIGEST_CUT_NOTE_RESERVE) -
+      outdatedLineReserve(outdatedLine, measure);
     const hostRoom = splits ? null : Math.max(0, ceiling - separated(measure(standingBlock)));
     const fits = (block: string): boolean =>
       block.length > 0 &&
@@ -506,6 +525,7 @@ async function main(): Promise<void> {
       meter,
     };
     if (context.length === 0) {
+      writeOutdatedLineAlone(hookEventName, outdatedLine);
       unshowDayNote("");
       // Nothing to emit, but the earlier context is gone all the same: the
       // epoch still clears the recall set and any stale re-delivery queue.
@@ -543,15 +563,16 @@ async function main(): Promise<void> {
       if (!ledgerWritten) delivery = fitDelivery(unsplitDelivery(delivery, whole), whole, measure);
     }
 
+    const first = withOutdatedLine(outdatedLine, delivery.parts[0]!, measure);
     const out = {
       hookSpecificOutput: {
         hookEventName,
-        additionalContext: delivery.parts[0]!,
+        additionalContext: first,
       },
     };
     process.stdout.write(JSON.stringify(out) + "\n");
-    unshowDayNote(delivery.parts[0]!);
-    recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, delivery.parts[0]!);
+    unshowDayNote(first);
+    recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, first);
 
     // After stdout, like the meter: the ledger serves later hooks in this
     // session and must never delay or alter what was injected. A split

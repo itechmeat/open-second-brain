@@ -79,6 +79,7 @@ import {
   slotRec,
 } from "./fixtures/records.ts";
 import { on, streamDir } from "./fixtures/store-on.ts";
+import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 
@@ -655,6 +656,8 @@ describe("changes between two snapshots", () => {
           item: base.item,
           kind: "question",
           project: "alpha",
+          // A 2.2.0 group has no display name (change pulse-project-names).
+          project_name: null,
           summary: "Which database?",
           waiting: "blocked",
           state: "open",
@@ -860,6 +863,7 @@ describe("changes between two snapshots", () => {
       line_changes: [
         {
           project: "alpha",
+          project_name: null,
           // The lines 2.2.0 wrote name no session.
           session: null,
           now: "building",
@@ -1159,4 +1163,172 @@ describe("a page left for later", () => {
       expect(existsSync(pendingNote())).toBe(false);
     },
   );
+});
+
+/** The owner names the project of `key` `name` (change pulse-project-names, design D1). */
+function nameProject(key: string, name: string): void {
+  appendRecord(handle, {
+    partition: "shared",
+    stream: "settings",
+    kind: "setting-entry",
+    agent: "owner",
+    body: {
+      key: "pulse.project_names",
+      entry: `${key} ${name}`,
+      present: true,
+      authority: "human",
+    },
+  });
+}
+
+/** A notice of project `project` raised by an agent of its repository. */
+function raiseIn(project: string | "outside", summary: string): void {
+  const answer = withDeviceId(DEVICE, () =>
+    pulseWrite(
+      {
+        caller: {
+          ...caller,
+          project: project === "outside" ? "outside" : repoProject(project),
+        },
+      },
+      withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
+    ),
+  );
+  if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
+}
+
+/** A group 2.2.0 wrote under `key`, which no write adopted. */
+function oldGroup(key: string): void {
+  const records = claimAndItem({
+    at: Date.now() - DAY,
+    device: "dev-old",
+    project: key,
+    kind: "notice",
+  });
+  withDeviceId(DEVICE, () => {
+    for (const r of records.records) {
+      const month = new Date(parseHlc(r.hlc)!.physical).toISOString().slice(0, 7);
+      const dir = join(streamDir(store.root), r.device);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${month}.jsonl`), `${JSON.stringify(r)}\n`, { flag: "a" });
+    }
+  });
+}
+
+const displayNames = (snapshot: PulseSnapshot) =>
+  Object.fromEntries(snapshot.groups.map((g) => [g.project, g.display_name]));
+
+describe("the display names of the projects (change pulse-project-names, D6)", () => {
+  test("a named group carries display_name; one without a name, an old group and outside carry null", () => {
+    raiseIn("alpha", "of alpha");
+    raiseIn("beta", "of beta");
+    raiseIn("outside", "of nobody");
+    oldGroup("notes");
+    nameProject("alpha", "Alpha Site");
+    const snapshot = refresh(Date.now() + SECOND).snapshot;
+    expect(displayNames(snapshot)).toEqual({
+      alpha: "Alpha Site",
+      beta: null,
+      notes: null,
+      "outside projects": null,
+    });
+    // The record's name stays the folder's, and nothing sorts by the name.
+    expect(snapshot.groups.find((g) => g.project === "alpha")?.name).toBe("alpha");
+    expect(snapshot.groups.map((g) => g.project)).toEqual([
+      "alpha",
+      "beta",
+      "notes",
+      "outside projects",
+    ]);
+  });
+
+  test("a settings-only shard change rebuilds the snapshot and the page, and writes no board record", () => {
+    const view = mkTemp("osb-pulse-snapshot-names-view-");
+    const asWriter = { viewWriter: true as const, viewTarget: view };
+    raiseIn("alpha", "of alpha");
+    writeLines("a line of work");
+    refresh(Date.now() + SECOND, handle, asWriter);
+    const page = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
+    expect(page()).toContain("## alpha");
+    const pulseShards = shardBytes();
+    nameProject("alpha", "Alpha Site");
+    const result = refresh(Date.now() + 5 * SECOND, handle, asWriter);
+    expect(result.rebuilt).toBe(true);
+    expect(onDisk().groups[0]?.display_name).toBe("Alpha Site");
+    expect(page()).toContain("## Alpha Site");
+    expect(page()).not.toContain("## alpha");
+    expect(shardBytes()).toEqual(pulseShards);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a rebuild with an unreadable settings shard keeps the names of the snapshot on disk",
+    () => {
+      raiseIn("alpha", "of alpha");
+      nameProject("alpha", "Alpha Site");
+      expect(refresh(Date.now() + SECOND).snapshot.groups[0]?.display_name).toBe("Alpha Site");
+      const [shard] = listShards(partitionDir(store.root, "shared"), { stream: "settings" });
+      chmodSync(shard!.path, 0o000);
+      try {
+        raiseIn("alpha", "another of alpha");
+        const rebuilt = refresh(Date.now() + 2 * SECOND);
+        expect(rebuilt.rebuilt).toBe(true);
+        expect(onDisk().groups[0]?.display_name).toBe("Alpha Site");
+      } finally {
+        chmodSync(shard!.path, 0o644);
+      }
+    },
+  );
+
+  test("settings_applied lists the three settings the build applies", () => {
+    raiseIn("alpha", "of alpha");
+    expect(refresh(Date.now() + SECOND).snapshot.settings_applied).toEqual([
+      "pulse.language",
+      "pulse.project_order",
+      "pulse.project_names",
+    ]);
+  });
+
+  test("a snapshot of 2.3.0 with every stamp unchanged is rebuilt once with the name and the order", () => {
+    raiseIn("alpha", "of alpha");
+    raiseIn("beta", "of beta");
+    nameProject("beta", "Beta Site");
+    const first = refresh(Date.now() + SECOND).snapshot;
+    const betaId = first.groups.find((g) => g.project === "beta")!.id!;
+    appendRecord(handle, {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-set",
+      agent: "owner",
+      body: { key: "pulse.project_order", value: [betaId], authority: "human" },
+    });
+    refresh(Date.now() + 2 * SECOND);
+    // The file as 2.3.0 wrote it over the same shards: no field 2.3.0 does not write.
+    const old = onDisk() as unknown as Record<string, unknown>;
+    delete old["settings_applied"];
+    delete old["project_order"];
+    old["groups"] = (old["groups"] as Array<Record<string, unknown>>)
+      .map(({ display_name: _shown, ...group }) => group)
+      .toSorted((a, b) => String(a["project"]).localeCompare(String(b["project"])));
+    writeFileSync(snapshotPath(), `${JSON.stringify(old, null, 2)}\n`);
+    expect(readPulseSnapshot(handle)).not.toBeNull();
+    const upgraded = refresh(Date.now() + 3 * SECOND);
+    expect(upgraded.rebuilt).toBe(true);
+    expect(onDisk().project_order).toEqual([betaId]);
+    expect(onDisk().groups.map((g) => [g.project, g.display_name])).toEqual([
+      ["beta", "Beta Site"],
+      ["alpha", null],
+    ]);
+    expect(onDisk().settings_applied).toHaveLength(3);
+    const kept = fileState();
+    expect(refresh(Date.now() + 4 * SECOND).rebuilt).toBe(false);
+    expect(fileState()).toEqual(kept);
+  });
+
+  test("the reader of 2.3.0 takes a snapshot this release wrote as its previous one", () => {
+    raiseIn("alpha", "of alpha");
+    nameProject("alpha", "Alpha Site");
+    refresh(Date.now() + SECOND);
+    expect(onDisk().groups[0]?.display_name).toBe("Alpha Site");
+    expect(readPulseSnapshot230(handle)).not.toBeNull();
+  });
 });

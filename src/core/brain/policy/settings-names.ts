@@ -16,9 +16,12 @@
  */
 
 import { BOARD_SETTINGS } from "../../board/constants.ts";
+import { pulseNamesValueProblem } from "../../pulse/name-rule.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
   SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_PROJECT_NAMES,
+  SETTING_PULSE_PROJECT_ORDER,
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,
   SETTING_SILENT_DEVICE_DAYS,
@@ -184,6 +187,31 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         ? null
         : `${SETTING_PULSE_LANGUAGE} must be ${SETTING_RULES[SETTING_PULSE_LANGUAGE].expected}`,
     default: SETTING_RULES[SETTING_PULSE_LANGUAGE].fallback,
+  },
+  // The owner's order of the projects on the pulse board (change
+  // pulse-project-order, design D1): project ids, `outside` for "Outside
+  // projects". Operator-only: the owner sets it from the page, with
+  // `o2b brain pulse order` or here; an agent never does.
+  [SETTING_PULSE_PROJECT_ORDER]: {
+    invalid: (value: unknown) =>
+      SETTING_RULES[SETTING_PULSE_PROJECT_ORDER].valid(value)
+        ? null
+        : `${SETTING_PULSE_PROJECT_ORDER} must be ${SETTING_RULES[SETTING_PULSE_PROJECT_ORDER].expected}`,
+    default: SETTING_RULES[SETTING_PULSE_PROJECT_ORDER].fallback,
+    operatorOnly: true,
+  },
+  // The display names of the projects on the pulse board (change
+  // pulse-project-names, design D1, D4.1): entries `<key> <name>`, folded
+  // per entry. Operator-only: the owner sets them with
+  // `o2b brain pulse name`, by an agent's relay of the owner's own words,
+  // or here; an agent never does through this table.
+  [SETTING_PULSE_PROJECT_NAMES]: {
+    invalid: (value: unknown) => {
+      const problem = pulseNamesValueProblem(value);
+      return problem === null ? null : `${SETTING_PULSE_PROJECT_NAMES} must be ${problem}`;
+    },
+    default: SETTING_RULES[SETTING_PULSE_PROJECT_NAMES].fallback,
+    operatorOnly: true,
   },
 });
 

@@ -47,11 +47,11 @@
         "`o2b install` detects hosts, plans a diff, writes on `--apply`, checks on `--check`, compares on `--friction`",
         "Writes a fenced brain-usage block into the AGENTS.md or GEMINI.md the host reads; hand edits need `--force`",
         "`uninstall --target` removes only what install locks record; with no record it needs `--force-from-snippet`",
-        "`o2b update` re-applies hosts whose payload sha256 changed (`install.tool_profile`), then migrates the store",
+        "`o2b update` re-applies hosts whose payload changed, migrates the store and keeps the launcher (`cli_links`)",
         "`aider wrap` passes a live context sidecar via `--read`, then saves the new chat-history tail as a capture",
         "`brain mcp-landscape` lists MCP servers declared in vault config files: packages and env names, never values",
         "Reports linked projects or each host's verify state (`second_brain_wiring`)",
-        "`install-cli` links `o2b`, `vault-log` and `o2b-hook` into `~/.local/bin` (`.cmd` launchers on Windows)",
+        "`install-cli` links `o2b`, `vault-log` and `o2b-hook` into `~/.local/bin`, via a launcher from a plugin cache",
         "`completions <shell>` prints a completion script for bash, zsh, fish, elvish, nushell or powershell"
       ],
       "limits": [
@@ -254,7 +254,7 @@
       "status": "stable",
       "capabilities": [
         "`o2b status` prints config path, config keys, a semantic-search hint and the brain store state, also as JSON",
-        "`o2b doctor` checks vault/config writability and codegraph; `--repo` adds plugin manifests and Hermes parity",
+        "`o2b doctor` checks vault/config writability, codegraph and the launcher; `--repo` adds plugin manifests",
         "Prints a fix command for each failed doctor check",
         "`doctor --readiness` probes model key, embeddings, adapters, installed hosts and write-back, 5 s timeout each",
         "`doctor selftest` opens, indexes, writes, searches and deletes on a throwaway vault and store",

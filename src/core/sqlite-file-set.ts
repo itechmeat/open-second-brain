@@ -81,8 +81,7 @@ function moveInOrder(
   for (const suffix of suffixes) {
     if (!existsSync(from + suffix)) continue;
     try {
-      beforeRename?.();
-      renameWithRetry(from + suffix, to + suffix, seams);
+      renameWithRetry(from + suffix, to + suffix, seams, beforeRename);
       moved.push(suffix);
     } catch (err) {
       if (siblingWentAway(from + suffix, suffix, err)) continue;
@@ -130,8 +129,7 @@ function undoMoves(
   const stranded: Array<{ suffix: string; reason: string }> = [];
   for (const suffix of moved.filter((s) => s !== "").toReversed()) {
     try {
-      beforeRename?.();
-      renameWithRetry(to + suffix, from + suffix, seams);
+      renameWithRetry(to + suffix, from + suffix, seams, beforeRename);
     } catch (undoErr) {
       stranded.push({ suffix, reason: errorText(undoErr) });
     }
@@ -142,8 +140,7 @@ function undoMoves(
     return stranded;
   }
   try {
-    beforeRename?.();
-    renameWithRetry(to, from, seams);
+    renameWithRetry(to, from, seams, beforeRename);
   } catch (undoErr) {
     stranded.push({ suffix: "", reason: errorText(undoErr) });
   }
@@ -194,8 +191,7 @@ export function discardSqliteFileSet(
 ): void {
   for (const target of [...SQLITE_SIBLING_SUFFIXES.map((s) => path + s), path]) {
     try {
-      beforeUnlink?.();
-      unlinkWithRetry(target, seams);
+      unlinkWithRetry(target, seams, beforeUnlink);
     } catch (err) {
       if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") continue;
       throw err;

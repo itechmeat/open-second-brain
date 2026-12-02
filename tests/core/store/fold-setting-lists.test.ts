@@ -464,3 +464,55 @@ describe("the list fold never throws and does not depend on delivery order", () 
     }
   });
 });
+
+describe("pulse.project_names folds per entry, the project's key its slot", () => {
+  const NAMES = "pulse.project_names";
+  const name = (device: string, physical: number, text: string, present = true) =>
+    entry(device, physical, text, present, "human", NAMES);
+  const names = (records: ReadonlyArray<StoreRecord>) => foldsInAnyOrder(records, NAMES);
+
+  test("an entry of a key replaces the name a whole list gave it", () => {
+    const records = [
+      rec({
+        physical: T,
+        kind: "setting-set",
+        body: authored("human", { key: NAMES, value: ["my-app My App", "site Site"] }),
+      }),
+      name("dev-a", T + 5, "my-app Shop"),
+    ];
+    expect(names(records)).toEqual(["site Site", "my-app Shop"]);
+  });
+
+  test("names of two projects written on two machines before they sync both hold, in any order", () => {
+    expect(
+      names([name("dev-a", T + 10, "my-app My App"), name("dev-b", T + 5, "site Site")]),
+    ).toEqual(["site Site", "my-app My App"]);
+  });
+
+  test("two names of one project resolve to the same one in either order of arrival", () => {
+    const records = [name("dev-a", T + 10, "my-app My App"), name("dev-b", T + 5, "my-app Shop")];
+    expect(names(records)).toEqual(["my-app My App"]);
+    expect(names(records.toReversed())).toEqual(["my-app My App"]);
+  });
+
+  test("clearing one of two names leaves the other", () => {
+    const records = [
+      name("dev-a", T, "my-app My App"),
+      name("dev-b", T + 1, "site Site"),
+      name("dev-a", T + 2, "my-app", false),
+    ];
+    expect(names(records)).toEqual(["site Site"]);
+  });
+
+  test("an entry record that breaks the rule is listed rejected and the slot keeps its name", () => {
+    const bad = [
+      name("dev-b", T + 5, "my-app My‮App"),
+      name("dev-b", T + 6, "My-App Shop"),
+      name("dev-b", T + 7, "my-app"),
+      name("dev-b", T + 8, `my-app ${"n".repeat(65)}`),
+    ];
+    const fold = foldSettings([name("dev-a", T, "my-app My App"), ...bad]);
+    expect(fold.rejected.map((r) => r.id).toSorted()).toEqual(bad.map((r) => r.id).toSorted());
+    expect(settingValue(fold, NAMES)).toEqual(["my-app My App"]);
+  });
+});

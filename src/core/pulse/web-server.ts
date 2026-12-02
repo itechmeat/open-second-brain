@@ -2,8 +2,8 @@
  * The listener of the pulse board's live web page (design D13), on Bun's
  * HTTP server.
  *
- * Exactly four routes, GET and HEAD only (HEAD answers the headers of GET
- * with an empty body):
+ * Four reads, GET and HEAD only (HEAD answers the headers of GET with an
+ * empty body), and one write:
  *
  *  - `/`            the packaged page shell, `text/html; charset=utf-8`;
  *  - `/board.json`  the board document of a provider function, with the
@@ -21,20 +21,44 @@
  *                   store's opaque fingerprint and the proof answering a
  *                   challenge (design D13, "Proof"), which covers the port
  *                   the challenge was sent to; no board data and no
- *                   address of a file.
+ *                   address of a file;
+ *  - `POST /order`  the owner's order of the projects, the page's only
+ *                   write (change pulse-project-order, design D3): a
+ *                   same-origin JSON body `{ "order": [ids] }` no larger
+ *                   than the largest valid order (64 ids of the longest
+ *                   form), at most ten a minute, answered `204`.
+ *
+ * Beside them, the files that make the page an installable application
+ * (`web-app.ts`), GET and HEAD only: `/manifest.webmanifest` and the icons
+ * it names, and `/apple-touch-icon.png`. They pass every check the page
+ * passes, before any validator is compared, with one exception: the
+ * manifest is not served under the token's address prefix (`404`), so
+ * an install from the manifest never takes an address that carries the
+ * token as its start address, which Chrome on Android sends to its WebAPK
+ * service. That keeps the token out of no other saved address: Safari's
+ * "Add to Home Screen" needs no manifest, and Chromium's manual install
+ * ("Install Page as App", a shortcut) falls back to the page's address
+ * without one; both keep the address the page was opened at, as a
+ * bookmark does (`docs/pulse-web.md`).
+ * They are cached only by the browser and checked again on every use
+ * (`private, no-cache` with an `ETag`, `304` when it matches), so a new
+ * version is seen at once, and a shared cache stores none of them.
  *
  * With an access token every route is served under the prefix `/<token>`
  * as well, and the token in `Authorization: Bearer <token>` is accepted on
  * the unprefixed routes; `/health` alone needs no token, so that a second
  * start proves the first with a token set too. Before anything is served,
  * in this order: a method other than GET or HEAD is `405` with
- * `Allow: GET, HEAD`; with a token, a request with neither the prefix nor
+ * `Allow: GET, HEAD` (on the write, any method but POST is `405` with
+ * `Allow: POST`); with a token, a request with neither the prefix nor
  * the header is `401`, `/health` aside; a
  * `Host` that is neither the bound authority (the loopback names included
  * on a loopback bind and on a wildcard bind, which listens on loopback
  * too) nor a listed host name is `403`; a request that
  * `Sec-Fetch-Site` names as other than `same-origin` or `none`, or whose
- * `Origin` is not its own, is `403`. Any other path is `404`. Every answer
+ * `Origin` is not its own, is `403`, and a write needs an `Origin` that
+ * is its own and a `Sec-Fetch-Site`, when sent, of `same-origin`. Any
+ * other path is `404`. Every answer
  * carries the protective headers exactly; no `Access-Control-Allow-*`
  * header is ever sent.
  *
@@ -48,7 +72,9 @@
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { isPulseOrderId, PULSE_PROJECT_ORDER_MAX } from "../store/fold-settings.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
+import { matchesEtag, type PulseWebApp } from "./web-app.ts";
 import type { PulseWebBoardBody, PulseWebShell } from "./web-page.ts";
 import { isLoopbackAddress, isWildcardAddress, pulseBrowserAddress } from "./web-settings.ts";
 
@@ -69,6 +95,55 @@ export const PULSE_WEB_KEEP_ALIVE_MS = 15_000;
 
 /** The most event streams one listener holds open at once. */
 export const PULSE_WEB_MAX_STREAMS = 32;
+
+/**
+ * The longest id of the order in a JSON body, in bytes: `old:` and a key
+ * of 64 UTF-16 code units, each of its 68 characters sent as a six-byte
+ * `\uXXXX` escape (the longest way JSON may write one, and it may write
+ * any character that way), within its quotes.
+ */
+const ORDER_ID_MAX_BYTES = 2 + ("old:".length + 64) * 6;
+
+/**
+ * The largest body the order route reads, in bytes (design D3): the
+ * largest valid order, {@link PULSE_PROJECT_ORDER_MAX} ids of the longest
+ * form, in `{"order":[...]}` with a separator between them and room for
+ * white space around them (closure review of change pulse-project-order,
+ * finding 4).
+ */
+export const PULSE_WEB_ORDER_MAX_BYTES =
+  '{"order":[]}'.length + PULSE_PROJECT_ORDER_MAX * (ORDER_ID_MAX_BYTES + 1) + 1024;
+
+/** The most order writes one listener takes in {@link PULSE_WEB_ORDER_WINDOW_MS}. */
+export const PULSE_WEB_ORDER_MAX_WRITES = 10;
+
+/** The window of the order route's rate, in milliseconds. */
+export const PULSE_WEB_ORDER_WINDOW_MS = 60_000;
+
+/** How long the body of one order may take to arrive whole, in milliseconds. */
+export const PULSE_WEB_ORDER_BODY_MS = 5000;
+
+/** The most order bodies one listener reads at once. */
+export const PULSE_WEB_ORDER_READS_MAX = 2;
+
+/** The path of the write, bare or after one segment (the token prefix): its method rule needs no token. */
+const ORDER_PATH_RE = /^\/(?:[^/]+\/)?order$/;
+
+/**
+ * The writer of the order: the ids as sent (repeats dropped), the known
+ * ones kept by the writer; `saved`, or `empty` when none named a project.
+ * A throw is answered `503`.
+ */
+export type PulseWebOrderWriter = (
+  ids: ReadonlyArray<string>,
+) => PulseWebOrderResult | Promise<PulseWebOrderResult>;
+
+/**
+ * What a write of the order did: saved; no id named a project (nothing
+ * written); the board could not be read whole, or the configuration names
+ * another store now (both refused, nothing written).
+ */
+export type PulseWebOrderResult = "saved" | "empty" | "incomplete" | "other-store";
 
 /** How long a close waits for answers in flight before it drops their connections. */
 const CLOSE_GRACE_MS = 250;
@@ -126,6 +201,12 @@ export interface PulseWebServeOptions {
   readonly revision: PulseWebRevision;
   /** The keep-alive period, default {@link PULSE_WEB_KEEP_ALIVE_MS}. */
   readonly keepAliveMs?: number;
+  /** The writer of the owner's order of the projects; without one `POST /order` is `404`. */
+  readonly order?: PulseWebOrderWriter | undefined;
+  /** How long an order's body may take, default {@link PULSE_WEB_ORDER_BODY_MS}. */
+  readonly orderBodyMs?: number;
+  /** The manifest and the icons of the installable page; without them their routes are `404`. */
+  readonly app?: PulseWebApp | undefined;
 }
 
 /** A bound listener. */
@@ -243,20 +324,100 @@ function originAllowed(
 }
 
 /**
+ * Whether a write's own browser marks prove it same-origin (design D3
+ * step 4): an `Origin` is required and must be the request's own, and a
+ * `Sec-Fetch-Site`, when sent, must be `same-origin`.
+ */
+function sameOriginWrite(
+  fetchSite: string | null,
+  origin: string | null,
+  host: string | null,
+): boolean {
+  if (fetchSite !== null && fetchSite !== "same-origin") return false;
+  return origin !== null && originAllowed(null, origin, host);
+}
+
+/** Whether a `Content-Type` is JSON, a parameter such as `charset` allowed. */
+function isJsonType(value: string | null): boolean {
+  return value !== null && /^application\/json\s*(?:;.*)?$/i.test(value.trim());
+}
+
+/** The ids of an order body, repeats dropped, or `null` when the body has another shape. */
+function orderIds(text: string): string[] | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
+  const keys = Object.keys(body);
+  const order = (body as Record<string, unknown>)["order"];
+  if (keys.length !== 1 || keys[0] !== "order" || !Array.isArray(order)) return null;
+  if (order.length > PULSE_PROJECT_ORDER_MAX) return null;
+  if (!order.every(isPulseOrderId)) {
+    return null;
+  }
+  return [...new Set(order as string[])];
+}
+
+/**
+ * The body of a request: its text, `too-large` as soon as it holds more
+ * than `max` bytes, or `late` when it has not arrived whole `ms` after
+ * the read began; the reader is cancelled in both refusals.
+ */
+async function cappedBody(
+  req: Request,
+  max: number,
+  ms: number,
+): Promise<string | "too-large" | "late"> {
+  const declared = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > max) return "too-large";
+  if (req.body === null) return "";
+  const reader = req.body.getReader();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), ms);
+  });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let whole = false;
+  try {
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop -- a stream is read one chunk at a time
+      const next = await Promise.race([reader.read(), late]);
+      if (next === "late") return "late";
+      if (next.done) break;
+      size += next.value.byteLength;
+      if (size > max) return "too-large";
+      chunks.push(next.value);
+    }
+    whole = true;
+    return Buffer.concat(chunks).toString("utf8");
+  } finally {
+    clearTimeout(timer);
+    // A refused or late body is not read any further.
+    if (!whole) await reader.cancel().catch(() => undefined);
+  }
+}
+
+/**
  * The route path of a request under the token rule (refusal 2): the path
- * without the prefix, or the path itself with the right header; `null`
- * when the request carries neither.
+ * without the prefix (`prefixed`), or the path itself with the right
+ * header or without a token; `null` when the request carries neither.
  */
 function tokenPath(
   path: string,
   authorization: string | null,
   token: string | null,
-): string | null {
-  if (token === null) return path;
+): { readonly path: string; readonly prefixed: boolean } | null {
+  if (token === null) return { path, prefixed: false };
   const segment = path.split("/")[1] ?? "";
-  if (sameSecret(segment, token)) return path.slice(token.length + 1) || "/";
+  if (sameSecret(segment, token)) {
+    return { path: path.slice(token.length + 1) || "/", prefixed: true };
+  }
   const bearer = /^Bearer ([^\s]+)$/i.exec(authorization?.trim() ?? "")?.[1];
-  return bearer !== undefined && sameSecret(bearer, token) ? path : null;
+  return bearer !== undefined && sameSecret(bearer, token) ? { path, prefixed: false } : null;
 }
 
 /** The event stream's line naming a revision. */
@@ -271,6 +432,11 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
   const instance = randomBytes(12).toString("base64url");
   const fingerprint = pulseStoreFingerprint(options.storeId);
   let boundPort = options.port;
+  /** The times of the order writes counted in the current window. */
+  const orderWrites: number[] = [];
+  /** The order bodies being read now. */
+  let orderReads = 0;
+  const orderBodyMs = options.orderBodyMs ?? PULSE_WEB_ORDER_BODY_MS;
 
   const protective = (type: string, extra: Record<string, string> = {}): Headers =>
     new Headers({
@@ -364,6 +530,61 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
     });
   };
 
+  /** Steps 5 to 9 of the write (design D3), after method, token, host and origin. */
+  const writeOrder = async (req: Request): Promise<Response> => {
+    const writer = options.order;
+    if (writer === undefined) return plain(404, "not found");
+    if (!isJsonType(req.headers.get("content-type"))) {
+      return plain(415, "the order is sent as application/json");
+    }
+    // A request turned away because two bodies are being read spends none
+    // of the allowance (closure review of change pulse-project-order,
+    // finding 8): the slot is checked before the rate is charged.
+    if (orderReads >= PULSE_WEB_ORDER_READS_MAX) {
+      return plain(503, "too many orders are being read at once");
+    }
+    const now = Date.now();
+    while (orderWrites.length > 0 && now - orderWrites[0]! >= PULSE_WEB_ORDER_WINDOW_MS) {
+      orderWrites.shift();
+    }
+    if (orderWrites.length >= PULSE_WEB_ORDER_MAX_WRITES) {
+      const wait = Math.max(
+        1,
+        Math.ceil((orderWrites[0]! + PULSE_WEB_ORDER_WINDOW_MS - now) / 1000),
+      );
+      return plain(429, "too many order writes", { "Retry-After": String(wait) });
+    }
+    orderWrites.push(now);
+    orderReads += 1;
+    let text: string;
+    try {
+      const body = await cappedBody(req, PULSE_WEB_ORDER_MAX_BYTES, orderBodyMs);
+      if (body === "too-large") return plain(413, "the order is too large");
+      if (body === "late") return plain(408, "the order did not arrive in time");
+      text = body;
+    } finally {
+      orderReads -= 1;
+    }
+    const ids = orderIds(text);
+    if (ids === null) return plain(400, "the order is one object with a list of project ids");
+    let done: PulseWebOrderResult;
+    try {
+      done = await writer(ids);
+    } catch {
+      return plain(503, "the order could not be saved");
+    }
+    if (done === "incomplete") {
+      return plain(503, "the board could not be read whole; the order was not saved");
+    }
+    if (done === "other-store") {
+      return plain(
+        503,
+        "the service no longer serves the store its configuration names; the order was not saved",
+      );
+    }
+    return new Response(null, { status: 204, headers: protective("text/plain; charset=utf-8") });
+  };
+
   const server = Bun.serve({
     hostname: bind,
     port: options.port,
@@ -376,30 +597,57 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
       return plain(500, "internal error");
     },
     fetch(req, srv) {
-      // 1. GET and HEAD only, on every path.
-      if (req.method !== "GET" && req.method !== "HEAD") {
-        return plain(405, "method not allowed", { Allow: "GET, HEAD" });
-      }
-      const head = req.method === "HEAD";
       // A `Host` the runtime cannot build an address from is a foreign host.
-      let url: URL;
+      let url: URL | null;
       try {
         url = new URL(req.url);
       } catch {
-        return plain(403, "forbidden host");
+        url = null;
       }
+      // 1. POST on the write only (its path, bare or under one segment);
+      // GET and HEAD on every other path.
+      const write = url !== null && ORDER_PATH_RE.test(url.pathname);
+      if (write && req.method !== "POST") {
+        return plain(405, "method not allowed", { Allow: "POST" });
+      }
+      if (!write && req.method !== "GET" && req.method !== "HEAD") {
+        return plain(405, "method not allowed", { Allow: "GET, HEAD" });
+      }
+      if (url === null) return plain(403, "forbidden host");
+      const head = req.method === "HEAD";
       // 2. The token, as a prefix or as the header; `/health` needs none.
-      const path =
+      const route =
         url.pathname === "/health"
-          ? "/health"
+          ? { path: "/health", prefixed: false }
           : tokenPath(url.pathname, req.headers.get("authorization"), token);
-      if (path === null) return plain(401, "unauthorized");
+      if (route === null) return plain(401, "unauthorized");
+      const { path } = route;
       // 3. The host: the bound authority or a listed name.
       const host = req.headers.get("host");
       if (!hostAllowed(host, bind, boundPort, hosts)) return plain(403, "forbidden host");
-      // 4. The browser's own marks of a cross-origin request.
-      if (!originAllowed(req.headers.get("sec-fetch-site"), req.headers.get("origin"), host)) {
+      // 4. The browser's own marks of a cross-origin request; a write must
+      // prove it is same-origin.
+      const fetchSite = req.headers.get("sec-fetch-site");
+      const origin = req.headers.get("origin");
+      if (
+        write ? !sameOriginWrite(fetchSite, origin, host) : !originAllowed(fetchSite, origin, host)
+      ) {
         return plain(403, "forbidden origin");
+      }
+      if (write) return path === "/order" ? writeOrder(req) : plain(404, "not found");
+      const file = options.app?.files.get(path);
+      if (file !== undefined) {
+        // The manifest's start address is the address it is fetched from:
+        // an install from the manifest never starts at one that carries the token.
+        if (file.manifest && route.prefixed) return plain(404, "not found");
+        const headers = protective(file.type, {
+          "Cache-Control": "private, no-cache",
+          ETag: file.etag,
+        });
+        if (matchesEtag(req.headers.get("if-none-match"), file.etag)) {
+          return new Response(null, { status: 304, headers });
+        }
+        return new Response(head ? null : file.body, { headers });
       }
       switch (path) {
         case "/":

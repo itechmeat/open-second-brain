@@ -568,9 +568,9 @@ device keeps in the private partition of the brain store, with the
 pledges, the current obligation occurrences and the topic milestones the
 store holds projected onto the same board. Its CLI twin is
 `o2b brain board` (see [`cli-reference.md`](cli-reference.md)). The tool
-is declared `kind: "write"`, so a server whose install changed under it
-refuses every board call, reads included, with the `server_outdated`
-restart message.
+is declared `kind: "write"`, so an outdated server refuses every board
+call, reads included, with the `server_outdated` restart message (see
+[The outdated-server refusal](#the-outdated-server-refusal-server_outdated)).
 
 - **Local reach only.** Every action, `show` and `export` included, called
   over a transport below local reach is refused with `INVALID_PARAMS` and
@@ -1281,6 +1281,120 @@ tools stay unavailable until the session reconnects the server. The guard is
 installed only on the served transports: `o2b mcp --probe` and every other
 `o2b` verb keep the runtime's default behaviour.
 
+## The outdated-server refusal (`server_outdated`)
+
+An agent session keeps its `o2b mcp` server for as long as the host
+process runs. After an update or a rollback that server still runs the
+code it started with, so before every tool whose kind is not `read` it
+asks whether that code is still the version installed for its working
+folder, and refuses the call when it is not:
+
+```text
+brain_note: refused (server_outdated). Open Second Brain 2.3.2 is installed, but this server still runs 2.3.1, the version it started with. Nothing was written: restart the agent session so it starts the installed Open Second Brain.
+```
+
+- **What it compares.** At its start the server records its own code root
+  and its working folder (the folder `o2b mcp` was started in). In a
+  Claude Code plugin cache
+  (`~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`) the
+  installed version is read from the host's install record
+  (`~/.claude/plugins/installed_plugins.json` of the same Claude Code
+  home), checked in full: the record must be the user's own regular file
+  that others cannot write, and an entry counts only when it names a
+  version folder of that plugin or the server's own folder. The entry
+  that applies is the `project` or `local` entry of the working folder or
+  its nearest parent, else the `user` entry. The server is outdated when
+  that entry names another version folder (an update, or a rollback),
+  when its own folder was replaced in place by another version, or, with
+  no usable record, when its own folder is gone while a version folder
+  exists. For a checkout, a marketplace clone or a registry package the
+  `package.json` at the code's root decides, as before.
+- **Every host.** A server another host starts through the launcher on
+  PATH (Codex and the adapter hosts) runs from a cache folder and is
+  judged by that cache's record with its own working folder; one that
+  runs from a checkout or a registry package is judged by its
+  `package.json`. The OpenClaw bundle runs inside its own process and is
+  not judged.
+- **What cannot be read is never a refusal.** No usable record or no entry
+  that applies while the server's own folder is in place, an own folder
+  gone with no version folder, a root of another shape under a plugin
+  cache, or a `package.json` that cannot be read: the server writes, and
+  looks again a minute later.
+- **How often.** The look runs at most once a minute and reads one record
+  of a few kilobytes and a few folders. A read tool is never refused, but
+  the day's dream check, which may start a worker that writes, asks first,
+  so an outdated server starts no dream pass.
+- **For good.** Once refused, the server refuses every later write tool
+  until its process ends, even when the record later names its folder
+  again. A reconnect of the servers or a resume inside the same host
+  process starts the same old code again; only a new host process runs the
+  installed version (see [`updating.md`](updating.md)).
+- **The way to the owner meanwhile.** Since 2.3.1 a refusal for a version
+  on Linux and macOS ends, after the restart advice, with the one route
+  that still reaches the pulse board from that session: the installed
+  version's own `scripts/o2b`, named by its full path from the verdict
+  (the installed cache folder, or the checkout updated in place), whatever
+  PATH leads to, run as the shell bridge from the project folder:
+
+  ```text
+  Until then, questions, approvals and actions for the owner can still go on the pulse board: from the project folder run "<installed folder>/scripts/o2b" tool-call brain_pulse --tool-arg op=write --tool-arg 'changes=[...]' in this session's shell.
+  ```
+
+  On Windows the sentence names no command line: `o2b tool-call` takes
+  the changes only as an inline JSON argument, and its quoting through
+  PowerShell or cmd.exe was never run on Windows. It says instead that the
+  restart is what lets the session write the pulse board again, and points
+  here. From the command line the bridge is the installed folder's
+  `scripts\o2b.cmd` with `tool-call brain_pulse --tool-arg op=write
+  --tool-arg changes=<JSON array>`, run from the project folder; the JSON
+  must reach the program as one argument, with the quoting of the shell in
+  use. That form was not verified on Windows.
+  The sentence is left out when that folder holds no such script. An
+  outdated server refuses `brain_pulse`, reads included, since the tool is
+  declared `kind: "write"`.
+- **Counted on the pages.** A server `o2b mcp` started keeps one mark
+  (`pulse/outdated-servers/<pid>.json` in the device-local state of the
+  store it serves: its pid, its process start identity, the version it
+  runs, the installed one and the time) while it refuses for a version,
+  written again at a refused call when it is missing; the bridge's
+  short-lived server keeps none. The watch service at each check and each
+  Markdown page build count the marks whose process still lives with the
+  same start identity (one whose identity is unknown, none recorded or
+  none readable now, for at most a day) and remove the others, and both
+  pages, the Markdown page in the board language and the web page in
+  English, show one line while the count is above zero, naming servers,
+  never sessions. A check is limited: its deadline, about two seconds,
+  starts before it touches the folder; it reads the folder entry by entry
+  through a directory iterator, judges at most 1024 entries, in the order
+  the folder gives them, and keeps nothing between checks; it reads a mark
+  only as a regular file of at most 4 KiB that is no link, opened without
+  waiting; and it asks a process start identity, each within half a
+  second, only while the deadline leaves room for one more. A live mark
+  it had no time to judge counts as one of unknown identity (for a day
+  from its time) and stays. The count is exact only when the check read
+  the whole folder within 1024 entries, judged every mark and met no
+  deadline, and zero is exact only for a folder that is confirmed absent
+  within the deadline; any other error opening or reading the folder, or
+  a read that ends past the deadline, makes it incomplete. Then the line
+  says "At least" before the number, and at zero it says that the check
+  could not be completed and the count is unknown. A known limitation:
+  Bun lists every name of the folder in one pass when the iterator first
+  reads, so a folder of very many entries costs memory and time before
+  the cap applies; the cap limits what a check reads and judges, and is
+  no bound on that listing. The folder is this machine's own state, which
+  only Open Second Brain writes. The count trusts whoever can
+  write this machine's own state folder: a process of the same user can
+  write a mark that names any live process, and the line counts it while
+  that process lives. Servers of 2.3.0 and earlier leave no mark, and a
+  watch service of 2.3.0 counts none until it is replaced (`o2b update`
+  restarts it through its unit; one a session started is left for the
+  owner to stop, and the next session start starts the current one).
+
+The same refusal covers a server that started on a machine still on the
+legacy `Brain/` tree after that machine moved into the brain store. That
+refusal for the layout keeps its own text: it names no way to the board
+and leaves no mark, so the pages do not count it.
+
 ## Runtime capability window
 
 Runtime capability flags are evaluated after the static scope. They can narrow
@@ -1934,7 +2048,9 @@ names it to a local caller; it is looked for in the profile's `projects`
 folder and in the machine's extra roots, `claude_session_roots` or its
 environment twin) and records the rename only when `quote`
 stands in one of the owner's turns there, with the check the task board
-applies to a relayed request; otherwise, and on a host whose session log
+applies to a relayed request, and the letters stand as a word of their
+own in `quote` and in that turn as the owner typed them; otherwise, and
+on a host whose session log
 it cannot read, the rename is refused `invalid` naming `quote`, and only
 the owner's command `o2b brain pulse rename` renames. Letters another
 project holds or held are refused `invalid` naming `letters` and that
@@ -2165,7 +2281,8 @@ in this order:
    repository, found by reading files (no `git` process).
 
 Any other working folder belongs to the one group "Outside projects"
-(letters `q`), shown last on the page, also when empty. A folder name
+(letters `q`), shown last on the page unless the owner's order places it
+elsewhere, also when empty. A folder name
 alone is never a project. A server with no launch directory has no
 project: it may read every project and may not write.
 
@@ -2181,6 +2298,64 @@ the group is shown under its old label, after the projects and before
 reply typed there is a reply in the item's own project, and the session
 start block and `op: read` with the caller's scope show its open and
 answered items. The owner is not asked to place anything.
+
+The projects come in the order of their first appearance on the board,
+or in the owner's order: the shared setting `pulse.project_order`, a list
+of at most 64 ids (a project's id, `outside` for "Outside projects",
+`old:<key>` for a group 2.2.0 wrote and nobody adopted) that the owner sets with
+`o2b brain pulse order`, by dragging the chips of the web page, or with
+`o2b brain settings set`. Every page, the verb and `op: read` show the
+projects it names first, in its order, then the others in their order of
+first appearance, then "Outside projects" unless named. The setting is
+operator-only: `brain_settings` refuses it to an agent
+(`operator_only_setting`), every reader ignores a record of it that
+another authority wrote, and the write gate denies an agent's shell run
+of `o2b brain pulse order` and of `o2b brain settings set` or `unset` of
+`pulse.project_order`.
+
+A project may carry a display name, the entry `<key> <name>` of the
+shared setting `pulse.project_names`: every human reader shows it in place
+of the key (the Markdown heading, the web page, the listing, the session
+block, the prompt hook's lines), and every answer keeps `project` and adds
+`project_name` beside it (the read groups, the replies, the items read by
+token, the trigger payload's changes and line changes; `null` without a
+name, for a 2.2.0 group and for "Outside projects"); a write answer adds
+`project_name` beside `group`. A name is never an address. The owner sets
+it with `o2b brain pulse name`; an agent relays the owner's naming of its
+own project with a `name` change, `{ "action": "name", "name": "My App",
+"quote": "call this project My App" }`: no project property and no clear
+(a clear is the owner's command). The change is checked in this order:
+`name` 1 to 64 code points after trimming and `quote` 1 to 400
+characters; the caller's group (a session in "Outside projects" is
+refused `invalid` naming `name`); the quote, which must stand in an
+owner's own turn of the calling session, as a relayed `rename`'s does,
+and the trimmed name must stand as written (NFC only) both in `quote`
+and in that turn as the owner typed it, so a link, emphasis, a code
+span or other inner spaces the quote check reads past do
+not pass, else `invalid` naming `quote`; the
+rule of a name and its private region, else `invalid` naming `name`. The
+name in force again answers `already_recorded`. Several `name` changes of
+one call are each checked against the name the earlier ones staged: one
+equal to it answers `already_recorded`, every other passed one
+`recorded`, and the last one recorded is the name that holds. The entry
+records, one for each recorded change in call order, with human authority
+and the agent's name, are appended after the call's board records; a
+name another device set since the call was planned answers
+`already_recorded` there, and the rest of the call's names are still
+appended; when that append fails the answer carries `name_warning` and
+the board records stand. The server reads the session's log only for a write
+that holds a `name` or a `rename` change. Like `pulse.project_order`, the
+setting is operator-only and the fold rejects every record of it that
+another authority wrote.
+
+The first write of an agent from a folder that resolves to no project
+binds that folder's 2.2.0 group into "Outside projects" for good. While an
+item raised under 2.2.0 with that key is open or answered, wherever it is
+shown now, such a write of any shape (changes, lines only, a close only)
+is refused whole, `invalid` naming `adoption`, with a text in the board
+language that names the counts and the owner's command
+`o2b brain pulse adopt <key> <project>` (or `adopt <key> q`); nothing is
+written, the language seed included. Reads are never refused.
 
 An agent may edit, close, withdraw and reopen only the items of its own
 project (`other-project` otherwise); it may record the owner's answer by
@@ -2298,7 +2473,9 @@ group rule. Nothing tells the owner's terminal from a command an agent runs
 through its shell tool, and the board adds no guess: an agent writes the
 board with the tool, and the instructions of every scope say that no agent
 runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`,
-`checkpoint` or `rename` from a shell.
+`checkpoint`, `rename`, `name`, `order` or `adopt`, or `o2b brain settings
+set` or `unset` of `pulse.project_names` or `pulse.project_order`, from a
+shell.
 
 A child session or a subagent reads the board and puts its questions for the
 owner into its report. A process whose environment sets
@@ -2333,7 +2510,9 @@ with an option cluster holding `c` is read as its script. Reads, the verb
 named only as data in an argument (`echo "o2b brain pulse done 5"`)
 and every other command pass with no output. Not seen, and held by the
 instructions: a script file that runs the verb, an alias or a shell
-function, a word held in a variable, and a runtime or launcher the
+function, the binary held together with more words of the command in
+one variable or produced with them by one expansion, a computed program
+that is a Windows shell, and a runtime or launcher the
 matcher does not list; a line of a here-document that starts with the
 verb is denied even as data. A subagent's
 start context carries one line telling it not to write the board. Per
@@ -2348,6 +2527,79 @@ hooks. Where a hook does not run, the instructions hold the rule
 A stray write costs one item with its author on it, and a stray shell run
 of the verb one record with the owner's authority, which the owner sees
 with its device and can reopen or answer over; nothing stricter is built.
+
+### What the agent needs from the owner
+
+The pulse paragraph of the instructions of every scope that registers the
+tool says, right after the reply rule: "Every question, approval or action
+you need from the owner is raised as an item with brain_pulse before your
+turn ends, and the line of the chat that asks it names the item's token
+(=osb4), so the board shows what you wait for." So the board, not the
+chat, holds what an agent waits for, and the owner answers each by its
+token.
+
+**The shell bridge.** `o2b tool-call brain_pulse` calls the tool with the
+shell's working folder as the caller's folder and the session that
+`OPEN_SECOND_BRAIN_SESSION_ID` names, so a raise run from a project folder
+lands in that project under the agent's authority and the answer names its
+token; without the variable the items are accepted and work lines are
+refused naming `session`. Every other tool of the bridge keeps running with
+no working folder. The pre-tool hook `pulse-gate` denies a subagent's or a
+child session's shell call of `o2b tool-call brain_pulse` whose effective
+`op`, read with the bridge's own flag grammar and value decoding
+(`--tool-arg op=write`, `--tool-arg=op=write`, `--tool-arg 'op="write"'`,
+a JSON string with escapes, the flags before or after the tool's name,
+the last `op` kept; inside a Windows shell coarsely, any `op=` value that
+can reach the bridge as `write`, in either order), is `write`, through the
+same command matcher as the owner's verbs (launchers, `env`, shells to a
+depth of three, and the product's own entry file `src/cli/main.ts` run by
+`bun` or `node`); a read through the bridge passes, and a main session's
+call passes. That is the reach of a pre-tool gate, not a guarantee: it
+sees the command an agent types, not what a script file, a wrapper or a
+variable expansion runs. The hard stop for a child session is the
+handler's own refusal (`child-session`), which holds through the tool and
+the bridge with no gate at all; a subagent shares its session's
+environment, so only the gate and the instruction stand in its way. The
+bridge builds the tool's arguments with no prototype and refuses an
+argument named `__proto__`, `constructor` or `prototype` (exit 2), so a
+key the gate does not read as a write never reaches the handler as one.
+
+**The end-of-turn ask check.** The Stop log guardrail's hook also checks
+the final message of a person's main session: each line outside fenced
+code (a fence found after any indentation and list markers) and quoted
+lines that ends with `?` (inline code spans removed, found per paragraph
+as CommonMark finds them: a run of backticks is closed by the next run of
+its length, on its line or a later one, and a run with no such closing run
+is text; each line is judged by its own text outside the spans, so a
+question mark inside a multi-line span asks nothing and each span closes
+on its own; the closing marks `*`, `_`, quotes, `)` and
+`]` stripped, and the token references at its end set aside), or that
+holds a `=` token anywhere after a question mark,
+must name the token of an open or answered item on that same line, as a
+whole word. A token written after the question mark (`Keep it? =osb4`,
+`Continue? Item =osb4.`) is that line's token and is checked like any
+other, so an invented or closed one leaves the line uncovered. When a
+question line names no such token, the turn continues once: on Claude
+Code as `additionalContext`, shown in the chat as a "Stop hook says"
+line, elsewhere as `decision: "block"`. The
+text names at most three such lines, asks to raise each with `brain_pulse`,
+and says that a line which asks the owner nothing needs nothing: finish
+without changing anything. It runs only for a session with a person in it
+(no subagent, no child session, no automated run with `CI` set), on a
+machine on the brain store, with a working folder that gives a group and a
+board snapshot that reads. It is an advisory heuristic: it misses an ask
+without a question mark, takes a rhetorical or quoted question outside code
+for an ask, cannot tell that a token on a line belongs to its question, and
+guarantees nothing about what the agent then does. Its cost is one more
+model step, with the whole context, each time it fires, and the "Stop hook
+says" line. A message with no question line costs a scan of its text and
+nothing on disk; the board's snapshot is read only as a regular file under
+a size cap, and the pointer files of the hook's own working folder and its
+parents and the machine config's profiles are read only as bounded regular
+files opened without waiting, so a FIFO there holds nothing. Switch it off with `pulse_ask_check_enabled: "false"` in the
+machine config or `OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED=0`, also for
+one-shot runs (`claude -p`, `codex exec`), which it cannot tell from a
+person's session. `hooks/README.md` has the details.
 
 ### Language, session start and `brain_context`
 

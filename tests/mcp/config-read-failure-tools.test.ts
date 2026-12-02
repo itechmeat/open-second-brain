@@ -29,6 +29,10 @@ import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { PARTNER_CODEGRAPH_DISABLED_ENV } from "../../src/core/config.ts";
 import { CONFIG_UNREADABLE_REASON } from "../../src/mcp/vault-path-field.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { pinHome } from "../helpers/temp-dir.ts";
+
+// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
+pinHome("osb-config-failure-tools-home-");
 
 const VALID_CONFIG = `vault: "/srv/example-vault"\napi_key: "secret"\n`;
 

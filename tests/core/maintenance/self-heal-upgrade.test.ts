@@ -51,6 +51,10 @@ import {
 import { runCli } from "../../helpers/run-cli.ts";
 import { waitForSelfHealChildren } from "../../helpers/self-heal-children.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { pinHome } from "../../helpers/temp-dir.ts";
+
+// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
+pinHome("osb-self-heal-home-");
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

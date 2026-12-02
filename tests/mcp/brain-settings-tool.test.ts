@@ -219,6 +219,22 @@ describe("brain_settings on an unswitched machine", () => {
   });
 });
 
+describe("the pulse board's display names are the owner's (change pulse-project-names, D4.1)", () => {
+  for (const name of ["pulse.project_names", "brain.pulse.project_names"]) {
+    test(`${name} is refused with operator_only_setting and nothing is written`, async () => {
+      env = makeStoreEnv("osb-settool-pulse-names-");
+      switchDevice(env.storeRoot);
+      const before = partitionRecords(env.storeRoot, "shared").length;
+      const server = await serverFor(env.vault, env.configPath);
+      const set = await call(server, { action: "set", name, value: ["my-app My App"] });
+      expect(set.error?.data?.["code"]).toBe("operator_only_setting");
+      const unset = await call(server, { action: "unset", name });
+      expect(unset.error?.data?.["code"]).toBe("operator_only_setting");
+      expect(partitionRecords(env.storeRoot, "shared")).toHaveLength(before);
+    });
+  }
+});
+
 describe("brain_settings on a switched machine whose store cannot be opened", () => {
   test("a remote agent's refusal names neither the lost partition nor the leave remedy", async () => {
     env = makeStoreEnv("osb-settool-remote-redact-");

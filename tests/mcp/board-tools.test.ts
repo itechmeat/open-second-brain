@@ -559,7 +559,11 @@ describe("the stale-server guard of 2.0.2 (design Context 7)", () => {
     // The install on disk is newer than the code this server runs.
     const guard = new StaleServerGuard({
       running: "2.0.5",
-      read: () => ({ version: "2.0.6", switched: false, legacy: false }),
+      read: () => ({
+        verdict: { state: "outdated", installed: "2.0.6", folder: null },
+        switched: false,
+        legacy: false,
+      }),
     });
     const before = [...treeState(env.storeRoot), ...treeState(env.vault)];
     for (const action of BOARD_ACTIONS) {

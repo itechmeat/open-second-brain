@@ -42,7 +42,17 @@ import {
   type Machine,
 } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { adoptRec, at, itemRec, ref, slotRec } from "./fixtures/records.ts";
+import {
+  adoptRec,
+  answerRec,
+  at,
+  closeRec,
+  itemRec,
+  projectRec,
+  ref,
+  slotRec,
+} from "./fixtures/records.ts";
+import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
@@ -89,6 +99,16 @@ function oldItems(device: string, items: ReadonlyArray<readonly [string, string]
 }
 
 const raiseNotice = (summary: string) => ({ action: "raise", kind: "notice", summary });
+
+/** The owner's 2.2.0 close of the 2.2.0 item record `item`. */
+const closedOld = (item: StoreRecord): StoreRecord[] => [
+  closeRec({
+    item: item.body["ref"] as string,
+    ref: ref(at(20) + Number(item.body["n"])),
+    at: at(20),
+    device: "dev-b",
+  }),
+];
 
 function ok(answer: PulseWriteAnswer): Extract<PulseWriteAnswer, { status: "ok" }> {
   if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
@@ -141,14 +161,15 @@ describe("adoption on one machine (A15, A7)", () => {
   let m: Machine;
   beforeEach(() => {
     [m] = machines(stores, "dev-a") as [Machine];
-    putRecords(
-      m,
-      oldItems("dev-b", [
-        ["notes", "Plain folder note"],
-        ["beta-tools", "Repository question"],
-        ["notes", "Second folder note"],
-      ]),
-    );
+    const old = oldItems("dev-b", [
+      ["notes", "Plain folder note"],
+      ["beta-tools", "Repository question"],
+      ["notes", "Second folder note"],
+    ]);
+    // The plain folder's items are closed: a first write from it moves only
+    // such a group into Outside projects by itself (change
+    // pulse-project-names, D9; a live one waits for the owner's adopt).
+    putRecords(m, [...old, ...closedOld(old[1]!), ...closedOld(old[3]!)]);
   });
 
   const raise = (caller: PulseCaller, summary: string) => {
@@ -195,10 +216,10 @@ describe("adoption on one machine (A15, A7)", () => {
 
   test("the adopting write may change an adopted item: its group is the caller's at once", () => {
     const answer = ok(
-      writeOn(m, inFolder("notes"), { changes: [{ action: "close", number: "1" }] }),
+      writeOn(m, inRepository("beta-tools"), { changes: [{ action: "close", number: "2" }] }),
     );
-    expect(answer.results.map((r) => [r.token, r.outcome])).toEqual([["1", "recorded"]]);
-    expect(groupOfLine(page(), "Plain folder note")).toBe("Outside projects");
+    expect(answer.results.map((r) => [r.token, r.outcome])).toEqual([["2", "recorded"]]);
+    expect(groupOfLine(page(), "Repository question")).toBe("beta-tools");
   });
 
   test("an item of another old group stays another project's", () => {
@@ -251,10 +272,15 @@ describe("adoption on one machine (A15, A7)", () => {
   });
 });
 
-/** Two machines that hold the 2.2.0 group `notes`, each adopting it before they sync. */
+/**
+ * Two machines that hold the 2.2.0 group `notes`, its one item closed (a
+ * live one waits for the owner's adopt, change pulse-project-names, D9),
+ * each adopting it before they sync.
+ */
 function adoptTwice(second: PulseCaller): [Machine, Machine] {
   const [a, b] = machines(stores, "dev-a", "dev-b") as [Machine, Machine];
-  const old = oldItems("dev-c", [["notes", "Old note"]]);
+  const items = oldItems("dev-c", [["notes", "Old note"]]);
+  const old = [...items, ...closedOld(items[1]!)];
   putRecords(a, old);
   putRecords(b, old);
   ok(writeOn(a, inFolder("notes"), { changes: [raiseNotice("From a plain folder")] }));
@@ -292,5 +318,130 @@ describe("two adoptions of one key (D4.3)", () => {
       expect(fold.rejected).toEqual([]);
       expect(itemOf(fold, "Old note").project).toBe("outside projects");
     }
+  });
+});
+
+describe("no silent move of live 2.2.0 items into Outside projects (change pulse-project-names, D9)", () => {
+  let m: Machine;
+  beforeEach(() => {
+    [m] = machines(stores, "dev-a") as [Machine];
+  });
+
+  /** The group `zz` of 2.2.0: two open items and one the owner answered. */
+  function liveGroup(): void {
+    const records = oldItems("dev-b", [
+      ["zz", "First mistaken item"],
+      ["zz", "Second mistaken item"],
+      ["zz", "Third mistaken item"],
+    ]);
+    const third = records[3]!;
+    putRecords(m, [
+      ...records,
+      answerRec({ item: third.body["ref"] as string, text: "Yes", at: at(10), device: "dev-c" }),
+    ]);
+  }
+
+  /** Every record of the store, of every stream. */
+  const everything = (): number =>
+    (["pulse", "settings"] as const).reduce(
+      (n, stream) => n + readStreamRecords(m.root, "shared", { stream }).records.length,
+      0,
+    );
+
+  const calls: ReadonlyArray<readonly [string, PulseWriteInput]> = [
+    [
+      "a raise, lines and a close",
+      {
+        lines: { now: "working on it" },
+        changes: [raiseNotice("A new note"), { action: "close", number: "1" }],
+        owner_language: "en",
+      },
+    ],
+    ["lines only", { lines: { now: "working on it" }, owner_language: "en" }],
+    ["a close only", { changes: [{ action: "close", number: "1" }] }],
+  ];
+  for (const [name, input] of calls) {
+    test(`${name} from a folder with no project whose key is zz is refused naming adoption`, () => {
+      liveGroup();
+      const before = everything();
+      const answer = writeOn(m, { ...inFolder("zz"), session: "s-zz" }, input);
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [{ field: "adoption", reason: "invalid" }],
+      });
+      const message = answer.status === "refused" ? answer.message : "";
+      for (const words of [
+        "zz",
+        "(2 open, 1 answered)",
+        "into Outside projects for good",
+        "Nothing was written",
+        "o2b brain pulse adopt zz <project>",
+        "adopt zz q",
+      ])
+        expect(message, words).toContain(words);
+      expect(everything()).toBe(before);
+      expect(recordsOfKind(m, PULSE_ADOPT_KIND)).toEqual([]);
+      expect(headings(renderPulsePage(snapshotOn(m, clock)))).toEqual(["zz", "Outside projects"]);
+    });
+  }
+
+  test("2.2.0 items shown under the project of their key are refused the same, and stay there", () => {
+    const project = ref(at(0) + 1);
+    putRecords(m, [
+      projectRec({ at: at(0), key: "my-app", id: project, letters: "ma" }),
+      ...oldItems("dev-b", [["my-app", "An old item of my app"]]),
+    ]);
+    const answer = writeOn(m, inFolder("my-app"), { changes: [raiseNotice("From the outside")] });
+    expect(answer).toMatchObject({ status: "refused", refusals: [{ field: "adoption" }] });
+    expect(groupOfLine(renderPulsePage(snapshotOn(m, clock)), "An old item of my app")).toBe(
+      "my-app",
+    );
+  });
+
+  test("a read in the same session answers, and the session block is as before", () => {
+    liveGroup();
+    const read = on(m.root, m.device, () => pulseRead({ caller: inFolder("zz") }, {}));
+    expect(read).toMatchObject({ status: "ok" });
+    const groups = read.status === "ok" && "groups" in read ? read.groups : [];
+    expect(groups.map((g) => g.project)).toEqual(["zz"]);
+  });
+
+  test("a group with closed items only is adopted into Outside projects as before", () => {
+    const records = oldItems("dev-b", [["zz", "A closed old item"]]);
+    putRecords(m, [
+      ...records,
+      closeRec({
+        item: records[1]!.body["ref"] as string,
+        ref: ref(at(20)),
+        at: at(20),
+        device: "dev-b",
+      }),
+    ]);
+    ok(writeOn(m, inFolder("zz"), { changes: [raiseNotice("Now outside")] }));
+    expect(recordsOfKind(m, PULSE_ADOPT_KIND).map((r) => r.body)).toEqual([
+      expect.objectContaining({ old_key: "zz", outside: true }),
+    ]);
+  });
+
+  test("after the owner allowed the move, the write goes through with no adoption record of its own", () => {
+    liveGroup();
+    putRecords(m, [adoptRec({ old_key: "zz", outside: true, at: at(30), device: "dev-c" })]);
+    const before = recordsOfKind(m, PULSE_ADOPT_KIND).length;
+    ok(writeOn(m, inFolder("zz"), { changes: [raiseNotice("Now outside")] }));
+    expect(recordsOfKind(m, PULSE_ADOPT_KIND)).toHaveLength(before);
+  });
+
+  test("a folder that resolves to a project adopts its live group silently", () => {
+    liveGroup();
+    ok(writeOn(m, { ...inRepository("zz") }, { changes: [raiseNotice("Into my project")] }));
+    expect(recordsOfKind(m, PULSE_ADOPT_KIND).map((r) => r.body["old_key"])).toEqual(["zz"]);
+  });
+
+  test("the verb's writes never meet the refusal", () => {
+    liveGroup();
+    const owner: PulseCaller = { project: null, session: null, authority: "human" };
+    ok(writeOn(m, owner, { changes: [{ action: "close", number: "1" }] }));
+    expect(recordsOfKind(m, PULSE_ADOPT_KIND)).toEqual([]);
   });
 });

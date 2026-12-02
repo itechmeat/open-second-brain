@@ -8,7 +8,8 @@
  * `watch-state.json`, in the board's folder of the store's device-local
  * state, names the process that runs the service (its pid and start
  * identity), its interval, the writer role, the last successful check,
- * the snapshot's state and the web listener's state and address. The
+ * the snapshot's state, the web listener's state and address, and the
+ * version the service runs (absent before 2.3.1). The
  * service rewrites it at every check. A service runs while that process is
  * alive with the recorded start identity, however old the file; where the
  * identity cannot be read, while the file is also fresh (written within
@@ -72,6 +73,12 @@ export interface PulseWatchState {
   readonly web_address: string | null;
   /** Why the listener failed, `null` otherwise. */
   readonly web_message: string | null;
+  /**
+   * The version the service runs (change stale-session-after-update,
+   * design D7.6), so `o2b update` can replace an older one; absent in the
+   * state of a service of 2.3.0 or earlier.
+   */
+  readonly version?: string;
 }
 
 const WEB_STATES: ReadonlySet<string> = new Set(["starting", "running", "listener-failed", "off"]);
@@ -104,7 +111,8 @@ export function readPulseWatchState(path: string): PulseWatchState | null {
     typeof parsed["web"] !== "string" ||
     !WEB_STATES.has(parsed["web"]) ||
     !isNullableString(parsed["web_address"]) ||
-    !isNullableString(parsed["web_message"])
+    !isNullableString(parsed["web_message"]) ||
+    !(parsed["version"] === undefined || typeof parsed["version"] === "string")
   ) {
     return null;
   }

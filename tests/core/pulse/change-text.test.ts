@@ -26,6 +26,8 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { claimAndItem, editRec } from "./fixtures/records.ts";
+import { on } from "./fixtures/store-on.ts";
+import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import {
   deliver,
   machines,
@@ -480,6 +482,13 @@ describe("the fixed sentences (design D15)", () => {
       claimAndItem({ at: Date.now() - 60_000, project: "notes", summary: "an old question" })
         .records,
     );
+    // Its item is open, so the owner allows its move into outside projects
+    // (change pulse-project-names, D9, D10), then the folder writes.
+    on(a.root, a.device, () =>
+      adoptPulseGroup(openStore({ root: a.root, device: a.device }), "notes", "outside", {
+        agent: "owner",
+      }),
+    );
     ok(
       write(
         { changes: [{ action: "raise", kind: "notice", summary: "from the folder" }] },
@@ -493,5 +502,26 @@ describe("the fixed sentences (design D15)", () => {
     ]);
     // The new item is in outside projects already: no adoption for it.
     expect(diffOf("from the folder").map((e) => e.op)).toEqual(["raised"]);
+  });
+
+  test("an adoption the first write from a repository makes by itself stores the same sentence", () => {
+    putRecords(
+      a,
+      claimAndItem({ at: Date.now() - 60_000, project: "my-app", summary: "an old app question" })
+        .records,
+    );
+    ok(
+      write(
+        { changes: [{ action: "raise", kind: "notice", summary: "from the repository" }] },
+        { ...agent, project: repoProject("my-app") },
+      ),
+    );
+    const adopt = recordsOfKind(a, "pulse-adopt")[0]!;
+    expect(adopt.body).toMatchObject({ old_key: "my-app", authority: "agent" });
+    expect(diffOf("an old app question").map((e) => [e.op, e.id, e.text])).toEqual([
+      ["raised", expect.any(String), "Raised by an earlier version."],
+      ["adopted", adopt.id, "Moved to its project."],
+    ]);
+    expect(diffOf("from the repository").map((e) => e.op)).toEqual(["raised"]);
   });
 });

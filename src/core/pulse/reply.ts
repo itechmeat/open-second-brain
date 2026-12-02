@@ -170,6 +170,17 @@ interface NamedItem {
   readonly old: boolean;
 }
 
+/** The display names of the projects `snapshot` shows, by key (change pulse-project-names, D6). */
+function displayNames(snapshot: PulseSnapshot): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const group of snapshot.groups) {
+    if (group.kind === "project" && typeof group.display_name === "string") {
+      names.set(group.project, group.display_name);
+    }
+  }
+  return names;
+}
+
 /** The item of the board whose id is `id`; an archived item is on no page. */
 function boardItem(snapshot: PulseSnapshot, id: string): NamedItem | undefined {
   for (const group of snapshot.groups) {
@@ -214,6 +225,7 @@ export function listSpellingCandidates(
   strings: PulseStrings,
   count: number = PULSE_REPLY_CANDIDATES,
   cut: number = PULSE_REPLY_CANDIDATE_SUMMARY,
+  names: ReadonlyMap<string, string> = new Map(),
 ): string {
   const listed = items
     .slice(0, count)
@@ -221,7 +233,7 @@ export function listSpellingCandidates(
       strings.candidate(
         e.number,
         pulseTokenMarks({ displaced: e.displaced === true, was: null }, strings),
-        pulseGroupLabel(e.project, strings),
+        pulseGroupLabel(e.project, strings, names.get(e.project) ?? null),
         e.raised_at,
         cutText(asData(e.summary), cut),
       ),
@@ -324,11 +336,14 @@ function renderReplyLine(
 ): string | null {
   const { spelling, form } = reply;
   const { strings, noTable } = pulseLanguage(snapshot.language);
+  // The display names of the projects the snapshot shows (change
+  // pulse-project-names, D6); the index of spellings names keys only.
+  const names = displayNames(snapshot);
   const note = noTable === "" ? "" : ` (${noTable})`;
   if (found.kind === "unknown") return whole(`${strings.replyUnknown(spelling)}${note}`, fits);
   if (found.kind === "several") {
     const several = (count: number, cut: number): string =>
-      `${strings.replySeveral(spelling, listSpellingCandidates(found.items, strings, count, cut))}${note}`;
+      `${strings.replySeveral(spelling, listSpellingCandidates(found.items, strings, count, cut, names))}${note}`;
     if (fits.least === true) return several(0, 0);
     for (const test of [fits.share, fits.room]) {
       for (let count = Math.min(PULSE_REPLY_CANDIDATES, found.items.length); count >= 1; count--) {
@@ -347,7 +362,7 @@ function renderReplyLine(
       (summary) =>
         `${strings.replyArchived(
           entry.number,
-          pulseGroupLabel(entry.project, strings),
+          pulseGroupLabel(entry.project, strings, names.get(entry.project) ?? null),
           entry.raised_at,
           summary,
         )}${note}`,
@@ -357,7 +372,7 @@ function renderReplyLine(
     );
   }
   const { item, project } = named;
-  const label = pulseGroupLabel(project, strings);
+  const label = pulseGroupLabel(project, strings, named.old ? null : (names.get(project) ?? null));
   const own = ownItem(named, group, folderKey);
   if (!own && form === "reply")
     return whole(`${strings.replyOtherProject(item.number, label)}${note}`, fits);

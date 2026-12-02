@@ -133,6 +133,14 @@ export interface MCPServerRuntimeOptions {
    */
   readonly workspaceDir?: string;
   /**
+   * The working folder the outdated-server guard judges the installed
+   * version for (`stale-server.ts`); {@link workspaceDir} when absent. The
+   * shell bridge `o2b tool-call` sets it to its shell's folder for every
+   * tool, while only `brain_pulse` also gets that folder as
+   * {@link workspaceDir} (change stale-session-after-update, design D7.3).
+   */
+  readonly guardWorkspaceDir?: string;
+  /**
    * Run id grouping this process's preview artifacts under
    * `Brain/.artifacts/<run-id>/`. Defaults to a per-process id;
    * injectable so tests get a deterministic directory.
@@ -144,6 +152,13 @@ export interface MCPServerRuntimeOptions {
    * tests drive its clock and its look.
    */
   readonly staleGuard?: StaleServerGuard;
+  /**
+   * Whether the stale guard of this server keeps its mark of the pulse
+   * board's count while it refuses (change stale-session-after-update,
+   * design D7.5): set by `o2b mcp` for the servers it serves, never by the
+   * short-lived server of `o2b tool-call`.
+   */
+  readonly keepsOutdatedMark?: boolean;
   /**
    * How this transport writes a frame nobody asked for.
    *
@@ -284,6 +299,8 @@ export class MCPServer {
       new StaleServerGuard({
         vault: this.vault,
         ...(this.configPath !== null ? { configPath: this.configPath } : {}),
+        workspaceDir: runtimeOpts.guardWorkspaceDir ?? runtimeOpts.workspaceDir ?? null,
+        keepsMark: runtimeOpts.keepsOutdatedMark === true,
       });
     this.sendNotification = runtimeOpts.sendNotification;
     this.reach = resolvedTransportReach(runtimeOpts.reach);

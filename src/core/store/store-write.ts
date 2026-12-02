@@ -36,6 +36,7 @@ import {
   builtRecords,
   dualWrite,
   failedOnlyInShared,
+  isSameStore,
   storeFor,
   type DualWriteBuild,
   type DualWriteContext,
@@ -132,10 +133,21 @@ function writerDevice(configPath: string | undefined): string {
  */
 export function storeWrite(build: DualWriteBuild, context: DualWriteContext = {}): AppendResult[] {
   try {
-    const device = writerDevice(context.configPath);
+    const device = context.store?.device ?? writerDevice(context.configPath);
     const records = builtRecords(build);
     if (records.length === 0) return [];
     const store = storeFor(device, context);
+    // A write decided from what one store holds goes to that store only.
+    if (
+      context.readFrom !== undefined &&
+      (context.readFrom === null || !isSameStore(store, context.readFrom))
+    ) {
+      throw new StoreWriteError(
+        "store-error",
+        "the configuration now names another brain store than the one this write was decided " +
+          "from, so nothing was written; run it again to decide it from the store named now",
+      );
+    }
     // The store identity check replaces the vault identity guard for a
     // store-only write (design D14 item 13).
     assertStoreIdentityForWrite(store.root, store.storeId, device);

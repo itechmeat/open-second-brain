@@ -34,6 +34,7 @@
  * only then. Never throws.
  */
 
+import { automatedRun } from "./automated-run.ts";
 import { isChildSession, openPulseStore } from "../../src/core/pulse/handler.ts";
 import { pulseViewWriterRole } from "../../src/core/pulse/snapshot.ts";
 import { runningPulseWatch } from "../../src/core/pulse/watch-state.ts";
@@ -77,12 +78,6 @@ const answer = (outcome: PulseWatchSessionOutcome, pid: number | null = null) =>
   outcome,
   pid,
 });
-
-/** Whether `CI` names an automated run: set to anything but an empty or false value. */
-function automatedRun(env: Readonly<Record<string, string | undefined>>): boolean {
-  const raw = env["CI"]?.trim().toLowerCase();
-  return raw !== undefined && raw !== "" && raw !== "false" && raw !== "0" && raw !== "no";
-}
 
 /** Start the watch service of this machine's store when nothing else runs it (see the module docblock). */
 export function startPulseWatchAtSessionStart(

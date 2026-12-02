@@ -1222,7 +1222,16 @@ async function cmdMcp(argv: string[]): Promise<number> {
       const handle = await startHttp(
         { vault, configPath: config, repoRoot },
         { host, port, apiKey, faultCounts: () => faults.counts() },
-        { scope, serverName, capabilityWindow, hostTarget, harness, workspaceDir },
+        {
+          scope,
+          serverName,
+          capabilityWindow,
+          hostTarget,
+          harness,
+          workspaceDir,
+          // A served server keeps its mark while its guard refuses (design D7.5).
+          keepsOutdatedMark: true,
+        },
       );
       // Log the actually-bound endpoint. With the default --port 0 the OS
       // assigns an ephemeral port, so the requested `port` value ("0") would
@@ -1261,7 +1270,16 @@ async function cmdMcp(argv: string[]): Promise<number> {
             stdio.signals = installMcpSignalDrain({ close: () => live.close() });
           },
         },
-        { scope, serverName, capabilityWindow, hostTarget, harness, workspaceDir },
+        {
+          scope,
+          serverName,
+          capabilityWindow,
+          hostTarget,
+          harness,
+          workspaceDir,
+          // A served server keeps its mark while its guard refuses (design D7.5).
+          keepsOutdatedMark: true,
+        },
       );
       return stdio.signals?.exitCode() ?? code;
     } finally {
@@ -1368,7 +1386,7 @@ export async function runMcpProbe(args: {
 
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
-  const result = installCli(flags["bindir"] as string | undefined);
+  const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
   if (pathHint !== null) process.stdout.write(pathHint);
@@ -1423,7 +1441,10 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   const config = defaultConfigPath();
   const vault = resolveOptionalVault(flags["vault"] as string | undefined, config);
 
-  const args: Record<string, unknown> = {};
+  // The argument object has no prototype, and the keys that would reach
+  // one are refused: an argument named `__proto__` otherwise changed the
+  // object's prototype, so the handler read an `op` the gate never saw.
+  const args: Record<string, unknown> = Object.create(null);
   for (const pair of (flags["tool-arg"] as string[] | undefined) ?? []) {
     const eq = pair.indexOf("=");
     if (eq === -1) {
@@ -1433,6 +1454,10 @@ async function cmdToolCall(argv: string[]): Promise<number> {
       return 2;
     }
     const k = pair.slice(0, eq);
+    if (k === "__proto__" || k === "constructor" || k === "prototype") {
+      process.stderr.write(`error: --tool-arg names no tool argument: ${k}\n`);
+      return 2;
+    }
     const v = pair.slice(eq + 1);
     try {
       args[k] = JSON.parse(v);
@@ -1443,8 +1468,22 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   // The CLI tool-call bridge runs in the operator's own shell against
   // the operator's own vault, so it establishes the same reach stdio
   // does - and for the same reason: filesystem-equivalent access is
-  // already held before the first argument is parsed.
-  const server = new MCPServer({ vault, configPath: config }, { reach: CLI_TRANSPORT_REACH });
+  // already held before the first argument is parsed. The outdated-server
+  // guard judges the version installed for the shell's working folder for
+  // every tool, as a server started in that folder would; `brain_pulse`
+  // alone also gets the folder as the caller's (change
+  // stale-session-after-update, design D7.3): a session whose own server
+  // refuses writes still raises what it needs from the owner in its
+  // project, and every other tool keeps running with no working folder.
+  const shellFolder = process.cwd();
+  const server = new MCPServer(
+    { vault, configPath: config },
+    {
+      reach: CLI_TRANSPORT_REACH,
+      guardWorkspaceDir: shellFolder,
+      ...(toolName === "brain_pulse" ? { workspaceDir: shellFolder } : {}),
+    },
+  );
   try {
     const result = await server.callTool(toolName, args);
     process.stdout.write(JSON.stringify(result, null, 2) + "\n");

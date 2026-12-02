@@ -250,6 +250,11 @@ export class PulseProjects {
     return found === undefined ? undefined : shownProject(found);
   }
 
+  /** Every id a project record carried, mapped to its project's canonical id. */
+  ids(): ReadonlyMap<string, string> {
+    return new Map([...this.#byId].map(([id, project]) => [id, project.id] as const));
+  }
+
   /** Every project, in the order of its first record. */
   list(): ReadonlyArray<FoldedProject> {
     return [...this.#byKey.values()].map(shownProject);

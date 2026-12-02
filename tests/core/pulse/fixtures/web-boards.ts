@@ -58,6 +58,7 @@ export function webGroup(
   over: Partial<PulseWebGroup> & { readonly id: string; readonly name: string },
 ): PulseWebGroup {
   return {
+    display_name: null,
     letters: "osb",
     kind: "project",
     sessions: [],
@@ -80,6 +81,8 @@ export function webBody(
     last_change_at: "2026-11-30T10:00:00.000Z",
     markdown_page: "Brain/views/pulse.md",
     notice: false,
+    outdated_servers: 0,
+    outdated_servers_at_least: false,
     counts: { waiting_for_owner: 0, blocking_work: 0, closed_recently: 0 },
     groups,
     ...over,

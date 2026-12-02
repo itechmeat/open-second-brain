@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { STOP_GUARDRAIL_DEFERRED_TEXT, STOP_GUARDRAIL_TEXT } from "../../hooks/lib/messages.ts";
+import { pulseAskText } from "../../hooks/lib/pulse-ask-check.ts";
 import { stopAdvisoryHandoverDir } from "../../hooks/lib/stop-advisory-handover.ts";
+import { openPulseStore, pulseWrite } from "../../src/core/pulse/handler.ts";
+import { PULSE_SNAPSHOT_MAX_BYTES, pulseSnapshotPath } from "../../src/core/pulse/snapshot.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { initStore } from "../../src/core/store/store-init.ts";
+import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -14,6 +22,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const HOOKS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "hooks");
 const HOOK = join(HOOKS_DIR, "stop-log-guardrail.ts");
 const DELIVER = join(HOOKS_DIR, "stop-advisory-deliver.ts");
+/** How long a hook may run before a test that feeds it a FIFO kills it. */
+const FIFO_KILL_AFTER_MS = 15_000;
 
 let tmp: string;
 beforeEach(() => {
@@ -56,6 +66,7 @@ async function runHook(
   payload: unknown,
   envOverrides: Record<string, string> = {},
   hook: string = HOOK,
+  killAfterMs?: number,
 ): Promise<RunResult> {
   const proc = Bun.spawn(["bun", "run", hook], {
     stdin: "pipe",
@@ -66,10 +77,14 @@ async function runHook(
     // throwaway config tests/setup.ts installs, not the operator's real one.
     env: { ...process.env, ...envOverrides },
   });
+  // A hook that would wait forever (a FIFO read) is killed: its exit is then the signal's.
+  const timer =
+    killAfterMs === undefined ? undefined : setTimeout(() => proc.kill("SIGKILL"), killAfterMs);
   proc.stdin.write(JSON.stringify(payload));
   await proc.stdin.end();
   const stdout = await new Response(proc.stdout).text();
   const exit = await proc.exited;
+  if (timer !== undefined) clearTimeout(timer);
   return { stdout, exit };
 }
 
@@ -86,6 +101,15 @@ function claudeTranscript(): string {
   );
   return transcript_path;
 }
+
+/** The stream the async deliver hook prints for the guardrail's line alone. */
+const DEFERRED_STREAM =
+  JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: "Stop",
+      additionalContext: STOP_GUARDRAIL_DEFERRED_TEXT,
+    },
+  }) + "\n";
 
 describe("stop-log-guardrail hook", () => {
   test("blocks once when artifact was produced and no brain event was recorded", async () => {
@@ -295,14 +319,6 @@ describe("stop-log-guardrail hook", () => {
   // for a quote check that never starts.
   const ONLY_GUARDRAIL = { OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED: "0" };
 
-  const DEFERRED_STREAM =
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "Stop",
-        additionalContext: STOP_GUARDRAIL_DEFERRED_TEXT,
-      },
-    }) + "\n";
-
   test("Claude Code: the synchronous hook prints nothing and the async deliver hook prints the deferred line once", async () => {
     const payload = {
       hook_event_name: "Stop",
@@ -474,5 +490,214 @@ describe("STOP_GUARDRAIL_TEXT and STOP_GUARDRAIL_DEFERRED_TEXT", () => {
   test("the deferred line names the previous turn, the continuation line this turn", () => {
     expect(STOP_GUARDRAIL_DEFERRED_TEXT).toContain("the previous turn");
     expect(STOP_GUARDRAIL_TEXT).toContain("this turn");
+  });
+});
+
+/*
+ * The end-of-turn ask check inside this hook (change
+ * stale-session-after-update, design D7.2; spec `pulse-owner-asks` "The
+ * check runs only where an owner can be asked", "An uncovered question
+ * continues the turn once without an error", "One continuation carries
+ * both texts", "The end-of-turn check states its limits and can be switched
+ * off"). Each test runs on a store of its own whose board holds the open
+ * item `al1` of the repository `alpha`, the payload's working folder; the
+ * snapshot is the one the write left in this machine's device-local state,
+ * which the hook process shares through the environment it inherits.
+ */
+/** The Claude Code continuation of the ask check carrying `text`. */
+const claudeAsk = (text: string): string =>
+  JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: text } }) + "\n";
+
+describe("the end-of-turn ask check", () => {
+  let store: TestStore;
+  let alpha: string;
+  beforeEach(() => {
+    store = makeTestStore("o2b-hook-stop-ask-");
+    alpha = join(tmp, "work", "alpha");
+    mkdirSync(join(alpha, ".git"), { recursive: true });
+    const written = pulseWrite(
+      {
+        caller: {
+          project: repoProject("alpha"),
+          agent: "agent-one",
+          session: null,
+          authority: "agent",
+        },
+      },
+      {
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Which schema should I keep?",
+            waiting: "blocked",
+            change_text: "A question for the owner was raised.",
+          },
+        ],
+      },
+    );
+    expect(written).toMatchObject({ status: "ok", results: [{ token: "al1" }] });
+  });
+  afterEach(() => store.cleanup());
+
+  /** A person's main session: no automated run, no child role, the guardrail's partners off. */
+  const PERSON = {
+    CI: "",
+    OPEN_SECOND_BRAIN_SESSION_ROLE: "",
+    OPEN_SECOND_BRAIN_QUOTE_CHECK_ENABLED: "0",
+    OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "0",
+  };
+  const QUESTION = "Which schema should I keep?";
+  const ASK = pulseAskText([QUESTION]);
+  const MESSAGE = `The parser is done.\n${QUESTION}`;
+
+  /** A Claude Code Stop payload of the alpha folder ending with `message`. */
+  const claudeStop = (message: string = MESSAGE, extra: Record<string, unknown> = {}) => ({
+    hook_event_name: "Stop",
+    session_id: "sess-ask-1",
+    prompt_id: "prompt-ask-1",
+    cwd: alpha,
+    stop_hook_active: false,
+    last_assistant_message: message,
+    ...extra,
+  });
+
+  /** The same Stop as Codex sends it (`turn_id`). */
+  const codexStop = (message: string = MESSAGE, extra: Record<string, unknown> = {}) => ({
+    hook_event_name: "Stop",
+    session_id: "sess-ask-codex",
+    turn_id: "turn-1",
+    cwd: alpha,
+    stop_hook_active: false,
+    last_assistant_message: message,
+    ...extra,
+  });
+
+  test("Claude Code: an uncovered question prints additionalContext and no decision, once", async () => {
+    const sync = await runHook(claudeStop(), PERSON);
+    expect(sync.exit).toBe(0);
+    expect(sync.stdout).toBe(claudeAsk(ASK));
+    expect(JSON.parse(sync.stdout)).not.toHaveProperty("decision");
+    // The guardrail had nothing to say: its hand-over is empty.
+    expect((await runHook(claudeStop(), PERSON, DELIVER)).stdout).toBe("");
+    // The next Stop of the turn, continued once already, ends it.
+    const again = await runHook(claudeStop(MESSAGE, { stop_hook_active: true }), PERSON);
+    expect(again).toEqual({ stdout: "", exit: 0 });
+  });
+
+  test("Codex: an uncovered question continues the turn with decision block and the text as reason", async () => {
+    const run = await runHook(codexStop(), PERSON);
+    expect(run.exit).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual({ decision: "block", reason: ASK });
+    const again = await runHook(codexStop(MESSAGE, { stop_hook_active: true }), PERSON);
+    expect(again).toEqual({ stdout: "", exit: 0 });
+  });
+
+  test("a question that names the open item's token, and a message that asks nothing, print nothing", async () => {
+    for (const message of [
+      "Which schema should I keep (=al1)?",
+      "The parser is done.",
+      "Should I proceed.",
+      "```\nContinue?\n```",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook process at a time
+      expect(await runHook(claudeStop(message), PERSON)).toEqual({ stdout: "", exit: 0 });
+      // oxlint-disable-next-line no-await-in-loop -- one hook process at a time
+      expect(await runHook(codexStop(message), PERSON)).toEqual({ stdout: "", exit: 0 });
+    }
+  });
+
+  test("where no owner can be asked, or the board is not there, the check prints nothing", async () => {
+    const config = join(tmp, "config-ask-off.yaml");
+    writeFileSync(config, 'pulse_ask_check_enabled: "false"\n');
+    const freshRoot = join(tmp, "fresh-store");
+    initStore({ root: freshRoot, partitions: ["shared", "private"] });
+    const cases: Array<[string, Record<string, unknown>, Record<string, string>]> = [
+      ["a subagent", claudeStop(MESSAGE, { agent_id: "agent-x" }), PERSON],
+      ["a child session", claudeStop(), { ...PERSON, OPEN_SECOND_BRAIN_SESSION_ROLE: "child" }],
+      ["an automated run", claudeStop(), { ...PERSON, CI: "true" }],
+      ["no store", claudeStop(), { ...PERSON, [STORE_ROOT_ENV]: join(tmp, "no-store") }],
+      ["no snapshot", claudeStop(), { ...PERSON, [STORE_ROOT_ENV]: freshRoot }],
+      ["no working folder", claudeStop(MESSAGE, { cwd: undefined }), PERSON],
+      ["no final message", claudeStop(MESSAGE, { last_assistant_message: undefined }), PERSON],
+      ["the setting off", claudeStop(), { ...PERSON, OPEN_SECOND_BRAIN_CONFIG: config }],
+      [
+        "the variable off",
+        claudeStop(),
+        { ...PERSON, OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED: "0" },
+      ],
+    ];
+    for (const [label, payload, env] of cases) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook process at a time
+      expect({ label, run: await runHook(payload, env) }).toEqual({
+        label,
+        run: { stdout: "", exit: 0 },
+      });
+    }
+  });
+
+  // Review finding 1: the snapshot is read only when it is a regular file
+  // under a size cap. A FIFO at its place blocks any read until a writer
+  // comes, and none comes, so the hook ending in time with exit 0 proves
+  // the check never opened it.
+  test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
+    "a FIFO at the snapshot's place is not read: the hook ends in time and prints nothing",
+    async () => {
+      const opened = openPulseStore();
+      if (opened.store === null) throw new Error("the test store did not open");
+      const snapshot = pulseSnapshotPath(opened.store);
+      rmSync(snapshot, { force: true });
+      expect(spawnSync("mkfifo", [snapshot]).status).toBe(0);
+      const run = await runHook(claudeStop(), PERSON, HOOK, FIFO_KILL_AFTER_MS);
+      expect(run).toEqual({ stdout: "", exit: 0 });
+    },
+    FIFO_KILL_AFTER_MS + 5_000,
+  );
+
+  test("a snapshot over the size cap is not read: the hook prints nothing", async () => {
+    const opened = openPulseStore();
+    if (opened.store === null) throw new Error("the test store did not open");
+    const snapshot = pulseSnapshotPath(opened.store);
+    const board = readFileSync(snapshot, "utf8");
+    // The same board with white space after it, past the cap: still valid JSON.
+    writeFileSync(snapshot, board + " ".repeat(PULSE_SNAPSHOT_MAX_BYTES));
+    expect(await runHook(claudeStop(), PERSON)).toEqual({ stdout: "", exit: 0 });
+    writeFileSync(snapshot, board);
+    expect((await runHook(claudeStop(), PERSON)).stdout).toBe(claudeAsk(ASK));
+  });
+
+  test("Claude Code: with the guardrail firing too, one continuation holds both texts and the hand-over none", async () => {
+    const payload = claudeStop(MESSAGE, { transcript_path: claudeTranscript() });
+    const sync = await runHook(payload, PERSON);
+    expect(sync.exit).toBe(0);
+    expect(sync.stdout).toBe(claudeAsk(`${ASK}\n\n${STOP_GUARDRAIL_TEXT}`));
+    // The deliver hook finds the guardrail's hand-over with no text.
+    expect((await runHook(payload, PERSON, DELIVER)).stdout).toBe("");
+  });
+
+  test("Codex: with the guardrail firing too, one block carries both texts", async () => {
+    const transcript_path = writeTranscript([
+      ccUser("please add a file"),
+      ccAssistantToolUse("Write", { file_path: "/tmp/x.md" }),
+    ]);
+    const run = await runHook(codexStop(MESSAGE, { transcript_path }), PERSON);
+    expect(JSON.parse(run.stdout)).toEqual({
+      decision: "block",
+      reason: `${ASK}\n\n${STOP_GUARDRAIL_TEXT}`,
+    });
+  });
+
+  test("with only the guardrail firing on the same board, it behaves as before", async () => {
+    const payload = claudeStop("The parser is done.", { transcript_path: claudeTranscript() });
+    expect((await runHook(payload, PERSON)).stdout).toBe("");
+    expect((await runHook(payload, PERSON, DELIVER)).stdout).toBe(DEFERRED_STREAM);
+  });
+
+  test("with the guardrail switched off, the ask check still runs and nothing is handed over", async () => {
+    const off = { ...PERSON, OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "0" };
+    const payload = claudeStop(MESSAGE, { transcript_path: claudeTranscript() });
+    const run = await runHook(payload, off);
+    expect(run).toEqual({ stdout: claudeAsk(ASK), exit: 0 });
+    expect((await runHook(payload, off, DELIVER)).stdout).toBe("");
   });
 });

@@ -254,7 +254,9 @@ const BOOTSTRAP_PARAGRAPH: InstructionParagraph = Object.freeze({
  * without the reply hook has, with its three forms and the rule that only
  * the owner's own ! is insistence (change pulse-repair, design D6), the
  * child and subagent rule, the rule that keeps the verb's writing
- * subcommands the owner's, the rule to write owner-facing text in the
+ * subcommands and the two pulse settings the owner's, the relayed display
+ * name and its quote (change pulse-project-names, design D8), the rule to
+ * write owner-facing text in the
  * board language (design D9.3), with the owner's language that seeds it,
  * and the change text every change of an item carries (design D15).
  */
@@ -265,7 +267,10 @@ const PULSE_PARAGRAPH: InstructionParagraph = Object.freeze({
       text:
         "Pulse board: a line in the owner's message that starts with = and an item token " +
         "(=osb4) is a reply to that item: read it with brain_pulse (op read, tokens), act on " +
-        "it, record the answer on it and close it. =osb4 ? or a bare =osb4 asks to see the " +
+        "it, record the answer on it and close it. Every question, approval or action you need " +
+        "from the owner is raised as an item with brain_pulse before your turn ends, and the " +
+        "line of the chat that asks it names the item's token (=osb4), so the board shows what " +
+        "you wait for. =osb4 ? or a bare =osb4 asks to see the " +
         "item: show it and record nothing. A token of another project's item records nothing: " +
         "tell the owner, who may type =osb4 ! followed by the answer to insist; then record " +
         "only the owner's words with an answer change naming that item's id, do no work on it " +
@@ -275,8 +280,12 @@ const PULSE_PARAGRAPH: InstructionParagraph = Object.freeze({
         "none: its answer lists them; ask the owner which one is meant and record the owner's " +
         "words with an answer change naming that item's id. A child session or a subagent " +
         "never writes the board: it reads it and puts its questions for the owner into its " +
-        "report. No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint or " +
-        "rename from a shell: those commands record the owner's own authority. Every change " +
+        "report. No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, " +
+        "rename, name, order or adopt, or o2b brain settings set or unset of " +
+        "pulse.project_names or pulse.project_order, from a shell: those commands record the " +
+        "owner's own authority. A name the owner gives this project is relayed with a name " +
+        "change whose quote is the owner's own words holding that name; a clear of a name is " +
+        "the owner's command only. Every change " +
         "of an item carries change_text: one short sentence the owner gets as a notification, " +
         "saying in plain words what changed and for what, with no ids, tokens, paths, links " +
         "or references to earlier messages. Write every text the owner reads on the board " +

@@ -27,6 +27,9 @@ import {
   type Machine,
 } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
+import { snapshotOfRecords } from "./fixtures/board-store.ts";
+import { namedBoardRecords } from "./fixtures/named-board.ts";
+import { at as namedAt } from "./fixtures/records.ts";
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -171,6 +174,8 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
       last_change_at: snapshot.last_change_at,
       markdown_page: null,
       notice: false,
+      outdated_servers: 0,
+      outdated_servers_at_least: false,
     });
     expect("revision" in doc).toBe(false);
   });
@@ -253,6 +258,25 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
     expect(boardForBrowser({ ...snapshot, notice: true }, { markdownPage: null }).notice).toBe(
       true,
     );
+  });
+
+  test("the count of the outdated servers is a number of the document, zero by default", () => {
+    // Change stale-session-after-update, design D7.5: the page words the line itself.
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    raiseOn(m, agent(OSB, "agent-one"), "One");
+    const snapshot = snapshotOf(m);
+    expect(boardForBrowser(snapshot, { markdownPage: null }).outdated_servers).toBe(0);
+    expect(
+      boardForBrowser(snapshot, { markdownPage: null, outdatedServers: 2 }).outdated_servers,
+    ).toBe(2);
+    // Whether the check stopped at its bounds: then the page says "at least".
+    expect(boardForBrowser(snapshot, { markdownPage: null }).outdated_servers_at_least).toBe(false);
+    const past = boardForBrowser(snapshot, {
+      markdownPage: null,
+      outdatedServers: 16,
+      outdatedServersAtLeast: true,
+    });
+    expect([past.outdated_servers, past.outdated_servers_at_least]).toEqual([16, true]);
   });
 
   test("a board in Russian keeps every summary exactly as stored", () => {
@@ -371,5 +395,24 @@ describe("nothing of the machine (D13.8)", () => {
       tmpdir(),
     ];
     expect(strings.filter((s) => forbidden.some((f) => s.includes(f)))).toEqual([]);
+  });
+});
+
+describe("the display name of a project (change pulse-project-names, D6)", () => {
+  test("a group keeps the name of its folder and gains display_name; the others carry null", () => {
+    const board = boardForBrowser(
+      snapshotOfRecords(namedBoardRecords(), namedAt(60), "en", { "my-app": "Shop" }),
+      { markdownPage: null },
+    );
+    expect(board.groups.map((g) => [g.name, g.display_name])).toEqual([
+      ["My-App", "Shop"],
+      ["site", null],
+      ["zz", null],
+      ["Outside projects", null],
+    ]);
+    const unnamed = boardForBrowser(snapshotOfRecords(namedBoardRecords(), namedAt(60)), {
+      markdownPage: null,
+    });
+    expect(unnamed.groups.map((g) => g.name)).toEqual(board.groups.map((g) => g.name));
   });
 });

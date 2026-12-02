@@ -4,9 +4,11 @@ import {
   detectHookRuntime,
   isArtifactToolName,
   isBrainEventToolName,
+  runsPulseToolWrite,
   runsPulseWrite,
   summarizeTurn,
 } from "../../hooks/lib/detect.ts";
+import { ORDINARY_COMMANDS } from "./fixtures/ordinary-commands.ts";
 
 describe("isArtifactToolName", () => {
   test.each([["Write"], ["Edit"], ["MultiEdit"], ["apply_patch"]])("%s is an artifact", (name) => {
@@ -364,7 +366,8 @@ describe("runsPulseWrite", () => {
   // The writing subcommands of `o2b brain pulse` record the owner's
   // own authority, so the pre-tool gate denies them to every agent. The
   // command is split into segments on unquoted `;`, `&`, `|`, newline and
-  // carriage return (a backslash-newline joins lines first), and an
+  // carriage return (a backslash-newline joins lines outside single quotes
+  // and comments), and an
   // unquoted `(`, `{`, `$(` or backtick starts a segment too. Each segment
   // drops keywords, launchers with their flags, variable assignments and
   // package runners in front, then matches the command word with its
@@ -419,6 +422,20 @@ describe("runsPulseWrite", () => {
     ["cd repo && o2b brain pulse rename gf fx"],
     ["bash -lc 'o2b brain pulse rename gf fx'"],
     ['cmd /c "o2b brain pulse rename gf fx"'],
+    // The owner's order of the projects too (change pulse-project-order, D4).
+    ["o2b brain pulse order gm q al"],
+    ["o2b brain pulse order --clear"],
+    ["bash -lc 'o2b brain pulse order gm'"],
+    ['cmd /c "o2b brain pulse order gm"'],
+    // The owner's display name and adoption (change pulse-project-names, D4.2).
+    ['cd repo && o2b brain pulse name my-app "My App"'],
+    ["o2b brain pulse name my-app --clear"],
+    ["o2b brain pulse adopt zz q"],
+    ["bash -lc 'o2b brain pulse name my-app Shop'"],
+    ["env -i o2b brain pulse adopt zz q"],
+    ["cd repo\no2b brain pulse name my-app Shop"],
+    ['cmd /c "o2b brain pulse name my-app Shop"'],
+    ['pwsh -Command "o2b brain pulse adopt zz q"'],
     ["env -i o2b brain pulse done 5"],
     ["env -u OPEN_SECOND_BRAIN_SESSION_ROLE o2b brain pulse done 5"],
     ["env -- o2b brain pulse done 5"],
@@ -550,6 +567,27 @@ describe("runsPulseWrite", () => {
     ["cmd /c /c/foo o2b brain pulse done 5"],
     ["cmd /c/c/foo o2b brain pulse done 5"],
     ['pwsh -OutputFormat Text -Command "echo \\"o2b brain pulse done 5\\""'],
+    // PowerShell's own escape of a code point inside a double-quoted string.
+    ["pwsh -Command 'o2b brain pulse \"`u{64}one\" 5'"],
+    ["pwsh -Command '\"o2b brain pulse `u{0064}`u{6F}ne 5\"'"],
+    // The owner's order through the settings command (review finding 3).
+    ["o2b brain settings set pulse.project_order '[\"outside\"]'"],
+    ["o2b brain settings unset pulse.project_order"],
+    ["o2b brain settings set --json pulse.project_order x"],
+    ["cd repo && o2b brain settings set brain.pulse.project_order x"],
+    ["bash -lc 'o2b brain settings unset pulse.project_order'"],
+    ["npx open-second-brain brain settings set pulse.project_order x"],
+    ['cmd /c "o2b brain settings set pulse.project_order x"'],
+    // The display names of the projects, under every spelling the settings command takes.
+    ["o2b brain settings set pulse.project_names '[\"my-app My App\"]'"],
+    ["o2b brain settings set brain.pulse.project_names '[\"my-app My App\"]'"],
+    ['o2b brain settings set " pulse.project_names " x'],
+    ["o2b brain settings set ' brain.pulse.project_names' x"],
+    ["o2b brain settings unset pulse.project_names"],
+    ["o2b brain settings unset brain.pulse.project_order"],
+    ["bash -lc 'o2b brain settings unset pulse.project_names'"],
+    ['cmd /c "o2b brain settings set pulse.project_names x"'],
+    ['cmd /c "o2b brain settings set brain.pulse.project_names x"'],
   ])("denies %p", (command) => {
     expect(runsPulseWrite(command)).toBe(true);
   });
@@ -557,6 +595,14 @@ describe("runsPulseWrite", () => {
   test.each([
     // The reading subcommands and the neighbouring verb.
     ["o2b brain pulse show 5"],
+    ["o2b brain settings get pulse.project_order"],
+    ["o2b brain settings get pulse.project_names"],
+    ["o2b brain settings set pulse.language en"],
+    ["o2b brain settings set pulse.language ru"],
+    // The verb named as data.
+    ["cat <<< 'o2b brain pulse name my-app My App'"],
+    ["o2b brain settings list"],
+    ['cmd /c "o2b brain settings get pulse.project_order"'],
     ["o2b brain pulse"],
     ["o2b brain pulse list --json"],
     ["o2b brain pulse trigger test"],
@@ -601,14 +647,16 @@ describe("runsPulseWrite", () => {
     ["bash ./read-input.sh <<< 'o2b brain pulse done 5'"],
     // Accepted and documented misses (known gaps, see the gate's header and
     // hooks/README.md): a script file that runs the verb, an alias or a
-    // shell function, a command or a word of it held in a variable, a
-    // runtime started through an unusual path, and a shell that reads its
-    // script from a pipe or a redirected file.
+    // shell function, a command or several of its words held in one
+    // variable or produced by one expansion, a runtime started through an
+    // unusual path, and a shell that reads its script from a pipe or a
+    // redirected file.
     ["./close-item.sh 5"],
     ["bash close-item.sh 5"],
     ["close5"],
-    ["C=o2b; $C brain pulse done 5"],
-    ['o2b brain pulse "$SUB" 5'],
+    ['C="o2b brain pulse done 5"; $C'],
+    ['P="o2b brain"; $P pulse done 5'],
+    ["{o2b,brain,pulse,done} 5"],
     ["/opt/runtimes/mybun ./bin/o2b.js brain pulse done 5"],
     ["echo 'o2b brain pulse done 5' | bash"],
     ["printf 'o2b brain pulse done 5\\n' | sh -s"],
@@ -621,9 +669,19 @@ describe("runsPulseWrite", () => {
   // Every word of the verb is compared with what the shell would run for a
   // simple command: after its quote removal, ANSI-C quoting (`$'...'`, its
   // escapes decoded) and locale quoting (`$"..."`) included. One table: each
-  // form, for each of the six writing subcommands, on each of the four
+  // form, for each of the nine writing subcommands, on each of the four
   // words (the program, `brain`, `pulse`, the subcommand).
-  const VERBS = ["answer", "done", "withdraw", "reopen", "checkpoint", "rename"] as const;
+  const VERBS = [
+    "answer",
+    "done",
+    "withdraw",
+    "reopen",
+    "checkpoint",
+    "rename",
+    "order",
+    "name",
+    "adopt",
+  ] as const;
   const FORMS: ReadonlyArray<readonly [string, (word: string) => string]> = [
     ["ANSI-C quoting around", (w) => `$'${w}'`],
     ["ANSI-C quoting inside", (w) => `${w.slice(0, 1)}$'${w.slice(1)}'`],
@@ -668,7 +726,13 @@ describe("runsPulseWrite", () => {
     ["echo $(o2b brain pulse $'withdraw' 5)"],
     // An escaped quote stays inside the ANSI-C string, so the next segment is seen.
     ["o2b brain pulse $'re\\'name' gf fx; o2b brain pulse $'done' 5"],
-  ])("a quoted subcommand is denied in context (%p)", (command) => {
+    // A word held in a variable or computed stands for any one word where
+    // the verb is read (second review of the project names, finding 1).
+    ["C=name; o2b brain pulse $C my-app Shop"],
+    ["C=o2b; $C brain pulse done 5"],
+    ['o2b brain pulse "$SUB" 5'],
+    ['o2b brain pulse "${SUB}" 5'],
+  ])("a quoted or computed subcommand is denied in context (%p)", (command) => {
     expect(runsPulseWrite(command)).toBe(true);
   });
 
@@ -679,11 +743,279 @@ describe("runsPulseWrite", () => {
     ["o2b brain pulse 'done ' 5"],
     // `$'...'` inside double quotes is not ANSI-C quoting: the word keeps its `$`.
     ["o2b brain pulse \"$'done'\" 5"],
-    // A word that holds a parameter expansion is not decided (accepted miss).
-    ['o2b brain pulse "${SUB}" 5'],
     // Data stays data.
     ["echo o2b brain pulse $'done' 5"],
   ])("passes %p", (command) => {
     expect(runsPulseWrite(command)).toBe(false);
+  });
+});
+
+/*
+ * Every word is read as Bash passes it (second review of the project
+ * names, finding 1): an ANSI-C string ends at the first quote no
+ * backslash escapes and is cut at the first NUL its escapes decode to; a
+ * backslash-newline joins lines outside single quotes and comments only;
+ * a word the shell computes when it runs, or reads by the locale, stands
+ * for any one word in a place the verb is read from; an unquoted `$IFS`
+ * splits a word into fields; a NUL typed into the command is read as
+ * dropped and as the end of the text. Each case was checked against Bash
+ * 5.3 with a stand-in `o2b` that prints its arguments.
+ */
+describe("runsPulseWrite reads a word as Bash passes it", () => {
+  test("the review's ANSI-C string cut at its NUL is denied", () => {
+    expect(runsPulseWrite("o2b brain pulse $'adopt\\0ignored' zz q")).toBe(true);
+  });
+
+  // Every escape Bash decodes to NUL, inside the string and before more of the word.
+  const NUL_ESCAPES = [
+    "\\0",
+    "\\00",
+    "\\000",
+    "\\400",
+    "\\x0",
+    "\\x00",
+    "\\x{}",
+    "\\x{100}",
+    "\\u0",
+    "\\u0000",
+    "\\U00000000",
+    "\\c@",
+    "\\c ",
+    "\\c`",
+  ];
+  test.each(
+    NUL_ESCAPES.flatMap((nul) => [
+      [`o2b brain pulse $'adopt${nul}tail' zz q`],
+      [`o2b brain pulse $'ad${nul}x'opt zz q`],
+      [`$'o2b${nul}tail' brain pulse adopt zz q`],
+      [`$'o2${nul}x'b brain pulse adopt zz q`],
+    ]),
+  )("a word cut at a NUL is denied (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    // A NUL inside a command string, an eval and a here-string.
+    ["bash -c $'o2b brain pulse adopt\\0 zz q'"],
+    ["eval $'o2b brain pulse ad\\x6fpt\\0' zz q"],
+    ["bash <<< $'o2b brain pulse adopt\\0x'"],
+    // Bash's `\x{...}`, every digit read and the low byte kept.
+    ["o2b brain pulse $'\\x{61}dopt' zz q"],
+    ["o2b brain pulse $'\\x{161}dopt' zz q"],
+    // The ANSI-C string ends at the first quote no backslash escapes: `\c\'` keeps it open.
+    ["echo $'\\c\\''; o2b brain pulse done 5 #'"],
+    // A backslash-newline inside a comment joins nothing: the comment ends at the line end.
+    ["# note \\\no2b brain pulse done 5"],
+    ["# c \\\no2b brain pulse ad\\\nopt zz q"],
+    // A backslash-newline joins a word, also inside double quotes and after `$`.
+    ['o2b brain pulse "ad\\\nopt" zz q'],
+    ["o2b brain pulse $\\\n'adopt' zz q"],
+    // A backslash before a carriage return escapes it; the newline after it ends the line.
+    ["echo x \\\r\no2b brain pulse done 5"],
+    // Quote concatenation.
+    ["o2b brain pulse ad''opt zz q"],
+    ['o2b brain pulse a""d$\'\'o"p"t zz q'],
+    // The fields of a word split at an unquoted `$IFS`.
+    ["o2b${IFS}brain${IFS}pulse${IFS}adopt zz q"],
+    ["o2b$IFS'brain'$IFS\"pulse\"${IFS}adopt zz q"],
+    // A word the shell computes stands for any one word where the verb is read.
+    ["IFS=; o2b brain pulse ad${IFS}opt zz q"],
+    ["o2b brain pulse ${X:-adopt} zz q"],
+    ['o2b brain pulse "${X:-adopt}" zz q'],
+    ["o2b brain pulse $(echo adopt) zz q"],
+    ["o2b brain pulse `echo adopt` zz q"],
+    ["o2b brain pulse {adopt,} zz q"],
+    ["o2b brain pulse ad{o,}pt zz q"],
+    ["o2b brain pulse ad?pt zz q"],
+    ["o2b brain pulse a[d]opt zz q"],
+    ["o2b brain pulse @(adopt) zz q"],
+    ['o2b brain pulse $"adopt" zz q'],
+    ["o2b brain pulse $'ad\\u00f6pt' zz q"],
+    ["{o2b,} brain pulse adopt zz q"],
+    ['"$B" brain pulse adopt zz q'],
+    ["o2b $N pulse adopt zz q"],
+    ["o2b brain ${V:-pulse} adopt zz q"],
+    // A computed word in the program's place may be a launcher.
+    ['"$L" o2b brain pulse adopt zz q'],
+    // The settings command: a computed name, or a computed subcommand before an owner's key.
+    ['o2b brain settings unset "$K"'],
+    ['o2b brain settings set --json "$(echo pulse.project_names)" x'],
+    ['o2b brain settings set --vault "$V" "$K" x'],
+    ['o2b brain settings "$S" pulse.project_order'],
+    // A NUL typed into the command: dropped when the shell reads a file, the end of a string.
+    ["o2b brain pulse ad\0opt zz q"],
+    ["o2b brain pulse adopt\0junk zz q"],
+  ])("denies %p", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    // Ordinary commands of a main session stay allowed.
+    ["o2b brain pulse show 5"],
+    ["o2b brain pulse list --json"],
+    ['o2b brain pulse list --project "$(basename "$PWD")"'],
+    ["o2b brain pulse show ${N:-5}"],
+    ['cd "$(git rev-parse --show-toplevel)" && o2b brain pulse list'],
+    ['o2b brain settings set recall.k "$K"'],
+    ['o2b brain settings set --vault "$V" recall.k 5'],
+    ['o2b brain settings set pulse.language "$L"'],
+    ['o2b brain settings get "$KEY"'],
+    ['o2b brain search "$Q"'],
+    ["o2b brain search $'line\\nnext'"],
+    ["ls *.md && o2b brain pulse show"],
+    ['for f in *.ts; do echo "$f"; done'],
+    ['"$BUN" test tests/hooks'],
+    ["$EDITOR notes.md"],
+    ['git commit -m "$(cat msg.txt)"'],
+    ["echo {a,b}"],
+    ["# comment \\\necho ok"],
+    // Data stays data.
+    ["echo $'adopt\\0'"],
+    ["printf '%s\\n' $'o2b brain pulse adopt'"],
+    ["echo $'\\c\\'; o2b brain pulse done 5'"],
+    ["echo 'a\\\n'; echo b"],
+    ["o2b brain pulse $'show\\0adopt' 5"],
+    ["o2b brain pulse 'ad\\\nopt' zz q"],
+    ["o2b brain pulse $'ad\\\nopt' zz q"],
+    ["o2b${IFS}brain${IFS}pulse${IFS}show 5"],
+  ])("passes %p", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
+  });
+});
+
+/*
+ * A word the shell computes may expand to no word, to several, or be any
+ * program the matcher's tables name (closure review of the project
+ * names, findings 1 to 3). Each denied case was checked against Bash 5.3
+ * with a stand-in `o2b` that prints its arguments; the ordinary commands
+ * of `fixtures/ordinary-commands.ts` stay allowed.
+ */
+describe("runsPulseWrite reads every way a computed word may expand", () => {
+  test.each([
+    // A word that expands to nothing, at every place of the verb's words.
+    ["unset X; o2b $X brain pulse adopt zz q"],
+    ["unset X; o2b $X brain settings unset pulse.project_names"],
+    ['set --; o2b "$@" brain pulse adopt zz q'],
+    ["o2b brain $(true) pulse adopt zz q"],
+    ["shopt -s nullglob; o2b *.none brain pulse adopt zz q"],
+    ["o2b {,} brain pulse adopt zz q"],
+    // A word that expands to several words after the binary.
+    ['P="brain pulse"; o2b $P adopt zz q'],
+    ['A="pulse adopt"; o2b brain $A zz q'],
+    ['S="settings unset"; o2b brain $S pulse.project_order'],
+    ['P="brain pulse"; "$HOME/bin/o2b" $P adopt zz q'],
+  ])("denies an expansion to nothing or to several words (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    // A computed program read as each launcher with its flags and operands.
+    ['L=command; "$L" -- o2b brain pulse adopt zz q'],
+    ['L=env; "$L" -i PATH="$PATH" o2b brain pulse adopt zz q'],
+    ['L=timeout; "$L" 5 o2b brain pulse adopt zz q'],
+    ['L=sudo; "$L" -u owner o2b brain pulse adopt zz q'],
+    // ... as a shell with a command string, as eval, as a runner and a runtime.
+    ['S=bash; "$S" -c "o2b brain pulse adopt zz q"'],
+    ['E=eval; "$E" "o2b brain pulse adopt zz q"'],
+    ['R=npx; "$R" -y o2b brain pulse adopt zz q'],
+    ['B=bun; "$B" run ./src/cli/main.ts brain pulse adopt zz q'],
+  ])("denies a computed program read as a launcher, a shell or a runner (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test("denies the bridge's write after a word that expands to nothing", () => {
+    expect(runsPulseToolWrite("unset X; o2b $X tool-call brain_pulse --tool-arg op=write")).toBe(
+      true,
+    );
+  });
+
+  test.each(ORDINARY_COMMANDS.map((command) => [command]))(
+    "an ordinary command stays allowed (%p)",
+    (command) => {
+      expect(runsPulseWrite(command)).toBe(false);
+      expect(runsPulseToolWrite(command)).toBe(false);
+    },
+  );
+});
+
+/*
+ * The bridge's write of the board (`runsPulseToolWrite`, change
+ * stale-session-after-update, design D7.3; review of group 5, findings 6
+ * and 7): the effective `op` is read by the bridge's own grammar (argument
+ * order, inline flags, JSON decoding with its escapes), inside a Windows
+ * shell too, and the product's own entry file run through `bun` counts as
+ * the binary, for the owner's verbs as well.
+ */
+describe("runsPulseToolWrite", () => {
+  test.each([
+    // The flags before the tool's name, as the bridge's parser takes them.
+    ["o2b tool-call --tool-arg op=write brain_pulse"],
+    ["o2b tool-call --tool-arg=op=write --json brain_pulse --tool-arg 'changes=[]'"],
+    // A JSON string with escapes decodes to `write`.
+    ["o2b tool-call brain_pulse --tool-arg 'op=\"\\u0077rite\"'"],
+    // Windows shells: any order, quotes, escapes.
+    ["pwsh -Command 'o2b tool-call --tool-arg op=write brain_pulse --tool-arg changes=[]'"],
+    ['powershell -Command "o2b tool-call --tool-arg op=write brain_pulse"'],
+    ["cmd /c 'o2b tool-call brain_pulse --tool-arg op=\\\"\\u0077rite\\\"'"],
+    ["pwsh -Command 'o2b tool-call brain_pulse --tool-arg op=\"\\u0077rite\"'"],
+    ["cmd /c o2b.cmd tool-call --tool-arg op=wri^te brain_pulse"],
+    // JSON allows white space before the value: the bridge decodes ` "write"` to `write`.
+    ["o2b tool-call brain_pulse --tool-arg 'op= \"write\"'"],
+    ['pwsh -Command "o2b tool-call brain_pulse --tool-arg \'op= \\"write\\"\'"'],
+    ['cmd /c \'o2b tool-call --tool-arg "op= \\"\\u0077rite\\"" brain_pulse\''],
+    // PowerShell's own escape of a code point inside a double-quoted string.
+    ["pwsh -Command 'o2b tool-call brain_pulse --tool-arg \"op=`u{77}rite\"'"],
+    // The product's own entry file run through bun.
+    ["bun run /opt/osb/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write"],
+    ["bun /opt/osb/src/cli/main.ts tool-call --tool-arg=op=write brain_pulse"],
+    ["bun --cwd /opt/osb run src/cli/main.ts tool-call brain_pulse --tool-arg op=write"],
+    [
+      "env OPEN_SECOND_BRAIN_SESSION_ID=s1 bun run ./src/cli/main.ts tool-call brain_pulse --tool-arg op=write",
+    ],
+    ["bash -c 'bun run /opt/osb/src/cli/main.ts tool-call brain_pulse --tool-arg op=write'"],
+    [
+      "pwsh -Command 'bun run C:\\osb\\src\\cli\\main.ts tool-call brain_pulse --tool-arg op=write'",
+    ],
+    // A value cut at its NUL, and a word the shell computes in the binary's,
+    // the tool's or the `op`'s place (second review of the project names, finding 1).
+    ["o2b tool-call brain_pulse --tool-arg op=$'write\\0x'"],
+    ['o2b tool-call brain_pulse --tool-arg "op=$OP"'],
+    ['o2b tool-call brain_pulse --tool-arg "$A"'],
+    ['o2b tool-call "$T" --tool-arg op=write'],
+    ['"$O" tool-call brain_pulse --tool-arg=op=write'],
+  ])("denies %p", (command) => {
+    expect(runsPulseToolWrite(command)).toBe(true);
+  });
+
+  test.each([
+    ["o2b tool-call brain_pulse --tool-arg op=read"],
+    ["o2b tool-call --tool-arg op=write brain_note"],
+    ["o2b tool-call brain_pulse --tool-arg 'op=\"\\u0072ead\"'"],
+    ["pwsh -Command 'o2b tool-call --tool-arg op=read brain_pulse'"],
+    ["cmd /c o2b tool-call brain_note --tool-arg op=write"],
+    ["cmd /c 'o2b tool-call brain_pulse --tool-arg op=\\\"\\u0072ead\\\"'"],
+    // Another file named main.ts is not the product's entry.
+    ["bun run /opt/other/main.ts tool-call brain_pulse --tool-arg op=write"],
+    ["bun run /opt/other/src/main.ts tool-call brain_pulse --tool-arg op=write"],
+    // A computed value of another argument, another tool, or a read written out.
+    ['o2b tool-call brain_search --tool-arg "query=$Q"'],
+    ['o2b tool-call "$T" --tool-arg op=read'],
+    ['o2b tool-call brain_pulse --tool-arg op=read --tool-arg "changes=$C"'],
+  ])("passes %p", (command) => {
+    expect(runsPulseToolWrite(command)).toBe(false);
+  });
+});
+
+describe("runsPulseWrite through the product's entry file", () => {
+  test.each([
+    ["bun run /opt/osb/2.3.2/src/cli/main.ts brain pulse done 5"],
+    ["bun /opt/osb/src/cli/main.ts brain pulse order osb q"],
+    ["pwsh -Command 'bun run C:\\osb\\src\\cli\\main.ts brain pulse answer 4 yes'"],
+  ])("denies %p", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test("passes a read through the entry file", () => {
+    expect(runsPulseWrite("bun run /opt/osb/src/cli/main.ts brain pulse list")).toBe(false);
   });
 });

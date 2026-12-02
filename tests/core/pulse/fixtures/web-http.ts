@@ -101,10 +101,19 @@ export async function readStream(
   try {
     while (!done(text) && Date.now() < deadline) {
       const left = deadline - Date.now();
-      const chunk = await Promise.race([
-        reader.read().catch(() => null),
-        new Promise<null>((r) => setTimeout(() => r(null), left)),
-      ]);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let chunk: Awaited<ReturnType<typeof reader.read>> | null;
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- one chunk at a time, each raced against what is left
+        chunk = await Promise.race([
+          reader.read().catch(() => null),
+          new Promise<null>((r) => {
+            timer = setTimeout(() => r(null), left);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
       if (chunk === null || chunk.done) break;
       text += decoder.decode(chunk.value, { stream: true });
     }
@@ -124,13 +133,22 @@ export async function streamEnds(response: Response, ms = 5000): Promise<boolean
     while (Date.now() < deadline) {
       const left = deadline - Date.now();
       // oxlint-disable-next-line no-await-in-loop -- one chunk at a time until the end
-      const chunk = await Promise.race([
-        reader.read().then(
-          (c) => (c.done ? "end" : "chunk"),
-          () => "end",
-        ),
-        new Promise<"wait">((r) => setTimeout(() => r("wait"), left)),
-      ]);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let chunk: "end" | "chunk" | "wait";
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- one chunk at a time, each raced against what is left
+        chunk = await Promise.race([
+          reader.read().then(
+            (c): "end" | "chunk" => (c.done ? "end" : "chunk"),
+            (): "end" => "end",
+          ),
+          new Promise<"wait">((r) => {
+            timer = setTimeout(() => r("wait"), left);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
       if (chunk === "end") return true;
       if (chunk === "wait") return false;
     }

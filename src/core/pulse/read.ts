@@ -12,7 +12,6 @@
 import {
   PULSE_COMPACT_ITEMS,
   PULSE_COMPACT_SUMMARY,
-  PULSE_OUTSIDE_GROUP,
   PULSE_REPLY_CHARS,
   type PulseAuthority,
   type PulseItemKind,
@@ -21,6 +20,7 @@ import {
 } from "./constants.ts";
 import type { FoldedItem, PulseFold } from "./fold.ts";
 import { cutText, isoOf } from "./format.ts";
+import { orderPulseGroups } from "./group-order.ts";
 import { buildSpellingIndex, resolveSpelling } from "./resolver.ts";
 import type { SnapshotGroup, SnapshotItem, SnapshotLines } from "./types.ts";
 
@@ -92,6 +92,11 @@ export interface FullItem {
   /** The token it was shown by before its renumber, while the seven-day mark stands; else `null`. */
   readonly was: string | null;
   readonly project: string;
+  /**
+   * The display name of its project (change pulse-project-names, design
+   * D6); `null` when none is set, for a 2.2.0 group and outside projects.
+   */
+  readonly project_name: string | null;
   readonly kind: PulseItemKind;
   readonly state: PulseState;
   readonly round: number;
@@ -175,7 +180,7 @@ export function repliesOf(group: SnapshotGroup | undefined): PulseReply[] {
  * resolver shows it by, never the `n@device` form of a displaced item,
  * which is an input spelling only (design D5).
  */
-export function fullItem(item: FoldedItem, number: string): FullItem {
+export function fullItem(item: FoldedItem, number: string, projectName: string | null): FullItem {
   return {
     id: item.id,
     token: number,
@@ -183,6 +188,7 @@ export function fullItem(item: FoldedItem, number: string): FullItem {
     displaced: item.displaced,
     was: item.was,
     project: item.project,
+    project_name: projectName,
     kind: item.fields.kind,
     state: item.state,
     round: item.round,
@@ -225,16 +231,16 @@ export interface ItemsBySpellings {
 
 /**
  * The place of every item on the board in the page's order (design D7.2,
- * D7.6): the groups in the fold's order with the group of outside
- * projects last, and inside a group its items in board order (open,
- * answered, closed). An archived item has no place.
+ * D7.6): the groups in the owner's order (change pulse-project-order,
+ * D2), else the fold's with the group of outside projects last, and
+ * inside a group its items in board order (open, answered, closed). An
+ * archived item has no place.
  */
-function boardPlaces(fold: PulseFold): ReadonlyMap<string, number> {
-  const groups = [...fold.groups.values()];
-  const ordered = [
-    ...groups.filter((g) => g.project !== PULSE_OUTSIDE_GROUP),
-    ...groups.filter((g) => g.project === PULSE_OUTSIDE_GROUP),
-  ];
+function boardPlaces(
+  fold: PulseFold,
+  order: ReadonlyArray<string> | null | undefined,
+): ReadonlyMap<string, number> {
+  const ordered = orderPulseGroups([...fold.groups.values()], order);
   const places = new Map<string, number>();
   for (const group of ordered) for (const item of group.items) places.set(item.id, places.size);
   return places;
@@ -251,6 +257,8 @@ function boardPlaces(fold: PulseFold): ReadonlyMap<string, number> {
 export function itemsBySpellings(
   fold: PulseFold,
   spellings: ReadonlyArray<string>,
+  order?: ReadonlyArray<string> | null,
+  names: ReadonlyMap<string, string> = new Map(),
 ): ItemsBySpellings {
   const index = buildSpellingIndex(fold);
   const named: Array<{ readonly id: string; readonly number: string }> = [];
@@ -267,11 +275,16 @@ export function itemsBySpellings(
       named.push({ id: entry.item, number: entry.number });
     }
   }
-  const places = boardPlaces(fold);
+  const places = boardPlaces(fold, order);
   const place = (id: string): number => places.get(id) ?? Number.POSITIVE_INFINITY;
   // A stable sort: archived items keep the order the spellings named them in.
   const items = named
     .toSorted((a, b) => place(a.id) - place(b.id) || 0)
-    .map((n) => fullItem(fold.items.get(n.id)!, n.number));
+    .map((n) => {
+      const item = fold.items.get(n.id)!;
+      // A display name is a project's: a 2.2.0 group and outside projects have none.
+      const name = fold.projects.has(item.project) ? (names.get(item.project) ?? null) : null;
+      return fullItem(item, n.number, name);
+    });
   return { items, unknown, several };
 }

@@ -39,7 +39,7 @@ import { foldSettings, settingSeeded, type SettingsFold } from "../../store/fold
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { storeOnlyMode } from "../../store/store-only.ts";
-import type { StoreInspection } from "../../store/store-open.ts";
+import type { StoreHandle, StoreInspection } from "../../store/store-open.ts";
 import { brainConfigPath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { parseBrainYaml } from "../yaml-parse.ts";
@@ -69,7 +69,11 @@ import {
   slotDecider,
   refuseWholeListOverStrongerEntries,
 } from "./settings-entry-authority.ts";
-import { storeCommit, type StoreChange } from "./settings-store-commit.ts";
+import {
+  storeCommit,
+  type SettingsCommitContext,
+  type StoreChange,
+} from "./settings-store-commit.ts";
 import { lockDirSync } from "../../fs-lock.ts";
 
 export {
@@ -85,6 +89,12 @@ export interface BrainSettingsReadContext {
   /** The vault (`null`: none configured, which reads the store). */
   readonly vault: string | null;
   readonly configPath?: string;
+  /**
+   * The store a caller opened and checked (the pulse board's owner
+   * settings): the settings are read from it and written to it, and the
+   * configuration is not read again for the store between the two.
+   */
+  readonly store?: StoreHandle;
 }
 
 export interface BrainSettingsWriteContext extends BrainSettingsReadContext {
@@ -149,10 +159,19 @@ interface SharedRead {
   readonly fold: SettingsFold;
   /** `shared/<rel>` of settings shards unreadable, or gone since this machine read them. */
   readonly unseen: ReadonlyArray<string>;
+  /**
+   * The store the configuration named for this read (`null`: none), when
+   * the read resolved it itself; absent when the caller gave its store or
+   * the store could not be opened. A write decided from this read is
+   * appended to that store only, or refused (second review of change
+   * pulse-project-names, finding 3).
+   */
+  readonly store?: StoreInspection | null;
 }
 
 function sharedRead(ctx: BrainSettingsReadContext): SharedRead {
   let store: StoreInspection | null;
+  if (ctx.store !== undefined) return sharedReadOf(ctx.store);
   try {
     store = protectionStore(ctx.configPath, { needShared: true });
   } catch (err) {
@@ -163,9 +182,35 @@ function sharedRead(ctx: BrainSettingsReadContext): SharedRead {
     // partition's file, and this list reaches callers at remote reach.
     return { fold: foldSettings([]), unseen: [err.publicMessage] };
   }
-  if (store === null || !store.partitions.has("shared")) {
-    return { fold: foldSettings([]), unseen: [] };
-  }
+  return store === null
+    ? { fold: foldSettings([]), unseen: [], store: null }
+    : { ...sharedReadOf(store), store };
+}
+
+/**
+ * The commit context of a write decided from `read`: the store the read
+ * resolved goes with it, so the append lands in that store or is refused,
+ * never in a store the configuration names by then.
+ */
+function commitFrom(ctx: BrainSettingsWriteContext, read: SharedRead): SettingsCommitContext {
+  if (read.store === undefined) return ctx;
+  return {
+    ...ctx,
+    readFrom: read.store === null ? null : { root: read.store.root, storeId: read.store.storeId },
+  };
+}
+
+/** The raw settings a candidate is validated against: those of the store the decision was read from. */
+function rawSettingsOf(ctx: BrainSettingsReadContext, read: SharedRead): Record<string, unknown> {
+  return readRawBrainSettingsFromStore({
+    ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    ...(read.store !== undefined ? { store: read.store } : {}),
+  });
+}
+
+/** The settings of `store`'s `shared` partition, with the shards it could not see. */
+function sharedReadOf(store: StoreInspection): SharedRead {
+  if (!store.partitions.has("shared")) return { fold: foldSettings([]), unseen: [] };
   const read = readStreamRecords(store.root, "shared", { stream: "settings" });
   return {
     fold: foldSettings(read.records),
@@ -422,7 +467,7 @@ export function writeSharedSettingEntries(
       },
     });
   }
-  return pending.length === 0 ? [] : storeCommit(ctx, pending);
+  return pending.length === 0 ? [] : storeCommit(commitFrom(ctx, read), pending);
 }
 
 // ----- Legacy mode ------------------------------------------------------------
@@ -605,16 +650,9 @@ export function carryOverBrainSetting(
   const state = read.fold.settings.get(target.key);
   if (state !== undefined && (state.removed || state.winner.authority === "human")) return false;
   if (target.native === undefined) {
-    validateCandidate(
-      readRawBrainSettingsFromStore(
-        ctx.configPath !== undefined ? { configPath: ctx.configPath } : {},
-      ),
-      target,
-      value,
-      "brain settings",
-    );
+    validateCandidate(rawSettingsOf(ctx, read), target, value, "brain settings");
   }
-  storeCommit({ ...ctx, authority: "human" }, [{ target, value }]);
+  storeCommit(commitFrom({ ...ctx, authority: "human" }, read), [{ target, value }]);
   return true;
 }
 
@@ -740,21 +778,15 @@ function write(
     if (perEntry && ctx.authority !== "human") {
       refuseWholeListOverStrongerEntries(target, fold, removing ? null : value, ctx.authority);
     } else refuseOverHuman(target, fold, ctx.authority);
-    if (!native) {
-      validateCandidate(
-        readRawBrainSettingsFromStore(
-          ctx.configPath !== undefined ? { configPath: ctx.configPath } : {},
-        ),
-        target,
-        value,
-        "brain settings",
-      );
-    }
-    const [record] = storeCommit(ctx, [{ target, value }]);
-    // What is in force now: for a key folded per entry the fold can keep
-    // what a stronger authority decided, so the requested value is not
-    // reported as if it were.
-    const inForce = perEntry ? storeView(target, sharedFold(ctx)).value : result.value;
+    if (!native) validateCandidate(rawSettingsOf(ctx, read), target, value, "brain settings");
+    // To the store the decision was read from, or refused (finding 3 of the second review).
+    const [record] = storeCommit(commitFrom(ctx, read), [{ target, value }]);
+    // What is in force now, in that store: for a key folded per entry the
+    // fold can keep what a stronger authority decided, so the requested
+    // value is not reported as if it were.
+    const inForce = perEntry
+      ? storeView(target, read.store ? sharedReadOf(read.store).fold : sharedFold(ctx)).value
+      : result.value;
     return {
       ...result,
       value: inForce,

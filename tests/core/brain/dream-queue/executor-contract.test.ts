@@ -202,8 +202,11 @@ function runEnv(run: ReturnType<typeof createDreamRun>): Record<string, string> 
   };
 }
 
-/** A run of this device's dream owner over `operations`, with its credential. */
-function newRun(operations: ReadonlyArray<string>) {
+/**
+ * A run of this device's dream owner over `operations`, with its credential,
+ * made at `now`: the fixture's clock, which every server in this process reads.
+ */
+function newRun(operations: ReadonlyArray<string>, now: number = f.still()) {
   const owner = readDreamOwner(f.a).owner!;
   return createDreamRun(f.a.deviceStateDir, {
     ownerRevision: owner.revision,
@@ -212,7 +215,7 @@ function newRun(operations: ReadonlyArray<string>) {
     privateAllowed: true,
     itemBudget: 1000,
     agent: "contract-agent",
-    now: f.still(),
+    now,
   });
 }
 
@@ -377,7 +380,10 @@ describe("the seven topic operations are asked, answered and shaped as before (1
       newTopicSignals();
       produce();
       expect(f.items("topic-new").length).toBe(1);
-      const run = newRun(["topic-new"]);
+      // The spawned server judges the run's expiry by its own clock, the wall
+      // clock: a run made at the fixture's fixed time would have expired ten
+      // minutes after that time, whatever the day the suite runs.
+      const run = newRun(["topic-new"], Date.now());
       const lines = [
         { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
         {

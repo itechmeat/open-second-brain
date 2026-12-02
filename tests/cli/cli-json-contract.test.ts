@@ -7,6 +7,10 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { redactSecrets } from "../../src/cli/json-helpers.ts";
 import { redactRawOutput } from "../../src/core/redactor.ts";
+import { pinHome } from "../helpers/temp-dir.ts";
+
+// The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
+pinHome("osb-cli-json-home-");
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

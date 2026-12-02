@@ -38,17 +38,25 @@ export type HolderLiveness =
   /** The pid is alive, but no identity was recorded or none can be read now. */
   | "unknown";
 
+/** How long the identity query of a liveness check may take. */
+const QUERY_TIMEOUT_MS = 15_000;
+
 /**
  * The liveness rule the migration gate and the automatic migration's
  * worker lock share: a recorded holder (pid, start identity) runs when
  * its pid is alive and its start identity, when both sides can be read,
  * is the recorded one. The identity is read only for a live pid, so a
- * dead holder costs one signal probe.
+ * dead holder costs one signal probe. `identity` reads a start identity
+ * within the bound it is given, for a caller with a deadline of its own.
  */
-export function holderLiveness(pid: number, started: string | null | undefined): HolderLiveness {
+export function holderLiveness(
+  pid: number,
+  started: string | null | undefined,
+  identity: (pid: number, timeoutMs: number) => string | null = processStartIdentity,
+): HolderLiveness {
   if (!processAlive(pid)) return "dead";
   if (started === undefined || started === null) return "unknown";
-  const now = processStartIdentity(pid);
+  const now = identity(pid, QUERY_TIMEOUT_MS);
   if (now === null) return "unknown";
   return now === started ? "alive" : "dead";
 }

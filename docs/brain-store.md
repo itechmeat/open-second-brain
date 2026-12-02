@@ -71,6 +71,15 @@ closed (see [The store moves into the vault](#the-store-moves-into-the-vault)). 
 `%LOCALAPPDATA%\open-second-brain\config.yaml` on Windows; `XDG_CONFIG_HOME`
 moves it on every platform, and `OPEN_SECOND_BRAIN_CONFIG` names another file. It is a simple
 `key: value` file; edit it with any text editor.
+On Linux and macOS the machine config is private to its user: it is written
+with mode 0600, a file already narrower (0400, for one) keeps its narrower
+mode, and a config folder Open Second Brain creates gets mode 0700.
+`o2b doctor` reports a config that group or other users can access and fails
+until the mode is narrowed (`chmod 600 <path>`); `o2b update` narrows such a
+file itself and leaves a symbolic link, and the file it names, as they are.
+When the config path is a symbolic link, a setting written by `o2b` replaces
+the link with a regular file, while the Hermes plugin's setup writes the file
+the link names.
 
 ## Setup
 
@@ -713,7 +722,17 @@ rewritten in it, with no board record written. The snapshot names the
 board language and whether it was seeded from an agent's `owner_language`;
 when the `settings` stream cannot be read whole, the rebuild keeps the
 language of the snapshot before it and the next board call reads the
-settings again. The snapshot is
+settings again. The snapshot also carries the owner's order of the
+projects (`project_order`), each group's display name (`display_name`,
+from the shared setting `pulse.project_names`; `null` for a project
+without one, a 2.2.0 group and "Outside projects"; kept from the snapshot
+before it when the settings cannot be read whole), and `settings_applied`,
+the shared settings the build applied (`pulse.language`,
+`pulse.project_order` and `pulse.project_names`): a snapshot whose list
+lacks one a release applies (one an older release wrote) is rebuilt once at
+the next entry point whatever its stamps, and the stamps decide again after
+that. A release before 2.3.1 reads such a snapshot as before, ignoring the
+fields it does not know. The snapshot is
 never synced and holds nothing the store does not: delete it and the next
 board call rebuilds it from the records.
 
@@ -800,6 +819,7 @@ board changes with one JSON document on standard input:
       "item": "01JD3F5Q8Z0000000000000000",
       "kind": "question",
       "project": "alpha",
+      "project_name": null,
       "summary": "Which database should the index use?",
       "waiting": "blocked",
       "state": "open",
@@ -819,7 +839,14 @@ board changes with one JSON document on standard input:
 
 Schema 2 replaced the fields `number` and `previous_number` of schema 1
 by `token` and `previous_token`, and added `item`, `id` and `text`: a
-command written for schema 1 needs adapting. A queue the previous build
+command written for schema 1 needs adapting. Since 2.3.1 every change and
+every line change also carries `project_name`, the display name of
+`project` in force in the rebuild that built the document (`null` without
+one, for a 2.2.0 group and for "Outside projects"); every other field is
+as before, so a command that reads named fields needs no change. A queue
+2.3.0 left has no `project_name`: each of its changes gets it when the
+dispatcher delivers it, the display name the snapshot then shows for the
+project, `null` when it has none or is no longer on the board. A queue the previous build
 left (schema 1) waits, whole, for the first refresh of this release: a
 dispatcher that meets it before a snapshot of this release and its index
 of spellings exist leaves it and sends nothing, and that first refresh

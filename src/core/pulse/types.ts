@@ -132,6 +132,14 @@ export interface SnapshotGroup {
   readonly kind: SnapshotGroupKind;
   /** A project's name as its folder is named, an old group's key; `null` for outside projects. */
   readonly name: string | null;
+  /**
+   * The project's display name (change pulse-project-names, design D6):
+   * the entry of `pulse.project_names` for its key; `null` for a project
+   * without one, an old group and outside projects. Absent in a snapshot
+   * of 2.3.0, which a reader takes as `null`. A human reader passes it
+   * through `pulseShownName` before it prints it.
+   */
+  readonly display_name?: string | null;
   /** A project's letters, `q` for outside projects; `null` for an old group. */
   readonly letters: string | null;
   /** The blocks of work lines shown, at most three, the most recently active first (design D11.4). */
@@ -195,6 +203,22 @@ export interface PulseSnapshot {
   /** Keyed by the partition-relative shard path with the partition: `shared/pulse/<device>/<file>`. */
   readonly source: Readonly<Record<string, SnapshotSource>>;
   readonly counts: SnapshotCounts;
+  /**
+   * The owner's order of the projects in force (change
+   * pulse-project-order, design D2): canonical project ids, `outside`
+   * for "Outside projects"; absent when none is set. `groups` come in
+   * that order; a reader that adds the empty "Outside projects" group
+   * places it by this list.
+   */
+  readonly project_order?: ReadonlyArray<string>;
+  /**
+   * The shared setting keys whose values the build applied (change
+   * pulse-project-names, design D6 "Upgrade"): `pulse.language`,
+   * `pulse.project_order` and `pulse.project_names` in this release.
+   * Absent in a snapshot of 2.3.0; a snapshot that lacks a key the running
+   * release applies is rebuilt once, whatever its stamps.
+   */
+  readonly settings_applied?: ReadonlyArray<string>;
   readonly groups: ReadonlyArray<SnapshotGroup>;
 }
 
@@ -275,6 +299,12 @@ export interface PulseItemChange {
   readonly item: string;
   readonly kind: PulseItemKind;
   readonly project: string;
+  /**
+   * The display name of `project` in force in the rebuild that built the
+   * document (change pulse-project-names); `null` when none is set, for a
+   * 2.2.0 group and outside projects.
+   */
+  readonly project_name: string | null;
   readonly summary: string;
   readonly waiting: PulseWaiting | null;
   readonly state: PulseState;
@@ -289,6 +319,8 @@ export interface PulseItemChange {
 /** One session block whose work lines changed. */
 export interface PulseLineChange {
   readonly project: string;
+  /** The display name of `project` in force, as in {@link PulseItemChange}. */
+  readonly project_name: string | null;
   /** The session stamp of the block; `null` for the lines 2.2.0 wrote. */
   readonly session: string | null;
   readonly now: string | null;

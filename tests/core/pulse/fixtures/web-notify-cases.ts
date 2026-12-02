@@ -190,6 +190,28 @@ export const NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
     expected: ["rec-q1"],
   },
   {
+    name: "a named project",
+    previous: webBoard([
+      webGroup({ id: "p-my-app", name: "My-App", display_name: "My App", items: [first] }),
+    ]),
+    next: webBoard([
+      webGroup({
+        id: "p-my-app",
+        name: "My-App",
+        display_name: "My App",
+        items: [
+          first,
+          webItem({
+            id: "i2",
+            token: "ma2",
+            last_change: change("rec-ma2", "raised", "Which host?"),
+          }),
+        ],
+      }),
+    ]),
+    expected: ["rec-ma2"],
+  },
+  {
     name: "an answer",
     previous: oneProject([first]),
     next: oneProject([

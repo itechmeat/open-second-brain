@@ -131,19 +131,22 @@ export type StopGuardrailOutput =
 
 /**
  * Synchronous hook output for the Stop guardrail, used wherever the line is
- * not handed over to `stop-advisory-deliver`. Claude Code (with
- * `stop_advisory_delivery: "sync"`) gets `hookSpecificOutput.additionalContext`,
- * which it prints as "Stop hook says: ..." and answers with one more turn.
- * Every other runtime gets the portable `decision: "block"` shape, which
- * continues the turn once with the line as the continuation prompt.
+ * not handed over to `stop-advisory-deliver`, and for the end-of-turn ask
+ * check that runs in the same hook (`text`, by default the guardrail's
+ * line). Claude Code gets `hookSpecificOutput.additionalContext`, which it
+ * prints as "Stop hook says: ..." and answers with one more turn without a
+ * hook error. Every other runtime gets the portable `decision: "block"`
+ * shape, which continues the turn once with the text as the continuation
+ * prompt.
  */
-export function stopGuardrailOutput(runtime: HookRuntime): StopGuardrailOutput {
+export function stopGuardrailOutput(
+  runtime: HookRuntime,
+  text: string = STOP_GUARDRAIL_TEXT,
+): StopGuardrailOutput {
   if (runtime === "claudecode") {
-    return {
-      hookSpecificOutput: { hookEventName: "Stop", additionalContext: STOP_GUARDRAIL_TEXT },
-    };
+    return { hookSpecificOutput: { hookEventName: "Stop", additionalContext: text } };
   }
-  return { decision: "block", reason: STOP_GUARDRAIL_TEXT };
+  return { decision: "block", reason: text };
 }
 
 /**

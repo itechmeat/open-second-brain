@@ -420,7 +420,8 @@ describe("the headers, exactly", () => {
     const expected =
       "default-src 'none'; " +
       `script-src 'sha256-${cspHash(script)}'; style-src 'sha256-${cspHash(style)}'; ` +
-      "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+      "img-src data: 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; " +
+      "form-action 'none'; frame-ancestors 'none'";
     expect(pulseWebCsp(script, style)).toBe(expected);
     expect((await get("/")).headers.get("content-security-policy")).toBe(expected);
   });

@@ -51,6 +51,7 @@
  * write's error is the answer.
  */
 
+import * as fs from "node:fs";
 import {
   closeSync,
   fstatSync,
@@ -500,6 +501,12 @@ function heldError(lockPath: string, cause: unknown): NodeJS.ErrnoException {
 export interface DirLockAttemptOptions {
   /** Age after which the lock directory counts as abandoned. */
   readonly stale: number;
+  /**
+   * Called when the held lock is found compromised (its refresh failed, or
+   * another process took it over), in place of `proper-lockfile`'s default,
+   * which throws from a timer.
+   */
+  readonly onCompromised?: (error: Error) => void;
 }
 
 /**
@@ -510,9 +517,23 @@ export interface DirLockAttemptOptions {
  * is rethrown as it is.
  */
 export function lockDirSync(target: string, options: DirLockAttemptOptions): () => void {
+  return attemptDirLockSync(target, options, undefined);
+}
+
+/** {@link lockDirSync}, through the file system `lockFs` when one is given. */
+function attemptDirLockSync(
+  target: string,
+  options: DirLockAttemptOptions,
+  lockFs: OwnedLockFs["fs"] | undefined,
+): () => void {
   const lockPath = `${resolve(target)}.lock`;
   const outcome = tryCreateLockName(lockPath, "directory", () =>
-    lockfile.lockSync(target, { stale: options.stale, realpath: false }),
+    lockfile.lockSync(target, {
+      stale: options.stale,
+      realpath: false,
+      ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
+      ...(lockFs === undefined ? {} : { fs: lockFs }),
+    }),
   );
   if ("created" in outcome) return outcome.created;
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
@@ -567,6 +588,15 @@ export async function lockDir(
   target: string,
   options: DirLockWaitOptions,
 ): Promise<() => Promise<void>> {
+  return waitForDirLock(target, options, undefined);
+}
+
+/** {@link lockDir}, through the file system `lockFs` when one is given. */
+async function waitForDirLock(
+  target: string,
+  options: DirLockWaitOptions,
+  lockFs: OwnedLockFs["fs"] | undefined,
+): Promise<() => Promise<void>> {
   const lockPath = `${resolve(target)}.lock`;
   let delay = options.minTimeoutMs;
   for (let attempt = 0; ; attempt++) {
@@ -575,7 +605,13 @@ export async function lockDir(
       // Attempts are sequential by nature: each waits for the one before.
       // oxlint-disable-next-line no-await-in-loop
       outcome = await tryCreateLockNameAsync(lockPath, "directory", () =>
-        lockfile.lock(target, { stale: options.stale, realpath: false, retries: 0 }),
+        lockfile.lock(target, {
+          stale: options.stale,
+          realpath: false,
+          retries: 0,
+          ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
+          ...(lockFs === undefined ? {} : { fs: lockFs }),
+        }),
       );
     } catch (err) {
       // Neither held nor releasing: the create failed, or the look at
@@ -597,4 +633,136 @@ export async function lockDir(
     await new Promise((done) => setTimeout(done, delay));
     delay = Math.min(options.maxTimeoutMs, delay * (options.factor ?? 1));
   }
+}
+
+/**
+ * The identity of a lock directory: device, inode and birth time as exact
+ * values, or null when the platform reports no inode.
+ */
+interface LockDirIdentity {
+  readonly dev: bigint;
+  readonly ino: bigint;
+  readonly birth: bigint;
+}
+
+/** The identity of the directory at `path`; throws when nothing is there. */
+function lockDirIdentity(path: string): LockDirIdentity | null {
+  const st = lstatSync(path, { bigint: true });
+  return st.ino === 0n ? null : { dev: st.dev, ino: st.ino, birth: st.birthtimeNs };
+}
+
+/**
+ * The file system an owned lock hands to `proper-lockfile`, and what it saw.
+ *
+ * The library creates the lock directory through `mkdir`, and removes it
+ * through `rmdir` on release and `rmdirSync` in its clean-up at the
+ * process's exit, each by path. So the directory's identity is read right
+ * after the library made it, and every later removal of it first looks
+ * whether the directory at the path is still that one: when another holder
+ * took the lock over, its directory is left in place and the library only
+ * forgets the lock. A removal before the lock is made (a stale lock the
+ * library clears to take it over) is not this lock's and passes as it is.
+ */
+interface OwnedLockFs {
+  readonly fs: Record<string, unknown>;
+  /** Whether the directory at the lock's path is still the one this lock made. */
+  readonly isOwn: () => boolean;
+}
+
+function ownedLockFs(lockPath: string): OwnedLockFs {
+  // undefined: not made yet; null: made, on a platform that reports no inode.
+  let made: LockDirIdentity | null | undefined;
+  const isLock = (path: unknown): boolean => resolve(String(path)) === lockPath;
+  const isOwn = (): boolean => {
+    if (made === undefined) return false;
+    try {
+      const now = lockDirIdentity(lockPath);
+      // Without an identity the directory cannot be told apart: the
+      // caller's own ownership mark decides.
+      if (made === null || now === null) return true;
+      return now.dev === made.dev && now.ino === made.ino && now.birth === made.birth;
+    } catch {
+      return false;
+    }
+  };
+  const record = (path: unknown): void => {
+    if (!isLock(path)) return;
+    try {
+      made = lockDirIdentity(lockPath);
+    } catch {
+      made = null;
+    }
+  };
+  const remove = (path: fs.PathLike, ...rest: unknown[]): void => {
+    if (made !== undefined && isLock(path) && !isOwn()) return;
+    // Still open: a takeover between this look and the removal; a path cannot name the folder.
+    (fs.rmdirSync as (p: fs.PathLike, ...r: unknown[]) => void)(path, ...rest);
+  };
+  const lockFs: Record<string, unknown> = {
+    ...fs,
+    mkdir: (path: fs.PathLike, ...rest: unknown[]): void => {
+      const done = rest.pop() as (error: NodeJS.ErrnoException | null) => void;
+      (fs.mkdir as (...a: unknown[]) => void)(
+        path,
+        ...rest,
+        (error: NodeJS.ErrnoException | null) => {
+          if (error === null) record(path);
+          done(error);
+        },
+      );
+    },
+    mkdirSync: (path: fs.PathLike, ...rest: unknown[]): unknown => {
+      const out = (fs.mkdirSync as (...a: unknown[]) => unknown)(path, ...rest);
+      record(path);
+      return out;
+    },
+    rmdir: (path: fs.PathLike, ...rest: unknown[]): void => {
+      const done = rest.pop() as (error: unknown) => void;
+      let failure: unknown = null;
+      try {
+        remove(path, ...rest);
+      } catch (error) {
+        failure = error;
+      }
+      process.nextTick(done, failure);
+    },
+    rmdirSync: remove,
+  };
+  return { fs: lockFs, isOwn };
+}
+
+/** A directory lock that knows the directory it made. */
+export interface OwnedDirLock<Release> {
+  /**
+   * Whether the directory at the lock's path is still the one this lock
+   * made when it was taken (device, inode and birth time where the platform
+   * reports them; true while it cannot tell).
+   */
+  readonly isOwn: () => boolean;
+  /**
+   * Gives the lock up. Its directory is removed only while it is still the
+   * one this lock made, here and in the clean-up at the process's exit;
+   * another holder's is left in place and the lock only forgotten.
+   */
+  readonly release: Release;
+}
+
+/** {@link lockDir} for a holder that must never remove another holder's lock. */
+export async function lockDirOwned(
+  target: string,
+  options: DirLockWaitOptions,
+): Promise<OwnedDirLock<() => Promise<void>>> {
+  const owned = ownedLockFs(`${resolve(target)}.lock`);
+  const release = await waitForDirLock(target, options, owned.fs);
+  return { isOwn: owned.isOwn, release };
+}
+
+/** {@link lockDirSync} for a holder that must never remove another holder's lock. */
+export function lockDirSyncOwned(
+  target: string,
+  options: DirLockAttemptOptions,
+): OwnedDirLock<() => void> {
+  const owned = ownedLockFs(`${resolve(target)}.lock`);
+  const release = attemptDirLockSync(target, options, owned.fs);
+  return { isOwn: owned.isOwn, release };
 }

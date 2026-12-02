@@ -2,9 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Pulse · Open Second Brain</title>
+<meta name="description" content="The pulse board of Open Second Brain: what the agents of each project need from you, updated live.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0b0b" media="(prefers-color-scheme: dark)">
+<meta name="application-name" content="Open Second Brain Pulse">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pulse">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjIzMi43IDIyNS4zIDU1OC40IDU1OC40Ij48cmVjdCB4PSIyMzIuNyIgeT0iMjI1LjMiIHdpZHRoPSI1NTguNCIgaGVpZ2h0PSI1NTguNCIgcng9IjEwMC41IiBmaWxsPSIjMWYxZjFmIi8+PHBhdGggZmlsbD0iI2ZiZmFmNiIgZD0iTTM5MS44NTQgMjk3LjcxNEM0MDkuODA0IDI5Ni41ODUgNDI3Ljc2NiAyOTkuNzM0IDQ0NC4yNjIgMzA2LjkwMkM0NjguMTExIDMxNy4xOSA0ODYuODI1IDMzNi42MzIgNDk2LjE5NSAzNjAuODU2QzUwNC40NTMgMzgyLjY1MSA1MDIuMDMzIDQwNy44OTEgNTAyLjAyMSA0MzEuMDZMNTAxLjk4NiA1MTQuOTY3TDUwMS45MjIgNzQ4LjE5NEM1MDEuODc1IDc1NC43MzcgNDk2LjggNzU4LjAwNSA0OTIuMzUgNzU0LjI4M0M0NzAuNDUyIDczNS45NjggNDQ4LjQ1MSA3MjIuODU1IDQyMi43NDYgNzEwLjIxQzQwNS4xNSA3MDEuODk5IDM4Ny4xNTUgNjk0LjQ1OSAzNjguODI3IDY4Ny45MThDMzU5LjkwMSA2ODQuNTk1IDM1MC45MDUgNjgxLjQ2NSAzNDEuODQ0IDY3OC41MjlDMzI0LjUzOCA2NzIuODczIDMxMi4yMTkgNjcwLjEyOSAyOTcuOTg0IDY1Ny44MDJDMjc5LjMzMyA2NDEuNjUxIDI2OC4xMDQgNjE4LjcxMSAyNjYuNDIxIDU5NC4xMzVDMjY1Ljc5MSA1ODQuOTQzIDI2Ni4wNTQgNTc0Ljk1IDI2Ni4wNzIgNTY1LjY3M0wyNjYuMTExIDUxOS45ODdMMjY2LjEwOCA0NjIuMDQ0QzI2Ni4wODUgNDQzLjE1NyAyNjUuMTA0IDQyMy4yODggMjY5LjIzIDQwNC44ODNDMjc0LjM3MSAzODIuNDM1IDI4NC45NTEgMzYxLjU5NSAzMDAuMDQgMzQ0LjE5N0MzMjMuMTg1IDMxNy4wMzMgMzU2LjI1OSAzMDAuMjg4IDM5MS44NTQgMjk3LjcxNFoiLz48cGF0aCBmaWxsPSIjMWYxZjFmIiBkPSJNMzkzLjUxMSAzMjIuMjA1QzQxNS45NTggMzIwLjE2OCA0MzkuODE2IDMyNy44OSA0NTYuMjQ1IDM0My40MjdDNDY2LjI0OCAzNTIuNzQ2IDQ3My4yNjIgMzY0LjgyMyA0NzYuMzk4IDM3OC4xM0M0NzkuMjYgMzkwLjQxOSA0NzcuOTY1IDQyMi45MSA0NzguMTU0IDQzNy40OTRDNDc4LjY5MyA0NzkuMjA3IDQ3Ny4zNDEgNTIxLjg4IDQ3OC4zNDggNTYzLjU1OEM0NjcuOTE3IDU1Ni42ODQgNDQ5LjMwNCA1NDcuMzY3IDQzNy45NTcgNTQxLjcyNUM0MDguODQyIDUyNy4yNDggNDA5LjA5NCA1MjQuOTMxIDQwOS4xNzUgNDkzLjM0N0w0MDkuMDUyIDQ2OS4xOTVDNDEyLjE3MiA0NjcuNDQ5IDQxNC4yNjggNDY1Ljk1MSA0MTYuNjAzIDQ2My4xNjhDNDIwLjc0OSA0NTguMjQzIDQyMi42NzcgNDUxLjgyMyA0MjEuOTI5IDQ0NS40MjlDNDIxLjExNCA0MzkuMDYxIDQxNy43MzUgNDMzLjMwMyA0MTIuNTc0IDQyOS40ODVDNDA3LjQ4IDQyNS42MDEgNDAxLjAwNiA0MjMuOTk3IDM5NC42ODggNDI1LjA1NUMzODguMzU3IDQyNi4xMzEgMzgyLjcyOSA0MjkuNzE4IDM3OS4wNzkgNDM1LjAwMUMzNzUuMzkxIDQ0MC4yNDEgMzc0LjAyOSA0NDYuNzcgMzc1LjMxMyA0NTMuMDQ4QzM3Ni45NjcgNDYxLjA3MSAzODEuMzM3IDQ2NS4wNjEgMzg3LjY5OCA0NjkuMjQ5QzM4Ny42NTEgNDgzLjQxNCAzODYuNDY1IDUwOS41ODUgMzg5LjQ1NyA1MjIuNDgzQzM5NC41ODQgNTQ0LjU4OSA0MTAuODc0IDU1MS41MzggNDI5LjAxMiA1NjAuNjlDNDM4Ljg4MiA1NjUuNjcgNDUxLjY2OSA1NzIuNDU1IDQ2MS4zOTUgNTc4LjE0MUM0NzYuOTQgNTg4Ljc2OSA0NzguNzQ0IDU5OS45MjQgNDc4LjE4NiA2MTcuNzIyQzQ3Ny45NzQgNjI0LjUxMiA0NzguMTYxIDYzMS45NTggNDc4LjE0OSA2MzguODA4TDQ3OC4xMDEgNzEyLjkzOUM0NTMuOTYzIDY5Ny43MjcgNDI4LjQ0MiA2ODQuODMxIDQwMS44NzcgNjc0LjQyM0MzODYuNDA5IDY2OC4yNjIgMzcwLjc1NiA2NjIuNTc4IDM1NC45MzkgNjU3LjM3OUMzNDUuNzUyIDY1NC4zMDcgMzMzLjg3OSA2NTEuMTMgMzI1LjM4MiA2NDcuMTIzQzMwNi4xMzEgNjM4LjA0MyAyOTIuODg5IDYxNS4wNjQgMjkxLjY0MSA1OTQuMjQ2QzI5MS4wNjYgNTg0LjY0MyAyOTEuMzA5IDU3NC42ODEgMjkxLjI5NCA1NjUuMjI2TDI5MS4yNjEgNTEzLjM2OEwyOTEuMjA1IDQ1OC42ODFDMjkxLjE2NSA0NDMuNDMyIDI5MC4zODggNDI0LjA3NiAyOTMuNTIxIDQwOS40NDFDMjk3LjQ2OCAzOTEuMjYgMzA1Ljg3NCAzNzQuMzQ1IDMxNy45ODIgMzYwLjIyQzMzNy40NzcgMzM3LjQwMSAzNjMuNzQ1IDMyNC41NzYgMzkzLjUxMSAzMjIuMjA1WiIvPjxwYXRoIGZpbGw9IiMxZjFmMWYiIGQ9Ik0zOTUuMjEzIDQzOS43M0MzOTkuOTg1IDQzOC4wNzEgNDA1LjE5OSA0NDAuNTg2IDQwNi44NzEgNDQ1LjM1M0M0MDguNTQyIDQ1MC4xMjEgNDA2LjA0IDQ1NS4zNDIgNDAxLjI3OCA0NTcuMDI2QzM5Ni40OTcgNDU4LjcxNiAzOTEuMjUzIDQ1Ni4yMDMgMzg5LjU3NSA0NTEuNDE4QzM4Ny44OTcgNDQ2LjYzMyAzOTAuNDI0IDQ0MS4zOTUgMzk1LjIxMyA0MzkuNzNaIi8+PHBhdGggZmlsbD0iI2ZiZmFmNiIgZD0iTTYxOC43OTEgMjk3LjcxQzYzNy44MDggMjk1LjU4MSA2NjQuOTI1IDMwMi42MTQgNjgxLjg5NiAzMTEuMDk3QzcxNC43IDMyNy41MjUgNzM5LjYwNiAzNTYuMzQ5IDc1MS4xMDEgMzkxLjE4OUM3NTQuODU2IDQwMi42NTUgNzYxLjAxMiA0MjkuNzM3IDc1NS45MDggNDQyLjUxNkM3NTEuNTU0IDQ1MS4yNjcgNzM1LjkxMiA0NDkuODkzIDczNC4xNzIgNDQwLjQxMUM3MzIuMzEyIDQzMC4yNzcgNzMzLjQ1OSA0MjEuMzE1IDczMS4zNzcgNDExLjAyN0M3MjUuMzY3IDM4MS4zOTkgNzA3LjY1NyAzNTUuNDQ5IDY4Mi4yNTcgMzM5LjA1M0M2NDIuOTY3IDMxMy40MTggNTg1LjE1NyAzMTQuNzA2IDU1Ny4zNiAzNTYuNDY0QzU0MS4yNjEgMzgwLjU0NSA1NDIuMjk0IDQxNS4yMDEgNTY2LjE0MiA0MzMuODg4QzU3NS4xNjIgNDQwLjk1NiA1OTEuOTYyIDQ0Ni42MjIgNjAyLjgyNiA0NTEuMTM3TDY3OC45NzcgNDgzLjIzMkM2OTAuMDU1IDQ4Ny44NjMgNzAxLjE2MSA0OTIuNTA1IDcxMi4yMDcgNDk3LjE1N0M3MzQuOTY4IDUwNi43NDMgNzUwLjYwMSA1MjcuNzYxIDc1NS45MjkgNTUxLjU3M0M3NTguNDMxIDU2Mi43NTYgNzU3LjYgNTcyLjA4MyA3NTcuODU5IDU4My4yNjVDNzU4LjMyOSA2MDMuNDg2IDc1My43OTMgNjIxLjQ4NyA3NDIuNzggNjM4LjYzNEM3MzUuNDUgNjUwLjI3OSA3MjUuMzU3IDY1OS45MzQgNzEzLjM5NyA2NjYuNzRDNzA3LjgyMSA2NjkuODUgNzAxLjkzNSA2NzIuMjU0IDY5NS44NzMgNjc0LjIxNUM2NTYuOTg2IDY4Ni43OTggNjE4LjE5IDcwMC40ODggNTgyLjIzOSA3MjAuMjQ0QzU3Mi4xOTggNzI1LjcyMiA1NjIuNDQ1IDczMS43MTMgNTUzLjAxOSA3MzguMTk0QzU0Ny4zOTcgNzQyLjA0NyA1NDEuNzQ5IDc0Ni42OTIgNTM2LjUzIDc1MS4wOTdDNTIwLjgxNCA3NjQuMzYyIDUyMi45NTggNzQ1LjcgNTIzLjE1NiA3MzUuNDYxTDUyMy4yOTEgNjQ2LjA5OUM1MjMuMzAzIDYzNC4yMjkgNTIyLjU0MSA2MTMuNDEgNTIzLjUwNiA2MDIuNjExQzUyMy45NDggNTk3LjI5MiA1MjUuMTg1IDU5Mi4wNjggNTI3LjE3OCA1ODcuMTE2QzUzNS4zNTMgNTY2LjY0MiA1NDguNjU3IDU2MC41NDYgNTY3LjMxIDU1My4xNTFDNTc1LjQ3MSA1NDkuOTg0IDU4My41NzYgNTQ2LjY3OCA1OTEuNjI0IDU0My4yMzNDNTk1LjYwOSA1MjUuNTQ3IDYxMy40MzkgNTE3LjU4MiA2MjguNTQzIDUyNy43NDVDNjMzLjc3NSA1MzEuMjA3IDYzNy4zMDUgNTM2LjcxNCA2MzguMjY2IDU0Mi45MTNDNjM5LjIzNCA1NDkuMjI2IDYzNy42MDcgNTU1LjY2MyA2MzMuNzU0IDU2MC43NTdDNjI5Ljg4NiA1NjUuODUxIDYyNC4xMDIgNTY5LjE0IDYxNy43NDcgNTY5Ljg1OUM2MDkuNDMzIDU3MC43OTcgNjA0LjE3NCA1NjcuODY1IDU5OC4wMDEgNTYzLjEzNEM1NDUuNTc2IDU4Ni45MzMgNTQ2LjQzOSA1ODAuMjk4IDU0Ni40NTQgNjM4LjU3OEw1NDYuNTI3IDcxMi45OTNDNTgxLjcyMyA2OTAuMzgxIDYxNC41NzEgNjc2LjYyIDY1My43NjYgNjYyLjU5N0M2NjIuMjIgNjU5LjYgNjcwLjcyMiA2NTYuNzM3IDY3OS4yNjcgNjU0LjAxMUM2OTUuMTg4IDY0OC44MjYgNzA1Ljc1NCA2NDUuNzk4IDcxNy4xMjggNjMyLjM3MkM3MzAuOTM2IDYxNi40ODQgNzMzLjI1MSA2MDAuNDQ4IDczMy4zMjIgNTgwLjMzOUM3MzMuMzkzIDU2MC4yODYgNzMyLjM0OSA1NDIuNDc4IDcxNi4wOTkgNTI4LjAyNUM3MDYuNjA2IDUxOS41ODIgNjkwLjQzMSA1MTQuMjQgNjc4LjQ1NSA1MDkuMjIyTDYwNi4xODQgNDc4LjgwMkM1ODkuOTg0IDQ3MS45MTkgNTYyLjQ3NiA0NjIuMjA1IDU0OS40NTkgNDUxLjU1MkM1MzQuODkxIDQzOC45MzIgNTIzLjQ2NCA0MTguNDIgNTIyLjUxNiAzOTkuMDA1QzUxOS43MTYgMzQxLjY4MiA1NjQuNDIyIDMwMS41MzIgNjE4Ljc5MSAyOTcuNzFaIi8+PHBhdGggZmlsbD0iIzFmMWYxZiIgZD0iTTYxMi42NjkgNTM3Ljc2MUM2MTcuNTYyIDUzNi40MzggNjIyLjYxMiA1MzkuMjg5IDYyNC4wMDcgNTQ0LjE2MkM2MjUuNDAzIDU0OS4wMzUgNjIyLjYyOSA1NTQuMTI3IDYxNy43NzggNTU1LjU5NkM2MTQuNTc0IDU1Ni41NjYgNjExLjA5NSA1NTUuNzM1IDYwOC42NzYgNTUzLjQyMUM2MDYuMjU3IDU1MS4xMDcgNjA1LjI3MiA1NDcuNjY5IDYwNi4wOTkgNTQ0LjQyNUM2MDYuOTI2IDU0MS4xODEgNjA5LjQzNyA1MzguNjM0IDYxMi42NjkgNTM3Ljc2MVoiLz48cGF0aCBmaWxsPSIjY2M3ODVjIiBkPSJNNTAxLjM5NiAyNTMuNzE2QzUzMi4yNDMgMjUxLjA3NCA1NzQuMjYyIDI1OC45MjggNjAwLjQ2OSAyNzUuNDA0QzU5Mi4wNzEgMjc3Ljg5OCA1ODMuOTU4IDI4MC4zMjggNTc1LjcwNiAyODMuMzAxQzU1OS42MjYgMjc3LjMxNCA1MzkuNTczIDI3Mi45MDIgNTIyLjM3NSAyNzIuMzk5QzQ5Ny44NzIgMjcwLjM0NyA0NzIuNzY2IDI3NS40NTggNDQ5LjY2IDI4My4yMzVDNDQxLjIyMSAyODAuMTA0IDQzMi45NDYgMjc3Ljc4MiA0MjQuMjYgMjc1LjQ2MUM0NDYuMDkyIDI2MS44NjUgNDc1LjkzMSAyNTUuNDAzIDUwMS4zOTYgMjUzLjcxNloiLz48L3N2Zz4=">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAnFBMVEUAAAAgICAgICAfHx8gICAgICAgICAgICAgICAgICAgICAgICAfHx8qJSNKNS5gQDY1KyerZ1HMeFyhYk1LNi87OzqampfEw8BJSEgtLS37+vbt7Oi3trONjYupqKbf3ttycnDu7enExMHg39yop6XR0M2Af32bm5hkZGO2tbJWVlV/fn3S0c5ISEeNjIpWVVRxcW86OjksLCxjY2IaH3KmAAAADHRSTlMAEH/v3zCAwODQ8JCMFHdSAAABl0lEQVQ4y23T23KDIBAAUG2aNG1J0xuCi4qYWAm11pr//7dyU0gmPMgsHGZ3FkmSJL1boZvj/i5N9Fjfh6Xdy37/8hri1VqfD/v7t/cPPd7f9kGkySY6/7mzs5/s2CQPdsYZISTDKAqoqyMx3zwDVpQVh9pENRNF2RzgmJvIgLxlX5Z3Rkio7E4t2tyDjlGf8cRyxAsfUHFyQMH3XBIGpQDPkQJlQcVD0VBKCFFfWMCyGCigS1SCBS7Dz/BjARIEhRwO/JqA1MQBCXycSyoikLWZA4g2wIal0gX8AfJAn+wEHNUVoDAtQPeuPvhMC3DTDEyFFZhWBtAepyVFS0yXlShjQFs2TBaMbeYq6FgM9PVwrgHlois6uyDhEiB0hDJn7jLjRg2XrV72Ue1ATy5BiEhjgYTxNqhBuh+mAjJO1yAfCVT+j0KyADidY3A+ATRy/idta3vg35MHI4f+y19Xsp0z0kp33wDJoVHz6mP8cLDOpAEUOH446VP0XKUolZDRwlY/33UsMMU43l+b550+b28//8eNPv8PMFBHtYvPi7AAAAAASUVORK5CYII=">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>
 /* The palette of the README poster. Raw values live here only. */
 :root {
@@ -22,7 +35,11 @@
   --rule: #d8d2c4;
   --grid-dot: #e7e2d6;
   --accent-wash: #f9ece6;
+  /* The count disc of a chip that nothing tints: the accent's wash; in the dark theme a tone of its own, 3:1 against the chip. */
+  --count-wash: #f9ece6;
   --blocked-wash: #f7f2e8;
+  /* The focus ring on a tinted item row: the accent darkened, 3:1 against the washes in both themes. */
+  --focus-tinted: #b8613f;
   --warn-wash: #f2ebd9;
   --code-wash: #efebe2;
   --mast: #1f1f1f;
@@ -31,7 +48,14 @@
   --mast-rule: #353330;
   --mast-grid: #282725;
   --shadow-card: 0 1px 0 rgb(31 31 31 / 0.04), 0 14px 30px -20px rgb(31 31 31 / 0.28);
+  --shadow-lift: 0 12px 22px -10px rgb(31 31 31 / 0.55);
   --on-accent: #1f1f1f;
+
+  /* The kinds of an item, by their icons only: at 3:1 or more on the card. */
+  --kind-question: #bc5900;
+  --kind-notice: #2370bd;
+  --kind-approval: #258343;
+  --kind-action: #7a4aba;
 
   --font-text: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -59,6 +83,8 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 140ms;
   --duration-beat: 900ms;
+
+  interpolate-size: allow-keywords;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -73,6 +99,7 @@
     --rule: #3a3732;
     --grid-dot: #201f1c;
     --accent-wash: #33231d;
+    --count-wash: #8b5b4b;
     --blocked-wash: #23201b;
     --warn-wash: #2c271c;
     --code-wash: #272522;
@@ -82,6 +109,11 @@
     --mast-rule: #2b2925;
     --mast-grid: #161514;
     --shadow-card: 0 1px 0 rgb(0 0 0 / 0.35), 0 16px 32px -20px rgb(0 0 0 / 0.8);
+    --shadow-lift: 0 12px 26px -12px rgb(0 0 0 / 0.9);
+    --kind-question: #f4993c;
+    --kind-notice: #6db0f4;
+    --kind-approval: #68ca80;
+    --kind-action: #b897f0;
   }
 }
 
@@ -152,6 +184,11 @@ code {
   outline-offset: 2px;
 }
 
+/* On a row tinted by its state the accent's ring is under 3:1; the row's own colour is used. */
+.item:is(.is-blocked, .is-highlighted) :focus-visible {
+  outline-color: var(--focus-tinted);
+}
+
 time,
 .num {
   font-variant-numeric: tabular-nums;
@@ -166,6 +203,13 @@ time,
   white-space: nowrap;
 }
 
+/* Words that finish a control's name for a screen reader, unseen: inline,
+   so they join the name with no space before them. */
+.spoken {
+  font-size: 0;
+  clip-path: inset(50%);
+}
+
 .copy-buffer {
   position: fixed;
   inset-block-start: 0;
@@ -178,10 +222,11 @@ time,
 .tally dt,
 .stream,
 .freshness,
-.flags .kind,
-.flag.is-blocked,
+.mark,
+.token-note,
 .lines-list dt,
-.closed h3,
+.closed-title,
+.lines-title,
 .closed-state,
 .sub-head,
 .group-sum,
@@ -195,8 +240,12 @@ time,
 }
 
 /* Masthead: one compact instrument bar. Phone: brand and notify, then the
-   counts in three columns, then the stream line. */
+   counts in three columns, then the stream line. Its colour runs under a
+   notch and a status bar the installed page draws over; what it holds stays
+   inside the safe area. */
 .masthead {
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   background-color: var(--mast);
   background-image:
     linear-gradient(var(--mast-grid) 1px, transparent 1px),
@@ -417,22 +466,36 @@ time,
   }
 }
 
-/* Page frame */
+/* Page frame: inside the safe area of a notch and a home indicator too */
 .page {
   display: grid;
   gap: var(--space-5);
   inline-size: var(--frame);
   margin-inline: auto;
-  padding-block: var(--space-5) var(--space-7);
+  padding-block: var(--space-5) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
+/* The project chips: links to their cards, and the handles of the owner's
+   order. One scrolling row on a phone, wrapped from 40rem. */
 .jump {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  margin-inline: calc(var(--gutter) * -1);
+  padding-block: var(--space-1);
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.jump::-webkit-scrollbar {
+  display: none;
 }
 
 .jump a {
+  position: relative;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
@@ -459,7 +522,7 @@ time,
   block-size: 1.4rem;
   padding-inline: 0.35rem;
   border-radius: 999px;
-  background: var(--accent-wash);
+  background: var(--count-wash);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -467,9 +530,24 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
-.jump .is-blocked .jump-count {
-  background: var(--ink);
-  color: var(--paper);
+/* A project whose work stands: the chip's own edge in ink, whatever its count's disc. */
+.jump a.is-blocked,
+.jump a.is-blocked:hover {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+/* The disc under the count, by the kinds of what waits for the owner: a
+   question among them, or notices only; else the neutral disc above. The
+   number is the card's colour, as in the kind icons. */
+.jump .jump-count.is-question {
+  background: var(--kind-question);
+  color: var(--surface);
+}
+
+.jump .jump-count.is-notice {
+  background: var(--kind-notice);
+  color: var(--surface);
 }
 
 .jump .is-calm {
@@ -479,6 +557,41 @@ time,
 
 .jump a:active {
   background: var(--sunken);
+}
+
+.jump a.is-movable {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.jump a.is-lifted,
+.jump a.is-lifted:hover {
+  z-index: 1;
+  background: var(--surface);
+  border-color: var(--ink);
+  box-shadow: var(--shadow-lift);
+  translate: 0 -3px;
+  scale: 1.05;
+}
+
+/* Where the lifted chip lands: one ink bar in the gap before or after a chip. */
+.jump a.is-drop-before::before,
+.jump a.is-drop-after::after {
+  content: "";
+  position: absolute;
+  inset-block: 0.1rem;
+  inline-size: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.jump a.is-drop-before::before {
+  inset-inline-start: calc(var(--space-2) / -2 - 2px);
+}
+
+.jump a.is-drop-after::after {
+  inset-inline-end: calc(var(--space-2) / -2 - 2px);
 }
 
 .connection,
@@ -630,7 +743,7 @@ time,
   border-radius: var(--radius-m);
 }
 
-.item > .token {
+.item > .token-cell {
   grid-area: token;
 }
 
@@ -657,7 +770,15 @@ time,
   gap: 0.35rem;
 }
 
+/* The summary line: the kind's icon, the summary, and the mark of more to read */
+.summary-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
 .summary {
+  flex: 0 1 auto;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.45;
@@ -670,42 +791,92 @@ time,
   color: var(--muted);
 }
 
-.flags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem var(--space-3);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  color: var(--faint);
+.kind-icon {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-block-start: calc((1.45rem - 1.125rem) / 2);
 }
 
-.flags .kind {
-  color: var(--muted);
+.kind-disc {
+  fill: currentColor;
 }
 
-/* The list's own heading already says the state. */
-.asks .flag.is-state,
-.answered .flag.is-state {
+.kind-glyph {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kind-dot {
+  fill: var(--surface);
+}
+
+.kind-question {
+  color: var(--kind-question);
+}
+
+.kind-notice {
+  color: var(--kind-notice);
+}
+
+.kind-approval {
+  color: var(--kind-approval);
+}
+
+.kind-action {
+  color: var(--kind-action);
+}
+
+/* An item with details or a meanwhile line: the summary opens them */
+summary.item-summary {
+  display: block;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.item-summary::-webkit-details-marker {
   display: none;
 }
 
-.flag.is-blocked,
-.flag.is-warn {
-  padding-block: 0.05rem;
-  padding-inline: 0.4rem;
-  border-radius: var(--radius-s);
+summary.item-summary:active .summary {
+  color: var(--muted);
 }
 
-.flag.is-blocked {
-  background: var(--ink);
-  color: var(--paper);
+.more-mark {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-block-start: calc((1.45rem - 0.5rem) / 2);
+  margin-inline: 0.15rem 0.35rem;
+  border-inline-end: 2px solid var(--faint);
+  border-block-end: 2px solid var(--faint);
+  rotate: -45deg;
 }
 
-.flag.is-warn {
-  border: 1px solid var(--rule);
-  color: var(--ink);
-  font-weight: 550;
+/* An item's chevron stands at the inline end of its row, on the first line of the summary. */
+.summary-line > .more-mark {
+  margin-inline: auto 0.2rem;
+}
+
+.item-more[open] > summary .more-mark,
+.lines[open] > summary .more-mark,
+.closed[open] > summary .more-mark {
+  rotate: 45deg;
+}
+
+.more-body {
+  display: grid;
+  gap: 0.35rem;
+  padding-block-start: 0.4rem;
+  padding-inline-start: calc(1.125rem + 0.55rem);
+}
+
+.item-main > .answer {
+  padding-inline-start: calc(1.125rem + 0.55rem);
 }
 
 .details,
@@ -718,9 +889,6 @@ time,
   white-space: pre-line;
 }
 
-.details {
-  margin-block-start: 0.15rem;
-}
 
 .meanwhile b,
 .answer b {
@@ -744,7 +912,35 @@ time,
   color: var(--muted);
 }
 
-/* The reply token: a monospace chip with the accent as its underline */
+/* Facts of the row beside its time: a word and an edge, never colour alone */
+.mark {
+  padding-block: 0.05rem;
+  padding-inline: 0.4rem;
+  border-radius: var(--radius-s);
+  line-height: 1.5;
+}
+
+.mark.is-blocking {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.mark.is-due,
+.mark.is-stale {
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+/* The reply token: the text the owner types, a quiet monospace token with
+   the reply sign in the accent. No frame of its own: the focus ring is the
+   one line around it. */
+.token-cell {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.3rem;
+}
+
 .token {
   display: inline-flex;
   align-items: center;
@@ -753,10 +949,9 @@ time,
   min-block-size: 1.875rem;
   padding-block: 0.15rem;
   padding-inline: 0.55rem;
-  border: 1px solid var(--rule);
+  border: 0;
   border-radius: var(--radius-s);
-  background: var(--sunken);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  background: var(--code-wash);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -765,9 +960,25 @@ time,
   cursor: copy;
 }
 
+/* The reply sign: the accent darkened toward ink to read at 4.5:1 on the
+   token's fill in the light theme; the accent itself in the dark theme. */
+.token .token-sign {
+  color: color-mix(in oklch, var(--accent) 65%, var(--ink));
+}
+
+@media (prefers-color-scheme: dark) {
+  .token .token-sign {
+    color: var(--accent);
+  }
+}
+
 .items.answered .token {
-  box-shadow: none;
+  background: var(--sunken);
   color: var(--muted);
+}
+
+.items.answered .token .token-sign {
+  color: var(--faint);
 }
 
 .token:not(:disabled):active {
@@ -777,29 +988,76 @@ time,
 .token.is-copied,
 .items.answered .token.is-copied {
   background: var(--accent);
-  border-color: var(--accent);
-  box-shadow: none;
+  color: var(--on-accent);
+}
+
+.token.is-copied .token-sign {
   color: var(--on-accent);
 }
 
 .token:disabled {
-  border-style: dashed;
+  border: 1px dashed var(--rule);
   background: transparent;
-  box-shadow: none;
   color: var(--faint);
   cursor: not-allowed;
 }
 
+.token:disabled .token-sign {
+  color: var(--faint);
+}
+
+.token-note {
+  max-inline-size: 7rem;
+  color: var(--faint);
+  font-weight: 500;
+}
+
+/* A token and a time keep their own case: the owner types =gf9, not =GF9. */
+.token-note span,
+.token-note time {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 /* Work lines: now, recent and next of each session block */
 .lines {
-  display: grid;
-  gap: var(--space-4);
+  display: block;
   margin-block-start: var(--space-1);
-  padding: var(--space-4);
   background: var(--sunken);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
   font-size: var(--text-sm);
+}
+
+/* One line with the number of live sessions, opened like the closed line */
+.lines-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-m);
+  color: var(--faint);
+  cursor: pointer;
+  list-style: none;
+}
+
+.lines-summary::-webkit-details-marker {
+  display: none;
+}
+
+.lines-summary .more-mark {
+  margin-block-start: 0;
+}
+
+.lines-summary:active .lines-title {
+  color: var(--muted);
+}
+
+.lines-body {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .lines-source {
@@ -885,19 +1143,41 @@ time,
   color: var(--faint);
 }
 
-/* The quiet closed tail */
+/* The quiet closed tail: one line with the count, opened on a click */
 .closed {
-  display: grid;
-  gap: var(--space-1);
-  padding-block: var(--space-3);
-  padding-inline: var(--space-4);
+  display: block;
   border-block-start: 1px solid var(--border);
   background: var(--sunken);
 }
 
-.closed h3 {
-  padding-block-end: var(--space-1);
+.closed-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
   color: var(--faint);
+  cursor: pointer;
+  list-style: none;
+}
+
+.closed-summary::-webkit-details-marker {
+  display: none;
+}
+
+.closed-summary .more-mark {
+  margin-block-start: 0;
+}
+
+.closed-summary:active .closed-title {
+  color: var(--muted);
+}
+
+.closed-list {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: 0 var(--space-3);
+  padding-inline: var(--space-4);
 }
 
 .closed-item summary {
@@ -971,15 +1251,23 @@ time,
   color: var(--faint);
 }
 
-/* Footer */
+/* Footer: its rule as wide as the cards, its lines at a reading measure. */
 .foot {
   display: grid;
   gap: var(--space-1);
-  max-inline-size: 90ch;
   padding-block-start: var(--space-4);
   border-block-start: 1px solid var(--border);
   font-size: var(--text-sm);
   color: var(--faint);
+}
+
+.foot > p {
+  max-inline-size: 90ch;
+}
+
+/* The example reply is one word to type: it never breaks. */
+.foot code {
+  white-space: nowrap;
 }
 
 .foot-page {
@@ -1000,8 +1288,22 @@ time,
   }
 
   .token:not(:disabled):not(.is-copied):hover {
-    background: var(--surface);
-    border-color: var(--accent);
+    background: var(--accent-wash);
+  }
+
+  .jump a.is-movable {
+    cursor: grab;
+  }
+
+  .jump.is-sorting a,
+  .jump a.is-lifted {
+    cursor: grabbing;
+  }
+
+  summary.item-summary:hover .more-mark,
+  .lines-summary:hover .more-mark,
+  .closed-summary:hover .more-mark {
+    border-color: var(--ink);
   }
 
   .notify-button:hover {
@@ -1037,6 +1339,26 @@ time,
 
   .stream[data-state="live"] .stream-dot::after {
     animation: ring 2.4s var(--ease-out) infinite;
+  }
+
+  .more-mark {
+    transition: rotate var(--duration-fast) var(--ease-out);
+  }
+
+  .item-more::details-content,
+  .lines::details-content,
+  .closed::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--duration-fast) var(--ease-out),
+      content-visibility var(--duration-fast) allow-discrete;
+  }
+
+  .item-more[open]::details-content,
+  .lines[open]::details-content,
+  .closed[open]::details-content {
+    block-size: auto;
   }
 }
 
@@ -1074,6 +1396,13 @@ time,
 
 /* From 40rem: token, text and time side by side, and the three work columns */
 @media (min-width: 40rem) {
+  .jump {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow-x: visible;
+  }
+
   .group-body {
     padding: var(--space-3);
   }
@@ -1088,6 +1417,24 @@ time,
     flex-direction: column;
     align-items: end;
     padding-block-start: 0.15rem;
+  }
+
+  /* The time column stands beside the text: the chevron goes past it, to the
+     row's own end at its padding, and the time column of every row makes
+     room for it, so the times stay in one column. */
+  .item {
+    position: relative;
+  }
+
+  .summary-line > .more-mark {
+    position: absolute;
+    inset-block-start: var(--space-3);
+    inset-inline-end: calc(var(--space-3) + 0.2rem);
+    margin-inline: 0;
+  }
+
+  .item > .when {
+    padding-inline-end: 1.25rem;
   }
 
   .lines-list {
@@ -1122,8 +1469,12 @@ time,
 </div>
 </header>
 <div class="page">
+<p class="notice" id="outdated" role="status" hidden></p>
 <nav class="jump" id="jump" aria-label="Groups" hidden></nav>
+<p class="visually-hidden" id="jump-help">Drag a project, or press Space on it, to change the order of the projects: the arrow keys move it, Space drops it, Escape puts it back.</p>
 <p class="connection" id="connection" role="status" hidden></p>
+<p class="notice" id="order-note" role="status" hidden></p>
+<p class="notice" id="order-limit" hidden></p>
 <p class="notice" id="notice" hidden>A machine still on Open Second Brain 2.2.0 keeps writing to this board: update every machine.</p>
 <main class="groups" id="board" aria-busy="true">
 <noscript><p class="noscript">This page needs scripts to show the board. The same board is the Markdown page pulse.md in the view folder of the vault.</p></noscript>
@@ -1133,6 +1484,20 @@ time,
 </footer>
 </div>
 <p class="visually-hidden" id="live" aria-live="polite"></p>
+<div class="kind-icons" hidden>
+<svg id="kind-question" class="kind-icon kind-question" viewBox="0 0 20 20" role="img" aria-label="Question">
+<title>Question</title><circle class="kind-disc" cx="10" cy="10" r="10"></circle><path class="kind-glyph" d="M7.3 7.7a2.8 2.8 0 1 1 3.8 2.6c-.7.3-1.1.8-1.1 1.6v.3"></path><circle class="kind-dot" cx="10" cy="14.8" r="1.25"></circle>
+</svg>
+<svg id="kind-notice" class="kind-icon kind-notice" viewBox="0 0 20 20" role="img" aria-label="Notice">
+<title>Notice</title><circle class="kind-disc" cx="10" cy="10" r="10"></circle><circle class="kind-dot" cx="10" cy="5.9" r="1.25"></circle><path class="kind-glyph" d="M10 9.2v5.5"></path>
+</svg>
+<svg id="kind-approval" class="kind-icon kind-approval" viewBox="0 0 20 20" role="img" aria-label="Approval">
+<title>Approval</title><circle class="kind-disc" cx="10" cy="10" r="10"></circle><path class="kind-glyph" d="M5.9 10.3l2.7 2.7 5.5-5.6"></path>
+</svg>
+<svg id="kind-action" class="kind-icon kind-action" viewBox="0 0 20 20" role="img" aria-label="Action">
+<title>Action</title><circle class="kind-disc" cx="10" cy="10" r="10"></circle><path class="kind-glyph" d="M5.6 10h8.2M10.6 6.6L14 10l-3.4 3.4"></path>
+</svg>
+</div>
 <script>
 "use strict";
 
@@ -1144,7 +1509,20 @@ time,
  * of the board that fails is tried again after 1, 2 and 4 seconds and then
  * every 10 seconds, until it succeeds or the stream drops; while the board
  * on screen is older than the revision the stream last announced, the
- * page does not say "live".
+ * page does not say "live". A fetch, a save or a stream that is not
+ * answered within 10 seconds says so (several tabs of the page can use up
+ * the browser's connections to the service). Every re-render keeps the
+ * keyboard focus on the control of the same thing.
+ *
+ * Its one write is the owner's order of the projects (change
+ * pulse-project-order, design D7): a chip of the row above the cards is
+ * moved by a pointer (a drag that starts after a small movement with a
+ * mouse or a pen, after a still press with a finger) or by the keyboard
+ * (Space, the arrow keys, Space; Escape puts it back), the chips and the
+ * cards move at once, and the order is posted to `order`; a failed post
+ * puts the order back and says so. An item with details or a meanwhile
+ * line shows them on a click on its summary, and the open ones stay open
+ * by item id across every re-render.
  */
 
 const PRODUCT = "Open Second Brain";
@@ -1157,12 +1535,32 @@ const BOARD_RETRY_MS = [1000, 2000, 4000];
 const BOARD_RETRY_LAST_MS = 10000;
 
 const KIND_WORDS = { question: "Question", approval: "Approval", action: "Action", notice: "Notice" };
-const STATE_WORDS = {
-  open: "waiting for you",
-  answered: "answered",
-  done: "done",
-  withdrawn: "withdrawn",
+/* The ids of the kind icons' templates in the markup. */
+const KIND_ICONS = {
+  question: "kind-question",
+  notice: "kind-notice",
+  approval: "kind-approval",
+  action: "kind-action",
 };
+const DRAG_MOUSE_PX = 6;
+const DRAG_TOUCH_MS = 350;
+const DRAG_TOUCH_SLOP_PX = 8;
+const EDGE_PX = 32;
+const EDGE_STEP_PX = 14;
+const EDGE_MS = 40;
+const ORDER_NOTE_MS = 8000;
+/* The most projects the order names: the setting's limit. */
+const ORDER_MAX = 64;
+/*
+ * How long a save, a fetch of the board and the opening of the stream may
+ * take. A browser keeps at most six connections to one host over HTTP/1.1
+ * and each open tab of the page holds one for its stream, so with several
+ * tabs a request can wait for a free connection without end.
+ */
+const DEADLINE_MS = 10000;
+const STUCK_WORD = "not connected";
+const STUCK_TEXT =
+  "The page could not connect to the service. Several open tabs of this page in one browser can cause it: close the ones you do not need.";
 
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 const TIME_FORMAT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -1192,6 +1590,35 @@ const state = {
   boardFrom: null,
   boardRetry: null,
   failures: 0,
+  /* The stream cut (an error, until it opens again). */
+  down: false,
+  /* A deadline passed: the stream did not open, or the board did not come. */
+  stuckStream: false,
+  stuckBoard: false,
+  streamTimer: null,
+  /* The control of the keyboard focus by what it stands for, in the newest render: key -> element. */
+  focusTargets: new Map(),
+  /* While above 0 the page itself moves or rebuilds controls; the blur that causes is not the owner's. */
+  rebuilding: 0,
+  /* The ids of the items whose details are open, and of the projects whose closed tail is. */
+  openItems: new Set(),
+  openClosed: new Set(),
+  openLines: new Set(),
+  /* The order the service confirmed, and the owner's order not yet confirmed (order ids). */
+  confirmed: [],
+  wanted: null,
+  /* The order of the newest board rendered, and how many boards were rendered. */
+  served: [],
+  boards: 0,
+  saving: false,
+  /* A board that arrived while a chip was held. */
+  deferred: null,
+  /* The chips in their order on screen: { chip, section, id, name, movable }. */
+  chips: [],
+  drag: null,
+  edgeTimer: null,
+  suppressClick: false,
+  noteTimer: null,
 };
 
 function str(value) {
@@ -1204,6 +1631,14 @@ function list(value) {
 
 function count(value) {
   return typeof value === "number" && isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+
+function own(table, key) {
+  return typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key);
+}
+
+function prevent(event) {
+  if (event && typeof event.preventDefault === "function") event.preventDefault();
 }
 
 function plural(n, one, many) {
@@ -1267,6 +1702,50 @@ function announce(text) {
   if (live) live.textContent = text;
 }
 
+/*
+ * The keyboard focus across a re-render. A browser blurs a focused
+ * element taken out of the page, also when it is put back at once, so a
+ * live update would throw the focus to the page's body. The controls a
+ * render builds are known by what they stand for (a chip by its project,
+ * an item's summary or token by its item, a disclosure by its project or
+ * item), and the focus goes to the new control of the same thing.
+ */
+const focusKeys = new WeakMap();
+
+function focusable(node, key) {
+  focusKeys.set(node, key);
+  state.focusTargets.set(key, node);
+  return node;
+}
+
+function focusedKey() {
+  for (let node = document.activeElement; node; node = node.parentNode) {
+    if (focusKeys.has(node)) return focusKeys.get(node);
+  }
+  return null;
+}
+
+/* Inside `node`, or `node` itself. */
+function within(target, node) {
+  for (let at = target; at; at = at.parentNode) {
+    if (at === node) return true;
+  }
+  return false;
+}
+
+/* Run `change`, which moves or rebuilds controls, and give the focus back to the control of the same thing while it is on the page. */
+function keepingFocus(change) {
+  const key = focusedKey();
+  state.rebuilding += 1;
+  try {
+    return change();
+  } finally {
+    state.rebuilding -= 1;
+    const target = key === null ? null : state.focusTargets.get(key);
+    if (target && target.isConnected && document.activeElement !== target) target.focus({ preventScroll: true });
+  }
+}
+
 /* Copying a token */
 
 function fallbackCopy(text) {
@@ -1307,11 +1786,15 @@ function copyText(text, button) {
 function tokenButton(item) {
   const token = str(item.token);
   const changing = item.number_changing === true;
-  const button = el("button", "token");
+  const button = focusable(el("button", "token"), "token:" + str(item.id));
   button.setAttribute("type", "button");
   button.setAttribute("dir", "ltr");
   button.setAttribute("title", changing ? "The number is changing" : "Copy the number");
-  button.textContent = "=" + token;
+  // One inline run inside the button, so the sign and the number read as one word.
+  const text = el("span", "token-text");
+  text.appendChild(fixed("span", "token-sign", "="));
+  text.appendChild(document.createTextNode(token));
+  button.appendChild(text);
   if (changing) button.disabled = true;
   button.addEventListener("click", () => {
     if (button.disabled) return;
@@ -1329,55 +1812,101 @@ function labelled(cls, word, value) {
   return node;
 }
 
-function renderItem(item) {
-  const li = el("li", item.blocked === true ? "item is-blocked" : "item");
-  li.appendChild(tokenButton(item));
+/* The icon of a kind, cloned from its template in the markup; null for another kind. */
+function kindIcon(kind) {
+  const template = own(KIND_ICONS, kind) ? document.getElementById(KIND_ICONS[kind]) : null;
+  if (!template) return null;
+  const icon = template.cloneNode(true);
+  icon.removeAttribute("id");
+  return icon;
+}
 
-  const main = el("div", "item-main");
-  const flags = el("p", "flags");
-  flags.appendChild(fixed("span", "kind", KIND_WORDS[item.kind] || "Item"));
-  flags.appendChild(fixed("span", "flag is-state", STATE_WORDS[item.state] || "open"));
-  if (item.blocked === true || item.waiting === "blocked") {
-    flags.appendChild(fixed("span", "flag is-blocked", "work stopped"));
-  } else if (item.waiting === "continuing") {
-    flags.appendChild(fixed("span", "flag is-going", "work goes on"));
-  }
-  if (item.stale === true) flags.appendChild(fixed("span", "flag is-warn", "no news for days"));
-  if (item.deadline) {
-    const due = fixed("span", "flag is-warn", "due ");
-    due.appendChild(ltrText("span", "", item.deadline));
-    flags.appendChild(due);
-  }
-  if (item.number_changing === true) flags.appendChild(fixed("span", "flag is-warn", "number is changing"));
+/* The token and, under it, the marks of its number. */
+function tokenCell(item) {
+  const cell = el("div", "token-cell");
+  cell.appendChild(tokenButton(item));
+  if (item.number_changing === true) cell.appendChild(fixed("p", "token-note", "number is changing"));
   if (item.former_token) {
-    const was = fixed("span", "flag", "was ");
+    const was = fixed("p", "token-note", "was ");
     was.appendChild(ltrText("span", "", "=" + str(item.former_token)));
     if (item.was_until) {
       was.appendChild(document.createTextNode(" until "));
       was.appendChild(timeNode(item.was_until, ""));
     }
-    flags.appendChild(was);
+    cell.appendChild(was);
   }
-  main.appendChild(recordText("p", "summary", item.summary));
-  main.appendChild(flags);
-  if (item.details) main.appendChild(recordText("p", "details", item.details));
-  if (item.meanwhile) main.appendChild(labelled("meanwhile", "Meanwhile: ", item.meanwhile));
-  if (item.answer) main.appendChild(labelled("answer", "Answer: ", item.answer));
-  li.appendChild(main);
+  return cell;
+}
 
+/* The column of the time: what blocks work, the deadline, silence, then since and who. */
+function whenOf(item) {
   const when = el("p", "when");
+  if (item.blocked === true || item.waiting === "blocked") {
+    when.appendChild(fixed("span", "mark is-blocking", "blocking work"));
+  }
+  if (item.deadline) {
+    const due = fixed("span", "mark is-due", "due ");
+    due.appendChild(ltrText("span", "", item.deadline));
+    when.appendChild(due);
+  }
+  if (item.stale === true) when.appendChild(fixed("span", "mark is-stale", "no news for days"));
   const since = fixed("span", "", "since ");
   since.appendChild(timeNode(item.raised_at, ""));
   when.appendChild(since);
   when.appendChild(recordText("span", "who", item.agent));
-  li.appendChild(when);
+  return when;
+}
+
+/* A click that ends a selection made over the summary keeps the details as they are. */
+function keepSelection(event) {
+  const picked = typeof window.getSelection === "function" ? window.getSelection() : null;
+  if (picked && picked.isCollapsed === false && String(picked) !== "") prevent(event);
+}
+
+function renderItem(item) {
+  const li = el("li", item.blocked === true ? "item is-blocked" : "item");
+  li.appendChild(tokenCell(item));
+
+  const main = el("div", "item-main");
+  const line = el("span", "summary-line");
+  const icon = kindIcon(item.kind);
+  if (icon) line.appendChild(icon);
+  line.appendChild(recordText("span", "summary", item.summary));
+  if (item.details || item.meanwhile) {
+    const mark = el("span", "more-mark");
+    mark.setAttribute("aria-hidden", "true");
+    line.appendChild(mark);
+    const id = str(item.id);
+    const details = el("details", "item-more");
+    const summary = focusable(el("summary", "item-summary"), "summary:" + id);
+    summary.appendChild(line);
+    summary.addEventListener("click", keepSelection);
+    details.appendChild(summary);
+    const body = el("div", "more-body");
+    if (item.details) body.appendChild(recordText("p", "details", item.details));
+    if (item.meanwhile) body.appendChild(labelled("meanwhile", "Meanwhile: ", item.meanwhile));
+    details.appendChild(body);
+    if (state.openItems.has(id)) details.open = true;
+    details.addEventListener("toggle", () => {
+      if (details.open) state.openItems.add(id);
+      else state.openItems.delete(id);
+    });
+    main.appendChild(details);
+  } else {
+    const plain = el("p", "item-summary");
+    plain.appendChild(line);
+    main.appendChild(plain);
+  }
+  if (item.answer) main.appendChild(labelled("answer", "Answer: ", item.answer));
+  li.appendChild(main);
+  li.appendChild(whenOf(item));
   return li;
 }
 
 function renderClosed(item) {
   const li = el("li", "");
   const details = el("details", "closed-item");
-  const summary = el("summary", "");
+  const summary = focusable(el("summary", ""), "closed-item:" + str(item.id));
   summary.appendChild(ltrText("span", "closed-token", "=" + str(item.token)));
   const withdrawn = item.withdrawn === true || item.state === "withdrawn";
   summary.appendChild(fixed("span", "closed-state", withdrawn ? "withdrawn" : "done"));
@@ -1417,14 +1946,25 @@ function linesBlock(word, entries, isNow, cls) {
   return block;
 }
 
+/*
+ * The work lines of a project: one line with the number of live sessions,
+ * opened like an item's details. It names no time: the board document
+ * carries none for a session, and every block on it is a live session's.
+ */
 function renderSessions(group) {
-  const sessions = list(group.sessions);
+  const sessions = list(group.sessions).filter((session) => session && typeof session === "object");
   const more = count(group.more_sessions);
   if (sessions.length === 0 && more === 0) return null;
-  const aside = el("aside", "lines");
-  aside.setAttribute("aria-label", "Work");
+  const box = el("details", "lines");
+  const summary = focusable(el("summary", "lines-summary"), "lines:" + str(group.id));
+  const live = sessions.length + more;
+  summary.appendChild(fixed("span", "lines-title", "Work lines: " + live + plural(live, " session", " sessions")));
+  const mark = el("span", "more-mark");
+  mark.setAttribute("aria-hidden", "true");
+  summary.appendChild(mark);
+  box.appendChild(summary);
+  const aside = el("div", "lines-body");
   sessions.forEach((session) => {
-    if (!session || typeof session !== "object") return;
     const source = el("div", "lines-source");
     if (session.label || session.tag) {
       const head = el("h3", "lines-label");
@@ -1443,7 +1983,9 @@ function renderSessions(group) {
   if (more > 0) {
     aside.appendChild(fixed("p", "lines-more", more + plural(more, " more session", " more sessions")));
   }
-  return aside;
+  box.appendChild(aside);
+  keptOpen(box, state.openLines, str(group.id));
+  return box;
 }
 
 /* A group's anchor is made from its position only, never from its name. */
@@ -1451,9 +1993,28 @@ function groupAnchor(index) {
   return "g" + (index + 1);
 }
 
+function waitingItems(group) {
+  return list(group.items).filter((item) => item && item.section === "open" && item.needs_owner === true);
+}
+
 function waitingIn(group) {
-  return list(group.items).filter((item) => item && item.section === "open" && item.needs_owner === true)
-    .length;
+  return waitingItems(group).length;
+}
+
+/* The count of a chip: its tint by the kinds of what waits, and the same in words. */
+function countBadge(group) {
+  const waiting = waitingItems(group);
+  const questions = waiting.filter((item) => item.kind === "question").length;
+  const notices = waiting.length > 0 && waiting.every((item) => item.kind === "notice");
+  const tint = questions > 0 ? " is-question" : notices ? " is-notice" : "";
+  const badge = fixed("span", "jump-count" + tint, String(waiting.length));
+  badge.setAttribute("aria-hidden", "true");
+  const said =
+    ", " +
+    waiting.length +
+    " waiting for you" +
+    (questions > 0 ? ", " + questions + plural(questions, " question", " questions") : notices ? ", all notices" : "");
+  return [badge, fixed("span", "spoken", said)];
 }
 
 function blockingIn(group) {
@@ -1462,16 +2023,51 @@ function blockingIn(group) {
 
 function renderJump(groups) {
   const nav = document.getElementById("jump");
-  const chips = groups.map((group, index) => {
+  state.chips = groups.map((group, index) => {
     const waiting = waitingIn(group);
-    const chip = el("a", blockingIn(group) > 0 ? "is-blocked" : waiting === 0 ? "is-calm" : "");
+    // Every chip the page shows moves, a group 2.2.0 wrote too; past the
+    // limit of the order the chips keep their usual place.
+    const movable = index < ORDER_MAX;
+    const tone = blockingIn(group) > 0 ? "is-blocked" : waiting === 0 ? "is-calm" : "";
+    const chip = focusable(el("a", movable ? (tone + " is-movable").trim() : tone), "chip:" + str(group.id));
     chip.setAttribute("href", "#" + groupAnchor(index));
-    chip.appendChild(group.kind === "outside" ? fixed("span", "", OUTSIDE_NAME) : recordText("span", "", group.name));
-    if (waiting > 0) chip.appendChild(fixed("span", "jump-count", String(waiting)));
-    return chip;
+    // The name and the count in words in one inline run, so a screen reader
+    // reads them as one phrase; the badge after them is for the eye only.
+    const label = el("span", "jump-name");
+    label.appendChild(group.kind === "outside" ? fixed("span", "", OUTSIDE_NAME) : recordText("span", "", shownName(group)));
+    const badge = waiting > 0 ? countBadge(group) : null;
+    if (badge !== null) label.appendChild(badge[1]);
+    chip.appendChild(label);
+    if (badge !== null) chip.appendChild(badge[0]);
+    const entry = {
+      chip: chip,
+      section: null,
+      id: str(group.id),
+      name: projectName(group),
+      movable: movable,
+    };
+    if (movable) {
+      chip.setAttribute("aria-describedby", "jump-help");
+      bindChip(entry);
+    }
+    return entry;
   });
-  nav.replaceChildren(...chips);
-  nav.hidden = chips.length === 0;
+  nav.replaceChildren(...state.chips.map((entry) => entry.chip));
+  nav.hidden = state.chips.length === 0;
+  const limit = document.getElementById("order-limit");
+  limit.hidden = groups.length <= ORDER_MAX;
+  limit.textContent = limit.hidden
+    ? ""
+    : "Only the first " + ORDER_MAX + " projects can be moved; the others follow them in their usual order.";
+}
+
+/* A disclosure that keeps its state in `kept` by `id` across every re-render. */
+function keptOpen(details, kept, id) {
+  if (kept.has(id)) details.open = true;
+  details.addEventListener("toggle", () => {
+    if (details.open) kept.add(id);
+    else kept.delete(id);
+  });
 }
 
 function renderGroup(group, items, index) {
@@ -1495,7 +2091,7 @@ function renderGroup(group, items, index) {
     title.appendChild(fixed("span", "", OUTSIDE_NAME));
     title.appendChild(fixed("span", "group-note", "one-off work"));
   } else {
-    title.appendChild(recordText("span", "", group.name));
+    title.appendChild(recordText("span", "", shownName(group)));
     if (group.kind === "old") title.appendChild(fixed("span", "group-note", "from an earlier version"));
   }
   titleRow.appendChild(title);
@@ -1534,18 +2130,27 @@ function renderGroup(group, items, index) {
   if (lines) body.appendChild(lines);
   section.appendChild(body);
 
+  // The closed tail: one line with the count, opened like an item's details.
   const more = count(group.closed_count);
   if (closed.length > 0 || more > 0) {
-    const tail = el("div", "closed");
-    tail.appendChild(fixed("h3", "", "Closed: " + (closed.length + more)));
+    const tail = el("details", "closed");
+    const summary = focusable(el("summary", "closed-summary"), "closed:" + str(group.id));
+    summary.appendChild(fixed("span", "closed-title", "Closed: " + (closed.length + more)));
+    const mark = el("span", "more-mark");
+    mark.setAttribute("aria-hidden", "true");
+    summary.appendChild(mark);
+    tail.appendChild(summary);
+    const shown = el("div", "closed-list");
     const ul = el("ul", "");
     closed.forEach((item) => {
       const li = renderClosed(item);
       items.set(item.id, li);
       ul.appendChild(li);
     });
-    tail.appendChild(ul);
-    if (more > 0) tail.appendChild(fixed("p", "closed-more", "and " + more + " more"));
+    shown.appendChild(ul);
+    if (more > 0) shown.appendChild(fixed("p", "closed-more", "and " + more + " more"));
+    tail.appendChild(shown);
+    keptOpen(tail, state.openClosed, str(group.id));
     section.appendChild(tail);
   }
   return section;
@@ -1573,6 +2178,24 @@ function renderHeader(doc) {
     fresh.appendChild(changed);
   }
   document.getElementById("notice").hidden = doc.notice !== true;
+  // The servers of this machine that cannot write the board (design D7.5): one line, none at
+  // zero, unless the check of their marks stopped at its bounds.
+  const outdated = count(doc.outdated_servers);
+  const atLeast = doc.outdated_servers_at_least === true;
+  const outdatedLine = document.getElementById("outdated");
+  outdatedLine.textContent =
+    outdated > 0
+      ? (atLeast ? "At least " : "") +
+        outdated +
+        plural(
+          outdated,
+          " outdated Open Second Brain server on this machine cannot write the board: restart its session.",
+          " outdated Open Second Brain servers on this machine cannot write the board: restart their sessions.",
+        )
+      : atLeast
+        ? "The check of the outdated Open Second Brain servers on this machine could not be completed: their count is unknown."
+        : "";
+  outdatedLine.hidden = outdated === 0 && !atLeast;
   const page = document.getElementById("markdown-page");
   if (typeof doc.markdown_page === "string" && doc.markdown_page !== "") {
     page.replaceChildren(
@@ -1593,10 +2216,496 @@ function renderBoard(doc) {
   const valid = list(doc.groups).filter((group) => group && typeof group === "object");
   renderJump(valid);
   const groups = valid.map((group, index) => renderGroup(group, items, index));
+  groups.forEach((section, index) => {
+    state.chips[index].section = section;
+  });
   if (groups.length > 0) board.replaceChildren(...groups);
   else board.replaceChildren(fixed("p", "empty", "The board is empty."));
   board.setAttribute("aria-busy", "false");
+  // Only the items and the projects on the board keep their open state.
+  state.openItems.forEach((id) => {
+    if (!items.has(id)) state.openItems.delete(id);
+  });
+  const shown = new Set(state.chips.map((entry) => entry.id));
+  [state.openClosed, state.openLines].forEach((kept) =>
+    kept.forEach((id) => {
+      if (!shown.has(id)) kept.delete(id);
+    }),
+  );
+  state.focusTargets.forEach((node, key) => {
+    if (!node.isConnected) state.focusTargets.delete(key);
+  });
+  // The order the service serves is the one it confirmed; a move not yet
+  // confirmed stays on screen while it is saved.
+  state.confirmed = state.chips.map((entry) => entry.id);
+  state.served = state.confirmed.slice();
+  state.boards += 1;
+  if (state.wanted !== null) placeIds(state.wanted);
   return items;
+}
+
+/* The owner's order of the projects (D7): chips, cards and the one write */
+
+function movableOf(entries) {
+  return entries.filter((entry) => entry.movable);
+}
+
+/* The chips and the cards in `entries`' order, exactly; a focused chip or control in a card keeps the focus. */
+function placeChips(entries) {
+  const placed = entries.slice();
+  state.chips = placed;
+  keepingFocus(() => {
+    document.getElementById("jump").replaceChildren(...placed.map((entry) => entry.chip));
+    const sections = placed.map((entry) => entry.section).filter((section) => section !== null);
+    if (sections.length === placed.length) document.getElementById("board").replaceChildren(...sections);
+  });
+}
+
+/* The chips and the cards in the order of `ids`; a chip `ids` does not name keeps its place after them. */
+function placeIds(ids) {
+  const named = ids
+    .map((id) => state.chips.find((entry) => entry.id === id))
+    .filter((entry) => entry !== undefined);
+  placeChips(named.concat(state.chips.filter((entry) => named.indexOf(entry) === -1)));
+}
+
+function idsOf(entries) {
+  return entries.map((entry) => entry.id);
+}
+
+function sameOrder(a, b) {
+  return a.length === b.length && a.every((entry, index) => entry === b[index]);
+}
+
+function sameIds(a, b) {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+function positionOf(entry) {
+  const movable = movableOf(state.chips);
+  return "position " + (movable.indexOf(entry) + 1) + " of " + movable.length;
+}
+
+/* The entry on screen whose id is `id`, or null when the board no longer has it. */
+function entryById(id) {
+  return state.chips.find((entry) => entry.id === id) || null;
+}
+
+function hideOrderNote() {
+  if (state.noteTimer !== null) {
+    clearTimeout(state.noteTimer);
+    state.noteTimer = null;
+  }
+  const note = document.getElementById("order-note");
+  note.hidden = true;
+  note.replaceChildren();
+}
+
+function showOrderNote(text) {
+  hideOrderNote();
+  const note = document.getElementById("order-note");
+  note.textContent = text;
+  note.hidden = false;
+  state.noteTimer = setTimeout(hideOrderNote, ORDER_NOTE_MS);
+}
+
+function orderFailure(reason) {
+  if (reason === "deadline") return "the service did not answer within " + DEADLINE_MS / 1000 + " seconds";
+  if (reason === 429) return "too many changes in a minute; try again shortly";
+  if (typeof reason !== "number") return "the service could not be reached";
+  return "the service answered " + reason;
+}
+
+/* A deadline for one request: its signal, whether it passed, and `done` to clear it. */
+function deadline() {
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const out = { signal: controller ? controller.signal : undefined, passed: false, done: null };
+  const timer = setTimeout(() => {
+    out.passed = true;
+    if (controller) controller.abort();
+  }, DEADLINE_MS);
+  out.done = () => clearTimeout(timer);
+  return out;
+}
+
+/* Keep the order on screen as the owner's wanted order, and save it. */
+function wantOrder() {
+  state.wanted = idsOf(state.chips);
+  hideOrderNote();
+  sendOrder();
+}
+
+/*
+ * Post the wanted order, one save at a time: a move made while a save is
+ * out is posted when it is answered. A refused or failed save, or one not
+ * answered within the deadline, puts the last order the service confirmed
+ * back at once, drops what waited and says so. When the last save of a
+ * series is answered, either way, the order shown is the service's, never
+ * the page's own memory: a board rendered after that save was sent is
+ * shown as it is (another tab may have saved meanwhile), else the board is
+ * fetched once.
+ */
+function sendOrder() {
+  if (state.saving || state.wanted === null) return;
+  const sent = state.wanted.slice();
+  const sentAfter = state.boards;
+  const limit = deadline();
+  state.saving = true;
+  fetch(address("order"), {
+    method: "POST",
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ order: sent.slice(0, ORDER_MAX) }),
+    signal: limit.signal,
+  })
+    .then((response) => {
+      if (!response.ok) throw response.status;
+    })
+    .then(
+      () => {
+        limit.done();
+        state.saving = false;
+        state.confirmed = sent;
+        if (state.wanted !== null && !sameIds(state.wanted, sent)) {
+          sendOrder();
+          return;
+        }
+        state.wanted = null;
+        orderFromService(sentAfter);
+      },
+      (reason) => {
+        limit.done();
+        state.saving = false;
+        state.wanted = null;
+        placeIds(state.confirmed);
+        // A drag begun from the order that failed ends here, at the order
+        // put back: its Escape would restore the order that failed.
+        if (state.drag) finishDrag(state.drag);
+        showOrderNote("The order could not be saved: " + orderFailure(limit.passed ? "deadline" : reason) + ".");
+        announce("The order could not be saved; the projects are back in their order");
+        orderFromService(sentAfter);
+      },
+    );
+}
+
+/* After the last save of a series: the service's order, from a board rendered since `sentAfter` boards, else from one fetched now. */
+function orderFromService(sentAfter) {
+  if (state.boards > sentAfter && state.drag === null) {
+    state.confirmed = state.served.slice();
+    placeIds(state.confirmed);
+    return;
+  }
+  requestBoard();
+}
+
+/* A board that arrived during a press or a drag, shown once the chip is let go. */
+function applyDeferred() {
+  if (state.deferred === null || state.drag !== null) return;
+  const next = state.deferred;
+  state.deferred = null;
+  applyBoard(next);
+}
+
+function stopEdge() {
+  if (state.edgeTimer === null) return;
+  clearTimeout(state.edgeTimer);
+  state.edgeTimer = null;
+}
+
+function clearMarks() {
+  state.chips.forEach((entry) => {
+    entry.chip.classList.remove("is-drop-before");
+    entry.chip.classList.remove("is-drop-after");
+  });
+}
+
+/*
+ * End a drag, moved or not: its timers, its classes, its capture; then a
+ * board that waited, at once or, with `later`, after the event that ended
+ * the drag has done its own work (a tap's jump, the focus going to what
+ * was pressed), so it does not land on a control the board replaces.
+ */
+function finishDrag(drag, later) {
+  if (drag.timer !== null) clearTimeout(drag.timer);
+  stopEdge();
+  clearMarks();
+  drag.entry.chip.classList.remove("is-lifted");
+  document.getElementById("jump").classList.remove("is-sorting");
+  if (drag.pointerId !== null && typeof drag.entry.chip.releasePointerCapture === "function") {
+    try {
+      drag.entry.chip.releasePointerCapture(drag.pointerId);
+    } catch (error) {
+      /* The capture was let go already. */
+    }
+  }
+  if (state.drag === drag) state.drag = null;
+  if (later === true && state.deferred !== null) setTimeout(applyDeferred, 0);
+  else applyDeferred();
+}
+
+/* Give a drag up: a lifted chip goes back where it was, then the board that waited is shown. */
+function cancelDrag(drag, later) {
+  if (drag.lifted && drag.before !== null) placeChips(drag.before);
+  finishDrag(drag, later);
+}
+
+/* Put a keyboard-lifted chip back where it was, as Escape does: nothing is saved, and a board that waited is shown. */
+function putBack(drag, later) {
+  cancelDrag(drag, later);
+  const entry = entryById(drag.entry.id) || drag.entry;
+  announce("Put back: " + entry.name + " at " + positionOf(entry));
+  return entry;
+}
+
+function lift(drag) {
+  drag.lifted = true;
+  drag.before = state.chips.slice();
+  drag.entry.chip.classList.add("is-lifted");
+  document.getElementById("jump").classList.add("is-sorting");
+  hideOrderNote();
+}
+
+/* Where the lifted chip lands for a pointer at `point`: the place among the other movable chips. */
+function aim(drag, point) {
+  const others = state.chips.filter((entry) => entry !== drag.entry);
+  let at = others.length;
+  for (let i = 0; i < others.length; i += 1) {
+    const box = others[i].chip.getBoundingClientRect();
+    if (point.y < box.top || (point.y <= box.bottom && point.x < box.left + box.width / 2)) {
+      at = i;
+      break;
+    }
+  }
+  at = Math.min(at, movableOf(others).length);
+  drag.target = at;
+  clearMarks();
+  if (others.length === 0) return;
+  if (at < others.length) others[at].chip.classList.add("is-drop-before");
+  else others[others.length - 1].chip.classList.add("is-drop-after");
+}
+
+/* Near the edge of a row that scrolls, scroll it while the chip is held there. */
+function edgeScroll(drag, point) {
+  stopEdge();
+  const nav = document.getElementById("jump");
+  if (!(nav.scrollWidth > nav.clientWidth)) return;
+  const box = nav.getBoundingClientRect();
+  const step = point.x < box.left + EDGE_PX ? -EDGE_STEP_PX : point.x > box.right - EDGE_PX ? EDGE_STEP_PX : 0;
+  if (step === 0) return;
+  const tick = () => {
+    state.edgeTimer = null;
+    if (state.drag !== drag || !drag.lifted) return;
+    nav.scrollBy({ left: step });
+    aim(drag, point);
+    state.edgeTimer = setTimeout(tick, EDGE_MS);
+  };
+  state.edgeTimer = setTimeout(tick, EDGE_MS);
+}
+
+function drop(drag) {
+  const others = state.chips.filter((entry) => entry !== drag.entry);
+  const at = drag.target === null ? state.chips.indexOf(drag.entry) : drag.target;
+  const next = others.slice(0, at).concat([drag.entry], others.slice(at));
+  const moved = !sameOrder(next, state.chips);
+  // The wanted order first: a board that waited for the drop is shown with it.
+  if (moved) state.wanted = idsOf(next);
+  finishDrag(drag);
+  if (!moved) return;
+  placeIds(state.wanted);
+  hideOrderNote();
+  sendOrder();
+}
+
+function pointOf(event) {
+  return { x: Number(event && event.clientX) || 0, y: Number(event && event.clientY) || 0 };
+}
+
+function bindChip(entry) {
+  const chip = entry.chip;
+  chip.addEventListener("pointerdown", (event) => {
+    state.suppressClick = false;
+    // A gesture begun meanwhile is given up first: its chip goes back where it
+    // was, and a board that waited for it is shown; the chip is found again.
+    if (state.drag) cancelDrag(state.drag);
+    const target = entryById(entry.id);
+    if (target === null) return;
+    if (!event || (event.pointerType !== "touch" && event.button !== 0)) return;
+    const start = pointOf(event);
+    const drag = {
+      entry: target,
+      pointerId: event.pointerId,
+      touch: event.pointerType === "touch",
+      keyboard: false,
+      x: start.x,
+      y: start.y,
+      lifted: false,
+      timer: null,
+      before: null,
+      target: null,
+    };
+    state.drag = drag;
+    if (typeof chip.setPointerCapture === "function") {
+      try {
+        chip.setPointerCapture(event.pointerId);
+      } catch (error) {
+        /* A pointer that cannot be captured is followed while it is over the chip. */
+      }
+    }
+    if (drag.touch) {
+      drag.timer = setTimeout(() => {
+        drag.timer = null;
+        if (state.drag === drag && !drag.lifted) lift(drag);
+      }, DRAG_TOUCH_MS);
+    }
+  });
+  chip.addEventListener("pointermove", (event) => {
+    const drag = state.drag;
+    if (!drag || drag.entry.id !== entry.id || drag.keyboard || drag.pointerId !== event.pointerId) return;
+    const point = pointOf(event);
+    if (!drag.lifted) {
+      const moved = Math.hypot(point.x - drag.x, point.y - drag.y);
+      if (drag.touch) {
+        // A finger that moves before the press is long enough scrolls the page.
+        if (moved > DRAG_TOUCH_SLOP_PX) finishDrag(drag);
+        return;
+      }
+      if (moved < DRAG_MOUSE_PX) return;
+      lift(drag);
+    }
+    aim(drag, point);
+    edgeScroll(drag, point);
+  });
+  chip.addEventListener("pointerup", (event) => {
+    const drag = state.drag;
+    if (!drag || drag.entry.id !== entry.id || drag.keyboard || drag.pointerId !== event.pointerId) return;
+    if (!drag.lifted) {
+      // A tap: its click jumps first, then a board that waited is shown.
+      finishDrag(drag, true);
+      return;
+    }
+    state.suppressClick = true;
+    drop(drag);
+  });
+  chip.addEventListener("pointercancel", () => {
+    const drag = state.drag;
+    if (!drag || drag.entry.id !== entry.id || drag.keyboard) return;
+    finishDrag(drag);
+  });
+  // The browser took the pointer away (another window, a gesture): the drag is given up.
+  chip.addEventListener("lostpointercapture", (event) => {
+    const drag = state.drag;
+    if (!drag || drag.entry.id !== entry.id || drag.keyboard) return;
+    if (event && event.pointerId !== undefined && event.pointerId !== drag.pointerId) return;
+    cancelDrag(drag);
+  });
+  chip.addEventListener("click", (event) => {
+    if (!state.suppressClick) return;
+    state.suppressClick = false;
+    prevent(event);
+  });
+  // A lifted chip under a finger moves; the page does not scroll.
+  chip.addEventListener(
+    "touchmove",
+    (event) => {
+      if (state.drag && state.drag.entry.id === entry.id && state.drag.lifted) prevent(event);
+    },
+    { passive: false },
+  );
+  chip.addEventListener("contextmenu", (event) => {
+    if (state.drag && state.drag.entry.id === entry.id) prevent(event);
+  });
+  chip.addEventListener("dragstart", prevent);
+  chip.addEventListener("keydown", (event) => onChipKey(entry, event));
+  // The focus leaves a keyboard-lifted chip for anything else (a click
+  // elsewhere, Tab): the move is given up as Escape gives it up. The blur
+  // the page causes itself, moving the chip, is not that.
+  chip.addEventListener("focusout", (event) => {
+    const drag = state.drag;
+    if (state.rebuilding > 0 || !drag || !drag.keyboard || drag.entry.chip !== chip) return;
+    if (event && event.relatedTarget === chip) return;
+    putBack(drag, true);
+  });
+}
+
+/* A pointer pressed anywhere but on a keyboard-lifted chip gives the move up. */
+function onPagePointerDown(event) {
+  const drag = state.drag;
+  if (!drag || !drag.keyboard || within(event && event.target, drag.entry.chip)) return;
+  putBack(drag, true);
+}
+
+/* The end of a keyboard move: kept and saved when it moved, else nothing. The chip is placed again, so it gets the focus back. */
+function dropByKey(drag) {
+  const id = drag.entry.id;
+  const moved = !sameOrder(drag.before, state.chips);
+  if (moved) state.wanted = idsOf(state.chips);
+  finishDrag(drag);
+  if (!moved) return;
+  placeIds(state.wanted);
+  const placed = entryById(id);
+  if (placed) placed.chip.focus();
+  hideOrderNote();
+  sendOrder();
+}
+
+function onChipKey(entry, event) {
+  const key = event && event.key;
+  const drag = state.drag;
+  const lifted = drag !== null && drag.keyboard && drag.entry === entry;
+  if (key === " " || key === "Spacebar" || (lifted && key === "Enter")) {
+    prevent(event);
+    if (!lifted) {
+      if (drag) cancelDrag(drag);
+      const target = entryById(entry.id);
+      if (target === null) return;
+      const next = {
+        entry: target,
+        pointerId: null,
+        touch: false,
+        keyboard: true,
+        x: 0,
+        y: 0,
+        lifted: false,
+        timer: null,
+        before: null,
+        target: null,
+      };
+      state.drag = next;
+      lift(next);
+      announce(
+        "Moving " + target.name + ", " + positionOf(target) + ". The arrow keys move it, Space drops it, Escape puts it back",
+      );
+      return;
+    }
+    dropByKey(drag);
+    // The drop may have shown a board that waited: the chip on screen now is asked.
+    const dropped = entryById(entry.id) || entry;
+    announce("Dropped " + dropped.name + " at " + positionOf(dropped));
+    return;
+  }
+  if (!lifted) return;
+  if (key === "ArrowLeft" || key === "ArrowUp" || key === "ArrowRight" || key === "ArrowDown") {
+    prevent(event);
+    const movable = movableOf(state.chips);
+    const from = movable.indexOf(entry);
+    const to = from + (key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1);
+    if (to < 0 || to >= movable.length) {
+      announce(entry.name + " is " + (to < 0 ? "first" : "last"));
+      return;
+    }
+    movable.splice(from, 1);
+    movable.splice(to, 0, entry);
+    placeChips(movable.concat(state.chips.filter((other) => !other.movable)));
+    entry.chip.focus();
+    entry.chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+    announce(entry.name + ", " + positionOf(entry));
+    return;
+  }
+  if (key === "Escape") {
+    prevent(event);
+    putBack(drag).chip.focus();
+  }
 }
 
 /* The notification rule (D14): the same as web-notify.ts */
@@ -1630,8 +2739,13 @@ function itemsOf(board) {
   return out;
 }
 
+/* A project's display name when it has one, else its name; both shown as text only. */
+function shownName(group) {
+  return typeof group.display_name === "string" && group.display_name !== "" ? group.display_name : str(group.name);
+}
+
 function projectName(group) {
-  return group.kind === "outside" ? OUTSIDE_NAME : str(group.name);
+  return group.kind === "outside" ? OUTSIDE_NAME : shownName(group);
 }
 
 function notificationsFor(previous, next) {
@@ -1719,11 +2833,12 @@ function renderNotify() {
     return;
   }
   const on = notifyEnabled();
-  const button = fixed("button", "notify-button", on ? "Notifications on" : "Notify me");
+  const button = focusable(fixed("button", "notify-button", on ? "Notifications on" : "Notify me"), "notify");
   button.setAttribute("type", "button");
   button.setAttribute("aria-pressed", on ? "true" : "false");
   button.addEventListener("click", onNotifyClick);
-  box.replaceChildren(button);
+  // Pressing it renders it again: the new button keeps the focus.
+  keepingFocus(() => box.replaceChildren(button));
 }
 
 function onNotifyClick() {
@@ -1773,9 +2888,16 @@ function showNotification(note) {
 
 function applyBoard(next) {
   if (!next || typeof next !== "object" || !Array.isArray(next.groups)) return false;
+  // A board that arrives while a chip is pressed or held waits for the
+  // press or the drag to end: the owner's row is not rebuilt under the
+  // pointer, and a press about to become a drag stays one.
+  if (state.drag !== null) {
+    state.deferred = next;
+    return true;
+  }
   const notes = notificationsFor(state.board, next);
   state.board = next;
-  state.items = renderBoard(next);
+  state.items = keepingFocus(() => renderBoard(next));
   state.beat = !state.beat;
   const brand = document.getElementById("brand");
   if (brand) brand.setAttribute("data-beat", state.beat ? "a" : "b");
@@ -1809,9 +2931,27 @@ function boardBehind() {
   );
 }
 
+/*
+ * The status line and word: a deadline that passed (the stream did not
+ * open, the board did not come) says so in plain words first; then a cut
+ * stream; then "live", or "updating" while the board on screen is older
+ * than the one announced.
+ */
 function showLive() {
-  if (!state.open) return;
-  if (boardBehind()) showStream("wait", "updating");
+  const line = document.getElementById("connection");
+  if (state.stuckStream || state.stuckBoard) {
+    showStream("down", STUCK_WORD);
+    line.textContent = STUCK_TEXT;
+    line.hidden = false;
+    return;
+  }
+  if (state.down) {
+    showOffline(line);
+    return;
+  }
+  line.hidden = true;
+  if (!state.open) showStream("wait", "connecting");
+  else if (boardBehind()) showStream("wait", "updating");
   else showStream("live", "live");
 }
 
@@ -1839,11 +2979,13 @@ function requestBoard() {
   clearBoardRetry();
   state.fetching = true;
   const connection = state.connection;
+  const limit = deadline();
   let fetched = false;
   fetch(address("board.json"), {
     cache: "no-store",
     credentials: "same-origin",
     headers: { Accept: "application/json" },
+    signal: limit.signal,
   })
     .then((response) => {
       if (!response.ok) throw new Error("the board answered " + response.status);
@@ -1857,7 +2999,10 @@ function requestBoard() {
       /* The board on screen stays; the fetch is tried again below. */
     })
     .then(() => {
+      limit.done();
       state.fetching = false;
+      // A fetch the deadline cut: the page could not reach the service.
+      state.stuckBoard = !fetched && limit.passed;
       if (fetched) state.failures = 0;
       if (state.again) {
         state.again = false;
@@ -1877,12 +3022,11 @@ function showStream(stateName, word) {
 }
 
 function showDisconnected(down) {
-  const line = document.getElementById("connection");
-  if (!down) {
-    line.hidden = true;
-    showLive();
-    return;
-  }
+  state.down = down;
+  showLive();
+}
+
+function showOffline(line) {
   showStream("down", "offline");
   const board = state.board;
   if (board && isInstant(board.generated_at)) {
@@ -1909,13 +3053,30 @@ function dropStream() {
   clearBoardRetry();
 }
 
+function clearStreamTimer() {
+  if (state.streamTimer === null) return;
+  clearTimeout(state.streamTimer);
+  state.streamTimer = null;
+}
+
 function connect() {
   if (state.source) state.source.close();
   dropStream();
   const source = new EventSource(address("events"));
   state.source = source;
+  // A stream that neither opens nor fails within the deadline waits for a connection.
+  clearStreamTimer();
+  state.stuckStream = false;
+  state.streamTimer = setTimeout(() => {
+    state.streamTimer = null;
+    if (state.source !== source || state.open) return;
+    state.stuckStream = true;
+    showLive();
+  }, DEADLINE_MS);
   source.onopen = () => {
     if (state.source !== source) return;
+    clearStreamTimer();
+    state.stuckStream = false;
     state.connection += 1;
     state.announced = null;
     state.open = true;
@@ -1930,6 +3091,8 @@ function connect() {
   };
   source.onerror = () => {
     if (state.source !== source) return;
+    clearStreamTimer();
+    state.stuckStream = false;
     dropStream();
     showDisconnected(true);
     if (source.readyState === 2) scheduleReconnect();
@@ -1951,8 +3114,14 @@ function boot() {
     if (event && event.persisted) reconnect();
   });
   document.addEventListener("visibilitychange", () => {
+    // A page that is hidden lets go of a held chip, so no board waits behind it.
+    if (document.visibilityState !== "visible" && state.drag) cancelDrag(state.drag);
     if (document.visibilityState === "visible") reconnect();
   });
+  window.addEventListener("blur", () => {
+    if (state.drag) cancelDrag(state.drag);
+  });
+  document.addEventListener("pointerdown", onPagePointerDown);
   window.addEventListener("online", reconnect);
   connect();
   requestBoard();

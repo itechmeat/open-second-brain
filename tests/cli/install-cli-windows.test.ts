@@ -4,7 +4,8 @@
  * The functions take the scripts directory and the bin directory as
  * arguments, so the ownership policy is pinned on any host. The launchers
  * they write are run end to end through a real `cmd.exe` on Windows by
- * `tests/scripts/windows-launchers.test.ts`.
+ * `tests/scripts/windows-launchers.test.ts`; the launcher of a plugin-cache
+ * install is run there by `tests/cli/launcher-windows.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -13,14 +14,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  healCliWindows,
   installCliWindows,
   launcherBody,
   launcherTarget,
   uninstallCliWindows,
 } from "../../src/cli/install-cli-windows.ts";
+import { installCli, uninstallCli } from "../../src/cli/install-cli.ts";
+import { keepLauncher } from "../../src/cli/launcher.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+import {
+  CLI_NAMES as NAMES,
+  makeLauncherMachine,
+  type LauncherMachine,
+} from "../helpers/installed-cache.ts";
 
-const NAMES = ["o2b", "vault-log", "o2b-hook"] as const;
+const mkTemp = tempDirs();
 
 let root: string;
 let scripts: string;
@@ -117,22 +125,211 @@ describe("install", () => {
   });
 });
 
-describe("heal", () => {
-  test("repairs a launcher whose target rotated out of a plugin cache", () => {
-    const cached = makeCheckout(join(root, "plugins", "cache", "osb", "1.0.0"));
-    installCliWindows(NAMES, cached, bin);
-    rmSync(join(root, "plugins"), { recursive: true, force: true });
-    const res = healCliWindows(NAMES, scripts, bin);
-    expect(res.outcomes.length).toBe(NAMES.length);
-    expect(launcherTarget(join(bin, "o2b.cmd"))).toBe(join(scripts, "o2b.cmd"));
+describe("the launcher of a plugin-cache install, on the marker form", () => {
+  // Pure on every host: a Windows `PlatformDirsEnv` whose `%LOCALAPPDATA%`
+  // is a folder of the test, so the launcher folder and the bin entries are
+  // real files and no `cmd.exe` runs.
+  let machine: LauncherMachine;
+
+  beforeEach(() => {
+    machine = makeLauncherMachine(mkTemp, "win32");
   });
 
-  test("leaves a stable-directory install alone", () => {
-    const stable = makeCheckout(join(root, "srv", "osb"));
-    installCliWindows(NAMES, stable, bin);
-    const res = healCliWindows(NAMES, scripts, bin);
-    expect(res.outcomes).toEqual([]);
-    expect(launcherTarget(join(bin, "o2b.cmd"))).toBe(join(stable, "o2b.cmd"));
+  /** A per-version `.cmd` launcher, as an earlier release wrote it. */
+  function entry(name: string, target: string): string {
+    const file = join(machine.bin, `${name}.cmd`);
+    mkdirSync(machine.bin, { recursive: true });
+    writeFileSync(file, launcherBody(target));
+    return file;
+  }
+
+  async function sessionStart(codeRoot: string, running: string) {
+    const outcome = await keepLauncher({
+      root: codeRoot,
+      running,
+      trigger: "session-start",
+      dirs: machine.dirs,
+      bindir: machine.bin,
+    });
+    return { ...outcome, outcomes: outcome.entries.map((e) => [e.name, e.outcome] as const) };
+  }
+
+  test("repairs a launcher whose target rotated out of a plugin cache: it leads to the launcher", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    const dangling = entry("o2b", join(machine.rootOf("2.2.0"), "scripts", "o2b.cmd"));
+    const working = entry("vault-log", join(machine.folder("2.3.0"), "scripts", "vault-log.cmd"));
+    const res = await sessionStart(installed, "2.3.1");
+    expect(res.pointer).toBe("set");
+    expect(launcherTarget(dangling)).toBe(join(machine.launcherDir, "o2b.cmd"));
+    expect(launcherTarget(working)).toBe(join(machine.launcherDir, "vault-log.cmd"));
+    expect(readFileSync(join(machine.launcherDir, "pointer"), "utf8")).toBe(`${installed}\r\n`);
+    expect(existsSync(join(machine.launcherDir, "o2b.cmd"))).toBe(true);
+  });
+
+  test("leaves a launcher that already leads to the launcher folder, and one dangling into it", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    const atLauncher = entry("o2b", join(machine.launcherDir, "o2b.cmd"));
+    const dead = entry("vault-log", join(machine.launcherDir, "gone.cmd"));
+    const res = await sessionStart(installed, "2.3.1");
+    expect(res.outcomes.map(([, m]) => m)).toEqual(["unchanged", "skipped", "unchanged"]);
+    expect(launcherTarget(atLauncher)).toBe(join(machine.launcherDir, "o2b.cmd"));
+    expect(launcherTarget(dead)).toBe(join(machine.launcherDir, "gone.cmd"));
+  });
+
+  test("leaves a stable-directory install, a foreign file, a real file and a missing entry alone", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    const stable = entry("o2b", join(machine.tmp, "srv", "osb", "scripts", "o2b.cmd"));
+    entry("o2b-hook", join(machine.tmp, "foreign", "x.cmd"));
+    const real = join(machine.bin, "vault-log.cmd");
+    writeFileSync(real, "@echo off\r\necho somebody else\r\n");
+    const res = await sessionStart(installed, "2.3.1");
+    expect(res.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(launcherTarget(stable)).toBe(join(machine.tmp, "srv", "osb", "scripts", "o2b.cmd"));
+    expect(readFileSync(real, "utf8")).toBe("@echo off\r\necho somebody else\r\n");
+  });
+
+  test("nothing changes when the launcher is refused or its pointer does not work", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    mkdirSync(join(machine.data, "open-second-brain"), { recursive: true });
+    writeFileSync(machine.launcherDir, "not a folder\r\n");
+    const cacheEntry = entry("o2b", join(machine.rootOf("2.3.0"), "scripts", "o2b.cmd"));
+    const refused = await sessionStart(installed, "2.3.1");
+    expect(refused.pointer).toBe("refused");
+    expect(launcherTarget(cacheEntry)).toBe(join(machine.rootOf("2.3.0"), "scripts", "o2b.cmd"));
+  });
+
+  test("nothing changes when the pointer does not work", async () => {
+    const old = machine.folder("2.3.1");
+    const installed = machine.folder("2.3.2");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.2" }]);
+    mkdirSync(machine.launcherDir, { recursive: true });
+    writeFileSync(join(machine.launcherDir, "pointer"), `${machine.rootOf("2.3.0")}\r\n`);
+    const cacheEntry = entry("o2b", join(old, "scripts", "o2b.cmd"));
+    const dead = await sessionStart(old, "2.3.1");
+    expect(dead.pointer).toBe("kept");
+    expect(dead.works).toBe(false);
+    expect(dead.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(launcherTarget(cacheEntry)).toBe(join(old, "scripts", "o2b.cmd"));
+  });
+
+  test("install-cli from the installed cache folder points the entries at the launcher", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    entry("o2b", join(machine.rootOf("2.3.0"), "scripts", "o2b.cmd"));
+    const result = await installCli({
+      bindir: machine.bin,
+      dirs: machine.dirs,
+      root: installed,
+      running: "2.3.1",
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.launcher?.pointer).toBe("set");
+    for (const n of NAMES) {
+      expect(launcherTarget(join(machine.bin, `${n}.cmd`))).toBe(
+        join(machine.launcherDir, `${n}.cmd`),
+      );
+    }
+  });
+
+  test("install-cli writes again a launcher entry that dangles into the folder or whose command line was edited", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    entry("o2b", join(machine.launcherDir, "gone.cmd"));
+    const edited = join(machine.bin, "vault-log.cmd");
+    writeFileSync(
+      edited,
+      launcherBody(join(machine.launcherDir, "vault-log.cmd")).replace(
+        "%*",
+        "%* & echo something else",
+      ),
+    );
+    const result = await installCli({
+      bindir: machine.bin,
+      dirs: machine.dirs,
+      root: installed,
+      running: "2.3.1",
+    });
+    expect(result.errors).toEqual([]);
+    for (const n of NAMES) {
+      expect(readFileSync(join(machine.bin, `${n}.cmd`), "utf8")).toBe(
+        launcherBody(join(machine.launcherDir, `${n}.cmd`)),
+      );
+    }
+  });
+
+  test("a root whose path holds a character cmd.exe acts on is refused, and nothing is written", async () => {
+    const odd = machine.rootOf("2.3.1 100%");
+    mkdirSync(join(odd, "scripts"), { recursive: true });
+    writeFileSync(
+      join(odd, "package.json"),
+      JSON.stringify({ name: "open-second-brain", version: "2.3.1" }),
+    );
+    const out = await keepLauncher({
+      root: odd,
+      running: "2.3.1",
+      trigger: "install-cli",
+      dirs: machine.dirs,
+      bindir: machine.bin,
+    });
+    expect(out.pointer).toBe("refused");
+    expect(out.reason).toContain("cmd.exe");
+    expect(existsSync(machine.launcherDir)).toBe(false);
+  });
+
+  test("install-cli from a checkout moves a launcher entry to the checkout", async () => {
+    mkdirSync(machine.launcherDir, { recursive: true });
+    entry("o2b", join(machine.launcherDir, "o2b.cmd"));
+    const result = await installCli({
+      bindir: machine.bin,
+      dirs: machine.dirs,
+      root: join(root, "checkout"),
+    });
+    expect(result.errors).toEqual([]);
+    expect(launcherTarget(join(machine.bin, "o2b.cmd"))).toBe(
+      join(root, "checkout", "scripts", "o2b.cmd"),
+    );
+    expect(result.outcomes.find(([n]) => n === "o2b")?.[1]).toContain("left in place");
+    expect(existsSync(machine.launcherDir)).toBe(true);
+  });
+
+  test("an entry that leads to a checkout's scripts moves to the launcher; a foreign launcher stays", async () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    const checkoutEntry = entry("o2b", join(root, "checkout", "scripts", "o2b.cmd"));
+    const foreign = entry("vault-log", join(machine.tmp, "foreign", "vault-log.cmd"));
+    mkdirSync(join(machine.tmp, "foreign"), { recursive: true });
+    writeFileSync(join(machine.tmp, "foreign", "vault-log.cmd"), "@echo off\r\n");
+    const result = await installCli({
+      bindir: machine.bin,
+      dirs: machine.dirs,
+      root: installed,
+      running: "2.3.1",
+    });
+    expect(launcherTarget(checkoutEntry)).toBe(join(machine.launcherDir, "o2b.cmd"));
+    expect(launcherTarget(foreign)).toBe(join(machine.tmp, "foreign", "vault-log.cmd"));
+    expect(result.errors.length).toBe(1);
+    expect(result.outcomes.find(([n]) => n === "vault-log")?.[1]).toContain(
+      "not an Open Second Brain launcher",
+    );
+  });
+
+  test("uninstall removes the launcher entries, then the launcher folder", () => {
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    mkdirSync(machine.launcherDir, { recursive: true });
+    for (const n of NAMES) entry(n, join(machine.launcherDir, `${n}.cmd`));
+    const foreign = entry("vault-log", join(machine.tmp, "foreign", "vault-log.cmd"));
+    writeFileSync(foreign, "@echo off\r\necho somebody else\r\n");
+    const result = uninstallCli({ bindir: machine.bin, dirs: machine.dirs });
+    expect(result.errors).toEqual([]);
+    expect(existsSync(join(machine.bin, "o2b.cmd"))).toBe(false);
+    expect(existsSync(join(machine.bin, "o2b-hook.cmd"))).toBe(false);
+    expect(existsSync(foreign)).toBe(true);
+    expect(result.outcomes.find(([n]) => n === "launcher")?.[1]).toContain("removed");
   });
 });
 
@@ -144,5 +341,38 @@ describe("uninstall", () => {
     expect(existsSync(join(bin, "o2b.cmd"))).toBe(false);
     expect(existsSync(join(bin, "vault-log.cmd"))).toBe(true);
     expect(res.errors).toEqual([]);
+  });
+});
+
+describe("uninstall from one of two bin folders, on the marker form", () => {
+  // The win32 layout on every host, as the suite above: the scan of a bin
+  // folder judges each `.cmd` file the listing gives under its own name.
+  test("keeps the launcher while the other folder's entries lead to it, then removes it with them", async () => {
+    const machine = makeLauncherMachine(mkTemp, "win32");
+    const installed = machine.folder("2.3.1");
+    machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
+    const custom = join(machine.tmp, "custom-bin");
+    for (const bindir of [machine.bin, custom]) {
+      // oxlint-disable-next-line no-await-in-loop -- one install after the other
+      const result = await installCli({
+        bindir,
+        dirs: machine.dirs,
+        root: installed,
+        running: "2.3.1",
+        cwd: null,
+      });
+      expect(result.errors).toEqual([]);
+    }
+    const kept = uninstallCli({ bindir: machine.bin, dirs: machine.dirs });
+    expect(kept.errors).toEqual([]);
+    expect(existsSync(join(machine.bin, "o2b.cmd"))).toBe(false);
+    expect(existsSync(machine.launcherDir)).toBe(true);
+    expect(kept.outcomes.find(([n]) => n === "launcher")?.[1]).toContain(custom);
+    expect(launcherTarget(join(custom, "o2b.cmd"))).toBe(join(machine.launcherDir, "o2b.cmd"));
+
+    const removed = uninstallCli({ bindir: custom, dirs: machine.dirs });
+    expect(removed.errors).toEqual([]);
+    expect(existsSync(join(custom, "o2b.cmd"))).toBe(false);
+    expect(existsSync(machine.launcherDir)).toBe(false);
   });
 });

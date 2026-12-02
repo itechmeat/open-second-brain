@@ -147,7 +147,8 @@ export type PulseOutcome = (typeof PULSE_OUTCOMES)[number];
  * The actions of a write's changes: the six that change an item (an
  * `answer` relays the owner's words on an item named by its id, design
  * D2, D6), a `rename` of the project's letters relayed from the owner
- * (design D3), and a `checkpoint`.
+ * (design D3), a `name`, the project's display name relayed from the
+ * owner (change pulse-project-names, design D8), and a `checkpoint`.
  */
 export const PULSE_ACTIONS = Object.freeze([
   "raise",
@@ -157,6 +158,7 @@ export const PULSE_ACTIONS = Object.freeze([
   "reopen",
   "answer",
   "rename",
+  "name",
   "checkpoint",
 ] as const);
 export type PulseAction = (typeof PULSE_ACTIONS)[number];
@@ -300,6 +302,12 @@ export const PULSE_TRIGGER_TEST_BUFFER = 1024 * 1024;
  * (design D13): a named pipe a board write writes one byte to.
  */
 export const PULSE_WAKE_FILE = "wake";
+/**
+ * The marks of the servers whose outdated-server guard refuses, inside
+ * {@link PULSE_STATE_DIR} (change stale-session-after-update, design D7.5):
+ * one `<pid>.json` per server.
+ */
+export const PULSE_OUTDATED_SERVERS_DIR = "outdated-servers";
 /** Which watch service runs and what it last found, inside {@link PULSE_STATE_DIR} (design D10). */
 export const PULSE_WATCH_STATE_FILE = "watch-state.json";
 /** The watch service's log, inside {@link PULSE_STATE_DIR} (design D10.4). */

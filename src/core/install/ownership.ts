@@ -234,17 +234,28 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
   },
   {
     id: "cli_symlinks",
-    label: "CLI symlinks",
+    label: "CLI entries and the launcher",
     location: WINDOWS
-      ? "%USERPROFILE%\\.local\\bin\\o2b.cmd, vault-log.cmd, o2b-hook.cmd (.cmd launchers, not symlinks)"
-      : "~/.local/bin/o2b, ~/.local/bin/vault-log, ~/.local/bin/o2b-hook",
+      ? "%USERPROFILE%\\.local\\bin\\o2b.cmd, vault-log.cmd, o2b-hook.cmd (.cmd launchers, not symlinks), leading to the launcher %LOCALAPPDATA%\\open-second-brain\\launcher (o2b.cmd, o2b-hook.cmd, vault-log.cmd and its pointer file) when the install is a Claude Code plugin cache"
+      : "~/.local/bin/o2b, ~/.local/bin/vault-log, ~/.local/bin/o2b-hook, leading to the launcher ${XDG_DATA_HOME:-~/.local/share}/open-second-brain/launcher (o2b, o2b-hook, vault-log and its pointer file) when the install is a Claude Code plugin cache",
     carries_memory: false,
-    created_by: "`o2b install-cli`",
-    removed_by: "`o2b uninstall --remove-cli`",
+    created_by:
+      "`o2b install-cli`; the SessionStart hook keeps the launcher's pointer and entries of a plugin-cache install",
+    removed_by: "`o2b uninstall --remove-cli` (the entries first, then the launcher folder)",
     note:
-      "Re-pointed automatically at SessionStart when a plugin update rotates the checkout they " +
-      "name, so they follow the installation rather than rotting with it.",
-    sources: ["src/cli/install-cli.ts", "src/cli/install-cli-windows.ts", "hooks/active-inject.ts"],
+      "The launcher holds one pointer naming the version folder to run; the entries follow that pointer, " +
+      "which only the installed version moves (a session of an earlier version leaves it), so a plugin " +
+      "update never leaves them dangling. A checkout or registry install links the entries to its own " +
+      "scripts and uses no launcher.",
+    sources: [
+      "src/cli/install-cli.ts",
+      "src/cli/install-cli-windows.ts",
+      "src/cli/launcher.ts",
+      "src/cli/launcher-entries.ts",
+      "src/cli/launcher-layout.ts",
+      "src/core/install/launcher-check.ts",
+      "hooks/active-inject.ts",
+    ],
   },
   {
     id: "pulse_watch_unit",
@@ -567,6 +578,12 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "machine as part of the product",
   ],
   [
+    "scripts/pulse-web-icons.ts",
+    "a maintainer script: it renders the pulse page's application icons in one temp-rooted " +
+      "scratch directory, writes them into the repository's own source folder and removes the " +
+      "scratch directory; it never runs on a user's machine as part of the product",
+  ],
+  [
     "scripts/registry-smoke.ts",
     "a release workflow script: it installs the published package into one temp-rooted scratch " +
       "directory with a scratch home and removes it by its exact path; it is not part of the " +
@@ -792,6 +809,23 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
  */
 export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new Map([
   [
+    "src/cli/launcher.ts",
+    "the launcher folder is `launcherDir(dirs)` of src/cli/launcher-layout.ts and the bin folder is " +
+      "`userBinDir(dirs)` of core/platform-dirs.ts (swept); this module builds no root of its own, " +
+      "so it carries no home or XDG token to match on",
+  ],
+  [
+    "src/cli/launcher-entries.ts",
+    "it moves and classifies entries of the bin directory its caller hands it and writes the " +
+      "launcher's `.cmd` entry form beside them; the folder's root arrives from the caller, so " +
+      "there is no home or XDG token in this file's own source",
+  ],
+  [
+    "src/cli/launcher-layout.ts",
+    "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/platform-dirs.ts, which IS swept " +
+      "and holds the XDG tokens; this module only appends the product's folder names to that root",
+  ],
+  [
     "src/core/board/render-html.ts",
     "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
       "resolves from the store",
@@ -831,7 +865,8 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/cli/install-cli.ts",
-    "it still writes the launchers, but the bin directory it writes into now comes from " +
+    "it writes the launchers and, for a plugin-cache install, calls `keepLauncher` in src/cli/launcher.ts " +
+      "(attributed to the `cli_symlinks` row), but the bin directory it writes into comes from " +
       "`userBinDir()` in `core/platform-dirs.ts` (so POSIX and native Windows agree on it), which " +
       "leaves no home or `.local` token in this file for the sweep to match on",
   ],
@@ -899,9 +934,10 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "hooks/active-inject.ts",
-    "it re-points the CLI symlinks by calling `healCliSymlinks` in src/cli/install-cli.ts, which " +
-      "is swept and attributed to this same row; the hook names no path of its own, so the " +
-      "location is covered by the module that builds it",
+    "it keeps the launcher of a plugin-cache install by calling `keepCliLauncher` in " +
+      "src/cli/install-cli.ts, which hands over to src/cli/launcher.ts (both attributed to this " +
+      "same row); the hook names no path of its own, so the location is covered by the modules " +
+      "that build it",
   ],
   [
     "src/cli/search-cron-template.ts",

@@ -14,7 +14,8 @@
  * for them does. A tag is matched on its primary subtag, so `ru-RU` uses
  * the `ru` table.
  *
- * A leaf: it imports the board's constants only, so the view's page
+ * A leaf: it imports the board's constants and the leaf rule of a
+ * display name only, so the view's page
  * writer, the session block, the reply hook, the handler and the verb
  * all take their words from here.
  */
@@ -27,6 +28,7 @@ import {
   type PulseState,
   type PulseWaiting,
 } from "./constants.ts";
+import { pulseShownName } from "./name-rule.ts";
 import type { PulseDiffOp } from "./types.ts";
 
 /** The ops a record of 2.2.0 makes on an item: a raise and the changes of an item (design D15). */
@@ -104,6 +106,18 @@ export interface PulseStrings {
   readonly notice220: string;
   /** The line naming the address of the board's web page (design D13), on the page and in the block. */
   readonly webPage: (address: string) => string;
+  /**
+   * The Markdown page's line naming how many outdated servers of the
+   * machine that writes it cannot write the board (change
+   * stale-session-after-update, design D7.5), "at least" that many when the
+   * check stopped at its bounds; never called for zero.
+   */
+  readonly outdatedServers: (n: number, atLeast?: boolean) => string;
+  /**
+   * The Markdown page's line when the check of the outdated servers
+   * stopped at its bounds having counted none: the count is unknown.
+   */
+  readonly outdatedServersUncompleted: () => string;
   /** The header of the session block. */
   readonly blockHeader: (tag: string, project: string, c: PulseBlockCounts) => string;
   /** The closing line of the session block. */
@@ -210,6 +224,43 @@ export interface PulseStrings {
   readonly emptyBoard: string;
   /** The verb: the outcome of a write's result. */
   readonly written: (outcome: string) => string;
+  /** The verb `order`: the order set, by the projects' letters (change pulse-project-order). */
+  readonly orderSet: (letters: ReadonlyArray<string>) => string;
+  /** The verb `order --clear`: the order removed. */
+  readonly orderCleared: string;
+  /** The verb `order`: an argument that names no project of the board. */
+  readonly orderUnknown: (name: string) => string;
+  /** The verb `order`: the board could not be read whole, so nothing was written. */
+  readonly orderIncomplete: (shards: ReadonlyArray<string>) => string;
+  /** The verb `order`: the configuration names another store than the one opened. */
+  readonly orderOtherStore: string;
+  /** The verb `name`: the project of `letters` is shown as `name` (change pulse-project-names, D7). */
+  readonly nameSet: (letters: string, name: string) => string;
+  /** The verb `name --clear`: the project of `letters` is shown by its key again. */
+  readonly nameCleared: (letters: string) => string;
+  /** The verb `name`: an argument that names no project of the board. */
+  readonly nameUnknown: (name: string) => string;
+  /** The verb `name`: "Outside projects" or a 2.2.0 group, which keep their labels. */
+  readonly nameNotAProject: (name: string) => string;
+  /** The verb `name`: the name breaks the rule of a name; `problem` names the rule. */
+  readonly nameInvalid: (problem: string) => string;
+  /** The verb `name`: the board or the settings could not be read whole, so nothing was written. */
+  readonly nameIncomplete: (shards: ReadonlyArray<string>) => string;
+  /** The verb `name`: the configuration names another store than the one opened. */
+  readonly nameOtherStore: string;
+  /**
+   * The refusal of a write that would move the live 2.2.0 items of `key`
+   * into "Outside projects" for good (change pulse-project-names, D9).
+   */
+  readonly adoptionRefused: (key: string, open: number, answered: number) => string;
+  /** The verb `adopt`: the group of `key` now belongs to `target`, with `items` items (D10). */
+  readonly adoptDone: (key: string, target: string, items: number) => string;
+  /** The verb `adopt`: no 2.2.0 record of the board names the key. */
+  readonly adoptUnknownGroup: (key: string) => string;
+  /** The verb `adopt`: an adoption binds the key already, to `target`. */
+  readonly adoptAlready: (key: string, target: string) => string;
+  /** The verb `adopt`: the board could not be read whole, so nothing was written. */
+  readonly adoptIncomplete: (shards: ReadonlyArray<string>) => string;
   /** The verb: `show` of an item, its summary, waiting, meanwhile, deadline, stale and archived labels. */
   readonly itemLabels: Readonly<{
     summary: string;
@@ -327,6 +378,16 @@ const en: PulseStrings = {
     "A machine still on version 2.2.0 writes this board and no longer sees every change made " +
     "here: update every machine.",
   webPage: (address) => `Web page: ${address}`,
+  outdatedServers: (n, atLeast = false) =>
+    (atLeast ? "At least " : "") +
+    (n === 1
+      ? "1 outdated Open Second Brain server on the machine that writes this page cannot write " +
+        "the board: restart its session."
+      : `${n} outdated Open Second Brain servers on the machine that writes this page cannot ` +
+        "write the board: restart their sessions."),
+  outdatedServersUncompleted: () =>
+    "The check of the outdated Open Second Brain servers on the machine that writes this page " +
+    "could not be completed: their count is unknown.",
   blockHeader: (tag, project, c) =>
     `Pulse board (${tag}), project ${project}: ${c.open} open, ${c.answered} answered, ${c.stale} stale.`,
   blockFooter: "Read and write with brain_pulse.",
@@ -380,6 +441,35 @@ const en: PulseStrings = {
   noTable: (tag) => `the board language ${tag} has no table, so the fixed words are English`,
   emptyBoard: "the pulse board is empty",
   written: (outcome) => outcome,
+  orderSet: (letters) =>
+    `project order: ${letters.join(", ")}; the projects not named follow in their order of first appearance`,
+  orderCleared: "project order cleared: the projects come in their order of first appearance",
+  orderUnknown: (name) => `no project of the board is named ${name}`,
+  orderIncomplete: (shards) =>
+    `${shards.join(", ")} could not be read whole, so the order was not changed; try again once the sync is done`,
+  orderOtherStore:
+    "the configuration now names another brain store than the one opened, so the order was not changed",
+  nameSet: (letters, name) => `project ${letters} is shown as ${name}`,
+  nameCleared: (letters) => `project ${letters} is shown by its key again`,
+  nameUnknown: (name) => `no project of the board is named ${name}`,
+  nameNotAProject: (name) =>
+    `${name} is no project: Outside projects and a group of an earlier version keep their labels`,
+  nameInvalid: (problem) => `the name was not set: ${problem}`,
+  nameIncomplete: (shards) =>
+    `${shards.join(", ")} could not be read whole, so the name was not changed; try again once the sync is done`,
+  nameOtherStore:
+    "the configuration now names another brain store than the one opened, so the name was not changed",
+  adoptionRefused: (key, open, answered) =>
+    `The first write from this folder would move the 2.2.0 items of ${key} (${open} open, ` +
+    `${answered} answered) into Outside projects for good. Nothing was written. Ask the owner ` +
+    `to run o2b brain pulse adopt ${key} <project> to place them, or adopt ${key} q to allow ` +
+    "the move; then write again.",
+  adoptDone: (key, target, items) =>
+    `Group ${key} now belongs to ${target} (${items} ${items === 1 ? "item" : "items"}).`,
+  adoptUnknownGroup: (key) => `no group of an earlier version on the board has the key ${key}`,
+  adoptAlready: (key, target) => `group ${key} belongs to ${target} already`,
+  adoptIncomplete: (shards) =>
+    `${shards.join(", ")} could not be read whole, so nothing was adopted; try again once the sync is done`,
   itemLabels: {
     summary: "summary",
     details: "details",
@@ -475,6 +565,15 @@ const ru: PulseStrings = {
     "На эту доску пишет машина, где ещё стоит версия 2.2.0, и она видит не все изменения " +
     "отсюда: обновите каждую машину.",
   webPage: (address) => `Веб-страница: ${address}`,
+  outdatedServers: (n, atLeast = false) =>
+    (atLeast ? "Как минимум " : "") +
+    `${n} ${ruPlural(n, "устаревший сервер", "устаревших сервера", "устаревших серверов")} ` +
+    "Open Second Brain на машине, которая пишет эту страницу, " +
+    `${ruPlural(n, "не может", "не могут", "не могут")} писать на доску: перезапустите ` +
+    `${ruPlural(n, "его сеанс", "их сеансы", "их сеансы")}.`,
+  outdatedServersUncompleted: () =>
+    "Проверка устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не " +
+    "завершена: их число неизвестно.",
   blockHeader: (tag, project, c) =>
     `Пульс (${tag}), проект ${project}: открыто: ${c.open}, отвечено: ${c.answered}, давно ждут: ${c.stale}.`,
   blockFooter: "Читайте и пишите через brain_pulse.",
@@ -539,6 +638,35 @@ const ru: PulseStrings = {
         return outcome;
     }
   },
+  orderSet: (letters) =>
+    `порядок проектов: ${letters.join(", ")}; остальные проекты идут за ними в порядке появления на доске`,
+  orderCleared: "порядок проектов снят: проекты идут в порядке появления на доске",
+  orderUnknown: (name) => `на доске нет проекта ${name}`,
+  orderIncomplete: (shards) =>
+    `${shards.join(", ")} не прочитаны целиком, поэтому порядок не изменён; повторите после синхронизации`,
+  orderOtherStore:
+    "конфигурация теперь указывает на другое хранилище, а не на открытое, поэтому порядок не изменён",
+  nameSet: (letters, name) => `проект ${letters} показан как ${name}`,
+  nameCleared: (letters) => `проект ${letters} снова показан по ключу`,
+  nameUnknown: (name) => `на доске нет проекта ${name}`,
+  nameNotAProject: (name) =>
+    `${name} — не проект: «Вне проектов» и группа предыдущей версии сохраняют свои подписи`,
+  nameInvalid: (problem) => `название не задано: ${problem}`,
+  nameIncomplete: (shards) =>
+    `${shards.join(", ")} не прочитаны целиком, поэтому название не изменено; повторите после синхронизации`,
+  nameOtherStore:
+    "конфигурация теперь указывает на другое хранилище, а не на открытое, поэтому название не изменено",
+  adoptionRefused: (key, open, answered) =>
+    `Первая запись из этой папки навсегда перенесла бы пункты группы ${key} версии 2.2.0 ` +
+    `(открыто: ${open}, отвечено: ${answered}) во «Вне проектов». Ничего не записано. Попросите ` +
+    `владельца выполнить o2b brain pulse adopt ${key} <проект>, чтобы разместить их, или adopt ` +
+    `${key} q, чтобы разрешить перенос; затем запишите снова.`,
+  adoptDone: (key, target, items) =>
+    `Группа ${key} теперь относится к ${target} (${ruPlural(items, "пункт", "пункта", "пунктов")}: ${items}).`,
+  adoptUnknownGroup: (key) => `на доске нет группы предыдущей версии с ключом ${key}`,
+  adoptAlready: (key, target) => `группа ${key} уже относится к ${target}`,
+  adoptIncomplete: (shards) =>
+    `${shards.join(", ")} не прочитаны целиком, поэтому ничего не перенесено; повторите после синхронизации`,
   itemLabels: {
     summary: "тема",
     details: "подробности",
@@ -628,11 +756,19 @@ export function pulseLanguageNote(tag: string): string {
 }
 
 /**
- * The name a group is shown by: a project's or a 2.2.0 group's key as it
- * is, and the group of outside projects by its name in the table.
+ * The name a group is shown by: a project's display name when one is
+ * given (change pulse-project-names, design D6), rendered defensively by
+ * `pulseShownName`; else a project's or a 2.2.0 group's key as it is, and
+ * the group of outside projects by its name in the table.
  */
-export const pulseGroupLabel = (group: string, strings: PulseStrings): string =>
-  group === PULSE_OUTSIDE_GROUP ? strings.outsideProjects : group;
+export function pulseGroupLabel(
+  group: string,
+  strings: PulseStrings,
+  displayName: string | null = null,
+): string {
+  if (group === PULSE_OUTSIDE_GROUP) return strings.outsideProjects;
+  return pulseShownName(displayName) ?? group;
+}
 
 /**
  * The marks of an item's token (design D2, D7.4): "number is changing"

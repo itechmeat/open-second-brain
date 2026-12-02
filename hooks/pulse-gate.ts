@@ -19,8 +19,13 @@
  *      `OPEN_SECOND_BRAIN_SESSION_ROLE` to `child`. A read, and every call
  *      of a main session, passes.
  *   3. A shell call whose command line runs `o2b brain pulse answer`,
- *      `done`, `withdraw`, `reopen`, `checkpoint` or `rename` (the owner's
- *      rename of a project's letters, design D3) is denied for every
+ *      `done`, `withdraw`, `reopen`, `checkpoint`, `rename` (the owner's
+ *      rename of a project's letters, design D3), `name` (a project's
+ *      display name), `order` (the owner's order of the projects, change
+ *      pulse-project-order) or `adopt` (the owner's placement of a 2.2.0
+ *      group, change pulse-project-names), or the settings verb's `set` or
+ *      `unset` of `pulse.project_names` or `pulse.project_order` under any
+ *      spelling the settings command takes, is denied for every
  *      agent, the main thread included (`runsPulseWrite` in
  *      hooks/lib/detect.ts, whose header states the grammar). The command
  *      is `tool_input.command` for `Bash`, and `cmd` or `command` (a
@@ -35,6 +40,14 @@
  *      the matcher judges the whole text after the program coarsely: a
  *      call that holds the verb anywhere is denied, also as data. Any
  *      other array is read as its words, each quoted as one shell word.
+ *   4. A shell call, read the same way, that runs the board's shell bridge
+ *      `o2b tool-call brain_pulse` whose effective `op` is `write` (its
+ *      flags and values read as the bridge itself reads them, the last
+ *      `op` kept: `runsPulseToolWrite` in hooks/lib/detect.ts) is denied
+ *      when the payload carries a non-empty `agent_id` or the environment
+ *      names a child session, as the tool's own write is in item 2 (change
+ *      stale-session-after-update, design D7.3). A read through the bridge,
+ *      another tool, and every call of a main session pass.
  *
  * The shell matcher sees segments split on unquoted `;`, `&`, `|` and line
  * ends, subshells, groups, command substitutions, the shell keywords that
@@ -46,7 +59,14 @@
  * string (the short and the long flag that carry it), a runtime in front
  * of a path (`bun`, `node`), every word as the shell passes it after quote
  * removal (single and double quotes, a backslash, ANSI-C quoting `$'...'`
- * with its escapes, locale quoting `$"..."`), a shell or `eval` inside the
+ * with its escapes and its value cut at the first NUL an escape decodes
+ * to, locale quoting `$"..."`), a word the shell computes when it runs
+ * (a variable, a substitution, a glob, a brace expansion) read in every
+ * way it may expand where the verb's words stand (a word its literal
+ * start allows, no word, several words after the binary written out, and for a
+ * program word each launcher, runner, runtime or shell with its own
+ * flags), a word split at an unquoted `$IFS` read as its fields too, a
+ * shell or `eval` inside the
  * command string, to a depth of three, and a here-string that feeds a
  * shell its script (`bash <<< '...'`), also one inside the command string
  * (`bash -c bash <<< '...'`). Inside a Windows shell (`cmd`, `powershell`,
@@ -57,9 +77,9 @@
  * pass.
  * Accepted misses, held by the rule in
  * the server instructions: a script file that runs the verb, an alias or a
- * shell function, a command or a word of it held in a variable (`$C`) or
- * computed when the shell runs (a command substitution, a glob, a brace
- * expansion), a
+ * shell function, the binary held together with more words of the
+ * command in one variable or produced with them by one expansion (`$C`
+ * holding the whole verb), a computed program that is a Windows shell, a
  * runtime or launcher started through a name the matcher does not list,
  * and a shell that reads its script from a pipe or a redirected file
  * (an echo piped into it, a script file fed to its standard input). A line of a here-document that starts
@@ -80,10 +100,16 @@
  *     prints nothing. What the hook cannot see (the accepted misses above,
  *     a host that does not run the hook) falls back to the rule in the
  *     server instructions.
+ *   - BOUNDED: on those paths an agent can still run an owner's command,
+ *     and its record carries human authority that no fold can tell from
+ *     the owner's; so the claim that only the owner names, orders or
+ *     adopts is made for the paths that are enforced (`brain_settings`,
+ *     the settings fold, the quote check of a relayed name, and this hook
+ *     where it runs) and no other (change pulse-project-names, D4.3).
  */
 
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../src/core/pulse/constants.ts";
-import { runsPulseWrite, shellScriptOf } from "./lib/detect.ts";
+import { runsPulseToolWrite, runsPulseWrite, shellScriptOf } from "./lib/detect.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 
 const PRE_TOOL_USE_EVENT = "PreToolUse";
@@ -107,8 +133,10 @@ const SUBAGENT_WRITE_REASON =
   "put the question for the owner into your report.";
 
 const SHELL_WRITE_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen, checkpoint and rename record the " +
-  "owner's own authority: an agent writes the board with brain_pulse.";
+  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order and " +
+  "adopt, and o2b brain settings set and unset of pulse.project_names and " +
+  "pulse.project_order, record the owner's own authority: an agent writes the board with " +
+  "brain_pulse.";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -138,14 +166,19 @@ function denyReason(
   input: Record<string, unknown>,
   agentId: unknown,
 ): string | null {
+  const subagent = typeof agentId === "string" && agentId.length > 0;
+  const child = process.env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
   if (PULSE_TOOL_RE.test(toolName)) {
     if (input.op !== "write") return null;
-    const subagent = typeof agentId === "string" && agentId.length > 0;
-    const child = process.env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
     return subagent || child ? SUBAGENT_WRITE_REASON : null;
   }
   const command = shellCommandOf(toolName, input);
-  return command !== null && runsPulseWrite(command) ? SHELL_WRITE_REASON : null;
+  if (command === null) return null;
+  if (runsPulseWrite(command)) return SHELL_WRITE_REASON;
+  // The shell bridge writes as the tool does (change
+  // stale-session-after-update, design D7.3): denied where the tool's own
+  // write is.
+  return (subagent || child) && runsPulseToolWrite(command) ? SUBAGENT_WRITE_REASON : null;
 }
 
 function emitDeny(reason: string): void {

@@ -12,19 +12,21 @@
  *
  * Jumping to another batch file without `call` transfers control, so the
  * target's exit code and stdin (the MCP stdio stream) pass straight
- * through. The `rem` line is the ownership marker: it is how install,
- * heal and uninstall tell a launcher this tool wrote from a file somebody
- * else put there, the job `readlink` does on POSIX. The policy mirrors the
- * symlink one exactly - create, repoint our own stale launcher, refuse a
- * foreign file, heal only a dangling or plugin-cache launcher, uninstall
- * only a launcher that points into this checkout.
+ * through. The `rem` line is the ownership marker: it is how install and
+ * uninstall tell a launcher this tool wrote from a file somebody else put
+ * there, the job `readlink` does on POSIX. The policy mirrors the symlink
+ * one exactly - create, repoint our own stale launcher, refuse a foreign
+ * file, uninstall only a launcher that points into this checkout or into
+ * the launcher folder of a plugin-cache install (`launcher.ts`), which
+ * `o2b install-cli` of a checkout reclaims and `--remove-cli` removes first.
  */
 
-import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
+import { readRegularHead } from "../core/board/regular-file.ts";
 import { atomicWriteFileSync } from "../core/fs-atomic.ts";
-import { underPluginCache } from "../core/install/origin.ts";
+import { within } from "./launcher-layout.ts";
 import type { InstallResult, UninstallResult } from "../core/types.ts";
 
 /** The first words of the ownership marker line. */
@@ -52,17 +54,28 @@ export function launcherBody(target: string): string {
   ].join("\r\n");
 }
 
+/** The largest `.cmd` launcher read back: the ones this tool writes are a few hundred bytes. */
+const LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
+
+/**
+ * The text of `file` when it is a regular file (a link followed only to
+ * one) of at most {@link LAUNCHER_CMD_MAX_BYTES}, opened without waiting;
+ * `null` otherwise. The session start reads the entries of the bin folder
+ * in a hook, so a FIFO or a flood at an entry's name is no launcher of
+ * ours and is never waited on or read whole.
+ */
+function launcherText(file: string): string | null {
+  const text = readRegularHead(file, LAUNCHER_CMD_MAX_BYTES + 1, LAUNCHER_CMD_MAX_BYTES + 1);
+  return text === null || Buffer.byteLength(text) > LAUNCHER_CMD_MAX_BYTES ? null : text;
+}
+
 /**
  * The target a launcher this tool wrote points at, or `null` when `file`
- * is absent, unreadable, or not one of ours.
+ * is absent, unreadable, no regular file under the cap, or not one of ours.
  */
 export function launcherTarget(file: string): string | null {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
+  const text = launcherText(file);
+  if (text === null) return null;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith(LAUNCHER_MARKER)) {
       const target = line.slice(LAUNCHER_MARKER.length).trim();
@@ -77,11 +90,7 @@ export function launcherTarget(file: string): string | null {
  * The marker names the target; the command line below it is what runs.
  */
 function isCurrentBody(file: string, target: string): boolean {
-  try {
-    return readFileSync(file, "utf8") === launcherBody(target);
-  } catch {
-    return false;
-  }
+  return launcherText(file) === launcherBody(target);
 }
 
 function samePath(a: string, b: string): boolean {
@@ -113,6 +122,7 @@ export function installCliWindows(
   names: ReadonlyArray<string>,
   scriptsDir: string,
   dir: string,
+  launcherDir: string | null = null,
 ): InstallResult {
   mkdirSync(dir, { recursive: true });
   const outcomes: Array<readonly [string, string]> = [];
@@ -128,6 +138,8 @@ export function installCliWindows(
       continue;
     }
     const current = launcherTarget(file);
+    const leadsToLauncher =
+      current !== null && launcherDir !== null && within(launcherDir, current);
     try {
       if (current !== null && samePath(current, source) && isCurrentBody(file, current)) {
         outcomes.push([name, `exists: ${file} → ${source}`]);
@@ -136,6 +148,15 @@ export function installCliWindows(
         // older format, or a hand-edited command line): rewrite it.
         write(file, source);
         outcomes.push([name, `updated: ${file} → ${source}`]);
+      } else if (leadsToLauncher) {
+        // The launcher of a plugin-cache install: the entries follow its
+        // pointer; from a checkout they follow the checkout. The launcher
+        // folder itself is left in place.
+        write(file, source);
+        outcomes.push([
+          name,
+          `repointed: ${file} → ${source} (launcher folder ${launcherDir} left in place)`,
+        ]);
       } else if (
         current !== null &&
         (!existsSync(current) || looksLikeOsbLauncherTarget(current, name))
@@ -163,36 +184,11 @@ export function installCliWindows(
   return { bindir: dir, outcomes, errors };
 }
 
-export function healCliWindows(
-  names: ReadonlyArray<string>,
-  scriptsDir: string,
-  dir: string,
-): InstallResult {
-  const outcomes: Array<readonly [string, string]> = [];
-  const errors: string[] = [];
-  for (const name of names) {
-    const file = join(dir, launcherFileName(name));
-    const source = sourceFor(scriptsDir, name);
-    if (source === null) continue;
-    const current = launcherTarget(file);
-    if (current === null) continue; // absent, or not ours
-    if (samePath(current, source)) continue;
-    const reclaimable = looksLikeOsbLauncherTarget(current, name) && underPluginCache(current);
-    if (!reclaimable) continue;
-    try {
-      write(file, source);
-      outcomes.push([name, `healed: ${file} → ${source}`]);
-    } catch (exc) {
-      errors.push(`could not heal ${file}: ${(exc as Error).message ?? exc}`);
-    }
-  }
-  return { bindir: dir, outcomes, errors };
-}
-
 export function uninstallCliWindows(
   names: ReadonlyArray<string>,
   scriptsDir: string,
   dir: string,
+  launcherDir: string | null = null,
 ): UninstallResult {
   const outcomes: Array<readonly [string, string]> = [];
   const errors: string[] = [];
@@ -211,7 +207,9 @@ export function uninstallCliWindows(
       ]);
       continue;
     }
+    const intoLauncher = launcherDir !== null && within(launcherDir, current);
     if (
+      !intoLauncher &&
       !resolve(current)
         .toLowerCase()
         .startsWith(root + sep)

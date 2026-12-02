@@ -8,10 +8,12 @@
  * descriptor itself, so a path swapped for a FIFO after the check is not
  * read either. Nothing here throws, and nothing here writes.
  *
- * {@link readOwnRegularFile} follows no link at all (review of WP18,
- * finding 3): it reads the vault board's files and the vault's plugin
+ * {@link readOwnRegularFile} follows no link at the file's own name
+ * (review of WP18, finding 3): it reads the vault board's files and the vault's plugin
  * lists for "show the board", where a link, a FIFO or a device at the name
- * means the file is not there.
+ * means the file is not there. {@link readOwnRegularBytes} reads the same
+ * way as bytes: the pulse page's packaged shell and icons at the start of
+ * its listener.
  */
 
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
@@ -41,15 +43,29 @@ export function isOwnDirectory(path: string): boolean {
 }
 
 /**
- * The first `maxBytes` of the regular file at `path` as text, no link
- * followed and nothing waited for; `null` when it is no regular file, a
- * link, cannot be read, or, with `whole`, is larger than `maxBytes`.
+ * The first `maxBytes` of the regular file at `path` as text, the file
+ * itself not a link and nothing waited for; `null` when it is no regular
+ * file, a link, cannot be read, or, with `whole`, is larger than
+ * `maxBytes`. A link among the folders above it is followed.
  */
 export function readOwnRegularFile(
   path: string,
   maxBytes: number,
   options: { readonly whole?: boolean } = {},
 ): string | null {
+  return readOwnRegularBytes(path, maxBytes, options)?.toString("utf8") ?? null;
+}
+
+/**
+ * The first `maxBytes` of the regular file at `path` as bytes, read as
+ * {@link readOwnRegularFile} reads its text: the file itself not a link,
+ * nothing waited for, `null` on the same refusals.
+ */
+export function readOwnRegularBytes(
+  path: string,
+  maxBytes: number,
+  options: { readonly whole?: boolean } = {},
+): Buffer | null {
   if (!isOwnRegularFile(path)) return null;
   let fd: number | null = null;
   try {
@@ -65,13 +81,14 @@ export function readOwnRegularFile(
       if (read === 0) break;
       offset += read;
     }
-    return buffer.subarray(0, offset).toString("utf8");
+    return buffer.subarray(0, offset);
   } catch {
     return null;
   } finally {
     if (fd !== null) closeSync(fd);
   }
 }
+
 const CHUNK_BYTES = 1024 * 1024;
 
 /** Whether `path` names a regular file, a symlink followed only to one. Never throws. */

@@ -30,8 +30,10 @@ const SUBAGENT_REASON =
   "A subagent or child session may read the pulse board but not write it: " +
   "put the question for the owner into your report.";
 const SHELL_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen, checkpoint and rename record the " +
-  "owner's own authority: an agent writes the board with brain_pulse.";
+  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order and " +
+  "adopt, and o2b brain settings set and unset of pulse.project_names and " +
+  "pulse.project_order, record the owner's own authority: an agent writes the board with " +
+  "brain_pulse.";
 
 const ROLE_ENV = "OPEN_SECOND_BRAIN_SESSION_ROLE";
 const AGENT = "agent-aaaa";
@@ -215,6 +217,100 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
   });
 
+  test("Bash with the owner's order of the projects is denied on the main thread and in a Windows shell", async () => {
+    const command = "cd repo && o2b brain pulse order gm q al";
+    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    expect(
+      denyReason(
+        await runHook(
+          toolPayload("exec_command", {
+            command: ["bash", "-lc", "o2b brain pulse order --clear"],
+          }),
+        ),
+      ),
+    ).toBe(SHELL_REASON);
+    expect(
+      denyReason(
+        await runHook(toolPayload("shell", { command: ["cmd", "/c", "o2b brain pulse order gm"] })),
+      ),
+    ).toBe(SHELL_REASON);
+  });
+
+  test("the owner's naming and adoption are denied on the main thread, in an array and in a Windows shell", async () => {
+    for (const payload of [
+      toolPayload("Bash", { command: 'cd repo && o2b brain pulse name my-app "My App"' }),
+      toolPayload("Bash", { command: "o2b brain pulse adopt zz q" }),
+      toolPayload("Bash", { command: "bash -lc 'o2b brain pulse name my-app Shop'" }),
+      toolPayload("Bash", { command: "env -i o2b brain pulse adopt zz q" }),
+      toolPayload("Bash", { command: "cd repo\no2b brain pulse name my-app Shop" }),
+      toolPayload("shell", { command: ["bash", "-lc", "o2b brain pulse adopt zz q"] }),
+      toolPayload("shell", { command: ["cmd", "/c", "o2b brain pulse name my-app Shop"] }),
+      toolPayload("shell", { command: ["powershell", "-Command", "o2b brain pulse adopt zz q"] }),
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(denyReason(await runHook(payload))).toBe(SHELL_REASON);
+    }
+    expectSilent(
+      await runHook(
+        toolPayload("Bash", { command: "cat <<< 'o2b brain pulse name my-app My App'" }),
+      ),
+    );
+    // A subcommand held in a variable may be the owner's: denied (second review, finding 1).
+    expect(
+      denyReason(
+        await runHook(toolPayload("Bash", { command: "C=name; o2b brain pulse $C my-app Shop" })),
+      ),
+    ).toBe(SHELL_REASON);
+    expect(
+      denyReason(
+        await runHook(toolPayload("Bash", { command: "o2b brain pulse $'adopt\\0ignored' zz q" })),
+      ),
+    ).toBe(SHELL_REASON);
+  });
+
+  test("the settings command on either pulse setting is denied under every spelling; other keys pass", async () => {
+    for (const command of [
+      "o2b brain settings set pulse.project_names '[\"my-app My App\"]'",
+      "o2b brain settings set brain.pulse.project_names '[\"my-app My App\"]'",
+      'o2b brain settings set " pulse.project_names " x',
+      "o2b brain settings unset pulse.project_names",
+      "o2b brain settings set pulse.project_order 01J",
+      "o2b brain settings unset brain.pulse.project_order",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(denyReason(await runHook(toolPayload("Bash", { command }))), command).toBe(
+        SHELL_REASON,
+      );
+    }
+    for (const command of [
+      ["bash", "-lc", "o2b brain settings set pulse.project_names x"],
+      ["cmd", "/c", "o2b brain settings unset brain.pulse.project_names"],
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(denyReason(await runHook(toolPayload("shell", { command })))).toBe(SHELL_REASON);
+    }
+    for (const command of [
+      "o2b brain settings set pulse.language en",
+      "o2b brain settings get pulse.project_names",
+      "o2b brain settings list",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expectSilent(await runHook(toolPayload("Bash", { command })));
+    }
+  });
+
+  test("the settings command on the owner's order is denied to every agent; other keys pass", async () => {
+    for (const command of [
+      "o2b brain settings set pulse.project_order '[\"outside\"]'",
+      "o2b brain settings unset pulse.project_order",
+    ]) {
+      expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    }
+    expectSilent(
+      await runHook(toolPayload("Bash", { command: "o2b brain settings set pulse.language ru" })),
+    );
+  });
+
   test("Bash with a subcommand in ANSI-C quoting is denied on the main thread", async () => {
     const command = "o2b brain pulse $'rename' gf fx";
     expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
@@ -306,5 +402,79 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
   ])("the array %j prints nothing", async (argv) => {
     expectSilent(await runHook(toolPayload("shell", { command: argv })));
     expectSilent(await runHook(toolPayload("exec_command", { command: argv })));
+  });
+});
+
+/*
+ * The shell bridge of the board (change stale-session-after-update, design
+ * D7.3; spec `pulse-owner-asks` "The shell bridge writes the board for the
+ * shell's project"): `o2b tool-call brain_pulse` writes as the tool does, so
+ * a subagent's or a child session's call whose effective `op`, read with the
+ * command's own flag grammar and value decoding, is `write` is denied, as
+ * the tool's own write is. A read passes, and so does a main session.
+ */
+describe("pulse-gate: the shell bridge of brain_pulse", () => {
+  const WRITES = [
+    "o2b tool-call brain_pulse --tool-arg op=write --tool-arg 'changes=[]'",
+    "o2b tool-call brain_pulse --tool-arg=op=write",
+    "o2b tool-call brain_pulse --tool-arg 'op=\"write\"'",
+    "o2b tool-call brain_pulse --tool-arg op=read --tool-arg op=write",
+    "o2b tool-call --vault /tmp/v brain_pulse --json --tool-arg op=write",
+    "/opt/osb/2.3.2/scripts/o2b tool-call brain_pulse --tool-arg op=write",
+  ];
+  const spellings = (command: string): string[] => [
+    command,
+    `env OPEN_SECOND_BRAIN_SESSION_ID=s1 ${command}`,
+    `bash -c ${JSON.stringify(command)}`,
+  ];
+
+  test.each(WRITES.flatMap(spellings))("a subagent's %s is denied", async (command) => {
+    const run = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
+    expect(denyReason(run)).toBe(SUBAGENT_REASON);
+  });
+
+  test.each(WRITES.flatMap(spellings))("a child session's %s is denied", async (command) => {
+    const run = await runHook(toolPayload("Bash", { command }), { [ROLE_ENV]: "child" });
+    expect(denyReason(run)).toBe(SUBAGENT_REASON);
+  });
+
+  test("a subagent's argument array is read with the same grammar", async () => {
+    const argv = ["o2b", "tool-call", "brain_pulse", "--tool-arg", 'op="write"'];
+    const run = await runHook(toolPayload("shell", { command: argv }, { agentId: AGENT }));
+    expect(denyReason(run)).toBe(SUBAGENT_REASON);
+  });
+
+  test.each([
+    "o2b tool-call brain_pulse --tool-arg op=read",
+    "o2b tool-call brain_pulse --tool-arg op=write --tool-arg op=read",
+    "o2b tool-call brain_pulse --tool-arg 'op=\"read\"' --tool-arg tokens='[\"osb4\"]'",
+    "o2b tool-call brain_note --tool-arg op=write --tool-arg text=x",
+    "o2b tool-call brain_pulse -- --tool-arg op=write",
+    "echo o2b tool-call brain_pulse --tool-arg op=write",
+  ])("a subagent's %s passes", async (command) => {
+    expectSilent(await runHook(toolPayload("Bash", { command }, { agentId: AGENT })));
+    expectSilent(await runHook(toolPayload("Bash", { command }), { [ROLE_ENV]: "child" }));
+  });
+
+  test.each(WRITES.flatMap(spellings))("a main session's %s passes", async (command) => {
+    expectSilent(await runHook(toolPayload("Bash", { command })));
+  });
+
+  // Review of group 5, findings 6 and 7: the flags before the tool's name in
+  // a Windows shell, and the product's entry file run through bun.
+  test.each([
+    "pwsh -Command 'o2b tool-call --tool-arg op=write brain_pulse --tool-arg changes=[]'",
+    "bun run /opt/osb/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write",
+  ])("a subagent's %s is denied, a main session's passes", async (command) => {
+    const sub = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
+    expect(denyReason(sub)).toBe(SUBAGENT_REASON);
+    expectSilent(await runHook(toolPayload("Bash", { command })));
+  });
+
+  test("the owner's verbs keep their denial for every agent, the bridge's write beside them", async () => {
+    const command = "o2b brain pulse done 5; o2b tool-call brain_pulse --tool-arg op=write";
+    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    const sub = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
+    expect(denyReason(sub)).toBe(SHELL_REASON);
   });
 });

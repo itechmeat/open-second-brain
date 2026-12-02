@@ -11,16 +11,20 @@
  * folder's page.
  *
  * The shell is one packaged file, `web/shell.html`, with exactly one inline
- * `<style>` and one inline `<script>`. The content security policy of every
- * answer names both by the SHA-256 of their exact text (D13.3), computed
- * here once at start over the fixed file, never over anything a record
- * holds.
+ * `<style>` and one inline `<script>`, and its tab icon (the Open Second
+ * Brain logo) as inline `data:` images; the manifest and the home screen
+ * icon it links are served beside it (`web-app.ts`). The content security
+ * policy of every answer names the script and the style by the SHA-256 of
+ * their exact text (D13.3), computed here once at start over the fixed
+ * file, never over anything a record holds.
  */
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { lstatSync, type Stats } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { readOwnRegularBytes } from "../board/regular-file.ts";
 
 /** The schema of the board document. */
 export const PULSE_WEB_SCHEMA = 1;
@@ -126,6 +130,13 @@ export interface PulseWebGroup {
   readonly id: string;
   /** The project's name; the page shows "Outside projects" for `outside` whatever this holds. */
   readonly name: string;
+  /**
+   * The project's display name (change pulse-project-names, design D6),
+   * already rendered by the board's one defensive rule; `null` for a
+   * project without one, an old group and "Outside projects". The page
+   * shows it in place of `name` where it is not `null`.
+   */
+  readonly display_name: string | null;
   readonly letters: string | null;
   readonly kind: PulseWebGroupKind;
   /** At most three blocks, most recently active first. */
@@ -159,6 +170,14 @@ export interface PulseWebBoard {
   readonly markdown_page: string | null;
   /** A 2.2.0 writer still writes (D12.3). */
   readonly notice: boolean;
+  /**
+   * How many outdated servers of this machine cannot write the board
+   * (change stale-session-after-update, design D7.5); the page words the
+   * line, in English, and shows none at zero.
+   */
+  readonly outdated_servers: number;
+  /** Whether the check stopped at its bounds: the servers are at least `outdated_servers`. */
+  readonly outdated_servers_at_least: boolean;
   readonly counts: PulseWebCounts;
   readonly groups: ReadonlyArray<PulseWebGroup>;
 }
@@ -178,24 +197,70 @@ export interface PulseWebShell {
   readonly csp: string;
 }
 
-/** The packaged shell, beside this module. */
-export const PULSE_WEB_SHELL_PATH = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "web",
-  "shell.html",
-);
+/** The folder of the page's packaged files (`shell.html` and `icons/`), beside this module. */
+export const PULSE_WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "web");
+
+/** The packaged shell's name in {@link PULSE_WEB_DIR}. */
+export const PULSE_WEB_SHELL_FILE = "shell.html";
+
+/** The packaged shell. */
+export const PULSE_WEB_SHELL_PATH = resolve(PULSE_WEB_DIR, PULSE_WEB_SHELL_FILE);
+
+/** The largest page shell the start reads, in bytes: the packaged one is under 100 KiB. */
+export const PULSE_WEB_SHELL_MAX_BYTES = 1024 * 1024;
+
+/** A packaged file of the page the start does not read; the message names no path. */
+export class PulseWebFileRefused extends Error {
+  override readonly name = "PulseWebFileRefused";
+}
+
+/** Why the packaged file at `path` was not read, judged by an `lstat` of the file itself. */
+function packagedRefusal(path: string, maxBytes: number): string {
+  let seen: Stats;
+  try {
+    seen = lstatSync(path);
+  } catch {
+    return "is missing";
+  }
+  if (seen.isSymbolicLink()) return "is a symbolic link";
+  if (!seen.isFile()) return "is not a regular file";
+  if (seen.size > maxBytes) return `is larger than ${maxBytes / 1024} KiB`;
+  return "cannot be read";
+}
+
+/**
+ * The bytes of the packaged file at `path`, read once at start only when
+ * the file itself is a regular file of at most `maxBytes`, not a link,
+ * and with no wait, so a FIFO put in its place cannot hold the start; the
+ * folders above it are not checked. Throws {@link PulseWebFileRefused}
+ * naming `label` and the reason otherwise.
+ */
+export function readPackagedWebFile(path: string, label: string, maxBytes: number): Buffer {
+  const bytes = readOwnRegularBytes(path, maxBytes, { whole: true });
+  if (bytes === null) {
+    throw new PulseWebFileRefused(`${label} ${packagedRefusal(path, maxBytes)}`);
+  }
+  return bytes;
+}
 
 /** The base64 SHA-256 of a text, as a content security policy source names it. */
 export function cspHash(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("base64");
 }
 
-/** The content security policy of the page (D13.6, "Headers, exactly"). */
+/**
+ * The content security policy of the page (D13.6, "Headers, exactly"):
+ * `img-src data:` for the page's tab icon, which the shell carries as
+ * inline `data:` images, `img-src 'self'` and `manifest-src 'self'` for the
+ * web app manifest of the installable page and its icons (`web-app.ts`),
+ * which the browser loads under the page's policy.
+ */
 export function pulseWebCsp(script: string, style: string): string {
   return (
     "default-src 'none'; " +
     `script-src 'sha256-${cspHash(script)}'; ` +
     `style-src 'sha256-${cspHash(style)}'; ` +
+    "img-src data: 'self'; manifest-src 'self'; " +
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   );
 }
@@ -219,7 +284,12 @@ export function parsePulseWebShell(html: string): PulseWebShell {
   return { html, script, style, csp: pulseWebCsp(script, style) };
 }
 
-/** Read the packaged shell; throws when the package lacks it or it is malformed. */
+/**
+ * Read the packaged shell; throws {@link PulseWebFileRefused} when it is
+ * not a regular file of at most {@link PULSE_WEB_SHELL_MAX_BYTES}, and
+ * another error when it is malformed.
+ */
 export function loadPulseWebShell(path: string = PULSE_WEB_SHELL_PATH): PulseWebShell {
-  return parsePulseWebShell(readFileSync(path, "utf8"));
+  const bytes = readPackagedWebFile(path, "the packaged page shell", PULSE_WEB_SHELL_MAX_BYTES);
+  return parsePulseWebShell(bytes.toString("utf8"));
 }

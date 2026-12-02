@@ -18,6 +18,11 @@
  * - {@link LEDGER_KEY_COUNTERPARTY_BRIEF}: the entity id the counterparty
  *   brief was delivered for, so the brief rides the first qualifying turn
  *   of a session only (dated commitments, t_43b0a379).
+ * - {@link LEDGER_KEY_OUTDATED_SESSION}: the installed version the prompt
+ *   hook last told an outdated session about, with the file time and size
+ *   of the install record it read, so the line is given once per session
+ *   and installed version and the record is parsed again only when it
+ *   changed (`outdated-session.ts`).
  *
  * Every entry carries a {@link LEDGER_TTL_MS} expiry refreshed on each write.
  * Readers degrade to "empty" on any failure and never throw; writers return
@@ -31,6 +36,7 @@ export const LEDGER_KEY_ACTIVE = "osb.active_inject.emitted";
 export const LEDGER_KEY_REGROUND = "osb.reground.queue";
 export const LEDGER_KEY_SUBAGENT_INJECT = "osb.subagent_inject.delivered";
 export const LEDGER_KEY_COUNTERPARTY_BRIEF = "osb.counterparty_brief.delivered";
+export const LEDGER_KEY_OUTDATED_SESSION = "osb.outdated_session.noticed";
 
 /** Lifetime of every ledger entry (24 h), refreshed on every write. */
 export const LEDGER_TTL_MS = 86_400_000;
@@ -325,6 +331,90 @@ export function recordBriefDelivered(
       state[LEDGER_KEY_COUNTERPARTY_BRIEF] = {
         expiresAt: now + LEDGER_TTL_MS,
         data: { entityId },
+      };
+      return { state, result: true };
+    },
+    { nowMs },
+  );
+  return outcome.status === "ok";
+}
+
+/**
+ * What the prompt hook last read of the install record for this session:
+ * the installed version of its latest verdict (`null` while the session
+ * ran the installed version, or while the record could not be read), the
+ * record's file time and size when it read it (`null` when the record
+ * could not be looked at), when it took that verdict, and, apart from that
+ * verdict, every installed version the line was already given for in this
+ * session, so a look that could not read the record in between never
+ * makes the line repeat.
+ */
+export interface OutdatedSessionNoticed {
+  readonly installed: string | null;
+  readonly mtimeMs: number | null;
+  readonly size: number | null;
+  readonly checkedAtMs: number;
+  readonly delivered: readonly string[];
+}
+
+/** The most versions the ledger remembers as told in one session; the oldest go first. */
+export const OUTDATED_DELIVERED_MAX = 16;
+
+/** A number or `null`; `undefined` for anything else. */
+function numberOrNull(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** What the prompt hook last read of the install record this session, or `null`. */
+export function readOutdatedSessionNoticed(
+  vault: string,
+  sessionId: string,
+  nowMs: number = Date.now(),
+): OutdatedSessionNoticed | null {
+  const data = readHookStamp(vault, sessionId, LEDGER_KEY_OUTDATED_SESSION, nowMs)?.data;
+  if (data === undefined) return null;
+  const installed = data["installed"];
+  const mtimeMs = numberOrNull(data["mtimeMs"]);
+  const size = numberOrNull(data["size"]);
+  const checkedAtMs = numberOrNull(data["checkedAtMs"]);
+  if (installed !== null && typeof installed !== "string") return null;
+  if (mtimeMs === undefined || size === undefined) return null;
+  if (checkedAtMs === undefined || checkedAtMs === null) return null;
+  // A stamp written before the history was kept: its verdict is what it told.
+  const raw = data["delivered"];
+  const delivered = Array.isArray(raw)
+    ? raw.filter((version): version is string => typeof version === "string")
+    : installed === null
+      ? []
+      : [installed];
+  return { installed, mtimeMs, size, checkedAtMs, delivered };
+}
+
+/**
+ * Record what the prompt hook read of the install record, with the
+ * ledger's standard TTL. Returns `false` on any failure; a failed record
+ * costs one repeat of the line, never a lost one.
+ */
+export function recordOutdatedSessionNoticed(
+  vault: string,
+  sessionId: string,
+  noticed: OutdatedSessionNoticed,
+  nowMs: number = Date.now(),
+): boolean {
+  const outcome = updateHookState(
+    vault,
+    sessionId,
+    (state, now) => {
+      state[LEDGER_KEY_OUTDATED_SESSION] = {
+        expiresAt: now + LEDGER_TTL_MS,
+        data: {
+          installed: noticed.installed,
+          mtimeMs: noticed.mtimeMs,
+          size: noticed.size,
+          checkedAtMs: noticed.checkedAtMs,
+          delivered: noticed.delivered.slice(-OUTDATED_DELIVERED_MAX),
+        },
       };
       return { state, result: true };
     },

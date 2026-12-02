@@ -14,6 +14,7 @@ import {
   type PulseWriteAnswer,
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -309,5 +310,68 @@ describe("below local reach", () => {
       (r) => r.kind === "pulse-project" && r.body["key"] === "alpha",
     )!;
     expect(last.body["project_id"]).toBe(project.body["id"]);
+  });
+});
+
+describe("the display name of a project in the answers (change pulse-project-names, D6)", () => {
+  /** The owner names the project of `key` `name`, as `o2b brain pulse name` would. */
+  function nameProject(key: string, name: string): void {
+    appendRecord(openStore({ root: store.root, device: DEVICE }), {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-entry",
+      agent: "owner",
+      body: {
+        key: "pulse.project_names",
+        entry: `${key} ${name}`,
+        present: true,
+        authority: "human",
+      },
+    });
+  }
+
+  test("every group and reply keeps project and gains project_name; null without a name", () => {
+    const { alpha } = seed();
+    write(
+      { changes: [{ action: "raise", kind: "notice", summary: "nobody's" }] },
+      {
+        ...agent("outside"),
+        project: "outside",
+      },
+    );
+    write({ changes: [{ action: "answer", number: alpha, text: "yes" }] }, owner);
+    nameProject("alpha", "Alpha Site");
+    const answer = read(agent("beta"), { scope: "all" }) as unknown as {
+      groups: Array<Record<string, unknown>>;
+      replies: Array<Record<string, unknown>>;
+    };
+    expect(answer.groups.map((g) => [g["project"], g["project_name"]])).toEqual([
+      ["alpha", "Alpha Site"],
+      ["beta", null],
+      ["outside projects", null],
+    ]);
+    expect(answer.replies.map((r) => [r["project"], r["project_name"]])).toEqual([
+      ["alpha", "Alpha Site"],
+    ]);
+  });
+
+  test("a full item read by token keeps project and gains project_name", () => {
+    const { alpha, beta } = seed();
+    nameProject("alpha", "Alpha Site");
+    const answer = read(agent("beta"), { tokens: [alpha, beta] }) as unknown as {
+      items: Array<Record<string, unknown>>;
+    };
+    expect(answer.items.map((i) => [i["project"], i["project_name"]])).toEqual([
+      ["alpha", "Alpha Site"],
+      ["beta", null],
+    ]);
+  });
+
+  test("a write answer names its group's display name beside it", () => {
+    seed();
+    nameProject("alpha", "Alpha Site");
+    const answer = write({ lines: { now: "more alpha work" } }, agent("alpha"));
+    expect([answer.group, answer.project_name]).toEqual(["alpha", "Alpha Site"]);
+    expect(write({ lines: { now: "beta work" } }, agent("beta")).project_name).toBeNull();
   });
 });

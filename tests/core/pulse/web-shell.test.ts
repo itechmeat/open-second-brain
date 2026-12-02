@@ -45,6 +45,7 @@ import {
   type FakeElement,
 } from "./fixtures/web-dom.ts";
 import { NOTIFY_CASES } from "./fixtures/web-notify-cases.ts";
+import { withoutIconData } from "./fixtures/web-head.ts";
 import { Listeners } from "./fixtures/web-http.ts";
 
 const listeners = new Listeners();
@@ -81,14 +82,19 @@ const pageText = (b: Browser): string => b.document.body.textContent;
 describe("the packaged file", () => {
   test("is one file beside its module with one inline style and one inline script", () => {
     expect(existsSync(PULSE_WEB_SHELL_PATH)).toBe(true);
-    expect(readdirSync(dirname(PULSE_WEB_SHELL_PATH))).toEqual(["shell.html"]);
-    const text = html();
+    // Beside it only the icons of the installable page (web-app.test.ts).
+    expect(readdirSync(dirname(PULSE_WEB_SHELL_PATH)).toSorted()).toEqual(["icons", "shell.html"]);
+    // The tab icons are inline images, checked decoded in web-head.test.ts;
+    // the manifest and the home screen icon are files beside the page.
+    const text = withoutIconData(html());
     expect(text.match(/<script\b/g)).toHaveLength(1);
     expect(text.match(/<style\b/g)).toHaveLength(1);
+    expect(text.match(/<link\b/g)).toHaveLength(4);
+    expect(text.match(/\shref="data:image\/(?:svg\+xml|png);base64,…"/g)).toHaveLength(2);
     for (const external of [
       /\ssrc=/,
-      /\shref=/,
-      /<link\b/,
+      /\shref="(?!data:image\/(?:svg\+xml|png);base64,…"|manifest\.webmanifest"|apple-touch-icon\.png")/,
+      /<link\b(?![^>]*\srel="(?:icon|apple-touch-icon|manifest)")/,
       /@import/,
       /url\(/,
       /@font-face/,
@@ -100,7 +106,7 @@ describe("the packaged file", () => {
       });
     }
     expect(text).toContain('<html lang="en">');
-    expect(loadPulseWebShell().html).toBe(text);
+    expect(loadPulseWebShell().html).toBe(html());
   });
 
   test("its noscript line names the Markdown page", () => {
@@ -161,8 +167,31 @@ describe("the packaged file", () => {
         value: expect.stringMatching(/^(?:"#" \+ )?groupAnchor\(index\)\)$/),
       });
     }
-    expect(script.match(/\bfetch\(/g)).toHaveLength(1);
     expect(script.match(/new EventSource\(/g)).toHaveLength(1);
+  });
+
+  test("the page asks for the board and nothing else, and its one write is the order it posts", async () => {
+    const b = await open(
+      webBoard([
+        webGroup({ id: "p-a", name: "alpha", items: [webItem({ id: "a1", token: "al1" })] }),
+        webGroup({ id: "p-b", name: "beta", items: [webItem({ id: "b1", token: "be1" })] }),
+      ]),
+    );
+    const beta = elementsOf(byId(b, "jump")).find(
+      (e) => e.tagName === "a" && e.textContent.startsWith("beta"),
+    )!;
+    for (const key of [" ", "ArrowLeft", " "]) {
+      fire(beta, "keydown", { key, preventDefault() {} });
+    }
+    await b.flush();
+    expect(new Set(b.requests)).toEqual(new Set(["/board.json"]));
+    expect(b.posts).toEqual([
+      {
+        url: "/order",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order: ["p-b", "p-a"] }),
+      },
+    ]);
   });
 
   test("every element the script looks up by id is in the markup", async () => {
@@ -215,12 +244,13 @@ function expectTextOnly(b: Browser, board: PulseWebBoard): void {
     expect({ text, shown: found.length > 0 }).toEqual({ text, shown: true });
     for (const t of found) expect({ text, dir: dirOf(t.parent) }).toEqual({ text, dir: "auto" });
   }
-  for (const text of [
-    `=${item.token}`,
-    item.deadline ?? "",
-    item.raised_at,
-    group?.sessions[0]?.tag ?? "",
-  ]) {
+  // The token reads `=<token>`: the reply sign and the number, two text nodes of one ltr button.
+  const tokens = b.document.created.filter(
+    (e) => e.tagName === "button" && e.textContent === `=${item.token}`,
+  );
+  expect(tokens.length).toBeGreaterThan(0);
+  for (const t of tokens) expect(dirOf(t)).toBe("ltr");
+  for (const text of [item.deadline ?? "", item.raised_at, group?.sessions[0]?.tag ?? ""]) {
     const found = holder(text);
     expect({ text, shown: found.length > 0 }).toEqual({ text, shown: true });
     for (const t of found) expect({ text, dir: dirOf(t.parent) }).toEqual({ text, dir: "ltr" });
@@ -269,6 +299,69 @@ describe("record text stays text (A18)", () => {
     await b.flush();
     expect(b.clipboard).toEqual(["=osb1"]);
     expect(pageText(b)).toContain("number is changing");
+  });
+});
+
+/*
+ * The count of the outdated servers (change stale-session-after-update,
+ * design D7.5; spec `pulse-owner-asks` "The pages count the servers that
+ * cannot write the board"): the page words the line itself, in English
+ * like every fixed word, from the number of the board document, puts it in
+ * as text before the project chips and the cards, and shows none at zero.
+ */
+describe("the line of the outdated servers", () => {
+  const TWO =
+    "2 outdated Open Second Brain servers on this machine cannot write the board: restart their sessions.";
+  const ONE =
+    "1 outdated Open Second Brain server on this machine cannot write the board: restart its session.";
+
+  test("the English line from the number, as text, before the chips and the cards", async () => {
+    const board = { ...sampleBoard(), language: "ru", outdated_servers: 2 };
+    const b = await open(board);
+    const line = byId(b, "outdated");
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).toBe(TWO);
+    expect(line.childList.every((c) => !("tagName" in c))).toBe(true);
+    const order = elementsOf(b.document.body);
+    expect(order.indexOf(line)).toBeLessThan(order.indexOf(byId(b, "jump")));
+    expect(order.indexOf(line)).toBeLessThan(order.indexOf(byId(b, "board")));
+    expect(elementsOf(byId(b, "board")).includes(line)).toBe(false);
+    await update(b, { ...sampleBoard(), outdated_servers: 1 });
+    expect(byId(b, "outdated").textContent).toBe(ONE);
+  });
+
+  test("a count past the check's bounds reads at least", async () => {
+    const b = await open({
+      ...sampleBoard(),
+      outdated_servers: 16,
+      outdated_servers_at_least: true,
+    });
+    expect(byId(b, "outdated").textContent).toBe(
+      "At least 16 outdated Open Second Brain servers on this machine cannot write the board: " +
+        "restart their sessions.",
+    );
+    // A check that stopped at its bounds having counted none (review of the asks,
+    // finding 5) says so instead of hiding the line.
+    await update(b, { ...sampleBoard(), outdated_servers: 0, outdated_servers_at_least: true });
+    expect(byId(b, "outdated").hidden).toBe(false);
+    expect(byId(b, "outdated").textContent).toBe(
+      "The check of the outdated Open Second Brain servers on this machine could not be " +
+        "completed: their count is unknown.",
+    );
+    await update(b, { ...sampleBoard(), outdated_servers: 0, outdated_servers_at_least: false });
+    expect(byId(b, "outdated").hidden).toBe(true);
+  });
+
+  test("no line at zero, nor for a document without the number", async () => {
+    const b = await open({ ...sampleBoard(), outdated_servers: 3 });
+    expect(byId(b, "outdated").hidden).toBe(false);
+    await update(b, { ...sampleBoard(), outdated_servers: 0 });
+    expect(byId(b, "outdated").hidden).toBe(true);
+    expect(byId(b, "outdated").textContent).toBe("");
+    const { outdated_servers: _left, ...older } = sampleBoard();
+    const c = await open(older);
+    expect(byId(c, "outdated").hidden).toBe(true);
+    expect(pageText(c)).not.toContain("outdated Open Second Brain");
   });
 });
 
@@ -371,14 +464,15 @@ describe("words, layout and connection", () => {
     expect(chips.map((c) => c.attributes.get("href"))).toEqual(["#g1", "#g2", "#g3", "#g4"]);
     const sections = withClass(byId(b, "board"), "group");
     expect(sections.map((g) => g.attributes.get("id"))).toEqual(["g1", "g2", "g3", "g4"]);
+    // Each chip: its name and the count said in words, then the badge (hidden from a screen reader).
     expect(chips.map((c) => c.textContent)).toEqual([
-      "open-second-brain2",
-      "alpha-beta1",
-      "notes1",
-      "Outside projects1",
+      "open-second-brain, 2 waiting for you, 1 question2",
+      "alpha-beta, 1 waiting for you, all notices1",
+      "notes, 1 waiting for you1",
+      "Outside projects, 1 waiting for you, 1 question1",
     ]);
     expect(withClass(byId(b, "jump"), "is-blocked").map((c) => c.textContent)).toEqual([
-      "open-second-brain2",
+      "open-second-brain, 2 waiting for you, 1 question2",
     ]);
     const name = elementsOf(chips[0] as FakeElement).find(
       (e) => e.textContent === "open-second-brain",
@@ -387,8 +481,40 @@ describe("words, layout and connection", () => {
     const empty = await open(webBoard([webGroup({ id: "p", name: "quiet", items: [] })]));
     const quiet = elementsOf(byId(empty, "jump")).filter((e) => e.tagName === "a");
     expect(quiet.map((c) => [c.textContent, c.attributes.get("class")])).toEqual([
-      ["quiet", "is-calm"],
+      ["quiet", "is-calm is-movable"],
     ]);
+  });
+
+  test("a display name is the chip's and the card title's text, dir auto; letters and anchor unchanged", async () => {
+    const board = webBoard([
+      webGroup({
+        id: "p-my-app",
+        name: "My-App",
+        display_name: "My App",
+        letters: "ma",
+        items: [webItem({ id: "i1", token: "ma1" })],
+      }),
+      webGroup({ id: "p-site", name: "site", letters: "si", items: [] }),
+    ]);
+    const b = await open(board);
+    const chips = elementsOf(byId(b, "jump")).filter((e) => e.tagName === "a");
+    expect(chips.map((c) => c.attributes.get("href"))).toEqual(["#g1", "#g2"]);
+    expect(chips.map((c) => c.textContent)).toEqual([
+      "My App, 1 waiting for you, 1 question1",
+      "site",
+    ]);
+    const chipName = elementsOf(chips[0] as FakeElement).find((e) => e.textContent === "My App");
+    expect(chipName?.attributes.get("dir")).toBe("auto");
+    const sections = withClass(byId(b, "board"), "group");
+    expect(sections.map((g) => g.attributes.get("id"))).toEqual(["g1", "g2"]);
+    const title = elementsOf(sections[0] as FakeElement).find((e) => e.tagName === "h2");
+    expect(title?.textContent).toBe("My App");
+    const titleName = elementsOf(title as FakeElement).find(
+      (e) => e.tagName === "span" && e.textContent === "My App",
+    );
+    expect(titleName?.attributes.get("dir")).toBe("auto");
+    expect(withClass(sections[0] as FakeElement, "group-letters")[0]?.textContent).toBe("ma");
+    expect(pageText(b)).not.toContain("My-App");
   });
 
   test("times show the browser's zone, with the full instant in title and datetime", async () => {

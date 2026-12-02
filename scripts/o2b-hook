@@ -8,13 +8,15 @@
 #   2. VERSION-CURRENT RESOLUTION. The plugin checkout root is resolved in
 #      priority order, so a stale ~/.local/bin symlink can never strand the
 #      hook on an old plugin version:
-#        a. $CLAUDE_PLUGIN_ROOT   (Claude Code; always the active version)
+#        a. $CLAUDE_PLUGIN_ROOT   (Claude Code; the version the host process started with;
+#                                 a reconnect or a resume keeps it)
 #        b. this wrapper's own realpath dir/.. (Codex / stable dir install)
 #        c. $OSB_PLUGIN_ROOT      (explicit override)
 #      First candidate that actually contains hooks/<name>.ts wins.
 #
-# Because Claude Code reads hooks.json fresh from the active version and
-# substitutes $CLAUDE_PLUGIN_ROOT, shipping (1)+(2) means the NEXT update
+# Because every new Claude Code host process reads hooks.json from the
+# version installed at its start and substitutes $CLAUDE_PLUGIN_ROOT,
+# shipping (1)+(2) means the first new host process after the NEXT update
 # repairs an already-broken install with no user action.
 #
 # Usage: o2b-hook <hook-basename> [args...]
