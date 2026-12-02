@@ -28,6 +28,11 @@ import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 const REGION = "<private>synthetic region body</private>";
 const AGENT = "tester";
 const NOW = new Date("2026-11-20T10:00:00Z");
+// A trigger lives TRIGGER_TTL_DAYS (14) after it is made, and `brain_trigger`
+// judges it by the wall clock: one made at a fixed date reads as expired 14
+// days later, whatever the test means. Triggers are made two days before the
+// run: inside that life, and on another day than the run.
+const TRIGGER_AT = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
 /** The vault page every source-citing writer cites. */
 export const PROBE_SOURCE = "Notes/source.md";
@@ -121,7 +126,7 @@ export const WRITERS: ReadonlyArray<WriterRow> = [
             cooldownKey: `contradiction:zqwtrg${k}key`,
           },
         ],
-        { now: NOW },
+        { now: TRIGGER_AT },
       );
       const t = created[0]!;
       const marks = [

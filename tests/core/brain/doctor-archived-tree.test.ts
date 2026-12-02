@@ -10,7 +10,7 @@
  * already holds: the pass reads the store and says what `--remove-legacy`
  * needs said about the tree, and nothing else about it.
  */
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { appendFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -26,8 +26,16 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 // A full migration and two doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+// The cohort judges silence against the newest store record, which the
+// migration stamps with this process's clock: the fixture's dev-b last
+// wrote on 2026-11-02, so at the wall clock it reads as retired by silence
+// from 2026-12-02 on. The test that reads the cohort freezes the clock at
+// a day inside the window, as `tests/core/store-migration/cohort-doctor.test.ts` does.
+const NOW = new Date("2026-11-19T00:00:00Z");
+
 let fleet: Fleet | null = null;
 afterEach(() => {
+  setSystemTime();
   fleet?.cleanup();
   fleet = null;
 });
@@ -40,6 +48,7 @@ function reportedPaths(result: ReturnType<typeof runDoctor>): string[] {
 }
 
 test("the archived tree is not walked or judged; the store and the cohort still are", () => {
+  setSystemTime(NOW);
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
@@ -61,7 +70,7 @@ test("the archived tree is not walked or judged; the store and the cohort still 
     evidenced_by: ["[[sig-never-existed]]"],
   });
 
-  const result = runDoctor(a.vault);
+  const result = runDoctor(a.vault, { now: NOW });
   // Store records report under their page's path; nothing names the log.
   expect(reportedPaths(result).filter((path) => path.startsWith(log))).toEqual([]);
   expect(result.warnings.map((w) => w.code)).not.toContain("removed-tool-reference");

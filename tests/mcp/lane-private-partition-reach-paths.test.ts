@@ -35,6 +35,11 @@ import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 const REGION = "<private>synthetic region body</private>";
 const AGENT = "tester";
 const NOW = new Date("2026-11-20T10:00:00Z");
+// A trigger lives TRIGGER_TTL_DAYS (14) after it is made, and `brain_trigger`
+// judges it by the wall clock: one made at a fixed date reads as expired 14
+// days later, whatever the test means. Triggers are made two days before the
+// run: inside that life, and on another day than the run.
+const TRIGGER_AT = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -222,7 +227,7 @@ function trigger(e: LaneEnv, key: string, reason: string, snippet: string) {
         cooldownKey: key,
       },
     ],
-    { now: NOW },
+    { now: TRIGGER_AT },
   );
   if (created.length !== 1) throw new Error(`fixture: trigger ${key} not created`);
   return created[0]!;
@@ -251,7 +256,9 @@ describe("path 2: brain_trigger and the trigger's own lane page", () => {
       operation: "acknowledge",
       id: "trg-absent-0000",
     });
-    const after = readTriggers(e.vault, { now: NOW }).records.find((r) => r.id === hidden.id);
+    const after = readTriggers(e.vault, { now: new Date() }).records.find(
+      (r) => r.id === hidden.id,
+    );
     // History lists terminal triggers: dismiss the hidden one at local reach first.
     await call(local, "brain_trigger", { operation: "dismiss", id: hidden.id });
     const history = await call(remote, "brain_trigger", { operation: "history" });

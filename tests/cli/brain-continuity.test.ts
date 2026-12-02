@@ -104,12 +104,17 @@ describe("o2b brain continuity export", () => {
   });
 });
 
+// The rank weighs ages against the wall clock (30-day half-life, 0.02
+// floor): fixed dates sink both weights to the floor in time, so its test
+// counts its dates back from the run.
+const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+
 describe("o2b brain continuity rank", () => {
   test("ranks records by usage decay, recalled source above untouched", async () => {
     // A surfaced artifact gives its receipt a usage signal; an equally-aged
     // receipt whose source was never surfaced has none and ranks lower.
     emitRecallTelemetry(vault, {
-      createdAt: "2026-06-13T00:00:00.000Z",
+      createdAt: daysAgo(10),
       host: "t",
       channel: RECALL_CHANNEL.cli,
       mode: "search",
@@ -120,12 +125,12 @@ describe("o2b brain continuity rank", () => {
     });
     appendContinuityRecord(vault, {
       kind: "context_receipt",
-      createdAt: "2026-05-01T00:00:00.000Z",
+      createdAt: daysAgo(45),
       sourceRefs: [{ id: "fresh", path: "Brain/notes/fresh.md" }],
     });
     appendContinuityRecord(vault, {
       kind: "context_receipt",
-      createdAt: "2026-05-01T00:00:00.000Z",
+      createdAt: daysAgo(45),
       sourceRefs: [{ id: "stale", path: "Brain/notes/stale.md" }],
     });
     const out = await runCli(["brain", "continuity", "rank", "--all", "--json"], { env: env() });

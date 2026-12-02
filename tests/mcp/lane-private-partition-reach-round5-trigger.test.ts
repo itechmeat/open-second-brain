@@ -32,7 +32,11 @@ const HELD = "zqheldvalue";
 const SHARED = ["pref-zqb", "pref-zqc", "pref-zqd", "pref-zqe", "pref-zqf"];
 const HELD_KEY = `batch_inflation:pref-${HELD}:pref-zqf`;
 const OLD = new Date("2026-09-01T10:00:00Z");
-const NOW = new Date("2026-11-20T10:00:00Z");
+// A trigger lives TRIGGER_TTL_DAYS (14) after it is made, and `brain_trigger`
+// judges it by the wall clock: one made at a fixed date reads as expired 14
+// days later, whatever the test means. Triggers are made two days before the
+// run: inside that life, and on another day than the run.
+const NOW = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
