@@ -26,7 +26,11 @@ import {
   REGION,
 } from "./lane-private-partition-reach-writes-fixture.ts";
 
-const SEEDED = new Date("2026-11-20T10:00:00Z");
+// A trigger lives TRIGGER_TTL_DAYS (14) after it is made, and `brain_trigger`
+// judges it by the wall clock: one made at a fixed date reads as expired 14
+// days later, whatever the test means. Triggers are made two days before the
+// run: inside that life, and on another day than the run.
+const SEEDED = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 const KEY = "stale_claim:pref-zqprove-old";
 
 const lanes: LaneEnv[] = [];
