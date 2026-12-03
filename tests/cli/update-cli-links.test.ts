@@ -17,6 +17,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -252,6 +253,13 @@ describe("o2b update from a checkout", () => {
  * store's watch state names a live process of no version (2.3.0), which
  * the stand-in reports as the unit's main process. No real service
  * manager is asked: the test refuses to run when PATH would lead elsewhere.
+ *
+ * The unit upkeep names an installed `o2b` command, the first one on the
+ * update's PATH; with none it installs no unit (`no-command`) and asks the
+ * manager nothing. A developer's or a workflow's PATH is not a fixture
+ * (the pull request's CI publishes the checkout's `scripts`, the release
+ * workflow does not), so a stand-in `o2b` is placed there too: nothing
+ * starts it, and each of its calls is recorded as well.
  */
 describe.skipIf(process.platform !== "linux")("o2b update and the watch unit", () => {
   test(
@@ -277,10 +285,27 @@ describe.skipIf(process.platform !== "linux")("o2b update and the watch unit", (
         ].join("\n"),
       );
       chmodSync(systemctl, 0o755);
+      // The installed command the unit names: recorded like the manager's.
+      const o2b = join(fakeBin, "o2b");
+      writeFileSync(
+        o2b,
+        [
+          "#!/usr/bin/env bash",
+          `pointer=$(cat ${JSON.stringify(join(machine.launcherDir, "pointer"))} 2>/dev/null || echo none)`,
+          `echo "o2b $* | $pointer" >> ${JSON.stringify(log)}`,
+          "exit 0",
+          "",
+        ].join("\n"),
+      );
+      chmodSync(o2b, 0o755);
       const path = `${fakeBin}:${process.env["PATH"] ?? ""}`;
       // Never a real service manager: the stand-in must be the one found.
       if (Bun.which("systemctl", { PATH: path }) !== systemctl) {
         throw new Error("the stand-in systemctl is not first on PATH");
+      }
+      // Never a real `o2b`: the unit names the stand-in.
+      if (Bun.which("o2b", { PATH: path }) !== o2b) {
+        throw new Error("the stand-in o2b is not first on PATH");
       }
       const storeRoot = join(fake, "store");
       initStore({ root: storeRoot, partitions: ["shared", "private"] });
@@ -334,17 +359,41 @@ describe.skipIf(process.platform !== "linux")("o2b update and the watch unit", (
         expect(run.code).toBe(0);
         const parsed = JSON.parse(run.stdout) as {
           cli_links: CliLinks;
+          pulse_watch_unit: { action: string } | undefined;
           pulse_watch_restart: { action: string };
         };
         expect(parsed.cli_links.pointer).toBe("set");
-        const starts = readFileSync(log, "utf8")
-          .split("\n")
-          .filter((line) => / (restart|start|enable --now) /.test(` ${line.split(" | ")[0]} `));
+        // On a failure, the update's own account of the two steps and what
+        // the manager's folder holds name the cause in the log.
+        const runs = (): string => {
+          try {
+            process.kill(service, 0);
+            return "runs";
+          } catch {
+            return "does not run";
+          }
+        };
+        const diagnosis =
+          `the update's answer:\n${run.stdout}\nits stderr:\n${run.stderr}\n` +
+          `the manager's folder ${fake}:\n${readdirSync(fake).join("\n")}\n` +
+          `the stand-in service ${service} ${runs()}\n` +
+          `${existsSync(log) ? `calls.log:\n${readFileSync(log, "utf8")}` : "no calls.log"}`;
+        // The unit is installed through the command found on PATH, so the
+        // manager is asked at all.
+        expect(parsed.pulse_watch_unit?.action ?? "(none)", diagnosis).toBe("installed");
+        const lines = existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
+        const starts = lines.filter((line) =>
+          / (restart|start|enable --now) /.test(` ${line.split(" | ")[0]} `),
+        );
         // The unit's load and the restart of its older service, both after the move.
-        expect(starts.length).toBeGreaterThanOrEqual(2);
-        for (const line of starts) expect(line.split(" | ")[1]).toBe(installed);
-        // The stand-in starts nothing, so no service of this version answers.
-        expect(parsed.pulse_watch_restart.action).toBe("did-not-take");
+        expect(starts.length, diagnosis).toBeGreaterThanOrEqual(2);
+        for (const line of starts) expect(line.split(" | ")[1], diagnosis).toBe(installed);
+        // The stand-in starts nothing: neither the unit nor the command runs.
+        expect(parsed.pulse_watch_restart.action, diagnosis).toBe("did-not-take");
+        expect(
+          lines.filter((line) => line.startsWith("o2b ")),
+          diagnosis,
+        ).toEqual([]);
       } finally {
         process.kill(service, "SIGKILL");
       }
