@@ -30,10 +30,13 @@ const SUBAGENT_REASON =
   "A subagent or child session may read the pulse board but not write it: " +
   "put the question for the owner into your report.";
 const SHELL_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order and " +
-  "adopt, and o2b brain settings set and unset of pulse.project_names and " +
+  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
+  "adopt and move, and o2b brain settings set and unset of pulse.project_names and " +
   "pulse.project_order, record the owner's own authority: an agent writes the board with " +
   "brain_pulse.";
+const PAGE_REASON =
+  "A post to the pulse page (the order of the projects, a notice marked seen) records the " +
+  "owner's own authority: only the owner writes through the page.";
 
 const ROLE_ENV = "OPEN_SECOND_BRAIN_SESSION_ROLE";
 const AGENT = "agent-aaaa";
@@ -268,6 +271,111 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     ).toBe(SHELL_REASON);
   });
 
+  test("the owner's move is denied in main, subagent and child sessions across Bash, exec_command, shell and Windows shells", async () => {
+    const payloads = [
+      toolPayload("Bash", { command: "o2b brain pulse move 2.11 fx" }),
+      toolPayload("exec_command", { cmd: "o2b brain pulse move 2.11 fx" }),
+      toolPayload("exec_command", { cmd: ["o2b", "brain", "pulse", "move", "2.11", "fx"] }),
+      toolPayload("shell", { command: "o2b brain pulse move osb4 q" }),
+      toolPayload("shell", { command: ["bash", "-lc", "o2b brain pulse move 2.11 fx"] }),
+      toolPayload("shell", { command: ["cmd", "/c", "o2b brain pulse move 2.11 fx"] }),
+      toolPayload("shell", { command: ["powershell", "-Command", "o2b brain pulse move 2.11 fx"] }),
+      toolPayload("Bash", { command: "o2b brain pulse $'move\\0ignored' 2.11 fx" }),
+    ];
+    for (const payload of payloads) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(denyReason(await runHook(payload))).toBe(SHELL_REASON);
+    }
+    // Subagent and child session deny it as well.
+    expect(
+      denyReason(
+        await runHook(
+          toolPayload("Bash", { command: "o2b brain pulse move 2.11 fx" }, { agentId: "sub-1" }),
+        ),
+      ),
+    ).toBe(SHELL_REASON);
+    expect(
+      denyReason(
+        await runHook(
+          toolPayload("exec_command", { cmd: ["o2b", "brain", "pulse", "move", "2.11", "fx"] }),
+          { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
+        ),
+      ),
+    ).toBe(SHELL_REASON);
+  });
+
+  test("a here-document that only writes a file passes; one a shell runs, or a file run later, is denied", async () => {
+    const VERB = "o2b brain pulse rename ap apb";
+    for (const command of [
+      `cat > /tmp/x/notes.txt <<'EOF'\n${VERB}\nEOF`,
+      `cat >> f <<-EOF\n\t${VERB}\n\tEOF`,
+      `mkdir -p d && cat > d/f <<'EOF'\n${VERB}\nEOF`,
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expectSilent(await runHook(toolPayload("Bash", { command })));
+    }
+    expectSilent(
+      await runHook(
+        toolPayload("exec_command", { cmd: `tee f <<'EOF' > /dev/null\n${VERB}\nEOF` }),
+      ),
+    );
+    for (const command of [
+      `bash <<'EOF'\n${VERB}\nEOF`,
+      `cat <<'EOF' | bash\n${VERB}\nEOF`,
+      `cat > s.sh <<'EOF'\n${VERB}\nEOF\nbash s.sh`,
+      `cat > f <<EOF\n$(o2b brain pulse done osb1)\nEOF`,
+      `cat > f <<'EOF'\nhello\nEOF\n${VERB}`,
+      `cat > f <<'EOF'\n${VERB}`,
+      `python3 - <<'EOF'\n${VERB}\nEOF`,
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(denyReason(await runHook(toolPayload("Bash", { command }))), command).toBe(
+        SHELL_REASON,
+      );
+    }
+    // The bridge's write named in a body that is only written: passes for a subagent too.
+    const bridge = "o2b tool-call brain_pulse --tool-arg op=write";
+    expectSilent(
+      await runHook(
+        toolPayload("Bash", { command: `cat > f <<'EOF'\n${bridge}\nEOF` }, { agentId: AGENT }),
+      ),
+    );
+    expect(
+      denyReason(
+        await runHook(
+          toolPayload("Bash", { command: `bash <<'EOF'\n${bridge}\nEOF` }, { agentId: AGENT }),
+        ),
+      ),
+    ).toBe(SUBAGENT_REASON);
+  });
+
+  test("a here-document in a shell array's script is read as in a string: the open-parenthesis and case layouts are denied", async () => {
+    const VERB = "o2b brain pulse rename ap apb";
+    const scripts = [
+      `cat > f <<'EOF' <(\n${VERB}\n)\nEOF`,
+      `cat > f <<EOF >(\n${VERB}\n)\nB1\nEOF`,
+      `cat > f <<EOF\n$(case x in x) ${VERB};; esac)\nEOF`,
+      `bash <<'EOF'\n${VERB}\nEOF`,
+    ];
+    for (const script of scripts) {
+      for (const command of [
+        ["bash", "-c", script],
+        ["bash", "-lc", script],
+        ["env", "sh", "-c", script],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+        const out = await runHook(toolPayload("exec_command", { command }));
+        expect(denyReason(out), JSON.stringify(command)).toBe(SHELL_REASON);
+      }
+    }
+    // The same call that only writes a file passes.
+    expectSilent(
+      await runHook(
+        toolPayload("shell", { command: ["bash", "-lc", `cat > f <<'EOF'\n${VERB}\nEOF`] }),
+      ),
+    );
+  });
+
   test("the settings command on either pulse setting is denied under every spelling; other keys pass", async () => {
     for (const command of [
       "o2b brain settings set pulse.project_names '[\"my-app My App\"]'",
@@ -333,6 +441,15 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     expect(denyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(SHELL_REASON);
     expect(
       denyReason(await runHook(toolPayload("shell", { command: "o2b brain pulse done 5" }))),
+    ).toBe(SHELL_REASON);
+    // An argument array under `cmd` is read as the header promises.
+    expect(denyReason(await runHook(toolPayload("exec_command", { cmd: argv })))).toBe(
+      SHELL_REASON,
+    );
+    expect(
+      denyReason(
+        await runHook(toolPayload("shell", { cmd: ["bash", "-lc", "o2b brain pulse done 5"] })),
+      ),
     ).toBe(SHELL_REASON);
   });
 
@@ -476,5 +593,120 @@ describe("pulse-gate: the shell bridge of brain_pulse", () => {
     expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
     const sub = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
     expect(denyReason(sub)).toBe(SHELL_REASON);
+  });
+});
+
+/*
+ * Item 5 of the gate (change pulse-notices, design D8): a shell call whose
+ * text names a write route of the pulse page is denied for every agent.
+ */
+describe("pulse-gate: the write routes of the pulse page", () => {
+  const SEEN_POST =
+    "curl -X POST http://127.0.0.1:7857/seen -H 'Origin: http://127.0.0.1:7857' " +
+    `-H 'Content-Type: application/json' -d '{"item":"x","seen":null}'`;
+
+  test("a post that marks a notice seen is denied for a main session, a subagent and a child session", async () => {
+    const main = await runHook(toolPayload("Bash", { command: SEEN_POST }));
+    expect(denyReason(main)).toBe(PAGE_REASON);
+    expect(PAGE_REASON).toContain("pulse page");
+    expect(PAGE_REASON).toContain("owner's own authority");
+    const sub = await runHook(toolPayload("Bash", { command: SEEN_POST }, { agentId: AGENT }));
+    expect(denyReason(sub)).toBe(PAGE_REASON);
+    const child = await runHook(toolPayload("Bash", { command: SEEN_POST }), {
+      [ROLE_ENV]: "child",
+    });
+    expect(denyReason(child)).toBe(PAGE_REASON);
+  });
+
+  test.each([
+    `curl -X POST http://localhost:7860/tok3n/order -d '{"order":[]}'`,
+    "curl -X POST 'http://127.0.0.1:7866/seen?x=1'",
+    "wget --post-data=x http://[::1]:7857/seen",
+    `node -e "fetch('http://127.1:7858/seen',{method:'POST'})"`,
+    `python3 -c "import urllib.request as u; u.urlopen(u.Request('http://0.0.0.0:7857/order', b'{}'))"`,
+    "curl -X POST http://pulse.example.org:7857/seen",
+    "cd repo && curl -X POST http://127.0.0.1:7857/seen -d '{}'",
+    `echo "http://127.0.0.1:7857/seen"`,
+  ])("a Bash call of %s is denied", async (command) => {
+    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(PAGE_REASON);
+  });
+
+  test("exec_command and shell are read as a string and as an array, a Windows shell included", async () => {
+    const post = "curl -X POST http://127.0.0.1:7857/seen -d '{}'";
+    for (const payload of [
+      toolPayload("exec_command", { cmd: post }),
+      toolPayload("exec_command", { command: post }),
+      toolPayload("exec_command", { command: ["bash", "-lc", post] }),
+      toolPayload("exec_command", {
+        command: ["curl", "-X", "POST", "http://127.0.0.1:7857/seen"],
+      }),
+      // An argument array under `cmd` is read as well.
+      toolPayload("exec_command", { cmd: ["bash", "-lc", post] }),
+      toolPayload("exec_command", {
+        cmd: ["env", "curl", "-X", "POST", "http://127.0.0.1:7857/seen"],
+      }),
+      // The words beside the script of a shell under `cmd` too.
+      toolPayload("shell", {
+        cmd: ["bash", "-c", 'curl -X POST "$0"', "http://127.0.0.1:7857/seen"],
+      }),
+      toolPayload("shell", { command: post }),
+      toolPayload("shell", { command: ["env", "sh", "-c", post] }),
+      toolPayload("shell", {
+        command: ["pwsh", "-Command", "Invoke-RestMethod -Method Post http://localhost:7857/seen"],
+      }),
+      toolPayload("shell", {
+        command: ["cmd", "/c", "curl -X POST http://localhost:7857/order"],
+      }),
+      toolPayload("Bash", {
+        command: 'powershell -Command "Invoke-WebRequest -Method Post http://127.0.0.1:7857/seen"',
+      }),
+      // The address handed to the script as a positional parameter is a word of the array too.
+      toolPayload("shell", {
+        command: ["bash", "-c", 'curl -X POST "$0"', "http://127.0.0.1:7857/seen"],
+      }),
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      const out = await runHook(payload);
+      expect(denyReason(out), JSON.stringify(payload["tool_input"])).toBe(PAGE_REASON);
+    }
+    const sub = await runHook(
+      toolPayload("shell", { command: ["bash", "-lc", post] }, { agentId: AGENT }),
+    );
+    expect(denyReason(sub)).toBe(PAGE_REASON);
+  });
+
+  test.each([
+    "curl http://127.0.0.1:7857/",
+    "curl http://127.0.0.1:7857/board.json",
+    "curl -N http://127.0.0.1:7857/events",
+    "curl http://127.0.0.1:7857/health",
+    "curl -X POST http://127.0.0.1:3000/order -d '{}'",
+    "curl http://127.0.0.1:7857/seenlist",
+    "curl http://127.0.0.1:7857/order/7",
+    "curl http://127.0.0.1:78570/seen",
+    // What the rule does not see: the accepted misses of the design.
+    'P=7857; curl -X POST "http://127.0.0.1:$P/seen"',
+    "curl -X POST https://pulse.example.org/seen",
+    "curl -X POST http://127.0.0.1:41234/seen",
+    "bun run mark-seen.ts",
+  ])("a Bash call of %s passes with no output", async (command) => {
+    expectSilent(await runHook(toolPayload("Bash", { command })));
+  });
+
+  test("a here-document that only writes a file passes with the address in its body; one a shell reads is denied", async () => {
+    const address = "http://127.0.0.1:7857/seen";
+    const data = `cat > notes.md <<'EOF'\n${address}\nEOF`;
+    expectSilent(await runHook(toolPayload("Bash", { command: data })));
+    expectSilent(await runHook(toolPayload("Bash", { command: data }, { agentId: AGENT })));
+    expectSilent(await runHook(toolPayload("shell", { command: ["bash", "-lc", data] })));
+    const run = `bash <<'EOF'\ncurl -X POST ${address}\nEOF`;
+    expect(denyReason(await runHook(toolPayload("Bash", { command: run })))).toBe(PAGE_REASON);
+  });
+
+  test("the owner's verb beside a post keeps the verb's reason; other tools pass", async () => {
+    const both = "o2b brain pulse done 5; curl -X POST http://127.0.0.1:7857/seen";
+    expect(denyReason(await runHook(toolPayload("Bash", { command: both })))).toBe(SHELL_REASON);
+    expectSilent(await runHook(toolPayload("Read", { file_path: "http://127.0.0.1:7857/seen" })));
+    expectSilent(await runHook(toolPayload("WebFetch", { url: "http://127.0.0.1:7857/seen" })));
   });
 });

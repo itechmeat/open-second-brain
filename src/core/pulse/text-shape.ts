@@ -12,7 +12,10 @@
  * beyond the length and the private-region rule (design D8); the page
  * writes every record text as literal text, which is their protection. A
  * summary, a meanwhile text and a work line are one line with no Markdown
- * rule: agents mention code in them (`Promise<void>`).
+ * rule: agents mention code in them (`Promise<void>`). A summary also
+ * holds a visible character: one of white space only is refused, for
+ * every kind of item (change pulse-notices), and the other texts keep
+ * their rules.
  *
  * Every caller text is refused when it carries a `<private>` region or
  * the placeholder a stripped one leaves, with the predicate the store's
@@ -78,6 +81,14 @@ const TEXT_RULES: Readonly<
 };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A character a reader sees: anything but white space, a separator, a
+ * control character and a format character (a zero-width space, a
+ * direction mark), or a default-ignorable code point. A summary holds at
+ * least one, so no item can be edited into a blank row (change pulse-notices, design "Checked edges" 1).
+ */
+const VISIBLE_RE = /[^\s\p{Z}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
 
 /** The number of Unicode code points of `text`. */
 export function codePoints(text: string): number {
@@ -148,6 +159,9 @@ export function textProblem(
       field,
       message: `${field} must hold 1 to ${rule.max} characters (it holds ${length})`,
     };
+  }
+  if (kind === "summary" && !VISIBLE_RE.test(value)) {
+    return { field, message: `${field} must hold a visible character` };
   }
   if (rule.shape === "one-line" && PULSE_LINE_BREAK_RE.test(value)) {
     return { field, message: `${field} must be one line` };

@@ -1,26 +1,37 @@
 /**
- * The browser notification rule of the pulse page (design D14), as a pure
- * comparison of the board the page shows (`previous`) with the board it
- * receives (`next`).
+ * The browser notification rule of the pulse page (design D14; D6 of
+ * change pulse-notices), as a pure comparison of the board the page shows
+ * (`previous`) with the board it receives (`next`).
  *
- * Two sets of change ids are formed, and every notification is tied to
- * one change id, so one change never raises two:
+ * Three sets of change ids are formed, in this order of precedence, and
+ * every notification is tied to one change id, so one change never raises
+ * two:
  *
  *  1. Needed: the newest change id of every item that comes to need the
- *     owner, and of every item that starts blocking.
- *  2. Changed: the newest change id of every item whose newest change
+ *     owner, and of every item that starts blocking. A notice never needs
+ *     the owner, so it is never in this set.
+ *  2. News: the newest change id of every item whose section is `news`
+ *     and was not `news` on the board shown: a notice raised, an ask
+ *     turned into a notice, a notice reopened.
+ *  3. Changed: the newest change id of every item whose newest change
  *     differs from the one `previous` held, unless that change is a close,
- *     a withdrawal or an archive.
+ *     a withdrawal or an archive. An edit of an open notice is here, and
+ *     so are an answer on one, a rename of its project's letters and a
+ *     move to another project (design D10.1: titled "Pulse: <project>:
+ *     moved" with the item's summary as its body).
  *
  * The first load (no `previous`) raises nothing, and a board equal to the
- * one shown raises nothing because both sets are empty, so a reconnect or
- * a change of work lines alone raises none. The notifications come in
- * token order; an id of Needed is titled "<project> needs you", an id of
- * Changed alone "<project>: <op>". The body is the change entry's text as
+ * one shown raises nothing because the sets are empty, so a reconnect or
+ * a change of work lines alone raises none. A notice the owner marked
+ * seen is closed, so it raises none. The notifications come in token
+ * order. Every title starts with the one word {@link PULSE_NOTIFY_HEAD},
+ * then the project: an id of Needed is titled "Pulse: <project> needs
+ * you", an id of News "Pulse: <project>: news", an id of Changed alone
+ * "Pulse: <project>: <op>". The body is the change entry's text as
  * stored; the token and the summary are not repeated.
  *
- * The page's script (`web/shell.html`) carries the same rule in plain
- * script; `tests/core/pulse/web-shell.test.ts` proves the two agree.
+ * The page's script (`web/shell.html`) carries the rule in plain script;
+ * `tests/core/pulse/web-shell.test.ts` proves the two agree.
  */
 
 import type { PulseWebBoard, PulseWebChangeOp, PulseWebGroup, PulseWebItem } from "./web-page.ts";
@@ -38,8 +49,15 @@ export interface PulseWebNotification {
   readonly tag: string;
 }
 
-/** The product's name at the head of every title. */
-export const PULSE_NOTIFY_PRODUCT = "Open Second Brain";
+/**
+ * The head of every title: one fixed English word in every board
+ * language, by the owner's decision, so that a notification is recognised
+ * as the pulse board's. No title names the product.
+ */
+export const PULSE_NOTIFY_HEAD = "Pulse";
+
+/** The tail of the title of a notice that becomes news. */
+const NEWS_TAIL = "news";
 
 /** The fixed English name of the "Outside projects" group. */
 export const PULSE_WEB_OUTSIDE_NAME = "Outside projects";
@@ -95,14 +113,22 @@ export function pulseNotifications(
   const before = itemsOf(previous);
   const needsOwner = new Set(before.filter((e) => e.item.needs_owner).map((e) => e.item.id));
   const blocked = new Set(before.filter((e) => e.item.blocked).map((e) => e.item.id));
+  const wasNews = new Set(before.filter((e) => e.item.section === "news").map((e) => e.item.id));
   const last = new Map(before.map((e) => [e.item.id, e.item.last_change?.id ?? null]));
 
   const needed = new Set<string>();
+  const news = new Set<string>();
   const raised = new Map<string, { item: PulseWebItem; group: PulseWebGroup }>();
   for (const entry of itemsOf(next)) {
     const { item } = entry;
     const id = item.last_change?.id;
     if (id === undefined) continue;
+    const op = item.last_change?.op;
+    // A moved item is always notified under its new project with "moved" and its summary (design D10.1).
+    if (op === "moved") {
+      if (id !== last.get(item.id) && !raised.has(id)) raised.set(id, entry);
+      continue;
+    }
     const comesToNeed = item.needs_owner && !needsOwner.has(item.id);
     const startsBlocking = item.blocked && !blocked.has(item.id);
     if (comesToNeed || startsBlocking) {
@@ -110,7 +136,15 @@ export function pulseNotifications(
       raised.set(id, entry);
       continue;
     }
-    const op = item.last_change?.op;
+    // A notice that becomes news: never "needs you".
+    if (item.section === "news" && !wasNews.has(item.id)) {
+      // Needed keeps a change id it holds; News takes one from Changed.
+      if (!needed.has(id)) {
+        news.add(id);
+        raised.set(id, entry);
+      }
+      continue;
+    }
     if (id !== last.get(item.id) && op !== undefined && !SILENT_OPS.has(op) && !raised.has(id)) {
       raised.set(id, entry);
     }
@@ -122,9 +156,11 @@ export function pulseNotifications(
       item: item.id,
       token: item.token,
       title: needed.has(id)
-        ? `${PULSE_NOTIFY_PRODUCT}: ${projectName(group)} needs you`
-        : `${PULSE_NOTIFY_PRODUCT}: ${projectName(group)}: ${item.last_change?.op ?? ""}`,
-      body: item.last_change?.text ?? "",
+        ? `${PULSE_NOTIFY_HEAD}: ${projectName(group)} needs you`
+        : `${PULSE_NOTIFY_HEAD}: ${projectName(group)}: ${
+            news.has(id) ? NEWS_TAIL : (item.last_change?.op ?? "")
+          }`,
+      body: item.last_change?.op === "moved" ? item.summary : (item.last_change?.text ?? ""),
       tag: id,
     }))
     .toSorted((a, b) => compareTokens(a.token, b.token));

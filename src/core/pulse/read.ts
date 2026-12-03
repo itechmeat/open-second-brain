@@ -13,6 +13,8 @@ import {
   PULSE_COMPACT_ITEMS,
   PULSE_COMPACT_SUMMARY,
   PULSE_REPLY_CHARS,
+  PULSE_SESSIONS_SHOWN,
+  pulseOneLine,
   type PulseAuthority,
   type PulseItemKind,
   type PulseState,
@@ -22,7 +24,9 @@ import type { FoldedItem, PulseFold } from "./fold.ts";
 import { cutText, isoOf } from "./format.ts";
 import { orderPulseGroups } from "./group-order.ts";
 import { buildSpellingIndex, resolveSpelling } from "./resolver.ts";
-import type { SnapshotGroup, SnapshotItem, SnapshotLines } from "./types.ts";
+import { pulseLiveItems, pulseShownDeadline, pulseShownStale } from "./listing.ts";
+import { ownerMoveCommand } from "./owner-command.ts";
+import type { PulseSnapshot, SnapshotGroup, SnapshotLines } from "./types.ts";
 
 /** One item in a compact listing. */
 export interface CompactItem {
@@ -116,6 +120,97 @@ export interface FullItem {
   readonly keep_until: string | null;
   readonly checkpoint: string | null;
   readonly answers: ReadonlyArray<FullAnswer>;
+  /**
+   * The token of the item that replaced it while a replacement is its
+   * winning close (change pulse-notices, design D9.2 point 6); else `null`.
+   */
+  readonly replaced_by: string | null;
+  /** The tokens of the notices it replaced, resolved when on the board or `token_at` after retention. */
+  readonly replaces: ReadonlyArray<string>;
+  /** Exact `move` command for another project's live item on an agent read by tokens (design D10.2 point 3). */
+  readonly owner_command?: string;
+}
+
+/** Build a compact listing directly from the board folded inside the lock (finding 5). */
+export function compactBoardFromFold(
+  fold: PulseFold,
+  groupKey: string | null,
+  session: string | null = null,
+): CompactBoard {
+  const group = groupKey === null ? undefined : fold.groups.get(groupKey);
+  if (group === undefined)
+    return { lines: EMPTY_LINES, sessions: [], more_sessions: 0, items: [], more: 0 };
+  // `group.items` is already ordered by `compareBoardSections`: asks, answered, news, closed.
+  const listed = group.items.filter((i) => i.state === "open" || i.state === "answered");
+  const oneLine = (lines: SnapshotLines): SnapshotLines => ({
+    now: lines.now === null ? null : pulseOneLine(lines.now),
+    recent: lines.recent.map(pulseOneLine),
+    next: lines.next.map(pulseOneLine),
+  });
+  const shownSessions = group.sessions.slice(0, PULSE_SESSIONS_SHOWN);
+  const own = session === null ? undefined : shownSessions.find((b) => b.session === session);
+  return {
+    lines: oneLine((own ?? shownSessions[0])?.lines ?? EMPTY_LINES),
+    sessions: shownSessions.map((b) => ({
+      label: b.label,
+      tag: b.tag,
+      lines: oneLine(b.lines),
+    })),
+    more_sessions: group.sessions.slice(PULSE_SESSIONS_SHOWN).filter((b) => b.session !== null)
+      .length,
+    items: listed.slice(0, PULSE_COMPACT_ITEMS).map((item) => ({
+      token: item.number,
+      displaced: item.displaced,
+      was: item.was,
+      kind: item.fields.kind,
+      state: item.state,
+      waiting: item.fields.waiting,
+      summary: cutText(pulseOneLine(item.fields.summary), PULSE_COMPACT_SUMMARY),
+      agent: item.agent,
+      deadline: pulseShownDeadline({ kind: item.fields.kind, deadline: item.fields.deadline }),
+      stale: pulseShownStale({ kind: item.fields.kind, stale: item.stale }),
+    })),
+    more: Math.max(0, listed.length - PULSE_COMPACT_ITEMS),
+  };
+}
+
+/**
+ * A refusal of a locked write beside the compact listing built from the
+ * board folded inside the lock (design D9.1 point 5, finding 5), never
+ * from the cached snapshot.
+ */
+export function refusedWithFoldListing<R extends { readonly reason: string }>(
+  refusal: R,
+  fold: PulseFold,
+  group: string | null,
+  session: string | null,
+): R & { readonly board?: CompactBoard } {
+  if (group === null || refusal.reason === "busy" || refusal.reason === "incomplete-read")
+    return refusal;
+  return { ...refusal, board: compactBoardFromFold(fold, group, session) };
+}
+
+/**
+ * A refusal of a locked write beside the compact listing of the caller's
+ * group (change pulse-notices, design D9.1 point 5), so an agent retries
+ * on the current board: the group as the last refresh built it. The
+ * refusal itself for a busy lock or an incomplete read, and for no group.
+ */
+export function refusedWithListing<R extends { readonly reason: string }>(
+  refusal: R,
+  snapshot: Pick<PulseSnapshot, "groups"> | null,
+  group: string | null,
+  session: string | null,
+): R & { readonly board?: CompactBoard } {
+  if (group === null || refusal.reason === "busy" || refusal.reason === "incomplete-read")
+    return refusal;
+  return {
+    ...refusal,
+    board: compactBoard(
+      snapshot?.groups.find((g) => g.project === group),
+      session,
+    ),
+  };
 }
 
 // Kept here for the modules that import them from the reads.
@@ -123,13 +218,13 @@ export { cutText, isoOf };
 
 export const EMPTY_LINES: SnapshotLines = Object.freeze({ now: null, recent: [], next: [] });
 
-const openOrAnswered = (item: SnapshotItem): boolean =>
-  item.state === "open" || item.state === "answered";
-
 /**
  * The compact board of `group` (open and answered items, at most 15, in
- * board order), with the block of work lines of the caller's `session`
- * as its `lines` when the group shows it.
+ * the order of every listing: the asks, the answered items, then the
+ * open notices from the newest to the oldest, `listing.ts`), with the
+ * block of work lines of the caller's `session` as its `lines` when the
+ * group shows it. A notice shows no deadline and no stale mark (change
+ * pulse-notices, design D6).
  */
 export function compactBoard(
   group: SnapshotGroup | undefined,
@@ -137,7 +232,7 @@ export function compactBoard(
 ): CompactBoard {
   if (group === undefined)
     return { lines: EMPTY_LINES, sessions: [], more_sessions: 0, items: [], more: 0 };
-  const listed = group.items.filter(openOrAnswered);
+  const listed = pulseLiveItems(group.items);
   const own = session === null ? undefined : group.sessions.find((b) => b.session === session);
   return {
     lines: (own ?? group.sessions[0])?.lines ?? EMPTY_LINES,
@@ -152,8 +247,8 @@ export function compactBoard(
       waiting: item.waiting,
       summary: cutText(item.summary, PULSE_COMPACT_SUMMARY),
       agent: item.agent,
-      deadline: item.deadline,
-      stale: item.stale,
+      deadline: pulseShownDeadline(item),
+      stale: pulseShownStale(item),
     })),
     more: Math.max(0, listed.length - PULSE_COMPACT_ITEMS),
   };
@@ -180,8 +275,19 @@ export function repliesOf(group: SnapshotGroup | undefined): PulseReply[] {
  * resolver shows it by, never the `n@device` form of a displaced item,
  * which is an input spelling only (design D5).
  */
-export function fullItem(item: FoldedItem, number: string, projectName: string | null): FullItem {
+export function fullItem(
+  item: FoldedItem,
+  number: string,
+  projectName: string | null,
+  view?: PulseFold,
+): FullItem {
   return {
+    replaced_by:
+      item.replacedBy === null ? null : (view?.items.get(item.replacedBy)?.number ?? null),
+    replaces: item.replaces.map((entry) => {
+      const replaced = view?.items.get(entry.item);
+      return replaced !== undefined && !replaced.archived ? replaced.number : entry.tokenAt;
+    }),
     id: item.id,
     token: number,
     former_tokens: item.formerNumbers,
@@ -233,8 +339,8 @@ export interface ItemsBySpellings {
  * The place of every item on the board in the page's order (design D7.2,
  * D7.6): the groups in the owner's order (change pulse-project-order,
  * D2), else the fold's with the group of outside projects last, and
- * inside a group its items in board order (open, answered, closed). An
- * archived item has no place.
+ * inside a group its items in board order (the asks, the answered items,
+ * the open notices, the closed items). An archived item has no place.
  */
 function boardPlaces(
   fold: PulseFold,
@@ -259,6 +365,11 @@ export function itemsBySpellings(
   spellings: ReadonlyArray<string>,
   order?: ReadonlyArray<string> | null,
   names: ReadonlyMap<string, string> = new Map(),
+  moveTarget?: {
+    readonly group: string;
+    readonly folderKey: string | null;
+    readonly letters: string;
+  },
 ): ItemsBySpellings {
   const index = buildSpellingIndex(fold);
   const named: Array<{ readonly id: string; readonly number: string }> = [];
@@ -284,7 +395,15 @@ export function itemsBySpellings(
       const item = fold.items.get(n.id)!;
       // A display name is a project's: a 2.2.0 group and outside projects have none.
       const name = fold.projects.has(item.project) ? (names.get(item.project) ?? null) : null;
-      return fullItem(item, n.number, name);
+      const full = fullItem(item, n.number, name, fold);
+      const foreign =
+        moveTarget !== undefined &&
+        !item.archived &&
+        item.project !== moveTarget.group &&
+        !(item.projectId === null && item.project === moveTarget.folderKey);
+      return foreign
+        ? { ...full, owner_command: ownerMoveCommand(n.number, moveTarget.letters) }
+        : full;
     });
   return { items, unknown, several };
 }

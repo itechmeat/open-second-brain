@@ -183,7 +183,10 @@ export function summarizeTurn(
 //      unquoted `(`, `{` (as a word, followed by white space), `$(` or a
 //      backtick starts a segment, so a subshell, a group and a command
 //      substitution are seen. A substitution inside double quotes runs
-//      too, so it is seen as well. The text is also read with every CRLF
+//      too, so it is seen as well, and so is one inside a parameter or
+//      arithmetic expansion (`${x:-$(...)}`, the backtick form,
+//      `$[ $(...) ]`), quoted there or not, and the command list of
+//      `${ ...; }` and `${| ...; }`. The text is also read with every CRLF
 //      as a newline, and, when it holds a NUL, with every NUL dropped (as
 //      Bash reads a file) and cut at the first one (as Bash reads a string).
 //   2. In each segment, before the verb: keywords (`!`, `if`, `then`, `do`,
@@ -271,6 +274,116 @@ export function summarizeTurn(
 //      file, `src/cli/main.ts` by its last three path segments (the file
 //      the `o2b` script of the `scripts` folder runs), counts as the binary
 //      for both verbs, and so does that path inside a Windows shell's text.
+//   8. Here-documents. The default is deny: a body stays visible, its lines
+//      read as segments of their own, exactly as before. The bodies of a
+//      command line are left out, as data, only when all of these hold at
+//      the command line itself (a here-document inside a command string or
+//      a substitution is judged as before), for every here-document of it:
+//        - its delimiter is spelled `<<WORD`, `<<-WORD`, `<<'WORD'`,
+//          `<<"WORD"` or `<<\WORD`, `WORD` a plain name (letters, digits and
+//          `_`, no digit first) followed by white space, a separator or the
+//          text's end; every other spelling (an expansion, quotes around a
+//          part, a line continuation, a digit first) is not placed;
+//        - its body starts right after the operator's line: between the
+//          operator and that line end no `(` or `)` is read as a separator
+//          (inside `<(`, `>(` or an array the shell reads the line end as a
+//          separator and starts the body later; one closed on the line
+//          counts too, one inside quotes, a comment or a substitution, or
+//          after a backslash, does not) and nothing is read across a line
+//          end (a quote, a substitution, a line continuation);
+//        - its terminator line is found (a line equal to the delimiter,
+//          behind tabs for `<<-`), and no line of an unquoted body ends in a
+//          backslash (the shell joins such a line with the next one before
+//          it looks for the terminator);
+//        - the text holds no carriage return, NUL, `((` or `[[` (other
+//          readings of the text would see the operator elsewhere), and the
+//          command line nothing the tokenizer reads otherwise than the
+//          shell, so that a command could hide behind it: an expansion in
+//          braces or brackets past a plain `${NAME}` (its end is found by
+//          counting, which the shell does not do), a `>|` (the word after
+//          it is its target, not a command) and a `}` glued to more
+//          characters (a word to the shell, so `}#` holds no comment);
+//        - its consumer is on the allow list of plain writers, in a segment
+//          that no pipe follows: `cat` with its output redirected to a file
+//          (`>`, `>>`), `tee` with a file operand, and a bare redirection
+//          (`> file <<EOF`); a shell, `eval`, `source`, `xargs`, `ssh`, a
+//          launcher, an interpreter (`python3 -`, `node -`) and any consumer
+//          not listed are not on it, nor is `cat` with its output left to
+//          the terminal or a pipe, nor a writer whose target or operand
+//          lies under `/dev/` or `/proc/` (`/dev/stdin`, `/dev/fd/3`,
+//          `/dev/tcp/...`, `/proc/self/fd/1`), `/dev/null` as the target
+//          of `tee`'s own output excepted;
+//        - the whole command line runs nothing but such writers and the
+//          commands of `HARMLESS_COMMANDS` below (`mkdir`, `cd`, `ls`,
+//          `echo`, `printf`, `pwd`, `true`, `false`, `:`, `touch`, `cat`,
+//          `date`, `head`, `tail`, `wc`, the closing `fi`), after the
+//          keywords of item 2: a file the body writes, then run in the same
+//          line (`bash s.sh`, `./s.sh`, `. s.sh`, `chmod +x s.sh &&
+//          ./s.sh`), a shell reading a second here-document, a loop (`for`,
+//          `done`), a function, an alias or a variable assignment in the
+//          line, or any other command, keeps the body in view;
+//        - the command substitutions and backticks of the line, and of
+//          every unquoted body, run only harmless commands and hold nothing
+//          the matcher may misplace their end at (`case`, `#`, a backtick,
+//          `<<`, `${`, `$[`).
+//      A quoted delimiter makes a body wholly literal. An unquoted one lets
+//      the shell expand it, so, under a delimiter spelled as above, its
+//      `$(...)`, backticks and `${ ...; }` command lists (an escaped `$` or
+//      backtick excepted; one that is not closed read up to the body's
+//      end) are matched as commands whether the body is data or not, and
+//      only the literal lines of a data body stop being segments. The
+//      command lines this reading finds around the bodies are matched in
+//      every case as well, so a quote left open in a body does not hide
+//      the lines after its terminator. The same reading applies to the
+//      bridge's write (item 6).
+//   9. The write routes of the pulse page (`runsPulsePagePost`, change
+//      pulse-notices, design D8) are a rule of their own, which the gate
+//      applies to every agent: a post to the page ends a notice or replaces
+//      the order of the projects with the owner's authority. No grammar is
+//      read. The command text is matched as one string, with no shell
+//      parsing: quotes, segments and programs are not read, so the address
+//      is found whatever client holds it (`curl`, `wget`, a runtime's
+//      one-line script, a Windows shell), and also where it is only data.
+//      Besides the text as it is, a copy of it from which every
+//      backslash-newline pair and every single and double quote character
+//      is removed is judged as well, and a match in either denies: the
+//      shell joins the parts a quote or a line continuation separates into
+//      one word, so an address written across them is found. A backtick,
+//      white space and everything else still split the run.
+//      The address is: a colon; a port from 7857 to 7866, the page's
+//      default port and the nine it moves to, written with any number of
+//      leading zeros and not followed by a digit; any
+//      run of characters that are neither white space nor a quote (`'`,
+//      `"`, a backtick); then `/seen` or `/order`, not followed by a
+//      letter, a digit or one of `_`, `-`, `.`, `%`, `/`. The rule names no
+//      host and no method: every spelling of a loopback address, a
+//      wildcard address, and a published host name written with the port
+//      match alike, and a `GET` of those paths is matched too (the page
+//      answers it `405` anyway). Every read passes (`/`, `/board.json`,
+//      `/events`, `/health`, the manifest and the icons), and any address
+//      on another port. The body of a here-document that item 8 holds to
+//      be data is left out of the text, and nothing else is.
+//      Accepted misses of this item, held by the rule of the instructions
+//      ("nor posts to the pulse page"): a page on a port outside 7857 to
+//      7866 (all ten taken, so that the system chose one); a published
+//      host name written without the port (the page behind a reverse proxy
+//      on the default port of its scheme); an address the shell computes
+//      when it runs (a port or a path in a variable, a substitution, a
+//      string put together from parts by a program or a variable); a
+//      client that writes the request itself on a socket it opens (`nc`,
+//      bash's `/dev/tcp`); an address the client rewrites by its own
+//      options (`--connect-to`, `--resolve` with another port, a proxy
+//      option), where the command names another address; a script file
+//      written earlier and
+//      run later; a client that takes the address from a file or from
+//      standard input; a browser automation tool; a proxy or a port
+//      forward to the page; a host whose pre-tool hook does not run or
+//      does not see shell calls. Accepted false denials of this item: a
+//      command that names the address as data (a search pattern, an
+//      `echo`, a commit message, a here-document the gate cannot hold to
+//      be data), and a call to another program of the machine that listens
+//      on one of the ten ports and has a route that ends in `/seen` or
+//      `/order`.
 //
 // Accepted misses, carried by the instructions instead: a script file that
 // runs the verb, an alias or a shell function, a wrapper script of any
@@ -286,9 +399,13 @@ export function summarizeTurn(
 // set to other characters before a word split at them, a runtime or a
 // launcher started through a name not listed here, and a shell that
 // reads its script from a pipe or a redirected file (`echo ... | bash`,
-// `bash < file`). A line of a
-// here-document that starts with the verb is denied even when the document
-// is data. So the gate reaches the commands an agent types, not every way
+// `bash < file`). A line of a here-document that starts with the verb is
+// denied when the document is not data by item 8: its consumer is not a plain
+// writer, the line also runs something else, or the matcher cannot place the
+// body (the conditions listed there, and a here-document inside a command
+// string or a substitution). A file a here-document writes and a later
+// command line runs is the script file named above. So the gate reaches the
+// commands an agent types, not every way
 // to run the product: for the bridge's write, the hard stop of a child
 // session is the handler's own refusal (`pulseWrite` in
 // `src/core/pulse/handler.ts`, answer `child-session`), which holds with
@@ -297,8 +414,8 @@ export function summarizeTurn(
 
 /**
  * The subcommands of `o2b brain pulse` that write the board, the owner's
- * order, display name and adoption of a 2.2.0 group included (changes
- * pulse-project-order and pulse-project-names).
+ * order, display name, adoption of a 2.2.0 group and item move included
+ * (changes pulse-project-order, pulse-project-names and pulse-notices D10).
  */
 const PULSE_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set([
   "answer",
@@ -310,6 +427,7 @@ const PULSE_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set([
   "name",
   "order",
   "adopt",
+  "move",
 ]);
 
 /** The subcommands of the settings verb that write a setting. */
@@ -703,6 +821,30 @@ function skipJoins(text: string, at: number): number {
   return i;
 }
 
+/**
+ * Where the `$(...)` at `at` ends, for a reader that looks for another
+ * closing character: the index of its `)`, or `at` itself when it is never
+ * closed (the reader then goes on character by character, as it did before
+ * it knew substitutions).
+ */
+function pastSubstitution(text: string, at: number): number {
+  const end = closingParen(text, at + 2);
+  return end < text.length ? end : at;
+}
+
+/**
+ * Index of the `"` that closes the double quotes opened at `open`, or the
+ * text's end. A `$(...)` inside them has quotes of its own.
+ */
+function closingQuote(text: string, open: number): number {
+  for (let i = open + 1; i < text.length; i += 1) {
+    if (text[i] === "\\") i += 1;
+    else if (text[i] === "$" && text[i + 1] === "(") i = pastSubstitution(text, i);
+    else if (text[i] === '"') return i;
+  }
+  return text.length;
+}
+
 /** Index of the `)` that closes a `$(` whose body starts at `from`, or the text's end. */
 function closingParen(text: string, from: number): number {
   let depth = 1;
@@ -716,7 +858,7 @@ function closingParen(text: string, from: number): number {
       const end = text.indexOf("'", i + 1);
       i = end === -1 ? text.length : end;
     } else if (ch === '"') {
-      for (i += 1; i < text.length && text[i] !== '"'; i += 1) if (text[i] === "\\") i += 1;
+      i = closingQuote(text, i);
     } else if (ch === "(") {
       depth += 1;
     } else if (ch === ")") {
@@ -751,7 +893,7 @@ const SPLAT_RE = /^"\$(?:@|\{@[^}"]*\}|\{[A-Za-z_][A-Za-z0-9_]*\[@\][^}"]*\})"/;
 /** The characters an extended glob puts in front of its `(` (`@(adopt)`). */
 const EXTGLOB_PREFIX_RE = /[@!+*?]$/;
 
-/** A `{` that opens a group: followed by white space, a separator or the end. */
+/** A `{` that opens a group (or a `}` that closes one): followed by white space, a separator or the end. */
 const GROUP_BRACE_FOLLOWER_RE = /^(?:[\s;&|()]|$)/;
 
 /** Index of the `}` (or `]` for `$[`) that closes an expansion whose body starts at `from`, or the text's end. */
@@ -762,11 +904,13 @@ function closingBrace(text: string, from: number, close: "}" | "]"): number {
     const ch = text[i]!;
     if (ch === "\\") {
       i += 1;
+    } else if (ch === "$" && text[i + 1] === "(") {
+      i = pastSubstitution(text, i);
     } else if (ch === "'") {
       const end = text.indexOf("'", i + 1);
       i = end === -1 ? text.length : end;
     } else if (ch === '"') {
-      for (i += 1; i < text.length && text[i] !== '"'; i += 1) if (text[i] === "\\") i += 1;
+      i = closingQuote(text, i);
     } else if (ch === open) {
       depth += 1;
     } else if (ch === close) {
@@ -778,6 +922,56 @@ function closingBrace(text: string, from: number, close: "}" | "]"): number {
 }
 
 /**
+ * One here-document the tokenizer found when it was asked to look for them
+ * (see {@link readHereDocs}).
+ */
+interface HereDoc {
+  /** The index of the segment whose line holds the operator. */
+  readonly segment: number;
+  /** The terminator line. */
+  readonly delimiter: string;
+  /** Whether the delimiter was quoted: the body is then literal. */
+  readonly quoted: boolean;
+  /** `<<-`: the terminator may stand behind tabs. */
+  readonly strip: boolean;
+  /** Whether the terminator line was found. */
+  terminated: boolean;
+  /** The lines between the operator's line and the terminator, joined with newlines. */
+  body: string;
+  /** Where the body starts in the text, and where the text goes on after its terminator line. */
+  from: number;
+  to: number;
+}
+
+/** What the tokenizer records of the here-documents of a text. */
+interface HereDocScan {
+  readonly docs: HereDoc[];
+  /** For each segment, the separators that follow it (`|`, `&&`, a newline, `}`). */
+  readonly separators: string[];
+  /**
+   * Set when the matcher cannot place a body, or the commands around it,
+   * with certainty (item 8 of the header lists the cases): a delimiter
+   * that is not a plain spelling, a parenthesis read as a separator or a
+   * line end read inside something between an operator and its body, a
+   * line of an unquoted body that ends in a backslash, and, on the command
+   * line, an expansion in braces past a plain `${NAME}`, a `>|` and a `}`
+   * glued to more characters.
+   */
+  doubt: boolean;
+}
+
+/** `{NAME}` after a `$`: the one braced expansion whose end is certain. */
+const BRACED_NAME_RE = /^\{[A-Za-z_][A-Za-z0-9_]*\}$/;
+
+/**
+ * The delimiter spellings of a here-document the matcher places: `WORD`,
+ * `'WORD'`, `"WORD"` and `\WORD`, `WORD` a plain name, followed by white
+ * space, a separator or the text's end. Every other spelling is not placed.
+ */
+const DELIMITER_RE =
+  /^(?:([A-Za-z_][A-Za-z0-9_]*)|'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)"|\\([A-Za-z_][A-Za-z0-9_]*))(?=[ \t\n;&|()<>]|$)/;
+
+/**
  * The segments of a command line as lists of words, read as Bash reads
  * them. The body of every command substitution (`$(...)` or backticks,
  * unquoted or inside double quotes) goes to `substitutions`, to be
@@ -787,8 +981,14 @@ function closingBrace(text: string, from: number, close: "}" | "]"): number {
  * what its parts were (see {@link ShellWord}) and the fields an unquoted
  * `$IFS` splits it into.
  */
-function shellSegments(text: string, substitutions: string[]): ShellWord[][] {
+function shellSegments(
+  text: string,
+  substitutions: string[],
+  scan: HereDocScan | null = null,
+): ShellWord[][] {
   const segments: ShellWord[][] = [];
+  // The here-documents whose operator was read and whose body is not yet.
+  const pending: HereDoc[] = [];
   let words: ShellWord[] = [];
   let word = new WordBuilder();
   let inWord = false;
@@ -823,8 +1023,16 @@ function shellSegments(text: string, substitutions: string[]): ShellWord[][] {
   };
   const endSegment = (): void => {
     endWord();
-    if (words.length > 0) segments.push(words);
+    if (words.length > 0) {
+      segments.push(words);
+      scan?.separators.push("");
+    }
     words = [];
+  };
+  /** Records a separator character after the last segment pushed. */
+  const separator = (ch: string): void => {
+    if (scan !== null && scan.separators.length > 0)
+      scan.separators[scan.separators.length - 1] += ch;
   };
   /** A substitution from `start` whose body starts at `bodyStart`: its text joins the word. */
   const substitution = (
@@ -889,6 +1097,10 @@ function shellSegments(text: string, substitutions: string[]): ShellWord[][] {
     let end = -1;
     if (next === "{" || next === "[") {
       end = closingBrace(text, j + 1, next === "{" ? "}" : "]") + 1;
+      // A substitution inside `${x:-$(...)}` runs when the expansion reaches
+      // it, and so does the command list of `${ ...; }`.
+      substitutions.push(...bodySubstitutions(`$${text.slice(j, end)}`));
+      if (scan !== null && !BRACED_NAME_RE.test(text.slice(j, end))) scan.doubt = true;
     } else if (PARAMETER_NAME_RE.test(next)) {
       end = j + PARAMETER_NAME_RE.exec(text.slice(j))![0].length;
     } else if (SPECIAL_PARAMETER_RE.test(next)) {
@@ -906,12 +1118,95 @@ function shellSegments(text: string, substitutions: string[]): ShellWord[][] {
     return end;
   };
 
+  /**
+   * A `<<` at `at`, when the text is scanned for here-documents: a here-string
+   * (`<<<`) is three plain characters; any other `<<` or `<<-` is an operator,
+   * split from the word in front of it (unless that is a file descriptor),
+   * with its delimiter read as the word after it. Returns where reading
+   * goes on.
+   */
+  const hereDocOperator = (at: number): number => {
+    if (text.startsWith("<<<", at)) {
+      for (const c of "<<<") add(c, c, "literal");
+      return at + 3;
+    }
+    const strip = text[at + 2] === "-";
+    const operator = strip ? "<<-" : "<<";
+    if (!(inWord && /^\d+$/.test(word.raw))) endWord();
+    add(operator, operator, "literal");
+    endWord();
+    let from = at + operator.length;
+    while (text[from] === " " || text[from] === "\t") from += 1;
+    const match = DELIMITER_RE.exec(text.slice(from));
+    if (match === null) {
+      scan!.doubt = true;
+      return from;
+    }
+    add(match[0], match[0], "literal");
+    endWord();
+    const pendingDoc: HereDoc = {
+      segment: segments.length,
+      delimiter: match[1] ?? match[2] ?? match[3] ?? match[4]!,
+      quoted: match[1] === undefined,
+      strip,
+      terminated: false,
+      body: "",
+      from: 0,
+      to: 0,
+    };
+    scan!.docs.push(pendingDoc);
+    pending.push(pendingDoc);
+    return from + match[0].length;
+  };
+  /**
+   * The bodies of the pending here-documents, which start at `from` (the
+   * start of the line after the operators' line): each runs up to a line
+   * equal to its delimiter (behind any tabs for `<<-`), or to the text's end
+   * when no such line exists. Returns where the text goes on.
+   */
+  const hereDocBodies = (from: number): number => {
+    let pos = from;
+    for (const doc of pending) {
+      const lines: string[] = [];
+      doc.from = pos;
+      while (pos < text.length) {
+        const nl = text.indexOf("\n", pos);
+        const end = nl === -1 ? text.length : nl;
+        const line = text.slice(pos, end);
+        pos = nl === -1 ? text.length : nl + 1;
+        if ((doc.strip ? line.replace(/^\t+/, "") : line) === doc.delimiter) {
+          doc.terminated = true;
+          break;
+        }
+        if (!doc.quoted && line.endsWith("\\")) scan!.doubt = true;
+        lines.push(line);
+      }
+      doc.body = lines.join("\n");
+      doc.to = pos;
+    }
+    pending.length = 0;
+    return pos;
+  };
+
   let i = 0;
+  // Where the previous step started: text it read across a line end, while
+  // a here-document waits for its body, is a doubt.
+  let mark = 0;
   while (i < text.length) {
+    if (pending.length > 0 && text.slice(mark, i).includes("\n")) scan!.doubt = true;
+    mark = i;
     const ch = text[i]!;
     if (ch === "\\" && text[i + 1] === "\n") {
       // A line continuation: the shell removes both, and the word goes on.
       i += 2;
+    } else if (ch === "<" && scan !== null && text[i + 1] === "<") {
+      i = hereDocOperator(i);
+    } else if (ch === "\n" && pending.length > 0) {
+      // The line that holds the operators ends: their bodies follow, one
+      // after the other, each up to its terminator line.
+      endSegment();
+      separator(ch);
+      i = hereDocBodies(i + 1);
     } else if (ch === "$") {
       i = dollar(i, false);
     } else if (ch === "'") {
@@ -944,7 +1239,20 @@ function shellSegments(text: string, substitutions: string[]): ShellWord[][] {
         word.globFromLast();
         field.globFromLast();
       }
+      // Where the shell does not read the separator taken here: a
+      // parenthesis while a body is awaited (inside `<(` or `>(` a line end
+      // is a separator and the body starts later), the `|` of `>|` (the
+      // next word is its target, not a command) and a `}` glued to more
+      // characters (a word, so `}#` holds no comment).
+      if (
+        scan !== null &&
+        (("()".includes(ch) && pending.length > 0) ||
+          (ch === "|" && inWord && word.raw.endsWith(">")) ||
+          (ch === "}" && !GROUP_BRACE_FOLLOWER_RE.test(text[skipJoins(text, i + 1)] ?? "")))
+      )
+        scan.doubt = true;
       endSegment();
+      separator(ch);
       i += 1;
     } else if (ch === "#" && !inWord) {
       // A comment runs to the end of its line, a backslash before it included.
@@ -1625,6 +1933,207 @@ function commandRunsWrite(scan: CommandScan, start: number, as: string | null): 
   return m.verb(words, i, "none");
 }
 
+// ---- Here-documents ----------------------------------------------------
+//
+// A here-document's body is text for its consumer, not a command line. The
+// matcher reads it as data only when that is certain; every other body stays
+// in the text as the lines it has always been (item 8 of the header).
+
+/**
+ * The commands that do nothing a body could ride on: they run no program
+ * and read no script (`ls`, `cat` of other files). A command line of a data
+ * here-document may hold only these besides its writers.
+ */
+const HARMLESS_COMMANDS: ReadonlySet<string> = new Set([
+  "mkdir",
+  "cd",
+  "ls",
+  "echo",
+  "printf",
+  "pwd",
+  "true",
+  "false",
+  ":",
+  "touch",
+  "cat",
+  "date",
+  "head",
+  "tail",
+  "wc",
+  // The word that closes an `if` around them. A loop is not on the list:
+  // `for NAME do` runs its list with no separator in front of it.
+  "fi",
+]);
+
+/** The words of a segment without its redirections and leading keywords. */
+function afterKeywords(segment: ReadonlyArray<ShellWord>): ShellWord[] {
+  const kept = withoutRedirections(segment);
+  let at = 0;
+  while (at < kept.length && LEADING_KEYWORDS.has(kept[at]!.raw)) at += 1;
+  return kept.slice(at);
+}
+
+/** Whether a segment runs nothing but the commands of {@link HARMLESS_COMMANDS} (or no command at all). */
+function isHarmlessSegment(segment: ReadonlyArray<ShellWord>): boolean {
+  const command = afterKeywords(segment)[0];
+  if (command === undefined) return true;
+  return !command.computed && HARMLESS_COMMANDS.has(command.value);
+}
+
+/**
+ * Whether the text runs nothing but harmless commands, command
+ * substitutions included.
+ */
+function runsOnlyHarmless(text: string, depth: number): boolean {
+  if (depth > PULSE_MATCH_DEPTH) return false;
+  const substitutions: string[] = [];
+  const segments = shellSegments(text, substitutions);
+  return (
+    segments.every((segment) => isHarmlessSegment(segment)) &&
+    substitutions.every((body) => runsOnlyHarmless(body, depth + 1))
+  );
+}
+
+/**
+ * The files the segment redirects its standard output to: the target word,
+ * glued or not, of each `>` or `>>` (an optional `1` in front). A
+ * descriptor copy (`>&2`), another descriptor (`2>`) and a missing target
+ * (`>(cmd)` is read as a segment of its own, and so is the target of `>|`,
+ * which is not placed at all) are no file.
+ */
+function outputTargets(segment: ReadonlyArray<ShellWord>): string[] {
+  const targets: string[] = [];
+  for (let i = 0; i < segment.length; i += 1) {
+    const match = /^1?>>?/.exec(segment[i]!.raw);
+    if (match === null || segment[i]!.raw[match[0].length] === "&") continue;
+    const glued = segment[i]!.value.slice(match[0].length);
+    if (glued !== "") targets.push(glued);
+    else if (segment[i + 1] !== undefined) targets.push(segment[i + 1]!.value);
+  }
+  return targets;
+}
+
+/**
+ * A path under `/dev/` or `/proc/`: a descriptor, a socket or another
+ * process may stand behind it (`/dev/stdin`, `/dev/fd/3`, `/dev/tcp/...`,
+ * a descriptor of the process file system), so what is written there is
+ * not known to be data.
+ */
+const DEVICE_PATH_RE = /^\/+(?:dev|proc)\//;
+
+/** Whether the separators after a segment send its output into a pipe. */
+const pipesOn = (separators: string): boolean => separators.replaceAll("||", "").includes("|");
+
+/**
+ * Whether the segment is a plain writer whose standard input is a
+ * here-document and whose output goes to a file or nowhere that runs it:
+ * `cat` redirected to a file (`>`, `>>`), `tee` with a file operand, or a
+ * bare redirection (`> file <<EOF`), none of them piped on, and none
+ * writing under `/dev/` or `/proc/` (`tee` may send its own output to
+ * `/dev/null`). The list is short on purpose: a consumer not named here
+ * may run its body.
+ */
+function isPlainWriter(segment: ReadonlyArray<ShellWord>, separators: string): boolean {
+  if (pipesOn(separators)) return false;
+  const [command, ...operands] = afterKeywords(segment);
+  if (command?.computed) return false;
+  const tee = command?.value === "tee";
+  const targets = outputTargets(segment);
+  if (targets.some((path) => DEVICE_PATH_RE.test(path) && !(tee && path === "/dev/null")))
+    return false;
+  if (!tee) return (command === undefined || command.value === "cat") && targets.length > 0;
+  const files = operands.filter((word) => !word.value.startsWith("-"));
+  return files.length > 0 && !files.some((word) => DEVICE_PATH_RE.test(word.value));
+}
+
+/**
+ * The commands the shell runs when it expands a text in which quotes do not
+ * stop an expansion (the body of an unquoted here-document, the inside of a
+ * `${...}`): the bodies of its `$(...)` and backticks, an escaped `$` or
+ * backtick starting none. Quotes are not read, since a here-document's body
+ * has none, so `shellSegments` is not the reader here. One that is never
+ * closed is read up to the text's end. After `${ ` or `${|` (Bash 5.3 runs
+ * the command list up to a `}` that only its parser can find) the whole
+ * rest of the text is read as commands, and the scan goes on inside it.
+ */
+function bodySubstitutions(body: string): string[] {
+  const found: string[] = [];
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i]!;
+    if (ch === "\\") {
+      i += 1;
+    } else if (ch === "$" && body[i + 1] === "{" && /[\s|]/.test(body[i + 2] ?? "")) {
+      found.push(body.slice(i + 3));
+    } else if (ch === "`" || (ch === "$" && body[i + 1] === "(")) {
+      const from = ch === "`" ? i + 1 : i + 2;
+      i = ch === "`" ? closingBacktick(body, from) : closingParen(body, from);
+      found.push(body.slice(from, i));
+    }
+  }
+  return found;
+}
+
+/**
+ * What a command substitution holds when the matcher may misplace its end:
+ * a `case` (its patterns' `)`), a comment, a here-document, a backtick, a
+ * `${...}` or a `$[...]`. The text stops where the matcher thinks the
+ * substitution ends, so the first of these sits in it whatever the shell
+ * makes of the rest.
+ */
+const MISPLACEABLE_SUBSTITUTION_RE = /\bcase\b|[#`]|<<|\$[{[]/;
+
+/** What a command line holds once its here-documents are read. */
+interface HereDocReading {
+  /** The segments of the line itself, without any body. */
+  readonly segments: ShellWord[][];
+  /** What the line and its unquoted bodies expand: command substitutions, to be judged as commands. */
+  readonly substitutions: string[];
+  /** Whether every body is data, so that the segments are all the line runs. */
+  readonly data: boolean;
+  /** The here-documents, in the order of their bodies. */
+  readonly docs: ReadonlyArray<HereDoc>;
+}
+
+/**
+ * The here-documents of a command line, read as the shell reads them, or
+ * null when it holds none. The bodies are data when all of these hold
+ * (otherwise the line is judged as it stands, every body line a segment,
+ * and the substitutions of what may be an unquoted body besides):
+ *   - the matcher can place them with certainty: the text holds no carriage
+ *     return, NUL, `((` or `[[`, and the tokenizer met no doubt
+ *     ({@link HereDocScan});
+ *   - every body ends at a terminator line that is found, and every
+ *     consumer is a plain writer ({@link isPlainWriter});
+ *   - the rest of the line runs nothing but harmless commands
+ *     ({@link HARMLESS_COMMANDS}), so no file a body writes runs later in
+ *     the same line;
+ *   - the substitutions of the line and of the unquoted bodies are
+ *     harmless, and the end of none of them may be misplaced
+ *     ({@link MISPLACEABLE_SUBSTITUTION_RE}).
+ */
+function readHereDocs(text: string): HereDocReading | null {
+  if (!text.includes("<<")) return null;
+  const scan: HereDocScan = { docs: [], separators: [], doubt: false };
+  const substitutions: string[] = [];
+  const segments = shellSegments(text, substitutions, scan);
+  const { docs, separators } = scan;
+  if (docs.length === 0) return null;
+  const writers = new Set<number>();
+  let data = !scan.doubt && !/[\r\0]|\(\(|\[\[/.test(text);
+  for (const doc of docs) {
+    if (doc.terminated && isPlainWriter(segments[doc.segment] ?? [], separators[doc.segment] ?? ""))
+      writers.add(doc.segment);
+    else data = false;
+    if (!doc.quoted) substitutions.push(...bodySubstitutions(doc.body));
+  }
+  data &&=
+    segments.every((segment, at) => writers.has(at) || isHarmlessSegment(segment)) &&
+    substitutions.every(
+      (body) => !MISPLACEABLE_SUBSTITUTION_RE.test(body) && runsOnlyHarmless(body, 1),
+    );
+  return { segments, substitutions, data, docs };
+}
+
 /**
  * True when `command` runs a writing subcommand, `stdin` being the
  * here-strings its shell reads on standard input (none at the top).
@@ -1637,14 +2146,38 @@ function runsPulseWriteAt(
 ): boolean {
   if (depth > PULSE_MATCH_DEPTH) return false;
   return textReadings(command).some((text) => {
-    const substitutions: string[] = [];
-    const segments = shellSegments(text, substitutions);
+    // Only the command line itself is read for here-documents: one inside a
+    // command string or a substitution is judged as it stands, since what the
+    // rest of the line runs is out of its sight.
+    const docs = depth === 0 && stdin.length === 0 ? readHereDocs(text) : null;
+    if (docs === null) return textRunsWrite(text, depth, stdin, m);
+    // What the reading found is judged in every case (a quote left open in a
+    // body hides the lines after its terminator from the text read as it
+    // stands); the text as it stands is judged too unless the bodies are data.
     return (
-      segments.some((segment) =>
+      docs.substitutions.some((body) => runsPulseWriteAt(body, depth + 1, stdin, m)) ||
+      docs.segments.some((segment) =>
         fieldReadings(segment).some((words) => segmentRunsWrite(words, depth, stdin, m)),
-      ) || substitutions.some((body) => runsPulseWriteAt(body, depth + 1, stdin, m))
+      ) ||
+      (!docs.data && textRunsWrite(text, depth, stdin, m))
     );
   });
+}
+
+/** True when one reading of a command, split into segments, runs a writing subcommand. */
+function textRunsWrite(
+  text: string,
+  depth: number,
+  stdin: ReadonlyArray<string>,
+  m: VerbMatcher,
+): boolean {
+  const substitutions: string[] = [];
+  const segments = shellSegments(text, substitutions);
+  return (
+    segments.some((segment) =>
+      fieldReadings(segment).some((words) => segmentRunsWrite(words, depth, stdin, m)),
+    ) || substitutions.some((body) => runsPulseWriteAt(body, depth + 1, stdin, m))
+  );
 }
 
 /**
@@ -1693,6 +2226,59 @@ export function runsPulseWrite(command: string): boolean {
  */
 export function runsPulseToolWrite(command: string): boolean {
   return runsPulseWriteAt(command, 0, [], BRIDGE_WRITE);
+}
+
+/**
+ * An address of the pulse page's write routes (item 9 of the header; change
+ * pulse-notices, design D8): a colon; a port from 7857 to 7866, the page's
+ * default port and the nine it moves to (`PULSE_WEB_PORT`,
+ * `PULSE_WEB_PORT_MOVES`, `src/core/pulse/web-port.ts`), written with any
+ * number of leading zeros and not followed by a digit; any run of
+ * characters that are neither white space nor a quote; then `/seen` or
+ * `/order`, not followed by a letter, a digit or one of `_`, `-`, `.`, `%`,
+ * `/`.
+ */
+const PULSE_PAGE_POST_RE =
+  // oxlint-disable-next-line no-useless-escape -- the pattern of the design, character for character
+  /:0*(785[7-9]|786[0-6])(?![0-9])[^\s'"`]*\/(seen|order)(?![A-Za-z0-9_.%\/-])/;
+
+/**
+ * A copy of `text` from which every backslash-newline pair and every
+ * single and double quote character is removed: the shell joins the parts
+ * a quote or a line continuation separates into one word, so an address
+ * the text holds only across those characters is found in the copy. A
+ * backtick, white space and everything else stay.
+ */
+const joinedAcrossQuotesAndContinuations = (text: string): string =>
+  text.replaceAll("\\\n", "").replaceAll("'", "").replaceAll('"', "");
+
+/** Whether the address of the page's write routes stands in `text`. */
+function pagePostMatches(text: string): boolean {
+  const reading = readHereDocs(text);
+  let kept = text;
+  if (reading !== null && reading.data) {
+    let at = 0;
+    kept = "";
+    for (const doc of reading.docs) {
+      kept += text.slice(at, doc.from);
+      at = doc.to;
+    }
+    kept += text.slice(at);
+  }
+  const joined = joinedAcrossQuotesAndContinuations(kept);
+  return PULSE_PAGE_POST_RE.test(kept) || PULSE_PAGE_POST_RE.test(joined);
+}
+
+/**
+ * True when the text of `command` names an address of the pulse page's
+ * write routes (item 9 of the header). The text is matched as one string,
+ * with no shell parsing, in each reading of {@link textReadings}, and a
+ * copy of it without quotes and backslash-newline pairs is judged as
+ * well; only the bodies of here-documents that item 8 holds to be data
+ * are left out.
+ */
+export function runsPulsePagePost(command: string): boolean {
+  return textReadings(command).some(pagePostMatches);
 }
 
 // ---- Runtime detection (§4-tail) ---------------------------------------

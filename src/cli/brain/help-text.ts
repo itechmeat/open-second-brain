@@ -156,7 +156,7 @@ Brain verbs (observing memory):
   recurrence          Inspect and update recurrence/support diagnostics
   attention-flows     Declarative attention recipes for open loops and learnings (not the pulse board: see pulse)
   board               This machine's private task board: show, why, export, and manage its cards
-  pulse           The pulse board: what the agents need from the owner (not attention-flows)
+  pulse           The pulse board: what the agents report to the owner and need from the owner (not attention-flows)
   obligation          Recurring obligations with cadence-driven next-due dates
   agenda              Synthesize agenda conflicts/focus blocks from provided events
   today               Today dashboard: due obligations, open loops, recent activity, totals
@@ -1278,7 +1278,7 @@ export const VERB_HELP: Record<string, string> = {
   "attention-flows":
     "usage: o2b brain attention-flows <list|evaluate|render> [args]\n" +
     "Declarative attention-flow recipes and evaluation surfaces.\n" +
-    "Not the pulse board, where agents ask the owner: that is o2b brain pulse.\n" +
+    "Not the pulse board, where agents report to the owner and ask the owner: that is o2b brain pulse.\n" +
     "  list [--vault <path>] [--json]\n" +
     "  evaluate <flow-id> [--vault <path>] [--json]\n" +
     "  render <flow-id> [--vault <path>] [--json]\n",
@@ -1307,12 +1307,13 @@ export const VERB_HELP: Record<string, string> = {
     "  note <id> [--progress <t>] [--remainder <t>]\n" +
     "A refusal prints its line and exits 1.\n",
   pulse:
-    "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|trigger|watch|open] [args]\n" +
-    "The pulse board: what the agents of every project need from the owner. Every write\n" +
-    "here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]\n" +
+    "The pulse board: what the agents of every project report to the owner and need from the owner.\n" +
+    "Every write here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    "Open notices hold one current item per subject, newest change first; an agent replaces older open notices with replaces on raise or edit.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
     "A token is a project's letters and a number (osb4; q3 outside projects), a number of an\n" +
-    "earlier version (12, 2.1), or a spelling the item had before a rename or a renumber.\n" +
+    "earlier version (12, 2.1), or a spelling the item had before a rename, a renumber or a move.\n" +
     "In an agent's session a prompt line =<token> <text> replies to the item, =<token> ? shows\n" +
     "it, and =<token> ! <text> answers an item of another project from there.\n" +
     "  [list] [--json]                        every project's work lines and items, in the page's order\n" +
@@ -1329,10 +1330,12 @@ export const VERB_HELP: Record<string, string> = {
     "                                         declare a label reached for a project\n" +
     "  rename <old> <new> [--json]            give the project of the letters or the key <old>\n" +
     "                                         the letters <new>; the old ones stay reserved to it\n" +
-    "  name <project> <name> | <project> --clear [--json]\n" +
+    "  name <project> [--] <name> | <project> --clear [--json]\n" +
     "                                         the name a project is shown by on every page, in\n" +
     "                                         the listing and in the agents' lines; the project\n" +
-    "                                         by its letters, folder name or id, never by a name\n" +
+    "                                         by its letters, folder name or id, never by a name;\n" +
+    "                                         after -- every word is the name, so a name that\n" +
+    "                                         starts with - is set, not read as a flag\n" +
     "  order <project>... | --clear [--json]  the order of the projects on every page: each by\n" +
     "                                         its letters, folder name or id, q for outside\n" +
     "                                         projects; the projects not named follow; --clear\n" +
@@ -1342,6 +1345,11 @@ export const VERB_HELP: Record<string, string> = {
     "                                         or allow its move into outside projects with q;\n" +
     "                                         an agent's first write from its folder is refused\n" +
     "                                         while it holds open or answered items\n" +
+    "  move <token> <project|q> [--json]      move one item (open, answered or closed) to another\n" +
+    "                                         project (by letters, folder name or id) or to outside\n" +
+    "                                         projects with q; keeps its former token reaching it\n" +
+    "                                         and moves one item out of a 2.2.0 group without\n" +
+    "                                         adopting the rest\n" +
     "  trigger test [--json]                  run this machine's change command once with a\n" +
     "                                         sample change; print its exit status and output\n" +
     "  trigger run                            the change command's dispatcher (a board change\n" +

@@ -227,10 +227,18 @@ describe("the context receipt holds nothing of a quiet question (design L4.11; r
     const ids = quietCards(e, titles);
     const storeId = configuredBoardStore()!.storeId;
     for (const id of ids.slice(1)) ok(e.vault, { action: "ack", id });
-    // A payload of the quiet-only notice alone gives no receipt, as an empty payload gives none.
+    // A payload of the quiet-only notice alone gives a receipt that holds
+    // the pulse board's turn reminder only (change pulse-notices, D11: an
+    // empty pulse board still carries the reminder), nothing of the cards.
     const alone = await runBoardHook(e, e.vault, { spawns });
     expect(alone.context).toContain(`${ids[0]}: ${titles[0]}\n`);
-    expect(listContextReceipts(e.vault, { trigger: "session_inject" })).toEqual([]);
+    const aloneReceipts = listContextReceipts(e.vault, { trigger: "session_inject" });
+    expect(aloneReceipts).toHaveLength(1);
+    expect(JSON.stringify(aloneReceipts)).not.toContain(MARKER);
+    const aloneItems = (
+      aloneReceipts[0] as unknown as { payload: { items: Array<{ id: string }> } }
+    ).payload.items;
+    expect(aloneItems.map((item) => item.id)).toEqual(["pulse-board"]);
     shortStandingRules(e);
     const contexts: string[] = [];
     for (const [i, id] of ids.entries()) {
@@ -249,9 +257,20 @@ describe("the context receipt holds nothing of a quiet question (design L4.11; r
     expect(none.context).not.toContain(QUIET_HEAD);
     expect(new Set(contexts).size).toBe(3);
     const receipts = listContextReceipts(e.vault, { trigger: "session_inject" });
-    expect(receipts.length).toBe(4);
+    // Five receipts now: the alone run and the none run each hold the pulse
+    // board's reminder alone and are byte-identical; the three quiet runs
+    // (change pulse-notices, D11) are byte-identical to each other.
+    expect(receipts.length).toBe(5);
     const bares = receipts.map((r) => bare(r as unknown as Record<string, unknown>));
-    expect(new Set(bares).size).toBe(1);
+    // The receipt holds nothing of the board. The runs that delivered the
+    // standing rules are byte-identical, and the runs that held only the
+    // pulse board's reminder (change pulse-notices, D11: an empty pulse
+    // board still carries it) are byte-identical too.
+    const withRules = bares.filter((b) => b.includes("standing-rules"));
+    const reminderOnly = bares.filter((b) => !b.includes("standing-rules"));
+    expect(reminderOnly.length).toBeGreaterThan(0);
+    expect(new Set(withRules).size).toBe(1);
+    expect(new Set(reminderOnly).size).toBe(1);
     const items = (receipts[0] as unknown as { payload: { items: Array<{ id: string }> } }).payload
       .items;
     expect(items.map((item) => item.id)).not.toContain("session-notices");

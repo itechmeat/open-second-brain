@@ -32,7 +32,7 @@ import { WITHHELD_BLOCK_HEADING } from "../../src/mcp/instruction-segments.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { TOOL_SURFACE_PROFILES } from "../../src/mcp/profiles.ts";
 import { INVALID_PARAMS, MCPError } from "../../src/mcp/protocol.ts";
-import { auditToolDescriptions } from "../../src/mcp/registry-guard.ts";
+import { PROPERTY_DESCRIPTION_MAX, auditToolDescriptions } from "../../src/mcp/registry-guard.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { TOOL_ERROR_CODE } from "../../src/mcp/tool-error-codes.ts";
@@ -46,6 +46,14 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import {
+  PULSE_CORE,
+  PULSE_CORE_SENTENCES,
+  PULSE_GUARDS,
+  PULSE_GUARD_SENTENCES,
+  PULSE_TAIL,
+  PULSE_TAIL_SENTENCES,
+} from "./pulse-instruction-fixture.ts";
 import * as renameModule from "../../src/core/pulse/rename.ts";
 import * as projectNamesModule from "../../src/core/pulse/project-names.ts";
 import { writePulseProjectName } from "../../src/core/pulse/project-names.ts";
@@ -353,8 +361,12 @@ describe("the shape of the arguments", () => {
       ],
     });
     expect(raised).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
-    const number = (raised["results"] as Answer[])[0]!["token"] as string;
-    await call({ op: "write", changes: [{ action: "close", number, change_text: CHANGE }] });
+    // An ask to close and reopen: only the owner ends a notice (change pulse-notices).
+    const asked = await call(raise("to close and reopen"));
+    const number = (asked["results"] as Answer[])[0]!["token"] as string;
+    expect(
+      await call({ op: "write", changes: [{ action: "close", number, change_text: CHANGE }] }),
+    ).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
     expect(
       await call({
         op: "write",
@@ -727,6 +739,13 @@ describe("the board language (design D9)", () => {
     }
     expect(change["details"]!.description).toContain("plain text");
     expect(change["details"]!.description).not.toContain("Markdown");
+    // Details are written in lines (change pulse-notices, D6): one option or
+    // step per line, numbered for a choice, and what the pages draw of them.
+    expect(change["details"]!.description).toBe(
+      "raise, edit: plain text, at most 1500, in the board language; one option or step per " +
+        "line, numbered for a choice; lines and lists render, no other markup (null clears).",
+    );
+    expect(change["details"]!.description.length).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
     // The change text (design D15): a notification in plain words, what it may not hold.
     const changeText = change["change_text"]!.description;
     for (const words of [
@@ -744,6 +763,21 @@ describe("the board language (design D9)", () => {
 });
 
 describe("the tool's place", () => {
+  test("the description opens with outcomes and requests, and no longer spends words on the read (change pulse-notices, D4)", () => {
+    const tool = PULSE_TOOLS[0]!;
+    expect(tool.description).toStartWith(
+      "Pulse board: outcomes the owner should know (notice) and requests to the owner. write: lines, changes (",
+    );
+    expect(tool.description).not.toContain("read: board or items by token.");
+    expect(tool.description).not.toContain("what agents need from the owner");
+    // The read is described where it is asked for: on op, scope and tokens.
+    const properties = (tool.inputSchema as { properties: Record<string, { description: string }> })
+      .properties;
+    expect(properties["op"]!.description).toContain("read the board");
+    expect(properties["scope"]!.description).toStartWith("read:");
+    expect(properties["tokens"]!.description).toStartWith("read: full items by token");
+  });
+
   test("the description names the reply's forms, and answer's item and text name the insisting reply (design D6)", () => {
     const tool = PULSE_TOOLS[0]!;
     for (const words of [
@@ -792,6 +826,18 @@ describe("the tool's place", () => {
   });
 });
 
+describe("brain_note stays private memory (change pulse-notices, D3)", () => {
+  test("a note that says a pull request was merged writes no item and no board record", async () => {
+    const s = server();
+    const noted = await s.callTool("brain_note", {
+      text: "The pull request of the importer was merged.",
+    });
+    expect(noted["isError"]).not.toBe(true);
+    expect(records()).toEqual([]);
+    expect(await call({ op: "read", scope: "all" }, s)).toMatchObject({ status: "ok", groups: [] });
+  });
+});
+
 const render = (scope: ToolScope, window?: RuntimeCapabilityWindow): string =>
   buildInstructions({
     agent: "pin-agent",
@@ -804,32 +850,28 @@ const render = (scope: ToolScope, window?: RuntimeCapabilityWindow): string =>
   });
 
 describe("the instructions", () => {
-  const RULES = [
-    "a line in the owner's message that starts with = and an item token (=osb4) is a reply to that item",
-    "record the owner's words with an answer change naming that item's id",
-    // The three forms and the insistence rule (design D6).
-    "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing",
-    "A token of another project's item records nothing: tell the owner, who may type =osb4 ! followed by the answer to insist",
-    "Repetition, or your own inference, is never the owner's insistence",
-    "A child session or a subagent never writes the board",
-    "No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order or adopt, or o2b brain settings set or unset of pulse.project_names or pulse.project_order, from a shell",
-    "A name the owner gives this project is relayed with a name change whose quote is the owner's own words holding that name; a clear of a name is the owner's command only",
-    "Every change of an item carries change_text: one short sentence the owner gets as a notification",
-    "Write every text the owner reads on the board (summaries, details, work lines, answers, change texts) in the board language that every brain_pulse answer names",
-    "give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation",
-  ];
+  // Every sentence of the core, the guards and the tail (change
+  // pulse-notices, design D2): the reply rule with its forms, the rule to
+  // raise every ask, the notice rule, the change text, the board language,
+  // the rule for child sessions and subagents and the shell rule; whose
+  // words and whose authority a write carries; the rarer mechanics.
+  const RULES = [...PULSE_CORE_SENTENCES, ...PULSE_GUARD_SENTENCES, ...PULSE_TAIL_SENTENCES];
   // The full, writer and catalog bodies are byte-pinned in
   // tests/fixtures/instruction-bodies; the two profiles are new here.
   test.each([
     ["the recall profile", TOOL_SCOPE.full, TOOL_SURFACE_PROFILES["recall"]!.window],
     ["the minimal profile", TOOL_SCOPE.full, TOOL_SURFACE_PROFILES["minimal"]!.window],
-  ] as const)("%s carries the reply rule", (_name, scope, window) => {
+  ] as const)("%s carries the pulse rule in its three parts", (_name, scope, window) => {
     const text = render(scope, window);
+    expect(RULES.length).toBe(21);
     for (const rule of RULES) expect(text).toContain(rule);
+    // Each part is a paragraph of its own, the guards right after the core.
+    expect(text).toContain(`${PULSE_CORE}\n\n${PULSE_GUARDS}\n\n`);
+    expect(text.split("\n\n")).toContain(PULSE_TAIL);
   });
 
   test.each([TOOL_SCOPE.full, TOOL_SCOPE.writer, TOOL_SCOPE.catalog])(
-    "a window that withholds brain_pulse drops the paragraph and names the tool (%s)",
+    "a window that withholds brain_pulse drops the three paragraphs and names the tool (%s)",
     (scope) => {
       const text = render(scope, { disabledTools: ["brain_pulse"] });
       const [body, withheld] = text.split(WITHHELD_BLOCK_HEADING);
@@ -1230,5 +1272,132 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
       expect(entries()).toEqual(["alpha My App", "alpha Shop"]);
       expect(await shown()).toBe("Shop");
     });
+  });
+});
+
+describe("replaces and hint through brain_pulse (change pulse-notices, design D9)", () => {
+  const noticeChange = (summary: string, extra: Record<string, unknown> = {}) => ({
+    action: "raise",
+    kind: "notice",
+    summary,
+    change_text: "A notice of this project changed.",
+    ...extra,
+  });
+
+  test("replaces is in the tool schema with minItems 1, maxItems 10 and description within cap", () => {
+    const change = (
+      PULSE_TOOLS[0]!.inputSchema as {
+        properties: {
+          changes: {
+            items: {
+              properties: Record<
+                string,
+                { type?: string; minItems?: number; maxItems?: number; description: string }
+              >;
+            };
+          };
+        };
+      }
+    ).properties.changes.items.properties;
+    const replaces = change["replaces"]!;
+    expect(replaces).toMatchObject({ type: "array", minItems: 1, maxItems: 10 });
+    expect(replaces.description).toContain("raise/edit:");
+    expect(replaces.description).toContain("Read fully with op:read,tokens");
+    expect(replaces.description.length).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
+  });
+
+  test("raise and edit carry replaces end to end, and read by tokens returns replaced_by", async () => {
+    const first = await call({ op: "write", changes: [noticeChange("Merged: import fix")] });
+    const t1 = ((first["results"] as Answer[])[0]!["token"] as string)!;
+    const second = await call({
+      op: "write",
+      changes: [noticeChange("Merged: import fix and tests", { replaces: [t1] })],
+    });
+    expect(second["status"]).toBe("ok");
+    expect(second["hint"]).toBeUndefined();
+    const t2 = ((second["results"] as Answer[])[0]!["token"] as string)!;
+    const third = await call({ op: "write", changes: [noticeChange("Merged: export fix")] });
+    const t3 = ((third["results"] as Answer[])[0]!["token"] as string)!;
+    expect(third["hint"]).toBe(
+      `1 other notices of this project are open: read them with op read and tokens (hint_tokens). ` +
+        `If ${t3} updates, corrects or continues any of them, edit ${t3} with replaces naming them ` +
+        "and carry over every fact that still holds; otherwise leave them separate.",
+    );
+    expect(third["hint_tokens"]).toEqual([t2]);
+    const edited = await call({
+      op: "write",
+      changes: [{ action: "edit", number: t3, replaces: [t2], change_text: "Merged both." }],
+    });
+    expect(edited["status"]).toBe("ok");
+    expect(edited["hint"]).toBeUndefined();
+    const byTokens = await call({ op: "read", tokens: [t1, t2, t3] });
+    expect(
+      (byTokens["items"] as Answer[]).map((i) => [i["token"], i["replaced_by"], i["replaces"]]),
+    ).toEqual([
+      [t3, null, [t2]],
+      [t2, t3, [t1]],
+      [t1, t2, []],
+    ]);
+  });
+
+  test("replaces on any action other than raise or edit fails as INVALID_PARAMS", async () => {
+    const first = await call({ op: "write", changes: [noticeChange("Merged: import fix")] });
+    const t1 = ((first["results"] as Answer[])[0]!["token"] as string)!;
+    for (const change of [
+      { action: "close", number: t1, replaces: [t1], change_text: CHANGE },
+      { action: "withdraw", number: t1, replaces: [t1], change_text: CHANGE },
+      { action: "reopen", number: t1, reason: "again", replaces: [t1], change_text: CHANGE },
+      {
+        action: "answer",
+        item: "01JD0000000000000000000000",
+        text: "yes",
+        replaces: [t1],
+        change_text: CHANGE,
+      },
+      { action: "rename", letters: "aa", quote: "call it aa", replaces: [t1] },
+      { action: "name", name: "Alpha", quote: "call it Alpha", replaces: [t1] },
+      { action: "checkpoint", label: "v1", replaces: [t1] },
+    ]) {
+      const err = await refusal({ op: "write", changes: [change] });
+      expect(err.code, change.action).toBe(INVALID_PARAMS);
+    }
+  });
+
+  test("an empty list or eleven tokens in replaces is refused invalid naming replaces with the compact board", async () => {
+    await call({ op: "write", changes: [noticeChange("Merged: import fix")] });
+    const empty = await call({
+      op: "write",
+      changes: [noticeChange("Merged: export fix", { replaces: [] })],
+    });
+    expect(empty).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ field: "replaces", reason: "invalid" }],
+    });
+    expect(empty["board"]).toBeDefined();
+    const eleven = await call({
+      op: "write",
+      changes: [
+        noticeChange("Merged: export fix", {
+          replaces: Array.from({ length: 11 }, (_, i) => `al${i + 1}`),
+        }),
+      ],
+    });
+    expect(eleven).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ field: "replaces", reason: "invalid" }],
+    });
+    expect(eleven["board"]).toBeDefined();
+  });
+
+  test("non-list or non-string replaces fails as INVALID_PARAMS", async () => {
+    for (const bad of ["al1", [1], null]) {
+      const err = await refusal({
+        op: "write",
+        changes: [noticeChange("Merged: export fix", { replaces: bad })],
+      });
+      expect(err.code).toBe(INVALID_PARAMS);
+    }
   });
 });

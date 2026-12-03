@@ -25,11 +25,10 @@ import {
 import { BrainSettingError, resolveSettingName } from "../brain/policy/settings-names.ts";
 import { SETTING_PULSE_PROJECT_NAMES } from "../store/constants.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
-import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { PULSE_STATE_DIR, PULSE_WRITE_LOCK } from "./constants.ts";
 import { readPulseRecords } from "./fold.ts";
-import { pulseNameEntry, pulseNameProblem, pulseTrimName } from "./name-rule.ts";
+import { pulseNameEntry, pulseNameProblem, pulseNameRefusal, pulseTrimName } from "./name-rule.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { pulseOwnerSettingsContext, settingsWriteTo } from "./project-order.ts";
 import { readSettingsRecords } from "./snapshot.ts";
@@ -73,20 +72,6 @@ export type PulseNameWrite =
   | { readonly kind: "private"; readonly message: string }
   /** Another process holds the board's write lock past the store lock wait. */
   | { readonly kind: "busy" };
-
-/**
- * Why `name`, trimmed, cannot be a display name: the rule of a name
- * (design D3), or a private region (design D4.4); `null` when it can.
- */
-export function pulseNameRefusal(name: string): string | null {
-  if (textCarriesPrivateRegion(name)) {
-    return (
-      "a name must hold no private region (<private> or ***PRIVATE***): the names of the " +
-      "projects are shared with every machine"
-    );
-  }
-  return pulseNameProblem(name);
-}
 
 /** The settings change of one entry of `pulse.project_names`. */
 const entryChange = (text: string, present: boolean): StoreChange => ({

@@ -111,7 +111,9 @@ describe("the dream day check at session start", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(f.configPath, `vault: ${vault}\nagent_name: claude\n`);
     const off = await runHook("false");
-    expect(context(off.stdout)).toBe("");
+    // Change pulse-notices, D11: an empty pulse board still carries the
+    // turn reminder, so the otherwise empty payload holds that one block.
+    expect(context(off.stdout)).toContain("Each turn:");
     const note = "Dream closed the day with work nothing on this machine answers: x.";
     writeDreamTriggerRecord(f.recordPath, {
       ...emptyDreamTriggerRecord(f.storeRoot),
@@ -122,7 +124,13 @@ describe("the dream day check at session start", () => {
       line: { text: note, shown_day: null },
     });
     const first = await runHook("true");
-    expect(context(first.stdout)).toBe(`Runtime notices:\n- [info] ${note}`);
+    expect(context(first.stdout)).toBe(
+      `<untrusted_source origin="pulse-board">\nPulse board (en), project ` +
+        `open-second-brain: 0 open, 0 answered, 0 notices, 0 stale.\n` +
+        `Each turn: merge, release, verdict, failure, published task, changed ` +
+        `decision, on the board with brain_pulse.\n</untrusted_source>\n\n` +
+        `Runtime notices:\n- [info] ${note}`,
+    );
     const second = await runHook("true");
     expect(second.stdout).toBe(off.stdout);
   });

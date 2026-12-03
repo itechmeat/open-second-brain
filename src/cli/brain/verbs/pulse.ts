@@ -55,7 +55,7 @@ import {
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
-import { cmdPulseAdopt, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
+import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
 
@@ -101,7 +101,7 @@ function readTextFile(path: string): { readonly text: string } | { readonly erro
 }
 
 const USAGE =
-  "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|trigger|watch|open] [args]; " +
+  "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]; " +
   "see `o2b brain help pulse`";
 
 const TRIGGER_USAGE = "usage: o2b brain pulse trigger test [--json] | trigger run";
@@ -369,6 +369,7 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
   if (first === "order") return cmdPulseOrder(argv.slice(1));
   if (first === "name") return cmdPulseName(argv.slice(1));
   if (first === "adopt") return cmdPulseAdopt(argv.slice(1));
+  if (first === "move") return cmdPulseMove(argv.slice(1));
   const sub = first === undefined || first.startsWith("--") ? "list" : first;
   if (!READS.has(sub) && !WRITES.has(sub)) return usageError(USAGE);
   const rest = first === undefined || first.startsWith("--") ? argv : argv.slice(1);

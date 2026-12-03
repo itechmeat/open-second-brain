@@ -18,7 +18,9 @@
  *   2. It reads the reply lines of the prompt (`src/core/pulse/reply.ts`:
  *      lines inside fenced code blocks and lines starting with `>` are no
  *      replies; at most five are handled). A prompt with none reads
- *      nothing more, so it costs what it cost before the index existed.
+ *      nothing more, so it costs what it cost before the index existed,
+ *      and is given the turn reminder (change pulse-notices, design D11)
+ *      as one fenced line, unless `pulse.turn_reminder` is off.
  *   3. Otherwise it resolves each reply's spelling over the whole board
  *      through the one resolver (`src/core/pulse/resolver.ts`), from the
  *      index of spellings beside the snapshot (`spellings.json`, archived
@@ -62,8 +64,10 @@
  *     snapshot's own items, as 2.2.0 did.
  */
 
-import { PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse/constants.ts";
+import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse/constants.ts";
+import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
 import { openPulseStore } from "../src/core/pulse/handler.ts";
+import type { StoreHandle } from "../src/core/store/store-open.ts";
 import { pulseLanguage } from "../src/core/pulse/i18n.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "../src/core/pulse/identity.ts";
 import { renderReplyBusy, renderReplyContext, replyLines } from "../src/core/pulse/reply.ts";
@@ -71,6 +75,7 @@ import {
   PulseBoardBusyError,
   pulseBoardLanguage,
   pulseReplyIndex,
+  pulseTurnReminderOn,
   readPulseSnapshot,
   refreshPulse,
 } from "../src/core/pulse/snapshot.ts";
@@ -129,6 +134,22 @@ interface ReplyRoom {
 }
 
 /**
+ * The turn reminder (change pulse-notices, design D11), one fenced line
+ * in the board language, wrapped as the hook's other output is: the
+ * server instructions are read once at the start, so a later turn is
+ * given the duty to raise a notice again. Printed on every prompt that
+ * holds no item token, never beside one (the reply lines then carry the
+ * context), and only while the setting `pulse.turn_reminder` is on.
+ */
+function turnReminderLine(store: StoreHandle): string | null {
+  if (!pulseTurnReminderOn(store)) return null;
+  return fenceUntrustedContent(
+    pulseLanguage(pulseBoardLanguage(store)).strings.turnReminder,
+    PULSE_BLOCK_ORIGIN,
+  );
+}
+
+/**
  * The board's answer to the reply lines of `payload`, or `null` when it
  * has nothing to say: no store, no reply line, no snapshot. A failure is
  * one line in the hook audit and no answer.
@@ -154,10 +175,14 @@ function boardReply(
       // The refresh lock stayed busy past the budget and no snapshot is
       // on disk: no fold here, one line telling the agent to read the
       // item itself before it acts on the owner's line.
-      return replies.length > 0 ? renderReplyBusy(pulseBoardLanguage(opened.store)) : null;
+      return replies.length > 0
+        ? renderReplyBusy(pulseBoardLanguage(opened.store))
+        : turnReminderLine(opened.store);
     }
-    // No reply line: the index of spellings is not read, so the prompt costs what it did.
-    if (replies.length === 0) return null;
+    // No reply line: the index of spellings is not read, so the prompt
+    // costs what it did, and the turn reminder is the one line injected
+    // (change pulse-notices, design D11).
+    if (replies.length === 0) return turnReminderLine(opened.store);
     // A stream that cannot be read whole: the snapshot on disk answers, not a partial fold.
     const snapshot =
       refreshed.incomplete.length > 0 ? readPulseSnapshot(opened.store) : refreshed.snapshot;

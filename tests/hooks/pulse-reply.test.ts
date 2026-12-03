@@ -32,6 +32,7 @@ import {
   PULSE_STATE_DIR,
   PULSE_STREAM,
 } from "../../src/core/pulse/constants.ts";
+import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { partitionDir } from "../../src/core/store/store-paths.ts";
@@ -226,6 +227,14 @@ function projectRecord(name: string, letters: string): string {
   return id;
 }
 
+// Change pulse-notices, D11: a prompt with no reply line now carries the
+// turn reminder as its one line, so the expectations of "nothing injected"
+// below hold the reminder instead of an empty answer.
+const REMINDER_FENCE =
+  `<untrusted_source origin="pulse-board">\n` +
+  `${PULSE_NOTICE_RULE.turnReminder.en}\n` +
+  "</untrusted_source>";
+
 const OWN_TAIL =
   "The owner's line is a reply to this item: act on it, record the answer on it with " +
   "brain_pulse and close it.";
@@ -358,11 +367,11 @@ describe("pulse-reply: the injected lines", () => {
     expect(storeLines()).toBe(before);
   });
 
-  test("a reply line inside a fenced block injects nothing", async () => {
+  test("a reply line inside a fenced block injects only the turn reminder", async () => {
     item(claim(), 12, "alpha", "Alpha's question");
     const run = await runHook("```\n=12 yes\n```\n");
     expect(run.exit).toBe(0);
-    expect(run.stdout).toBe("");
+    expect(injected(run.stdout)).toBe(REMINDER_FENCE);
   });
 });
 
@@ -410,7 +419,7 @@ describe("pulse-reply: the three forms, from the item's project and from another
     const prompt = ["```", ...lines, "```", ...lines.map((l) => `> ${l}`)].join("\n");
     const run = await runHook(prompt, betaDir);
     expect(run.exit).toBe(0);
-    expect(run.stdout).toBe("");
+    expect(injected(run.stdout)).toBe(REMINDER_FENCE);
   });
 });
 
@@ -448,7 +457,7 @@ describe("pulse-reply: a busy board with no snapshot on disk (review of step S5)
         "</untrusted_source>",
     );
     expect(quiet.exit).toBe(0);
-    expect(quiet.stdout).toBe("");
+    expect(injected(quiet.stdout)).toBe(REMINDER_FENCE);
     // Nothing folded into a snapshot, nothing appended.
     expect(findUnder(home, HOME_TAIL_SNAPSHOT)).toBeNull();
     expect(storeLines()).toBe(before);
@@ -464,7 +473,7 @@ describe("pulse-reply: the snapshot", () => {
     const mtime = statSync(path).mtimeMs;
     const run = await runHook("second prompt, no reply in it");
     expect(run.exit).toBe(0);
-    expect(run.stdout).toBe("");
+    expect(injected(run.stdout)).toBe(REMINDER_FENCE);
     expect(readFileSync(path, "utf8")).toBe(bytes);
     expect(statSync(path).mtimeMs).toBe(mtime);
   });
@@ -477,7 +486,7 @@ describe("pulse-reply: the snapshot", () => {
     const before = storeLines();
     const run = await runHook("no reply here");
     expect(run.exit).toBe(0);
-    expect(run.stdout).toBe("");
+    expect(injected(run.stdout)).toBe(REMINDER_FENCE);
     expect(readFileSync(path, "utf8")).toContain("Arrived since");
     expect(storeLines()).toBe(before);
   });

@@ -2,39 +2,52 @@
  * The item row of the pulse web page (change pulse-project-order, design
  * D5, D5a and D6; spec `pulse-web` "Each item shows its kind as an icon",
  * "Blocking work stays visible without colour", "Details open on a click
- * on the summary", "The token draws one boundary at most"), through the
- * page's own script against the fakes of `fixtures/web-dom.ts`.
+ * on the summary", "The token draws one boundary at most"; change
+ * pulse-notices, design D6 "The icon of an item that blocks work", spec
+ * `pulse-web` "An item that blocks work shows the blocker's icon"),
+ * through the page's own script against the fakes of
+ * `fixtures/web-dom.ts`.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pulse/web-page.ts";
 import { oneProject, webBoard, webGroup, webItem } from "./fixtures/web-boards.ts";
-import { elementsOf, fire, runShell, type Browser, type FakeElement } from "./fixtures/web-dom.ts";
+import {
+  elementsOf,
+  fire,
+  runShell,
+  textsOf,
+  type Browser,
+  type FakeElement,
+} from "./fixtures/web-dom.ts";
 
 const html = (): string => readFileSync(PULSE_WEB_SHELL_PATH, "utf8");
 
-async function open(board: unknown): Promise<Browser> {
-  const browser = runShell(html(), { board });
+async function open(
+  board: unknown,
+  options: { permission?: "default" | "granted" | "denied" } = {},
+): Promise<Browser> {
+  const browser = runShell(html(), { board, ...options });
   await browser.flush();
-  browser.sources.at(-1)?.open();
+  browser.sources.at(-1)?.fakeOpen();
   return browser;
 }
 
 async function update(browser: Browser, board: unknown, revision: number): Promise<void> {
   browser.board = board;
-  browser.sources.at(-1)?.emit(revision);
+  browser.sources.at(-1)?.fakeEmit(revision);
   await browser.flush();
 }
 
 const byId = (b: Browser, id: string): FakeElement => {
-  const el = b.document.byId.get(id);
+  const el = b.document.fakeById.get(id);
   if (el === undefined) throw new Error(`no #${id}`);
   return el;
 };
 
 const classed = (root: FakeElement, name: string): FakeElement[] =>
-  elementsOf(root).filter((e) => (e.attributes.get("class") ?? "").split(" ").includes(name));
+  elementsOf(root).filter((e) => (e.fakeAttributes.get("class") ?? "").split(" ").includes(name));
 
 /** The row of the item whose token button reads `=<token>`. */
 function row(b: Browser, token: string): FakeElement {
@@ -60,17 +73,20 @@ describe("the kind as an icon", () => {
     KINDS.forEach(([kind, word], i) => {
       const r = row(b, `osb${i + 1}`);
       const line = classed(r, "summary-line")[0]!;
-      const first = line.childList[0] as FakeElement;
+      const first = line.fakeNodes[0] as FakeElement;
       expect(first.tagName).toBe("svg");
-      expect(first.attributes.get("aria-label")).toBe(word);
-      expect(first.attributes.get("role")).toBe("img");
-      expect(first.attributes.get("class")).toBe(`kind-icon kind-${kind}`);
-      expect(first.attributes.has("id")).toBe(false);
-      expect(r.textContent).not.toContain(word);
+      expect(first.fakeAttributes.get("aria-label")).toBe(word);
+      expect(first.fakeAttributes.get("role")).toBe("img");
+      expect(first.fakeAttributes.get("class")).toBe(`kind-icon kind-${kind}`);
+      expect(first.fakeAttributes.has("id")).toBe(false);
+      // The word is the icon's name and tooltip only: no text of the row writes it.
+      expect(first.querySelector("title")?.textContent).toBe(word);
+      const written = textsOf(r).filter((t) => t.parent.tagName !== "title");
+      expect(written.map((t) => t.text).join(" ")).not.toContain(word);
     });
     for (const [kind, word] of KINDS) {
       const template = byId(b, `kind-${kind}`);
-      expect(template.attributes.get("aria-label")).toBe(word);
+      expect(template.fakeAttributes.get("aria-label")).toBe(word);
     }
     expect(html()).toMatch(/<svg id="kind-question"[^>]*>\s*<title>Question<\/title>/);
   });
@@ -80,6 +96,166 @@ describe("the kind as an icon", () => {
       oneProject([webItem({ id: "i1", token: "osb1", kind: "other" as never })]),
     );
     expect(elementsOf(row(b, "osb1")).filter((e) => e.tagName === "svg")).toEqual([]);
+  });
+});
+
+/** The icon that starts the summary line of the row of `token`. */
+const iconOf = (b: Browser, token: string): FakeElement => {
+  const first = classed(row(b, token), "summary-line")[0]!.fakeNodes[0];
+  if (first === undefined || !("tagName" in first)) throw new Error(`no icon on ${token}`);
+  return first;
+};
+
+const ASKS = [
+  ["question", "Question"],
+  ["approval", "Approval"],
+  ["action", "Action"],
+] as const;
+
+/** One blocked and one unblocked item of each kind that can block. */
+const asksBoard = () =>
+  oneProject(
+    ASKS.flatMap(([kind], i) => [
+      webItem({ id: `b${i}`, token: `osb${i + 1}`, kind, blocked: true, waiting: "blocked" }),
+      webItem({ id: `u${i}`, token: `osb${i + 11}`, kind }),
+    ]),
+  );
+
+describe("the icon of an item that blocks work (change pulse-notices, D6)", () => {
+  test("a blocked question, approval and action show the blocker's icon, named by the kind and the state", async () => {
+    const b = await open(asksBoard());
+    ASKS.forEach(([, word], i) => {
+      const icon = iconOf(b, `osb${i + 1}`);
+      expect(icon.tagName).toBe("svg");
+      expect(icon.fakeAttributes.get("class")).toBe("kind-icon kind-blocking");
+      expect(icon.fakeAttributes.get("role")).toBe("img");
+      expect(icon.fakeAttributes.get("aria-label")).toBe(`${word}, blocking work`);
+      // The same words are the tooltip: the title element of the icon.
+      expect(icon.querySelector("title")?.textContent).toBe(`${word}, blocking work`);
+      expect(icon.fakeAttributes.has("id")).toBe(false);
+      // One icon in the row: the blocker's stands in the place of the kind's.
+      expect(elementsOf(row(b, `osb${i + 1}`)).filter((e) => e.tagName === "svg")).toHaveLength(1);
+      expect(row(b, `osb${i + 1}`).fakeAttributes.get("class")).toBe("item is-blocked");
+    });
+  });
+
+  test("an item that does not block keeps the icon of its kind", async () => {
+    const b = await open(asksBoard());
+    ASKS.forEach(([kind, word], i) => {
+      const icon = iconOf(b, `osb${i + 11}`);
+      expect(icon.fakeAttributes.get("class")).toBe(`kind-icon kind-${kind}`);
+      expect(icon.fakeAttributes.get("aria-label")).toBe(word);
+      expect(icon.querySelector("title")?.textContent).toBe(word);
+    });
+  });
+
+  test("the blocker's icon is one template beside the four kinds, and a row never renames it", async () => {
+    const b = await open(asksBoard());
+    const template = byId(b, "kind-blocking");
+    expect(template.tagName).toBe("svg");
+    expect(template.fakeAttributes.get("class")).toBe("kind-icon kind-blocking");
+    expect(template.fakeAttributes.get("aria-label")).toBe("Blocking work");
+    expect(template.querySelector("title")?.textContent).toBe("Blocking work");
+    const icons = /<div class="kind-icons" hidden>([\s\S]*?)<\/div>/.exec(html())?.[1] ?? "";
+    expect([...icons.matchAll(/<svg id="([a-z-]+)"/g)].map((m) => m[1])).toEqual([
+      "kind-question",
+      "kind-notice",
+      "kind-approval",
+      "kind-action",
+      "kind-blocking",
+    ]);
+    expect(icons).toMatch(/<svg id="kind-blocking"[^>]*>\s*<title>Blocking work<\/title>/);
+    // Every icon is drawn on the same square of 20 by 20.
+    expect(icons.match(/viewBox="0 0 20 20"/g)).toHaveLength(5);
+  });
+
+  test("an item that stops blocking on the next board gets the icon of its kind back", async () => {
+    const b = await open(
+      oneProject([
+        webItem({ id: "i1", token: "osb1", kind: "approval", blocked: true, waiting: "blocked" }),
+      ]),
+    );
+    expect(iconOf(b, "osb1").fakeAttributes.get("aria-label")).toBe("Approval, blocking work");
+    await update(b, oneProject([webItem({ id: "i1", token: "osb1", kind: "approval" })]), 2);
+    const icon = iconOf(b, "osb1");
+    expect(icon.fakeAttributes.get("class")).toBe("kind-icon kind-approval");
+    expect(icon.fakeAttributes.get("aria-label")).toBe("Approval");
+    expect(icon.querySelector("title")?.textContent).toBe("Approval");
+    await update(
+      b,
+      oneProject([
+        webItem({ id: "i1", token: "osb1", kind: "approval", blocked: true, waiting: "blocked" }),
+      ]),
+      3,
+    );
+    expect(iconOf(b, "osb1").fakeAttributes.get("class")).toBe("kind-icon kind-blocking");
+  });
+
+  test("a notice never has it, and an answered item keeps the icon of its kind", async () => {
+    const b = await open(
+      oneProject([
+        webItem({ id: "n1", token: "osb1", kind: "notice", blocked: true, waiting: "blocked" }),
+        webItem({
+          id: "a1",
+          token: "osb2",
+          kind: "approval",
+          section: "answered",
+          state: "answered",
+          needs_owner: false,
+          answer: "Yes",
+          blocked: true,
+          waiting: "blocked",
+        }),
+      ]),
+    );
+    expect(iconOf(b, "osb1").fakeAttributes.get("class")).toBe("kind-icon kind-notice");
+    expect(iconOf(b, "osb1").fakeAttributes.get("aria-label")).toBe("Notice");
+    expect(iconOf(b, "osb2").fakeAttributes.get("class")).toBe("kind-icon kind-approval");
+    expect(iconOf(b, "osb2").fakeAttributes.get("aria-label")).toBe("Approval");
+  });
+
+  test("a blocked row that is also highlighted keeps the blocker's icon and its name", async () => {
+    const b = await open(
+      oneProject([webItem({ id: "i1", token: "osb1", blocked: true, waiting: "blocked" })]),
+      { permission: "granted" },
+    );
+    await update(
+      b,
+      oneProject([
+        webItem({
+          id: "i1",
+          token: "osb1",
+          blocked: true,
+          waiting: "blocked",
+          last_change: {
+            id: "c1",
+            at: "2026-11-30T11:00:00.000Z",
+            op: "edited",
+            text: "More facts",
+          },
+        }),
+      ]),
+      2,
+    );
+    expect(b.notifications).toHaveLength(1);
+    (b.notifications[0] as unknown as { onclick?: () => void }).onclick?.();
+    const r = row(b, "osb1");
+    expect(r.classList.contains("is-blocked")).toBe(true);
+    expect(r.classList.contains("is-highlighted")).toBe(true);
+    expect(iconOf(b, "osb1").fakeAttributes.get("aria-label")).toBe("Question, blocking work");
+  });
+
+  test("a blocked item of an unknown kind gets the blocker's icon, named with the kind's own word", async () => {
+    const b = await open(
+      oneProject([webItem({ id: "i1", token: "osb1", kind: "other" as never, blocked: true })]),
+    );
+    const icon = iconOf(b, "osb1");
+    expect(icon.tagName).toBe("svg");
+    expect(icon.fakeAttributes.get("class")).toBe("kind-icon kind-blocking");
+    // The kind's own word names it, the page's table having none.
+    expect(icon.fakeAttributes.get("aria-label")).toBe("other, blocking work");
+    expect(icon.querySelector("title")?.textContent).toBe("other, blocking work");
+    expect(elementsOf(row(b, "osb1")).filter((e) => e.tagName === "svg")).toHaveLength(1);
   });
 });
 
@@ -151,11 +327,14 @@ describe("details open on a click on the summary", () => {
     const details = classed(withMore, "item-more")[0]!;
     expect(details.tagName).toBe("details");
     expect(details.open).toBe(false);
-    const summary = details.childList[0] as FakeElement;
+    const summary = details.fakeNodes[0] as FakeElement;
     expect(summary.tagName).toBe("summary");
     expect(classed(summary, "summary")[0]?.textContent).toBe("Summary of osb1");
     expect(classed(summary, "more-mark")).toHaveLength(1);
-    expect(classed(details, "details")[0]?.textContent).toBe("Line one\nLine two");
+    // The details are a paragraph of two lines: each line as text, a line break between.
+    const paragraph = classed(details, "details")[0]!.fakeNodes[0] as FakeElement;
+    expect(paragraph.tagName).toBe("p");
+    expect(textsOf(paragraph).map((t) => t.text)).toEqual(["Line one", "Line two"]);
     expect(classed(details, "meanwhile")[0]?.textContent).toBe("Meanwhile: Writing tests");
     const plain = row(b, "osb2");
     expect(elementsOf(plain).filter((e) => e.tagName === "details")).toEqual([]);
@@ -183,10 +362,10 @@ describe("details open on a click on the summary", () => {
     );
     expect(classed(row(b, "osb1"), "item-more")[0]?.open).toBe(true);
     expect(classed(row(b, "osb3"), "item-more")[0]?.open).toBe(false);
-    b.sources.at(-1)?.fail(true);
+    b.sources.at(-1)?.fakeFail(true);
     b.runTimers();
     await b.flush();
-    b.sources.at(-1)?.open();
+    b.sources.at(-1)?.fakeOpen();
     await update(
       b,
       oneProject([
@@ -250,7 +429,7 @@ describe("the closed tail opens on a click (the owner's request)", () => {
     const tail = tailOf(b, "alpha")!;
     expect(tail.tagName).toBe("details");
     expect(tail.open).toBe(false);
-    const summary = tail.childList[0] as FakeElement;
+    const summary = tail.fakeNodes[0] as FakeElement;
     expect(summary.tagName).toBe("summary");
     expect(classed(summary, "closed-title")[0]?.textContent).toBe("Closed: 16");
     expect(classed(summary, "more-mark")).toHaveLength(1);
@@ -266,10 +445,10 @@ describe("the closed tail opens on a click (the owner's request)", () => {
     fire(tail, "toggle");
     await update(b, closedBoard(14), 2);
     expect(tailOf(b, "alpha")?.open).toBe(true);
-    b.sources.at(-1)?.fail(true);
+    b.sources.at(-1)?.fakeFail(true);
     b.runTimers();
     await b.flush();
-    b.sources.at(-1)?.open();
+    b.sources.at(-1)?.fakeOpen();
     await update(b, closedBoard(15), 0);
     const again = tailOf(b, "alpha")!;
     expect(again.open).toBe(true);
@@ -320,7 +499,7 @@ describe("the work lines open on a click (the owner's request)", () => {
     const box = linesOf(b, "alpha")!;
     expect(box.tagName).toBe("details");
     expect(box.open).toBe(false);
-    const summary = box.childList[0] as FakeElement;
+    const summary = box.fakeNodes[0] as FakeElement;
     expect(summary.tagName).toBe("summary");
     expect(classed(summary, "lines-title")[0]?.textContent).toBe("Work lines: 3 sessions");
     expect(classed(summary, "more-mark")).toHaveLength(1);
@@ -337,7 +516,7 @@ describe("the work lines open on a click (the owner's request)", () => {
     const b = await open(linesBoard(1));
     const section = classed(byId(b, "board"), "group")[0]!;
     const parts = elementsOf(section)
-      .map((e) => e.attributes.get("class") ?? "")
+      .map((e) => e.fakeAttributes.get("class") ?? "")
       .filter((c) => ["items asks", "lines", "closed"].includes(c));
     expect(parts).toEqual(["items asks", "lines", "closed"]);
   });
@@ -349,10 +528,10 @@ describe("the work lines open on a click (the owner's request)", () => {
     fire(box, "toggle");
     await update(b, linesBoard(3), 2);
     expect(linesOf(b, "alpha")?.open).toBe(true);
-    b.sources.at(-1)?.fail(true);
+    b.sources.at(-1)?.fakeFail(true);
     b.runTimers();
     await b.flush();
-    b.sources.at(-1)?.open();
+    b.sources.at(-1)?.fakeOpen();
     await update(b, linesBoard(3), 0);
     const again = linesOf(b, "alpha")!;
     expect(again.open).toBe(true);

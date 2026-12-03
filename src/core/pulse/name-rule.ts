@@ -11,6 +11,7 @@
  */
 
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import { PULSE_LINE_BREAK_RE, pulseOneLine } from "./constants.ts";
 
 /** The most code points of a display name (design D3). */
@@ -143,4 +144,18 @@ export function pulseShownName(name: unknown): string | null {
     pulseOneLine(name).replace(CONTROL_ALL_RE, "").replace(BIDI_ALL_RE, ""),
   );
   return VISIBLE_RE.test(shown) ? shown : null;
+}
+
+/**
+ * Why `name`, trimmed, cannot be a display name: the rule of a name
+ * (design D3), or a private region (design D4.4); `null` when it can.
+ */
+export function pulseNameRefusal(name: string): string | null {
+  if (textCarriesPrivateRegion(name)) {
+    return (
+      "a name must hold no private region (<private> or ***PRIVATE***): the names of the " +
+      "projects are shared with every machine"
+    );
+  }
+  return pulseNameProblem(name);
 }

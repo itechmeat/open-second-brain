@@ -39,6 +39,7 @@ import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "../pul
 import {
   PULSE_OWNER_SETTINGS,
   SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_BOARD_CAPTURE,
@@ -205,6 +206,11 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
     valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
     expected: "a language tag such as en or pt-BR",
     fallback: null,
+  },
+  [SETTING_PULSE_TURN_REMINDER]: {
+    valid: (value) => typeof value === "boolean",
+    expected: "true or false",
+    fallback: true,
   },
   [SETTING_PULSE_PROJECT_ORDER]: {
     valid: projectOrder,

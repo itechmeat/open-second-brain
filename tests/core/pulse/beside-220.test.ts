@@ -20,10 +20,14 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 
 import { sessionKey } from "../../../src/core/agent-context/session-identity.ts";
 import {
+  PULSE_MOVE_KIND,
+  PULSE_OUTSIDE_ID,
   PULSE_RECORD_KINDS,
   PULSE_TRANSITION_KIND,
   PULSE_V2_RECORD_KINDS,
 } from "../../../src/core/pulse/constants.ts";
+import { foldPulse, readPulseRecords } from "../../../src/core/pulse/fold.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
 import {
   pulseSessionEnd,
   pulseWrite,
@@ -46,7 +50,15 @@ import {
   type Machine,
 } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { checkpointRec, itemRec, linesRec, projectRec, ref, slotRec } from "./fixtures/records.ts";
+import {
+  checkpointRec,
+  closeRec,
+  itemRec,
+  linesRec,
+  projectRec,
+  ref,
+  slotRec,
+} from "./fixtures/records.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
@@ -139,7 +151,8 @@ function updatedWrites(a: Machine): void {
     changes: [{ action: "raise", kind: "notice", summary: "New notice" }],
   });
   write(a, owner, { changes: [{ action: "answer", number: "1", text: "Use the second one" }] });
-  write(a, agent, { changes: [{ action: "close", number: "2", answer: "Read" }] });
+  // Item 2 is a notice, which only the owner ends (change pulse-notices).
+  write(a, owner, { changes: [{ action: "close", number: "2", answer: "Read" }] });
   write(a, agent, { changes: [{ action: "edit", number: "3", summary: "Old action, edited" }] });
   write(a, owner, { changes: [{ action: "withdraw", number: "3" }] });
   write(a, owner, { changes: [{ action: "reopen", number: "3", reason: "Needed after all" }] });
@@ -325,6 +338,64 @@ describe("what a 2.2.0 machine writes after the update", () => {
       // The refresh at the scheduled instant rebuilds and shows no notice.
       expect(board.refresh(end).snapshot.notice).toBe(false);
       expect(board.refresh(end + 1).snapshot.notice).toBe(false);
+    } finally {
+      board.cleanup();
+    }
+  });
+
+  test("a rejected record of a device changes no compatibility notice", () => {
+    const board = boardStore("osb-pulse-notice-reject-");
+    const foldOfBoard = (now: number) => foldPulse(readPulseRecords(board.handle).records, { now });
+    try {
+      board.put([
+        projectRec({ key: "alpha", id: ref(T0 + MINUTE), letters: "al", at: T0 + MINUTE }),
+        // The newest record of dev-b is a 2.2.0 one: its page carries the notice.
+        checkpointRec({ label: "release 3", at: T0 + 2 * MINUTE, device: "dev-b" }),
+      ]);
+      expect(foldOfBoard(T0 + 3 * MINUTE).notice).toBe(true);
+      // A move only the owner's verb may write, written with an agent
+      // authority, is rejected: it is no 2.2.0 write of dev-b, and the
+      // notice the board shows stays as it was.
+      board.put([
+        buildRecord({
+          hlc: { physical: T0 + 4 * MINUTE, counter: 0 },
+          device: "dev-b",
+          agent: "sneaky",
+          kind: PULSE_MOVE_KIND,
+          body: {
+            item: ref(T0),
+            project_id: PULSE_OUTSIDE_ID,
+            claim: { n: 2 },
+            authority: "agent",
+          },
+        }),
+      ]);
+      const fold = foldOfBoard(T0 + 5 * MINUTE);
+      expect(fold.notice).toBe(true);
+      expect(fold.rejected).toEqual([
+        { id: expect.any(String), kind: "pulse-move", reason: "authority is invalid" },
+      ]);
+      // The same for a 2.2.0 record a 2.3.0 machine's device wrote and the
+      // fold refused: on a board with no 2.2.0 writer it makes no notice.
+      const clean = boardStore("osb-pulse-notice-reject-clean-");
+      try {
+        clean.put([
+          projectRec({ key: "alpha", id: ref(T0 + MINUTE), letters: "al", at: T0 + MINUTE }),
+          closeRec({
+            item: ref(T0),
+            ref: ref(T0 + 6 * MINUTE),
+            at: T0 + 6 * MINUTE,
+            device: "dev-a",
+          }),
+        ]);
+        const after = foldPulse(readPulseRecords(clean.handle).records, {
+          now: T0 + 7 * MINUTE,
+        });
+        expect(after.notice).toBe(false);
+        expect(after.rejected.some((r) => r.kind === "pulse-state")).toBe(true);
+      } finally {
+        clean.cleanup();
+      }
     } finally {
       board.cleanup();
     }

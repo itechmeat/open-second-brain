@@ -8,11 +8,15 @@
  * nobody adopted yet in the snapshot's order, then "Outside projects"
  * last, present also while it holds nothing, as the page shows its
  * heading then. Inside a group the items come as the page lists them:
- * open and answered items, then the three most recently closed, with the
- * count of the rest. Each item names the section it is shown in, whether
- * it needs the owner, and its newest change alone (`last_change`, for the
- * browser notification and never shown); the blocks of work lines carry
- * their label, tag and lines.
+ * the open asks, the answered items and the open notices from the newest
+ * to the oldest (`listing.ts`), then the three most recently closed, with
+ * the count of the rest. Each item names the section it is shown in
+ * (`news` for an open notice), whether it needs the owner (a notice never
+ * does), and its newest change alone (`last_change`, for the browser
+ * notification and the owner's mark of a notice, never shown); a notice
+ * carries no deadline and no stale mark, and the counts hold the news
+ * apart from what waits for the owner (change pulse-notices, design D6).
+ * The blocks of work lines carry their label, tag and lines.
  *
  * Left out, under every name: the device ids of the items and of the
  * blocks, the session stamps, the shard paths and stats of `source`, the
@@ -27,6 +31,13 @@
 
 import { PULSE_OUTSIDE_GROUP, PULSE_OUTSIDE_ID, PULSE_OUTSIDE_LETTERS } from "./constants.ts";
 import { orderPulseGroups } from "./group-order.ts";
+import {
+  pulseReplaces,
+  pulseSections,
+  pulseShownDeadline,
+  pulseShownStale,
+  pulseTally,
+} from "./listing.ts";
 import { pulseShownName } from "./name-rule.ts";
 import type { PulseSnapshot, SnapshotGroup, SnapshotItem, SnapshotSession } from "./types.ts";
 import { PULSE_WEB_OUTSIDE_NAME } from "./web-notify.ts";
@@ -62,11 +73,6 @@ export interface BrowserBoardOptions {
 const isClosed = (item: SnapshotItem): boolean =>
   item.state === "done" || item.state === "withdrawn";
 
-function sectionOf(item: SnapshotItem): PulseWebSection {
-  if (isClosed(item)) return "closed";
-  return item.state === "answered" ? "answered" : "open";
-}
-
 /** The newest change entry of an item (design D15), `null` when it holds none. */
 function lastChangeOf(item: SnapshotItem): PulseWebLastChange | null {
   const newest = item.diff.at(-1);
@@ -75,32 +81,41 @@ function lastChangeOf(item: SnapshotItem): PulseWebLastChange | null {
     : { id: newest.id, at: newest.at, op: newest.op, text: newest.text };
 }
 
-function itemOf(item: SnapshotItem): PulseWebItem {
+function itemOf(
+  item: SnapshotItem,
+  section: PulseWebSection,
+  items: ReadonlyArray<SnapshotItem>,
+): PulseWebItem {
   const live = !isClosed(item);
   return {
+    // The notices it replaced, with their frozen texts (design D9.2 point 2).
+    replaces: pulseReplaces(items, item),
+    replaced_by: item.replaced_by ?? null,
     id: item.id,
     token: item.number,
     former_token: item.was,
     was_until: item.was_until,
     number_changing: item.displaced,
-    section: sectionOf(item),
+    section,
     kind: item.kind,
     state: item.state,
     waiting: item.waiting,
     // The header's count of what blocks work counts the same items (design D7.1).
     blocked: live && item.waiting === "blocked",
-    stale: item.stale,
+    // A notice waits for no agent and carries no deadline, whatever the snapshot holds.
+    stale: pulseShownStale(item),
     agent: item.agent,
     raised_at: item.raised_at,
     updated_at: item.updated_at,
-    deadline: item.deadline,
+    deadline: pulseShownDeadline(item),
     summary: item.summary,
     details: item.details,
     meanwhile: item.meanwhile,
     answer: item.answers.at(-1)?.text ?? null,
     closed_at: item.closed_at,
     withdrawn: item.state === "withdrawn",
-    needs_owner: item.state === "open",
+    // An open ask alone: a notice asks nothing of the owner.
+    needs_owner: section === "open",
     archived: false,
     last_change: lastChangeOf(item),
   };
@@ -117,9 +132,13 @@ function sessionOf(block: SnapshotSession): PulseWebSession | null {
   };
 }
 
-function groupOf(group: SnapshotGroup): PulseWebGroup {
-  const live = group.items.filter((item) => !isClosed(item));
-  const closed = group.items.filter(isClosed);
+function groupOf(group: SnapshotGroup, allItems: ReadonlyArray<SnapshotItem>): PulseWebGroup {
+  // The order and the sections of every listing (`listing.ts`), whatever
+  // order the snapshot stores its items in.
+  const sections = pulseSections(group.items);
+  const closed = sections.closed;
+  const listed = (item: SnapshotItem, section: PulseWebSection): PulseWebItem =>
+    itemOf(item, section, allItems);
   const outside = group.project === PULSE_OUTSIDE_GROUP;
   return {
     id: outside ? PULSE_OUTSIDE_ID : (group.id ?? `old:${group.project}`),
@@ -133,7 +152,12 @@ function groupOf(group: SnapshotGroup): PulseWebGroup {
       .map(sessionOf)
       .filter((block): block is PulseWebSession => block !== null),
     more_sessions: group.more_sessions,
-    items: [...live, ...closed.slice(0, PULSE_WEB_CLOSED_SHOWN)].map(itemOf),
+    items: [
+      ...sections.asks.map((item) => listed(item, "open")),
+      ...sections.answered.map((item) => listed(item, "answered")),
+      ...sections.news.map((item) => listed(item, "news")),
+      ...closed.slice(0, PULSE_WEB_CLOSED_SHOWN).map((item) => listed(item, "closed")),
+    ],
     closed_count: Math.max(0, closed.length - PULSE_WEB_CLOSED_SHOWN),
   };
 }
@@ -159,15 +183,19 @@ export function boardForBrowser(
   // The groups in the board's order, "Outside projects" (empty while
   // nothing is outside a project) where the owner's order puts it, else
   // last (change pulse-project-order, design D2).
+  const allItems = snapshot.groups.flatMap((g) => g.items);
   const outside = snapshot.groups.find((g) => g.project === PULSE_OUTSIDE_GROUP);
   const groups = orderPulseGroups(
     [
-      ...snapshot.groups.filter((g) => g.project !== PULSE_OUTSIDE_GROUP).map(groupOf),
-      outside === undefined ? EMPTY_OUTSIDE : groupOf(outside),
+      ...snapshot.groups
+        .filter((g) => g.project !== PULSE_OUTSIDE_GROUP)
+        .map((g) => groupOf(g, allItems)),
+      outside === undefined ? EMPTY_OUTSIDE : groupOf(outside, allItems),
     ],
     snapshot.project_order,
   );
-  const c = snapshot.counts;
+  // Counted from the items, so a snapshot an earlier release built counts the same.
+  const tally = pulseTally(snapshot);
   return {
     schema: PULSE_WEB_SCHEMA,
     language: snapshot.language,
@@ -177,7 +205,12 @@ export function boardForBrowser(
     notice: snapshot.notice,
     outdated_servers: Math.max(0, Math.floor(options.outdatedServers ?? 0)),
     outdated_servers_at_least: options.outdatedServersAtLeast === true,
-    counts: { waiting_for_owner: c.open, blocking_work: c.blocked, closed_recently: c.closed },
+    counts: {
+      waiting_for_owner: tally.waiting,
+      news: tally.news,
+      blocking_work: tally.blocking,
+      closed_recently: tally.closed,
+    },
     groups,
   };
 }

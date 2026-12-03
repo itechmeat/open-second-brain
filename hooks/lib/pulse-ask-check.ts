@@ -33,10 +33,15 @@
  * `Continue? =invented` and `Continue? Item =invented.` are uncovered
  * question lines: the place of the token is no way around the check. A
  * question line is covered only when the line itself names the token of an
- * open or answered item of the board: `=osb4`, or `osb4` as a whole word
- * (no letter, digit or underscore on either side) in any letter case; a
- * number of an earlier release (`=12`) only with its reply sign, since a
- * bare number is no token.
+ * open or answered item of the board whose kind is `question`, `approval`
+ * or `action`: `=osb4`, or `osb4` as a whole word (no letter, digit or
+ * underscore on either side) in any letter case; a number of an earlier
+ * release (`=12`) only with its reply sign, since a bare number is no
+ * token. The token of a notice covers no question (change pulse-notices):
+ * a notice is news, counted apart from what waits for the owner, so a
+ * question written against one would never be shown to the owner as an
+ * ask. A line that names only a notice is uncovered like a line with no
+ * token; one that names a notice and an ask is covered.
  *
  * Where it runs: a main session with a person in it (no `agent_id`, not a
  * child session, not an automated run), a final message with a question
@@ -71,6 +76,9 @@ import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constan
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
 import { automatedRun } from "./automated-run.ts";
 import type { HookPayloadBase } from "./stdin.ts";
+
+/** The item kind whose token covers no question: a notice asks the owner nothing. */
+const NOTICE_KIND = "notice";
 
 /** How many uncovered lines the text quotes. */
 export const PULSE_ASK_QUOTED_LINES = 3;
@@ -287,7 +295,7 @@ function namesToken(line: string, token: string): boolean {
 
 /**
  * The question lines of `message` that name none of `tokens`, the tokens
- * of the board's open and answered items. Pure.
+ * of the board's open and answered questions, approvals and actions. Pure.
  */
 export function uncoveredQuestionLines(message: string, tokens: Iterable<string>): string[] {
   const known = [...tokens].filter((t) => t.length > 0);
@@ -306,6 +314,8 @@ function cut(line: string): string {
  * The text that continues the turn for the uncovered `lines` (design
  * D7.2): their count, at most three of them quoted and cut, the way to
  * raise them, and that a line which asks the owner nothing needs nothing.
+ * It says that a notice asks nothing, so an agent that named a notice's
+ * token on its question understands the flag (change pulse-notices).
  * Pure.
  */
 export function pulseAskText(lines: ReadonlyArray<string>): string {
@@ -318,7 +328,8 @@ export function pulseAskText(lines: ReadonlyArray<string>): string {
   return (
     `Open Second Brain: ${n} ${one ? "line" : "lines"} of your answer ` +
     `${one ? "asks" : "ask"} the owner a question and ${one ? "names" : "name"} no pulse ` +
-    `item: ${quoted}. Raise each with brain_pulse and name its token on that line. ` +
+    `item that asks the owner (a notice asks nothing): ${quoted}. Raise each with ` +
+    "brain_pulse and name its token on that line. " +
     "If a line asks the owner nothing, finish without changing anything."
   );
 }
@@ -368,9 +379,14 @@ export async function pulseAskCheck(
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;
+    // Only an ask covers a question: a notice is news, counted apart from
+    // what waits for the owner, and asks nothing (change pulse-notices).
     const tokens = snapshot.groups.flatMap((group) =>
       group.items
-        .filter((item) => item.state === "open" || item.state === "answered")
+        .filter(
+          (item) =>
+            (item.state === "open" || item.state === "answered") && item.kind !== NOTICE_KIND,
+        )
         .map((item) => item.number),
     );
     const uncovered = uncoveredQuestionLines(message, tokens);

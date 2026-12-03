@@ -3,7 +3,7 @@
  * HTTP server.
  *
  * Four reads, GET and HEAD only (HEAD answers the headers of GET with an
- * empty body), and one write:
+ * empty body), and two writes:
  *
  *  - `/`            the packaged page shell, `text/html; charset=utf-8`;
  *  - `/board.json`  the board document of a provider function, with the
@@ -22,11 +22,25 @@
  *                   challenge (design D13, "Proof"), which covers the port
  *                   the challenge was sent to; no board data and no
  *                   address of a file;
- *  - `POST /order`  the owner's order of the projects, the page's only
- *                   write (change pulse-project-order, design D3): a
- *                   same-origin JSON body `{ "order": [ids] }` no larger
- *                   than the largest valid order (64 ids of the longest
- *                   form), at most ten a minute, answered `204`.
+ *  - `POST /order`  the owner's order of the projects (change
+ *                   pulse-project-order, design D3): a same-origin JSON
+ *                   body `{ "order": [ids] }` no larger than the largest
+ *                   valid order (64 ids of the longest form), at most ten
+ *                   a minute, answered `204`;
+ *  - `POST /seen`   the owner's mark of one notice as seen (change
+ *                   pulse-notices, design D5): a same-origin JSON body
+ *                   `{ "item": <id>, "seen": <change id or null> }` of at
+ *                   most 1024 bytes (`web-seen-body.ts`), at most sixty a
+ *                   minute, counted apart from the orders; `204` with no
+ *                   body for a notice ended now or before, `409` when the
+ *                   item's newest change is another one, `422` for an
+ *                   item that is no notice, `404` for an unknown id, `503`
+ *                   when the store cannot take the mark. Nothing else is
+ *                   written through the page: no ask is answered or ended.
+ *
+ * Both writes pass the same checks in the same order (`web-write-gate.ts`
+ * holds those of the body), each with slots and a rate of its own, and
+ * the exemption a top-level navigation to the page has never reaches one.
  *
  * Beside them, the files that make the page an installable application
  * (`web-app.ts`), GET and HEAD only: `/manifest.webmanifest` and the icons
@@ -49,7 +63,7 @@
  * the unprefixed routes; `/health` alone needs no token, so that a second
  * start proves the first with a token set too. Before anything is served,
  * in this order: a method other than GET or HEAD is `405` with
- * `Allow: GET, HEAD` (on the write, any method but POST is `405` with
+ * `Allow: GET, HEAD` (on a write, any method but POST is `405` with
  * `Allow: POST`); with a token, a request with neither the prefix nor
  * the header is `401`, `/health` aside; a
  * `Host` that is neither the bound authority (the loopback names included
@@ -76,7 +90,29 @@ import { isPulseOrderId, PULSE_PROJECT_ORDER_MAX } from "../store/fold-settings.
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { matchesEtag, type PulseWebApp } from "./web-app.ts";
 import type { PulseWebBoardBody, PulseWebShell } from "./web-page.ts";
+import {
+  PULSE_WEB_SEEN_BODY_MS,
+  PULSE_WEB_SEEN_FAILED,
+  PULSE_WEB_SEEN_MAX_BYTES,
+  PULSE_WEB_SEEN_MAX_MARKS,
+  PULSE_WEB_SEEN_READS_MAX,
+  PULSE_WEB_SEEN_WINDOW_MS,
+  seenMarkOf,
+  seenRefusalOf,
+  type PulseWebSeenResult,
+  type PulseWebSeenWriter,
+} from "./web-seen-body.ts";
 import { isLoopbackAddress, isWildcardAddress, pulseBrowserAddress } from "./web-settings.ts";
+import {
+  admitWriteBody,
+  newPulseWebWriteGate,
+  writeRefusalAnswer,
+  type PulseWebWriteGate,
+  type PulseWebWriteLimits,
+} from "./web-write-gate.ts";
+
+// The mark and the writer of the seen route, named here for the listener's importers.
+export type { PulseWebSeenMark, PulseWebSeenResult, PulseWebSeenWriter } from "./web-seen-body.ts";
 
 /** The product's name in `/health`. */
 export const PULSE_WEB_PRODUCT = "open-second-brain";
@@ -126,8 +162,8 @@ export const PULSE_WEB_ORDER_BODY_MS = 5000;
 /** The most order bodies one listener reads at once. */
 export const PULSE_WEB_ORDER_READS_MAX = 2;
 
-/** The path of the write, bare or after one segment (the token prefix): its method rule needs no token. */
-const ORDER_PATH_RE = /^\/(?:[^/]+\/)?order$/;
+/** The path of a write, bare or after one segment (the token prefix): its method rule needs no token. */
+const WRITE_PATH_RE = /^\/(?:[^/]+\/)?(?:order|seen)$/;
 
 /**
  * The writer of the order: the ids as sent (repeats dropped), the known
@@ -205,6 +241,13 @@ export interface PulseWebServeOptions {
   readonly order?: PulseWebOrderWriter | undefined;
   /** How long an order's body may take, default {@link PULSE_WEB_ORDER_BODY_MS}. */
   readonly orderBodyMs?: number;
+  /**
+   * The writer of the owner's mark of a notice as seen (change
+   * pulse-notices, design D5); without one `POST /seen` is `404`.
+   */
+  readonly seen?: PulseWebSeenWriter | undefined;
+  /** How long a mark's body may take, default {@link PULSE_WEB_SEEN_BODY_MS}. */
+  readonly seenBodyMs?: number;
   /** The manifest and the icons of the installable page; without them their routes are `404`. */
   readonly app?: PulseWebApp | undefined;
 }
@@ -337,11 +380,6 @@ function sameOriginWrite(
   return origin !== null && originAllowed(null, origin, host);
 }
 
-/** Whether a `Content-Type` is JSON, a parameter such as `charset` allowed. */
-function isJsonType(value: string | null): boolean {
-  return value !== null && /^application\/json\s*(?:;.*)?$/i.test(value.trim());
-}
-
 /** The ids of an order body, repeats dropped, or `null` when the body has another shape. */
 function orderIds(text: string): string[] | null {
   let body: unknown;
@@ -359,46 +397,6 @@ function orderIds(text: string): string[] | null {
     return null;
   }
   return [...new Set(order as string[])];
-}
-
-/**
- * The body of a request: its text, `too-large` as soon as it holds more
- * than `max` bytes, or `late` when it has not arrived whole `ms` after
- * the read began; the reader is cancelled in both refusals.
- */
-async function cappedBody(
-  req: Request,
-  max: number,
-  ms: number,
-): Promise<string | "too-large" | "late"> {
-  const declared = Number(req.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > max) return "too-large";
-  if (req.body === null) return "";
-  const reader = req.body.getReader();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<"late">((resolve) => {
-    timer = setTimeout(() => resolve("late"), ms);
-  });
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  let whole = false;
-  try {
-    for (;;) {
-      // oxlint-disable-next-line no-await-in-loop -- a stream is read one chunk at a time
-      const next = await Promise.race([reader.read(), late]);
-      if (next === "late") return "late";
-      if (next.done) break;
-      size += next.value.byteLength;
-      if (size > max) return "too-large";
-      chunks.push(next.value);
-    }
-    whole = true;
-    return Buffer.concat(chunks).toString("utf8");
-  } finally {
-    clearTimeout(timer);
-    // A refused or late body is not read any further.
-    if (!whole) await reader.cancel().catch(() => undefined);
-  }
 }
 
 /**
@@ -432,11 +430,24 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
   const instance = randomBytes(12).toString("base64url");
   const fingerprint = pulseStoreFingerprint(options.storeId);
   let boundPort = options.port;
-  /** The times of the order writes counted in the current window. */
-  const orderWrites: number[] = [];
-  /** The order bodies being read now. */
-  let orderReads = 0;
-  const orderBodyMs = options.orderBodyMs ?? PULSE_WEB_ORDER_BODY_MS;
+  // Each write has slots and a rate of its own: a slow order refuses no
+  // mark, and neither rate charges the other.
+  const orderGate = newPulseWebWriteGate();
+  const orderLimits: PulseWebWriteLimits = {
+    reads: PULSE_WEB_ORDER_READS_MAX,
+    writes: PULSE_WEB_ORDER_MAX_WRITES,
+    windowMs: PULSE_WEB_ORDER_WINDOW_MS,
+    maxBytes: PULSE_WEB_ORDER_MAX_BYTES,
+    bodyMs: options.orderBodyMs ?? PULSE_WEB_ORDER_BODY_MS,
+  };
+  const seenGate = newPulseWebWriteGate();
+  const seenLimits: PulseWebWriteLimits = {
+    reads: PULSE_WEB_SEEN_READS_MAX,
+    writes: PULSE_WEB_SEEN_MAX_MARKS,
+    windowMs: PULSE_WEB_SEEN_WINDOW_MS,
+    maxBytes: PULSE_WEB_SEEN_MAX_BYTES,
+    bodyMs: options.seenBodyMs ?? PULSE_WEB_SEEN_BODY_MS,
+  };
 
   const protective = (type: string, extra: Record<string, string> = {}): Headers =>
     new Headers({
@@ -530,48 +541,42 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
     });
   };
 
-  /** Steps 5 to 9 of the write (design D3), after method, token, host and origin. */
+  /** A `204` with no body: a write that was taken. */
+  const taken = (): Response =>
+    new Response(null, { status: 204, headers: protective("text/plain; charset=utf-8") });
+
+  /**
+   * Steps 5 to 8 of a write, after method, token, host and origin
+   * (`web-write-gate.ts`): the body's text, or the refusal with the fixed
+   * line of the route. A request turned away because two bodies are being
+   * read spends none of the allowance (closure review of change
+   * pulse-project-order, finding 8).
+   */
+  const writeBody = async (
+    req: Request,
+    route: "order" | "seen",
+    gate: PulseWebWriteGate,
+    limits: PulseWebWriteLimits,
+  ): Promise<string | Response> => {
+    const admitted = await admitWriteBody(req, gate, limits);
+    if ("text" in admitted) return admitted.text;
+    const { status, line, retryAfter } = writeRefusalAnswer(route, admitted.refusal);
+    return plain(status, line, retryAfter === undefined ? {} : { "Retry-After": `${retryAfter}` });
+  };
+
+  /** Steps 5 to 9 of the order (design D3), after method, token, host and origin. */
   const writeOrder = async (req: Request): Promise<Response> => {
     const writer = options.order;
     if (writer === undefined) return plain(404, "not found");
-    if (!isJsonType(req.headers.get("content-type"))) {
-      return plain(415, "the order is sent as application/json");
-    }
-    // A request turned away because two bodies are being read spends none
-    // of the allowance (closure review of change pulse-project-order,
-    // finding 8): the slot is checked before the rate is charged.
-    if (orderReads >= PULSE_WEB_ORDER_READS_MAX) {
-      return plain(503, "too many orders are being read at once");
-    }
-    const now = Date.now();
-    while (orderWrites.length > 0 && now - orderWrites[0]! >= PULSE_WEB_ORDER_WINDOW_MS) {
-      orderWrites.shift();
-    }
-    if (orderWrites.length >= PULSE_WEB_ORDER_MAX_WRITES) {
-      const wait = Math.max(
-        1,
-        Math.ceil((orderWrites[0]! + PULSE_WEB_ORDER_WINDOW_MS - now) / 1000),
-      );
-      return plain(429, "too many order writes", { "Retry-After": String(wait) });
-    }
-    orderWrites.push(now);
-    orderReads += 1;
-    let text: string;
-    try {
-      const body = await cappedBody(req, PULSE_WEB_ORDER_MAX_BYTES, orderBodyMs);
-      if (body === "too-large") return plain(413, "the order is too large");
-      if (body === "late") return plain(408, "the order did not arrive in time");
-      text = body;
-    } finally {
-      orderReads -= 1;
-    }
+    const text = await writeBody(req, "order", orderGate, orderLimits);
+    if (typeof text !== "string") return text;
     const ids = orderIds(text);
     if (ids === null) return plain(400, "the order is one object with a list of project ids");
     let done: PulseWebOrderResult;
     try {
       done = await writer(ids);
     } catch {
-      return plain(503, "the order could not be saved");
+      return plain(503, "the order could not be saved", { "Retry-After": "1" });
     }
     if (done === "incomplete") {
       return plain(503, "the board could not be read whole; the order was not saved");
@@ -582,7 +587,34 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
         "the service no longer serves the store its configuration names; the order was not saved",
       );
     }
-    return new Response(null, { status: 204, headers: protective("text/plain; charset=utf-8") });
+    return taken();
+  };
+
+  /**
+   * Checks 5 to 9 of the mark and its outcome (change pulse-notices,
+   * design D5), after method, token, host and origin. Every refusal is one
+   * fixed line: no answer carries board text, an id or a path.
+   */
+  const writeSeen = async (req: Request): Promise<Response> => {
+    const writer = options.seen;
+    if (writer === undefined) return plain(404, "not found");
+    const text = await writeBody(req, "seen", seenGate, seenLimits);
+    if (typeof text !== "string") return text;
+    const mark = seenMarkOf(text);
+    if (mark === null) return plain(400, "the mark is one object with an item id and a change id");
+    let done: PulseWebSeenResult;
+    try {
+      done = await writer(mark);
+    } catch {
+      return plain(PULSE_WEB_SEEN_FAILED.status, PULSE_WEB_SEEN_FAILED.line);
+    }
+    const refusal = seenRefusalOf(done);
+    if (refusal === null) return taken();
+    return plain(
+      refusal.status,
+      refusal.line,
+      refusal.retryAfter === undefined ? {} : { "Retry-After": String(refusal.retryAfter) },
+    );
   };
 
   const server = Bun.serve({
@@ -604,9 +636,9 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
       } catch {
         url = null;
       }
-      // 1. POST on the write only (its path, bare or under one segment);
-      // GET and HEAD on every other path.
-      const write = url !== null && ORDER_PATH_RE.test(url.pathname);
+      // 1. POST on the two writes only (each path, bare or under one
+      // segment); GET and HEAD on every other path.
+      const write = url !== null && WRITE_PATH_RE.test(url.pathname);
       if (write && req.method !== "POST") {
         return plain(405, "method not allowed", { Allow: "POST" });
       }
@@ -626,15 +658,33 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
       const host = req.headers.get("host");
       if (!hostAllowed(host, bind, boundPort, hosts)) return plain(403, "forbidden host");
       // 4. The browser's own marks of a cross-origin request; a write must
-      // prove it is same-origin.
+      // prove it is same-origin. A top-level GET navigation to the shell
+      // skips only Sec-Fetch-Site: the shell is a static packaged file with
+      // no board data, and a foreign site cannot read a navigation response.
+      // CSP and X-Frame-Options still refuse framing. Data routes and writes
+      // keep the full rule.
       const fetchSite = req.headers.get("sec-fetch-site");
       const origin = req.headers.get("origin");
+      const shellNavigation =
+        !write &&
+        req.method === "GET" &&
+        path === "/" &&
+        req.headers.get("sec-fetch-mode") === "navigate" &&
+        req.headers.get("sec-fetch-dest") === "document";
       if (
-        write ? !sameOriginWrite(fetchSite, origin, host) : !originAllowed(fetchSite, origin, host)
+        write
+          ? !sameOriginWrite(fetchSite, origin, host)
+          : shellNavigation
+            ? !originAllowed(null, origin, host)
+            : !originAllowed(fetchSite, origin, host)
       ) {
         return plain(403, "forbidden origin");
       }
-      if (write) return path === "/order" ? writeOrder(req) : plain(404, "not found");
+      // The write branch of step 4 above: the navigation exemption is for GET on `/` alone.
+      if (write) {
+        if (path === "/order") return writeOrder(req);
+        return path === "/seen" ? writeSeen(req) : plain(404, "not found");
+      }
       const file = options.app?.files.get(path);
       if (file !== undefined) {
         // The manifest's start address is the address it is fetched from:

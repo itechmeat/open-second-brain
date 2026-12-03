@@ -164,6 +164,27 @@ describe("o2b brain pulse name", () => {
     expect(clearedText.stdout).toBe(`project ${letters["site"]} is shown by its key again\n`);
   });
 
+  test("a -- before the name sets a name that starts with -; bare --clear still clears", async () => {
+    const letters = await board();
+    // After `--` every word is positional, so a flag-like name is set.
+    for (const name of ["--clear", "--json", "-x"]) {
+      const result = await o2b(["name", "my-app", "--", name]);
+      expect({ name, code: result.returncode, stderr: result.stderr }).toEqual({
+        name,
+        code: 0,
+        stderr: "",
+      });
+      expect(result.stdout).toBe(`project ${letters["my-app"]} is shown as ${name}\n`);
+      expect(nameRecords().at(-1)?.body).toMatchObject({ entry: `my-app ${name}`, present: true });
+    }
+    expect((await groups()).find((g) => g.project === "my-app")?.project_name).toBe("-x");
+    // Without `--`, `--clear` is still the flag and clears the name.
+    const cleared = await o2b(["name", "my-app", "--clear"]);
+    expect(cleared.returncode).toBe(0);
+    expect(cleared.stdout).toBe(`project ${letters["my-app"]} is shown by its key again\n`);
+    expect((await groups()).find((g) => g.project === "my-app")?.project_name).toBeNull();
+  });
+
   test("the project is named by its letters, its folder name or its id", async () => {
     const letters = await board();
     expect((await o2b(["name", letters["my-app"]!, "By Letters"])).returncode).toBe(0);

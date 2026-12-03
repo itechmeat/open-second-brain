@@ -19,6 +19,7 @@
  * old hook installs and unfamiliar runtimes are not affected.
  */
 
+import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import type { HookRuntime } from "./detect.ts";
 
 export interface PostWriteReminderInput {
@@ -80,11 +81,15 @@ export function postWriteReminder({ toolName, filePath, runtime }: PostWriteRemi
     "`brain_apply_evidence` with `result: applied | violated | outdated`",
     "so the dream pass can update confidence and retire stale rules.",
     "",
+    // The log is private memory; an outcome the owner should see goes to
+    // the pulse board. The last sentence is the notice rule's own (change
+    // pulse-notices, design D1), so it cannot drift from the instructions.
     "If neither a new preference nor an evidence event fits but this",
-    "turn still produced a durable artifact worth referencing later",
-    "(release shipped, PR merged, fact discovered), call `brain_note`",
-    "with a one-line description — it lands in today's brain log",
-    "under the `note` event kind.",
+    "turn still produced a fact worth referencing later (a fact",
+    "discovered, a decision recorded), call `brain_note` with a one-line",
+    "description: it lands in today's brain log, private memory",
+    "the owner does not read on the pulse board.",
+    PULSE_NOTICE_RULE.note,
     "",
     "Trivial edits (typo fix, pure formatting) don't need any of the",
     "three calls. When a preference plausibly applies but you are",

@@ -81,7 +81,11 @@ describe("the board block inside the agent context's share (11.1)", () => {
     const pinned = fenced(without.context, "pinned-context");
     expect(heads).not.toBe("");
     expect(pinned).not.toBe("");
-    readyCards(e, "app", 3);
+    // Long cards: the room the board lane has left is only the room its
+    // lane gives after the pulse block's turn reminder on the empty pulse
+    // board (change pulse-notices, D11), so a block of long titles does not
+    // fit and the payload stays byte-identical.
+    for (const title of LONG_TITLES) readyCards(e, "app", 1, title);
     const withCards = await runBoardHook(e, app, { spawns });
     expect(boardBlockOf(withCards.context)).toBe("");
     expect(withCards.context).toBe(without.context);
@@ -95,11 +99,15 @@ describe("the board block inside the agent context's share (11.1)", () => {
     activeSettings(e, ["inject_budget_chars: 2000"]);
     for (const title of LONG_TITLES) readyCards(e, "app", 1, title);
     writeActive(e, "Short body.");
-    const block = boardBlockOf((await runBoardHook(e, app, { spawns })).context);
+    const first = await runBoardHook(e, app, { spawns });
+    const block = boardBlockOf(first.context);
     expect(block).not.toBe("");
+    // The pulse block's turn reminder on an empty pulse board (change
+    // pulse-notices, D11) is charged in the same budget.
+    const pulse = fenced(first.context, "pulse-board");
     // The active body fits its budget whole when its framed length is at most the budget.
     const overhead = untrustedBindingFramingHeader(SOURCE_ACTIVE_BODY).length + 1;
-    const fits = 2000 - overhead - block.length;
+    const fits = 2000 - overhead - block.length - pulse.length;
     writeActive(e, body(fits + 1));
     const noBlock = await runBoardHook(e, other, { spawns });
     expect(boardBlockOf(noBlock.context)).toBe("");

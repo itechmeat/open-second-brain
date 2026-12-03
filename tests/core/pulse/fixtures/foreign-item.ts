@@ -22,6 +22,8 @@ export interface ForeignItem {
   readonly summary: string;
   readonly details?: string | null;
   readonly kind?: string;
+  /** A deadline the 2.3.1 writer stored (change pulse-notices, C4). */
+  readonly deadline?: string | null;
   readonly agent?: string;
   /** The ids of the claim and the item, {@link FOREIGN_CLAIM} and {@link FOREIGN_ITEM} by default. */
   readonly claim?: string;
@@ -62,7 +64,7 @@ export function appendForeignItem(handle: StoreHandle, o: ForeignItem): string {
       details: o.details ?? null,
       waiting: null,
       meanwhile: null,
-      deadline: null,
+      deadline: o.deadline ?? null,
       key: null,
       session: null,
       authority: "agent",

@@ -105,7 +105,10 @@ export function buildSpellingIndex(fold: PulseFold): SpellingIndex {
     const item = fold.items.get(numbering.item);
     if (item === undefined) continue;
     items[item.id] ??= {
-      number: item.displaced ? formatPulseNumber(item.slot, item.n) : item.number,
+      number:
+        item.form === "number" && item.displaced
+          ? formatPulseNumber(item.slot, item.n)
+          : item.number,
       ...(item.displaced ? { displaced: true as const } : {}),
       project: item.project,
       summary: cutText(pulseOneLine(item.fields.summary), PULSE_INDEX_SUMMARY),
@@ -137,6 +140,7 @@ export function buildSpellingIndex(fold: PulseFold): SpellingIndex {
     if (named.length === 0) continue;
     items[item.id] = {
       number: item.number,
+      ...(item.displaced ? { displaced: true as const } : {}),
       project: item.project,
       summary: cutText(pulseOneLine(item.fields.summary), PULSE_INDEX_SUMMARY),
       raised_at: isoOf(item.raisedAt),

@@ -42,6 +42,7 @@ import {
   writeOn,
   type Machine,
 } from "./fixtures/machines.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import {
   enterMachine,
@@ -199,7 +200,17 @@ describe("the loop checks at the interval and at every boundary", () => {
 
   test("a stale boundary before the interval ends the wait, and the page shows the mark", async () => {
     const a = writerMachine();
-    raiseOn(a.machine, caller, "Waits for days");
+    // A question: a notice waits for no agent and is never stale (change pulse-notices).
+    const raised = writeOn(
+      a.machine,
+      caller,
+      withChangeText({
+        changes: [
+          { action: "raise", kind: "question", summary: "Waits for days", waiting: "blocked" },
+        ],
+      }),
+    );
+    expect(raised.status).toBe("ok");
     const boundary = Date.parse(
       refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
     );

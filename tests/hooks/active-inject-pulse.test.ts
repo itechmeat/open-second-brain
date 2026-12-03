@@ -5,8 +5,9 @@
  * session block stays within its budget", "The block is charged before
  * the heads and the pinned context"): after the scoped rules and before
  * the topic heads, inside the untrusted fence, charged before the heads
- * and the pinned context are sized; nothing at all without items, a group
- * or a store.
+ * and the pinned context are sized; nothing at all without a group or a
+ * store, and, on an empty board, the block with the turn reminder only
+ * (change pulse-notices, design D11).
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { HOST_CONTEXT_CEILING_CHARS } from "../../hooks/lib/host-context-ceiling.ts";
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
+import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
@@ -186,7 +188,9 @@ describe("the pulse block at session start", () => {
     seedItems(2);
     const context = injected(await runHook(start()));
     const block = fencedBlock(context, "pulse-board");
-    expect(block).toContain("Pulse board (en), project o2b: 2 open, 0 answered, 0 stale.");
+    expect(block).toContain(
+      "Pulse board (en), project o2b: 2 open, 0 answered, 0 notices, 0 stale.",
+    );
     expect(block).toContain("=1 question blocked: Question 0 for the owner");
     const scoped = context.indexOf("Project rule 0");
     const pulse = context.indexOf('<untrusted_source origin="pulse-board">');
@@ -297,16 +301,27 @@ describe("the pulse block at session start", () => {
     expect(count()).toBe(before);
   });
 
-  test("no items, no group or no store: the context is byte-identical", async () => {
+  test("no items, no group or no store: the block follows the rule of D11", async () => {
     const absent = { OPEN_SECOND_BRAIN_STORE_ROOT: join(parent, "absent-store") };
+    // No store: no block at all.
     const withoutStore = injected(await runHook(start(), absent));
+    expect(withoutStore).not.toContain('origin="pulse-board"');
     ensureStore();
-    expect(injected(await runHook(start()))).toBe(withoutStore);
+    // No items: the block carries the turn reminder (change pulse-notices,
+    // D11) and nothing else of the board.
+    const empty = injected(await runHook(start()));
+    expect(empty).toContain('origin="pulse-board"');
+    expect(empty).toContain(PULSE_NOTICE_RULE.footer.en);
+    expect(empty).not.toContain("=1 ");
+    // Items of another group: the session's board stays empty, the same block.
     seedItems(2, "beta");
-    expect(injected(await runHook(start()))).toBe(withoutStore);
-    seedItems(2, "o2b");
-    // A file system root names no group.
+    expect(injected(await runHook(start()))).toBe(empty);
+    // A file system root names the Outside projects group: its empty board
+    // carries the reminder; with no store, no block.
     const noGroup = start({ cwd: parse(parent).root });
-    expect(injected(await runHook(noGroup))).toBe(injected(await runHook(noGroup, absent)));
+    const outside = injected(await runHook(noGroup));
+    expect(outside).toContain("project Outside projects");
+    expect(outside).toContain(PULSE_NOTICE_RULE.footer.en);
+    expect(injected(await runHook(noGroup, absent))).not.toContain('origin="pulse-board"');
   });
 });

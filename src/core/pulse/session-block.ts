@@ -34,7 +34,8 @@ import {
   pulseTokenMarks,
   type PulseStrings,
 } from "./i18n.ts";
-import { readPulseSnapshot, refreshPulse } from "./snapshot.ts";
+import { readPulseSnapshot, pulseTurnReminderOn, refreshPulse } from "./snapshot.ts";
+import { pulseLiveItems, pulseSections, pulseShownStale } from "./listing.ts";
 import { servedPulseWebAddress } from "./watch-state.ts";
 import type { PulseSnapshot, SnapshotItem } from "./types.ts";
 
@@ -56,6 +57,12 @@ export interface PulseBlockOptions {
 interface PulseBlockRender extends PulseBlockOptions {
   /** The web page's address while a service of this machine serves it. */
   readonly webAddress?: string | null;
+  /**
+   * Whether the turn reminder is on (the setting `pulse.turn_reminder`,
+   * change pulse-notices, D11): with it off, a project with nothing live
+   * gives no block at all, as before; the footer's wording is unchanged.
+   */
+  readonly turnReminder?: boolean;
 }
 
 const utf16 = (text: string): number => text.length;
@@ -70,7 +77,10 @@ function itemPrefix(item: SnapshotItem, strings: PulseStrings): string {
   const marks = pulseTokenMarks(item, strings);
   const marked = marks.length === 0 ? "" : ` (${marks.join(", ")})`;
   const waiting = item.waiting === null ? "" : ` ${strings.waiting[item.waiting]}`;
-  return `=${item.number}${marked} ${strings.kind[item.kind]}${waiting}${item.stale ? ` ${strings.stale}` : ""}: `;
+  // A notice waits for no agent: no listing marks one stale, whatever the
+  // snapshot holds (change pulse-notices, D6).
+  const stale = pulseShownStale(item) ? ` ${strings.stale}` : "";
+  return `=${item.number}${marked} ${strings.kind[item.kind]}${waiting}${stale}: `;
 }
 
 /**
@@ -86,26 +96,36 @@ function renderPulseBlock(
   options: PulseBlockRender = {},
 ): string {
   if (group === null) return "";
-  const live = snapshot.groups
+  const groups = snapshot.groups
     .filter((g) => g.project === group || (g.kind === "old" && g.project === folderKey))
-    .toSorted((a, b) => Number(a.project !== group) - Number(b.project !== group))
-    .flatMap((g) => g.items)
-    .filter((i) => i.state === "open" || i.state === "answered");
-  if (live.length === 0) return "";
+    .toSorted((a, b) => Number(a.project !== group) - Number(b.project !== group));
+  // The listing layer gives the order (change pulse-notices, D6): the asks
+  // in number order, then the answered items, then the open notices, the
+  // most recently raised first — so a burst of notices never pushes an ask
+  // out of the block, and a snapshot an earlier release built is listed by
+  // this release's rules with no rebuild.
+  const live = groups.flatMap((g) => pulseLiveItems(g.items));
+  // A project with nothing live gives no block, unless the turn reminder
+  // is on (change pulse-notices, D11): then the block carries the reminder
+  // and nothing else of the board (no item, no address of the web page),
+  // so a session of an empty project is given the duty too.
+  if (live.length === 0 && options.turnReminder !== true) return "";
   const host = options.measure ?? utf16;
   // The text is measured as it is printed: the fence neutralises it, and
   // every tag-like `<` of a summary or a name is printed as `&lt;`.
   const measure = (printed: string): number => host(neutralizeUntrustedText(printed));
   const max = options.maxChars ?? PULSE_BLOCK_CHARS;
   const { tag, strings, fallback } = pulseLanguage(snapshot.language);
-  const answered = live.filter((i) => i.state === "answered");
+  const sections = groups.flatMap((g) => pulseSections(g.items));
+  const answered = sections.flatMap((s) => s.answered);
   // A language with no table: the header names the tag and the table it
   // used (`de; en`), so the agent knows the fixed words are English.
   const headerOf = (label: string): string =>
     strings.blockHeader(fallback ? `${tag}; ${PULSE_DEFAULT_LANGUAGE}` : tag, label, {
-      open: live.length - answered.length,
+      open: live.length - answered.length - sections.reduce((n, s) => n + s.news.length, 0),
       answered: answered.length,
-      stale: live.filter((i) => i.stale).length,
+      news: sections.reduce((n, s) => n + s.news.length, 0),
+      stale: live.filter((i) => pulseShownStale(i)).length,
     });
   const own = snapshot.groups.find((g) => g.project === group && g.kind === "project");
   const header = headerOf(
@@ -163,8 +183,9 @@ function renderPulseBlock(
   }
   const block = text(lines, footer, live.length - lines.length);
   // The web page's address last, only when it fits whole: it never takes
-  // the place of an item.
-  if (options.webAddress === undefined || options.webAddress === null) return block;
+  // the place of an item. An empty board's reminder block names no address.
+  if (options.webAddress === undefined || options.webAddress === null || live.length === 0)
+    return block;
   const withAddress = `${block}\n${strings.webPage(options.webAddress)}`;
   return measure(withAddress) <= max ? withAddress : block;
 }
@@ -230,10 +251,15 @@ export function pulseSessionBlock(input: PulseSessionInput): string {
     if (snapshot === null) return "";
     const group = pulseGroupOf(input.workspaceDir, input.vault);
     const folderKey = pulseFolderKeyOf(input.workspaceDir, input.vault);
+    // The reminder block is only for a board that was read whole: a fold
+    // of a partial stream may miss items, so it claims no empty board
+    // (design D11); a hook answers from the snapshot on disk instead.
+    const whole = !(refreshed.incomplete.length > 0 && input.budgetMs === undefined);
     const text = renderPulseBlock(snapshot, group, folderKey, {
       ...(input.measure !== undefined ? { measure: input.measure } : {}),
       ...(input.maxChars !== undefined ? { maxChars: input.maxChars } : {}),
       webAddress: servedPulseWebAddress(opened.store),
+      turnReminder: whole && pulseTurnReminderOn(opened.store),
     });
     return text === "" ? "" : fenceUntrustedContent(text, PULSE_BLOCK_ORIGIN);
   } catch {

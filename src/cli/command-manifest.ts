@@ -964,7 +964,7 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
         command("obligation", "Recurring obligations with cadence-driven next-due dates"),
         runnable(
           "pulse",
-          "The pulse board: what the agents need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, rename, name, order, adopt, trigger, watch, open)",
+          "The pulse board: what the agents report to the owner and need from the owner (list, show, answer, done, withdraw, reopen, checkpoint, rename, name, order, adopt, move, trigger, watch, open)",
           [flag("json", "boolean")],
           [
             command("list", "Every group's work lines and items", [flag("json", "boolean")]),
@@ -1012,6 +1012,9 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
               "Place a group of an earlier version in a project or Outside projects",
               [flag("json", "boolean")],
             ),
+            command("move", "Move one item to another project or Outside projects", [
+              flag("json", "boolean"),
+            ]),
             command(
               "trigger",
               "This machine's change command after board changes (test, run)",

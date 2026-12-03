@@ -48,6 +48,7 @@ import {
 } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
 import type { ChangeRefusal, PlannedRecord, PulseChangeInput } from "./outcomes.ts";
+import { ownerRenameCommand } from "./owner-command.ts";
 import type { FoldedProject } from "./projects.ts";
 import { isPulseLetters } from "./records.ts";
 
@@ -216,8 +217,20 @@ export function planRename(
   change: PulseChangeInput,
   index: number,
 ): RenamePlan {
-  const refuse = (field: string, message: string): { readonly refusal: ChangeRefusal } => ({
-    refusal: { index, action: "rename", number: null, reason: "invalid", field, message },
+  const refuse = (
+    field: string,
+    message: string,
+    ownerCommand?: string,
+  ): { readonly refusal: ChangeRefusal } => ({
+    refusal: {
+      index,
+      action: "rename",
+      number: null,
+      reason: "invalid",
+      field,
+      message,
+      ...(ownerCommand !== undefined ? { owner_command: ownerCommand } : {}),
+    },
   });
   const letters = change["letters"];
   if (!isPulseLetters(letters)) {
@@ -268,8 +281,9 @@ export function planRename(
     return refuse("letters", `the letters ${letters} are project ${holder.key}'s`);
   }
   if (agent) {
+    const cmd = ownerRenameCommand(project.letters, letters);
     const found = ownerQuoteTurns(quote as string, ctx.transcript);
-    if ("problem" in found) return refuse("quote", found.problem);
+    if ("problem" in found) return refuse("quote", `${found.problem}. Owner command: ${cmd}`, cmd);
     // The letters as the owner typed them, in the quote and in a turn it stands in.
     if (
       !holdsLetters(quote as string, letters) ||
@@ -277,7 +291,8 @@ export function planRename(
     ) {
       return refuse(
         "quote",
-        `the owner's words in quote must hold the letters ${letters} as they are written`,
+        `the owner's words in quote must hold the letters ${letters} as they are written. Owner command: ${cmd}`,
+        cmd,
       );
     }
   }

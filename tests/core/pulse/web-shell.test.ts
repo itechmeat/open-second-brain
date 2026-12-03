@@ -44,7 +44,11 @@ import {
   type BrowserOptions,
   type FakeElement,
 } from "./fixtures/web-dom.ts";
-import { NOTIFY_CASES } from "./fixtures/web-notify-cases.ts";
+import {
+  NOTIFY_CASES,
+  NEWS_NOTIFY_CASES,
+  MOVED_NOTIFY_CASES,
+} from "./fixtures/web-notify-cases.ts";
 import { withoutIconData } from "./fixtures/web-head.ts";
 import { Listeners } from "./fixtures/web-http.ts";
 
@@ -57,25 +61,25 @@ const html = (): string => readFileSync(PULSE_WEB_SHELL_PATH, "utf8");
 async function open(board: unknown, options: Partial<BrowserOptions> = {}): Promise<Browser> {
   const browser = runShell(html(), { board, ...options });
   await browser.flush();
-  browser.sources.at(-1)?.open();
+  browser.sources.at(-1)?.fakeOpen();
   return browser;
 }
 
 /** A live update: the board changes and the stream announces a revision. */
 async function update(browser: Browser, board: unknown, revision = 2): Promise<void> {
   browser.board = board;
-  browser.sources.at(-1)?.emit(revision);
+  browser.sources.at(-1)?.fakeEmit(revision);
   await browser.flush();
 }
 
 const byId = (b: Browser, id: string): FakeElement => {
-  const el = b.document.byId.get(id);
+  const el = b.document.fakeById.get(id);
   if (el === undefined) throw new Error(`no #${id}`);
   return el;
 };
 
 const withClass = (root: FakeElement, name: string): FakeElement[] =>
-  elementsOf(root).filter((e) => (e.attributes.get("class") ?? "").split(" ").includes(name));
+  elementsOf(root).filter((e) => (e.fakeAttributes.get("class") ?? "").split(" ").includes(name));
 
 const pageText = (b: Browser): string => b.document.body.textContent;
 
@@ -196,8 +200,8 @@ describe("the packaged file", () => {
 
   test("every element the script looks up by id is in the markup", async () => {
     const b = await open(oneProject([webItem({ id: "i1", token: "osb1" })]));
-    expect(b.document.requestedIds.size).toBeGreaterThan(0);
-    for (const id of b.document.requestedIds) expect(html()).toContain(`id="${id}"`);
+    expect(b.document.fakeRequestedIds.size).toBeGreaterThan(0);
+    for (const id of b.document.fakeRequestedIds) expect(html()).toContain(`id="${id}"`);
   });
 });
 
@@ -205,20 +209,21 @@ describe("the packaged file", () => {
 function expectTextOnly(b: Browser, board: PulseWebBoard): void {
   const strings = recordStrings(board).filter((s) => /^[a-z_-]+: /.test(s));
   expect(strings.length).toBeGreaterThan(20);
-  for (const el of b.document.created) {
+  for (const el of b.document.fakeCreated) {
     expect({ tag: el.tagName, allowed: ALLOWED_TAGS.has(el.tagName) }).toEqual({
       tag: el.tagName,
       allowed: true,
     });
-    for (const [name, value] of el.attributes) {
+    for (const [name, value] of el.fakeAttributes) {
       expect({ name, allowed: ALLOWED_ATTRIBUTES.has(name) }).toEqual({ name, allowed: true });
       for (const s of strings) expect(value.includes(s)).toBe(false);
       expect(/[<>]|javascript:|example\.org/.test(value)).toBe(false);
       if (name === "href") expect(value).toMatch(/^#g[1-9]\d*$/);
       if (name === "id") expect(value).toMatch(/^g[1-9]\d*$/);
+      if (name === "value") expect(value).toMatch(/^\d{1,3}$/);
     }
   }
-  expect(b.document.created.filter((e) => e.tagName === "time")).toEqual([]);
+  expect(b.document.fakeCreated.filter((e) => e.tagName === "time")).toEqual([]);
   expect(b.requests.every((r) => r === "/board.json")).toBe(true);
   expect(b.sources.every((s) => s.url === "/events")).toBe(true);
   expect((globalThis as Record<string, unknown>)["pwned"]).toBeUndefined();
@@ -245,7 +250,7 @@ function expectTextOnly(b: Browser, board: PulseWebBoard): void {
     for (const t of found) expect({ text, dir: dirOf(t.parent) }).toEqual({ text, dir: "auto" });
   }
   // The token reads `=<token>`: the reply sign and the number, two text nodes of one ltr button.
-  const tokens = b.document.created.filter(
+  const tokens = b.document.fakeCreated.filter(
     (e) => e.tagName === "button" && e.textContent === `=${item.token}`,
   );
   expect(tokens.length).toBeGreaterThan(0);
@@ -321,7 +326,7 @@ describe("the line of the outdated servers", () => {
     const line = byId(b, "outdated");
     expect(line.hidden).toBe(false);
     expect(line.textContent).toBe(TWO);
-    expect(line.childList.every((c) => !("tagName" in c))).toBe(true);
+    expect(line.fakeNodes.every((c) => !("tagName" in c))).toBe(true);
     const order = elementsOf(b.document.body);
     expect(order.indexOf(line)).toBeLessThan(order.indexOf(byId(b, "jump")));
     expect(order.indexOf(line)).toBeLessThan(order.indexOf(byId(b, "board")));
@@ -395,7 +400,10 @@ describe("words, layout and connection", () => {
         }),
         webGroup({ id: "outside", name: "Вне проектов", kind: "outside", letters: "q" }),
       ],
-      { language: "ru", counts: { waiting_for_owner: 1, blocking_work: 0, closed_recently: 1 } },
+      {
+        language: "ru",
+        counts: { waiting_for_owner: 1, news: 0, blocking_work: 0, closed_recently: 1 },
+      },
     );
     const b = await open(board);
     const stored = new Set(recordStrings(board));
@@ -447,7 +455,7 @@ describe("words, layout and connection", () => {
     const groups = withClass(byId(b, "board"), "group");
     expect(groups).toHaveLength(2);
     const order = elementsOf(groups[0] as FakeElement)
-      .map((e) => e.attributes.get("class") ?? "")
+      .map((e) => e.fakeAttributes.get("class") ?? "")
       .filter((c) => ["items asks", "items answered", "lines", "closed"].includes(c));
     expect(order).toEqual(["items asks", "items answered", "lines", "closed"]);
     const text = (groups[0] as FakeElement).textContent;
@@ -461,13 +469,13 @@ describe("words, layout and connection", () => {
     const board = sampleBoard();
     const b = await open(board);
     const chips = elementsOf(byId(b, "jump")).filter((e) => e.tagName === "a");
-    expect(chips.map((c) => c.attributes.get("href"))).toEqual(["#g1", "#g2", "#g3", "#g4"]);
+    expect(chips.map((c) => c.fakeAttributes.get("href"))).toEqual(["#g1", "#g2", "#g3", "#g4"]);
     const sections = withClass(byId(b, "board"), "group");
-    expect(sections.map((g) => g.attributes.get("id"))).toEqual(["g1", "g2", "g3", "g4"]);
+    expect(sections.map((g) => g.fakeAttributes.get("id"))).toEqual(["g1", "g2", "g3", "g4"]);
     // Each chip: its name and the count said in words, then the badge (hidden from a screen reader).
     expect(chips.map((c) => c.textContent)).toEqual([
       "open-second-brain, 2 waiting for you, 1 question2",
-      "alpha-beta, 1 waiting for you, all notices1",
+      "alpha-beta, 1 news1",
       "notes, 1 waiting for you1",
       "Outside projects, 1 waiting for you, 1 question1",
     ]);
@@ -477,10 +485,10 @@ describe("words, layout and connection", () => {
     const name = elementsOf(chips[0] as FakeElement).find(
       (e) => e.textContent === "open-second-brain",
     );
-    expect(name?.attributes.get("dir")).toBe("auto");
+    expect(name?.fakeAttributes.get("dir")).toBe("auto");
     const empty = await open(webBoard([webGroup({ id: "p", name: "quiet", items: [] })]));
     const quiet = elementsOf(byId(empty, "jump")).filter((e) => e.tagName === "a");
-    expect(quiet.map((c) => [c.textContent, c.attributes.get("class")])).toEqual([
+    expect(quiet.map((c) => [c.textContent, c.fakeAttributes.get("class")])).toEqual([
       ["quiet", "is-calm is-movable"],
     ]);
   });
@@ -498,21 +506,21 @@ describe("words, layout and connection", () => {
     ]);
     const b = await open(board);
     const chips = elementsOf(byId(b, "jump")).filter((e) => e.tagName === "a");
-    expect(chips.map((c) => c.attributes.get("href"))).toEqual(["#g1", "#g2"]);
+    expect(chips.map((c) => c.fakeAttributes.get("href"))).toEqual(["#g1", "#g2"]);
     expect(chips.map((c) => c.textContent)).toEqual([
       "My App, 1 waiting for you, 1 question1",
       "site",
     ]);
     const chipName = elementsOf(chips[0] as FakeElement).find((e) => e.textContent === "My App");
-    expect(chipName?.attributes.get("dir")).toBe("auto");
+    expect(chipName?.fakeAttributes.get("dir")).toBe("auto");
     const sections = withClass(byId(b, "board"), "group");
-    expect(sections.map((g) => g.attributes.get("id"))).toEqual(["g1", "g2"]);
+    expect(sections.map((g) => g.fakeAttributes.get("id"))).toEqual(["g1", "g2"]);
     const title = elementsOf(sections[0] as FakeElement).find((e) => e.tagName === "h2");
     expect(title?.textContent).toBe("My App");
     const titleName = elementsOf(title as FakeElement).find(
       (e) => e.tagName === "span" && e.textContent === "My App",
     );
-    expect(titleName?.attributes.get("dir")).toBe("auto");
+    expect(titleName?.fakeAttributes.get("dir")).toBe("auto");
     expect(withClass(sections[0] as FakeElement, "group-letters")[0]?.textContent).toBe("ma");
     expect(pageText(b)).not.toContain("My-App");
   });
@@ -534,19 +542,19 @@ describe("words, layout and connection", () => {
       hour: "2-digit",
       minute: "2-digit",
     });
-    const times = b.document.created.filter((e) => e.tagName === "time");
+    const times = b.document.fakeCreated.filter((e) => e.tagName === "time");
     for (const [iso, text] of [
       [today, short.format(new Date(today))],
       [earlier, dayTime.format(new Date(earlier))],
     ] as const) {
-      const el = times.find((t) => t.attributes.get("datetime") === iso);
-      expect(el?.attributes.get("title")).toBe(full.format(new Date(iso)));
+      const el = times.find((t) => t.fakeAttributes.get("datetime") === iso);
+      expect(el?.fakeAttributes.get("title")).toBe(full.format(new Date(iso)));
       expect(el?.textContent).toBe(text);
-      expect(el?.attributes.get("dir")).toBe("ltr");
-      expect(el?.parent?.textContent).toBe(`since ${text}`);
+      expect(el?.fakeAttributes.get("dir")).toBe("ltr");
+      expect(el?.fakeParent?.textContent).toBe(`since ${text}`);
     }
     for (const t of times) {
-      expect(Number.isNaN(Date.parse(t.attributes.get("datetime") ?? ""))).toBe(false);
+      expect(Number.isNaN(Date.parse(t.fakeAttributes.get("datetime") ?? ""))).toBe(false);
     }
   });
 
@@ -557,7 +565,7 @@ describe("words, layout and connection", () => {
     expect(line.textContent).toBe("Markdown page: Brain/views/pulse.md");
     const path = textsOf(line).find((t) => t.text === "Brain/views/pulse.md");
     expect(dirOf(path?.parent ?? null)).toBe("auto");
-    expect(elementsOf(line).every((e) => !e.attributes.has("href"))).toBe(true);
+    expect(elementsOf(line).every((e) => !e.fakeAttributes.has("href"))).toBe(true);
     const none = await open(webBoard([], { markdown_page: null }));
     expect(byId(none, "markdown-page").hidden).toBe(true);
     expect(byId(none, "markdown-page").textContent).toBe("");
@@ -567,7 +575,7 @@ describe("words, layout and connection", () => {
     const board = sampleBoard();
     const b = await open(board);
     const titles = withClass(byId(b, "board"), "group-title");
-    expect(titles.map((t) => (t.childList.at(-1) as FakeElement).textContent)).toEqual([
+    expect(titles.map((t) => (t.fakeNodes.at(-1) as FakeElement).textContent)).toEqual([
       "open-second-brain",
       "alpha-beta",
       "notesfrom an earlier version",
@@ -576,10 +584,12 @@ describe("words, layout and connection", () => {
     const badges = withClass(byId(b, "board"), "group-letters");
     expect(badges.map((x) => x.textContent)).toEqual(["osb", "ab", "q"]);
     for (const badge of badges) {
-      expect(badge.attributes.get("dir")).toBe("ltr");
-      expect(badge.attributes.get("aria-hidden")).toBe("true");
+      expect(badge.fakeAttributes.get("dir")).toBe("ltr");
+      expect(badge.fakeAttributes.get("aria-hidden")).toBe("true");
     }
-    expect(byId(b, "tally").textContent).toBe("waiting for you4blocking work1closed recently2");
+    expect(byId(b, "tally").textContent).toBe(
+      "waiting for you3news1blocking work1closed recently2",
+    );
     expect(
       withClass(byId(b, "board"), "token")
         .filter((t) => t.disabled)
@@ -594,15 +604,15 @@ describe("words, layout and connection", () => {
     const line = byId(b, "connection");
     const stream = byId(b, "stream");
     expect(line.hidden).toBe(true);
-    b.sources.at(-1)?.fail();
+    b.sources.at(-1)?.fakeFail();
     expect(line.hidden).toBe(false);
-    expect(stream.attributes.get("data-state")).toBe("down");
+    expect(stream.fakeAttributes.get("data-state")).toBe("down");
     expect(byId(b, "stream-word").textContent).toBe("offline");
     expect(line.textContent.startsWith("Live updates disconnected; showing the board of ")).toBe(
       true,
     );
     expect(pageText(b)).toContain("Summary of osb1");
-    b.sources.at(-1)?.open();
+    b.sources.at(-1)?.fakeOpen();
     expect(line.hidden).toBe(true);
   });
 
@@ -611,10 +621,10 @@ describe("words, layout and connection", () => {
     const b = await open(oneProject([one]));
     await update(b, oneProject([one]), 1);
     const stream = byId(b, "stream");
-    expect(stream.attributes.get("data-state")).toBe("live");
+    expect(stream.fakeAttributes.get("data-state")).toBe("live");
     b.fetchAnswer = "fail";
     await update(b, { ...oneProject([one, webItem({ id: "i2", token: "osb2" })]), revision: 2 }, 2);
-    expect(stream.attributes.get("data-state")).not.toBe("live");
+    expect(stream.fakeAttributes.get("data-state")).not.toBe("live");
     expect(byId(b, "stream-word").textContent).not.toBe("live");
     expect(pageText(b)).not.toContain("Summary of osb2");
     const waits: number[] = [];
@@ -623,14 +633,14 @@ describe("words, layout and connection", () => {
       b.runTimers();
       // oxlint-disable-next-line no-await-in-loop -- each retry settles before the next
       await b.flush();
-      expect(stream.attributes.get("data-state")).not.toBe("live");
+      expect(stream.fakeAttributes.get("data-state")).not.toBe("live");
     }
     expect(waits).toEqual([1000, 2000, 4000, 10_000, 10_000]);
     b.fetchAnswer = "board";
     b.runTimers();
     await b.flush();
     expect(pageText(b)).toContain("Summary of osb2");
-    expect(stream.attributes.get("data-state")).toBe("live");
+    expect(stream.fakeAttributes.get("data-state")).toBe("live");
     expect(byId(b, "stream-word").textContent).toBe("live");
     expect(b.timers()).toEqual([]);
   });
@@ -641,7 +651,7 @@ describe("words, layout and connection", () => {
     b.fetchAnswer = "fail";
     await update(b, { ...oneProject([one]), revision: 2 }, 2);
     expect(b.timers()).toEqual([1000]);
-    b.sources.at(-1)?.fail();
+    b.sources.at(-1)?.fakeFail();
     expect(b.timers()).toEqual([]);
   });
 
@@ -649,7 +659,7 @@ describe("words, layout and connection", () => {
     const b = await open(oneProject([]));
     const events: Array<
       [
-        { listeners: Map<string, Array<(e: Record<string, unknown>) => void>> },
+        { fakeListeners: Map<string, Array<(e: Record<string, unknown>) => void>> },
         string,
         Record<string, unknown>,
       ]
@@ -664,7 +674,7 @@ describe("words, layout and connection", () => {
       fire(target, type, event);
       await b.flush();
       expect({ type, newSource: b.sources.length }).toEqual({ type, newSource: sources + 1 });
-      expect(b.sources.at(-2)?.closed).toBe(true);
+      expect(b.sources.at(-2)?.fakeClosed).toBe(true);
       expect(b.requests.length).toBeGreaterThan(requests);
     }
   });
@@ -708,13 +718,13 @@ describe("notifications (D14)", () => {
     const [button] = withClass(byId(b, "notify"), "notify-button");
     if (button === undefined) throw new Error("no notify button");
     expect(button.textContent).toBe("Notify me");
-    expect(button.attributes.get("aria-pressed")).toBe("false");
+    expect(button.fakeAttributes.get("aria-pressed")).toBe("false");
     expect(b.permissionAsked).toBe(0);
     fire(button, "click");
     await b.flush();
     expect(b.permissionAsked).toBe(1);
     const [pressed] = withClass(byId(b, "notify"), "notify-button");
-    expect(pressed?.attributes.get("aria-pressed")).toBe("true");
+    expect(pressed?.fakeAttributes.get("aria-pressed")).toBe("true");
     expect([...b.storage.values()]).toEqual(["on"]);
   });
 
@@ -725,7 +735,7 @@ describe("notifications (D14)", () => {
     });
     expect(pageText(b)).toContain("Summary of osb1");
     const [button] = withClass(byId(b, "notify"), "notify-button");
-    expect(button?.attributes.get("aria-pressed")).toBe("true");
+    expect(button?.fakeAttributes.get("aria-pressed")).toBe("true");
     fire(button as FakeElement, "click");
     await b.flush();
     expect(pageText(b)).toContain("Summary of osb1");
@@ -737,9 +747,9 @@ describe("notifications (D14)", () => {
     const b = await open(pair.previous, { permission: "granted" });
     expect(b.notifications).toEqual([]);
     await update(b, pair.next);
-    expect(b.notifications.map((n) => ({ title: n.title, ...n.options }))).toEqual([
+    expect(b.notifications.map((n) => ({ title: n.fakeTitle, ...n.fakeOptions }))).toEqual([
       {
-        title: "Open Second Brain: open-second-brain needs you",
+        title: "Pulse: open-second-brain needs you",
         body: "Need your choice between the two schemas",
         tag: "rec-raise-2",
       },
@@ -748,9 +758,9 @@ describe("notifications (D14)", () => {
     await update(b, pair.next, 3);
     expect(b.notifications).toHaveLength(1);
     b.notifications[0]?.onclick?.();
-    expect(b.window.focused).toBe(1);
+    expect(b.window.fakeFocused).toBe(1);
     const target = withClass(byId(b, "board"), "item").find((e) => e.textContent.includes("=osb2"));
-    expect(target?.scrolled).toHaveLength(1);
+    expect(target?.fakeScrolled).toHaveLength(1);
     expect(target?.classList.contains("is-highlighted")).toBe(true);
   });
 
@@ -765,7 +775,7 @@ describe("notifications (D14)", () => {
 
   test("the page's rule agrees with the module's on every case of the table", async () => {
     const b = await open(oneProject([]));
-    for (const c of NOTIFY_CASES) {
+    for (const c of [...NOTIFY_CASES, ...NEWS_NOTIFY_CASES, ...MOVED_NOTIFY_CASES]) {
       expect({ name: c.name, raised: b.api.notificationsFor(c.previous, c.next) }).toEqual({
         name: c.name,
         raised: pulseNotifications(c.previous, c.next),
@@ -777,5 +787,32 @@ describe("notifications (D14)", () => {
     expect(b.api.notificationsFor(oneProject([]), odd)).toEqual(
       pulseNotifications(oneProject([]), odd),
     );
+    // A notice in the news section is titled with the tail "news", never "needs you".
+    const raised = oneProject([
+      webItem({
+        id: "z",
+        token: "osb3",
+        kind: "notice",
+        section: "news",
+        needs_owner: false,
+        last_change: change("c-z", "raised", "The import fix is merged"),
+      }),
+    ]);
+    expect(b.api.notificationsFor(oneProject([]), raised)).toEqual(
+      pulseNotifications(oneProject([]), raised),
+    );
+  });
+
+  test("every title the page raises starts with the word Pulse once, and none names the product", async () => {
+    const b = await open(oneProject([]));
+    const titles = [...NOTIFY_CASES, ...NEWS_NOTIFY_CASES, ...MOVED_NOTIFY_CASES].flatMap((c) =>
+      (b.api.notificationsFor(c.previous, c.next) as Array<{ title: string }>).map((n) => n.title),
+    );
+    expect(titles.length).toBeGreaterThan(10);
+    for (const title of titles) {
+      expect(title.startsWith("Pulse: ")).toBe(true);
+      expect(title.match(/Pulse/g)).toHaveLength(1);
+      expect(title).not.toContain("Open Second Brain");
+    }
   });
 });

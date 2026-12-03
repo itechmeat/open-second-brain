@@ -333,6 +333,7 @@ describe("the fixed sentences (design D15)", () => {
       renumbered: "Given a new number after two machines raised at once.",
       renamed: "Given new letters for its project.",
       adopted: "Moved to its project.",
+      moved: "Moved to another project by the owner.",
       archived: "Archived after its retention ended.",
     });
     expect(pulseLanguage("en").strings.staleSentence).toBe(
@@ -351,6 +352,7 @@ describe("the fixed sentences (design D15)", () => {
       renumbered: "Дан новый номер после одновременного создания на двух машинах.",
       renamed: "Даны новые буквы проекта.",
       adopted: "Перенесено в свой проект.",
+      moved: "Перенесено владельцем в другой проект.",
       archived: "Архивировано после истечения срока хранения.",
     });
     expect(pulseLanguage("ru").strings.staleSentence).toBe("От агента нет новостей три дня.");

@@ -89,7 +89,7 @@ async function webTexts(snapshot: PulseSnapshot): Promise<{ chip: string; tags: 
     board: { ...body, revision: 1 },
   });
   await browser.flush();
-  const nav = browser.document.byId.get("jump")!;
+  const nav = browser.document.fakeById.get("jump")!;
   const chip = elementsOf(nav).find((e) => e.tagName === "a")!.textContent;
   return { chip, tags: elementsOf(browser.document.body).map((e) => e.tagName) };
 }

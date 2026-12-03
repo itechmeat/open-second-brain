@@ -59,7 +59,7 @@ describe("dragging a chip: every chip moves to every place (the owner's report)"
     expect(chipNames(b)).toEqual(["work", "beta", "alpha", "notes"]);
     await b.flush();
     expect(posted(b)[0]).toEqual({ order: ["old:work", "p-a", "p-b", "old:notes"] });
-    for (const c of chips(b)) expect(c.attributes.get("aria-describedby")).toBe("jump-help");
+    for (const c of chips(b)) expect(c.fakeAttributes.get("aria-describedby")).toBe("jump-help");
   });
 
   test("a chip dropped between the two old groups stays there", async () => {
@@ -133,7 +133,7 @@ describe("dragging a chip: every chip moves to every place (the owner's report)"
   test("near the edge of a row that scrolls, the row scrolls while the chip is held there", async () => {
     const b = await open();
     const nav = byId(b, "jump");
-    nav.rect = { left: 0, top: 0, width: 300, height: 40 };
+    nav.fakeRect = { left: 0, top: 0, width: 300, height: 40 };
     nav.scrollWidth = 600;
     nav.clientWidth = 300;
     const alpha = chip(b, "alpha");
@@ -161,7 +161,7 @@ describe("dragging a chip: every chip moves to every place (the owner's report)"
       }),
     ]);
     b.board = withNew;
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     // The row is the one the owner holds: the chip is still lifted.
     expect(hasClass(work, "is-lifted")).toBe(true);
@@ -217,7 +217,7 @@ describe("the keyboard", () => {
       webGroup({ id: "p-z", name: "zeta", letters: "ze", items: [] }),
       ...groups(),
     ]);
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     expect(chipNames(b)).not.toContain("zeta");
     fire(alpha, "keydown", ev({ key: " " }));
@@ -255,7 +255,7 @@ describe("the keyboard", () => {
       webGroup({ id: "p-z", name: "zeta", letters: "ze", items: [] }),
       ...groups(),
     ]);
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     expect(chipNames(b)).not.toContain("zeta");
     // The press ends the keyboard move, which shows the board that waited; the gesture goes on with the new chip.
@@ -264,7 +264,7 @@ describe("the keyboard", () => {
     expect(chipNames(b).slice(0, 2)).toEqual(["zeta", "alpha"]);
     expect(hasClass(notes, "is-lifted")).toBe(false);
     layout(b);
-    const from = beta.rect.left + 45;
+    const from = beta.fakeRect.left + 45;
     fire(beta, "pointermove", mouse(from - 10));
     fire(beta, "pointermove", mouse(10));
     fire(beta, "pointerup", mouse(10));
@@ -336,7 +336,7 @@ describe("saving (review finding 6)", () => {
     const notes = ordered.splice(2, 1)[0]!;
     ordered.unshift(notes);
     a.board = webBoard(ordered);
-    a.sources.at(-1)?.emit(2);
+    a.sources.at(-1)?.fakeEmit(2);
     await a.flush();
     // Not confirmed yet: A's move stays on screen while its save is out.
     expect(chipNames(a)).toEqual(["beta", "alpha", "notes", "work", "Outside projects"]);
@@ -365,7 +365,7 @@ describe("saving (review finding 6)", () => {
     const beta = ordered.splice(1, 1)[0]!;
     ordered.unshift(beta);
     b.board = webBoard(ordered);
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     b.answerPost(204);
     await b.flush();
@@ -385,9 +385,9 @@ describe("the limit (review finding 7)", () => {
     );
     const b = await open(webBoard(many));
     const all = chips(b);
-    expect(all.filter((c) => c.attributes.get("aria-describedby") === "jump-help")).toHaveLength(
-      PULSE_PROJECT_ORDER_MAX,
-    );
+    expect(
+      all.filter((c) => c.fakeAttributes.get("aria-describedby") === "jump-help"),
+    ).toHaveLength(PULSE_PROJECT_ORDER_MAX);
     const note = byId(b, "order-limit");
     expect(note.hidden).toBe(false);
     expect(note.textContent).toContain(`the first ${PULSE_PROJECT_ORDER_MAX} projects`);
@@ -416,7 +416,7 @@ describe("the closure review of the drag (change pulse-project-order)", () => {
   /** A board update announced while the chip is held: it waits. */
   async function updateWhileHeld(b: Browser): Promise<void> {
     b.board = withGamma();
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     expect(chipNames(b)).not.toContain("gamma");
   }

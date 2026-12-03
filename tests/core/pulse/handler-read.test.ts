@@ -14,6 +14,8 @@ import {
   type PulseWriteAnswer,
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
+import { foldPulse } from "../../../src/core/pulse/fold.ts";
+import { compactBoard, itemsBySpellings } from "../../../src/core/pulse/read.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
@@ -23,6 +25,8 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { appendForeignItem, appendHeldItem } from "./fixtures/foreign-item.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { snapshotOfRecords } from "./fixtures/board-store.ts";
+import { at, DAY, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 
 const DEVICE = "dev-a";
 let store: TestStore;
@@ -97,6 +101,142 @@ describe("the order of the read answer (design D7.6; A10)", () => {
     expect(all.groups[1]!.items.map((i) => i.token)).toEqual([first, third, second]);
     const mine = read(agent("alpha"), {}) as PulseReadAnswer & Groups;
     expect(mine.groups[0]!.items.map((i) => i.token)).toEqual([first, third, second]);
+  });
+});
+
+describe("notices in the answers (change pulse-notices, design D6)", () => {
+  const raiseIn = (group: string, change: Record<string, unknown>): string =>
+    write({ changes: [{ action: "raise", ...change }] }, agent(group)).results[0]!.token!;
+  const noticeIn = (group: string, summary: string): string =>
+    raiseIn(group, { kind: "notice", summary });
+  const askIn = (group: string, summary: string): string =>
+    raiseIn(group, { kind: "question", summary, waiting: "blocked" });
+
+  test("asks, then the answered items, then open notices from the newest to the oldest", () => {
+    const n1 = noticeIn("alpha", "notice one");
+    const n2 = noticeIn("alpha", "notice two");
+    const q3 = askIn("alpha", "question three");
+    const a4 = raiseIn("alpha", { kind: "action", summary: "action four", waiting: "blocked" });
+    const n5 = noticeIn("alpha", "notice five");
+    const p6 = raiseIn("alpha", { kind: "approval", summary: "approval six", waiting: "blocked" });
+    write({ changes: [{ action: "answer", number: p6, text: "yes" }] }, owner);
+    const mine = read(agent("alpha"), {}) as PulseReadAnswer & Groups;
+    expect(mine.groups[0]!.items.map((i) => i.token)).toEqual([q3, a4, p6, n5, n2, n1]);
+    // The read by tokens comes in the same order, whatever order names them.
+    const named = read(agent("alpha"), { tokens: [n1, n2, q3, a4, n5, p6] }) as unknown as {
+      items: Array<{ token: string }>;
+    };
+    expect(named.items.map((i) => i.token)).toEqual([q3, a4, p6, n5, n2, n1]);
+    // A write answers with the same board.
+    const answer = write({ lines: { now: "working" } }, agent("alpha"));
+    expect(answer.board.items.map((i) => i.token)).toEqual([q3, a4, p6, n5, n2, n1]);
+  });
+
+  test("a notice the owner answered is listed with the answered items", () => {
+    const n1 = noticeIn("alpha", "notice one");
+    const n2 = noticeIn("alpha", "notice two");
+    const q3 = askIn("alpha", "question three");
+    write({ changes: [{ action: "answer", number: n1, text: "noted" }] }, owner);
+    const mine = read(agent("alpha"), {}) as PulseReadAnswer & Groups;
+    expect(mine.groups[0]!.items.map((i) => i.token)).toEqual([q3, n1, n2]);
+  });
+
+  test("two asks raised after fifteen notices are listed first: thirteen notices follow, and two more are open", () => {
+    const notices = Array.from({ length: 15 }, (_, i) => noticeIn("alpha", `notice ${i + 1}`));
+    const first = askIn("alpha", "first question");
+    const second = askIn("alpha", "second question");
+    const mine = read(agent("alpha"), {}) as unknown as {
+      groups: Array<{ items: Array<{ token: string; kind: string }>; more: number }>;
+    };
+    const group = mine.groups[0]!;
+    expect(group.items).toHaveLength(15);
+    expect(group.items.slice(0, 2).map((i) => i.token)).toEqual([first, second]);
+    expect(group.items.slice(2).map((i) => i.token)).toEqual(notices.toReversed().slice(0, 13));
+    expect(group.items.slice(2).every((i) => i.kind === "notice")).toBe(true);
+    expect(group.more).toBe(2);
+  });
+
+  test("a notice has no deadline and no stale mark in the compact answer; the full item keeps its stored date", () => {
+    const projectId = ref(at(0));
+    const notice = ref(at(1));
+    const question = ref(at(2));
+    const records = [
+      projectRec({ at: at(0), key: "alpha", id: projectId, letters: "al" }),
+      // As an earlier release recorded it: a notice with a deadline.
+      raiseRec({
+        at: at(1),
+        item: notice,
+        project_id: projectId,
+        n: 1,
+        kind: "notice",
+        deadline: "2026-12-20",
+      }),
+      raiseRec({ at: at(2), item: question, project_id: projectId, n: 2, deadline: "2026-12-21" }),
+    ];
+    // The agent has been silent for four days.
+    const now = at(0) + 4 * DAY;
+    const snapshot = snapshotOfRecords(records, now);
+    expect(compactBoard(snapshot.groups[0]).items).toEqual([
+      expect.objectContaining({
+        token: "al2",
+        kind: "question",
+        deadline: "2026-12-21",
+        stale: true,
+      }),
+      expect.objectContaining({ token: "al1", kind: "notice", deadline: null, stale: false }),
+    ]);
+    // The same over a snapshot an earlier release built, which marks the notice stale.
+    const earlier = {
+      ...snapshot.groups[0]!,
+      items: snapshot.groups[0]!.items.toReversed().map((i) => ({ ...i, stale: true })),
+    };
+    expect(compactBoard(earlier).items.map((i) => [i.token, i.deadline, i.stale])).toEqual([
+      ["al2", "2026-12-21", true],
+      ["al1", null, false],
+    ]);
+    const full = itemsBySpellings(foldPulse(records, { now }), ["al1", "al2"]);
+    expect(full.items.map((i) => [i.token, i.deadline, i.stale])).toEqual([
+      ["al2", "2026-12-21", true],
+      ["al1", "2026-12-20", false],
+    ]);
+  });
+});
+
+describe("a merge of two devices' edits that leaves a notice a deadline (change pulse-notices)", () => {
+  test("the item shows as a notice, and the compact answer shows no deadline for it", () => {
+    const projectId = ref(at(0));
+    const id = ref(at(1));
+    const records = [
+      projectRec({ at: at(0), key: "alpha", id: projectId, letters: "al" }),
+      raiseRec({ at: at(1), item: id, project_id: projectId, n: 1, deadline: "2026-12-20" }),
+      // Device A turns the question into a notice and clears its deadline.
+      transitionRec({
+        at: at(5),
+        item: id,
+        op: "edited",
+        fields: { kind: "notice", waiting: null, deadline: null },
+      }),
+      // Device B, before receiving that, moves the deadline, with a later clock.
+      transitionRec({
+        at: at(6),
+        item: id,
+        op: "edited",
+        fields: { deadline: "2026-12-24" },
+        device: "dev-b",
+      }),
+    ];
+    for (const input of [records, records.toReversed()]) {
+      const fold = foldPulse(input, { now: at(60) });
+      expect(fold.rejected).toEqual([]);
+      expect(fold.items.get(id)!.fields).toMatchObject({ kind: "notice", deadline: "2026-12-24" });
+    }
+    const snapshot = snapshotOfRecords(records, at(60));
+    expect(compactBoard(snapshot.groups[0]).items).toEqual([
+      expect.objectContaining({ token: "al1", kind: "notice", deadline: null, stale: false }),
+    ]);
+    // The read of the full item still shows the stored date.
+    const full = itemsBySpellings(foldPulse(records, { now: at(60) }), ["al1"]);
+    expect(full.items[0]).toMatchObject({ kind: "notice", deadline: "2026-12-24" });
   });
 });
 
@@ -255,7 +395,7 @@ describe("numbers", () => {
 
   test("an archived item reads by its number", () => {
     const n = write(
-      { changes: [{ action: "raise", kind: "notice", summary: "s" }] },
+      { changes: [{ action: "raise", kind: "question", summary: "s", waiting: "blocked" }] },
       agent("alpha"),
     ).results[0]!.token!;
     write({ changes: [{ action: "close", number: n, checkpoint: "r" }] }, agent("alpha"));

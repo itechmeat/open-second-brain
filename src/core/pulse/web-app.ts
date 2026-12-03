@@ -72,7 +72,7 @@ export function pulseWebManifest(): Record<string, unknown> {
     name: "Open Second Brain Pulse",
     short_name: "Pulse",
     description:
-      "The pulse board of Open Second Brain: what the agents of each project need from you, updated live.",
+      "The pulse board of Open Second Brain: what the agents of each project report and need from you, updated live.",
     lang: "en",
     start_url: "./",
     scope: "./",

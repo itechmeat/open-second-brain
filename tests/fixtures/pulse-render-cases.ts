@@ -7,7 +7,7 @@
  * The expected text is the Markdown the renderer writes for the field on
  * its own (no line prefix of the page around it): a fragment is one code
  * span, text between fragments is as written, details lines are under
- * `> `.
+ * `> `, a list line behind the marker the page writes for it.
  */
 import { HtmlRenderer, Parser } from "commonmark";
 
@@ -276,12 +276,12 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
   c(
     "the details of the spec",
     '## Plan\n- first\n<img src="x">',
-    '> `## `Plan\n> `-` first\n> `<img src="x">`',
+    '> `## `Plan\n>\n> - first\n>\n> `<img src="x">`',
   ),
   c(
     "trimmed lines and dropped end lines",
     "  \n ## Plan \n\n- first  \n\n",
-    "> `## `Plan\n>\n> `-` first",
+    "> `## `Plan\n>\n> - first",
   ),
   c("carriage returns", "a\r\nb\rc", "> a\n> b\n> c"),
   c("one empty line", "\n", ""),
@@ -304,7 +304,11 @@ export const DETAILS: ReadonlyArray<RenderCase> = [
   ),
   c("a backslash at the end of a line", "a\\\nb", "> a`\\`\n> b"),
   c("an image split over two lines", "![x\n](//e/p.png)", "> `![`x\n> ](//e/p.png)"),
-  c("line and paragraph separators break the line", "a\u2028# h\u2029- i", "> a\n> `# `h\n> `-` i"),
+  c(
+    "line and paragraph separators break the line",
+    "a\u2028# h\u2029- i",
+    "> a\n> `# `h\n>\n> - i",
+  ),
   c(
     "a paragraph separator before the backticks of a long code span",
     "%%\u2029a ``` b",
@@ -502,8 +506,9 @@ const FORMED = new Set([
 /**
  * The nodes of `markdown` that a record's text must never form: links,
  * images, raw HTML, emphasis, hard breaks, code blocks, rules, lists,
- * quotes and headings. The details' own quote is one of them, so a
- * rendered details field holds exactly `["block_quote"]`.
+ * quotes and headings. The frame the page draws for details is made of
+ * them too: their quote, and a list with its items for the list lines an
+ * author wrote; a rendered details field holds that frame and no more.
  */
 export function formedNodes(markdown: string): string[] {
   return commonMarkNodes(markdown).filter((type) => FORMED.has(type) || type.startsWith("heading"));

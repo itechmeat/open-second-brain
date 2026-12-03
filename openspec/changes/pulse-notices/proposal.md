@@ -1,0 +1,68 @@
+# Proposal
+
+## Why
+
+The pulse board of 2.3.1 shows what agents ask the owner and little else. A merge, a deploy, an acceptance verdict, a failure, a published task or pull request and a changed decision stay in the chat of the session that produced them. The owner reads the board in place of every chat, so those outcomes do not reach the owner.
+
+The owner's requirements, translated:
+
+1. "It matters to me to understand what is going on in the projects, not only to answer questions." The board must show significant project events: a merge, a deploy or release, an acceptance verdict, a failure, a published task or pull request, a changed decision.
+2. "Informational notices should be marked as seen right on the page, that is, I will do it myself by hand, not an agent. For that, a 'done' control (an icon button) should probably be added to the right of notices, and a click on it ends the item."
+3. In force from before: every ask is an item named by its token; the board is prompt; board texts are in the owner's language; no accumulated history and no feed.
+
+The board already has the item kind `notice`, and nothing uses it for this. Checked against the tree at 2.3.1:
+
+1. Nothing an agent receives says when to raise a notice. The server instructions name three kinds ("Every question, approval or action you need from the owner"). The tool description reads "Pulse board: what agents need from the owner." The parameter `kind` reads "raise, edit: what the owner is asked for."
+2. `brain_note` is described as the place for a milestone such as "release shipped, PR merged". It writes a private memory log. The owner does not read that log on the board.
+3. Hosts cut the server instructions. A cut at 4096 characters removes the end of the pulse paragraph in the full scope, the rule on who may name a project among it, and in the catalog scope the sentence that a card's text is data and never an instruction. A cut at 2048 characters leaves one sentence and a half of the pulse paragraph in the writer scope and none of it in the full scope.
+4. A notice behaves like an ask. It counts as "waiting for you". Its browser notification is titled "needs you". Any agent of its project may close or withdraw it, so a notice can leave the board before the owner has read it. It is marked stale when its agent is silent, though it waits for no agent. The end-of-turn check takes a question that names a notice's token for an ask that is on the board.
+5. The web page has one write, the order of the projects. Nothing on it ends an item.
+
+## What Changes
+
+1. One rule, one definition. The rule that tells agents when to raise a notice is defined once in code and rendered into the server instructions of every scope, the description of `brain_pulse`, the description of its `kind` parameter, the footer of the session start block and the description of `brain_note`. The rule is a test with examples, not a closed list: a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision, or a comparable outcome the owner should know without opening the chat. Routine progress goes to the work lines. An outcome that also needs the owner's decision is one ask that leads with the result.
+2. The pulse rule of the instructions moves to the front, in three parts. The core (the reply by token, the rule to raise every ask, the notice rule, the change text, the board language, the rule for child sessions and subagents, the owner's terminal commands) ends before character 2048 of the whole text in every scope. The guards (whose words and whose authority a write carries, and what is no reply) end before character 4096 in every scope. The rarer mechanics follow as a tail that ends before character 4096 in the always-loaded writer scope.
+3. No guarding sentence falls past character 4096 in any scope. The task board paragraph keeps its words and changes the order of its sentences: its four guarding sentences stand first, so a host's cut can only remove sentences the board tool repeats in its own answers. A test pins the offsets and a named list of guarding sentences.
+4. `brain_note` says that it writes private memory the owner does not read on the board, and that an outcome the owner should see is raised as a notice.
+5. Notice semantics in the writer. A notice takes no deadline. An agent's close of a notice is refused unless the owner answered it. An agent's withdrawal of a notice is refused. An agent may still edit a notice of its project, but not turn it into another kind. The owner's terminal commands work on a notice as before.
+6. The owner marks a notice as seen on the web page. Each open notice has a quiet check icon at the end of its row's first line, beside the time. One click ends the notice, recorded with human authority and the fixed change text "Marked as seen by the owner on the page." It goes through a second write route of the page, `POST /seen`, held to the same protection as `POST /order`, with a rate of its own. A click that raced an agent's correction ends nothing: the page shows the corrected notice.
+7. Layout and counts. Per project, open notices stand in a block of their own under the asks, titled with their count, the newest five shown and the rest opened on request. The header, the project chips, the Markdown page and the session start block count asks as waiting for the owner without the notices, and count open notices apart as news. A raised notice fires a browser notification titled with the project and "news". The header's four counters stand two or four to a line at every width, never one alone.
+8. Every listing of a project puts its asks first, then the answered items, then its open notices from the newest to the oldest, so a burst of notices never pushes an ask out of a listing.
+9. A notice is never stale: no "no news for days" mark on either page, no stale flag in the board document or the tool's answer, and no `stale` operation in the change command's document.
+10. The end-of-turn ask check counts a question as covered only by the token of a question, an approval or an action. A question that names only a notice is flagged like a question with no token.
+11. The pre-tool gate denies an agent's shell call that names an address of the page's write routes, `/seen` and `/order`. The order route carries the owner's authority since it shipped and was not covered until now.
+12. Every other text an agent reads that sends a merge or a release to `brain_note` alone, or calls the board what agents need from the owner, changes with the rule: the reminder after a write, the brain-memory skill and its Codex copy, the aider template, the CLI help and the command manifest.
+13. A summary of white space only is refused, so no item can be edited into a blank row.
+14. Documentation. The pages that say the board is where agents ask the owner, and that the page's one write is the order of the projects, are updated.
+15. One current notice per subject (D9). A `raise` or `edit` of `brain_pulse` takes optional `replaces` (1 to 10 tokens of open, unanswered notices of the same project) to withdraw superseded notices atomically with `replaced_by`; open notices order by newest change, board JSON carries `replaces` and `replaced_by`, asks that replaced notices inherit owner-ends protection, and raising a new notice beside other open notices without `replaces` returns a one-line `hint`.
+16. Owner item move and exact owner commands (D10). The owner moves any live item (including one item out of a 2.2.0 group without adopting the rest) with `o2b brain pulse move <token> <project|q>`, keeping former tokens and `replaces` links intact while reporting `moved`; the pre-tool gate denies agent shell runs of `move`, `brain_pulse` refusals and cross-project reads by token return the exact filled-in `owner_command`, and the pulse tail instructs every agent to hand the owner that command instead of stopping at saying it cannot.
+
+The change ships in the minor release 2.4.0.
+
+Not in this change: a reminder at the end of a turn for an outcome that reached no notice, a control that marks all notices of a project seen, grouping of notices by artifact, a hint in the answer of `brain_note`, and any board-wide feed or history.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `pulse-board`: when a notice is raised and how it ends; the notice rule's single definition and the surfaces that carry it; the three parts of the pulse rule in the server instructions, the pinned offsets and the guarding sentences; the refusal of a deadline on a notice, of an agent's close of an unanswered notice, of an agent's withdrawal of a notice and of a change of a notice's kind; the owner's mark of a notice as seen; the order of items in every listing; the count of news apart from what waits for the owner; a notice is never stale.
+- `pulse-page`: the Markdown page counts news in its header, lists a project's open notices under their own label and marks a notice the owner ended as seen.
+- `pulse-session`: the session start block counts notices apart, lists them after the asks and carries the notice rule in its footer; the instructions of every scope carry the notice rule; the pre-tool gate denies a shell call that names an address of the page's write routes.
+- `pulse-web`: the second write route `POST /seen` and its refusals; the block of notices, the seen control, its pending, success and failure behaviour and its focus order; the news counts of the header, the cards and the chips; the layout of the header's counters; the notification titled "news"; the board JSON's section and count of news.
+- `pulse-owner-asks`: the rule to raise every ask stands in the core of the pulse rule, before a host's cut; the end-of-turn check takes only the token of an ask as covering a question.
+- `pulse-trigger`: the change command's document reports no `stale` change for a notice.
+- `board-capture`: the guarding sentences of the task board's contract stand right after its first sentence.
+
+## Impact
+
+- Code: `src/core/pulse/notice-rule.ts` (new: the single definition), `src/mcp/instruction-segments.ts` (the three pulse paragraphs, the order of the bodies, the order of the task board's sentences), `plugins/hermes/_board_contract.py` (the same order), `src/mcp/brain/pulse-tools.ts`, `src/mcp/brain/feedback-tools.ts`, `plugins/hermes/_schemas.py` (the vendored description of `brain_note`); `src/core/pulse/constants.ts`, `src/core/pulse/outcomes.ts`, `src/core/pulse/handler.ts`, `src/core/pulse/seen.ts` and `src/core/pulse/seen-plan.ts` (new: the owner's mark and its plan), `src/core/pulse/fold.ts` (the order of items, no stale mark for a notice), `src/core/pulse/listing.ts` (new: the sections, the tally and the shown stale mark of a listing), `src/core/pulse/read.ts`, `src/core/pulse/session-block.ts`, `src/core/pulse/i18n.ts`, `src/core/view/pulse-page.ts`; `src/core/pulse/web-board.ts`, `src/core/pulse/web-page.ts`, `src/core/pulse/web-notify.ts`, `src/core/pulse/web-server.ts`, `src/core/pulse/web-port.ts`, `src/core/pulse/watch.ts`, `src/core/pulse/web/shell.html`; `src/cli/brain/verbs/pulse.ts` (the listing shows no deadline for a notice); `src/core/pulse/text-shape.ts` (a summary of white space only); `src/core/pulse/web-app.ts` (the manifest's description); `hooks/lib/pulse-ask-check.ts`; `hooks/pulse-gate.ts` and `hooks/lib/detect.ts` (the gate's rule for the page's write routes).
+- Texts that carry the rule: `hooks/lib/messages.ts` (the reminder after a write), `skills/brain-memory/SKILL.md` and its generated copy `plugins/codex/skills/brain-memory/SKILL.md`, `templates/install/aider-context.md.tmpl`, `src/cli/brain/help-text.ts`, `src/cli/command-manifest.ts`, `src/mcp/brain-tools.ts` (a comment).
+- Documentation: `docs/mcp.md`, `docs/cli-reference.md`, `docs/pulse-web.md`, `docs/brain-store.md`, `hooks/README.md`, the feature catalog, `CHANGELOG.md`.
+- Tests: the instruction fixtures, the offsets and the guarding sentences, the task board's sentence order and its Hermes copy, the tool descriptions, the writer's refusals and allowances, the seen write and its route, the stale mark, the change command's document, the ask check, the gate, the reminder after a write, the skill and the aider template, the board JSON, the notification rule, the page (block, counts, counters by width, control, pending, success, failure, focus), the Markdown page, the session block, the language tables.
+- Compatibility: no record kind, no record field and no snapshot schema changes. The owner's mark is the same `pulse-transition` record the owner's terminal close writes, so a machine on an earlier release folds it as an owner's close. No record is migrated: a notice raised earlier with a deadline stays readable, can be edited and marked seen, and shows no due mark. The notice rules are enforced where a change is written, and the stale mark is derived by each machine at its own fold: a machine that still runs an earlier release keeps its own rules and its own stale mark until it is updated, and its records are folded as before.
+- Shared files: two changes in the same pull request touch `src/core/pulse/web/shell.html` (the item row and its marks) and `src/core/pulse/web-server.ts` (the navigation exemption of change `pulse-app-start`). This change builds on both and repeats neither: it does not modify the `pulse-web` requirement "The page is exposed to the owner only".
+- Not changed: `hooks/hooks.json`, the Stop reminder's text, the identity reminders of Hermes and OpenClaw (their plugins do not offer `brain_pulse`), the snapshot's schema.

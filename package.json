@@ -1,6 +1,6 @@
 {
   "name": "open-second-brain",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "private": false,
   "description": "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   "keywords": [
@@ -97,8 +97,8 @@
     "@types/node": "^22.20.5",
     "@types/proper-lockfile": "^4.1.4",
     "commonmark": "0.31.2",
-    "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
     "typescript": "^5.5.0"
   },
   "optionalDependencies": {

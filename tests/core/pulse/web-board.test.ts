@@ -29,7 +29,7 @@ import {
 import { repoProject } from "./fixtures/project.ts";
 import { snapshotOfRecords } from "./fixtures/board-store.ts";
 import { namedBoardRecords } from "./fixtures/named-board.ts";
-import { at as namedAt } from "./fixtures/records.ts";
+import { at as namedAt, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -157,15 +157,30 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
     expect(docGroups(doc)).toEqual(pageGroups(page));
     expect(doc.groups.map((g) => g.kind)).toEqual(["project", "project", "outside"]);
     expect(doc.groups.map((g) => g.letters)).toEqual(["osb", "gf", "q"]);
-    const counts = /(\d+) waiting for the owner, (\d+) blocking work, (\d+) closed recently/.exec(
-      page,
-    );
+    // News is counted apart from what waits for the owner (change pulse-notices):
+    // the one open notice of the board is outside projects.
     expect(doc.counts).toEqual({
-      waiting_for_owner: Number(counts![1]),
-      blocking_work: Number(counts![2]),
-      closed_recently: Number(counts![3]),
+      waiting_for_owner: 3,
+      news: 1,
+      blocking_work: 1,
+      closed_recently: 4,
     });
-    expect(doc.counts).toEqual({ waiting_for_owner: 4, blocking_work: 1, closed_recently: 4 });
+    // The Markdown page's header holds the same counts. Until its header
+    // counts news apart (lane C of change pulse-notices), its first count
+    // holds the notices too.
+    const counts =
+      /(\d+) waiting for the owner, (?:(\d+) news, )?(\d+) blocking work, (\d+) closed recently/.exec(
+        page,
+      );
+    const pageNews = counts![2] === undefined ? null : Number(counts![2]);
+    expect(Number(counts![1])).toBe(
+      doc.counts.waiting_for_owner + (pageNews === null ? doc.counts.news : 0),
+    );
+    if (pageNews !== null) expect(pageNews).toBe(doc.counts.news);
+    expect([Number(counts![3]), Number(counts![4])]).toEqual([
+      doc.counts.blocking_work,
+      doc.counts.closed_recently,
+    ]);
     expect(doc.groups[0]!.closed_count).toBe(1);
     expect(doc).toMatchObject({
       schema: 1,
@@ -217,6 +232,116 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
       meanwhile: null,
       closed_at: null,
     });
+  });
+
+  test("asks and notices in the document: news is a section and a count of its own (change pulse-notices)", () => {
+    // Two open questions, three open notices (one recorded with a deadline by
+    // an earlier release) and one notice the owner answered.
+    const projectId = ref(namedAt(0));
+    const ids = Array.from({ length: 6 }, (_, i) => ref(namedAt(i + 1)));
+    const raised = (i: number, kind: string, extra: Record<string, unknown> = {}) =>
+      raiseRec({
+        at: namedAt(i + 1),
+        item: ids[i]!,
+        project_id: projectId,
+        n: i + 1,
+        kind,
+        summary: `${kind} ${i + 1}`,
+        ...extra,
+      });
+    const records = [
+      projectRec({ at: namedAt(0), key: "alpha", id: projectId, letters: "al" }),
+      raised(0, "notice", { deadline: "2026-12-20" }),
+      raised(1, "question", { deadline: "2026-12-21" }),
+      raised(2, "notice"),
+      raised(3, "notice"),
+      raised(4, "question", { waiting: "continuing", meanwhile: "Going on." }),
+      raised(5, "notice"),
+      transitionRec({
+        at: namedAt(10),
+        item: ids[3]!,
+        op: "answered",
+        answer: "noted",
+        authority: "human",
+      }),
+    ];
+    // The agent has been silent for four days.
+    const snapshot = snapshotOfRecords(records, namedAt(0) + 4 * 24 * 60 * MINUTE);
+    const doc = boardForBrowser(snapshot, { markdownPage: null });
+    expect(doc.counts).toEqual({
+      waiting_for_owner: 2,
+      news: 3,
+      blocking_work: 1,
+      closed_recently: 0,
+    });
+    expect(
+      doc.groups[0]!.items.map((i) => [
+        i.token,
+        i.kind,
+        i.section,
+        i.needs_owner,
+        i.deadline,
+        i.stale,
+      ]),
+    ).toEqual([
+      ["al2", "question", "open", true, "2026-12-21", true],
+      ["al5", "question", "open", true, null, true],
+      ["al4", "notice", "answered", false, null, false],
+      ["al6", "notice", "news", false, null, false],
+      ["al3", "notice", "news", false, null, false],
+      ["al1", "notice", "news", false, null, false],
+    ]);
+    expect(doc.groups[0]!.items[2]!.answer).toBe("noted");
+    // The same document over a snapshot an earlier release built: the items
+    // in one number order, every item of the silent agent marked stale.
+    const group = snapshot.groups[0]!;
+    const earlier = {
+      ...snapshot,
+      groups: [
+        {
+          ...group,
+          items: group.items
+            .toSorted((a, b) => a.number.localeCompare(b.number))
+            .map((i) => ({ ...i, stale: true })),
+        },
+      ],
+    };
+    const again = boardForBrowser(earlier, { markdownPage: null });
+    expect(again.counts).toEqual(doc.counts);
+    expect(again.groups[0]!.items.map((i) => [i.token, i.section, i.stale])).toEqual([
+      ["al2", "open", true],
+      ["al5", "open", true],
+      ["al4", "answered", false],
+      ["al6", "news", false],
+      ["al3", "news", false],
+      ["al1", "news", false],
+    ]);
+  });
+
+  test("an answered notice stands in answered whoever recorded the answer", () => {
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    const osb = agent(OSB, "agent-one");
+    const byOwner = raiseOn(m, osb, "Answered from a terminal");
+    tick();
+    raiseOn(m, osb, "Answered through an agent");
+    tick();
+    const open = raiseOn(m, osb, "Still news");
+    tick();
+    write(m, owner, { action: "answer", number: byOwner, text: "Noted." });
+    const relayed = boardForBrowser(snapshotOf(m), { markdownPage: null }).groups[0]!.items.find(
+      (i) => i.summary === "Answered through an agent",
+    )!;
+    write(m, agent(GF, "agent-two"), { action: "answer", item: relayed.id, text: "Revert it." });
+    const doc = boardForBrowser(snapshotOf(m), { markdownPage: null });
+    expect(
+      doc.groups[0]!.items.map((i) => [i.summary, i.section, i.needs_owner, i.answer]),
+    ).toEqual([
+      ["Answered from a terminal", "answered", false, "Noted."],
+      ["Answered through an agent", "answered", false, "Revert it."],
+      ["Still news", "news", false, null],
+    ]);
+    expect(doc.groups[0]!.items[2]!.token).toBe(open);
+    expect(doc.counts).toMatchObject({ waiting_for_owner: 0, news: 1 });
   });
 
   test("the work lines of each session, labelled, with no session stamp", () => {
@@ -300,9 +425,10 @@ describe("the marks of a collision (D2)", () => {
     deliver(a, b);
     deliver(b, a);
     const before = boardForBrowser(snapshotOf(a), { markdownPage: null }).groups[0]!.items;
+    // Both are open notices, listed from the newest to the oldest (change pulse-notices).
     expect(before.map((i) => [i.summary, i.token, i.number_changing])).toEqual([
-      ["On a", "osb1", false],
       ["On b", "osb1", true],
+      ["On a", "osb1", false],
     ]);
     // The next board write folds the collision and appends the renumber.
     writeOn(a, osb, { lines: { now: "Folding" } });
@@ -414,5 +540,74 @@ describe("the display name of a project (change pulse-project-names, D6)", () =>
       markdownPage: null,
     });
     expect(unnamed.groups.map((g) => g.name)).toEqual(board.groups.map((g) => g.name));
+  });
+});
+
+describe("replaced notices and newest-change order (change pulse-notices, design D9.2)", () => {
+  test("an edited old notice moves to the top of news while asks keep number order", () => {
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    const osb = agent(OSB, "agent-one");
+    const n1 = raiseOn(m, osb, "Merged: first fix");
+    tick();
+    const q1 = raise(m, osb, "First question");
+    const n2 = raiseOn(m, osb, "Merged: second fix");
+    tick();
+    const q2 = raise(m, osb, "Second question");
+    write(m, osb, { action: "edit", number: n1, summary: "Merged: first fix with tests" });
+    write(m, osb, { action: "edit", number: q2, summary: "Second question, clarified" });
+    const doc = boardForBrowser(snapshotOf(m), { markdownPage: null });
+    expect(doc.groups[0]!.items.map((i) => [i.token, i.section])).toEqual([
+      [q1, "open"],
+      [q2, "open"],
+      [n1, "news"],
+      [n2, "news"],
+    ]);
+  });
+
+  test("the board document gives a successor its direct predecessors as they stood, and replaced_by on each predecessor", () => {
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    const osb = agent(OSB, "agent-one");
+    const a = write(m, osb, {
+      action: "raise",
+      kind: "notice",
+      summary: "Merged: importer",
+      details: "Line one of details.",
+    }).results[0]!.token!;
+    const b = write(m, osb, {
+      action: "raise",
+      kind: "notice",
+      summary: "Merged: exporter",
+    }).results[0]!.token!;
+    write(m, osb, {
+      action: "edit",
+      number: a,
+      summary: "Merged: importer (rebased)",
+    });
+    const next = write(m, osb, {
+      action: "raise",
+      kind: "notice",
+      summary: "Merged: importer and exporter",
+      replaces: [a, b],
+    }).results[0]!.token!;
+    const doc = boardForBrowser(snapshotOf(m), { markdownPage: null });
+    const items = doc.groups[0]!.items;
+    const successor = items.find((i) => i.token === next)!;
+    expect(successor.replaced_by).toBeNull();
+    expect(successor.replaces).toEqual([
+      {
+        token: a,
+        summary: "Merged: importer (rebased)",
+        details: "Line one of details.",
+        replaced_at: items.find((i) => i.token === a)!.closed_at!,
+      },
+      {
+        token: b,
+        summary: "Merged: exporter",
+        details: null,
+        replaced_at: items.find((i) => i.token === b)!.closed_at!,
+      },
+    ]);
+    expect(items.find((i) => i.token === a)!.replaced_by).toBe(next);
+    expect(items.find((i) => i.token === b)!.replaced_by).toBe(next);
   });
 });

@@ -17,6 +17,7 @@ import {
   PULSE_SESSION_END_KIND,
   PULSE_SLOT_KIND,
   PULSE_STATE_KIND,
+  PULSE_TRANSITION_KIND,
 } from "../../../../src/core/pulse/constants.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { rec, seededRandom, seededUlid } from "../../store/fixtures/fold-records.ts";
@@ -241,6 +242,8 @@ export function raiseRec(
     readonly project_id: string;
     /** The sentence the owner reads for the raise (design D15); a plain one unless given. */
     readonly text?: string;
+    /** The ids of the open notices the raise replaces (change pulse-notices, design D9.1). */
+    readonly replaces?: ReadonlyArray<string>;
   },
 ): StoreRecord {
   const kind = o.kind ?? "question";
@@ -257,6 +260,7 @@ export function raiseRec(
     key: o.key ?? null,
     session: o.session ?? null,
     text: o.text ?? `Raised for the test: item ${o.n}`,
+    ...(o.replaces !== undefined ? { replaces: [...o.replaces] } : {}),
   });
 }
 
@@ -285,5 +289,53 @@ export function adoptRec(
   return make(PULSE_ADOPT_KIND, o, {
     old_key: o.old_key,
     ...("outside" in o ? { outside: true } : { project_id: o.project_id }),
+  });
+}
+
+/**
+ * A change of an item as the kind beside 2.2.0 (design D12.1): a
+ * `pulse-transition` naming the item's id and its op. A close or a
+ * withdrawal carries the fields the writer gives it (`ref`, `round`,
+ * `answer`, `keep_until`, `checkpoint`, `sees`), an answer its words, an
+ * edit its fields.
+ */
+export function transitionRec(
+  o: Common & {
+    readonly item: string;
+    readonly op: "edited" | "closed" | "withdrawn" | "answered";
+    /** The sentence the owner reads for the change (design D15); a plain one unless given. */
+    readonly text?: string;
+    readonly ref?: string;
+    readonly round?: number;
+    readonly answer?: string | null;
+    readonly fields?: Record<string, unknown>;
+    readonly sees?: string | null;
+    /** The ids of the open notices an edit replaces (design D9.1). */
+    readonly replaces?: ReadonlyArray<string>;
+  },
+): StoreRecord {
+  const text = o.text ?? `Changed for the test: ${o.op}`;
+  if (o.op === "closed" || o.op === "withdrawn") {
+    return make(PULSE_TRANSITION_KIND, o, {
+      item: o.item,
+      op: o.op,
+      text,
+      ref: o.ref ?? ref(o.at),
+      round: o.round ?? 1,
+      answer: o.answer ?? null,
+      keep_until: null,
+      checkpoint: null,
+      sees: o.sees ?? null,
+    });
+  }
+  if (o.op === "answered") {
+    return make(PULSE_TRANSITION_KIND, o, { item: o.item, op: o.op, answer: o.answer ?? "", text });
+  }
+  return make(PULSE_TRANSITION_KIND, o, {
+    item: o.item,
+    op: o.op,
+    fields: o.fields ?? {},
+    text,
+    ...(o.replaces !== undefined ? { replaces: [...o.replaces] } : {}),
   });
 }

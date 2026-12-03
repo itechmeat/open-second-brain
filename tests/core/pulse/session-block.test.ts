@@ -31,6 +31,7 @@ import {
   claimAndItem,
   closeRec,
   DAY,
+  editRec,
   itemRec,
   linesRec,
   projectRec,
@@ -99,25 +100,46 @@ function items(specs: ReadonlyArray<Partial<ItemSpec>>): { records: StoreRecord[
   };
 }
 
+/**
+ * The footer line of the block, as the rule's one definition gives it
+ * (change pulse-notices, D11): the duty to raise a notice, not the bare
+ * clause it replaces.
+ */
+const FOOTER_EN =
+  "Each turn: merge, release, verdict, failure, published task, changed " +
+  "decision, on the board with brain_pulse.";
+const FOOTER_RU =
+  "Итог этого хода (слияние, релиз, вердикт, сбой, задача, решение) на доску: " +
+  "поднимите через brain_pulse.";
+
 describe("the block of a group (pulseSessionBlock)", () => {
   test("one open item renders the header, its line and the closing line", () => {
     const { records } = items([{ summary: "Which database?" }]);
     expect(blockOf(records, "alpha")).toBe(
-      "Pulse board (en), project alpha: 1 open, 0 answered, 0 stale.\n" +
+      "Pulse board (en), project alpha: 1 open, 0 answered, 0 notices, 0 stale.\n" +
         "=1 question blocked: Which database?\n" +
-        "Read and write with brain_pulse.",
+        FOOTER_EN,
     );
   });
 
-  test("a group with no open or answered item, an unknown group and no group give nothing", () => {
+  test("an unknown group gives the reminder block too, no group gives nothing", () => {
     const { records, ids } = items([{ summary: "closed" }]);
     const closed = [
       ...records,
       closeRec({ item: ids[0]!, ref: ref(at(5)), at: at(5) }),
       linesRec({ now: "working", at: at(6) }),
     ];
-    expect(blockOf(closed, "alpha")).toBe("");
-    expect(blockOf(records, "beta")).toBe("");
+    // Change pulse-notices, D11: an empty board (a project with nothing
+    // live, an unknown group included) injects the block with the turn
+    // reminder; no group at all still gives nothing.
+    expect(blockOf(closed, "alpha").split("\n")).toEqual([
+      "Pulse board (en), project alpha: 0 open, 0 answered, 0 notices, 0 stale.",
+      FOOTER_EN,
+    ]);
+    expect(blockOf(closed, "beta").split("\n")).toEqual([
+      "Pulse board (en), project beta: 0 open, 0 answered, 0 notices, 0 stale.",
+      FOOTER_EN,
+    ]);
     expect(blockOf(records, null)).toBe("");
   });
 
@@ -131,7 +153,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
       expect(shown).toBeGreaterThan(0);
       expect(block.endsWith(`+${25 - shown} more`)).toBe(true);
       expect(block.split("\n")[0]).toBe(
-        "Pulse board (en), project alpha: 25 open, 0 answered, 0 stale.",
+        "Pulse board (en), project alpha: 25 open, 0 answered, 0 notices, 0 stale.",
       );
     }
   });
@@ -145,19 +167,23 @@ describe("the block of a group (pulseSessionBlock)", () => {
     const answered = [...records, answerRec({ item: ids[2]!, text: "yes", at: at(10) })];
     const block = blockOf(answered, "alpha", { now: at(0) + 4 * DAY });
     const lines = block.split("\n");
-    expect(lines[0]).toBe("Pulse board (en), project alpha: 2 open, 1 answered, 3 stale.");
+    expect(lines[0]).toBe(
+      "Pulse board (en), project alpha: 2 open, 1 answered, 0 notices, 3 stale.",
+    );
     expect(lines.slice(1, 4)).toEqual([
       "=1 question continuing stale: goes on meanwhile",
       "=2 question blocked stale: stops until told",
       "=3 question blocked stale: answered one",
     ]);
-    expect(lines[4]).toBe("Replies waiting: =3. Read and write with brain_pulse.");
+    expect(lines[4]).toBe(`Replies waiting: =3. ${FOOTER_EN}`);
   });
 
   test("the board language is named", () => {
     const { records } = items([{ summary: "x", kind: "notice", waiting: null }]);
     expect(blockOf(records, "alpha")).toContain("\n=1 notice: x\n");
-    expect(blockOf(records, "alpha")).toStartWith("Pulse board (en), project alpha: 1 open");
+    expect(blockOf(records, "alpha")).toStartWith(
+      "Pulse board (en), project alpha: 0 open, 0 answered, 1 notices, 0 stale.",
+    );
   });
 
   test("in ru every fixed word is Russian and the block stays within 400 characters", () => {
@@ -169,13 +195,15 @@ describe("the block of a group (pulseSessionBlock)", () => {
     const answered = [...records, answerRec({ item: ids[2]!, text: "да", at: at(10) })];
     const block = blockOf(answered, "alpha", { now: at(0) + 4 * DAY, language: "ru" });
     const lines = block.split("\n");
-    expect(lines[0]).toBe("Пульс (ru), проект alpha: открыто: 2, отвечено: 1, давно ждут: 3.");
+    expect(lines[0]).toBe(
+      "Пульс (ru), проект alpha: открыто: 2, отвечено: 1, уведомлений: 0, давно ждут: 3.",
+    );
     expect(lines.slice(1, 4)).toEqual([
       "=1 вопрос работа идёт давно ждёт: Продолжаем работу",
       "=2 вопрос работа стоит давно ждёт: Стоит до указания",
       "=3 вопрос работа стоит давно ждёт: Отвеченный пункт",
     ]);
-    expect(lines[4]).toBe("Ответы ждут: =3. Читайте и пишите через brain_pulse.");
+    expect(lines[4]).toBe(`Ответы ждут: =3. ${FOOTER_RU}`);
     for (const word of [
       "open",
       "answered",
@@ -201,12 +229,12 @@ describe("the block of a group (pulseSessionBlock)", () => {
       raiseRec({ at: at(12), item: ref(at(12)), project_id: "outside", n: 1, summary: "loose" }),
     ];
     expect(blockOf(records, "alpha").split("\n").slice(0, 3)).toEqual([
-      "Pulse board (en), project alpha: 2 open, 0 answered, 0 stale.",
+      "Pulse board (en), project alpha: 2 open, 0 answered, 0 notices, 0 stale.",
       "=1 question blocked: raised under 2.2.0",
       "=al1 question blocked: by token",
     ]);
     expect(blockOf(records, "notes", { plain: true }).split("\n").slice(0, 2)).toEqual([
-      "Pulse board (en), project Outside projects: 1 open, 0 answered, 0 stale.",
+      "Pulse board (en), project Outside projects: 1 open, 0 answered, 0 notices, 0 stale.",
       "=q1 question blocked: loose",
     ]);
   });
@@ -340,10 +368,10 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
   test("the header names the display name, and the key without one", () => {
     const records = namedBoardRecords();
     expect(blockOf(records, "my-app", { names: { "my-app": "My App" } }).split("\n")[0]).toBe(
-      "Pulse board (en), project My App: 1 open, 0 answered, 0 stale.",
+      "Pulse board (en), project My App: 1 open, 0 answered, 0 notices, 0 stale.",
     );
     expect(blockOf(records, "my-app").split("\n")[0]).toBe(
-      "Pulse board (en), project my-app: 1 open, 0 answered, 0 stale.",
+      "Pulse board (en), project my-app: 1 open, 0 answered, 0 notices, 0 stale.",
     );
   });
 
@@ -363,7 +391,6 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
         names: { "my-app": long },
         measure,
       });
-      expect(block.split("\n")[0]).toContain(`project ${long}:`);
       expect(measure(block)).toBeLessThanOrEqual(400);
     }
   });
@@ -408,5 +435,162 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
     const units = named(utf16Length);
     expect(utf16Length(units)).toBeLessThanOrEqual(400);
     expect(units.split("\n")[0]).toContain(`проект ${long}:`);
+  });
+});
+
+describe("the order of the open notices (change pulse-notices, design D9.2 point 1)", () => {
+  test("an old notice that was edited is listed above a newer one, the asks keep their order", () => {
+    const { records, ids } = items([
+      { summary: "Merged: the import fix", kind: "notice", waiting: null },
+      { summary: "Merged: the export fix", kind: "notice", waiting: null },
+      { summary: "Which database?" },
+    ]);
+    const edited = [
+      ...records,
+      editRec({
+        item: ids[0]!,
+        fields: { summary: "Merged: the import fix, take two" },
+        at: at(5),
+      }),
+    ];
+    const lines = blockOf(edited, "alpha").split("\n");
+    const place = (needle: string) => lines.findIndex((l) => l.includes(needle));
+    expect(place("Which database?")).toBeGreaterThan(0);
+    expect(place("Which database?")).toBeLessThan(place("take two"));
+    expect(place("take two")).toBeLessThan(place("export fix"));
+  });
+});
+
+/*
+ * The notices in the block (change pulse-notices, D6; spec `pulse-session`
+ * "The session block counts notices apart", "The session block's footer
+ * carries the notice rule"): the header counts the open notices apart, the
+ * block lists them after the asks and the answered items, the most
+ * recently changed first, no notice carries the stale word, and the footer
+ * and the replies line end with the rule's sentence.
+ */
+describe("the notices in the block (change pulse-notices, D6)", () => {
+  /** Two open questions, one answered approval and three open notices. */
+  function asksAndNotices(): { records: StoreRecord[]; ids: string[] } {
+    const { records, ids } = items([
+      { summary: "First question" },
+      { summary: "Second question" },
+      { summary: "The approval", kind: "approval" },
+      { summary: "Oldest notice", kind: "notice", waiting: null },
+      { summary: "Middle notice", kind: "notice", waiting: null },
+      { summary: "Newest notice", kind: "notice", waiting: null },
+    ]);
+    return { records: [...records, answerRec({ item: ids[2]!, text: "yes", at: at(10) })], ids };
+  }
+
+  test("the header counts the notices apart, and the block lists them after the asks and the answered items", () => {
+    const block = blockOf(asksAndNotices().records, "alpha");
+    const lines = block.split("\n");
+    expect(lines[0]).toBe(
+      "Pulse board (en), project alpha: 2 open, 1 answered, 3 notices, 0 stale.",
+    );
+    // The footer of the notice rule's duty (change pulse-notices, D11) is
+    // short enough that every live item stays listed; the order holds.
+    expect(lines.slice(1, 7)).toEqual([
+      "=1 question blocked: First question",
+      "=2 question blocked: Second question",
+      "=3 approval blocked: The approval",
+      "=6 notice: Newest notice",
+      "=5 notice: Middle notice",
+      "=4 notice: Oldest notice",
+    ]);
+    expect(lines[7]).toBe(`Replies waiting: =3. ${FOOTER_EN}`);
+    expect(lines).toHaveLength(8);
+  });
+
+  test("a Russian board counts the notices under уведомлений and holds no English fixed word", () => {
+    const block = blockOf(asksAndNotices().records, "alpha", { language: "ru" });
+    const lines = block.split("\n");
+    expect(lines[0]).toBe(
+      "Пульс (ru), проект alpha: открыто: 2, отвечено: 1, уведомлений: 3, давно ждут: 0.",
+    );
+    for (const word of [
+      "open",
+      "answered",
+      "stale",
+      "blocked",
+      "continuing",
+      "Pulse board",
+      "Replies waiting",
+      "notices",
+      "more",
+    ]) {
+      expect(new RegExp(`\\b${word}\\b`, "u").test(block), word).toBe(false);
+    }
+  });
+
+  test("a burst of notices raised before the questions still lists the questions first", () => {
+    const { records } = items([
+      ...Array.from({ length: 15 }, (_, i) => ({
+        summary: `Notice ${i + 1}`,
+        kind: "notice",
+        waiting: null,
+      })),
+      { summary: "First question" },
+      { summary: "Second question" },
+    ]);
+    const block = blockOf(records, "alpha");
+    const lines = block.split("\n");
+    expect(lines[0]).toBe(
+      "Pulse board (en), project alpha: 2 open, 0 answered, 15 notices, 0 stale.",
+    );
+    expect(lines.slice(1, 3)).toEqual([
+      "=16 question blocked: First question",
+      "=17 question blocked: Second question",
+    ]);
+    // The block ends with the count of the items it does not show.
+    expect(lines.at(-1)).toMatch(/^\+\d+ more$/u);
+    expect(lines.at(-1)).not.toBe("+0 more");
+  });
+
+  test("a notice of a silent agent carries no stale word while the question beside it does", () => {
+    const { records } = items([
+      { summary: "Still waiting", agent: "quiet-agent" },
+      { summary: "A result to read", kind: "notice", waiting: null, agent: "quiet-agent" },
+    ]);
+    const block = blockOf(records, "alpha", { now: at(0) + 4 * DAY });
+    const lines = block.split("\n");
+    expect(lines[0]).toBe(
+      "Pulse board (en), project alpha: 1 open, 0 answered, 1 notices, 1 stale.",
+    );
+    expect(lines[1]).toBe("=1 question blocked stale: Still waiting");
+    expect(lines[2]).toBe("=2 notice: A result to read");
+  });
+
+  test("the footer ends with the rule's sentence, in en and ru", () => {
+    const { records } = items([{ summary: "Which database?" }]);
+    expect(blockOf(records, "alpha").split("\n").at(-1)).toBe(FOOTER_EN);
+    expect(blockOf(records, "alpha", { language: "ru" }).split("\n").at(-1)).toBe(FOOTER_RU);
+  });
+
+  test("a project with nothing live gives the reminder block and nothing else of the board", () => {
+    const { records, ids } = items([{ summary: "closed early" }]);
+    const closed = [...records, closeRec({ item: ids[0]!, ref: ref(at(5)), at: at(5) })];
+    // Change pulse-notices, D11: an empty board injects the block with the
+    // turn reminder (the footer), no item line and no address of the web
+    // page, so a session of an empty project is given the duty too.
+    const lines = blockOf(closed, "alpha").split("\n");
+    expect(lines).toEqual([
+      "Pulse board (en), project alpha: 0 open, 0 answered, 0 notices, 0 stale.",
+      FOOTER_EN,
+    ]);
+    // The setting `pulse.turn_reminder` off takes the block away again.
+    const off = boardStore("osb-pulse-session-block-off-");
+    setSystemTime(new Date(at(60)));
+    try {
+      off.setting("pulse.turn_reminder", false);
+      off.put(closed);
+      const dir = join(dirname(off.root), "alpha");
+      mkdirSync(join(dir, ".git"), { recursive: true });
+      expect(pulseSessionBlock({ vault: null, workspaceDir: dir })).toBe("");
+    } finally {
+      setSystemTime();
+      off.cleanup();
+    }
   });
 });

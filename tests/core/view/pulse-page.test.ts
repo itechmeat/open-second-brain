@@ -56,6 +56,8 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
+import { PULSE_MOVE_KIND } from "../../../src/core/pulse/constants.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
 import {
   OUTDATED_MARK_ENTRIES_PER_CHECK,
   OUTDATED_MARK_FORMAT,
@@ -64,7 +66,12 @@ import {
   type OutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
 import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
-import { commonMarkHtml, outsideSpans } from "../../fixtures/pulse-render-cases.ts";
+import {
+  commonMarkHtml,
+  outsideSpans,
+  pageItem,
+  pageSnapshot,
+} from "../../fixtures/pulse-render-cases.ts";
 import { namedBoardRecords } from "../pulse/fixtures/named-board.ts";
 import { at as namedAt } from "../pulse/fixtures/records.ts";
 import {
@@ -74,6 +81,7 @@ import {
   VIEW_DEFAULT_DIR,
   VIEW_TARGET_ENV,
 } from "../../../src/core/view/constants.ts";
+import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { passPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
 import { resolveViewTarget } from "../../../src/core/view/target.ts";
@@ -95,6 +103,7 @@ import {
   raiseRec,
   ref,
   slotRec,
+  transitionRec,
 } from "../pulse/fixtures/records.ts";
 import { appendForeignItem } from "../pulse/fixtures/foreign-item.ts";
 import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
@@ -313,7 +322,9 @@ describe("agent text on the page", () => {
     expect(shown).toContain("Pick `` ` ``a`` ` `` or `_`b`_`: see `www.example.com`");
     expect(shown).toContain("- now: Ship `*`v2`*` per `[the plan](https://example.com/p)`");
     expect(shown).toContain("- recent: 50% `%%done`");
-    expect(shown).toContain("> `-` first\n> `-` `**`second`**`");
+    // The list lines an author wrote are a list the page writes itself;
+    // the text of each item stays literal (change pulse-notices, D6).
+    expect(shown).toContain("> - first\n> - `**`second`**`");
     expect(outsideSpans(shown.replace(/^.*\n/u, ""))).not.toContain("\\");
   });
 
@@ -884,7 +895,7 @@ describe("the layout of the page (design D7)", () => {
         "# Pulse board",
         "",
         "Language: en. Last change: 2026-11-02 09:45 UTC. 6 waiting for the owner, " +
-          "6 blocking work, 5 closed recently.",
+          "0 news, 6 blocking work, 5 closed recently.",
         "",
         "## gamma",
         "",
@@ -901,7 +912,8 @@ describe("the layout of the page (design D7)", () => {
         "",
         "=2.2 answered (waits for the agent) · question · blocked · agent-raiser · since 2026-11-02: Answered one",
         "> `## `Plan",
-        "> `-` first",
+        ">",
+        "> - first",
         "",
         "- now: Ship the fix",
         "- recent: Reviewed the plan",
@@ -929,9 +941,10 @@ describe("the layout of the page (design D7)", () => {
       ].join("\n"),
     );
     // Nothing renders across an item: no item line is a lazy continuation
-    // of a quote or a list, and the page holds no list but the work lines.
+    // of a quote or a list, and the page holds no list but the work lines
+    // and the one list line of the answered item's details.
     const html = commonMarkHtml(rendered.replace(/^.*\n/u, ""));
-    expect(html.match(/<li>/gu)?.length).toBe(4);
+    expect(html.match(/<li>/gu)?.length).toBe(5);
     expect(html.match(/<blockquote>/gu)?.length).toBe(1);
     expect(html).toContain("<p>=2.7 done");
   });
@@ -1076,7 +1089,7 @@ describe("the layout of the page (design D7)", () => {
         "# Пульс",
         "",
         "Язык: ru. Последнее изменение: 2026-11-02 09:30 UTC. Ждут владельца: 2, " +
-          "работа стоит: 2, закрыто недавно: 2.",
+          "новости: 0, работа стоит: 2, закрыто недавно: 2.",
         "",
         "## beta",
         "",
@@ -1267,5 +1280,318 @@ describe("the line of the outdated servers", () => {
       "The check of the outdated Open Second Brain servers on the machine that writes this page " +
         "could not be completed: their count is unknown.",
     );
+  });
+});
+
+/*
+ * The notices on the page (change pulse-notices, D6; spec `pulse-page`
+ * "The page is written in the board language with the layout of the
+ * owner"): the header counts news apart, the open notices stand under one
+ * label line, the most recently raised first, every one of them listed,
+ * an open notice's line holds no state, waiting, deadline or stale mark,
+ * and a notice the owner ended reads as seen with the date.
+ */
+describe("the notices on the page (change pulse-notices, D6)", () => {
+  /** The records of a project `alpha` with the letters `osb` and its raised items. */
+  function alpha(
+    plans: ReadonlyArray<{
+      readonly n: number;
+      readonly kind?: string;
+      readonly agent?: string;
+      readonly at?: number;
+      readonly waiting?: string | null;
+      readonly deadline?: string | null;
+      readonly summary?: string;
+      readonly meanwhile?: string;
+    }>,
+  ): { readonly records: StoreRecord[]; readonly items: string[] } {
+    const start = Math.min(at(0), ...plans.map((plan) => plan.at ?? at(plan.n))) - 1;
+    const project = ref(start);
+    const items = plans.map((plan) => ref(start + 1000 + plan.n));
+    const records = [
+      projectRec({ at: start, key: "alpha", id: project, letters: "osb" }),
+      ...plans.map((plan, i) =>
+        raiseRec({
+          at: plan.at ?? at(plan.n),
+          item: items[i]!,
+          project_id: project,
+          n: plan.n,
+          kind: plan.kind,
+          agent: plan.agent,
+          waiting: plan.waiting,
+          deadline: plan.deadline,
+          summary: plan.summary,
+          meanwhile: plan.meanwhile,
+        }),
+      ),
+    ];
+    return { records, items };
+  }
+
+  const linesOf = (records: ReadonlyArray<StoreRecord>, language = "en"): string[] =>
+    renderPulsePage(snapshotOfRecords(records, at(60), language)).split("\n");
+
+  test("the header counts news apart, in en and ru", () => {
+    const { records, items } = alpha([
+      { n: 1, waiting: "blocked" },
+      { n: 2, waiting: "continuing", meanwhile: "Writing the migration" },
+      { n: 3, kind: "notice" },
+      { n: 4, kind: "notice" },
+      { n: 5, kind: "notice" },
+      { n: 6, kind: "notice" },
+      { n: 7, kind: "notice" },
+      { n: 8, kind: "notice" },
+      { n: 9, kind: "notice" },
+    ]);
+    // The second question goes on meanwhile: the raise carries its meanwhile line.
+    records.push(
+      ...items
+        .slice(5)
+        .map((item, i) =>
+          transitionRec({ item, op: "closed", at: at(42 + i), text: `Closed ${i}` }),
+        ),
+    );
+    expect(linesOf(records)[4]).toBe(
+      "Language: en. Last change: 2026-11-02 09:45 UTC. " +
+        "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
+    );
+    expect(linesOf(records, "ru")[4]).toBe(
+      "Язык: ru. Последнее изменение: 2026-11-02 09:45 UTC. " +
+        "Ждут владельца: 2, новости: 3, работа стоит: 1, закрыто недавно: 4.",
+    );
+  });
+
+  test("the notices of a project stand under their label, the most recently raised first", () => {
+    const { records, items } = alpha([
+      { n: 1, kind: "notice" },
+      { n: 2, kind: "notice" },
+      { n: 3 },
+      { n: 5, kind: "notice" },
+      { n: 6, kind: "approval" },
+    ]);
+    records.push(transitionRec({ item: items[4]!, op: "answered", at: at(30), answer: "7857." }));
+    expect(linesOf(records).slice(5)).toEqual([
+      "",
+      "## alpha",
+      "",
+      "=osb3 open · question · blocked · agent-1 · since 2026-11-02: item 3",
+      "",
+      "=osb6 answered (waits for the agent) · approval · blocked · agent-1 · since 2026-11-02: item 6",
+      "",
+      "News: 3",
+      "",
+      "=osb5 notice · agent-1 · since 2026-11-02: item 5",
+      "",
+      "=osb2 notice · agent-1 · since 2026-11-02: item 2",
+      "",
+      "=osb1 notice · agent-1 · since 2026-11-02: item 1",
+      "",
+      "## Outside projects",
+      "",
+    ]);
+  });
+
+  test("every open notice is listed, fifteen of fifteen, the most recently raised first", () => {
+    const { records } = alpha(Array.from({ length: 15 }, (_, i) => ({ n: i + 1, kind: "notice" })));
+    const lines = linesOf(records);
+    expect(lines).toContain("News: 15");
+    expect(lines.filter((line) => /^=osb\d+ notice · /.test(line))).toHaveLength(15);
+    expect(lines.indexOf("=osb15 notice · agent-1 · since 2026-11-02: item 15")).toBeLessThan(
+      lines.indexOf("=osb1 notice · agent-1 · since 2026-11-02: item 1"),
+    );
+  });
+
+  test("no label line without notices", () => {
+    const { records } = alpha([{ n: 1 }, { n: 2 }]);
+    const text = linesOf(records).join("\n");
+    expect(text).not.toContain("News:");
+    expect(text).not.toContain("Новости:");
+  });
+
+  test("a notice the owner ended reads seen with the date, in en and ru", () => {
+    const { records, items } = alpha([
+      { n: 1, kind: "notice" },
+      { n: 2, kind: "notice" },
+    ]);
+    records.push(transitionRec({ item: items[0]!, op: "closed", at: at(30), text: "Seen." }));
+    records.push(transitionRec({ item: items[1]!, op: "withdrawn", at: at(31), text: "Gone." }));
+    expect(linesOf(records).filter((line) => line.startsWith("=osb"))).toEqual([
+      // The closed tail lists the most recently closed first.
+      "=osb2 withdrawn 2026-11-02 · notice: item 2",
+      "=osb1 seen 2026-11-02 · notice: item 1",
+    ]);
+    expect(linesOf(records, "ru").filter((line) => line.startsWith("=osb"))).toEqual([
+      "=osb2 снят 2026-11-02 · уведомление: item 2",
+      "=osb1 просмотрено 2026-11-02 · уведомление: item 1",
+    ]);
+  });
+
+  test("a successor's line is followed by Replaces with the current tokens of its predecessors, in en and ru", () => {
+    const { records, items } = alpha([
+      { n: 1, kind: "notice" },
+      { n: 2, kind: "notice" },
+      { n: 3, kind: "notice" },
+    ]);
+    // The successor's own record carries the whole replacement (design D9.1):
+    // the fold ends the predecessors; no withdrawal record is written.
+    records.push(
+      transitionRec({
+        item: items[2]!,
+        op: "edited",
+        at: at(32),
+        replaces: [items[0]!, items[1]!],
+      }),
+    );
+    // One record ends both predecessors at one instant, so the closed
+    // tail lists them in number order.
+    expect(linesOf(records).filter((line) => /^(=osb|Replaces)/.test(line))).toEqual([
+      "=osb3 notice · agent-1 · since 2026-11-02: item 3",
+      "Replaces: osb1, osb2",
+      "=osb1 replaced by osb3 2026-11-02 · notice: item 1",
+      "=osb2 replaced by osb3 2026-11-02 · notice: item 2",
+    ]);
+    expect(linesOf(records, "ru").filter((line) => /^(=osb|Заменяет|заменено)/.test(line))).toEqual(
+      [
+        "=osb3 уведомление · agent-1 · с 2026-11-02: item 3",
+        "Заменяет: osb1, osb2",
+        "=osb1 заменено пунктом osb3 2026-11-02 · уведомление: item 1",
+        "=osb2 заменено пунктом osb3 2026-11-02 · уведомление: item 2",
+      ],
+    );
+  });
+
+  test("the tokens of a Replaces line are resolved over every group of the board", () => {
+    const start = at(0) - 1;
+    const alpha = ref(start);
+    const beta = ref(start + 1);
+    const p1 = ref(start + 1001);
+    const p2 = ref(start + 1002);
+    const successor = ref(start + 1003);
+    const records: StoreRecord[] = [
+      projectRec({ at: start, key: "alpha", id: alpha, letters: "osb" }),
+      projectRec({ at: start, key: "beta", id: beta, letters: "bta" }),
+      raiseRec({ at: at(1), item: p1, project_id: alpha, n: 1, kind: "notice" }),
+      raiseRec({ at: at(2), item: p2, project_id: alpha, n: 2, kind: "notice" }),
+      raiseRec({
+        at: at(3),
+        item: successor,
+        project_id: alpha,
+        n: 3,
+        kind: "notice",
+        replaces: [p1, p2],
+      }),
+      // A predecessor that has moved to another project keeps its frozen
+      // link: the Replaces line shows the token it carries now (design D9.2).
+      buildRecord({
+        hlc: { physical: at(4), counter: 0 },
+        device: DEVICE,
+        agent: "owner",
+        kind: PULSE_MOVE_KIND,
+        body: { item: p1, project_id: beta, claim: { n: 1 }, authority: "human" },
+      }),
+    ];
+    // The token of the moved predecessor is its current one in beta; the
+    // line of beta's closed item stands in beta's own section, so only
+    // its text is asserted here, not its place beside alpha's lines.
+    const lines = linesOf(records).filter((line) => /^(=osb3|=bta|Replaces)/.test(line));
+    expect(lines.filter((line) => !line.startsWith("=bta"))).toEqual([
+      "=osb3 notice · agent-1 · since 2026-11-02: item 3",
+      "Replaces: bta1, osb2",
+    ]);
+    expect(lines).toContain("=bta1 replaced by osb3 2026-11-02 · notice: item 1");
+  });
+
+  test("a Replaces line names a predecessor that has left the board by its token at the replacement", () => {
+    // The predecessor is no item of the snapshot any more, so the line
+    // shows the token frozen at the replacement, not a current one.
+    const snapshot = pageSnapshot([
+      {
+        project: "alpha",
+        items: [
+          pageItem("The news", {
+            id: "i2",
+            number: "osb3",
+            kind: "notice",
+            state: "open",
+            waiting: null,
+            replaces: [
+              {
+                item: "i1",
+                token_at: "osb1",
+                summary: "The old",
+                details: null,
+                replaced_at: "2026-11-02T09:30:00.000Z",
+              },
+            ],
+          }),
+        ],
+      },
+    ]);
+    expect(renderPulsePage(snapshot).split("\n")).toContain("Replaces: osb1");
+  });
+
+  test("a snapshot of the earlier shape draws as before: no Replaces line and no replaced by", () => {
+    const snapshot = pageSnapshot([
+      {
+        project: "alpha",
+        items: [
+          pageItem("The news", {
+            id: "i1",
+            number: "osb1",
+            kind: "notice",
+            state: "open",
+            waiting: null,
+          }),
+          pageItem("The old", {
+            id: "i2",
+            number: "osb2",
+            kind: "notice",
+            state: "withdrawn",
+            waiting: null,
+            closed_at: "2026-11-02T09:30:00.000Z",
+          }),
+        ],
+      },
+    ]);
+    const lines = renderPulsePage(snapshot).split("\n");
+    expect(lines).toContain("=osb1 notice · agent-1 · since 2026-11-02: The news");
+    expect(lines).toContain("=osb2 withdrawn 2026-11-02 · notice: The old");
+    expect(lines.join("\n")).not.toContain("Replaces:");
+    expect(lines.join("\n")).not.toContain("replaced by");
+  });
+
+  test("an open notice shows no state, waiting, deadline or stale mark, and a silent agent marks the question only", () => {
+    const fourDays = 4 * 24 * 60;
+    const { records } = alpha([
+      { n: 1, kind: "notice", deadline: "2026-11-05", at: at(-fourDays + 5) },
+      { n: 2, agent: "quiet-agent", at: at(-fourDays + 6) },
+      { n: 3, agent: "quiet-agent", at: at(-fourDays + 7) },
+    ]);
+    expect(linesOf(records).filter((line) => line.startsWith("=osb"))).toEqual([
+      // The question was raised four days before the render: its agent is stale.
+      "=osb2 open · question · blocked · quiet-agent · since 2026-10-29 · stale: item 2",
+      "=osb3 open · question · blocked · quiet-agent · since 2026-10-29 · stale: item 3",
+      "=osb1 notice · agent-1 · since 2026-10-29: item 1",
+    ]);
+  });
+
+  test("a Russian page counts the notices as новости and holds no English fixed word", () => {
+    const { records } = alpha([
+      { n: 1, kind: "notice", summary: "Сборка была красной" },
+      { n: 2, kind: "notice", summary: "Релиз вышел" },
+      { n: 3, kind: "notice", summary: "Перенос закончен" },
+    ]);
+    const rendered = linesOf(records, "ru").join("\n");
+    expect(rendered).toContain("новости: 3");
+    expect(rendered).toContain("Новости: 3");
+    // Past the generated marker (a comment no reader sees), the record
+    // texts and the language tag, no Latin letter is left: no English
+    // fixed word is on the page.
+    const fixed = rendered
+      .split("\n")
+      .slice(1)
+      .join("\n")
+      .replaceAll(/agent-\d|alpha|Язык: ru|osb\d+|\bUTC\b/gu, "");
+    expect(fixed).not.toMatch(/[A-Za-z]/u);
   });
 });

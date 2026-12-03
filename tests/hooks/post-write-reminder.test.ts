@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { postWriteNudge } from "../../hooks/lib/messages.ts";
+import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -264,5 +266,61 @@ describe("post-write-reminder session cadence", () => {
     expect(r.exit).toBe(0);
     const text = JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
     expect(text).toContain("Trivial edits");
+  });
+});
+
+/*
+ * The reminder and the pulse board (change pulse-notices, design D1, "The
+ * other texts that carry the rule"): the reminder after a write no longer
+ * sends a merged pull request or a shipped release to `brain_note` alone.
+ * Its third paragraph says that the brain log is private memory the owner
+ * does not read on the pulse board, and ends with the notice rule's own
+ * sentence. The short nudge is not edited.
+ */
+/** The full reminder of a write by a runtime with no cadence line. */
+async function fullReminder(): Promise<string> {
+  const r = await runHook({
+    hook_event_name: "PostToolUse",
+    tool_name: "Write",
+    tool_input: { file_path: "/tmp/foo.md", content: "hi" },
+  });
+  expect(r.exit).toBe(0);
+  return JSON.parse(r.stdout).hookSpecificOutput.additionalContext as string;
+}
+
+describe("the reminder after a write and the pulse board", () => {
+  test("the full reminder sends an outcome the owner should see to a notice", async () => {
+    const text = await fullReminder();
+    expect(text).toContain(PULSE_NOTICE_RULE.note);
+    expect(text).toContain("the owner does not read on the pulse board");
+    expect(text).not.toContain("release shipped");
+    expect(text).not.toContain("PR merged");
+    // The paragraphs before and after it are the ones it had.
+    expect(text).toContain("call `brain_feedback` once per signal");
+    expect(text).toContain("Trivial edits");
+  });
+
+  test("its third paragraph is the one of the design, word for word", async () => {
+    const paragraph = (await fullReminder())
+      .split("\n\n")
+      .find((block) => block.startsWith("If neither a new preference"));
+    expect(paragraph).toBeDefined();
+    expect(paragraph!.replace(/\s+/g, " ")).toBe(
+      "If neither a new preference nor an evidence event fits but this turn still produced a " +
+        "fact worth referencing later (a fact discovered, a decision recorded), call " +
+        "`brain_note` with a one-line description: it lands in today's brain log, private " +
+        "memory the owner does not read on the pulse board. An outcome the owner should see " +
+        "is raised as a notice with brain_pulse.",
+    );
+    expect(paragraph!.endsWith(PULSE_NOTICE_RULE.note)).toBe(true);
+  });
+
+  test("the short nudge is unchanged and stays within 200 characters", () => {
+    expect(postWriteNudge()).toBe(
+      "Open Second Brain: artifact written. If a taste signal or scoped " +
+        "preference applies, call brain_feedback / brain_apply_evidence / " +
+        "brain_note (full contract earlier in this session).",
+    );
+    expect(postWriteNudge().length).toBeLessThanOrEqual(200);
   });
 });

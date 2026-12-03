@@ -4,8 +4,10 @@
  *
  *  - `order <project>...` and `order --clear`: the owner's order of the
  *    projects (change pulse-project-order, design D4);
- *  - `name <project> <name>` and `name <project> --clear`: a project's
- *    display name (change pulse-project-names, design D7);
+ *  - `name <project> [--] <name>` and `name <project> --clear`: a
+ *    project's display name; `--` ends the flags, so a name that starts
+ *    with `-` is set and not read as one (change pulse-project-names,
+ *    design D7);
  *  - `adopt <key> <project|q>`: the owner binds a 2.2.0 group key to a
  *    project, or allows its move into "Outside projects" (change
  *    pulse-project-names, design D10).
@@ -28,15 +30,17 @@ import { foldPulse, readPulseRecords, type PulseFold } from "../../../core/pulse
 import { PULSE_OLD_ORDER_PREFIX } from "../../../core/pulse/group-order.ts";
 import { isChildSession, openPulseStore } from "../../../core/pulse/handler.ts";
 import { adoptPulseGroup } from "../../../core/pulse/adopt.ts";
+import { movePulseItem } from "../../../core/pulse/move.ts";
+import { listSpellingItems } from "../../../core/pulse/resolver.ts";
 import { childSessionMessage, pulseGroupLabel, pulseLanguage } from "../../../core/pulse/i18n.ts";
 import { pulseProjectNamesOf } from "../../../core/pulse/project-name-read.ts";
 import {
   clearPulseProjectName,
-  pulseNameRefusal,
   pulseTrimName,
   writePulseProjectName,
   type PulseNameWrite,
 } from "../../../core/pulse/project-names.ts";
+import { pulseNameRefusal } from "../../../core/pulse/name-rule.ts";
 import {
   clearPulseProjectOrder,
   writePulseProjectOrder,
@@ -212,7 +216,9 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-const NAME_USAGE = "usage: o2b brain pulse name <project> <name> | <project> --clear [--json]";
+const NAME_USAGE =
+  "usage: o2b brain pulse name <project> [--] <name> | <project> --clear [--json] " +
+  "(after `--` every word is the name, so a name that starts with `-` is set, not read as a flag)";
 
 /**
  * `name <project> <name>` and `name <project> --clear` (change
@@ -364,6 +370,102 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
       return refused("unknown-project", w.orderUnknown(rawTarget));
     case "incomplete":
       return refused("incomplete-read", w.adoptIncomplete(done.shards));
+    case "busy":
+      return refused(
+        "busy",
+        "another process holds the pulse board's lock; retry in a moment, or allow a longer " +
+          "wait with OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
+      );
+  }
+}
+
+const MOVE_USAGE = "usage: o2b brain pulse move <token> <project> [--json]";
+
+/**
+ * `move <token> <project> [--json]` (change pulse-notices, design D10.1):
+ * move one item (of this release or an unadopted 2.2.0 group) to another
+ * project or Outside projects (`q`/`outside`) with human authority.
+ */
+export function cmdPulseMove(argv: ReadonlyArray<string>): number {
+  let args: ReturnType<typeof parse>;
+  try {
+    args = parse([...argv], JSON_FLAG);
+  } catch (err) {
+    if (!(err instanceof CliError)) throw err;
+    return usageError(`pulse move: ${err.message}; see \`o2b brain help pulse\``);
+  }
+  const { flags, positional } = args;
+  const json = Boolean(flags["json"]);
+  if (positional.length !== 2) return usageError(MOVE_USAGE);
+  const by = owner("move", json);
+  if (typeof by === "number") return by;
+  const { store, language, ctx, refused } = by;
+  const { strings: w } = pulseLanguage(language);
+  if (isChildSession()) return refused("child-session", childSessionMessage(language));
+  const [rawToken, rawTarget] = positional as [string, string];
+  const done = movePulseItem(store, rawToken, rawTarget, ctx);
+  switch (done.kind) {
+    case "moved": {
+      if (json) {
+        okJson({
+          status: "ok",
+          outcome: "recorded",
+          item: done.item,
+          previous_token: done.previousToken,
+          token: done.token,
+          target: done.target.key ?? PULSE_OUTSIDE_ID,
+          language,
+          ...(done.boardError !== undefined ? { board_error: done.boardError } : {}),
+        });
+      } else {
+        ok(`=${done.previousToken} move: ${w.moveRecorded(done.token)}`);
+      }
+      if (done.boardError !== undefined) process.stderr.write(`warning: ${done.boardError}\n`);
+      return 0;
+    }
+    case "already-there": {
+      const label = done.target.outside ? w.outsideProjects : done.target.name;
+      const line = w.moveNothing(label);
+      if (json) {
+        okJson({
+          status: "ok",
+          outcome: "already_recorded",
+          item: done.item,
+          previous_token: done.token,
+          token: done.token,
+          target: done.target.key ?? PULSE_OUTSIDE_ID,
+          message: line,
+          language,
+        });
+      } else {
+        ok(`=${done.token} move: ${line}`);
+      }
+      return 0;
+    }
+    case "invalid-token":
+      return refused("invalid", w.moveInvalidToken(done.token));
+    case "unknown-token":
+      return refused("unknown-number", w.noSuchNumber(done.token));
+    case "ambiguous-token": {
+      const message = `${done.token} names more than one item: ${listSpellingItems(done.items)}`;
+      if (json) {
+        okJson({
+          status: "refused",
+          reason: "invalid",
+          message,
+          candidates: done.items.map((e) => e.item),
+          language,
+        });
+        return 1;
+      }
+      return fail(`pulse move refused: invalid: ${message}`);
+    }
+    case "archived":
+      return refused("archived", w.moveArchived(done.token));
+    case "unknown-project":
+      return refused("unknown-project", w.orderUnknown(done.target));
+    case "incomplete":
+      return refused("incomplete-read", w.moveIncomplete(done.shards));
     case "busy":
       return refused(
         "busy",

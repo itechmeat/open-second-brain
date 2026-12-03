@@ -607,6 +607,45 @@ describe("the end-of-turn ask check", () => {
     }
   });
 
+  // Change pulse-notices: a notice is news and asks the owner nothing, so
+  // its token covers no question.
+  test("a question that names only a notice continues the turn once, with a text that says a notice asks nothing", async () => {
+    expect(ASK).toContain("names no pulse item that asks the owner (a notice asks nothing)");
+    const noticed = pulseWrite(
+      {
+        caller: {
+          project: repoProject("alpha"),
+          agent: "agent-one",
+          session: null,
+          authority: "agent",
+        },
+      },
+      {
+        changes: [
+          {
+            action: "raise",
+            kind: "notice",
+            summary: "The release is out.",
+            change_text: "A release was published.",
+          },
+        ],
+      },
+    );
+    expect(noticed).toMatchObject({ status: "ok", results: [{ token: "al2" }] });
+    const line = "The release is out. Shall I announce it? =al2";
+    const text = pulseAskText([line]);
+    expect(await runHook(claudeStop(line), PERSON)).toEqual({ stdout: claudeAsk(text), exit: 0 });
+    expect(JSON.parse((await runHook(codexStop(line), PERSON)).stdout)).toEqual({
+      decision: "block",
+      reason: text,
+    });
+    const again = await runHook(claudeStop(line, { stop_hook_active: true }), PERSON);
+    expect(again).toEqual({ stdout: "", exit: 0 });
+    // The open question's token beside the notice's covers the line.
+    const both = await runHook(claudeStop("Shall I announce it (=al2, =al1)?"), PERSON);
+    expect(both).toEqual({ stdout: "", exit: 0 });
+  });
+
   test("where no owner can be asked, or the board is not there, the check prints nothing", async () => {
     const config = join(tmp, "config-ask-off.yaml");
     writeFileSync(config, 'pulse_ask_check_enabled: "false"\n');

@@ -35,7 +35,9 @@
  * ({@link renderPulseText}): ordinary punctuation as written, and every
  * fragment that could form an image, link, HTML tag, comment, heading,
  * list, emphasis or code as one code span, so nothing of a record renders,
- * also a record that never passed the write check.
+ * also a record that never passed the write check. The details of an item
+ * are drawn as blocks: the list lines an author wrote are lists the
+ * renderer writes itself, and the text of every line stays literal.
  *
  * Protection: the first line says the page is generated; every write puts
  * a temp file beside it, makes it read-only (on Windows Node maps this to
@@ -75,6 +77,13 @@ import {
 import { orderPulseGroups } from "../pulse/group-order.ts";
 import { pulseShownName } from "../pulse/name-rule.ts";
 import { pulseLanguage, pulseTokenMarks, type PulseStrings } from "../pulse/i18n.ts";
+import {
+  pulseReplaces,
+  pulseSections,
+  pulseShownDeadline,
+  pulseShownStale,
+  pulseTally,
+} from "../pulse/listing.ts";
 import { countOutdatedServers } from "../pulse/outdated-marks.ts";
 import { servedPulseWebAddress } from "../pulse/watch-state.ts";
 import type {
@@ -149,23 +158,41 @@ function workBlocks(group: SnapshotGroup, strings: PulseStrings): string[][] {
 const isClosed = (item: SnapshotItem): boolean =>
   item.state === "done" || item.state === "withdrawn";
 
-/** An open or answered item: its line, the meanwhile line when present, and its details folded under it. */
-function openItemLines(item: SnapshotItem, strings: PulseStrings): string[] {
+/**
+ * An open or answered item: its line, the line naming the notices it
+ * replaced (change pulse-notices, D9.2), the meanwhile line when present,
+ * and its details folded under it. An open notice (change pulse-notices,
+ * D6) holds its token, the kind word, the agent and since when alone: no
+ * state word, no waiting word, and no deadline and no stale mark, which
+ * no listing shows for a notice whatever the snapshot holds.
+ */
+function openItemLines(
+  item: SnapshotItem,
+  strings: PulseStrings,
+  allItems: ReadonlyArray<SnapshotItem>,
+): string[] {
+  const openNotice = item.kind === "notice" && item.state === "open";
+  const deadline = pulseShownDeadline(item);
   const facts = [
     ...pulseTokenMarks(item, strings),
-    item.state === "answered" ? strings.answered : strings.state.open,
+    ...(openNotice ? [] : [item.state === "answered" ? strings.answered : strings.state.open]),
     strings.kind[item.kind],
-    ...(item.waiting === null ? [] : [strings.waiting[item.waiting]]),
+    ...(openNotice || item.waiting === null ? [] : [strings.waiting[item.waiting]]),
     literal(item.agent),
     strings.since(dayOf(item.raised_at)),
-    ...(item.deadline === null ? [] : [strings.deadline(literal(item.deadline))]),
-    ...(item.stale ? [strings.stale] : []),
+    ...(deadline === null ? [] : [strings.deadline(literal(deadline))]),
+    ...(pulseShownStale(item) ? [strings.stale] : []),
   ];
   const out = [`=${item.number} ${facts.join(" · ")}: ${literal(item.summary)}`];
+  // The tokens of the notices it replaced, resolved over every group of
+  // the board (change pulse-notices, D9.2), so an item another project's
+  // listing shows names its predecessors by the tokens they carry now.
+  const replaced = pulseReplaces(allItems, item).map((notice) => notice.token);
+  if (replaced.length > 0) out.push(strings.replaces(replaced));
   if (item.meanwhile !== null) out.push(`${strings.meanwhile}: ${literal(item.meanwhile)}`);
-  // The details are plain text, shown line by line in a quote the
-  // renderer owns (each line under `> `): whatever a record holds,
-  // nothing in it renders.
+  // The details are plain text, shown as paragraphs and lists in a
+  // quote the renderer owns (each line under `> `): whatever a record
+  // holds, nothing in it renders but the lists of its own list lines.
   const details = item.details === null ? "" : renderPulseText(item.details, "details");
   if (details !== "") out.push(...details.split("\n"));
   return out;
@@ -174,33 +201,56 @@ function openItemLines(item: SnapshotItem, strings: PulseStrings): string[] {
 /** A closed item: one line, its outcome and day, kind, summary and answer; no waiting, deadline or stale mark. */
 function closedItemLine(item: SnapshotItem, strings: PulseStrings): string {
   const state = item.state === "withdrawn" ? "withdrawn" : "done";
-  const facts = [
-    ...pulseTokenMarks(item, strings),
-    strings.closed(state, dayOf(item.closed_at ?? item.updated_at)),
-    strings.kind[item.kind],
-  ];
+  // A notice the owner ended reads "seen" where another item reads "done"
+  // (change pulse-notices, D6); a withdrawn notice reads as any other. An
+  // item a successor replaced reads "replaced by <token>" instead, never
+  // both (change pulse-notices, D9.2).
+  const day = dayOf(item.closed_at ?? item.updated_at);
+  const outcome =
+    item.replaced_by != null && item.replaced_by !== ""
+      ? strings.replacedBy(item.replaced_by, day)
+      : item.kind === "notice" && state === "done"
+        ? strings.seen(day)
+        : strings.closed(state, day);
+  const facts = [...pulseTokenMarks(item, strings), outcome, strings.kind[item.kind]];
   const out = `=${item.number} ${facts.join(" · ")}: ${literal(item.summary)}`;
   const answer = item.answers.at(-1)?.text;
   return answer === undefined ? out : `${out} — ${strings.answer}: ${literal(answer)}`;
 }
 
 /**
- * The blocks of `group`, in the order of design D7.3: open items in
- * number order, answered items, the work lines, the three most recently
- * closed items and a count of the rest (the snapshot lists its items in
- * that order already, the closed ones most recently closed first). Each
- * block is its own paragraph, quote or list on the page, so no item line
- * is ever read as the continuation of the block above it.
+ * The blocks of `group`, in the order of design D6 (change
+ * pulse-notices) and D7.3: the open items that are not notices in number
+ * order, the answered items, one label line with the count of the open
+ * notices and every open notice under it, the most recently raised first,
+ * then the work lines, the three most recently closed items and a count
+ * of the rest (the closed ones the listing gives most recently closed
+ * first). Each block is its own paragraph, quote or list on the page, so
+ * no item line is ever read as the continuation of the block above it.
+ * The listing layer gives the order and the marks, so a snapshot an
+ * earlier release built is listed by this release's rules with no rebuild.
  */
-function groupBlocks(group: SnapshotGroup, strings: PulseStrings): string[][] {
-  const live = group.items.filter((i) => !isClosed(i));
-  const closed = group.items.filter(isClosed);
+function groupBlocks(
+  group: SnapshotGroup,
+  strings: PulseStrings,
+  allItems: ReadonlyArray<SnapshotItem>,
+): string[][] {
+  const sections = pulseSections(group.items);
   const blocks = [
-    ...live.map((item) => openItemLines(item, strings)),
+    ...sections.asks.map((item) => openItemLines(item, strings, allItems)),
+    ...sections.answered.map((item) => openItemLines(item, strings, allItems)),
+    ...(sections.news.length > 0
+      ? [
+          [strings.newsLabel(sections.news.length)],
+          ...sections.news.map((item) => openItemLines(item, strings, allItems)),
+        ]
+      : []),
     ...workBlocks(group, strings),
-    ...closed.slice(0, PULSE_PAGE_CLOSED_SHOWN).map((item) => [closedItemLine(item, strings)]),
+    ...sections.closed
+      .slice(0, PULSE_PAGE_CLOSED_SHOWN)
+      .map((item) => [closedItemLine(item, strings)]),
   ];
-  const rest = closed.length - PULSE_PAGE_CLOSED_SHOWN;
+  const rest = sections.closed.length - PULSE_PAGE_CLOSED_SHOWN;
   if (rest > 0) blocks.push([strings.closedMore(rest)]);
   if (blocks.length === 0) blocks.push([strings.emptyGroup]);
   return blocks;
@@ -251,9 +301,17 @@ export function renderPulsePage(
   options: PulsePageRenderOptions = {},
 ): string {
   const { tag, strings, noTable } = pulseLanguage(snapshot.language);
+  // Every item of the board, of every group: the tokens of a successor's
+  // predecessors are resolved over them all, so an item that another
+  // project's group holds is named by the token it carries now (change
+  // pulse-notices, D9.2).
+  const allItems = snapshot.groups.flatMap((group) => group.items);
   const webAddress = options.webAddress ?? null;
   const outdated = Math.max(0, Math.floor(options.outdatedServers ?? 0));
-  const c = snapshot.counts;
+  // The counts come from the listing layer (change pulse-notices, D6), so
+  // a snapshot an earlier release built is counted by this release's
+  // rules: news is counted apart from what waits for the owner.
+  const t = pulseTally(snapshot);
   const lines = [
     VIEW_PULSE_MARKER,
     "",
@@ -265,7 +323,7 @@ export function renderPulsePage(
           ? strings.noChange
           : instantOf(snapshot.last_change_at, strings)
       }. ` +
-      strings.counts({ owner: c.open, blocked: c.blocked, closed: c.closed }),
+      strings.counts({ owner: t.waiting, news: t.news, blocked: t.blocking, closed: t.closed }),
     // How many outdated servers of this machine cannot write the board (change
     // stale-session-after-update, design D7.5), first after the header; a
     // check that stopped at its bounds says so also at zero.
@@ -295,7 +353,8 @@ export function renderPulsePage(
   for (const { kind, group } of placed) {
     if (kind === "outside") {
       lines.push("", `## ${strings.outsideProjects}`);
-      if (group !== null) for (const block of groupBlocks(group, strings)) lines.push("", ...block);
+      if (group !== null)
+        for (const block of groupBlocks(group, strings, allItems)) lines.push("", ...block);
       continue;
     }
     if (group === null) continue;
@@ -303,7 +362,7 @@ export function renderPulsePage(
     // defensively, then through the same literal renderer as the key.
     const label = group.kind === "project" ? pulseShownName(group.display_name) : null;
     lines.push("", `## ${literal(label ?? group.project)}`);
-    for (const block of groupBlocks(group, strings)) lines.push("", ...block);
+    for (const block of groupBlocks(group, strings, allItems)) lines.push("", ...block);
   }
   return `${lines.join("\n")}\n`;
 }

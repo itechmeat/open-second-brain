@@ -9,6 +9,7 @@
 import { DREAM_GATE_NAMES } from "../../core/brain/dream-gates.ts";
 import { DREAM_STEP_RUNNABLE } from "../../core/brain/dream-step.ts";
 import { EXPIRATION_CLEAR } from "../../core/brain/expiration-set.ts";
+import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { type ToolDefinition } from "../tool-contract.ts";
 import { toolBrainFeedback } from "./feedback-tool.ts";
@@ -207,8 +208,9 @@ export const FEEDBACK_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   {
     name: "brain_note",
     kind: "write",
-    description:
-      "Append one narrative-milestone line (release shipped, PR merged, fact discovered) to today's Brain log under the `note` event kind. Use when neither brain_feedback nor brain_apply_evidence fits.",
+    // Its second sentence is the notice rule's (design D3 of change
+    // pulse-notices): the log is private memory, the board is what the owner reads.
+    description: `Append one narrative-milestone line (release shipped, PR merged, fact discovered) to today's Brain log: private memory the owner does not read on the pulse board. ${PULSE_NOTICE_RULE.note} Use when neither brain_feedback nor brain_apply_evidence fits.`,
     inputSchema: {
       type: "object",
       properties: {

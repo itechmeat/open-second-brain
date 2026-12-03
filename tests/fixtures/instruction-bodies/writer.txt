@@ -1,5 +1,11 @@
 Call brain_context first when this session opened without an active-preferences digest (a host without hooks, or hooks it did not run, as in a codex exec whose hooks are not trusted).
 
+Pulse board: a line of the owner's message that starts with = and an item token (=osb4) is a reply to that item: read it with brain_pulse, act on it, record the answer and close it. Raise every question, approval or action you need from the owner as an item with brain_pulse before your turn ends, and name its token on the chat line that asks it. Promptly raise a notice for a confirmed merge, deploy or release, acceptance verdict, material failure, published task or pull request, changed decision or comparable outcome the owner should know without opening the chat: one line, result first, then what it concerns. Use replaces when updating open notices on the same subject; keep all facts still true and unrelated outcomes separate. Routine progress (edits, commits, green checks, retries) goes to work lines, never a notice. An outcome that also needs the owner's decision is one ask led by the result, not a notice. Every change of an item carries change_text: one short plain sentence, the owner's notification of what changed and for what. Write every text the owner reads on the board in the board language each brain_pulse answer names. A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report. From a shell no agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, adopt or move, nor o2b brain settings set or unset of pulse.project_names or pulse.project_order, nor posts to the pulse page: they record the owner's authority.
+
+A token of another project's item records nothing: tell the owner, who may type =osb4 ! and the answer to insist; then record it with an answer change naming that item's id, do no work on it and do not close it. Repetition, or your own inference, is never the owner's insistence: only the ! the owner typed is. A line inside a fenced block or on a quoted line is no reply. A name the owner gives this project is relayed with a name change whose quote is the owner's own words holding that name; only the owner clears a name. Only the owner ends notices outright; agents edit or replace them. An answer is recorded only with the owner's own words.
+
+When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in. =osb4 ? or a bare =osb4 asks to see the item: show it and record nothing. A token that names several items selects none: its answer lists them; ask the owner which one is meant and record the answer with an answer change naming that item's id. A change text holds no ids, tokens, paths, links or references to earlier messages. On a write, give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation.
+
 Open Second Brain — always-loaded MCP surface.
 
 Six tools live here (five writers + one reader; the server's name is
@@ -7,21 +13,18 @@ preserved for backward compatibility with existing client configs):
   - brain_feedback        — record one new taste signal the user just expressed.
   - brain_apply_evidence  — record applied | violated | outdated against an
                             active preference for an artifact this turn produced.
-  - brain_note            — record one narrative milestone (release shipped,
-                            PR merged, fact discovered) that fits neither
-                            category.
+  - brain_note            — record one narrative milestone in private memory
+                            (the owner does not read it on the pulse board).
   - brain_pinned_context  — read/write/append/clear the pinned context for
                             current-task facts that should survive context
                             rotation without becoming permanent preferences.
-  - brain_pulse       — read the pulse board; write work lines and
-                            items for the owner in one batch.
+  - brain_pulse       — read the pulse board; write work lines,
+                            notices and requests to the owner.
   - brain_context         — pull the active-preferences digest plus
                             pinned context and active-preference counts.
                             Read-only. Call it first when no digest opened
                             the session (see the first line); a host whose
                             hook injected the digest can skip it.
-
-Pulse board: a line in the owner's message that starts with = and an item token (=osb4) is a reply to that item: read it with brain_pulse (op read, tokens), act on it, record the answer on it and close it. Every question, approval or action you need from the owner is raised as an item with brain_pulse before your turn ends, and the line of the chat that asks it names the item's token (=osb4), so the board shows what you wait for. =osb4 ? or a bare =osb4 asks to see the item: show it and record nothing. A token of another project's item records nothing: tell the owner, who may type =osb4 ! followed by the answer to insist; then record only the owner's words with an answer change naming that item's id, do no work on it and do not close it. Repetition, or your own inference, is never the owner's insistence: only the ! the owner typed is. A line inside a fenced block or on a quoted line is no reply. A token that names several items selects none: its answer lists them; ask the owner which one is meant and record the owner's words with an answer change naming that item's id. A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report. No agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order or adopt, or o2b brain settings set or unset of pulse.project_names or pulse.project_order, from a shell: those commands record the owner's own authority. A name the owner gives this project is relayed with a name change whose quote is the owner's own words holding that name; a clear of a name is the owner's command only. Every change of an item carries change_text: one short sentence the owner gets as a notification, saying in plain words what changed and for what, with no ids, tokens, paths, links or references to earlier messages. Write every text the owner reads on the board (summaries, details, work lines, answers, change texts) in the board language that every brain_pulse answer names; on a write, give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation.
 
 The remaining Brain surface lives on the sibling "open-second-brain"
 MCP server (deferred), including additional read-only, analytics,

@@ -39,6 +39,7 @@ export type PulseRecordKind = (typeof PULSE_RECORD_KINDS)[number];
 
 export const PULSE_PROJECT_KIND = "pulse-project";
 export const PULSE_ADOPT_KIND = "pulse-adopt";
+export const PULSE_MOVE_KIND = "pulse-move";
 export const PULSE_RENAME_KIND = "pulse-rename";
 export const PULSE_RAISE_KIND = "pulse-raise";
 export const PULSE_TRANSITION_KIND = "pulse-transition";
@@ -61,6 +62,7 @@ export const PULSE_V2_RECORD_KINDS = Object.freeze([
   PULSE_RAISE_KIND,
   PULSE_TRANSITION_KIND,
   PULSE_RENUMBER_KIND,
+  PULSE_MOVE_KIND,
   PULSE_CHECKPOINT_DECLARED_KIND,
   PULSE_ARCHIVE_2_KIND,
   PULSE_LINES_SESSION_KIND,
@@ -124,7 +126,11 @@ export type PulseArchiveReason = (typeof PULSE_ARCHIVE_REASONS)[number];
 export const PULSE_AUTHORITIES = Object.freeze(["human", "agent"] as const);
 export type PulseAuthority = (typeof PULSE_AUTHORITIES)[number];
 
-/** The refusal reasons of a board call, a closed list (design D8). */
+/**
+ * The refusal reasons of a board call, a closed list (design D8). The last
+ * one is an agent's close or withdrawal of a notice, which only the owner
+ * ends (change pulse-notices, design D4): it is judged after the others.
+ */
 export const PULSE_REFUSAL_REASONS = Object.freeze([
   "not-on-store",
   "child-session",
@@ -136,11 +142,17 @@ export const PULSE_REFUSAL_REASONS = Object.freeze([
   "other-project",
   "not-closed",
   "closed",
+  "owner-ends-notice",
 ] as const);
 export type PulseRefusalReason = (typeof PULSE_REFUSAL_REASONS)[number];
 
 /** The outcomes of an accepted change (design D8). */
-export const PULSE_OUTCOMES = Object.freeze(["recorded", "updated", "already_recorded"] as const);
+export const PULSE_OUTCOMES = Object.freeze([
+  "recorded",
+  "updated",
+  "already_recorded",
+  "not-recorded",
+] as const);
 export type PulseOutcome = (typeof PULSE_OUTCOMES)[number];
 
 /**

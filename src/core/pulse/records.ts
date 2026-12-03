@@ -40,6 +40,7 @@ import {
   PULSE_LINES_KIND,
   PULSE_LINES_MAX,
   PULSE_LINES_SESSION_KIND,
+  PULSE_MOVE_KIND,
   PULSE_NUMBER_KIND,
   PULSE_OUTSIDE_ID,
   PULSE_OUTSIDE_LETTERS,
@@ -139,10 +140,12 @@ const EDIT_VALIDATORS: Readonly<Record<PulseEditField, (value: unknown) => boole
   deadline: (value) => isCalendarDate(value),
 };
 
-function editRejection(fields: unknown): string | null {
+function editRejection(fields: unknown, replaces: boolean): string | null {
   if (typeof fields !== "object" || fields === null || Array.isArray(fields)) {
     return "fields must be an object";
   }
+  // An edit that replaces notices may set no field (design D9.1).
+  if (replaces && Object.keys(fields).length === 0) return null;
   const entries = Object.entries(fields).filter(([name]) =>
     (PULSE_EDIT_FIELDS as ReadonlyArray<string>).includes(name),
   );
@@ -195,6 +198,14 @@ const claimOf = (value: unknown): boolean =>
 const optionalUlid = (body: Body, field: string): string | null =>
   field in body && body[field] !== null && !isUlid(body[field]) ? `${field} is invalid` : null;
 
+/**
+ * The ids of the open notices a raise or an edit replaces (change
+ * pulse-notices, design D9.1): absent, or a list of item ids.
+ */
+const ulidList = (value: unknown): boolean => Array.isArray(value) && value.every((v) => isUlid(v));
+const optionalUlidList = (body: Body, field: string): string | null =>
+  field in body && !ulidList(body[field]) ? `${field} is invalid` : null;
+
 /** The fields of a `pulse-transition`, by its op. */
 function transitionRejection(body: Body, authority: (v: unknown) => boolean): string | null {
   const head = firstBad(body, {
@@ -206,7 +217,14 @@ function transitionRejection(body: Body, authority: (v: unknown) => boolean): st
   if (head !== null) return head;
   switch (body["op"] as PulseTransitionOp) {
     case "edited":
-      return firstBad(body, { fields: () => true }) ?? editRejection(body["fields"]);
+      return (
+        firstBad(body, { fields: () => true }) ??
+        optionalUlidList(body, "replaces") ??
+        editRejection(
+          body["fields"],
+          Array.isArray(body["replaces"]) && body["replaces"].length > 0,
+        )
+      );
     case "closed":
     case "withdrawn":
       return (
@@ -261,6 +279,15 @@ export function pulseV2BodyRejection(kind: string, body: Body): string | null {
       });
     case PULSE_ADOPT_KIND:
       return firstBad(body, { old_key: isGroupKey, authority }) ?? adoptRejection(body);
+    case PULSE_MOVE_KIND:
+      // The owner's verb alone writes a move, so the record carries the
+      // human authority the verb stamps (as `pulse-answer` does).
+      return firstBad(body, {
+        item: isUlid,
+        project_id: projectIdOrOutside,
+        claim: claimOf,
+        authority: (v) => v === "human",
+      });
     case PULSE_RENAME_KIND:
       return firstBad(body, {
         project_id: isUlid,
@@ -286,6 +313,7 @@ export function pulseV2BodyRejection(kind: string, body: Body): string | null {
           text,
           authority,
         }) ??
+        optionalUlidList(body, "replaces") ??
         itemRuleProblem(body["kind"], body["waiting"], body["meanwhile"])?.message ??
         ("owner_language" in body && !isLanguageTag(body["owner_language"])
           ? "owner_language is invalid"
@@ -381,7 +409,7 @@ export function pulseBodyRejection(kind: string, body: Body): string | null {
     case PULSE_EDIT_KIND:
       return (
         firstBad(body, { item: isUlid, fields: () => true, authority }) ??
-        editRejection(body["fields"])
+        editRejection(body["fields"], false)
       );
     case PULSE_STATE_KIND:
       return (

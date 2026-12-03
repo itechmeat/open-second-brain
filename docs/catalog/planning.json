@@ -333,16 +333,16 @@
     {
       "slug": "pulse-board",
       "name": "Pulse board",
-      "summary": "A shared board where each project's agents ask the owner for something and the owner answers by token.",
+      "summary": "A shared board where each project's agents report outcomes to the owner and ask the owner, who answers by token.",
       "status": "stable",
       "capabilities": [
         "Agents write in `brain_pulse`, each item change with a one-line text; the owner works in `o2b brain pulse`",
-        "An item has a kind, a summary, optional details, whether its agent waits, and a deadline; no priority",
-        "Tokens never reused (`osb4`, `q3` outside); the owner's `rename`, `order`, display `name` and `adopt`",
+        "An item is an ask (whether its agent waits, a deadline) or a notice of an outcome only the owner ends",
+        "Tokens never reused (`osb4`, `q3` outside); the owner's `rename`, `order`, display `name`, `adopt` and `move`",
         "The group is the linked project or repository, else Outside projects; work lines are kept per session",
         "An owner close beats an agent's; a reopen starts a new round; a closed item stays seven days by default",
         "`pulse_command` (`pulse_command_timeout_ms`, `pulse_command_window_ms`) runs after board changes",
-        "Session start and `brain_context` carry the project's items; a prompt hook names the item `=osb4` answers",
+        "Session start and `brain_context` carry the project's items, the turn reminder on an empty board included",
         "A child session or a subagent may read the board, not write it; a pre-tool hook denies an agent's shell writes",
         "A Stop check continues a turn once when an ask of the owner names no item token (`pulse_ask_check_enabled`)",
         "Answers, page and hook lines use `pulse.language`, seeded by an agent's first `owner_language`"
@@ -367,12 +367,18 @@
           "brain pulse order",
           "brain pulse name",
           "brain pulse adopt",
+          "brain pulse move",
           "brain pulse trigger test",
           "brain pulse trigger run"
         ],
         "mcp": ["brain_pulse"],
         "hooks": ["pulse-reply", "pulse-gate", "pulse-session-end"],
-        "config": ["pulse.language", "pulse.project_order", "pulse.project_names"]
+        "config": [
+          "pulse.language",
+          "pulse.turn_reminder",
+          "pulse.project_order",
+          "pulse.project_names"
+        ]
       },
       "docs": [
         "docs/mcp.md#the-pulse-board",

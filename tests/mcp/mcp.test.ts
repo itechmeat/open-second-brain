@@ -216,7 +216,8 @@ describe("tool listing", () => {
         "brain_dream",
         // The dream owner: status, take and release (agent-neutral dream).
         "brain_dream_owner",
-        // The pulse board: what the agents need from the owner (pulse board change).
+        // The pulse board: what the agents report to the owner and need from
+        // the owner (pulse board change; outcomes since change pulse-notices).
         "brain_pulse",
         "brain_intent_review",
         "brain_retention",

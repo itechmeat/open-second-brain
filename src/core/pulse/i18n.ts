@@ -29,6 +29,7 @@ import {
   type PulseWaiting,
 } from "./constants.ts";
 import { pulseShownName } from "./name-rule.ts";
+import { PULSE_NOTICE_RULE } from "./notice-rule.ts";
 import type { PulseDiffOp } from "./types.ts";
 
 /** The ops a record of 2.2.0 makes on an item: a raise and the changes of an item (design D15). */
@@ -42,8 +43,10 @@ export const PULSE_DEFAULT_LANGUAGE = "en";
 
 /** What the header of the page counts. */
 export interface PulseHeaderCounts {
-  /** Open items: they wait for the owner. */
+  /** Open items that are not notices: they wait for the owner. */
   readonly owner: number;
+  /** Open notices: the news (change pulse-notices, D6). */
+  readonly news: number;
   /** Open and answered items whose work stands. */
   readonly blocked: number;
   /** Closed items still on the board. */
@@ -54,6 +57,8 @@ export interface PulseHeaderCounts {
 export interface PulseBlockCounts {
   readonly open: number;
   readonly answered: number;
+  /** Open notices (change pulse-notices, D6). */
+  readonly news: number;
   readonly stale: number;
 }
 
@@ -84,6 +89,12 @@ export interface PulseStrings {
   readonly instant: (day: string, time: string) => string;
   /** The header's counts of the page. */
   readonly counts: (c: PulseHeaderCounts) => string;
+  /**
+   * The label line of a project's open notices on the page, with their
+   * count (change pulse-notices, D6); a project with no open notice has
+   * no label line.
+   */
+  readonly newsLabel: (n: number) => string;
   /** The name of the group of what lies outside every project. */
   readonly outsideProjects: string;
   /** A group with nothing on the board. */
@@ -96,6 +107,22 @@ export interface PulseStrings {
   readonly meanwhile: string;
   /** The start of a closed item's line: its outcome and the day. */
   readonly closed: (state: PulseCloseState, day: string) => string;
+  /**
+   * The outcome of a notice the owner ended, with its day: "seen" where
+   * another closed item reads "done" (change pulse-notices, D6).
+   */
+  readonly seen: (day: string) => string;
+  /**
+   * The line under a successor's summary naming the notices it replaced,
+   * with their current tokens (change pulse-notices, D9.2).
+   */
+  readonly replaces: (tokens: ReadonlyArray<string>) => string;
+  /**
+   * The outcome of an item a successor replaced, with the successor's
+   * token and the day, where a notice the owner ended reads "seen"
+   * (change pulse-notices, D9.2); never both.
+   */
+  readonly replacedBy: (token: string, day: string) => string;
   /** The label before a closed item's answer. */
   readonly answer: string;
   /** The count of the closed items a group does not list. */
@@ -126,6 +153,8 @@ export interface PulseStrings {
   readonly blockReplies: (tokens: ReadonlyArray<string>, more: number) => string;
   /** The count line of the session block. */
   readonly blockMore: (n: number) => string;
+  /** The turn reminder a later turn is given again (change pulse-notices, D11). */
+  readonly turnReminder: string;
   /** The refusal message of a write in a child session. */
   readonly childSession: string;
   /** The reply hook: a spelling that names no item. */
@@ -261,6 +290,16 @@ export interface PulseStrings {
   readonly adoptAlready: (key: string, target: string) => string;
   /** The verb `adopt`: the board could not be read whole, so nothing was written. */
   readonly adoptIncomplete: (shards: ReadonlyArray<string>) => string;
+  /** The verb `move`: recorded, naming the new token (design D10.1). */
+  readonly moveRecorded: (token: string) => string;
+  /** The verb `move`: item already belongs to `target` (exit 0, nothing written). */
+  readonly moveNothing: (target: string) => string;
+  /** The verb `move`: item is archived and cannot be moved. */
+  readonly moveArchived: (token: string) => string;
+  /** The verb `move`: invalid item spelling. */
+  readonly moveInvalidToken: (token: string) => string;
+  /** The verb `move`: the board could not be read whole, so nothing was written. */
+  readonly moveIncomplete: (shards: ReadonlyArray<string>) => string;
   /** The verb: `show` of an item, its summary, waiting, meanwhile, deadline, stale and archived labels. */
   readonly itemLabels: Readonly<{
     summary: string;
@@ -304,6 +343,11 @@ export interface PulseStrings {
    * record makes and nothing stores (design D15).
    */
   readonly staleSentence: string;
+  /**
+   * The change text of the close the owner's mark of a notice writes on
+   * the web page (change pulse-notices, design D5), stored with the record.
+   */
+  readonly seenSentence: string;
 }
 
 /**
@@ -364,13 +408,17 @@ const en: PulseStrings = {
   noChange: "none",
   instant: (day, time) => `${day} ${time} UTC`,
   counts: (c) =>
-    `${c.owner} waiting for the owner, ${c.blocked} blocking work, ${c.closed} closed recently.`,
+    `${c.owner} waiting for the owner, ${c.news} news, ${c.blocked} blocking work, ${c.closed} closed recently.`,
+  newsLabel: (n) => `News: ${n}`,
   outsideProjects: "Outside projects",
   emptyGroup: "No item is on the board.",
   since: (day) => `since ${day}`,
   deadline: (day) => `by ${day}`,
   meanwhile: "Meanwhile",
   closed: (state, day) => `${state} ${day}`,
+  seen: (day) => `seen ${day}`,
+  replaces: (tokens) => `Replaces: ${tokens.join(", ")}`,
+  replacedBy: (token, day) => `replaced by ${token} ${day}`,
   answer: "answer",
   closedMore: (n) => `${n} more closed`,
   moreSessions: (n) => `${n} more ${n === 1 ? "session" : "sessions"}`,
@@ -389,11 +437,17 @@ const en: PulseStrings = {
     "The check of the outdated Open Second Brain servers on the machine that writes this page " +
     "could not be completed: their count is unknown.",
   blockHeader: (tag, project, c) =>
-    `Pulse board (${tag}), project ${project}: ${c.open} open, ${c.answered} answered, ${c.stale} stale.`,
-  blockFooter: "Read and write with brain_pulse.",
+    `Pulse board (${tag}), project ${project}: ${c.open} open, ${c.answered} answered, ` +
+    `${c.news} notices, ${c.stale} stale.`,
+  // The closing line is the notice rule's own duty sentence (change
+  // pulse-notices, D11), taken from its one definition; it names
+  // brain_pulse itself, so the block keeps its room for the items.
+  blockFooter: PULSE_NOTICE_RULE.footer.en,
   blockReplies: (tokens, more) =>
-    `Replies waiting: ${[...tokens, ...(more > 0 ? [`+${more}`] : [])].join(", ")}. Read and write with brain_pulse.`,
+    `Replies waiting: ${[...tokens, ...(more > 0 ? [`+${more}`] : [])].join(", ")}. ` +
+    PULSE_NOTICE_RULE.footer.en,
   blockMore: (n) => `+${n} more`,
+  turnReminder: PULSE_NOTICE_RULE.turnReminder.en,
   childSession:
     "This session runs as a child session (OPEN_SECOND_BRAIN_SESSION_ROLE=child): it may read " +
     "the pulse board but not write it. Put your question for the owner into your report to " +
@@ -470,6 +524,13 @@ const en: PulseStrings = {
   adoptAlready: (key, target) => `group ${key} belongs to ${target} already`,
   adoptIncomplete: (shards) =>
     `${shards.join(", ")} could not be read whole, so nothing was adopted; try again once the sync is done`,
+  moveRecorded: (token) => `recorded, now =${token}`,
+  moveNothing: (target) => `nothing to move (already in ${target})`,
+  moveArchived: (token) => `item ${token} is archived and cannot be moved`,
+  moveInvalidToken: (token) =>
+    `${token} is not an item token such as osb4, or a number of an earlier version such as 2.11`,
+  moveIncomplete: (shards) =>
+    `${shards.join(", ")} could not be read whole, so nothing was moved; try again once the sync is done`,
   itemLabels: {
     summary: "summary",
     details: "details",
@@ -504,6 +565,7 @@ const en: PulseStrings = {
     renumbered: "Given a new number after two machines raised at once.",
     renamed: "Given new letters for its project.",
     adopted: "Moved to its project.",
+    moved: "Moved to another project by the owner.",
     archived: "Archived after its retention ended.",
   },
   earlierChangeSentence: {
@@ -515,6 +577,7 @@ const en: PulseStrings = {
     answered: "Answered by an earlier version.",
   },
   staleSentence: "No news from the agent for three days.",
+  seenSentence: "Marked as seen by the owner on the page.",
 };
 
 /**
@@ -551,13 +614,17 @@ const ru: PulseStrings = {
   noChange: "ещё не было",
   instant: (day, time) => `${day} ${time} UTC`,
   counts: (c) =>
-    `Ждут владельца: ${c.owner}, работа стоит: ${c.blocked}, закрыто недавно: ${c.closed}.`,
+    `Ждут владельца: ${c.owner}, новости: ${c.news}, работа стоит: ${c.blocked}, закрыто недавно: ${c.closed}.`,
+  newsLabel: (n) => `Новости: ${n}`,
   outsideProjects: "Вне проектов",
   emptyGroup: "На доске ничего нет.",
   since: (day) => `с ${day}`,
   deadline: (day) => `до ${day}`,
   meanwhile: "Тем временем",
   closed: (state, day) => `${state === "done" ? "закрыт" : "снят"} ${day}`,
+  seen: (day) => `просмотрено ${day}`,
+  replaces: (tokens) => `Заменяет: ${tokens.join(", ")}`,
+  replacedBy: (token, day) => `заменено пунктом ${token} ${day}`,
   answer: "ответ",
   closedMore: (n) => `ещё закрыто: ${n}`,
   moreSessions: (n) => `ещё ${n} ${ruPlural(n, "сеанс", "сеанса", "сеансов")}`,
@@ -575,11 +642,14 @@ const ru: PulseStrings = {
     "Проверка устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не " +
     "завершена: их число неизвестно.",
   blockHeader: (tag, project, c) =>
-    `Пульс (${tag}), проект ${project}: открыто: ${c.open}, отвечено: ${c.answered}, давно ждут: ${c.stale}.`,
-  blockFooter: "Читайте и пишите через brain_pulse.",
+    `Пульс (${tag}), проект ${project}: открыто: ${c.open}, отвечено: ${c.answered}, ` +
+    `уведомлений: ${c.news}, давно ждут: ${c.stale}.`,
+  blockFooter: PULSE_NOTICE_RULE.footer.ru,
   blockReplies: (tokens, more) =>
-    `Ответы ждут: ${[...tokens, ...(more > 0 ? [`ещё ${more}`] : [])].join(", ")}. Читайте и пишите через brain_pulse.`,
+    `Ответы ждут: ${[...tokens, ...(more > 0 ? [`ещё ${more}`] : [])].join(", ")}. ` +
+    PULSE_NOTICE_RULE.footer.ru,
   blockMore: (n) => `ещё ${n}`,
+  turnReminder: PULSE_NOTICE_RULE.turnReminder.ru,
   childSession:
     "Этот сеанс запущен как дочерний (OPEN_SECOND_BRAIN_SESSION_ROLE=child): он может читать " +
     "доску Пульса, но не писать на неё. Свой вопрос владельцу включите в отчёт сеансу, " +
@@ -667,6 +737,12 @@ const ru: PulseStrings = {
   adoptAlready: (key, target) => `группа ${key} уже относится к ${target}`,
   adoptIncomplete: (shards) =>
     `${shards.join(", ")} не прочитаны целиком, поэтому ничего не перенесено; повторите после синхронизации`,
+  moveRecorded: (token) => `записано, теперь =${token}`,
+  moveNothing: (target) => `переносить нечего (уже в ${target})`,
+  moveArchived: (token) => `пункт ${token} в архиве и не может быть перенесён`,
+  moveInvalidToken: (token) => `${token} не является токеном пункта или номером предыдущей версии`,
+  moveIncomplete: (shards) =>
+    `${shards.join(", ")} не прочитаны целиком, поэтому пункт не перенесён; повторите после синхронизации`,
   itemLabels: {
     summary: "тема",
     details: "подробности",
@@ -700,6 +776,7 @@ const ru: PulseStrings = {
     renumbered: "Дан новый номер после одновременного создания на двух машинах.",
     renamed: "Даны новые буквы проекта.",
     adopted: "Перенесено в свой проект.",
+    moved: "Перенесено владельцем в другой проект.",
     archived: "Архивировано после истечения срока хранения.",
   },
   earlierChangeSentence: {
@@ -711,6 +788,7 @@ const ru: PulseStrings = {
     answered: "Отвечено предыдущей версией.",
   },
   staleSentence: "От агента нет новостей три дня.",
+  seenSentence: "Отмечено владельцем как просмотренное на странице.",
 };
 
 const TABLES: Readonly<Record<string, PulseStrings>> = Object.freeze({ en, ru });

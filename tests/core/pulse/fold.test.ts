@@ -10,8 +10,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import {
+  compareBoardSections,
   foldPulse,
   readPulseRecords,
+  sectionOf,
   type PulseFold,
   type FoldedItem,
 } from "../../../src/core/pulse/fold.ts";
@@ -929,6 +931,70 @@ describe("board order (design D7.3)", () => {
     expect(order).toEqual(["1", "3", "2.1", "2", "5", "4"]);
   });
 
+  test("open notices stand after the asks and the answered items, the most recently raised first (change pulse-notices)", () => {
+    const claim = ref(at(0));
+    const ids = Array.from({ length: 7 }, (_, i) => ref(at(i + 1)));
+    const of = (n: number, extra: Record<string, unknown> = {}) =>
+      itemRec({ ref: ids[n - 1]!, claim, n, at: at(n), ...extra });
+    const records = [
+      slotRec({ ref: claim, at: at(0) }),
+      of(1, { kind: "notice" }),
+      of(2, { kind: "notice" }),
+      of(3),
+      of(4, { kind: "action" }),
+      of(5, { kind: "notice" }),
+      of(6, { kind: "approval" }),
+      // A notice the owner ended: it stands with the closed items.
+      of(7, { kind: "notice" }),
+      answerRec({ item: ids[5]!, text: "yes", at: at(10) }),
+      closeRec({ item: ids[6]!, ref: ref(at(11)), at: at(11), authority: "human" }),
+    ];
+    for (const input of [records, records.toReversed()]) {
+      const items = fold(input).groups.get("alpha")!.items;
+      expect(items.map((i) => i.number)).toEqual(["3", "4", "6", "5", "2", "1", "7"]);
+      expect(items.map(sectionOf)).toEqual([
+        "open",
+        "open",
+        "answered",
+        "news",
+        "news",
+        "news",
+        "closed",
+      ]);
+      expect(items.toReversed().toSorted(compareBoardSections)).toEqual([...items]);
+    }
+    // A notice the owner answered waits for an agent: it is listed with the answered items.
+    const answered = fold([...records, answerRec({ item: ids[1]!, text: "noted", at: at(12) })])
+      .groups.get("alpha")!
+      .items.map((i) => [i.number, sectionOf(i)]);
+    expect(answered).toEqual([
+      ["3", "open"],
+      ["4", "open"],
+      ["2", "answered"],
+      ["6", "answered"],
+      ["5", "news"],
+      ["1", "news"],
+      ["7", "closed"],
+    ]);
+  });
+
+  test("a burst of notices never pushes an ask down the list", () => {
+    const claim = ref(at(0));
+    const records = [
+      slotRec({ ref: claim, at: at(0) }),
+      ...Array.from({ length: 15 }, (_, i) =>
+        itemRec({ ref: ref(at(i + 1)), claim, n: i + 1, at: at(i + 1), kind: "notice" }),
+      ),
+      itemRec({ ref: ref(at(16)), claim, n: 16, at: at(16) }),
+      itemRec({ ref: ref(at(17)), claim, n: 17, at: at(17) }),
+    ];
+    const order = fold(records)
+      .groups.get("alpha")!
+      .items.map((i) => i.number);
+    expect(order.slice(0, 4)).toEqual(["16", "17", "15", "14"]);
+    expect(order.at(-1)).toBe("1");
+  });
+
   test("groups in the order of their first appearance on the board, never by name", () => {
     const claim = ref(at(0));
     const records = [
@@ -979,6 +1045,51 @@ describe("stale", () => {
     expect(item(fold([...base.records, elsewhere], now), base.item).stale).toBe(true);
     const otherAgent = linesRec({ now: "x", at: at(0) + 2 * DAY, agent: "agent-2" });
     expect(item(fold([...base.records, otherAgent], now), base.item).stale).toBe(true);
+  });
+
+  test("a notice of a silent agent is never stale, and its question is (change pulse-notices)", () => {
+    const base = claimAndItem({ at: at(0), kind: "notice" });
+    const question = ref(at(1));
+    const records = [
+      ...base.records,
+      itemRec({ ref: question, claim: base.claim, n: 2, at: at(1) }),
+    ];
+    const late = fold(records, at(0) + 4 * DAY);
+    expect(item(late, question)).toMatchObject({ stale: true, state: "open" });
+    expect(item(late, base.item)).toMatchObject({ stale: false, staleAt: null, state: "open" });
+    // A notice the owner answered waits for an agent to close it and is not stale either.
+    const answered = fold(
+      [...records, answerRec({ item: base.item, text: "noted", at: at(2) })],
+      at(0) + 30 * DAY,
+    );
+    expect(item(answered, base.item)).toMatchObject({
+      stale: false,
+      staleAt: null,
+      state: "answered",
+    });
+  });
+
+  test("a stale question edited into a notice loses the mark at the next fold", () => {
+    const base = claimAndItem({ at: at(0) });
+    const now = at(0) + 4 * DAY;
+    expect(item(fold(base.records, now), base.item).stale).toBe(true);
+    // The edit is another agent's, so the author's silence goes on.
+    const edit = editRec({
+      item: base.item,
+      fields: { kind: "notice", waiting: null },
+      at: at(0) + 4 * DAY - MINUTE,
+      agent: "agent-2",
+    });
+    const edited = item(fold([...base.records, edit], now), base.item);
+    expect(edited.fields.kind).toBe("notice");
+    expect(edited).toMatchObject({ stale: false, staleAt: null });
+  });
+
+  test("the next change of the board names no stale time for a notice", () => {
+    const notice = claimAndItem({ at: at(0), kind: "notice" });
+    expect(fold(notice.records, at(60)).nextChangeAt).toBeNull();
+    const question = claimAndItem({ at: at(0) });
+    expect(fold(question.records, at(60)).nextChangeAt).toBe(at(0) + 3 * DAY);
   });
 });
 

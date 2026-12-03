@@ -70,6 +70,7 @@ import {
   SETTING_PULSE_LANGUAGE,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
+  SETTING_PULSE_TURN_REMINDER,
 } from "../store/constants.ts";
 import { foldSettings, settingSeeded, settingValue } from "../store/fold-settings.ts";
 import { prepareRecords } from "../store/fold.ts";
@@ -107,6 +108,7 @@ import {
   type PulseFold,
   type FoldedItem,
 } from "./fold.ts";
+import { isSnapshotReplacesList, snapshotReplaces } from "./replace-fold.ts";
 import { EMPTY_LINES, isoOf } from "./read.ts";
 import { knownProjectOrder, orderPulseGroups, pulseProjectOrderOf } from "./group-order.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
@@ -252,11 +254,16 @@ const isSnapshotItem = (i: unknown): boolean =>
   isDate(i["raised_at"]) &&
   isDate(i["updated_at"]) &&
   isString(i["updated_device"]) &&
+  (i["notice_changed_at"] === undefined || isNullableDate(i["notice_changed_at"])) &&
   typeof i["stale"] === "boolean" &&
   Array.isArray(i["answers"]) &&
   i["answers"].every(isSnapshotAnswer) &&
   isNullableDate(i["closed_at"]) &&
   isNullableString(i["keep_until"]) &&
+  // Absent in a snapshot of 2.3.1, which a reader takes as `null`.
+  (i["replaced_by"] === undefined || isNullableString(i["replaced_by"])) &&
+  // Absent in a snapshot of 2.3.1, which a reader takes as empty.
+  isSnapshotReplacesList(i["replaces"]) &&
   isNullableString(i["checkpoint"]);
 
 const isSnapshotLines = (lines: unknown): boolean =>
@@ -456,8 +463,19 @@ const oneLineLines = (lines: SnapshotLines): SnapshotLines => ({
   next: lines.next.map(pulseOneLine),
 });
 
-function snapshotItem(item: FoldedItem, language: string): SnapshotItem {
+/**
+ * `replaced_by` (change pulse-notices, design D9.2): the token of the
+ * item that replaced it while a replacement is its winning close, else
+ * `null`. The successor is looked up among the items of the same fold.
+ */
+function snapshotItem(
+  item: FoldedItem,
+  language: string,
+  items: ReadonlyMap<string, FoldedItem>,
+): SnapshotItem {
   return {
+    replaced_by: item.replacedBy === null ? null : (items.get(item.replacedBy)?.number ?? null),
+    replaces: snapshotReplaces(item.replaces),
     id: item.id,
     number: item.number,
     diff: diffOf(item.diff, language),
@@ -480,6 +498,7 @@ function snapshotItem(item: FoldedItem, language: string): SnapshotItem {
     raised_at: isoOf(item.raisedAt),
     updated_at: isoOf(item.updatedAt),
     updated_device: item.updatedDevice,
+    notice_changed_at: isoOf(item.noticeChangedAt),
     stale: item.stale,
     answers: item.answers
       .filter((a) => a.round === item.round)
@@ -514,7 +533,7 @@ function buildSnapshot(
   const counts = { groups: 0, open: 0, answered: 0, blocked: 0, stale: 0, closed: 0 };
   for (const group of fold.groups.values()) {
     if (group.sessions.length === 0 && group.items.length === 0) continue;
-    const items = group.items.map((item) => snapshotItem(item, meta.language));
+    const items = group.items.map((item) => snapshotItem(item, meta.language, fold.items));
     for (const item of items) {
       if (item.state === "open") counts.open += 1;
       if (item.state === "answered") counts.answered += 1;
@@ -614,6 +633,8 @@ function itemOp(was: SnapshotItem, item: SnapshotItem): PulseChangeOp | null {
   if ((item.state === "done" || item.state === "withdrawn") && item.state !== was.state)
     return item.state === "done" ? "closed" : "withdrawn";
   if (newOwnerAnswer(was, item)) return "answered";
+  const moved = newestDiffEntry(item.diff, "moved");
+  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) return "moved";
   if (item.number !== was.number)
     return lettersOf(item.number) !== lettersOf(was.number) ? "renamed" : "renumbered";
   const adopted = newestDiffEntry(item.diff, "adopted");
@@ -1036,6 +1057,24 @@ export function pulseBoardLanguage(store: StoreHandle): string {
     // a stream that cannot be listed: the snapshot on disk names the language
   }
   return readPulseSnapshot(store)?.language ?? PULSE_DEFAULT_LANGUAGE;
+}
+
+/**
+ * Whether the turn reminder is on (the setting `pulse.turn_reminder`,
+ * change pulse-notices, design D11): from the `settings` stream of
+ * `shared` read whole, as the language is. On, the default, when the
+ * stream cannot be read whole or listed. Never throws.
+ */
+export function pulseTurnReminderOn(store: StoreHandle): boolean {
+  try {
+    const records = readSettingsRecords(store);
+    if (records !== null) {
+      return settingValue(foldSettings(records), SETTING_PULSE_TURN_REMINDER) !== false;
+    }
+  } catch {
+    // a stream that cannot be listed: the reminder stays on
+  }
+  return true;
 }
 
 /** A snapshot that is answered but not written: a fold made in memory. */
