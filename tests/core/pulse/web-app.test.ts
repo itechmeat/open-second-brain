@@ -182,6 +182,10 @@ describe("the manifest", () => {
     });
     expect(String(manifest["description"])).toMatch(/^[A-Z][^!]*\.$/);
     expect(String(manifest["description"])).toContain("Open Second Brain");
+    // The description of D1: the board is where agents report to the owner too.
+    expect(String(manifest["description"])).toBe(
+      "The pulse board of Open Second Brain: what the agents of each project report and need from you, updated live.",
+    );
     // The header bar of the light theme and its paper, as the stylesheet defines them.
     expect(manifest["theme_color"]).toBe(customProperty("--mast", null));
     expect(manifest["background_color"]).toBe(customProperty("--paper", null));
@@ -229,6 +233,23 @@ describe("the manifest", () => {
       ["512x512", "image/png", "maskable"],
     ]);
     for (const icon of icons) expect(icon.src).toMatch(/^[a-z0-9-]+\.png$/);
+  });
+});
+
+describe("the installed application start", () => {
+  test("the installed application starts on Android", async () => {
+    const { get } = serve();
+    const res = await get("/", {
+      headers: {
+        "Sec-Fetch-Site": "cross-site",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-User": "?1",
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await res.text()).toBe(SHELL.html);
   });
 });
 

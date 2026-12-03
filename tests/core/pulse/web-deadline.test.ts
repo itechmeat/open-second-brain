@@ -14,7 +14,7 @@ import { START, byId, chipNames, html, nudgeLeft, open } from "./fixtures/web-ch
 import { runShell } from "./fixtures/web-dom.ts";
 
 const status = (b: Awaited<ReturnType<typeof open>>) => ({
-  state: byId(b, "stream").attributes.get("data-state"),
+  state: byId(b, "stream").fakeAttributes.get("data-state"),
   word: byId(b, "stream-word").textContent,
   line: byId(b, "connection").hidden ? null : byId(b, "connection").textContent,
 });
@@ -47,7 +47,7 @@ describe("deadlines (acceptance pass, defect 3)", () => {
     const b = await open();
     b.holdBoards = true;
     b.board = { ...(b.board as object), revision: 2 };
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     expect(status(b)).toEqual({ state: "wait", word: "updating", line: null });
     b.runTimers();
@@ -67,14 +67,14 @@ describe("deadlines (acceptance pass, defect 3)", () => {
     b.runTimers();
     await b.flush();
     expect(status(b)).toEqual(STUCK);
-    b.sources.at(-1)?.open();
+    b.sources.at(-1)?.fakeOpen();
     expect(status(b)).toEqual({ state: "live", word: "live", line: null });
   });
 
   test("answered requests leave no deadline behind", async () => {
     const b = await open();
     nudgeLeft(b, "notes");
-    b.sources.at(-1)?.emit(2);
+    b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     expect(b.timers()).toEqual([]);
   });

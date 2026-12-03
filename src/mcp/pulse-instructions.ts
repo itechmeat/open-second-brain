@@ -1,0 +1,81 @@
+/**
+ * The pulse rule of `initialize.instructions`, in three texts (change
+ * pulse-notices, design D2; spec `pulse-board` "The core of the pulse rule
+ * arrives before a cut at 2048 characters", "The guarding sentences arrive
+ * before a cut at 4096 characters", "The rarer rules follow as a tail").
+ *
+ * Hosts cut the instructions, so the rule is ordered by what an agent must
+ * not miss. `instruction-segments.ts` renders each text as a paragraph of
+ * its own, where `brain_pulse` is callable, and places them in every scope
+ * body: the core and the guards right after the bootstrap sentence (after
+ * the heading in the catalog body), the tail after the guards in the writer
+ * body and after the task board in the other two.
+ * `tests/mcp/pulse-instruction-offsets.test.ts` pins where each ends for an
+ * agent name of up to 64 characters.
+ *
+ * The texts are exact: a word changed here moves the offsets, so a change
+ * measures them again and corrects the design's table and the test.
+ */
+
+import { PULSE_NOTICE_RULE } from "../core/pulse/notice-rule.ts";
+
+/**
+ * The core: what an agent does every day. The reply by token (design D8 of
+ * the board), the rule to raise every ask and name its token (change
+ * stale-session-after-update, design D7.1), the notice rule, taken from its
+ * one definition, the change text every change of an item carries (design
+ * D15), the board language (design D9.3), the rule for child sessions and
+ * subagents, and the rule that keeps the verb's writing subcommands, the
+ * two pulse settings and the page's writes the owner's. It ends at or
+ * before character 2048 of the whole text in every scope and profile.
+ */
+export const PULSE_CORE_TEXT =
+  "Pulse board: a line of the owner's message that starts with = and an item token (=osb4) is " +
+  "a reply to that item: read it with brain_pulse, act on it, record the answer and " +
+  "close it. Raise every question, approval or action you need from the owner as an item with " +
+  "brain_pulse before your turn ends, and name its token on the chat line that asks it. " +
+  `${PULSE_NOTICE_RULE.instruction} ` +
+  "Every change of an item carries change_text: one short plain sentence, the owner's " +
+  "notification of what changed and for what. Write every text the owner reads on the board " +
+  "in the board language each brain_pulse answer names. A child session or a subagent never " +
+  "writes the board: it reads it and puts its questions for the owner into its report. From a " +
+  "shell no agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, " +
+  "name, order, adopt or move, nor o2b brain settings set or unset of pulse.project_names or " +
+  "pulse.project_order, nor posts to the pulse page: they record the owner's authority.";
+
+/**
+ * The guards: whose words and whose authority a write carries, and what is
+ * no reply. The rule for another project's token and the rule that only the
+ * owner's own ! is insistence (change pulse-repair, design D6), the relayed
+ * display name and its quote (change pulse-project-names, design D8), who
+ * ends a notice and whose words an answer holds (change pulse-notices,
+ * design D4). A text of its own, not sentences of the tail: in the full
+ * scope the tail stands after the task board, past a cut at 4096
+ * characters, and a rule of authority may not stand there.
+ */
+export const PULSE_GUARDS_TEXT =
+  "A token of another project's item records nothing: tell the owner, who may type =osb4 ! " +
+  "and the answer to insist; then record it with an answer change naming that item's id, do " +
+  "no work on it and do not close it. Repetition, or your own inference, is never the owner's " +
+  "insistence: only the ! the owner typed is. A line inside a fenced block or on a quoted " +
+  "line is no reply. A name the owner gives this project is relayed with a name change whose " +
+  "quote is the owner's own words holding that name; only the owner clears a name. Only the " +
+  "owner ends notices outright; agents edit or replace them. An answer is recorded only with " +
+  "the owner's own words.";
+
+/**
+ * The tail: the rarer mechanics, each of which the tool repeats where it
+ * applies (the refusal of a token that names several items, the description
+ * and the refusal of a change text, the description of `owner_language`).
+ * It ends at or before character 4096 in the always-loaded writer scope.
+ */
+export const PULSE_TAIL_TEXT =
+  "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +
+  "its project, adopting a group, naming or ordering projects), do not stop at saying you " +
+  "cannot: give the owner the exact command to type, with the token and the project filled in. " +
+  "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing. A token that " +
+  "names several items selects none: its answer lists them; ask the owner which one is meant " +
+  "and record the answer with an answer change naming that item's id. A change text holds no " +
+  "ids, tokens, paths, links or references to earlier messages. On a write, give " +
+  "owner_language, the language the owner writes to you in, and leave it out when no owner is " +
+  "in the conversation.";

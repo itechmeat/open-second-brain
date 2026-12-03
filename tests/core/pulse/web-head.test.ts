@@ -40,7 +40,7 @@ const BANNER = join(
   "banner-open-second-brain-apb.svg",
 );
 const DESCRIPTION =
-  "The pulse board of Open Second Brain: what the agents of each project need from you, updated live.";
+  "The pulse board of Open Second Brain: what the agents of each project report and need from you, updated live.";
 const TOKEN = pageToken("icon");
 
 const html = (): string => readFileSync(PULSE_WEB_SHELL_PATH, "utf8");

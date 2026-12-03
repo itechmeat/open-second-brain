@@ -185,9 +185,10 @@ describe("o2b brain pulse adopt", () => {
     const changes = onMachine(() =>
       refreshPulse(openStore({ root: root(), device: DEVICE }), { now: Date.now }),
     ).changes.changes.filter((c) => c.op === "adopted");
+    // In the board's order: open notices from the newest to the oldest (change pulse-notices).
     expect(changes.map((c) => [c.summary, c.project, c.project_name])).toEqual([
-      ["Mistaken one", "my-app", "My App"],
       ["Mistaken two", "my-app", "My App"],
+      ["Mistaken one", "my-app", "My App"],
     ]);
     const shown = page();
     expect(headings(shown)).toEqual(["My App", "Outside projects"]);
@@ -428,8 +429,16 @@ describe("the concrete case of design D10", () => {
   test("adopt, a duplicate pair withdrawn where it may be, and the next write from the mistaken folder lands outside", async () => {
     await init();
     oldGroup("zz", ["Which host?", "Which port?"]);
-    const host = raise(inMyApp, "Which host?");
-    const port = raise(inMyApp, "Which port?");
+    // Asks, which an agent of their project may withdraw: a notice is ended by the owner alone.
+    const ask = (summary: string): string => {
+      const answer = write(inMyApp, {
+        changes: [{ action: "raise", kind: "question", summary, waiting: "blocked" }],
+      });
+      if (answer.status !== "ok") throw new Error(`raise refused: ${JSON.stringify(answer)}`);
+      return answer.results[0]!.token!;
+    };
+    const host = ask("Which host?");
+    const port = ask("Which port?");
     expect((await o2b(["name", "my-app", "My App"])).returncode).toBe(0);
     expect((await o2b(["adopt", "zz", "my-app"])).stdout).toBe(
       "Group zz now belongs to My App (2 items).\n",

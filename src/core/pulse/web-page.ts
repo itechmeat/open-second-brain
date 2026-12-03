@@ -29,8 +29,12 @@ import { readOwnRegularBytes } from "../board/regular-file.ts";
 /** The schema of the board document. */
 export const PULSE_WEB_SCHEMA = 1;
 
-/** Where an item is shown inside its group (D7.3). */
-export type PulseWebSection = "open" | "answered" | "closed";
+/**
+ * Where an item is shown inside its group (D7.3; D6 of change
+ * pulse-notices): `open` for an ask that waits for the owner, `answered`
+ * for an item that waits for an agent, `news` for an open notice, `closed`.
+ */
+export type PulseWebSection = "open" | "answered" | "news" | "closed";
 
 /** A project group, an unadopted 2.2.0 group, or "Outside projects" (D4). */
 export type PulseWebGroupKind = "project" | "old" | "outside";
@@ -55,11 +59,13 @@ export type PulseWebChangeOp =
   | "renumbered"
   | "renamed"
   | "adopted"
+  | "moved"
   | "archived";
 
 /**
  * The newest change entry of an item (D15), used for the browser
- * notification of D14 only and never shown on the page.
+ * notification of D14 and, by its `id`, as the change the owner's mark of
+ * a notice names (change pulse-notices, D5); never shown on the page.
  */
 export interface PulseWebLastChange {
   /** The record id of the change: the same on every machine and for ever. */
@@ -88,12 +94,13 @@ export interface PulseWebItem {
   readonly state: PulseWebItemState;
   readonly waiting: PulseWebWaiting | null;
   readonly blocked: boolean;
+  /** The agent that raised it owes news on it; never `true` for a notice. */
   readonly stale: boolean;
   /** The name of the agent that raised the item. */
   readonly agent: string;
   readonly raised_at: string;
   readonly updated_at: string;
-  /** A calendar date as stored, `null` when none. */
+  /** A calendar date as stored, `null` when none; always `null` for a notice. */
   readonly deadline: string | null;
   readonly summary: string;
   readonly details: string | null;
@@ -102,11 +109,34 @@ export interface PulseWebItem {
   readonly answer: string | null;
   readonly closed_at: string | null;
   readonly withdrawn: boolean;
-  /** The item's state is `open`: it waits for the owner. */
+  /** An open item that is no notice: it waits for the owner. A notice never does. */
   readonly needs_owner: boolean;
   /** Always `false`: archived items are not in the document. */
   readonly archived: boolean;
   readonly last_change: PulseWebLastChange | null;
+  /**
+   * The open notices this item replaced, in the order its records named
+   * them, with their texts as they stood when they were replaced (change
+   * pulse-notices, design D9.2 point 2); empty when it replaced none on
+   * the board.
+   */
+  readonly replaces: ReadonlyArray<PulseWebReplacedNotice>;
+  /**
+   * The token of the item that replaced this one while a replacement is
+   * its winning close; `null` otherwise.
+   */
+  readonly replaced_by: string | null;
+}
+
+/** One notice an item replaced, as the page shows it under the successor (design D9.2). */
+export interface PulseWebReplacedNotice {
+  readonly token: string;
+  /** Its summary as it stood when it was replaced. */
+  readonly summary: string;
+  /** Its details as they stood when it was replaced; `null` when it held none. */
+  readonly details: string | null;
+  /** ISO 8601 instant of the replacement. */
+  readonly replaced_at: string;
 }
 
 /** The work lines of one session block (D11). */
@@ -143,15 +173,21 @@ export interface PulseWebGroup {
   readonly sessions: ReadonlyArray<PulseWebSession>;
   /** The session blocks beyond the three shown. */
   readonly more_sessions: number;
-  /** In the page's order: open items, answered items, then the closed items shown. */
+  /**
+   * In the page's order: the open asks, the answered items, the open
+   * notices from the newest to the oldest, then the closed items shown.
+   */
   readonly items: ReadonlyArray<PulseWebItem>;
   /** Closed items beyond the ones shown. */
   readonly closed_count: number;
 }
 
-/** The counts of the header line (D7.1). */
+/** The counts of the header line (D7.1; D6 of change pulse-notices). */
 export interface PulseWebCounts {
+  /** The open items that are not notices. */
   readonly waiting_for_owner: number;
+  /** The open notices. */
+  readonly news: number;
   readonly blocking_work: number;
   readonly closed_recently: number;
 }

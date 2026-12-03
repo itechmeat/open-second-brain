@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import { join, resolve } from "node:path";
 
 import { pulseWrite } from "../../src/core/pulse/handler.ts";
+import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { toolBrainContext } from "../../src/mcp/brain/context-active-tools.ts";
@@ -86,7 +87,9 @@ describe("brain_context's pulse field", () => {
     expect(present["present"]).toBe(true);
     const block = present["pulse"] as string;
     expect(block).toContain('<untrusted_source origin="pulse-board">');
-    expect(block).toContain("Pulse board (en), project alpha: 1 open, 0 answered, 0 stale.");
+    expect(block).toContain(
+      "Pulse board (en), project alpha: 1 open, 0 answered, 0 notices, 0 stale.",
+    );
     expect(block).toContain("=al1 question blocked: Which database?");
 
     // A vault whose memory cannot be examined: its Brain/ refuses a stat.
@@ -111,8 +114,14 @@ describe("brain_context's pulse field", () => {
   });
 
   test("is empty without items and without a group", async () => {
-    expect((await context())["pulse"]).toBe("");
+    // Change pulse-notices, D11: an empty board still carries the block with
+    // the turn reminder.
+    const empty = (await context())["pulse"] as string;
+    expect(empty).toContain("Pulse board (en), project alpha: 0 open, 0 answered");
+    expect(empty).toContain(PULSE_NOTICE_RULE.footer.en);
+    expect(empty).not.toContain("=al");
     raise("Which database?");
+    // No group at all still gives nothing.
     expect((await context(null))["pulse"]).toBe("");
   });
 

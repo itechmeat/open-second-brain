@@ -56,6 +56,7 @@ import {
   servePulseWeb,
   type PulseWebListener,
   type PulseWebOrderWriter,
+  type PulseWebSeenWriter,
   type PulseWebRevision,
 } from "./web-server.ts";
 import { webAuthority, type PulseWebSettings } from "./web-settings.ts";
@@ -315,6 +316,8 @@ export interface PulseWebStartOptions {
   readonly challengeTimeoutMs?: number;
   /** The writer of the owner's order of the projects (`POST /order`; change pulse-project-order). */
   readonly order?: PulseWebOrderWriter;
+  /** The writer of the owner's mark of a notice as seen (`POST /seen`; change pulse-notices, D5). */
+  readonly seen?: PulseWebSeenWriter;
 }
 
 const errorCode = (err: unknown): string | undefined =>
@@ -377,6 +380,7 @@ export async function startPulseWeb(options: PulseWebStartOptions): Promise<Puls
         revision: options.revision,
         ...(options.keepAliveMs === undefined ? {} : { keepAliveMs: options.keepAliveMs }),
         ...(options.order === undefined ? {} : { order: options.order }),
+        ...(options.seen === undefined ? {} : { seen: options.seen }),
       });
       rememberPort(stateDir, listener.port);
       return { kind: "bound", listener, port: listener.port, address: listener.address, proven };

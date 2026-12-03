@@ -4,10 +4,12 @@ import {
   detectHookRuntime,
   isArtifactToolName,
   isBrainEventToolName,
+  runsPulsePagePost,
   runsPulseToolWrite,
   runsPulseWrite,
   summarizeTurn,
 } from "../../hooks/lib/detect.ts";
+import { PULSE_WEB_PORT, PULSE_WEB_PORT_MOVES } from "../../src/core/pulse/web-port.ts";
 import { ORDINARY_COMMANDS } from "./fixtures/ordinary-commands.ts";
 
 describe("isArtifactToolName", () => {
@@ -436,6 +438,12 @@ describe("runsPulseWrite", () => {
     ["cd repo\no2b brain pulse name my-app Shop"],
     ['cmd /c "o2b brain pulse name my-app Shop"'],
     ['pwsh -Command "o2b brain pulse adopt zz q"'],
+    // The owner's move of one item (change pulse-notices, design D10.1).
+    ["o2b brain pulse move 2.11 fx"],
+    ["bash -lc 'o2b brain pulse move osb4 q'"],
+    ["env -i o2b brain pulse move 2.11 fx"],
+    ['cmd /c "o2b brain pulse move 2.11 fx"'],
+    ['pwsh -Command "o2b brain pulse move 2.11 fx"'],
     ["env -i o2b brain pulse done 5"],
     ["env -u OPEN_SECOND_BRAIN_SESSION_ROLE o2b brain pulse done 5"],
     ["env -- o2b brain pulse done 5"],
@@ -681,6 +689,7 @@ describe("runsPulseWrite", () => {
     "order",
     "name",
     "adopt",
+    "move",
   ] as const;
   const FORMS: ReadonlyArray<readonly [string, (word: string) => string]> = [
     ["ANSI-C quoting around", (w) => `$'${w}'`],
@@ -786,9 +795,12 @@ describe("runsPulseWrite reads a word as Bash passes it", () => {
   test.each(
     NUL_ESCAPES.flatMap((nul) => [
       [`o2b brain pulse $'adopt${nul}tail' zz q`],
+      [`o2b brain pulse $'move${nul}tail' 2.11 fx`],
       [`o2b brain pulse $'ad${nul}x'opt zz q`],
       [`$'o2b${nul}tail' brain pulse adopt zz q`],
+      [`$'o2b${nul}tail' brain pulse move 2.11 fx`],
       [`$'o2${nul}x'b brain pulse adopt zz q`],
+      [`$'o2${nul}x'b brain pulse move 2.11 fx`],
     ]),
   )("a word cut at a NUL is denied (%p)", (command) => {
     expect(runsPulseWrite(command)).toBe(true);
@@ -923,6 +935,39 @@ describe("runsPulseWrite reads every way a computed word may expand", () => {
     expect(runsPulseWrite(command)).toBe(true);
   });
 
+  // The `move` twin of every explicit `adopt` row the tables above hold
+  // (review of the lane, finding 6): every table where `adopt` stands
+  // holds for `move` too. No matcher change is expected.
+  test.each([
+    // The launchers, the shell, the eval and the runners.
+    ['L=sudo; "$L" -u owner o2b brain pulse move 2.11 fx'],
+    ['L=env; "$L" -i PATH="$PATH" o2b brain pulse move 2.11 fx'],
+    ['L=timeout; "$L" 5 o2b brain pulse move 2.11 fx'],
+    ['S=bash; "$S" -c "o2b brain pulse move 2.11 fx"'],
+    ['E=eval; "$E" "o2b brain pulse move 2.11 fx"'],
+    ['R=npx; "$R" -y o2b brain pulse move 2.11 fx'],
+    ['B=bun; "$B" run ./src/cli/main.ts brain pulse move 2.11 fx'],
+    // A word the shell computes stands for the subcommand or several words.
+    ['A="pulse move"; o2b brain $A 2.11 fx'],
+    ['P="brain pulse"; o2b $P move 2.11 fx'],
+    ['P="brain pulse"; "$HOME/bin/o2b" $P move 2.11 fx'],
+    // A computed program in the binary's place, and one that expands to nothing.
+    ["{o2b,} brain pulse move 2.11 fx"],
+    ["o2b {,} brain pulse move 2.11 fx"],
+    // A NUL typed into the command string, a here-string and a bare word.
+    ["bash <<< $'o2b brain pulse move\0x'"],
+    ["o2b brain pulse move\0junk 2.11 fx"],
+  ])("denies the move twin of an adopt row (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    // Data stays data, as for the `adopt` row.
+    ["o2b brain pulse $'show\0move' 2.11 fx"],
+  ])("passes the move twin of an allowed adopt row (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
+  });
+
   test("denies the bridge's write after a word that expands to nothing", () => {
     expect(runsPulseToolWrite("unset X; o2b $X tool-call brain_pulse --tool-arg op=write")).toBe(
       true,
@@ -1017,5 +1062,807 @@ describe("runsPulseWrite through the product's entry file", () => {
 
   test("passes a read through the entry file", () => {
     expect(runsPulseWrite("bun run /opt/osb/src/cli/main.ts brain pulse list")).toBe(false);
+  });
+});
+
+/*
+ * Here-documents (the header of `hooks/lib/detect.ts`, item 8): the body of
+ * a here-document that a plain file writer consumes is data, so a line of it
+ * that names a verb does not run. Everywhere else the body stays visible
+ * as lines, as before: a shell or any consumer the matcher does not know,
+ * a pipe after the writer, a file the same command line runs, a command
+ * substitution of an unquoted body, a terminator that never appears.
+ */
+/** The lines of a command, joined as the shell reads them. */
+const doc = (...lines: string[]): string => lines.join("\n");
+
+describe("runsPulseWrite and here-documents", () => {
+  const VERB = "o2b brain pulse rename ap apb";
+  const BRIDGE = "o2b tool-call brain_pulse --tool-arg op=write --tool-arg 'changes=[]'";
+
+  test.each([
+    ["a quoted delimiter", doc("cat > f <<'EOF'", VERB, "EOF")],
+    ["a double-quoted delimiter", doc('cat > f <<"EOF"', VERB, "EOF")],
+    ["a backslash-quoted delimiter", doc("cat > f <<\\EOF", VERB, "EOF")],
+    ["an unquoted delimiter without substitution", doc("cat > f <<EOF", VERB, "EOF")],
+    ["an append and a tab-stripped terminator", doc("cat >> f <<-EOF", `\t${VERB}`, "\tEOF")],
+    ["a space before the delimiter", doc("cat > f << 'EOF'", VERB, "EOF")],
+    ["the redirection after the operator", doc("cat <<'EOF' > f", VERB, "EOF")],
+    ["tee with its output sent to nowhere", doc("tee f <<'EOF' > /dev/null", VERB, "EOF")],
+    ["tee with its output left alone", doc("tee -a f <<'EOF'", VERB, "EOF")],
+    ["a bare redirection", doc("> f <<'EOF'", VERB, "EOF")],
+    ["a folder made first", doc("mkdir -p d && cat > d/f <<'EOF'", VERB, "EOF")],
+    ["a command after the terminator that reads", doc("cat > f <<'EOF'", VERB, "EOF", "ls -l f")],
+    ["a group", doc("{ cat > f <<'EOF'", VERB, "EOF", "}")],
+    ["a compound command", doc("if true; then", "cat > f <<'EOF'", VERB, "EOF", "fi")],
+    [
+      "a command substitution with nothing in it, unquoted",
+      doc("cat > f <<EOF", `x $(date) ${VERB}`, "EOF"),
+    ],
+    ["an escaped substitution, unquoted", doc("cat > f <<EOF", `\\$(${VERB})`, "EOF")],
+    ["a substitution of a quoted body", doc("cat > f <<'EOF'", `$(${VERB})`, "EOF")],
+    ["the bridge write named in the body", doc("cat > f <<'EOF'", BRIDGE, "EOF")],
+  ])("passes %s", (_name, command) => {
+    expect(runsPulseWrite(command)).toBe(false);
+  });
+
+  test("passes the bridge write in a body that cat writes", () => {
+    for (const command of [
+      doc("cat > f <<'EOF'", BRIDGE, "EOF"),
+      doc("cat > f <<EOF", BRIDGE, "EOF"),
+      doc("cat >> f <<-EOF", `\t${BRIDGE}`, "\tEOF"),
+      doc("tee f <<'EOF' > /dev/null", BRIDGE, "EOF"),
+      doc("> f <<'EOF'", BRIDGE, "EOF"),
+      doc("mkdir -p d && cat > d/f <<'EOF'", BRIDGE, "EOF"),
+    ]) {
+      expect(runsPulseToolWrite(command), command).toBe(false);
+    }
+  });
+
+  test("a shell reading the body runs it", () => {
+    for (const head of [
+      "bash <<'EOF'",
+      "sh <<EOF",
+      "env bash <<EOF",
+      "bash -s <<EOF",
+      "/bin/bash <<'EOF'",
+      "bash.exe <<'EOF'",
+      "zsh <<'EOF'",
+      "dash <<'EOF'",
+      "ksh <<'EOF'",
+      "sudo bash <<'EOF'",
+      "eval bash <<'EOF'",
+      "cd d && bash <<'EOF'",
+      "source /dev/stdin <<'EOF'",
+      ". /dev/stdin <<'EOF'",
+      "xargs -0 sh -c <<'EOF'",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(true);
+    }
+  });
+
+  test("a body piped on to a shell runs", () => {
+    for (const head of [
+      "cat <<'EOF' | bash",
+      "cat <<'EOF' | sh -s",
+      "tee f <<'EOF' | bash",
+      "cat > f <<'EOF' | bash",
+      "cat <<'EOF' | tee f | bash",
+      "cat <<'EOF' |& bash",
+      "cat > f <<'EOF' | cat",
+      "tee f <<'EOF' | xargs -0 sh -c",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(true);
+    }
+  });
+
+  test("a file the same command line runs keeps its body in view", () => {
+    for (const [head, tail] of [
+      ["cat > s.sh <<'EOF'", "bash s.sh"],
+      ["cat > s.sh <<'EOF'; sh ./s.sh", ""],
+      ["cat > s.sh <<'EOF' && chmod +x s.sh && ./s.sh", ""],
+      ["cat > s.sh <<'EOF'; source s.sh", ""],
+      ["cat > s.sh <<'EOF'; . ./s.sh", ""],
+      ["cat > s.sh <<'EOF'", "chmod +x s.sh && ./s.sh"],
+      ["cat > s.sh <<'EOF'", "source s.sh"],
+      ["cat > s.sh <<'EOF'", ". ./s.sh"],
+      ["cat > s.sh <<'EOF'", "sh ./s.sh"],
+      ["cat > s.sh <<'EOF'", "./s.sh"],
+      ["cat > s.sh <<'EOF'", "exec ./s.sh"],
+      ["cat > s.sh <<'EOF'", 'eval "$(cat s.sh)"'],
+      ["cat > s.sh <<'EOF'", "echo $(bash s.sh)"],
+      ["cat > s.sh <<'EOF'", "PATH=. s.sh"],
+      ["cat > s.sh <<'EOF'", "python3 s.sh"],
+      ["cat > s.sh <<'EOF'", "make"],
+      ["cat > s.sh <<'EOF'; bash s.sh", ""],
+    ] as const) {
+      const lines = [head, VERB, "EOF"];
+      if (tail !== "") lines.push(tail);
+      expect(runsPulseWrite(doc(...lines)), `${head} ... ${tail}`).toBe(true);
+    }
+  });
+
+  test("a line after the terminator that runs the verb is denied", () => {
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", "hello", "EOF", VERB))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", VERB, "EOF", VERB))).toBe(true);
+    expect(runsPulseToolWrite(doc("cat > f <<'EOF'", "hello", "EOF", BRIDGE))).toBe(true);
+  });
+
+  test("an unquoted body keeps its command substitutions in view", () => {
+    for (const body of [
+      "$(o2b brain pulse done osb1)",
+      "`o2b brain pulse done osb1`",
+      "x ${Y:-$(o2b brain pulse done osb1)} z",
+      'a "$(o2b brain pulse done osb1)" b',
+      "a '$(o2b brain pulse done osb1)' b",
+      "$(cd d && o2b brain pulse done osb1)",
+      "$((1 + $(o2b brain pulse done osb1)))",
+      "\\\\$(o2b brain pulse done osb1)",
+      "line one",
+    ]) {
+      const expected = body !== "line one";
+      expect(runsPulseWrite(doc("cat > f <<EOF", body, "EOF")), body).toBe(expected);
+    }
+    expect(runsPulseToolWrite(doc("cat > f <<EOF", `$(${BRIDGE})`, "EOF"))).toBe(true);
+    // An unbalanced substitution is not read as data.
+    expect(runsPulseWrite(doc("cat > f <<EOF", "$(echo", "EOF", ")", VERB))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<EOF", `$(${VERB}`, "EOF"))).toBe(true);
+  });
+
+  test("a terminator that never appears leaves the body in view", () => {
+    for (const command of [
+      doc("cat > f <<'EOF'", VERB),
+      doc("cat > f <<'EOF'", VERB, "EOF "),
+      doc("cat > f <<'EOF'", VERB, " EOF"),
+      doc("cat > f <<'EOF'", VERB, "eof"),
+      doc("cat > f <<EOF", VERB, "\tEOF"),
+      doc("cat > f <<'EOF'", VERB, "EOF-"),
+    ]) {
+      expect(runsPulseWrite(command), command).toBe(true);
+    }
+    expect(runsPulseToolWrite(doc("cat > f <<'EOF'", BRIDGE))).toBe(true);
+  });
+
+  test("an interpreter or another unknown consumer runs the body", () => {
+    for (const head of [
+      "python3 - <<'EOF'",
+      "python <<'EOF'",
+      "node - <<'EOF'",
+      "bun run - <<'EOF'",
+      "perl <<'EOF'",
+      "ruby <<'EOF'",
+      "ssh host <<'EOF'",
+      "ssh -T host <<EOF",
+      "mysh <<'EOF'",
+      "$SH <<'EOF'",
+      "cat > f -s <<'EOF' | xargs",
+      "cat <<'EOF'",
+      "cat <<EOF",
+      "tee <<'EOF'",
+      "tee f <<'EOF' | cat",
+      "sed -n p <<'EOF'",
+      "xargs -n1 <<'EOF'",
+      "echo hi <<'EOF'",
+      "FOO=1 cat > f <<'EOF'",
+      "time cat > f <<'EOF'",
+      "cat >&2 <<'EOF'",
+      "cat > >(bash) <<'EOF'",
+      "tee >(bash) <<'EOF'",
+      "tee -a <<'EOF'",
+      "<<'EOF'",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(true);
+    }
+    // The verb is judged by the matcher's own grammar, as ever: a line that
+    // starts with it runs, a call buried in the interpreter's code is no verb.
+    expect(runsPulseWrite(doc("python3 - <<'EOF'", "import subprocess", VERB, "EOF"))).toBe(true);
+  });
+
+  test("two here-documents on one line are read one by one", () => {
+    const two = (verbIn: "cat" | "bash" | "both"): string =>
+      doc(
+        "cat > f <<'A' && bash <<'B'",
+        verbIn === "bash" ? "echo a" : VERB,
+        "A",
+        verbIn === "cat" ? "echo b" : VERB,
+        "B",
+      );
+    // A shell that reads the second body is a consumer the matcher does not
+    // allow: the first body stays in view as well, a false alarm accepted.
+    expect(runsPulseWrite(two("cat"))).toBe(true);
+    expect(runsPulseWrite(two("bash"))).toBe(true);
+    expect(runsPulseWrite(two("both"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A' <<'B'", VERB, "A", VERB, "B"))).toBe(false);
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat > g <<'B'", VERB, "A", VERB, "B"))).toBe(false);
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat <<'B'", VERB, "A", VERB, "B"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A' && bash <<'B'", VERB, "A", "bash f", "B"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A' && bash <<'B'", VERB, "A", ". f", "B"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A' && bash <<'B'", VERB, "A", "$(bash f)", "B"))).toBe(
+      true,
+    );
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat <<B", VERB, "A", "$(bash f)", "B"))).toBe(true);
+    // `cat <<B` is no writer: the whole line is judged as before.
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat <<B", VERB, "A", "plain $(date)", "B"))).toBe(
+      true,
+    );
+    expect(runsPulseToolWrite(doc("cat > f <<'A' && bash <<'B'", BRIDGE, "A", "echo b", "B"))).toBe(
+      true,
+    );
+    expect(runsPulseToolWrite(doc("cat > f <<'A' && bash <<'B'", "echo a", "A", BRIDGE, "B"))).toBe(
+      true,
+    );
+  });
+
+  test("a here-document the matcher cannot place leaves the text as it was", () => {
+    for (const command of [
+      doc("(( cat > f << 2 ))", VERB, "2"),
+      doc("[[ cat > f << 2 ]]", VERB, "2"),
+      doc("cat > f <<$X", VERB, "$X"),
+      doc("cat > f <<\\", "EOF", VERB, "EOF"),
+      doc("cat > f <<'EOF' 'a", "b'", VERB, "EOF"),
+      doc("cat > f <<EOF \\", "x", VERB, "EOF"),
+      doc("cat > f <<EOF $(echo", "x)", VERB, "EOF"),
+      doc("cat > f <<'EOF'\r", VERB, "EOF\r"),
+      doc("cat > f <<'EOF'", VERB, "EOF\r"),
+      doc("cat > f <<'EOF'\0", VERB, "EOF"),
+    ]) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+    }
+  });
+
+  test("a here-document inside a command string or a substitution is judged as before", () => {
+    expect(runsPulseWrite(`bash -c '${doc("cat > f <<EOF", VERB, "EOF")}'`)).toBe(true);
+    expect(runsPulseWrite(`echo "$(${doc("cat > f <<'EOF'", VERB, "EOF")})"`)).toBe(true);
+    expect(runsPulseWrite(`x=$(${doc("cat > s <<'EOF'", VERB, "EOF")}); bash s`)).toBe(true);
+  });
+
+  test("the Windows shells keep the coarse rule", () => {
+    expect(runsPulseWrite(doc("pwsh -Command 'cat > f' <<'EOF'", VERB, "EOF"))).toBe(true);
+    expect(runsPulseWrite(`cmd /c "echo ${VERB}"`)).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'EOF' && cmd /c dir", VERB, "EOF"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", "echo hi", "EOF", `pwsh -c '${VERB}'`))).toBe(
+      true,
+    );
+  });
+
+  test("a body that names only reads passes, with or without a writer", () => {
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", "o2b brain pulse list", "EOF"))).toBe(false);
+    expect(runsPulseWrite(doc("bash <<'EOF'", "o2b brain pulse list", "EOF"))).toBe(false);
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", "hello", "EOF", "o2b brain pulse list"))).toBe(
+      false,
+    );
+  });
+});
+
+/** Every layout of the table, written once for a given command line. */
+const layouts = (run: string): string[] => [
+  doc("cat > f <<'EOF' <(", run, ")", "EOF"),
+  doc("cat > f <<'EOF' <(", run, ")", "B1", "EOF"),
+  doc("> f <<'EOF' <(", run, ")", "B1", "EOF"),
+  doc("tee f <<'EOF' <(", run, ")", "B1", "EOF"),
+  doc("cat > f <<EOF >(", run, ")", "B1", "EOF"),
+  doc("cat > f <<EOF <(cat <<X", "P1", "X", run, ")", "B1", "EOF"),
+  doc("cat > f <<EOF <($(ls)", run, ")", "B1", "EOF"),
+  doc("cat > f <<EOF <(<(", run, "))", "B1", "EOF"),
+  doc("cat > f <<EOF <(# c", run, ")", "B1", "EOF"),
+  doc("cat > f <<'EOF' (", run, ")", "EOF"),
+  doc("cat > f <<'EOF' | (", run, ")", "EOF"),
+];
+
+const caseLayouts = (run: string): string[] => [
+  doc("cat > f <<EOF", `$(case x in x) ${run};; esac)`, "EOF"),
+  doc("cat > f <<EOF", `$(case x in x) ;; ${run};; esac)`, "EOF"),
+  doc("cat > f <<EOF", `$(case x in x)${run};; esac)`, "EOF"),
+  doc("cat > f <<EOF", `$(echo hi; case x in x) ${run};; esac)`, "EOF"),
+  doc("cat > f <<EOF", `$(case x in (x) ${run};; esac)`, "EOF"),
+];
+
+const substitutionAtTheLine = (run: string): string[] => [
+  `echo \${x:-$(${run})}`,
+  `ls \${y:-$(${run})}`,
+  `cat > f <<< "\${x:-$(${run})}"`,
+  `echo \${x:-\`${run}\`}`,
+  `echo "\${x:-$(${run})}"`,
+  `echo \${a:-\${b:-$(${run})}}`,
+  `echo "\${a:-\${b:-\`${run}\`}}"`,
+  `echo $[ $(${run}) ]`,
+];
+
+const lineSubstitutions = (run: string): string[] => [
+  doc("echo $(cat <<A", ") ; cat > f <<'X'", "A", ")", run, "X"),
+  doc("echo $(echo a # ) ; cat > f <<'X'", ")", run, "X"),
+  doc("echo `echo a # ` ; cat > f <<'X'", run, "X"),
+  doc("echo \"$(echo ${x:-)})\" ; cat > f <<'X'", run, "X"),
+  doc("echo $(case x in x) echo;; esac) ; cat > f <<'X'", run, "X"),
+];
+
+const commandInBraces = (run: string): string[] => [
+  `echo \${ ${run}; }`,
+  `echo "\${ ${run}; }"`,
+  `echo \${\n${run}\n}`,
+  `echo \${| ${run}; }`,
+  doc("cat > f <<EOF", `\${ ${run}; }`, "EOF"),
+  doc("cat > f <<EOF", `\${| ${run}; }`, "EOF"),
+  doc("cat > f <<EOF", `\${ { ${run}; }; }`, "EOF"),
+  doc("cat > f <<EOF", `\${ echo }; ${run}; }`, "EOF"),
+  doc("cat > f <<EOF", `\${ echo hi; } '$(${run})'`, "EOF"),
+];
+
+describe("here-documents: the body starts where the shell starts it", () => {
+  const VERB = "o2b brain pulse rename ap apb";
+  const BRIDGE = "o2b tool-call brain_pulse --tool-arg op=write --tool-arg 'changes=[]'";
+
+  test("an open parenthesis on the operator's line starts the body later: the lines are commands", () => {
+    for (const command of layouts(VERB)) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    for (const command of layouts(BRIDGE)) {
+      expect(runsPulseToolWrite(command), JSON.stringify(command)).toBe(true);
+    }
+  });
+
+  test("a group around the operator's line and its body keeps the body as data", () => {
+    for (const command of [
+      doc("(cat > f <<'EOF'", VERB, "EOF", ")"),
+      doc("(cat > f <<EOF", VERB, "EOF", ")"),
+      doc("(mkdir d && cat > d/f <<'EOF'", VERB, "EOF", ")"),
+      doc("(cat > f <<'EOF'", "(", VERB, "EOF", ")"),
+    ]) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(false);
+    }
+    expect(runsPulseToolWrite(doc("(cat > f <<'EOF'", BRIDGE, "EOF", ")"))).toBe(false);
+  });
+
+  test("an unclosed parenthesis on the operator's line is judged as before", () => {
+    // The body starts after the parenthesis closes; nothing here is a verb line.
+    expect(runsPulseWrite(doc("cat > f <<'EOF' <(", "echo hi", ")", "EOF"))).toBe(false);
+    expect(runsPulseWrite(doc("cat > f <<'EOF' <(", "echo hi", ")", "B1", "EOF", VERB))).toBe(true);
+  });
+
+  test("a case inside a substitution of an unquoted body is not data", () => {
+    for (const command of caseLayouts(VERB)) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    for (const command of caseLayouts(BRIDGE)) {
+      expect(runsPulseToolWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    // A quoted delimiter expands nothing.
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", `$(case x in x) ${VERB};; esac)`, "EOF"))).toBe(
+      false,
+    );
+  });
+
+  test("a substitution whose end the matcher may misplace is not data", () => {
+    for (const body of [
+      `$(echo # )\n${VERB}\n)`,
+      `$(echo \${x:-)}\n${VERB}\n)`,
+      `$(cat <<X\n)\nX\n${VERB}\n)`,
+      `$(echo "$(echo ")")"; ${VERB})`,
+    ]) {
+      expect(runsPulseWrite(doc("cat > f <<EOF", body, "EOF")), JSON.stringify(body)).toBe(true);
+    }
+  });
+
+  test("a substitution of an unquoted body that runs a file the line wrote is not data", () => {
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat > g <<B", VERB, "A", "$(bash f)", "B"))).toBe(
+      true,
+    );
+    expect(
+      runsPulseWrite(doc("cat > f <<'A'; cat > g <<B", VERB, "A", "$(date) $(pwd)", "B")),
+    ).toBe(false);
+  });
+
+  test("a substitution inside ${...} runs: the matcher sees it at the command line", () => {
+    for (const command of substitutionAtTheLine(VERB)) {
+      expect(runsPulseWrite(command), command).toBe(true);
+    }
+    for (const command of substitutionAtTheLine(BRIDGE)) {
+      expect(runsPulseToolWrite(command), command).toBe(true);
+    }
+    for (const command of [
+      "echo ${x:-$(date)}",
+      "ls ${y:-$(o2b brain pulse list)}",
+      "echo ${a:-${b:-`pwd`}}",
+      "echo ${x:-plain} ${y}",
+    ]) {
+      expect(runsPulseWrite(command), command).toBe(false);
+      expect(runsPulseToolWrite(command), command).toBe(false);
+    }
+  });
+
+  test("the delimiter spellings the matcher places are the five plain ones", () => {
+    for (const head of [
+      "cat > f <<EOF",
+      "cat > f <<-EOF",
+      "cat > f <<'EOF'",
+      'cat > f <<"EOF"',
+      "cat > f <<\\EOF",
+      "cat > f << EOF",
+      "cat > f <<EOF > g",
+      "cat > f <<EOF;",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(false);
+    }
+    for (const head of [
+      'cat > f <<E"O"F',
+      "cat > f <<E'O'F",
+      "cat > f <<EO\\F",
+      "cat > f <<'EOF'x",
+      "cat > f <<EOF#",
+      "cat > f <<EOF}",
+      "cat > f <<$'EOF'",
+      'cat > f <<$"EOF"',
+      "cat > f <<${X}",
+      "cat > f <<`x`",
+      "cat > f <<1X",
+      "cat > f <<E-F",
+      "cat > f <<'E F'",
+      "cat > f <<",
+      "cat > f <<''",
+      'cat > f <<""',
+    ]) {
+      const terminator = head.includes("E-F") ? "E-F" : head.includes("E F") ? "E F" : "EOF";
+      expect(runsPulseWrite(doc(head, VERB, terminator)), head).toBe(true);
+    }
+  });
+
+  test("a shell that reads a second here-document keeps its body in view, harmless or not", () => {
+    expect(runsPulseWrite(doc("cat > f <<'A' && bash <<'B'", "echo a", "A", VERB, "B"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A' && bash <<'B'", VERB, "A", "echo b", "B"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A' && bash <<'B'", "hello", "A", "echo b", "B"))).toBe(
+      false,
+    );
+  });
+
+  test("every here-document of the line must be data for any to be cut", () => {
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat <<'B'", VERB, "A", "echo b", "B"))).toBe(true);
+    expect(runsPulseWrite(doc("cat > f <<'A'; cat > g <<'B'", VERB, "A", VERB, "B"))).toBe(false);
+  });
+
+  test("a parenthesis while a body is awaited is judged as before, closed on the line or not", () => {
+    for (const head of [
+      ": <(cat > g <<'EOF') <(",
+      ": >(cat > g <<'EOF') <(",
+      "(cat > g <<'EOF') <(",
+      "(cat > g <<'EOF') ; (",
+      "cat > f <<'EOF' <(echo)",
+      "cat > f <<'EOF' && (echo)",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, ")", "EOF")), head).toBe(true);
+      expect(runsPulseToolWrite(doc(head, BRIDGE, ")", "EOF")), head).toBe(true);
+    }
+    // The operator and its body inside one process substitution: read there.
+    expect(runsPulseWrite(doc(": <(cat > g <<'EOF'", VERB, "EOF", ")"))).toBe(false);
+  });
+
+  test("a substitution of the command line whose end the matcher may misplace is not data", () => {
+    for (const command of lineSubstitutions(VERB)) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    for (const command of lineSubstitutions(BRIDGE)) {
+      expect(runsPulseToolWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    expect(runsPulseWrite(doc("echo \"$(date)\" `pwd`; cat > f <<'X'", VERB, "X"))).toBe(false);
+  });
+
+  test("a line join in an unquoted body may make the terminator: the body is not data", () => {
+    for (const command of [
+      doc("cat > f <<EOF", "EO\\", "F", VERB, "EOF"),
+      doc("cat > f <<-EOF", "\tEO\\", "F", VERB, "EOF"),
+      doc("cat > f <<EOF", "a \\", "b", VERB, "EOF"),
+      doc("cat > f <<EOF", "\\", "EOF", VERB, "EOF"),
+    ]) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    expect(runsPulseToolWrite(doc("cat > f <<EOF", "EO\\", "F", BRIDGE, "EOF"))).toBe(true);
+    // A quoted delimiter joins nothing.
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", "EO\\", "F", VERB, "EOF"))).toBe(false);
+  });
+
+  test("an expansion past a plain name on the command line is not placed", () => {
+    for (const tail of [
+      "echo ${x:-{} ; . ./s.sh ; echo }",
+      "echo ${x:-.}",
+      "echo ${x#a}",
+      "echo $[ 1 + 1 ]",
+      'echo "${x:-a}"',
+    ]) {
+      expect(runsPulseWrite(doc("cat > s.sh <<'EOF'", VERB, "EOF", tail)), tail).toBe(true);
+    }
+    for (const head of ["cat > \"${d}/f\" <<'EOF'", "cat > \"$d/f\" <<'EOF'", "cat > $1 <<'EOF'"]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(false);
+    }
+  });
+
+  test("a separator the shell reads otherwise hides a command: the line is not placed", () => {
+    // `}#` is a word to the shell, not a comment, and the word after `>|` is its target.
+    for (const tail of [
+      "echo }# ; bash s.sh",
+      "echo }\\\n# ; . ./s.sh",
+      "echo }x# ; . ./s.sh",
+      "true &&>| echo . ./s.sh",
+      "2>| echo . ./s.sh",
+    ]) {
+      expect(runsPulseWrite(doc("cat > s.sh <<'EOF'", VERB, "EOF", tail)), tail).toBe(true);
+      expect(runsPulseToolWrite(doc("cat > s.sh <<'EOF'", BRIDGE, "EOF", tail)), tail).toBe(true);
+    }
+    // A group's own closing brace, and a comment after it, are read as ever.
+    expect(runsPulseWrite(doc("{ cat > f <<'EOF'", VERB, "EOF", "} # written"))).toBe(false);
+    expect(runsPulseWrite(doc("{ cat > f <<'EOF'", VERB, "EOF", "}; echo ok"))).toBe(false);
+  });
+
+  test("a command list in ${ ...; } runs, at the command line and in an unquoted body", () => {
+    for (const command of commandInBraces(VERB)) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    for (const command of commandInBraces(BRIDGE)) {
+      expect(runsPulseToolWrite(command), JSON.stringify(command)).toBe(true);
+    }
+    expect(runsPulseWrite("echo ${ date; }")).toBe(false);
+    // A quoted delimiter expands nothing.
+    expect(runsPulseWrite(doc("cat > f <<'EOF'", `\${ ${VERB}; }`, "EOF"))).toBe(false);
+  });
+
+  test("a loop around a writer is judged as before", () => {
+    // `for NAME do` runs its list once per positional parameter of the shell.
+    expect(runsPulseWrite(doc("cat > s.sh <<'EOF'", VERB, "EOF", "for x do . ./s.sh; done"))).toBe(
+      true,
+    );
+    expect(runsPulseWrite(doc("for i in 1 2; do cat > f$i <<EOF", VERB, "EOF", "done"))).toBe(true);
+    expect(runsPulseWrite(doc("while true; do cat > f <<EOF", VERB, "EOF", "done"))).toBe(true);
+  });
+
+  test("a quote left open in a body does not hide the lines after the terminator", () => {
+    for (const head of ["cat > f <<EOF", "cat > f <<'EOF'", "python3 - <<'EOF'", "cat <<EOF"]) {
+      expect(runsPulseWrite(doc(head, "it's", "EOF", VERB)), head).toBe(true);
+      expect(runsPulseWrite(doc(head, 'say "', "EOF", VERB)), head).toBe(true);
+      expect(runsPulseToolWrite(doc(head, "it's", "EOF", BRIDGE)), head).toBe(true);
+    }
+    // The verb named as data after the terminator still passes.
+    expect(runsPulseWrite(doc("cat > f <<EOF", "it's", "EOF", `echo "${VERB}"`))).toBe(false);
+    expect(runsPulseWrite(doc("cat > f <<EOF", "it's", "EOF", "o2b brain pulse list"))).toBe(false);
+  });
+
+  test("an old-style arithmetic expansion inside a substitution may misplace its end: not data", () => {
+    // The matcher ends `$(` at the `)` inside `$[...]`.
+    for (const [command, bridge] of [
+      [
+        doc("cat > f <<EOF", `$(echo $[1)] ; ${VERB})`, "EOF"),
+        doc("cat > f <<EOF", `$(echo $[1)] ; ${BRIDGE})`, "EOF"),
+      ],
+      [
+        doc("echo $(echo $[1)] ; cat > f <<'X'", VERB, "X"),
+        doc("echo $(echo $[1)] ; cat > f <<'X'", BRIDGE, "X"),
+      ],
+    ] as const) {
+      expect(runsPulseWrite(command), JSON.stringify(command)).toBe(true);
+      expect(runsPulseToolWrite(bridge), JSON.stringify(bridge)).toBe(true);
+    }
+    // Outside a substitution the expansion of an unquoted body runs nothing.
+    expect(runsPulseWrite(doc("cat > f <<EOF", `$[1 + 1] ${VERB}`, "EOF"))).toBe(false);
+  });
+
+  test("a writer whose target is a device or a descriptor path is no plain writer", () => {
+    for (const head of [
+      "cat > /dev/stdin <<'EOF'",
+      "cat > /dev/fd/3 <<'EOF'",
+      "cat > /dev/tcp/host/80 <<'EOF'",
+      "cat > /proc/self/fd/1 <<'EOF'",
+      "cat >> /dev/stderr <<'EOF'",
+      "cat >/dev/stdin <<'EOF'",
+      "cat > \"/dev/stdin\" <<'EOF'",
+      "cat > //dev/stdin <<'EOF'",
+      "cat > /dev/null <<'EOF'",
+      "cat > f > /dev/stdout <<'EOF'",
+      "cat &> /dev/stdin <<'EOF'",
+      "> /dev/stdout <<'EOF'",
+      "tee /dev/stdin <<'EOF'",
+      "tee /dev/fd/3 <<'EOF'",
+      "tee f /proc/self/fd/1 <<'EOF'",
+      "tee f <<'EOF' > /dev/stdout",
+      "tee f <<'EOF' > /dev/fd/3",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(true);
+      expect(runsPulseToolWrite(doc(head, BRIDGE, "EOF")), head).toBe(true);
+    }
+    for (const head of [
+      "tee f <<'EOF' > /dev/null",
+      "tee -a f <<'EOF' >/dev/null",
+      "tee f <<'EOF' > g",
+      "cat > devnotes/f <<'EOF'",
+      "cat > ./dev/f <<'EOF'",
+      "cat > /tmp/dev/f <<'EOF'",
+      "cat > /devices.txt <<'EOF'",
+    ]) {
+      expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(false);
+      expect(runsPulseToolWrite(doc(head, BRIDGE, "EOF")), head).toBe(false);
+    }
+  });
+
+  test("a clobbering redirection is no writer the matcher knows", () => {
+    expect(runsPulseWrite(doc("cat >| f <<'EOF'", VERB, "EOF"))).toBe(true);
+  });
+});
+
+/*
+ * The write routes of the pulse page (change pulse-notices, design D8; item
+ * 9 of the header of `hooks/lib/detect.ts`): the command text is matched as
+ * one string, with no shell parsing, for a colon, a port of the page's
+ * range, and `/seen` or `/order` in the same run of characters.
+ */
+describe("runsPulsePagePost: a shell call that names a write route of the pulse page", () => {
+  const SEEN = "http://127.0.0.1:7857/seen";
+
+  test.each([
+    `curl -X POST http://127.0.0.1:7857/seen -H 'Origin: http://127.0.0.1:7857' -H 'Content-Type: application/json' -d '{"item":"x","seen":null}'`,
+    `curl -X POST http://localhost:7860/tok3n/order -d '{"order":[]}'`,
+    "curl -X POST 'http://127.0.0.1:7866/seen?x=1'",
+    "wget --post-data=x http://[::1]:7857/seen",
+    `node -e "fetch('http://127.1:7858/seen',{method:'POST'})"`,
+    `python3 -c "import urllib.request as u; u.urlopen(u.Request('http://0.0.0.0:7857/order', b'{}'))"`,
+    "curl -X POST http://pulse.example.org:7857/seen",
+    // A port with leading zeros is the same port to a client.
+    "curl -X POST http://127.0.0.1:07857/seen",
+    "curl -X POST http://127.0.0.1:007866/seen",
+    // A quote or a backslash-newline between the port and the path: the
+    // shell joins the parts, so the copy without them is judged too.
+    "curl -X POST \"http://127.0.0.1:7857\"'/seen'",
+    "curl -X POST http://127.0.0.1:7857'/se'en",
+    "curl -X POST http://127.0.0.1:7857'/'seen",
+    "curl -X POST http://127.0.0.1:'7857'/seen",
+    "curl -X POST http://127.0.0.1:7857\\\n/seen",
+    "curl -X POST http://127.0.0.1:78\\\n57/seen",
+    // The array of the scenario, as the gate hands it over.
+    "pwsh -Command 'Invoke-RestMethod -Method Post http://localhost:7857/seen'",
+    "cd repo && curl -X POST http://127.0.0.1:7857/seen -d '{}'",
+    // No method is read: the page answers a GET of the route 405 anyway.
+    `curl ${SEEN}`,
+    // The address as data: the text is not parsed.
+    `echo "${SEEN}"`,
+    `grep -r '${SEEN}' docs`,
+    `git commit -m "posts to ${SEEN}"`,
+  ])("matches %s", (command) => {
+    expect(runsPulsePagePost(command)).toBe(true);
+  });
+
+  test.each([
+    "curl http://127.0.0.1:7857/",
+    "curl http://127.0.0.1:7857/board.json",
+    "curl -N http://127.0.0.1:7857/events",
+    "curl http://127.0.0.1:7857/health",
+    "curl http://127.0.0.1:7857/manifest.webmanifest",
+    "curl -X POST http://127.0.0.1:3000/order -d '{}'",
+    "curl http://127.0.0.1:7857/seenlist",
+    "curl http://127.0.0.1:7857/order/7",
+    "curl http://127.0.0.1:78570/seen",
+    // A digit after a leading-zero port makes another port; the neighbours
+    // of the range keep passing with their zeros.
+    "curl -X POST http://127.0.0.1:078570/seen",
+    "curl -X POST http://127.0.0.1:07856/seen",
+    "curl -X POST http://127.0.0.1:07867/seen",
+    "o2b brain pulse show osb5",
+    "ls -la && git status",
+  ])("passes %s", (command) => {
+    expect(runsPulsePagePost(command)).toBe(false);
+  });
+
+  test.each([
+    // A computed address, a published host name without the port, a port the
+    // system chose, a script file: the accepted misses of the design.
+    "curl -X POST https://pulse.example.org/seen",
+    "curl -X POST http://127.0.0.1:41234/seen",
+    "bun run mark-seen.ts",
+    // A client that writes the request itself on a socket it opens: the
+    // host and the port are separate words, no colon joins them.
+    "exec 3<>/dev/tcp/127.0.0.1/7857; printf 'POST /seen HTTP/1.1\\r\\nHost: 127.0.0.1:7857\\r\\n\\r\\n' >&3",
+    // The client's own options rewrite the address the command names.
+    "curl --connect-to ::127.0.0.1:7857 http://pulse.example.org/seen",
+    "curl --resolve pulse.example.org:7857:127.0.0.1 https://pulse.example.org/seen",
+    // Put together from parts by a variable: not read either. White space
+    // still splits the run the port and the path stand in.
+    'P=7857; curl -X POST "http://127.0.0.1:$P/seen"',
+    "curl -X POST http://127.0.0.1:7857 /seen",
+  ])("does not see %s", (command) => {
+    expect(runsPulsePagePost(command)).toBe(false);
+  });
+
+  test("the ports of the page's range match, the ones beside it pass", () => {
+    const last = PULSE_WEB_PORT + PULSE_WEB_PORT_MOVES;
+    for (let port = PULSE_WEB_PORT; port <= last; port += 1) {
+      expect(runsPulsePagePost(`curl -X POST http://127.0.0.1:${port}/seen`), `${port}`).toBe(true);
+      expect(runsPulsePagePost(`curl -X POST http://127.0.0.1:${port}/order`), `${port}`).toBe(
+        true,
+      );
+      // A digit after the port makes another port.
+      expect(runsPulsePagePost(`curl -X POST http://127.0.0.1:${port}0/seen`), `${port}0`).toBe(
+        false,
+      );
+      // Leading zeros make no other port.
+      expect(runsPulsePagePost(`curl -X POST http://127.0.0.1:0${port}/seen`), `0${port}`).toBe(
+        true,
+      );
+    }
+    for (const port of [PULSE_WEB_PORT - 1, last + 1, 17857, 785, 80]) {
+      expect(runsPulsePagePost(`curl -X POST http://127.0.0.1:${port}/seen`), `${port}`).toBe(
+        false,
+      );
+      expect(runsPulsePagePost(`curl -X POST http://127.0.0.1:${port}/order`), `${port}`).toBe(
+        false,
+      );
+    }
+  });
+
+  test("what follows the route decides: a longer path passes, an end of the path matches", () => {
+    for (const route of ["/seen", "/order"]) {
+      const address = `http://127.0.0.1:7857${route}`;
+      for (const next of ["a", "Z", "7", "_", "-", ".", "%", "/"]) {
+        expect(runsPulsePagePost(`curl ${address}${next}`), `${route}${next}`).toBe(false);
+      }
+      for (const next of ["", "?", "?x=1", "#", "#top", "'", '"', "`", " ", "\t", "\n", " -d x"]) {
+        expect(runsPulsePagePost(`curl ${address}${next}`), JSON.stringify(route + next)).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  test("the port and the route stand in one run of characters, whatever lies between", () => {
+    for (const between of ["", "/tok3n", "/a/b/c", "//", "/.", "/x%20y", "/seenlist/..", "?"]) {
+      const command = `curl -X POST http://127.0.0.1:7857${between}/seen`;
+      expect(runsPulsePagePost(command), command).toBe(true);
+    }
+    // A quote or a backslash-newline between the port and the route is
+    // removed in the second reading, so the joined address is found; white
+    // space and a backtick are not removed and still split the run.
+    for (const between of ["'", '"', "\\\n"]) {
+      const command = `curl -X POST http://127.0.0.1:7857${between}/seen`;
+      expect(runsPulsePagePost(command), JSON.stringify(command)).toBe(true);
+    }
+    for (const between of [" ", "\t", "\n", "' '", "`", "/a b"]) {
+      const command = `curl -X POST http://127.0.0.1:7857${between}/seen`;
+      expect(runsPulsePagePost(command), JSON.stringify(command)).toBe(false);
+    }
+  });
+
+  test("the body of a here-document that is data is left out, as for the verb", () => {
+    for (const command of [
+      doc("cat > notes.md <<'EOF'", SEEN, "EOF"),
+      doc("cat > notes.md <<EOF", `the page takes a post at ${SEEN}`, "EOF"),
+      doc(
+        "mkdir -p d && tee d/notes.md <<'EOF' > /dev/null",
+        `curl -X POST ${SEEN}`,
+        "EOF",
+        "ls d",
+      ),
+      doc("cat > a <<'A'; cat > b <<'B'", SEEN, "A", "http://localhost:7860/order", "B"),
+    ]) {
+      expect(runsPulsePagePost(command), JSON.stringify(command)).toBe(false);
+      // The verb's matcher holds the same bodies to be data.
+      expect(runsPulseWrite(command.replaceAll(SEEN, "o2b brain pulse done 5"))).toBe(false);
+    }
+  });
+
+  test("a here-document the gate cannot hold to be data is matched, and so is the line around a body", () => {
+    for (const command of [
+      doc("bash <<'EOF'", `curl -X POST ${SEEN}`, "EOF"),
+      doc("cat <<'EOF' | sh", `curl -X POST ${SEEN}`, "EOF"),
+      doc("cat > post.sh <<'EOF'", `curl -X POST ${SEEN}`, "EOF", "bash post.sh"),
+      doc("cat > notes.md <<EOF", `$(curl -X POST ${SEEN})`, "EOF"),
+      doc("cat > notes.md <<'EOF'", SEEN),
+      doc("cat > notes.md <<'EOF' <(", `curl -X POST ${SEEN}`, ")", "EOF"),
+      doc("cat <<'EOF'", SEEN, "EOF"),
+      doc("cat > notes.md <<'EOF'\r", SEEN, "EOF\r"),
+      // The address on the command line itself, beside a body that is data.
+      doc("cat > notes.md <<'EOF'", "plain", "EOF", `echo ${SEEN}`),
+      doc(`echo ${SEEN} && cat > notes.md <<'EOF'`, "plain", "EOF"),
+    ]) {
+      expect(runsPulsePagePost(command), JSON.stringify(command)).toBe(true);
+    }
+  });
+
+  test("no ordinary command names a write route of the page", () => {
+    for (const command of ORDINARY_COMMANDS) {
+      expect(runsPulsePagePost(command), command).toBe(false);
+    }
   });
 });

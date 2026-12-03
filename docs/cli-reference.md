@@ -721,10 +721,12 @@ o2b brain pulse rename <old> <new> [--json]
                               Give the project of the letters <old> (its current letters, or its key) the letters <new> (two to four lower-case letters, never q); every item of the project shows them, the old spellings keep reaching the same items, and the old letters stay reserved to it
 o2b brain pulse order <project>... | --clear [--json]
                               The order of the projects on every page of the board (the Markdown page, the web page, this verb and the tool): each project by its current letters, its folder name or one of its ids, `q` (or `outside`) for Outside projects, a group an earlier version wrote by its key (or `old:<key>`); the projects not named follow in their order of first appearance, and Outside projects stays last unless named. Stored as the shared setting `pulse.project_order` (at most 64 groups); `--clear` removes it. Exit 1 `unknown-project` for a name that is no project of the board, `incomplete-read` when a part of the board cannot be read whole, `other-store` when the configuration names another store than the one opened (nothing written in each case), `child-session`, 2 for a project named twice. Like `rename`, an agent's shell run of it, and of `o2b brain settings set` or `unset` of `pulse.project_order`, is denied by the write gate
-o2b brain pulse name <project> <name> | <project> --clear [--json]
+o2b brain pulse name <project> [--] <name> | <project> --clear [--json]
                               The name a project is shown by wherever a person reads the board (the Markdown page's heading, the web page's chip, card title and notification title, this listing, the session block and the prompt hook's lines), in place of its key: the project by its letters, its folder name or its id, never by a name; the name trimmed once, one line of 1 to 64 code points with at most 16 combining marks, no control or bidirectional character, something visible. Stored as an entry `<key> <name>` of the shared setting `pulse.project_names`; `--clear` removes it. Prints one line naming the project by its letters; `--json` prints `{ status, key, letters, name, language }`. Exit 1 `unknown-project`, `not-a-project` (`q`, `outside` or a group an earlier version wrote, which keep their labels), `invalid-name` (naming the rule broken, or a private region), `incomplete-read`, `other-store`, `private_setting_value`, `child-session` (nothing written in each case), 2 for a name with `--clear` or neither
 o2b brain pulse adopt <key> <project|q> [--json]
                               Place the group an earlier version (2.2.0) wrote under `<key>` (its heading on the pages, or the key a refusal names): into the project named by its letters, folder name or id, or into Outside projects with `q` (or `outside`). Appends the adoption record a first write from the key's folder would, with human authority, and prints `Group <key> now belongs to <project> (<n> items).`; `--json` prints `{ status, key, target, items, language }`. Exit 1 `unknown-group`, `already-adopted` (naming the target), `unknown-project`, `incomplete-read`, `child-session` (nothing written in each case)
+o2b brain pulse move <token> <project|q> [--json]
+                              Move one item (any kind; open, answered, or closed and kept) to another project (by its letters, folder name or id) or to Outside projects (`q` or `outside`), with human authority. Works on an item in a 2.2.0 group without adopting the rest of that group. Gives the item the target project's next number while keeping every former token reaching it (reads, reply lines, `replaces`, owner commands). Prints `=<old> move: recorded, now =<new>` in the board language (`--json` prints `{ status, item, token, previous_token, project, project_name, language }`); moving an item to the project it already belongs to exits 0 with `nothing to move`. Exit 1 `unknown-number`, `invalid` (ambiguous token), `unknown-project`, `archived`, `incomplete-read`, `child-session` (nothing written in each case)
 o2b brain pulse trigger test [--json]
                               Run this machine's change command once, within its time limit, with a sample change (`event` `pulse-test`); print its exit status and the first 2000 characters of its standard output and error. Writes no record. Exit 1 when the command fails or when no `pulse_command` is configured
 o2b brain pulse trigger run
@@ -774,18 +776,20 @@ vault and exits 1 inside `o2b brain`.
 ### The pulse board
 
 `o2b brain pulse` is the owner's side of the pulse board, where the
-agents of each project ask the owner for something: a question, an
-approval, an action or a notice. The agents' side is the MCP tool
+agents of each project report to the owner and ask the owner: a notice
+for a significant outcome the owner should know (a merge, a release, an
+acceptance verdict, a failure), and a question, an approval or an action
+for what an agent needs from the owner. The agents' side is the MCP tool
 `brain_pulse` ([mcp.md](mcp.md#the-pulse-board) describes the
 board, its groups, rounds and refusals). The verb needs the brain store: a
 machine that is not on it refuses with `not-on-store` and the cause.
 
 An item is named by a token: its project's letters and a number (`osb4`;
 `q3` for "Outside projects"), or, for an item raised by 2.2.0, the number
-it keeps (`12`, `2.1`). `show`, `answer`, `done`, `withdraw` and `reopen`
+it keeps (`12`, `2.1`). `show`, `answer`, `done`, `withdraw`, `reopen` and `move`
 take any spelling of an item: its token, a 2.2.0 number (its displaced
 form `<number>@<device>` too, as input only), or a spelling it had before
-a rename or a renumber; every subcommand resolves it one way, over the
+a rename, a renumber or a move; every subcommand resolves it one way, over the
 whole board, archived items included. A spelling that names more than one
 item (two items raised at once on two machines, or a 2.2.0 number one
 item lost, within seven days of the renumber that settled it) is listed whole by
@@ -798,6 +802,18 @@ token with "was <token>" for seven days; outside those seven days a
 number names its holder alone. An item 2.2.0 numbered that lost its
 number gets a token at the next board write (of the project its group is
 adopted into, else `q`).
+
+`done` and `withdraw` end a notice as they end every item, with the
+owner's authority: from a terminal they are how a notice ends, as the
+check mark of the web page is on the page
+([pulse-web.md](pulse-web.md)). An agent cannot do the same through
+`brain_pulse`: its close of a notice the owner has not answered, and its
+withdrawal of a notice, are refused `owner-ends-notice`
+([mcp.md](mcp.md#notices)). A notice ended by mistake stays among the
+closed items for seven days and comes back with `reopen`. The listing
+shows no deadline and no stale mark for a notice, and lists a project's
+open notices after its asks and its answered items, the most recently
+raised first; `show` prints a notice in full, a stored deadline included.
 
 `rename <old> <new>` is the one way the owner gives a project new letters
 without an agent: every item of the project, closed ones too, then shows
@@ -815,6 +831,9 @@ and `rename`, it is the owner's word: an agent's shell call of it is
 denied.
 
 `name <project> <name>` gives a project the name a person reads it by.
+A `--` before the name ends the flags, so a name that starts with `-`
+(such as `--clear`) is set and not read as a flag; `name <project>
+--clear` without `--` still clears.
 The name is cosmetic and never an address: no command takes a project by
 its display name, so two projects may carry one name and a name may equal
 any word. `order`, `name` and the project of `adopt` take a project by
@@ -844,12 +863,28 @@ nothing is written. `adopt <key> <project>` binds the key to a project
 moves), `adopt <key> q` allows the move. A key whose items are all closed
 is adopted by the first write as before.
 
+`move <token> <project|q>` moves one item to another project, or to Outside
+projects (`q` or `outside`), with human authority. The item may be of any
+kind and in any state still on the board (open, answered, or closed and
+kept); an archived item is refused. It also moves a single item out of a
+group an earlier version (2.2.0) wrote without adopting the rest of that
+group. After the move the item is listed under the target project with that
+project's next number, every former token keeps reaching it (reads, reply
+lines, `replaces`, owner commands), `replaces` links stay intact by item
+id, an agent of the target project can change it under the rules of its
+kind, and an agent of the former project gets `other-project`. Moving an
+item to the project it already belongs to writes nothing and exits 0 with
+"nothing to move". The trigger document and the page report the change as
+`moved` under the target project (browser notification title
+`Pulse: <target project>: moved` with the item's summary as body; the
+former project raises no notification).
+
 The two pulse settings, `pulse.project_order` and `pulse.project_names`,
 are the owner's. `brain_settings` refuses either to an agent
 (`operator_only_setting`), the settings fold rejects every record of
 either whose authority is not `human` (a set, a seed, an unset, an
 entry), a relayed name needs the owner's own words, and the write gate
-denies an agent's shell run of `name`, `order`, `adopt`, and of
+denies an agent's shell run of `name`, `order`, `adopt`, `move`, and of
 `o2b brain settings set` or `unset` of either key under every spelling the
 settings command takes. The gate sees only the forms its grammar reads on
 a host whose pre-tool hook runs: not a script file, an alias or a shell

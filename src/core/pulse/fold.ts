@@ -75,6 +75,7 @@ import {
   PULSE_ITEM_KIND,
   PULSE_LINES_SESSION_KIND,
   PULSE_LINES_KIND,
+  PULSE_MOVE_KIND,
   PULSE_NUMBER_KIND,
   PULSE_OUTSIDE_GROUP,
   PULSE_OUTSIDE_ID,
@@ -101,6 +102,14 @@ import {
 } from "./constants.ts";
 import type { PulseDiffOp } from "./types.ts";
 import {
+  applyMoveRecord,
+  expandFormerTokens,
+  movedExtraDiffs,
+  walkMoveClaim,
+  type AppliedMove,
+  type FormerHeldToken,
+} from "./move-fold.ts";
+import {
   foldNumbers,
   formatPulseNumber,
   type Numbering,
@@ -114,6 +123,8 @@ import {
   type ProjectRecordBody,
   type RenameRecordBody,
 } from "./projects.ts";
+import * as replaceFold from "./replace-fold.ts";
+import type { FoldedReplacedLoss, FoldedReplacedNotice, ReplacedAcc } from "./replace-fold.ts";
 import {
   PULSE_EDIT_FIELDS,
   pulseBodyRejection,
@@ -153,6 +164,8 @@ export interface PulseClose {
   readonly answer: string | null;
   readonly keepUntil: string | null;
   readonly checkpoint: string | null;
+  /** The id of the item that replaced this one when the close is a replacement (design D9.1); else `null`. */
+  readonly replacedBy: string | null;
   readonly at: number;
   readonly device: string;
 }
@@ -220,6 +233,12 @@ export interface FoldedItem {
   readonly state: PulseState;
   /** The winning close of the current round while the item is closed. */
   readonly close: PulseClose | null;
+  /** The id of the item that replaced this one while a replacement is its winning close (design D9.1). */
+  readonly replacedBy: string | null;
+  /** The notices this item replaced, frozen at replacement time (design D9.1, D9.2). */
+  readonly replaces: ReadonlyArray<FoldedReplacedNotice>;
+  /** Claims in this item's `replaces` that did not hold when folded (design D9.1). */
+  readonly replacesLost: ReadonlyArray<FoldedReplacedLoss>;
   /** The reason of the reopen that started the current round. */
   readonly reopenReason: string | null;
   /** Every answer of every round, in fold order. */
@@ -245,8 +264,9 @@ export interface FoldedItem {
     readonly at: number;
     readonly device: string;
   } | null;
+  /** Whether its agent owes news on it; never `true` for a notice (change pulse-notices). */
   readonly stale: boolean;
-  /** When an open or answered item turns (or turned) stale. */
+  /** When an open or answered item turns (or turned) stale; `null` for a notice. */
   readonly staleAt: number | null;
   readonly raisedAt: number;
   /**
@@ -255,6 +275,8 @@ export interface FoldedItem {
    */
   readonly updatedAt: number;
   readonly updatedDevice: string;
+  /** Effective-change clock that orders open notices (finding 6). */
+  readonly noticeChangedAt: number;
   /**
    * The item's ten newest changes in record order, newest last (design
    * D15). `text` is the record's sentence; `null` for a record that
@@ -451,7 +473,7 @@ export const PULSE_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
  * that item a token of the project it names.
  */
 interface TokenClaim {
-  readonly kind: "raise" | "renumber" | "legacy";
+  readonly kind: "raise" | "renumber" | "legacy" | "move";
   readonly item: string;
   /** The canonical id of its project, or `outside`. */
   readonly project: string;
@@ -498,6 +520,8 @@ interface LegacyToken {
 
 /** How an item named by a token is shown after the walk of its project's claims. */
 interface ShownToken {
+  /** The canonical id of the project the item holds `n` in, or `outside`. */
+  readonly project: string;
   /** The number it holds, or the number it claimed while displaced. */
   readonly n: number;
   readonly displaced: boolean;
@@ -532,14 +556,21 @@ interface RoundAcc {
 
 interface ItemAcc {
   readonly id: string;
-  readonly project: string;
+  project: string;
   /** The canonical id of its project or `outside`; `null` for a 2.2.0 item. */
-  readonly projectId: string | null;
-  readonly form: ItemForm;
+  projectId: string | null;
+  form: ItemForm;
+  readonly initialForm: ItemForm;
+  readonly initialProject: string;
+  readonly initialProjectId: string | null;
+  readonly moves: AppliedMove[];
   readonly agent: string;
   readonly device: string;
   readonly session: string | null;
   readonly key: string | null;
+  /** Held replacement entries frozen at fold time, and claims that did not hold (design D9.1). */
+  readonly replaces: ReplacedAcc[];
+  readonly replacesLost: FoldedReplacedLoss[];
   readonly raisedAt: number;
   readonly fields: RegisterSet<unknown>;
   readonly rounds: RoundAcc[];
@@ -550,6 +581,7 @@ interface ItemAcc {
   readonly raiseSeq: number;
   updatedAt: number;
   updatedDevice: string;
+  noticeChangedAt: number;
 }
 
 /** Epoch milliseconds of a record's clock (the physical part of its stamp). */
@@ -583,6 +615,45 @@ function roundStatus(round: RoundAcc): "open" | "answered" | "closed" {
 }
 
 /**
+ * Whether `acc` is archived at `now` (design D13), as far as the fold has
+ * come: its round is closed and its retention end has passed, or a
+ * `pulse-archive` of the round's winning close folded after that close,
+ * or the close's checkpoint was already declared reached for the project
+ * the item belongs to now (a move of such an item would carry it out of
+ * the reach of the declaration, so the move is refused before anything
+ * of the item or of the token claims changes).
+ */
+function accArchivedAt(
+  acc: ItemAcc,
+  now: number,
+  checkpoints: ReadonlyArray<PulseCheckpoint & { readonly seq: number }> = [],
+  groupKey = "",
+): boolean {
+  const round = acc.rounds.at(-1);
+  if (round === undefined || roundStatus(round) !== "closed" || round.winner === null) return false;
+  const close = round.winner;
+  if (
+    round.archives.some(
+      (a) => a.seq > round.lastCloseSeq && (a.closes === null || a.closes === close.ref),
+    )
+  ) {
+    return true;
+  }
+  if (
+    close.checkpoint !== null &&
+    checkpoints.some(
+      (c) => c.project === groupKey && c.label === close.checkpoint && c.seq > close.seq,
+    )
+  ) {
+    return true;
+  }
+  let timeEnd: number | null = null;
+  if (close.keepUntil !== null) timeEnd = dayEndMs(close.keepUntil);
+  else if (close.checkpoint === null) timeEnd = close.at + PULSE_DEFAULT_KEEP_MS;
+  return timeEnd !== null && now >= timeEnd;
+}
+
+/**
  * Number order of two items (design D7.3): 2.2.0 numbers first, by slot,
  * then by number; then tokens by number; two items of one slot and
  * number (a collision not yet renumbered) by id, so the order is total
@@ -596,24 +667,35 @@ export function compareBoardItems(a: FoldedItem, b: FoldedItem): number {
   return a.id < b.id ? -1 : 1;
 }
 
-/** The section an item on the board is listed in: open, answered (it waits for the agent), or closed. */
-export type BoardSection = "open" | "answered" | "closed";
+/**
+ * The section an item on the board is listed in: open (an ask that waits
+ * for the owner), answered (it waits for the agent), news (an open notice,
+ * change pulse-notices), or closed.
+ */
+export type BoardSection = "open" | "answered" | "news" | "closed";
 
-export const sectionOf = (item: FoldedItem): BoardSection =>
-  item.state === "open" ? "open" : item.state === "answered" ? "answered" : "closed";
+export const sectionOf = (item: FoldedItem): BoardSection => {
+  if (item.state === "open") return item.fields.kind === "notice" ? "news" : "open";
+  return item.state === "answered" ? "answered" : "closed";
+};
 
 /**
  * Board order (design D7.3; spec `pulse-board` "The board orders items
- * without a priority scale"): open items in number order, then answered
- * items in number order, then the closed items, the most recently closed
- * first. Nothing is ordered by name, deadline, age or activity.
+ * without a priority scale", "Open notices are listed after the asks and
+ * the answered items", "Open notices are listed by their newest change"):
+ * the open items that are not notices in number order, then answered
+ * items in number order, then the open notices by the time of their
+ * newest change, newest first (design D9.2; two changed at one instant in
+ * reverse number order), then the closed items, the most recently closed
+ * first. `listing.ts` lists a snapshot's items by the same rule.
  */
 export function compareBoardSections(a: FoldedItem, b: FoldedItem): number {
-  const section = { open: 0, answered: 1, closed: 2 } as const;
+  const section = { open: 0, answered: 1, news: 2, closed: 3 } as const;
   const sa = section[sectionOf(a)];
   const sb = section[sectionOf(b)];
   if (sa !== sb) return sa - sb;
-  if (sa === 2) {
+  if (sa === section.news) return b.noticeChangedAt - a.noticeChangedAt || compareBoardItems(b, a);
+  if (sa === section.closed) {
     const ca = a.close?.at ?? 0;
     const cb = b.close?.at ?? 0;
     if (ca !== cb) return cb - ca;
@@ -772,13 +854,24 @@ export class PulseFolder {
   add(record: StoreRecord): void {
     this.observe(record);
     const seq = this.#seq++;
-    if (isPulseV2RecordKind(record.kind)) {
-      if (this.#firstV2Seq < 0) this.#firstV2Seq = seq;
-      this.#newestOfDevice.set(record.device, { seq, ms: recordMs(record), legacy: false });
-      return this.#addV2(record, seq);
+    const rejectedBefore = this.#rejected.length;
+    const v2 = isPulseV2RecordKind(record.kind);
+    if (v2) this.#addV2(record, seq);
+    else if (isPulseRecordKind(record.kind))
+      this.#addLegacy(record as StoreRecord & { readonly kind: PulseRecordKind }, seq);
+    else return;
+    // A rejected record changes nothing of the board, the compatibility
+    // notice included: the device bookkeeping the notice reads, and the
+    // first place in record order of a 2.2.0 kind, are written only for a
+    // record the fold accepted.
+    if (this.#rejected.length === rejectedBefore) {
+      if (v2 && this.#firstV2Seq < 0) this.#firstV2Seq = seq;
+      this.#newestOfDevice.set(record.device, { seq, ms: recordMs(record), legacy: !v2 });
     }
-    if (!isPulseRecordKind(record.kind)) return;
-    this.#newestOfDevice.set(record.device, { seq, ms: recordMs(record), legacy: true });
+  }
+
+  /** Fold one 2.2.0 record (design D12). */
+  #addLegacy(record: StoreRecord & { readonly kind: PulseRecordKind }, seq: number): void {
     const body = record.body;
     const invalid = pulseBodyRejection(record.kind, body);
     if (invalid !== null) return this.#reject(record, invalid);
@@ -844,10 +937,16 @@ export class PulseFolder {
         project,
         projectId: null,
         form: "number",
+        initialForm: "number",
+        initialProject: project,
+        initialProjectId: null,
+        moves: [],
         agent: record.agent,
         device: record.device,
         session: body["session"] as string | null,
         key: body["key"] as string | null,
+        replaces: [],
+        replacesLost: [],
         raisedAt: ms,
         fields: new RegisterSet<unknown>(),
         rounds: [newRound(1, null)],
@@ -857,6 +956,7 @@ export class PulseFolder {
         raiseSeq: seq,
         updatedAt: ms,
         updatedDevice: record.device,
+        noticeChangedAt: ms,
       };
       for (const field of PULSE_EDIT_FIELDS) {
         acc.fields.offer(field, { record, authority, value: body[field] ?? null });
@@ -894,6 +994,7 @@ export class PulseFolder {
     const acc = this.#items.get(body["item"] as string);
     if (acc === undefined)
       return this.#reject(record, `names an unknown item ${String(body["item"])}`);
+    const beforeDisplay = kind === PULSE_EDIT_KIND ? replaceFold.noticeDisplayOf(acc) : null;
     const applied = applyItemRecord(
       record,
       kind,
@@ -911,6 +1012,17 @@ export class PulseFolder {
     );
     if (applied.reason !== null) return this.#reject(record, applied.reason);
     if (applied.changesItem) {
+      if (kind === PULSE_EDIT_KIND)
+        replaceFold.applyEditReplaces(
+          acc,
+          beforeDisplay!,
+          body["replaces"],
+          record,
+          ms,
+          seq,
+          changeText,
+          this.#replaceLookup(),
+        );
       // One entry per record that changes the item, in record order (design D15).
       const op = diffOpOf(kind, body);
       if (op !== null)
@@ -972,6 +1084,7 @@ export class PulseFolder {
       return;
     }
     if (record.kind === PULSE_ADOPT_KIND) return this.#addAdopt(record, seq);
+    if (record.kind === PULSE_MOVE_KIND) return this.#addMove(record, seq);
     if (record.kind === PULSE_TRANSITION_KIND || record.kind === PULSE_ARCHIVE_2_KIND)
       return this.#addChange(record, seq);
     if (record.kind === PULSE_CHECKPOINT_DECLARED_KIND) return this.#addCheckpoint(record, seq);
@@ -1016,10 +1129,16 @@ export class PulseFolder {
       project,
       projectId,
       form: "token",
+      initialForm: "token",
+      initialProject: project,
+      initialProjectId: projectId,
+      moves: [],
       agent: record.agent,
       device: record.device,
       session: body["session"] as string | null,
       key: body["key"] as string | null,
+      replaces: [],
+      replacesLost: [],
       raisedAt: ms,
       fields: new RegisterSet<unknown>(),
       rounds: [newRound(1, null)],
@@ -1037,11 +1156,21 @@ export class PulseFolder {
       raiseSeq: seq,
       updatedAt: ms,
       updatedDevice: record.device,
+      noticeChangedAt: ms,
     };
     for (const field of PULSE_EDIT_FIELDS) {
       acc.fields.offer(field, { record, authority, value: body[field] ?? null });
     }
     this.#items.set(id, acc);
+    replaceFold.applyReplacesClaim(
+      acc,
+      body["replaces"],
+      record,
+      ms,
+      seq,
+      body["text"] as string,
+      this.#replaceLookup(),
+    );
     if (projectId === PULSE_OUTSIDE_ID) this.#outsideSeen = true;
     if (typeof body["session"] === "string")
       this.#sessionActive(projectId, body["session"], ms, seq);
@@ -1257,6 +1386,41 @@ export class PulseFolder {
     if (target === PULSE_OUTSIDE_ID) this.#outsideSeen = true;
   }
 
+  /** Move one item to another project or outside projects (design D10.1). */
+  #addMove(record: StoreRecord, seq: number): void {
+    const id = record.body["item"] as string;
+    const acc = this.#items.get(id);
+    if (acc === undefined) return this.#reject(record, `names an unknown item ${id}`);
+    // The group the item belongs to as the fold has come, before anything
+    // of the move is applied.
+    const currentGroup =
+      acc.form === "number"
+        ? this.#resolveLegacy(acc.project).key
+        : this.#refOfId(acc.projectId!).key;
+    // The owner's verb refuses an archived item, so a move of one never
+    // folds: the record is rejected and the item stays where it is. A
+    // close whose checkpoint was declared reached leaves the item
+    // archived here too, so the move cannot carry it out of the reach of
+    // the declaration.
+    if (accArchivedAt(acc, recordMs(record), this.#checkpoints, currentGroup))
+      return this.#reject(record, `names an archived item ${id}`);
+    const targetId = this.#canonicalId(record.body["project_id"] as string);
+    if (targetId === null)
+      return this.#reject(record, `names an unknown project ${String(record.body["project_id"])}`);
+    const currentId = acc.form === "number" ? this.#resolveLegacy(acc.project).id : acc.projectId;
+    if (currentId === targetId) return;
+    if (targetId === PULSE_OUTSIDE_ID) this.#outsideSeen = true;
+    const claim = applyMoveRecord(
+      acc,
+      targetId,
+      this.#refOfId(targetId).key,
+      record,
+      recordMs(record),
+      seq,
+    );
+    this.#tokenClaims.push(claim);
+  }
+
   /**
    * A renumber's claim (design D2 step 3): kept in record order with the
    * raises' claims of its item's project, for the walk. One that names no
@@ -1296,6 +1460,22 @@ export class PulseFolder {
     });
   }
 
+  #replaceLookup(): replaceFold.ReplaceFoldLookup {
+    return {
+      items: this.#items,
+      groupKeyOf: (a) =>
+        ((a as ItemAcc).form === "number"
+          ? this.#resolveLegacy((a as ItemAcc).project)
+          : this.#refOfId((a as ItemAcc).projectId!)
+        ).key,
+      lettersOf: (a) =>
+        (a as ItemAcc).form === "token" && (a as ItemAcc).projectId !== null
+          ? this.#lettersOf((a as ItemAcc).projectId!).letters
+          : null,
+      roundStatusOf: (r) => roundStatus(r as RoundAcc),
+    };
+  }
+
   /**
    * Walk the number claims in record order, per project (design D2): a
    * raise holds its number unless an earlier claim holds it, else its
@@ -1315,17 +1495,21 @@ export class PulseFolder {
     readonly shown: ReadonlyMap<string, ShownToken>;
     /** The tokens the renumbers gave items 2.2.0 numbered (design D5). */
     readonly legacy: ReadonlyMap<string, LegacyToken>;
+    readonly formerTokens: ReadonlyMap<string, ReadonlyArray<FormerHeldToken>>;
     readonly max: ReadonlyMap<string, number>;
     readonly rejected: ReadonlyArray<RejectedRecord>;
     /** The renumbers the walk applied, in record order: an entry of each item's list (design D15). */
     readonly renumbered: ReadonlyArray<ExtraAcc>;
+    readonly probed: ReadonlyMap<string, replaceFold.TokenAtPoint>;
   } {
     const shown = new Map<string, ShownToken>();
     const legacy = new Map<string, LegacyToken>();
+    const formerTokens = new Map<string, FormerHeldToken[]>();
     const max = new Map<string, number>();
     const held = new Map<string, Set<number>>();
     const rejected: RejectedRecord[] = [];
     const renumbered: ExtraAcc[] = [];
+    const probe = replaceFold.createTokenProbe(this.#items.values());
     const applied = (claim: TokenClaim): void => {
       renumbered.push({
         id: claim.record.id,
@@ -1338,6 +1522,7 @@ export class PulseFolder {
       });
     };
     for (const claim of this.#tokenClaims) {
+      probe.before(claim.seq, shown, legacy);
       max.set(claim.project, Math.max(max.get(claim.project) ?? 0, claim.n));
       const numbers = held.get(claim.project) ?? new Set<number>();
       held.set(claim.project, numbers);
@@ -1361,7 +1546,11 @@ export class PulseFolder {
       if (claim.kind === "raise") {
         const displaced = numbers.has(claim.n);
         if (!displaced) numbers.add(claim.n);
-        shown.set(claim.item, { n: claim.n, displaced, renumbered: null });
+        shown.set(claim.item, { project: claim.project, n: claim.n, displaced, renumbered: null });
+        continue;
+      }
+      if (claim.kind === "move") {
+        walkMoveClaim(claim, numbers, shown, legacy, formerTokens);
         continue;
       }
       const current = shown.get(claim.item)!;
@@ -1377,13 +1566,22 @@ export class PulseFolder {
       if (!current.displaced || numbers.has(claim.n)) continue;
       numbers.add(claim.n);
       shown.set(claim.item, {
+        project: current.project,
         n: claim.n,
         displaced: false,
         renumbered: { from: current.n, at: claim.at },
       });
       applied(claim);
     }
-    return { shown, legacy, max, rejected, renumbered };
+    return {
+      shown,
+      legacy,
+      formerTokens,
+      max,
+      rejected,
+      renumbered,
+      probed: probe.finish(shown, legacy),
+    };
   }
 
   /** The letters of a project id and the ones it held before: its project's, `q` for outside projects. */
@@ -1473,12 +1671,26 @@ export class PulseFolder {
       // letters is one of its spellings too, so the old spelling lists both
       // items for the seven days as the new one does (design D2, D3).
       const claimed = marked ? former.map((l) => `${l}${token.renumbered!.from}`) : [];
+      const current = `${letters}${token.n}`;
+      const legacyHeld =
+        acc.initialForm === "number"
+          ? (numberingsOf.get(acc.id) ?? []).flatMap((e) => (e.holds ? [e.number] : []))
+          : [];
+      const extra = [
+        ...(token.displaced ? [] : [...former.map((l) => `${l}${token.n}`), ...claimed]),
+        ...legacyHeld,
+      ];
       return {
-        number: `${letters}${token.n}`,
+        number: current,
         slot: 0,
         n: token.n,
         displaced: token.displaced,
-        former: token.displaced ? [] : [...former.map((l) => `${l}${token.n}`), ...claimed],
+        former: expandFormerTokens(
+          current,
+          tokens.formerTokens.get(acc.id) ?? [],
+          (id) => this.#lettersOf(id),
+          extra,
+        ),
         was: marked ? `${letters}${token.renumbered!.from}` : null,
         wasUntil: marked ? until : null,
       };
@@ -1507,15 +1719,29 @@ export class PulseFolder {
       const group: GroupRef =
         acc.form === "number" ? this.#resolveLegacy(acc.project) : this.#refOfId(acc.projectId!);
       // The changes no record of the item made, for an item raised before them (design D15).
-      const done = finishItem(acc, group, shownOf(acc), checkpoints, activity, now, [
-        ...tokens.renumbered.filter((e) => e.target === acc.id),
-        ...(acc.form === "token" && group.id !== null
-          ? this.#renames.filter((e) => e.target === group.id && acc.raiseSeq < e.seq)
-          : []),
-        ...(acc.form === "number" && group.id !== null
-          ? this.#adoptionsHeld.filter((e) => e.target === acc.project && acc.raiseSeq < e.seq)
-          : []),
-      ]);
+      const initialId =
+        acc.initialForm === "number"
+          ? this.#resolveLegacy(acc.initialProject).id
+          : acc.initialProjectId;
+      const replaces = replaceFold.finishReplaces(
+        acc.replaces,
+        tokens.probed,
+        (pid) => this.#lettersOf(pid).letters,
+        (id) => numbers.shown.get(id)?.number ?? shownOf(this.#items.get(id)!).number,
+      );
+      const done = finishItem(
+        acc,
+        group,
+        shownOf(acc),
+        checkpoints,
+        activity,
+        now,
+        [
+          ...tokens.renumbered.filter((e) => e.target === acc.id),
+          ...movedExtraDiffs(acc, initialId, group.id, this.#renames, this.#adoptionsHeld),
+        ],
+        replaces,
+      );
       folded.set(done.item.id, done.item);
       if (!done.item.archived) {
         const list = byProject.get(done.item.project) ?? [];
@@ -1737,6 +1963,7 @@ function applyItemRecord(
         answer: body["answer"] as string | null,
         keepUntil: body["keep_until"] as string | null,
         checkpoint: body["checkpoint"] as string | null,
+        replacedBy: null,
         at: ms,
         device: record.device,
         seq,
@@ -1783,12 +2010,13 @@ function applyItemRecord(
       // Defensive: a reopened close belongs to an earlier round, so the
       // winner check above already refuses a second reopen of it; kept so
       // the rule holds on its own if the round rules ever change.
-      if (shared.reopenedCloses.has(closes))
+      const reopenKey = `${acc.id}\u0000${closes}`;
+      if (shared.reopenedCloses.has(reopenKey))
         return {
           reason: `names the close ${closes}, which was reopened already`,
           changesItem: true,
         };
-      shared.reopenedCloses.add(closes);
+      shared.reopenedCloses.add(reopenKey);
       acc.rounds.push(newRound(round.round + 1, body["reason"] as string));
       for (const field of ["waiting", "meanwhile"] as const) {
         if (body[field] !== null)
@@ -1840,6 +2068,7 @@ function finishItem(
   activity: ReadonlyMap<string, number>,
   now: number,
   extra: ReadonlyArray<ExtraAcc>,
+  replaces: ReadonlyArray<FoldedReplacedNotice>,
 ): {
   readonly item: FoldedItem;
   readonly due: DueArchive | null;
@@ -1913,12 +2142,19 @@ function finishItem(
     };
   }
 
+  const field = <T>(name: string): T => acc.fields.get(name)!.value as T;
+  // The stale mark says the agent that raised an item owes news on it. A
+  // notice waits for no agent, so it is never stale (change pulse-notices,
+  // design D6): the snapshot, its counts and every surface follow.
   let staleAt: number | null = null;
-  if (!archived && (state === "open" || state === "answered")) {
+  if (
+    !archived &&
+    (state === "open" || state === "answered") &&
+    field<PulseItemKind>("kind") !== "notice"
+  ) {
     const last = activity.get(`${acc.agent}\u0000${group.key}`) ?? acc.raisedAt;
     staleAt = last + PULSE_STALE_MS;
   }
-  const field = <T>(name: string): T => acc.fields.get(name)!.value as T;
   const waiting = shownWaiting(
     field<PulseItemKind>("kind"),
     field<PulseWaiting | null>("waiting"),
@@ -1961,6 +2197,9 @@ function finishItem(
     round: round.round,
     state,
     close: close === null ? null : stripSeq(close),
+    replacedBy: close === null ? null : close.replacedBy,
+    replaces,
+    replacesLost: [...acc.replacesLost],
     reopenReason: round.reopenReason,
     answers: answers.map(({ seq: _seq, ...a }) => a),
     archived,
@@ -1976,6 +2215,7 @@ function finishItem(
     raisedAt: acc.raisedAt,
     updatedAt: acc.updatedAt,
     updatedDevice: acc.updatedDevice,
+    noticeChangedAt: acc.noticeChangedAt,
     // The ten newest in record order, newest last: the eleventh change drops the oldest (design D15).
     diff: [...acc.diff, ...extra]
       .toSorted((a, b) => a.seq - b.seq)

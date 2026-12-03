@@ -186,8 +186,10 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                            'additionalProperties': False}},
     {   'name': 'brain_note',
         'description': 'Append one narrative-milestone line (release shipped, PR merged, fact '
-                       "discovered) to today's Brain log under the `note` event kind. Use when "
-                       'neither brain_feedback nor brain_apply_evidence fits.',
+                       "discovered) to today's Brain log: private memory the owner does not "
+                       'read on the pulse board. An outcome the owner should see is raised as '
+                       'a notice with brain_pulse. Use when neither brain_feedback nor '
+                       'brain_apply_evidence fits.',
         'inputSchema': {   'type': 'object',
                            'properties': {   'text': {   'type': 'string',
                                                          'description': 'One-line narrative '

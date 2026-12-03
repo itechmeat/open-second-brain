@@ -215,11 +215,14 @@ describe("adoption on one machine (A15, A7)", () => {
   });
 
   test("the adopting write may change an adopted item: its group is the caller's at once", () => {
+    // The item is a notice, which only the owner ends (change pulse-notices): the agent edits it.
     const answer = ok(
-      writeOn(m, inRepository("beta-tools"), { changes: [{ action: "close", number: "2" }] }),
+      writeOn(m, inRepository("beta-tools"), {
+        changes: [{ action: "edit", number: "2", summary: "Repository question, corrected" }],
+      }),
     );
     expect(answer.results.map((r) => [r.token, r.outcome])).toEqual([["2", "recorded"]]);
-    expect(groupOfLine(page(), "Repository question")).toBe("beta-tools");
+    expect(groupOfLine(page(), "Repository question, corrected")).toBe("beta-tools");
   });
 
   test("an item of another old group stays another project's", () => {

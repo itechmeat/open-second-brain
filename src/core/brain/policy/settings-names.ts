@@ -20,6 +20,7 @@ import { pulseNamesValueProblem } from "../../pulse/name-rule.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
   SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_DREAM_APPLY_DRAFTS,
@@ -187,6 +188,17 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         ? null
         : `${SETTING_PULSE_LANGUAGE} must be ${SETTING_RULES[SETTING_PULSE_LANGUAGE].expected}`,
     default: SETTING_RULES[SETTING_PULSE_LANGUAGE].fallback,
+  },
+  // Whether the pulse board reminds agents of the notice rule in later
+  // turns (change pulse-notices, design D11): in the session block beside
+  // an empty board, and on every prompt that holds no item token. On by
+  // default; off, the footer's wording is unchanged and neither is printed.
+  [SETTING_PULSE_TURN_REMINDER]: {
+    invalid: (value: unknown) =>
+      SETTING_RULES[SETTING_PULSE_TURN_REMINDER].valid(value)
+        ? null
+        : `${SETTING_PULSE_TURN_REMINDER} must be ${SETTING_RULES[SETTING_PULSE_TURN_REMINDER].expected}`,
+    default: SETTING_RULES[SETTING_PULSE_TURN_REMINDER].fallback,
   },
   // The owner's order of the projects on the pulse board (change
   // pulse-project-order, design D1): project ids, `outside` for "Outside

@@ -32,7 +32,14 @@ import { pulsePageLocation } from "../../../src/core/view/pulse-page.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
-import { deliver, machines, raiseOn, type Machine } from "./fixtures/machines.ts";
+import {
+  deliver,
+  machines,
+  raiseOn,
+  recordsOn,
+  writeOn,
+  type Machine,
+} from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import {
   enterMachine,
@@ -115,7 +122,13 @@ describe("the page of the real board (A16)", () => {
     const board = await boardOf(service);
     expect(board.revision).toBe(0);
     expect(board.groups.map((g) => g.items.map((i) => i.token))).toEqual(pageTokens(w.page()!));
-    expect(board.counts).toEqual({ waiting_for_owner: 2, blocking_work: 0, closed_recently: 0 });
+    // Both items are notices: news, counted apart from what waits for the owner.
+    expect(board.counts).toEqual({
+      waiting_for_owner: 0,
+      news: 2,
+      blocking_work: 0,
+      closed_recently: 0,
+    });
     expect(board.markdown_page).toBe("pulse.md");
     const status = pulseWatchStatus(w.store, w.config);
     expect(status).toMatchObject({
@@ -197,6 +210,75 @@ describe("the page follows the board by revision (A17)", () => {
       "open-second-brain",
     ]);
     expect(pageTokens(w.page()!)).toEqual(after.groups.map((g) => g.items.map((i) => i.token)));
+  });
+
+  test("a mark posted by the page ends the notice in the store, the snapshot and the stream's next revision (change pulse-notices, D5)", async () => {
+    const w = webMachine();
+    raiseOn(w.machine, caller, "Merged: the import fix");
+    const asked = writeOn(w.machine, caller, {
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which schema do we keep",
+          waiting: "blocked",
+          change_text: "A question for the owner was raised.",
+        },
+      ],
+    });
+    expect(asked.status).toBe("ok");
+    const service = await start(w);
+    const before = await boardOf(service);
+    const shown = (board: PulseWebBoard, summary: string) =>
+      board.groups.flatMap((g) => g.items).find((i) => i.summary === summary)!;
+    const notice = shown(before, "Merged: the import fix");
+    const question = shown(before, "Which schema do we keep");
+    expect(notice).toMatchObject({ kind: "notice", state: "open" });
+    const events = await fetch(`${service.web.address}events`);
+    const stream = readStream(events, (text) => revisionsOf(text).includes(1));
+    const origin = (service.web.address ?? "").replace(/\/$/, "");
+    const mark = (body: unknown): Promise<Response> =>
+      fetch(`${service.web.address}seen`, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const closes = () =>
+      recordsOn(w.machine).filter(
+        (r) => r.kind === "pulse-transition" && r.body["op"] === "closed",
+      );
+
+    // A mark that names an ask, an unknown item or an older change ends nothing.
+    expect((await mark({ item: question.id, seen: question.last_change!.id })).status).toBe(422);
+    expect((await mark({ item: question.last_change!.id, seen: null })).status).toBe(404);
+    expect((await mark({ item: notice.id, seen: question.last_change!.id })).status).toBe(409);
+    expect(closes()).toEqual([]);
+
+    const res = await mark({ item: notice.id, seen: notice.last_change!.id });
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe("");
+    // The stream announces the new board with no wait for the interval.
+    expect(revisionsOf(await stream)).toEqual([0, 1]);
+    const after = await boardOf(service);
+    expect(shown(after, "Merged: the import fix")).toMatchObject({
+      id: notice.id,
+      state: "done",
+      section: "closed",
+      needs_owner: false,
+      last_change: { op: "closed", text: "Marked as seen by the owner on the page." },
+    });
+    expect(shown(after, "Which schema do we keep")).toMatchObject({ state: "open" });
+    // The store holds one close of the notice, with the owner's authority.
+    expect(closes().map((r) => [r.body["item"], r.body["authority"], r.body["text"]])).toEqual([
+      [notice.id, "human", "Marked as seen by the owner on the page."],
+    ]);
+    // The Markdown page follows from the same snapshot.
+    expect(pageTokens(w.page()!)).toEqual(after.groups.map((g) => g.items.map((i) => i.token)));
+
+    // A repeat, and a second tab that still holds the older change: nothing more is written.
+    expect((await mark({ item: notice.id, seen: notice.last_change!.id })).status).toBe(204);
+    expect((await mark({ item: notice.id, seen: null })).status).toBe(204);
+    expect(closes()).toHaveLength(1);
   });
 
   test("a name the owner's command sets is announced and served (change pulse-project-names, D7)", async () => {

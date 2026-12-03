@@ -1,13 +1,13 @@
 # The pulse board's web page
 
-The pulse board is where the agents of each project ask the owner for
-something ([mcp.md](mcp.md#the-pulse-board) describes the agents' side,
-[cli-reference.md](cli-reference.md#the-pulse-board) the owner's verb).
-Besides the Markdown page `pulse.md`, which one machine writes into the
-view folder, every machine on the brain store can serve the board as a
-live web page in a browser. This page says what it shows, how it stays
-current, how it is reached, what keeps it to its owner, and how to publish
-it under a host name of your own.
+The pulse board is where the agents of each project report what they
+finished and ask the owner for something ([mcp.md](mcp.md#the-pulse-board)
+describes the agents' side, [cli-reference.md](cli-reference.md#the-pulse-board)
+the owner's verb). Besides the Markdown page `pulse.md`, which one machine
+writes into the view folder, every machine on the brain store can serve the
+board as a live web page in a browser. This page says what it shows, how it
+stays current, how it is reached, what keeps it to its owner, and how to
+publish it under a host name of your own.
 
 ## What runs it
 
@@ -99,8 +99,14 @@ The same board as the Markdown page, built from the same snapshot in the
 same order, so the groups, their order, the tokens and the counts are the
 same. The browser computes none of them itself:
 
-1. A strong title, then the counts: what waits for the owner, what blocks
-   work, what closed recently.
+1. A strong title, then four counts: what waits for you, the news (the
+   notices you have not read yet), what blocks work, what closed recently.
+   From a phone's width to 40 rem they stand two by two under the title,
+   from 40 to 56 rem four in one line, from 56 to 75 rem two by two inside
+   the header bar, and from 75 rem four in one line inside it: no width
+   leaves one counter alone on a line, and no counter is dropped. The
+   first counter of each line stands at the line's edge, with no rule
+   before it, and from 75 rem every label is one line beside its number.
 2. While this machine has outdated Open Second Brain servers that cannot
    write the board, one line first under the header, for example `2
    outdated Open Second Brain servers on this machine cannot write the
@@ -120,13 +126,64 @@ same. The browser computes none of them itself:
    approval, action; the kind word is its label and tooltip), its summary,
    its agent and times, its deadline, and "blocking work" beside its time
    when it blocks work; its details and meanwhile line open on a click on
-   the summary and stay open across live updates), then the work lines
+   the summary and stay open across live updates). An open item that
+   blocks work shows a red exclamation mark in a triangle in the place of
+   its kind's icon, so that a blocked approval is not read as done; the
+   icon's label and tooltip keep the kind ("Approval, blocking work"). An
+   answered item keeps the icon of its kind. The details are drawn as
+   the agent wrote them in lines: a paragraph per run of lines, with its
+   line breaks; a numbered list for lines that start with a number and a
+   full stop or a round bracket ("1." or "1)"), each item under its
+   author's number, shown as text with a full stop after it ("7.",
+   "120.") in a column of its own and in a quieter tone than the item, so
+   a list whose
+   numbers do not count by one reads as written (the Markdown page keeps
+   the author's numbers in its source lines, but a Markdown viewer may
+   renumber a list that does not count by one); a bulleted list for lines
+   that start with `-`, `*` or `•`; a blank line between blocks; an
+   ordered block of one item is a paragraph, since a list needs two items
+   ("1. 5 May 2026" reads as written). A text of one line that counts its
+   options inline with at least three markers of one spelling ("... 1)
+   first 2) second 3) third") is shown as a numbered list too, when the
+   text before the first marker introduces it and the
+   options do not just pass the markers. Nothing else in the details
+   renders: emphasis, links, headings
+   and tags stay text. Then the block of news: one heading "News: N" with
+   the count of the project's open notices, the five most recently raised
+   notices under it, each with its kind's icon, its summary, its agent
+   and since when, and the rest behind one line "N more" that opens on a
+   click and stays open per project; a project with no open notice shows
+   no such block, and a notice that was answered stands with the answered
+   items instead, with its seen control. A notice's row shows the time of
+   its newest change, the same word and format as any row, so the order of
+   the block and the times of its rows agree; an ask's row keeps the time
+   the item was raised. Then the work lines
    of the sessions: one line, "Work lines: N sessions", which opens on a
    click to each live session's now, recent and next and stays open
    across live updates, then
    the closed tail: one line with the count of closed items, which opens
    on a click like an item's details (the three most recently closed
-   items and a count of the rest) and stays open across live updates. The
+   items and a count of the rest) and stays open across live updates.
+   A closed row names how the item ended ("done", "seen", "withdrawn" or
+   "replaced by" and a token); below 40 rem the row has no room for that
+   word, and the opened closed item says it as its first line.
+   Between 40 and 56 rem the text of a row keeps at least half of the
+   card: the time cell takes what is left, and its time, the agent's name
+   and a mark wider than the cell wrap inside it.
+   Open notices stand ordered by the time of their newest effective
+   change (newest first); an item that replaced older notices shows one
+   line "Replaces =fx26, =fx29" under its summary, with the chevron of
+   the page's other disclosures, which opens the
+   predecessors' texts verbatim, each under its token, the summary
+   stronger than the details, and stays open
+   across live updates like the details; a replaced notice in the closed
+   tail reads "replaced by <its successor's token>" on one line, the token
+   in its own case, where an owner-ended
+   notice reads "seen". In the board JSON, an item that replaced older
+   notices carries `replaces` (each direct predecessor's frozen `summary`,
+   `details` and `replaced_at` from replacement, with its current `token`
+   while on the board or `token_at` after retention) and a replaced
+   notice carries `replaced_by` (its successor's token). The
    group of what lies outside every project is last, unless the owner's
    order of the projects puts it elsewhere (below).
 4. Each item's token as a button that copies `=<token>` to the clipboard,
@@ -166,8 +223,8 @@ What the page never shows: device ids, shard paths, the store id, any path
 of the machine (the Markdown page's place is named inside the vault, or by
 its file name alone), and the change text of an item, which reaches the
 browser for notifications only. Nothing can be answered, configured or
-stopped through the page, and it has no form: its one write is the order
-of the projects (below). The
+stopped through the page, and it has no form: its writes are the order of
+the projects and the seen mark of a notice (below). The
 owner answers in a session (`=<token> ...`) or with `o2b brain pulse
 answer`.
 
@@ -237,11 +294,12 @@ which a browser on the machine opens.
 
 The chips above the cards name the projects, the groups an earlier
 version wrote and nobody adopted, and "Outside projects"; a click on one
-jumps to its card. A chip's count is what waits for you there, in the
-question's orange when one of them is a question, in the notice's blue
-when all of them are notices, and plain otherwise; a chip whose project
-has blocking work has a dark edge; the chip says the same
-in words to a screen reader. Every chip moves. Dragging a chip (with a mouse or a pen after a small movement, with
+jumps to its card. A chip's count badge is what waits for you there, in
+the question's orange when one of them is a question, on the neutral disc
+otherwise; a second badge holds the number of the project's open notices
+on the notice's blue, and is shown only while there are some. A chip
+whose project has blocking work has a dark edge; the chip says both
+counts, and the questions, in words to a screen reader. Every chip moves. Dragging a chip (with a mouse or a pen after a small movement, with
 a finger after a short still press, so a tap still jumps) moves it and
 its card at once, and a focused chip moves with the keyboard: Space lifts
 it, the arrow keys move it one place, Space drops it, Escape puts it
@@ -271,7 +329,7 @@ terminal. Only records with the owner's authority set the order: a
 record any other authority wrote is ignored. A machine still on an older
 release keeps its own order until it is updated.
 
-The save is the page's one write, `POST order` (also under the token
+The save is one of the page's two writes, `POST order` (also under the token
 prefix), and it is held to more than the reads. In this order, before
 anything is written:
 
@@ -307,6 +365,66 @@ dropped, and the rest replaces the order with the owner's authority; the
 answer is `204` with no body, and the service checks the board at once,
 so every open tab reorders.
 
+## Marking a notice as seen
+
+A notice needs no answer: once you have read it, press its check mark, the
+button at the end of its row, and it leaves the board. The button is a
+quiet icon: at rest the check mark alone, in the tone of the time beside
+it, on the first line of the row; under the pointer, at the keyboard focus
+and while pressed a round shape stands behind it, and the area that takes
+a press is a circle 44 pixels across, whatever is drawn. On a touch screen
+the icon is always there. The chevron that opens a notice's details stands
+at the end of its summary; the press area reaches into nothing
+interactive, and on a phone the chevron's glyph lies above it. There is no
+confirmation and no undo; a notice ended by mistake stands in the closed
+tail for seven days and can be reopened from a terminal
+(`o2b brain pulse reopen`). An answered notice can still be ended this
+way at once.
+
+The press sends one mark to the page's second write, `POST seen` (also
+under the token prefix): `{"item": "<the notice's id>", "seen": "<the id
+of the change you were shown>"}`. The change id comes from the board
+document itself; the page sends it so that a notice an agent corrected
+after you read it is not ended unseen. The route takes the same checks as
+the order route, with numbers of its own: `405` for any other method, `401`
+without the token, `403` for a foreign host, origin or fetch site, `415`
+for a body that is not JSON, `503` while two bodies of the route are being
+read, `413` past 1024 bytes, `408` for a body that does not arrive within
+five seconds, and `400` for a body of another shape. It takes at most 60
+marks a minute, apart from the ten of the order route; the 61st is `429`
+with `Retry-After`. Then the outcomes: `204` with no body when the mark
+was written (or the notice was already ended), `409` when the notice's
+newest change is not the one you were shown, `422` when the item is not a
+notice, `404` when no item has the id, and `503` when the board cannot be
+read or written.
+
+While the mark is out the row shows it: the control's icon dims on its
+shape (the shape pulses only where the system allows motion) and ignores
+a second press, and a press on another notice waits its turn. On `204` the
+row leaves at once, the news counts fall by one, the closed tail counts
+one more, and the page says so; the focus moves to the next notice's
+control, so a backlog can be cleared with the keyboard alone. The row
+that follows takes the place of the one that left, so for 400
+milliseconds after a mark lands no seen control takes a press (the page
+says "One moment." to a press it drops there), and a click marks only the
+control its pointer went down on: a double click ends one notice, not
+two. A key held down repeats no mark. On a failure
+the row stays where the board still lists the notice, the control is
+enabled again and keeps the focus, and one
+line under the row's text, in the look of the page's connection line,
+names the failure and what to do; after `409`, `404`
+and `422` the page fetches the board at once and shows what it holds, and
+when that board has dropped the notice, the focus moves to the next
+notice's control of the same card, or to the card's title, and never to
+the page's body. The
+page says each of these lines to a screen reader, a line repeated
+unchanged too.
+
+An agent's shell call that posts to this route is denied by the pre-tool
+hook of a host that sees shell calls, as for the order route: the mark
+would record the owner's own authority
+([mcp.md](mcp.md#the-pulse-board) carries the rule).
+
 ## Settings
 
 All in the machine configuration file, beside `pulse_command`; none has an
@@ -333,8 +451,8 @@ programs on that machine reach the page. Before anything is served, in this
 order:
 
 1. A method other than GET or HEAD is refused `405` (with
-   `Allow: GET, HEAD`), except `POST` on the one write, `order`, which
-   takes `POST` only (above).
+   `Allow: GET, HEAD`), except `POST` on the two writes, `order` and
+   `seen`, which take `POST` only (above).
 2. With `pulse_web_token` set, a request that carries the token neither as
    the address prefix `/<token>/` nor as `Authorization: Bearer <token>` is
    refused `401`. `/health` alone needs no token.
@@ -343,8 +461,10 @@ order:
    bind) nor a name of `pulse_web_hosts` is refused `403`. A web page
    elsewhere that points a name of its own at your machine is refused here.
 4. A request that `Sec-Fetch-Site` names as cross-site, or whose `Origin` is
-   another site, is refused `403`. No cross-origin permission header is ever
-   sent, so no other site reads the board through your browser.
+   another site, is refused `403`, except a top-level `GET` navigation to the
+   static page shell. That navigation carries no board data, and framing stays
+   refused; data routes and writes keep the full rule. No cross-origin
+   permission header is ever sent.
 
 A request whose `Host` cannot be read as an address at all is refused `403`
 before the token is looked at.
@@ -356,8 +476,9 @@ exception: under the token's address prefix the manifest is `404`
 ([Install the page as an
 application](#install-the-page-as-an-application)).
 
-Any other path is `404`. The one write, the order of the projects, takes
-more checks (above). Every answer carries a content security policy
+Any other path is `404`. The two writes, the order of the projects and the
+seen mark of a notice, take more checks (above). Every answer carries a
+content security policy
 that allows only the page's own script and style (by their hashes), images
 from `data:` addresses (the page's inline tab icon) and from its own origin
 (the application icons), its own manifest and connections to its own
@@ -450,7 +571,8 @@ icons are refused like the page.
 1. **Android, Chrome.** Open the page, open the menu, choose "Add to Home
    screen" and then "Install" (some versions name the item "Install
    app"). The application opens in its own window and is listed with the
-   other applications of the phone.
+   other applications of the phone. Its home-screen start is accepted on
+   Android even when Chrome marks the top-level navigation `cross-site`.
 2. **iOS and iPadOS, Safari.** Open the page, choose Share, then "Add to
    Home Screen". The icon opens the page in its own window under a black
    status bar.
@@ -503,15 +625,24 @@ worker and no push service: notifications need the tab open.
 The rule compares the board the page shows with the board it fetches next:
 
 1. An item that comes to need the owner (newly open for the owner), or
-   that starts blocking work, raises "Open Second Brain: <project> needs
-   you", the project by its display name when it has one.
-2. An item whose newest change differs raises "Open Second Brain:
-   <project>: <change>", except a close, a withdrawal and an archive, which
-   raise nothing.
-3. The body of every notification is that change's text as the agent wrote
+   that starts blocking work, raises "Pulse: <project> needs you", the
+   project by its display name when it has one. A notice never needs the
+   owner, so it is never in this set.
+2. An item that becomes news (an open notice an agent raised, an item
+   that became a notice, or a successor notice raised with `replaces`)
+   raises "Pulse: <project>: news".
+3. An item whose newest change differs raises "Pulse: <project>:
+   <change>", except a close, a withdrawal (including a notice replaced
+   by a successor) and an archive, which raise nothing. An edit of an
+   open notice is in this set, titled "edited".
+4. The body of every notification is that change's text as the agent wrote
    it (or the product's fixed sentence), one notification per change at
    most; a later notification for the same change replaces the earlier one
-   on screen.
+   on screen. Marking a notice seen raises nothing.
+
+Every title starts with the one word "Pulse", in every board language, so
+a notification is recognised as the pulse board's; no title names the
+product.
 
 A work line change, the first load of the page and a reconnect that brings
 nothing new raise nothing. A click on a notification brings the tab to the
@@ -537,4 +668,6 @@ describes a few parts differently from what the product does:
    the page carries inline, and a fifth route, `POST order`, sets the
    order of the projects (change `pulse-project-order`). The same change
    adds the manifest and the icons of the installable page, with
-   `img-src 'self'` and `manifest-src 'self'` in the policy.
+   `img-src 'self'` and `manifest-src 'self'` in the policy. Change
+   `pulse-notices` adds the page's sixth route, `POST seen`, which marks
+   one notice as seen (above).

@@ -236,7 +236,9 @@ describe("when a block leaves and comes back", () => {
     // T0: lines, and an item closed until the checkpoint "milestone".
     lines(one, "Working");
     const raised = ok(
-      writeOn(m, one, { changes: [{ action: "raise", kind: "notice", summary: "Until then" }] }),
+      writeOn(m, one, {
+        changes: [{ action: "raise", kind: "question", summary: "Until then", waiting: "blocked" }],
+      }),
     );
     ok(
       writeOn(m, one, {

@@ -37,7 +37,9 @@ import {
   type PulseWriteInput,
 } from "../../core/pulse/handler.ts";
 import { pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } from "../../core/pulse/identity.ts";
+import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
+import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
 import { readCallerTranscript } from "../../core/pulse/rename.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
@@ -63,7 +65,7 @@ const OPS = ["read", "write"] as const;
  * owner's words that ask for them (design D3).
  */
 const ACTION_PROPERTIES: Readonly<
-  Record<string, Readonly<Record<string, "string" | "nullable" | "required">>>
+  Record<string, Readonly<Record<string, "string" | "nullable" | "required" | "stringList">>>
 > = {
   raise: {
     kind: "string",
@@ -73,6 +75,7 @@ const ACTION_PROPERTIES: Readonly<
     key: "string",
     details: "nullable",
     deadline: "nullable",
+    replaces: "stringList",
     change_text: "required",
   },
   edit: {
@@ -83,6 +86,7 @@ const ACTION_PROPERTIES: Readonly<
     waiting: "nullable",
     meanwhile: "nullable",
     deadline: "nullable",
+    replaces: "stringList",
     change_text: "required",
   },
   close: {
@@ -186,6 +190,13 @@ function changeInput(value: unknown, index: number): PulseChangeInput {
           ? `${at}.change_text is required: one short sentence the owner reads as a notification of this change`
           : `${at}.${key} is required`,
       );
+    }
+    if (type === "stringList") {
+      if (v === undefined) continue;
+      if (!Array.isArray(v) || !v.every((entry) => typeof entry === "string"))
+        throw shapeError(`${at}.${key} must be a list of strings`);
+      // Its length (1 to 10) and tokens are the handler's to judge (refused `invalid` with board).
+      continue;
     }
     if (v === undefined || typeof v === "string" || (v === null && type === "nullable")) continue;
     throw shapeError(`${at}.${key} must be a string${type === "nullable" ? " or null" : ""}`);
@@ -296,8 +307,9 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   {
     name: TOOL,
     kind: "write",
-    description:
-      "Pulse board: what agents need from the owner. read: board or items by token. write: lines, changes (raise, edit, close, withdraw, reopen, answer carry change_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.",
+    // The head is the notice rule's wording for the tool (design D1 of
+    // change pulse-notices); op, scope and tokens describe every read.
+    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}. write: lines, changes (raise, edit, close, withdraw, reopen, answer carry change_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -398,16 +410,17 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               kind: {
                 type: "string",
                 enum: [...PULSE_ITEM_KINDS],
-                description: "raise, edit: what the owner is asked for.",
+                description: PULSE_NOTICE_RULE.kind,
               },
               summary: {
                 type: "string",
-                description: "raise, edit: one line, at most 400, in the board language.",
+                description:
+                  "raise, edit: one line, at most 400, in the board language; a notice leads with the result, then what it concerns.",
               },
               details: {
                 ...nullableString,
                 description:
-                  "raise, edit: plain text, at most 1500, in the board language; nothing in it renders (null clears).",
+                  "raise, edit: plain text, at most 1500, in the board language; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears).",
               },
               waiting: {
                 type: ["string", "null"],
@@ -422,11 +435,20 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               },
               deadline: {
                 ...nullableString,
-                description: "raise, edit: YYYY-MM-DD (null clears).",
+                description: "raise, edit (not notice): YYYY-MM-DD (null clears).",
               },
               key: {
                 type: "string",
-                description: "raise: a stable key; raising it again restates that item.",
+                description:
+                  "raise: a stable key for a retry of the same occurrence; 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit. A new outcome is a new item.",
+              },
+              replaces: {
+                type: "array",
+                items: { type: "string" },
+                minItems: 1,
+                maxItems: PULSE_REPLACES_MAX,
+                description:
+                  "raise/edit: open, unanswered notice tokens of this project. Read fully with op:read,tokens; keep all facts still true. Ends them in the same write.",
               },
               answer: {
                 type: "string",

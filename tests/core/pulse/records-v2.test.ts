@@ -65,6 +65,7 @@ const VALID: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   },
   // A renumber carries no sentence: the fixed one is rendered in the board language (design D15).
   "pulse-renumber": { item: A, claim: { n: 5 }, authority: "agent" },
+  "pulse-move": { item: A, project_id: B, claim: { n: 2 }, authority: "human" },
   "pulse-checkpoint-declared": { project_id: A, label: "release 3", authority: "human" },
   "pulse-archive-2": {
     item: A,
@@ -145,6 +146,14 @@ const MISTYPED: Readonly<Record<string, ReadonlyArray<readonly [string, unknown]
   "pulse-renumber": [
     ["item", "x"],
     ["claim", { n: "5" }],
+    ["claim", null],
+    ["authority", "model"],
+  ],
+  "pulse-move": [
+    ["item", "x"],
+    ["project_id", "alpha"],
+    ["claim", { n: 0 }],
+    ["claim", { n: "2" }],
     ["claim", null],
     ["authority", "model"],
   ],
@@ -242,7 +251,12 @@ describe("the record kinds beside 2.2.0", () => {
   });
 
   test("outside projects is the fixed id outside wherever a project id names the group", () => {
-    for (const kind of ["pulse-raise", "pulse-checkpoint-declared", "pulse-lines-session"]) {
+    for (const kind of [
+      "pulse-raise",
+      "pulse-move",
+      "pulse-checkpoint-declared",
+      "pulse-lines-session",
+    ]) {
       expect(pulseV2BodyRejection(kind, { ...VALID[kind]!, project_id: "outside" })).toBeNull();
     }
     // A rename gives a project letters; outside projects keeps `q`.
@@ -352,6 +366,7 @@ describe("the fold beside the new kinds", () => {
       "pulse-rename": { ...VALID["pulse-rename"]!, was: "osb" },
       "pulse-transition": { ...VALID["pulse-transition"]!, item: old.item },
       "pulse-renumber": { ...VALID["pulse-renumber"]!, item: old.item, project_id: A },
+      "pulse-move": { ...VALID["pulse-move"]!, item: C, project_id: "outside", claim: { n: 1 } },
       "pulse-archive-2": { ...VALID["pulse-archive-2"]!, item: old.item },
     };
     const added = PULSE_V2_RECORD_KINDS.map((kind, i) =>

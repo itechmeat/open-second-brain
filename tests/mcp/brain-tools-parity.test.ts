@@ -89,8 +89,8 @@
  * change added `brain_board` (this machine's private board, every action
  * at local reach only; declared write, so the stale-server guard refuses
  * its reads too); the pulse board change added `brain_pulse` (what
- * the agents need from the owner: read the board, write work lines and
- * items in one batch).
+ * the agents report to the owner and need from the owner: read the board,
+ * write work lines and items in one batch).
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

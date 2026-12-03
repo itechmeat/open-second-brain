@@ -14,6 +14,7 @@ import type {
   PULSE_SNAPSHOT_SCHEMA,
   PulseAuthority,
   PulseItemKind,
+  PulseOutcome,
   PulseState,
   PulseWaiting,
 } from "./constants.ts";
@@ -38,6 +39,7 @@ export const PULSE_DIFF_OPS = Object.freeze([
   "renumbered",
   "renamed",
   "adopted",
+  "moved",
   "archived",
 ] as const);
 export type PulseDiffOp = (typeof PULSE_DIFF_OPS)[number];
@@ -53,6 +55,20 @@ export interface SnapshotDiffEntry {
   readonly at: string;
   readonly op: PulseDiffOp;
   readonly text: string;
+}
+
+/** One notice an item replaced, frozen in the snapshot at replacement time (design D9.2). */
+export interface SnapshotReplacedNotice {
+  /** The predecessor's immutable item id. */
+  readonly item: string;
+  /** Its token at replacement, used as fallback once it leaves the board. */
+  readonly token_at: string;
+  /** Its summary as it stood when replaced. */
+  readonly summary: string;
+  /** Its details as they stood when replaced; `null` when it held none. */
+  readonly details: string | null;
+  /** ISO 8601 instant of the replacement. */
+  readonly replaced_at: string;
 }
 
 /** One item on the board. */
@@ -84,11 +100,25 @@ export interface SnapshotItem {
   readonly raised_at: string;
   readonly updated_at: string;
   readonly updated_device: string;
+  /** Effective-change instant that orders open notices (finding 6); absent in 2.3.1 snapshots. */
+  readonly notice_changed_at?: string | null;
   readonly stale: boolean;
   /** The current round's answers. */
   readonly answers: ReadonlyArray<SnapshotAnswer>;
   /** ISO 8601 instant of the winning close while the item is closed; `null` while it is open or answered. */
   readonly closed_at: string | null;
+  /**
+   * The token of the item that replaced it, while a replacement is its
+   * winning close (change pulse-notices, design D9.2); else `null`.
+   * Absent in a snapshot of 2.3.1, which a reader takes as `null`.
+   */
+  readonly replaced_by?: string | null;
+  /**
+   * The notices this item replaced, frozen at replacement time in record
+   * order (design D9.1, D9.2). Absent in a snapshot of 2.3.1, which a
+   * reader takes as empty.
+   */
+  readonly replaces?: ReadonlyArray<SnapshotReplacedNotice>;
   readonly keep_until: string | null;
   readonly checkpoint: string | null;
 }
@@ -271,6 +301,7 @@ export const PULSE_CHANGE_OPS = Object.freeze([
   "closed",
   "withdrawn",
   "answered",
+  "moved",
   "renumbered",
   "renamed",
   "adopted",
@@ -401,4 +432,15 @@ export interface PulseTriggerPayload {
   /** The absolute path of the snapshot. */
   readonly snapshot: string | null;
   readonly counts: SnapshotCounts | null;
+}
+
+/** What one change of a write did, as the write's answer reports it. */
+export interface PulseResult {
+  readonly index: number;
+  readonly action: string;
+  /** The item's token as the board shows it; `null` for a checkpoint and a rename. */
+  readonly token: string | null;
+  readonly outcome: PulseOutcome;
+  /** A rename's new letters (design D3); absent for every other change. */
+  readonly letters?: string;
 }

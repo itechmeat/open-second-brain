@@ -42,7 +42,7 @@ const withGamma = () =>
 
 const classed = (b: Browser, cls: string): FakeElement[] =>
   elementsOf(byId(b, "board")).filter((e) =>
-    (e.attributes.get("class") ?? "").split(" ").includes(cls),
+    (e.fakeAttributes.get("class") ?? "").split(" ").includes(cls),
   );
 
 const focused = (b: Browser): FakeElement | null => b.document.activeElement;

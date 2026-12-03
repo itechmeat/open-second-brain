@@ -14,6 +14,15 @@
  * Every fake object is sealed and the script runs in strict mode, so an
  * assignment the fakes do not define (`innerHTML`, `src`, `href`, `style`,
  * `onclick`, `className`, ...) throws instead of passing unseen.
+ *
+ * What the page may read is the standard DOM only: `children`,
+ * `classList`, `querySelector` and `querySelectorAll` by a tag or a class,
+ * `getAttribute`, `parentNode` and the like. Everything a fake keeps for
+ * the tests alone carries a name that starts with `fake` (`fakeNodes`,
+ * `fakeAttributes`, `fakeListeners`, `fakeParent`, ...), a name no page
+ * written against a browser reaches by accident, and
+ * `tests/core/pulse/web-script-dom.test.ts` fails when the page's script
+ * names one of them.
  */
 import { compileFunction } from "node:vm";
 
@@ -22,6 +31,7 @@ export const ALLOWED_TAGS: ReadonlySet<string> = new Set([
   "a",
   "aside",
   "b",
+  "br",
   "button",
   "dd",
   "details",
@@ -44,11 +54,12 @@ export const ALLOWED_TAGS: ReadonlySet<string> = new Set([
 
 /**
  * Attributes the page may set: none of them loads or runs anything. `href`
- * and `id` carry only a group's position (`#g1`, `g1`); the tests hold them
- * to that shape.
+ * and `id` carry only a group's position (`#g1`, `g1`) and `value` only the
+ * number of a list item of the details; the tests hold them to that shape.
  */
 export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "aria-busy",
+  "aria-disabled",
   "aria-describedby",
   "aria-hidden",
   "aria-label",
@@ -59,16 +70,33 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "href",
   "id",
   "readonly",
+  "tabindex",
   "title",
   "type",
+  "value",
 ]);
 
 export class FakeText {
   readonly nodeType = 3;
-  parent: FakeElement | null = null;
+  fakeParent: FakeElement | null = null;
   constructor(public data: string) {
     Object.seal(this);
   }
+
+  /** The parent element, as the DOM names it. */
+  get parentNode(): FakeElement | null {
+    return this.fakeParent;
+  }
+}
+
+/**
+ * Whether `el` answers `selector`: a tag name (`title`) or one class
+ * (`.seen`), the two forms the page uses.
+ */
+function answers(el: FakeElement, selector: string): boolean {
+  if (/^[a-z][a-z0-9]*$/.test(selector)) return el.tagName === selector;
+  if (/^\.[A-Za-z][A-Za-z0-9_-]*$/.test(selector)) return el.classList.contains(selector.slice(1));
+  throw new Error(`the fake reads a tag name or one class only: ${selector}`);
 }
 
 type Listener = (event: Record<string, unknown>) => void;
@@ -79,22 +107,22 @@ let focusedIn: FakeDocument | null = null;
 export class FakeElement {
   readonly nodeType = 1;
   readonly tagName: string;
-  readonly childList: Array<FakeElement | FakeText> = [];
-  readonly attributes = new Map<string, string>();
-  readonly listeners = new Map<string, Listener[]>();
-  readonly scrolled: unknown[] = [];
-  parent: FakeElement | null = null;
+  readonly fakeNodes: Array<FakeElement | FakeText> = [];
+  readonly fakeAttributes = new Map<string, string>();
+  readonly fakeListeners = new Map<string, Listener[]>();
+  readonly fakeScrolled: unknown[] = [];
+  fakeParent: FakeElement | null = null;
   hidden = false;
   disabled = false;
   /** The open state of a `details` element. */
   open = false;
   value = "";
   /** The box a test gives the element, for the page's own hit tests. */
-  rect = { left: 0, top: 0, width: 0, height: 0 };
+  fakeRect = { left: 0, top: 0, width: 0, height: 0 };
   scrollLeft = 0;
   scrollWidth = 0;
   clientWidth = 0;
-  readonly captured: unknown[] = [];
+  readonly fakeCaptured: unknown[] = [];
   readonly classList: {
     add(name: string): void;
     remove(name: string): void;
@@ -103,8 +131,9 @@ export class FakeElement {
 
   constructor(tag: string) {
     this.tagName = tag.toLowerCase();
-    const names = (): string[] => (this.attributes.get("class") ?? "").split(/\s+/).filter(Boolean);
-    const write = (list: string[]) => this.attributes.set("class", list.join(" "));
+    const names = (): string[] =>
+      (this.fakeAttributes.get("class") ?? "").split(/\s+/).filter(Boolean);
+    const write = (list: string[]) => this.fakeAttributes.set("class", list.join(" "));
     this.classList = Object.freeze({
       add: (name: string) => write([...new Set([...names(), name])]),
       remove: (name: string) => write(names().filter((n) => n !== name)),
@@ -114,7 +143,7 @@ export class FakeElement {
   }
 
   get textContent(): string {
-    return this.childList.map((c) => (c instanceof FakeText ? c.data : c.textContent)).join("");
+    return this.fakeNodes.map((c) => (c instanceof FakeText ? c.data : c.textContent)).join("");
   }
 
   set textContent(value: unknown) {
@@ -139,30 +168,30 @@ export class FakeElement {
     if (!(child instanceof FakeElement) && !(child instanceof FakeText)) {
       throw new Error("only fake nodes can be appended");
     }
-    if (child.parent !== null) {
-      const siblings = child.parent.childList;
+    if (child.fakeParent !== null) {
+      const siblings = child.fakeParent.fakeNodes;
       siblings.splice(siblings.indexOf(child), 1);
-      if (child instanceof FakeElement) child.blurWithin();
+      if (child instanceof FakeElement) child.fakeBlurWithin();
     }
-    child.parent = this;
-    this.childList.push(child);
+    child.fakeParent = this;
+    this.fakeNodes.push(child);
     return child;
   }
 
   replaceChildren(...children: Array<FakeElement | FakeText>): void {
-    for (const c of this.childList.splice(0)) {
-      c.parent = null;
-      if (c instanceof FakeElement) c.blurWithin();
+    for (const c of this.fakeNodes.splice(0)) {
+      c.fakeParent = null;
+      if (c instanceof FakeElement) c.fakeBlurWithin();
     }
     for (const c of children) this.appendChild(c);
   }
 
   remove(): void {
-    if (this.parent === null) return;
-    const siblings = this.parent.childList;
+    if (this.fakeParent === null) return;
+    const siblings = this.fakeParent.fakeNodes;
     siblings.splice(siblings.indexOf(this), 1);
-    this.parent = null;
-    this.blurWithin();
+    this.fakeParent = null;
+    this.fakeBlurWithin();
   }
 
   /*
@@ -170,11 +199,11 @@ export class FakeElement {
    * focus, also when it is put back at once, and `focusout` fires on it with
    * no related target.
    */
-  private blurWithin(): void {
+  private fakeBlurWithin(): void {
     const doc = focusedIn;
     const active = doc?.activeElement;
     if (!doc || !active) return;
-    for (let node: FakeElement | null = active; node !== null; node = node.parent) {
+    for (let node: FakeElement | null = active; node !== null; node = node.fakeParent) {
       if (node === this) {
         doc.activeElement = null;
         bubble(active, "focusout", { target: active, relatedTarget: null });
@@ -185,43 +214,74 @@ export class FakeElement {
 
   /** The parent element, as the DOM names it. */
   get parentNode(): FakeElement | null {
-    return this.parent;
+    return this.fakeParent;
   }
 
   /** Whether the element is in the document: under its body. */
   get isConnected(): boolean {
-    let top: FakeElement | null = this.parent;
+    let top: FakeElement | null = this.fakeParent;
     if (top === null) return this.tagName === "body";
-    while (top.parent !== null) top = top.parent;
+    while (top.fakeParent !== null) top = top.fakeParent;
     return top.tagName === "body";
   }
 
   setAttribute(name: string, value: unknown): void {
-    this.attributes.set(String(name).toLowerCase(), String(value));
+    this.fakeAttributes.set(String(name).toLowerCase(), String(value));
   }
 
   getAttribute(name: string): string | null {
-    return this.attributes.get(name) ?? null;
+    return this.fakeAttributes.get(name) ?? null;
   }
 
   removeAttribute(name: string): void {
-    this.attributes.delete(name);
+    this.fakeAttributes.delete(name);
+  }
+
+  hasAttribute(name: string): boolean {
+    return this.fakeAttributes.has(name);
+  }
+
+  /** The element children, in order, as the DOM names them. */
+  get children(): FakeElement[] {
+    return this.fakeNodes.filter((c): c is FakeElement => c instanceof FakeElement);
+  }
+
+  /** Every element below this one that answers `selector` (a tag name or one class), in document order. */
+  querySelectorAll(selector: string): FakeElement[] {
+    const out: FakeElement[] = [];
+    for (const c of this.children) {
+      if (answers(c, selector)) out.push(c);
+      out.push(...c.querySelectorAll(selector));
+    }
+    return out;
+  }
+
+  /** The first element below this one that answers `selector`. */
+  querySelector(selector: string): FakeElement | null {
+    return this.querySelectorAll(selector)[0] ?? null;
   }
 
   addEventListener(type: string, listener: Listener): void {
-    const list = this.listeners.get(type) ?? [];
+    const list = this.fakeListeners.get(type) ?? [];
     list.push(listener);
-    this.listeners.set(type, list);
+    this.fakeListeners.set(type, list);
   }
 
   scrollIntoView(options?: unknown): void {
-    this.scrolled.push(options);
+    this.fakeScrolled.push(options);
   }
 
-  /** As in a browser: the element that had the focus gets `focusout` naming this one; a detached element takes no focus. */
+  /** As in a browser: the element that had the focus gets `focusout` naming this one; a detached element takes no focus, and only an element a browser can focus takes it at all. */
   focus(_options?: unknown): void {
     const doc = focusedIn;
     if (doc === null || !this.isConnected) return;
+    const field =
+      this.tagName === "button" ||
+      this.tagName === "summary" ||
+      this.tagName === "textarea" ||
+      this.tagName === "input" ||
+      (this.tagName === "a" && this.fakeAttributes.has("href"));
+    if (!field && !this.fakeAttributes.has("tabindex")) return;
     const before = doc.activeElement;
     if (before === this) return;
     if (before !== null) {
@@ -243,12 +303,12 @@ export class FakeElement {
     width: number;
     height: number;
   } {
-    const r = this.rect;
+    const r = this.fakeRect;
     return { ...r, right: r.left + r.width, bottom: r.top + r.height };
   }
 
   setPointerCapture(id: unknown): void {
-    this.captured.push(id);
+    this.fakeCaptured.push(id);
   }
 
   releasePointerCapture(): void {}
@@ -260,9 +320,9 @@ export class FakeElement {
   /** A copy of the element with its attributes (and its children when `deep`), as the markup's templates are cloned. */
   cloneNode(deep?: boolean): FakeElement {
     const copy = new FakeElement(this.tagName);
-    for (const [name, value] of this.attributes) copy.attributes.set(name, value);
+    for (const [name, value] of this.fakeAttributes) copy.fakeAttributes.set(name, value);
     if (deep === true) {
-      for (const c of this.childList) {
+      for (const c of this.fakeNodes) {
         copy.appendChild(c instanceof FakeText ? new FakeText(c.data) : c.cloneNode(true));
       }
     }
@@ -272,22 +332,22 @@ export class FakeElement {
 
 /** Fire `type` on `el` and then on each of its ancestors, as a bubbling event does. */
 export function bubble(el: FakeElement, type: string, event: Record<string, unknown>): void {
-  for (let node: FakeElement | null = el; node !== null; node = node.parent) {
-    for (const l of node.listeners.get(type) ?? []) l(event);
+  for (let node: FakeElement | null = el; node !== null; node = node.fakeParent) {
+    for (const l of node.fakeListeners.get(type) ?? []) l(event);
   }
 }
 
 /** Every element below `root`, depth first, `root` included. */
 export function elementsOf(root: FakeElement): FakeElement[] {
   const out: FakeElement[] = [root];
-  for (const c of root.childList) if (c instanceof FakeElement) out.push(...elementsOf(c));
+  for (const c of root.fakeNodes) if (c instanceof FakeElement) out.push(...elementsOf(c));
   return out;
 }
 
 /** Every text node below `root`, with the element that holds it. */
 export function textsOf(root: FakeElement): Array<{ text: string; parent: FakeElement }> {
   const out: Array<{ text: string; parent: FakeElement }> = [];
-  for (const c of root.childList) {
+  for (const c of root.fakeNodes) {
     if (c instanceof FakeText) out.push({ text: c.data, parent: root });
     else out.push(...textsOf(c));
   }
@@ -296,48 +356,63 @@ export function textsOf(root: FakeElement): Array<{ text: string; parent: FakeEl
 
 /** The nearest `dir` attribute of an element or its ancestors. */
 export function dirOf(el: FakeElement | null): string | null {
-  for (let e = el; e !== null; e = e.parent) {
-    const dir = e.attributes.get("dir");
+  for (let e = el; e !== null; e = e.fakeParent) {
+    const dir = e.fakeAttributes.get("dir");
     if (dir !== undefined) return dir;
   }
   return null;
 }
 
-/** Fire the listeners of `type` on an element or a fake target. */
+/**
+ * Fire the listeners of `type` that the target itself holds, in the order
+ * they were added. It does not model what a browser does around a real
+ * event: a `button` is not activated the native way by Enter and Space (a
+ * keydown listener of the page stands in for that here), and the event
+ * does not bubble - the listeners of the target's ancestors do not run
+ * (the `bubble` helper of this fixture is the one that walks the
+ * ancestors).
+ */
 export function fire(
-  target: { listeners: Map<string, Listener[]> },
+  target: { fakeListeners: Map<string, Listener[]> },
   type: string,
   event: Record<string, unknown> = {},
 ): void {
-  for (const l of target.listeners.get(type) ?? []) l(event);
+  for (const l of target.fakeListeners.get(type) ?? []) l(event);
 }
 
 export class FakeDocument {
-  readonly created: FakeElement[] = [];
-  readonly requestedIds = new Set<string>();
-  readonly listeners = new Map<string, Listener[]>();
-  readonly byId = new Map<string, FakeElement>();
+  readonly fakeCreated: FakeElement[] = [];
+  readonly fakeRequestedIds = new Set<string>();
+  readonly fakeListeners = new Map<string, Listener[]>();
+  readonly fakeById = new Map<string, FakeElement>();
   readonly body = new FakeElement("body");
   visibilityState = "visible";
-  copyCommands = 0;
+  fakeCopyCommands = 0;
   /** The element `focus()` was last called on, null once it leaves the document. */
   activeElement: FakeElement | null = null;
 
-  /** The elements of the shell's own markup that carry an id, with their tags. */
+  /**
+   * The elements of the shell's own markup that carry an id, with their
+   * tags; an icon's template also with the `title` element that names it.
+   */
   constructor(shellHtml: string) {
     for (const m of shellHtml.matchAll(/<([a-z0-9]+)\b[^>]*\sid="([^"]+)"[^>]*>/g)) {
       const el = new FakeElement(m[1] ?? "div");
-      for (const a of m[0].matchAll(/\s([a-z-]+)="([^"]*)"/g)) el.attributes.set(a[1]!, a[2]!);
+      for (const a of m[0].matchAll(/\s([a-z-]+)="([^"]*)"/g)) el.fakeAttributes.set(a[1]!, a[2]!);
       if (/\shidden[\s>]/.test(m[0])) el.hidden = true;
+      const named = /^\s*<title>([^<]*)<\/title>/.exec(shellHtml.slice(m.index + m[0].length));
+      if (el.tagName === "svg" && named !== null) {
+        el.appendChild(new FakeElement("title")).textContent = named[1] ?? "";
+      }
       this.body.appendChild(el);
-      this.byId.set(m[2] ?? "", el);
+      this.fakeById.set(m[2] ?? "", el);
     }
     Object.seal(this);
   }
 
   createElement(tag: string): FakeElement {
     const el = new FakeElement(tag);
-    this.created.push(el);
+    this.fakeCreated.push(el);
     return el;
   }
 
@@ -346,18 +421,18 @@ export class FakeDocument {
   }
 
   getElementById(id: string): FakeElement | null {
-    this.requestedIds.add(id);
-    return this.byId.get(id) ?? null;
+    this.fakeRequestedIds.add(id);
+    return this.fakeById.get(id) ?? null;
   }
 
   addEventListener(type: string, listener: Listener): void {
-    const list = this.listeners.get(type) ?? [];
+    const list = this.fakeListeners.get(type) ?? [];
     list.push(listener);
-    this.listeners.set(type, list);
+    this.fakeListeners.set(type, list);
   }
 
   execCommand(): boolean {
-    this.copyCommands += 1;
+    this.fakeCopyCommands += 1;
     return false;
   }
 
@@ -373,50 +448,189 @@ export class FakeEventSource {
   onopen: ((e: unknown) => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
   onerror: ((e: unknown) => void) | null = null;
-  closed = false;
+  fakeClosed = false;
 
   constructor(url: string) {
     this.url = url;
   }
 
   close(): void {
-    this.closed = true;
+    this.fakeClosed = true;
     this.readyState = 2;
   }
 
-  open(): void {
+  fakeOpen(): void {
     this.readyState = 1;
     this.onopen?.({});
   }
 
-  emit(revision: number): void {
+  fakeEmit(revision: number): void {
     this.onmessage?.({ data: JSON.stringify({ revision }) });
   }
 
-  fail(closed = false): void {
+  fakeFail(closed = false): void {
     this.readyState = closed ? 2 : 0;
     this.onerror?.({});
   }
 }
 
 /** A recorded `Notification`. */
-export interface ShownNotification {
-  readonly title: string;
-  readonly options: { body?: string; tag?: string };
-  onclick: (() => void) | null;
-  closed: boolean;
+export interface FakeNotificationRealm {
+  /** The permission of the realm, as `Notification.permission` reads it. */
+  permission: string;
+  /** What a request of the permission resolves to. */
+  granted: string;
+  /** How many times the page asked for the permission. */
+  asked: number;
+}
+
+/** A fake `Notification` shown by the page: everything but its name of a browser's member is `fake` prefixed. */
+export class FakeNotification {
+  readonly fakeTitle: string;
+  readonly fakeOptions: { body?: string; tag?: string };
+  onclick: (() => void) | null = null;
+  fakeClosed = false;
+
+  constructor(title: string, options: { body?: string; tag?: string }) {
+    this.fakeTitle = title;
+    this.fakeOptions = { ...options };
+    Object.seal(this);
+  }
+
+  close(): void {
+    this.fakeClosed = true;
+  }
+}
+
+/** A realm of its own, so two shells in one test do not share a permission. */
+export function fakeNotificationRealm(): FakeNotificationRealm {
+  return { permission: "default", granted: "granted", asked: 0 };
+}
+
+/** The `Notification` of a realm: its statics read and write the realm, its instances go to `shown`. */
+export function fakeNotificationClass(
+  realm: FakeNotificationRealm,
+  shown: FakeNotification[],
+): typeof FakeNotification {
+  return class extends FakeNotification {
+    static get permission(): string {
+      return realm.permission;
+    }
+
+    static requestPermission(callback?: (r: string) => void): Promise<string> {
+      realm.asked += 1;
+      realm.permission = realm.granted;
+      callback?.(realm.permission);
+      return Promise.resolve(realm.permission);
+    }
+
+    constructor(title: string, options: { body?: string; tag?: string }) {
+      super(title, options);
+      shown.push(this);
+    }
+  };
+}
+
+/** What a fake `window` writes into the shell's record. */
+export interface FakeWindowLog {
+  readonly listeners: Map<string, Listener[]>;
+  readonly frames: Array<() => void>;
+  readonly storage: Map<string, string>;
+  storageThrows: boolean;
+}
+
+/** A fake `window`: everything but the members a browser's window has is `fake` prefixed. */
+export class FakeWindow {
+  readonly isSecureContext: boolean;
+  fakeFocused = 0;
+  readonly fakeListeners = new Map<string, Listener[]>();
+
+  constructor(
+    readonly fakeLog: FakeWindowLog,
+    secure = true,
+  ) {
+    this.isSecureContext = secure;
+    Object.seal(this);
+  }
+
+  get localStorage(): { getItem(k: string): string | null; setItem(k: string, v: string): void } {
+    if (this.fakeLog.storageThrows) throw new Error("storage is blocked");
+    const storage = this.fakeLog.storage;
+    return Object.freeze({
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, String(v)),
+    });
+  }
+
+  addEventListener(type: string, listener: Listener): void {
+    const list = this.fakeListeners.get(type) ?? [];
+    list.push(listener);
+    this.fakeListeners.set(type, list);
+  }
+
+  focus(): void {
+    this.fakeFocused += 1;
+  }
+
+  requestAnimationFrame(fn: () => void): void {
+    this.fakeLog.frames.push(fn);
+  }
+}
+
+/** A fake `navigator`. */
+export class FakeNavigator {
+  readonly clipboard;
+
+  constructor(written: string[]) {
+    this.clipboard = Object.freeze({
+      writeText: (text: string) => {
+        written.push(text);
+        return Promise.resolve();
+      },
+    });
+    Object.seal(this);
+  }
+}
+
+/** A fake `location`. */
+export class FakeLocation {
+  constructor(readonly pathname: string) {
+    Object.seal(this);
+  }
+}
+
+/** A fake `Response`, as the fetch fake answers: the board carries a body, a POST answer does not. */
+export class FakeResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly headers: { get(name: string): string | null };
+  readonly fakeBody: unknown;
+
+  constructor(
+    ok: boolean,
+    status: number,
+    headers: { get(name: string): string | null },
+    body?: unknown,
+  ) {
+    this.ok = ok;
+    this.status = status;
+    this.headers = headers;
+    this.fakeBody = body;
+    Object.seal(this);
+  }
+
+  json(): Promise<unknown> {
+    return Promise.resolve(this.fakeBody);
+  }
 }
 
 export interface Browser {
   readonly document: FakeDocument;
-  readonly window: {
-    readonly listeners: Map<string, Listener[]>;
-    focused: number;
-  };
+  readonly window: FakeWindow;
   readonly requests: string[];
   readonly sources: FakeEventSource[];
   readonly clipboard: string[];
-  readonly notifications: ShownNotification[];
+  readonly notifications: FakeNotification[];
   readonly storage: Map<string, string>;
   permissionAsked: number;
   /** The board `fetch` answers with. */
@@ -427,6 +641,10 @@ export interface Browser {
   readonly posts: Array<{ url: string; headers: Record<string, string>; body: string }>;
   /** The status a POST is answered with. */
   postStatus: number;
+  /** While true, a POST fails as a network request does, with no answer at all. */
+  postReject: boolean;
+  /** The response headers of a POST, for a refusal that carries one (`Retry-After`). */
+  postHeaders: Record<string, string>;
   /** While true, a POST waits until the test answers it with `answerPost`. */
   holdPosts: boolean;
   /**
@@ -435,15 +653,22 @@ export interface Browser {
    * service does, unless `keepBoard`: the board the test set meanwhile
    * was written after that post (another tab saved later).
    */
-  answerPost(status: number, options?: { readonly keepBoard?: boolean }): void;
+  answerPost(
+    status: number,
+    options?: { readonly keepBoard?: boolean; readonly headers?: Record<string, string> },
+  ): void;
   /** While true, a fetch of the board waits until the test answers it with `answerBoard`, or the page aborts it. */
   holdBoards: boolean;
   /** Answer the oldest fetch of the board still waiting, with the board. */
   answerBoard(): void;
   /** The waits of the timers the script set and has not cleared, in the order set. */
   timers(): number[];
-  /** Run every timer pending now, in the order set. */
-  runTimers(): void;
+  /** Run every timer pending now, in the order set; with `only`, the ones set with that wait and no other. */
+  runTimers(only?: number): void;
+  /** How many frames the page asked for with `requestAnimationFrame` and has not been given. */
+  frames(): number;
+  /** Give the page every frame it asked for, in the order asked. */
+  runFrames(): void;
   /** The script's own functions. */
   readonly api: {
     readonly notificationsFor: (previous: unknown, next: unknown) => unknown[];
@@ -488,34 +713,52 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
   const sources: FakeEventSource[] = [];
   const requests: string[] = [];
   const clipboard: string[] = [];
-  const notifications: ShownNotification[] = [];
+  const notifications: FakeNotification[] = [];
   const storage = new Map<string, string>();
   const hasNotifications = !("permission" in options) || options.permission !== undefined;
-  let permission = options.permission ?? "default";
+  const realm = fakeNotificationRealm();
+  realm.permission = options.permission ?? "default";
+  realm.granted = options.grant ?? "granted";
   // Timers run only when the test says so: the script's own clock.
   const pending = new Map<number, { fn: () => void; ms: number }>();
-  const held: Array<(status: number, keepBoard: boolean) => void> = [];
+  const frames: Array<() => void> = [];
+  const held: Array<
+    (status: number, keepBoard: boolean, headers?: Record<string, string>) => void
+  > = [];
   const heldBoards: Array<() => void> = [];
+  const windowLog: FakeWindowLog = {
+    listeners: new Map<string, Listener[]>(),
+    frames,
+    storage,
+    storageThrows: options.storageThrows === true,
+  };
   let nextTimer = 0;
 
   const browser = {
     document,
-    window: Object.seal({ listeners: new Map<string, Listener[]>(), focused: 0 }),
+    window: new FakeWindow(windowLog, options.secure ?? true),
     requests,
     sources,
     clipboard,
     notifications,
     storage,
-    permissionAsked: 0,
+    get permissionAsked(): number {
+      return realm.asked;
+    },
     board: options.board,
     fetchAnswer: "board" as "board" | "fail",
     posts: [] as Array<{ url: string; headers: Record<string, string>; body: string }>,
     postStatus: 204,
+    postReject: false,
+    postHeaders: {} as Record<string, string>,
     holdPosts: false,
-    answerPost: (status: number, how?: { readonly keepBoard?: boolean }): void => {
+    answerPost: (
+      status: number,
+      how?: { readonly keepBoard?: boolean; readonly headers?: Record<string, string> },
+    ): void => {
       const next = held.shift();
       if (next === undefined) throw new Error("no POST waits for an answer");
-      next(status, how?.keepBoard === true);
+      next(status, how?.keepBoard === true, how?.headers);
     },
     holdBoards: false,
     answerBoard: (): void => {
@@ -524,12 +767,18 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
       next();
     },
     timers: () => [...pending.values()].map((t) => t.ms),
-    runTimers: () => {
-      const due = [...pending.entries()];
+    runTimers: (only?: number) => {
+      const due = [...pending.entries()].filter(
+        ([, timer]) => only === undefined || timer.ms === only,
+      );
       for (const [id, timer] of due) {
         if (!pending.delete(id)) continue;
         timer.fn();
       }
+    },
+    frames: () => frames.length,
+    runFrames: () => {
+      for (const frame of frames.splice(0)) frame();
     },
     api: { notificationsFor: (_p: unknown, _n: unknown): unknown[] => [] },
     flush: async () => {
@@ -539,44 +788,25 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
     },
   };
 
-  const storageApi = Object.freeze({
-    getItem: (k: string) => storage.get(k) ?? null,
-    setItem: (k: string, v: string) => void storage.set(k, String(v)),
-  });
-  const window = Object.seal({
-    isSecureContext: options.secure ?? true,
-    get localStorage() {
-      if (options.storageThrows === true) throw new Error("storage is blocked");
-      return storageApi;
-    },
-    addEventListener: (type: string, listener: Listener) => {
-      const list = browser.window.listeners.get(type) ?? [];
-      list.push(listener);
-      browser.window.listeners.set(type, list);
-    },
-    focus: () => {
-      browser.window.focused += 1;
-    },
-  });
-  const navigator = Object.freeze({
-    clipboard: Object.freeze({
-      writeText: (text: string) => {
-        clipboard.push(text);
-        return Promise.resolve();
-      },
-    }),
-  });
-  const location = Object.freeze({ pathname: options.pathname ?? "/" });
-  /* The service's write: the posted ids first, in their order, then every other group as it was. */
+  const win = browser.window;
+  const navigator = new FakeNavigator(clipboard);
+  const location = new FakeLocation(options.pathname ?? "/");
+  /* The service's write of the order: the posted ids first, in their order, then every other group as it was. */
   const writeOrder = (body: string): void => {
     const board = browser.board as { groups?: Array<{ id?: unknown }> } | null;
     if (board === null || typeof board !== "object" || !Array.isArray(board.groups)) return;
-    const order = (JSON.parse(body) as { order: string[] }).order;
+    const parsed = JSON.parse(body) as { order?: unknown };
+    if (!Array.isArray(parsed.order)) return;
     const groups = board.groups;
-    const named = order
+    const named = (parsed.order as string[])
       .map((id) => groups.find((g) => g.id === id))
       .filter((g): g is { id?: unknown } => g !== undefined);
     browser.board = { ...board, groups: [...named, ...groups.filter((g) => !named.includes(g))] };
+  };
+  /** The headers of a POST answer: the ones the test set, read as a browser reads them. */
+  const postResponseHeaders = (): { get: (name: string) => string | null } => {
+    const map = new Map(Object.entries(browser.postHeaders).map(([k, v]) => [k.toLowerCase(), v]));
+    return { get: (name: string) => map.get(name.toLowerCase()) ?? null };
   };
   const fetchFake = (
     url: string,
@@ -590,13 +820,16 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
     if (init?.method === "POST") {
       const body = String(init.body);
       browser.posts.push({ url: String(url), headers: { ...init.headers }, body });
-      const answer = (status: number) => ({ ok: status >= 200 && status < 300, status });
+      if (browser.postReject) return Promise.reject(new TypeError("The request failed."));
+      const answer = (status: number) =>
+        new FakeResponse(status >= 200 && status < 300, status, postResponseHeaders());
       if (browser.holdPosts) {
         return abortable(
           init.signal,
           new Promise((resolve) =>
-            held.push((s, keepBoard) => {
+            held.push((s, keepBoard, extra) => {
               if (s >= 200 && s < 300 && !keepBoard) writeOrder(body);
+              browser.postHeaders = { ...(extra ?? {}) };
               resolve(answer(s));
             }),
           ),
@@ -607,15 +840,13 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
     }
     requests.push(String(url));
     if (browser.fetchAnswer === "fail") {
-      return Promise.resolve({
-        ok: false,
-        status: 503,
-        json: () => Promise.resolve({ error: "the board is not available" }),
-      });
+      return Promise.resolve(
+        new FakeResponse(false, 503, { get: () => null }, { error: "the board is not available" }),
+      );
     }
     const served = () => {
       const board = JSON.parse(JSON.stringify(browser.board)) as unknown;
-      return { ok: true, status: 200, json: () => Promise.resolve(board) };
+      return new FakeResponse(true, 200, { get: () => null }, board);
     };
     if (browser.holdBoards) {
       return abortable(
@@ -632,35 +863,7 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
       Object.seal(this);
     }
   }
-  class NotificationFake {
-    static get permission() {
-      return permission;
-    }
-    static requestPermission(callback?: (r: string) => void): Promise<string> {
-      browser.permissionAsked += 1;
-      permission = options.grant ?? "granted";
-      callback?.(permission);
-      return Promise.resolve(permission);
-    }
-    constructor(title: string, opts: { body?: string; tag?: string }) {
-      const shown: ShownNotification = {
-        title,
-        options: { ...opts },
-        onclick: null,
-        closed: false,
-      };
-      notifications.push(shown);
-      const self = {
-        set onclick(fn: () => void) {
-          shown.onclick = fn;
-        },
-        close() {
-          shown.closed = true;
-        },
-      };
-      return Object.seal(self) as unknown as NotificationFake;
-    }
-  }
+  const NotificationFake = fakeNotificationClass(realm, notifications);
   const timers = {
     set: (fn: () => void, ms: number) => {
       nextTimer += 1;
@@ -688,7 +891,7 @@ export function runShell(shellHtml: string, options: BrowserOptions): Browser {
     names,
   ) as (...args: unknown[]) => Browser["api"];
   const api = run(
-    window,
+    win,
     document,
     navigator,
     location,

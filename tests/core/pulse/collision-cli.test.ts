@@ -203,9 +203,10 @@ describe("within seven days of a renumber", () => {
     expect(recordsOn(c.b).length).toBe(before);
     const read = on(c.b.root, c.b.device, () => pulseRead({ caller }, { tokens: ["osb4"] }));
     expect(read.status).toBe("ok");
+    // Both are open notices, listed from the newest number to the oldest (change pulse-notices).
     expect("items" in read ? read.items.map((i) => [i.token, i.summary]) : null).toEqual([
-      ["osb4", "holder of the number"],
       ["osb5", "moved to the next number"],
+      ["osb4", "holder of the number"],
     ]);
   });
 

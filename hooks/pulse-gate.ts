@@ -4,7 +4,8 @@
  *
  * A subagent or a child session may read the board but never write it,
  * and no agent runs a writing subcommand of `o2b brain pulse` from a
- * shell, because the verb records the owner's own authority. The MCP
+ * shell, nor posts to the pulse page, because the verb and the page's
+ * writes record the owner's own authority. The MCP
  * server refuses a child session's write itself when it sees the role
  * variable; this hook holds the cases the server cannot see.
  *
@@ -22,8 +23,9 @@
  *      `done`, `withdraw`, `reopen`, `checkpoint`, `rename` (the owner's
  *      rename of a project's letters, design D3), `name` (a project's
  *      display name), `order` (the owner's order of the projects, change
- *      pulse-project-order) or `adopt` (the owner's placement of a 2.2.0
- *      group, change pulse-project-names), or the settings verb's `set` or
+ *      pulse-project-order), `adopt` (the owner's placement of a 2.2.0
+ *      group, change pulse-project-names) or `move` (the owner's move of
+ *      one item to another project, change pulse-notices D10.1), or the settings verb's `set` or
  *      `unset` of `pulse.project_names` or `pulse.project_order` under any
  *      spelling the settings command takes, is denied for every
  *      agent, the main thread included (`runsPulseWrite` in
@@ -40,6 +42,12 @@
  *      the matcher judges the whole text after the program coarsely: a
  *      call that holds the verb anywhere is denied, also as data. Any
  *      other array is read as its words, each quoted as one shell word.
+ *      The body of a here-document that only a plain file writer consumes
+ *      (`cat > f <<'EOF'`, `tee f <<'EOF'`, `> f <<'EOF'`), in a command
+ *      line that runs nothing else of note and that the matcher can place
+ *      with certainty, is data and is not matched; the body of any other
+ *      here-document is matched, line by line, as it always was (the
+ *      conditions follow the list).
  *   4. A shell call, read the same way, that runs the board's shell bridge
  *      `o2b tool-call brain_pulse` whose effective `op` is `write` (its
  *      flags and values read as the bridge itself reads them, the last
@@ -48,6 +56,56 @@
  *      names a child session, as the tool's own write is in item 2 (change
  *      stale-session-after-update, design D7.3). A read through the bridge,
  *      another tool, and every call of a main session pass.
+ *   5. A shell call whose command text names an address of the pulse
+ *      page's write routes is denied for every agent, the main thread
+ *      included (`runsPulsePagePost` in hooks/lib/detect.ts; change
+ *      pulse-notices, design D8): on a loopback bind without a token a
+ *      post to the page ends a notice or replaces the order of the
+ *      projects with the owner's authority. The text is the one items 3
+ *      and 4 read, an argument array with the words beside its shell's
+ *      script as well, and the body of a here-document that item 3 holds
+ *      to be data is left out. It is matched as one string, with no shell
+ *      parsing: quotes, segments and programs are not read, so the address
+ *      is found whatever client holds it (`curl`, `wget`, a runtime's
+ *      one-line script, a Windows shell), and also where it is only data.
+ *      Besides the text as it is, a copy of it from which every
+ *      backslash-newline pair and every single and double quote character
+ *      is removed is judged as well, and a match in either denies: the
+ *      shell joins the parts a quote or a line continuation separates into
+ *      one word, so an address written across them is found. A backtick,
+ *      white space and everything else still split the run.
+ *      The address is a colon; a port from 7857 to 7866, the page's
+ *      default port and the nine it moves to, written with any number of
+ *      leading zeros and not followed by a digit; any
+ *      run of characters that are neither white space nor a quote (`'`,
+ *      `"`, a backtick); then `/seen` or `/order`, not followed by a
+ *      letter, a digit or one of `_`, `-`, `.`, `%`, `/`. The rule names no
+ *      host and no method: every spelling of a loopback address, a
+ *      wildcard address and a published host name written with the port
+ *      match alike, and a `GET` of those paths is denied too (the page
+ *      answers it `405` anyway). Every read passes: `/`, `/board.json`,
+ *      `/events`, `/health`, the manifest and the icons, and any address
+ *      on another port.
+ *      Accepted misses of item 5, held by the rule of the instructions
+ *      ("nor posts to the pulse page"): a page on a port outside 7857 to
+ *      7866 (all ten taken, so that the system chose one); a published
+ *      host name written without the port; an address the shell computes
+ *      when it runs (a port or a path in a variable, a substitution, a
+ *      string put together from parts by a program or a variable); a
+ *      client that writes the request itself on a socket it opens (`nc`,
+ *      bash's `/dev/tcp`); a script file written earlier and
+ *      run later; a client that takes the address from a file or from
+ *      standard input; a browser automation tool; a proxy or a port
+ *      forward to the page; an address the client rewrites by its own
+ *      options (`--connect-to`, `--resolve` with another port, a proxy
+ *      option), where the command names another address; a host whose
+ *      pre-tool hook does not run or
+ *      does not see shell calls. Accepted false denials of item 5: a
+ *      command that names the address as data (a search pattern, an
+ *      `echo`, a commit message, a here-document the gate cannot hold to
+ *      be data), and a call to another program of the machine that listens
+ *      on one of the ten ports and has a route that ends in `/seen` or
+ *      `/order`.
  *
  * The shell matcher sees segments split on unquoted `;`, `&`, `|` and line
  * ends, subshells, groups, command substitutions, the shell keywords that
@@ -69,7 +127,9 @@
  * shell or `eval` inside the
  * command string, to a depth of three, and a here-string that feeds a
  * shell its script (`bash <<< '...'`), also one inside the command string
- * (`bash -c bash <<< '...'`). Inside a Windows shell (`cmd`, `powershell`,
+ * (`bash -c bash <<< '...'`), and the body of a here-document, which
+ * stays visible as lines of its own unless it is certain to be data (below).
+ * Inside a Windows shell (`cmd`, `powershell`,
  * `pwsh`, in the string and in an array) the gate is coarse: it extracts
  * no script, reads every word after the program as one text, and denies
  * any call whose text holds the verb written as words, also as data
@@ -82,9 +142,42 @@
  * holding the whole verb), a computed program that is a Windows shell, a
  * runtime or launcher started through a name the matcher does not list,
  * and a shell that reads its script from a pipe or a redirected file
- * (an echo piped into it, a script file fed to its standard input). A line of a here-document that starts
- * with the verb is denied even when the document is data; that is accepted
- * too.
+ * (an echo piped into it, a script file fed to its standard input).
+ *
+ * Here-documents: the body of one that a plain file writer consumes is data
+ * and is not matched: `cat > notes.txt <<'EOF'` with the verb in its body
+ * passes. That holds when all of these do:
+ *   - the consumer is `cat` with its output redirected to a file (`>`,
+ *     `>>`), `tee` with a file operand or a bare redirection (`> file
+ *     <<'EOF'`), not piped on, and none of its targets lies under `/dev/`
+ *     or `/proc/` (`/dev/null` for `tee`'s own output excepted);
+ *   - the whole command line runs nothing but such writers and the short
+ *     list of harmless commands (`HARMLESS_COMMANDS` in hooks/lib/detect.ts:
+ *     `mkdir`, `cd`, `ls`, `echo` and their like);
+ *   - the matcher can place the body with certainty: the delimiter is a
+ *     plain name (`<<EOF`, `<<-EOF`, `<<'EOF'`, `<<"EOF"`, `<<\EOF`); the
+ *     body starts right after the operator's line (between the operator and
+ *     that line end no `(` or `)` is read as a separator, which one inside
+ *     quotes, a comment or a substitution, or after a backslash, is not,
+ *     and nothing is read across a line end); its terminator line is
+ *     found; no line of an unquoted body ends
+ *     in a backslash; the text holds no carriage return, NUL, `((` or `[[`;
+ *     the command line holds no expansion in braces or brackets past a
+ *     plain `${NAME}`, no `>|` and no `}` glued to more characters (a
+ *     command could hide behind each);
+ *   - the command substitutions of the command line and of an unquoted body
+ *     run only harmless commands and hold no `case`, comment sign,
+ *     backtick, `<<`, `${` or `$[` (the matcher may misplace their end).
+ * Every other body is matched as before, a line of it that starts with the
+ * verb denied: a shell, `eval`, `source`, `xargs`, `ssh`, an interpreter
+ * reading its script from standard input, `cat` or `tee` piped on, any
+ * consumer not on the list, a loop around the writer, and a body whose file
+ * the same line runs afterwards (`cat > s.sh <<'EOF'` ... `bash s.sh`). The
+ * command substitutions of an unquoted body with a plain delimiter are
+ * matched as commands whether the body is data or not. A here-document
+ * inside a command string or a substitution is matched as before. The same
+ * holds for item 4's bridge write. Item 8 of the header of the matcher in
+ * hooks/lib/detect.ts states the rule in full.
  *
  * Guarantees:
  *   - SILENT BY DEFAULT: every pass prints nothing, so the call proceeds
@@ -109,7 +202,12 @@
  */
 
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../src/core/pulse/constants.ts";
-import { runsPulseToolWrite, runsPulseWrite, shellScriptOf } from "./lib/detect.ts";
+import {
+  runsPulsePagePost,
+  runsPulseToolWrite,
+  runsPulseWrite,
+  shellScriptOf,
+} from "./lib/detect.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 
 const PRE_TOOL_USE_EVENT = "PreToolUse";
@@ -133,10 +231,14 @@ const SUBAGENT_WRITE_REASON =
   "put the question for the owner into your report.";
 
 const SHELL_WRITE_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order and " +
-  "adopt, and o2b brain settings set and unset of pulse.project_names and " +
+  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
+  "adopt and move, and o2b brain settings set and unset of pulse.project_names and " +
   "pulse.project_order, record the owner's own authority: an agent writes the board with " +
   "brain_pulse.";
+
+const PAGE_POST_REASON =
+  "A post to the pulse page (the order of the projects, a notice marked seen) records the " +
+  "owner's own authority: only the owner writes through the page.";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -149,15 +251,34 @@ function shellCommandOf(toolName: string, input: Record<string, unknown>): strin
   if (toolName === "Bash") return typeof input.command === "string" ? input.command : null;
   if (typeof input.cmd === "string") return input.cmd;
   if (typeof input.command === "string") return input.command;
-  if (Array.isArray(input.command)) {
-    const argv = input.command.filter((x): x is string => typeof x === "string");
+  // An argument array under either key (`cmd` or `command`), as the
+  // header promises for `exec_command` and `shell`.
+  const argv = (Array.isArray(input.cmd) ? input.cmd : input.command) as unknown;
+  if (Array.isArray(argv)) {
+    const words = argv.filter((x): x is string => typeof x === "string");
     // A shell around one script (optionally after `env`): the script is the
     // command line. Any other array runs its program directly, so its words
     // are matched as they are, each quoted as one shell word (a Windows
     // shell's words included: the matcher judges their whole text).
-    return shellScriptOf(argv) ?? argv.map(shellQuoted).join(" ");
+    return shellScriptOf(words) ?? words.map(shellQuoted).join(" ");
   }
   return null;
+}
+
+/**
+ * What an argument array holds beside the script its shell runs (the
+ * shell's own words and the script's positional parameters), joined by
+ * spaces; empty for a string under either key and for an array that is
+ * read as its words already. Item 5 reads these words as text too.
+ */
+function wordsBesideScript(toolName: string, input: Record<string, unknown>): string {
+  if (toolName === "Bash" || typeof input.cmd === "string" || typeof input.command === "string")
+    return "";
+  const argv = (Array.isArray(input.cmd) ? input.cmd : input.command) as unknown;
+  if (!Array.isArray(argv)) return "";
+  const words = argv.filter((x): x is string => typeof x === "string");
+  const script = shellScriptOf(words);
+  return script === null ? "" : words.filter((word) => word !== script).join(" ");
 }
 
 /** The deny reason for this call, or null when it passes. */
@@ -175,6 +296,10 @@ function denyReason(
   const command = shellCommandOf(toolName, input);
   if (command === null) return null;
   if (runsPulseWrite(command)) return SHELL_WRITE_REASON;
+  // A post to the page carries the owner's authority as the verb does
+  // (change pulse-notices, design D8): denied for every agent.
+  if (runsPulsePagePost(command) || runsPulsePagePost(wordsBesideScript(toolName, input)))
+    return PAGE_POST_REASON;
   // The shell bridge writes as the tool does (change
   // stale-session-after-update, design D7.3): denied where the tool's own
   // write is.

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 
 import { parsePulseWebShell, pulseWebCsp, cspHash } from "../../../src/core/pulse/web-page.ts";
+import { loadPulseWebApp } from "../../../src/core/pulse/web-app.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import {
   PULSE_WEB_CHALLENGE_HEADER,
@@ -238,9 +239,47 @@ describe("refusals", () => {
     expect(boardCalls()).toBe(0);
   });
 
+  test("the method rule names both writes: every method but POST on /order and /seen is 405 with Allow: POST", async () => {
+    // Change pulse-notices: the page has two writes, and no other path takes a POST.
+    const { get, origin, boardCalls } = serve();
+    for (const path of ["/order", "/seen"]) {
+      for (const method of ["GET", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
+        const res = await get(path, { method });
+        expect({ path, method, status: res.status }).toEqual({ path, method, status: 405 });
+        expect(res.headers.get("allow")).toBe("POST");
+        res.headers.forEach((_value, name) =>
+          expect(name.startsWith("access-control-")).toBe(false),
+        );
+        await res.text();
+      }
+      // With no writer the write itself is not found.
+      const post = await get(path, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: "{}",
+      });
+      expect({ path, status: post.status }).toEqual({ path, status: 404 });
+      await post.text();
+    }
+    for (const path of ["/answer", "/done", "/withdraw", "/seen/all", "/order/x"]) {
+      const res = await get(path, { method: "POST", body: "x" });
+      expect({ path, status: res.status }).toEqual({ path, status: 405 });
+      expect(res.headers.get("allow")).toBe("GET, HEAD");
+      await res.text();
+    }
+    expect(boardCalls()).toBe(0);
+  });
+
   test("an unknown path is 404 with the same protective headers", async () => {
     const { get } = serve();
-    for (const path of ["/settings", "/stop", "/index.html", "/board.json/x", "/events/"]) {
+    for (const path of [
+      "/settings",
+      "/stop",
+      "/answer",
+      "/index.html",
+      "/board.json/x",
+      "/events/",
+    ]) {
       const res = await get(path);
       expect(res.status).toBe(404);
       expect(res.headers.get("content-security-policy")).toBe(SHELL.csp);
@@ -311,6 +350,113 @@ describe("refusals", () => {
         await bodyOf(res);
       }
     }
+  });
+
+  test("a top-level navigation to the shell accepts cross-site and same-site fetch marks", async () => {
+    const { get } = serve();
+    const navigation = {
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-User": "?1",
+    };
+    await Promise.all(
+      ["cross-site", "same-site"].map(async (site) => {
+        const res = await get("/", { headers: { ...navigation, "Sec-Fetch-Site": site } });
+        expect({ status: res.status, type: res.headers.get("content-type") }).toEqual({
+          status: 200,
+          type: "text/html; charset=utf-8",
+        });
+        await res.text();
+      }),
+    );
+  });
+
+  test("a top-level navigation to the shell keeps token, host, origin, route, mode and destination refusals", async () => {
+    const { get, listener } = serve({ token: TOKEN, hosts: ["pulse.example.org"] });
+    const navigation = {
+      "Sec-Fetch-Site": "cross-site",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-User": "?1",
+    };
+    await Promise.all(
+      (
+        [
+          [`/${TOKEN}`, navigation],
+          ["/", { ...navigation, Authorization: `Bearer ${TOKEN}` }],
+          ["/", { ...navigation, Authorization: `Bearer ${TOKEN}`, Host: "pulse.example.org" }],
+        ] as Array<[string, Record<string, string>]>
+      ).map(async ([path, headers]) => {
+        const res = await get(path, { headers });
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+        await res.text();
+      }),
+    );
+
+    const noToken = await get("/", { headers: navigation });
+    expect([noToken.status, await noToken.text()]).toEqual([401, "unauthorized"]);
+    const badHost = await get("/", {
+      headers: { ...navigation, Authorization: `Bearer ${TOKEN}`, Host: "foreign.example.org" },
+    });
+    expect([badHost.status, await badHost.text()]).toEqual([403, "forbidden host"]);
+    const foreignOrigin = await get("/", {
+      headers: {
+        ...navigation,
+        Authorization: `Bearer ${TOKEN}`,
+        Origin: "https://foreign.example.org",
+      },
+    });
+    expect([foreignOrigin.status, await foreignOrigin.text()]).toEqual([403, "forbidden origin"]);
+
+    const framed = ["iframe", "frame", "embed", "object"];
+    await Promise.all(
+      framed.map(async (destination) => {
+        const res = await get(`/${TOKEN}`, {
+          headers: {
+            ...navigation,
+            Authorization: `Bearer ${TOKEN}`,
+            "Sec-Fetch-Dest": destination,
+          },
+        });
+        expect([destination, res.status, await res.text()]).toEqual([
+          destination,
+          403,
+          "forbidden origin",
+        ]);
+      }),
+    );
+    await Promise.all(
+      ["cors", "no-cors"].map(async (mode) => {
+        const res = await get(`/${TOKEN}`, {
+          headers: { ...navigation, Authorization: `Bearer ${TOKEN}`, "Sec-Fetch-Mode": mode },
+        });
+        expect([mode, res.status, await res.text()]).toEqual([mode, 403, "forbidden origin"]);
+      }),
+    );
+    const head = await get(`/${TOKEN}`, {
+      method: "HEAD",
+      headers: { ...navigation, Authorization: `Bearer ${TOKEN}` },
+    });
+    expect(head.status).toBe(403);
+    expect(await head.text()).toBe("");
+    expect(listener.port).toBeGreaterThan(0);
+  });
+
+  test("cross-site navigations to data and installable routes remain refused", async () => {
+    const { get } = serve({ app: loadPulseWebApp() });
+    const headers = {
+      "Sec-Fetch-Site": "cross-site",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-User": "?1",
+    };
+    await Promise.all(
+      ["/board.json", "/events", "/manifest.webmanifest", "/icon-192.png"].map(async (path) => {
+        const res = await get(path, { headers });
+        expect([path, res.status, await res.text()]).toEqual([path, 403, "forbidden origin"]);
+      }),
+    );
   });
 
   test("a host name listed in pulse_web_hosts is served like a loopback request", async () => {

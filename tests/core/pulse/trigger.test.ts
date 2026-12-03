@@ -34,6 +34,7 @@ import {
   type PulseCaller,
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
+import { pulseMarkSeen } from "../../../src/core/pulse/seen.ts";
 import { pulseSnapshotPath, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { appendPulseTriggerLog, pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
 import {
@@ -650,6 +651,95 @@ describe("the changes of schema 2 (design D15)", () => {
       }),
       expect.objectContaining({ op: "stale", id: null }),
     ]);
+  });
+
+  test("a notice is never reported stale: the silent agent's question is, and the document counts it alone (change pulse-notices)", async () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "raise",
+          kind: "notice",
+          summary: "Merged: the import fix",
+          change_text: "The import fix is merged",
+        },
+      ],
+    });
+    // The raise is reported with its kind and its text.
+    expect(queue().changes.filter((c) => c.summary === "Merged: the import fix")).toEqual([
+      expect.objectContaining({ op: "raised", kind: "notice", text: "The import fix is merged" }),
+    ]);
+    expect(await dispatch()).toBe(0);
+    const document = commandCalls(out).at(-1)!;
+    expect(document.changes).toEqual([
+      expect.objectContaining({ op: "raised", kind: "notice", text: "The import fix is merged" }),
+    ]);
+    holdDispatcher();
+    const raisedAt = Date.parse(onDisk().last_change_at!);
+    refresh(raisedAt + 4 * 24 * 60 * 60 * 1000);
+    // The seeding question of the same agent is stale; the notice is not.
+    expect(queue().changes.map((c) => [c.op, c.kind, c.summary])).toEqual([
+      ["stale", "question", "seed"],
+    ]);
+    // The counts the document carries are the snapshot's: one stale item, two open ones.
+    expect(onDisk().counts).toMatchObject({ open: 2, stale: 1 });
+  });
+
+  test("a notice marked seen on the page is one closed change with the fixed sentence of the mark", async () => {
+    withCommand();
+    holdDispatcher();
+    write({ changes: [{ action: "raise", kind: "notice", summary: "Merged: the import fix" }] });
+    expect(await dispatch()).toBe(0);
+    holdDispatcher();
+    const notice = onDisk().groups[0]!.items.find((i) => i.kind === "notice")!;
+    const marked = withDeviceId(DEVICE, () =>
+      pulseMarkSeen(
+        handle,
+        { configPath: config, agent: "owner" },
+        { item: notice.id, seen: notice.diff.at(-1)!.id },
+      ),
+    );
+    expect(marked).toEqual({ kind: "seen" });
+    expect(queue().changes).toEqual([
+      expect.objectContaining({
+        op: "closed",
+        kind: "notice",
+        state: "done",
+        item: notice.id,
+        text: "Marked as seen by the owner on the page.",
+      }),
+    ]);
+    expect(await dispatch()).toBe(0);
+    expect(commandCalls(out).at(-1)!.changes).toEqual([
+      expect.objectContaining({ op: "closed", text: "Marked as seen by the owner on the page." }),
+    ]);
+  });
+
+  test("a previous snapshot that marks a notice stale and a next one that does not give no change", () => {
+    withCommand();
+    holdDispatcher();
+    write({ changes: [{ action: "raise", kind: "notice", summary: "Merged: the import fix" }] });
+    // The snapshot as an earlier release built it four days on: the notice marked stale.
+    const earlier = onDisk();
+    const marked = {
+      ...earlier,
+      counts: { ...earlier.counts, stale: earlier.counts.stale + 1 },
+      groups: earlier.groups.map((g) => ({
+        ...g,
+        items: g.items.map((i) => (i.kind === "notice" ? { ...i, stale: true } : i)),
+      })),
+    };
+    writeFileSync(pulseSnapshotPath(handle), JSON.stringify(marked));
+    rmSync(files().pending, { force: true });
+    // A change of the work lines makes the next rebuild.
+    write({ lines: { now: "Working on the next step" } });
+    const next = onDisk();
+    const notice = next.groups[0]!.items.find((i) => i.kind === "notice")!;
+    expect(notice.stale).toBe(false);
+    const queued = queue();
+    expect(queued.changes).toEqual([]);
+    expect(queued.line_changes).toHaveLength(1);
   });
 
   test("a rename of letters is one renamed change per item, with the new and the former token", async () => {
@@ -1498,7 +1588,14 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
       { changes: [{ action: "raise", kind: "notice", summary: "A one-off" }] },
       { ...caller, project: "outside" },
     );
-    write({ changes: [{ action: "raise", kind: "notice", summary: "Closed soon" }] }, inMyApp);
+    write(
+      {
+        changes: [
+          { action: "raise", kind: "question", summary: "Closed soon", waiting: "blocked" },
+        ],
+      },
+      inMyApp,
+    );
     nameProject("my-app", "My App");
     expect(queue().changes.filter((c) => c.summary === "A one-off")).toEqual([
       expect.objectContaining({ project: "outside projects", project_name: null }),

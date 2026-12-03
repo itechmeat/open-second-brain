@@ -2,13 +2,15 @@
  * The pulse page's renderer of record text (design D8; spec `pulse-page`
  * "Agent text on the page is literal"): ordinary punctuation written as
  * written, each fragment of the rule as one code span with its fence and
- * padding, every line-start case, the two kinds, details line by line
- * under `> `, and the page of scenario A8 read by a CommonMark renderer.
+ * padding, every line-start case, the two kinds, details as blocks under
+ * `> ` (paragraphs line by line, the lists an author wrote as lists the
+ * page owns), and the page of scenario A8 read by a CommonMark renderer.
  *
  * The tables are in `tests/fixtures/pulse-render-cases.ts`.
  */
 import { describe, expect, test } from "bun:test";
 
+import { pulseDetailsBlocks } from "../../../src/core/pulse/details-blocks.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { renderPulseText } from "../../../src/core/view/pulse-render.ts";
 import {
@@ -37,18 +39,50 @@ import {
   type RenderCase,
 } from "../../fixtures/pulse-render-cases.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
+import {
+  DETAILS_CASES,
+  OWNER_SHAPE_RU,
+  generatedDetails,
+} from "../pulse/fixtures/details-cases.ts";
 
 /** Each case as its own row, so a tuple case arrives as one argument. */
 const rows = (cases: ReadonlyArray<RenderCase>): ReadonlyArray<readonly [RenderCase]> =>
   cases.map((c) => [c]);
 
 /**
+ * `value`, details, with the same blocks and plain words: `x` for each
+ * line of a paragraph and of a list item, the items behind the markers
+ * their author wrote. What the page draws for it is the frame the page
+ * owns: the quote, and the lists of the list lines.
+ */
+const plainLike = (value: string): string =>
+  pulseDetailsBlocks(value)
+    .map((block) =>
+      block.kind === "paragraph"
+        ? block.lines.map(() => "x").join("\n")
+        : block.items
+            .map((item) => `${item.marker} ${item.lines.map(() => "x").join("\n    ")}`)
+            .join("\n"),
+    )
+    .join("\n\n");
+
+/** The lines of text of `value`, details, as the page shows them: no marker, no blank line. */
+const shownLines = (value: string): string[] =>
+  pulseDetailsBlocks(value).flatMap((block) =>
+    block.kind === "paragraph" ? [...block.lines] : block.items.flatMap((item) => [...item.lines]),
+  );
+
+/**
  * What a rendered field must hold, read by CommonMark: no node a record
- * may not form (details: their own quote alone), no table delimiter row,
+ * may not form (details: the quote and the lists the page draws for the
+ * same blocks of plain words, and nothing more), no table delimiter row,
  * no backslash outside a code span.
  */
-const checkPlain = (shown: string, kind: "single-line" | "details"): void => {
-  expect(formedNodes(shown)).toEqual(kind === "details" && shown !== "" ? ["block_quote"] : []);
+const checkPlain = (shown: string, kind: "single-line" | "details", text: string): void => {
+  const frame = kind === "details" ? formedNodes(renderPulseText(plainLike(text), "details")) : [];
+  expect(formedNodes(shown)).toEqual(frame);
+  if (kind === "details" && shown !== "") expect(frame[0]).toBe("block_quote");
+  expect(frame.filter((type) => !["block_quote", "list", "item"].includes(type))).toEqual([]);
   expect(delimiterRows(shown)).toEqual([]);
   expect(outsideSpans(shown)).not.toContain("\\");
 };
@@ -56,29 +90,30 @@ const checkPlain = (shown: string, kind: "single-line" | "details"): void => {
 const checkCase = (c: RenderCase, kind: "single-line" | "details" = "single-line"): void => {
   const shown = renderPulseText(c.text, kind);
   expect(shown).toBe(c.expected);
-  checkPlain(shown, kind);
-  // CommonMark reads the text as one paragraph (inside the quote for
-  // details) whose text is the record's, line by line.
+  checkPlain(shown, kind, c.text);
+  // CommonMark reads the text as one paragraph (for details: paragraphs
+  // and the page's lists inside the quote) whose text is the record's,
+  // line by line.
   const html = commonMarkHtml(shown);
   if (kind === "details") {
     expect(
-      html === "" || /^<blockquote>\n(?:<p>[\s\S]*<\/p>\n)+<\/blockquote>\n$/u.test(html),
+      html === "" ||
+        /^<blockquote>\n(?:<p>[\s\S]*<\/p>\n|<ul>\n[\s\S]*<\/ul>\n|<ol(?: start="\d+")?>\n[\s\S]*<\/ol>\n)+<\/blockquote>\n$/u.test(
+          html,
+        ),
     ).toBe(true);
-  } else {
-    expect(html).toMatch(/^<p>[\s\S]*<\/p>\n$/u);
+    // The text the reader sees is the record's, line by line: the blank
+    // lines between blocks and the list markers the page draws are not text.
+    expect(
+      visibleText(html)
+        .split("\n")
+        .filter((line) => line !== ""),
+    ).toEqual(shownLines(c.text));
+    return;
   }
-  // The text the reader sees is the record's: its lines trimmed and joined.
-  const expectedText =
-    kind === "details"
-      ? c.text
-          .split(/\r\n|\r|\n|\u2028|\u2029/u)
-          .map((line) => line.trim())
-          .join("\n")
-          .replace(/^\n+|\n+$/gu, "")
-          // Paragraphs of the quote are separate tags: the blank line between them is not text.
-          .replace(/\n{2,}/gu, "\n")
-      : c.text.replace(/\s+/gu, " ").trim();
-  expect(visibleText(html).trim()).toBe(expectedText);
+  expect(html).toMatch(/^<p>[\s\S]*<\/p>\n$/u);
+  // The text the reader sees is the record's, trimmed and on one line.
+  expect(visibleText(html).trim()).toBe(c.text.replace(/\s+/gu, " ").trim());
 };
 
 describe("ordinary text", () => {
@@ -145,8 +180,8 @@ describe("line start", () => {
   });
 
   test("every details line is a line of its own for the rule", () => {
-    const shown = renderPulseText("- first\n1. second\n> third", "details");
-    expect(shown).toBe("> `-` first\n> `1.` second\n> `>` third");
+    const shown = renderPulseText("+ first\n1.second\n> third\n1000. fourth", "details");
+    expect(shown).toBe("> `+` first\n> 1.second\n> `>` third\n> `1000.` fourth");
   });
 
   test("a link reference definition is one code span at a line start only", () => {
@@ -174,13 +209,160 @@ describe("details", () => {
 
   test("every line sits under the prefix the renderer owns", () => {
     const shown = renderPulseText("## Plan\n\n- first", "details");
-    expect(shown.split("\n")).toEqual(["> `## `Plan", ">", "> `-` first"]);
+    expect(shown.split("\n")).toEqual(["> `## `Plan", ">", "> - first"]);
     for (const line of shown.split("\n")) expect(line).toMatch(/^>(?: .*)?$/u);
   });
 
   test("details are not written through the single-line rule", () => {
     expect(renderPulseText("a\nb")).toBe("a b");
     expect(renderPulseText("a\nb", "details")).toBe("> a\n> b");
+  });
+});
+
+/** The lines the renderer writes for the details `text`. */
+const shownAs = (text: string): string[] => renderPulseText(text, "details").split("\n");
+
+describe("details as blocks inside the quote (change pulse-notices, D6)", () => {
+  test("the owner's text shape: the intro, an empty quote line, then each option behind its number", () => {
+    expect(shownAs(OWNER_SHAPE_RU)).toEqual([
+      "> Какой вид выбрать для отчёта:",
+      ">",
+      "> 1. оставить как есть",
+      "> 2. сократить до одной страницы",
+      "> 3. разбить на два файла",
+      "> 4. перенести в таблицу",
+      "> 5. добавить графики",
+      "> 6. отложить до пятницы",
+      "> 7. убрать совсем. Напишите номер, и я продолжу.",
+    ]);
+  });
+
+  test("an ordered item is its author's number and its text on a line of its own", () => {
+    expect(shownAs("3) third\n7) seventh\n120. the last")).toEqual([
+      "> 3. third",
+      "> 7. seventh",
+      "> 120. the last",
+    ]);
+    expect(commonMarkHtml(renderPulseText("3) third\n7) seventh", "details"))).toContain(
+      '<ol start="3">',
+    );
+  });
+
+  test("an unordered item is written with a dash, whatever marker its author wrote", () => {
+    expect(shownAs("- a dash\n* a star\n• a bullet")).toEqual([
+      "> - a dash",
+      "> - a star",
+      "> - a bullet",
+    ]);
+  });
+
+  test("a further line of an item stands under the item's text", () => {
+    expect(
+      shownAs("1. Keep the key\n   it is in use\n12. Replace it\n   tell both\n- so\n  be it"),
+    ).toEqual([
+      "> 1. Keep the key",
+      ">    it is in use",
+      "> 12. Replace it",
+      ">     tell both",
+      ">",
+      "> - so",
+      ">   be it",
+    ]);
+  });
+
+  test("an ordered block of one item is a paragraph, its further lines with it", () => {
+    // A list needs two items: the author's text stands as written, so the
+    // renderer writes its marker like any other record text.
+    expect(shownAs("120. the last\n     more of it")).toEqual([
+      "> `120.` the last",
+      "> more of it",
+    ]);
+    expect(shownAs("1. 5 May 2026")).toEqual(["> `1.` 5 May 2026"]);
+  });
+
+  test("blocks are separated by one empty quote line, however many blank lines the author wrote", () => {
+    expect(shownAs("one\ntwo\n\n\n\nthree\n- item\nfour")).toEqual([
+      "> one",
+      "> two",
+      ">",
+      "> three",
+      ">",
+      "> - item",
+      ">",
+      "> four",
+    ]);
+  });
+
+  test("a list marker an author wrote is no backslash and no code span", () => {
+    const shown = renderPulseText("Pick:\n1. one\n2) two\n- three\n* four", "details");
+    expect(shown).not.toContain("\\");
+    expect(codeSpansOf(shown)).toEqual([]);
+  });
+
+  test("the text of an item is literal like every record text", () => {
+    const shown = renderPulseText(
+      "- **bold** <b>x</b>\n\n1) [a](http://x) ![i](//e/p.png)\n   <script>",
+      "details",
+    );
+    expect(shown.split("\n")).toEqual([
+      "> - `**`bold`**` `<b>`x`</b>`",
+      ">",
+      "> `1)` `[a](http://x)` `![i](//e/p.png)`",
+      "> `<script>`",
+    ]);
+    expect(commonMarkHtml(shown)).not.toMatch(/<(?:a|img|strong|b|script)\b/u);
+  });
+
+  test("the start of an item's text opens no block inside the item", () => {
+    const text = "- # h\n- - nested\n- 1. n\n- > q\n- ---\n1) + p\n   ===\n   ```";
+    const shown = renderPulseText(text, "details");
+    expect(shown.split("\n")).toEqual([
+      "> - `# `h",
+      "> - `-` nested",
+      "> - `1.` n",
+      "> - `>` q",
+      "> - `---`",
+      ">",
+      // The one-item ordered block of the second part is a paragraph, so its
+      // lines are the renderer's lines, the author's marker included.
+      "> `1)` + p",
+      "> `===`",
+      "> ```` ``` ````",
+    ]);
+    expect(formedNodes(shown)).toEqual([
+      "block_quote",
+      "list",
+      "item",
+      "item",
+      "item",
+      "item",
+      "item",
+    ]);
+  });
+
+  test.each(DETAILS_CASES.map((c) => [c.name, c.text] as const))(
+    "%s: the reader sees every line, and nothing forms but the page's quote and lists",
+    (_name, text) => {
+      const shown = renderPulseText(text, "details");
+      checkPlain(shown, "details", text);
+      for (const line of shown === "" ? [] : shown.split("\n"))
+        expect(line).toMatch(/^>(?: .*)?$/u);
+      expect(
+        visibleText(commonMarkHtml(shown))
+          .split("\n")
+          .filter((line) => line !== ""),
+      ).toEqual(shownLines(text));
+    },
+  );
+
+  test("generated texts of markers, numbers and markup form the page's frame only", () => {
+    for (const text of generatedDetails(400, 23)) {
+      const shown = renderPulseText(text, "details");
+      checkPlain(shown, "details", text);
+      expect(withoutSpace(visibleText(commonMarkHtml(shown)))).toBe(
+        withoutSpace(shownLines(text).join("")),
+      );
+    }
   });
 });
 
@@ -202,7 +384,7 @@ describe("a backslash never escapes a delimiter the renderer writes", () => {
   test.each(BACKSLASH_ATTACKS.map((text) => [text] as const))("%j stays plain text", (text) => {
     for (const kind of ["single-line", "details"] as const) {
       const shown = renderPulseText(text, kind);
-      checkPlain(shown, kind);
+      checkPlain(shown, kind, text);
       // Every character of the record is visible, the backslashes included.
       expect(withoutSpace(visibleText(commonMarkHtml(shown)))).toBe(withoutSpace(text));
     }
@@ -215,7 +397,7 @@ describe("a backslash never escapes a delimiter the renderer writes", () => {
         const text = `${run}${sample}`;
         for (const kind of ["single-line", "details"] as const) {
           const shown = renderPulseText(text, kind);
-          checkPlain(shown, kind);
+          checkPlain(shown, kind, text);
           expect(withoutSpace(visibleText(commonMarkHtml(shown)))).toBe(withoutSpace(text));
         }
       }
@@ -250,17 +432,7 @@ function filledPage(field: (slot: number) => string, details: string): PulseSnap
   ]);
 }
 
-/**
- * `value` with the same shape and plain words: `x` for each line that is
- * not blank. The line breaks of the board's one rule (a vertical tab, a
- * form feed and U+0085 among them) end a details line and are white space
- * in a field.
- */
-const plainLike = (value: string): string =>
-  value
-    .split(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/u)
-    .map((line) => (line.trim() === "" ? "" : "x"))
-    .join("\n");
+/** `value`, a one-line field, with plain words; U+0085 is white space in a field. */
 const plainField = (value: string): string =>
   value.replaceAll("\u0085", " ").trim() === "" ? "" : "x";
 
@@ -438,10 +610,11 @@ describe("the page of scenario A8 read by CommonMark", () => {
     expect(text).toContain("50% %%done%%");
   });
 
-  test("no link, image, list, heading, tag or comment forms from a record", () => {
+  test("no link, image, heading, tag or comment forms from a record, and no list but the details' own", () => {
     // The page's own tags only: one title, the group's heading and the
     // heading of the group outside projects, paragraphs (the item lines),
-    // the details' quote, the two work lines' list and the code spans.
+    // the details' quote and the list of its one list line, the two work
+    // lines' list and the code spans.
     const known = /<\/?(?:h1|h2|p|blockquote|code|ul|li)>/gu;
     expect(html.replace(known, "")).not.toMatch(/<[A-Za-z!/]/u);
     expect(html).not.toMatch(/<(?:a|img|h[4-6]|ol|script|style|div|b|i|em|strong)\b/u);
@@ -449,7 +622,10 @@ describe("the page of scenario A8 read by CommonMark", () => {
     expect(html.match(/<h1>/gu)).toHaveLength(1);
     expect(html.match(/<h2>/gu)).toHaveLength(2);
     expect(html).not.toContain("<h3>");
-    expect(html.match(/<li>/gu)).toHaveLength(2);
+    expect(html.match(/<li>/gu)).toHaveLength(3);
+    expect(html).toContain(
+      "<blockquote>\n<p><code>## </code>Plan</p>\n<ul>\n<li>first</li>\n</ul>",
+    );
     // An Obsidian tag is a hash and a word outside any code span.
     expect(outsideSpans(page)).not.toMatch(/(?<![\w&])#[^\s#]/u);
   });
@@ -466,15 +642,17 @@ describe("the page of scenario A8 read by CommonMark", () => {
     expect(outsideSpans(page)).not.toContain("\\");
   });
 
-  test("the details are shown line by line under the item", () => {
+  test("the details are shown block by block under the item", () => {
     const lines = page.split("\n");
     const at = lines.findIndex(
       (line) => line.startsWith("=1 ") && line.includes(": `[x](http://e)`"),
     );
     expect(at).toBeGreaterThan(0);
-    expect(lines.slice(at + 1, at + 4)).toEqual([
+    expect(lines.slice(at + 1, at + 6)).toEqual([
       "> `## `Plan",
-      "> `-` first",
+      ">",
+      "> - first",
+      ">",
       '> `<img src="x">`',
     ]);
   });

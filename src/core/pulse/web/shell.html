@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Pulse · Open Second Brain</title>
-<meta name="description" content="The pulse board of Open Second Brain: what the agents of each project need from you, updated live.">
+<meta name="description" content="The pulse board of Open Second Brain: what the agents of each project report and need from you, updated live.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c0b0b" media="(prefers-color-scheme: dark)">
@@ -56,6 +56,8 @@
   --kind-notice: #2370bd;
   --kind-approval: #258343;
   --kind-action: #7a4aba;
+  /* The icon of an item that blocks work, and nothing else: at 3:1 or more on the card and on a tinted row. */
+  --blocking: #c4232d;
 
   --font-text: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -114,6 +116,7 @@
     --kind-notice: #6db0f4;
     --kind-approval: #68ca80;
     --kind-action: #b897f0;
+    --blocking: #ff6b6b;
   }
 }
 
@@ -228,6 +231,7 @@ time,
 .closed-title,
 .lines-title,
 .closed-state,
+.closed-outcome,
 .sub-head,
 .group-sum,
 .group-note {
@@ -292,7 +296,9 @@ time,
 .tally {
   grid-area: tally;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The counters are two columns or four at every width, never a wrapping
+     row: no line of the grid holds one counter alone (design D6). */
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   border-block: 1px solid var(--mast-rule);
 }
 
@@ -304,7 +310,9 @@ time,
   border-inline-start: 1px solid var(--mast-rule);
 }
 
-.tally > div:first-child {
+/* The first counter of each line has no rule and no padding before it:
+   two columns here, so every odd counter starts a line. */
+.tally > div:nth-child(odd) {
   padding-inline-start: 0;
   border-inline-start: 0;
 }
@@ -316,6 +324,10 @@ time,
   letter-spacing: -0.03em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  /* The body's `overflow-wrap: anywhere` is inherited: a number is one
+     line at every width, and the label under it wraps instead. */
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .tally dt {
@@ -324,6 +336,11 @@ time,
 
 .tally .is-owner dd {
   color: var(--accent);
+}
+
+/* The news count in the header's plain ink: the accent stays on the owner's count. */
+.tally .is-news dd {
+  color: var(--mast-ink);
 }
 
 .tally .is-blocked dt {
@@ -433,7 +450,21 @@ time,
   translate: 0 1px;
 }
 
-/* From 56rem the bar is one row: brand, counts, stream, notify */
+/* From 40rem the counters take one line of four, in the line of their own under the brand */
+@media (min-width: 40rem) {
+  .tally {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  }
+
+  /* One line of four: only the first counter starts it. */
+  .tally > div:nth-child(odd):not(:first-child) {
+    padding-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--mast-rule);
+  }
+}
+
+/* From 56rem the bar is one row: brand, counts, stream, notify; the counters are two by two inside it */
 @media (min-width: 56rem) {
   .masthead-inner {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -443,9 +474,8 @@ time,
   }
 
   .tally {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(min-content, 1fr));
     border-block: 0;
     padding-inline-start: var(--space-5);
     border-inline-start: 1px solid var(--mast-rule);
@@ -459,10 +489,34 @@ time,
     padding-inline: var(--space-4);
   }
 
+  /* Two by two again: the third counter starts the second line. */
+  .tally > div:nth-child(odd):not(:first-child) {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
   .status {
     flex-direction: column;
     align-items: end;
     gap: 0.15rem;
+  }
+}
+
+/* From 75rem the counters are one line of four inside the bar */
+@media (min-width: 75rem) {
+  .tally {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  }
+
+  .tally > div:nth-child(odd):not(:first-child) {
+    padding-inline-start: var(--space-4);
+    border-inline-start: 1px solid var(--mast-rule);
+  }
+
+  /* The bar is wide enough for every label on one line beside its number. */
+  .tally dt {
+    white-space: nowrap;
   }
 }
 
@@ -538,16 +592,28 @@ time,
 }
 
 /* The disc under the count, by the kinds of what waits for the owner: a
-   question among them, or notices only; else the neutral disc above. The
-   number is the card's colour, as in the kind icons. */
+   question among them; else the neutral disc above. The number is the
+   card's colour, as in the kind icons. */
 .jump .jump-count.is-question {
   background: var(--kind-question);
   color: var(--surface);
 }
 
-.jump .jump-count.is-notice {
+/* The second badge: the number of the project's open notices, on the
+   notice colour, shown only while there are some. */
+.jump .jump-news {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.4rem;
+  block-size: 1.4rem;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
   background: var(--kind-notice);
   color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .jump .is-calm {
@@ -765,6 +831,28 @@ time,
   border-color: var(--ink);
 }
 
+/* Two framed rows one under the other: the hairline gap of the list is for
+   rows with no frame, so their edges get a gap of their own. */
+.item.is-blocked + .item.is-blocked {
+  margin-block-start: var(--space-1);
+}
+
+/* A notice's row: the seen control has a column of its own at the inline
+   end, after the time cell; on a phone it is the right cell of the row's
+   first line, and the time cell wraps beside it as before (design D5.5).
+   The column is as wide as the control's icon: the shape behind the icon
+   and the target reach past it into the gap and the row's padding. */
+.item.has-seen {
+  grid-template-columns: max-content minmax(0, 1fr) 1.25rem;
+  grid-template-areas:
+    "token when seen"
+    "main main main";
+}
+
+.item.has-seen > .seen {
+  grid-area: seen;
+}
+
 .item-main {
   display: grid;
   gap: 0.35rem;
@@ -830,6 +918,18 @@ time,
   color: var(--kind-action);
 }
 
+/* An item that blocks work: a rounded triangle in the place of the kind's disc. */
+.kind-sign {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.kind-blocking {
+  color: var(--blocking);
+}
+
 /* An item with details or a meanwhile line: the summary opens them */
 summary.item-summary {
   display: block;
@@ -863,6 +963,8 @@ summary.item-summary:active .summary {
 }
 
 .item-more[open] > summary .more-mark,
+.replaces[open] > summary .more-mark,
+.news-rest[open] > summary .more-mark,
 .lines[open] > summary .more-mark,
 .closed[open] > summary .more-mark {
   rotate: 45deg;
@@ -873,6 +975,63 @@ summary.item-summary:active .summary {
   gap: 0.35rem;
   padding-block-start: 0.4rem;
   padding-inline-start: calc(1.125rem + 0.55rem);
+}
+
+/* The line "Replaces ..." under a successor's summary: one measure of its
+   own, indented like the details, opening the predecessors' texts. */
+.replaces {
+  max-inline-size: 78ch;
+  margin-block-start: 0.35rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* The line is as wide as its words and its chevron, the chevron of the
+   page's other disclosures. */
+.replaces-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline-start: calc(1.125rem + 0.55rem);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  list-style: none;
+}
+
+.replaces-summary::-webkit-details-marker {
+  display: none;
+}
+
+.replaces-summary .more-mark {
+  margin-block-start: 0;
+}
+
+.replaces-body {
+  display: grid;
+  gap: 0.55rem;
+  margin-block-start: 0.4rem;
+  padding-block-start: 0.4rem;
+  padding-inline-start: calc(1.125rem + 0.55rem);
+}
+
+.replaced > p {
+  margin-block: 0;
+}
+
+/* A predecessor: its token as the closed tail writes one, its summary
+   stronger than its details. */
+.replaced-token {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  color: var(--faint);
+}
+
+.replaced-summary {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .item-main > .answer {
@@ -886,9 +1045,53 @@ summary.item-summary:active .summary {
   font-size: var(--text-sm);
   line-height: 1.55;
   color: var(--muted);
+}
+
+.meanwhile,
+.answer {
   white-space: pre-line;
 }
 
+/* The details as blocks: paragraphs and the lists their author wrote. */
+.details > * + * {
+  margin-block-start: 0.55rem;
+}
+
+.details :is(ol, ul) {
+  padding-inline-start: 2.25em;
+  list-style-position: outside;
+}
+
+/* The author's numbers are text: the ordered list draws no markers of its
+   own and names its own role for the screen reader. */
+.details ol {
+  list-style: none;
+}
+
+/* The number hangs in a column of its own, wide enough for three digits
+   and their full stop, before the item's text. */
+.details ol > li {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  column-gap: 0.5ch;
+}
+
+.details ul {
+  list-style-type: disc;
+}
+
+.details li + li {
+  margin-block-start: 0.2rem;
+}
+
+/* The author's number: figures of one width, set to the end of its column,
+   in the faint tone so it reads as a number of the list, not as a word of
+   the item. */
+.details .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
 
 .meanwhile b,
 .answer b {
@@ -896,14 +1099,21 @@ summary.item-summary:active .summary {
   color: var(--ink);
 }
 
+/* The rhythm of the cell is its row gap, not the leading of its lines: a
+   mark is a painted box with no leading around it, so two marks one under
+   the other would stand edge to edge on leading alone. The line and the gap
+   add up to the pitch of 1.7 of the text lines, and half a gap pads each end
+   of the cell, where the leading of its first and last line stood. */
 .when {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
-  gap: 0 0.6em;
+  align-items: baseline;
+  gap: 0.35em 0.6em;
+  padding-block: 0.175em;
   font-family: var(--font-mono);
   font-size: var(--text-micro);
-  line-height: 1.7;
+  line-height: 1.35;
   color: var(--faint);
   text-align: end;
 }
@@ -912,22 +1122,28 @@ summary.item-summary:active .summary {
   color: var(--muted);
 }
 
-/* Facts of the row beside its time: a word and an edge, never colour alone */
+/* Facts of the row beside its time: a word and an edge, never colour alone.
+   Every mark carries the edge, so the marks of one cell are one size. A mark
+   is one line: the cell wraps between marks, never inside one. */
 .mark {
+  flex: none;
   padding-block: 0.05rem;
   padding-inline: 0.4rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-s);
   line-height: 1.5;
+  white-space: nowrap;
 }
 
 .mark.is-blocking {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--paper);
 }
 
 .mark.is-due,
 .mark.is-stale {
-  border: 1px solid var(--rule);
+  border-color: var(--rule);
   color: var(--ink);
 }
 
@@ -1017,6 +1233,141 @@ summary.item-summary:active .summary {
 .token-note time {
   letter-spacing: 0;
   text-transform: none;
+}
+
+/*
+ * The seen control of a notice: a quiet icon button. At rest it is the
+ * check mark alone, in the tone of the row's meta text, with no edge and
+ * no fill, so it reads as neither a form's checkbox nor the approval
+ * kind's disc. A round shape stands behind the icon under the pointer, at
+ * the keyboard focus, while it is pressed and while its mark is out. The
+ * shape is 2rem wide; the target is 2.75rem, drawn by the button's own
+ * pseudo-element, and the button stands on the row's first line and is no
+ * taller than that line in the row's layout, so a row is no taller for
+ * it. Its colours are the page's own: no kind colour and no accent but
+ * the focus ring (design D5.6).
+ */
+.seen {
+  /* The line the control stands on: the token's on a phone. */
+  --seen-line: 1.875rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  justify-self: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  margin-block: calc((var(--seen-line) - 2rem) / 2);
+  margin-inline: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* The target: 0.375rem past the shape on every side, 2.75rem in all. */
+.seen::after {
+  content: "";
+  position: absolute;
+  inset: -0.375rem;
+  border-radius: 50%;
+}
+
+/* The spoken name stands out of the grid's flow, so the glyph is the one
+   item of the grid and stands at its centre. */
+.seen > .spoken {
+  position: absolute;
+}
+
+/* The check mark: 1.25rem, a stroke of the weight of the page's chevron. */
+.seen .seen-icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+}
+
+.seen .seen-icon path {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The keyboard focus: the shape, the icon in the ink, and the page's ring. */
+.seen:focus-visible {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+/* Pressed: the shape one step stronger. */
+.seen:active {
+  background: var(--code-wash);
+  color: var(--ink);
+}
+
+/* Pending: the shape stands and the icon dims; the state is exposed by the
+   class and the two aria attributes, never by colour alone. */
+.seen.is-pending {
+  background: var(--sunken);
+  color: var(--faint);
+  cursor: default;
+}
+
+/* On a highlighted row the sunken fill is the row's own tone: the shape is the card's colour there. */
+.item.is-highlighted .seen:focus-visible,
+.item.is-highlighted .seen.is-pending {
+  background: var(--surface);
+}
+
+/* One line under the row's text naming a failed mark. It starts at the
+   edge of the summary's text and wears the page's look of a problem, the
+   wash and the ink edge of the connection line, with no icon. */
+.seen-fail {
+  justify-self: start;
+  margin-inline-start: calc(1.125rem + 0.55rem);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-inline-start: 3px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--warn-wash);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+/* The rest of the news behind one line, opened like an item's details.
+   The rules name the line's own summary, the child of the block: the rows
+   inside the block hold summaries of their own. */
+.news-rest {
+  display: block;
+}
+
+.news-rest > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-s);
+  color: var(--faint);
+  cursor: pointer;
+  list-style: none;
+}
+
+.news-rest > summary::-webkit-details-marker {
+  display: none;
+}
+
+.news-rest > summary .more-mark {
+  margin-block-start: 0;
+}
+
+.news-rest > summary:active .news-rest-title {
+  color: var(--muted);
+}
+
+.news-rest-title {
+  font-size: var(--text-sm);
 }
 
 /* Work lines: now, recent and next of each session block */
@@ -1180,7 +1531,7 @@ summary.item-summary:active .summary {
   padding-inline: var(--space-4);
 }
 
-.closed-item summary {
+.closed-item > summary {
   display: grid;
   grid-template-columns: 4.75rem minmax(0, 1fr) max-content;
   align-items: baseline;
@@ -1195,7 +1546,7 @@ summary.item-summary:active .summary {
   list-style: none;
 }
 
-.closed-item summary::-webkit-details-marker {
+.closed-item > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -1206,8 +1557,22 @@ summary.item-summary:active .summary {
   color: var(--faint);
 }
 
+/* The state is one line: "replaced by" and its token never wrap apart. */
 .closed-state {
   display: none;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+/* The successor's token keeps its case and its own spacing inside the label. */
+.closed-by {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* The state as the first line of an opened closed item: on a phone the row
+   has no room for it. */
+.closed-outcome {
   color: var(--faint);
 }
 
@@ -1278,7 +1643,7 @@ summary.item-summary:active .summary {
 /* Pointer hover */
 @media (hover: hover) and (pointer: fine) {
   .jump a:hover,
-  .closed-item summary:hover {
+  .closed-item > summary:hover {
     background: var(--surface);
     border-color: var(--rule);
   }
@@ -1301,6 +1666,8 @@ summary.item-summary:active .summary {
   }
 
   summary.item-summary:hover .more-mark,
+  .replaces-summary:hover .more-mark,
+  .news-rest > summary:hover .more-mark,
   .lines-summary:hover .more-mark,
   .closed-summary:hover .more-mark {
     border-color: var(--ink);
@@ -1308,6 +1675,21 @@ summary.item-summary:active .summary {
 
   .notify-button:hover {
     border-color: var(--mast-muted);
+  }
+
+  /* Under the pointer the seen control shows its shape, the sunken fill of
+     the other quiet controls, and its icon takes the ink. */
+  .seen:not(.is-pending):hover {
+    background: var(--sunken);
+    color: var(--ink);
+  }
+
+  .seen:not(.is-pending):active {
+    background: var(--code-wash);
+  }
+
+  .item.is-highlighted .seen:not(.is-pending):hover {
+    background: var(--surface);
   }
 }
 
@@ -1320,6 +1702,7 @@ summary.item-summary:active .summary {
   .token,
   .jump a,
   .notify-button,
+  .seen,
   .item {
     transition:
       background-color var(--duration-fast) var(--ease-out),
@@ -1359,6 +1742,17 @@ summary.item-summary:active .summary {
   .lines[open]::details-content,
   .closed[open]::details-content {
     block-size: auto;
+  }
+
+  /* The shape of a pending control pulses; with reduced motion it stands still, dimmed. */
+  .seen.is-pending {
+    animation: seen-wait 1.6s var(--ease-out) infinite;
+  }
+}
+
+@keyframes seen-wait {
+  50% {
+    background-color: var(--code-wash);
   }
 }
 
@@ -1408,7 +1802,7 @@ summary.item-summary:active .summary {
   }
 
   .item {
-    grid-template-columns: 5.5rem minmax(0, 1fr) 9.5rem;
+    grid-template-columns: 5.5rem minmax(0, 1fr) max-content;
     grid-template-areas: "token main when";
     column-gap: var(--space-4);
   }
@@ -1416,7 +1810,7 @@ summary.item-summary:active .summary {
   .when {
     flex-direction: column;
     align-items: end;
-    padding-block-start: 0.15rem;
+    padding-block-start: calc(0.15rem + 0.175em);
   }
 
   /* The time column stands beside the text: the chevron goes past it, to the
@@ -1433,8 +1827,39 @@ summary.item-summary:active .summary {
     margin-inline: 0;
   }
 
+  /* The time column holds the longest mark, "no news for days", on one line:
+     its 16 characters with their tracking, the mark's padding and edge, and
+     the room for the chevron. The width is the cell's own, in the label's
+     face, the same in every row and never under 9.5rem. */
   .item > .when {
+    inline-size: max(9.5rem, calc(16 * (1ch + var(--track-label)) + 0.8rem + 2px + 1.25rem));
     padding-inline-end: 1.25rem;
+  }
+
+  /* A notice's row: token, text, time and the seen control side by side.
+     The control stands on the first line of the summary, beside the time. */
+  .item.has-seen {
+    grid-template-columns: 5.5rem minmax(0, 1fr) max-content 1.25rem;
+    grid-template-areas: "token main when seen";
+  }
+
+  .item.has-seen > .seen {
+    --seen-line: 1.45rem;
+  }
+
+  /* The chevron of a notice with details stays at the end of the summary's
+     first line: it opens the details, and it stands apart from the control
+     that ends the notice, whose target no press meant for the chevron can
+     reach. The time cell of a notice keeps no room for a chevron, so the
+     time and the control read as one group, one column gap apart. */
+  .item.has-seen .summary-line > .more-mark {
+    position: static;
+    margin-inline: auto 0.2rem;
+  }
+
+  .item.has-seen > .when {
+    inline-size: max(8.25rem, calc(16 * (1ch + var(--track-label)) + 0.8rem + 2px));
+    padding-inline-end: 0;
   }
 
   .lines-list {
@@ -1442,16 +1867,68 @@ summary.item-summary:active .summary {
     column-gap: var(--space-6);
   }
 
-  .closed-item summary {
-    grid-template-columns: 4.75rem 5.5rem minmax(0, 1fr) max-content;
+  /* The column of the state holds "withdrawn"; a tail that lists a replaced
+     notice widens it for "replaced by" and a token, in every row of the
+     tail where the browser can ask the list, in that row otherwise. */
+  .closed-item > summary {
+    grid-template-columns: 4.75rem var(--closed-state, 5.5rem) minmax(0, 1fr) max-content;
+  }
+
+  .closed-item.is-replaced {
+    --closed-state: 10rem;
+  }
+
+  .closed-list:has(.is-replaced) {
+    --closed-state: 10rem;
   }
 
   .closed-state {
     display: inline;
   }
 
+  /* The row says the state here: the opened item does not repeat it. */
+  .closed-outcome {
+    display: none;
+  }
+
   .closed-body {
-    margin-inline-start: calc(4.75rem + 5.5rem + 2 * var(--space-2));
+    margin-inline-start: calc(4.75rem + var(--closed-state, 5.5rem) + 2 * var(--space-2));
+  }
+}
+
+/* Between 40rem and 56rem the card is narrow: the text of a row keeps at
+   least half of the card, and the time cell takes what is left, up to its
+   own width. Half of the card is half of the row and 1.625rem: the card is
+   the row, its padding and edge, and the padding and edge of the card's
+   body, 3.25rem in all. The columns stand closer here, and the lines of
+   the time cell wrap: the time at its spaces, the agent's name where it
+   breaks, and a mark that is wider than the cell inside itself. */
+@media (min-width: 40rem) and (max-width: 55.99rem) {
+  .item {
+    grid-template-columns: 5.5rem minmax(calc(50% + 1.625rem), 1fr) minmax(0, max-content);
+    column-gap: var(--space-3);
+  }
+
+  .item.has-seen {
+    grid-template-columns: 5.5rem minmax(calc(50% + 1.625rem), 1fr) minmax(0, max-content) 1.25rem;
+  }
+
+  .item > .when {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .item > .when > * {
+    max-inline-size: 100%;
+  }
+
+  .item > .when > .mark {
+    white-space: normal;
+  }
+
+  /* A deadline's date stays whole: the mark wraps before it. */
+  .item > .when > .mark > span {
+    white-space: nowrap;
   }
 }
 </style>
@@ -1480,6 +1957,7 @@ summary.item-summary:active .summary {
 <noscript><p class="noscript">This page needs scripts to show the board. The same board is the Markdown page pulse.md in the view folder of the vault.</p></noscript>
 </main>
 <footer class="foot"><p>Press a number to copy it, then answer in the chat with the number and your words, for example <code>=osb4 yes</code>.</p>
+<p>A notice needs no answer: press its check mark once you have read it.</p>
 <p class="foot-page" id="markdown-page" hidden></p>
 </footer>
 </div>
@@ -1496,6 +1974,14 @@ summary.item-summary:active .summary {
 </svg>
 <svg id="kind-action" class="kind-icon kind-action" viewBox="0 0 20 20" role="img" aria-label="Action">
 <title>Action</title><circle class="kind-disc" cx="10" cy="10" r="10"></circle><path class="kind-glyph" d="M5.6 10h8.2M10.6 6.6L14 10l-3.4 3.4"></path>
+</svg>
+<svg id="kind-blocking" class="kind-icon kind-blocking" viewBox="0 0 20 20" role="img" aria-label="Blocking work">
+<title>Blocking work</title><path class="kind-sign" d="M10 3.2L18.2 17.2H1.8Z"></path><path class="kind-glyph" d="M10 7.6v4.3"></path><circle class="kind-dot" cx="10" cy="15" r="1.2"></circle>
+</svg>
+</div>
+<div hidden>
+<svg id="seen-icon" class="seen-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+<title>Mark as seen</title><path d="M3.6 10.6l4.1 4.1 8.7-8.9"></path>
 </svg>
 </div>
 <script>
@@ -1525,7 +2011,7 @@ summary.item-summary:active .summary {
  * by item id across every re-render.
  */
 
-const PRODUCT = "Open Second Brain";
+const NOTIFY_HEAD = "Pulse";
 const OUTSIDE_NAME = "Outside projects";
 const OUTSIDE_LETTERS = "q";
 const SILENT_OPS = ["closed", "withdrawn", "archived"];
@@ -1542,6 +2028,9 @@ const KIND_ICONS = {
   approval: "kind-approval",
   action: "kind-action",
 };
+/* The id of the template of the icon of an item that blocks work, and the words of that state. */
+const BLOCKING_ICON = "kind-blocking";
+const BLOCKING_WORDS = "blocking work";
 const DRAG_MOUSE_PX = 6;
 const DRAG_TOUCH_MS = 350;
 const DRAG_TOUCH_SLOP_PX = 8;
@@ -1551,6 +2040,15 @@ const EDGE_MS = 40;
 const ORDER_NOTE_MS = 8000;
 /* The most projects the order names: the setting's limit. */
 const ORDER_MAX = 64;
+/* The seen control: its tooltip, its spoken prefix and its failure lines (design D5). */
+const SEEN_TITLE = "Mark as seen";
+const SEEN_PREFIX = "Mark as seen: ";
+/* How long no seen control takes a press after a mark landed and its row left. */
+const SEEN_QUIET_MS = 400;
+/* The line under a successor's summary naming the notices it replaced (design D9.2). */
+const REPLACES_HEAD = "Replaces";
+/* The rest of the news behind the five shown, named by one line. */
+const NEWS_SHOWN = 5;
 /*
  * How long a save, a fetch of the board and the opening of the stream may
  * take. A browser keeps at most six connections to one host over HTTP/1.1
@@ -1600,10 +2098,30 @@ const state = {
   focusTargets: new Map(),
   /* While above 0 the page itself moves or rebuilds controls; the blur that causes is not the owner's. */
   rebuilding: 0,
-  /* The ids of the items whose details are open, and of the projects whose closed tail is. */
+  /* The ids of the items whose details are open, and of the projects whose closed tail and news rest are. */
   openItems: new Set(),
+  openReplaced: new Set(),
   openClosed: new Set(),
   openLines: new Set(),
+  openNews: new Set(),
+  /*
+   * The owner's marks: the id of the change each mark named, so a board
+   * that still lists the notice live with that change is shown with the
+   * notice ended (design D5). Forgotten when a board shows the notice
+   * ended, gone or with another newest change.
+   */
+  marked: new Map(),
+  /* The mark that is out, and the presses that wait their turn. */
+  markOut: null,
+  markQueue: [],
+  /* The mark a failure fetched the board for: where its notice stood, for the focus when the board has dropped it. */
+  markLost: null,
+  /* The failure line of a mark, by item id, until its control is pressed again or the item leaves. */
+  seenFails: new Map(),
+  /* The pointer that went down on a seen control: its notice's id and the control, until its click or a render. */
+  seenDown: null,
+  /* The timer of the quiet time after a landed mark; null when the controls take a press. */
+  seenQuiet: null,
   /* The order the service confirmed, and the owner's order not yet confirmed (order ids). */
   confirmed: [],
   wanted: null,
@@ -1697,9 +2215,27 @@ function address(name) {
   return (path.endsWith("/") ? path : path + "/") + name;
 }
 
+/*
+ * Say `text` in the live region. A screen reader announces a change of the
+ * region, and the same text set again is no change: a repeated line empties
+ * the region first and is set on the next frame, so it is said again. A
+ * line said meanwhile stands, and that frame then changes nothing.
+ */
+let announced = 0;
+
 function announce(text) {
   const live = document.getElementById("live");
-  if (live) live.textContent = text;
+  if (!live) return;
+  announced += 1;
+  const turn = announced;
+  if (live.textContent !== text || typeof window.requestAnimationFrame !== "function") {
+    live.textContent = text;
+    return;
+  }
+  live.textContent = "";
+  window.requestAnimationFrame(() => {
+    if (turn === announced) live.textContent = text;
+  });
 }
 
 /*
@@ -1821,6 +2357,275 @@ function kindIcon(kind) {
   return icon;
 }
 
+/*
+ * The icon that starts an item's row. An open item that blocks work shows
+ * the blocker's icon in the place of its kind's, named by the kind and the
+ * state ("Approval, blocking work"), the same words as its tooltip. A kind
+ * the page has no word for names itself. A notice never blocks, and an
+ * answered item keeps the icon of its kind.
+ */
+function itemIcon(item) {
+  const blocking = item.blocked === true && item.section !== "answered" && item.kind !== "notice";
+  const template = blocking ? document.getElementById(BLOCKING_ICON) : null;
+  if (!template) return kindIcon(item.kind);
+  const icon = template.cloneNode(true);
+  icon.removeAttribute("id");
+  const name = (own(KIND_WORDS, item.kind) ? KIND_WORDS[item.kind] : str(item.kind)) + ", " + BLOCKING_WORDS;
+  icon.setAttribute("aria-label", name);
+  const title = icon.querySelector("title");
+  if (title) title.textContent = name;
+  return icon;
+}
+
+/* Details as blocks: the mirror of src/core/pulse/details-blocks.ts; a test holds the two to one table. */
+const DETAILS_LINE_BREAKS = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/gu;
+const DETAILS_ORDERED_LINE = /^(\d{1,3}[.)])\s+(\S.*)$/u;
+const DETAILS_UNORDERED_LINE = /^([-*\u2022])\s+(\S.*)$/u;
+const DETAILS_INLINE_MARKER = /(^|\s)(\d{1,3})([.)])(?=\s)/gu;
+const DETAILS_DIGIT_BEFORE_SPACE = /\d\s+$/u;
+/* What the text before the first marker of an enumeration may end with: nothing, or one of these. */
+const DETAILS_INTRO_END = /[.:;!?…)\]}]$/u;
+const DETAILS_STARTS_WITH_DIGIT = /^\d/u;
+
+/* The markers of `line` that count up from 1 in one spelling ("." or ")"). */
+function detailsInlineMarkers(line, spelling) {
+  const found = [];
+  for (const match of line.matchAll(DETAILS_INLINE_MARKER)) {
+    const at = match.index + match[1].length;
+    if (match[3] !== spelling || Number(match[2]) !== found.length + 1) continue;
+    if (spelling === "." && DETAILS_DIGIT_BEFORE_SPACE.test(line.slice(0, at))) continue;
+    found.push({ at, end: at + match[2].length + 1, marker: match[2] + match[3] });
+  }
+  return found;
+}
+
+/* How many marker-shaped runs of `line` use `spelling`, counting or not. */
+function detailsMarkerShapes(line, spelling) {
+  let count = 0;
+  for (const match of line.matchAll(DETAILS_INLINE_MARKER)) if (match[3] === spelling) count += 1;
+  return count;
+}
+
+/* The blocks of a one-line text that holds an inline enumeration, or null. */
+function detailsInlineEnumeration(line) {
+  // The rescue reads a list the author spelt out: prose that only passes
+  // one or two markers stays a paragraph, so the line must hold at least
+  // three markers of the spelling.
+  const candidates = [
+    { markers: detailsInlineMarkers(line, ")"), shapes: detailsMarkerShapes(line, ")") },
+    { markers: detailsInlineMarkers(line, "."), shapes: detailsMarkerShapes(line, ".") },
+  ].filter((set) => set.shapes >= 3 && set.markers.length >= 2);
+  // The spelling whose enumeration starts first.
+  candidates.sort((a, b) => a.markers[0].at - b.markers[0].at);
+  const markers = candidates.length === 0 ? null : candidates[0].markers;
+  if (markers === null) return null;
+  const items = markers.map((marker, i) => ({
+    marker: marker.marker,
+    number: i + 1,
+    lines: [line.slice(marker.end, i + 1 < markers.length ? markers[i + 1].at : line.length).trim()],
+  }));
+  if (items.some((item) => item.lines[0] === "")) return null;
+  // Prose that only passes the markers stays a paragraph: the text before
+  // the first marker must introduce the list, and, in the full-stop
+  // spelling, no item may start with a number ("1. 5 and 2. 10"); the
+  // line must hold at least three markers of one spelling.
+  const intro = line.slice(0, markers[0].at).trim();
+  if (intro !== "" && !DETAILS_INTRO_END.test(intro)) return null;
+  if (
+    markers[0].marker.endsWith(".") &&
+    items.some((item) => DETAILS_STARTS_WITH_DIGIT.test(item.lines[0]))
+  )
+    return null;
+  const ordered = { kind: "ordered", items };
+  return intro === "" ? [ordered] : [{ kind: "paragraph", lines: [intro] }, ordered];
+}
+
+/* The one line of a block of one line (with its marker, for an ordered item), or null. */
+function detailsOneLine(block) {
+  if (block.kind === "paragraph") return block.lines.length === 1 ? block.lines[0] : null;
+  if (block.kind !== "ordered" || block.items.length !== 1) return null;
+  const item = block.items[0];
+  return item.lines.length === 1 ? item.marker + " " + item.lines[0] : null;
+}
+
+/*
+ * A list needs two items: an ordered block of exactly one item is drawn
+ * as a paragraph with its text as written, so a date like "01. 02. 2026"
+ * and a lone "1) only one marker" read as the author wrote them.
+ */
+function detailsAsDrawn(block) {
+  if (block.kind !== "ordered" || block.items.length !== 1) return block;
+  const item = block.items[0];
+  const first = item.written || item.marker + " " + item.lines[0];
+  return { kind: "paragraph", lines: [first].concat(item.lines.slice(1)) };
+}
+
+/* The details `text` as paragraphs and lists, in order; none for a text of white space. */
+function detailsBlocks(text) {
+  const blocks = [];
+  let open = null;
+  // How far the marker of the open list's last item is indented.
+  let indent = 0;
+  for (const raw of text.replace(DETAILS_LINE_BREAKS, "\n").split("\n")) {
+    const line = raw.trim();
+    if (line === "") {
+      open = null;
+      continue;
+    }
+    const lead = raw.length - raw.trimStart().length;
+    if (
+      open !== null &&
+      open.kind !== "paragraph" &&
+      (lead > indent ||
+        (lead > 0 &&
+          lead === indent &&
+          !DETAILS_ORDERED_LINE.test(line) &&
+          !DETAILS_UNORDERED_LINE.test(line)))
+    ) {
+      open.items[open.items.length - 1].lines.push(line);
+      continue;
+    }
+    const ordered = DETAILS_ORDERED_LINE.exec(line);
+    const unordered = ordered === null ? DETAILS_UNORDERED_LINE.exec(line) : null;
+    if (ordered !== null) {
+      const number = Number.parseInt(ordered[1], 10);
+      const item = { marker: ordered[1], number, lines: [ordered[2]], written: raw.trim() };
+      if (open !== null && open.kind === "ordered") open.items.push(item);
+      else blocks.push((open = { kind: "ordered", items: [item] }));
+    } else if (unordered !== null) {
+      const item = { marker: unordered[1], lines: [unordered[2]] };
+      if (open !== null && open.kind === "unordered") open.items.push(item);
+      else blocks.push((open = { kind: "unordered", items: [item] }));
+    } else if (open !== null && open.kind === "paragraph") {
+      open.lines.push(line);
+    } else {
+      blocks.push((open = { kind: "paragraph", lines: [line] }));
+    }
+    indent = lead;
+  }
+  return blocks.flatMap((block) => {
+    const line = detailsOneLine(block);
+    return ((line === null ? null : detailsInlineEnumeration(line)) || [block])
+      .map(detailsAsDrawn)
+      .map(detailsToBlock);
+  });
+}
+
+/* The block as the drawing holds it: the written line of an item is for the drawing only. */
+function detailsToBlock(block) {
+  if (block.kind !== "ordered") return block;
+  return {
+    kind: "ordered",
+    items: block.items.map((item) => ({ marker: item.marker, number: item.number, lines: item.lines })),
+  };
+}
+/* The end of the mirror of details-blocks.ts. */
+
+/* A line of a paragraph of several as a node of its own: its direction is its own, so mixed-direction lines isolate (design D6). */
+function lineSpan(line) {
+  const span = el("span", "");
+  span.setAttribute("dir", "auto");
+  span.appendChild(document.createTextNode(line));
+  return span;
+}
+
+/* A paragraph of record lines: each line as text, a line break between two. A paragraph of one line keeps its text alone; one of several wraps each line. */
+function paragraphNode(lines) {
+  const node = el("p", "");
+  node.setAttribute("dir", "auto");
+  const alone = lines.length === 1;
+  lines.forEach((line, i) => {
+    if (i > 0) node.appendChild(el("br", ""));
+    node.appendChild(alone ? document.createTextNode(line) : lineSpan(line));
+  });
+  return node;
+}
+
+/* The author's number of an ordered item as a text node in a column of its own, so a screen reader reads the number (design D6); a full stop stands after it, as the Markdown page writes it, so the number is not read as a word of the item. */
+function recordNumber(number) {
+  const span = el("span", "num");
+  span.appendChild(document.createTextNode(String(number) + "."));
+  return span;
+}
+
+/* A list item: its lines as text, a line break between two, behind one node of its own; an ordered item carries its author's number before that node. */
+function listItemNode(item, ordered) {
+  const li = el("li", "");
+  li.setAttribute("dir", "auto");
+  if (ordered) li.appendChild(recordNumber(item.number));
+  const text = el("span", "");
+  item.lines.forEach((line, i) => {
+    if (i > 0) text.appendChild(el("br", ""));
+    text.appendChild(document.createTextNode(line));
+  });
+  li.appendChild(text);
+  return li;
+}
+
+/*
+ * The details of an item as real elements: a paragraph, an ordered list
+ * whose items carry their author's numbers as text, an unordered list.
+ * Every text of the record is a text node; null when the details hold no
+ * text.
+ */
+function detailsNode(text) {
+  const blocks = detailsBlocks(str(text));
+  if (blocks.length === 0) return null;
+  const box = el("div", "details");
+  blocks.forEach((block) => {
+    if (block.kind === "paragraph") {
+      box.appendChild(paragraphNode(block.lines));
+      return;
+    }
+    const ordered = block.kind === "ordered";
+    const node = el(ordered ? "ol" : "ul", "");
+    // The numbers are text, so the list names its own role.
+    if (ordered) node.setAttribute("role", "list");
+    list(block.items).forEach((item) => node.appendChild(listItemNode(item, ordered)));
+    box.appendChild(node);
+  });
+  return box;
+}
+
+/*
+ * The line "Replaces ..." under a successor's summary (design D9.2): a
+ * native disclosure of the predecessors' texts, each under its token,
+ * summary then details as the blocks draw them, every record text a text
+ * node. Its open state is kept per item across board updates, like the
+ * item's details; null when the item replaced none.
+ */
+function replacesNode(item) {
+  const records = list(item.replaces).filter((r) => r && typeof r === "object");
+  if (records.length === 0) return null;
+  const id = str(item.id);
+  const box = el("details", "replaces");
+  const summary = focusable(el("summary", "replaces-summary"), "replaces:" + id);
+  summary.appendChild(fixed("span", "", REPLACES_HEAD + " "));
+  // Each token with its sign, as the page writes a token everywhere.
+  summary.appendChild(ltrText("span", "", records.map((r) => "=" + str(r.token)).join(", ")));
+  // The chevron of the page's other disclosures.
+  const mark = el("span", "more-mark");
+  mark.setAttribute("aria-hidden", "true");
+  summary.appendChild(mark);
+  box.appendChild(summary);
+  const body = el("div", "replaces-body");
+  records.forEach((r) => {
+    const entry = el("div", "replaced");
+    entry.appendChild(ltrText("p", "replaced-token", "=" + str(r.token)));
+    entry.appendChild(recordText("p", "replaced-summary", r.summary));
+    const more = detailsNode(str(r.details));
+    if (more) entry.appendChild(more);
+    body.appendChild(entry);
+  });
+  box.appendChild(body);
+  if (state.openReplaced.has(id)) box.open = true;
+  box.addEventListener("toggle", () => {
+    if (box.open) state.openReplaced.add(id);
+    else state.openReplaced.delete(id);
+  });
+  return box;
+}
+
 /* The token and, under it, the marks of its number. */
 function tokenCell(item) {
   const cell = el("div", "token-cell");
@@ -1838,20 +2643,27 @@ function tokenCell(item) {
   return cell;
 }
 
-/* The column of the time: what blocks work, the deadline, silence, then since and who. */
+/* The column of the time: what blocks work, the deadline, silence, then since and who.
+   A notice holds no mark at all: it never blocks, shows no deadline and is never stale.
+   The news block is ordered by the newest change, so a notice's row shows the time
+   of its newest change (the board document's `last_change` of the item), and an ask
+   keeps the time it was raised. */
 function whenOf(item) {
   const when = el("p", "when");
-  if (item.blocked === true || item.waiting === "blocked") {
+  const isNotice = item.kind === "notice";
+  const change = item.last_change && typeof item.last_change === "object" ? item.last_change : null;
+  const changedAt = change !== null && isInstant(str(change.at)) ? str(change.at) : null;
+  if (!isNotice && (item.blocked === true || item.waiting === "blocked")) {
     when.appendChild(fixed("span", "mark is-blocking", "blocking work"));
   }
-  if (item.deadline) {
+  if (!isNotice && item.deadline) {
     const due = fixed("span", "mark is-due", "due ");
     due.appendChild(ltrText("span", "", item.deadline));
     when.appendChild(due);
   }
-  if (item.stale === true) when.appendChild(fixed("span", "mark is-stale", "no news for days"));
+  if (!isNotice && item.stale === true) when.appendChild(fixed("span", "mark is-stale", "no news for days"));
   const since = fixed("span", "", "since ");
-  since.appendChild(timeNode(item.raised_at, ""));
+  since.appendChild(timeNode(isNotice && changedAt !== null ? changedAt : item.raised_at, ""));
   when.appendChild(since);
   when.appendChild(recordText("span", "who", item.agent));
   return when;
@@ -1863,16 +2675,95 @@ function keepSelection(event) {
   if (picked && picked.isCollapsed === false && String(picked) !== "") prevent(event);
 }
 
+/*
+ * The seen control of a notice: a native button with the check mark of the
+ * markup's template, its name spoken with the summary as text (the
+ * summary is record text, so it stands as text, never in an attribute),
+ * and the tooltip. An ask has no control: a click has no answer text.
+ */
+function seenControl(item) {
+  const button = focusable(el("button", "seen"), "seen:" + str(item.id));
+  button.setAttribute("type", "button");
+  button.setAttribute("title", SEEN_TITLE);
+  button.setAttribute("aria-disabled", "false");
+  button.setAttribute("aria-busy", "false");
+  const template = document.getElementById("seen-icon");
+  if (template) {
+    const icon = template.cloneNode(true);
+    icon.removeAttribute("id");
+    const named = icon.querySelector("title");
+    if (named) named.remove();
+    button.appendChild(icon);
+  }
+  const label = el("span", "spoken");
+  label.appendChild(document.createTextNode(SEEN_PREFIX));
+  const name = el("span", "spoken");
+  name.setAttribute("dir", "auto");
+  name.appendChild(document.createTextNode(str(item.summary)));
+  button.appendChild(label);
+  button.appendChild(name);
+  // The second click of a double click (its count is 2 or more) marks nothing.
+  // A click that came from a pointer marks only when the pointer went down on
+  // this control: a row that a board rebuilt under a resting pointer takes
+  // no press (design D5). A click from the keyboard or from assistive
+  // technology carries no pointer down and counts as before.
+  button.addEventListener("click", (event) => {
+    const detail = event && typeof event.detail === "number" ? event.detail : 0;
+    const pointerType = event ? event.pointerType : null;
+    if (event && detail >= 2) return;
+    if (detail >= 1 || (typeof pointerType === "string" && pointerType !== "")) {
+      const down = state.seenDown;
+      const mine = down !== null && down.id === str(item.id) && down.button === button;
+      state.seenDown = null;
+      if (!mine) return;
+    }
+    pressSeen(str(item.id), button);
+  });
+  // The pointer that went down on this control, so its click can be told
+  // from one that another control's row took over.
+  button.addEventListener("pointerdown", () => {
+    state.seenDown = { id: str(item.id), button: button };
+  });
+  // A press the browser cancels marks nothing: its record goes, for the
+  // click never comes.
+  button.addEventListener("pointercancel", () => {
+    const down = state.seenDown;
+    if (down !== null && down.button === button) state.seenDown = null;
+  });
+  // Enter and Space of a native button, spelled out for the page's own tests.
+  // A key held down repeats no mark.
+  button.addEventListener("keydown", (event) => {
+    const key = event && event.key;
+    if (key === "Enter" || key === " " || key === "Spacebar") {
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      if (event.repeat === true) return;
+      pressSeen(str(item.id), button);
+    }
+  });
+  return button;
+}
+
+/* The pending state of a control, at build time as well: a board that arrives while a mark is out keeps the row pending. */
+function seenPending(item) {
+  const id = str(item.id);
+  return (
+    (state.markOut !== null && state.markOut.item === id) ||
+    state.markQueue.some((mark) => mark.item === id)
+  );
+}
+
 function renderItem(item) {
-  const li = el("li", item.blocked === true ? "item is-blocked" : "item");
+  const notice = item.kind === "notice" && item.section !== "closed";
+  const li = el("li", (item.blocked === true ? "item is-blocked" : "item") + (notice ? " has-seen" : ""));
   li.appendChild(tokenCell(item));
 
   const main = el("div", "item-main");
   const line = el("span", "summary-line");
-  const icon = kindIcon(item.kind);
+  const icon = itemIcon(item);
   if (icon) line.appendChild(icon);
   line.appendChild(recordText("span", "summary", item.summary));
-  if (item.details || item.meanwhile) {
+  const more = detailsNode(item.details);
+  if (more || item.meanwhile) {
     const mark = el("span", "more-mark");
     mark.setAttribute("aria-hidden", "true");
     line.appendChild(mark);
@@ -1883,7 +2774,7 @@ function renderItem(item) {
     summary.addEventListener("click", keepSelection);
     details.appendChild(summary);
     const body = el("div", "more-body");
-    if (item.details) body.appendChild(recordText("p", "details", item.details));
+    if (more) body.appendChild(more);
     if (item.meanwhile) body.appendChild(labelled("meanwhile", "Meanwhile: ", item.meanwhile));
     details.appendChild(body);
     if (state.openItems.has(id)) details.open = true;
@@ -1897,26 +2788,57 @@ function renderItem(item) {
     plain.appendChild(line);
     main.appendChild(plain);
   }
+  // The notices this item replaced stand under its summary (design D9.2).
+  const replaces = replacesNode(item);
+  if (replaces) main.appendChild(replaces);
   if (item.answer) main.appendChild(labelled("answer", "Answer: ", item.answer));
+  const failed = state.seenFails.get(str(item.id));
+  if (failed !== undefined) main.appendChild(fixed("p", "seen-fail", failed));
   li.appendChild(main);
   li.appendChild(whenOf(item));
+  if (notice) {
+    const control = seenControl(item);
+    if (seenPending(item)) markPending(control);
+    li.appendChild(control);
+  }
   return li;
+}
+
+/*
+ * How a closed item ended, in the element `tag` of the class `cls`. A
+ * notice the owner ended reads seen, where another item reads done. An
+ * item a successor replaced reads "replaced by <token>" instead, never
+ * both (design D9.2); the token is a part of its own, so the style keeps
+ * its case and keeps it beside its words.
+ */
+function closedOutcome(item, tag, cls) {
+  const replacedBy = str(item.replaced_by);
+  if (replacedBy !== "") {
+    const node = fixed(tag, cls, "replaced by ");
+    node.appendChild(ltrText("span", "closed-by", replacedBy));
+    return node;
+  }
+  const withdrawn = item.withdrawn === true || item.state === "withdrawn";
+  return fixed(tag, cls, withdrawn ? "withdrawn" : item.kind === "notice" ? "seen" : "done");
 }
 
 function renderClosed(item) {
   const li = el("li", "");
-  const details = el("details", "closed-item");
+  const replaced = str(item.replaced_by) !== "";
+  const details = el("details", replaced ? "closed-item is-replaced" : "closed-item");
   const summary = focusable(el("summary", ""), "closed-item:" + str(item.id));
   summary.appendChild(ltrText("span", "closed-token", "=" + str(item.token)));
-  const withdrawn = item.withdrawn === true || item.state === "withdrawn";
-  summary.appendChild(fixed("span", "closed-state", withdrawn ? "withdrawn" : "done"));
+  summary.appendChild(closedOutcome(item, "span", "closed-state"));
   summary.appendChild(recordText("span", "closed-text", item.summary));
   summary.appendChild(timeNode(item.closed_at, "closed-time"));
   details.appendChild(summary);
 
   const body = el("div", "closed-body");
+  // The row has no room for the state on a phone: the opened item says it first.
+  body.appendChild(closedOutcome(item, "p", "closed-outcome"));
   if (item.answer) body.appendChild(labelled("answer", "Answer: ", item.answer));
-  if (item.details) body.appendChild(recordText("p", "details", item.details));
+  const more = detailsNode(item.details);
+  if (more) body.appendChild(more);
   const meta = el("p", "meta");
   meta.appendChild(fixed("span", "", KIND_WORDS[item.kind] || "Item"));
   meta.appendChild(recordText("span", "", item.agent));
@@ -2001,20 +2923,36 @@ function waitingIn(group) {
   return waitingItems(group).length;
 }
 
-/* The count of a chip: its tint by the kinds of what waits, and the same in words. */
-function countBadge(group) {
+/* The open notices of a group, as the board document lists them, the most recently raised first. */
+function newsItems(group) {
+  return list(group.items).filter((item) => item && item.section === "news");
+}
+
+/*
+ * The count badge of a chip: the open asks of the project alone, on the
+ * question colour when one of them is a question, else the neutral disc;
+ * asks are never all notices now. The news stand on a badge of their own.
+ */
+function countBadge(group, news) {
   const waiting = waitingItems(group);
   const questions = waiting.filter((item) => item.kind === "question").length;
-  const notices = waiting.length > 0 && waiting.every((item) => item.kind === "notice");
-  const tint = questions > 0 ? " is-question" : notices ? " is-notice" : "";
-  const badge = fixed("span", "jump-count" + tint, String(waiting.length));
-  badge.setAttribute("aria-hidden", "true");
-  const said =
-    ", " +
-    waiting.length +
-    " waiting for you" +
-    (questions > 0 ? ", " + questions + plural(questions, " question", " questions") : notices ? ", all notices" : "");
-  return [badge, fixed("span", "spoken", said)];
+  const said = [];
+  const badges = [];
+  if (waiting.length > 0) {
+    const badge = fixed("span", "jump-count" + (questions > 0 ? " is-question" : ""), String(waiting.length));
+    badge.setAttribute("aria-hidden", "true");
+    let words = ", " + waiting.length + " waiting for you";
+    if (questions > 0) words += ", " + questions + plural(questions, " question", " questions");
+    badges.push(badge);
+    said.push(fixed("span", "spoken", words));
+  }
+  if (news > 0) {
+    said.push(fixed("span", "spoken", ", " + news + " news"));
+    const extra = fixed("span", "jump-news", String(news));
+    extra.setAttribute("aria-hidden", "true");
+    badges.push(extra);
+  }
+  return { said: said, badges: badges };
 }
 
 function blockingIn(group) {
@@ -2025,6 +2963,7 @@ function renderJump(groups) {
   const nav = document.getElementById("jump");
   state.chips = groups.map((group, index) => {
     const waiting = waitingIn(group);
+    const news = newsItems(group).length;
     // Every chip the page shows moves, a group 2.2.0 wrote too; past the
     // limit of the order the chips keep their usual place.
     const movable = index < ORDER_MAX;
@@ -2032,13 +2971,17 @@ function renderJump(groups) {
     const chip = focusable(el("a", movable ? (tone + " is-movable").trim() : tone), "chip:" + str(group.id));
     chip.setAttribute("href", "#" + groupAnchor(index));
     // The name and the count in words in one inline run, so a screen reader
-    // reads them as one phrase; the badge after them is for the eye only.
+    // reads them as one phrase; the badges after them are for the eye only.
     const label = el("span", "jump-name");
     label.appendChild(group.kind === "outside" ? fixed("span", "", OUTSIDE_NAME) : recordText("span", "", shownName(group)));
-    const badge = waiting > 0 ? countBadge(group) : null;
-    if (badge !== null) label.appendChild(badge[1]);
+    const badge = waiting > 0 || news > 0 ? countBadge(group, news) : null;
+    if (badge !== null) {
+      for (const node of badge.said) label.appendChild(node);
+    }
     chip.appendChild(label);
-    if (badge !== null) chip.appendChild(badge[0]);
+    if (badge !== null) {
+      for (const node of badge.badges) chip.appendChild(node);
+    }
     const entry = {
       chip: chip,
       section: null,
@@ -2074,6 +3017,7 @@ function renderGroup(group, items, index) {
   const all = list(group.items).filter((item) => item && typeof item === "object");
   const open = all.filter((item) => item.section === "open");
   const answered = all.filter((item) => item.section === "answered");
+  const news = all.filter((item) => item.section === "news");
   const closed = all.filter((item) => item.section === "closed");
 
   const section = el("section", "group");
@@ -2087,6 +3031,9 @@ function renderGroup(group, items, index) {
     titleRow.appendChild(badge);
   }
   const title = el("h2", "");
+  // The card's title is the last place the focus rests after a mark (design D5.3).
+  title.setAttribute("tabindex", "-1");
+  focusable(title, "title:" + str(group.id));
   if (group.kind === "outside") {
     title.appendChild(fixed("span", "", OUTSIDE_NAME));
     title.appendChild(fixed("span", "group-note", "one-off work"));
@@ -2100,6 +3047,7 @@ function renderGroup(group, items, index) {
   const waiting = waitingIn(group);
   const blocking = blockingIn(group);
   if (waiting > 0) sum.appendChild(fixed("span", "sum-open", waiting + " waiting for you"));
+  if (news.length > 0) sum.appendChild(fixed("span", "sum-news", news.length + " news"));
   if (blocking > 0) sum.appendChild(fixed("span", "sum-blocked", blocking + " blocking work"));
   head.appendChild(sum);
   section.appendChild(head);
@@ -2125,6 +3073,37 @@ function renderGroup(group, items, index) {
       ol.appendChild(li);
     });
     body.appendChild(ol);
+  }
+  // The block of notices (design D6): the five most recently raised shown,
+  // the rest behind one line that stays open per project.
+  if (news.length > 0) {
+    body.appendChild(fixed("h3", "sub-head", "News: " + news.length));
+    const shownList = el("ol", "items news");
+    news.slice(0, NEWS_SHOWN).forEach((item) => {
+      const li = renderItem(item);
+      items.set(item.id, li);
+      shownList.appendChild(li);
+    });
+    body.appendChild(shownList);
+    if (news.length > NEWS_SHOWN) {
+      const rest = news.slice(NEWS_SHOWN);
+      const more = el("details", "news-rest");
+      const summary = focusable(el("summary", "news-summary"), "news:" + str(group.id));
+      summary.appendChild(fixed("span", "news-rest-title", rest.length + " more"));
+      const mark = el("span", "more-mark");
+      mark.setAttribute("aria-hidden", "true");
+      summary.appendChild(mark);
+      more.appendChild(summary);
+      const restList = el("ol", "items news");
+      rest.forEach((item) => {
+        const li = renderItem(item);
+        items.set(item.id, li);
+        restList.appendChild(li);
+      });
+      more.appendChild(restList);
+      keptOpen(more, state.openNews, str(group.id));
+      body.appendChild(more);
+    }
   }
   const lines = renderSessions(group);
   if (lines) body.appendChild(lines);
@@ -2167,6 +3146,7 @@ function renderHeader(doc) {
   const counts = doc.counts && typeof doc.counts === "object" ? doc.counts : {};
   document.getElementById("tally").replaceChildren(
     tallyEntry(counts.waiting_for_owner, "waiting for you", "is-owner"),
+    tallyEntry(counts.news, "news", "is-news"),
     tallyEntry(counts.blocking_work, "blocking work", count(counts.blocking_work) > 0 ? "is-blocked" : ""),
     tallyEntry(counts.closed_recently, "closed recently", ""),
   );
@@ -2226,8 +3206,14 @@ function renderBoard(doc) {
   state.openItems.forEach((id) => {
     if (!items.has(id)) state.openItems.delete(id);
   });
+  state.seenFails.forEach((line, id) => {
+    if (!items.has(id)) state.seenFails.delete(id);
+  });
+  // The controls were built again: a pointer down on a control the page
+  // held before answers no click (design D5).
+  state.seenDown = null;
   const shown = new Set(state.chips.map((entry) => entry.id));
-  [state.openClosed, state.openLines].forEach((kept) =>
+  [state.openClosed, state.openLines, state.openNews].forEach((kept) =>
     kept.forEach((id) => {
       if (!shown.has(id)) kept.delete(id);
     }),
@@ -2708,6 +3694,306 @@ function onChipKey(entry, event) {
   }
 }
 
+/* The owner's mark of a notice (design D5) */
+
+/* The elements below `node` whose class holds `cls`, in document order, by the DOM's own search. */
+function withClass(node, cls) {
+  return Array.from(node.querySelectorAll("." + cls));
+}
+
+function markPending(button) {
+  button.classList.add("is-pending");
+  button.setAttribute("aria-disabled", "true");
+  button.setAttribute("aria-busy", "true");
+}
+
+function markResting(button) {
+  button.classList.remove("is-pending");
+  button.setAttribute("aria-disabled", "false");
+  button.setAttribute("aria-busy", "false");
+}
+
+const SEEN_FAILURES = {
+  409: "This notice changed while the page showed it. Read it again, then mark it.",
+  404: "This notice is no longer on the board.",
+  422: "This item is not a notice any more. Answer it in a session.",
+};
+
+function failureLine(status, headers) {
+  if (status === 429) {
+    const raw = headers && typeof headers.get === "function" ? headers.get("Retry-After") : null;
+    const wait = Number.parseInt(str(raw), 10);
+    if (!Number.isNaN(wait)) return "Too many marks in a minute. Try again in " + wait + " seconds.";
+  }
+  if (status === 401 || status === 403) return "The page may not write here. Reload it.";
+  if (SEEN_FAILURES[status] !== undefined) return SEEN_FAILURES[status];
+  return "The mark could not be saved. Try again.";
+}
+
+const markIsOut = (id) =>
+  (state.markOut !== null && state.markOut.item === id) ||
+  state.markQueue.some((mark) => mark.item === id);
+
+function seenPending(item) {
+  return markIsOut(str(item.id));
+}
+
+/* The line of a failed mark goes at the next press of the control. */
+function removeFailureLine(id) {
+  state.seenFails.delete(id);
+  const row = state.items.get(id);
+  if (row) withClass(row, "seen-fail").forEach((node) => node.remove());
+}
+
+function showFailureLine(id, line) {
+  state.seenFails.set(id, line);
+  const row = state.items.get(id);
+  const main = row ? withClass(row, "item-main")[0] : null;
+  if (main) main.appendChild(fixed("p", "seen-fail", line));
+}
+
+/*
+ * A press of the control of a notice: only a press that reaches the
+ * control the page now holds for that item (the one a render built last)
+ * does anything. A press that reaches a control taken out of the page by
+ * a board that arrived since, or one that is not the current control of
+ * its item, sends nothing (design D5).
+ */
+function pressSeen(id, source) {
+  const current = state.focusTargets.get("seen:" + id);
+  if (source !== current || !source.isConnected) return;
+  // A press inside the quiet time is dropped: say so, so an owner clearing
+  // a backlog faster than the service answers knows the press did not land.
+  if (state.seenQuiet !== null) {
+    announce("One moment.");
+    return;
+  }
+  removeFailureLine(id);
+  if (markIsOut(id)) return;
+  const button = state.focusTargets.get("seen:" + id);
+  if (button && button.isConnected) {
+    markPending(button);
+    button.focus({ preventScroll: true });
+  }
+  state.markQueue.push({ item: id });
+  pumpMarks();
+}
+
+/* The ids of the controls a card shows, in document order: the answered notices, then the shown notices - the five shown, and the rest with them when the "N more" line stands open. */
+function shownControlIds(group) {
+  const all = list(group.items).filter((item) => item && typeof item === "object");
+  const answered = all
+    .filter((item) => item.section === "answered" && item.kind === "notice")
+    .map((item) => str(item.id));
+  const news = newsItems(group);
+  const shown = state.openNews.has(str(group.id)) ? news : news.slice(0, NEWS_SHOWN);
+  return answered.concat(shown.map((item) => str(item.id)));
+}
+
+/* Where the control of `id` stands in its card, and what to say when it is gone. The item is looked up among all the items the card lists, the rest of the news behind a closed "N more" line included; `place` is -1 when no control for it stands shown. */
+function controlPlace(doc, id) {
+  const groups = list(doc && doc.groups);
+  for (let at = 0; at < groups.length; at += 1) {
+    const group = groups[at];
+    if (!group || typeof group !== "object") continue;
+    const listed = list(group.items).some(
+      (item) => item && typeof item === "object" && str(item.id) === id,
+    );
+    if (listed) return { group: at, groupId: str(group.id), name: projectName(group), place: shownControlIds(group).indexOf(id) };
+  }
+  return null;
+}
+
+function newsLeft(doc, groupId) {
+  const group = list(doc && doc.groups).find((g) => g && typeof g === "object" && str(g.id) === groupId);
+  return group ? newsItems(group).length : 0;
+}
+
+/* One mark at a time: a press while one is out waits its turn in the pending state (design D5). */
+function pumpMarks() {
+  if (state.markOut !== null || state.markQueue.length === 0) return;
+  const next = state.markQueue.shift();
+  const id = next.item;
+  const item = itemsOf(state.board || {}).find((entry) => str(entry.item.id) === id);
+  const change =
+    item && item.item.last_change && typeof item.item.last_change.id === "string"
+      ? item.item.last_change.id
+      : null;
+  const button = state.focusTargets.get("seen:" + id) || null;
+  const limit = deadline();
+  // Where the notice stands now, so the focus finds its card's controls
+  // even when the notice is gone when the answer comes (design D5.3).
+  state.markOut = { item: id, change: change, place: controlPlace(state.board, id) };
+  if (button && button.isConnected) markPending(button);
+  fetch(address("seen"), {
+    method: "POST",
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ item: id, seen: change }),
+    signal: limit.signal,
+  }).then(
+    (response) => {
+      limit.done();
+      markAnswered(response);
+    },
+    () => {
+      limit.done();
+      markAnswered(null);
+    },
+  );
+}
+
+function markAnswered(response) {
+  const out = state.markOut;
+  state.markOut = null;
+  if (out === null) return;
+  // The control the page now holds for the item is the one reset: a board
+  // that arrived while the mark was out has replaced the one the press
+  // reached, and that one is out of the page.
+  const button = state.focusTargets.get("seen:" + out.item);
+  if (button && button.isConnected) markResting(button);
+  if (response && response.ok) markDone(out);
+  else {
+    const status = response ? response.status : 0;
+    const line = failureLine(status, response ? response.headers : null);
+    showFailureLine(out.item, line);
+    announce(line);
+    if (button && button.isConnected) button.focus({ preventScroll: true });
+    if (status === 409 || status === 404 || status === 422) {
+      // The board the fetch brings may have dropped the notice: where it
+      // stood is kept, so the focus never falls to the page's body.
+      state.markLost = { item: out.item, place: out.place };
+      requestBoard();
+    }
+  }
+  pumpMarks();
+}
+
+/*
+ * The quiet time after a landed mark: the row left and the next row's
+ * control stands where the pressed one stood, so for a moment no seen
+ * control takes a press, and the second click of a double click ends no
+ * second notice. A mark that waited its turn in the queue is sent as before.
+ */
+function quietControls() {
+  if (state.seenQuiet !== null) clearTimeout(state.seenQuiet);
+  state.seenQuiet = setTimeout(() => {
+    state.seenQuiet = null;
+  }, SEEN_QUIET_MS);
+}
+
+/* Where the focus goes when a notice's control is gone: the control of the notice that stands at its place in its card, or the card's title when none is left (design D5.3). */
+function focusNeighbour(place) {
+  const entry = state.chips[place.group];
+  const controls = entry && entry.section ? withClass(entry.section, "seen") : [];
+  const target =
+    place.place >= 0 ? controls[Math.min(place.place, controls.length - 1)] || null : null;
+  return target && target.isConnected ? target : state.focusTargets.get("title:" + place.groupId) || null;
+}
+
+/* A successful mark: the notice is ended in the board the page holds, rendered at once (design D5). */
+function markDone(out) {
+  const doc = state.board;
+  quietControls();
+  // The place the board shows now stands in only while the notice keeps a
+  // live seen control: a notice ended from outside still stands in the
+  // closed tail of its project, so its place reads -1 and no control of it
+  // is rendered, and the place the press recorded is the one to use.
+  const shown = controlPlace(doc, out.item);
+  const place =
+    shown !== null && shown.place >= 0 && state.focusTargets.has("seen:" + out.item)
+      ? shown
+      : out.place;
+  state.marked.set(out.item, out.change);
+  const reconciled = reconcileBoard(doc);
+  state.board = reconciled;
+  // The rows the rebuild holds are the page's rows: a later failure line
+  // must go on the row the owner sees, not on the one taken out here.
+  state.items = keepingFocus(() => renderBoard(reconciled));
+  // The place the press recorded stands in for one the board has dropped:
+  // its card's controls take the focus even when the notice is gone.
+  if (place !== null && place !== undefined) {
+    const focusTarget = focusNeighbour(place);
+    if (focusTarget && focusTarget.isConnected) focusTarget.focus({ preventScroll: true });
+    const left = newsLeft(reconciled, place.groupId);
+    announce(
+      left > 0
+        ? "Marked as seen. " + left + " left in " + place.name + "."
+        : "Marked as seen. No news left in " + place.name + ".",
+    );
+  }
+}
+
+/*
+ * A board read against the marks the page has sent (design D5): a notice
+ * still shown live with the change its mark named is shown ended, so the
+ * row does not come back between the answer and the service's next check;
+ * one shown with another newest change, ended or gone makes the page
+ * forget the mark.
+ */
+function reconcileBoard(doc) {
+  if (!doc || typeof doc !== "object" || !Array.isArray(doc.groups)) return doc;
+  const listed = new Map();
+  itemsOf(doc).forEach((entry) => listed.set(str(entry.item.id), entry.item));
+  for (const id of Array.from(state.marked.keys())) {
+    // The page forgets the mark when the board shows the notice ended or
+    // no longer lists it, so a notice open again later is shown (design D5).
+    const item = listed.get(id);
+    if (!item || item.section === "closed") state.marked.delete(id);
+  }
+  if (state.marked.size === 0) return doc;
+  let moved = 0;
+  let newsMoved = 0;
+  const groups = list(doc.groups).map((group) => {
+    if (!group || typeof group !== "object") return group;
+    const items = list(group.items);
+    if (!items.some((item) => item && typeof item === "object" && state.marked.has(str(item.id)))) {
+      return group;
+    }
+    const kept = [];
+    const ended = [];
+    for (const item of items) {
+      const id = item && typeof item === "object" ? str(item.id) : "";
+      const live =
+        item && typeof item === "object" && item.section !== "closed" ? id : "";
+      if (live !== "" && state.marked.has(live)) {
+        if (item.last_change && str(item.last_change.id) === state.marked.get(live)) {
+          ended.push(
+            Object.assign({}, item, {
+              section: "closed",
+              state: "done",
+              withdrawn: false,
+              needs_owner: false,
+              closed_at: str(item.updated_at) || str(item.raised_at),
+            }),
+          );
+          moved += 1;
+          // The news count held this notice only when it stood in the
+          // section `news`: an answered notice was never news, and its
+          // close must not lower the count that another notice fills.
+          if (item.section === "news") newsMoved += 1;
+          continue;
+        }
+        state.marked.delete(live);
+      }
+      kept.push(item);
+    }
+    const at = kept.findIndex((item) => item && typeof item === "object" && item.section === "closed");
+    const nextItems = at === -1 ? kept.concat(ended) : kept.slice(0, at).concat(ended, kept.slice(at));
+    return Object.assign({}, group, { items: nextItems });
+  });
+  const counts = doc.counts && typeof doc.counts === "object" ? doc.counts : {};
+  const updated =
+    moved > 0
+      ? Object.assign({}, counts, {
+          news: Math.max(0, count(counts.news) - newsMoved),
+          closed_recently: count(counts.closed_recently) + moved,
+        })
+      : counts;
+  return Object.assign({}, doc, { groups: groups, counts: updated });
+}
+
 /* The notification rule (D14): the same as web-notify.ts */
 
 function compareTokens(a, b) {
@@ -2752,14 +4038,17 @@ function notificationsFor(previous, next) {
   if (!previous) return [];
   const needsOwner = new Set();
   const blocked = new Set();
+  const wasNews = new Set();
   const last = new Map();
   itemsOf(previous).forEach((entry) => {
     const item = entry.item;
     if (item.needs_owner === true) needsOwner.add(item.id);
     if (item.blocked === true) blocked.add(item.id);
+    if (item.section === "news") wasNews.add(item.id);
     last.set(item.id, item.last_change ? item.last_change.id : null);
   });
   const needed = new Set();
+  const news = new Set();
   const raised = new Map();
   itemsOf(next).forEach((entry) => {
     const item = entry.item;
@@ -2770,6 +4059,12 @@ function notificationsFor(previous, next) {
     const startsBlocking = item.blocked === true && !blocked.has(item.id);
     if (comesToNeed || startsBlocking) {
       needed.add(id);
+      raised.set(id, entry);
+      return;
+    }
+    // A notice that becomes news: never "needs you". Needed keeps a change id it holds.
+    if (item.section === "news" && !wasNews.has(item.id) && !needed.has(id)) {
+      news.add(id);
       raised.set(id, entry);
       return;
     }
@@ -2786,9 +4081,10 @@ function notificationsFor(previous, next) {
       item: item.id,
       token: item.token,
       title: needed.has(id)
-        ? PRODUCT + ": " + name + " needs you"
-        : PRODUCT + ": " + name + ": " + str(item.last_change.op),
-      body: str(item.last_change.text),
+        ? NOTIFY_HEAD + ": " + name + " needs you"
+        : NOTIFY_HEAD + ": " + name + ": " + (news.has(id) ? "news" : str(item.last_change.op)),
+      // A moved item is named by its summary (design D10.1), as the module's rule reads.
+      body: str(item.last_change.op) === "moved" ? str(item.summary) : str(item.last_change.text),
       tag: id,
     };
   }).sort((a, b) => compareTokens(str(a.token), str(b.token)));
@@ -2895,9 +4191,25 @@ function applyBoard(next) {
     state.deferred = next;
     return true;
   }
-  const notes = notificationsFor(state.board, next);
-  state.board = next;
-  state.items = keepingFocus(() => renderBoard(next));
+  const reconciled = reconcileBoard(next);
+  const notes = notificationsFor(state.board, reconciled);
+  state.board = reconciled;
+  state.items = keepingFocus(() => renderBoard(reconciled));
+  // The board a mark's failure fetched: when it has dropped the notice, the
+  // focus the failure left on its row goes to the next control of the
+  // notice's card, or to the card's title (design D5.3).
+  const lost = state.markLost;
+  if (lost !== null) {
+    state.markLost = null;
+    // A notice ended from outside still stands on the board, in the closed
+    // tail of its project, so the test is whether a live seen control of it
+    // remains, not whether the board still lists it; with none left, the
+    // focus goes to the next control of the card, or to the card's title.
+    if (!state.focusTargets.has("seen:" + lost.item) && lost.place) {
+      const target = focusNeighbour(lost.place);
+      if (target && target.isConnected) target.focus({ preventScroll: true });
+    }
+  }
   state.beat = !state.beat;
   const brand = document.getElementById("brand");
   if (brand) brand.setAttribute("data-beat", state.beat ? "a" : "b");

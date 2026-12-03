@@ -19,8 +19,37 @@ the time this context was generated. Use the `o2b` CLI on PATH:
 - `o2b brain apply-evidence --pref <pref-id> --artifact "[[path]]" \
    --result applied|violated|outdated` after producing a durable
   artifact that touches an active preference.
-- `o2b brain note "..."` for durable narrative milestones that
-  fit neither category (release shipped, PR merged, fact discovered).
+- `o2b brain note "..."` for durable facts that fit neither category
+  (a fact discovered, a decision recorded): private memory the owner
+  does not read on the pulse board.
+- An outcome the owner should see (a merge, a release, an acceptance
+  verdict, a failure) is a notice on the pulse board: raise it with
+  `o2b tool-call brain_pulse` (see the pulse board in the MCP
+  reference). Keep one current notice per subject: when an outcome
+  updates open notices, raise or edit it with `replaces` naming them
+  and carry over every fact that still holds; unrelated outcomes stay
+  separate.
+
+### Owner-only pulse board commands
+
+When the board needs a change that is the owner's alone (ending a
+notice, moving an item to its project, adopting a group, naming or
+ordering projects), do not stop at saying you cannot: give the owner
+the exact command to type, with the token and the project filled in.
+
+| Change | Owner action or command |
+| --- | --- |
+| Mark a notice seen | Seen check-mark control on the pulse web page |
+| Answer an item | `o2b brain pulse answer <token> <text>` |
+| Close an item or end a notice | `o2b brain pulse done <token>` |
+| Withdraw an item | `o2b brain pulse withdraw <token>` |
+| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text>` |
+| Declare a checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key>` |
+| Rename a project's letters | `o2b brain pulse rename <old> <new>` |
+| Set or clear a display name | `o2b brain pulse name <project> <name>` / `--clear` |
+| Order projects | `o2b brain pulse order <project>...` / `--clear` |
+| Adopt a 2.2.0 group | `o2b brain pulse adopt <key> <project\|q>` |
+| Move one item to a project | `o2b brain pulse move <token> <project\|q>` |
 
 ## Read access
 

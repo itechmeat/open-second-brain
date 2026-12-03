@@ -10,7 +10,9 @@
  * code or a character reference in Obsidian or in CommonMark as one code
  * span. The rule is the same for a record that never passed the write
  * check, so whatever arrived by sync, nothing of it renders, opens a
- * block or loads anything.
+ * block or loads anything. The one frame the page draws from a record's
+ * own lines is the blocks of details (change pulse-notices, design D6):
+ * the list lines an author wrote become lists the page writes itself.
  *
  * The rule, as the design states it:
  *
@@ -18,14 +20,16 @@
  *    rule (`\r`, a vertical tab, a form feed, U+0085, U+2028, U+2029)
  *    become `\n`. A
  *    single-line field (`"single-line"`) collapses every run of white
- *    space to one space and is trimmed. Details (`"details"`) trim each
- *    line's ends, keep the line breaks and drop leading and trailing
- *    empty lines.
+ *    space to one space and is trimmed. Details (`"details"`) are read
+ *    as blocks by `pulseDetailsBlocks` (`../pulse/details-blocks.ts`):
+ *    paragraphs, ordered lists that keep their author's numbers and
+ *    unordered lists, each line without the white space at its ends.
  *  - **Fragments.** On each line, the first match of F1 to F16 below,
  *    leftmost first and longest at a position, non-overlapping, is a
  *    fragment; the search goes on after it. Every backslash is one, so
  *    the page holds no backslash of a record outside a code span.
- *  - **Line start.** At the first character of a line (of the field; the
+ *  - **Line start.** At the first character of a line (of the field, and
+ *    of the text of a list item behind the marker the page writes; the
  *    page's own prefix stands before it) more expressions apply, for this
  *    position only, so no block opens and no table forms: a heading
  *    marker, a list, quote or table marker, a callout marker, an ordered
@@ -40,10 +44,15 @@
  *    between them share one span, since two fences written back to back
  *    would read as one longer run of backticks.
  *  - **Prefixes.** The renderer owns the start of every line it writes:
- *    a details line under `> ` (`>` alone when empty). A single-line
- *    field is written behind the page's own prefix (the token of an item
- *    line, `- ` of a work line, `## Project: ` of a group), never at the
- *    start of a line.
+ *    a details line under `> `, and `>` alone between two blocks. An
+ *    ordered item is its author's number, a full stop and its text
+ *    (`> 3. text`), an unordered item a dash and its text (`> - text`),
+ *    whatever marker the author wrote, and a further line of an item
+ *    stands under the item's text. The marker is the page's own, so it is
+ *    neither a code span nor behind a backslash; the item's text is
+ *    written by the rule above. A single-line field is written behind the
+ *    page's own prefix (the token of an item line, `- ` of a work line,
+ *    `## Project: ` of a group), never at the start of a line.
  *
  * The page's fixed words (states, kinds, the title, the marks) never pass
  * through here. The task board's shared escape (`escapeBoardText`) stays
@@ -51,6 +60,7 @@
  */
 
 import { PULSE_LINE_BREAK_CHARS } from "../pulse/constants.ts";
+import { pulseDetailsBlocks } from "../pulse/details-blocks.ts";
 
 /** The kind of a record field: one line, or details of several lines. */
 export type PulseTextKind = "single-line" | "details";
@@ -189,19 +199,35 @@ function renderLine(line: string): string {
   return out;
 }
 
+/** The lines of a list item under `marker`: the first behind it, the others under its text. */
+function itemLines(marker: string, lines: ReadonlyArray<string>): string[] {
+  const under = " ".repeat(marker.length + 1);
+  return lines.map((line, i) => `> ${i === 0 ? `${marker} ` : under}${renderLine(line)}`);
+}
+
+/** The details `value` as the quote block of its item, block by block. */
+function renderDetails(value: string): string {
+  const out: string[] = [];
+  for (const block of pulseDetailsBlocks(value)) {
+    if (out.length > 0) out.push(">");
+    if (block.kind === "paragraph") {
+      for (const line of block.lines) out.push(`> ${renderLine(line)}`);
+    } else if (block.kind === "ordered") {
+      for (const item of block.items) out.push(...itemLines(`${item.number}.`, item.lines));
+    } else {
+      for (const item of block.items) out.push(...itemLines("-", item.lines));
+    }
+  }
+  return out.join("\n");
+}
+
 /**
  * `value`, a field a record holds, as the page shows it. A single-line
  * field comes back on one line; details come back as the quote block of
- * the item, each line under `> ` (`>` alone when the line is empty), and
+ * the item, every line under `> ` and `>` alone between two blocks, and
  * as an empty string when nothing is left of them.
  */
 export function renderPulseText(value: string, kind: PulseTextKind = "single-line"): string {
-  const normalised = value.replace(LINE_BREAKS, "\n");
-  if (kind === "single-line") return renderLine(normalised.replace(WHITE_SPACE, " ").trim());
-  const trimmed = normalised.split("\n").map((line) => line.trim());
-  const first = trimmed.findIndex((line) => line !== "");
-  if (first < 0) return "";
-  const last = trimmed.findLastIndex((line) => line !== "");
-  const lines = trimmed.slice(first, last + 1);
-  return lines.map((line) => (line === "" ? ">" : `> ${renderLine(line)}`)).join("\n");
+  if (kind === "details") return renderDetails(value);
+  return renderLine(value.replace(LINE_BREAKS, "\n").replace(WHITE_SPACE, " ").trim());
 }

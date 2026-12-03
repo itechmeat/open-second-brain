@@ -34,7 +34,7 @@ export interface BoardStore {
   /** Put `records` into the `shared` pulse stream, each in its device's shard of its month. */
   put(records: ReadonlyArray<StoreRecord>): void;
   /** Set a shared setting, as `o2b brain settings set` would. */
-  setting(key: string, value: string): void;
+  setting(key: string, value: string | boolean): void;
   /** Name the project of `key` `name`, as `o2b brain pulse name` would (change pulse-project-names). */
   nameProject(key: string, name: string): void;
   /** Refresh the board at epoch millisecond `now`. */

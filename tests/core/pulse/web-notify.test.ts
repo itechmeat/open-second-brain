@@ -6,11 +6,18 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { pulseNotifications } from "../../../src/core/pulse/web-notify.ts";
-import { NOTIFY_CASES, type NotifyCase } from "./fixtures/web-notify-cases.ts";
+import { PULSE_NOTIFY_HEAD, pulseNotifications } from "../../../src/core/pulse/web-notify.ts";
+import {
+  MOVED_NOTIFY_CASES,
+  NEWS_NOTIFY_CASES,
+  NOTIFY_CASES,
+  type NotifyCase,
+} from "./fixtures/web-notify-cases.ts";
+
+const ALL_CASES = [...NOTIFY_CASES, ...NEWS_NOTIFY_CASES, ...MOVED_NOTIFY_CASES];
 
 const byName = (name: string): NotifyCase => {
-  const found = NOTIFY_CASES.find((c) => c.name === name);
+  const found = ALL_CASES.find((c) => c.name === name);
   if (found === undefined) throw new Error(`no case ${name}`);
   return found;
 };
@@ -35,7 +42,7 @@ describe("pulseNotifications", () => {
         change: "rec-raise-2",
         item: "i2",
         token: "osb2",
-        title: "Open Second Brain: open-second-brain needs you",
+        title: "Pulse: open-second-brain needs you",
         body: "Need your choice between the two schemas",
         tag: "rec-raise-2",
       },
@@ -50,7 +57,7 @@ describe("pulseNotifications", () => {
           change: "rec-edit-2",
           item: "i1",
           token: "osb1",
-          title: "Open Second Brain: open-second-brain: edited",
+          title: "Pulse: open-second-brain: edited",
           body: "Deadline moved to Friday so the review fits",
           tag: "rec-edit-2",
         },
@@ -65,7 +72,7 @@ describe("pulseNotifications", () => {
         change: "rec-block",
         item: "i1",
         token: "osb1",
-        title: "Open Second Brain: open-second-brain needs you",
+        title: "Pulse: open-second-brain needs you",
         body: "Stopped until the schema is chosen",
         tag: "rec-block",
       },
@@ -77,7 +84,7 @@ describe("pulseNotifications", () => {
     const raised = pulseNotifications(c.previous, c.next);
     expect(raised).toHaveLength(1);
     expect(raised[0]?.change).toBe("rec-reopen");
-    expect(raised[0]?.title).toBe("Open Second Brain: open-second-brain needs you");
+    expect(raised[0]?.title).toBe("Pulse: open-second-brain needs you");
   });
 
   test("a close, a withdrawal and an archive raise nothing", () => {
@@ -102,29 +109,178 @@ describe("pulseNotifications", () => {
   test("the project of Outside projects is named in English whatever the stored name", () => {
     const c = byName("outside projects");
     const raised = pulseNotifications(c.previous, c.next);
-    expect(raised.map((n) => n.title)).toEqual(["Open Second Brain: Outside projects needs you"]);
+    expect(raised.map((n) => n.title)).toEqual(["Pulse: Outside projects needs you"]);
   });
 
   test("a named project is titled by its display name (change pulse-project-names, D6)", () => {
     const c = byName("a named project");
     expect(pulseNotifications(c.previous, c.next).map((n) => n.title)).toEqual([
-      "Open Second Brain: My App needs you",
+      "Pulse: My App needs you",
     ]);
   });
 
   test("an answer by the owner is a change like any other", () => {
     const c = byName("an answer");
     expect(pulseNotifications(c.previous, c.next).map((n) => n.title)).toEqual([
-      "Open Second Brain: open-second-brain: answered",
+      "Pulse: open-second-brain: answered",
     ]);
   });
 
-  test("every case of the shared table has the expected notification ids", () => {
-    for (const c of NOTIFY_CASES) {
+  test("every case of the tables has the expected notification ids", () => {
+    for (const c of ALL_CASES) {
       expect({
         name: c.name,
         ids: pulseNotifications(c.previous, c.next).map((n) => n.change),
       }).toEqual({ name: c.name, ids: [...c.expected] });
+    }
+  });
+});
+
+describe("the title's head (the owner's decision, change pulse-notices)", () => {
+  test("every title starts with the word Pulse once, and none names the product", () => {
+    expect(PULSE_NOTIFY_HEAD).toBe("Pulse");
+    const titles = ALL_CASES.flatMap((c) =>
+      pulseNotifications(c.previous, c.next).map((n) => n.title),
+    );
+    expect(titles.length).toBeGreaterThan(20);
+    for (const title of titles) {
+      expect(title.startsWith("Pulse: ")).toBe(true);
+      expect(title.match(/Pulse/g)).toHaveLength(1);
+      expect(title).not.toContain("Open Second Brain");
+    }
+  });
+
+  test("the head is the same word whatever the board language", () => {
+    const c = byName("a raised notice");
+    const inRussian = { ...c.next, language: "ru" };
+    expect(pulseNotifications({ ...c.previous!, language: "ru" }, inRussian)[0]?.title).toBe(
+      "Pulse: open-second-brain: news",
+    );
+  });
+});
+
+describe("a notice in the rule (change pulse-notices, design D6)", () => {
+  test("a raised notice is titled with the project and news, never needs you, its change text as body", () => {
+    const c = byName("a raised notice");
+    expect(pulseNotifications(c.previous, c.next)).toEqual([
+      {
+        change: "rec-notice-raise",
+        item: "n7",
+        token: "osb7",
+        title: "Pulse: open-second-brain: news",
+        body: "The import fix is merged",
+        tag: "rec-notice-raise",
+      },
+    ]);
+  });
+
+  test("no notification of a notice is ever titled needs you", () => {
+    const ofNotices = NEWS_NOTIFY_CASES.flatMap((c) => {
+      const notices = new Set(
+        c.next.groups.flatMap((g) => g.items.filter((i) => i.kind === "notice").map((i) => i.id)),
+      );
+      return pulseNotifications(c.previous, c.next)
+        .filter((n) => notices.has(n.item))
+        .map((n) => n.title);
+    });
+    expect(ofNotices.length).toBeGreaterThan(5);
+    expect(ofNotices.filter((title) => title.includes("needs you"))).toEqual([]);
+  });
+
+  test("an edit of an open notice is edited, an answer on one is answered, a rename is renamed and never news", () => {
+    const names = [
+      "an edit of an open notice",
+      "an answer on an open notice",
+      "a rename of the letters of a project with news",
+    ];
+    expect(
+      names.map((name) => {
+        const c = byName(name);
+        return pulseNotifications(c.previous, c.next).map((n) => n.title);
+      }),
+    ).toEqual([
+      ["Pulse: open-second-brain: edited"],
+      ["Pulse: open-second-brain: answered"],
+      ["Pulse: open-second-brain: renamed"],
+    ]);
+  });
+
+  test("a notice marked seen raises none, in this tab or in another", () => {
+    for (const name of [
+      "a notice marked seen",
+      "a notice marked seen in another tab and gone from the document",
+    ]) {
+      const c = byName(name);
+      expect(pulseNotifications(c.previous, c.next)).toEqual([]);
+    }
+  });
+
+  test("an ask turned into a notice and a notice reopened are news", () => {
+    for (const name of ["an ask turned into a notice", "a notice reopened"]) {
+      const c = byName(name);
+      expect(pulseNotifications(c.previous, c.next).map((n) => n.title)).toEqual([
+        "Pulse: open-second-brain: news",
+      ]);
+    }
+  });
+
+  test("one notification per change id, the ask titled needs you beside the notice titled news", () => {
+    const c = byName("a notice and an ask raised in one revision");
+    const raised = pulseNotifications(c.previous, c.next);
+    expect(raised.map((n) => [n.token, n.title])).toEqual([
+      ["osb7", "Pulse: open-second-brain: news"],
+      ["osb8", "Pulse: open-second-brain needs you"],
+    ]);
+    expect(new Set(raised.map((n) => n.change)).size).toBe(raised.length);
+  });
+
+  test("every case of the table of notices has the titles it names", () => {
+    for (const c of NEWS_NOTIFY_CASES) {
+      expect({
+        name: c.name,
+        titles: pulseNotifications(c.previous, c.next).map((n) => n.title),
+      }).toEqual({ name: c.name, titles: [...(c.titles ?? [])] });
+    }
+  });
+});
+
+describe("a notice that replaces notices (change pulse-notices, design D9.2 point 5)", () => {
+  test("the successor notifies as its kind does, and the replaced notice raises none", () => {
+    const titles = (name: string) => {
+      const c = byName(name);
+      return pulseNotifications(c.previous, c.next).map((n) => [n.token, n.title]);
+    };
+    expect(titles("a notice replaced by a new notice")).toEqual([
+      ["osb9", "Pulse: open-second-brain: news"],
+    ]);
+    expect(titles("a notice replaced by an ask")).toEqual([
+      ["osb9", "Pulse: open-second-brain needs you"],
+    ]);
+  });
+
+  test("an edit of an open notice that replaces is titled edited, with no cooldown rule", () => {
+    const c = byName("an open notice edited into the successor of another");
+    expect(pulseNotifications(c.previous, c.next).map((n) => [n.token, n.title])).toEqual([
+      ["osb9", "Pulse: open-second-brain: edited"],
+    ]);
+  });
+});
+
+describe("a moved item in the notification rule (change pulse-notices, design D10.1 point 8)", () => {
+  test("titles the notification under the target project with moved and uses the item's summary as its body", () => {
+    for (const c of MOVED_NOTIFY_CASES) {
+      const raised = pulseNotifications(c.previous, c.next);
+      expect({
+        name: c.name,
+        ids: raised.map((n) => n.change),
+        titles: raised.map((n) => n.title),
+        bodies: raised.map((n) => n.body),
+      }).toEqual({
+        name: c.name,
+        ids: [...c.expected],
+        titles: [...(c.titles ?? [])],
+        bodies: [...(c.bodies ?? [])],
+      });
     }
   });
 });

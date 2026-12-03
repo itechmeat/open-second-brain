@@ -42,7 +42,7 @@ export function boardIn(names: ReadonlyArray<string>) {
 }
 
 export const byId = (b: Browser, id: string): FakeElement => {
-  const el = b.document.byId.get(id);
+  const el = b.document.fakeById.get(id);
   if (el === undefined) throw new Error(`no #${id}`);
   return el;
 };
@@ -53,27 +53,27 @@ export const chips = (b: Browser): FakeElement[] =>
 /** Lay the chips out in one row, as a browser does, in their order on screen. */
 export function layout(b: Browser): void {
   chips(b).forEach((chip, i) => {
-    chip.rect = { left: i * 100, top: 0, width: 90, height: 30 };
+    chip.fakeRect = { left: i * 100, top: 0, width: 90, height: 30 };
   });
 }
 
 export async function open(board: unknown = BOARD): Promise<Browser> {
   const b = runShell(html(), { board });
   await b.flush();
-  b.sources.at(-1)?.open();
+  b.sources.at(-1)?.fakeOpen();
   layout(b);
   return b;
 }
 
 /** A chip's name: the first text of its name run. */
 export const nameOf = (c: FakeElement): string =>
-  ((c.childList[0] as FakeElement).childList[0] as FakeElement).textContent;
+  ((c.fakeNodes[0] as FakeElement).fakeNodes[0] as FakeElement).textContent;
 
 export const chipNames = (b: Browser): string[] => chips(b).map((c) => nameOf(c));
 
 export const cardNames = (b: Browser): string[] =>
   byId(b, "board")
-    .childList.map((s) => s as FakeElement)
+    .fakeNodes.map((s) => s as FakeElement)
     .map((s) => elementsOf(s).find((e) => e.tagName === "h2")?.textContent ?? "")
     .map((n) => n.split("from an earlier version")[0]!.split("one-off work")[0]!);
 
@@ -107,7 +107,7 @@ export const finger = (x: number, y = 15) =>
 /** A mouse drag of the chip `name` from its middle to `x`, dropped there. */
 export function drag(b: Browser, name: string, x: number): void {
   const moved = chip(b, name);
-  const from = moved.rect.left + 45;
+  const from = moved.fakeRect.left + 45;
   fire(moved, "pointerdown", mouse(from));
   fire(moved, "pointermove", mouse(from - 10));
   fire(moved, "pointermove", mouse(x));
@@ -127,6 +127,6 @@ export function nudgeLeft(b: Browser, name: string): void {
 /** A live update: the service serves `board` and the stream announces `revision`. */
 export async function liveUpdate(b: Browser, board: unknown, revision: number): Promise<void> {
   b.board = board;
-  b.sources.at(-1)?.emit(revision);
+  b.sources.at(-1)?.fakeEmit(revision);
   await b.flush();
 }

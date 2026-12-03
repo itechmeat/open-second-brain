@@ -80,7 +80,7 @@ import {
 } from "../config.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { o2bCommand, spawnSelfDetached } from "../maintenance/o2b-command.ts";
-import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
+import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
 import { pulsePageFile, pulsePageLocation, refreshPulsePage } from "../view/pulse-page.ts";
@@ -105,7 +105,13 @@ import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
 import { writePulseProjectOrder } from "./project-order.ts";
-import { PulseWebRevision, type PulseWebListener, type PulseWebOrderWriter } from "./web-server.ts";
+import { pulseMarkSeen } from "./seen.ts";
+import {
+  PulseWebRevision,
+  type PulseWebListener,
+  type PulseWebOrderWriter,
+  type PulseWebSeenWriter,
+} from "./web-server.ts";
 import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
 import { listenPulseWake } from "./web-wake.ts";
 import {
@@ -831,22 +837,41 @@ export async function startPulseWatch(
     if (body === null) throw new Error("the board has not been read whole yet");
     return body;
   };
-  // The page's one write (change pulse-project-order, design D3): the
+  // The page's first write (change pulse-project-order, design D3): the
   // owner's order of the projects through the settings path, then a check
   // at once, as on a byte of the wake channel, so the stream announces it.
-  const order: PulseWebOrderWriter = (ids) => {
-    const done = writePulseProjectOrder(store, ids, {
-      vault: resolveVault(configPath),
-      ...(configPath !== undefined ? { configPath } : {}),
-      agent: resolveAgentName(configPath),
-    });
-    woken = true;
-    waiting?.abort();
-    if (done.kind === "incomplete" || done.kind === "other-store" || done.kind === "empty") {
-      return done.kind;
-    }
-    return "saved";
-  };
+  const order: PulseWebOrderWriter = (ids) =>
+    withLockWaitCap(() => {
+      const done = writePulseProjectOrder(store, ids, {
+        vault: resolveVault(configPath),
+        ...(configPath !== undefined ? { configPath } : {}),
+        agent: resolveAgentName(configPath),
+      });
+      woken = true;
+      waiting?.abort();
+      if (done.kind === "incomplete" || done.kind === "other-store" || done.kind === "empty") {
+        return done.kind;
+      }
+      return "saved";
+    }, 0);
+  // The page's second write (change pulse-notices, design D5): the owner's
+  // mark of a notice as seen, the board write of the owner's terminal close
+  // on the service's own store, then a check at once, as after an order.
+  const seen: PulseWebSeenWriter = (mark) =>
+    withLockWaitCap(() => {
+      const done = pulseMarkSeen(
+        store,
+        {
+          ...(configPath !== undefined ? { configPath } : {}),
+          agent: resolveAgentName(configPath),
+        },
+        mark,
+      );
+      woken = true;
+      waiting?.abort();
+      if (done.kind === "incomplete-read") return "incomplete";
+      return done.kind === "not-on-store" ? "other-store" : done.kind;
+    }, 0);
 
   let previousWriter: boolean | null | undefined;
   /**
@@ -987,7 +1012,7 @@ export async function startPulseWatch(
   // This start holds the claim: it never defers to a port's occupant, even
   // one that proves to be a former service of this store (that one stops at
   // its next check, seeing the claim is not its own).
-  const web = await startPulseWeb({ store, settings: applied, board, revision, order });
+  const web = await startPulseWeb({ store, settings: applied, board, revision, order, seen });
   if (web.kind === "bound") logProven(web.proven, web.address);
   let listener: PulseWebListener | null = web.kind === "bound" ? web.listener : null;
   let webInfo = webInfoOf(web);
@@ -1082,7 +1107,14 @@ export async function startPulseWatch(
       await listener.close().catch(() => undefined);
       listener = null;
     }
-    const restarted = await startPulseWeb({ store, settings: next, board, revision, order });
+    const restarted = await startPulseWeb({
+      store,
+      settings: next,
+      board,
+      revision,
+      order,
+      seen,
+    });
     if (restarted.kind === "bound") {
       listener = restarted.listener;
       logProven(restarted.proven, restarted.address);

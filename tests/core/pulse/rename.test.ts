@@ -179,8 +179,12 @@ describe("a rename by the owner's command", () => {
     expect(line).toContain('=fx4 (notice, open, project golden-fish), summary "fish four"');
     const shown = await o2b(a, ["show", "gf4"]);
     expect(shown.stdout).toContain("=fx4 notice, open");
-    const closed = writeOn(a, agentIn(GF), { changes: [{ action: "close", number: "gf4" }] });
-    expect(closed).toMatchObject({ status: "ok", results: [{ token: "fx4" }] });
+    // The tool reaches it by its former token too. The item is a notice,
+    // which only the owner ends (change pulse-notices), so the agent edits it.
+    const edited = writeOn(a, agentIn(GF), {
+      changes: [{ action: "edit", number: "gf4", summary: "fish four, corrected" }],
+    });
+    expect(edited).toMatchObject({ status: "ok", results: [{ token: "fx4" }] });
   });
 
   test("letters another project holds are refused naming it, and nothing is written", async () => {

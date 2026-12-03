@@ -94,6 +94,65 @@ describe("limits", () => {
   });
 });
 
+describe("a summary holds a visible character (change pulse-notices)", () => {
+  test.each([
+    ["one space", " "],
+    ["a tab", "\t"],
+    ["a no-break space", " "],
+    ["three spaces", "   "],
+    ["a mix of spaces", " \t   "],
+    ["a zero-width space", "​"],
+    ["a combining grapheme joiner", "\u034F"],
+    ["a variation selector", "\uFE0F"],
+    ["a Hangul choseong filler", "\u115F"],
+    ["a Hangul jungseong filler", "\u1160"],
+    ["a Hangul filler", "\u3164"],
+    ["a halfwidth Hangul filler", "\uFFA0"],
+    ["a tag character", "\u{E0061}"],
+    ["a supplementary variation selector", "\u{E0100}"],
+    [
+      "a mix of default-ignorable characters",
+      "\u034F\uFE0F\u115F\u1160\u3164\uFFA0\u{E0061}\u{E0100}",
+    ],
+  ])("a summary of %s is refused naming summary", (_name, blank) => {
+    expect(textProblem("summary", blank)).toEqual({
+      field: "summary",
+      message: "summary must hold a visible character",
+    });
+  });
+
+  test("the refusal names the field it is given", () => {
+    expect(textProblem("summary", "  ", "--summary")).toEqual({
+      field: "--summary",
+      message: "--summary must hold a visible character",
+    });
+  });
+
+  test("a summary of one visible character is accepted, also with white space around it", () => {
+    expect(textProblem("summary", ".")).toBeNull();
+    expect(textProblem("summary", "  .  ")).toBeNull();
+    expect(textProblem("summary", EMOJI)).toBeNull();
+  });
+
+  test.each(["ok\uFE0F", "👩\u200D💻", "한글"])(
+    "a visible summary %s permits default-ignorable characters beside its text",
+    (summary) => expect(textProblem("summary", summary)).toBeNull(),
+  );
+
+  test("a summary of no character and of too many keep their refusals", () => {
+    expect(textProblem("summary", "")?.message).toContain("1 to 400");
+    expect(textProblem("summary", " ".repeat(401))?.message).toContain("1 to 400");
+  });
+
+  test.each(["details", "answer", "meanwhile", "reason", "checkpoint", "label", "line"] as const)(
+    "%s keeps its rule: white space only is accepted",
+    (kind) => {
+      expect(textProblem(kind, " ")).toBeNull();
+      expect(textProblem(kind, " \t ")).toBeNull();
+    },
+  );
+});
+
 describe("key", () => {
   test.each(["deploy-approval", "a", "0x", "a".repeat(64), "1-2-3"])("%s passes", (key) => {
     expect(textProblem("key", key)).toBeNull();

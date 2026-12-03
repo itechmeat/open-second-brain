@@ -12,6 +12,8 @@ import {
   type PulseWebLastChange,
 } from "../../../../src/core/pulse/web-page.ts";
 
+export type { PulseWebItem, PulseWebLastChange };
+
 /** An item with sensible defaults: open, needs the owner, continuing. */
 export function webItem(
   over: Partial<PulseWebItem> & { readonly id: string; readonly token: string },
@@ -39,6 +41,8 @@ export function webItem(
     needs_owner: true,
     archived: false,
     last_change: null,
+    replaces: [],
+    replaced_by: null,
     ...over,
   };
 }
@@ -83,7 +87,7 @@ export function webBody(
     notice: false,
     outdated_servers: 0,
     outdated_servers_at_least: false,
-    counts: { waiting_for_owner: 0, blocking_work: 0, closed_recently: 0 },
+    counts: { waiting_for_owner: 0, news: 0, blocking_work: 0, closed_recently: 0 },
     groups,
     ...over,
   };
@@ -179,7 +183,7 @@ export function hostileBoard(): PulseWebBoard {
       last_change_at: hostile("last_change_at", 1),
       markdown_page: hostile("markdown_page", 2),
       notice: true,
-      counts: { waiting_for_owner: 2, blocking_work: 1, closed_recently: 1 },
+      counts: { waiting_for_owner: 2, news: 0, blocking_work: 1, closed_recently: 1 },
     },
   );
 }
@@ -279,6 +283,8 @@ export function sampleBoard(): PulseWebBoard {
             id: "s-ab2",
             token: "ab2",
             kind: "notice",
+            section: "news",
+            needs_owner: false,
             number_changing: true,
             former_token: "ab1",
             was_until: "2026-12-07T00:00:00.000Z",
@@ -319,7 +325,7 @@ export function sampleBoard(): PulseWebBoard {
     ],
     {
       notice: false,
-      counts: { waiting_for_owner: 4, blocking_work: 1, closed_recently: 2 },
+      counts: { waiting_for_owner: 3, news: 1, blocking_work: 1, closed_recently: 2 },
       last_change_at: "2026-11-30T10:00:00.000Z",
     },
   );

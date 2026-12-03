@@ -283,6 +283,15 @@ export const SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap";
  */
 export const SETTING_PULSE_LANGUAGE = "pulse.language";
 /**
+ * Whether the pulse board reminds agents of the notice rule in later
+ * turns (change pulse-notices, design D11): in the session block beside
+ * an empty board, and on every prompt that holds no item token. On
+ * (the default), the duty reaches a session that the server instructions
+ * no longer cover; off, neither is printed, and the session block's
+ * footer keeps its wording.
+ */
+export const SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder";
+/**
  * The owner's order of the projects on the pulse board: a list of project
  * ids, `outside` for "Outside projects" (change pulse-project-order,
  * design D1). Operator-only.
@@ -324,6 +333,7 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_TRIGGER_DAILY_CAP,
   SETTING_PULSE_LANGUAGE,
+  SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_PROJECT_NAMES,
 ] as const);

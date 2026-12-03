@@ -10,13 +10,17 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { setSystemTime } from "bun:test";
+
 import { PULSE_STREAM, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
+import { foldPulse } from "../../src/core/pulse/fold.ts";
 import {
   pulseWrite,
   type PulseWriteAnswer,
   type PulseWriteInput,
 } from "../../src/core/pulse/handler.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
+import { readPulseSnapshot } from "../../src/core/pulse/snapshot.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
@@ -692,5 +696,107 @@ describe("the display name of a project (change pulse-project-names, D6)", () =>
         project_name: null,
       })),
     );
+  });
+});
+
+/*
+ * The listing and the notice (change pulse-notices, D6; the compact board
+ * of the read): the listing follows the order of B2, a notice shows no
+ * deadline and no stale mark, `show` prints the deadline a 2.3.1 record
+ * stored, and the owner's `done` and `withdraw` end a notice.
+ */
+describe("the listing and the notices (change pulse-notices, D6)", () => {
+  test("the listing lists the asks before the notices, newest first, with no deadline and no stale mark", async () => {
+    await init();
+    raise("alpha", "Which database?");
+    agentWrite("alpha", {
+      changes: [
+        { action: "raise", kind: "notice", summary: "The oldest notice" },
+        { action: "raise", kind: "notice", summary: "The newest notice" },
+      ],
+    });
+    // The notice an agent raises silently for four days: no stale mark on it.
+    const shown = await o2b([]);
+    expect(shown.returncode).toBe(0);
+    const lines = shown.stdout.split("\n");
+    const lineOf = (text: string): number => lines.findIndex((l) => l.includes(text));
+    expect(lineOf("The newest notice")).toBeLessThan(lineOf("The oldest notice"));
+    expect(lineOf("Which database?")).toBeLessThan(lineOf("The newest notice"));
+    for (const line of lines.filter((l) => l.includes("notice"))) {
+      expect(line).not.toContain("stale");
+      expect(line).not.toMatch(/\(\d{4}-\d{2}-\d{2}\)/u); // no deadline of its own
+    }
+    const json = JSON.parse((await o2b(["--json"])).stdout);
+    const alpha = json.groups.find((g: { project: string }) => g.project === "alpha");
+    expect(alpha.items.map((i: { token: string; kind: string }) => [i.token, i.kind])).toEqual([
+      ["al1", "question"],
+      ["al3", "notice"],
+      ["al2", "notice"],
+    ]);
+    for (const item of alpha.items.filter((i: { kind: string }) => i.kind === "notice")) {
+      expect(item.deadline).toBeNull();
+      expect(item.stale).toBe(false);
+    }
+  });
+
+  test("a notice an agent left silent for four days is not stale in the listing; a question is", async () => {
+    await init();
+    raise("alpha", "Which database?");
+    agentWrite("alpha", { changes: [{ action: "raise", kind: "notice", summary: "A result" }] });
+    // Refresh with the clock four days on (in-process, so setSystemTime holds).
+    const fourDaysOn = Date.now() + 4 * 24 * 60 * 60 * 1000;
+    const handle = onMachine(() => openStore({ root: env[STORE_ROOT_ENV]!, device: "dev-a" }));
+    // The fold is a pure function of the records and the clock: fold the
+    // stream in memory at the four-days clock.
+    const items = onMachine(() => {
+      const records = readStreamRecords(join(parent, "store"), "shared", { stream: PULSE_STREAM });
+      return [...foldPulse(records.records, { now: fourDaysOn }).items.values()].map((i) => ({
+        kind: i.fields.kind,
+        stale: i.stale,
+      }));
+    });
+    const byKind = Object.fromEntries(items.map((i) => [i.kind, i.stale]));
+    expect(byKind["question"]).toBe(true);
+    expect(byKind["notice"]).toBe(false);
+  });
+
+  test("show prints the deadline a 2.3.1 record stored for a notice", async () => {
+    await init();
+    const root = join(parent, "store");
+    const a = onMachine(() => openStore({ root, device: "dev-a" }));
+    onMachine(() => {
+      appendForeignItem(a, {
+        project: "alpha",
+        summary: "Recorded with a deadline",
+        deadline: "2026-12-20",
+      });
+    });
+    const shown = await o2b(["show", "1"]);
+    expect(shown.returncode).toBe(0);
+    expect(shown.stdout).toContain("2026-12-20");
+    // The listing and the compact read show none.
+    const json = JSON.parse((await o2b(["--json"])).stdout);
+    const notice = json.groups
+      .find((g: { project: string }) => g.project === "alpha")
+      .items.find((i: { kind: string }) => i.kind === "notice");
+    expect(notice.deadline).toBeNull();
+  });
+
+  test("done and withdraw end a notice with human authority", async () => {
+    await init();
+    const seen = raise("alpha", "A result to read");
+    // The token the notice raise returned names the question; raise a notice properly.
+    const answer = agentWrite("alpha", {
+      changes: [{ action: "raise", kind: "notice", summary: "A result to end" }],
+    });
+    if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
+    const notice = answer.results[0]!.token!;
+    const done = await o2b(["done", notice]);
+    expect(done.returncode).toBe(0);
+    expect(lastTransition("closed").body).toMatchObject({ authority: "human" });
+    const withdrawn = await o2b(["withdraw", notice]);
+    expect(withdrawn.returncode).toBe(0);
+    expect(lastTransition("withdrawn").body).toMatchObject({ authority: "human" });
+    expect(seen).toBeTruthy();
   });
 });

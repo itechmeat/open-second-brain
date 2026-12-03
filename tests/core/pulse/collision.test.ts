@@ -506,7 +506,8 @@ describe("a 2.2.0 item that lost its number (design D2, D5)", () => {
       numberRec({ item: c.item, claim: claim2, n: 1, at: minute(11), device: "dev-c" }),
     ]);
     tick(DAY);
-    expect(namedBy(a, ["1"])).toEqual(["Held one", "Lost one"]);
+    // Both are open notices, listed from the newest number to the oldest (change pulse-notices).
+    expect(namedBy(a, ["1"])).toEqual(["Lost one", "Held one"]);
     tick(7 * DAY);
     expect(namedBy(a, ["1"])).toEqual(["Held one"]);
     expect(namedBy(a, ["1@dev-c"])).toEqual(["Lost one"]);

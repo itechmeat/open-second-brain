@@ -9,29 +9,37 @@
  * once the item is known, the item rules on the item as the change leaves
  * it), its number (`invalid` when the spelling
  * names several items, else `unknown-number`), its group
- * (`other-project`), its state (`closed`, `not-closed`). A change that
+ * (`other-project`), its state (`closed`, `not-closed`), and last who
+ * ends a notice (`owner-ends-notice`). A change that
  * passes answers `recorded`, `updated` or `already_recorded`, with the
  * record bodies it adds (without `authority`, which the handler adds).
+ *
+ * The rules of a notice (change pulse-notices, design D4) stand in
+ * `notice-rules.ts` and are applied here at their places: the deadline of
+ * a raised notice among the value checks, the kind and deadline rules of
+ * an edit and of a restating raise with the item rules, the end of a
+ * notice after the state. The rules of `replaces` (design D9.1) are in `replace-plan.ts`.
  */
 
-import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import {
-  PULSE_CHECKPOINT_DECLARED_KIND,
-  PULSE_OUTSIDE_GROUP,
-  PULSE_OUTSIDE_LETTERS,
   PULSE_ITEM_KINDS,
   PULSE_LINES_SESSION_KIND,
   PULSE_RAISE_KIND,
   PULSE_TRANSITION_KIND,
   PULSE_WAITING,
-  type PulseAuthority,
   type PulseOutcome,
   type PulseRefusalReason,
   type PulseTransitionOp,
-  type PulseV2RecordKind,
 } from "./constants.ts";
-import type { PulseFold, FoldedItem, ItemFields } from "./fold.ts";
 import type { PulseDiffOp } from "./types.ts";
+import type {
+  ChangePlan,
+  ChangeRefusal,
+  PlanContext,
+  PlannedRecord,
+  PulseChangeInput,
+} from "./change-context.ts";
+import type { PulseFold, FoldedItem, ItemFields } from "./fold.ts";
 import {
   buildSpellingIndex,
   listSpellingItems,
@@ -42,6 +50,16 @@ import { isUlid } from "../store/ulid.ts";
 import { pulseLanguage } from "./i18n.ts";
 import { itemRuleProblem } from "./records.ts";
 import {
+  noticeDeadlineProblem,
+  noticeEndRefusal,
+  noticeKindProblem,
+  raisedNoticeProblem,
+} from "./notice-rules.ts";
+import { planCheckpoint } from "./checkpoint-plan.ts";
+import { callerProjectLetters, otherProjectRefusal } from "./owner-command.ts";
+import { planReplaces, replacesProblem } from "./replace-plan.ts";
+import { enumProblem, itemValueProblem, ITEM_FIELDS, optionalProblem } from "./change-values.ts";
+import {
   changeTextProblem,
   linesProblem,
   textProblem,
@@ -49,64 +67,17 @@ import {
   type ShapeProblem,
 } from "./text-shape.ts";
 
-/** One change of a write, as the tool or the verb gives it. */
-export type PulseChangeInput = Readonly<Record<string, unknown>> & { readonly action: string };
-
 /**
- * One record body a change adds, without `authority`. Its kind is one of
- * the kinds beside 2.2.0 only: an updated machine never writes a kind a
- * machine still on 2.2.0 folds (design D12.1).
+ * The types a change's plan is written in live in `change-context.ts`,
+ * below the plan modules, and are named here unchanged.
  */
-export interface PlannedRecord {
-  readonly kind: PulseV2RecordKind;
-  readonly body: Readonly<Record<string, unknown>>;
-}
-
-/** Why one change, or the lines (`index` `null`), was refused. */
-export interface ChangeRefusal {
-  readonly index: number | null;
-  readonly action: string | null;
-  readonly number: string | null;
-  readonly reason: PulseRefusalReason;
-  readonly field: string | null;
-  readonly message: string;
-  /**
-   * The immutable ids of the items a spelling names when it names several
-   * (design D2, D5.3), in record order: the change names the one meant by
-   * its id with the spelling (the verb's `--item`). Absent otherwise.
-   */
-  readonly candidates?: ReadonlyArray<string>;
-}
-
-/** What one change does. */
-export type ChangePlan =
-  | { readonly refusal: ChangeRefusal }
-  | {
-      readonly refusal: null;
-      readonly outcome: PulseOutcome;
-      /** The number the result names: a raise's own, `null` for a checkpoint. */
-      readonly number: string | null;
-      readonly records: ReadonlyArray<PlannedRecord>;
-      /** The id of the item the change names, when it names one already on the board. */
-      readonly item?: string;
-      /**
-       * Set for a new item: its `pulse-raise` body lacks the item's id,
-       * its project and its claim, which the write adds with the token.
-       */
-      readonly raises?: true;
-    };
-
-/** Who changes, and the means a plan needs. */
-export interface PlanContext {
-  readonly view: PulseFold;
-  readonly group: string | null;
-  readonly authority: PulseAuthority;
-  readonly session: string | null;
-  /** A fresh `ref` for a close. */
-  readonly mint: () => string;
-  /** The board language: the row of phrases a change text is checked against, and its fixed sentences. */
-  readonly language: string;
-}
+export type {
+  ChangePlan,
+  ChangeRefusal,
+  PlanContext,
+  PlannedRecord,
+  PulseChangeInput,
+} from "./change-context.ts";
 
 /**
  * The `text` of the record a change of an item writes (design D15): an
@@ -139,44 +110,16 @@ const ITEM_CHANGE_OPS: Readonly<Record<string, PulseDiffOp>> = {
 const fixedSentence = (language: string, op: PulseDiffOp): string =>
   pulseLanguage(language).strings.changeSentence[op];
 
-const ITEM_FIELDS = ["kind", "summary", "details", "waiting", "meanwhile", "deadline"] as const;
-
 type Refuse = (
   reason: PulseRefusalReason,
   message: string,
   field?: string | null,
+  ownerCommand?: string,
 ) => { readonly refusal: ChangeRefusal };
 
 /** A value problem as a refusal. */
 const invalid = (refuse: Refuse, problem: ShapeProblem) =>
   refuse("invalid", problem.message, problem.field);
-
-/** The first problem of the given optional text fields, or `null`. */
-function optionalProblem(
-  change: PulseChangeInput,
-  checks: ReadonlyArray<readonly [string, Parameters<typeof textProblem>[0], boolean]>,
-): ShapeProblem | null {
-  for (const [field, kind, nullable] of checks) {
-    const value = change[field];
-    if (value === undefined || (nullable && value === null)) continue;
-    const problem = textProblem(kind, value, field);
-    if (problem !== null) return problem;
-  }
-  return null;
-}
-
-function enumProblem(
-  change: PulseChangeInput,
-  field: string,
-  list: ReadonlyArray<string>,
-  nullable: boolean,
-) {
-  const value = change[field];
-  if (value === undefined || (nullable && value === null)) return null;
-  return typeof value === "string" && list.includes(value)
-    ? null
-    : { field, message: `${field} must be one of ${list.join(", ")}` };
-}
 
 /**
  * Resolve a change's `number` to the one item it addresses. With `item`
@@ -239,14 +182,22 @@ const isClosed = (item: FoldedItem): boolean => item.state === "done" || item.st
 /** Plan one change at `index` against the working copy. */
 export function planChange(ctx: PlanContext, change: PulseChangeInput, index: number): ChangePlan {
   const number = typeof change["number"] === "string" ? (change["number"] as string) : null;
-  const refuse: Refuse = (reason, message, field = null) => ({
-    refusal: { index, action: change.action, number, reason, field, message },
+  const refuse: Refuse = (reason, message, field = null, ownerCommand) => ({
+    refusal: {
+      index,
+      action: change.action,
+      number,
+      reason,
+      field,
+      message,
+      ...(ownerCommand !== undefined ? { owner_command: ownerCommand } : {}),
+    },
   });
   switch (change.action) {
     case "raise":
       return planRaise(ctx, change, refuse);
     case "checkpoint":
-      return planCheckpoint(ctx, change, refuse);
+      return planCheckpoint(ctx, change, index);
     case "edit":
     case "close":
     case "withdraw":
@@ -274,7 +225,8 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
       ["deadline", "date", true],
       ["key", "key", true],
     ]) ??
-    enumProblem(change, "waiting", PULSE_WAITING, true);
+    enumProblem(change, "waiting", PULSE_WAITING, true) ??
+    replacesProblem(change["replaces"]);
   if (problem !== null) return invalid(refuse, problem);
   const restated: ItemFields = {
     kind: change["kind"] as ItemFields["kind"],
@@ -284,7 +236,10 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
     meanwhile: (change["meanwhile"] as string | null | undefined) ?? null,
     deadline: (change["deadline"] as string | null | undefined) ?? null,
   };
-  const rule = itemRuleProblem(restated.kind, restated.waiting, restated.meanwhile);
+  // A notice carries no deadline: a rule of the values a raise gives (design D4 of change pulse-notices).
+  const rule =
+    itemRuleProblem(restated.kind, restated.waiting, restated.meanwhile) ??
+    raisedNoticeProblem(restated);
   if (rule !== null) return invalid(refuse, rule);
   const key = (change["key"] as string | null | undefined) ?? null;
   const live = (ctx.group === null ? [] : (ctx.view.groups.get(ctx.group)?.items ?? [])).filter(
@@ -293,23 +248,62 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
   if (key !== null) {
     const same = live.find((i) => i.key === key);
     if (same !== undefined) {
-      // Against the stored registers, like an edit.
+      // Under the rules of an edit: a notice keeps its kind.
+      const kept = noticeKindProblem(same.stored, restated);
+      if (kept !== null) return invalid(refuse, kept);
+      // Against the stored registers, like an edit; the item is the successor of its `replaces`.
       const fields = changedFields(same.stored, restated);
-      if (Object.keys(fields).length === 0) {
+      const plan = planReplaces(ctx, change, refuse, { id: same.id, project: same.project });
+      if (plan.refusal !== null) return plan;
+      const replaced = plan.predecessors;
+      if (Object.keys(fields).length === 0 && replaced.length === 0) {
         return { refusal: null, outcome: "already_recorded", number: same.number, records: [] };
       }
       return {
         refusal: null,
         outcome: "updated",
         number: same.number,
-        records: [transition(ctx, same.id, "edited", { fields, text: text.text })],
+        item: same.id,
+        records: [
+          transition(ctx, same.id, "edited", {
+            fields,
+            text: text.text,
+            ...replacesField(replaced),
+          }),
+        ],
+        ...(replaced.length > 0 ? { replaces: replaced } : {}),
       };
     }
   } else {
     const same = live.find((i) => i.fields.summary === restated.summary);
-    if (same !== undefined)
-      return { refusal: null, outcome: "already_recorded", number: same.number, records: [] };
+    if (same !== undefined) {
+      // Validate `replaces` against the existing item before deduplicating (finding 1),
+      // and apply a valid replacement as an edit carrying `replaces` instead of silently skipping.
+      const plan = planReplaces(ctx, change, refuse, { id: same.id, project: same.project });
+      if (plan.refusal !== null) return plan;
+      const replaced = plan.predecessors;
+      if (replaced.length === 0) {
+        return { refusal: null, outcome: "already_recorded", number: same.number, records: [] };
+      }
+      return {
+        refusal: null,
+        outcome: "updated",
+        number: same.number,
+        item: same.id,
+        records: [
+          transition(ctx, same.id, "edited", {
+            fields: {},
+            text: text.text,
+            ...replacesField(replaced),
+          }),
+        ],
+        replaces: replaced,
+      };
+    }
   }
+  // A new item gets its id in the write, which names it in the records of the notices it ends.
+  const plan = planReplaces(ctx, change, refuse, { id: null, project: ctx.group });
+  if (plan.refusal !== null) return plan;
   return {
     refusal: null,
     outcome: "recorded",
@@ -318,9 +312,16 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
     records: [
       {
         kind: PULSE_RAISE_KIND,
-        body: { ...restated, key, session: ctx.session, text: text.text },
+        body: {
+          ...restated,
+          key,
+          session: ctx.session,
+          text: text.text,
+          ...replacesField(plan.predecessors),
+        },
       },
     ],
+    ...(plan.predecessors.length > 0 ? { replaces: plan.predecessors } : {}),
   };
 }
 
@@ -331,7 +332,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
  * an agent that has one, which keeps the session's block of work lines
  * on the board (design D11.2).
  */
-function transition(
+export function transition(
   ctx: PlanContext,
   item: string,
   op: PulseTransitionOp,
@@ -350,6 +351,10 @@ function transition(
 const seesOf = (item: FoldedItem): string | null =>
   item.answers.findLast((a) => a.authority === "human")?.id ?? null;
 
+/** The `replaces` field of a record when the change replaces notices, else nothing. */
+const replacesField = (predecessors: ReadonlyArray<FoldedItem>): Record<string, unknown> =>
+  predecessors.length > 0 ? { replaces: predecessors.map((p) => p.id) } : {};
+
 /** The fields of `next` that differ from `current`. */
 function changedFields(current: ItemFields, next: Partial<ItemFields>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -359,105 +364,7 @@ function changedFields(current: ItemFields, next: Partial<ItemFields>): Record<s
   return out;
 }
 
-/**
- * The group a checkpoint's `project` names (design D4): a group's key,
- * else a project's letters, `q` naming outside projects; `null` for none.
- */
-function namedGroup(view: PulseFold, named: unknown): string | null {
-  if (typeof named !== "string") return null;
-  const key = scopedRuleKey(named);
-  if (key !== null && view.groups.has(key)) return key;
-  if (named === PULSE_OUTSIDE_LETTERS) return PULSE_OUTSIDE_GROUP;
-  return [...view.projects.values()].find((p) => p.letters === named)?.key ?? null;
-}
-
-function planCheckpoint(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): ChangePlan {
-  const problem = textProblem("label", change["label"]);
-  if (problem !== null) return invalid(refuse, problem);
-  let group = ctx.group;
-  if (change["project"] !== undefined) {
-    group = namedGroup(ctx.view, change["project"]);
-    if (group === null) {
-      return refuse(
-        "invalid",
-        `the pulse board has no group ${String(change["project"])}`,
-        "project",
-      );
-    }
-  }
-  if (group === null) return refuse("invalid", "a checkpoint needs a group", "project");
-  const label = change["label"] as string;
-  const named = ctx.view.groups.get(group);
-  const pending = (named?.items ?? []).some((i) => isClosed(i) && i.close?.checkpoint === label);
-  if (!pending) return { refusal: null, outcome: "already_recorded", number: null, records: [] };
-  // The record names the group by its project's id (design D12): a 2.2.0
-  // group no write from its folder has adopted yet has none.
-  if (named === undefined || named.id === null)
-    return refuse(
-      "invalid",
-      `the group ${group} was written by an earlier version and no write from its folder has ` +
-        "adopted it yet, so a checkpoint cannot name it",
-      "project",
-    );
-  return {
-    refusal: null,
-    outcome: "recorded",
-    number: null,
-    // The session stamp of an agent that has one: a declaration is its
-    // session's board write, which keeps its block (design D11.2).
-    records: [
-      {
-        kind: PULSE_CHECKPOINT_DECLARED_KIND,
-        body: {
-          project_id: named.id,
-          label,
-          ...(ctx.session !== null ? { session: ctx.session } : {}),
-        },
-      },
-    ],
-  };
-}
-
-/** The value checks of an action that names an item, before the item is known. */
-function itemValueProblem(change: PulseChangeInput): ShapeProblem | null {
-  switch (change.action) {
-    case "edit": {
-      const given = ITEM_FIELDS.filter((f) => change[f] !== undefined);
-      if (given.length === 0)
-        return { field: "number", message: "an edit needs at least one field to change" };
-      if (change["summary"] === null)
-        return { field: "summary", message: "summary cannot be cleared" };
-      if (change["kind"] === null) return { field: "kind", message: "kind cannot be cleared" };
-      return (
-        enumProblem(change, "kind", PULSE_ITEM_KINDS, false) ??
-        optionalProblem(change, [
-          ["summary", "summary", false],
-          ["details", "details", true],
-          ["meanwhile", "meanwhile", true],
-          ["deadline", "date", true],
-        ]) ??
-        enumProblem(change, "waiting", PULSE_WAITING, true)
-      );
-    }
-    case "close":
-    case "withdraw":
-      return optionalProblem(change, [
-        ["answer", "answer", true],
-        ["keep_until", "date", true],
-        ["checkpoint", "checkpoint", true],
-      ]);
-    case "reopen":
-      return (
-        textProblem("reason", change["reason"]) ??
-        optionalProblem(change, [["meanwhile", "meanwhile", true]]) ??
-        enumProblem(change, "waiting", PULSE_WAITING, true)
-      );
-    case "answer":
-      return textProblem("answer", change["text"], "text");
-    default:
-      return null;
-  }
-}
+/** The value checks live in the leaf module `change-values.ts`. */
 
 function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): ChangePlan {
   // An agent records the owner's words only on an item it names by its
@@ -480,7 +387,8 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
   if ("refusal" in resolved) return resolved;
   const item = resolved.item;
   const shown = item.number;
-  const ok = (outcome: PulseOutcome, records: PlannedRecord[] = []): ChangePlan => ({
+  type Accepted = Extract<ChangePlan, { readonly refusal: null }>;
+  const ok = (outcome: PulseOutcome, records: PlannedRecord[] = []): Accepted => ({
     refusal: null,
     outcome,
     number: shown,
@@ -499,14 +407,26 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
         Object.assign(next, { [field]: change[field] });
     }
   }
+  // With them the rules of a notice an edit can break: it keeps its kind,
+  // and the item an edit leaves is no notice with a deadline the edit set.
   const after = { ...item.stored, ...next };
-  const rule = itemRuleProblem(after.kind, after.waiting, after.meanwhile);
+  const edits = change.action === "edit";
+  const rule =
+    (edits ? noticeKindProblem(item.stored, next) : null) ??
+    itemRuleProblem(after.kind, after.waiting, after.meanwhile) ??
+    (edits ? noticeDeadlineProblem(item.stored, next) : null);
   if (rule !== null && Object.keys(next).length > 0) return invalid(refuse, rule);
 
   // The owner's answer relayed by id is recorded whatever the caller's
   // project (design D6); doing the work and closing stay with the item's.
   if (ctx.authority === "agent" && !relayed && item.project !== ctx.group) {
-    return refuse("other-project", `item ${shown} belongs to project ${item.project}`, "number");
+    const other = otherProjectRefusal(
+      shown,
+      item.project,
+      callerProjectLetters(ctx.view, ctx.group),
+      item.archived,
+    );
+    return refuse("other-project", other.message, "number", other.owner_command);
   }
 
   switch (change.action) {
@@ -515,10 +435,27 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
       // repaired (a `continuing` with no `meanwhile` shows `blocked`) is
       // still written when the owner asks for the shown one.
       const fields = changedFields(item.stored, next);
-      if (Object.keys(fields).length === 0) return ok("already_recorded");
+      // A retry that changes nothing is already recorded, even on a closed item (as before D9).
+      if (Object.keys(fields).length === 0 && change["replaces"] === undefined)
+        return ok("already_recorded");
       if (isClosed(item))
         return refuse("closed", `item ${shown} is ${item.state}; reopen it with a reason first`);
-      return ok("recorded", [transition(ctx, item.id, "edited", { fields, text: text.text })]);
+      // The item is the successor of the `replaces` it carries (design D9.1); an edit that
+      // replaces need not set a field.
+      const plan = planReplaces(ctx, change, refuse, { id: item.id, project: item.project });
+      if (plan.refusal !== null) return plan;
+      const replaced = plan.predecessors;
+      if (Object.keys(fields).length === 0 && replaced.length === 0) return ok("already_recorded");
+      return {
+        ...ok("recorded", [
+          transition(ctx, item.id, "edited", {
+            fields,
+            text: text.text,
+            ...replacesField(replaced),
+          }),
+        ]),
+        ...(replaced.length > 0 ? { replaces: replaced } : {}),
+      };
     }
     case "close":
     case "withdraw": {
@@ -526,6 +463,16 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
       if (item.state === state) return ok("already_recorded");
       if (isClosed(item) && ctx.authority === "agent") {
         return refuse("closed", `item ${shown} is ${item.state}; reopen it with a reason first`);
+      }
+      // Judged last: only the owner ends a notice (design D4 of change pulse-notices).
+      if (ctx.authority === "agent") {
+        const ends = noticeEndRefusal(
+          change.action as "close" | "withdraw",
+          { kind: item.stored.kind, state: item.state, replaced: item.replaces.length > 0 },
+          shown,
+        );
+        if (ends !== null)
+          return refuse("owner-ends-notice", ends.message, null, ends.owner_command);
       }
       return ok("recorded", [
         transition(ctx, item.id, state === "done" ? "closed" : "withdrawn", {

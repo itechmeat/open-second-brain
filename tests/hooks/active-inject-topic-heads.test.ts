@@ -382,14 +382,19 @@ describe("pinned context and byte identity", () => {
 
   test("no store, no topics and no pinned context: the digest is byte-identical", async () => {
     writeActive("Memory body line.\n");
-    // Without a store root at all.
+    // Without a store root at all: no pulse block (change pulse-notices,
+    // D11 gives an empty board the reminder only when the store is there).
     const withoutStore = await runHook(hookPayload(), {
       OPEN_SECOND_BRAIN_STORE_ROOT: join(storeRoot, "absent"),
     });
-    // With a store that names no project topics.
+    expect(injected(withoutStore.stdout)).not.toContain('origin="pulse-board"');
+    // With a store that names no project topics: the empty board carries the
+    // turn reminder and nothing else.
     seedTopics(2, "project:other");
     const withOtherProject = await runHook(hookPayload());
-    expect(injected(withOtherProject.stdout)).toBe(injected(withoutStore.stdout));
+    expect(injected(withOtherProject.stdout)).toContain("Each turn:");
+    expect(injected(withOtherProject.stdout)).toContain("project o2b: 0 open");
+    expect(injected(withOtherProject.stdout)).not.toContain("=1 ");
   });
 });
 

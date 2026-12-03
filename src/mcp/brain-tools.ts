@@ -108,6 +108,6 @@ export const BRAIN_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   ...DREAM_OWNER_TOOLS,
   // The task board (change task-board, design D9.1): local reach only.
   ...BOARD_TOOLS,
-  // The pulse board (design D8): what the agents need from the owner.
+  // The pulse board (design D8): what the agents report to the owner and need from the owner.
   ...PULSE_TOOLS,
 ]);

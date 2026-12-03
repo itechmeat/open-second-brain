@@ -196,7 +196,7 @@ describe("the store", () => {
 describe("outside projects", () => {
   test("raises by q, keeps the session's work lines and declares a checkpoint by the id outside", () => {
     const outside: PulseCaller = { ...agent(), project: "outside" };
-    expect(raised(notice("loose"), outside)).toBe("q1");
+    expect(raised(question("loose"), outside)).toBe("q1");
     expect(ok(write({ lines: { now: "working" } }, outside)).lines).toBe("recorded");
     ok(write({ changes: [{ action: "close", number: "q1", checkpoint: "r1" }] }, outside));
     const checkpoint = ok(write({ changes: [{ action: "checkpoint", label: "r1" }] }, outside));
@@ -278,9 +278,9 @@ describe("changes", () => {
   });
 
   test("within a change: invalid, then unknown-number, then other-project, then closed", () => {
-    const beta = raised(notice("beta item"), agent("beta"));
+    const beta = raised(question("beta item"), agent("beta"));
     ok(write({ changes: [{ action: "close", number: beta }] }, agent("beta")));
-    const alpha = raised(notice("alpha item"));
+    const alpha = raised(question("alpha item"));
     ok(write({ changes: [{ action: "close", number: alpha }] }));
     const answer = write({
       changes: [
@@ -340,7 +340,7 @@ describe("changes", () => {
 
 describe("outcomes", () => {
   test("a retried call writes nothing and answers already_recorded with the same numbers", () => {
-    const other = raised(notice("to close"));
+    const other = raised(question("to close"));
     const call = { changes: [question("new one"), { action: "close", number: other }] };
     const first = ok(write(call));
     const before = count();
@@ -388,7 +388,7 @@ describe("outcomes", () => {
   });
 
   test("a retried edit and close answer already_recorded", () => {
-    const n = raised(notice("s"));
+    const n = raised(question("s"));
     const call = {
       changes: [
         { action: "edit", number: n, summary: "s2" },
@@ -514,7 +514,7 @@ describe("outcomes", () => {
   });
 
   test("an edit of a done item with a new value is refused closed", () => {
-    const n = raised(notice("s"));
+    const n = raised(question("s"));
     ok(write({ changes: [{ action: "close", number: n }] }));
     expect(write({ changes: [{ action: "edit", number: n, summary: "other" }] })).toMatchObject({
       reason: "closed",
@@ -522,7 +522,7 @@ describe("outcomes", () => {
   });
 
   test("an agent close of a withdrawn round is closed; the owner's close is recorded and wins", () => {
-    const n = raised(notice("s"));
+    const n = raised(question("s"));
     ok(write({ changes: [{ action: "withdraw", number: n }] }));
     expect(write({ changes: [{ action: "close", number: n }] })).toMatchObject({
       reason: "closed",
@@ -564,7 +564,7 @@ describe("outcomes", () => {
       outcome: "already_recorded",
     });
     expect(count()).toBe(0);
-    const n = raised(notice("kept"));
+    const n = raised(question("kept"));
     ok(write({ changes: [{ action: "close", number: n, checkpoint: "release 3" }] }));
     expect(
       ok(write({ changes: [{ action: "checkpoint", label: "release 3" }] })).results[0]!.outcome,
@@ -594,7 +594,7 @@ describe("outcomes", () => {
   });
 
   test("another agent of the same group closes an item; an agent of another group may not", () => {
-    const n = raised(notice("s"));
+    const n = raised(question("s"));
     expect(
       write({ changes: [{ action: "close", number: n }] }, agent("beta", "agent-9")),
     ).toMatchObject({
@@ -644,9 +644,11 @@ describe("the answer", () => {
     ]);
     expect(answer.board.items).toHaveLength(15);
     expect(answer.board.more).toBe(6);
-    // Open items first in number order; the answered one after them (design D7.3).
-    expect(answer.board.items[0]).toMatchObject({
-      token: "al1",
+    // The answered item first, then the open notices from the newest to the
+    // oldest (design D7.3; D6 of change pulse-notices).
+    expect(answer.board.items[0]).toMatchObject({ token: asked, state: "answered" });
+    expect(answer.board.items[1]).toMatchObject({
+      token: "al20",
       kind: "notice",
       state: "open",
       waiting: null,
@@ -756,7 +758,8 @@ describe("what is due", () => {
     });
     const b = openStore({ root: store!.root, device: "dev-b" });
     const lost = appendForeignItem(b, { project: "alpha", summary: "dev-b's" });
-    const answer = ok(write({ changes: [{ action: "close", number: "1@dev-b" }] }));
+    // The items are notices, which only the owner ends (change pulse-notices).
+    const answer = ok(write({ changes: [{ action: "close", number: "1@dev-b" }] }, owner));
     expect(answer.results[0]).toMatchObject({ token: "1", outcome: "recorded" });
     // The same write gives the displaced item a token (design D2, D5).
     expect(fold().items.get(lost)).toMatchObject({ state: "done", displaced: false });
@@ -847,7 +850,7 @@ describe("item-shape refusals at the handler", () => {
   });
 
   test("a reopen with a reason of 401 characters is refused naming reason", () => {
-    const number = raised(notice("to reopen"));
+    const number = raised(question("to reopen"));
     ok(write({ changes: [{ action: "close", number }] }));
     const before = count();
     const answer = write({ changes: [{ action: "reopen", number, reason: long(401) }] });

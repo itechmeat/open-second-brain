@@ -267,6 +267,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "brain pulse checkpoint": o("store"),
   "brain pulse done": o("store"),
   "brain pulse list": o("pulseView"),
+  "brain pulse move": o("store"),
   "brain pulse name": o("store"),
   "brain pulse order": o("store"),
   "brain pulse rename": o("store"),

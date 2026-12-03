@@ -104,6 +104,19 @@ describe("the language tables", () => {
     }
   });
 
+  test("the sentence of the owner's mark stands in both tables (change pulse-notices, D5)", () => {
+    expect(pulseLanguage("en").strings.seenSentence).toBe(
+      "Marked as seen by the owner on the page.",
+    );
+    const ru = pulseLanguage("ru").strings.seenSentence;
+    expect(ru).toBe("Отмечено владельцем как просмотренное на странице.");
+    expect(ru).not.toMatch(/[A-Za-z]/u);
+    // A language with no table of its own takes the English one.
+    expect(pulseLanguage("pt-BR").strings.seenSentence).toBe(
+      "Marked as seen by the owner on the page.",
+    );
+  });
+
   test("the en table names every kind, state, waiting and work line", () => {
     const en = pulseLanguage("en").strings;
     for (const kind of PULSE_ITEM_KINDS) expect(en.kind[kind]).toBeTypeOf("string");

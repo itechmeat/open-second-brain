@@ -2752,7 +2752,7 @@ var init_format_wikilink = __esm(() => {
 });
 
 // src/core/store/constants.ts
-var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_VIEW_LANGUAGE = "view.language", SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_LANGUAGE = "pulse.language", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", PULSE_OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
+var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_VAULT_DIR = ".open-second-brain-store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_VIEW_LANGUAGE = "view.language", SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_LANGUAGE = "pulse.language", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", PULSE_OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
 var init_constants = __esm(() => {
   STORE_PARTITIONS = Object.freeze(["shared", "private"]);
   STORE_STREAMS = Object.freeze([
@@ -2822,6 +2822,7 @@ var init_constants = __esm(() => {
     SETTING_BOARD_DONE_WINDOW_DAYS,
     SETTING_BOARD_TRIGGER_DAILY_CAP,
     SETTING_PULSE_LANGUAGE,
+    SETTING_PULSE_TURN_REMINDER,
     SETTING_PULSE_PROJECT_ORDER,
     SETTING_PULSE_PROJECT_NAMES
   ]);
@@ -6943,8 +6944,48 @@ var init_scoped_rule_key = __esm(() => {
   NON_KEY_RUN = /[^\p{L}\p{M}\p{N}]+/gu;
 });
 
+// src/core/store/private-region.ts
+function textCarriesPrivateRegion(text) {
+  return text.includes(PRIVATE_REGION_PLACEHOLDER) || privateRegionTexts(text).length > 0;
+}
+function valueCarriesPrivateRegion(value) {
+  const strings = rowStrings(value, new Set);
+  return strings === null || strings.texts.some(textCarriesPrivateRegion);
+}
+function rowStrings(row, opaque) {
+  const references = [];
+  const texts = [];
+  const stack = [[row, 0, false]];
+  while (stack.length > 0) {
+    const [value, depth, isOpaque] = stack.pop();
+    if (typeof value === "string") {
+      texts.push(value);
+      if (!isOpaque)
+        references.push(value);
+      continue;
+    }
+    if (value === null || typeof value !== "object")
+      continue;
+    if (depth >= ROW_WALK_MAX_DEPTH)
+      return null;
+    if (Array.isArray(value)) {
+      for (const child of value)
+        stack.push([child, depth + 1, isOpaque]);
+      continue;
+    }
+    for (const [field, child] of Object.entries(value)) {
+      stack.push([child, depth + 1, isOpaque || opaque.has(field)]);
+    }
+  }
+  return { texts, references };
+}
+var ROW_WALK_MAX_DEPTH = 32;
+var init_private_region = __esm(() => {
+  init_redactor();
+});
+
 // src/core/pulse/constants.ts
-var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
+var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_MOVE_KIND = "pulse-move", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
 var init_constants2 = __esm(() => {
   PULSE_RECORD_KINDS = Object.freeze([
     PULSE_SLOT_KIND,
@@ -6965,6 +7006,7 @@ var init_constants2 = __esm(() => {
     PULSE_RAISE_KIND,
     PULSE_TRANSITION_KIND,
     PULSE_RENUMBER_KIND,
+    PULSE_MOVE_KIND,
     PULSE_CHECKPOINT_DECLARED_KIND,
     PULSE_ARCHIVE_2_KIND,
     PULSE_LINES_SESSION_KIND,
@@ -6999,9 +7041,15 @@ var init_constants2 = __esm(() => {
     "unknown-number",
     "other-project",
     "not-closed",
-    "closed"
+    "closed",
+    "owner-ends-notice"
   ]);
-  PULSE_OUTCOMES = Object.freeze(["recorded", "updated", "already_recorded"]);
+  PULSE_OUTCOMES = Object.freeze([
+    "recorded",
+    "updated",
+    "already_recorded",
+    "not-recorded"
+  ]);
   PULSE_ACTIONS = Object.freeze([
     "raise",
     "edit",
@@ -7086,6 +7134,7 @@ function pulseNamesValueProblem(value) {
 var PULSE_NAME_MAX = 64, PULSE_NAME_MARKS_MAX = 16, PULSE_NAMES_MAX = 64, SEPARATOR = " ", CONTROL_RE, BIDI_RE, VISIBLE_RE, MARK_RE, EDGE_SPACE_RE, isPulseGroupKey = (value) => value !== "" && scopedRuleKey(value) === value, isKey;
 var init_name_rule = __esm(() => {
   init_scoped_rule_key();
+  init_private_region();
   init_constants2();
   CONTROL_RE = /\p{Cc}/u;
   BIDI_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
@@ -7311,6 +7360,11 @@ var init_fold_settings = __esm(() => {
       valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
       expected: "a language tag such as en or pt-BR",
       fallback: null
+    },
+    [SETTING_PULSE_TURN_REMINDER]: {
+      valid: (value) => typeof value === "boolean",
+      expected: "true or false",
+      fallback: true
     },
     [SETTING_PULSE_PROJECT_ORDER]: {
       valid: projectOrder,
@@ -11822,46 +11876,6 @@ var init_period_common = __esm(() => {
   ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
 });
 
-// src/core/store/private-region.ts
-function textCarriesPrivateRegion(text) {
-  return text.includes(PRIVATE_REGION_PLACEHOLDER) || privateRegionTexts(text).length > 0;
-}
-function valueCarriesPrivateRegion(value) {
-  const strings = rowStrings(value, new Set);
-  return strings === null || strings.texts.some(textCarriesPrivateRegion);
-}
-function rowStrings(row, opaque) {
-  const references = [];
-  const texts = [];
-  const stack = [[row, 0, false]];
-  while (stack.length > 0) {
-    const [value, depth, isOpaque] = stack.pop();
-    if (typeof value === "string") {
-      texts.push(value);
-      if (!isOpaque)
-        references.push(value);
-      continue;
-    }
-    if (value === null || typeof value !== "object")
-      continue;
-    if (depth >= ROW_WALK_MAX_DEPTH)
-      return null;
-    if (Array.isArray(value)) {
-      for (const child of value)
-        stack.push([child, depth + 1, isOpaque]);
-      continue;
-    }
-    for (const [field, child] of Object.entries(value)) {
-      stack.push([child, depth + 1, isOpaque || opaque.has(field)]);
-    }
-  }
-  return { texts, references };
-}
-var ROW_WALK_MAX_DEPTH = 32;
-var init_private_region = __esm(() => {
-  init_redactor();
-});
-
 // src/core/store/reference-privacy.ts
 import { existsSync as existsSync11, statSync as statSync20 } from "node:fs";
 import { resolve as resolve19 } from "node:path";
@@ -14448,7 +14462,7 @@ init_platform_dirs();
 // package.json
 var package_default = {
   name: "open-second-brain",
-  version: "2.3.1",
+  version: "2.4.0",
   private: false,
   description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   keywords: [
@@ -14545,8 +14559,8 @@ var package_default = {
     "@types/node": "^22.20.5",
     "@types/proper-lockfile": "^4.1.4",
     commonmark: "0.31.2",
-    oxfmt: "0.79.0",
-    oxlint: "1.94.0",
+    oxfmt: "0.80.0",
+    oxlint: "1.95.0",
     typescript: "^5.5.0"
   },
   optionalDependencies: {

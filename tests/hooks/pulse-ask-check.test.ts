@@ -8,21 +8,22 @@
  * hook that runs it is tested in `stop-log-guardrail.test.ts`.
  */
 
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
   PULSE_ASK_QUOTE_CHARS,
+  pulseAskCheck,
   pulseAskText,
   questionLines,
   uncoveredQuestionLines,
 } from "../../hooks/lib/pulse-ask-check.ts";
-import { pulseWrite } from "../../src/core/pulse/handler.ts";
+import { pulseRead, pulseWrite, type PulseCaller } from "../../src/core/pulse/handler.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
-import { makeTestStore } from "../helpers/test-store.ts";
+import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
 const FINISH = "If a line asks the owner nothing, finish without changing anything.";
 
@@ -222,8 +223,9 @@ describe("the text that continues the turn", () => {
     const text = pulseAskText(lines);
     expect(text).toBe(
       "Open Second Brain: 4 lines of your answer ask the owner a question and name no pulse " +
-        'item: "Which schema?", "Merge now?", "Remove the tests?". Raise each with ' +
-        `brain_pulse and name its token on that line. ${FINISH}`,
+        'item that asks the owner (a notice asks nothing): "Which schema?", "Merge now?", ' +
+        '"Remove the tests?". Raise each with brain_pulse and name its token on that line. ' +
+        FINISH,
     );
     expect(text).not.toContain("Delete the fixtures?");
   });
@@ -231,15 +233,15 @@ describe("the text that continues the turn", () => {
   test("one line reads in the singular", () => {
     expect(pulseAskText(["Which schema should I keep?"])).toBe(
       "Open Second Brain: 1 line of your answer asks the owner a question and names no pulse " +
-        'item: "Which schema should I keep?". Raise each with brain_pulse and name its token ' +
-        `on that line. ${FINISH}`,
+        'item that asks the owner (a notice asks nothing): "Which schema should I keep?". ' +
+        `Raise each with brain_pulse and name its token on that line. ${FINISH}`,
     );
   });
 
   test("a quoted line is cut to 80 characters", () => {
     const long = `${"a".repeat(120)}?`;
     const text = pulseAskText([long]);
-    const quoted = /item: "([^"]*)"/.exec(text)?.[1] ?? "";
+    const quoted = /nothing\): "([^"]*)"/.exec(text)?.[1] ?? "";
     expect([...quoted]).toHaveLength(PULSE_ASK_QUOTE_CHARS);
     expect(PULSE_ASK_QUOTE_CHARS).toBe(80);
     expect(quoted.endsWith("…")).toBe(true);
@@ -251,6 +253,154 @@ describe("the text that continues the turn", () => {
     expect(text).not.toContain("\n");
     expect(text).not.toContain("!");
     expect(text).toContain(FINISH);
+  });
+
+  test("it says that a notice asks the owner nothing, in the singular and the plural", () => {
+    const CLAUSE = "pulse item that asks the owner (a notice asks nothing): ";
+    expect(pulseAskText(["A?"])).toContain(`names no ${CLAUSE}"A?".`);
+    expect(pulseAskText(["A?", "B?"])).toContain(`name no ${CLAUSE}"A?", "B?".`);
+  });
+});
+
+/*
+ * The token of a notice covers no question (change pulse-notices; spec
+ * `pulse-owner-asks` "Each question line of the final message carries a
+ * token"): a question line is covered only by the token of an open or
+ * answered item whose kind is `question`, `approval` or `action`. A notice
+ * is counted as news and not as waiting for the owner, so a question that
+ * names only a notice would never be shown to the owner as an ask. The
+ * check runs in this process against a board of its own: the notice `al1`,
+ * the approval `al2`, the question `al3` and the action `al4` of the
+ * project `alpha`.
+ */
+describe("the token of a notice covers no question", () => {
+  const mkTemp = tempDirs();
+  let store: TestStore;
+  let config: string;
+  let cwd: string;
+  const agent: PulseCaller = {
+    project: repoProject("alpha"),
+    agent: "agent-one",
+    session: null,
+    authority: "agent",
+  };
+  /** The owner at a terminal: human authority, no project. */
+  const owner: PulseCaller = {
+    project: null,
+    agent: "agent-one",
+    session: null,
+    authority: "human",
+  };
+  const CHANGE = "The board changed for the owner.";
+
+  beforeEach(() => {
+    store = makeTestStore("osb-ask-notice-store-");
+    const dir = mkTemp("osb-ask-notice-");
+    const vault = join(dir, "vault");
+    mkdirSync(vault, { recursive: true });
+    config = join(dir, "machine-config.yaml");
+    writeFileSync(config, `vault: ${vault}\npulse_ask_check_enabled: "true"\n`);
+    cwd = join(dir, "alpha");
+    mkdirSync(cwd, { recursive: true });
+    const written = pulseWrite(
+      { caller: agent },
+      {
+        changes: [
+          { action: "raise", kind: "notice", summary: "The release is out.", change_text: CHANGE },
+          {
+            action: "raise",
+            kind: "approval",
+            summary: "May the release be announced?",
+            waiting: "blocked",
+            change_text: CHANGE,
+          },
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Which channel takes the announcement?",
+            waiting: "blocked",
+            change_text: CHANGE,
+          },
+          {
+            action: "raise",
+            kind: "action",
+            summary: "Rotate the signing key.",
+            waiting: "blocked",
+            change_text: CHANGE,
+          },
+        ],
+      },
+    );
+    expect(written).toMatchObject({
+      status: "ok",
+      results: [{ token: "al1" }, { token: "al2" }, { token: "al3" }, { token: "al4" }],
+    });
+  });
+  afterEach(() => store.cleanup());
+
+  /** The check's answer for a person's main session whose final message is `message`. */
+  const check = (message: string, extra: Record<string, unknown> = {}): Promise<string | null> =>
+    pulseAskCheck(
+      { hook_event_name: "Stop", cwd, last_assistant_message: message, ...extra },
+      { env: {}, configPath: config },
+    );
+
+  const NOTICE_ONLY = "The release is out. Shall I announce it? =al1";
+
+  test("a question line that names only an open notice is uncovered and continues the turn once", async () => {
+    const text = await check(NOTICE_ONLY);
+    expect(text).toBe(pulseAskText([NOTICE_ONLY]));
+    expect(text).toContain(`"${NOTICE_ONLY}"`);
+    expect(text).toContain("(a notice asks nothing)");
+    // Once: the Stop of the turn the hook already continued says nothing.
+    expect(await check(NOTICE_ONLY, { stop_hook_active: true })).toBeNull();
+  });
+
+  test("a question line that names only a notice the owner answered is uncovered", async () => {
+    const answered = pulseWrite(
+      { caller: owner },
+      { changes: [{ action: "answer", number: "al1", text: "Thank you." }] },
+    );
+    expect(answered).toMatchObject({ status: "ok" });
+    const board = pulseRead({ caller: agent }, { tokens: ["al1"] });
+    expect(board).toMatchObject({ status: "ok", items: [{ kind: "notice", state: "answered" }] });
+    expect(await check(NOTICE_ONLY)).toBe(pulseAskText([NOTICE_ONLY]));
+  });
+
+  test("a question line that names a notice and an open ask is covered", async () => {
+    expect(await check("The release is out (=al1). May I announce it (=al2)?")).toBeNull();
+    expect(await check("Shall I announce it? =al1 =al2")).toBeNull();
+  });
+
+  test("a question line that names an open question, approval or action is covered as before", async () => {
+    for (const token of ["al2", "al3", "al4"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one check at a time on one board
+      expect({ token, text: await check(`Is this one still needed (=${token})?`) }).toEqual({
+        token,
+        text: null,
+      });
+    }
+  });
+
+  test("an ask the owner answered still covers its question", async () => {
+    const answered = pulseWrite(
+      { caller: owner },
+      { changes: [{ action: "answer", number: "al3", text: "The first one." }] },
+    );
+    expect(answered).toMatchObject({ status: "ok" });
+    expect(await check("Shall I use the first one then (=al3)?")).toBeNull();
+  });
+
+  test("of several question lines only the ones without an ask's token are quoted", async () => {
+    const message = [
+      "The release is out.",
+      "Shall I announce it? =al1",
+      "May I announce it (=al2)?",
+      "Which schema should I keep?",
+    ].join("\n");
+    expect(await check(message)).toBe(
+      pulseAskText(["Shall I announce it? =al1", "Which schema should I keep?"]),
+    );
   });
 });
 

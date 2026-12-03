@@ -205,7 +205,7 @@ that would create a private record is refused, and nothing is written:
 
 <!-- doc-test: scenario=setup machine=server exit=1 expect="does not hold the private partition" -->
 ```sh
-o2b brain note "Rotated the deploy key <private>key id 1234</private>"
+o2b brain note "The deploy key lives in the vault of the operations host <private>key id 1234</private>"
 ```
 
 ```text
@@ -695,7 +695,8 @@ to the store is the inventory that starts the replay.
 
 ### The pulse board
 
-The agents of each project ask the owner for something on the pulse
+The agents of each project report significant outcomes to the owner and
+ask the owner for something on the pulse
 board (the tool `brain_pulse`, described in
 [mcp.md](mcp.md#the-pulse-board), and the owner's verb
 `o2b brain pulse`, in
@@ -777,10 +778,11 @@ folder, none of them synced:
 7. `pulse/page`: the lock under which the Markdown page is written.
 
 The records of the board are the kinds of `src/core/store/FORMAT.md`
-("Pulse board"): the ten kinds this release writes (`pulse-project`,
-`pulse-adopt`, `pulse-rename`, `pulse-raise`, `pulse-transition`,
-`pulse-renumber`, `pulse-checkpoint-declared`, `pulse-archive-2`,
-`pulse-lines-session`, `pulse-session-end`), which release 2.2.0 skips
+("Pulse board"): the eleven kinds this release writes (`pulse-project`,
+`pulse-adopt`, `pulse-move`, `pulse-rename`, `pulse-raise`,
+`pulse-transition`, `pulse-renumber`, `pulse-checkpoint-declared`,
+`pulse-archive-2`, `pulse-lines-session`, `pulse-session-end`), which
+release 2.2.0 skips
 unread, and the kinds 2.2.0 wrote, which this release still folds and
 never writes again. Each record that changes an item (`pulse-raise`,
 `pulse-transition`, `pulse-archive-2`) carries `text`, the one sentence
@@ -873,6 +875,8 @@ when its newest entry is the raise. For an item the previous snapshot
 held, `op` is the first of these that holds: `archived` (it left the
 board), `reopened` (a new round), `closed` or `withdrawn`, `answered` (an
 owner answer of the current round the previous snapshot did not show),
+`moved` (one item moved to another project with `o2b brain pulse move`,
+`previous_token` holding the old token),
 `renumbered` (its number changed, `previous_token` holding the old token),
 `renamed` (the letters of its token changed, `previous_token` holding the
 old token), `adopted` (an item of a 2.2.0 group moved to its project; its

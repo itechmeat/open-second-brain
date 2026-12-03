@@ -1,0 +1,9 @@
+# Design
+
+The refusal rule comes from `openspec/changes/pulse-repair/specs/pulse-web/spec.md`, requirement "The page is exposed to the owner only". Its newest effective extension is in `openspec/changes/pulse-project-order/specs/pulse-web/spec.md`, requirement "The manifest and the icons follow the page's access rule", which applies the page's checks to installable files and preserves the manifest prefix exception.
+
+After method, token and host checks, the listener may skip only the `Sec-Fetch-Site` test for a `GET` whose routed path is exactly `/` and whose fetch mode is `navigate` and destination is `document`. The routed path is checked after token-prefix removal. `HEAD` is excluded because browser navigation uses `GET`. The `Origin` check remains active. Data routes, installable files, health, writes and every other request retain the current rule.
+
+The exception is limited to the static packaged shell. The shell contains no board data or access token. Its page script does not read the query string or fragment and has no `window` message listener; its `EventSource.onmessage` handler receives only the page's event stream. Every answer carries CSP, including `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store` (installable files use their specified private revalidation policy). A foreign site cannot read a navigation response, and framing remains refused. Board data routes and writes retain the full cross-origin rule.
+
+Tests cover cross-site and same-site starts, a listed host, token prefix and bearer access, Android's exact fetch headers, data and asset routes, framed destinations, other fetch modes, a foreign `Origin`, `HEAD`, and unchanged token, host and write refusals. No response header changes.

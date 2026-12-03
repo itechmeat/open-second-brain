@@ -214,9 +214,10 @@ describe("a token collision before and after its renumber", () => {
     expect(before).toMatchObject({
       groups: [
         {
+          // Open notices are listed from the newest to the oldest (change pulse-notices).
           items: [
-            { token: "al1", displaced: false, was: null, summary: "on a" },
             { token: "al1", displaced: true, was: null, summary: "on b" },
+            { token: "al1", displaced: false, was: null, summary: "on a" },
           ],
         },
       ],
@@ -235,8 +236,8 @@ describe("a token collision before and after its renumber", () => {
       groups: [
         {
           items: [
-            { token: "al1", displaced: false, was: null },
             { token: "al2", displaced: false, was: "al1" },
+            { token: "al1", displaced: false, was: null },
           ],
         },
       ],

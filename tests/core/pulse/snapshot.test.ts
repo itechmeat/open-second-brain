@@ -28,6 +28,7 @@ import {
   PULSE_PAGE_LOCK,
   PULSE_REFRESH_LOCK,
   PULSE_SNAPSHOT_FILE,
+  PULSE_SNAPSHOT_SCHEMA,
   PULSE_STATE_DIR,
   PULSE_STREAM,
   PULSE_SUMMARY_MAX,
@@ -59,7 +60,7 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { changesBetween } from "./fixtures/board-store.ts";
+import { boardStore, changesBetween, snapshotOfRecords } from "./fixtures/board-store.ts";
 import { appendForeignItem } from "./fixtures/foreign-item.ts";
 import {
   answerRec,
@@ -827,6 +828,93 @@ describe("changes between two snapshots", () => {
     expect(between(base.records, base.records, turns - MINUTE, turns + MINUTE).changes).toEqual([
       expect.objectContaining({ op: "stale", state: "open", origin: "time", at: iso(turns) }),
     ]);
+  });
+
+  test("a notice of a silent author is never stale: no change, and the stale count counts the question alone (change pulse-notices)", () => {
+    const base = claimAndItem({ at: at(0), kind: "notice" });
+    const question = itemRec({ ref: ref(at(0) + 1), claim: base.claim, n: 2, at: at(0) });
+    const records = [...base.records, question];
+    const turns = at(0) + 3 * DAY;
+    expect(between(records, records, turns - MINUTE, turns + MINUTE).changes).toEqual([
+      expect.objectContaining({ op: "stale", kind: "question", token: "2", at: iso(turns) }),
+    ]);
+    const late = snapshotOfRecords(records, at(0) + 4 * DAY);
+    expect(late.groups[0]!.items.map((i) => [i.number, i.kind, i.state, i.stale])).toEqual([
+      ["2", "question", "open", true],
+      ["1", "notice", "open", false],
+    ]);
+    // The schema and the other counts are as before: `open` counts the notice too.
+    expect(late.schema).toBe(PULSE_SNAPSHOT_SCHEMA);
+    expect(late.counts).toEqual({
+      groups: 1,
+      open: 2,
+      answered: 0,
+      blocked: 1,
+      stale: 1,
+      closed: 0,
+    });
+    // With no new record the board has nothing left to change in time for the notice.
+    expect(late.next_change_at).toBeNull();
+  });
+
+  test("the records behind a snapshot of an earlier release fold to the same states, kinds and texts: only a notice's stale mark differs", () => {
+    const base = claimAndItem({ at: at(0), kind: "notice", summary: "Merged: the import fix" });
+    const asked = ref(at(1));
+    const ended = ref(at(2));
+    const records = [
+      ...base.records,
+      itemRec({ ref: asked, claim: base.claim, n: 2, at: at(1), summary: "Which schema?" }),
+      itemRec({ ref: ended, claim: base.claim, n: 3, at: at(2), kind: "notice", summary: "Old" }),
+      // An agent's close of a notice with no owner answer, and a deadline on one: both as 2.3.1 wrote them.
+      closeRec({ item: ended, ref: ref(at(3)), at: at(3) }),
+      editRec({ item: base.item, fields: { deadline: "2026-12-20" }, at: at(4) }),
+    ];
+    const now = at(4) + 4 * DAY;
+    const board = boardStore();
+    stores.push({ root: board.root, cleanup: board.cleanup });
+    board.put(records);
+    const built = board.refresh(now).snapshot;
+    // What 2.3.1 showed for these records: every item of the silent agent stale, the notice too.
+    type Shown = Pick<
+      PulseSnapshot["groups"][number]["items"][number],
+      "number" | "kind" | "state" | "summary" | "deadline" | "stale"
+    >;
+    const earlier: Shown[] = [
+      {
+        number: "1",
+        kind: "notice",
+        state: "open",
+        summary: "Merged: the import fix",
+        deadline: "2026-12-20",
+        stale: true,
+      },
+      {
+        number: "2",
+        kind: "question",
+        state: "open",
+        summary: "Which schema?",
+        deadline: null,
+        stale: true,
+      },
+      { number: "3", kind: "notice", state: "done", summary: "Old", deadline: null, stale: false },
+    ];
+    const shown = (number: string): Shown => {
+      const i = built.groups[0]!.items.find((item) => item.number === number)!;
+      return {
+        number: i.number,
+        kind: i.kind,
+        state: i.state,
+        summary: i.summary,
+        deadline: i.deadline,
+        stale: i.stale,
+      };
+    };
+    expect(earlier.map((e) => shown(e.number))).toEqual(
+      earlier.map((e) => (e.kind === "notice" ? { ...e, stale: false } : e)),
+    );
+    expect(built.counts.stale).toBe(1);
+    // The snapshot is still one the reader of the earlier release takes.
+    expect(readPulseSnapshot230(board.handle)).not.toBeNull();
   });
 
   test("an item that stops being stale, an older round's answer and an update time are no change", () => {
