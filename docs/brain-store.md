@@ -788,7 +788,11 @@ never writes again. Each record that changes an item (`pulse-raise`,
 `pulse-transition`, `pulse-archive-2`) carries `text`, the one sentence
 the owner reads for that change: the agent's change text, written in the
 same call as the change, or the product's fixed sentence in the board
-language where no agent acts (the owner's command, an archive). Each item
+language where no agent acts (the owner's command, an archive). Since
+2.5.0 a `pulse-lines-session` record carries `text` as well, the sentence
+the agent wrote with its write of the session's work lines; a record a
+release before wrote carries none, and a machine on 2.4.0 ignores the
+field and folds the record as before. Each item
 of the snapshot carries `diff`, its ten newest changes in record order,
 newest last, each `{ id, at, op, text }` with the id of the record that
 made it; a renumber, a rename of letters, an adoption of a 2.2.0 group
@@ -831,7 +835,19 @@ board changes with one JSON document on standard input:
       "text": "Need your choice of database before the index is built."
     }
   ],
-  "line_changes": [],
+  "line_changes": [
+    {
+      "project": "alpha",
+      "project_name": null,
+      "session": "9f2c1e40a7b3",
+      "now": "Building the index",
+      "recent": [],
+      "next": ["Measuring the search speed"],
+      "text": "The index build has started, the first speed check comes next.",
+      "origin": "local",
+      "at": "2026-11-29T10:05:31.000Z"
+    }
+  ],
   "previous_change_at": "2026-11-29T10:00:00.000Z",
   "seconds_since_previous": 330,
   "snapshot": "<absolute path of pulse/board.json>",
@@ -848,7 +864,15 @@ one, for a 2.2.0 group and for "Outside projects"); every other field is
 as before, so a command that reads named fields needs no change. A queue
 2.3.0 left has no `project_name`: each of its changes gets it when the
 dispatcher delivers it, the display name the snapshot then shows for the
-project, `null` when it has none or is no longer on the board. A queue the previous build
+project, `null` when it has none or is no longer on the board. Since
+2.5.0 every line change carries `text`, the sentence the writing agent
+gave as `lines.change_text` when it wrote the block's lines. It is `null`
+for a block a release before 2.5.0 wrote, for the lines 2.2.0 wrote, and
+on a line change from a queue a release before 2.5.0 left, which the
+dispatcher delivers with `text` added as `null`; a handler that shows the
+sentence shows nothing for `null`. The schema stays 2: `text` is a field
+added to a line change, as `project_name` was in 2.3.1, and a command
+that reads named fields needs no change. A queue the previous build
 left (schema 1) waits, whole, for the first refresh of this release: a
 dispatcher that meets it before a snapshot of this release and its index
 of spellings exist leaves it and sends nothing, and that first refresh
@@ -858,7 +882,7 @@ page shows today for its numbers (a displaced `1@dev-b` is delivered as
 `1`, so no device name reaches the document), `id`, `at` and `text` those
 of one entry of the item's recent changes (the n-th queued change of an
 item, op and time takes the n-th entry of that op at that time), and
-`session` `null` on its line changes; a `stale` change and an archive,
+`session` `null` and `text` `null` on its line changes; a `stale` change and an archive,
 which a 2.2.0 record never made, keep `id` `null` and the fixed sentence.
 A change whose fields do not allow that (its number names no single item,
 its former number names another item, no entry is left for it, a field is
@@ -889,7 +913,15 @@ newer update time alone are no change. `token` is the item's token as the
 page shows it (`al14`, `q3`, or the number an item raised by 2.2.0 keeps)
 and `item` its immutable id. A line change carries the block's `project`
 and `session` (the session stamp, `null` for the lines 2.2.0 wrote),
-`now`, `recent` and `next`, with `origin` and `at`.
+`now`, `recent` and `next`, with `text`, `origin` and `at`. `text` is the
+sentence of the record that set the lines (above). `at` is the time of
+the block's last board write, the clock of the newest record of that
+session, and not the clock of the record that set the lines: when a
+session writes its lines at 09:01 and raises an item at 09:06 and both
+reach the next rebuild, the line change carries the sentence of 09:01
+with `at` 09:06. A write that clears a session's block (no `now`, no
+`recent`, no `next`) leaves no block to tell of, so it raises no line
+change, and its sentence is kept on the record alone.
 
 `id`, `at` and `text` are those of one entry among the item's recent
 changes in the snapshot (for an item the previous snapshot held, the

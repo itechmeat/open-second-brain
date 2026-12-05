@@ -22,6 +22,7 @@ import {
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 import { machines, raiseOn, writeOn, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { on } from "./fixtures/store-on.ts";
@@ -124,7 +125,7 @@ describe("a service listens", () => {
 
   test("the end of a session pokes the channel after its record", async () => {
     const [m] = machines(stores, "dev-a") as [Machine];
-    writeOn(m, caller, { lines: { now: "Working" } });
+    writeOn(m, caller, withChangeText({ lines: { now: "Working" } }));
     const { heard } = listen(stateDirOf(m));
     const outcome = on(m.root, m.device, () => pulseSessionEnd({ caller }));
     expect(outcome).toBe("recorded");

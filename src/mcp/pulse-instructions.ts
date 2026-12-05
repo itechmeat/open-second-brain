@@ -23,11 +23,18 @@ import { PULSE_NOTICE_RULE } from "../core/pulse/notice-rule.ts";
  * The core: what an agent does every day. The reply by token (design D8 of
  * the board), the rule to raise every ask and name its token (change
  * stale-session-after-update, design D7.1), the notice rule, taken from its
- * one definition, the change text every change of an item carries (design
- * D15), the board language (design D9.3), the rule for child sessions and
+ * one definition, the change text every change of an item and every change
+ * of the work lines carries (design D15; change pulse-spoken-text), the
+ * board language (design D9.3), the rule for child sessions and
  * subagents, and the rule that keeps the verb's writing subcommands, the
  * two pulse settings and the page's writes the owner's. It ends at or
  * before character 2048 of the whole text in every scope and profile.
+ *
+ * The core cannot grow without limit: in the catalog scope the last
+ * guarding sentence ends one character before the cut of 4096 for an agent
+ * name of 64 characters, so a sentence added here takes its length from
+ * another. The rule of the ear and the gist of a raise therefore stand in
+ * the tail, which has room.
  */
 export const PULSE_CORE_TEXT =
   "Pulse board: a line of the owner's message that starts with = and an item token (=osb4) is " +
@@ -35,7 +42,7 @@ export const PULSE_CORE_TEXT =
   "close it. Raise every question, approval or action you need from the owner as an item with " +
   "brain_pulse before your turn ends, and name its token on the chat line that asks it. " +
   `${PULSE_NOTICE_RULE.instruction} ` +
-  "Every change of an item carries change_text: one short plain sentence, the owner's " +
+  "Any item or lines change carries change_text: one short plain sentence, the owner's " +
   "notification of what changed and for what. Write every text the owner reads on the board " +
   "in the board language each brain_pulse answer names. A child session or a subagent never " +
   "writes the board: it reads it and puts its questions for the owner into its report. From a " +
@@ -67,6 +74,9 @@ export const PULSE_GUARDS_TEXT =
  * The tail: the rarer mechanics, each of which the tool repeats where it
  * applies (the refusal of a token that names several items, the description
  * and the refusal of a change text, the description of `owner_language`).
+ * The change text is written for the ear (change pulse-spoken-text): the
+ * owner's phone reads it aloud, a raise's is the gist of the item, and
+ * the refusal names what else it may not hold, by category.
  * It ends at or before character 4096 in the always-loaded writer scope.
  */
 export const PULSE_TAIL_TEXT =
@@ -75,7 +85,9 @@ export const PULSE_TAIL_TEXT =
   "cannot: give the owner the exact command to type, with the token and the project filled in. " +
   "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing. A token that " +
   "names several items selects none: its answer lists them; ask the owner which one is meant " +
-  "and record the answer with an answer change naming that item's id. A change text holds no " +
-  "ids, tokens, paths, links or references to earlier messages. On a write, give " +
+  "and record the answer with an answer change naming that item's id. A change text is read " +
+  "aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no " +
+  "address, e-mail address, file path or file name, item token, identifier, hash, call or " +
+  "flag, and no reference to earlier messages; name each in words. On a write, give " +
   "owner_language, the language the owner writes to you in, and leave it out when no owner is " +
   "in the conversation.";

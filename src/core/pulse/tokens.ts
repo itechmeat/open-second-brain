@@ -25,6 +25,20 @@ export function formatToken(letters: string, n: number): string {
   return `${letters}${n}`;
 }
 
+/**
+ * The tokens a change text may not hold (change pulse-spoken-text; spec
+ * `pulse-board` "A change text is written for the ear"): the token of
+ * every item on the board now, as the page shows it. The number of an
+ * item 2.2.0 raised holds no letter, reads as a number and is none of
+ * them; so is the token of an item that left the board.
+ */
+export function boardTokens(view: PulseFold): ReadonlySet<string> {
+  const tokens = new Set<string>();
+  for (const item of view.items.values())
+    if (!item.archived && /[a-z]/i.test(item.number)) tokens.add(item.number);
+  return tokens;
+}
+
 /** What a raise of a project takes: its project as {@link projectIdOf} gives it, and the token. */
 export interface TokenTake extends ProjectTake {
   readonly n: number;

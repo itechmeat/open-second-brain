@@ -1059,6 +1059,8 @@ describe("a queue the previous build left (schema 1)", () => {
         now: "Old work line",
         recent: [],
         next: [],
+        // A line change 2.2.0 queued carries no sentence (change pulse-spoken-text).
+        text: null,
         origin: "sync",
         at: raisedAt,
       },
@@ -1247,6 +1249,7 @@ describe("a queue the previous build left (schema 1)", () => {
         now: "One two",
         recent: ["Three four"],
         next: ["Five six"],
+        text: null,
         origin: "sync",
         at: pending.first_queued_at,
       },

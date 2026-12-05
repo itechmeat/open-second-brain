@@ -22,8 +22,15 @@
  * appender uses (`textCarriesPrivateRegion`), so the two cannot drift: a
  * board write is never routed to `private` nor refused for a missing
  * partition, since it is refused here first.
+ *
+ * A change text, the sentence the owner's phone reads aloud, is refused
+ * by an exact rule besides its limits ({@link changeTextProblem}): what
+ * refers to an earlier reading, and what a voice says badly (change
+ * pulse-spoken-text, spec `pulse-board` "A change text is written for the
+ * ear").
  */
 
+import { escapeRegex } from "../strings.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import { pulseChangePhrases } from "./i18n.ts";
 import {
@@ -172,18 +179,459 @@ export function textProblem(
 /** What, in a change text, refers to an earlier reading: the phrases of the board language's row, as a substring, whatever their case. */
 const EARLIER_READING_RE = /\[|\]|`|:\/\//;
 
+/** A word as the rules of the ear take it: letters, digits and underscore, of any script. */
+const ASCII_WORD = String.raw`\p{L}\p{N}_`;
+
 /**
- * Why a change text is refused (design D15; spec `pulse-board` "A change
- * text is refused by an exact rule"), naming `field`, or `null` when it
- * is accepted. After both ends are trimmed: empty; more than 200 code
- * points; a line break; a square bracket; a backtick; an address (`://`);
- * a phrase of the board language `language` that refers to an earlier
- * reading, case-insensitively and as a substring (a language with no row
- * uses `en`). The text is stored as trimmed.
+ * A pattern of the ear, matched without regard to case: a rule that takes
+ * one fragment uses {@link ear}, and one that walks the matches, so that
+ * it can judge each, uses {@link earAll}. A pattern keeps no state between
+ * two texts.
+ */
+const ear = (pattern: string): RegExp => new RegExp(pattern, "iu");
+const earAll = (pattern: string): RegExp => new RegExp(pattern, "giu");
+
+/** `body` as a whole word: no letter, digit or underscore before it or after it. */
+const wholeWord = (body: string): string => `(?<![${ASCII_WORD}])(?:${body})(?![${ASCII_WORD}])`;
+
+/** The first fragment of `text` the pattern matches, or `null`. */
+const firstMatch = (pattern: RegExp, text: string): string | null =>
+  pattern.exec(text)?.[0] ?? null;
+
+/** An address: a scheme and `//`, a `mailto:` or `tel:` address, or a `www.` host; it ends before a punctuation mark. */
+const EAR_ADDRESS = ear(
+  `${wholeWord(String.raw`[a-z][a-z0-9+.-]*:\/\/\S*|(?:mailto|tel):\S*|www\.[a-z0-9.-]+`)}(?<![.,;:!?])`,
+);
+/** An e-mail address. */
+const EAR_EMAIL = ear(
+  String.raw`(?<![${ASCII_WORD}.+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![${ASCII_WORD}-])`,
+);
+/**
+ * Names round slashes or backslashes: a path (`src/core/pulse/watch.ts`,
+ * `feat/pulse-notices`, `/etc/hosts`, `C:\Users\name`) or words round a
+ * slash (`TCP/IP`, `05/12/2026`), which {@link isPath} tells apart. Two
+ * shapes: one name or more behind a slash or a drive, after white space
+ * or at the start (`/etc`, `/etc/hosts`, `C:\Users\name`); and two names
+ * or more opening with a name, a slash or a drive, wherever they stand
+ * (`src/core`, `(/etc/hosts)`). A run never starts inside a word, a
+ * number or another run.
+ */
+const EAR_SLASH_RUN = earAll(
+  String.raw`(?<!\S)(?:[a-z]:)?[\\/][a-z0-9._~-]+(?:[\\/][a-z0-9._~-]+)*|(?<![${ASCII_WORD}./\\~-])(?:(?:[a-z]:)?[\\/])?[a-z0-9._~-]+(?:[\\/][a-z0-9._~-]+)+`,
+);
+/**
+ * A dotted name, taken whole: a name, its labels round dots and its last
+ * label (`watch.ts`, `Node.js`, `dev.example.org`, `2.5.0.1`);
+ * {@link dottedName} says which it is. A chain that goes on past its last
+ * label is no match, so the names of a chain a call ends
+ * (`store.cache.write()`) are left to the rule of a call.
+ */
+const EAR_DOTTED_NAME = earAll(
+  String.raw`(?<![${ASCII_WORD}.-])[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9-]+)*\.[a-z0-9]+(?![${ASCII_WORD}(]|\.[a-z0-9_-])`,
+);
+/** A UUID. */
+const EAR_UUID = ear(
+  wholeWord(String.raw`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
+);
+/** A word holding an underscore beside a letter or a digit: `sess_4f7a`, `change_text`, `__pycache__`. */
+const EAR_UNDERSCORE = ear(
+  String.raw`(?<![${ASCII_WORD}])(?=[a-z0-9_]*_)(?=[a-z0-9_]*[a-z0-9])[a-z0-9_]+`,
+);
+/** A git hash: 7 to 40 hexadecimal characters holding a digit and a letter. */
+const EAR_HASH = ear(
+  String.raw`(?<![${ASCII_WORD}])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![${ASCII_WORD}])`,
+);
+/** A long token: 16 or more ASCII letters and digits holding both, a ULID or a key. */
+const EAR_LONG_TOKEN = ear(
+  String.raw`(?<![${ASCII_WORD}])(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]{16,}(?![${ASCII_WORD}])`,
+);
+/** A call: a name, the names it is reached through and its parentheses: `foo()`, `store.write()`, `Foo.bar.baz()`. */
+const EAR_CALL = ear(
+  String.raw`(?<![${ASCII_WORD}.])(?:[a-z_][a-z0-9_]*\.)+[a-z_][a-z0-9_]*\(\)?|(?<![${ASCII_WORD}.])[a-z_][a-z0-9_]*\(\)?`,
+);
+/** A flag of two dashes: `--force`. */
+const EAR_LONG_FLAG = ear(wholeWord(String.raw`--[a-z][a-z0-9-]*`));
+/** A flag of one dash, right after white space or at the start of the text: `-rf`. */
+const EAR_SHORT_FLAG = ear(String.raw`(?<!\S)-[a-z]+`);
+
+/**
+ * The extensions that make a dotted name a file name, whatever the case
+ * of either: `watch.ts`, `Watch.ts`, `README.md`, `config.yaml`. A dotted
+ * name whose last label is one of them is a file name, and so is a name
+ * of a run round a slash that ends in one (`src/core/pulse/watch.ts`),
+ * unless the whole dotted name is a product ({@link PRODUCTS}).
+ */
+const FILE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "ts",
+  "tsx",
+  "js",
+  "jsx",
+  "mjs",
+  "cjs",
+  "py",
+  "rb",
+  "go",
+  "rs",
+  "java",
+  "kt",
+  "swift",
+  "c",
+  "h",
+  "cpp",
+  "hpp",
+  "cs",
+  "php",
+  "pl",
+  "sh",
+  "bash",
+  "zsh",
+  "json",
+  "yaml",
+  "yml",
+  "toml",
+  "xml",
+  "html",
+  "htm",
+  "css",
+  "scss",
+  "sql",
+  "md",
+  "markdown",
+  "txt",
+  "rst",
+  "csv",
+  "tsv",
+  "log",
+  "ini",
+  "cfg",
+  "conf",
+  "env",
+  "lock",
+  "map",
+  "svg",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "ico",
+  "pdf",
+  "zip",
+  "gz",
+  "tar",
+  "bak",
+  "tmp",
+  "diff",
+  "patch",
+  "proto",
+  "vue",
+  "svelte",
+]);
+
+/**
+ * The products: dotted names that are neither a file name nor a domain,
+ * as a whole dotted word and whatever their case (`Node.js`, `express.js`).
+ * Their last label is a file extension or letters, so without this list
+ * `Express.js` would be a file name and `ASP.NET` a domain. As part of a
+ * longer chain a product is none (`Socket.IO.example.com` is a domain).
+ * This is the one place to add a product.
+ */
+const PRODUCTS: ReadonlySet<string> = new Set([
+  "node.js",
+  "vue.js",
+  "next.js",
+  "nuxt.js",
+  "express.js",
+  "react.js",
+  "three.js",
+  "d3.js",
+  "ember.js",
+  "chart.js",
+  "discord.js",
+  "deno.js",
+  "asp.net",
+  "socket.io",
+]);
+
+/** A label of digits only: the `2`, `5` and `0` of `2.5.0.beta`. */
+const DIGIT_LABEL = /^\d+$/;
+/** The last label of a bare domain: two letters or more, as no top-level domain has one letter. */
+const DOMAIN_LABEL = /^[a-z]{2,}$/;
+/** A set of initials: single capital letters, each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.A.`). */
+const INITIALS = /^(?:[A-Z]\.)+[A-Z]$/;
+/**
+ * The dots that close a word in the text: the dot that closes a sentence
+ * (`watch.ts.`), and the last dot of a set of initials (`J.C.`), which
+ * the dotted name itself does not take.
+ */
+const CLOSING_DOTS = /\.+$/;
+
+/**
+ * What a dotted name is: a file name, a bare domain, or neither (a
+ * product, a version, an abbreviation, a set of initials). `closed` says
+ * whether the text closes the word with a dot.
+ *
+ * No list of abbreviations stands beside the products. `e.g.`, `i.e.`,
+ * `a.m.` and `p.m.` need none: their last label is one letter, and a bare
+ * domain needs two. `etc.` and `vs.` close with their only dot, so they
+ * never make a dotted name, which has a label after a dot: no input
+ * reached them in the list they once stood in.
+ *
+ * A file is looked up first: the clauses after it make no domain, and
+ * they save no file (`main.c`, `1.2.js`). A set of initials is neither,
+ * though its last letter may be an extension (`J.C.`, `M.H.`): it is
+ * known by its shape and by the dot the text closes it with, so a file is
+ * a file still (`main.c`, and `J.C` with no dot after it).
+ */
+function dottedName(word: string, closed: boolean): "a file name" | "a domain" | null {
+  const name = word.toLowerCase();
+  if (PRODUCTS.has(name)) return null;
+  if (closed && INITIALS.test(word)) return null;
+  const labels = name.split(".");
+  const last = labels.pop()!;
+  if (FILE_EXTENSIONS.has(last)) return "a file name";
+  // A version is never a domain: a last label of digits only (`2.5.0.1`),
+  // or digits only before a last label (`2.5.0.beta`, `1.2.rc`).
+  if (DIGIT_LABEL.test(last) || labels.every((label) => DIGIT_LABEL.test(label))) return null;
+  // A bare domain needs a last label of two letters or more: no top-level
+  // domain has one letter (`U.S.`, `Ph.D.`, `e.g.`).
+  return DOMAIN_LABEL.test(last) ? "a domain" : null;
+}
+
+/**
+ * The common directory names a run of two names is a path by (`src/core`,
+ * `lib/strings`), matched as written: `input/output` and `x86/arm64` are
+ * words. This is the one place to add a directory name.
+ */
+const DIRECTORIES: ReadonlySet<string> = new Set([
+  "src",
+  "lib",
+  "docs",
+  "doc",
+  "test",
+  "tests",
+  "scripts",
+  "bin",
+  "app",
+  "apps",
+  "packages",
+  "config",
+  "dist",
+  "build",
+  "node_modules",
+  "etc",
+  "usr",
+  "var",
+  "tmp",
+  "home",
+  "plugins",
+  "skills",
+  "hooks",
+  "openspec",
+]);
+
+/** A run made only of digits round slashes: a date or a fraction, never a path. */
+const DIGIT_RUN = /^[\\/]?\d+(?:[\\/]\d+)+$/;
+/** How a path opens: a slash or a drive and a slash (`/etc/hosts`, `C:\Users\name`), from here or from home (`./scripts`, `../lib`, `~/.config`). */
+const PATH_OPEN = /^(?:[a-z]:)?[\\/]|^[.~]/i;
+/** A name joined by a hyphen between two of its characters, whatever its case: `pulse-notices`, `RTX-4080`. */
+const HYPHENATED = /[a-z0-9]-[a-z0-9]/i;
+
+/** A name made of dots only: the `.` and `..` of a folder (`lib/..`, `src/.`). */
+const DOT_NAME = /^\.+$/;
+
+/**
+ * Whether `name` ends in a dot and a file extension: `watch.ts`,
+ * `README.md`, `bundle.min.js`. `closed` says the text closes the name
+ * with a dot: a set of initials so closed is no file (`J.C.`), and without
+ * the dot it is one (`M.H`). A product (`Node.js`) is no file in a run of
+ * two names (`Python/Node.js`): a pair of technologies is named so, while
+ * a product behind two names is a file in its folder (`core/pulse/Node.js`).
+ */
+const holdsExtension = (name: string, closed: boolean, pair: boolean): boolean => {
+  if (closed && INITIALS.test(name)) return false;
+  if (pair && PRODUCTS.has(name.toLowerCase())) return false;
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+};
+
+/**
+ * Whether names round slashes or backslashes are a path (`src/core`,
+ * `src\core`, `feat/pulse-notices`) and not words (`TCP/IP`, `24/7`,
+ * `Wi-Fi/Bluetooth`, `ios/android/web`, `Python/Node.js`). A run is a path
+ * when it opens with a slash or a drive, starts from here or from home,
+ * holds a backslash, a name with a file extension, or starts with a common
+ * directory name; or, while its first name is not all capitals
+ * (`TCP/IP-based` is words), holds an underscore, or a name after the
+ * first joined by a hyphen. A hyphen in the first name is none: a first
+ * name is often a product (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`). In a run
+ * of two names a product is no file: `Python/Node.js` and `Node.js/Python`
+ * are a pair of technologies, and behind no other sign they are words; a
+ * run of three names or more holds a product for a file, as
+ * `core/pulse/Node.js`. A directory name is matched as written. A run made
+ * only of digits is a date or a fraction and is never a path. `closed`
+ * says the text closes the run with a dot, which {@link firstPath} takes
+ * off it: it can close the last name only.
+ *
+ * The number of names alone makes no path (it only limits the product
+ * exception to a run of two names), so `ios/android/web` and `km/m/mm` are
+ * words: a false refusal blocks an agent's write, while a miss only makes
+ * the phone read a slash, and a run of plain names behind no known
+ * directory is let through.
+ */
+function isPath(run: string, closed: boolean): boolean {
+  if (DIGIT_RUN.test(run)) return false;
+  const names = run.split(/[\\/]/);
+  const pair = names.length === 2;
+  return (
+    run.includes("\\") ||
+    PATH_OPEN.test(run) ||
+    names.slice(0, -1).some((name) => holdsExtension(name, false, pair)) ||
+    holdsExtension(names.at(-1)!, closed, pair) ||
+    (!/^[A-Z0-9]+$/.test(names[0]!) &&
+      (names.slice(1).some((name) => HYPHENATED.test(name)) ||
+        names.some((name) => name.includes("_")))) ||
+    DIRECTORIES.has(names[0]!)
+  );
+}
+
+/**
+ * The first dotted name of `text` that is a file name or a domain. A
+ * dotted name is closed when the text goes on with a dot: the dot that
+ * closes the sentence (`watch.ts.`), which on a set of initials is its
+ * own (`J.C.`).
+ */
+const firstDotted =
+  (kind: "a file name" | "a domain") =>
+  (text: string): string | null => {
+    for (const match of text.matchAll(EAR_DOTTED_NAME))
+      if (dottedName(match[0], text[match.index + match[0].length] === ".") === kind)
+        return match[0];
+    return null;
+  };
+
+/**
+ * The first path of `text`: the first run of names round slashes or
+ * backslashes that is one. The dot that closes the sentence is no part of
+ * it, so the path is named without it (`core/pulse/watch.ts.` is the path
+ * `core/pulse/watch.ts`, and `src/core/pulse.` names `src/core/pulse`);
+ * the run ends there, so the dot hides no extension. A dot that closes
+ * the run after a set of initials is the initials' own (`x/J.C.`), and a
+ * last name made of dots is kept whole (`src/..`, `lib/.`): the dots
+ * belong to the path, where they stand in the sentence or at its end.
+ */
+const firstPath = (text: string): string | null => {
+  for (const match of text.matchAll(EAR_SLASH_RUN)) {
+    const last = match[0].split(/[\\/]/).at(-1)!;
+    const run = DOT_NAME.test(last) ? match[0] : match[0].replace(CLOSING_DOTS, "");
+    if (isPath(run, run !== match[0])) return run;
+  }
+  return null;
+};
+
+/** The first of `tokens` that stands in `text` as a whole word, whatever its case. */
+const firstToken = (text: string, tokens: ReadonlySet<string>): string | null =>
+  tokens.size === 0
+    ? null
+    : (ear(wholeWord([...tokens].map(escapeRegex).join("|"))).exec(text)?.[0] ?? null);
+
+/** One rule of the ear: the fragment it refuses and what to put in words instead. */
+interface EarRule {
+  /** What the refusal names the fragment: "a file path". */
+  readonly category: string;
+  /** How the refusal ends: "name the file in words". */
+  readonly words: string;
+  readonly find: (text: string, tokens: ReadonlySet<string>) => string | null;
+}
+
+/**
+ * The rules of the ear, in the order they are tried: the first that
+ * matches names the refusal, so a text that breaks several is refused
+ * once, by its first break in this order. An address comes first and an
+ * e-mail address before the path or the domain it holds; a path before
+ * the file name and the domain of its last name; a UUID and a word with
+ * an underscore before the hash they hold; a hash before the long token
+ * it is.
+ */
+const EAR_RULES: ReadonlyArray<EarRule> = [
+  {
+    category: "an address",
+    words: "say where it leads in words",
+    find: (text) => firstMatch(EAR_ADDRESS, text),
+  },
+  {
+    category: "an e-mail address",
+    words: "name the person in words",
+    find: (text) => firstMatch(EAR_EMAIL, text),
+  },
+  { category: "a file path", words: "name the file in words", find: firstPath },
+  { category: "a file name", words: "name the file in words", find: firstDotted("a file name") },
+  { category: "a domain", words: "name the site in words", find: firstDotted("a domain") },
+  { category: "an item token", words: "name the item in words", find: firstToken },
+  {
+    category: "an identifier",
+    words: "name the thing in words",
+    find: (text) => firstMatch(EAR_UUID, text),
+  },
+  {
+    category: "an identifier",
+    words: "name the thing in words",
+    find: (text) => firstMatch(EAR_UNDERSCORE, text),
+  },
+  {
+    category: "a hash",
+    words: "say what the commit did in words",
+    find: (text) => firstMatch(EAR_HASH, text),
+  },
+  {
+    category: "an identifier",
+    words: "name the thing in words",
+    find: (text) => firstMatch(EAR_LONG_TOKEN, text),
+  },
+  {
+    category: "a call",
+    words: "say what it does in words",
+    find: (text) => firstMatch(EAR_CALL, text),
+  },
+  {
+    category: "a command-line flag",
+    words: "say what it does in words",
+    find: (text) => firstMatch(EAR_LONG_FLAG, text) ?? firstMatch(EAR_SHORT_FLAG, text),
+  },
+];
+
+/** The rule of the ear that refuses `text` first, with the fragment it names, or `null`. */
+function earProblem(
+  text: string,
+  tokens: ReadonlySet<string>,
+): { readonly rule: EarRule; readonly fragment: string } | null {
+  for (const rule of EAR_RULES) {
+    const fragment = rule.find(text, tokens);
+    if (fragment !== null) return { rule, fragment };
+  }
+  return null;
+}
+
+/** The tokens of no board: a change text checked where no board is at hand. */
+export const NO_TOKENS: ReadonlySet<string> = new Set();
+
+/**
+ * Why a change text is refused (design D15; change pulse-spoken-text;
+ * spec `pulse-board` "A change text is refused by an exact rule", "A
+ * change text is written for the ear"), naming `field`, or `null` when it
+ * is accepted. After both ends are trimmed: empty; more than
+ * {@link PULSE_CHANGE_TEXT_MAX} code points; a line break; a square
+ * bracket; a backtick; an address (`://`); a phrase of the board language
+ * `language` that refers to an earlier reading, case-insensitively and as
+ * a substring (a language with no row uses `en`); then what the ear rule
+ * refuses, `tokens` being the tokens of the items on the board ({@link
+ * boardTokens} of `tokens.ts`): a whole word of that set, whatever its
+ * case, is the token of an item. The text is stored as trimmed.
  */
 export function changeTextProblem(
   value: unknown,
   language: string,
+  tokens: ReadonlySet<string>,
   field: string = "change_text",
 ): ShapeProblem | null {
   const required = {
@@ -212,6 +660,12 @@ export function changeTextProblem(
       field,
       message: `${field} refers to an earlier reading (${JSON.stringify(phrase)}): say what changed so it stands by itself`,
     };
+  const found = earProblem(text, tokens);
+  if (found !== null)
+    return {
+      field,
+      message: `${field} holds ${found.rule.category} (${found.fragment}): ${found.rule.words}`,
+    };
   return null;
 }
 
@@ -220,6 +674,8 @@ export interface LinesInput {
   readonly now?: unknown;
   readonly recent?: unknown;
   readonly next?: unknown;
+  /** The sentence of the write (`lines.change_text`, change pulse-spoken-text), under the rule of a change text. */
+  readonly change_text?: unknown;
 }
 
 /**

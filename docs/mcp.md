@@ -517,7 +517,7 @@ flags for a narrower per-process full server.
 | `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` (`en`, `ru`, or a regional tag of one) names the language of the human view; it is a store record on every machine, switched or not. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling and the trust and owner-scope toggles of `guardrails`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it. A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
-| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and relays an owner's rename of the project's letters, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
+| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and relays an owner's rename of the project's letters, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification, and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
 | `brain_entity`              | Read-only lookup in the entity registry: `view: "get"` resolves one entity by name or alias (`query`, required for `get`) to its canonical record, and `view: "list"` enumerates the registry, optionally filtered by `category` (a slug such as `people`) and `status` (`active`, `archived`, `quarantine`). Writes go through `o2b brain entity` and `brain_intake_entities`. | `view` |
 | `brain_board`               | This machine's private task board (see "The task board" below), at local reach only: `show`, `open`, `why`, `export`, `check` read; `capture` records next steps, requests, promises, waits, discovered work and findings; `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack` and `undo` write, with agent authority. Below local reach every call is refused before anything is read; a machine without the private partition has no board. | `action` |
 | `brain_recall_feedback`     | Record explicit up/down recall feedback for one search result; feeds the deterministic learned-weight fold.                                     | `query`, `result_path`, `verdict`              |
@@ -2019,12 +2019,18 @@ names `en`.
 
 `op: "write"` takes `lines`, `changes` (1 to 20), or both:
 
-1. `lines` (`{ now, recent, next }`, each optional) replaces the calling
+1. `lines` (`{ now, recent, next, change_text }`) replaces the calling
    session's block of work lines whole: `now` is one line or `null`,
    `recent` and `next` up to three lines each; an absent `now` means none,
-   an absent `recent` or `next` means empty. Lines equal to the session's
-   own block write nothing and answer `already_recorded`. A block is kept
-   by the project and the session stamp, never by the machine; it leaves
+   an absent `recent` or `next` means empty. A write that changes the
+   block, one that clears it included, takes `change_text`, one sentence on
+   what changed in the session's work, by the rule of a change text ("The
+   change text" below): without it the write is refused `invalid` naming
+   `lines.change_text`, before the store is touched, and so is a sentence
+   that breaks the rule. Lines equal to the session's own block write
+   nothing and answer `already_recorded`; a `change_text` given with them
+   is still checked by the rule. A block is kept by the project and the
+   session stamp, never by the machine; it leaves
    the board when the session ends (the `pulse-session-end` hook) or four
    hours after the session's last board write, and comes back with its
    next one. Where the host gives the session no identity, `lines` is
@@ -2084,14 +2090,17 @@ project.
 
 Every change an agent makes to an item (`raise`, `edit`, `close`,
 `withdraw`, `reopen`, `answer`) carries `change_text`, in the same call as
-the change: one short sentence in the board language that the owner gets
-as a notification, possibly read aloud. It says what changed and for what
-and names the thing in words, so it stands by itself: no identifiers,
-tokens, paths, code, links, abbreviations of the agent's own or references
-to earlier messages. A change of an item without it fails as invalid
-parameters naming `changes[<i>].change_text`, before the store is touched.
-After both ends are trimmed it is refused `invalid` naming `change_text`
-when it is empty, longer than 200 code points, holds a line break (`\n` or
+the change, and every write that changes the session's block of work lines
+carries `lines.change_text`: one short sentence in the board language that
+the owner gets as a notification, possibly read aloud. It says what
+changed and for what and names the thing in words, so it stands by itself
+and is clear to an ear, not only to an eye. On a `raise` it is the item's
+gist in one sentence: what the owner should know or decide, in plain words.
+A change of an item without it fails as invalid parameters naming
+`changes[<i>].change_text`, before the store is touched. After both ends
+are trimmed the text is refused `invalid` naming its property when it is
+empty, longer than 140 code points (200 until 2.4.0; a longer text an
+earlier release stored is still shown), holds a line break (`\n` or
 `\r`), a square bracket, a backtick or an address (`://`), or holds,
 whatever the case, a phrase of the board language that refers to an
 earlier reading (a language with no row uses `en`):
@@ -2101,9 +2110,84 @@ earlier reading (a language with no row uses `en`):
 | `en` | `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously` |
 | `ru` | `с прошлого раза`, `как в прошлый раз`, `как раньше`, `как ранее`, `как прежде`, `то же что раньше`, `как выше`, `см. выше`, `смотри выше`, `как упоминалось`, `как обсуждалось`, `как сказано выше` |
 
-The rule checks the shape of the sentence, not its meaning. The text is
-stored on the change's record, trimmed. `rename` and `checkpoint` take
-none. A change no agent makes gets one fixed sentence of the board
+A text that passes these is checked by the rule of the ear (since 2.5.0):
+wherever it stands in the sentence and whatever its case, it holds none of
+these. Two parts are compared as written: a directory name, and the
+exception made for a set of initials, which holds for capital letters only.
+
+| What it may not hold | Examples | Write instead |
+| --- | --- | --- |
+| an address of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain | `https://example.com`, `mailto:someone@example.com`, `example.org`, `x.org`, `example.technology` | where it leads, in words |
+| an e-mail address | `someone@example.com` | the person, in words |
+| a file path or a file name | `src/index.ts`, `src/core`, `notes.md`, `Watch.ts` | the file, in words |
+| the token of an item on the board now | `osb4`, `=bc15` | the item, in words |
+| an identifier or a hash: a git hash, a UUID, a long key, a word with an underscore between letters or digits | `a1e7c53`, `01JD3F5Q8Z0000000000000000`, `sess_4f7a` | the thing, in words; for a commit, what it did |
+| code: a call or a command-line flag | `store.write()`, `store.cache.write()`, `--force` | what it does, in words |
+
+A number, a version, a date, a time and a product name pass. This is how
+the rule tells one from the other:
+
+- A dotted name (`watch.ts`, `dev.example.org`) is a file name when its
+  last label is a file extension, whatever the case of either (`Watch.ts`,
+  `WATCH.TS`), unless it is a set of initials: single capital letters,
+  each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.`) are never a file
+  name or a domain. That exception is compared as written, for capital
+  letters only: `j.c.` and `J.c.` are file names. The file name is looked
+  up before the rules that follow, which make no domain and save no file:
+  `main.c` and `1.2.js` are file names. A dotted name that is no file is a version when its
+  last label is digits only (`2.5.0.1`) or the labels before its last are
+  digits only (`2.5.0.beta`, `1.2.rc`). It is a bare domain when its last
+  label is two letters or more, whatever the case of the name
+  (`example.org`, `Example.org`, `x.org`, `example.technology`); a last
+  label of one letter is no domain, since no top-level domain has one
+  letter (`U.S.`, `Ph.D.`, `a.k.a.`, `e.g.`, `9 a.m.`). A product is
+  neither, as a whole dotted word and whatever its case: `Node.js`,
+  `Vue.js`, `Next.js`, `Nuxt.js`, `Express.js`, `React.js`, `Three.js`,
+  `D3.js`, `Ember.js`, `Chart.js`, `Discord.js`, `Deno.js`, `ASP.NET`,
+  `Socket.IO`.
+- Names round a slash or a backslash (two names or more, or one behind a
+  slash after white space: `src/core`, `/etc`) are a path when the run
+  opens with a slash or a drive (`/etc/hosts`, `C:\Users\name`), starts
+  from here or from home (`./scripts`, `../lib`, `~/.config`), holds a
+  backslash, holds a name with a file extension (`core/pulse/watch.ts`),
+  starts with a common directory name (`src/core/pulse`; the names are
+  `src`, `lib`, `docs`, `doc`, `test`, `tests`, `scripts`, `bin`, `app`,
+  `apps`, `packages`, `config`, `dist`, `build`, `node_modules`, `etc`,
+  `usr`, `var`, `tmp`, `home`, `plugins`, `skills`, `hooks`, `openspec`,
+  each compared as written: `src/Core` is a path and `Src/core` is not),
+  or, while its first name is not all capitals, holds an underscore or a
+  name after the first joined by a hyphen (`my_module/lib` and
+  `feat/pulse-notices` are paths; `TCP/IP-based` is words, and
+  `TCP/IP_based` is no path either, though it is refused as an
+  identifier). A hyphen in the first name does not count, so
+  `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. The number of
+  names alone makes no path, so `Linux/macOS/Windows`, `TCP/IP`, `CI/CD`,
+  `dev/stage/prod` and `km/m/mm` are words. In a run of two names a
+  product is no file, wherever it stands: `Python/Node.js` and
+  `Node.js/Python` are a pair of technologies, not a path, unless another
+  sign makes one (`src/Node.js`, `/Node.js/Python`). A run of three names
+  or more holds a product for a file (`core/pulse/Node.js`). A run made
+  only of digits is a date or a fraction and never a path (`05/12/2026`,
+  `1/2`, `24/7`). The
+  dot that closes a sentence is no part of a path: `core/pulse/watch.ts.`
+  at the end of a sentence is the path `core/pulse/watch.ts`, and no
+  fragment is quoted with a dot that closes the sentence. A last name
+  made of dots is the path's own and is kept whole, in the middle of a
+  sentence and at its end: `src/..` and `lib/.`.
+- A dotted chain that ends in a call is a call, never a domain or a file
+  name (`store.cache.write()`). The parentheses make the call: without
+  them the chain is a dotted name (`store.write` is a domain).
+
+The refusal names the property, what it found and the fragment, for
+example `lines.change_text holds a file name (notes.md): name the file in
+words`. The rule checks the shape of the sentence, not its meaning: it
+cannot tell whether a sentence stands by itself, so leave out an
+abbreviation of your own and a reference to earlier messages as well. The
+text is stored on the change's record, trimmed. The sentence of a write of
+work lines is stored on its `pulse-lines-session` record, trimmed, and
+reaches the owner as the `text` of the line change in the change command's
+document ([brain-store.md](brain-store.md#the-change-commands-payload)).
+`rename` and `checkpoint` take none. A change no agent makes gets one fixed sentence of the board
 language, stored the same way: the owner's commands (`answer`, `done`,
 `withdraw`, `reopen` of `o2b brain pulse`), a renumber, a rename of
 letters, an adoption of a 2.2.0 group and an archive (`en`: "Answered by
@@ -2177,7 +2261,8 @@ the browser, in the session block and in the prompt hook's lines.
    passing `replaces` on any other action fails as invalid parameters.
 8. `reason`: 1 to 400 characters, one line; `checkpoint` and `label`: 1 to
    60 characters, one line; a work line: 1 to 200 characters, one line;
-   `change_text`: 1 to 200 characters, one line, by the rule above;
+   `change_text` and `lines.change_text`: 1 to 140 characters, one line,
+   by the rule above;
    `letters`: two to four lower-case letters, never `q`; `quote`: 1 to 400
    characters.
 
@@ -2256,14 +2341,19 @@ any level, a wrong type, a value outside its list, an empty or oversized
 list, a property the action does not take (`rename` takes `letters` and
 `quote`; an `answer` takes `item`, `text` and `change_text`), a change of
 an item without `change_text`, `scope` with `tokens`, `numbers` (which
-`tokens` replaced), or a write with neither `lines` nor `changes`. An
+`tokens` replaced), or a write with neither `lines` nor `changes`. A
+`lines.change_text` that is not a string is one too. An
 `op` other than `read` or `write` answers `unknown_operation`.
 
 A call of the right shape is refused as a whole, in this order, for
 `child-session`, `not-on-store`, `no-group` (an agent write with no
 project), `busy` (the board lock stayed held past the store lock wait,
-`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`) and `incomplete-read`. Then the work
-lines and each change, in index order, are checked against the board as
+`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`) and `incomplete-read`. A write whose
+`lines` change the session's block without `lines.change_text`, or with
+a sentence that breaks the rule of a change text, is then refused
+`invalid` naming `lines.change_text`, with `index` `null`, before any
+change is checked. Then the work lines and each change, in index order,
+are checked against the board as
 the earlier accepted changes of the call leave it, and within a change in
 this order: the values (`invalid`, the deadline of a raised notice and a
 blank summary among them), the token

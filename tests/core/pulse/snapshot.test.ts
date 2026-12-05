@@ -952,11 +952,12 @@ describe("changes between two snapshots", () => {
         {
           project: "alpha",
           project_name: null,
-          // The lines 2.2.0 wrote name no session.
+          // The lines 2.2.0 wrote name no session and carry no sentence.
           session: null,
           now: "building",
           recent: [],
           next: ["release"],
+          text: null,
           origin: "sync",
           at: iso(at(3)),
         },

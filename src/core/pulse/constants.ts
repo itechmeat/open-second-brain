@@ -191,8 +191,13 @@ export const PULSE_REASON_MAX = 400;
 export const PULSE_LABEL_MAX = 60;
 /** The owner's words a relayed rename quotes (design D3). */
 export const PULSE_QUOTE_MAX = 400;
-/** The change text an agent writes with a change of an item (design D15). */
-export const PULSE_CHANGE_TEXT_MAX = 200;
+/**
+ * The change text an agent writes with a change of an item (design D15)
+ * and with a write that changes the work lines (change pulse-spoken-text):
+ * one sentence heard in about ten seconds. The limit binds new writes
+ * only: a record a release before stored with a longer text still folds.
+ */
+export const PULSE_CHANGE_TEXT_MAX = 140;
 /** The recent changes each item of the snapshot keeps, newest last (design D15). */
 export const PULSE_DIFF_MAX = 10;
 /** One work line. */

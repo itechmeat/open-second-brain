@@ -648,9 +648,12 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   [
     "the change text",
     [
-      "Every change of an item carries change_text",
+      "Any item or lines change carries change_text",
       "the owner's notification of what changed and for what",
-      "A change text holds no ids, tokens, paths, links or references to earlier messages",
+      "A change text is read aloud to the owner",
+      "on a raise it is the item's gist in one sentence",
+      "no address, e-mail address, file path or file name, item token, identifier, hash, call or flag",
+      "no reference to earlier messages; name each in words",
     ],
   ],
   [

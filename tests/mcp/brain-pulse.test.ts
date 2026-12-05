@@ -728,6 +728,7 @@ describe("the board language (design D9)", () => {
       now: lines["now"]!,
       recent: lines["recent"]!,
       next: lines["next"]!,
+      "lines.change_text": lines["change_text"]!,
       summary: change["summary"]!,
       details: change["details"]!,
       meanwhile: change["meanwhile"]!,
@@ -746,19 +747,85 @@ describe("the board language (design D9)", () => {
         "line, numbered for a choice; lines and lists render, no other markup (null clears).",
     );
     expect(change["details"]!.description.length).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
-    // The change text (design D15): a notification in plain words, what it may not hold.
+    // The change text (design D15), written for the ear (change pulse-spoken-text):
+    // read aloud, the gist of a raise, else what changed and for what; its
+    // limit and what the ear rule refuses.
     const changeText = change["change_text"]!.description;
     for (const words of [
-      "notification",
+      "read aloud",
+      "a raise's gist",
       "what changed and for what",
       "board language",
       "one line",
-      "max 200",
-      "no ids, tokens, paths, code, links, own abbreviations",
+      "max 140",
+      "no addresses, files, tokens, ids, code",
     ])
       expect(changeText, words).toContain(words);
     expect(schema.properties["changes"]!.description).toContain("no reference to earlier messages");
     expect(schema.properties["owner_language"]!.description).toContain("no owner");
+  });
+});
+
+/** A write of the work lines as a session the host names (change pulse-spoken-text). */
+const writeLines = (lines: Answer): Promise<Answer> =>
+  withEnv({ [SESSION_ENV]: "lines-session" }, () => call({ op: "write", lines }));
+
+describe("the sentence of a write that changes the work lines (change pulse-spoken-text)", () => {
+  const LINES = { now: "Migrating the index" };
+  const SENTENCE = "Индекс переносится на новую схему";
+
+  test("the descriptions tell that lines need change_text and what it is", () => {
+    const tool = PULSE_TOOLS[0]!;
+    const schema = tool.inputSchema as {
+      properties: {
+        lines: { description: string; properties: Record<string, { description: string }> };
+      };
+    };
+    expect(schema.properties["lines"]!.description).toContain(
+      "a write that changes them needs change_text",
+    );
+    const sentence = schema.properties["lines"]!.properties["change_text"]!;
+    for (const words of ["board language", "required", "under change_text's rule", "clear it"])
+      expect(sentence.description, words).toContain(words);
+  });
+
+  test("lines.change_text is a string: another type fails as invalid parameters naming it", async () => {
+    const err = await refusal({ op: "write", lines: { ...LINES, change_text: 5 } });
+    expect(err.code).toBe(INVALID_PARAMS);
+    expect(err.message).toContain("lines.change_text");
+    expect(records()).toEqual([]);
+  });
+
+  test("a write that changes the lines without it is refused invalid naming lines.change_text, and nothing is written", async () => {
+    expect(await writeLines(LINES)).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [
+        { index: null, action: null, number: null, reason: "invalid", field: "lines.change_text" },
+      ],
+    });
+    expect(records()).toEqual([]);
+  });
+
+  test("with a sentence the write is recorded, and the record holds the sentence as its text", async () => {
+    expect(await writeLines({ ...LINES, change_text: SENTENCE })).toMatchObject({
+      status: "ok",
+      lines: "recorded",
+    });
+    expect(records().find((r) => r.kind === "pulse-lines-session")!.body).toMatchObject({
+      now: "Migrating the index",
+      text: SENTENCE,
+    });
+    // The same lines again need no sentence: nothing changes.
+    expect(await writeLines(LINES)).toMatchObject({ status: "ok", lines: "already_recorded" });
+  });
+
+  test("a sentence the ear rule refuses is refused through the tool, naming lines.change_text", async () => {
+    const answer = await writeLines({ ...LINES, change_text: "Ошибка в src/core/pulse/watch.ts" });
+    expect(answer).toMatchObject({
+      status: "refused",
+      refusals: [{ index: null, field: "lines.change_text" }],
+    });
   });
 });
 

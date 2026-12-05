@@ -172,14 +172,14 @@ The tail, 456 characters:
 
 | Scope | Agent name | Core | Guards | Tail | Task board | Last guarding sentence ends | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| full | 9 characters | 304 to 1841 | 1843 to 2489 | 4792 to 5519 | 2955 to 4790 | 3751 | 6119 |
-| writer | 9 characters | 304 to 1841 | 1843 to 2489 | 2491 to 3218 | none | 2489 | 5014 |
-| catalog | 9 characters | 170 to 1707 | 1709 to 2355 | 5081 to 5808 | 3244 to 5079 | 4040 | 5808 |
-| full | 64 characters | 359 to 1896 | 1898 to 2544 | 4847 to 5574 | 3010 to 4845 | 3806 | 6174 |
-| writer | 64 characters | 359 to 1896 | 1898 to 2544 | 2546 to 3273 | none | 2544 | 5069 |
-| catalog | 64 characters | 225 to 1762 | 1764 to 2410 | 5136 to 5863 | 3299 to 5134 | 4095 | 5863 |
+| full | 9 characters | 304 to 1842 | 1844 to 2490 | 4793 to 5695 | 2956 to 4791 | 3752 | 6295 |
+| writer | 9 characters | 304 to 1842 | 1844 to 2490 | 2492 to 3394 | none | 2490 | 5190 |
+| catalog | 9 characters | 170 to 1708 | 1710 to 2356 | 5082 to 5984 | 3245 to 5080 | 4041 | 5984 |
+| full | 64 characters | 359 to 1897 | 1899 to 2545 | 4848 to 5750 | 3011 to 4846 | 3807 | 6350 |
+| writer | 64 characters | 359 to 1897 | 1899 to 2545 | 2547 to 3449 | none | 2545 | 5245 |
+| catalog | 64 characters | 225 to 1763 | 1765 to 2411 | 5137 to 6039 | 3300 to 5135 | 4096 | 6039 |
 
-The writer total includes the two rewritten bullets of D3. With D9.3's rule sentence (119 chars, net `-5` on core) and guard wording (66 chars, net `+6` on guards, net `+1` before the task board) and D10's core adjustment plus D10.2's knowledge sentence in the tail, the room left with a name of 64 characters is 152 characters before 2048 for the core in the full and the writer scope and 286 in the catalog scope; 290 characters before 4096 for the last guarding sentence in the full scope, 1 in the catalog scope (`4095 <= 4096`) and 1552 in the writer scope; and 823 characters before 4096 for the tail in the writer scope.
+The writer total includes the two rewritten bullets of D3. With D9.3's rule sentence (119 chars, net `-5` on core) and guard wording (66 chars, net `+6` on guards, net `+1` before the task board) and D10's core adjustment plus D10.2's knowledge sentence in the tail, and with the core sentence of change pulse-spoken-text (127 chars, net `+1` on core, so the catalog scope has no room left before its last guarding sentence) and that change's sentence on the change text in the tail (259 chars, net `+175` on the tail), the room left with a name of 64 characters is 151 characters before 2048 for the core in the full and the writer scope and 285 in the catalog scope; 289 characters before 4096 for the last guarding sentence in the full scope, none in the catalog scope (`4096 <= 4096`) and 1551 in the writer scope; and 647 characters before 4096 for the tail in the writer scope.
 
 **What stands past character 4096, and why it is harmless there.** With an agent name of 64 characters; the figures in brackets are for a name of 9.
 

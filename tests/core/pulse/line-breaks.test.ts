@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { renderReplyContext } from "../../../src/core/pulse/reply.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import {
+  NO_TOKENS,
   changeTextProblem,
   linesProblem,
   textProblem,
@@ -64,7 +65,7 @@ describe("the write refuses a line break of any kind in a one-line field", () =>
         field: "lines.recent[0]",
         message: "lines.recent[0] must be one line",
       });
-      expect(changeTextProblem(`The owner chose a schema.${c}Close it.`, "en")).toEqual({
+      expect(changeTextProblem(`The owner chose a schema.${c}Close it.`, "en", NO_TOKENS)).toEqual({
         field: "change_text",
         message: "change_text must be one line",
       });

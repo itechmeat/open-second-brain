@@ -18,7 +18,7 @@ import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
-import { CHANGE_TEXT } from "./fixtures/change-text.ts";
+import { CHANGE_TEXT, LINES_CHANGE_TEXT } from "./fixtures/change-text.ts";
 import {
   deliver,
   foldOn,
@@ -71,18 +71,25 @@ const agent = {
 } as const;
 const owner = { project: null, session: null, authority: "human" } as const;
 
-/** `input` with every change of an item carrying `text` unless it names one. */
-const fill = (input: PulseWriteInput, text: string): PulseWriteInput =>
-  input.changes === undefined
-    ? input
-    : {
-        ...input,
-        changes: input.changes.map((c) =>
-          c["change_text"] === undefined && c.action !== "rename" && c.action !== "checkpoint"
-            ? { ...c, change_text: text }
-            : c,
-        ),
-      };
+/**
+ * `input` with every change of an item carrying `text` unless it names one,
+ * and its work lines the fixture's sentence unless they name one.
+ */
+const fill = (input: PulseWriteInput, text: string): PulseWriteInput => {
+  const withLines: PulseWriteInput =
+    input.lines === undefined || input.lines.change_text !== undefined
+      ? input
+      : { ...input, lines: { ...input.lines, change_text: LINES_CHANGE_TEXT } };
+  if (input.changes === undefined) return withLines;
+  return {
+    ...withLines,
+    changes: input.changes.map((c) =>
+      c["change_text"] === undefined && c.action !== "rename" && c.action !== "checkpoint"
+        ? { ...c, change_text: text }
+        : c,
+    ),
+  };
+};
 
 /** A write on `m` as `caller`, every change of an item carrying `text` unless it names one. */
 const write = (

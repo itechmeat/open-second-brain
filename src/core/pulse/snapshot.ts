@@ -279,6 +279,8 @@ const isSnapshotSession = (b: unknown): boolean =>
   isString(b["agent"]) &&
   isNullableString(b["session"]) &&
   isSnapshotLines(b["lines"]) &&
+  // Absent in a snapshot of 2.4.0, which a reader takes as `null` (`readPulseSnapshot`).
+  (b["text"] === undefined || isNullableString(b["text"])) &&
   isDate(b["at"]) &&
   isString(b["device"]);
 
@@ -334,12 +336,28 @@ const isSnapshotCounts = (counts: unknown): boolean =>
 const SNAPSHOT_GROUP_KINDS: ReadonlyArray<SnapshotGroupKind> = ["project", "old", "outside"];
 
 /**
+ * Give every block of work lines of `snapshot` its `text`: a snapshot of
+ * 2.4.0 holds none on it, and it reads `null` (change pulse-spoken-text),
+ * so no caller meets a missing field. Runs on the document the reader
+ * parsed, which is its own.
+ */
+function withBlockText(snapshot: Record<string, unknown>): void {
+  for (const group of snapshot["groups"] as Array<Record<string, unknown>>) {
+    for (const block of group["sessions"] as Array<Record<string, unknown>>) {
+      if (block["text"] === undefined) block["text"] = null;
+    }
+  }
+}
+
+/**
  * The snapshot on disk when it can serve as the previous one: it parses,
  * its schema, store and device are this machine's, and every field has
  * its shape; `null` otherwise. A snapshot of schema 1 (2.2.0 and the
  * builds before the session blocks of design D11) is none: the next
  * rebuild is a baseline and replaces it. Only a regular file of at most
- * {@link PULSE_SNAPSHOT_MAX_BYTES} is read, with no link followed.
+ * {@link PULSE_SNAPSHOT_MAX_BYTES} is read, with no link followed. Every
+ * block of work lines is returned with a `text`: the one the file holds,
+ * or `null` when it holds none (2.4.0).
  */
 export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
   // Only a regular file under the cap, opened without following a link or
@@ -376,6 +394,7 @@ export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
   ) {
     return null;
   }
+  withBlockText(parsed);
   return parsed as unknown as PulseSnapshot;
 }
 
@@ -556,6 +575,7 @@ function buildSnapshot(
         agent: b.agent,
         session: b.session,
         lines: oneLineLines(b.lines),
+        text: b.text,
         at: isoOf(b.at),
         device: b.device,
       })),
@@ -824,6 +844,10 @@ function diffPulse(
   }
   // One change per block whose lines differ from the same block's before
   // (design D11): a session's block by its session, the 2.2.0 one apart.
+  // Two blocks are "the same lines" by their lines only: a block whose
+  // lines did not change makes no line change, whatever sentence either
+  // snapshot holds (change pulse-spoken-text), so the first rebuild after
+  // the upgrade reports none.
   const linesBefore = new Map(
     previous.groups.flatMap((g) =>
       g.sessions.map((b) => [blockKey(g.project, b.session), b.lines]),
@@ -841,6 +865,9 @@ function diffPulse(
         now: block.lines.now,
         recent: block.lines.recent,
         next: block.lines.next,
+        // The sentence of the record that set the lines; a block the
+        // snapshot on disk holds without one (2.4.0) is read as `null`.
+        text: block.text ?? null,
         origin: origin(block.device),
         at: block.at,
       });

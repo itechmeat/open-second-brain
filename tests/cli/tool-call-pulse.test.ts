@@ -105,16 +105,35 @@ describe("o2b tool-call brain_pulse", () => {
     });
   });
 
-  test("with the session the environment names, the work lines are kept too", async () => {
-    const args = [
-      ...raiseArgs("Merge the branch now?"),
-      "--tool-arg",
-      `lines=${JSON.stringify({ now: "Writing the tests" })}`,
-    ];
-    const run = await bridge(args, alpha, "bridge-session-1");
+  test("with the session the environment names, the work lines are kept too, with their sentence", async () => {
+    // A write that changes the lines carries their sentence (change pulse-spoken-text).
+    const refused = await bridge(
+      [...raiseArgs("Merge the branch now?"), "--tool-arg", 'lines={"now":"Writing the tests"}'],
+      alpha,
+      "bridge-session-1",
+    );
+    expect(refused.returncode).toBe(0);
+    expect(answerOf(refused.stdout)).toMatchObject({
+      status: "refused",
+      refusals: [{ index: null, field: "lines.change_text" }],
+    });
+    expect(records().map((r) => r.kind)).not.toContain("pulse-lines-session");
+    const run = await bridge(
+      [
+        ...raiseArgs("Merge the branch now?"),
+        "--tool-arg",
+        'lines={"now":"Writing the tests","change_text":"Tests are written for the merge"}',
+      ],
+      alpha,
+      "bridge-session-1",
+    );
     expect(run.returncode).toBe(0);
     expect(answerOf(run.stdout)).toMatchObject({ status: "ok", lines: "recorded" });
-    expect(records().map((r) => r.kind)).toContain("pulse-lines-session");
+    const record = records().find((r) => r.kind === "pulse-lines-session")!;
+    expect(record.body).toMatchObject({
+      now: "Writing the tests",
+      text: "Tests are written for the merge",
+    });
   });
 
   // The hard stop for a child session is the handler's own refusal

@@ -717,7 +717,10 @@ describe("what is due", () => {
 
     ok(
       onMachineB(() =>
-        pulseWrite({ caller: agent("alpha", "agent-b") }, { lines: { now: "renumber" } }),
+        pulseWrite(
+          { caller: agent("alpha", "agent-b") },
+          withChangeText({ lines: { now: "renumber" } }),
+        ),
       ),
     );
     expect(itemByNumber(kept)).toMatchObject({

@@ -86,19 +86,23 @@ function measure(scope: ToolScope, agent: string): Offsets {
   };
 }
 
-/** The table of design D2 (updated for D9 rework & D10): a pair is the first index and the index after the last. */
+/**
+ * The table of design D2 (updated for D9 rework, D10 and the ear rule of
+ * change pulse-spoken-text): a pair is the first index and the index
+ * after the last. Each number is measured from the render, never guessed.
+ */
 const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
   [
     "full, 9 characters",
     TOOL_SCOPE.full,
     SHORT_AGENT,
     {
-      core: [304, 1841],
-      guards: [1843, 2489],
-      tail: [4792, 5519],
-      board: [2955, 4790],
-      lastGuardEnd: 3751,
-      total: 6119,
+      core: [304, 1842],
+      guards: [1844, 2490],
+      tail: [4793, 5695],
+      board: [2956, 4791],
+      lastGuardEnd: 3752,
+      total: 6295,
     },
   ],
   [
@@ -106,12 +110,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.writer,
     SHORT_AGENT,
     {
-      core: [304, 1841],
-      guards: [1843, 2489],
-      tail: [2491, 3218],
+      core: [304, 1842],
+      guards: [1844, 2490],
+      tail: [2492, 3394],
       board: null,
-      lastGuardEnd: 2489,
-      total: 5014,
+      lastGuardEnd: 2490,
+      total: 5190,
     },
   ],
   [
@@ -119,12 +123,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.catalog,
     SHORT_AGENT,
     {
-      core: [170, 1707],
-      guards: [1709, 2355],
-      tail: [5081, 5808],
-      board: [3244, 5079],
-      lastGuardEnd: 4040,
-      total: 5808,
+      core: [170, 1708],
+      guards: [1710, 2356],
+      tail: [5082, 5984],
+      board: [3245, 5080],
+      lastGuardEnd: 4041,
+      total: 5984,
     },
   ],
   [
@@ -132,12 +136,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.full,
     LONG_AGENT,
     {
-      core: [359, 1896],
-      guards: [1898, 2544],
-      tail: [4847, 5574],
-      board: [3010, 4845],
-      lastGuardEnd: 3806,
-      total: 6174,
+      core: [359, 1897],
+      guards: [1899, 2545],
+      tail: [4848, 5750],
+      board: [3011, 4846],
+      lastGuardEnd: 3807,
+      total: 6350,
     },
   ],
   [
@@ -145,12 +149,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.writer,
     LONG_AGENT,
     {
-      core: [359, 1896],
-      guards: [1898, 2544],
-      tail: [2546, 3273],
+      core: [359, 1897],
+      guards: [1899, 2545],
+      tail: [2547, 3449],
       board: null,
-      lastGuardEnd: 2544,
-      total: 5069,
+      lastGuardEnd: 2545,
+      total: 5245,
     },
   ],
   [
@@ -158,12 +162,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.catalog,
     LONG_AGENT,
     {
-      core: [225, 1762],
-      guards: [1764, 2410],
-      tail: [5136, 5863],
-      board: [3299, 5134],
-      lastGuardEnd: 4095,
-      total: 5863,
+      core: [225, 1763],
+      guards: [1765, 2411],
+      tail: [5137, 6039],
+      board: [3300, 5135],
+      lastGuardEnd: 4096,
+      total: 6039,
     },
   ],
 ];
@@ -247,9 +251,11 @@ describe("with an agent name of 64 characters no pin is broken", () => {
     expect(kept).toContain(PULSE_GUARDS);
     expect(kept).toContain("Memory contract: call brain_feedback");
     expect(kept).toContain("a misrecorded signal is worse than a missed one.");
-    // The task board paragraph up to the sentence on claiming and noting (net +1 char after D9 rework).
-    expect(kept).toContain("relay a correction with close and the user's words. Befor");
-    expect(kept.endsWith("relay a correction with close and the user's words. Befor")).toBe(true);
+    // The task board paragraph up to the sentence on claiming and noting
+    // (net +1 char after D9 rework, and one char less again after the
+    // core sentence of change pulse-spoken-text).
+    expect(kept).toContain("relay a correction with close and the user's words. Befo");
+    expect(kept.endsWith("relay a correction with close and the user's words. Befo")).toBe(true);
     for (const guard of GUARDING_SENTENCES) expect(cut, guard.text).not.toContain(guard.text);
   });
 });

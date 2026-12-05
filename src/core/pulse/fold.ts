@@ -352,6 +352,13 @@ export interface FoldedBlock {
   /** The first six characters of the stamp, when another labelled block has the same label. */
   readonly tag: string | null;
   readonly lines: WorkLines;
+  /**
+   * The sentence the agent wrote with the write that set the lines
+   * (change pulse-spoken-text): `lines.change_text`, stored on the
+   * lines record. `null` for a record a release before wrote and for
+   * the block of 2.2.0 lines.
+   */
+  readonly text: string | null;
   /** Its last board write, epoch milliseconds: the newest record of its session, or of the 2.2.0 lines. */
   readonly at: number;
 }
@@ -508,6 +515,8 @@ interface SessionLinesAcc {
   readonly agent: string;
   readonly device: string;
   readonly lines: WorkLines;
+  /** The sentence of the write that set the lines; `null` on a record of a release before 2.5.0. */
+  readonly text: string | null;
 }
 
 /** The token a renumber gave an item 2.2.0 numbered (design D2, D5): its project, number and the renumber's clock. */
@@ -1190,7 +1199,9 @@ export class PulseFolder {
    * A session's work lines or its end (design D11): kept by the canonical
    * id of the project the record names and the session stamp, never by a
    * machine. Lines replace the session's block whole; the newest in record
-   * order hold. One that names an unknown project is rejected.
+   * order hold. One that names an unknown project is rejected. The
+   * block keeps the sentence of the record that set its lines (change
+   * pulse-spoken-text); a record of a release before carries none.
    */
   #addSession(record: StoreRecord, seq: number): void {
     const body = record.body;
@@ -1215,6 +1226,7 @@ export class PulseFolder {
         recent: body["recent"] as string[],
         next: body["next"] as string[],
       },
+      text: typeof body["text"] === "string" ? body["text"] : null,
     });
     this.#newestSessionLines.set(projectId, seq);
     this.#sessionActive(projectId, session, ms, seq);
@@ -1257,6 +1269,7 @@ export class PulseFolder {
         label: null,
         tag: null,
         lines: entry.lines,
+        text: entry.text,
         at: last.ms,
         seq: last.seq,
       });
@@ -1295,6 +1308,8 @@ export class PulseFolder {
         label: null,
         tag: null,
         lines: won.value,
+        // The lines 2.2.0 wrote carry no sentence.
+        text: null,
         at: newest.ms,
         seq: newest.seq,
       });
