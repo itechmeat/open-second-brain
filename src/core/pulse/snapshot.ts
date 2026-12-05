@@ -575,7 +575,7 @@ function buildSnapshot(
         agent: b.agent,
         session: b.session,
         lines: oneLineLines(b.lines),
-        text: b.text,
+        text: oneLineOrNull(b.text),
         at: isoOf(b.at),
         device: b.device,
       })),

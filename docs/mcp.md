@@ -2099,7 +2099,10 @@ gist in one sentence: what the owner should know or decide, in plain words.
 A change of an item without it fails as invalid parameters naming
 `changes[<i>].change_text`, before the store is touched. After both ends
 are trimmed the text is refused `invalid` naming its property when it is
-empty, longer than 140 code points (200 until 2.4.0; a longer text an
+empty, carries a `<private>` region or the `***PRIVATE***` placeholder a
+stripped one leaves (since 2.5.1; the pulse board is shared, so private
+text stays out of it, as the other texts of the board are held to),
+longer than 140 code points (200 until 2.4.0; a longer text an
 earlier release stored is still shown), holds a line break (`\n` or
 `\r`), a square bracket, a backtick or an address (`://`), or holds,
 whatever the case, a phrase of the board language that refers to an

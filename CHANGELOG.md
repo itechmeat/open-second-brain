@@ -11,15 +11,24 @@ Every change on the pulse board now comes with a sentence that can be read aloud
 
 ### Added
 
-- **A write of the work lines carries a sentence.** When an agent replaces its session's work lines with `brain_pulse`, the write takes `lines.change_text`, one sentence on what changed in its work, under the rule of a change text. A write that changes the lines without it, a write that clears them included, is refused before anything is written and names `lines.change_text`; lines that are the same as before still answer `already_recorded`. The change command's document carries the sentence as `text` on the line change, beside `now`, `recent` and `next`; see [The change command's payload](docs/brain-store.md#the-change-commands-payload).
-- **A change text is written for the ear.** Until now the change text was only asked to stand by itself; the check now refuses what cannot be read aloud: an address of any scheme or a bare domain, an e-mail address, a file path or a file name, the token of an item on the board (whatever its case), an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits), and code (a call, a command-line flag). Numbers, versions, dates, times and product names pass. The refusal names the property, what it found and the fragment, and says what to write instead: `change_text holds a file name (notes.md): name the file in words`. The rule checks the shape of a sentence and not its meaning; what was refused before (a reference to an earlier reading, a line break, a bracket, a backtick) still is. See "The change text" in [docs/mcp.md](docs/mcp.md#the-change-text).
+- **A write of the work lines carries a sentence.** When an agent replaces its session's work lines with `brain_pulse`, the write takes `lines.change_text`, one sentence on what changed in its work, under the rule of a change text. A write that changes the lines without it, a write that clears them included, is refused before anything is written and names `lines.change_text`; lines that are the same as before still answer `already_recorded`. A write that clears the lines needs the sentence too, but a block that leaves the board makes no line change, so the sentence of that write is not delivered with one. The change command's document carries the sentence as `text` on the line change, beside `now`, `recent` and `next`; see [The change command's payload](docs/brain-store.md#the-change-commands-payload).
+- **A change text is written for the ear.** Until now the change text was only asked to stand by itself; the check now refuses what cannot be read aloud: an address of any scheme or a bare domain, an e-mail address, a file path or a file name, the token of an item on the board (whatever its case), an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits), and code (a call, a command-line flag). Numbers, versions, dates, times and plain product names pass, and so do the dotted product names the rule knows, Node.js and ASP.NET among them; not every dotted name does. The refusal names the property, what it found and the fragment, and says what to write instead: `change_text holds a file name (notes.md): name the file in words`. The rule checks the shape of a sentence and not its meaning; what was refused before (a reference to an earlier reading, a line break, a bracket, a backtick) still is. See "The change text" in [docs/mcp.md](docs/mcp.md#the-change-text).
 
 ### Changed
 
 - **A change text is at most 140 characters,** where 200 were allowed before: one sentence is heard in about ten seconds. The limit binds new writes; a longer text an earlier release stored is still shown.
 - **On a raise, the change text is the item's gist.** The description of `change_text` in `brain_pulse` and the server instructions tell an agent that the sentence of a raise says what you should know or decide, in one sentence and in plain words, and that a change text names in words what it would otherwise spell as an address, a file, a token, an identifier or code.
 - **For agents and integrators: `brain_pulse`.** The new `lines.change_text` on a write that carries `lines`; the `pulse-lines-session` record gains the optional field `text`; a session block of the snapshot gains `text`, absent in a snapshot of 2.4.0 and read as `null`; a line change of the change command's document and of its queue gains `text`, `null` for a block written before 2.5.0, for the lines 2.2.0 wrote and for a line change a queue of an earlier release holds. The document keeps schema 2, as it did when 2.3.1 added `project_name`, so a command that reads named fields needs no change; one that shows a line change's `text` should show nothing for `null`. No record kind changes.
-- **What a machine on an earlier release shows.** A machine on 2.4.0 or earlier ignores the `text` of a `pulse-lines-session` record, as it ignores every field it does not name, and folds the record as before. Its own writes of work lines carry no sentence, so the line change they make carries `text` `null` on an updated machine. The pulse page raises no browser notification for a change of work lines.
+- **What a machine on an earlier release shows.** A machine on an earlier release ignores the `text` of a `pulse-lines-session` record, as it ignores every field it does not name, and keeps showing the work lines as before, folding the record as it did. Its own writes of work lines carry no sentence, so the line change they make carries `text` `null` on an updated machine. The pulse page raises no browser notification for a change of work lines.
+
+## [2.5.1] - 2026-12-05
+
+Two corrections to the sentences the pulse board of 2.5.0 checks and shows.
+
+### Fixed
+
+- **A change text that carries a private region is refused.** A sentence holding a `<private>` region or the `***PRIVATE***` placeholder a stripped one leaves was accepted on a change of an item and on a write of the work lines, and the store then hid the record with its private text. Such a sentence is now refused before anything is written, with the same message every other text of the board gets: the board is shared, so keep private text out of it. An ordinary sentence is accepted as before.
+- **A sentence of the work lines is shown on one line.** A line break a stored sentence holds (a break of the line, or a separator some texts carry inside a line, such as U+2028) could stand in the session block of the snapshot the board is read from as a line of its own. It is now collapsed into one line, as the work lines, the summaries and the other one-line texts of the board already are.
 
 ### Fixed
 
@@ -9409,7 +9418,8 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/itechmeat/open-second-brain/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/itechmeat/open-second-brain/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/itechmeat/open-second-brain/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/itechmeat/open-second-brain/compare/v2.3.0...v2.3.1

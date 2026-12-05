@@ -24,6 +24,7 @@ import {
   PULSE_LINES_SESSION_KIND,
   PULSE_RAISE_KIND,
   PULSE_STREAM,
+  PULSE_TRANSITION_KIND,
 } from "../../../src/core/pulse/constants.ts";
 import {
   pulseWrite,
@@ -322,6 +323,7 @@ describe("what the second review changed in the rule", () => {
     expect(refusalOf("Сайт x.org обновлён")).toBe(
       "change_text holds a domain (x.org): name the site in words",
     );
+    expect(refusalOf("x.uk")).toBe("change_text holds a domain (x.uk): name the site in words");
     // A last label of one letter is no domain, but a file extension still: a file name is looked up first.
     expect(refusalOf("Файл main.c исправлен")).toBe(
       "change_text holds a file name (main.c): name the file in words",
@@ -917,6 +919,10 @@ describe("what a refusal of the ear rule says", () => {
       "change_text must be one line",
     );
     expect(changeTextProblem("[note] moved", "ru", TOKENS)?.message).toContain("no square bracket");
+    // The line break is named before the bracket: one break, one refusal.
+    expect(changeTextProblem("[note]\nmoved", "ru", TOKENS)?.message).toBe(
+      "change_text must be one line",
+    );
     expect(changeTextProblem("moved `src` to the verb", "ru", TOKENS)?.message).toContain(
       "no backtick",
     );
@@ -937,6 +943,40 @@ describe("the limit of both sentences", () => {
       field: "change_text",
       message: "change_text must hold at most 140 characters (it holds 141)",
     });
+  });
+
+  test("counts code points, not units of the encoding: a letter beyond the basic plane counts as one", () => {
+    expect(changeTextProblem("𠀀".repeat(140), "ru", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("𠀀".repeat(141), "ru", NO_TOKENS)).toEqual({
+      field: "change_text",
+      message: "change_text must hold at most 140 characters (it holds 141)",
+    });
+  });
+});
+
+describe("a change text that carries a private region is refused", () => {
+  const MESSAGE =
+    "change_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
+    "shared, so keep private text out of it";
+
+  test.each([
+    "Ошибка спрятана <private>в заметках</private>",
+    "***PRIVATE*** ключ отозван",
+    "Секрет <private>x</private> в тексте",
+  ])("%s", (text) => {
+    expect(changeTextProblem(text, "ru", NO_TOKENS)).toEqual({
+      field: "change_text",
+      message: MESSAGE,
+    });
+    // The caller's field is named, so the sentence of the work lines is told apart.
+    expect(changeTextProblem(text, "ru", NO_TOKENS, "lines.change_text")).toEqual({
+      field: "lines.change_text",
+      message: MESSAGE.replace("change_text", "lines.change_text"),
+    });
+  });
+
+  test("an ordinary sentence is still accepted", () => {
+    expect(changeTextProblem("Правка внесена, проверки зелёные", "ru", NO_TOKENS)).toBeNull();
   });
 });
 
@@ -984,521 +1024,626 @@ const blocksOnDisk = (): Array<Record<string, unknown>> =>
 const SENTENCE = "Сборка стала проходить после правки стилей";
 const LONG_AGO = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
-beforeEach(() => {
-  [m] = machines(stores, "dev-a") as [Machine];
-});
-afterEach(() => {
-  for (const s of stores.splice(0).toReversed()) s.cleanup();
-});
+// The store fixtures are scoped to the suites that write or fold: the rows
+// above only call `changeTextProblem` and need no store.
+describe("the writes the sentence is checked on", () => {
+  beforeEach(() => {
+    [m] = machines(stores, "dev-a") as [Machine];
+  });
+  afterEach(() => {
+    for (const s of stores.splice(0).toReversed()) s.cleanup();
+  });
 
-describe("a write that changes the session's work lines carries its sentence", () => {
-  test("lines without change_text are refused invalid naming lines.change_text, and nothing is written", () => {
-    const answer = write({ lines: { now: "Migrating the index" } });
-    expect(answer).toMatchObject({
-      status: "refused",
-      reason: "invalid",
-      refusals: [
-        { index: null, action: null, number: null, reason: "invalid", field: "lines.change_text" },
-      ],
+  describe("a write that changes the session's work lines carries its sentence", () => {
+    test("lines without change_text are refused invalid naming lines.change_text, and nothing is written", () => {
+      const answer = write({ lines: { now: "Migrating the index" } });
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [
+          {
+            index: null,
+            action: null,
+            number: null,
+            reason: "invalid",
+            field: "lines.change_text",
+          },
+        ],
+      });
+      expect((answer as { message: string }).message).toContain("lines.change_text is required");
+      expect(linesRecords()).toEqual([]);
+      expect(existsSync(pulseSnapshotPath(handle()))).toBe(false);
     });
-    expect((answer as { message: string }).message).toContain("lines.change_text is required");
-    expect(linesRecords()).toEqual([]);
-    expect(existsSync(pulseSnapshotPath(handle()))).toBe(false);
-  });
 
-  test("a change of the same call is not recorded either: the call is refused as a whole", () => {
-    const answer = write({
-      lines: { now: "Migrating the index" },
-      changes: [
-        {
-          action: "raise",
-          kind: "question",
-          summary: "Which index?",
-          waiting: "blocked",
-          change_text: SENTENCE,
-        },
-      ],
-    });
-    expect(answer).toMatchObject({
-      status: "refused",
-      reason: "invalid",
-      refusals: [
-        { index: null, action: null, number: null, reason: "invalid", field: "lines.change_text" },
-      ],
-    });
-    expect(linesRecords()).toEqual([]);
-    expect(recordsOfKind(m, PULSE_RAISE_KIND)).toEqual([]);
-  });
-
-  test("a write that changes the lines of a block already on the board is refused without it", () => {
-    ok(write({ lines: { now: "Migrating the index", change_text: SENTENCE } }));
-    const before = linesRecords().length;
-    expect(write({ lines: { now: "Index migrated" } })).toMatchObject({
-      status: "refused",
-      refusals: [{ field: "lines.change_text" }],
-    });
-    expect(linesRecords()).toHaveLength(before);
-  });
-
-  test("a write that clears the lines at the end of the work is refused without it, and clears them with it", () => {
-    ok(
-      write({
-        lines: { now: "Migrating the index", recent: ["wrote the plan"], change_text: SENTENCE },
-      }),
-    );
-    expect(write({ lines: { now: null, recent: [], next: [] } })).toMatchObject({
-      status: "refused",
-      refusals: [{ field: "lines.change_text" }],
-    });
-    expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Migrating the index" });
-    const cleared = ok(
-      write({
-        lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
-      }),
-    );
-    expect(cleared.lines).toBe("recorded");
-    // The empty block leaves the board.
-    expect(blocksOnDisk()).toEqual([]);
-    expect(linesRecords().at(-1)!.body).toMatchObject({
-      now: null,
-      recent: [],
-      next: [],
-      text: "Работа над индексом закончена",
-    });
-  });
-
-  test("a good sentence is accepted and stored on the record, trimmed, beside the lines it names", () => {
-    const answer = ok(
-      write({
-        lines: {
-          now: "Migrating the index",
-          recent: ["wrote the plan"],
-          change_text: `  ${SENTENCE}  `,
-        },
-      }),
-    );
-    expect(answer.lines).toBe("recorded");
-    const [record] = linesRecords();
-    // The appender adds `vault_id` to every body; nothing else stands beside the lines and the sentence.
-    expect(
-      Object.keys(record!.body)
-        .filter((key) => key !== "vault_id")
-        .toSorted(),
-    ).toEqual(["authority", "next", "now", "project_id", "recent", "session", "text"].toSorted());
-    expect(record!.body).toMatchObject({
-      now: "Migrating the index",
-      recent: ["wrote the plan"],
-      text: SENTENCE,
-    });
-  });
-
-  test("a bad sentence is refused naming lines.change_text, whatever the lines", () => {
-    expect(
-      write({
-        lines: { now: "Migrating the index", change_text: "Ошибка в src/core/pulse/watch.ts" },
-      }),
-    ).toMatchObject({ status: "refused", refusals: [{ index: null, field: "lines.change_text" }] });
-    expect(
-      write({
-        lines: {
-          now: null,
-          recent: [],
-          next: [],
-          change_text: "ы".repeat(PULSE_CHANGE_TEXT_MAX + 1),
-        },
-      }),
-    ).toMatchObject({ status: "refused", refusals: [{ field: "lines.change_text" }] });
-    expect(linesRecords()).toEqual([]);
-  });
-
-  test("a write whose lines equal the session's block answers already_recorded, with or without a sentence", () => {
-    const same = { now: "Same line", recent: ["one"], next: ["two"] };
-    ok(write({ lines: { ...same, change_text: SENTENCE } }));
-    const before = linesRecords().length;
-    expect(ok(write({ lines: same })).lines).toBe("already_recorded");
-    expect(ok(write({ lines: { ...same, change_text: "Снова та же строка" } })).lines).toBe(
-      "already_recorded",
-    );
-    expect(linesRecords()).toHaveLength(before);
-  });
-
-  test("a sentence given with lines that change nothing is still checked, and a bad one refused", () => {
-    ok(write({ lines: { now: "Same line", change_text: SENTENCE } }));
-    const before = linesRecords().length;
-    expect(
-      write({ lines: { now: "Same line", change_text: "Коммит 3f9a2c1d влит" } }),
-    ).toMatchObject({
-      status: "refused",
-      refusals: [{ index: null, field: "lines.change_text" }],
-    });
-    expect(linesRecords()).toHaveLength(before);
-  });
-
-  test("a host that gives the session no identity is refused naming session first, the sentence given or not", () => {
-    const none: PulseCaller = {
-      project: ALPHA,
-      agent: "agent-1",
-      session: null,
-      authority: "agent",
-    };
-    for (const lines of [{ now: "No identity" }, { now: "No identity", change_text: SENTENCE }]) {
-      const answer = write({ lines }, none);
-      expect(answer).toMatchObject({ status: "refused", refusals: [{ field: "session" }] });
-    }
-    expect(linesRecords()).toEqual([]);
-  });
-
-  test("the sentence of the work lines and of an item are held to the token rule against the board", () => {
-    const raised = ok(
-      write({
+    test("a change of the same call is not recorded either: the call is refused as a whole", () => {
+      const answer = write({
+        lines: { now: "Migrating the index" },
         changes: [
           {
             action: "raise",
             kind: "question",
-            summary: "Which database?",
+            summary: "Which index?",
             waiting: "blocked",
-            change_text: "Нужен выбор базы данных до сборки индекса",
+            change_text: SENTENCE,
           },
         ],
-      }),
-    );
-    const token = raised.results[0]!.token!;
-    expect(token).toMatch(/^[a-z]+[0-9]+$/);
-    const lines = write({
-      lines: { now: "Migrating the index", change_text: `Пункт ${token} закрыт, индекс строится` },
-    });
-    expect(lines).toMatchObject({
-      status: "refused",
-      refusals: [{ index: null, field: "lines.change_text" }],
-    });
-    expect((lines as { message: string }).message).toBe(
-      `lines.change_text holds an item token (${token}): name the item in words`,
-    );
-    const item = write({
-      changes: [
-        {
-          action: "edit",
-          number: token,
-          deadline: "2026-12-24",
-          change_text: `Пункт ${token} ждёт ответа`,
-        },
-      ],
-    });
-    expect(item).toMatchObject({
-      status: "refused",
-      refusals: [{ index: 0, field: "change_text" }],
-    });
-    expect((item as { message: string }).message).toBe(
-      `change_text holds an item token (${token}): name the item in words`,
-    );
-    // Named in words, both are accepted.
-    expect(
-      write({
-        lines: {
-          now: "Migrating the index",
-          change_text: "Пункт про базу данных закрыт, индекс строится",
-        },
-      }).status,
-    ).toBe("ok");
-  });
-});
-
-describe("the tokens the rule knows", () => {
-  test("are the tokens of the items on the board now; a number 2.2.0 gave reads as a number and is none", () => {
-    ok(
-      write({
-        changes: [
+      });
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [
           {
-            action: "raise",
-            kind: "question",
-            summary: "One",
-            waiting: "blocked",
-            change_text: "Первый вопрос поднят для проверки правила",
-          },
-          {
-            action: "raise",
-            kind: "question",
-            summary: "Two",
-            waiting: "blocked",
-            change_text: "Второй вопрос поднят для проверки правила",
+            index: null,
+            action: null,
+            number: null,
+            reason: "invalid",
+            field: "lines.change_text",
           },
         ],
-      }),
-    );
-    expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
-    // An item 2.2.0 numbered, numbered 3 in its group: `3` reads as a number.
-    putRecords(
-      m,
-      claimAndItem({ at: Date.now(), project: "alpha", summary: "An old question", n: 3 }).records,
-    );
-    expect(foldOn(m).rejected).toEqual([]);
-    expect([...foldOn(m).items.values()].map((i) => i.number).toSorted()).toEqual([
-      "3",
-      "al1",
-      "al2",
-    ]);
-    expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
-    // The board shows a 2.2.0 number in a sentence as a number.
-    expect(
-      write({ lines: { now: "Working", change_text: "Пункт 3 закрыт, работа идёт дальше" } })
-        .status,
-    ).toBe("ok");
-  });
-
-  test("an item that left the board takes its token out of the set", () => {
-    const raised = ok(
-      write({
-        changes: [
-          {
-            action: "raise",
-            kind: "question",
-            summary: "Short lived",
-            waiting: "blocked",
-            change_text: "Короткий вопрос поднят для проверки правила",
-          },
-        ],
-      }),
-    );
-    const token = raised.results[0]!.token!;
-    expect([...boardTokens(foldOn(m))]).toEqual([token]);
-    ok(
-      write({
-        changes: [
-          {
-            action: "close",
-            number: token,
-            keep_until: LONG_AGO,
-            change_text: "Короткий вопрос закрыт",
-          },
-        ],
-      }),
-    );
-    // A later write of the board appends the archive the fold shows as due.
-    ok(write({ lines: { now: "Moving on", change_text: "Работа идёт дальше" } }));
-    expect([...boardTokens(foldOn(m))]).toEqual([]);
-    expect(
-      write({ lines: { now: "On", change_text: `Пункт ${token} покинул доску` } }).status,
-    ).toBe("ok");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Records and the fold
-// ---------------------------------------------------------------------------
-
-describe("the session-lines record", () => {
-  const body = {
-    project_id: "01JD3F5Q8Z0000000000000000",
-    session: "a-session",
-    now: "Working",
-    recent: [],
-    next: [],
-    authority: "agent",
-  };
-
-  test("a record without text, as releases before 2.5.0 wrote it, is valid, and one with a text too", () => {
-    expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, body)).toBeNull();
-    expect(
-      pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "Работа идёт" }),
-    ).toBeNull();
-    // The limit binds new writes only: a validator asks for a non-empty string.
-    expect(
-      pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "ы".repeat(180) }),
-    ).toBeNull();
-  });
-
-  test.each([[null], [""], [42], [["a"]]])("a record whose text is %j is rejected", (text) => {
-    expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text })).toBe(
-      "text is invalid",
-    );
-  });
-
-  test("a record without text folds, and its block, the snapshot and the line change carry text null", () => {
-    const projectId = ref(T0 - MINUTE);
-    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-    expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
-      changes: [],
-      line_changes: [],
+      });
+      expect(linesRecords()).toEqual([]);
+      expect(recordsOfKind(m, PULSE_RAISE_KIND)).toEqual([]);
     });
-    const at = T0 + MINUTE;
-    putRecords(m, [
-      sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Working" }),
-    ]);
-    const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
-    expect(block.text).toBe(null);
-    const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
-    expect(result.changes.line_changes).toEqual([
-      {
-        project: "alpha",
-        project_name: null,
-        session: "a-session",
-        now: "Working",
+
+    test("a write that changes the lines of a block already on the board is refused without it", () => {
+      ok(write({ lines: { now: "Migrating the index", change_text: SENTENCE } }));
+      const before = linesRecords().length;
+      expect(write({ lines: { now: "Index migrated" } })).toMatchObject({
+        status: "refused",
+        refusals: [{ field: "lines.change_text" }],
+      });
+      expect(linesRecords()).toHaveLength(before);
+    });
+
+    test("a write that clears the lines at the end of the work is refused without it, and clears them with it", () => {
+      ok(
+        write({
+          lines: { now: "Migrating the index", recent: ["wrote the plan"], change_text: SENTENCE },
+        }),
+      );
+      expect(write({ lines: { now: null, recent: [], next: [] } })).toMatchObject({
+        status: "refused",
+        refusals: [{ field: "lines.change_text" }],
+      });
+      expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Migrating the index" });
+      const cleared = ok(
+        write({
+          lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
+        }),
+      );
+      expect(cleared.lines).toBe("recorded");
+      // The empty block leaves the board.
+      expect(blocksOnDisk()).toEqual([]);
+      expect(linesRecords().at(-1)!.body).toMatchObject({
+        now: null,
         recent: [],
         next: [],
-        text: null,
-        origin: "local",
-        at: new Date(at).toISOString(),
-      },
-    ]);
-    expect(blocksOnDisk()[0]!["text"]).toBeNull();
-  });
-
-  test("the block keeps the sentence of the record that set its lines, and the snapshot writes it", () => {
-    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
-    expect(blocksOnDisk()[0]).toMatchObject({ session: sessionKey("one"), text: SENTENCE });
-    ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
-    expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
-    expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Resting" });
-  });
-
-  test("the at of a line change is the block's last board write, not the clock of the record that set its lines", () => {
-    const projectId = ref(T0 - MINUTE);
-    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-    expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
-      changes: [],
-      line_changes: [],
+        text: "Работа над индексом закончена",
+      });
     });
-    // The session writes its lines, then raises an item; both reach the next rebuild.
-    const written = T0 + MINUTE;
-    const raised = T0 + 6 * MINUTE;
-    putRecords(m, [
-      sessionLinesRec({
-        at: written,
-        project_id: projectId,
-        session: "a-session",
-        now: "Working",
+
+    test("a change of an item whose sentence holds a private region is refused, and nothing is written", () => {
+      const raised = ok(
+        write({
+          changes: [
+            {
+              action: "raise",
+              kind: "question",
+              summary: "Which index?",
+              waiting: "blocked",
+              change_text: SENTENCE,
+            },
+          ],
+        }),
+      );
+      const token = raised.results[0]!.token!;
+      const answer = write({
+        changes: [
+          {
+            action: "edit",
+            number: token,
+            summary: "Again",
+            change_text: "Правка спрятана <private>внутри</private>",
+          },
+        ],
+      });
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [{ index: 0, field: "change_text" }],
+      });
+      expect((answer as { message: string }).message).toBe(
+        "change_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
+          "shared, so keep private text out of it",
+      );
+      expect(recordsOfKind(m, PULSE_TRANSITION_KIND)).toEqual([]);
+    });
+
+    test("a write whose sentence of the lines holds a private region is refused, and nothing is written", () => {
+      const answer = write({
+        lines: { now: "Migrating the index", change_text: "Секрет ***PRIVATE*** в тексте" },
+      });
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [{ index: null, field: "lines.change_text" }],
+      });
+      expect((answer as { message: string }).message).toBe(
+        "lines.change_text holds a private region (<private> or ***PRIVATE***); the pulse board " +
+          "is shared, so keep private text out of it",
+      );
+      expect(linesRecords()).toEqual([]);
+      expect(existsSync(pulseSnapshotPath(handle()))).toBe(false);
+    });
+
+    test("a good sentence is accepted and stored on the record, trimmed, beside the lines it names", () => {
+      const answer = ok(
+        write({
+          lines: {
+            now: "Migrating the index",
+            recent: ["wrote the plan"],
+            change_text: `  ${SENTENCE}  `,
+          },
+        }),
+      );
+      expect(answer.lines).toBe("recorded");
+      const [record] = linesRecords();
+      // The appender adds `vault_id` to every body; nothing else stands beside the lines and the sentence.
+      expect(
+        Object.keys(record!.body)
+          .filter((key) => key !== "vault_id")
+          .toSorted(),
+      ).toEqual(["authority", "next", "now", "project_id", "recent", "session", "text"].toSorted());
+      expect(record!.body).toMatchObject({
+        now: "Migrating the index",
+        recent: ["wrote the plan"],
         text: SENTENCE,
-      }),
-      raiseRec({
-        at: raised,
-        item: ref(raised),
-        project_id: projectId,
-        n: 1,
-        session: "a-session",
-      }),
-    ]);
-    const { line_changes } = refreshPulse(handle(), { now: () => T0 + 8 * MINUTE }).changes;
-    expect(line_changes).toHaveLength(1);
-    expect(line_changes[0]!.text).toBe(SENTENCE);
-    expect(line_changes[0]!.at).toBe(new Date(raised).toISOString());
-  });
-});
-
-describe("a change of an item stored before the limit was lowered", () => {
-  test("its record with a 180-character text still folds, and the snapshot shows the text as it is", () => {
-    const long = "ы".repeat(180);
-    const projectId = ref(T0 - MINUTE);
-    const item = ref(T0);
-    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-    putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1, text: long })]);
-    const at = T0 + MINUTE;
-    putRecords(m, [
-      transitionRec({ at, item, op: "edited", fields: { deadline: "2026-12-24" }, text: long }),
-    ]);
-    const fold = foldOn(m, T0 + 2 * MINUTE);
-    expect(fold.rejected).toEqual([]);
-    expect(fold.items.get(item)!.diff.map((entry) => entry.text)).toEqual([long, long]);
-    const snapshot = snapshotOn(m, T0 + 2 * MINUTE);
-    expect(snapshot.groups[0]!.items[0]!.diff.map((entry) => entry.text)).toEqual([long, long]);
-    // A new write is held to the limit.
-    expect(
-      write({ changes: [{ action: "edit", number: "al1", summary: "Again", change_text: long }] }),
-    ).toMatchObject({ status: "refused", refusals: [{ field: "change_text" }] });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The snapshot a release before wrote
-// ---------------------------------------------------------------------------
-
-/** The snapshot on disk with `text` gone from every block of work lines: as releases before 2.5.0 wrote it. */
-function withoutText(): void {
-  const parsed = JSON.parse(readFileSync(pulseSnapshotPath(handle()), "utf8")) as PulseSnapshot;
-  const blocks = parsed.groups.flatMap((group) => group.sessions) as unknown as Array<
-    Record<string, unknown>
-  >;
-  for (const block of blocks) delete block["text"];
-  writeFileSync(pulseSnapshotPath(handle()), `${JSON.stringify(parsed, null, 2)}\n`);
-}
-
-/** Move a board shard's times, so the next refresh trusts no stamp and rebuilds. */
-function touchShard(): void {
-  const shard = listShards(partitionDir(m.root, "shared"), { stream: PULSE_STREAM })[0]!;
-  const later = new Date(Date.now() + 5000);
-  utimesSync(shard.path, later, later);
-}
-
-describe("a snapshot release 2.4.0 built", () => {
-  test("is read: a block without text is taken as null, a reader of 2.3.0 still takes one with it", () => {
-    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
-    const store = handle();
-    expect(readPulseSnapshot(store)!.groups[0]!.sessions[0]!.text).toBe(SENTENCE);
-    expect(readPulseSnapshot230(store)).not.toBeNull();
-    withoutText();
-    const old = readPulseSnapshot(store)!;
-    // The reader gives the block its `text`: absent on disk, it is `null`, not missing.
-    const block = old.groups[0]!.sessions[0]!;
-    expect(block.text).toBe(null);
-    expect(Object.hasOwn(block, "text")).toBe(true);
-  });
-
-  test("a record 2.5.0 wrote, with its sentence, passes the check of 2.4.0, which names no text", () => {
-    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
-    const record = linesRecords()[0]!;
-    expect(record.body["text"]).toBe(SENTENCE);
-    // The check of 2.4.0 walks the fields it names, so the record still folds there.
-    expect(linesSessionRejection240(record.body)).toBeNull();
-    // The same check refuses what it refused before: a body without a field it names.
-    const withoutSession: Record<string, unknown> = { ...record.body };
-    delete withoutSession["session"];
-    expect(linesSessionRejection240(withoutSession)).toBe("session is missing");
-  });
-
-  test("the first rebuild after the upgrade reports no line change for a block whose lines did not change", () => {
-    ok(write({ lines: { now: "Working", recent: ["one"], change_text: SENTENCE } }));
-    withoutText();
-    touchShard();
-    const result = refreshPulse(handle(), { now: () => Date.now() });
-    expect(result.rebuilt).toBe(true);
-    expect(result.changes).toEqual({ changes: [], line_changes: [] });
-    // The block keeps the sentence of the record that set its lines.
-    expect(blocksOnDisk()[0]).toMatchObject({ text: SENTENCE, lines: { now: "Working" } });
-  });
-
-  test("a block whose lines change after the upgrade carries the sentence of the write that changed them", () => {
-    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
-    withoutText();
-    ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
-    expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
-  });
-
-  test("a block whose record release 2.4.0 wrote has no sentence after the upgrade: no line change, then null", () => {
-    const projectId = ref(T0 - MINUTE);
-    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
-    putRecords(m, [
-      sessionLinesRec({ at: T0, project_id: projectId, session: "a-session", now: "Working" }),
-    ]);
-    // The snapshot 2.4.0 built of these records: a baseline, its block without `text`.
-    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes).toEqual({
-      changes: [],
-      line_changes: [],
+      });
     });
-    expect(blocksOnDisk()[0]!["text"]).toBeNull();
-    withoutText();
-    touchShard();
-    const same = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
-    expect(same.rebuilt).toBe(true);
-    expect(same.changes).toEqual({ changes: [], line_changes: [] });
-    expect(blocksOnDisk()[0]!["text"]).toBeNull();
-    // A lines record 2.4.0 wrote changes the lines: the line change carries null.
-    const at = T0 + 3 * MINUTE;
-    putRecords(m, [
-      sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Resting" }),
-    ]);
-    const next = refreshPulse(handle(), { now: () => T0 + 4 * MINUTE });
-    expect(next.changes.line_changes).toEqual([
-      expect.objectContaining({ session: "a-session", now: "Resting", text: null }),
-    ]);
+
+    test("a bad sentence is refused naming lines.change_text, whatever the lines", () => {
+      expect(
+        write({
+          lines: { now: "Migrating the index", change_text: "Ошибка в src/core/pulse/watch.ts" },
+        }),
+      ).toMatchObject({
+        status: "refused",
+        refusals: [{ index: null, field: "lines.change_text" }],
+      });
+      expect(
+        write({
+          lines: {
+            now: null,
+            recent: [],
+            next: [],
+            change_text: "ы".repeat(PULSE_CHANGE_TEXT_MAX + 1),
+          },
+        }),
+      ).toMatchObject({ status: "refused", refusals: [{ field: "lines.change_text" }] });
+      expect(linesRecords()).toEqual([]);
+    });
+
+    test("a write whose lines equal the session's block answers already_recorded, with or without a sentence", () => {
+      const same = { now: "Same line", recent: ["one"], next: ["two"] };
+      ok(write({ lines: { ...same, change_text: SENTENCE } }));
+      const before = linesRecords().length;
+      expect(ok(write({ lines: same })).lines).toBe("already_recorded");
+      expect(ok(write({ lines: { ...same, change_text: "Снова та же строка" } })).lines).toBe(
+        "already_recorded",
+      );
+      expect(linesRecords()).toHaveLength(before);
+    });
+
+    test("a sentence given with lines that change nothing is still checked, and a bad one refused", () => {
+      ok(write({ lines: { now: "Same line", change_text: SENTENCE } }));
+      const before = linesRecords().length;
+      expect(
+        write({ lines: { now: "Same line", change_text: "Коммит 3f9a2c1d влит" } }),
+      ).toMatchObject({
+        status: "refused",
+        refusals: [{ index: null, field: "lines.change_text" }],
+      });
+      expect(linesRecords()).toHaveLength(before);
+    });
+
+    test("a host that gives the session no identity is refused naming session first, the sentence given or not", () => {
+      const none: PulseCaller = {
+        project: ALPHA,
+        agent: "agent-1",
+        session: null,
+        authority: "agent",
+      };
+      for (const lines of [{ now: "No identity" }, { now: "No identity", change_text: SENTENCE }]) {
+        const answer = write({ lines }, none);
+        expect(answer).toMatchObject({ status: "refused", refusals: [{ field: "session" }] });
+      }
+      expect(linesRecords()).toEqual([]);
+    });
+
+    test("the sentence of the work lines and of an item are held to the token rule against the board", () => {
+      const raised = ok(
+        write({
+          changes: [
+            {
+              action: "raise",
+              kind: "question",
+              summary: "Which database?",
+              waiting: "blocked",
+              change_text: "Нужен выбор базы данных до сборки индекса",
+            },
+          ],
+        }),
+      );
+      const token = raised.results[0]!.token!;
+      expect(token).toMatch(/^[a-z]+[0-9]+$/);
+      const lines = write({
+        lines: {
+          now: "Migrating the index",
+          change_text: `Пункт ${token} закрыт, индекс строится`,
+        },
+      });
+      expect(lines).toMatchObject({
+        status: "refused",
+        refusals: [{ index: null, field: "lines.change_text" }],
+      });
+      expect((lines as { message: string }).message).toBe(
+        `lines.change_text holds an item token (${token}): name the item in words`,
+      );
+      const item = write({
+        changes: [
+          {
+            action: "edit",
+            number: token,
+            deadline: "2026-12-24",
+            change_text: `Пункт ${token} ждёт ответа`,
+          },
+        ],
+      });
+      expect(item).toMatchObject({
+        status: "refused",
+        refusals: [{ index: 0, field: "change_text" }],
+      });
+      expect((item as { message: string }).message).toBe(
+        `change_text holds an item token (${token}): name the item in words`,
+      );
+      // Named in words, both are accepted.
+      expect(
+        write({
+          lines: {
+            now: "Migrating the index",
+            change_text: "Пункт про базу данных закрыт, индекс строится",
+          },
+        }).status,
+      ).toBe("ok");
+    });
+  });
+
+  describe("the tokens the rule knows", () => {
+    test("are the tokens of the items on the board now; a number 2.2.0 gave reads as a number and is none", () => {
+      ok(
+        write({
+          changes: [
+            {
+              action: "raise",
+              kind: "question",
+              summary: "One",
+              waiting: "blocked",
+              change_text: "Первый вопрос поднят для проверки правила",
+            },
+            {
+              action: "raise",
+              kind: "question",
+              summary: "Two",
+              waiting: "blocked",
+              change_text: "Второй вопрос поднят для проверки правила",
+            },
+          ],
+        }),
+      );
+      expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
+      // An item 2.2.0 numbered, numbered 3 in its group: `3` reads as a number.
+      putRecords(
+        m,
+        claimAndItem({ at: Date.now(), project: "alpha", summary: "An old question", n: 3 })
+          .records,
+      );
+      expect(foldOn(m).rejected).toEqual([]);
+      expect([...foldOn(m).items.values()].map((i) => i.number).toSorted()).toEqual([
+        "3",
+        "al1",
+        "al2",
+      ]);
+      expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
+      // The board shows a 2.2.0 number in a sentence as a number.
+      expect(
+        write({ lines: { now: "Working", change_text: "Пункт 3 закрыт, работа идёт дальше" } })
+          .status,
+      ).toBe("ok");
+    });
+
+    test("an item that left the board takes its token out of the set", () => {
+      const raised = ok(
+        write({
+          changes: [
+            {
+              action: "raise",
+              kind: "question",
+              summary: "Short lived",
+              waiting: "blocked",
+              change_text: "Короткий вопрос поднят для проверки правила",
+            },
+          ],
+        }),
+      );
+      const token = raised.results[0]!.token!;
+      expect([...boardTokens(foldOn(m))]).toEqual([token]);
+      ok(
+        write({
+          changes: [
+            {
+              action: "close",
+              number: token,
+              keep_until: LONG_AGO,
+              change_text: "Короткий вопрос закрыт",
+            },
+          ],
+        }),
+      );
+      // A later write of the board appends the archive the fold shows as due.
+      ok(write({ lines: { now: "Moving on", change_text: "Работа идёт дальше" } }));
+      expect([...boardTokens(foldOn(m))]).toEqual([]);
+      expect(
+        write({ lines: { now: "On", change_text: `Пункт ${token} покинул доску` } }).status,
+      ).toBe("ok");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Records and the fold
+  // ---------------------------------------------------------------------------
+
+  describe("the session-lines record", () => {
+    const body = {
+      project_id: "01JD3F5Q8Z0000000000000000",
+      session: "a-session",
+      now: "Working",
+      recent: [],
+      next: [],
+      authority: "agent",
+    };
+
+    test("a record without text, as releases before 2.5.0 wrote it, is valid, and one with a text too", () => {
+      expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, body)).toBeNull();
+      expect(
+        pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "Работа идёт" }),
+      ).toBeNull();
+      // The limit binds new writes only: a validator asks for a non-empty string.
+      expect(
+        pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "ы".repeat(180) }),
+      ).toBeNull();
+    });
+
+    test.each([[null], [""], [42], [["a"]]])("a record whose text is %j is rejected", (text) => {
+      expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text })).toBe(
+        "text is invalid",
+      );
+    });
+
+    test("a record without text folds, and its block, the snapshot and the line change carry text null", () => {
+      const projectId = ref(T0 - MINUTE);
+      putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+      expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+        changes: [],
+        line_changes: [],
+      });
+      const at = T0 + MINUTE;
+      putRecords(m, [
+        sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Working" }),
+      ]);
+      const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
+      expect(block.text).toBe(null);
+      const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+      expect(result.changes.line_changes).toEqual([
+        {
+          project: "alpha",
+          project_name: null,
+          session: "a-session",
+          now: "Working",
+          recent: [],
+          next: [],
+          text: null,
+          origin: "local",
+          at: new Date(at).toISOString(),
+        },
+      ]);
+      expect(blocksOnDisk()[0]!["text"]).toBeNull();
+    });
+
+    test("the block keeps the sentence of the record that set its lines, and the snapshot writes it", () => {
+      ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+      expect(blocksOnDisk()[0]).toMatchObject({ session: sessionKey("one"), text: SENTENCE });
+      ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
+      expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
+      expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Resting" });
+    });
+
+    test("a record whose text holds a line break gives the block a one-line text", () => {
+      const projectId = ref(T0 - MINUTE);
+      putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+      expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+        changes: [],
+        line_changes: [],
+      });
+      const at = T0 + MINUTE;
+      putRecords(m, [
+        sessionLinesRec({
+          at,
+          project_id: projectId,
+          session: "a-session",
+          now: "Working",
+          text: `Первая строка\nвторая\u2028третья`,
+        }),
+      ]);
+      const fold = foldOn(m, T0 + 2 * MINUTE);
+      expect(fold.rejected).toEqual([]);
+      const oneLine = "Первая строка вторая третья";
+      expect(fold.groups.get("alpha")!.sessions[0]!.text).toBe(`Первая строка\nвторая\u2028третья`);
+      const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+      expect(result.changes.line_changes[0]!.text).toBe(oneLine);
+      expect(blocksOnDisk()[0]!["text"]).toBe(oneLine);
+    });
+
+    test("the at of a line change is the block's last board write, not the clock of the record that set its lines", () => {
+      const projectId = ref(T0 - MINUTE);
+      putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+      expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+        changes: [],
+        line_changes: [],
+      });
+      // The session writes its lines, then raises an item; both reach the next rebuild.
+      const written = T0 + MINUTE;
+      const raised = T0 + 6 * MINUTE;
+      putRecords(m, [
+        sessionLinesRec({
+          at: written,
+          project_id: projectId,
+          session: "a-session",
+          now: "Working",
+          text: SENTENCE,
+        }),
+        raiseRec({
+          at: raised,
+          item: ref(raised),
+          project_id: projectId,
+          n: 1,
+          session: "a-session",
+        }),
+      ]);
+      const { line_changes } = refreshPulse(handle(), { now: () => T0 + 8 * MINUTE }).changes;
+      expect(line_changes).toHaveLength(1);
+      expect(line_changes[0]!.text).toBe(SENTENCE);
+      expect(line_changes[0]!.at).toBe(new Date(raised).toISOString());
+    });
+  });
+
+  describe("a change of an item stored before the limit was lowered", () => {
+    test("its record with a 180-character text still folds, and the snapshot shows the text as it is", () => {
+      const long = "ы".repeat(180);
+      const projectId = ref(T0 - MINUTE);
+      const item = ref(T0);
+      putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+      putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1, text: long })]);
+      const at = T0 + MINUTE;
+      putRecords(m, [
+        transitionRec({ at, item, op: "edited", fields: { deadline: "2026-12-24" }, text: long }),
+      ]);
+      const fold = foldOn(m, T0 + 2 * MINUTE);
+      expect(fold.rejected).toEqual([]);
+      expect(fold.items.get(item)!.diff.map((entry) => entry.text)).toEqual([long, long]);
+      const snapshot = snapshotOn(m, T0 + 2 * MINUTE);
+      expect(snapshot.groups[0]!.items[0]!.diff.map((entry) => entry.text)).toEqual([long, long]);
+      // A new write is held to the limit.
+      expect(
+        write({
+          changes: [{ action: "edit", number: "al1", summary: "Again", change_text: long }],
+        }),
+      ).toMatchObject({ status: "refused", refusals: [{ field: "change_text" }] });
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // The snapshot a release before wrote
+  // ---------------------------------------------------------------------------
+
+  /** The snapshot on disk with `text` gone from every block of work lines: as releases before 2.5.0 wrote it. */
+  function withoutText(): void {
+    const parsed = JSON.parse(readFileSync(pulseSnapshotPath(handle()), "utf8")) as PulseSnapshot;
+    const blocks = parsed.groups.flatMap((group) => group.sessions) as unknown as Array<
+      Record<string, unknown>
+    >;
+    for (const block of blocks) delete block["text"];
+    writeFileSync(pulseSnapshotPath(handle()), `${JSON.stringify(parsed, null, 2)}\n`);
+  }
+
+  /** Move a board shard's times, so the next refresh trusts no stamp and rebuilds. */
+  function touchShard(): void {
+    const shard = listShards(partitionDir(m.root, "shared"), { stream: PULSE_STREAM })[0]!;
+    const later = new Date(Date.now() + 5000);
+    utimesSync(shard.path, later, later);
+  }
+
+  describe("a snapshot release 2.4.0 built", () => {
+    test("is read: a block without text is taken as null, a reader of 2.3.0 still takes one with it", () => {
+      ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+      const store = handle();
+      expect(readPulseSnapshot(store)!.groups[0]!.sessions[0]!.text).toBe(SENTENCE);
+      expect(readPulseSnapshot230(store)).not.toBeNull();
+      withoutText();
+      const old = readPulseSnapshot(store)!;
+      // The reader gives the block its `text`: absent on disk, it is `null`, not missing.
+      const block = old.groups[0]!.sessions[0]!;
+      expect(block.text).toBe(null);
+      expect(Object.hasOwn(block, "text")).toBe(true);
+    });
+
+    test("a record 2.5.0 wrote, with its sentence, passes the check of 2.4.0, which names no text", () => {
+      ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+      const record = linesRecords()[0]!;
+      expect(record.body["text"]).toBe(SENTENCE);
+      // The check of 2.4.0 walks the fields it names, so the record still folds there.
+      expect(linesSessionRejection240(record.body)).toBeNull();
+      // The same check refuses what it refused before: a body without a field it names.
+      const withoutSession: Record<string, unknown> = { ...record.body };
+      delete withoutSession["session"];
+      expect(linesSessionRejection240(withoutSession)).toBe("session is missing");
+    });
+
+    test("the first rebuild after the upgrade reports no line change for a block whose lines did not change", () => {
+      ok(write({ lines: { now: "Working", recent: ["one"], change_text: SENTENCE } }));
+      withoutText();
+      touchShard();
+      const result = refreshPulse(handle(), { now: () => Date.now() });
+      expect(result.rebuilt).toBe(true);
+      expect(result.changes).toEqual({ changes: [], line_changes: [] });
+      // The block keeps the sentence of the record that set its lines.
+      expect(blocksOnDisk()[0]).toMatchObject({ text: SENTENCE, lines: { now: "Working" } });
+    });
+
+    test("a block whose lines change after the upgrade carries the sentence of the write that changed them", () => {
+      ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+      withoutText();
+      ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
+      expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
+    });
+
+    test("a block whose record release 2.4.0 wrote has no sentence after the upgrade: no line change, then null", () => {
+      const projectId = ref(T0 - MINUTE);
+      putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+      putRecords(m, [
+        sessionLinesRec({ at: T0, project_id: projectId, session: "a-session", now: "Working" }),
+      ]);
+      // The snapshot 2.4.0 built of these records: a baseline, its block without `text`.
+      expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes).toEqual({
+        changes: [],
+        line_changes: [],
+      });
+      expect(blocksOnDisk()[0]!["text"]).toBeNull();
+      withoutText();
+      touchShard();
+      const same = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+      expect(same.rebuilt).toBe(true);
+      expect(same.changes).toEqual({ changes: [], line_changes: [] });
+      expect(blocksOnDisk()[0]!["text"]).toBeNull();
+      // A lines record 2.4.0 wrote changes the lines: the line change carries null.
+      const at = T0 + 3 * MINUTE;
+      putRecords(m, [
+        sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Resting" }),
+      ]);
+      const next = refreshPulse(handle(), { now: () => T0 + 4 * MINUTE });
+      expect(next.changes.line_changes).toEqual([
+        expect.objectContaining({ session: "a-session", now: "Resting", text: null }),
+      ]);
+    });
   });
 });
 
@@ -1566,6 +1711,10 @@ describe("the change command's document", () => {
     holdDispatcher();
   });
 
+  afterEach(() => {
+    for (const s of stores.splice(0).toReversed()) s.cleanup();
+  });
+
   const dispatch = (): Promise<number> =>
     runPulseDispatcher(commandHandle, { configPath: config, now: Date.now });
 
@@ -1601,12 +1750,14 @@ describe("the change command's document", () => {
 
   test("a write that clears a session's block raises no line change, since the block left the board", () => {
     writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
-    expect(queue().line_changes).toHaveLength(1);
+    const before = queue().line_changes;
+    expect(before).toHaveLength(1);
     writeWith({
       lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
     });
-    // The diff lists the blocks the new snapshot holds: a block that left is none of them.
-    expect(queue().line_changes).toHaveLength(1);
+    // The diff lists the blocks the new snapshot holds: a block that left is none of them,
+    // and the pending change stays as it was.
+    expect(queue().line_changes).toEqual(before);
   });
 
   test("a change appended to an open queue keeps its own sentence", () => {
