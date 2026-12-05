@@ -97,8 +97,8 @@
     "@types/node": "^22.20.5",
     "@types/proper-lockfile": "^4.1.4",
     "commonmark": "0.31.2",
-    "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "typescript": "^5.5.0"
   },
   "optionalDependencies": {
