@@ -473,7 +473,8 @@ const holdsExtension = (name: string, closed: boolean, pair: boolean): boolean =
  * says the text closes the run with a dot, which {@link firstPath} takes
  * off it: it can close the last name only.
  *
- * No clause counts the names, so `ios/android/web` and `km/m/mm` are
+ * The number of names alone makes no path (it only limits the product
+ * exception to a run of two names), so `ios/android/web` and `km/m/mm` are
  * words: a false refusal blocks an agent's write, while a miss only makes
  * the phone read a slash, and a run of plain names behind no known
  * directory is let through.

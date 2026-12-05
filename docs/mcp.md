@@ -2160,8 +2160,8 @@ the rule tells one from the other:
   `feat/pulse-notices` are paths; `TCP/IP-based` is words, and
   `TCP/IP_based` is no path either, though it is refused as an
   identifier). A hyphen in the first name does not count, so
-  `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. No clause
-  counts the names, so `Linux/macOS/Windows`, `TCP/IP`, `CI/CD`,
+  `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. The number of
+  names alone makes no path, so `Linux/macOS/Windows`, `TCP/IP`, `CI/CD`,
   `dev/stage/prod` and `km/m/mm` are words. In a run of two names a
   product is no file, wherever it stands: `Python/Node.js` and
   `Node.js/Python` are a pair of technologies, not a path, unless another

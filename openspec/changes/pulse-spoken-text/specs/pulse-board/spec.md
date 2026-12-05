@@ -138,7 +138,7 @@ A session-lines record that carries `text` SHALL pass the record check of releas
 
 ### Requirement: A change text is written for the ear
 
-A change text SHALL be refused `invalid` naming its property when it holds, wherever it stands and whatever its case: an address (a link of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain); an e-mail address; a file path or a file name (a set of initials is neither); the token of an item on the board; an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits); or code (a call, a command-line flag). A common directory name SHALL be compared as written. The dot that closes a sentence SHALL NOT be part of a path or of the fragment a refusal quotes.
+A change text SHALL be refused `invalid` naming its property when it holds, wherever it stands and whatever its case: an address (a link of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain); an e-mail address; a file path or a file name (a set of initials is neither); the token of an item on the board; an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits); or code (a call, a command-line flag). A common directory name and a set of initials (capital letters only) SHALL be compared as written. The dot that closes a sentence SHALL NOT be part of a path or of the fragment a refusal quotes.
 
 #### Scenario: An address
 - **WHEN** a change text holds `mailto:owner@example.org` or `www.example.org`, or the bare domain `example.dev`, `dev.example.org`, `Example.org`, `x.org` or `example.technology`
@@ -150,7 +150,7 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 
 #### Scenario: A file path or a file name
 - **WHEN** a change text holds `src/core/pulse/watch.ts`, `~/.config/example`, `./scripts/release.sh`, `feat/pulse-notices`, `/etc/hosts`, `src/core`, `src\core`, `src/core/pulse` or `core/pulse/watch.ts`, or the file name `watch.ts`, `Watch.ts`, `WATCH.TS`, `README.md`, `config.yaml`
-- **THEN** it is refused `invalid`: naming "a file path" for the first nine and "a file name" for the others, each with the fragment; the last two paths are known by a common directory name and by a file extension, since no clause counts the names
+- **THEN** it is refused `invalid`: naming "a file path" for the first nine and "a file name" for the others, each with the fragment; the last two paths are known by a common directory name and by a file extension, since the number of names alone makes no path
 
 #### Scenario: The dot that closes a sentence
 - **WHEN** a path stands at the end of a sentence (`Исправлен core/pulse/watch.ts.`, `Ошибка в src/core/pulse.`) or a file name does (`Файл watch.ts исправлен.`)
@@ -190,7 +190,7 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 
 #### Scenario: A date, a fraction and words round slashes
 - **WHEN** a change text holds a run of digits only round slashes (`05/12/2026`, `1/2`, `24/7`), names with capitals (`Linux/macOS/Windows`, `macOS/Windows`), or three names of lower-case letters and digits (`ios/android/web`, `web/desktop/mobile`, `dev/stage/prod`, `km/m/mm`)
-- **THEN** it is accepted: a run of digits is never a path, and no clause counts the names
+- **THEN** it is accepted: a run of digits is never a path, and the number of names alone makes no path
 
 #### Scenario: A hyphen in a name round a slash
 - **WHEN** a change text holds two names round a slash and a hyphen stands in the first only (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`), bare or in a sentence
