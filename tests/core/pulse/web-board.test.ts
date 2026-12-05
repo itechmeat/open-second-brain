@@ -26,6 +26,7 @@ import {
   writeOn,
   type Machine,
 } from "./fixtures/machines.ts";
+import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { snapshotOfRecords } from "./fixtures/board-store.ts";
 import { namedBoardRecords } from "./fixtures/named-board.ts";
@@ -102,9 +103,13 @@ function richBoard(m: Machine): void {
     const token = raise(m, osb, summary);
     write(m, osb, { action: "close", number: token, answer: `Done with ${summary}.` });
   }
-  writeOn(m, osb, { lines: { now: "Writing the parser", next: ["Tests"] } });
+  writeOn(m, osb, withChangeText({ lines: { now: "Writing the parser", next: ["Tests"] } }));
   tick();
-  writeOn(m, agent(OSB, "agent-two", SESSION_B), { lines: { now: "Reading the spec" } });
+  writeOn(
+    m,
+    agent(OSB, "agent-two", SESSION_B),
+    withChangeText({ lines: { now: "Reading the spec" } }),
+  );
   tick();
   raise(m, agent(GF, "agent-one"), "Golden question");
   raiseOn(m, agent("outside", "agent-one"), "Outside notice");
@@ -431,7 +436,7 @@ describe("the marks of a collision (D2)", () => {
       ["On a", "osb1", false],
     ]);
     // The next board write folds the collision and appends the renumber.
-    writeOn(a, osb, { lines: { now: "Folding" } });
+    writeOn(a, osb, withChangeText({ lines: { now: "Folding" } }));
     tick();
     const after = boardForBrowser(snapshotOf(a), { markdownPage: null }).groups[0]!.items;
     const moved = after.find((i) => i.summary === "On b")!;

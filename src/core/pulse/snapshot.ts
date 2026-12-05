@@ -279,6 +279,8 @@ const isSnapshotSession = (b: unknown): boolean =>
   isString(b["agent"]) &&
   isNullableString(b["session"]) &&
   isSnapshotLines(b["lines"]) &&
+  // Absent in a snapshot of 2.4.0, which a reader takes as `null`.
+  (b["text"] === undefined || isNullableString(b["text"])) &&
   isDate(b["at"]) &&
   isString(b["device"]);
 
@@ -556,6 +558,7 @@ function buildSnapshot(
         agent: b.agent,
         session: b.session,
         lines: oneLineLines(b.lines),
+        text: b.text,
         at: isoOf(b.at),
         device: b.device,
       })),
@@ -824,6 +827,10 @@ function diffPulse(
   }
   // One change per block whose lines differ from the same block's before
   // (design D11): a session's block by its session, the 2.2.0 one apart.
+  // Two blocks are "the same lines" by their lines only: a block whose
+  // lines did not change makes no line change, whatever sentence either
+  // snapshot holds (change pulse-spoken-text), so the first rebuild after
+  // the upgrade reports none.
   const linesBefore = new Map(
     previous.groups.flatMap((g) =>
       g.sessions.map((b) => [blockKey(g.project, b.session), b.lines]),
@@ -841,6 +848,9 @@ function diffPulse(
         now: block.lines.now,
         recent: block.lines.recent,
         next: block.lines.next,
+        // The sentence of the record that set the lines; a block the
+        // snapshot on disk holds without one (2.4.0) is read as `null`.
+        text: block.text ?? null,
         origin: origin(block.device),
         at: block.at,
       });

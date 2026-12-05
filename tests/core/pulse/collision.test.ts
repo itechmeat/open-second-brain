@@ -44,6 +44,7 @@ import {
   writeOn,
   type Machine,
 } from "./fixtures/machines.ts";
+import { LINES_CHANGE_TEXT } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
 import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
@@ -84,8 +85,8 @@ const agentIn = (project: PulseCaller["project"]): PulseCaller => ({
 const caller = agentIn(OSB);
 const owner: PulseCaller = { project: null, session: null, authority: "human" };
 
-/** A write that adds no item: the work lines of the project. */
-const lines = (now: string) => ({ lines: { now } });
+/** A write that adds no item: the work lines of the project, with the fixture's sentence. */
+const lines = (now: string) => ({ lines: { now, change_text: LINES_CHANGE_TEXT } });
 
 /** Three items raised on `first` and delivered to the others: the project's counter stands at 3. */
 function history(first: Machine, others: ReadonlyArray<Machine>): void {

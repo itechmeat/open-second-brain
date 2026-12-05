@@ -47,7 +47,8 @@ export type PulseDiffOp = (typeof PULSE_DIFF_OPS)[number];
 /**
  * One recent change of an item (design D15): the record that made it, by
  * its id (the same on every machine and for ever) and its clock, its op,
- * and the sentence the owner reads, of at most 200 code points on one line.
+ * and the sentence the owner reads, one line of at most 200 code points
+ * (140 for a change 2.5.0 or later wrote: the lower limit binds new writes).
  */
 export interface SnapshotDiffEntry {
   readonly id: string;
@@ -144,6 +145,13 @@ export interface SnapshotSession {
   /** The session stamp (a hash of the host's session id); `null` for 2.2.0 lines. */
   readonly session: string | null;
   readonly lines: SnapshotLines;
+  /**
+   * The sentence of the record that set the lines (change
+   * pulse-spoken-text): the agent's `lines.change_text`; `null` when the
+   * record carries none. Absent in a snapshot of 2.4.0, which a reader
+   * takes as `null`.
+   */
+  readonly text?: string | null;
   /** ISO 8601 instant of the block's last board write. */
   readonly at: string;
   /** The device of its newest lines (for the change command's origin; never shown). */
@@ -357,6 +365,13 @@ export interface PulseLineChange {
   readonly now: string | null;
   readonly recent: ReadonlyArray<string>;
   readonly next: ReadonlyArray<string>;
+  /**
+   * The sentence the agent wrote with the write that set the lines (change
+   * pulse-spoken-text), since 2.5.0; `null` for a block a release before
+   * wrote, for the lines 2.2.0 wrote, and for a line change a queue a
+   * release before wrote holds.
+   */
+  readonly text: string | null;
   readonly origin: PulseChangeOrigin;
   readonly at: string;
 }

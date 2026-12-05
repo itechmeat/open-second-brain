@@ -336,13 +336,24 @@ function displayNameIn(snapshot: PulseSnapshot | null | undefined, project: stri
 }
 
 /**
+ * A line change with its sentence (change pulse-spoken-text): a queue a
+ * release before 2.5.0 wrote holds no `text` on its line changes, and each
+ * is delivered with `text` `null`; one that carries the field keeps it.
+ */
+const spoken = (change: PulseLineChange): PulseLineChange =>
+  Object.hasOwn(change, "text") ? change : { ...change, text: null };
+
+/**
  * The changes of `queue` as the dispatcher delivers them (change
  * pulse-project-names): each change and line change with `project_name`.
  * A queue release 2.3.0 wrote is of schema 2 too and holds none, also
  * when a rebuild of this release queued behind it: such a change gets the
  * display name `snapshot`, the snapshot read for the delivery, shows for
  * its project, `null` when the project has none or names no project of
- * the snapshot. A change that carries the field keeps it.
+ * the snapshot. A change that carries the field keeps it. The same holds
+ * for `text` on a line change (change pulse-spoken-text): a queue a
+ * release before 2.5.0 wrote holds none on its line changes, and each is
+ * delivered with `text` `null`.
  */
 export function namedQueueChanges(
   queue: PulseTriggerQueue,
@@ -352,10 +363,16 @@ export function namedQueueChanges(
     Object.hasOwn(change, "project_name")
       ? change
       : { ...change, project_name: displayNameIn(snapshot, change.project) };
-  return { changes: queue.changes.map(named), line_changes: queue.line_changes.map(named) };
+  return {
+    changes: queue.changes.map(named),
+    line_changes: queue.line_changes.map(named).map(spoken),
+  };
 }
 
-/** One work line change of the previous build's queue in the shape of schema 2 (the lines of 2.2.0 name no session), or `null`. */
+/**
+ * One work line change of the previous build's queue in the shape of schema 2
+ * (the lines of 2.2.0 name no session and carry no sentence), or `null`.
+ */
 function carriedLineChange(change: unknown): PulseLineChange | null {
   if (
     !isRecord(change) ||
@@ -378,6 +395,7 @@ function carriedLineChange(change: unknown): PulseLineChange | null {
     now: change["now"] === null ? null : pulseOneLine(change["now"]),
     recent: change["recent"].map(pulseOneLine),
     next: change["next"].map(pulseOneLine),
+    text: null,
     origin: change["origin"],
     at: change["at"],
   };

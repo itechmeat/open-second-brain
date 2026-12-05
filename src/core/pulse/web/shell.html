@@ -616,6 +616,20 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
+/* The digit of both badges is centred by its glyph, not by the font's line box (whose ascent and descent differ: on Linux the digit sat 1 to 2 px high). Where the box can be trimmed to the cap height, the badge is that box plus equal padding; elsewhere the grid centring above stays as it was. */
+@supports (text-box: trim-both cap alphabetic) and (padding-block: 1cap) {
+  .jump .jump-count,
+  .jump .jump-news {
+    display: inline-block;
+    min-block-size: 1.4rem;
+    block-size: auto;
+    padding-block: calc((1.4rem - 1cap) / 2);
+    text-align: center;
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .jump .is-calm {
   color: var(--muted);
   font-weight: 450;

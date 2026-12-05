@@ -12,7 +12,9 @@
  * `pulse-transition`, `pulse-renumber` and `pulse-archive-2`, carry
  * `text`, the sentence the owner reads for that change (design D15): the
  * agent's `change_text`, or the fixed sentence the product writes where
- * no agent acts. The sentence is
+ * no agent acts. A `pulse-lines-session` carries the sentence of its
+ * write since 2.5.0 (change pulse-spoken-text); a record without it reads
+ * as `null`. The sentence is
  * stored resolved, so the board shows the same list whatever the board
  * language later becomes.
  * Text limits are the write path's (`text-shape.ts`); here a text is only
@@ -354,7 +356,13 @@ export function pulseV2BodyRejection(kind: string, body: Body): string | null {
           recent: () => true,
           next: () => true,
           authority,
-        }) ?? linesRejection(body)
+        }) ??
+        linesRejection(body) ??
+        // The sentence of the write (change pulse-spoken-text) stands
+        // beside the fields above, not among them: a record a release
+        // before wrote holds none and reads as `null`, and a release
+        // before, whose check names the fields above only, ignores it.
+        ("text" in body && !text(body["text"]) ? "text is invalid" : null)
       );
     case PULSE_SESSION_END_KIND:
       return firstBad(body, {

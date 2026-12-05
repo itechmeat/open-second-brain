@@ -22,8 +22,15 @@
  * appender uses (`textCarriesPrivateRegion`), so the two cannot drift: a
  * board write is never routed to `private` nor refused for a missing
  * partition, since it is refused here first.
+ *
+ * A change text, the sentence the owner's phone reads aloud, is refused
+ * by an exact rule besides its limits ({@link changeTextProblem}): what
+ * refers to an earlier reading, and what a voice says badly (change
+ * pulse-spoken-text, spec `pulse-board` "A change text is written for the
+ * ear").
  */
 
+import { escapeRegex } from "../strings.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import { pulseChangePhrases } from "./i18n.ts";
 import {
@@ -172,18 +179,294 @@ export function textProblem(
 /** What, in a change text, refers to an earlier reading: the phrases of the board language's row, as a substring, whatever their case. */
 const EARLIER_READING_RE = /\[|\]|`|:\/\//;
 
+/** A word as the rules of the ear take it: letters, digits and underscore, of any script. */
+const ASCII_WORD = String.raw`\p{L}\p{N}_`;
+
 /**
- * Why a change text is refused (design D15; spec `pulse-board` "A change
- * text is refused by an exact rule"), naming `field`, or `null` when it
- * is accepted. After both ends are trimmed: empty; more than 200 code
- * points; a line break; a square bracket; a backtick; an address (`://`);
- * a phrase of the board language `language` that refers to an earlier
- * reading, case-insensitively and as a substring (a language with no row
- * uses `en`). The text is stored as trimmed.
+ * A pattern of the ear, matched without regard to case: a rule that takes
+ * one fragment uses {@link ear}, and one that walks the matches, so that
+ * it can judge each, uses {@link earAll}. A pattern keeps no state between
+ * two texts.
+ */
+const ear = (pattern: string): RegExp => new RegExp(pattern, "iu");
+const earAll = (pattern: string): RegExp => new RegExp(pattern, "giu");
+
+/** `body` as a whole word: no letter, digit or underscore before it or after it. */
+const wholeWord = (body: string): string => `(?<![${ASCII_WORD}])(?:${body})(?![${ASCII_WORD}])`;
+
+/** The first fragment of `text` the pattern matches, or `null`. */
+const firstMatch = (pattern: RegExp, text: string): string | null =>
+  pattern.exec(text)?.[0] ?? null;
+
+/** An address: a scheme and `//`, a `mailto:` or `tel:` address, or a `www.` host; it ends before a punctuation mark. */
+const EAR_ADDRESS = ear(
+  `${wholeWord(String.raw`[a-z][a-z0-9+.-]*:\/\/\S*|(?:mailto|tel):\S*|www\.[a-z0-9.-]+`)}(?<![.,;:!?])`,
+);
+/** An e-mail address. */
+const EAR_EMAIL = ear(
+  String.raw`(?<![${ASCII_WORD}.+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![${ASCII_WORD}-])`,
+);
+/**
+ * Names round a slash or a backslash: a path (`src/core/pulse/watch.ts`,
+ * `feat/pulse-notices`) or two words (`TCP/IP`, `and/or`), which
+ * {@link isPath} tells apart.
+ */
+const EAR_SLASH_RUN = earAll(
+  String.raw`(?<![${ASCII_WORD}./\\~-])[a-z0-9._~-]+(?:[\\/][a-z0-9._~-]+)+`,
+);
+/** An absolute path or one of a drive, after white space or at the start: `/etc/hosts`, `C:\Users\name`. */
+const EAR_ABSOLUTE_PATH = ear(
+  String.raw`(?<!\S)(?:[a-z]:)?[\\/][a-z][a-z0-9._~-]*(?:[\\/][a-z0-9._~-]+)*`,
+);
+/**
+ * A name, a dot and a label of one to six letters: `watch.ts`,
+ * `README.md`, `Node.js` or `example.dev`; {@link dottedName} says which
+ * it is. One a call names (`store.write()`) is left to the rule of a call.
+ */
+const EAR_DOTTED_NAME = earAll(
+  String.raw`(?<![${ASCII_WORD}.-])([a-z0-9][a-z0-9_-]*(?:\.[a-z0-9-]+)*)\.([a-z]{1,6})(?![${ASCII_WORD}(])`,
+);
+/** A UUID. */
+const EAR_UUID = ear(
+  wholeWord(String.raw`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
+);
+/** A word holding an underscore beside a letter or a digit: `sess_4f7a`, `change_text`, `__pycache__`. */
+const EAR_UNDERSCORE = ear(
+  String.raw`(?<![${ASCII_WORD}])(?=[a-z0-9_]*_)(?=[a-z0-9_]*[a-z0-9])[a-z0-9_]+`,
+);
+/** A git hash: 7 to 40 hexadecimal characters holding a digit and a letter. */
+const EAR_HASH = ear(
+  String.raw`(?<![${ASCII_WORD}])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![${ASCII_WORD}])`,
+);
+/** A long token: 16 or more ASCII letters and digits holding both, a ULID or a key. */
+const EAR_LONG_TOKEN = ear(
+  String.raw`(?<![${ASCII_WORD}])(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]{16,}(?![${ASCII_WORD}])`,
+);
+/** A call: a name, the names it is reached through and its parentheses: `foo()`, `store.write()`, `Foo.bar.baz()`. */
+const EAR_CALL = ear(
+  String.raw`(?<![${ASCII_WORD}.])(?:[a-z_][a-z0-9_]*\.)+[a-z_][a-z0-9_]*\(\)?|(?<![${ASCII_WORD}.])[a-z_][a-z0-9_]*\(\)?`,
+);
+/** A flag of two dashes: `--force`. */
+const EAR_LONG_FLAG = ear(wholeWord(String.raw`--[a-z][a-z0-9-]*`));
+/** A flag of one dash, right after white space or at the start of the text: `-rf`. */
+const EAR_SHORT_FLAG = ear(String.raw`(?<!\S)-[a-z]+`);
+
+/**
+ * The extensions that tell a file name from a product: `watch.ts` and
+ * `README.md` are files, `Node.js`, `Vue.js` and `ASP.NET` are products.
+ * A file is written as files are, lower-case or in capitals; a product
+ * carries a capital and lower-case letters (`Vue`). What ends in another
+ * label is a bare domain (`example.dev`), unless its first name is one
+ * letter, as in `e.g.` and `a.m.`.
+ */
+const FILE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "ts",
+  "tsx",
+  "js",
+  "jsx",
+  "mjs",
+  "cjs",
+  "py",
+  "rb",
+  "go",
+  "rs",
+  "java",
+  "kt",
+  "swift",
+  "c",
+  "h",
+  "cpp",
+  "hpp",
+  "cs",
+  "php",
+  "pl",
+  "sh",
+  "bash",
+  "zsh",
+  "json",
+  "yaml",
+  "yml",
+  "toml",
+  "xml",
+  "html",
+  "htm",
+  "css",
+  "scss",
+  "sql",
+  "md",
+  "markdown",
+  "txt",
+  "rst",
+  "csv",
+  "tsv",
+  "log",
+  "ini",
+  "cfg",
+  "conf",
+  "env",
+  "lock",
+  "map",
+  "svg",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "ico",
+  "pdf",
+  "zip",
+  "gz",
+  "tar",
+  "bak",
+  "tmp",
+  "diff",
+  "patch",
+  "proto",
+  "vue",
+  "svelte",
+]);
+
+/** What `name`.`ext` is: a file name, a bare domain, or nothing of the two (a product, an abbreviation). */
+function dottedName(name: string, ext: string): "a file name" | "a domain" | null {
+  const stem = name.split(".")[0]!;
+  if (FILE_EXTENSIONS.has(ext.toLowerCase()))
+    return /^[a-z0-9]/.test(stem) || /^[A-Z0-9]{2,}$/.test(stem) ? "a file name" : null;
+  return /^[a-z0-9]/.test(stem) && stem.length >= 2 ? "a domain" : null;
+}
+
+/**
+ * Whether names round a slash are a path (`src/core/pulse/watch.ts`,
+ * `feat/pulse-notices`, `~/.config`) and not two words (`TCP/IP`,
+ * `and/or`, `24/7`): a path starts from here, has three names or more, a
+ * name with a dot and an extension, or a name joined by a hyphen, unless
+ * the name before the slash is capitals (`TCP/IP-based`).
+ */
+function isPath(run: string): boolean {
+  if (/^[.~]/.test(run)) return true;
+  const names = run.split(/[\\/]/);
+  if (names.length >= 3 || names.some((name) => /\.[a-z]/i.test(name))) return true;
+  return (
+    !/^[A-Z0-9]+$/.test(names[0]!) && names.slice(1).some((name) => /[a-z0-9]-[a-z0-9]/i.test(name))
+  );
+}
+
+/** The first dotted name of `text` that is a file name or a domain. */
+const firstDotted =
+  (kind: "a file name" | "a domain") =>
+  (text: string): string | null => {
+    for (const match of text.matchAll(EAR_DOTTED_NAME))
+      if (dottedName(match[1]!, match[2]!) === kind) return match[0];
+    return null;
+  };
+
+/** The first path of `text`: names round a slash that make a path, else an absolute one. */
+const firstPath = (text: string): string | null =>
+  [...text.matchAll(EAR_SLASH_RUN)].map((match) => match[0]).find(isPath) ??
+  firstMatch(EAR_ABSOLUTE_PATH, text);
+
+/** The first of `tokens` that stands in `text` as a whole word, whatever its case. */
+const firstToken = (text: string, tokens: ReadonlySet<string>): string | null =>
+  tokens.size === 0
+    ? null
+    : (ear(wholeWord([...tokens].map(escapeRegex).join("|"))).exec(text)?.[0] ?? null);
+
+/** One rule of the ear: the fragment it refuses and what to put in words instead. */
+interface EarRule {
+  /** What the refusal names the fragment: "a file path". */
+  readonly category: string;
+  /** How the refusal ends: "name the file in words". */
+  readonly words: string;
+  readonly find: (text: string, tokens: ReadonlySet<string>) => string | null;
+}
+
+/**
+ * The rules of the ear, in the order they are tried: the first that
+ * matches names the refusal, so a text that breaks several is refused
+ * once, by its first break in this order. An address comes first and an
+ * e-mail address before the path or the domain it holds; a path before
+ * the file name and the domain of its last name; a UUID and a word with
+ * an underscore before the hash they hold; a hash before the long token
+ * it is.
+ */
+const EAR_RULES: ReadonlyArray<EarRule> = [
+  {
+    category: "an address",
+    words: "say where it leads in words",
+    find: (text) => firstMatch(EAR_ADDRESS, text),
+  },
+  {
+    category: "an e-mail address",
+    words: "name the person in words",
+    find: (text) => firstMatch(EAR_EMAIL, text),
+  },
+  { category: "a file path", words: "name the file in words", find: firstPath },
+  { category: "a file name", words: "name the file in words", find: firstDotted("a file name") },
+  { category: "a domain", words: "name the site in words", find: firstDotted("a domain") },
+  { category: "an item token", words: "name the item in words", find: firstToken },
+  {
+    category: "an identifier",
+    words: "name the thing in words",
+    find: (text) => firstMatch(EAR_UUID, text),
+  },
+  {
+    category: "an identifier",
+    words: "name the thing in words",
+    find: (text) => firstMatch(EAR_UNDERSCORE, text),
+  },
+  {
+    category: "a hash",
+    words: "say what the commit did in words",
+    find: (text) => firstMatch(EAR_HASH, text),
+  },
+  {
+    category: "an identifier",
+    words: "name the thing in words",
+    find: (text) => firstMatch(EAR_LONG_TOKEN, text),
+  },
+  {
+    category: "a call",
+    words: "say what it does in words",
+    find: (text) => firstMatch(EAR_CALL, text),
+  },
+  {
+    category: "a command-line flag",
+    words: "say what it does in words",
+    find: (text) => firstMatch(EAR_LONG_FLAG, text) ?? firstMatch(EAR_SHORT_FLAG, text),
+  },
+];
+
+/** The rule of the ear that refuses `text` first, with the fragment it names, or `null`. */
+function earProblem(
+  text: string,
+  tokens: ReadonlySet<string>,
+): { readonly rule: EarRule; readonly fragment: string } | null {
+  for (const rule of EAR_RULES) {
+    const fragment = rule.find(text, tokens);
+    if (fragment !== null) return { rule, fragment };
+  }
+  return null;
+}
+
+/** The tokens of no board: a change text checked where no board is at hand. */
+export const NO_TOKENS: ReadonlySet<string> = new Set();
+
+/**
+ * Why a change text is refused (design D15; change pulse-spoken-text;
+ * spec `pulse-board` "A change text is refused by an exact rule", "A
+ * change text is written for the ear"), naming `field`, or `null` when it
+ * is accepted. After both ends are trimmed: empty; more than
+ * {@link PULSE_CHANGE_TEXT_MAX} code points; a line break; a square
+ * bracket; a backtick; an address (`://`); a phrase of the board language
+ * `language` that refers to an earlier reading, case-insensitively and as
+ * a substring (a language with no row uses `en`); then what the ear rule
+ * refuses, `tokens` being the tokens of the items on the board ({@link
+ * boardTokens} of `tokens.ts`): a whole word of that set, whatever its
+ * case, is the token of an item. The text is stored as trimmed.
  */
 export function changeTextProblem(
   value: unknown,
   language: string,
+  tokens: ReadonlySet<string>,
   field: string = "change_text",
 ): ShapeProblem | null {
   const required = {
@@ -212,6 +495,12 @@ export function changeTextProblem(
       field,
       message: `${field} refers to an earlier reading (${JSON.stringify(phrase)}): say what changed so it stands by itself`,
     };
+  const found = earProblem(text, tokens);
+  if (found !== null)
+    return {
+      field,
+      message: `${field} holds ${found.rule.category} (${found.fragment}): ${found.rule.words}`,
+    };
   return null;
 }
 
@@ -220,6 +509,8 @@ export interface LinesInput {
   readonly now?: unknown;
   readonly recent?: unknown;
   readonly next?: unknown;
+  /** The sentence of the write (`lines.change_text`, change pulse-spoken-text), under the rule of a change text. */
+  readonly change_text?: unknown;
 }
 
 /**

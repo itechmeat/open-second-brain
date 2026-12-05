@@ -13,7 +13,11 @@
  * token's or the server's, the session is the one the host started this
  * server for (none below local reach). Every change of an item carries
  * `change_text`, the sentence the owner reads as a notification (design
- * D15), written by the agent in the same call. The shape of the arguments
+ * D15), written by the agent in the same call; so does a write that
+ * changes the session's work lines, as `lines.change_text` (change
+ * pulse-spoken-text). Both are read aloud by the owner's phone, so the
+ * descriptions tell what a voice says well, and the handler refuses the
+ * rest by an exact rule. The shape of the arguments
  * is checked here, at every level, before the store is touched; the values
  * and the outcomes are the shared handler's (`core/pulse/handler.ts`). A
  * write that relays a rename or a name reads the calling session's log
@@ -159,9 +163,13 @@ function readInput(args: Record<string, unknown>): {
 
 function linesInput(value: unknown): Record<string, unknown> {
   if (!isObject(value)) throw shapeError("lines must be an object");
-  onlyKeys(value, ["now", "recent", "next"], "lines");
+  onlyKeys(value, ["now", "recent", "next", "change_text"], "lines");
   if (value["now"] !== undefined && value["now"] !== null && typeof value["now"] !== "string")
     throw shapeError("lines.now must be a string or null");
+  // Whether the lines need it is the handler's to judge (refused `invalid`
+  // naming `lines.change_text`): lines equal to the session's block do not.
+  if (value["change_text"] !== undefined && typeof value["change_text"] !== "string")
+    throw shapeError("lines.change_text must be a string");
   for (const key of ["recent", "next"]) {
     if (value[key] !== undefined) stringList(value[key], `lines.${key}`, 0, PULSE_LINES_MAX);
   }
@@ -331,7 +339,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "object",
           additionalProperties: false,
           description:
-            "write: this session's work lines, replacing its previous ones; refused where the host gives the session no identity.",
+            "write: this session's work lines, replacing its previous ones; a write that changes them needs change_text; refused where the host gives the session no identity.",
           properties: {
             now: {
               ...nullableString,
@@ -348,6 +356,11 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               items: { type: "string" },
               maxItems: PULSE_LINES_MAX,
               description: "Up to three lines planned next, in the board language.",
+            },
+            change_text: {
+              type: "string",
+              description:
+                "One sentence in the board language on what changed in the session's work, under change_text's rule; required whenever lines change the session's block, or clear it.",
             },
           },
         },
@@ -381,7 +394,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               change_text: {
                 type: "string",
                 description:
-                  "All but rename, name, checkpoint: notification: what changed and for what; board language, one line, max 200; no ids, tokens, paths, code, links, own abbreviations",
+                  "All but rename, name, checkpoint: read aloud: a raise's gist, else what changed and for what; board language, one line, max 140; no addresses, files, tokens, ids, code.",
               },
               item: {
                 type: "string",

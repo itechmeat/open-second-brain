@@ -1,0 +1,993 @@
+/**
+ * A change text written for the ear (change pulse-spoken-text; spec
+ * `pulse-board` "A change text is written for the ear", "A write that
+ * changes the work lines carries a sentence"; spec `pulse-trigger` "A line
+ * change carries the sentence of its write").
+ *
+ * The owner's phone reads a change's `text` aloud, so the rule refuses
+ * what reads badly (the acceptance tables, one case per row), both
+ * sentences are held to 140 code points on a new write while a longer one
+ * already stored still folds, and a write that changes the session's work
+ * lines carries `lines.change_text`, stored on its record and carried by
+ * the snapshot, the queue and the payload. What releases before wrote is
+ * read with `text` `null`.
+ */
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { sessionKey } from "../../../src/core/agent-context/session-identity.ts";
+import {
+  PULSE_CHANGE_TEXT_MAX,
+  PULSE_LINES_SESSION_KIND,
+  PULSE_RAISE_KIND,
+  PULSE_STREAM,
+} from "../../../src/core/pulse/constants.ts";
+import {
+  pulseWrite,
+  type PulseCaller,
+  type PulseWriteAnswer,
+  type PulseWriteInput,
+} from "../../../src/core/pulse/handler.ts";
+import { pulseV2BodyRejection } from "../../../src/core/pulse/records.ts";
+import {
+  pulseSnapshotPath,
+  readPulseSnapshot,
+  refreshPulse,
+} from "../../../src/core/pulse/snapshot.ts";
+import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
+import { runPulseDispatcher } from "../../../src/core/pulse/trigger-run.ts";
+import { NO_TOKENS, changeTextProblem } from "../../../src/core/pulse/text-shape.ts";
+import { boardTokens } from "../../../src/core/pulse/tokens.ts";
+import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
+import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { listShards } from "../../../src/core/store/shard-list.ts";
+import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { withDeviceId } from "../../helpers/device-id.ts";
+import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import {
+  foldOn,
+  machines,
+  putRecords,
+  recordsOfKind,
+  snapshotOn,
+  writeOn as writeOnRaw,
+  type Machine,
+} from "./fixtures/machines.ts";
+import {
+  claimAndItem,
+  projectRec,
+  raiseRec,
+  ref,
+  sessionLinesRec,
+  T0,
+  transitionRec,
+} from "./fixtures/records.ts";
+import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
+import { linesSessionRejection240 } from "./fixtures/lines-record-240-reader.ts";
+import { repoProject } from "./fixtures/project.ts";
+import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
+
+// ---------------------------------------------------------------------------
+// The rule
+// ---------------------------------------------------------------------------
+
+/** The tokens of the board the refusal table is run against. */
+const TOKENS: ReadonlySet<string> = new Set(["osb4", "bc15"]);
+
+/** One row of the refusal table: the text, what the refusal names, the fragment it quotes. */
+type RefusedRow = readonly [text: string, names: string, fragment: string];
+
+/**
+ * The rows a scheme makes fail today's check, which names no fragment
+ * (`:\/\//` was refused before this change).
+ */
+const BY_TODAYS_CHECK = new Set([
+  "Подробности на https://github.com/example/repo",
+  "Файл лежит на ftp://example.org/file",
+]);
+
+const REFUSED: ReadonlyArray<RefusedRow> = [
+  [
+    "Подробности на https://github.com/example/repo",
+    "holds no square bracket, no backtick and no address",
+    "",
+  ],
+  [
+    "Файл лежит на ftp://example.org/file",
+    "holds no square bracket, no backtick and no address",
+    "",
+  ],
+  ["Напишите на mailto:owner@example.org", "holds an address", "mailto:owner@example.org"],
+  ["Зайдите на www.example.org", "holds an address", "www.example.org"],
+  ["Сайт example.dev обновлён", "holds a domain", "example.dev"],
+  ["Запись dev.example.org указывает на старый сервер", "holds a domain", "dev.example.org"],
+  ["Ошибка в src/core/pulse/watch.ts", "holds a file path", "src/core/pulse/watch.ts"],
+  ["Правка в ~/.config/example", "holds a file path", "~/.config/example"],
+  ["Скрипт ./scripts/release.sh упал", "holds a file path", "./scripts/release.sh"],
+  ["Ветка feat/pulse-notices готова", "holds a file path", "feat/pulse-notices"],
+  ["Файл watch.ts исправлен", "holds a file name", "watch.ts"],
+  ["Ответ ушёл на owner@example.org", "holds an e-mail address", "owner@example.org"],
+  ["Пункт osb4 закрыт", "holds an item token", "osb4"],
+  ["Ответ на =bc15 записан", "holds an item token", "bc15"],
+  ["Пункт OSB4 закрыт", "holds an item token", "OSB4"],
+  ["Коммит 3f9a2c1d влит", "holds a hash", "3f9a2c1d"],
+  ["Сессия sess_4f7ac00e закрыта", "holds an identifier", "sess_4f7ac00e"],
+  ["Задан OPEN_SECOND_BRAIN_SESSION_ID", "holds an identifier", "OPEN_SECOND_BRAIN_SESSION_ID"],
+  ["Вызов store.write() падает", "holds a call", "store.write()"],
+  ["Флаг --force убран", "holds a command-line flag", "--force"],
+  ["Запустите с -rf", "holds a command-line flag", "-rf"],
+  ["Ключ 01JD3F5Q8Z0000000000000001 устарел", "holds an identifier", "01JD3F5Q8Z0000000000000001"],
+  ["Поле change_text стало обязательным", "holds an identifier", "change_text"],
+  [
+    "Idea 550e8400-e29b-41d4-a716-446655440000 saved",
+    "holds an identifier",
+    "550e8400-e29b-41d4-a716-446655440000",
+  ],
+];
+
+const ACCEPTED: ReadonlyArray<string> = [
+  "Срочно, OSB, вопрос. Миграция трогает старую таблицу заказов: откатить или править схему?",
+  "Починка поздних стилей в PR 149 проверена: 12 зелёных из 13.",
+  "Выпуск 2.4.0 опубликован, установка проверена на macOS, Ubuntu и Windows.",
+  "BrainCall теперь слышит доску через Wi-Fi.",
+  "Сервер на Node.js 22 обновлён в 14:30, 2026-12-05.",
+  "Версия v2.5.0 готова к выпуску.",
+  "Пункт про базу данных закрыт: берём второй вариант.",
+  "Синхронизация заняла 47 секунд.",
+  "Сборка ASP.NET и Vue.js прошла.",
+  "Работа с TCP/IP и CI/CD закончена, и/или осталось на завтра.",
+  "GPT-5.4 и RTX 4080 SUPER проверены.",
+  "Пункт osb9 закрыт",
+  "Release 2.5.0 is out; the old table stays.",
+  "Готово - проверки зелёные, кто-то из агентов ждёт ответа.",
+];
+
+describe("a change text is written for the ear: what is refused", () => {
+  test.each(REFUSED.map((row) => [row[0], row] as const))(
+    "%s",
+    (_text, [text, names, fragment]) => {
+      const problem = changeTextProblem(text, "ru", TOKENS);
+      expect(problem).not.toBeNull();
+      expect(problem!.field).toBe("change_text");
+      expect(problem!.message).toContain(`change_text ${names}`);
+      if (fragment !== "") expect(problem!.message).toContain(`(${fragment})`);
+      // Every refusal of the ear rule says what to put in words instead.
+      if (!BY_TODAYS_CHECK.has(text)) expect(problem!.message).toMatch(/: .* in words$/);
+    },
+  );
+});
+
+describe("a change text is written for the ear: what passes", () => {
+  test.each(ACCEPTED)("%s", (text) => {
+    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+describe("what a refusal of the ear rule says", () => {
+  test("the example of the change, word for word", () => {
+    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS)).toEqual({
+      field: "change_text",
+      message: "change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
+    });
+  });
+
+  test("it names the field it is given, so the sentence of the work lines is told apart", () => {
+    expect(
+      changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS, "lines.change_text"),
+    ).toEqual({
+      field: "lines.change_text",
+      message:
+        "lines.change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
+    });
+  });
+
+  test.each([
+    [
+      "an address",
+      "Напишите на mailto:owner@example.org",
+      "mailto:owner@example.org",
+      "say where it leads in words",
+    ],
+    ["a domain", "Сайт example.dev обновлён", "example.dev", "name the site in words"],
+    ["a file name", "Файл watch.ts исправлен", "watch.ts", "name the file in words"],
+    [
+      "an e-mail address",
+      "Ответ ушёл на owner@example.org",
+      "owner@example.org",
+      "name the person in words",
+    ],
+    ["an item token", "Пункт osb4 закрыт", "osb4", "name the item in words"],
+    ["a hash", "Коммит 3f9a2c1d влит", "3f9a2c1d", "say what the commit did in words"],
+    ["an identifier", "Сессия sess_4f7ac00e закрыта", "sess_4f7ac00e", "name the thing in words"],
+    ["a call", "Вызов store.write() падает", "store.write()", "say what it does in words"],
+    ["a command-line flag", "Флаг --force убран", "--force", "say what it does in words"],
+  ] as const)(
+    "%s: one message, quoting the fragment, saying what to put in words",
+    (category, text, fragment, words) => {
+      const { message } = changeTextProblem(text, "ru", TOKENS)!;
+      expect(message).toBe(`change_text holds ${category} (${fragment}): ${words}`);
+    },
+  );
+
+  test("one category is named: a text that breaks several rules is refused by the first of a fixed order", () => {
+    const { message } = changeTextProblem(
+      "Ошибка в src/core/pulse/watch.ts, коммит 3f9a2c1d, пункт osb4",
+      "ru",
+      TOKENS,
+    )!;
+    expect(message).toBe(
+      "change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
+    );
+    // An address comes first, an e-mail address before the path it holds, a path before a domain.
+    expect(
+      changeTextProblem("Ответ на www.example.org, ошибка в src/x.ts", "ru", TOKENS)!.message,
+    ).toContain("holds an address");
+    expect(
+      changeTextProblem("Ответ ушёл на owner@example.org, ошибка в src/x.ts", "ru", TOKENS)!
+        .message,
+    ).toContain("holds an e-mail address");
+    expect(
+      changeTextProblem("Сайт example.dev обновлён, ошибка в src/x.ts", "ru", TOKENS)!.message,
+    ).toContain("holds a file path (src/x.ts)");
+    expect(
+      changeTextProblem("Сайт example.dev, вызов foo() падает", "ru", TOKENS)!.message,
+    ).toContain("holds a domain");
+    // A call is named by itself too: a bare one, and one reached through names.
+    expect(changeTextProblem("Вызов foo() падает", "ru", TOKENS)!.message).toBe(
+      "change_text holds a call (foo()): say what it does in words",
+    );
+    expect(changeTextProblem("Вызов Foo.bar.baz() падает", "ru", TOKENS)!.message).toBe(
+      "change_text holds a call (Foo.bar.baz()): say what it does in words",
+    );
+  });
+
+  test("a token is refused as a whole word, whatever its case, also behind the reply sign", () => {
+    expect(changeTextProblem("пункт osb45 закрыт", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("nosb4 закрыт", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("пункт OoSb4 закрыт", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("пункт BC15 закрыт", "ru", TOKENS)?.message).toBe(
+      "change_text holds an item token (BC15): name the item in words",
+    );
+    expect(changeTextProblem("(osb4)", "ru", TOKENS)?.message).toContain("(osb4)");
+  });
+
+  test("with no token on the board the token rule refuses nothing, and the rest of the rule stands", () => {
+    expect(changeTextProblem("Пункт osb4 закрыт", "ru", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS)).not.toBeNull();
+  });
+
+  test("what reads well is not refused: product names, versions, times, fractions and words round a slash", () => {
+    for (const text of [
+      "e.g. nested lists, i.e. lists in lists, render; the meeting is at 9 a.m.",
+      "A TCP/IP-based fix; CI/CD-like steps; x86/arm64 builds; 24/7 uptime; input/output.",
+      "Next.js, Dockerfile and README-like notes are fine words.",
+      "Итого 12/13, работа идёт 3/4 дня, путь клиент/сервер.",
+    ])
+      expect(changeTextProblem(text, "en", NO_TOKENS), text).toBeNull();
+    // A file the board names in capitals is still a file.
+    expect(changeTextProblem("Запись добавлена в README.md", "ru", NO_TOKENS)?.message).toContain(
+      "holds a file name (README.md)",
+    );
+    expect(
+      changeTextProblem("Настройки в config.yaml обновлены", "ru", NO_TOKENS)?.message,
+    ).toContain("holds a file name (config.yaml)");
+    expect(changeTextProblem("Файл /etc/hosts правится", "ru", NO_TOKENS)?.message).toContain(
+      "holds a file path (/etc/hosts)",
+    );
+    expect(
+      changeTextProblem("Папка C:\\Users\\name прочитана", "ru", NO_TOKENS)?.message,
+    ).toContain("holds a file path (C:\\Users\\name)");
+    expect(changeTextProblem("Каталог __pycache__ удалён", "ru", NO_TOKENS)?.message).toContain(
+      "holds an identifier (__pycache__)",
+    );
+  });
+
+  test("today's checks stay, in their order, with their messages", () => {
+    expect(changeTextProblem(undefined, "ru", TOKENS)?.message).toContain(
+      "change_text is required",
+    );
+    expect(changeTextProblem("   ", "ru", TOKENS)?.message).toContain("change_text is required");
+    expect(changeTextProblem(" moved\nagain ", "ru", TOKENS)?.message).toBe(
+      "change_text must be one line",
+    );
+    expect(changeTextProblem("[note] moved", "ru", TOKENS)?.message).toContain("no square bracket");
+    expect(changeTextProblem("moved `src` to the verb", "ru", TOKENS)?.message).toContain(
+      "no backtick",
+    );
+    expect(changeTextProblem("Moved As Before", "en", TOKENS)?.message).toContain(
+      "refers to an earlier reading",
+    );
+    expect(changeTextProblem("перенесено как раньше", "ru", TOKENS)?.message).toContain(
+      "refers to an earlier reading",
+    );
+  });
+});
+
+describe("the limit of both sentences", () => {
+  test("is 140 code points on a new write: 140 pass, 141 are refused naming the limit", () => {
+    expect(PULSE_CHANGE_TEXT_MAX).toBe(140);
+    expect(changeTextProblem("ы".repeat(140), "ru", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("ы".repeat(141), "ru", NO_TOKENS)).toEqual({
+      field: "change_text",
+      message: "change_text must hold at most 140 characters (it holds 141)",
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The sentence of a write that changes the work lines
+// ---------------------------------------------------------------------------
+
+const ALPHA = repoProject("alpha");
+const MINUTE = 60_000;
+const stores: TestStore[] = [];
+let m: Machine;
+
+/** A session of `agent-1` in `alpha`, its stamp made from `id` as the host's session id. */
+const sessionIn = (id: string): PulseCaller => ({
+  project: ALPHA,
+  agent: "agent-1",
+  session: sessionKey(id),
+  authority: "agent",
+});
+
+type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
+function ok(answer: PulseWriteAnswer): Ok {
+  if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
+  return answer;
+}
+
+/** A write on the machine, as the session `one` unless a caller is given. */
+const write = (input: PulseWriteInput, caller: PulseCaller = sessionIn("one")): PulseWriteAnswer =>
+  writeOnRaw(m, caller, input);
+
+const handle = (): StoreHandle => openStore({ root: m.root, device: m.device });
+
+/** The session-lines records the machine holds. */
+const linesRecords = (): StoreRecord[] => recordsOfKind(m, PULSE_LINES_SESSION_KIND);
+
+/** The snapshot on disk, as JSON holds it. */
+const onDisk = (): PulseSnapshot => JSON.parse(readFileSync(pulseSnapshotPath(handle()), "utf8"));
+
+/** The blocks of work lines of alpha on the snapshot on disk. */
+const blocksOnDisk = (): Array<Record<string, unknown>> =>
+  (onDisk().groups.find((g) => g.project === "alpha")?.sessions ?? []) as unknown as Array<
+    Record<string, unknown>
+  >;
+
+const SENTENCE = "Сборка стала проходить после правки стилей";
+const LONG_AGO = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+beforeEach(() => {
+  [m] = machines(stores, "dev-a") as [Machine];
+});
+afterEach(() => {
+  for (const s of stores.splice(0).toReversed()) s.cleanup();
+});
+
+describe("a write that changes the session's work lines carries its sentence", () => {
+  test("lines without change_text are refused invalid naming lines.change_text, and nothing is written", () => {
+    const answer = write({ lines: { now: "Migrating the index" } });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [
+        { index: null, action: null, number: null, reason: "invalid", field: "lines.change_text" },
+      ],
+    });
+    expect((answer as { message: string }).message).toContain("lines.change_text is required");
+    expect(linesRecords()).toEqual([]);
+    expect(existsSync(pulseSnapshotPath(handle()))).toBe(false);
+  });
+
+  test("a change of the same call is not recorded either: the call is refused as a whole", () => {
+    const answer = write({
+      lines: { now: "Migrating the index" },
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which index?",
+          waiting: "blocked",
+          change_text: SENTENCE,
+        },
+      ],
+    });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [
+        { index: null, action: null, number: null, reason: "invalid", field: "lines.change_text" },
+      ],
+    });
+    expect(linesRecords()).toEqual([]);
+    expect(recordsOfKind(m, PULSE_RAISE_KIND)).toEqual([]);
+  });
+
+  test("a write that changes the lines of a block already on the board is refused without it", () => {
+    ok(write({ lines: { now: "Migrating the index", change_text: SENTENCE } }));
+    const before = linesRecords().length;
+    expect(write({ lines: { now: "Index migrated" } })).toMatchObject({
+      status: "refused",
+      refusals: [{ field: "lines.change_text" }],
+    });
+    expect(linesRecords()).toHaveLength(before);
+  });
+
+  test("a write that clears the lines at the end of the work is refused without it, and clears them with it", () => {
+    ok(
+      write({
+        lines: { now: "Migrating the index", recent: ["wrote the plan"], change_text: SENTENCE },
+      }),
+    );
+    expect(write({ lines: { now: null, recent: [], next: [] } })).toMatchObject({
+      status: "refused",
+      refusals: [{ field: "lines.change_text" }],
+    });
+    expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Migrating the index" });
+    const cleared = ok(
+      write({
+        lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
+      }),
+    );
+    expect(cleared.lines).toBe("recorded");
+    // The empty block leaves the board.
+    expect(blocksOnDisk()).toEqual([]);
+    expect(linesRecords().at(-1)!.body).toMatchObject({
+      now: null,
+      recent: [],
+      next: [],
+      text: "Работа над индексом закончена",
+    });
+  });
+
+  test("a good sentence is accepted and stored on the record, trimmed, beside the lines it names", () => {
+    const answer = ok(
+      write({
+        lines: {
+          now: "Migrating the index",
+          recent: ["wrote the plan"],
+          change_text: `  ${SENTENCE}  `,
+        },
+      }),
+    );
+    expect(answer.lines).toBe("recorded");
+    const [record] = linesRecords();
+    // The appender adds `vault_id` to every body; nothing else stands beside the lines and the sentence.
+    expect(
+      Object.keys(record!.body)
+        .filter((key) => key !== "vault_id")
+        .toSorted(),
+    ).toEqual(["authority", "next", "now", "project_id", "recent", "session", "text"].toSorted());
+    expect(record!.body).toMatchObject({
+      now: "Migrating the index",
+      recent: ["wrote the plan"],
+      text: SENTENCE,
+    });
+  });
+
+  test("a bad sentence is refused naming lines.change_text, whatever the lines", () => {
+    expect(
+      write({
+        lines: { now: "Migrating the index", change_text: "Ошибка в src/core/pulse/watch.ts" },
+      }),
+    ).toMatchObject({ status: "refused", refusals: [{ index: null, field: "lines.change_text" }] });
+    expect(
+      write({
+        lines: {
+          now: null,
+          recent: [],
+          next: [],
+          change_text: "ы".repeat(PULSE_CHANGE_TEXT_MAX + 1),
+        },
+      }),
+    ).toMatchObject({ status: "refused", refusals: [{ field: "lines.change_text" }] });
+    expect(linesRecords()).toEqual([]);
+  });
+
+  test("a write whose lines equal the session's block answers already_recorded, with or without a sentence", () => {
+    const same = { now: "Same line", recent: ["one"], next: ["two"] };
+    ok(write({ lines: { ...same, change_text: SENTENCE } }));
+    const before = linesRecords().length;
+    expect(ok(write({ lines: same })).lines).toBe("already_recorded");
+    expect(ok(write({ lines: { ...same, change_text: "Снова та же строка" } })).lines).toBe(
+      "already_recorded",
+    );
+    expect(linesRecords()).toHaveLength(before);
+  });
+
+  test("a sentence given with lines that change nothing is still checked, and a bad one refused", () => {
+    ok(write({ lines: { now: "Same line", change_text: SENTENCE } }));
+    const before = linesRecords().length;
+    expect(
+      write({ lines: { now: "Same line", change_text: "Коммит 3f9a2c1d влит" } }),
+    ).toMatchObject({
+      status: "refused",
+      refusals: [{ index: null, field: "lines.change_text" }],
+    });
+    expect(linesRecords()).toHaveLength(before);
+  });
+
+  test("a host that gives the session no identity is refused naming session first, the sentence given or not", () => {
+    const none: PulseCaller = {
+      project: ALPHA,
+      agent: "agent-1",
+      session: null,
+      authority: "agent",
+    };
+    for (const lines of [{ now: "No identity" }, { now: "No identity", change_text: SENTENCE }]) {
+      const answer = write({ lines }, none);
+      expect(answer).toMatchObject({ status: "refused", refusals: [{ field: "session" }] });
+    }
+    expect(linesRecords()).toEqual([]);
+  });
+
+  test("the sentence of the work lines and of an item are held to the token rule against the board", () => {
+    const raised = ok(
+      write({
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Which database?",
+            waiting: "blocked",
+            change_text: "Нужен выбор базы данных до сборки индекса",
+          },
+        ],
+      }),
+    );
+    const token = raised.results[0]!.token!;
+    expect(token).toMatch(/^[a-z]+[0-9]+$/);
+    const lines = write({
+      lines: { now: "Migrating the index", change_text: `Пункт ${token} закрыт, индекс строится` },
+    });
+    expect(lines).toMatchObject({
+      status: "refused",
+      refusals: [{ index: null, field: "lines.change_text" }],
+    });
+    expect((lines as { message: string }).message).toBe(
+      `lines.change_text holds an item token (${token}): name the item in words`,
+    );
+    const item = write({
+      changes: [
+        {
+          action: "edit",
+          number: token,
+          deadline: "2026-12-24",
+          change_text: `Пункт ${token} ждёт ответа`,
+        },
+      ],
+    });
+    expect(item).toMatchObject({
+      status: "refused",
+      refusals: [{ index: 0, field: "change_text" }],
+    });
+    expect((item as { message: string }).message).toBe(
+      `change_text holds an item token (${token}): name the item in words`,
+    );
+    // Named in words, both are accepted.
+    expect(
+      write({
+        lines: {
+          now: "Migrating the index",
+          change_text: "Пункт про базу данных закрыт, индекс строится",
+        },
+      }).status,
+    ).toBe("ok");
+  });
+});
+
+describe("the tokens the rule knows", () => {
+  test("are the tokens of the items on the board now; a number 2.2.0 gave reads as a number and is none", () => {
+    ok(
+      write({
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "One",
+            waiting: "blocked",
+            change_text: "Первый вопрос поднят для проверки правила",
+          },
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Two",
+            waiting: "blocked",
+            change_text: "Второй вопрос поднят для проверки правила",
+          },
+        ],
+      }),
+    );
+    expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
+    // An item 2.2.0 numbered, numbered 3 in its group: `3` reads as a number.
+    putRecords(
+      m,
+      claimAndItem({ at: Date.now(), project: "alpha", summary: "An old question", n: 3 }).records,
+    );
+    expect(foldOn(m).rejected).toEqual([]);
+    expect([...foldOn(m).items.values()].map((i) => i.number).toSorted()).toEqual([
+      "3",
+      "al1",
+      "al2",
+    ]);
+    expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
+    // The board shows a 2.2.0 number in a sentence as a number.
+    expect(
+      write({ lines: { now: "Working", change_text: "Пункт 3 закрыт, работа идёт дальше" } })
+        .status,
+    ).toBe("ok");
+  });
+
+  test("an item that left the board takes its token out of the set", () => {
+    const raised = ok(
+      write({
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Short lived",
+            waiting: "blocked",
+            change_text: "Короткий вопрос поднят для проверки правила",
+          },
+        ],
+      }),
+    );
+    const token = raised.results[0]!.token!;
+    expect([...boardTokens(foldOn(m))]).toEqual([token]);
+    ok(
+      write({
+        changes: [
+          {
+            action: "close",
+            number: token,
+            keep_until: LONG_AGO,
+            change_text: "Короткий вопрос закрыт",
+          },
+        ],
+      }),
+    );
+    // A later write of the board appends the archive the fold shows as due.
+    ok(write({ lines: { now: "Moving on", change_text: "Работа идёт дальше" } }));
+    expect([...boardTokens(foldOn(m))]).toEqual([]);
+    expect(
+      write({ lines: { now: "On", change_text: `Пункт ${token} покинул доску` } }).status,
+    ).toBe("ok");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Records and the fold
+// ---------------------------------------------------------------------------
+
+describe("the session-lines record", () => {
+  const body = {
+    project_id: "01JD3F5Q8Z0000000000000000",
+    session: "a-session",
+    now: "Working",
+    recent: [],
+    next: [],
+    authority: "agent",
+  };
+
+  test("a record without text, as releases before 2.5.0 wrote it, is valid, and one with a text too", () => {
+    expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, body)).toBeNull();
+    expect(
+      pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "Работа идёт" }),
+    ).toBeNull();
+    // The limit binds new writes only: a validator asks for a non-empty string.
+    expect(
+      pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "ы".repeat(180) }),
+    ).toBeNull();
+  });
+
+  test.each([[null], [""], [42], [["a"]]])("a record whose text is %j is rejected", (text) => {
+    expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text })).toBe(
+      "text is invalid",
+    );
+  });
+
+  test("a record without text folds, and its block, the snapshot and the line change carry text null", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+      changes: [],
+      line_changes: [],
+    });
+    const at = T0 + MINUTE;
+    putRecords(m, [
+      sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Working" }),
+    ]);
+    const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
+    expect(block.text).toBe(null);
+    const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+    expect(result.changes.line_changes).toEqual([
+      {
+        project: "alpha",
+        project_name: null,
+        session: "a-session",
+        now: "Working",
+        recent: [],
+        next: [],
+        text: null,
+        origin: "local",
+        at: new Date(at).toISOString(),
+      },
+    ]);
+    expect(blocksOnDisk()[0]!["text"]).toBeNull();
+  });
+
+  test("the block keeps the sentence of the record that set its lines, and the snapshot writes it", () => {
+    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+    expect(blocksOnDisk()[0]).toMatchObject({ session: sessionKey("one"), text: SENTENCE });
+    ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
+    expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
+    expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Resting" });
+  });
+});
+
+describe("a change of an item stored before the limit was lowered", () => {
+  test("its record with a 180-character text still folds, and the snapshot shows the text as it is", () => {
+    const long = "ы".repeat(180);
+    const projectId = ref(T0 - MINUTE);
+    const item = ref(T0);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1, text: long })]);
+    const at = T0 + MINUTE;
+    putRecords(m, [
+      transitionRec({ at, item, op: "edited", fields: { deadline: "2026-12-24" }, text: long }),
+    ]);
+    const fold = foldOn(m, T0 + 2 * MINUTE);
+    expect(fold.rejected).toEqual([]);
+    expect(fold.items.get(item)!.diff.map((entry) => entry.text)).toEqual([long, long]);
+    const snapshot = snapshotOn(m, T0 + 2 * MINUTE);
+    expect(snapshot.groups[0]!.items[0]!.diff.map((entry) => entry.text)).toEqual([long, long]);
+    // A new write is held to the limit.
+    expect(
+      write({ changes: [{ action: "edit", number: "al1", summary: "Again", change_text: long }] }),
+    ).toMatchObject({ status: "refused", refusals: [{ field: "change_text" }] });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The snapshot a release before wrote
+// ---------------------------------------------------------------------------
+
+/** The snapshot on disk with `text` gone from every block of work lines: as releases before 2.5.0 wrote it. */
+function withoutText(): void {
+  const parsed = JSON.parse(readFileSync(pulseSnapshotPath(handle()), "utf8")) as PulseSnapshot;
+  const blocks = parsed.groups.flatMap((group) => group.sessions) as unknown as Array<
+    Record<string, unknown>
+  >;
+  for (const block of blocks) delete block["text"];
+  writeFileSync(pulseSnapshotPath(handle()), `${JSON.stringify(parsed, null, 2)}\n`);
+}
+
+/** Move a board shard's times, so the next refresh trusts no stamp and rebuilds. */
+function touchShard(): void {
+  const shard = listShards(partitionDir(m.root, "shared"), { stream: PULSE_STREAM })[0]!;
+  const later = new Date(Date.now() + 5000);
+  utimesSync(shard.path, later, later);
+}
+
+describe("a snapshot release 2.4.0 built", () => {
+  test("is read: a block without text is taken as null, a reader of 2.3.0 still takes one with it", () => {
+    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+    const store = handle();
+    expect(readPulseSnapshot(store)!.groups[0]!.sessions[0]!.text).toBe(SENTENCE);
+    expect(readPulseSnapshot230(store)).not.toBeNull();
+    withoutText();
+    const old = readPulseSnapshot(store);
+    expect(old).not.toBeNull();
+    expect(old!.groups[0]!.sessions[0]!.text ?? null).toBeNull();
+  });
+
+  test("a record 2.5.0 wrote, with its sentence, passes the check of 2.4.0, which names no text", () => {
+    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+    const record = linesRecords()[0]!;
+    expect(record.body["text"]).toBe(SENTENCE);
+    // The check of 2.4.0 walks the fields it names, so the record still folds there.
+    expect(linesSessionRejection240(record.body)).toBeNull();
+    // The same check refuses what it refused before: a body without a field it names.
+    const withoutSession: Record<string, unknown> = { ...record.body };
+    delete withoutSession["session"];
+    expect(linesSessionRejection240(withoutSession)).toBe("session is missing");
+  });
+
+  test("the first rebuild after the upgrade reports no line change for a block whose lines did not change", () => {
+    ok(write({ lines: { now: "Working", recent: ["one"], change_text: SENTENCE } }));
+    withoutText();
+    touchShard();
+    const result = refreshPulse(handle(), { now: () => Date.now() });
+    expect(result.rebuilt).toBe(true);
+    expect(result.changes).toEqual({ changes: [], line_changes: [] });
+    // The block keeps the sentence of the record that set its lines.
+    expect(blocksOnDisk()[0]).toMatchObject({ text: SENTENCE, lines: { now: "Working" } });
+  });
+
+  test("a block whose lines change after the upgrade carries the sentence of the write that changed them", () => {
+    ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
+    withoutText();
+    ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
+    expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
+  });
+
+  test("a block whose record release 2.4.0 wrote has no sentence after the upgrade: no line change, then null", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    putRecords(m, [
+      sessionLinesRec({ at: T0, project_id: projectId, session: "a-session", now: "Working" }),
+    ]);
+    // The snapshot 2.4.0 built of these records: a baseline, its block without `text`.
+    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes).toEqual({
+      changes: [],
+      line_changes: [],
+    });
+    expect(blocksOnDisk()[0]!["text"]).toBeNull();
+    withoutText();
+    touchShard();
+    const same = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+    expect(same.rebuilt).toBe(true);
+    expect(same.changes).toEqual({ changes: [], line_changes: [] });
+    expect(blocksOnDisk()[0]!["text"]).toBeNull();
+    // A lines record 2.4.0 wrote changes the lines: the line change carries null.
+    const at = T0 + 3 * MINUTE;
+    putRecords(m, [
+      sessionLinesRec({ at, project_id: projectId, session: "a-session", now: "Resting" }),
+    ]);
+    const next = refreshPulse(handle(), { now: () => T0 + 4 * MINUTE });
+    expect(next.changes.line_changes).toEqual([
+      expect.objectContaining({ session: "a-session", now: "Resting", text: null }),
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The change command
+// ---------------------------------------------------------------------------
+
+describe("the change command's document", () => {
+  const DEVICE = "dev-a";
+  let store: TestStore;
+  let commandHandle: StoreHandle;
+  let config: string;
+  let out: string;
+  const caller: PulseCaller = {
+    project: ALPHA,
+    agent: "agent-1",
+    session: "command-session",
+    authority: "agent",
+  };
+
+  /** A write with the command's machine config, as `by`. */
+  const writeWith = (input: PulseWriteInput, by: PulseCaller = caller): void => {
+    const answer = withDeviceId(DEVICE, () =>
+      pulseWrite({ caller: by, configPath: config }, input),
+    );
+    if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
+  };
+
+  /** The liveness file naming this process with a fresh beat: a dispatcher runs, none starts. */
+  const holdDispatcher = (): void => {
+    const files = pulseTriggerFiles(commandHandle);
+    mkdirSync(dirname(files.state), { recursive: true });
+    writeFileSync(
+      files.state,
+      JSON.stringify({ pid: process.pid, started: null, beat_at: new Date().toISOString() }),
+    );
+  };
+
+  const files = () => pulseTriggerFiles(commandHandle);
+
+  interface Queue {
+    readonly schema: number;
+    readonly changes: ReadonlyArray<Record<string, unknown>>;
+    readonly line_changes: ReadonlyArray<Record<string, unknown>>;
+  }
+  const queue = (): Queue => JSON.parse(readFileSync(files().pending, "utf8")) as Queue;
+
+  beforeEach(() => {
+    store = makeTestStore("osb-pulse-spoken-");
+    stores.push(store);
+    commandHandle = openStore({ root: store.root, device: DEVICE });
+    config = join(dirname(store.root), "config.yaml");
+    out = join(dirname(store.root), "calls.jsonl");
+    writeMachineConfig(config, { pulse_command: commandLine(out), pulse_command_window_ms: "0" });
+    writeWith({
+      changes: [
+        {
+          action: "raise",
+          kind: "notice",
+          summary: "seed",
+          change_text: "Начальная заметка для проверки команды",
+        },
+      ],
+    });
+    holdDispatcher();
+  });
+
+  const dispatch = (): Promise<number> =>
+    runPulseDispatcher(commandHandle, { configPath: config, now: Date.now });
+
+  test("a line change carries the sentence of its write: in the queue and in the document", async () => {
+    writeWith({
+      lines: { now: "Migrating the index", recent: ["wrote the plan"], change_text: SENTENCE },
+    });
+    expect(queue().line_changes).toEqual([
+      expect.objectContaining({ project: "alpha", session: "command-session", text: SENTENCE }),
+    ]);
+    expect(await dispatch()).toBe(0);
+    const [payload] = commandCalls(out);
+    expect(payload!.schema).toBe(2);
+    expect(payload!.changes).toEqual([]);
+    expect(payload!.line_changes.map((c) => [c["project"], c["now"], c["text"]])).toEqual([
+      ["alpha", "Migrating the index", SENTENCE],
+    ]);
+    // The keys of a line change of schema 2.
+    expect(Object.keys(payload!.line_changes[0]!).toSorted()).toEqual(
+      [
+        "at",
+        "next",
+        "now",
+        "origin",
+        "project",
+        "project_name",
+        "recent",
+        "session",
+        "text",
+      ].toSorted(),
+    );
+  });
+
+  test("a write that clears a session's block raises no line change, since the block left the board", () => {
+    writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
+    expect(queue().line_changes).toHaveLength(1);
+    writeWith({
+      lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
+    });
+    // The diff lists the blocks the new snapshot holds: a block that left is none of them.
+    expect(queue().line_changes).toHaveLength(1);
+  });
+
+  test("a change appended to an open queue keeps its own sentence", () => {
+    writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
+    writeWith(
+      { lines: { now: "Index migrated", change_text: "Индекс перенесён" } },
+      { ...caller, session: "later" },
+    );
+    expect(queue().line_changes.map((c) => [c["now"], c["text"]])).toEqual([
+      ["Migrating the index", SENTENCE],
+      ["Index migrated", "Индекс перенесён"],
+    ]);
+  });
+
+  test("a queue 2.4.0 left, whose line changes carry no text, is delivered with text null", async () => {
+    writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
+    const left = queue();
+    for (const change of left.line_changes) delete change["text"];
+    writeFileSync(files().pending, `${JSON.stringify(left)}\n`);
+    expect(await dispatch()).toBe(0);
+    const [payload] = commandCalls(out);
+    expect(payload!.line_changes).toEqual([
+      expect.objectContaining({ project: "alpha", now: "Migrating the index", text: null }),
+    ]);
+    expect(Object.hasOwn(payload!.line_changes[0]!, "text")).toBe(true);
+  });
+
+  test("a rebuild of this release queuing behind a queue 2.4.0 left delivers both: null and the new sentence", async () => {
+    writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
+    const left = queue();
+    for (const change of left.line_changes) delete change["text"];
+    writeFileSync(files().pending, `${JSON.stringify(left)}\n`);
+    writeWith({ lines: { now: "Index migrated", change_text: "Индекс перенесён" } });
+    expect(queue().line_changes.map((c) => Object.hasOwn(c, "text"))).toEqual([false, true]);
+    expect(await dispatch()).toBe(0);
+    const [payload] = commandCalls(out);
+    expect(payload!.line_changes.map((c) => [c["now"], c["text"]])).toEqual([
+      ["Migrating the index", null],
+      ["Index migrated", "Индекс перенесён"],
+    ]);
+  });
+});

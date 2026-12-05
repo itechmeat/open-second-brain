@@ -115,7 +115,7 @@ describe("a switch of the configuration while a board write runs", () => {
       authority: "agent",
     };
     const lines = withDeviceId(DEVICE, () =>
-      pulseWrite({ caller: inMyApp }, { lines: { now: "working on the host" } }),
+      pulseWrite({ caller: inMyApp }, withChangeText({ lines: { now: "working on the host" } })),
     );
     expect(lines.status).toBe("ok");
     await switchAfter(SNAPSHOT, "refreshPulse");

@@ -255,7 +255,7 @@ describe("the loop checks at the interval and at every boundary", () => {
 
   test("a session's work lines leave the page when the session went silent, at the boundary", async () => {
     const a = writerMachine();
-    writeOn(a.machine, caller, { lines: { now: "Working on the parser" } });
+    writeOn(a.machine, caller, withChangeText({ lines: { now: "Working on the parser" } }));
     const boundary = Date.parse(
       refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
     );

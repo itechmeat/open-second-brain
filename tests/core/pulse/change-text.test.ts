@@ -25,6 +25,7 @@ import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
+import { LINES_CHANGE_TEXT } from "./fixtures/change-text.ts";
 import { claimAndItem, editRec } from "./fixtures/records.ts";
 import { on } from "./fixtures/store-on.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
@@ -56,17 +57,25 @@ const agent: PulseCaller = {
 };
 const owner: PulseCaller = { project: null, session: null, authority: "human" };
 
-/** A write on the machine as `caller`, with every change of an item given `text` unless it names one. */
+/**
+ * A write on the machine as `caller`, with every change of an item given
+ * `text` unless it names one, and its work lines the fixture's sentence
+ * unless they name one.
+ */
 function write(
   input: PulseWriteInput,
   caller: PulseCaller = agent,
   text: string | null = "Changed for the test.",
 ): PulseWriteAnswer {
+  const withLines: PulseWriteInput =
+    input.lines === undefined || input.lines.change_text !== undefined
+      ? input
+      : { ...input, lines: { ...input.lines, change_text: LINES_CHANGE_TEXT } };
   const given: PulseWriteInput =
     input.changes === undefined || text === null || caller.authority !== "agent"
-      ? input
+      ? withLines
       : {
-          ...input,
+          ...withLines,
           changes: input.changes.map((change) =>
             change["change_text"] === undefined &&
             change.action !== "checkpoint" &&
@@ -207,7 +216,7 @@ describe("the refusal rule (design D15)", () => {
   test.each([
     ["empty", ""],
     ["white space only", "   "],
-    ["201 code points", "a".repeat(CHANGE_TEXT_MAX + 1)],
+    ["one code point over the limit", "a".repeat(CHANGE_TEXT_MAX + 1)],
     ["two lines", "moved to Friday\nfor the review"],
     ["a carriage return", "moved to Friday\rfor the review"],
     ["a text in square brackets", "[note] moved"],
@@ -227,10 +236,10 @@ describe("the refusal rule (design D15)", () => {
     expect(records()).toHaveLength(before);
   });
 
-  test("200 code points are accepted, and a sentence with no phrase of the table", () => {
+  test("a text at the limit is accepted, and a sentence with no phrase of the table", () => {
     raise();
-    const twoHundred = "a".repeat(CHANGE_TEXT_MAX);
-    expect(write(EDIT(twoHundred), agent, null)).toMatchObject({ status: "ok" });
+    const atMost = "a".repeat(CHANGE_TEXT_MAX);
+    expect(write(EDIT(atMost), agent, null)).toMatchObject({ status: "ok" });
     expect(
       write(EDIT("Moved to Friday at the owner's request in this call."), agent, null),
     ).toMatchObject({ status: "ok" });

@@ -67,7 +67,7 @@ export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
   "Pulse board: a line of the owner's message that starts with = and an item token (=osb4) is a reply to that item: read it with brain_pulse, act on it, record the answer and close it.",
   ASK_RULE,
   ...NOTICE_RULE_SENTENCES,
-  "Every change of an item carries change_text: one short plain sentence, the owner's notification of what changed and for what.",
+  "Any item or lines change carries change_text: one short plain sentence, the owner's notification of what changed and for what.",
   "Write every text the owner reads on the board in the board language each brain_pulse answer names.",
   CHILD_RULE,
   SHELL_RULE,
@@ -88,7 +88,7 @@ export const PULSE_TAIL_SENTENCES: ReadonlyArray<string> = [
   OWNER_COMMAND_RULE,
   "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing.",
   "A token that names several items selects none: its answer lists them; ask the owner which one is meant and record the answer with an answer change naming that item's id.",
-  "A change text holds no ids, tokens, paths, links or references to earlier messages.",
+  "A change text is read aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no address, e-mail address, file path or file name, item token, identifier, hash, call or flag, and no reference to earlier messages; name each in words.",
   "On a write, give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation.",
 ];
 

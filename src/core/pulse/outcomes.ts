@@ -56,6 +56,7 @@ import {
   raisedNoticeProblem,
 } from "./notice-rules.ts";
 import { planCheckpoint } from "./checkpoint-plan.ts";
+import { boardTokens } from "./tokens.ts";
 import { callerProjectLetters, otherProjectRefusal } from "./owner-command.ts";
 import { planReplaces, replacesProblem } from "./replace-plan.ts";
 import { enumProblem, itemValueProblem, ITEM_FIELDS, optionalProblem } from "./change-values.ts";
@@ -81,9 +82,10 @@ export type {
 
 /**
  * The `text` of the record a change of an item writes (design D15): an
- * agent's `change_text`, trimmed and checked by the rule; for the owner's
- * command, which takes no text, the fixed sentence of `op` in the board
- * language.
+ * agent's `change_text`, trimmed and checked by the rule, against the
+ * tokens of the items on the board the change is planned against (change
+ * pulse-spoken-text); for the owner's command, which takes no text, the
+ * fixed sentence of `op` in the board language.
  */
 function changeTextOf(
   ctx: PlanContext,
@@ -92,7 +94,7 @@ function changeTextOf(
   refuse: Refuse,
 ): { readonly text: string } | { readonly refusal: ChangeRefusal } {
   if (ctx.authority !== "agent") return { text: fixedSentence(ctx.language, op) };
-  const problem = changeTextProblem(change["change_text"], ctx.language);
+  const problem = changeTextProblem(change["change_text"], ctx.language, boardTokens(ctx.view));
   if (problem !== null) return invalid(refuse, problem);
   return { text: (change["change_text"] as string).trim() };
 }
@@ -533,6 +535,14 @@ function linesRefusal(message: string, field: string | null): { readonly refusal
  * session's own live block answer `already_recorded`. `projectId` is the
  * id the record names the caller's project by (its record already in the
  * working copy), `null` when it has none.
+ *
+ * The write carries its sentence, `lines.change_text` (change
+ * pulse-spoken-text): one sentence under the rule of an item's change
+ * text, required whenever the write changes the session's block, a write
+ * that clears the lines included, and refused naming `lines.change_text`
+ * when it is missing or bad. A sentence given with lines that change
+ * nothing is checked all the same, and the write still answers
+ * `already_recorded`. The sentence is the record's `text`.
  */
 export function planLines(
   ctx: PlanContext,
@@ -569,6 +579,15 @@ export function planLines(
     current.now === next.now &&
     JSON.stringify(current.recent) === JSON.stringify(next.recent) &&
     JSON.stringify(current.next) === JSON.stringify(next.next);
+  const sentence = lines["change_text"];
+  const text = changeTextProblem(
+    sentence,
+    ctx.language,
+    boardTokens(ctx.view),
+    "lines.change_text",
+  );
+  if (text !== null && !(same && sentence === undefined))
+    return linesRefusal(text.message, text.field);
   if (same) return { refusal: null, outcome: "already_recorded", records: [] };
   return {
     refusal: null,
@@ -576,7 +595,12 @@ export function planLines(
     records: [
       {
         kind: PULSE_LINES_SESSION_KIND,
-        body: { project_id: projectId, session: ctx.session, ...next },
+        body: {
+          project_id: projectId,
+          session: ctx.session,
+          ...next,
+          text: (sentence as string).trim(),
+        },
       },
     ],
   };

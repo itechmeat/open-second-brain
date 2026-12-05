@@ -10,6 +10,7 @@ import {
   PULSE_EDIT_KIND,
   PULSE_ITEM_KIND,
   PULSE_LINES_KIND,
+  PULSE_LINES_SESSION_KIND,
   PULSE_NUMBER_KIND,
   PULSE_PROJECT_KIND,
   PULSE_RAISE_KIND,
@@ -289,6 +290,32 @@ export function adoptRec(
   return make(PULSE_ADOPT_KIND, o, {
     old_key: o.old_key,
     ...("outside" in o ? { outside: true } : { project_id: o.project_id }),
+  });
+}
+
+/**
+ * The work lines of one session (design D11): a `pulse-lines-session`
+ * naming the project by its id. `text`, the sentence of the write, is
+ * written since 2.5.0 (change pulse-spoken-text); a record without it is
+ * what a release before wrote, and reads as `null`.
+ */
+export function sessionLinesRec(
+  o: Common & {
+    readonly project_id: string;
+    readonly session: string;
+    readonly now?: string | null;
+    readonly recent?: string[];
+    readonly next?: string[];
+    readonly text?: string;
+  },
+): StoreRecord {
+  return make(PULSE_LINES_SESSION_KIND, o, {
+    project_id: o.project_id,
+    session: o.session,
+    now: o.now ?? null,
+    recent: o.recent ?? [],
+    next: o.next ?? [],
+    ...(o.text === undefined ? {} : { text: o.text }),
   });
 }
 
