@@ -437,14 +437,20 @@ const PATH_OPEN = /^(?:[a-z]:)?[\\/]|^[.~]/i;
 /** A name joined by a hyphen between two of its characters, whatever its case: `pulse-notices`, `RTX-4080`. */
 const HYPHENATED = /[a-z0-9]-[a-z0-9]/i;
 
+/** A name made of dots only: the `.` and `..` of a folder (`lib/..`, `src/.`). */
+const DOT_NAME = /^\.+$/;
+
 /**
  * Whether `name` ends in a dot and a file extension: `watch.ts`,
  * `README.md`, `bundle.min.js`. `closed` says the text closes the name
  * with a dot: a set of initials so closed is no file (`J.C.`), and without
- * the dot it is one (`M.H`).
+ * the dot it is one (`M.H`). A product (`Node.js`) is no file in a run of
+ * two names (`Python/Node.js`): a pair of technologies is named so, while
+ * a product behind two names is a file in its folder (`core/pulse/Node.js`).
  */
-const holdsExtension = (name: string, closed: boolean): boolean => {
+const holdsExtension = (name: string, closed: boolean, pair: boolean): boolean => {
   if (closed && INITIALS.test(name)) return false;
+  if (pair && PRODUCTS.has(name.toLowerCase())) return false;
   const dot = name.lastIndexOf(".");
   return dot > 0 && FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
 };
@@ -452,17 +458,20 @@ const holdsExtension = (name: string, closed: boolean): boolean => {
 /**
  * Whether names round slashes or backslashes are a path (`src/core`,
  * `src\core`, `feat/pulse-notices`) and not words (`TCP/IP`, `24/7`,
- * `Wi-Fi/Bluetooth`, `ios/android/web`). A run is a path when it opens
- * with a slash or a drive, starts from here or from home, holds a
- * backslash, a name with a file extension, or starts with a common
+ * `Wi-Fi/Bluetooth`, `ios/android/web`, `Python/Node.js`). A run is a path
+ * when it opens with a slash or a drive, starts from here or from home,
+ * holds a backslash, a name with a file extension, or starts with a common
  * directory name; or, while its first name is not all capitals
  * (`TCP/IP-based` is words), holds an underscore, or a name after the
  * first joined by a hyphen. A hyphen in the first name is none: a first
- * name is often a product (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`). A
- * directory name is matched as written. A run made only of digits is a
- * date or a fraction and is never a path. `closed` says the text closes
- * the run with a dot, which {@link firstPath} takes off it: it can close
- * the last name only.
+ * name is often a product (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`). In a run
+ * of two names a product is no file: `Python/Node.js` and `Node.js/Python`
+ * are a pair of technologies, and behind no other sign they are words; a
+ * run of three names or more holds a product for a file, as
+ * `core/pulse/Node.js`. A directory name is matched as written. A run made
+ * only of digits is a date or a fraction and is never a path. `closed`
+ * says the text closes the run with a dot, which {@link firstPath} takes
+ * off it: it can close the last name only.
  *
  * No clause counts the names, so `ios/android/web` and `km/m/mm` are
  * words: a false refusal blocks an agent's write, while a miss only makes
@@ -472,11 +481,12 @@ const holdsExtension = (name: string, closed: boolean): boolean => {
 function isPath(run: string, closed: boolean): boolean {
   if (DIGIT_RUN.test(run)) return false;
   const names = run.split(/[\\/]/);
+  const pair = names.length === 2;
   return (
     run.includes("\\") ||
     PATH_OPEN.test(run) ||
-    names.slice(0, -1).some((name) => holdsExtension(name, false)) ||
-    holdsExtension(names.at(-1)!, closed) ||
+    names.slice(0, -1).some((name) => holdsExtension(name, false, pair)) ||
+    holdsExtension(names.at(-1)!, closed, pair) ||
     (!/^[A-Z0-9]+$/.test(names[0]!) &&
       (names.slice(1).some((name) => HYPHENATED.test(name)) ||
         names.some((name) => name.includes("_")))) ||
@@ -505,11 +515,14 @@ const firstDotted =
  * it, so the path is named without it (`core/pulse/watch.ts.` is the path
  * `core/pulse/watch.ts`, and `src/core/pulse.` names `src/core/pulse`);
  * the run ends there, so the dot hides no extension. A dot that closes
- * the run after a set of initials is the initials' own (`x/J.C.`).
+ * the run after a set of initials is the initials' own (`x/J.C.`), and a
+ * last name made of dots is kept whole (`src/..`, `lib/.`): the dots
+ * belong to the path, where they stand in the sentence or at its end.
  */
 const firstPath = (text: string): string | null => {
   for (const match of text.matchAll(EAR_SLASH_RUN)) {
-    const run = match[0].replace(CLOSING_DOTS, "");
+    const last = match[0].split(/[\\/]/).at(-1)!;
+    const run = DOT_NAME.test(last) ? match[0] : match[0].replace(CLOSING_DOTS, "");
     if (isPath(run, run !== match[0])) return run;
   }
   return null;

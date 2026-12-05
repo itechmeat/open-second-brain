@@ -2112,7 +2112,8 @@ earlier reading (a language with no row uses `en`):
 
 A text that passes these is checked by the rule of the ear (since 2.5.0):
 wherever it stands in the sentence and whatever its case, it holds none of
-these. One part is compared as written: a directory name.
+these. Two parts are compared as written: a directory name, and the
+exception made for a set of initials, which holds for capital letters only.
 
 | What it may not hold | Examples | Write instead |
 | --- | --- | --- |
@@ -2130,9 +2131,10 @@ the rule tells one from the other:
   last label is a file extension, whatever the case of either (`Watch.ts`,
   `WATCH.TS`), unless it is a set of initials: single capital letters,
   each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.`) are never a file
-  name or a domain. The file name is looked up before the rules that
-  follow, which make no domain and save no file: `main.c` and `1.2.js`
-  are file names. A dotted name that is no file is a version when its
+  name or a domain. That exception is compared as written, for capital
+  letters only: `j.c.` and `J.c.` are file names. The file name is looked
+  up before the rules that follow, which make no domain and save no file:
+  `main.c` and `1.2.js` are file names. A dotted name that is no file is a version when its
   last label is digits only (`2.5.0.1`) or the labels before its last are
   digits only (`2.5.0.beta`, `1.2.rc`). It is a bare domain when its last
   label is two letters or more, whatever the case of the name
@@ -2160,11 +2162,18 @@ the rule tells one from the other:
   identifier). A hyphen in the first name does not count, so
   `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. No clause
   counts the names, so `Linux/macOS/Windows`, `TCP/IP`, `CI/CD`,
-  `dev/stage/prod` and `km/m/mm` are words. A run made only of digits is a
-  date or a fraction and never a path (`05/12/2026`, `1/2`, `24/7`). The
+  `dev/stage/prod` and `km/m/mm` are words. In a run of two names a
+  product is no file, wherever it stands: `Python/Node.js` and
+  `Node.js/Python` are a pair of technologies, not a path, unless another
+  sign makes one (`src/Node.js`, `/Node.js/Python`). A run of three names
+  or more holds a product for a file (`core/pulse/Node.js`). A run made
+  only of digits is a date or a fraction and never a path (`05/12/2026`,
+  `1/2`, `24/7`). The
   dot that closes a sentence is no part of a path: `core/pulse/watch.ts.`
   at the end of a sentence is the path `core/pulse/watch.ts`, and no
-  fragment is quoted with that dot.
+  fragment is quoted with a dot that closes the sentence. A last name
+  made of dots is the path's own and is kept whole, in the middle of a
+  sentence and at its end: `src/..` and `lib/.`.
 - A dotted chain that ends in a call is a call, never a domain or a file
   name (`store.cache.write()`). The parentheses make the call: without
   them the chain is a dotted name (`store.write` is a domain).

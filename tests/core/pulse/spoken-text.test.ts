@@ -452,11 +452,14 @@ describe("what the third review changed in the rule", () => {
       ...REWORK_REFUSED,
       ...SECOND_REVIEW_REFUSED,
       ...THIRD_REVIEW_REFUSED,
+      ...FOURTH_REVIEW_REFUSED,
     ];
     for (const [text] of refused) {
       const message = refusalOf(text)!;
       const fragment = /\(([^)]*)\): /.exec(message)?.[1];
-      if (fragment !== undefined)
+      // A last name made of dots (`src/..`, `lib/.`) is the path's own and ends in a dot.
+      const ownDots = fragment !== undefined && /[\\/]\.+$/.test(fragment);
+      if (fragment !== undefined && !ownDots)
         expect(fragment.endsWith("."), `${text}: ${fragment}`).toBe(false);
       // The same sentence with its dot names the same fragment.
       if (!text.endsWith(".")) expect(refusalOf(`${text}.`), text).toBe(message);
@@ -466,9 +469,101 @@ describe("what the third review changed in the rule", () => {
       ...REWORK_ACCEPTED,
       ...SECOND_REVIEW_ACCEPTED,
       ...THIRD_REVIEW_ACCEPTED,
+      ...FOURTH_REVIEW_ACCEPTED,
     ];
     for (const text of accepted)
       if (!text.endsWith(".")) expect(changeTextProblem(`${text}.`, "ru", TOKENS), text).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The rows of the fourth review: a product round a slash, and a dot of the path
+// ---------------------------------------------------------------------------
+
+/**
+ * The rows the fourth review of the change brought: the dot that closes a
+ * sentence was taken off a run before its last name was looked at, so the
+ * extension of a product (`Python/Node.js.`) made a path, and a last name
+ * made of dots (`src/..`, `lib/.`) was cut off the path it closes.
+ */
+const FOURTH_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
+  // A file path is still a path: its last name holds a file extension.
+  ["core/pulse/watch.ts.", "holds a file path", "core/pulse/watch.ts"],
+  // A product behind two names is a file in a folder: a run of three names keeps its extension for a sign.
+  ["core/pulse/Node.js.", "holds a file path", "core/pulse/Node.js"],
+  // A last name made of dots is the path's own: the dot of the sentence does not take it off.
+  ["Проверен каталог src/.. перед запуском.", "holds a file path", "src/.."],
+  ["Checked directory lib/. before restarting.", "holds a file path", "lib/."],
+];
+
+const FOURTH_REVIEW_ACCEPTED: ReadonlyArray<string> = [
+  // Two names round a slash, one of them a product: a pair of technologies, not a path.
+  "Добавлена поддержка Python/Node.js.",
+  "The integration supports Python/Node.js.",
+  "Обновлена связка Python/Deno.js.",
+  "Python/Node.js",
+];
+
+describe("the rows of the fourth review", () => {
+  test.each(FOURTH_REVIEW_REFUSED.map((row) => [row[0], row] as const))(
+    "refused: %s",
+    (_text, [text, names, fragment]) => {
+      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      expect(problem.field).toBe("change_text");
+      expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
+      expect(problem.message).toMatch(/ in words$/);
+    },
+  );
+
+  test.each(FOURTH_REVIEW_ACCEPTED)("passes: %s", (text) => {
+    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+/** The boundary of each clause the fourth review changed, with inputs round the rows it named. */
+describe("what the fourth review changed in the rule", () => {
+  test("a product is no sign of a path in a run of two names, whatever its place and case", () => {
+    for (const text of [
+      "Node.js/Python сравнены.",
+      "Сравнили node.js/vue.js.",
+      "Сервер на ASP.NET/Socket.IO.",
+      "Wi-Fi/Node.js проверены.",
+    ])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    // Every other sign of a path stands: a directory, an opening slash, an underscore.
+    for (const [text, path] of [
+      ["Обновлён src/Node.js", "src/Node.js"],
+      ["Файл /Node.js/Python проверен", "/Node.js/Python"],
+      ["Ветка my_mod/Node.js готова", "my_mod/Node.js"],
+      // A run of three names holds a product for a file.
+      ["Обновлён core/pulse/Node.js.", "core/pulse/Node.js"],
+      ["Обновлён Python/Node.js/Deno.", "Python/Node.js/Deno"],
+    ] as const)
+      expect(refusalOf(text), text).toBe(
+        `change_text holds a file path (${path}): name the file in words`,
+      );
+  });
+
+  test("the dot that closes a sentence comes off a run only after a name that is not made of dots", () => {
+    // The dots are the path's own, inside the sentence and at its end.
+    expect(refusalOf("Проверен каталог src/.. перед запуском.")).toBe(
+      "change_text holds a file path (src/..): name the file in words",
+    );
+    expect(refusalOf("Checked directory lib/. before restarting.")).toBe(
+      "change_text holds a file path (lib/.): name the file in words",
+    );
+    expect(refusalOf("Переход в ../lib/. сделан")).toBe(
+      "change_text holds a file path (../lib/.): name the file in words",
+    );
+    // After a name that is not made of dots the dot still comes off.
+    for (const [text, path] of [
+      ["Исправлен core/pulse/watch.ts.", "core/pulse/watch.ts"],
+      ["Ошибка в src/core/pulse.", "src/core/pulse"],
+      ["Ошибка в src/core...", "src/core"],
+    ] as const)
+      expect(refusalOf(text), text).toBe(
+        `change_text holds a file path (${path}): name the file in words`,
+      );
   });
 });
 
@@ -521,6 +616,13 @@ describe("what the third review found in the documents", () => {
     expect(changeTextProblem("Каталог Src/core обновлён", "ru", TOKENS)).toBeNull();
     // Whatever stands after it is not compared at all: the list holds the first name only.
     expect(changeTextProblem("Каталог x/src обновлён", "ru", TOKENS)).toBeNull();
+  });
+
+  test("the exception of a set of initials is compared as written too: lower-case initials are a file name", () => {
+    expect(changeTextProblem("Release approved by J.C. Smith.", "en", TOKENS)).toBeNull();
+    expect(changeTextProblem("Release approved by j.c. Smith.", "en", TOKENS)?.message).toBe(
+      "change_text holds a file name (j.c): name the file in words",
+    );
   });
 });
 
