@@ -5,9 +5,10 @@
  * change carries the sentence of its write").
  *
  * The owner's phone reads a change's `text` aloud, so the rule refuses
- * what reads badly (the acceptance tables, one case per row, and the rows
- * the review of the change brought after them), both sentences are held
- * to 140 code points on a new write while a longer one already stored
+ * what reads badly (the acceptance tables, one case per row, the rows the
+ * first review of the change brought after them, and the rows of its
+ * second review, which made the rule refuse less), both sentences are
+ * held to 140 code points on a new write while a longer one already stored
  * still folds, and a write that changes the session's work lines carries
  * `lines.change_text`, stored on its record and carried by the snapshot,
  * the queue and the payload. What releases before wrote is read with
@@ -188,8 +189,6 @@ const REWORK_REFUSED: ReadonlyArray<RefusedRow> = [
   // A common directory and a backslash make a path of two names.
   ["Каталог src/core исправлен", "holds a file path", "src/core"],
   ["Папка src\\core перенесена.", "holds a file path", "src\\core"],
-  // Three lower-case names round slashes are a path.
-  ["Сборка ios/android/web упала", "holds a file path", "ios/android/web"],
   // A product is one only as a whole dotted word.
   ["Смотрите Socket.IO.example.com", "holds a domain", "Socket.IO.example.com"],
   // A dotted chain a call ends is the call's.
@@ -202,6 +201,9 @@ const REWORK_ACCEPTED: ReadonlyArray<string> = [
   "Отчёт за 1/2 дня.",
   // Names with capitals are words round a slash.
   "Тесты Linux/macOS/Windows прошли.",
+  // Three lower-case names round slashes are words too: the first review
+  // took this row for a path, the second turned it (no clause counts names).
+  "Сборка ios/android/web упала",
   // A product, however it is written.
   "Сборка express.js прошла.",
   "Сравнили Node.js vs. Deno.js.",
@@ -223,6 +225,124 @@ describe("the rows of the rework", () => {
 
   test.each(REWORK_ACCEPTED)("passes: %s", (text) => {
     expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The rows of the second review: fewer false refusals
+// ---------------------------------------------------------------------------
+
+/**
+ * The rows the second review of the change brought: the rule of the first
+ * review refused each row that must pass here wrongly. A false refusal
+ * blocks an agent's write, while a miss only makes the phone read a slash
+ * or a dot, so where the rule is in doubt the text passes.
+ */
+const SECOND_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
+  // A path is known by its directory and by its extension, with no clause counting names.
+  ["Ошибка в src/core/pulse", "holds a file path", "src/core/pulse"],
+  ["Ошибка в core/pulse/watch.ts", "holds a file path", "core/pulse/watch.ts"],
+  // A bare domain: a last label of two letters or more.
+  ["x.org", "holds a domain", "x.org"],
+  ["Example.org", "holds a domain", "Example.org"],
+  ["example.technology", "holds a domain", "example.technology"],
+  // A label before the last that holds a letter makes no version.
+  ["1password.com", "holds a domain", "1password.com"],
+];
+
+const SECOND_REVIEW_ACCEPTED: ReadonlyArray<string> = [
+  // A hyphen counts in the names after the first only.
+  "Wi-Fi/Bluetooth",
+  "GPT-5.4/Claude",
+  // No clause counts the names.
+  "Сборка web/desktop/mobile упала.",
+  "dev/stage/prod",
+  "km/m/mm",
+  // A last label of one letter is no domain: no top-level domain has one.
+  "Shipped to the U.S. market.",
+  "Ph.D.",
+  "a.k.a.",
+  "J.R.",
+  "X.Y.Z",
+  // Digits before the last label make a version.
+  "Выпуск 2.5.0.beta собран.",
+  "Версия 1.2.rc готова.",
+];
+
+describe("the rows of the second review", () => {
+  test.each(SECOND_REVIEW_REFUSED.map((row) => [row[0], row] as const))(
+    "refused: %s",
+    (_text, [text, names, fragment]) => {
+      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      expect(problem.field).toBe("change_text");
+      expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
+      expect(problem.message).toMatch(/ in words$/);
+    },
+  );
+
+  test.each(SECOND_REVIEW_ACCEPTED)("passes: %s", (text) => {
+    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+/** The boundary of each clause the second review changed, with inputs round the rows it named. */
+describe("what the second review changed in the rule", () => {
+  test("a hyphen makes a path in a name after the first only: in the first name it is a word", () => {
+    // The first name is often a product.
+    for (const text of ["Доска слышна через Wi-Fi/Bluetooth.", "Сравнили GPT-5.4/Claude."])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    // After the first name a hyphen is a path, while the first name is not all capitals.
+    expect(refusalOf("Ветка releases/pulse-notices готова")).toBe(
+      "change_text holds a file path (releases/pulse-notices): name the file in words",
+    );
+    expect(changeTextProblem("A TCP/IP-based fix.", "en", TOKENS)).toBeNull();
+    // An underscore in the first name still makes a path.
+    expect(refusalOf("Обновлён my_module/lib")).toContain("holds a file path (my_module/lib)");
+  });
+
+  test("no clause counts the names: a path is known by how it opens, a backslash, a directory or an extension", () => {
+    for (const text of ["png/jpg/webp", "a/b/c", "client/server", "ios/android/web"])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    // Three names are a path by their first one, two by the extension of the last.
+    expect(refusalOf("Ошибка в src/core/pulse")).toBe(
+      "change_text holds a file path (src/core/pulse): name the file in words",
+    );
+    expect(refusalOf("Ошибка в core/pulse/watch.ts")).toBe(
+      "change_text holds a file path (core/pulse/watch.ts): name the file in words",
+    );
+    // A path that starts from here or home is one of any two names.
+    expect(refusalOf("Правка в ./notes")).toContain("holds a file path (./notes)");
+  });
+
+  test("a bare domain needs a last label of two letters or more: no top-level domain has one letter", () => {
+    // One letter passes, bare and in a sentence, whatever its case.
+    for (const text of ["x.o", "U.S.A.", "P.S. готово", "The build ships to the U.S. market."])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    // Two letters are a domain, whatever stands before them.
+    expect(refusalOf("Сайт x.org обновлён")).toBe(
+      "change_text holds a domain (x.org): name the site in words",
+    );
+    // A last label of one letter is no domain, but a file extension still: a file name is looked up first.
+    expect(refusalOf("Файл main.c исправлен")).toBe(
+      "change_text holds a file name (main.c): name the file in words",
+    );
+  });
+
+  test("digits before the last label make a version, never a domain; a letter among them makes a name", () => {
+    for (const text of ["Собран 12.rc.", "Вышла 2.5.0.BETA."])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    expect(refusalOf("1password.com")).toBe(
+      "change_text holds a domain (1password.com): name the site in words",
+    );
+  });
+
+  test("no list of abbreviations stands: etc. and vs. never make a dotted name, and a one-letter label passes by the rule", () => {
+    // `etc.` and `vs.` close with their only dot, and a dotted name has a label after a dot.
+    for (const text of ["etc.", "Тесты, сборка, etc.", "vs.", "Node.js vs. Deno.js", "A vs. B."])
+      expect(changeTextProblem(text, "en", TOKENS), text).toBeNull();
+    // `e.g.`, `i.e.`, `a.m.` and `p.m.` end in a label of one letter.
+    for (const text of ["e.g.", "E.g.", "i.e.", "I.e.", "9 a.m.", "5 p.m.", "10 A.M."])
+      expect(changeTextProblem(text, "en", TOKENS), text).toBeNull();
   });
 });
 
@@ -286,10 +406,9 @@ describe("what the review found in the rule", () => {
     expect(changeTextProblem("Пункт /05/12/2026 согласован.", "ru", TOKENS)).toBeNull();
   });
 
-  test("names round a slash: three lower-case names, a common directory or a backslash make a path", () => {
-    expect(refusalOf("Сборка ios/android/web упала")).toBe(
-      "change_text holds a file path (ios/android/web): name the file in words",
-    );
+  test("names round a slash: a common directory or a backslash make a path, and three lower-case names are words", () => {
+    // No clause counts the names since the second review.
+    expect(changeTextProblem("Сборка ios/android/web упала", "ru", TOKENS)).toBeNull();
     expect(refusalOf("Каталог src/core исправлен")).toBe(
       "change_text holds a file path (src/core): name the file in words",
     );
@@ -308,7 +427,7 @@ describe("what the review found in the rule", () => {
     expect(refusalOf("Обновлён my_module/lib")).toContain("holds a file path (my_module/lib)");
   });
 
-  test("names round a slash: a path of two names is known wherever it stands, and a hyphen counts as before", () => {
+  test("names round a slash: a path of two names is known wherever it stands, and a hyphen counts after the first name only", () => {
     expect(refusalOf("Ошибка в (/etc/hosts) найдена")).toBe(
       "change_text holds a file path (/etc/hosts): name the file in words",
     );
@@ -323,7 +442,7 @@ describe("what the review found in the rule", () => {
     );
     // One name behind a slash is a path after white space or at the start only, as before.
     expect(changeTextProblem('Режим "strict"/off включён.', "ru", TOKENS)).toBeNull();
-    // A hyphen in a name is a path while the first name is not all capitals.
+    // A hyphen in a name after the first is a path while the first name is not all capitals.
     expect(refusalOf("Ветка feat/pulse-notices готова")).toContain(
       "holds a file path (feat/pulse-notices)",
     );
@@ -352,7 +471,7 @@ describe("what the review found in the rule", () => {
     );
   });
 
-  test("a bare domain: whatever the case of its name, of one letter, with a last label of any length", () => {
+  test("a bare domain: whatever the case of its name, of one letter, with a last label of two letters or more", () => {
     for (const [text, domain] of [
       ["Запись Example.org обновлена.", "Example.org"],
       ["Сайт x.org обновлён.", "x.org"],

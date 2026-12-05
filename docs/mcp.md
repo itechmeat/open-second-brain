@@ -2128,30 +2128,32 @@ the rule tells one from the other:
 
 - A dotted name (`watch.ts`, `dev.example.org`) is a file name when its
   last label is a file extension, whatever the case of either (`Watch.ts`,
-  `WATCH.TS`). It is a bare domain when its last label is letters only,
-  whatever the case of the name and however long the label (`example.org`,
-  `Example.org`, `x.org`, `example.technology`); a last label of digits
-  only is a version (`2.5.0.1`). A product is neither, as a whole dotted
-  word and whatever its case: `Node.js`, `Vue.js`, `Next.js`, `Nuxt.js`,
+  `WATCH.TS`). It is a version when its last label is digits only
+  (`2.5.0.1`) or the labels before its last are digits only (`2.5.0.beta`,
+  `1.2.rc`). It is a bare domain when its last label is two letters or
+  more, whatever the case of the name (`example.org`, `Example.org`,
+  `x.org`, `example.technology`); a last label of one letter is no
+  domain, since no top-level domain has one letter (`U.S.`, `Ph.D.`,
+  `a.k.a.`, `e.g.`, `9 a.m.`). A product is neither, as a whole dotted word and
+  whatever its case: `Node.js`, `Vue.js`, `Next.js`, `Nuxt.js`,
   `Express.js`, `React.js`, `Three.js`, `D3.js`, `Ember.js`, `Chart.js`,
-  `Discord.js`, `Deno.js`, `ASP.NET`, `Socket.IO`. So are the
-  abbreviations `e.g.`, `i.e.`, `a.m.`, `p.m.`, `etc.`, `vs.`.
+  `Discord.js`, `Deno.js`, `ASP.NET`, `Socket.IO`.
 - Names round a slash or a backslash (two names or more, or one behind a
   slash after white space: `src/core`, `/etc`) are a path when the run
   opens with a slash or a drive (`/etc/hosts`, `C:\Users\name`), starts
   from here or from home (`./scripts`, `../lib`, `~/.config`), holds a
-  backslash, holds a name with a file extension, holds a name joined by a
-  hyphen or an underscore while its first name is not all capitals
-  (`feat/pulse-notices` is a path, `TCP/IP-based` is words), starts with a
-  common directory name
-  (`src`, `lib`, `docs`, `doc`, `test`, `tests`, `scripts`, `bin`, `app`,
+  backslash, holds a name with a file extension (`core/pulse/watch.ts`),
+  starts with a common directory name (`src/core/pulse`; the names are
+  `src`, `lib`, `docs`, `doc`, `test`, `tests`, `scripts`, `bin`, `app`,
   `apps`, `packages`, `config`, `dist`, `build`, `node_modules`, `etc`,
   `usr`, `var`, `tmp`, `home`, `plugins`, `skills`, `hooks`, `openspec`),
-  or holds three names or more of lower-case letters and digits
-  (`ios/android/web`). A run made only of digits is a date or a fraction
-  and never a path (`05/12/2026`, `1/2`, `24/7`), and three names count
-  only when every one is lower-case, so `Linux/macOS/Windows`, `TCP/IP`
-  and `CI/CD` are words.
+  or, while its first name is not all capitals, holds an underscore, or a
+  name after the first joined by a hyphen (`feat/pulse-notices` is a
+  path; `TCP/IP-based` is words). A hyphen in the first name does not
+  count, so `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. No clause
+  counts the names, so `Linux/macOS/Windows`, `TCP/IP`, `CI/CD`,
+  `dev/stage/prod` and `km/m/mm` are words. A run made only of digits is a
+  date or a fraction and never a path (`05/12/2026`, `1/2`, `24/7`).
 - A dotted chain that ends in a call is a call, never a domain or a file
   name (`store.cache.write()`).
 

@@ -149,8 +149,8 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **THEN** it is refused `invalid` by the check that was there before, whose message names no fragment
 
 #### Scenario: A file path or a file name
-- **WHEN** a change text holds `src/core/pulse/watch.ts`, `~/.config/example`, `./scripts/release.sh`, `feat/pulse-notices`, `/etc/hosts`, `src/core`, `src\core` or `ios/android/web`, or the file name `watch.ts`, `Watch.ts`, `WATCH.TS`, `README.md`, `config.yaml`
-- **THEN** it is refused `invalid`: naming "a file path" for the first eight and "a file name" for the others, each with the fragment
+- **WHEN** a change text holds `src/core/pulse/watch.ts`, `~/.config/example`, `./scripts/release.sh`, `feat/pulse-notices`, `/etc/hosts`, `src/core`, `src\core`, `src/core/pulse` or `core/pulse/watch.ts`, or the file name `watch.ts`, `Watch.ts`, `WATCH.TS`, `README.md`, `config.yaml`
+- **THEN** it is refused `invalid`: naming "a file path" for the first nine and "a file name" for the others, each with the fragment; the last two paths are known by a common directory name and by a file extension, since no clause counts the names
 
 #### Scenario: A dotted chain a call ends
 - **WHEN** a change text holds `store.cache.write()`
@@ -176,13 +176,25 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **WHEN** a change text holds a number, a version, a date, a time or a product name, as in `PR 149`, `2.4.0`, `2.5.0.1`, `macOS`, `Wi-Fi`, `Node.js 22`, `v2.5.0`, `ASP.NET`, `Vue.js`, `TCP/IP`, `CI/CD`, `GPT-5.4`, `RTX 4080 SUPER`, a token no item on the board holds (`osb9`), or a dash between words
 - **THEN** it is accepted
 
-#### Scenario: A date, a fraction and an enumeration round slashes
-- **WHEN** a change text holds a run of digits only round slashes (`05/12/2026`, `1/2`, `24/7`) or names with capitals (`Linux/macOS/Windows`, `macOS/Windows`)
-- **THEN** it is accepted: a run of digits is never a path, and three names count only when every one is lower-case
+#### Scenario: A date, a fraction and words round slashes
+- **WHEN** a change text holds a run of digits only round slashes (`05/12/2026`, `1/2`, `24/7`), names with capitals (`Linux/macOS/Windows`, `macOS/Windows`), or three names of lower-case letters and digits (`ios/android/web`, `web/desktop/mobile`, `dev/stage/prod`, `km/m/mm`)
+- **THEN** it is accepted: a run of digits is never a path, and no clause counts the names
+
+#### Scenario: A hyphen in a name round a slash
+- **WHEN** a change text holds two names round a slash and a hyphen stands in the first only (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`), bare or in a sentence
+- **THEN** it is accepted; a hyphen in a name after the first is still a path while the first name is not all capitals (`feat/pulse-notices`, `releases/pulse-notices`), an underscore in any name is a path (`my_module/lib`), and a hyphen behind a first name of all capitals is a word (`TCP/IP-based`)
 
 #### Scenario: A product and an abbreviation
-- **WHEN** a change text holds a product as a whole dotted word, whatever its case (`Node.js`, `express.js`, `Socket.IO`), an abbreviation (`e.g.`, `i.e.`, `9 a.m.`, `vs.`), or the two together (`Node.js vs. Deno.js`)
-- **THEN** it is accepted; a product inside a longer chain is no product, so `Socket.IO.example.com` is refused naming "a domain" with the whole chain
+- **WHEN** a change text holds a product as a whole dotted word, whatever its case (`Node.js`, `express.js`, `Socket.IO`), an abbreviation (`e.g.`, `i.e.`, `9 a.m.`, `5 p.m.`, `etc.`, `vs.`), or the two together (`Node.js vs. Deno.js`)
+- **THEN** it is accepted without any list of abbreviations; a product inside a longer chain is no product, so `Socket.IO.example.com` is refused naming "a domain" with the whole chain
+
+#### Scenario: A last label of one letter
+- **WHEN** a change text holds a dotted name whose last label is one letter (`Shipped to the U.S. market.`, `Ph.D.`, `a.k.a.`, `J.R.`, `X.Y.Z`)
+- **THEN** it is accepted, since no top-level domain has one letter, while `x.org`, `Example.org` and `example.technology` are refused naming "a domain" with the fragment
+
+#### Scenario: A version before its last label
+- **WHEN** a change text holds a dotted name whose labels before the last are digits only (`Выпуск 2.5.0.beta собран.`, `Версия 1.2.rc готова.`)
+- **THEN** it is accepted, never a domain; a label before the last that holds a letter too is a name, and with a last label of two letters or more a domain (`1password.example.com`)
 
 ### Requirement: A refusal of the ear says what to write instead
 

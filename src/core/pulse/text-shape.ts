@@ -353,23 +353,33 @@ const PRODUCTS: ReadonlySet<string> = new Set([
   "socket.io",
 ]);
 
-/**
- * The abbreviations: dotted names that are no domain, whatever their
- * case (`e.g.`, `E.g.`). The rule takes a dotted name without the dot that
- * closes it (`e.g` in `e.g.`), so each is looked up with that dot added.
- * `etc.` and `vs.` close with their only dot and never make a dotted
- * name; they stand here so the list is the one the rule names.
- */
-const ABBREVIATIONS: ReadonlySet<string> = new Set(["e.g.", "i.e.", "a.m.", "p.m.", "etc.", "vs."]);
+/** A label of digits only: the `2`, `5` and `0` of `2.5.0.beta`. */
+const DIGIT_LABEL = /^\d+$/;
+/** The last label of a bare domain: two letters or more, as no top-level domain has one letter. */
+const DOMAIN_LABEL = /^[a-z]{2,}$/;
 
-/** What a dotted name is: a file name, a bare domain, or neither (a product, an abbreviation, a version). */
+/**
+ * What a dotted name is: a file name, a bare domain, or neither (a
+ * product, a version, an abbreviation).
+ *
+ * No list of abbreviations stands beside the products. `e.g.`, `i.e.`,
+ * `a.m.` and `p.m.` need none: their last label is one letter, and a bare
+ * domain needs two. `etc.` and `vs.` close with their only dot, so they
+ * never make a dotted name, which has a label after a dot: no input
+ * reached them in the list they once stood in.
+ */
 function dottedName(word: string): "a file name" | "a domain" | null {
   const name = word.toLowerCase();
-  if (PRODUCTS.has(name) || ABBREVIATIONS.has(`${name}.`)) return null;
-  const last = name.slice(name.lastIndexOf(".") + 1);
+  if (PRODUCTS.has(name)) return null;
+  const labels = name.split(".");
+  const last = labels.pop()!;
   if (FILE_EXTENSIONS.has(last)) return "a file name";
-  // A last label of digits only is a version (`2.5.0.1`), never a domain.
-  return /^[a-z]+$/.test(last) ? "a domain" : null;
+  // A version is never a domain: a last label of digits only (`2.5.0.1`),
+  // or digits only before a last label (`2.5.0.beta`, `1.2.rc`).
+  if (DIGIT_LABEL.test(last) || labels.every((label) => DIGIT_LABEL.test(label))) return null;
+  // A bare domain needs a last label of two letters or more: no top-level
+  // domain has one letter (`U.S.`, `Ph.D.`, `e.g.`).
+  return DOMAIN_LABEL.test(last) ? "a domain" : null;
 }
 
 /**
@@ -408,10 +418,8 @@ const DIRECTORIES: ReadonlySet<string> = new Set([
 const DIGIT_RUN = /^[\\/]?\d+(?:[\\/]\d+)+$/;
 /** How a path opens: a slash or a drive and a slash (`/etc/hosts`, `C:\Users\name`), from here or from home (`./scripts`, `../lib`, `~/.config`). */
 const PATH_OPEN = /^(?:[a-z]:)?[\\/]|^[.~]/i;
-/** A name joined by a hyphen between two of its characters or holding an underscore, whatever its case: `pulse-notices`, `RTX-4080`, `my_module`. */
-const JOINED = /[a-z0-9]-[a-z0-9]|_/i;
-/** A name of lower-case ASCII letters and digits with a letter among them: `ios`, `arm64`. */
-const LOWER_NAME = /^(?=.*[a-z])[a-z0-9]+$/;
+/** A name joined by a hyphen between two of its characters, whatever its case: `pulse-notices`, `RTX-4080`. */
+const HYPHENATED = /[a-z0-9]-[a-z0-9]/i;
 
 /** Whether `name` ends in a dot and a file extension: `watch.ts`, `README.md`, `bundle.min.js`. */
 const holdsExtension = (name: string): boolean => {
@@ -421,16 +429,21 @@ const holdsExtension = (name: string): boolean => {
 
 /**
  * Whether names round slashes or backslashes are a path (`src/core`,
- * `src\core`, `ios/android/web`, `feat/pulse-notices`) and not words
- * (`TCP/IP`, `24/7`, `Linux/macOS/Windows`). A run is a path when it opens
+ * `src\core`, `feat/pulse-notices`) and not words (`TCP/IP`, `24/7`,
+ * `Wi-Fi/Bluetooth`, `ios/android/web`). A run is a path when it opens
  * with a slash or a drive, starts from here or from home, holds a
- * backslash, a name with a file extension, or a name joined by a hyphen or
- * an underscore while its first name is not all capitals (`TCP/IP-based`
- * is words), starts with a common directory name, or holds three names or
- * more of lower-case letters and digits. A directory name is matched as
- * written and three names count only when every one is lower-case, so
- * names with capitals (`Linux/macOS/Windows`) are words by both. A run
- * made only of digits is a date or a fraction and is never a path.
+ * backslash, a name with a file extension, or starts with a common
+ * directory name; or, while its first name is not all capitals
+ * (`TCP/IP-based` is words), holds an underscore, or a name after the
+ * first joined by a hyphen. A hyphen in the first name is none: a first
+ * name is often a product (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`). A
+ * directory name is matched as written. A run made only of digits is a
+ * date or a fraction and is never a path.
+ *
+ * No clause counts the names, so `ios/android/web` and `km/m/mm` are
+ * words: a false refusal blocks an agent's write, while a miss only makes
+ * the phone read a slash, and a run of plain names behind no known
+ * directory is let through.
  */
 function isPath(run: string): boolean {
   if (DIGIT_RUN.test(run)) return false;
@@ -439,9 +452,10 @@ function isPath(run: string): boolean {
     run.includes("\\") ||
     PATH_OPEN.test(run) ||
     names.some(holdsExtension) ||
-    (!/^[A-Z0-9]+$/.test(names[0]!) && names.some((name) => JOINED.test(name))) ||
-    DIRECTORIES.has(names[0]!) ||
-    (names.length >= 3 && names.every((name) => LOWER_NAME.test(name)))
+    (!/^[A-Z0-9]+$/.test(names[0]!) &&
+      (names.slice(1).some((name) => HYPHENATED.test(name)) ||
+        names.some((name) => name.includes("_")))) ||
+    DIRECTORIES.has(names[0]!)
   );
 }
 
