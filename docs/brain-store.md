@@ -913,11 +913,15 @@ newer update time alone are no change. `token` is the item's token as the
 page shows it (`al14`, `q3`, or the number an item raised by 2.2.0 keeps)
 and `item` its immutable id. A line change carries the block's `project`
 and `session` (the session stamp, `null` for the lines 2.2.0 wrote),
-`now`, `recent` and `next`, with `text`, `origin` and `at`: `text` is the
-sentence of the record that set the lines (above), and `at` its clock. A
-write that clears a session's block (no `now`, no `recent`, no `next`)
-leaves no block to tell of, so it raises no line change, and its sentence
-is kept on the record alone.
+`now`, `recent` and `next`, with `text`, `origin` and `at`. `text` is the
+sentence of the record that set the lines (above). `at` is the time of
+the block's last board write, the clock of the newest record of that
+session, and not the clock of the record that set the lines: when a
+session writes its lines at 09:01 and raises an item at 09:06 and both
+reach the next rebuild, the line change carries the sentence of 09:01
+with `at` 09:06. A write that clears a session's block (no `now`, no
+`recent`, no `next`) leaves no block to tell of, so it raises no line
+change, and its sentence is kept on the record alone.
 
 `id`, `at` and `text` are those of one entry among the item's recent
 changes in the snapshot (for an item the previous snapshot held, the

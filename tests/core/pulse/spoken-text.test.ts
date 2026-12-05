@@ -5,12 +5,13 @@
  * change carries the sentence of its write").
  *
  * The owner's phone reads a change's `text` aloud, so the rule refuses
- * what reads badly (the acceptance tables, one case per row), both
- * sentences are held to 140 code points on a new write while a longer one
- * already stored still folds, and a write that changes the session's work
- * lines carries `lines.change_text`, stored on its record and carried by
- * the snapshot, the queue and the payload. What releases before wrote is
- * read with `text` `null`.
+ * what reads badly (the acceptance tables, one case per row, and the rows
+ * the review of the change brought after them), both sentences are held
+ * to 140 code points on a new write while a longer one already stored
+ * still folds, and a write that changes the session's work lines carries
+ * `lines.change_text`, stored on its record and carried by the snapshot,
+ * the queue and the payload. What releases before wrote is read with
+ * `text` `null`.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
@@ -75,6 +76,10 @@ import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigge
 
 /** The tokens of the board the refusal table is run against. */
 const TOKENS: ReadonlySet<string> = new Set(["osb4", "bc15"]);
+
+/** What the ear rule refuses in `text`, as its message; `null` when the text passes. */
+const refusalOf = (text: string): string | null =>
+  changeTextProblem(text, "ru", TOKENS)?.message ?? null;
 
 /** One row of the refusal table: the text, what the refusal names, the fragment it quotes. */
 type RefusedRow = readonly [text: string, names: string, fragment: string];
@@ -162,6 +167,226 @@ describe("a change text is written for the ear: what is refused", () => {
 describe("a change text is written for the ear: what passes", () => {
   test.each(ACCEPTED)("%s", (text) => {
     expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The rows of the rework: what the review of the change found
+// ---------------------------------------------------------------------------
+
+/**
+ * The rows the first review of the change brought: the rule as it was
+ * first written refused or accepted each of them wrongly.
+ */
+const REWORK_REFUSED: ReadonlyArray<RefusedRow> = [
+  // A file name is known by its extension, whatever the case of either.
+  ["Файл Watch.ts исправлен.", "holds a file name", "Watch.ts"],
+  // A bare domain: whatever the case of its name, of one letter, with a long last label.
+  ["Запись Example.org обновлена.", "holds a domain", "Example.org"],
+  ["Сайт x.org обновлён.", "holds a domain", "x.org"],
+  ["Сайт example.technology обновлён.", "holds a domain", "example.technology"],
+  // A common directory and a backslash make a path of two names.
+  ["Каталог src/core исправлен", "holds a file path", "src/core"],
+  ["Папка src\\core перенесена.", "holds a file path", "src\\core"],
+  // Three lower-case names round slashes are a path.
+  ["Сборка ios/android/web упала", "holds a file path", "ios/android/web"],
+  // A product is one only as a whole dotted word.
+  ["Смотрите Socket.IO.example.com", "holds a domain", "Socket.IO.example.com"],
+  // A dotted chain a call ends is the call's.
+  ["Вызов store.cache.write() падает.", "holds a call", "store.cache.write()"],
+];
+
+const REWORK_ACCEPTED: ReadonlyArray<string> = [
+  // A run made only of digits is a date or a fraction.
+  "Срок 05/12/2026 согласован.",
+  "Отчёт за 1/2 дня.",
+  // Names with capitals are words round a slash.
+  "Тесты Linux/macOS/Windows прошли.",
+  // A product, however it is written.
+  "Сборка express.js прошла.",
+  "Сравнили Node.js vs. Deno.js.",
+  // An abbreviation and a version are no domain.
+  "Готово: e.g. база, i.e. индекс, 9 a.m.",
+  "Версия 2.5.0.1 вышла.",
+];
+
+describe("the rows of the rework", () => {
+  test.each(REWORK_REFUSED.map((row) => [row[0], row] as const))(
+    "refused: %s",
+    (_text, [text, names, fragment]) => {
+      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      expect(problem.field).toBe("change_text");
+      expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
+      expect(problem.message).toMatch(/ in words$/);
+    },
+  );
+
+  test.each(REWORK_ACCEPTED)("passes: %s", (text) => {
+    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+/** The common directory names a run of two names is a path by. */
+const DIRECTORIES: ReadonlyArray<string> = [
+  "src",
+  "lib",
+  "docs",
+  "doc",
+  "test",
+  "tests",
+  "scripts",
+  "bin",
+  "app",
+  "apps",
+  "packages",
+  "config",
+  "dist",
+  "build",
+  "node_modules",
+  "etc",
+  "usr",
+  "var",
+  "tmp",
+  "home",
+  "plugins",
+  "skills",
+  "hooks",
+  "openspec",
+];
+
+/** The products a dotted name is neither a file name nor a domain as. */
+const PRODUCTS: ReadonlyArray<string> = [
+  "Node.js",
+  "Vue.js",
+  "Next.js",
+  "Nuxt.js",
+  "Express.js",
+  "React.js",
+  "Three.js",
+  "D3.js",
+  "Ember.js",
+  "Chart.js",
+  "Discord.js",
+  "Deno.js",
+  "ASP.NET",
+  "Socket.IO",
+];
+
+describe("what the review found in the rule", () => {
+  test("names round a slash: a date, a fraction and names with capitals are words", () => {
+    for (const text of [
+      "Срок 05/12/2026 согласован.",
+      "Отчёт за 1/2 дня.",
+      "Тесты Linux/macOS/Windows прошли.",
+      "Работа проверена на macOS/Windows.",
+      "Итого 12/13, скорость выросла на 3/4.",
+    ])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    // A run made only of digits is never a path, with or without a leading slash.
+    expect(changeTextProblem("Пункт /05/12/2026 согласован.", "ru", TOKENS)).toBeNull();
+  });
+
+  test("names round a slash: three lower-case names, a common directory or a backslash make a path", () => {
+    expect(refusalOf("Сборка ios/android/web упала")).toBe(
+      "change_text holds a file path (ios/android/web): name the file in words",
+    );
+    expect(refusalOf("Каталог src/core исправлен")).toBe(
+      "change_text holds a file path (src/core): name the file in words",
+    );
+    expect(refusalOf("Папка src\\core перенесена.")).toBe(
+      "change_text holds a file path (src\\core): name the file in words",
+    );
+    for (const directory of DIRECTORIES) {
+      expect(refusalOf(`Каталог ${directory}/x обновлён`), directory).toBe(
+        `change_text holds a file path (${directory}/x): name the file in words`,
+      );
+    }
+    // A name with an extension or with an underscore is a path.
+    expect(refusalOf("Обновлён utils/strings.ts")).toContain(
+      "holds a file path (utils/strings.ts)",
+    );
+    expect(refusalOf("Обновлён my_module/lib")).toContain("holds a file path (my_module/lib)");
+  });
+
+  test("names round a slash: a path of two names is known wherever it stands, and a hyphen counts as before", () => {
+    expect(refusalOf("Ошибка в (/etc/hosts) найдена")).toBe(
+      "change_text holds a file path (/etc/hosts): name the file in words",
+    );
+    expect(refusalOf("Файл /etc правится")).toBe(
+      "change_text holds a file path (/etc): name the file in words",
+    );
+    expect(refusalOf("Папка C:\\Users\\name прочитана")).toBe(
+      "change_text holds a file path (C:\\Users\\name): name the file in words",
+    );
+    expect(refusalOf("Папка (C:\\Users\\name) прочитана")).toContain(
+      "holds a file path (C:\\Users\\name)",
+    );
+    // One name behind a slash is a path after white space or at the start only, as before.
+    expect(changeTextProblem('Режим "strict"/off включён.', "ru", TOKENS)).toBeNull();
+    // A hyphen in a name is a path while the first name is not all capitals.
+    expect(refusalOf("Ветка feat/pulse-notices готова")).toContain(
+      "holds a file path (feat/pulse-notices)",
+    );
+    expect(changeTextProblem("A TCP/IP-based fix; CI/CD-like steps.", "en", TOKENS)).toBeNull();
+  });
+
+  test("a file name is known by its extension, whatever the case of either", () => {
+    for (const name of ["Watch.ts", "WATCH.TS", "Config.YAML", "readme.Md"]) {
+      expect(changeTextProblem(`Файл ${name} исправлен.`, "ru", TOKENS)?.message, name).toBe(
+        `change_text holds a file name (${name}): name the file in words`,
+      );
+    }
+  });
+
+  test("a product is neither a file name nor a domain: a whole dotted word, whatever its case", () => {
+    for (const product of PRODUCTS)
+      for (const spelling of [product, product.toLowerCase(), product.toUpperCase()])
+        expect(changeTextProblem(`Сборка ${spelling} прошла.`, "ru", TOKENS), spelling).toBeNull();
+    // As part of a longer chain it is a domain, and the chain is named whole.
+    expect(changeTextProblem("Смотрите Socket.IO.example.com", "ru", TOKENS)?.message).toBe(
+      "change_text holds a domain (Socket.IO.example.com): name the site in words",
+    );
+    // A file of a product is a file.
+    expect(changeTextProblem("Файл three.min.js обновлён", "ru", TOKENS)?.message).toContain(
+      "holds a file name (three.min.js)",
+    );
+  });
+
+  test("a bare domain: whatever the case of its name, of one letter, with a last label of any length", () => {
+    for (const [text, domain] of [
+      ["Запись Example.org обновлена.", "Example.org"],
+      ["Сайт x.org обновлён.", "x.org"],
+      ["Сайт example.technology обновлён.", "example.technology"],
+    ] as const)
+      expect(changeTextProblem(text, "ru", TOKENS)?.message, text).toBe(
+        `change_text holds a domain (${domain}): name the site in words`,
+      );
+  });
+
+  test("an abbreviation and a version are no domain", () => {
+    for (const text of [
+      "Готово: e.g. база, i.e. индекс, 9 a.m.",
+      "Встреча в 5 p.m. перенесена.",
+      "E.g. готово, I.e. скоро.",
+      "Сравнили Node.js vs. Deno.js.",
+      "Проверено: тесты, сборка, etc. Готово.",
+      "Версия 2.5.0.1 вышла.",
+      "Собрано 1.2.3.4 и v2.4.0.",
+    ])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+  });
+
+  test("a dotted chain a call ends is the call's: none of its names is a domain or a file name", () => {
+    expect(changeTextProblem("Вызов store.cache.write() падает.", "ru", TOKENS)?.message).toBe(
+      "change_text holds a call (store.cache.write()): say what it does in words",
+    );
+    expect(changeTextProblem("Вызов settings.json.load() падает.", "ru", TOKENS)?.message).toBe(
+      "change_text holds a call (settings.json.load()): say what it does in words",
+    );
+    // Without the parentheses a chain is a dotted name, as `store.write` is: a domain.
+    expect(changeTextProblem("Вызов store.write падает.", "ru", TOKENS)?.message).toBe(
+      "change_text holds a domain (store.write): name the site in words",
+    );
   });
 });
 
@@ -726,6 +951,38 @@ describe("the session-lines record", () => {
     expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
     expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Resting" });
   });
+
+  test("the at of a line change is the block's last board write, not the clock of the record that set its lines", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
+      changes: [],
+      line_changes: [],
+    });
+    // The session writes its lines, then raises an item; both reach the next rebuild.
+    const written = T0 + MINUTE;
+    const raised = T0 + 6 * MINUTE;
+    putRecords(m, [
+      sessionLinesRec({
+        at: written,
+        project_id: projectId,
+        session: "a-session",
+        now: "Working",
+        text: SENTENCE,
+      }),
+      raiseRec({
+        at: raised,
+        item: ref(raised),
+        project_id: projectId,
+        n: 1,
+        session: "a-session",
+      }),
+    ]);
+    const { line_changes } = refreshPulse(handle(), { now: () => T0 + 8 * MINUTE }).changes;
+    expect(line_changes).toHaveLength(1);
+    expect(line_changes[0]!.text).toBe(SENTENCE);
+    expect(line_changes[0]!.at).toBe(new Date(raised).toISOString());
+  });
 });
 
 describe("a change of an item stored before the limit was lowered", () => {
@@ -779,9 +1036,11 @@ describe("a snapshot release 2.4.0 built", () => {
     expect(readPulseSnapshot(store)!.groups[0]!.sessions[0]!.text).toBe(SENTENCE);
     expect(readPulseSnapshot230(store)).not.toBeNull();
     withoutText();
-    const old = readPulseSnapshot(store);
-    expect(old).not.toBeNull();
-    expect(old!.groups[0]!.sessions[0]!.text ?? null).toBeNull();
+    const old = readPulseSnapshot(store)!;
+    // The reader gives the block its `text`: absent on disk, it is `null`, not missing.
+    const block = old.groups[0]!.sessions[0]!;
+    expect(block.text).toBe(null);
+    expect(Object.hasOwn(block, "text")).toBe(true);
   });
 
   test("a record 2.5.0 wrote, with its sentence, passes the check of 2.4.0, which names no text", () => {

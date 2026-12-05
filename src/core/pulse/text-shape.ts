@@ -207,24 +207,27 @@ const EAR_EMAIL = ear(
   String.raw`(?<![${ASCII_WORD}.+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![${ASCII_WORD}-])`,
 );
 /**
- * Names round a slash or a backslash: a path (`src/core/pulse/watch.ts`,
- * `feat/pulse-notices`) or two words (`TCP/IP`, `and/or`), which
- * {@link isPath} tells apart.
+ * Names round slashes or backslashes: a path (`src/core/pulse/watch.ts`,
+ * `feat/pulse-notices`, `/etc/hosts`, `C:\Users\name`) or words round a
+ * slash (`TCP/IP`, `05/12/2026`), which {@link isPath} tells apart. Two
+ * shapes: one name or more behind a slash or a drive, after white space
+ * or at the start (`/etc`, `/etc/hosts`, `C:\Users\name`); and two names
+ * or more opening with a name, a slash or a drive, wherever they stand
+ * (`src/core`, `(/etc/hosts)`). A run never starts inside a word, a
+ * number or another run.
  */
 const EAR_SLASH_RUN = earAll(
-  String.raw`(?<![${ASCII_WORD}./\\~-])[a-z0-9._~-]+(?:[\\/][a-z0-9._~-]+)+`,
-);
-/** An absolute path or one of a drive, after white space or at the start: `/etc/hosts`, `C:\Users\name`. */
-const EAR_ABSOLUTE_PATH = ear(
-  String.raw`(?<!\S)(?:[a-z]:)?[\\/][a-z][a-z0-9._~-]*(?:[\\/][a-z0-9._~-]+)*`,
+  String.raw`(?<!\S)(?:[a-z]:)?[\\/][a-z0-9._~-]+(?:[\\/][a-z0-9._~-]+)*|(?<![${ASCII_WORD}./\\~-])(?:(?:[a-z]:)?[\\/])?[a-z0-9._~-]+(?:[\\/][a-z0-9._~-]+)+`,
 );
 /**
- * A name, a dot and a label of one to six letters: `watch.ts`,
- * `README.md`, `Node.js` or `example.dev`; {@link dottedName} says which
- * it is. One a call names (`store.write()`) is left to the rule of a call.
+ * A dotted name, taken whole: a name, its labels round dots and its last
+ * label (`watch.ts`, `Node.js`, `dev.example.org`, `2.5.0.1`);
+ * {@link dottedName} says which it is. A chain that goes on past its last
+ * label is no match, so the names of a chain a call ends
+ * (`store.cache.write()`) are left to the rule of a call.
  */
 const EAR_DOTTED_NAME = earAll(
-  String.raw`(?<![${ASCII_WORD}.-])([a-z0-9][a-z0-9_-]*(?:\.[a-z0-9-]+)*)\.([a-z]{1,6})(?![${ASCII_WORD}(])`,
+  String.raw`(?<![${ASCII_WORD}.-])[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9-]+)*\.[a-z0-9]+(?![${ASCII_WORD}(]|\.[a-z0-9_-])`,
 );
 /** A UUID. */
 const EAR_UUID = ear(
@@ -252,12 +255,11 @@ const EAR_LONG_FLAG = ear(wholeWord(String.raw`--[a-z][a-z0-9-]*`));
 const EAR_SHORT_FLAG = ear(String.raw`(?<!\S)-[a-z]+`);
 
 /**
- * The extensions that tell a file name from a product: `watch.ts` and
- * `README.md` are files, `Node.js`, `Vue.js` and `ASP.NET` are products.
- * A file is written as files are, lower-case or in capitals; a product
- * carries a capital and lower-case letters (`Vue`). What ends in another
- * label is a bare domain (`example.dev`), unless its first name is one
- * letter, as in `e.g.` and `a.m.`.
+ * The extensions that make a dotted name a file name, whatever the case
+ * of either: `watch.ts`, `Watch.ts`, `README.md`, `config.yaml`. A dotted
+ * name whose last label is one of them is a file name, and so is a name
+ * of a run round a slash that ends in one (`src/core/pulse/watch.ts`),
+ * unless the whole dotted name is a product ({@link PRODUCTS}).
  */
 const FILE_EXTENSIONS: ReadonlySet<string> = new Set([
   "ts",
@@ -326,27 +328,120 @@ const FILE_EXTENSIONS: ReadonlySet<string> = new Set([
   "svelte",
 ]);
 
-/** What `name`.`ext` is: a file name, a bare domain, or nothing of the two (a product, an abbreviation). */
-function dottedName(name: string, ext: string): "a file name" | "a domain" | null {
-  const stem = name.split(".")[0]!;
-  if (FILE_EXTENSIONS.has(ext.toLowerCase()))
-    return /^[a-z0-9]/.test(stem) || /^[A-Z0-9]{2,}$/.test(stem) ? "a file name" : null;
-  return /^[a-z0-9]/.test(stem) && stem.length >= 2 ? "a domain" : null;
+/**
+ * The products: dotted names that are neither a file name nor a domain,
+ * as a whole dotted word and whatever their case (`Node.js`, `express.js`).
+ * Their last label is a file extension or letters, so without this list
+ * `Express.js` would be a file name and `ASP.NET` a domain. As part of a
+ * longer chain a product is none (`Socket.IO.example.com` is a domain).
+ * This is the one place to add a product.
+ */
+const PRODUCTS: ReadonlySet<string> = new Set([
+  "node.js",
+  "vue.js",
+  "next.js",
+  "nuxt.js",
+  "express.js",
+  "react.js",
+  "three.js",
+  "d3.js",
+  "ember.js",
+  "chart.js",
+  "discord.js",
+  "deno.js",
+  "asp.net",
+  "socket.io",
+]);
+
+/**
+ * The abbreviations: dotted names that are no domain, whatever their
+ * case (`e.g.`, `E.g.`). The rule takes a dotted name without the dot that
+ * closes it (`e.g` in `e.g.`), so each is looked up with that dot added.
+ * `etc.` and `vs.` close with their only dot and never make a dotted
+ * name; they stand here so the list is the one the rule names.
+ */
+const ABBREVIATIONS: ReadonlySet<string> = new Set(["e.g.", "i.e.", "a.m.", "p.m.", "etc.", "vs."]);
+
+/** What a dotted name is: a file name, a bare domain, or neither (a product, an abbreviation, a version). */
+function dottedName(word: string): "a file name" | "a domain" | null {
+  const name = word.toLowerCase();
+  if (PRODUCTS.has(name) || ABBREVIATIONS.has(`${name}.`)) return null;
+  const last = name.slice(name.lastIndexOf(".") + 1);
+  if (FILE_EXTENSIONS.has(last)) return "a file name";
+  // A last label of digits only is a version (`2.5.0.1`), never a domain.
+  return /^[a-z]+$/.test(last) ? "a domain" : null;
 }
 
 /**
- * Whether names round a slash are a path (`src/core/pulse/watch.ts`,
- * `feat/pulse-notices`, `~/.config`) and not two words (`TCP/IP`,
- * `and/or`, `24/7`): a path starts from here, has three names or more, a
- * name with a dot and an extension, or a name joined by a hyphen, unless
- * the name before the slash is capitals (`TCP/IP-based`).
+ * The common directory names a run of two names is a path by (`src/core`,
+ * `lib/strings`), matched as written: `input/output` and `x86/arm64` are
+ * words. This is the one place to add a directory name.
+ */
+const DIRECTORIES: ReadonlySet<string> = new Set([
+  "src",
+  "lib",
+  "docs",
+  "doc",
+  "test",
+  "tests",
+  "scripts",
+  "bin",
+  "app",
+  "apps",
+  "packages",
+  "config",
+  "dist",
+  "build",
+  "node_modules",
+  "etc",
+  "usr",
+  "var",
+  "tmp",
+  "home",
+  "plugins",
+  "skills",
+  "hooks",
+  "openspec",
+]);
+
+/** A run made only of digits round slashes: a date or a fraction, never a path. */
+const DIGIT_RUN = /^[\\/]?\d+(?:[\\/]\d+)+$/;
+/** How a path opens: a slash or a drive and a slash (`/etc/hosts`, `C:\Users\name`), from here or from home (`./scripts`, `../lib`, `~/.config`). */
+const PATH_OPEN = /^(?:[a-z]:)?[\\/]|^[.~]/i;
+/** A name joined by a hyphen between two of its characters or holding an underscore, whatever its case: `pulse-notices`, `RTX-4080`, `my_module`. */
+const JOINED = /[a-z0-9]-[a-z0-9]|_/i;
+/** A name of lower-case ASCII letters and digits with a letter among them: `ios`, `arm64`. */
+const LOWER_NAME = /^(?=.*[a-z])[a-z0-9]+$/;
+
+/** Whether `name` ends in a dot and a file extension: `watch.ts`, `README.md`, `bundle.min.js`. */
+const holdsExtension = (name: string): boolean => {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
+};
+
+/**
+ * Whether names round slashes or backslashes are a path (`src/core`,
+ * `src\core`, `ios/android/web`, `feat/pulse-notices`) and not words
+ * (`TCP/IP`, `24/7`, `Linux/macOS/Windows`). A run is a path when it opens
+ * with a slash or a drive, starts from here or from home, holds a
+ * backslash, a name with a file extension, or a name joined by a hyphen or
+ * an underscore while its first name is not all capitals (`TCP/IP-based`
+ * is words), starts with a common directory name, or holds three names or
+ * more of lower-case letters and digits. A directory name is matched as
+ * written and three names count only when every one is lower-case, so
+ * names with capitals (`Linux/macOS/Windows`) are words by both. A run
+ * made only of digits is a date or a fraction and is never a path.
  */
 function isPath(run: string): boolean {
-  if (/^[.~]/.test(run)) return true;
+  if (DIGIT_RUN.test(run)) return false;
   const names = run.split(/[\\/]/);
-  if (names.length >= 3 || names.some((name) => /\.[a-z]/i.test(name))) return true;
   return (
-    !/^[A-Z0-9]+$/.test(names[0]!) && names.slice(1).some((name) => /[a-z0-9]-[a-z0-9]/i.test(name))
+    run.includes("\\") ||
+    PATH_OPEN.test(run) ||
+    names.some(holdsExtension) ||
+    (!/^[A-Z0-9]+$/.test(names[0]!) && names.some((name) => JOINED.test(name))) ||
+    DIRECTORIES.has(names[0]!) ||
+    (names.length >= 3 && names.every((name) => LOWER_NAME.test(name)))
   );
 }
 
@@ -355,14 +450,13 @@ const firstDotted =
   (kind: "a file name" | "a domain") =>
   (text: string): string | null => {
     for (const match of text.matchAll(EAR_DOTTED_NAME))
-      if (dottedName(match[1]!, match[2]!) === kind) return match[0];
+      if (dottedName(match[0]) === kind) return match[0];
     return null;
   };
 
-/** The first path of `text`: names round a slash that make a path, else an absolute one. */
+/** The first path of `text`: the first run of names round slashes or backslashes that is one. */
 const firstPath = (text: string): string | null =>
-  [...text.matchAll(EAR_SLASH_RUN)].map((match) => match[0]).find(isPath) ??
-  firstMatch(EAR_ABSOLUTE_PATH, text);
+  [...text.matchAll(EAR_SLASH_RUN)].map((match) => match[0]).find(isPath) ?? null;
 
 /** The first of `tokens` that stands in `text` as a whole word, whatever its case. */
 const firstToken = (text: string, tokens: ReadonlySet<string>): string | null =>

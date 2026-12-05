@@ -141,7 +141,7 @@ A session-lines record that carries `text` SHALL pass the record check of releas
 A change text SHALL be refused `invalid` naming its property when it holds, wherever it stands and whatever its case: an address (a link of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain); an e-mail address; a file path or a file name; the token of an item on the board; an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits); or code (a call, a command-line flag).
 
 #### Scenario: An address
-- **WHEN** a change text holds `mailto:owner@example.org` or `www.example.org`, or the bare domain `example.dev` or `dev.example.org`
+- **WHEN** a change text holds `mailto:owner@example.org` or `www.example.org`, or the bare domain `example.dev`, `dev.example.org`, `Example.org`, `x.org` or `example.technology`
 - **THEN** it is refused `invalid`: naming "an address" for the first two and "a domain" for the others, each with the fragment
 
 #### Scenario: An address of a scheme
@@ -149,8 +149,12 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **THEN** it is refused `invalid` by the check that was there before, whose message names no fragment
 
 #### Scenario: A file path or a file name
-- **WHEN** a change text holds `src/core/pulse/watch.ts`, `~/.config/example`, `./scripts/release.sh` or `feat/pulse-notices`, or the file name `watch.ts`, `README.md`, `config.yaml`
-- **THEN** it is refused `invalid`: naming "a file path" for the first four and "a file name" for the others, each with the fragment
+- **WHEN** a change text holds `src/core/pulse/watch.ts`, `~/.config/example`, `./scripts/release.sh`, `feat/pulse-notices`, `/etc/hosts`, `src/core`, `src\core` or `ios/android/web`, or the file name `watch.ts`, `Watch.ts`, `WATCH.TS`, `README.md`, `config.yaml`
+- **THEN** it is refused `invalid`: naming "a file path" for the first eight and "a file name" for the others, each with the fragment
+
+#### Scenario: A dotted chain a call ends
+- **WHEN** a change text holds `store.cache.write()`
+- **THEN** it is refused `invalid` naming "a call" with the whole chain, never "a domain" with a part of it
 
 #### Scenario: An e-mail address
 - **WHEN** a change text holds `owner@example.org`
@@ -169,8 +173,16 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **THEN** it is refused `invalid`: naming "a call" for the first three and "a command-line flag" for the others, each with the fragment
 
 #### Scenario: What passes
-- **WHEN** a change text holds a number, a version, a date, a time or a product name, as in `PR 149`, `2.4.0`, `macOS`, `Wi-Fi`, `Node.js 22`, `v2.5.0`, `ASP.NET`, `Vue.js`, `TCP/IP`, `CI/CD`, `GPT-5.4`, `RTX 4080 SUPER`, a token no item on the board holds (`osb9`), or a dash between words
+- **WHEN** a change text holds a number, a version, a date, a time or a product name, as in `PR 149`, `2.4.0`, `2.5.0.1`, `macOS`, `Wi-Fi`, `Node.js 22`, `v2.5.0`, `ASP.NET`, `Vue.js`, `TCP/IP`, `CI/CD`, `GPT-5.4`, `RTX 4080 SUPER`, a token no item on the board holds (`osb9`), or a dash between words
 - **THEN** it is accepted
+
+#### Scenario: A date, a fraction and an enumeration round slashes
+- **WHEN** a change text holds a run of digits only round slashes (`05/12/2026`, `1/2`, `24/7`) or names with capitals (`Linux/macOS/Windows`, `macOS/Windows`)
+- **THEN** it is accepted: a run of digits is never a path, and three names count only when every one is lower-case
+
+#### Scenario: A product and an abbreviation
+- **WHEN** a change text holds a product as a whole dotted word, whatever its case (`Node.js`, `express.js`, `Socket.IO`), an abbreviation (`e.g.`, `i.e.`, `9 a.m.`, `vs.`), or the two together (`Node.js vs. Deno.js`)
+- **THEN** it is accepted; a product inside a longer chain is no product, so `Socket.IO.example.com` is refused naming "a domain" with the whole chain
 
 ### Requirement: A refusal of the ear says what to write instead
 

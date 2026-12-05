@@ -50,11 +50,15 @@ A dispatcher that gives up on a refresh lock busy past its turns, or a queue wri
 
 ### Requirement: A line change carries the sentence of its write
 
-Each line change of the queue and of the document SHALL carry `text`, the sentence the writing agent gave with the lines (`lines.change_text`). It SHALL be `null` for a block a release before 2.5.0 wrote and for the lines 2.2.0 wrote. A write that clears a session's block SHALL raise no line change, since the block left the board. The schema SHALL stay 2, and the changelog SHALL name the field for an operator's `pulse_command`.
+Each line change of the queue and of the document SHALL carry `text`, the sentence the writing agent gave with the lines (`lines.change_text`). It SHALL be `null` for a block a release before 2.5.0 wrote and for the lines 2.2.0 wrote. The `at` of a line change SHALL be the time of the block's last board write, the clock of the newest record of the session, which may be later than the record that set the lines. A write that clears a session's block SHALL raise no line change, since the block left the board. The schema SHALL stay 2, and the changelog SHALL name the field for an operator's `pulse_command`.
 
 #### Scenario: A write of the lines with its sentence
 - **WHEN** a session writes its lines with `change_text` `The index build has started` on a machine with a command
 - **THEN** the queue holds one line change with the new lines and `text` that sentence, and the document delivers it with `schema` 2
+
+#### Scenario: The time of a line change
+- **WHEN** a session writes its lines at 09:01 with a sentence and raises an item at 09:06, and both records reach one rebuild
+- **THEN** the line change carries the sentence of 09:01 with `at` 09:06, the time of the block's last board write
 
 #### Scenario: A block 2.4.0 wrote
 - **WHEN** a rebuild reports a line change for a block whose record carries no `text`

@@ -148,8 +148,8 @@ export interface SnapshotSession {
   /**
    * The sentence of the record that set the lines (change
    * pulse-spoken-text): the agent's `lines.change_text`; `null` when the
-   * record carries none. Absent in a snapshot of 2.4.0, which a reader
-   * takes as `null`.
+   * record carries none. A snapshot of 2.4.0 holds none on the block;
+   * `readPulseSnapshot` returns it with `text` `null`.
    */
   readonly text?: string | null;
   /** ISO 8601 instant of the block's last board write. */

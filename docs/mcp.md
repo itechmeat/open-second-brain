@@ -2116,22 +2116,53 @@ these.
 
 | What it may not hold | Examples | Write instead |
 | --- | --- | --- |
-| an address of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain | `https://example.com`, `mailto:someone@example.com`, `example.org` | where it leads, in words |
+| an address of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain | `https://example.com`, `mailto:someone@example.com`, `example.org`, `x.org`, `example.technology` | where it leads, in words |
 | an e-mail address | `someone@example.com` | the person, in words |
-| a file path or a file name | `src/index.ts`, `notes.md` | the file, in words |
+| a file path or a file name | `src/index.ts`, `src/core`, `notes.md`, `Watch.ts` | the file, in words |
 | the token of an item on the board now | `osb4`, `=bc15` | the item, in words |
 | an identifier or a hash: a git hash, a UUID, a long key, a word with an underscore between letters or digits | `a1e7c53`, `01JD3F5Q8Z0000000000000000`, `sess_4f7a` | the thing, in words; for a commit, what it did |
-| code: a call or a command-line flag | `store.write()`, `--force` | what it does, in words |
+| code: a call or a command-line flag | `store.write()`, `store.cache.write()`, `--force` | what it does, in words |
 
-A number, a version, a date, a time and a product name pass. The
-refusal names the property, what it found and the fragment, for example
-`lines.change_text holds a file name (notes.md): name the file in words`.
-The rule checks the shape of the sentence, not its meaning: it cannot
-tell whether a sentence stands by itself, so leave out an abbreviation
-of your own and a reference to earlier messages as well. The text is
-stored on the change's record, trimmed. The sentence of a write of work
-lines is stored on its `pulse-lines-session` record, trimmed, and reaches
-the owner as the `text` of the line change in the change command's
+A number, a version, a date, a time and a product name pass. This is how
+the rule tells one from the other:
+
+- A dotted name (`watch.ts`, `dev.example.org`) is a file name when its
+  last label is a file extension, whatever the case of either (`Watch.ts`,
+  `WATCH.TS`). It is a bare domain when its last label is letters only,
+  whatever the case of the name and however long the label (`example.org`,
+  `Example.org`, `x.org`, `example.technology`); a last label of digits
+  only is a version (`2.5.0.1`). A product is neither, as a whole dotted
+  word and whatever its case: `Node.js`, `Vue.js`, `Next.js`, `Nuxt.js`,
+  `Express.js`, `React.js`, `Three.js`, `D3.js`, `Ember.js`, `Chart.js`,
+  `Discord.js`, `Deno.js`, `ASP.NET`, `Socket.IO`. So are the
+  abbreviations `e.g.`, `i.e.`, `a.m.`, `p.m.`, `etc.`, `vs.`.
+- Names round a slash or a backslash (two names or more, or one behind a
+  slash after white space: `src/core`, `/etc`) are a path when the run
+  opens with a slash or a drive (`/etc/hosts`, `C:\Users\name`), starts
+  from here or from home (`./scripts`, `../lib`, `~/.config`), holds a
+  backslash, holds a name with a file extension, holds a name joined by a
+  hyphen or an underscore while its first name is not all capitals
+  (`feat/pulse-notices` is a path, `TCP/IP-based` is words), starts with a
+  common directory name
+  (`src`, `lib`, `docs`, `doc`, `test`, `tests`, `scripts`, `bin`, `app`,
+  `apps`, `packages`, `config`, `dist`, `build`, `node_modules`, `etc`,
+  `usr`, `var`, `tmp`, `home`, `plugins`, `skills`, `hooks`, `openspec`),
+  or holds three names or more of lower-case letters and digits
+  (`ios/android/web`). A run made only of digits is a date or a fraction
+  and never a path (`05/12/2026`, `1/2`, `24/7`), and three names count
+  only when every one is lower-case, so `Linux/macOS/Windows`, `TCP/IP`
+  and `CI/CD` are words.
+- A dotted chain that ends in a call is a call, never a domain or a file
+  name (`store.cache.write()`).
+
+The refusal names the property, what it found and the fragment, for
+example `lines.change_text holds a file name (notes.md): name the file in
+words`. The rule checks the shape of the sentence, not its meaning: it
+cannot tell whether a sentence stands by itself, so leave out an
+abbreviation of your own and a reference to earlier messages as well. The
+text is stored on the change's record, trimmed. The sentence of a write of
+work lines is stored on its `pulse-lines-session` record, trimmed, and
+reaches the owner as the `text` of the line change in the change command's
 document ([brain-store.md](brain-store.md#the-change-commands-payload)).
 `rename` and `checkpoint` take none. A change no agent makes gets one fixed sentence of the board
 language, stored the same way: the owner's commands (`answer`, `done`,
