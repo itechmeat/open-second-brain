@@ -5,11 +5,11 @@
  * change carries the sentence of its write").
  *
  * The owner's phone reads a change's `text` aloud, so the rule refuses
- * what reads badly (the acceptance tables, one case per row, the rows the
- * first review of the change brought after them, and the rows of its
- * second review, which made the rule refuse less), both sentences are
- * held to 140 code points on a new write while a longer one already stored
- * still folds, and a write that changes the session's work lines carries
+ * what reads badly (the acceptance tables, one case per row, and the rows
+ * the first, the second and the third review of the change brought after
+ * them, the last two of which made the rule refuse less), both sentences
+ * are held to 140 code points on a new write while a longer one already
+ * stored still folds, and a write that changes the session's work lines carries
  * `lines.change_text`, stored on its record and carried by the snapshot,
  * the queue and the payload. What releases before wrote is read with
  * `text` `null`.
@@ -343,6 +343,184 @@ describe("what the second review changed in the rule", () => {
     // `e.g.`, `i.e.`, `a.m.` and `p.m.` end in a label of one letter.
     for (const text of ["e.g.", "E.g.", "i.e.", "I.e.", "9 a.m.", "5 p.m.", "10 A.M."])
       expect(changeTextProblem(text, "en", TOKENS), text).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The rows of the third review: initials and the dot of a sentence
+// ---------------------------------------------------------------------------
+
+/**
+ * The rows the third review of the change brought: the rule of the second
+ * review took a set of initials for a file name (`J.C.`, `D.C.`, `M.H.`),
+ * and the dot that closes a sentence hid the extension of a path's last
+ * name, so the path was reported as a file name and quoted with the dot.
+ */
+const THIRD_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
+  // The dot that closes the sentence is no part of the path: it is named whole, without it.
+  ["Исправлен core/pulse/watch.ts.", "holds a file path", "core/pulse/watch.ts"],
+  ["Ошибка в src/core/pulse.", "holds a file path", "src/core/pulse"],
+  // A file is still a file: initials are single capital letters, each closed by a dot.
+  ["Файл main.c исправлен.", "holds a file name", "main.c"],
+  ["Файл Watch.ts исправлен.", "holds a file name", "Watch.ts"],
+  ["Запись добавлена в README.md.", "holds a file name", "README.md"],
+];
+
+const THIRD_REVIEW_ACCEPTED: ReadonlyArray<string> = [
+  // A set of initials is never a file name.
+  "Release approved by J.C. Smith.",
+  "Shipped to Washington, D.C.",
+  "Согласовано с J.C. и M.H.",
+];
+
+describe("the rows of the third review", () => {
+  test.each(THIRD_REVIEW_REFUSED.map((row) => [row[0], row] as const))(
+    "refused: %s",
+    (_text, [text, names, fragment]) => {
+      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      expect(problem.field).toBe("change_text");
+      expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
+      expect(problem.message).toMatch(/ in words$/);
+    },
+  );
+
+  test.each(THIRD_REVIEW_ACCEPTED)("passes: %s", (text) => {
+    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+  });
+});
+
+/** The boundary of each clause the third review changed, with inputs round the rows it named. */
+describe("what the third review changed in the rule", () => {
+  test("initials are single capital letters, each closed by a dot of the text: never a file name, a site or a path", () => {
+    // The last letter may be a file extension (`c` of `J.C.`, `h` of `M.H.`) or none (`U.S.`).
+    for (const text of [
+      "Shipped to the U.S. market.",
+      "Согласовано с U.S.A. офисом.",
+      // At the end of the sentence the dot closes both.
+      "Выпуск согласован с J.C.",
+      "Согласовано с J.C., M.H. и командой.",
+      // A run they close is no path by its extension.
+      "Согласовано с J.C./M.H.",
+      "Файлы utils/J.C. проверены",
+    ])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+    // Without the closing dot, in lower case, or with a longer name it is a file.
+    for (const [text, name] of [
+      // The same names without the dot are files, as before: in a run too, each name for its own.
+      ["Обновлён utils/M.H", "utils/M.H"],
+      ["Файлы M.H/J.C проверены", "M.H/J.C"],
+      ["Файлы M.H/J.C. проверены", "M.H/J.C"],
+    ] as const)
+      expect(refusalOf(text), text).toContain(`holds a file path (${name})`);
+    for (const [text, name] of [
+      ["Файл J.C добавлен.", "J.C"],
+      ["Файл j.c. добавлен.", "j.c"],
+      ["Файл J.c. добавлен.", "J.c"],
+      ["Файл A.c добавлен.", "A.c"],
+      ["Файл Readme.md добавлен.", "Readme.md"],
+    ] as const)
+      expect(refusalOf(text), text).toBe(
+        `change_text holds a file name (${name}): name the file in words`,
+      );
+  });
+
+  test("the dot that closes a sentence is no part of a path: the category and the fragment are the path's", () => {
+    // The dot hid the extension, so the path was reported as a file name.
+    expect(refusalOf("Исправлен core/pulse/watch.ts.")).toBe(
+      "change_text holds a file path (core/pulse/watch.ts): name the file in words",
+    );
+    expect(refusalOf("Правка core/pulse/Node.js.")).toBe(
+      "change_text holds a file path (core/pulse/Node.js): name the file in words",
+    );
+    // A path known by its directory was quoted with the dot.
+    expect(refusalOf("Ошибка в src/core/pulse.")).toBe(
+      "change_text holds a file path (src/core/pulse): name the file in words",
+    );
+    // Several dots close a sentence alike.
+    expect(refusalOf("Ошибка в src/core...")).toBe(
+      "change_text holds a file path (src/core): name the file in words",
+    );
+    // Only the end of a run is closed: a dot inside it stands in the name, as before.
+    expect(refusalOf("Файлы a.ts./x проверены")).toBe(
+      "change_text holds a file name (a.ts): name the file in words",
+    );
+  });
+
+  test("the dot that closes a sentence is no part of what is refused: no fragment ends in it, and every row refuses the same without it", () => {
+    const refused = [
+      ...REFUSED,
+      ...REWORK_REFUSED,
+      ...SECOND_REVIEW_REFUSED,
+      ...THIRD_REVIEW_REFUSED,
+    ];
+    for (const [text] of refused) {
+      const message = refusalOf(text)!;
+      const fragment = /\(([^)]*)\): /.exec(message)?.[1];
+      if (fragment !== undefined)
+        expect(fragment.endsWith("."), `${text}: ${fragment}`).toBe(false);
+      // The same sentence with its dot names the same fragment.
+      if (!text.endsWith(".")) expect(refusalOf(`${text}.`), text).toBe(message);
+    }
+    const accepted = [
+      ...ACCEPTED,
+      ...REWORK_ACCEPTED,
+      ...SECOND_REVIEW_ACCEPTED,
+      ...THIRD_REVIEW_ACCEPTED,
+    ];
+    for (const text of accepted)
+      if (!text.endsWith(".")) expect(changeTextProblem(`${text}.`, "ru", TOKENS), text).toBeNull();
+  });
+});
+
+/**
+ * What the third review found the change's documents saying wrongly. Each
+ * test is the rule's answer, which the documents now state.
+ */
+describe("what the third review found in the documents", () => {
+  test("a call is known by its parentheses: a dotted chain without them is a domain, not a call", () => {
+    expect(refusalOf("Вызов store.write падает.")).toBe(
+      "change_text holds a domain (store.write): name the site in words",
+    );
+    expect(refusalOf("Вызов store.write() падает.")).toBe(
+      "change_text holds a call (store.write()): say what it does in words",
+    );
+  });
+
+  test("a file is looked up before the exceptions that make no domain: a version or a last label of one letter", () => {
+    expect(refusalOf("Файл main.c исправлен.")).toBe(
+      "change_text holds a file name (main.c): name the file in words",
+    );
+    expect(refusalOf("Скрипт 1.2.js собран.")).toBe(
+      "change_text holds a file name (1.2.js): name the file in words",
+    );
+    // The exceptions stand where the last label is no extension.
+    for (const text of ["Файл main.x добавлен.", "Скрипт 1.2.3 собран."])
+      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+  });
+
+  test("an underscore makes a path while the first name is not all capitals, as a hyphen after the first does", () => {
+    // Behind a first name of all capitals it is no path, and the identifier is named instead.
+    expect(refusalOf("Сборка TCP/IP_based готова.")).toBe(
+      "change_text holds an identifier (IP_based): name the thing in words",
+    );
+    expect(changeTextProblem("A TCP/IP_based fix.", "en", TOKENS)?.message).toBe(
+      "change_text holds an identifier (IP_based): name the thing in words",
+    );
+    expect(refusalOf("Обновлён my_module/lib")).toBe(
+      "change_text holds a file path (my_module/lib): name the file in words",
+    );
+    expect(refusalOf("Ветка feat/pulse-notices готова")).toBe(
+      "change_text holds a file path (feat/pulse-notices): name the file in words",
+    );
+  });
+
+  test("a directory name is compared as written, so its case tells a path from words", () => {
+    expect(refusalOf("Каталог src/Core обновлён")).toBe(
+      "change_text holds a file path (src/Core): name the file in words",
+    );
+    expect(changeTextProblem("Каталог Src/core обновлён", "ru", TOKENS)).toBeNull();
+    // Whatever stands after it is not compared at all: the list holds the first name only.
+    expect(changeTextProblem("Каталог x/src обновлён", "ru", TOKENS)).toBeNull();
   });
 });
 

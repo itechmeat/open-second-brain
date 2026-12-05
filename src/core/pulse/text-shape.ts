@@ -357,20 +357,36 @@ const PRODUCTS: ReadonlySet<string> = new Set([
 const DIGIT_LABEL = /^\d+$/;
 /** The last label of a bare domain: two letters or more, as no top-level domain has one letter. */
 const DOMAIN_LABEL = /^[a-z]{2,}$/;
+/** A set of initials: single capital letters, each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.A.`). */
+const INITIALS = /^(?:[A-Z]\.)+[A-Z]$/;
+/**
+ * The dots that close a word in the text: the dot that closes a sentence
+ * (`watch.ts.`), and the last dot of a set of initials (`J.C.`), which
+ * the dotted name itself does not take.
+ */
+const CLOSING_DOTS = /\.+$/;
 
 /**
  * What a dotted name is: a file name, a bare domain, or neither (a
- * product, a version, an abbreviation).
+ * product, a version, an abbreviation, a set of initials). `closed` says
+ * whether the text closes the word with a dot.
  *
  * No list of abbreviations stands beside the products. `e.g.`, `i.e.`,
  * `a.m.` and `p.m.` need none: their last label is one letter, and a bare
  * domain needs two. `etc.` and `vs.` close with their only dot, so they
  * never make a dotted name, which has a label after a dot: no input
  * reached them in the list they once stood in.
+ *
+ * A file is looked up first: the clauses after it make no domain, and
+ * they save no file (`main.c`, `1.2.js`). A set of initials is neither,
+ * though its last letter may be an extension (`J.C.`, `M.H.`): it is
+ * known by its shape and by the dot the text closes it with, so a file is
+ * a file still (`main.c`, and `J.C` with no dot after it).
  */
-function dottedName(word: string): "a file name" | "a domain" | null {
+function dottedName(word: string, closed: boolean): "a file name" | "a domain" | null {
   const name = word.toLowerCase();
   if (PRODUCTS.has(name)) return null;
+  if (closed && INITIALS.test(word)) return null;
   const labels = name.split(".");
   const last = labels.pop()!;
   if (FILE_EXTENSIONS.has(last)) return "a file name";
@@ -421,8 +437,14 @@ const PATH_OPEN = /^(?:[a-z]:)?[\\/]|^[.~]/i;
 /** A name joined by a hyphen between two of its characters, whatever its case: `pulse-notices`, `RTX-4080`. */
 const HYPHENATED = /[a-z0-9]-[a-z0-9]/i;
 
-/** Whether `name` ends in a dot and a file extension: `watch.ts`, `README.md`, `bundle.min.js`. */
-const holdsExtension = (name: string): boolean => {
+/**
+ * Whether `name` ends in a dot and a file extension: `watch.ts`,
+ * `README.md`, `bundle.min.js`. `closed` says the text closes the name
+ * with a dot: a set of initials so closed is no file (`J.C.`), and without
+ * the dot it is one (`M.H`).
+ */
+const holdsExtension = (name: string, closed: boolean): boolean => {
+  if (closed && INITIALS.test(name)) return false;
   const dot = name.lastIndexOf(".");
   return dot > 0 && FILE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
 };
@@ -438,20 +460,23 @@ const holdsExtension = (name: string): boolean => {
  * first joined by a hyphen. A hyphen in the first name is none: a first
  * name is often a product (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`). A
  * directory name is matched as written. A run made only of digits is a
- * date or a fraction and is never a path.
+ * date or a fraction and is never a path. `closed` says the text closes
+ * the run with a dot, which {@link firstPath} takes off it: it can close
+ * the last name only.
  *
  * No clause counts the names, so `ios/android/web` and `km/m/mm` are
  * words: a false refusal blocks an agent's write, while a miss only makes
  * the phone read a slash, and a run of plain names behind no known
  * directory is let through.
  */
-function isPath(run: string): boolean {
+function isPath(run: string, closed: boolean): boolean {
   if (DIGIT_RUN.test(run)) return false;
   const names = run.split(/[\\/]/);
   return (
     run.includes("\\") ||
     PATH_OPEN.test(run) ||
-    names.some(holdsExtension) ||
+    names.slice(0, -1).some((name) => holdsExtension(name, false)) ||
+    holdsExtension(names.at(-1)!, closed) ||
     (!/^[A-Z0-9]+$/.test(names[0]!) &&
       (names.slice(1).some((name) => HYPHENATED.test(name)) ||
         names.some((name) => name.includes("_")))) ||
@@ -459,18 +484,36 @@ function isPath(run: string): boolean {
   );
 }
 
-/** The first dotted name of `text` that is a file name or a domain. */
+/**
+ * The first dotted name of `text` that is a file name or a domain. A
+ * dotted name is closed when the text goes on with a dot: the dot that
+ * closes the sentence (`watch.ts.`), which on a set of initials is its
+ * own (`J.C.`).
+ */
 const firstDotted =
   (kind: "a file name" | "a domain") =>
   (text: string): string | null => {
     for (const match of text.matchAll(EAR_DOTTED_NAME))
-      if (dottedName(match[0]) === kind) return match[0];
+      if (dottedName(match[0], text[match.index + match[0].length] === ".") === kind)
+        return match[0];
     return null;
   };
 
-/** The first path of `text`: the first run of names round slashes or backslashes that is one. */
-const firstPath = (text: string): string | null =>
-  [...text.matchAll(EAR_SLASH_RUN)].map((match) => match[0]).find(isPath) ?? null;
+/**
+ * The first path of `text`: the first run of names round slashes or
+ * backslashes that is one. The dot that closes the sentence is no part of
+ * it, so the path is named without it (`core/pulse/watch.ts.` is the path
+ * `core/pulse/watch.ts`, and `src/core/pulse.` names `src/core/pulse`);
+ * the run ends there, so the dot hides no extension. A dot that closes
+ * the run after a set of initials is the initials' own (`x/J.C.`).
+ */
+const firstPath = (text: string): string | null => {
+  for (const match of text.matchAll(EAR_SLASH_RUN)) {
+    const run = match[0].replace(CLOSING_DOTS, "");
+    if (isPath(run, run !== match[0])) return run;
+  }
+  return null;
+};
 
 /** The first of `tokens` that stands in `text` as a whole word, whatever its case. */
 const firstToken = (text: string, tokens: ReadonlySet<string>): string | null =>

@@ -2112,7 +2112,7 @@ earlier reading (a language with no row uses `en`):
 
 A text that passes these is checked by the rule of the ear (since 2.5.0):
 wherever it stands in the sentence and whatever its case, it holds none of
-these.
+these. One part is compared as written: a directory name.
 
 | What it may not hold | Examples | Write instead |
 | --- | --- | --- |
@@ -2128,16 +2128,21 @@ the rule tells one from the other:
 
 - A dotted name (`watch.ts`, `dev.example.org`) is a file name when its
   last label is a file extension, whatever the case of either (`Watch.ts`,
-  `WATCH.TS`). It is a version when its last label is digits only
-  (`2.5.0.1`) or the labels before its last are digits only (`2.5.0.beta`,
-  `1.2.rc`). It is a bare domain when its last label is two letters or
-  more, whatever the case of the name (`example.org`, `Example.org`,
-  `x.org`, `example.technology`); a last label of one letter is no
-  domain, since no top-level domain has one letter (`U.S.`, `Ph.D.`,
-  `a.k.a.`, `e.g.`, `9 a.m.`). A product is neither, as a whole dotted word and
-  whatever its case: `Node.js`, `Vue.js`, `Next.js`, `Nuxt.js`,
-  `Express.js`, `React.js`, `Three.js`, `D3.js`, `Ember.js`, `Chart.js`,
-  `Discord.js`, `Deno.js`, `ASP.NET`, `Socket.IO`.
+  `WATCH.TS`), unless it is a set of initials: single capital letters,
+  each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.`) are never a file
+  name or a domain. The file name is looked up before the rules that
+  follow, which make no domain and save no file: `main.c` and `1.2.js`
+  are file names. A dotted name that is no file is a version when its
+  last label is digits only (`2.5.0.1`) or the labels before its last are
+  digits only (`2.5.0.beta`, `1.2.rc`). It is a bare domain when its last
+  label is two letters or more, whatever the case of the name
+  (`example.org`, `Example.org`, `x.org`, `example.technology`); a last
+  label of one letter is no domain, since no top-level domain has one
+  letter (`U.S.`, `Ph.D.`, `a.k.a.`, `e.g.`, `9 a.m.`). A product is
+  neither, as a whole dotted word and whatever its case: `Node.js`,
+  `Vue.js`, `Next.js`, `Nuxt.js`, `Express.js`, `React.js`, `Three.js`,
+  `D3.js`, `Ember.js`, `Chart.js`, `Discord.js`, `Deno.js`, `ASP.NET`,
+  `Socket.IO`.
 - Names round a slash or a backslash (two names or more, or one behind a
   slash after white space: `src/core`, `/etc`) are a path when the run
   opens with a slash or a drive (`/etc/hosts`, `C:\Users\name`), starts
@@ -2146,16 +2151,23 @@ the rule tells one from the other:
   starts with a common directory name (`src/core/pulse`; the names are
   `src`, `lib`, `docs`, `doc`, `test`, `tests`, `scripts`, `bin`, `app`,
   `apps`, `packages`, `config`, `dist`, `build`, `node_modules`, `etc`,
-  `usr`, `var`, `tmp`, `home`, `plugins`, `skills`, `hooks`, `openspec`),
-  or, while its first name is not all capitals, holds an underscore, or a
-  name after the first joined by a hyphen (`feat/pulse-notices` is a
-  path; `TCP/IP-based` is words). A hyphen in the first name does not
-  count, so `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. No clause
+  `usr`, `var`, `tmp`, `home`, `plugins`, `skills`, `hooks`, `openspec`,
+  each compared as written: `src/Core` is a path and `Src/core` is not),
+  or, while its first name is not all capitals, holds an underscore or a
+  name after the first joined by a hyphen (`my_module/lib` and
+  `feat/pulse-notices` are paths; `TCP/IP-based` is words, and
+  `TCP/IP_based` is no path either, though it is refused as an
+  identifier). A hyphen in the first name does not count, so
+  `Wi-Fi/Bluetooth` and `GPT-5.4/Claude` are words. No clause
   counts the names, so `Linux/macOS/Windows`, `TCP/IP`, `CI/CD`,
   `dev/stage/prod` and `km/m/mm` are words. A run made only of digits is a
-  date or a fraction and never a path (`05/12/2026`, `1/2`, `24/7`).
+  date or a fraction and never a path (`05/12/2026`, `1/2`, `24/7`). The
+  dot that closes a sentence is no part of a path: `core/pulse/watch.ts.`
+  at the end of a sentence is the path `core/pulse/watch.ts`, and no
+  fragment is quoted with that dot.
 - A dotted chain that ends in a call is a call, never a domain or a file
-  name (`store.cache.write()`).
+  name (`store.cache.write()`). The parentheses make the call: without
+  them the chain is a dotted name (`store.write` is a domain).
 
 The refusal names the property, what it found and the fragment, for
 example `lines.change_text holds a file name (notes.md): name the file in

@@ -138,7 +138,7 @@ A session-lines record that carries `text` SHALL pass the record check of releas
 
 ### Requirement: A change text is written for the ear
 
-A change text SHALL be refused `invalid` naming its property when it holds, wherever it stands and whatever its case: an address (a link of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain); an e-mail address; a file path or a file name; the token of an item on the board; an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits); or code (a call, a command-line flag).
+A change text SHALL be refused `invalid` naming its property when it holds, wherever it stands and whatever its case: an address (a link of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain); an e-mail address; a file path or a file name (a set of initials is neither); the token of an item on the board; an identifier or a hash (a git hash, a UUID, a long key, a word with an underscore between letters or digits); or code (a call, a command-line flag). A common directory name SHALL be compared as written. The dot that closes a sentence SHALL NOT be part of a path or of the fragment a refusal quotes.
 
 #### Scenario: An address
 - **WHEN** a change text holds `mailto:owner@example.org` or `www.example.org`, or the bare domain `example.dev`, `dev.example.org`, `Example.org`, `x.org` or `example.technology`
@@ -152,9 +152,21 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **WHEN** a change text holds `src/core/pulse/watch.ts`, `~/.config/example`, `./scripts/release.sh`, `feat/pulse-notices`, `/etc/hosts`, `src/core`, `src\core`, `src/core/pulse` or `core/pulse/watch.ts`, or the file name `watch.ts`, `Watch.ts`, `WATCH.TS`, `README.md`, `config.yaml`
 - **THEN** it is refused `invalid`: naming "a file path" for the first nine and "a file name" for the others, each with the fragment; the last two paths are known by a common directory name and by a file extension, since no clause counts the names
 
+#### Scenario: The dot that closes a sentence
+- **WHEN** a path stands at the end of a sentence (`Исправлен core/pulse/watch.ts.`, `Ошибка в src/core/pulse.`) or a file name does (`Файл watch.ts исправлен.`)
+- **THEN** the dot is no part of it: the first is refused `invalid` naming "a file path" with `core/pulse/watch.ts`, never "a file name" with `watch.ts`; the second naming "a file path" with `src/core/pulse`; the third naming "a file name" with `watch.ts`; and the fragment of any kind never ends in that dot
+
+#### Scenario: A set of initials
+- **WHEN** a change text holds a dotted word of single capital letters, each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.`), as in `Release approved by J.C. Smith.`, `Shipped to Washington, D.C.` or `Согласовано с J.C. и M.H.`
+- **THEN** it is accepted: a set of initials is never a file name, a domain or a path, while `main.c`, `Watch.ts` and `README.md` are refused naming "a file name", and so is the same word without its closing dot (`J.C`)
+
+#### Scenario: A directory name is compared as written
+- **WHEN** a change text holds `src/Core`, or `Src/core`
+- **THEN** the first is refused `invalid` naming "a file path" with `src/Core`, and the second is not a path: the list of directory names is lower case and the first name of the run is taken as written
+
 #### Scenario: A dotted chain a call ends
 - **WHEN** a change text holds `store.cache.write()`
-- **THEN** it is refused `invalid` naming "a call" with the whole chain, never "a domain" with a part of it
+- **THEN** it is refused `invalid` naming "a call" with the whole chain, never "a domain" with a part of it; the parentheses make the call, so without them `store.write` is refused naming "a domain"
 
 #### Scenario: An e-mail address
 - **WHEN** a change text holds `owner@example.org`
@@ -182,7 +194,7 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 
 #### Scenario: A hyphen in a name round a slash
 - **WHEN** a change text holds two names round a slash and a hyphen stands in the first only (`Wi-Fi/Bluetooth`, `GPT-5.4/Claude`), bare or in a sentence
-- **THEN** it is accepted; a hyphen in a name after the first is still a path while the first name is not all capitals (`feat/pulse-notices`, `releases/pulse-notices`), an underscore in any name is a path (`my_module/lib`), and a hyphen behind a first name of all capitals is a word (`TCP/IP-based`)
+- **THEN** it is accepted; while the first name is not all capitals, a hyphen in a name after the first is still a path (`feat/pulse-notices`, `releases/pulse-notices`) and so is an underscore in any name (`my_module/lib`); behind a first name of all capitals neither makes a path (`TCP/IP-based`, and `TCP/IP_based`, which is refused naming "an identifier")
 
 #### Scenario: A product and an abbreviation
 - **WHEN** a change text holds a product as a whole dotted word, whatever its case (`Node.js`, `express.js`, `Socket.IO`), an abbreviation (`e.g.`, `i.e.`, `9 a.m.`, `5 p.m.`, `etc.`, `vs.`), or the two together (`Node.js vs. Deno.js`)
@@ -190,15 +202,15 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 
 #### Scenario: A last label of one letter
 - **WHEN** a change text holds a dotted name whose last label is one letter (`Shipped to the U.S. market.`, `Ph.D.`, `a.k.a.`, `J.R.`, `X.Y.Z`)
-- **THEN** it is accepted, since no top-level domain has one letter, while `x.org`, `Example.org` and `example.technology` are refused naming "a domain" with the fragment
+- **THEN** it is accepted, since no top-level domain has one letter, while `x.org`, `Example.org` and `example.technology` are refused naming "a domain" with the fragment; the exception makes no domain only, as the file name is looked up first, so a last label that is a file extension is refused naming "a file name" (`main.c`)
 
 #### Scenario: A version before its last label
 - **WHEN** a change text holds a dotted name whose labels before the last are digits only (`Выпуск 2.5.0.beta собран.`, `Версия 1.2.rc готова.`)
-- **THEN** it is accepted, never a domain; a label before the last that holds a letter too is a name, and with a last label of two letters or more a domain (`1password.example.com`)
+- **THEN** it is accepted, never a domain; the exception makes no domain only, as the file name is looked up first (`1.2.js` is refused naming "a file name"); a label before the last that holds a letter too is a name, and with a last label of two letters or more a domain (`1password.example.com`)
 
 ### Requirement: A refusal of the ear says what to write instead
 
-A refusal of the ear SHALL name the property, the kind of what it found and the fragment in parentheses, and SHALL end with what to write instead. A sentence that breaks several rules SHALL be refused once, by the first of these: address, e-mail address, file path, file name, domain, item token, UUID, word with an underscore, hash, long key, call, command-line flag.
+A refusal of the ear SHALL name the property, the kind of what it found and the fragment in parentheses, which never holds the dot that closes the sentence, and SHALL end with what to write instead. A sentence that breaks several rules SHALL be refused once, by the first of these: address, e-mail address, file path, file name, domain, item token, UUID, word with an underscore, hash, long key, call, command-line flag.
 
 #### Scenario: The example of the change
 - **WHEN** a change text is `Ошибка в src/core/pulse/watch.ts`
