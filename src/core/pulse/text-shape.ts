@@ -640,6 +640,14 @@ export function changeTextProblem(
   };
   if (value === undefined) return required;
   if (typeof value !== "string") return { field, message: `${field} must be a string` };
+  if (textCarriesPrivateRegion(value)) {
+    return {
+      field,
+      message:
+        `${field} holds a private region (<private> or ***PRIVATE***); the pulse board is ` +
+        "shared, so keep private text out of it",
+    };
+  }
   const text = value.trim();
   if (text === "") return required;
   if (codePoints(text) > PULSE_CHANGE_TEXT_MAX)
