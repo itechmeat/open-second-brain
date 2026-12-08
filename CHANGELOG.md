@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **The change document names what a voice says for a group and who made each change.** Every change and every line change of the `pulse_command` payload carries `project_spoken_name` — what a voice says for the entry's group, never `null`: the display name when one is set, else the label the pulse page shows for that group on its chip and heading in the board language (the project's own label, the key of a 2.2.0 group, or the localized "Outside projects"), through the one label function the page already uses. Every item change also carries `actor`, who made the change it reports: `owner` for a record of the owner's authority (a verb of the shell or the page — an answer, a close, a withdrawal, a reopen, a checkpoint, a move, an adoption, a rename, a name — or the owner's mark of a notice seen on the page), `product` for a change no record made or one the product wrote by itself (a stale mark, an archive by retention or by a reached checkpoint with no archive record), and `agent` for everything else, an agent's `brain_pulse` write — an answer an agent relayed in the owner's words included, since the record is the agent's. The queue `trigger-pending.json` may hold entries an earlier release wrote without the new fields: the dispatcher fills each on delivery by the same rules, so the document never carries `null` or a missing value. The schema stays 2: consumers ignore unknown fields. The sample change of `o2b brain pulse trigger test` carries the two fields too, and its summary and text are the localized sample sentence in the board language (`sampleSentence` in both tables of the board's strings).
+
 ## [2.5.2] - 2026-12-08
 
 Fixes to where session logs are found and how a session's log is found again.

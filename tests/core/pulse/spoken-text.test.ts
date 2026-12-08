@@ -1447,6 +1447,7 @@ describe("the writes the sentence is checked on", () => {
         {
           project: "alpha",
           project_name: null,
+          project_spoken_name: "alpha",
           session: "a-session",
           now: "Working",
           recent: [],
@@ -1741,6 +1742,7 @@ describe("the change command's document", () => {
         "origin",
         "project",
         "project_name",
+        "project_spoken_name",
         "recent",
         "session",
         "text",

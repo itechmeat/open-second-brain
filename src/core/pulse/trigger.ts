@@ -56,7 +56,12 @@ import {
   PULSE_WAITING,
   pulseOneLine,
 } from "./constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, pulseLanguage } from "./i18n.ts";
+import {
+  PULSE_DEFAULT_LANGUAGE,
+  pulseGroupLabel,
+  pulseLanguage,
+  type PulseStrings,
+} from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
 import {
   PULSE_CHANGE_OPS,
@@ -312,6 +317,16 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       kind: change["kind"],
       project: change["project"],
       project_name: displayNameIn(context.snapshot, change["project"]),
+      project_spoken_name: pulseGroupLabel(
+        change["project"],
+        strings,
+        displayNameIn(context.snapshot, change["project"]),
+      ),
+      // A change of a queue 2.2.0 wrote: the product's when no record
+      // made it, the agent's when one did, whatever the record's write
+      // carried; carryOver may still null the id, and delivery fills the
+      // actor anew from it (change pulse-spoken-name).
+      actor: recorded ? "agent" : "product",
       summary: pulseOneLine(change["summary"]),
       waiting: change["waiting"],
       state: change["state"],
@@ -353,19 +368,38 @@ const spoken = (change: PulseLineChange): PulseLineChange =>
  * the snapshot. A change that carries the field keeps it. The same holds
  * for `text` on a line change (change pulse-spoken-text): a queue a
  * release before 2.5.0 wrote holds none on its line changes, and each is
- * delivered with `text` `null`.
+ * delivered with `text` `null`. The same for what a voice says for the
+ * group and for who made the change (change pulse-spoken-name): a queue a
+ * release before this change wrote holds neither, and each change gets
+ * the label `snapshot` shows for its project in the board language and
+ * the actor `product` when no record made it, `agent` otherwise.
  */
 export function namedQueueChanges(
   queue: PulseTriggerQueue,
   snapshot: PulseSnapshot | null,
 ): PulseChanges {
+  const strings = pulseLanguage(snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
+  const spokenName = (change: { readonly project: string }): string =>
+    pulseGroupLabel(change.project, strings, displayNameIn(snapshot, change.project));
   const named = <T extends { readonly project: string }>(change: T): T =>
     Object.hasOwn(change, "project_name")
       ? change
       : { ...change, project_name: displayNameIn(snapshot, change.project) };
+  const actorOf = (change: PulseItemChange): PulseItemChange =>
+    Object.hasOwn(change, "actor")
+      ? change
+      : { ...change, actor: change.id === null ? "product" : "agent" };
+  const itemChange = (change: PulseItemChange): PulseItemChange =>
+    Object.hasOwn(change, "project_spoken_name")
+      ? actorOf(change)
+      : actorOf({ ...change, project_spoken_name: spokenName(change) });
+  const lineChange = (change: PulseLineChange): PulseLineChange =>
+    Object.hasOwn(change, "project_spoken_name")
+      ? change
+      : { ...change, project_spoken_name: spokenName(change) };
   return {
-    changes: queue.changes.map(named),
-    line_changes: queue.line_changes.map(named).map(spoken),
+    changes: queue.changes.map(named).map(itemChange),
+    line_changes: queue.line_changes.map(named).map(spoken).map(lineChange),
   };
 }
 
@@ -373,7 +407,7 @@ export function namedQueueChanges(
  * One work line change of the previous build's queue in the shape of schema 2
  * (the lines of 2.2.0 name no session and carry no sentence), or `null`.
  */
-function carriedLineChange(change: unknown): PulseLineChange | null {
+function carriedLineChange(change: unknown, strings: PulseStrings): PulseLineChange | null {
   if (
     !isRecord(change) ||
     !isString(change["project"]) ||
@@ -391,6 +425,7 @@ function carriedLineChange(change: unknown): PulseLineChange | null {
     project: change["project"],
     // A change 2.2.0 queued names a group key; its display name, if any, is not known here.
     project_name: null,
+    project_spoken_name: pulseGroupLabel(change["project"], strings),
     session: null,
     now: change["now"] === null ? null : pulseOneLine(change["now"]),
     recent: change["recent"].map(pulseOneLine),
@@ -422,6 +457,7 @@ function carryOver(
   const items = new Map(
     (context.snapshot?.groups ?? []).flatMap((g) => g.items.map((i) => [i.id, i] as const)),
   );
+  const strings = pulseLanguage(context.snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
   const taken = new Map<string, number>();
   const changes = (parsed["changes"] as unknown[]).map((raw): PulseItemChange | null => {
     const resolved = resolvedChange(raw, context);
@@ -435,7 +471,7 @@ function carryOver(
       .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))[n];
     return entry === undefined ? null : { ...change, at: entry.at, id: entry.id, text: entry.text };
   });
-  const lines = (parsed["line_changes"] as unknown[]).map(carriedLineChange);
+  const lines = (parsed["line_changes"] as unknown[]).map((raw) => carriedLineChange(raw, strings));
   const kept = changes.filter((c): c is PulseItemChange => c !== null);
   const keptLines = lines.filter((c): c is PulseLineChange => c !== null);
   return {

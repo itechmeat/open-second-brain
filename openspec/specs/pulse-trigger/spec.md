@@ -36,11 +36,11 @@ The time limit and the batching window SHALL be read only from the keys `pulse_c
 
 ### Requirement: The command receives one JSON document per batch
 
-The command SHALL run through the platform shell with one JSON document on standard input: `schema` 1, `event` `pulse-changed`, the store id, the device, the board language, `changes` (`op`, `number`, `previous_number`, `kind`, `project`, `summary`, `waiting`, `state`, `origin`, `at`), `line_changes`, `previous_change_at`, `seconds_since_previous`, the snapshot's path and `counts`. `origin` SHALL be `local` (this machine's record), `sync` (another device's) or `time` (no record).
+The command SHALL run through the platform shell with one JSON document on standard input: `schema` 2, `event` `pulse-changed`, the store id, the device, the board language, `changes` (`op`, `token`, `previous_token`, `item`, `kind`, `project`, `project_name`, `project_spoken_name`, `actor`, `summary`, `waiting`, `state`, `origin`, `at`, `id`, `text`), `line_changes` (`project`, `project_name`, `project_spoken_name`, `session`, `now`, `recent`, `next`, `text`, `origin`, `at`), `previous_change_at`, `seconds_since_previous`, the snapshot's path and `counts`. `origin` SHALL be `local` (this machine's record), `sync` (another device's) or `time` (no record). `project_spoken_name` SHALL be what a voice says for the entry's group in the board language, never `null`: the display name when one is set, else the label the page shows for the group. `actor` SHALL be who made the change the entry reports: `owner` when a record of the owner's authority made it, `product` when no record made it or the product wrote the sentence itself, `agent` otherwise. A queued entry a release before a field carried SHALL be delivered with that field filled by the same rules.
 
 #### Scenario: One raise
 - **WHEN** an agent raises item `14`, a blocked question in project `alpha`, on a machine with a command
-- **THEN** the command's standard input is one JSON document with `schema` 1 and one change with `op` `raised`, `number` `14`, `kind` `question`, `project` `alpha`, `waiting` `blocked`, and `origin` `local`
+- **THEN** the command's standard input is one JSON document with `schema` 2 and one change with `op` `raised`, `token` `14`, `kind` `question`, `project` `alpha`, `project_spoken_name` `alpha`, `actor` `agent`, `waiting` `blocked`, and `origin` `local`
 
 #### Scenario: Work lines listed apart
 - **WHEN** a write changes only the work lines of project `alpha`
@@ -56,11 +56,11 @@ A rebuild SHALL report at most one change per item, with the first `op` that hol
 
 #### Scenario: Answered and renumbered in one rebuild
 - **WHEN** one rebuild finds item `1@dev-b` renumbered to `3.1` and answered by the owner
-- **THEN** the command receives one change for it, with `op` `answered`, `number` `3.1` and `previous_number` `1@dev-b`
+- **THEN** the command receives one change for it, with `op` `answered`, `token` `3.1` and `previous_token` `1@dev-b`
 
 #### Scenario: An item turns stale
 - **WHEN** an open item's author wrote its last board record in the group at 09:00 three days ago and a board entry point runs after 09:00 today
-- **THEN** the command receives one change with `op` `stale`, `origin` `time` and `at` the 09:00 instant of today
+- **THEN** the command receives one change with `op` `stale`, `origin` `time`, `at` the 09:00 instant of today, and `actor` `product`
 
 ### Requirement: Change times are the times the changes took effect
 

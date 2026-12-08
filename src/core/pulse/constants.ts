@@ -122,6 +122,10 @@ export type PulseCloseState = (typeof PULSE_CLOSE_STATES)[number];
 export const PULSE_ARCHIVE_REASONS = Object.freeze(["retention", "checkpoint"] as const);
 export type PulseArchiveReason = (typeof PULSE_ARCHIVE_REASONS)[number];
 
+/** Who made the change a change-command entry reports: the owner's record, the product itself, or an agent's. */
+export const PULSE_CHANGE_ACTORS = Object.freeze(["agent", "owner", "product"] as const);
+export type PulseChangeActor = (typeof PULSE_CHANGE_ACTORS)[number];
+
 /** The authorities a board record carries: `agent` from the tool, `human` from the verb. */
 export const PULSE_AUTHORITIES = Object.freeze(["human", "agent"] as const);
 export type PulseAuthority = (typeof PULSE_AUTHORITIES)[number];

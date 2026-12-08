@@ -52,7 +52,7 @@ import {
   PULSE_TRIGGER_SCHEMA,
   PULSE_TRIGGER_TEST_BUFFER,
 } from "./constants.ts";
-import { PULSE_DEFAULT_LANGUAGE } from "./i18n.ts";
+import { PULSE_DEFAULT_LANGUAGE, pulseGroupLabel, pulseLanguage } from "./i18n.ts";
 import { pulseSnapshotIndex, pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
 import {
   appendPulseTriggerLog,
@@ -801,11 +801,16 @@ export async function testPulseCommand(
       : limits(store, configPath, new Set()).timeoutMs;
   const now = isoOf(Date.now());
   const snapshot = store === null ? null : readPulseSnapshot(store);
+  const language = snapshot?.language ?? PULSE_DEFAULT_LANGUAGE;
+  // The sample change, in the board language (change pulse-spoken-name):
+  // the fields every change of the document carries.
+  const strings = pulseLanguage(language).strings;
+  const sample = strings.sampleSentence;
   const payload = pulsePayload({
     event: "pulse-test",
     storeId: store?.storeId ?? null,
     device: store?.device ?? null,
-    language: snapshot?.language ?? PULSE_DEFAULT_LANGUAGE,
+    language,
     snapshotPath: store === null ? null : resolve(pulseSnapshotPath(store)),
     counts: snapshot?.counts ?? null,
     previousChangeAt: null,
@@ -818,13 +823,15 @@ export async function testPulseCommand(
         kind: "question",
         project: "example",
         project_name: "Example",
-        summary: "A sample change to test the change command",
+        project_spoken_name: pulseGroupLabel("example", strings, "Example"),
+        actor: "agent",
+        summary: sample,
         waiting: "blocked",
         state: "open",
         origin: "local",
         at: now,
         id: "01JD0000000000000000000001",
-        text: "A sample change to test the change command",
+        text: sample,
       },
     ],
     lineChanges: [],

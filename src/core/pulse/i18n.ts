@@ -348,6 +348,11 @@ export interface PulseStrings {
    * the web page (change pulse-notices, design D5), stored with the record.
    */
   readonly seenSentence: string;
+  /**
+   * The summary and the text of the sample change `o2b brain pulse
+   * trigger test` sends, in the board language (change pulse-spoken-name).
+   */
+  readonly sampleSentence: string;
 }
 
 /**
@@ -578,6 +583,7 @@ const en: PulseStrings = {
   },
   staleSentence: "No news from the agent for three days.",
   seenSentence: "Marked as seen by the owner on the page.",
+  sampleSentence: "A sample change to test the change command",
 };
 
 /**
@@ -789,6 +795,7 @@ const ru: PulseStrings = {
   },
   staleSentence: "От агента нет новостей три дня.",
   seenSentence: "Отмечено владельцем как просмотренное на странице.",
+  sampleSentence: "Пробное изменение для проверки команды изменений",
 };
 
 const TABLES: Readonly<Record<string, PulseStrings>> = Object.freeze({ en, ru });

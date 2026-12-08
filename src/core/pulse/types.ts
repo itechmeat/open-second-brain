@@ -13,6 +13,7 @@ import type {
   PULSE_INDEX_SCHEMA,
   PULSE_SNAPSHOT_SCHEMA,
   PulseAuthority,
+  PulseChangeActor,
   PulseItemKind,
   PulseOutcome,
   PulseState,
@@ -344,6 +345,15 @@ export interface PulseItemChange {
    * 2.2.0 group and outside projects.
    */
   readonly project_name: string | null;
+  /**
+   * What a voice says for the entry's group (change pulse-spoken-name):
+   * the display name when one is set, else the label the page shows for
+   * the group in the board language (the project's own label, the key of
+   * a 2.2.0 group, the fixed name of "Outside projects"). Never `null`.
+   */
+  readonly project_spoken_name: string;
+  /** Who made the change (change pulse-spoken-name): an owner verb or the page's mark (`owner`), no record or the product's own sentence (`product`), an agent's write otherwise (`agent`). */
+  readonly actor: PulseChangeActor;
   readonly summary: string;
   readonly waiting: PulseWaiting | null;
   readonly state: PulseState;
@@ -360,6 +370,8 @@ export interface PulseLineChange {
   readonly project: string;
   /** The display name of `project` in force, as in {@link PulseItemChange}. */
   readonly project_name: string | null;
+  /** What a voice says for the entry's group, as in {@link PulseItemChange}. */
+  readonly project_spoken_name: string;
   /** The session stamp of the block; `null` for the lines 2.2.0 wrote. */
   readonly session: string | null;
   readonly now: string | null;

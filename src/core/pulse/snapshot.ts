@@ -82,7 +82,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { partitionDir } from "../store/store-paths.ts";
 import { refreshPulsePage, renderPulsePage } from "../view/pulse-page.ts";
 import { DEVICE_HOOK_AUDIT_DIR } from "../view/constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, pulseLanguage } from "./i18n.ts";
+import { PULSE_DEFAULT_LANGUAGE, pulseGroupLabel, pulseLanguage } from "./i18n.ts";
 import { foldViewWriter } from "../view/writer-fold.ts";
 import {
   PULSE_AUTHORITIES,
@@ -99,6 +99,8 @@ import {
   PULSE_STREAM,
   PULSE_WAITING,
   pulseOneLine,
+  type PulseAuthority,
+  type PulseChangeActor,
 } from "./constants.ts";
 import {
   foldPulse,
@@ -762,6 +764,15 @@ function diffPulse(
   // A project's display name; a 2.2.0 group and outside projects have none.
   const nameOf = (project: string): string | null =>
     fold.projects.has(project) ? (context.names.get(project) ?? null) : null;
+  // What a voice says for a group (change pulse-spoken-name): the same
+  // label the page shows for it, through the one label function.
+  const strings = pulseLanguage(next.language).strings;
+  const spokenOf = (project: string): string => pulseGroupLabel(project, strings, nameOf(project));
+  // Who made the change (change pulse-spoken-name): the record's own
+  // authority, `owner` for the owner's verb or the page's mark, `agent`
+  // for the tool's write (an answer an agent relayed included).
+  const actorOf = (authority: PulseAuthority | undefined): PulseChangeActor =>
+    authority === "human" ? "owner" : "agent";
   const origin = (device: string | null): PulseChangeOrigin => {
     if (device === null) return "time";
     return device === context.device ? "local" : "sync";
@@ -783,6 +794,10 @@ function diffPulse(
         id === null
           ? "time"
           : origin(folded?.diff.find((entry) => entry.id === id)?.device ?? item.updated_device);
+      // The authority of the record a change carries, as its actor: a
+      // stale mark has no record, and so is the product's.
+      const actorChangeOf = (id: string | null): PulseChangeActor =>
+        id === null ? "product" : actorOf(folded?.diff.find((entry) => entry.id === id)?.authority);
       for (const change of itemChanges(was, item, next.language, staleAt)) {
         changes.push({
           op: change.op,
@@ -792,6 +807,8 @@ function diffPulse(
           kind: item.kind,
           project: group.project,
           project_name: nameOf(group.project),
+          project_spoken_name: spokenOf(group.project),
+          actor: actorChangeOf(change.id),
           summary: item.summary,
           waiting: item.waiting,
           state: item.state,
@@ -833,6 +850,17 @@ function diffPulse(
       kind: item.kind,
       project,
       project_name: nameOf(project),
+      project_spoken_name: spokenOf(project),
+      // The archive record's own write when one took the item off
+      // (even when its entry aged out of the ten); a retention or a
+      // checkpoint that reached with no record is the product's.
+      actor:
+        source.id === null
+          ? "product"
+          : actorOf(
+              folded?.diff.find((entry) => entry.id === source.id)?.authority ??
+                folded?.archiveRecord?.authority,
+            ),
       summary: item.summary,
       waiting: item.waiting,
       state: item.state,
@@ -861,6 +889,7 @@ function diffPulse(
       lineChanges.push({
         project: group.project,
         project_name: nameOf(group.project),
+        project_spoken_name: spokenOf(group.project),
         session: block.session,
         now: block.lines.now,
         recent: block.lines.recent,

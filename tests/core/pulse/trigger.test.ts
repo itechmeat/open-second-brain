@@ -404,6 +404,8 @@ const change = (at: string): PulseItemChange => ({
   kind: "question",
   project: "alpha",
   project_name: null,
+  project_spoken_name: "alpha",
+  actor: "agent",
   summary: "Which database?",
   waiting: "blocked",
   state: "open",
@@ -559,6 +561,8 @@ describe("the payload", () => {
         kind: "question",
         project: "alpha",
         project_name: null,
+        project_spoken_name: "alpha",
+        actor: "agent",
         summary: "Which database?",
         waiting: "blocked",
         state: "open",
@@ -1042,6 +1046,8 @@ describe("a queue the previous build left (schema 1)", () => {
         kind: "question",
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
+        actor: "agent",
         summary: "Old question",
         waiting: "blocked",
         state: "open",
@@ -1055,6 +1061,7 @@ describe("a queue the previous build left (schema 1)", () => {
       {
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
         session: null,
         now: "Old work line",
         recent: [],
@@ -1195,6 +1202,8 @@ describe("a queue the previous build left (schema 1)", () => {
         kind: "question",
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
+        actor: "agent",
         summary: "Old question",
         waiting: "blocked",
         state: "open",
@@ -1245,6 +1254,7 @@ describe("a queue the previous build left (schema 1)", () => {
       {
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
         session: null,
         now: "One two",
         recent: ["Three four"],
@@ -1474,6 +1484,36 @@ describe("the time limit", () => {
   });
 });
 
+describe("the sample change of `trigger test` (change pulse-spoken-name)", () => {
+  test("carries the spoken name and the actor, its sentence in the board language", async () => {
+    withCommand();
+    holdDispatcher();
+    raise("Which database?");
+    appendRecord(handle, {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-set",
+      agent: "owner",
+      body: { key: "pulse.language", value: "ru", authority: "human" },
+    });
+    holdDispatcher();
+    raise("Another question");
+    writeMachineConfig(config, { pulse_command: commandLine(out) });
+    const tested = await testPulseCommand(handle, config);
+    expect(tested.kind).toBe("ran");
+    const [payload] = commandCalls(out);
+    expect(payload!.event).toBe("pulse-test");
+    expect(payload!.language).toBe("ru");
+    const [sample] = payload!.changes;
+    expect(sample).toMatchObject({
+      project_spoken_name: "Example",
+      actor: "agent",
+      summary: "Пробное изменение для проверки команды изменений",
+      text: "Пробное изменение для проверки команды изменений",
+    });
+  });
+});
+
 describe("captured output past its bound", () => {
   const posix = process.platform !== "win32";
 
@@ -1513,6 +1553,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     session: "my-app-session",
   };
   const CHANGE_KEYS = [
+    "actor",
     "at",
     "id",
     "item",
@@ -1522,6 +1563,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "previous_token",
     "project",
     "project_name",
+    "project_spoken_name",
     "state",
     "summary",
     "text",
@@ -1694,10 +1736,18 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
       ["my-app", "My App"],
       ["alpha", null],
     ]);
+    // What a voice says for the group, filled for a queue a release
+    // before the field queued, and who made each change: no record made
+    // the queued entries of 2.3.0, so each is the product's.
+    expect(payload!.changes.map((c) => [c["project_spoken_name"], c["actor"]])).toEqual([
+      ["My App", "product"],
+      ["alpha", "product"],
+    ]);
     expect(payload!.line_changes.map((c) => [c["project"], c["project_name"]])).toEqual([
       ["my-app", "My App"],
       ["gone", null],
     ]);
+    expect(payload!.line_changes.map((c) => c["project_spoken_name"])).toEqual(["My App", "gone"]);
   });
 
   test("a rebuild that queues behind a queue 2.3.0 left delivers every change with project_name", async () => {

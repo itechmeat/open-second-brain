@@ -263,6 +263,8 @@ export interface FoldedItem {
     readonly id: string;
     readonly at: number;
     readonly device: string;
+    /** The authority the record's own body names, as in {@link FoldedDiffEntry}. */
+    readonly authority: PulseAuthority;
   } | null;
   /** Whether its agent owes news on it; never `true` for a notice (change pulse-notices). */
   readonly stale: boolean;
@@ -298,6 +300,14 @@ export interface FoldedDiffEntry {
   readonly text: string | null;
   /** The record's device: the origin of the change it reports, never in the snapshot document. */
   readonly device: string;
+  /**
+   * The authority the record's own body names, as it was written: an
+   * answer keeps its writer's, though the round folds it with the
+   * owner's (design D12.1). The change command reports the change as the
+   * actor `owner` for `human` and `agent` otherwise (change
+   * pulse-spoken-name).
+   */
+  readonly authority: PulseAuthority;
 }
 
 /** An entry in the making, with the record's place in fold order. */
@@ -558,6 +568,7 @@ interface RoundAcc {
     readonly id: string;
     readonly at: number;
     readonly device: string;
+    readonly authority: PulseAuthority;
     readonly seq: number;
     readonly closes: string | null;
   }>;
@@ -961,7 +972,17 @@ export class PulseFolder {
         rounds: [newRound(1, null)],
         humanAnswers: [],
         // The first record of the item in order is its raise (design D15).
-        diff: [{ id: record.id, at: ms, op: "raised", text: null, device: record.device, seq }],
+        diff: [
+          {
+            id: record.id,
+            at: ms,
+            op: "raised",
+            text: null,
+            device: record.device,
+            authority: recordAuthority(body),
+            seq,
+          },
+        ],
         raiseSeq: seq,
         updatedAt: ms,
         updatedDevice: record.device,
@@ -1035,7 +1056,16 @@ export class PulseFolder {
       // One entry per record that changes the item, in record order (design D15).
       const op = diffOpOf(kind, body);
       if (op !== null)
-        acc.diff.push({ id: record.id, at: ms, op, text: changeText, device: record.device, seq });
+        acc.diff.push({
+          id: record.id,
+          at: ms,
+          op,
+          text: changeText,
+          device: record.device,
+          // The write's own authority: an answer keeps its writer's (design D12.1).
+          authority: recordAuthority(body),
+          seq,
+        });
       if (ms >= acc.updatedAt) {
         acc.updatedAt = ms;
         acc.updatedDevice = record.device;
@@ -1110,6 +1140,8 @@ export class PulseFolder {
           op: "renamed",
           text: null,
           device: record.device,
+          // The owner's verb (`o2b brain pulse rename`), whatever body authority names.
+          authority: "human",
           target: renamed,
           seq,
         });
@@ -1159,6 +1191,7 @@ export class PulseFolder {
           op: "raised",
           text: body["text"] as string,
           device: record.device,
+          authority: recordAuthority(body),
           seq,
         },
       ],
@@ -1395,6 +1428,8 @@ export class PulseFolder {
       op: "adopted",
       text: null,
       device: record.device,
+      // The owner's verb (`o2b brain pulse adopt`), whatever body authority names.
+      authority: "human",
       target: oldKey,
       seq,
     });
@@ -1532,6 +1567,8 @@ export class PulseFolder {
         op: "renumbered",
         text: null,
         device: claim.record.device,
+        // The owner's verb (`o2b brain pulse move` or an adoption), whatever body authority names.
+        authority: "human",
         target: claim.item,
         seq: claim.seq,
       });
@@ -1844,6 +1881,16 @@ export class PulseFolder {
 }
 
 /**
+ * The authority the record's own body names, as it was written: `agent`
+ * from the tool, `human` from the verb and from a record that names none
+ * (a 2.2.0 record). An answer keeps its writer's, though the round folds
+ * it with the owner's (design D12.1); the change command reports the
+ * actor from this one (change pulse-spoken-name).
+ */
+const recordAuthority = (body: StoreRecord["body"]): PulseAuthority =>
+  body["authority"] === "agent" ? "agent" : "human";
+
+/**
  * The 2.2.0 kind of the same change as a `pulse-transition` or a
  * `pulse-archive-2` (design D12.1), its body in that kind's shape, and the
  * authority the change is folded with: an answer is the owner's.
@@ -2063,7 +2110,15 @@ function applyItemRecord(
           reason: `archives the close ${closes}, not the winning close of round ${named.round}`,
           changesItem: true,
         };
-      named.archives.push({ id: record.id, at: ms, device: record.device, seq, closes });
+      named.archives.push({
+        id: record.id,
+        at: ms,
+        device: record.device,
+        // The write's own authority, as in the item's diff entries (change pulse-spoken-name).
+        authority: recordAuthority(body),
+        seq,
+        closes,
+      });
       return applied(true);
     }
     default:
@@ -2224,7 +2279,12 @@ function finishItem(
     archiveRecord:
       firstRecord === null
         ? null
-        : { id: firstRecord.id, at: firstRecord.at, device: firstRecord.device },
+        : {
+            id: firstRecord.id,
+            at: firstRecord.at,
+            device: firstRecord.device,
+            authority: firstRecord.authority,
+          },
     stale: staleAt !== null && now >= staleAt,
     staleAt,
     raisedAt: acc.raisedAt,

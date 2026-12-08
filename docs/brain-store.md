@@ -826,6 +826,8 @@ board changes with one JSON document on standard input:
       "kind": "question",
       "project": "alpha",
       "project_name": null,
+      "project_spoken_name": "alpha",
+      "actor": "agent",
       "summary": "Which database should the index use?",
       "waiting": "blocked",
       "state": "open",
@@ -839,6 +841,7 @@ board changes with one JSON document on standard input:
     {
       "project": "alpha",
       "project_name": null,
+      "project_spoken_name": "alpha",
       "session": "9f2c1e40a7b3",
       "now": "Building the index",
       "recent": [],
@@ -861,10 +864,28 @@ command written for schema 1 needs adapting. Since 2.3.1 every change and
 every line change also carries `project_name`, the display name of
 `project` in force in the rebuild that built the document (`null` without
 one, for a 2.2.0 group and for "Outside projects"); every other field is
-as before, so a command that reads named fields needs no change. A queue
-2.3.0 left has no `project_name`: each of its changes gets it when the
-dispatcher delivers it, the display name the snapshot then shows for the
-project, `null` when it has none or is no longer on the board. Since
+as before, so a command that reads named fields needs no change. Since
+this change every change and every line change also carries
+`project_spoken_name`, what a voice says for the entry's group, never
+`null`: the display name when one is set, else the label the page shows
+for the group on its chip and heading in the board language — the
+project's own label for a project without a display name, the key of a
+2.2.0 group, and the localized name of "Outside projects". Since this change
+every item change also carries `actor`, who made the change it reports:
+`owner` when the record was made by the owner's authority (a verb of the
+shell or the page — an answer, a close, a withdrawal, a reopen, a
+checkpoint, a move, an adoption, a rename, a name — or the owner's mark
+of a notice seen on the page; an answer an agent relayed in the owner's
+words is the agent's record and `actor` `agent`), `product` when no
+record made it or the product wrote the sentence itself (a stale mark, an
+archive by retention or by a reached checkpoint with no archive record),
+and `agent` for everything else, an agent's `brain_pulse` write. A queue
+2.3.0 left has no `project_name`, `project_spoken_name` or `actor`: each
+of its changes gets them when the dispatcher delivers it — the display
+name the snapshot then shows for the project (`null` when it has none or
+is no longer on the board), the label that snapshot shows for the group
+in the board language, and the actor `product` when no record made the
+change, `agent` when one did. Since
 2.5.0 every line change carries `text`, the sentence the writing agent
 gave as `lines.change_text` when it wrote the block's lines. It is `null`
 for a block a release before 2.5.0 wrote, for the lines 2.2.0 wrote, and
