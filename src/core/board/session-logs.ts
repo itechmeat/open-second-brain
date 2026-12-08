@@ -23,7 +23,15 @@
  *    name is `<session id>.jsonl` for the id of its entry, its head is
  *    Claude's and names that same id, and its real path lies outside the
  *    vault, the store and the view folder. Nothing of a file that fails a
- *    check is read beyond the bounded head the check needs. An indexed
+ *    check is read beyond the bounded head the check needs. Apart from the
+ *    file, this store must hold a session lifecycle record of the entry's
+ *    session (review round 2, finding 11): the hook appends that record
+ *    before it writes the entry, and the records are read once a pass, the
+ *    same read the admission below makes. The file is offered at the real
+ *    path its checks judged, and the dream-session check, the hash and the
+ *    turns all read that path, never the entry's spelling again (finding
+ *    12); a path replaced after the checks by a process of the same user
+ *    is the residual the design's threat model names. An indexed
  *    path that passes none of these (a profile folder that moved, a log
  *    deleted) offers nothing and is named nowhere; its entry stays until
  *    it ages out or the session's next event names the new path.
@@ -34,12 +42,18 @@
  *    log's path, or its session lifecycle names the log's session id. With
  *    no vault a log is admitted only through its working directory. A
  *    file the index names is admitted because the index names it (this
- *    machine's hook was handed the path for this store's board): the
- *    membership is carried by the file's real path, independently of
- *    which root supplied it, so a log a declared root also finds is
- *    admitted by the index where its folder and the vault alone would
- *    withhold it (findings 6 and 7). Logs of other workspaces are never
- *    offered: they are counted as withheld.
+ *    machine's hook was handed the path for this store's board, and this
+ *    store recorded the session): the membership is carried by the file's
+ *    real path, independently of which root supplied it, so a log a
+ *    declared root also finds is admitted by the index where its folder
+ *    alone would withhold it (findings 6 and 7). Logs of other workspaces
+ *    are never offered: they are counted as withheld.
+ *    The import ledger and the scan ledger's entries name a log by the
+ *    spelling they were written with. A log a root now spells otherwise (a
+ *    sibling profile folder found before the root an older release found
+ *    it under) still matches its key by real path: the key itself first,
+ *    and after a first miss every key resolved once a pass (review round
+ *    2, finding 16). Nothing is rewritten.
  *    The project of an admitted log is its link's, else the board
  *    resolver's (`resolveBoardProject`, D27): a worktree of an unlinked
  *    repository `app` gives `app`, a working directory gone before the
@@ -86,7 +100,8 @@ import { readSessionDetectHead } from "../brain/sessions/head.ts";
 import { SESSION_ADAPTER_ID } from "../brain/sessions/types.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
-  realPathOf,
+  realPathKeyLookup,
+  realPathResolver,
   resolveSessionRootsFor,
   SESSION_RUNTIME_IDS,
   type HostContext,
@@ -357,11 +372,17 @@ function legacyLifecycleRows(vault: string): unknown[] {
   return rows;
 }
 
-/** The session ids the session lifecycle of `vault` names (every device's rows). */
-function lifecycleSessions(vault: string): Set<string> {
+/**
+ * The session ids the session lifecycle of `vault` names (every device's
+ * rows): one read of the store's session lifecycle records (the legacy
+ * week files on a machine not switched to the store), whatever `vault` is,
+ * `null` included.
+ */
+function lifecycleSessions(vault: string | null, configPath?: string): Set<string> {
   const out = new Set<string>();
   const rows = readLedgerRows<unknown>(DUAL_WRITE_LEDGERS.reliabilityAudit, legacyLifecycleRows, {
     vault,
+    ...(configPath !== undefined ? { configPath } : {}),
   });
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
@@ -476,14 +497,26 @@ export async function enumerateSessionLogs(
       }
     }
   }
+  // Every real path this pass asks about is resolved once, and shared by
+  // the lookups below.
+  const realOf = realPathResolver();
+  // This store's session lifecycle records: one read a pass, made when the
+  // index or the admission first needs it.
+  let lifecycle: Set<string> | null = null;
+  const recordedSessions = (): Set<string> =>
+    (lifecycle ??= lifecycleSessions(options.vault, options.configPath));
   // The logs the device-local index names (session-paths.ts, change
   // session-log-profiles, design D5). The index is a hint: an entry is
-  // offered only when its file passes every check (`indexedFile`), and is
-  // skipped silently otherwise - ordinary, and not the roots' to report.
-  // Membership is kept by real path, whichever root supplied the file:
-  // the set grows after each accepted file, so two entries naming one file
-  // by two spellings offer it once (review round 1, findings 6 and 7).
-  const rootReals = new Set(found.map((file) => realPathOf(file.path)));
+  // offered only when its file passes every check (`indexedFile`) and this
+  // store holds a lifecycle record of its session (review round 2, finding
+  // 11), and is skipped silently otherwise - ordinary, and not the roots'
+  // to report. The file is offered at the real path its checks judged, and
+  // every later read (the dream-session check, the hash, the turns) opens
+  // that path, never the entry's spelling again (finding 12). Membership is
+  // kept by real path, whichever root supplied the file: the set grows
+  // after each accepted file, so two entries naming one file by two
+  // spellings offer it once (review round 1, findings 6 and 7).
+  const rootReals = new Set(found.map((file) => realOf(file.path)));
   const indexedReals = new Set<string>();
   const indexed = Object.entries(
     readSessionPaths({
@@ -501,11 +534,17 @@ export async function enumerateSessionLogs(
   for (const [id, entry] of indexed) {
     const checked = indexedFile(entry.path, id, refused);
     if (checked === null) continue;
+    // A check apart from the file: the hook appends the session's lifecycle
+    // record to this store before it writes the entry, so an entry of a
+    // session this store never recorded (an index written for another
+    // store's vault, by hand, or left by a hook whose record failed) offers
+    // nothing.
+    if (!recordedSessions().has(id)) continue;
     indexedReals.add(checked.real);
     if (rootReals.has(checked.real)) continue;
     rootReals.add(checked.real);
     found.push({
-      path: entry.path,
+      path: checked.real,
       root: LIFECYCLE_ROOT,
       runtime: "claude-code",
       mtimeMs: checked.stat.mtimeMs,
@@ -514,9 +553,16 @@ export async function enumerateSessionLogs(
     });
   }
   found.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.path < b.path ? -1 : 1));
-  const seen = options.seen ?? new Set<string>();
+  // The import ledger and the scan ledger name a log by the spelling it was
+  // recorded under; a log a root now spells otherwise (a sibling profile
+  // folder found first) still matches its key by real path, each key
+  // resolved once a pass after a first miss, and nothing is rewritten
+  // (review round 2, finding 16).
   const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
-  let lifecycle: Set<string> | null = null;
+  let importedKey: ((path: string) => string | undefined) | null = null;
+  const seenKey = realPathKeyLookup(options.seen ?? [], realOf);
+  const openKey = realPathKeyLookup(options.open ?? [], realOf);
+  const offeredKey = realPathKeyLookup(options.offeredSizes?.keys() ?? [], realOf);
   const named = new Map<string, string[]>();
   let withheld = 0;
   type Admitted = (typeof found)[number] & {
@@ -546,19 +592,24 @@ export async function enumerateSessionLogs(
     let admitted =
       linked !== null ||
       file.recorded !== null ||
-      (indexedReals.size > 0 && indexedReals.has(realPathOf(file.path)));
+      (indexedReals.size > 0 && indexedReals.has(realOf(file.path)));
     if (!admitted && options.vault !== null) {
-      lifecycle ??= lifecycleSessions(options.vault);
-      admitted = imported[file.path] !== undefined || lifecycle.has(session);
+      importedKey ??= realPathKeyLookup(Object.keys(imported), realOf);
+      admitted = importedKey(file.path) !== undefined || recordedSessions().has(session);
     }
     if (!admitted) {
       withheld += 1;
       continue;
     }
-    if (options.open?.has(file.path) === true) continue;
+    if (openKey(file.path) !== undefined) continue;
     const candidate = { ...file, recorded: null, cwd, session, linked };
-    if (!seen.has(file.path)) fresh.push(candidate);
-    else if (file.size > (options.offeredSizes?.get(file.path) ?? -1)) grown.push(candidate);
+    if (seenKey(file.path) === undefined) {
+      fresh.push(candidate);
+      continue;
+    }
+    const sizeKey = offeredKey(file.path);
+    const offered = sizeKey === undefined ? -1 : (options.offeredSizes?.get(sizeKey) ?? -1);
+    if (file.size > offered) grown.push(candidate);
   }
   grown.reverse();
   /** The log `file` gives, or `null` when it is not read (too large, a dream's, unreadable). */

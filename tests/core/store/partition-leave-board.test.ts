@@ -319,10 +319,13 @@ describe("a lost private partition, with no store handle", () => {
     expect(existsSync(paths.page)).toBe(false);
     rmSync(join(e.storeRoot, "private"), { recursive: true });
     withLockTimersCleared(() => leavePartition({ root: e.storeRoot, partition: "private" }));
-    // Not marked held any more: { left: false }, the purge read first, no lock taken.
+    // Not marked held any more: { left: false }, the purge read first, no page lock taken.
+    // (The purge's removal of the index of transcript paths takes the index's own lock
+    // wherever its folder is, a file there or not: review round 2, finding 13.)
     const order: string[] = [];
     const realHeld = storeOpen.heldPartitions;
     const realMarked = heldLedger.isHeldPartitionMarked;
+    const pageLocks: string[] = [];
     const spies = [
       spyOn(storeOpen, "heldPartitions").mockImplementation((root) => {
         order.push("purge-read");
@@ -332,12 +335,15 @@ describe("a lost private partition, with no store handle", () => {
         order.push("marker");
         return realMarked(root, partition);
       }),
-      spyOn(localLock, "acquireDirLock").mockImplementation(realAcquireDirLock),
+      spyOn(localLock, "acquireDirLock").mockImplementation((target, options) => {
+        if (`${target}.lock` === paths.lock) pageLocks.push(String(target));
+        return realAcquireDirLock(target, options);
+      }),
     ];
     try {
       expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(false);
       expect(order.slice(0, 2)).toEqual(["purge-read", "marker"]);
-      expect(spies[2]).not.toHaveBeenCalled();
+      expect(pageLocks).toEqual([]);
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
@@ -546,12 +552,65 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
         "late",
         "/srv/claude/projects/p/late.jsonl",
         new Date("2026-11-15T11:00:00Z"),
-        { held: () => boardStillHeld(hookStore), lockWaitMs: 0 },
+        { held: () => boardStillHeld(hookStore) },
       ),
     ).toBe(false);
     expect(existsSync(indexPath)).toBe(false);
     // The handle itself still names the partition: only the disk tells the leave happened.
     expect(boardHeld(hookStore)).toBe(true);
+  });
+});
+
+describe("a leave against a hook's first write of the index (review round 2, finding 13)", () => {
+  test("a leave that runs while a hook's first write holds the lock, past its held check and before its rename, waits for it: it refuses while the write holds the lock, and the next leave removes what the write left", () => {
+    const { e, store } = withPrivatePage("osb-leave-index-first-write-");
+    const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+    // No index yet: this is the hook's first write.
+    expect(existsSync(indexPath)).toBe(false);
+    const hookStore = handle(e.storeRoot);
+    let leave: unknown = null;
+    const previous = process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
+    process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "50";
+    let written: boolean;
+    try {
+      written = recordSessionTranscriptPath(
+        { storeId: hookStore.storeId, storeRoot: hookStore.root, vault: e.vault },
+        "first",
+        "/srv/claude/projects/p/first.jsonl",
+        new Date("2026-11-15T10:00:00Z"),
+        {
+          // The hook holds the lock and finds the board held; the partition is then lost and
+          // left before its rename.
+          held: () => {
+            const answer = boardStillHeld(hookStore);
+            dropPrivateIdentity(e.storeRoot);
+            try {
+              leave = leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+            } catch (err) {
+              leave = err;
+            }
+            return answer;
+          },
+          budgetMs: 60_000,
+        },
+      );
+    } finally {
+      if (previous === undefined) delete process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
+      else process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = previous;
+    }
+    // The write that passed its check before the leave lands; the leave, which could not take
+    // the lock, reports no clean leave and keeps the partition held.
+    expect(written).toBe(true);
+    expect(leave).toBeInstanceOf(PartitionLeaveRefusal);
+    expect((leave as PartitionLeaveRefusal).reason).toBe("clear-failed");
+    expect(existsSync(indexPath)).toBe(true);
+    expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
+    // Run again, the leave removes the index and goes through.
+    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
+      true,
+    );
+    expect(existsSync(indexPath)).toBe(false);
+    expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
   });
 });
 
@@ -562,6 +621,6 @@ function record(e: StoreEnv, store: { storeId: string; root: string }): boolean 
     "s",
     "/srv/claude/projects/p/s.jsonl",
     new Date("2026-11-15T10:00:00Z"),
-    { held: () => true, lockWaitMs: 0 },
+    { held: () => true },
   );
 }

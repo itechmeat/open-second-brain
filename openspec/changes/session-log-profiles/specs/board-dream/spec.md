@@ -4,7 +4,7 @@
 
 ### Requirement: The dream finds candidates in this store's sessions
 
-The dream pass SHALL offer session logs on the dream owner's machine that belong to this store (a working directory linked to this store's vault, or a session it already recorded), imported or not, to the launched agent, a bounded number per pass, and SHALL write the candidates of an answer to Inbox only through the verified intake. Dream sessions SHALL be skipped and tool output SHALL be left out of the turns offered. A session the store already recorded SHALL count as recorded when the session lifecycle named its id or when the device-local index of "The transcript path a hook was handed" names it; the logs that index names SHALL be enumerated beside the logs under the declared roots.
+The dream pass SHALL offer session logs on the dream owner's machine that belong to this store (a working directory linked to this store's vault, or a session it already recorded), imported or not, to the launched agent, a bounded number per pass, and SHALL write the candidates of an answer to Inbox only through the verified intake. Dream sessions SHALL be skipped and tool output SHALL be left out of the turns offered. A session the store already recorded SHALL count as recorded when the session lifecycle named its id or when the device-local index of "The transcript path a hook was handed" names it for a session this store recorded; the logs that index names SHALL be enumerated beside the logs under the declared roots.
 
 #### Scenario: A new session log
 
@@ -35,7 +35,7 @@ The dream pass SHALL offer session logs on the dream owner's machine that belong
 
 #### Scenario: Membership is the index's own
 
-- **GIVEN** the index names a log that a declared root also yields, in a working directory no linked folder covers, which the vault never recorded
+- **GIVEN** the index names a log of a session this store recorded that a declared root also yields, in a working directory no linked folder covers, which no import recorded
 - **WHEN** the enumeration runs, with a vault and without one
 - **THEN** the log is admitted, once, under the root's spelling, and is not counted as withheld
 
@@ -88,7 +88,7 @@ The index SHALL be neither read nor written when its resolved folder lies inside
 
 ### Requirement: One lock around the index
 
-A write's read-merge-rename and a removal SHALL each run under one lock beside the file (`board/session-paths.lock`). A hook's write SHALL wait for it at most a quarter of a second, then be skipped. Under the lock, before the write, the step SHALL ask again whether the board is held, reading the store's identity files rather than the partitions of the capture's store handle, and SHALL write nothing when it is not. Writers in several processes at once SHALL lose no entry.
+A write's read-merge-rename and a removal SHALL each run under one lock beside the file (`board/session-paths.lock`). A hook's write SHALL wait for it only within its deadline, then be skipped. Under the lock, before the write, the step SHALL ask again whether the board is held, reading the store's identity files, not the capture's store handle, and SHALL write nothing when it is not. Writers in several processes at once SHALL lose no entry.
 
 #### Scenario: The lock is another holder's
 
@@ -107,7 +107,7 @@ A write's read-merge-rename and a removal SHALL each run under one lock beside t
 
 ### Requirement: The index is a cache the hooks learn again
 
-An entry SHALL be written when the session has none, when its path differs, or when its stamp is older than a day; otherwise the event reads the index and writes nothing: an unchanged path is refreshed at most once a day and a changed path is written at once. At a write, entries older than thirty days SHALL be dropped and, past two thousand sessions, the oldest SHALL go.
+An entry SHALL be written when the session has none, when its path differs, or when its stamp is older than a day; otherwise the event reads the index and writes nothing: an unchanged path is refreshed at most once a day and a changed path is written at once. At a write, entries older than thirty days SHALL be dropped and, past two thousand sessions or past one megabyte of text, the oldest SHALL go.
 
 #### Scenario: The same path again
 
@@ -126,6 +126,12 @@ An entry SHALL be written when the session has none, when its path differs, or w
 - **GIVEN** the index holds two thousand sessions
 - **WHEN** a new session's first event writes an entry
 - **THEN** the entry with the oldest stamp is dropped and the new one is kept
+
+#### Scenario: A write past the reader's bound
+
+- **GIVEN** an index file of long paths just under one megabyte
+- **WHEN** a new session's first event writes an entry that would carry the text past it
+- **THEN** the oldest entries are dropped until the text fits, the newest and the new one are kept, and the file reads back whole
 
 ### Requirement: The index is read within bounds
 
@@ -150,7 +156,7 @@ The index SHALL be read as a regular file of its own name of at most one megabyt
 
 ### Requirement: The index leaves with the private partition
 
-The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait. A removal that fails, for any cause, SHALL refuse the leave as `clear-failed`, the partition still held, never a clean leave with the file in place. The purge SHALL answer as before and try again on its next pass. An indexed path that passes no check SHALL offer nothing and be named nowhere.
+The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait, taken also when no file is there yet. A removal that fails SHALL refuse the leave as `clear-failed`, the partition still held, never a clean leave with the file in place. The purge SHALL answer as before and try again on its next pass. An indexed path that passes no check SHALL offer nothing and be named nowhere.
 
 #### Scenario: A log that moved or was deleted
 
@@ -173,6 +179,12 @@ The index SHALL be removed by the leave of `private` and by the purge that runs 
 - **WHEN** the operator leaves `private` and the removal of the index fails (a sharing violation on Windows, a folder that refuses it)
 - **THEN** the leave is refused with `clear-failed`, the file stays and the partition is still held; the purge leaves the file and answers as before, and a later pass of the purge, or the next leave, removes it
 
+#### Scenario: A first write in flight at the leave
+
+- **GIVEN** a hook's first write of the index holds its lock and passed its held check, and no file is there yet
+- **WHEN** the private partition is lost and left before the write's rename
+- **THEN** the leave waits for the lock and is refused with `clear-failed` while the write holds it, the partition still held; the write lands, and the next leave removes the file
+
 #### Scenario: A hook in flight across the leave
 
 - **GIVEN** a hook passed its check while the board was held
@@ -183,3 +195,63 @@ The index SHALL be removed by the leave of `private` and by the purge that runs 
 
 - **WHEN** the purge runs and the index's lock is held
 - **THEN** the purge removes the page as before, leaves the index file, and the next pass removes it
+
+### Requirement: An indexed session this store recorded
+
+An index entry SHALL be offered only when this store holds a session lifecycle record of its session, besides passing every check of its file. The session lifecycle SHALL append that record before it writes the entry. The records SHALL be read at most once a pass, never once per entry.
+
+#### Scenario: An entry of a session this store never recorded
+
+- **GIVEN** the index names a log, outside every root, named for its session and with a head naming it, of a session this store holds no lifecycle record of
+- **WHEN** the enumeration runs
+- **THEN** no log is offered from it and neither `unreadable` nor `withheld` names it; once the store records the session, the log is offered
+
+#### Scenario: The record comes first
+
+- **WHEN** a hook event writes the index entry of its session
+- **THEN** the store already holds the event's lifecycle record of that session
+
+### Requirement: The judged file is the file read
+
+A log the index names SHALL be offered at the real path its checks judged, and the dream-session check, its hash and its turns SHALL read that real path, never the entry's spelling again.
+
+#### Scenario: A parent link retargeted after the checks
+
+- **GIVEN** an entry names its log through a link to a profile folder
+- **WHEN** the link is pointed at another folder holding a log of the same session after the checks and before the log is hashed
+- **THEN** the offered log's path, size, hash and turns are those of the file the checks judged
+
+### Requirement: One deadline for a hook's write
+
+A hook's write of the index SHALL have one deadline, a quarter of a second from its call, which the wait for the lock, the lock's holder record and the publication spend together. Once it has passed nothing more SHALL start and the write SHALL be skipped, the capture going on.
+
+#### Scenario: A slow step before the publication
+
+- **WHEN** the lock's holder record or the index's temporary file takes the write past its deadline
+- **THEN** the index is not renamed into place, no temporary file stays, the lock is released, and the next event of the session writes the entry
+
+#### Scenario: Sharing violations on Windows
+
+- **WHEN** every rename of the write meets a sharing violation
+- **THEN** the write ends within a second, not after two seconds of retries for each rename
+
+### Requirement: A log keeps the spelling its progress was recorded under
+
+The board's import admission, its scan window (seen logs, open offers, offered sizes) and its offer production (ledger entries, finished and open offers) SHALL match a log to a key recorded under another spelling of the same real path: the key itself first, then every stored key resolved at most once a pass after a first miss. Nothing SHALL be rewritten.
+
+#### Scenario: An imported log a sibling folder now spells
+
+- **GIVEN** a log imported under the spelling of a root the operator declared, in a folder linked nowhere and named by no lifecycle record, and a sibling profile folder that now spells it first
+- **WHEN** the enumeration runs
+- **THEN** the log is admitted, and the import ledger keeps its spelling
+
+#### Scenario: An answered log a sibling folder now spells
+
+- **GIVEN** a log whose offer was answered under the declared root's spelling, which a sibling profile folder now spells first, and new turns written to it
+- **WHEN** the next pass runs
+- **THEN** one offer of the new turns only is made, under the spelling the ledger entry keeps, and no entry is written under the new spelling
+
+#### Scenario: A log with an open offer a sibling folder now spells
+
+- **WHEN** a log with an open offer is spelled anew by a sibling profile folder and grows
+- **THEN** no second offer is made

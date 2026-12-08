@@ -548,37 +548,6 @@ export async function captureSessionLifecycleEvent(
   let logPath: string | undefined;
   if (mayWrite && !opts.dryRun) {
     logPath = appendLifecycleLog(vault, normalized, capturingAgent, now, counters);
-    // The transcript path the hook was handed (change session-log-profiles,
-    // design D5): kept per session in the device-local index of the
-    // configured store's board, so a log no declared root covers is still
-    // found by the dream. A cache the hooks learn again, and fail-soft: a
-    // store that cannot be opened, a lock that is busy or a board lost in
-    // between costs the capture nothing.
-    if (
-      normalized.sessionId !== undefined &&
-      normalized.transcriptPath !== undefined &&
-      isAbsolute(normalized.transcriptPath)
-    ) {
-      try {
-        const store = configuredBoardStore();
-        if (store !== null && boardHeld(store)) {
-          // Under the index's lock the board is asked again before the
-          // rename, from the disk (the handle above names the partitions
-          // it was made with, and a leave or a loss may have run since);
-          // a lock not got within its short bound skips the write: a hook
-          // never waits for it (review round 1, finding 3).
-          recordSessionTranscriptPath(
-            { storeId: store.storeId, storeRoot: store.root, vault },
-            normalized.sessionId,
-            normalized.transcriptPath,
-            now,
-            { held: () => boardStillHeld(store) },
-          );
-        }
-      } catch {
-        // Never a capture blocker: the index is a cache.
-      }
-    }
     // Dedup observability (Unit F): persist the exact-hash drop counts
     // this event produced, keyed by the session being re-ingested.
     // Signals and facts are one count - both are items this event tried
@@ -640,6 +609,43 @@ export async function captureSessionLifecycleEvent(
     // capture goes on (design D14 item 1).
     { failOpen: true },
   );
+
+  // The transcript path the hook was handed (change session-log-profiles,
+  // design D5): kept per session in the device-local index of the
+  // configured store's board, so a log no declared root covers is still
+  // found by the dream. Written after the session's lifecycle record above,
+  // which the dream asks for before it offers an entry (review round 2,
+  // finding 11). A cache the hooks learn again, and fail-soft: a store that
+  // cannot be opened, a lock that is busy, a board lost in between or a
+  // write past its one deadline costs the capture nothing.
+  if (
+    mayWrite &&
+    !opts.dryRun &&
+    normalized.sessionId !== undefined &&
+    normalized.transcriptPath !== undefined &&
+    isAbsolute(normalized.transcriptPath)
+  ) {
+    try {
+      const store = configuredBoardStore();
+      if (store !== null && boardHeld(store)) {
+        // Under the index's lock the board is asked again before the
+        // rename, from the disk (the handle above names the partitions it
+        // was made with, and a leave or a loss may have run since); the
+        // lock's wait, its holder record and the publication share one
+        // short deadline, past which the write is skipped: a hook never
+        // waits for it (review round 1, finding 3; round 2, finding 15).
+        recordSessionTranscriptPath(
+          { storeId: store.storeId, storeRoot: store.root, vault },
+          normalized.sessionId,
+          normalized.transcriptPath,
+          now,
+          { held: () => boardStillHeld(store) },
+        );
+      }
+    } catch {
+      // Never a capture blocker: the index is a cache.
+    }
+  }
 
   return {
     event: normalized.event,

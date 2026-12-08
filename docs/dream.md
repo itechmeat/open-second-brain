@@ -441,17 +441,36 @@ rest of the pass still run.
    authority: a path it names is offered only when the path is absolute,
    its file name is `<session id>.jsonl` for the session it is kept
    under, its own name is no symbolic link, its real path is a regular
-   file outside the vault, the store and the view folder, and its first
-   lines are a Claude Code log of that same session. The index is
+   file outside the vault, the store and the view folder, its first
+   lines are a Claude Code log of that same session, and this store
+   holds the session lifecycle record of that session, which the hook
+   writes before the index entry. The log is then read at the real path
+   those checks judged, never again through the path the hook was
+   handed. These checks guard against mistakes (a stale entry, a profile
+   folder that moved, a link changed under the hook), not against a
+   program running as you: the index is a private file of your own
+   device state, and a program that could write it, or fake a hook
+   event, could already read every file you can. The index is
    neither read nor written when the device state lies inside the vault,
    the store or the view folder. It is a cache the hooks learn again: an
    unchanged path is refreshed at most once a day, and a changed path is
-   written at once. A log that moved or was deleted is offered from
-   nowhere and named nowhere; its entry goes when it ages out or the
-   session's next event names the new path. The index leaves with the
-   private partition: the leave removes it, and so does the purge that
-   runs when that partition is lost; a leave that cannot remove it is
-   refused and the partition stays held until a later leave can.
+   written at once; past two thousand sessions, or past one megabyte,
+   the oldest entries go. A hook spends at most a quarter of a second on
+   it, waiting included, and skips the write past that. A log that
+   moved or was deleted is offered from nowhere and named nowhere; its
+   entry goes when it ages out or the session's next event names the
+   new path. The index leaves with the private partition: the leave
+   removes it, and so does the purge that runs when that partition is
+   lost; a leave that cannot remove it, or that meets a hook still
+   writing it, is refused and the partition stays held until a later
+   leave can.
+
+   A log keeps the progress the board recorded for it when a root of
+   this release spells it otherwise: when a `~/.claude-*` folder now
+   names a folder you declared in `claude_session_roots`, a log imported
+   under the declared spelling is still admitted, and a log already
+   offered is offered only its new turns, never again from its first.
+   Nothing recorded is rewritten.
 
 Candidates come only from session logs on the dream owner's machine.
 Sessions of other machines reach their own boards through live capture

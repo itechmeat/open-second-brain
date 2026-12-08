@@ -3,11 +3,16 @@
  * taken over, but a live holder stuck in a slow append keeps its lock.
  */
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { STORE_LOCK_STALE_MS, withLocalLock } from "../../../src/core/store/local-lock.ts";
+import {
+  acquireDirLock,
+  LOCK_HOLDER_SUFFIX,
+  STORE_LOCK_STALE_MS,
+  withLocalLock,
+} from "../../../src/core/store/local-lock.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { refuseLockMkdir, windowsRefusal } from "../../helpers/windows-lock-refusal.ts";
 
@@ -47,6 +52,52 @@ describe("withLocalLock", () => {
   test("a lock older than the stale window is taken over from a crashed holder", () => {
     heldSince(STORE_LOCK_STALE_MS + 5_000);
     expect(withLocalLock(target, () => "ran", 50)).toBe("ran");
+  });
+});
+
+/** A clock that moves only when the wait sleeps, and the options of a lock on it. */
+function fakeWait(deadlineIn: number, budgetMs: number) {
+  let t = 1_000_000;
+  return {
+    elapsed: () => t - 1_000_000,
+    options: {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs,
+      deadline: t + deadlineIn,
+      label: "test lock",
+      remedy: "none",
+      now: () => t,
+      sleep: (ms: number) => {
+        t += ms;
+      },
+    },
+  };
+}
+
+describe("a caller's one deadline (session-log-profiles, review round 2, finding 15)", () => {
+  test("a held lock is waited for until the deadline, not for the rest of a longer budget", () => {
+    heldSince(1_000);
+    const wait = fakeWait(50, 10_000);
+    expect(() => acquireDirLock(target, wait.options)).toThrow("test lock busy");
+    expect(wait.elapsed()).toBeGreaterThanOrEqual(50);
+    expect(wait.elapsed()).toBeLessThan(100);
+  });
+
+  test("a lock got after the deadline writes no holder record; one got before it does", () => {
+    mkdirSync(dirname(target), { recursive: true });
+    const late = acquireDirLock(target, fakeWait(-1, 0).options);
+    try {
+      expect(existsSync(`${target}${LOCK_HOLDER_SUFFIX}`)).toBe(false);
+    } finally {
+      late();
+    }
+    const early = acquireDirLock(target, fakeWait(250, 0).options);
+    try {
+      expect(existsSync(`${target}${LOCK_HOLDER_SUFFIX}`)).toBe(true);
+    } finally {
+      early();
+    }
+    expect(existsSync(`${target}${LOCK_HOLDER_SUFFIX}`)).toBe(false);
   });
 });
 

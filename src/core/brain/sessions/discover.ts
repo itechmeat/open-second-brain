@@ -59,6 +59,7 @@ import { pathIsInsideOn } from "../../path-safety.ts";
 import {
   resolveSessionRootsFor,
   isSessionRuntimeId,
+  realPathKeyLookup,
   realPathOf,
   SESSION_RUNTIME_IDS,
   type HostContext,
@@ -381,23 +382,17 @@ function rootPresent(path: string): boolean {
  * else one whose key has the same real path, whatever spelling it was
  * recorded under. The real paths of the keys are taken on the first miss
  * only, each key once, for the whole sweep; a key that names nothing here
- * resolves to itself, so it matches no file and counts nothing.
+ * resolves to itself, so it matches no file and counts nothing. The rule is
+ * `realPathKeyLookup` (`host-facts.ts`), the one the board's lookups of the
+ * same ledger and of its scan ledger use (review round 2, finding 16).
  */
 function ledgerLookup(
   ledger: SessionImportLedger,
 ): (path: string) => SessionLedgerEntry | undefined {
-  let byReal: Map<string, SessionLedgerEntry> | null = null;
+  const keyOf = realPathKeyLookup(Object.keys(ledger.entries));
   return (path) => {
-    const direct = ledger.entries[path];
-    if (direct !== undefined) return direct;
-    if (byReal === null) {
-      byReal = new Map();
-      for (const [key, entry] of Object.entries(ledger.entries)) {
-        const real = realPathOf(key);
-        if (!byReal.has(real)) byReal.set(real, entry);
-      }
-    }
-    return byReal.size === 0 ? undefined : byReal.get(realPathOf(path));
+    const key = keyOf(path);
+    return key === undefined ? undefined : ledger.entries[key];
   };
 }
 

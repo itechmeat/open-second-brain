@@ -175,7 +175,7 @@ test("the index goes with the page: a store that never had a page loses board/se
       "s",
       "/srv/claude/projects/p/s.jsonl",
       new Date("2026-11-15T10:00:00Z"),
-      { held: () => true, lockWaitMs: 0 },
+      { held: () => true },
     ),
   ).toBe(true);
   expect(existsSync(indexPath)).toBe(true);

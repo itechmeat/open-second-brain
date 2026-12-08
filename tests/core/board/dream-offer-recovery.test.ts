@@ -17,7 +17,8 @@
  *     partition is not held or the reach is withheld.
  */
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { chmodSync, rmSync } from "node:fs";
+import { chmodSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { scanLedgerPath } from "../../../src/core/board/scan-ledger.ts";
@@ -28,6 +29,7 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { readsOf, T0 } from "./fixtures/dream.ts";
+import { writeClaudeTranscript, type FixtureTurn } from "./fixtures/intake.ts";
 import {
   CANDIDATES,
   ROUTE,
@@ -158,6 +160,80 @@ describe("ruling 2: no second open offer of one log", () => {
     expect(ledgerOf(e, path)?.outstanding?.item).toBe(second!.id);
   });
 });
+
+/**
+ * The board after the sibling rule (change session-log-profiles, review round 2, finding 16):
+ * 2.5.1 found `<srv>/claude/projects` through `claude_session_roots` alone and recorded its
+ * logs under that spelling; a `~/.claude-work` that links to `<srv>/claude` now names the same
+ * files first. `before` is the env as 2.5.1 read it; `after` links the sibling in.
+ */
+function upgradeEnv(prefix: string) {
+  const e = setup(prefix);
+  const real = join(e.d.e.parent, "srv", "claude");
+  const projects = join(real, "projects");
+  const host = { ...e.d.host, claudeSessionRoots: [projects] };
+  const upgraded: OpsEnv = { ...e, d: { ...e.d, host } };
+  /** Write the log of `session` under the declared root, every line recording the linked folder. */
+  const write = (session: string, turns: ReadonlyArray<FixtureTurn>): string => {
+    const path = writeClaudeTranscript(join(projects, "-p", `${session}.jsonl`), session, turns);
+    const lines = readFileSync(path, "utf8").split("\n").filter(Boolean);
+    writeFileSync(
+      path,
+      lines.map((line) => JSON.stringify({ ...JSON.parse(line), cwd: e.linked })).join("\n") + "\n",
+    );
+    return path;
+  };
+  const sibling = (session: string) =>
+    join(e.d.home, ".claude-work", "projects", "-p", `${session}.jsonl`);
+  return {
+    env: upgraded,
+    write,
+    sibling,
+    after: () => symlinkSync(real, join(e.d.home, ".claude-work")),
+  };
+}
+
+describe.skipIf(process.platform === "win32")(
+  "a log a sibling profile folder spells anew after the upgrade (review round 2, finding 16)",
+  () => {
+    test("a log whose offer was answered is offered only its new turns, under the spelling its ledger entry keeps", async () => {
+      const u = upgradeEnv("o2b-recover-alias-done-");
+      const path = u.write("s-1", REQUEST);
+      await boardPass(u.env);
+      await fakeAgent(u.env, answer);
+      await boardPass(u.env);
+      expect(ledgerOf(u.env, path)).toMatchObject({ completed: 1, outstanding: null });
+      u.after();
+      u.write("s-1", [...REQUEST, ...MORE]);
+      expect((await readsOf(u.env.d)).logs?.map((log) => log.path)).toEqual([u.sibling("s-1")]);
+      await boardPass(u.env);
+      // One new offer, of the turns after the answered ones, not the log again from turn 0.
+      const offers = open(u.env);
+      expect(offers.map((i) => [i.body.payload["from"], i.body.payload["to"]])).toEqual([[2, 3]]);
+      // Nothing was rewritten: the entry and the offer keep the spelling 2.5.1 recorded.
+      expect(offers[0]!.body.subject).toBe(path);
+      expect(ledgerOf(u.env, path)).toMatchObject({
+        completed: 1,
+        outstanding: { item: offers[0]!.id },
+      });
+      expect(ledgerOf(u.env, u.sibling("s-1"))).toBeUndefined();
+    });
+
+    test("a log with an open offer gets no second one", async () => {
+      const u = upgradeEnv("o2b-recover-alias-open-");
+      const path = u.write("s-1", REQUEST);
+      await boardPass(u.env);
+      const [first] = open(u.env);
+      expect(first?.body.subject).toBe(path);
+      u.after();
+      u.write("s-1", [...REQUEST, ...MORE]);
+      await boardPass(u.env);
+      expect(open(u.env).map((i) => i.id)).toEqual([first!.id]);
+      expect(ledgerOf(u.env, path)?.outstanding?.item).toBe(first!.id);
+      expect(ledgerOf(u.env, u.sibling("s-1"))).toBeUndefined();
+    });
+  },
+);
 
 describe("ruling 3: a lost ledger is seeded from the finished offers", () => {
   test("the ledger removed after a range was applied: the next pass offers only the turns after it", async () => {

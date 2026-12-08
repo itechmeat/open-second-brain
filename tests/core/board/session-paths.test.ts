@@ -12,11 +12,13 @@
  * older than thirty days are dropped and, past two thousand sessions, the
  * oldest go.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -25,14 +27,14 @@ import {
 } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   clearSessionPaths,
   readSessionPaths,
   recordSessionTranscriptPath,
   SESSION_PATHS_FILE_MAX_BYTES,
-  SESSION_PATHS_HOOK_LOCK_WAIT_MS,
+  SESSION_PATHS_HOOK_BUDGET_MS,
   SESSION_PATHS_ID_MAX_BYTES,
   SESSION_PATHS_MAX,
   SESSION_PATHS_MAX_AGE_MS,
@@ -42,7 +44,7 @@ import {
   sessionPathsPath,
   type SessionPathsHome,
 } from "../../../src/core/board/session-paths.ts";
-import { acquireDirLock } from "../../../src/core/store/local-lock.ts";
+import { acquireDirLock, LOCK_HOLDER_SUFFIX } from "../../../src/core/store/local-lock.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -65,7 +67,7 @@ let HOME: SessionPathsHome;
 /** The vault of `HOME`, which the tests also place folders in. */
 let VAULT: string;
 /** The index is written only while the board is held; a test may say otherwise. */
-const HELD = Object.freeze({ held: () => true, lockWaitMs: 0 });
+const HELD = Object.freeze({ held: () => true });
 /** The variables a test points elsewhere, as they were before it; put back after each test. */
 const ENV_KEYS = ["XDG_STATE_HOME", "LOCALAPPDATA", "OPEN_SECOND_BRAIN_VIEW_TARGET"] as const;
 let savedEnv: Map<string, string | undefined> | null = null;
@@ -189,13 +191,15 @@ describe("the transcript path index (session-log-profiles D5)", () => {
   test("a write drops entries older than thirty days, and past the cap the oldest go first", () => {
     setup();
     expect(SESSION_PATHS_MAX).toBe(2000);
+    // Two thousand writes, each given time enough that a slow disk never skips one.
+    const bulk = { held: () => true, budgetMs: 60_000 };
     for (let i = 0; i < SESSION_PATHS_MAX; i += 1) {
       recordSessionTranscriptPath(
         HOME,
         `s-${String(i).padStart(5, "0")}`,
         `/p/${i}.jsonl`,
         at(i),
-        HELD,
+        bulk,
       );
     }
     expect(Object.keys(readSessionPaths(HOME).sessions)).toHaveLength(SESSION_PATHS_MAX);
@@ -409,10 +413,10 @@ describe("the transcript path index (session-log-profiles D5)", () => {
     const before = readFileSync(sessionPathsPath(HOME.storeId));
     const release = holdLock();
     try {
-      expect(SESSION_PATHS_HOOK_LOCK_WAIT_MS).toBeLessThanOrEqual(500);
+      expect(SESSION_PATHS_HOOK_BUDGET_MS).toBeLessThanOrEqual(250);
       const started = Date.now();
       expect(
-        recordSessionTranscriptPath(HOME, "s2", S, at(0), { held: () => true, lockWaitMs: 50 }),
+        recordSessionTranscriptPath(HOME, "s2", S, at(0), { held: () => true, budgetMs: 50 }),
       ).toBe(false);
       expect(Date.now() - started).toBeLessThan(2_000);
       expect(readFileSync(sessionPathsPath(HOME.storeId))).toEqual(before);
@@ -484,8 +488,178 @@ describe("the transcript path index (session-log-profiles D5)", () => {
       asks += 1;
       return false;
     };
-    expect(recordSessionTranscriptPath(HOME, "s", S, at(0), { held, lockWaitMs: 0 })).toBe(false);
+    expect(recordSessionTranscriptPath(HOME, "s", S, at(0), { held })).toBe(false);
     expect(asks).toBe(1);
     expect(existsSync(sessionPathsPath(HOME.storeId))).toBe(false);
+  });
+});
+
+/** `date` as the ISO second the writer stamps. */
+const isoOf = (date: Date): string => date.toISOString().replace(/\.\d{3}Z$/u, "Z");
+
+/** `i` as five digits, so ids sort as numbers do. */
+const pad = (i: number): string => String(i).padStart(5, "0");
+
+/** The index file's text of `sessions`, as its writer lays it out. */
+const textOf = (sessions: Record<string, { path: string; at: string }>): string =>
+  `${JSON.stringify({ schema_version: 1, sessions }, null, 2)}\n`;
+
+/**
+ * Run `fn` with `Date.now` on a fake clock that runs with the real one and jumps when a test
+ * says so; `jump(ms)` moves it on. What a hook's write spends is read on that clock.
+ */
+function withJumpingClock<T>(fn: (jump: (ms: number) => void) => T): T {
+  const realNow = Date.now;
+  let offset = 0;
+  const clock = spyOn(Date, "now").mockImplementation(() => realNow() + offset);
+  try {
+    return fn((ms) => {
+      offset += ms;
+    });
+  } finally {
+    clock.mockRestore();
+  }
+}
+
+describe("the index's writer and its clear (review round 2, findings 13, 14 and 15)", () => {
+  test("the writer keeps the file within the reader's bound: past it the oldest entries go, the newest stay, and the file still reads", () => {
+    setup();
+    // Entries of long paths, written as the writer writes them, filling the file to just under
+    // the reader's bound: the reader takes every one of them.
+    const long = (i: number) => `/srv/${pad(i)}/${"x".repeat(4000)}.jsonl`;
+    const entryOf = (i: number) => ({ path: long(i), at: isoOf(at(i * 1000)) });
+    const one = Buffer.byteLength(textOf({ [`s-${pad(0)}`]: entryOf(0) }));
+    const per =
+      Buffer.byteLength(textOf({ [`s-${pad(0)}`]: entryOf(0), [`s-${pad(1)}`]: entryOf(1) })) - one;
+    const count = Math.floor((SESSION_PATHS_FILE_MAX_BYTES - one) / per) + 1;
+    const seeded: Record<string, { path: string; at: string }> = {};
+    for (let i = 0; i < count; i += 1) seeded[`s-${pad(i)}`] = entryOf(i);
+    const path = sessionPathsPath(HOME.storeId);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, textOf(seeded));
+    expect(statSync(path).size).toBeLessThanOrEqual(SESSION_PATHS_FILE_MAX_BYTES);
+    expect(statSync(path).size + per).toBeGreaterThan(SESSION_PATHS_FILE_MAX_BYTES);
+    expect(Object.keys(readSessionPaths(HOME).sessions)).toHaveLength(count);
+    // One more entry of the same length: written whole, the file would pass the bound and read
+    // as no index, and the next write would keep only its own entry.
+    const now = at(count * 1000 + HOUR);
+    expect(recordSessionTranscriptPath(HOME, "s-later", long(99_999), now, HELD)).toBe(true);
+    expect(statSync(path).size).toBeLessThanOrEqual(SESSION_PATHS_FILE_MAX_BYTES);
+    const kept = Object.keys(readSessionPaths(HOME).sessions);
+    const dropped = count + 1 - kept.length;
+    expect(dropped).toBe(1);
+    // The oldest went; the newest seeded ones and the new one stay.
+    expect(kept).toEqual([
+      ...Array.from({ length: count - dropped }, (_, i) => `s-${pad(dropped + i)}`),
+      "s-later",
+    ]);
+  });
+
+  test("one deadline for the whole write: a holder record that runs past it leaves the publication undone", () => {
+    setup();
+    const realRename = fs.renameSync;
+    const renamed: string[] = [];
+    withJumpingClock((jump) => {
+      const rename = spyOn(fs, "renameSync").mockImplementation(((
+        from: fs.PathLike,
+        to: fs.PathLike,
+      ) => {
+        renamed.push(String(to));
+        // The holder's record is slow to land (a scanner holds the folder): the clock passes
+        // the write's deadline while it is renamed into place.
+        if (String(to).endsWith(LOCK_HOLDER_SUFFIX)) jump(SESSION_PATHS_HOOK_BUDGET_MS + 50);
+        realRename(from, to);
+      }) as typeof fs.renameSync);
+      try {
+        expect(recordSessionTranscriptPath(HOME, "s", S, at(0), HELD)).toBe(false);
+      } finally {
+        rename.mockRestore();
+      }
+    });
+    // Nothing was published after the deadline, and the lock was let go.
+    expect(renamed.map((to) => to.endsWith(LOCK_HOLDER_SUFFIX))).toEqual([true]);
+    expect(existsSync(sessionPathsPath(HOME.storeId))).toBe(false);
+    expect(existsSync(`${sessionPathsLockTarget(HOME.storeId)}.lock`)).toBe(false);
+    // With the time it needs, the next event's write goes through.
+    expect(recordSessionTranscriptPath(HOME, "s", S, at(0), HELD)).toBe(true);
+  });
+
+  test("one deadline for the whole write: a temporary file whose write runs past it is never renamed into place, and none is left", () => {
+    setup();
+    const realFsync = fs.fsyncSync;
+    withJumpingClock((jump) => {
+      // The index's temporary file is slow to reach the disk.
+      const fsync = spyOn(fs, "fsyncSync").mockImplementation((fd: number) => {
+        jump(SESSION_PATHS_HOOK_BUDGET_MS + 50);
+        realFsync(fd);
+      });
+      try {
+        expect(recordSessionTranscriptPath(HOME, "s", S, at(0), HELD)).toBe(false);
+      } finally {
+        fsync.mockRestore();
+      }
+    });
+    const path = sessionPathsPath(HOME.storeId);
+    expect(existsSync(path)).toBe(false);
+    expect(readdirSync(dirname(path)).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+    expect(existsSync(`${sessionPathsLockTarget(HOME.storeId)}.lock`)).toBe(false);
+  });
+
+  test.skipIf(process.platform !== "win32")(
+    "one deadline for the whole write: sharing violations on the holder record and on the index end at it, not after each rename's own two seconds (Windows)",
+    () => {
+      setup();
+      const realRename = fs.renameSync;
+      const path = sessionPathsPath(HOME.storeId);
+      // Every rename of the write meets a sharing violation, as a scanner holding both files
+      // open would make it; the record of who holds the lock is only informational.
+      const rename = spyOn(fs, "renameSync").mockImplementation(((
+        from: fs.PathLike,
+        to: fs.PathLike,
+      ) => {
+        if (String(to) === path || String(to).endsWith(LOCK_HOLDER_SUFFIX)) {
+          throw Object.assign(new Error(`EBUSY: resource busy or locked, rename '${String(to)}'`), {
+            code: "EBUSY",
+          });
+        }
+        realRename(from, to);
+      }) as typeof fs.renameSync);
+      let spent: number;
+      try {
+        const started = Date.now();
+        expect(recordSessionTranscriptPath(HOME, "s", S, at(0), HELD)).toBe(false);
+        spent = Date.now() - started;
+      } finally {
+        rename.mockRestore();
+      }
+      // Each rename alone would retry for two seconds: four together. The write's one deadline
+      // ends both well inside a second.
+      expect(spent).toBeLessThan(1_000);
+      expect(existsSync(path)).toBe(false);
+    },
+  );
+
+  test("a clear while a first write holds the lock waits for it, even with no file yet: the write lands, then the clear removes it", () => {
+    setup();
+    const path = sessionPathsPath(HOME.storeId);
+    const clear: { answer: boolean | null } = { answer: null };
+    // The first write of the index takes the lock and passes its held check; the clear runs
+    // right then, before the write's rename, and the file does not exist yet.
+    const held = (): boolean => {
+      expect(existsSync(path)).toBe(false);
+      clear.answer = clearSessionPaths(HOME, { lockWaitMs: 50 });
+      return true;
+    };
+    expect(recordSessionTranscriptPath(HOME, "s", S, at(0), { held, budgetMs: 60_000 })).toBe(true);
+    // The clear could not take the lock: it answers that the file may stay, and the caller
+    // tries again; it never reports a removal the write then undoes.
+    expect(clear.answer).toBe(false);
+    expect(existsSync(path)).toBe(true);
+    expect(clearSessionPaths(HOME, { lockWaitMs: 0 })).toBe(true);
+    expect(existsSync(path)).toBe(false);
+    // A clear where no index folder was ever made makes none.
+    rmSync(dirname(path), { recursive: true, force: true });
+    expect(clearSessionPaths(HOME, { lockWaitMs: 0 })).toBe(true);
+    expect(existsSync(dirname(path))).toBe(false);
   });
 });

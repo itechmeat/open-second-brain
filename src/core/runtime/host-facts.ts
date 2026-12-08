@@ -439,6 +439,56 @@ export function realPathOf(path: string): string {
 }
 
 /**
+ * {@link realPathOf} that resolves each path once for the life of the
+ * returned function: the lookups of one pass share it, so a key or a log
+ * they all ask about costs one `realpath`.
+ */
+export function realPathResolver(): (path: string) => string {
+  const known = new Map<string, string>();
+  return (path) => {
+    let real = known.get(path);
+    if (real === undefined) {
+      real = realPathOf(path);
+      known.set(path, real);
+    }
+    return real;
+  };
+}
+
+/**
+ * A lookup among `keys`, paths recorded under whatever spelling, of the
+ * key that counts for a log at `path`: the key equal to `path` itself, else
+ * the first key whose real path is the path's (change session-log-profiles,
+ * review round 1, finding 8; round 2, finding 16). A root this release
+ * newly finds (a sibling profile folder) can win the spelling of a file an
+ * older release recorded under another root's; the old key still counts
+ * for it, and nothing is rewritten. The keys' real paths are taken on the
+ * first miss only, each key once, through `realOf` (default
+ * {@link realPathOf}; a {@link realPathResolver} shared by one pass's
+ * lookups); a key that names nothing here resolves to itself, so it
+ * matches no file. `undefined` when no key counts.
+ */
+export function realPathKeyLookup(
+  keys: Iterable<string>,
+  realOf: (path: string) => string = realPathOf,
+): (path: string) => string | undefined {
+  const direct = new Set(keys);
+  let byReal: Map<string, string> | null = null;
+  return (path) => {
+    if (direct.has(path)) return path;
+    if (direct.size === 0) return undefined;
+    if (byReal === null) {
+      byReal = new Map();
+      for (const key of direct) {
+        const real = realOf(key);
+        if (!byReal.has(real)) byReal.set(real, key);
+      }
+    }
+    return byReal.get(realOf(path));
+  };
+}
+
+/**
  * `$CODEX_HOME` when the operator set one, else `~/.codex`.
  *
  * Exported because the Codex adapter resolves the same directory for its
@@ -872,7 +922,7 @@ function claudeSiblingNames(home: string): ReadonlyArray<string> {
   return entries
     .map((entry) => entry.name)
     .filter((name) => name.startsWith(".claude-"))
-    .sort();
+    .toSorted();
 }
 
 /** Whether `path` is a directory, following symbolic links; `false` when it cannot be stat'ed. */

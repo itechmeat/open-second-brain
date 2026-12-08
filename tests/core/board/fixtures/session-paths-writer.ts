@@ -5,7 +5,7 @@
  * parent creates `<barrier>/go` (released only when every writer is ready,
  * so no writer can finish before the others start), then keeps `count`
  * sessions of its own (`<label>-<n>`) in the index, one write each, as a
- * hook would, with a lock wait long enough that no write is skipped, and
+ * hook would, with a budget long enough that no write is skipped, and
  * prints how many writes answered `true`. A hard time budget ends the wait
  * if the barrier never opens.
  */
@@ -42,7 +42,7 @@ for (let i = 0; i < Number(count); i += 1) {
       `${label}-${i}`,
       `/srv/claude/projects/p/${label}-${i}.jsonl`,
       now,
-      { held: () => true, lockWaitMs: 20_000 },
+      { held: () => true, budgetMs: 20_000 },
     )
   ) {
     written += 1;

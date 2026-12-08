@@ -13,13 +13,17 @@ import { join } from "node:path";
 
 import * as boardRead from "../../../src/core/board/read.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
+import * as sessionPaths from "../../../src/core/board/session-paths.ts";
 import {
   readSessionPaths,
   sessionPathsLockTarget,
   sessionPathsPath,
 } from "../../../src/core/board/session-paths.ts";
+import { SESSION_LIFECYCLE_AUDIT_DIR } from "../../../src/core/brain/audit-dirs.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
+import { DUAL_WRITE_LEDGERS } from "../../../src/core/store/dual-write-records.ts";
 import { acquireDirLock } from "../../../src/core/store/local-lock.ts";
+import { readLedgerRows } from "../../../src/core/store/read/ledger-rows.ts";
 import { dropPrivateIdentity, handle } from "../board/fixtures/html-publish.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
@@ -118,6 +122,35 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
         }).sessions,
       ),
     ).toEqual([]);
+  });
+
+  test("the store holds the session's lifecycle record before the index entry is written (review round 2, finding 11)", async () => {
+    const { e, home } = switchedEnv("o2b-lifecycle-paths-order-");
+    /** The session ids this store's session lifecycle records name now. */
+    const recorded = (): string[] =>
+      readLedgerRows<{ audit_dir?: string; record?: { details?: { session_id?: string } } }>(
+        DUAL_WRITE_LEDGERS.reliabilityAudit,
+        () => [],
+        { vault: e.vault },
+      )
+        .filter((row) => row.audit_dir === SESSION_LIFECYCLE_AUDIT_DIR)
+        .map((row) => row.record?.details?.session_id ?? "");
+    const atWrite: string[][] = [];
+    const real = sessionPaths.recordSessionTranscriptPath;
+    const write = spyOn(sessionPaths, "recordSessionTranscriptPath").mockImplementation(
+      (...args) => {
+        atWrite.push(recorded());
+        return real(...args);
+      },
+    );
+    try {
+      await captureSessionLifecycleEvent(e.vault, handed("s", S), { agent: "tester", now: NOW });
+    } finally {
+      write.mockRestore();
+    }
+    // The dream offers an entry only for a session this store recorded: the record comes first.
+    expect(atWrite).toEqual([["s"]]);
+    expect(readSessionPaths(home).sessions["s"]?.path).toBe(S);
   });
 
   test("a dream session writes nothing", async () => {

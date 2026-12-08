@@ -24,7 +24,10 @@
  * {@link SESSION_PATHS_REFRESH_MS}; otherwise the event reads the index and
  * writes nothing. At a write, entries older than
  * {@link SESSION_PATHS_MAX_AGE_MS} are dropped and, past
- * {@link SESSION_PATHS_MAX} sessions, the oldest go first. A file that is
+ * {@link SESSION_PATHS_MAX} sessions, the oldest go first; the oldest go
+ * first too until the text fits {@link SESSION_PATHS_FILE_MAX_BYTES}, so the
+ * writer never leaves a file its own reader refuses (review round 2,
+ * finding 14). A file that is
  * present and reads as no index (cannot be parsed, not schema 1, past
  * {@link SESSION_PATHS_FILE_MAX_BYTES}, a folder or a FIFO in its place)
  * reads as empty and is replaced at the next write, since nothing in it
@@ -47,16 +50,26 @@
  * `<device state>/board/session-paths.lock`
  * ({@link sessionPathsLockTarget}), so two hooks cannot merge the same
  * snapshot and lose one's entry, and a hook that passed its held check
- * before the leave cannot bring the index back after it. The lock is
- * waited for within `lockWaitMs` and never longer: a hook's write takes
- * {@link SESSION_PATHS_HOOK_LOCK_WAIT_MS} and, when the lock is not got by
- * then, is skipped (the hooks learn the path again); the leave waits its
- * store budget and fails when the lock stays busy. Under the lock a write
- * asks `held` again before the rename: a board this machine no longer
- * holds writes nothing. The session lifecycle's `held` reads the store's
- * identity files again (`boardStillHeld` in `read.ts`), not the partitions
- * its store handle was made with, since a leave or a loss may have run
- * between the hook's own check and its turn at the lock.
+ * before the leave cannot bring the index back after it; the clear takes
+ * the lock even when no file is there yet, since a first write may hold it
+ * before its rename (review round 2, finding 13). A write has one deadline,
+ * {@link SESSION_PATHS_HOOK_BUDGET_MS} from its call for a hook (review
+ * round 2, finding 15): the lock's wait, the lock's holder record and the
+ * publication spend what is left of it, and once it has passed nothing
+ * more starts and the write is skipped (the hooks learn the path again).
+ * The leave waits its store budget and fails when the lock stays busy.
+ * Under the lock a write asks `held` again before the rename: a board this
+ * machine no longer holds writes nothing. The session lifecycle's `held`
+ * reads the store's identity files again (`boardStillHeld` in `read.ts`),
+ * not the partitions its store handle was made with, since a leave or a
+ * loss may have run between the hook's own check and its turn at the lock.
+ *
+ * What the index protects against (change session-log-profiles, design,
+ * "Threat model"): it is a 0600 file of this user's device state, written
+ * only by hooks that run as this user. A process that can forge a hook
+ * event or write the file already reads every file of that user, so the
+ * checks here and in the dream's reader are defence in depth against
+ * mistakes, not a boundary against a same-user attacker.
  *
  * The index leaves with the private partition: `partition-leave.ts` calls
  * {@link clearSessionPaths} from the leave of `private` and from the purge
@@ -96,8 +109,14 @@ export const SESSION_PATHS_PATH_MAX_BYTES = 4096;
 /** The most bytes of a stamp the index keeps (an ISO second is twenty; a longer one is not read). */
 export const SESSION_PATHS_AT_MAX_BYTES = 64;
 
-/** How long a hook's write waits for the index's lock before it is skipped; never longer. */
-export const SESSION_PATHS_HOOK_LOCK_WAIT_MS = 250;
+/**
+ * The one deadline of a hook's write of the index, taken at its call: the
+ * wait for the lock, the lock's holder record and the publication all spend
+ * what is left of it, and once it has passed no further step starts and the
+ * write is skipped (review round 2, finding 15). A step already running when
+ * it passes (one rename, one `fsync`) is not cut short.
+ */
+export const SESSION_PATHS_HOOK_BUDGET_MS = 250;
 
 /** How old an entry's stamp may be before the next event of its session rewrites it. */
 export const SESSION_PATHS_REFRESH_MS = 24 * 60 * 60_000;
@@ -131,12 +150,17 @@ export interface SessionPathsHome {
   readonly configPath?: string;
 }
 
-/** How a write waits for the lock, and the board it asks again under it. */
+/** How long a write may take, and the board it asks again under the lock. */
 export interface SessionPathsWriteOptions {
   /** Whether this machine still holds the board's private partition; asked once more under the lock, before the rename. */
   readonly held: () => boolean;
-  /** Longest wait for the index's lock; {@link SESSION_PATHS_HOOK_LOCK_WAIT_MS} when omitted. */
-  readonly lockWaitMs?: number;
+  /**
+   * The write's one deadline, in milliseconds from its call: the lock's
+   * wait, its holder record and the publication spend what is left of it,
+   * and past it the write is skipped; {@link SESSION_PATHS_HOOK_BUDGET_MS}
+   * when omitted.
+   */
+  readonly budgetMs?: number;
 }
 
 /** How a clear waits for the lock. */
@@ -184,18 +208,71 @@ function entryOf(id: string, value: unknown): SessionPathEntry | null {
 
 const stampOf = (entry: SessionPathEntry): number => Date.parse(entry.at);
 
+/** The ids of `sessions`, the oldest first: by stamp, then by id. */
+function oldestFirst(sessions: Record<string, SessionPathEntry>): string[] {
+  return Object.keys(sessions).toSorted(
+    (a, b) => stampOf(sessions[a]!) - stampOf(sessions[b]!) || (a < b ? -1 : 1),
+  );
+}
+
 /** The entries that survive the cap, the oldest dropped first. */
 function capped(sessions: Record<string, SessionPathEntry>): Record<string, SessionPathEntry> {
   const ids = Object.keys(sessions);
   if (ids.length <= SESSION_PATHS_MAX) return sessions;
-  const dropped = new Set(
-    ids
-      .toSorted((a, b) => stampOf(sessions[a]!) - stampOf(sessions[b]!) || (a < b ? -1 : 1))
-      .slice(0, ids.length - SESSION_PATHS_MAX),
-  );
+  const dropped = new Set(oldestFirst(sessions).slice(0, ids.length - SESSION_PATHS_MAX));
   const kept: Record<string, SessionPathEntry> = {};
   for (const id of ids) if (!dropped.has(id)) kept[id] = sessions[id]!;
   return kept;
+}
+
+/** The index file's text of `sessions`, the ids in order. */
+function serialized(sessions: Record<string, SessionPathEntry>): string {
+  const ordered: Record<string, SessionPathEntry> = {};
+  for (const id of Object.keys(sessions).toSorted()) ordered[id] = sessions[id]!;
+  return `${JSON.stringify(
+    { schema_version: SESSION_PATHS_SCHEMA_VERSION, sessions: ordered },
+    null,
+    2,
+  )}\n`;
+}
+
+/** The bytes one entry takes in {@link serialized}'s text beside others: its block and the `,\n` after it. */
+function entryBytes(id: string, entry: SessionPathEntry): number {
+  return (
+    Buffer.byteLength(
+      `    ${JSON.stringify(id)}: {\n      "path": ${JSON.stringify(entry.path)},\n` +
+        `      "at": ${JSON.stringify(entry.at)}\n    }`,
+      "utf8",
+    ) + 2
+  );
+}
+
+/**
+ * The file's text of `sessions` within the cap and within the reader's
+ * byte bound ({@link SESSION_PATHS_FILE_MAX_BYTES}): past either the oldest
+ * entries go first, so the writer never leaves a file its own reader would
+ * refuse and the next write would replace with one entry (review round 2,
+ * finding 14). Entries are dropped by their own size until the text fits,
+ * and the text is measured again after each round.
+ */
+function fittedText(all: Record<string, SessionPathEntry>): string {
+  const sessions = { ...capped(all) };
+  let text = serialized(sessions);
+  let over = Buffer.byteLength(text, "utf8") - SESSION_PATHS_FILE_MAX_BYTES;
+  const order = oldestFirst(sessions);
+  let next = 0;
+  while (over > 0 && next < order.length) {
+    let freed = 0;
+    do {
+      const id = order[next]!;
+      next += 1;
+      freed += entryBytes(id, sessions[id]!);
+      delete sessions[id];
+    } while (freed < over && next < order.length);
+    text = serialized(sessions);
+    over = Buffer.byteLength(text, "utf8") - SESSION_PATHS_FILE_MAX_BYTES;
+  }
+  return text;
 }
 
 /**
@@ -240,9 +317,15 @@ function absent(path: string): boolean {
 
 /**
  * Run `fn` under the index's lock of `storeId`, waited for within
- * `budgetMs`; `null` when the lock is not got by then or cannot be made.
+ * `budgetMs` and never past `deadline` (a write's one deadline, which the
+ * lock's holder record spends too); `null` when the lock is not got by
+ * then or cannot be made.
  */
-function underLock<T>(storeId: string, budgetMs: number, fn: () => T): T | null {
+function underLock<T>(
+  storeId: string,
+  wait: { readonly budgetMs: number; readonly deadline?: number },
+  fn: () => T,
+): T | null {
   try {
     mkdirSync(dirname(sessionPathsPath(storeId)), { recursive: true, mode: 0o700 });
   } catch {
@@ -252,7 +335,8 @@ function underLock<T>(storeId: string, budgetMs: number, fn: () => T): T | null 
   try {
     release = acquireDirLock(sessionPathsLockTarget(storeId), {
       staleMs: STORE_LOCK_STALE_MS,
-      budgetMs,
+      budgetMs: wait.budgetMs,
+      ...(wait.deadline !== undefined ? { deadline: wait.deadline } : {}),
       label: "transcript path index lock",
       remedy: "retry once the board's index of transcript paths is no longer being written",
     });
@@ -299,9 +383,12 @@ function narrowToOwner(dir: string): void {
  * {@link SESSION_PATHS_REFRESH_MS}; otherwise the index is read and left
  * as it is. A relative `path`, or one past its bound, is refused, as is a
  * session id past its. The whole read-merge-rename runs under the index's
- * lock, waited for within `options.lockWaitMs`; `options.held` is asked
- * again under the lock before the rename. Whether the file was written;
- * never throws.
+ * lock; `options.held` is asked again under the lock before the rename.
+ * One deadline, `options.budgetMs` from the call, bounds the lock's wait,
+ * its holder record and the publication; once it has passed nothing more
+ * starts and the write is skipped. The text never passes the reader's byte
+ * bound: the oldest entries go first. Whether the file was written; never
+ * throws.
  */
 export function recordSessionTranscriptPath(
   home: SessionPathsHome,
@@ -310,6 +397,8 @@ export function recordSessionTranscriptPath(
   now: Date = new Date(),
   options: SessionPathsWriteOptions,
 ): boolean {
+  const deadline = Date.now() + (options.budgetMs ?? SESSION_PATHS_HOOK_BUDGET_MS);
+  const passed = (): boolean => Date.now() >= deadline;
   if (!isAbsolute(path)) return false;
   if (!fits(sessionId, SESSION_PATHS_ID_MAX_BYTES) || !fits(path, SESSION_PATHS_PATH_MAX_BYTES)) {
     return false;
@@ -321,8 +410,10 @@ export function recordSessionTranscriptPath(
     const stamp = isoSecond(now);
     const written = underLock(
       storeId,
-      options.lockWaitMs ?? SESSION_PATHS_HOOK_LOCK_WAIT_MS,
+      { budgetMs: deadline - Date.now(), deadline },
       (): boolean => {
+        // The lock's wait and its holder record may have spent the time.
+        if (passed()) return false;
         const current = absent(file) ? {} : (parseIndex(file)?.sessions ?? {});
         const kept = current[sessionId];
         if (kept !== undefined && kept.path === path) {
@@ -336,21 +427,18 @@ export function recordSessionTranscriptPath(
         sessions[sessionId] = { path, at: stamp };
         const dir = dirname(file);
         narrowToOwner(dir);
-        const ordered: Record<string, SessionPathEntry> = {};
-        for (const id of Object.keys(capped(sessions)).toSorted()) ordered[id] = sessions[id]!;
-        const text = `${JSON.stringify(
-          { schema_version: SESSION_PATHS_SCHEMA_VERSION, sessions: ordered },
-          null,
-          2,
-        )}\n`;
+        const text = fittedText(sessions);
         // The board is asked again under the lock: a leave that ran since
         // the caller's check must not be undone by this rename.
         if (!options.held()) return false;
+        if (passed()) return false;
         // Something that is no file of its own name at the file's place (a
         // folder, a FIFO) reads as no index and goes before the rename.
         if (!absent(file) && !isOwnRegularFile(file))
           rmSync(file, { force: true, recursive: true });
-        atomicWriteText(file, text);
+        // The rename is not started once the deadline has passed (a slow
+        // temporary file), and a sharing violation is retried only until it.
+        atomicWriteText(file, text, { deadline: { at: deadline } });
         return true;
       },
     );
@@ -365,10 +453,16 @@ export function recordSessionTranscriptPath(
  * purge of a lost private partition call it. Under the index's lock, waited
  * for within `options.lockWaitMs` (the store's budget when omitted), so a
  * write in flight finishes first or is refused its turn; a lock that stays
- * busy answers `false` and removes nothing, and the caller tries again. A
- * file in a refused folder (the vault, the store, the view) is removed
- * without a lock, since nothing is written there. Whether none is left;
- * never throws.
+ * busy answers `false` and removes nothing, and the caller tries again. The
+ * lock is taken even when no file is there yet (review round 2, finding
+ * 13): a hook's first write that passed its held check before the
+ * partition went still holds the lock and has not renamed its file into
+ * place. Only a missing index folder takes no lock and makes none: a
+ * writer makes the folder before it takes the lock, which lives there, and
+ * asks `held` only under it, by when both callers have the partition's
+ * identity file gone. A file in a refused folder (the vault, the store,
+ * the view) is removed without a lock, since nothing is written there.
+ * Whether none is left; never throws.
  */
 export function clearSessionPaths(
   home: SessionPathsHome,
@@ -380,10 +474,10 @@ export function clearSessionPaths(
       rmSync(file, { force: true, recursive: true });
       return absent(file);
     }
-    if (absent(file)) return true;
+    if (absent(dirname(file))) return true;
     const cleared = underLock(
       home.storeId,
-      options.lockWaitMs ?? storeLockWaitMs(),
+      { budgetMs: options.lockWaitMs ?? storeLockWaitMs() },
       (): boolean => {
         rmSync(file, { force: true, recursive: true });
         return absent(file);

@@ -18,6 +18,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import {
   chmodSync,
@@ -44,10 +45,15 @@ import {
   recordSessionTranscriptPath,
   sessionPathsPath,
 } from "../../../src/core/board/session-paths.ts";
+import { readSessionTurns } from "../../../src/core/board/provenance.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import * as regularFile from "../../../src/core/board/regular-file.ts";
+import * as dreamTranscript from "../../../src/core/brain/sessions/dream-transcript.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
-import { recordSessionImports } from "../../../src/core/brain/sessions/discover.ts";
+import {
+  readSessionLedger,
+  recordSessionImports,
+} from "../../../src/core/brain/sessions/discover.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { gitSandbox, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -86,12 +92,23 @@ const homeOf = (e: StoreEnv, store: { storeId: string; root: string }) => ({
   vault: e.vault,
 });
 
-/** Keep `path` as session `id`'s transcript in the index, as a hook would while the board is held. */
+/** This store's session lifecycle records of `ids`, as their hook events append them. */
+function lifecycleRecords(e: StoreEnv, ...ids: string[]) {
+  seedSessions(
+    e,
+    ids.map((id) => ({ id, hooks: true, ago: 0, summary: false })),
+  );
+}
+
+/**
+ * Keep `path` as session `id`'s transcript in the index, as a hook would while the board is
+ * held: the hook appends the session's lifecycle record to the store first.
+ */
 function index(e: StoreEnv, store: { storeId: string; root: string }, id: string, path: string) {
+  lifecycleRecords(e, id);
   expect(
     recordSessionTranscriptPath(homeOf(e, store), id, path, new Date("2026-11-15T10:00:00Z"), {
       held: () => true,
-      lockWaitMs: 0,
     }),
   ).toBe(true);
 }
@@ -409,7 +426,6 @@ describe("enumerateSessionLogs (12.1)", () => {
     expect(
       recordSessionTranscriptPath(homeOf(e, store), "s-gone", join(srv, "s-gone.jsonl"), at, {
         held: () => true,
-        lockWaitMs: 0,
       }),
     ).toBe(true);
     // A Codex rollout copied there, named for its own session: a head no Claude adapter reads.
@@ -489,6 +505,8 @@ describe("enumerateSessionLogs (12.1)", () => {
       writeIndex(store, { ...readIndex(store), fifo: { path: join(srv, "fifo.jsonl"), at: AT } });
       fifo = true;
     }
+    // This store recorded every one of these sessions: only the checks of the file reject.
+    lifecycleRecords(e, "rel", "misnamed", "swapped", "link", "far", "invault", "folder", "fifo");
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
     expect(found.logs.map((log) => [log.path, log.session])).toEqual([[good, "good"]]);
     expect(found.withheld).toBe(0);
@@ -497,19 +515,48 @@ describe("enumerateSessionLogs (12.1)", () => {
     expect(existsSync(join(srv, "fifo.jsonl"))).toBe(fifo);
   });
 
-  test("membership is the index's own: an indexed log a declared root also finds is admitted where its folder alone would not admit it", async () => {
-    // The working directory is not a linked folder, the vault never recorded the session: only
-    // the index admits it.
-    const { e, home, store, host } = setup("o2b-logs-indexed-member-");
-    const underRoot = claudeLog(home, "s-member", join(home, "unlinked", "app"), 1);
-    expect((await enumerateSessionLogs({ vault: e.vault, store, host })).withheld).toBe(1);
-    index(e, store, "s-member", underRoot);
-    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
-    expect(found.logs.map((log) => [log.path, log.runtime])).toEqual([[underRoot, "claude-code"]]);
-    expect(found.withheld).toBe(0);
+  test("the index offers only a session this store recorded: a correctly named, correctly identified log of another workspace, and an unlinked log a root finds, are not offered by their entries alone (review round 2, finding 11)", async () => {
+    const { e, home, store, host } = setup("o2b-logs-index-unrecorded-");
+    // Another workspace's transcript under a folder no root names: named for its session, its
+    // head naming that session, outside the vault, the store and the view. Every check of the
+    // file passes.
+    const other = join(e.parent, "other-workspace");
+    const victim = srvLog(
+      e,
+      join(e.parent, "srv", "private-claude", "projects", "p"),
+      "victim",
+      other,
+    );
+    // An unlinked log a declared root finds.
+    const underRoot = claudeLog(home, "s-root", join(home, "unlinked", "app"), 1);
+    // Entries naming both, as a forged or misdirected hook event would leave them, with no
+    // lifecycle record of either session in this store.
+    for (const [id, path] of [
+      ["victim", victim],
+      ["s-root", underRoot],
+    ] as const) {
+      expect(
+        recordSessionTranscriptPath(homeOf(e, store), id, path, new Date(AT), {
+          held: () => true,
+        }),
+      ).toBe(true);
+    }
+    const before = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(before.logs).toEqual([]);
+    // The root's log is withheld as any unlinked log; the other workspace's is not even found.
+    expect(before.withheld).toBe(1);
+    expect(before.unreadable).toEqual([]);
+    // Once this store holds a lifecycle record of each session, both are offered.
+    lifecycleRecords(e, "victim", "s-root");
+    const after = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(after.logs.map((log) => [log.session, log.runtime]).toSorted()).toEqual([
+      ["s-root", "claude-code"],
+      ["victim", "claude-code"],
+    ]);
+    expect(after.withheld).toBe(0);
   });
 
-  test("with no vault, an indexed log under the default root is admitted though its folder is linked nowhere", async () => {
+  test("with no vault, an indexed log under the default root is admitted though its folder is linked nowhere, once the store recorded its session", async () => {
     const { e, home, store, host } = setup("o2b-logs-indexed-novault-");
     const underRoot = claudeLog(home, "s-novault", join(home, "unlinked", "app"), 1);
     expect((await enumerateSessionLogs({ vault: null, store, host })).withheld).toBe(1);
@@ -548,6 +595,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       "one-again": { path: one, at: AT },
       "one-twin": { path: join(twin, "one.jsonl"), at: AT },
     });
+    lifecycleRecords(e, "one-again", "one-twin");
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
     // Each file once, under one spelling or the other.
     expect(found.logs.map((log) => realpathSync(log.path)).toSorted()).toEqual(
@@ -591,6 +639,8 @@ describe("enumerateSessionLogs (12.1)", () => {
       climbed: { path: climb("other", "projects", "q", "climbed.jsonl"), at: AT },
     });
     expect(readIndex(store)["climbed"]!.path).toContain(`${sep}..${sep}`);
+    // This store recorded the three sessions: only the checks of the file reject.
+    lifecycleRecords(e, "secret", "stored", "climbed");
     // Of a file that fails the head's check nothing is read past the bounded detection head:
     // the reader of the first line up to a megabyte never opens the secret.
     const firstLines = spyOn(regularFile, "readRegularHead");
@@ -608,6 +658,92 @@ describe("enumerateSessionLogs (12.1)", () => {
       firstLines.mock.calls.some(([path]) => realpathSync(path) === realpathSync(climbed)),
     ).toBe(true);
   });
+
+  // The link is replaced in place, which Windows does not do for a folder link; the rule read
+  // here is the same on every platform.
+  test.skipIf(process.platform === "win32")(
+    "an indexed log is read at the real path it was judged at: a parent link retargeted after the checks redirects neither its hash nor its turns (review round 2, finding 12)",
+    async () => {
+      const { e, sb, store, host } = setup("o2b-logs-index-retarget-");
+      const cafe = sb.path("Café", true);
+      writeVaultPointer(cafe, e.vault);
+      const srv = join(e.parent, "srv");
+      // Two profile folders, each with a log of session `s`: the one the checks judge, and
+      // another a same-user process would swap in.
+      const judged = writeLog(
+        join(srv, "a", "p", "s.jsonl"),
+        [claudeLine("s", cafe, "the judged transcript's turn", 0)],
+        1,
+      );
+      const swapped = writeLog(
+        join(srv, "b", "p", "s.jsonl"),
+        [
+          claudeLine("s", cafe, "another transcript's first turn", 0),
+          claudeLine("s", cafe, "another transcript's second turn", 1),
+        ],
+        2,
+      );
+      // The hook was handed the path through a link to the first folder.
+      const link = join(srv, "link");
+      symlinkSync(join(srv, "a"), link);
+      index(e, store, "s", join(link, "p", "s.jsonl"));
+      // Right after the checks, before the log is hashed, the link is pointed at the other
+      // folder.
+      const realCheck = dreamTranscript.isDreamSessionTranscript;
+      let retargeted = false;
+      const check = spyOn(dreamTranscript, "isDreamSessionTranscript").mockImplementation(
+        async (path, format) => {
+          if (!retargeted) {
+            fs.unlinkSync(link);
+            symlinkSync(join(srv, "b"), link);
+            retargeted = true;
+          }
+          return realCheck(path, format);
+        },
+      );
+      restores.push(() => check.mockRestore());
+      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      expect(retargeted).toBe(true);
+      // The link now names the other log, and nothing read follows it there.
+      expect(readFileSync(join(link, "p", "s.jsonl"), "utf8")).toBe(readFileSync(swapped, "utf8"));
+      const bytes = readFileSync(judged);
+      expect(found.logs.map((log) => [log.path, log.session, log.size, log.hash])).toEqual([
+        [realpathSync(judged), "s", bytes.length, createHash("sha256").update(bytes).digest("hex")],
+      ]);
+      // The turns the dream reads for the log's offer are the judged file's.
+      const turns = await readSessionTurns(found.logs[0]!.path);
+      expect(turns?.turns.map((turn) => turn.text)).toEqual(["the judged transcript's turn"]);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a log imported under the spelling of a root an operator declared is still admitted when a sibling profile folder now spells it, and nothing is rewritten (review round 2, finding 16)",
+    async () => {
+      const { e, home, store } = setup("o2b-logs-alias-import-");
+      // 2.5.1 knew `/srv/claude/projects` through `claude_session_roots` alone; the log's
+      // folder is linked nowhere and no lifecycle names it: its import is what admits it.
+      const real = join(e.parent, "srv", "claude");
+      const log = writeLog(
+        join(real, "projects", "-p", "s-old.jsonl"),
+        [claudeLine("s-old", join(home, "unlinked", "app"), "a turn", 0)],
+        1,
+      );
+      const host = { home, env: {}, claudeSessionRoots: [join(real, "projects")] };
+      recordSessionImports(e.vault, [{ path: log, runtime: "claude-code" }]);
+      expect(
+        (await enumerateSessionLogs({ vault: e.vault, store, host })).logs.map((l) => l.path),
+      ).toEqual([log]);
+      // A sibling profile folder now names the same folder, and wins the spelling.
+      symlinkSync(real, join(home, ".claude-work"));
+      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      expect(found.logs.map((l) => l.path)).toEqual([
+        join(home, ".claude-work", "projects", "-p", "s-old.jsonl"),
+      ]);
+      expect(found.withheld).toBe(0);
+      // The import ledger keeps the spelling it was written with.
+      expect(Object.keys(readSessionLedger(e.vault).entries)).toEqual([log]);
+    },
+  );
 
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an unreadable root is reported, not fatal (POSIX only)",

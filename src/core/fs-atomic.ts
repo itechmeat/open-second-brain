@@ -314,6 +314,15 @@ export interface AtomicWriteTextOptions {
    * payload never counts as "unchanged".
    */
   readonly skipIfUnchanged?: boolean;
+  /**
+   * A time on `now`'s clock (default `Date.now`) past which the rename into
+   * place is not started: asked right before every attempt, so a temporary
+   * file whose write ran past it is removed, the target is left as it was
+   * and the write throws; and a Windows sharing violation is retried only
+   * until it, never for the rename's own two seconds. For a caller with one
+   * deadline for a whole short write (a hook's).
+   */
+  readonly deadline?: { readonly at: number; readonly now?: () => number };
 }
 
 /**
@@ -330,11 +339,26 @@ export function atomicWriteText(
 ): boolean {
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
+  const deadline = opts.deadline;
   withTempFile(
     targetPath,
     candidate,
     (tmpPath) => {
-      renameWithRetry(tmpPath, targetPath);
+      if (deadline === undefined) {
+        renameWithRetry(tmpPath, targetPath);
+        return;
+      }
+      const now = deadline.now ?? Date.now;
+      renameWithRetry(
+        tmpPath,
+        targetPath,
+        { now, budgetMs: Math.max(0, deadline.at - now()) },
+        () => {
+          if (now() >= deadline.at) {
+            throw new Error(`the deadline passed before ${targetPath} was renamed into place`);
+          }
+        },
+      );
     },
     opts.mode ?? 0o600,
   );
