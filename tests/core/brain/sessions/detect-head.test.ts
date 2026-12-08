@@ -441,6 +441,37 @@ describe("the head reader keeps the former first-line reader's cases", () => {
     expect(readSessionDetectHead(path)).toEqual([]);
   });
 
+  test("the CRLF twin: a line of exactly the bound ended by CRLF is returned without its carriage return", () => {
+    const line = lineAtBound("s-bound-crlf");
+    expect(Buffer.byteLength(line, "utf8")).toBe(SESSION_DETECT_HEAD_BYTES);
+    // The two terminator bytes both lie past the bound: the reader must
+    // ask for both to see that the line ended.
+    const path = log(
+      "bound-exact-crlf.jsonl",
+      `${line}\r\n${messageLine("s-more-crlf", "/proj")}\r\n`,
+    );
+    expect(readSessionDetectHead(path)).toEqual([line]);
+    expect(adapterOf(path)).toBe("claude");
+  });
+
+  test("the CRLF twin: a line of exactly the bound that goes on returns no line", () => {
+    const line = lineAtBound("s-bound-open");
+    const path = log("bound-exact-open.jsonl", `${line}${messageLine("s-continues", "/proj")}\n`);
+    expect(readSessionDetectHead(path)).toEqual([]);
+  });
+
+  test("the lookahead bytes hold the terminator only: a line one byte past the bound, then LF or CRLF, returns no line", () => {
+    // Review round 1, finding 9: N + 1 content bytes and a newline fit in the N + 2 bytes
+    // read, and used to be taken as a complete line - one byte past the stated bound.
+    const line = lineAtBound("s-over-bound");
+    const over = `${line} `;
+    expect(Buffer.byteLength(over, "utf8")).toBe(SESSION_DETECT_HEAD_BYTES + 1);
+    const lf = log("bound-over-lf.jsonl", `${over}\n${messageLine("s-after", "/proj")}\n`);
+    expect(readSessionDetectHead(lf)).toEqual([]);
+    const crlf = log("bound-over-crlf.jsonl", `${over}\r\n${messageLine("s-after", "/proj")}\r\n`);
+    expect(readSessionDetectHead(crlf)).toEqual([]);
+  });
+
   test("a line of exactly the bound, then a newline and a second line: claude", () => {
     const line = lineAtBound("s-bound-2");
     const path = log("bound-exact-plus.jsonl", `${line}\n${messageLine("s-more", "/proj")}\n`);

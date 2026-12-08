@@ -307,7 +307,7 @@ The board's settings are shared settings: records in the store, so a change on o
 
 The six day and count settings take a positive integer, so none of them has an "off" value. The least `board.trigger_daily_cap` is one reminder a day: no setting of this release stops the `board_due` reminders.
 
-These four settings describe the machine, not the store. Each is a key of the machine config, and each has an environment variable that overrides it; `--surface` (the tool's `surface`) overrides both for `board_surface`, and `open --new` at the command line opens the HTML page inside the `board_html_reuse_minutes` window (the tool's `new` does not). A value a key does not take is ignored, and the answer names it.
+These four settings describe the machine, not the store. Each is a key of the machine config, and each has an environment variable that overrides it; `--surface` (the tool's `surface`) overrides both for `board_surface`, and `open --new` at the command line opens the HTML page inside the `board_html_reuse_minutes` window (the tool's `new` does not). A value a key does not take is ignored, and, where a command's answer names settings, the answer names it.
 
 | Machine setting | Environment variable | Default | What it does |
 | --- | --- | --- | --- |
@@ -315,7 +315,7 @@ These four settings describe the machine, not the store. Each is a key of the ma
 | `board_open_command` | `OPEN_SECOND_BRAIN_BOARD_OPEN_COMMAND` | unset (the system's opener) | `none` opens nothing; a JSON array with `{target}` opens with that program, on any session |
 | `board_obsidian_page` | `OPEN_SECOND_BRAIN_BOARD_OBSIDIAN_PAGE` | `auto` | which file the common board opens in Obsidian: `auto`, `board` or `base` |
 | `board_html_reuse_minutes` | `OPEN_SECOND_BRAIN_BOARD_HTML_REUSE_MINUTES` | `30` (0 to 1440) | the window in which the HTML page is refreshed instead of opened; `0` opens it on every request of yours at the command line, while an agent's request keeps the default 30 minutes |
-| `claude_session_roots` | `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS` | unset (no extra root) | a JSON array of absolute directories, each a Claude Code `projects` folder, scanned for session logs after the roots the host declares; see [the dream's session logs](dream.md#the-board) |
+| `claude_session_roots` | `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS` | unset (no extra root) | a JSON array of absolute directories, each a Claude Code `projects` folder, scanned for session logs after the roots the host declares; an invalid value is ignored and named by session discovery alone (`o2b brain import-session --discover`), while the board's dream reads take the roots they can and report nothing of it; see [the dream's session logs](dream.md#the-board) |
 
 How to switch each surface off:
 

@@ -13,11 +13,13 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { dream } from "../../../src/core/brain/dream.ts";
 import { openDreamOwnerStore } from "../../../src/core/brain/dream-owner/gate.ts";
 import { isHeldPartitionMarked } from "../../../src/core/store/held-ledger.ts";
 import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";
+import { recordSessionTranscriptPath } from "../../../src/core/board/session-paths.ts";
 import * as seenShards from "../../../src/core/store/seen-shards.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
 import { runCli } from "../../helpers/run-cli.ts";
@@ -160,6 +162,26 @@ describe("a page left while the private partition is not held here goes first (c
       expect(existsSync(paths.stamp)).toBe(false);
     },
   );
+});
+
+test("the index goes with the page: a store that never had a page loses board/session-paths.json at the purge, which returns false", () => {
+  env = makeStoreEnv("osb-leave-index-");
+  const store = handle(env.storeRoot);
+  expect(existsSync(pagePaths(store).page)).toBe(false);
+  const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+  expect(
+    recordSessionTranscriptPath(
+      { storeId: store.storeId, storeRoot: store.root, vault: env.vault },
+      "s",
+      "/srv/claude/projects/p/s.jsonl",
+      new Date("2026-11-15T10:00:00Z"),
+      { held: () => true },
+    ),
+  ).toBe(true);
+  expect(existsSync(indexPath)).toBe(true);
+  dropPrivateIdentity(env.storeRoot);
+  expect(purgeLostBoardHtml(env.storeRoot)).toBe(false);
+  expect(existsSync(indexPath)).toBe(false);
 });
 
 describe("an interrupted leave is finished by the next leave or the purge (condition 2)", () => {

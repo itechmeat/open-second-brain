@@ -14,7 +14,13 @@
  *    fold holds (a ledger write lost after the item was made) gets that
  *    item recorded instead of a second; a log the ledger does not name at
  *    all (a ledger lost) has its `completed` seeded from its finished
- *    offers (review of WP14, rulings 2 and 3). Each open offer whose log
+ *    offers (review of WP14, rulings 2 and 3). A log keeps the spelling its
+ *    progress was recorded under (its ledger key, else its offers' subject,
+ *    else its path now), matched by real path when a root now spells it
+ *    otherwise, so a sibling profile folder found first is neither offered
+ *    again from its first turn nor given a second open offer, and nothing
+ *    is rewritten (change session-log-profiles, review round 2, finding
+ *    16). Each open offer whose log
  *    the pass could not read counts one more unread pass, and one whose
  *    log it read counts none; at {@link OFFER_UNREAD_PASSES} the offer is
  *    closed as stale: its recheck answers `null`, an accepted one is
@@ -63,6 +69,7 @@ import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../brain/drea
 import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
 import { readLineageLedger } from "../brain/lineage/ledger.ts";
 import { resolveSessionLineage } from "../brain/lineage/resolve.ts";
+import { realPathKeyLookup, realPathResolver } from "../runtime/host-facts.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
@@ -240,6 +247,8 @@ export const BOARD_SCAN_LEDGER_UNWRITTEN = "board-scan-ledger-unwritten";
 /** One admitted log as read before the pass: what its offer is built from. */
 export interface BoardOfferLog {
   readonly path: string;
+  /** Where its turns were read, when not at `path` (the enumeration's `readPath`). */
+  readonly readPath?: string;
   /** Its byte count as the enumeration found it; absent when not known. */
   readonly size?: number;
   readonly session: string;
@@ -258,6 +267,17 @@ function offersOf(fold: OfferQueueFold, path: string, device: string) {
       item.body.subject === path &&
       item.body.payload["device"] === device,
   );
+}
+
+/** The logs this device's `board-candidates` items in `fold` name, as their subjects spell them. */
+function offerSubjects(fold: OfferQueueFold, device: string): string[] {
+  const out: string[] = [];
+  for (const item of fold.items.values()) {
+    if (item.body?.operation !== BOARD_CANDIDATES_OPERATION) continue;
+    if (item.body.payload["device"] !== device) continue;
+    out.push(item.body.subject);
+  }
+  return out;
 }
 
 /** The open offer of this device's log `path` in `fold`, as the ledger records one; `null` for none. */
@@ -324,19 +344,36 @@ export function offerSessionLogs(input: {
       entries[path] = unread > 0 ? { ...rest, unread } : rest;
       if (unread >= OFFER_UNREAD_PASSES) stale.push(entry.outstanding!.item);
     }
+    // A log is kept under the spelling its progress was recorded with: its
+    // ledger entry's, else its offers' subject, else its path now. A root
+    // this release newly finds (a sibling profile folder) can spell a log
+    // an older release recorded otherwise; the old key still counts for it
+    // by real path, each key resolved once a pass after a first miss, and
+    // nothing is rewritten (change session-log-profiles, review round 2,
+    // finding 16).
+    const realOf = realPathResolver();
+    const entryKey = realPathKeyLookup(Object.keys(entries), realOf);
+    let subjectKey: ((path: string) => string | undefined) | null = null;
+    const keyOf = (path: string): string => {
+      const recorded = entryKey(path);
+      if (recorded !== undefined) return recorded;
+      subjectKey ??= realPathKeyLookup(offerSubjects(queued, store.device), realOf);
+      return subjectKey(path) ?? path;
+    };
     for (const log of logs) {
-      let entry = entries[log.path];
+      const key = keyOf(log.path);
+      let entry = entries[key];
       // A ledger lost: what was completed is seeded from the finished offers (ruling 3).
       if (entry === undefined) {
-        const completed = completedOf(queued, log.path, store.device);
-        if (completed !== null) entry = entries[log.path] = { completed, outstanding: null };
+        const completed = completedOf(queued, key, store.device);
+        if (completed !== null) entry = entries[key] = { completed, outstanding: null };
       }
       // An open offer: no second item for the log.
       if (entry !== undefined && entry.outstanding !== null) continue;
       // An open item the ledger lost the record of (ruling 2): recorded, nothing produced.
-      const open = openOfferOf(queued, log.path, store.device);
+      const open = openOfferOf(queued, key, store.device);
       if (open !== null) {
-        entries[log.path] = { completed: entry?.completed ?? null, outstanding: open };
+        entries[key] = { completed: entry?.completed ?? null, outstanding: open };
         continue;
       }
       const range = offerRange(log, entry);
@@ -344,9 +381,14 @@ export function offerSessionLogs(input: {
       const made = produceBoardItem(store, {
         vault,
         operation: BOARD_CANDIDATES_OPERATION,
-        subject: log.path,
+        subject: key,
         offer: {
           ...range,
+          // The item is hashed at the file its turns were read from, not at
+          // the spelling it is kept under: a link in that spelling changed
+          // since binds no other transcript, and the serve, which reads the
+          // subject, finds such a change.
+          read: log.readPath ?? log.path,
           session: log.session,
           runtime: log.runtime,
           project: log.project,
@@ -355,7 +397,7 @@ export function offerSessionLogs(input: {
       });
       if (made.status === "none") continue;
       const completed = entry?.completed ?? null;
-      entries[log.path] =
+      entries[key] =
         made.status === "finished"
           ? { completed: range.to, outstanding: null }
           : {
@@ -364,9 +406,9 @@ export function offerSessionLogs(input: {
             };
       // The log's size when the range reaches its last turn: every turn of it offered (ruling 5).
       if (range.to === log.turns.at(-1)?.index && log.size !== undefined) {
-        offered[log.path] = log.size;
+        offered[key] = log.size;
       } else {
-        delete offered[log.path];
+        delete offered[key];
       }
       if (made.status === "produced") produced += 1;
     }

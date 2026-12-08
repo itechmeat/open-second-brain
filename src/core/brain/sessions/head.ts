@@ -29,36 +29,52 @@ import { SESSION_DETECT_HEAD_BYTES, SESSION_DETECT_HEAD_LINES } from "./registry
  * caller keeps {@link readSessionDetectHead}.
  */
 export function tryReadSessionDetectHead(path: string): string[] | null {
-  // Read one byte past the bound: that extra byte tells whether the line
-  // that reaches the bound ended with a newline, so a line of exactly the
-  // bound followed by a newline is kept.
-  const read = readRegularHeadBytes(path, SESSION_DETECT_HEAD_BYTES + 1, SESSION_DETECT_HEAD_LINES);
+  // Read two bytes past the bound: those bytes may hold the line
+  // terminator only - LF (`\n`, one byte) or CRLF (`\r\n`, two) - of a
+  // line whose content ends exactly at the bound. One byte past the bound
+  // saw the `\r` of a CRLF with no `\n` after it and dropped a complete
+  // line; a line still open at the bound, or one whose content runs one
+  // byte past it (`N + 1` bytes and a newline), is dropped either way
+  // (review round 1, finding 9): the cut decision needs the `\n`, and
+  // the content boundary is enforced by byte offset.
+  const read = readRegularHeadBytes(path, SESSION_DETECT_HEAD_BYTES + 2, SESSION_DETECT_HEAD_LINES);
   if (read === null) return null;
   // The byte order mark is removed after the cut decision, so a mark
   // padded past the bound still counts as a cut.
-  const text = read.bytes.toString("utf8");
-  const unmarked = text.startsWith("\uFEFF") ? text.slice(1) : text;
-  return completeLines(unmarked, read.atEndOfFile).slice(0, SESSION_DETECT_HEAD_LINES);
+  const bytes = read.bytes;
+  const marked = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  return completeLines(bytes, marked ? 3 : 0, read.atEndOfFile)
+    .map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line))
+    .slice(0, SESSION_DETECT_HEAD_LINES);
 }
 
-/** The complete lines of the detection head of the log at `path`; `[]` when it gives none. */
+/** The head of the log at `path`; `[]` when it gives none. */
 export function readSessionDetectHead(path: string): string[] {
   return tryReadSessionDetectHead(path) ?? [];
 }
 
-/** The `\n`-terminated lines of `text`, each stripped of a `\r` terminator. */
-function completeLines(text: string, atEndOfFile: boolean): string[] {
+/**
+ * The `\n`-terminated lines, each with its `\r` if it has one, that lie
+ * whole within {@link SESSION_DETECT_HEAD_BYTES} of `bytes`: a line's
+ * content (terminator aside) must end no later than the bound, counted
+ * from the start of `bytes`; a last line that ends at the end of the file
+ * without a newline, the file itself within the bound, is one too.
+ */
+function completeLines(bytes: Buffer, start: number, atEndOfFile: boolean): string[] {
   const lines: string[] = [];
-  let start = 0;
+  let from = start;
   while (lines.length < SESSION_DETECT_HEAD_LINES) {
-    const nl = text.indexOf("\n", start);
+    const nl = bytes.indexOf(0x0a, from);
     if (nl < 0) {
-      if (atEndOfFile && start < text.length) lines.push(text.slice(start));
+      if (atEndOfFile && from < bytes.length && bytes.length <= SESSION_DETECT_HEAD_BYTES) {
+        lines.push(bytes.subarray(from).toString("utf8"));
+      }
       break;
     }
-    const line = text.slice(start, nl);
-    lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
-    start = nl + 1;
+    const contentEnd = nl > from && bytes[nl - 1] === 0x0d ? nl - 1 : nl;
+    if (contentEnd > SESSION_DETECT_HEAD_BYTES) break;
+    lines.push(bytes.subarray(from, nl).toString("utf8"));
+    from = nl + 1;
   }
   return lines;
 }

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 7997246 bytes
-# Maximum unpacked size: 27134386 bytes
+# Maximum packed size: 8165310 bytes
+# Maximum unpacked size: 27708676 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -446,9 +446,11 @@ src/core/board/route-completion.ts
 src/core/board/scan-ledger.ts
 src/core/board/session-block.ts
 src/core/board/session-logs.ts
+src/core/board/session-paths.ts
 src/core/board/show-answer.ts
 src/core/board/show.ts
 src/core/board/slices.ts
+src/core/board/state-destination.ts
 src/core/board/triggers.ts
 src/core/board/why.ts
 src/core/board/write.ts
@@ -1401,9 +1403,9 @@ src/core/process/run-program.ts
 src/core/project-manifests.ts
 src/core/pulse/adopt.ts
 src/core/pulse/append-order.ts
-src/core/pulse/checkpoint-plan.ts
 src/core/pulse/change-context.ts
 src/core/pulse/change-values.ts
+src/core/pulse/checkpoint-plan.ts
 src/core/pulse/constants.ts
 src/core/pulse/details-blocks.ts
 src/core/pulse/fold.ts
@@ -1422,9 +1424,9 @@ src/core/pulse/notice-rule.ts
 src/core/pulse/notice-rules.ts
 src/core/pulse/numbers.ts
 src/core/pulse/outcomes.ts
-src/core/pulse/partial-write.ts
 src/core/pulse/outdated-marks.ts
 src/core/pulse/owner-command.ts
+src/core/pulse/partial-write.ts
 src/core/pulse/project-name-read.ts
 src/core/pulse/project-names.ts
 src/core/pulse/project-order.ts

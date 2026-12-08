@@ -9,14 +9,51 @@
  *    (`resolveSessionRootsFor`), imported or not, with its path, runtime,
  *    size, content hash, session id and the working directory the log
  *    records. `discoverSessions` is not changed: it reports coverage, this
- *    walk admits logs to one store.
+ *    walk admits logs to one store. Beside the roots' files, the
+ *    device-local index of transcript paths a hook was handed
+ *    (`session-paths.ts`, change session-log-profiles, design D5) adds
+ *    every indexed path that passes its checks and that no root found, as
+ *    a file of a synthetic root, with `runtime: claude-code`: a session of
+ *    a profile no root names is then found like a log under a declared
+ *    one. A log the roots also yield is taken once, under the root's
+ *    spelling.
+ *    **The index is a hint, never an authority** (review round 1, finding
+ *    1): a hook-supplied path is offered only when it is absolute, its
+ *    final name is no link and its real path a regular file, its file
+ *    name is `<session id>.jsonl` for the id of its entry, its head is
+ *    Claude's and names that same id, and its real path lies outside the
+ *    vault, the store and the view folder. Nothing of a file that fails a
+ *    check is read beyond the bounded head the check needs. Apart from the
+ *    file, this store must hold a session lifecycle record of the entry's
+ *    session (review round 2, finding 11): the hook appends that record
+ *    before it writes the entry, and the records are read once a pass, the
+ *    same read the admission below makes. The file is offered at the real
+ *    path its checks judged, and the dream-session check, the hash and the
+ *    turns all read that path, never the entry's spelling again (finding
+ *    12); a path replaced after the checks by a process of the same user
+ *    is the residual the design's threat model names. An indexed
+ *    path that passes none of these (a profile folder that moved, a log
+ *    deleted) offers nothing and is named nowhere; its entry stays until
+ *    it ages out or the session's next event names the new path.
  *  - **Admission.** A log is admitted only when its working directory
  *    resolves through `resolveProjectScope` to a project of the vault this
- *    store serves (a linked folder), or when that vault recorded the
+ *    store serves (a linked folder), when that vault recorded the
  *    session: its session import ledger (`sessionLedgerPath`) holds the
  *    log's path, or its session lifecycle names the log's session id. With
- *    no vault a log is admitted only through its working directory. Logs
- *    of other workspaces are never offered: they are counted as withheld.
+ *    no vault a log is admitted only through its working directory. A
+ *    file the index names is admitted because the index names it (this
+ *    machine's hook was handed the path for this store's board, and this
+ *    store recorded the session): the membership is carried by the file's
+ *    real path, independently of which root supplied it, so a log a
+ *    declared root also finds is admitted by the index where its folder
+ *    alone would withhold it (findings 6 and 7). Logs of other workspaces
+ *    are never offered: they are counted as withheld.
+ *    The import ledger and the scan ledger's entries name a log by the
+ *    spelling they were written with. A log a root now spells otherwise (a
+ *    sibling profile folder found before the root an older release found
+ *    it under) still matches its key by real path: the key itself first,
+ *    and after a first miss every key resolved once a pass (review round
+ *    2, finding 16). Nothing is rewritten.
  *    The project of an admitted log is its link's, else the board
  *    resolver's (`resolveBoardProject`, D27): a worktree of an unlinked
  *    repository `app` gives `app`, a working directory gone before the
@@ -50,8 +87,8 @@
  *    nothing.
  */
 
-import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative, sep } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync, type Stats } from "node:fs";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { brainDirs } from "../brain/paths.ts";
@@ -60,8 +97,11 @@ import { isDreamSessionTranscript } from "../brain/sessions/dream-transcript.ts"
 import { readSessionLedger } from "../brain/sessions/discover.ts";
 import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
 import { readSessionDetectHead } from "../brain/sessions/head.ts";
+import { SESSION_ADAPTER_ID } from "../brain/sessions/types.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
+  realPathKeyLookup,
+  realPathResolver,
   resolveSessionRootsFor,
   SESSION_RUNTIME_IDS,
   type HostContext,
@@ -74,6 +114,8 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
 import { hashRegularFile, readRegularHead } from "./regular-file.ts";
+import { readSessionPaths } from "./session-paths.ts";
+import { destinationRefusal } from "./state-destination.ts";
 
 export {
   OFFER_PAYLOAD_MAX_CHARS,
@@ -99,6 +141,20 @@ const HEAD_BYTES = 16 * 1024;
 const FIRST_LINE_MAX_BYTES = 1024 * 1024;
 
 /**
+ * The synthetic root of a log the device-local index names and no declared
+ * root covers (change session-log-profiles, design D5): its files are
+ * offered as Claude Code logs because the index was written from a hook
+ * payload and passed the index's checks.
+ */
+const LIFECYCLE_ROOT: ResolvedSessionRoot = Object.freeze({
+  id: "claude-code-projects-lifecycle",
+  path: "",
+  glob: "*/*.jsonl",
+  adapter: SESSION_ADAPTER_ID.claude,
+  format: "claude-code-transcript-jsonl",
+});
+
+/**
  * A log larger than this gets no content hash and is not admitted: it is
  * reported in `unreadable` (review of WP12, ruling 5). A hash of its head
  * would not change when turns are appended past the head, so it could not
@@ -111,6 +167,14 @@ export const SESSION_LOG_HASH_MAX_BYTES = 64 * 1024 * 1024;
 /** One admitted session log. */
 export interface SessionLog {
   readonly path: string;
+  /**
+   * Where the log's bytes were read, when not at `path`: the real path the
+   * index's checks judged, for an indexed log a root also finds and offers
+   * under its own spelling (spec board-dream "The judged file is the file
+   * read"). Its turns and the item made of them are read there too;
+   * absent, everything is read at `path`.
+   */
+  readonly readPath?: string;
   readonly runtime: SessionRuntimeId;
   readonly size: number;
   /** SHA-256 hex of the log's bytes. */
@@ -130,6 +194,8 @@ export interface EnumerateSessionLogsOptions {
   /** The vault this store serves; `null` on a machine with none. */
   readonly vault: string | null;
   readonly store: StoreHandle;
+  /** The machine config file, whose view folder an indexed log must lie outside; omitted, the default one. */
+  readonly configPath?: string;
   /** The machine to ask, named by the caller (its home folder and environment). */
   readonly host: HostContext;
   /** At most this many logs; {@link SESSION_LOGS_PER_PASS} when absent. */
@@ -169,7 +235,8 @@ export interface SessionLogEnumeration {
    * Every log of this machine that names each id of `options.sessions`,
    * oldest first (a Claude sub-agent's log names its parent's id inside
    * it; a resumed Codex session writes a second rollout; review of WP12,
-   * ruling 6).
+   * ruling 6), each at the path its bytes are read at (a log's
+   * {@link SessionLog.readPath} when it has one).
    */
   readonly named: ReadonlyMap<string, ReadonlyArray<string>>;
 }
@@ -238,21 +305,23 @@ function recorded(
   path: string,
   root: ResolvedSessionRoot,
 ): { adapter: string | null; cwd: string | null; session: string | null } {
-  // Detection decides from the bounded head; the scan for the session id
-  // and the working directory keeps its former bounds - the 16 KiB head,
-  // a first line read up to 1 MiB, no line cap - so a `cwd` below the
-  // twenty-line head still records.
+  // Detection decides from the bounded head, read first: a file no shipped
+  // adapter reads records nothing and is read no further (review round 1,
+  // finding 1). The scan for the session id and the working directory
+  // keeps its former bounds - the 16 KiB head, a first line read up to
+  // 1 MiB, no line cap - so a `cwd` below the twenty-line head still
+  // records.
+  const adapter = detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
+  if (adapter === null) return { adapter: null, cwd: null, session: null };
   const lines = (readRegularHead(path, HEAD_BYTES, FIRST_LINE_MAX_BYTES) ?? "").split("\n");
-  const headLines = readSessionDetectHead(path);
   // The first line the host wrote may open with a byte order mark, as the
   // detection head strips one: it is removed from `lines` itself before
   // any line is parsed, or the session id and working directory of that
   // line are lost.
   if ((lines[0] ?? "").startsWith("\uFEFF")) lines[0] = lines[0]!.slice(1);
   const trimmed = (lines[0] ?? "").replace(/\r$/u, "");
-  const adapter = detectAdapterFromHead(headLines)?.id ?? null;
   const head = parsed(trimmed);
-  if (adapter === null || head === null) return { adapter: null, cwd: null, session: null };
+  if (head === null) return { adapter: null, cwd: null, session: null };
   if (adapter === "claude") {
     let session = text(head["sessionId"]);
     for (const line of lines) {
@@ -312,11 +381,17 @@ function legacyLifecycleRows(vault: string): unknown[] {
   return rows;
 }
 
-/** The session ids the session lifecycle of `vault` names (every device's rows). */
-function lifecycleSessions(vault: string): Set<string> {
+/**
+ * The session ids the session lifecycle of `vault` names (every device's
+ * rows): one read of the store's session lifecycle records (the legacy
+ * week files on a machine not switched to the store), whatever `vault` is,
+ * `null` included.
+ */
+function lifecycleSessions(vault: string | null, configPath?: string): Set<string> {
   const out = new Set<string>();
   const rows = readLedgerRows<unknown>(DUAL_WRITE_LEDGERS.reliabilityAudit, legacyLifecycleRows, {
     vault,
+    ...(configPath !== undefined ? { configPath } : {}),
   });
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
@@ -340,6 +415,55 @@ function linkedProject(cwd: string | null, vault: string | null): string | null 
   }
 }
 
+/**
+ * What `indexedFile` answers: the file's real path and size, and what its
+ * head recorded when it was checked.
+ */
+interface IndexedFile {
+  readonly real: string;
+  readonly stat: Stats;
+  readonly recorded: ReturnType<typeof recorded>;
+}
+
+/**
+ * The file an index entry names, when it passes every check of it (review
+ * round 1, finding 1); `null` otherwise, and then nothing of it is read.
+ * The entry's path must be absolute; its file name `<id>.jsonl` for the
+ * entry's session id; its final name no link; its real path a regular
+ * file outside the vault, the store and the view folder (`refused`, asked
+ * of the real path); and its head Claude's, naming that same id. The
+ * checks run in that order, each before anything the next one reads: the
+ * name before any look at the disk, the `lstat`, `realpath` and `stat`
+ * before any read, and the head, the one bounded read, last.
+ */
+function indexedFile(
+  path: string,
+  id: string,
+  refused: (path: string) => boolean,
+): IndexedFile | null {
+  if (!isAbsolute(path) || basename(path) !== `${id}.jsonl`) return null;
+  let real: string;
+  try {
+    if (lstatSync(path).isSymbolicLink()) return null;
+    real = realpathSync(path);
+    if (refused(real)) return null;
+    const stat = statSync(real);
+    if (!stat.isFile()) return null;
+    // The head is read at the real path that was judged, not through the
+    // entry's spelling again.
+    const head = recorded(real, LIFECYCLE_ROOT);
+    // A file of the lifecycle root is offered only when its head is
+    // Claude's, naming the entry's session: the index was written from a
+    // hook payload of a Claude Code session, and a rollout copied beside
+    // one, or another session's log renamed, is no such log.
+    if (head.adapter !== "claude" || head.session !== id) return null;
+    return { real, stat, recorded: head };
+  } catch {
+    // A path that cannot be looked at is gone; nothing is offered from it.
+    return null;
+  }
+}
+
 /** See the module docblock. */
 export async function enumerateSessionLogs(
   options: EnumerateSessionLogsOptions,
@@ -349,10 +473,14 @@ export async function enumerateSessionLogs(
   const unreadable: string[] = [];
   const found: Array<{
     path: string;
+    /** Where its bytes are read: `path`, or the real path the index's checks judged. */
+    read: string;
     root: ResolvedSessionRoot;
     runtime: SessionRuntimeId;
     mtimeMs: number;
     size: number;
+    /** What an indexed file's head already recorded when it was checked; `null` until read. */
+    recorded: ReturnType<typeof recorded> | null;
   }> = [];
   for (const runtime of SESSION_RUNTIME_IDS) {
     for (const root of resolveSessionRootsFor(runtime, host)) {
@@ -366,17 +494,111 @@ export async function enumerateSessionLogs(
           const link = lstatSync(path);
           const stat = link.isSymbolicLink() ? statSync(path) : link;
           if (!stat.isFile()) continue;
-          found.push({ path, root, runtime, mtimeMs: stat.mtimeMs, size: stat.size });
+          found.push({
+            path,
+            read: path,
+            root,
+            runtime,
+            mtimeMs: stat.mtimeMs,
+            size: stat.size,
+            recorded: null,
+          });
         } catch (err) {
           unreadable.push(`${path}: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     }
   }
-  found.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.path < b.path ? -1 : 1));
-  const seen = options.seen ?? new Set<string>();
-  const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
+  // Every real path this pass asks about is resolved once, and shared by
+  // the lookups below.
+  const realOf = realPathResolver();
+  // This store's session lifecycle records: one read a pass, made when the
+  // index or the admission first needs it.
   let lifecycle: Set<string> | null = null;
+  const recordedSessions = (): Set<string> =>
+    (lifecycle ??= lifecycleSessions(options.vault, options.configPath));
+  // The logs the device-local index names (session-paths.ts, change
+  // session-log-profiles, design D5). The index is a hint: an entry is
+  // offered only when its file passes every check (`indexedFile`) and this
+  // store holds a lifecycle record of its session (review round 2, finding
+  // 11), and is skipped silently otherwise - ordinary, and not the roots'
+  // to report. The file is offered at the real path its checks judged, and
+  // every later read (the dream-session check, the hash, the turns) opens
+  // that path, never the entry's spelling again (finding 12). Membership is
+  // kept by real path, whichever root supplied the file: the set grows
+  // after each accepted file, so two entries naming one file by two
+  // spellings offer it once (review round 1, findings 6 and 7). A file a
+  // root also finds keeps the root's spelling, the key its ledgers know it
+  // by, and is read at the real path the checks judged: a link in the
+  // root's spelling changed after the checks redirects no read.
+  const byReal = new Map<string, number>();
+  for (const [at, file] of found.entries()) {
+    const real = realOf(file.path);
+    if (!byReal.has(real)) byReal.set(real, at);
+  }
+  const indexedReals = new Set<string>();
+  const indexed = Object.entries(
+    readSessionPaths({
+      storeId: options.store.storeId,
+      storeRoot: options.store.root,
+      vault: options.vault,
+      configPath: options.configPath,
+    }).sessions,
+  );
+  // The machine config's view folder is read once for every entry; with a
+  // config that cannot be read, where it lies is unknown and no entry is
+  // offered.
+  const refused =
+    indexed.length === 0
+      ? () => true
+      : destinationRefusal(options.store.root, options.vault, options.configPath, {
+          failClosed: true,
+        });
+  for (const [id, entry] of indexed) {
+    const checked = indexedFile(entry.path, id, refused);
+    if (checked === null) continue;
+    // A check apart from the file: the hook appends the session's lifecycle
+    // record to this store before it writes the entry, so an entry of a
+    // session this store never recorded (an index written for another
+    // store's vault, by hand, or left by a hook whose record failed) offers
+    // nothing.
+    if (!recordedSessions().has(id)) continue;
+    indexedReals.add(checked.real);
+    const at = byReal.get(checked.real);
+    if (at !== undefined) {
+      const kept = found[at]!;
+      if (kept.root !== LIFECYCLE_ROOT) {
+        found[at] = {
+          ...kept,
+          read: checked.real,
+          mtimeMs: checked.stat.mtimeMs,
+          size: checked.stat.size,
+        };
+      }
+      continue;
+    }
+    byReal.set(checked.real, found.length);
+    found.push({
+      path: checked.real,
+      read: checked.real,
+      root: LIFECYCLE_ROOT,
+      runtime: "claude-code",
+      mtimeMs: checked.stat.mtimeMs,
+      size: checked.stat.size,
+      recorded: checked.recorded,
+    });
+  }
+  found.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.path < b.path ? -1 : 1));
+  // The import ledger and the scan ledger name a log by the spelling it was
+  // recorded under; a log a root now spells otherwise (a sibling profile
+  // folder found first) still matches its key by real path, each key
+  // resolved once a pass after a first miss, and nothing is rewritten
+  // (review round 2, finding 16).
+  const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
+  let importedKey: ((path: string) => string | undefined) | null = null;
+  const seenKey = realPathKeyLookup(options.seen ?? [], realOf);
+  const openKey = realPathKeyLookup(options.open ?? [], realOf);
+  const offeredKey = realPathKeyLookup(options.offeredSizes?.keys() ?? [], realOf);
   const named = new Map<string, string[]>();
   let withheld = 0;
   type Admitted = (typeof found)[number] & {
@@ -388,28 +610,42 @@ export async function enumerateSessionLogs(
   const fresh: Admitted[] = [];
   const grown: Admitted[] = [];
   for (const file of found) {
-    const { adapter, cwd, session: recordedSession } = recorded(file.path, file.root);
+    const {
+      adapter,
+      cwd,
+      session: recordedSession,
+    } = file.recorded ?? recorded(file.read, file.root);
     // No shipped adapter reads it: no session log of a known format (ruling 7).
     if (adapter === null) continue;
     const stem = basename(file.path).replace(/\.[^.]+$/u, "");
     const session = recordedSession ?? stem;
     if (options.sessions?.has(session) === true) {
-      named.set(session, [...(named.get(session) ?? []), file.path]);
+      named.set(session, [...(named.get(session) ?? []), file.read]);
     }
     const linked = linkedProject(cwd, options.vault);
-    let admitted = linked !== null;
+    // A file the index names is admitted because the index names it: this
+    // machine's hook was handed the path for this store's board.
+    let admitted =
+      linked !== null ||
+      file.recorded !== null ||
+      (indexedReals.size > 0 && indexedReals.has(realOf(file.path)));
     if (!admitted && options.vault !== null) {
-      lifecycle ??= lifecycleSessions(options.vault);
-      admitted = imported[file.path] !== undefined || lifecycle.has(session);
+      importedKey ??= realPathKeyLookup(Object.keys(imported), realOf);
+      admitted = importedKey(file.path) !== undefined || recordedSessions().has(session);
     }
     if (!admitted) {
       withheld += 1;
       continue;
     }
-    if (options.open?.has(file.path) === true) continue;
-    const candidate = { ...file, cwd, session, linked };
-    if (!seen.has(file.path)) fresh.push(candidate);
-    else if (file.size > (options.offeredSizes?.get(file.path) ?? -1)) grown.push(candidate);
+    if (openKey(file.path) !== undefined) continue;
+    const candidate = { ...file, recorded: null, cwd, session, linked };
+    if (seenKey(file.path) === undefined) {
+      fresh.push(candidate);
+      continue;
+    }
+    const sizeKey = offeredKey(file.path);
+    const offered = sizeKey === undefined ? -1 : (options.offeredSizes?.get(sizeKey) ?? -1);
+    if (file.size > offered) grown.push(candidate);
   }
   grown.reverse();
   /** The log `file` gives, or `null` when it is not read (too large, a dream's, unreadable). */
@@ -420,8 +656,8 @@ export async function enumerateSessionLogs(
       unreadable.push(tooLarge);
       return null;
     }
-    if (await isDreamSessionTranscript(file.path, file.root.adapter ?? undefined)) return null;
-    const hashed = hashRegularFile(file.path, SESSION_LOG_HASH_MAX_BYTES);
+    if (await isDreamSessionTranscript(file.read, file.root.adapter ?? undefined)) return null;
+    const hashed = hashRegularFile(file.read, SESSION_LOG_HASH_MAX_BYTES);
     if (hashed === null || "over" in hashed) {
       unreadable.push(hashed === null ? `${file.path}: not a regular file that reads` : tooLarge);
       return null;
@@ -437,6 +673,7 @@ export async function enumerateSessionLogs(
     const project = linked ?? resolved;
     return {
       path: file.path,
+      ...(file.read !== file.path ? { readPath: file.read } : {}),
       runtime: file.runtime,
       size: file.size,
       hash,

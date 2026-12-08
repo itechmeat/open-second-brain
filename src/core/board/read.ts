@@ -38,7 +38,7 @@ import {
 } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { inspectStore, type StoreHandle } from "../store/store-open.ts";
+import { heldPartitionsChecked, inspectStore, type StoreHandle } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { TOPIC_STREAM } from "../topics/constants.ts";
 import {
@@ -100,6 +100,24 @@ export function boardHeld(
   store: { readonly partitions: ReadonlySet<StorePartition> } | null | undefined,
 ): boolean {
   return store !== null && store !== undefined && store.partitions.has("private");
+}
+
+/**
+ * Whether the store of `store` holds the `private` partition now: its
+ * identity files read again from the disk, not the partitions the handle
+ * was built with (change session-log-profiles, review round 1, finding 3).
+ * A partition this machine held and lost, partitions of different stores,
+ * or a root that cannot be read answer `false`; so does a root that now
+ * holds another store. For a writer that asks again under its lock, after
+ * a leave or a loss may have run since its handle was made. Never throws.
+ */
+export function boardStillHeld(store: Pick<StoreHandle, "root" | "storeId">): boolean {
+  try {
+    const found = heldPartitionsChecked(store.root);
+    return found.storeId === store.storeId && found.held.has("private");
+  } catch {
+    return false;
+  }
 }
 
 /** What a read-only look at the configured store finds (review of WP2, finding 3). */

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   FileAlreadyExistsError,
@@ -267,6 +267,46 @@ describe("atomicWriteText", () => {
     atomicWriteText(target, "first\n");
     atomicWriteText(target, "second\n");
     expect(readFileSync(target, "utf8")).toBe("second\n");
+  });
+
+  test("a rename that runs past the deadline counts as written, and the directory flush after it is not started; with no deadline it runs", () => {
+    const target = join(tmp, "x.yaml");
+    let t = 0;
+    const deadline = { at: 100, now: () => t };
+    const realOpen = fs.openSync;
+    const realRename = fs.renameSync;
+    // A directory flush is started by opening the folder: counted before the open runs, so a
+    // platform whose open or flush of a folder fails (best-effort there) counts it all the same.
+    let dirFlushes = 0;
+    const open = spyOn(fs, "openSync").mockImplementation(((p: fs.PathLike, ...rest: unknown[]) => {
+      if (String(p) === dirname(target)) dirFlushes += 1;
+      return (realOpen as (...a: unknown[]) => number)(p, ...rest);
+    }) as typeof fs.openSync);
+    // The rename into place is slow (a scanner holds the folder): it lands, and the clock has
+    // passed the deadline by then.
+    const rename = spyOn(fs, "renameSync").mockImplementation(((
+      from: fs.PathLike,
+      to: fs.PathLike,
+    ) => {
+      realRename(from, to);
+      if (String(to) === target) t += 500;
+    }) as typeof fs.renameSync);
+    let late: boolean;
+    let lateFlushes: number;
+    try {
+      late = atomicWriteText(target, "late\n", { deadline });
+      lateFlushes = dirFlushes;
+      atomicWriteText(target, "undated\n");
+    } finally {
+      open.mockRestore();
+      rename.mockRestore();
+    }
+    expect(late).toBe(true);
+    expect(lateFlushes).toBe(0);
+    // The same slow rename with no deadline starts the flush as before, on every platform.
+    expect(dirFlushes).toBe(1);
+    expect(readFileSync(target, "utf8")).toBe("undated\n");
+    expect(readdirSync(tmp).filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });
 });
 

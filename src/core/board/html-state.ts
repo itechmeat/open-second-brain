@@ -98,13 +98,12 @@ import {
   BOARD_HTML_LOCK_REL,
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
-  isPathInsideResolved,
 } from "../store/store-paths.ts";
-import { configuredViewTargetDir } from "../view/target.ts";
 import { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import { boardHtmlPath } from "./html-paths.ts";
 import { boardHeld } from "./read.ts";
 import { renderBoardHtml } from "./render-html.ts";
+import { destinationRefused as stateDestinationRefused } from "./state-destination.ts";
 import {
   levelSelector,
   parseBoardLevel,
@@ -235,23 +234,19 @@ export function boardStateRefused(
   return destinationRefused(join(store.deviceStateDir, "board"), store, vault, configPath);
 }
 
-/** Whether the page folder lies in the vault, the store or the view folder, links followed. */
+/**
+ * Whether the board's state folder lies in the vault, the store or the view
+ * folder, links followed: the rule of `state-destination.ts`, asked for a
+ * store handle (the page and its stamp are refused there; closure review of
+ * WP18, finding 5).
+ */
 function destinationRefused(
   dir: string,
   store: StoreHandle,
   vault: string | null,
   configPath: string | undefined,
 ): boolean {
-  const platform = process.platform;
-  if (vault !== null && isPathInsideResolved(dir, vault, platform)) return true;
-  if (isPathInsideResolved(dir, store.root, platform)) return true;
-  let view: string | null = null;
-  try {
-    view = configuredViewTargetDir(configPath);
-  } catch {
-    view = null;
-  }
-  return view !== null && isPathInsideResolved(dir, view, platform);
+  return stateDestinationRefused(dir, store.root, vault, configPath);
 }
 
 type HeldRead =

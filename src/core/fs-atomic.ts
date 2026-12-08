@@ -314,6 +314,17 @@ export interface AtomicWriteTextOptions {
    * payload never counts as "unchanged".
    */
   readonly skipIfUnchanged?: boolean;
+  /**
+   * A time on `now`'s clock (default `Date.now`) past which the rename into
+   * place is not started: asked right before every attempt, so a temporary
+   * file whose write ran past it is removed, the target is left as it was
+   * and the write throws; a Windows sharing violation is retried only
+   * until it, never for the rename's own two seconds; and a rename that
+   * lands after it counts as written, but the directory flush after it is
+   * not started. For a caller with one deadline for a whole short write (a
+   * hook's).
+   */
+  readonly deadline?: { readonly at: number; readonly now?: () => number };
 }
 
 /**
@@ -330,13 +341,31 @@ export function atomicWriteText(
 ): boolean {
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
+  const deadline = opts.deadline;
   withTempFile(
     targetPath,
     candidate,
     (tmpPath) => {
-      renameWithRetry(tmpPath, targetPath);
+      if (deadline === undefined) {
+        renameWithRetry(tmpPath, targetPath);
+        return;
+      }
+      const now = deadline.now ?? Date.now;
+      renameWithRetry(
+        tmpPath,
+        targetPath,
+        { now, budgetMs: Math.max(0, deadline.at - now()) },
+        () => {
+          if (now() >= deadline.at) {
+            throw new Error(`the deadline passed before ${targetPath} was renamed into place`);
+          }
+        },
+      );
     },
     opts.mode ?? 0o600,
+    // A rename slow enough to pass the deadline still wrote the file: the
+    // directory flush after it is not started.
+    deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at,
   );
   return true;
 }
@@ -560,13 +589,15 @@ export interface AtomicCreateExclusiveOptions {
  * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
  * file is unlinked on any failure; durability fsync of the parent directory
- * is best-effort after a successful commit.
+ * is best-effort after a successful commit, and skipped when `flushDir`
+ * answers `false` (a caller whose deadline passed during the commit).
  */
 function withTempFile(
   target: string,
   contents: string,
   commit: (tmpPath: string) => void,
   mode: number = 0o644,
+  flushDir?: () => boolean,
 ): void {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
@@ -594,6 +625,7 @@ function withTempFile(
     fd = null;
     commit(tmpPath);
     committed = true;
+    if (flushDir !== undefined && !flushDir()) return;
 
     // Durably persist the new directory entry by fsyncing the parent dir.
     // Node has no portable directory fsync; on Linux the open-O_RDONLY trick works.

@@ -187,6 +187,12 @@ interface DirLockHolder {
   readonly lock: number;
 }
 
+/** A caller's one deadline, as the holder record spends it: the time and its clock. */
+interface HolderDeadline {
+  readonly at: number;
+  readonly now: () => number;
+}
+
 function holderPath(lockTarget: string): string {
   return `${resolve(lockTarget)}${LOCK_HOLDER_SUFFIX}`;
 }
@@ -209,11 +215,21 @@ function processCommand(): string {
  * holder (a killed process, a binary that writes none) is never taken for
  * the current one's. The rename replaces the record of a dead holder whose
  * lock was taken over; when the new record cannot be written, the old one
- * is removed instead. Informational: never fails the lock. Returns the
- * text written, for {@link forgetHolder}, or `null` when none was.
+ * is removed instead. Informational: never fails the lock. With `bound`
+ * (a caller's one deadline, {@link DirLockOptions.deadline}) nothing is
+ * written once it has passed, a temporary file whose write ran past it is
+ * removed instead of renamed, and the rename is retried only until it,
+ * never for the rename's own two seconds on Windows. Returns the text
+ * written, for {@link forgetHolder}, or `null` when none was.
  */
-function recordHolder(lockTarget: string): string | null {
+function recordHolder(lockTarget: string, bound?: HolderDeadline): string | null {
   const path = holderPath(lockTarget);
+  // A caller whose deadline has passed spends nothing more on a record
+  // that only explains a refusal.
+  if (bound !== undefined && bound.now() >= bound.at) {
+    unlinkQuietly(path);
+    return null;
+  }
   try {
     const holder: DirLockHolder = {
       pid: process.pid,
@@ -224,13 +240,26 @@ function recordHolder(lockTarget: string): string | null {
     const text = `${JSON.stringify(holder)}\n`;
     const tmp = `${path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     writeFileSync(tmp, text, { mode: 0o600, flag: "wx" });
+    // A write slow enough to pass the deadline ends the record here: its
+    // rename is not started, and the lock stays held all the same.
+    if (bound !== undefined && bound.now() >= bound.at) {
+      unlinkQuietly(tmp);
+      unlinkQuietly(path);
+      return null;
+    }
     try {
-      renameWithRetry(tmp, path);
+      renameWithRetry(
+        tmp,
+        path,
+        bound === undefined
+          ? {}
+          : { now: bound.now, budgetMs: Math.max(0, bound.at - bound.now()) },
+      );
     } catch (err) {
       unlinkQuietly(tmp);
       throw err;
     }
-    sweepDeadHolderTemps(path);
+    if (bound === undefined || bound.now() < bound.at) sweepDeadHolderTemps(path);
     return text;
   } catch {
     // The record only explains a refusal: one that cannot be written is
@@ -372,6 +401,16 @@ export interface DirLockOptions {
   readonly now?: () => number;
   /** The sleep between attempts (default: the background wait's, else a blocking sleep). */
   readonly sleep?: (ms: number) => void;
+  /**
+   * A time on the wait's clock that ends everything the lock spends of its
+   * caller's time (a caller with one deadline for a whole short write, a
+   * hook's): the wait stops at it whatever is left of `budgetMs`, and the
+   * holder's record, informational, is not written once it has passed, is
+   * not renamed into place when its write ran past it, and its rename is
+   * retried only until it. Absent, the wait has `budgetMs` and the record
+   * its rename's own retry.
+   */
+  readonly deadline?: number;
 }
 
 /**
@@ -386,6 +425,10 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
   const now = options.now ?? background?.now ?? Date.now;
   const sleep = options.sleep ?? background?.sleep ?? sleepSync;
   const started = now();
+  const budgetMs =
+    options.deadline === undefined
+      ? options.budgetMs
+      : Math.min(options.budgetMs, options.deadline - started);
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
@@ -393,7 +436,7 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
     } catch (err) {
       if (!isLockContention(err)) throw err;
       const waited = now() - started;
-      if (waited >= options.budgetMs) {
+      if (waited >= budgetMs) {
         const holder = describeLockHolder(lockTarget);
         throw new LockBusyError(
           `${options.label} busy: ${lockTarget}: ` +
@@ -418,7 +461,10 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       sleep(1 + Math.floor(Math.random() * ceiling));
       continue;
     }
-    const written = recordHolder(lockTarget);
+    const written = recordHolder(
+      lockTarget,
+      options.deadline === undefined ? undefined : { at: options.deadline, now },
+    );
     return () => {
       forgetHolder(lockTarget, written);
       release();

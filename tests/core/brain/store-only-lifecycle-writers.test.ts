@@ -224,7 +224,13 @@ describe("preference page writers once switched", () => {
       { issues, uncertain: [] },
     );
     expect(issues).toEqual([]);
-    const report = lintConsolidate(env.vault, { apply: true });
+    // A fixed `now`: the lint's 180-day demotion of a stale stable page
+    // (`lint-consolidate.ts`, `demote-stale-stable`) would otherwise add its
+    // fixes to this count once the real clock passes the pages' age.
+    const report = lintConsolidate(env.vault, {
+      apply: true,
+      now: new Date("2026-11-15T00:00:00Z"),
+    });
     expect(report.fixes.map((f) => [f.from, f.to])).toEqual([["pref-b", "pref-c"]]);
     expect(report.filesWritten).toBe(1);
     expect(brainOutsideLog(env.vault)).toEqual(before);

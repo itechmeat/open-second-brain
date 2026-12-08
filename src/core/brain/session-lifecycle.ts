@@ -1,10 +1,29 @@
+/**
+ * The session lifecycle capture: what a Claude Code, Codex, Grok or
+ * OpenCode hook's session event writes to the vault (the log event, the
+ * audit row, the signals of feedback markers and facts, the replayed
+ * `brain_feedback` calls, the handoff note) and the boundaries it keeps
+ * (ignored, stateless and suppressed sessions, dream sessions).
+ *
+ * The transcript path a hook was handed is kept per session in the
+ * device-local index of the configured store's board
+ * (`../board/session-paths.ts`, change session-log-profiles, design D5),
+ * once the capture wrote: only for an event that may write and is not a
+ * dry run, only an absolute path, only on a machine whose configured store
+ * holds the private partition, and never as a store record. The step is
+ * fail-soft: a store that cannot be opened (a lost partition) or a file
+ * that cannot be written costs the capture nothing.
+ */
+
 import { beginsWithDreamSessionLine, insideDreamSession } from "./dream-queue/dream-session.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 
 import { delegatedAgentName } from "../agent-identity.ts";
+import { boardHeld, boardStillHeld, configuredBoardStore } from "../board/read.ts";
+import { recordSessionTranscriptPath } from "../board/session-paths.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { appendLogEvent } from "./log.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "./audit-dirs.ts";
@@ -590,6 +609,43 @@ export async function captureSessionLifecycleEvent(
     // capture goes on (design D14 item 1).
     { failOpen: true },
   );
+
+  // The transcript path the hook was handed (change session-log-profiles,
+  // design D5): kept per session in the device-local index of the
+  // configured store's board, so a log no declared root covers is still
+  // found by the dream. Written after the session's lifecycle record above,
+  // which the dream asks for before it offers an entry (review round 2,
+  // finding 11). A cache the hooks learn again, and fail-soft: a store that
+  // cannot be opened, a lock that is busy, a board lost in between or a
+  // write past its one deadline costs the capture nothing.
+  if (
+    mayWrite &&
+    !opts.dryRun &&
+    normalized.sessionId !== undefined &&
+    normalized.transcriptPath !== undefined &&
+    isAbsolute(normalized.transcriptPath)
+  ) {
+    try {
+      const store = configuredBoardStore();
+      if (store !== null && boardHeld(store)) {
+        // Under the index's lock the board is asked again before the
+        // rename, from the disk (the handle above names the partitions it
+        // was made with, and a leave or a loss may have run since); the
+        // lock's wait, its holder record and the publication share one
+        // short deadline, past which the write is skipped: a hook never
+        // waits for it (review round 1, finding 3; round 2, finding 15).
+        recordSessionTranscriptPath(
+          { storeId: store.storeId, storeRoot: store.root, vault },
+          normalized.sessionId,
+          normalized.transcriptPath,
+          now,
+          { held: () => boardStillHeld(store) },
+        );
+      }
+    } catch {
+      // Never a capture blocker: the index is a cache.
+    }
+  }
 
   return {
     event: normalized.event,

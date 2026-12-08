@@ -24,9 +24,9 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { isSessionAdapterId, SESSION_ADAPTER_ID } from "../../../src/core/brain/sessions/types.ts";
@@ -477,6 +477,20 @@ describe("the module stays a leaf that reads nothing", () => {
   });
 });
 
+const CLAUDE_ROOT_SHAPE = {
+  glob: "*/*.jsonl",
+  adapter: SESSION_ADAPTER_ID.claude,
+  format: "claude-code-transcript-jsonl",
+};
+
+/** A temp home holding `.claude/projects` and, for each name, `<home>/<name>/projects`. */
+function homeWith(siblings: readonly string[]): string {
+  const home = mkdtempSync(join(tmpdir(), "o2b-host-facts-siblings-"));
+  mkdirSync(join(home, ".claude", "projects"), { recursive: true });
+  for (const name of siblings) mkdirSync(join(home, name, "projects"), { recursive: true });
+  return home;
+}
+
 describe("the claude code session roots", () => {
   test("no variable and no setting: one root, ~/.claude/projects", () => {
     const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, ONE);
@@ -487,20 +501,22 @@ describe("the claude code session roots", () => {
   });
 
   test("CLAUDE_CONFIG_DIR set: two roots, the profile's first; set to the default home: one root", () => {
-    const profile: HostContext = {
-      home: "/home/one",
-      env: { CLAUDE_CONFIG_DIR: "/profile/claude" },
-    };
-    expect(
-      resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile).map((r) => r.path),
-    ).toEqual([join("/profile/claude", "projects"), join("/home/one", ".claude", "projects")]);
-    const same: HostContext = {
-      home: "/home/one",
-      env: { CLAUDE_CONFIG_DIR: "/home/one/.claude" },
-    };
-    expect(resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, same).map((r) => r.path)).toEqual([
-      join("/home/one", ".claude", "projects"),
-    ]);
+    // A home of this test's own, and absolute paths on every platform: a root is resolved, so
+    // on Windows a drive-less `/profile/claude` would gain the working drive's letter.
+    const home = homeWith([]);
+    try {
+      const configDir = join(home, "profile", "claude");
+      const profile: HostContext = { home, env: { CLAUDE_CONFIG_DIR: configDir } };
+      expect(
+        resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile).map((r) => r.path),
+      ).toEqual([join(configDir, "projects"), join(home, ".claude", "projects")]);
+      const same: HostContext = { home, env: { CLAUDE_CONFIG_DIR: join(home, ".claude") } };
+      expect(
+        resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, same).map((r) => r.path),
+      ).toEqual([join(home, ".claude", "projects")]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   test.skipIf(IS_WINDOWS)(
@@ -580,5 +596,102 @@ describe("the claude code session roots", () => {
     const [root] = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile);
     expect(root?.glob).toBe("*/*.jsonl");
     expect(root?.adapter).toBe(SESSION_ADAPTER_ID.claude);
+  });
+
+  describe("the sibling profile folders", () => {
+    test("two profiles beside the default: three roots, in name order, each with the glob and adapter", () => {
+      const home = homeWith([".claude-two", ".claude-one"]);
+      try {
+        const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, { home, env: {} });
+        expect(roots.map((root) => root.id)).toEqual([
+          "claude-code-projects",
+          "claude-code-projects-sibling-1",
+          "claude-code-projects-sibling-2",
+        ]);
+        expect(roots.map((root) => root.path)).toEqual([
+          join(home, ".claude", "projects"),
+          join(home, ".claude-one", "projects"),
+          join(home, ".claude-two", "projects"),
+        ]);
+        for (const root of roots.slice(1)) {
+          expect(root).toMatchObject(CLAUDE_ROOT_SHAPE);
+        }
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    });
+
+    test("a sibling that is not a profile gives no root: no projects, projects as a file, a file named .claude.json", () => {
+      const home = homeWith([]);
+      try {
+        mkdirSync(join(home, ".claude-backup"));
+        mkdirSync(join(home, ".claude-old"));
+        writeFileSync(join(home, ".claude-old", "projects"), "not a folder");
+        writeFileSync(join(home, ".claude.json"), "{}");
+        expect(resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, { home, env: {} })).toEqual([
+          {
+            id: "claude-code-projects",
+            path: join(home, ".claude", "projects"),
+            ...CLAUDE_ROOT_SHAPE,
+          },
+        ]);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    });
+
+    test.skipIf(IS_WINDOWS)(
+      "a sibling that is the default in fact is dropped and the default spelling kept",
+      () => {
+        const home = homeWith([]);
+        try {
+          symlinkSync(join(home, ".claude"), join(home, ".claude-linked"));
+          const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, { home, env: {} });
+          expect(roots.map((root) => root.path)).toEqual([join(home, ".claude", "projects")]);
+        } finally {
+          rmSync(home, { recursive: true, force: true });
+        }
+      },
+    );
+
+    test("a home that does not exist gives the default root alone and throws nothing", () => {
+      const missing = join(tmpdir(), "o2b-host-facts-no-such-home");
+      rmSync(missing, { recursive: true, force: true });
+      const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, {
+        home: missing,
+        env: {},
+      });
+      expect(roots.map((root) => root.path)).toEqual([join(missing, ".claude", "projects")]);
+    });
+
+    test("the full order with every source named", () => {
+      const home = homeWith([".claude-b", ".claude-a"]);
+      const extra = join(home, "srv", "claude", "projects");
+      mkdirSync(extra, { recursive: true });
+      try {
+        const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, {
+          home,
+          env: { CLAUDE_CONFIG_DIR: join(home, "profile", "claude") },
+          claudeSessionRoots: [extra],
+        });
+        expect(roots.map((root) => [root.id, root.path])).toEqual([
+          ["claude-code-projects-profile", join(home, "profile", "claude", "projects")],
+          ["claude-code-projects", join(home, ".claude", "projects")],
+          ["claude-code-projects-sibling-1", join(home, ".claude-a", "projects")],
+          ["claude-code-projects-sibling-2", join(home, ".claude-b", "projects")],
+          ["claude-code-projects-extra-1", extra],
+        ]);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    });
+  });
+
+  test("a root is absolute: a relative CLAUDE_CONFIG_DIR is resolved against the working folder", () => {
+    const relative: HostContext = { home: "/home/one", env: { CLAUDE_CONFIG_DIR: "cfg/claude" } };
+    const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, relative);
+    expect(roots[0]?.path).toBe(resolve("cfg", "claude", "projects"));
+    expect(isAbsolute(roots[0]?.path ?? "")).toBe(true);
+    for (const root of roots) expect(isAbsolute(root.path)).toBe(true);
   });
 });

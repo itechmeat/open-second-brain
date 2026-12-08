@@ -22,7 +22,15 @@
  * board command, view pass or dream gate removes it, since the purge
  * removes a page wherever this machine does not hold the private partition.
  * The quiet notice's day state (`board/quiet-notice-day`, a date) goes on
- * the same clearing path; a removal that fails stops nothing.
+ * the same clearing path; a removal that fails stops nothing. The board's
+ * device-local index of transcript paths a hook was handed
+ * (`board/session-paths.json`, change session-log-profiles, design D5)
+ * goes too: the leave clears it on the clearing path, and the purge
+ * clears it before its page check, so a store that never had a page still
+ * loses it. Its removal runs under the index's own lock within the
+ * store's wait, and a removal that fails refuses the leave as
+ * `clear-failed`, the held marker still in place; the purge, which
+ * tries the lock once, answers `false` and tries again on its next pass.
  */
 
 import {
@@ -37,6 +45,7 @@ import {
 import { join } from "node:path";
 
 import { clearQuietNoticeDay } from "../board/quiet-notice-day.ts";
+import { clearSessionPaths } from "../board/session-paths.ts";
 import { digestCacheRoot } from "../brain/compiled-digest-path.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
@@ -141,6 +150,8 @@ export function takeBoardHtmlLock(
  * on a busy lock nothing is removed, because its holder is a publisher,
  * whose own reads find the loss, or the leave. When the device state lies
  * inside `vault` (where no page is ever written) no lock is taken there.
+ * The same purge removes the board's index of transcript paths a hook was
+ * handed (`board/session-paths.json`) whatever comes of the page.
  * Returns `true` when it removed the page; never throws.
  */
 export function purgeLostBoardHtml(root: string, vault: string | null = null): boolean {
@@ -149,6 +160,11 @@ export function purgeLostBoardHtml(root: string, vault: string | null = null): b
     if (found.held.has("private")) return false;
     if (found.storeId === null) return false;
     const stateDir = deviceStateDirFor(found.storeId);
+    // The index of transcript paths goes with the page, whether or not a
+    // page was ever written (session-paths.ts); a writer that still holds
+    // its lock keeps it for this pass, and the next pass tries again; never
+    // throws.
+    clearSessionPaths({ storeId: found.storeId, storeRoot: root, vault }, { lockWaitMs: 0 });
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);
@@ -297,13 +313,24 @@ export function leavePartition(options: {
   }
   try {
     if (boardPage && !pageBusy) removeBoardHtml(stateDir);
-    // The quiet notice's day state leaves with the board (quiet-notice-day.ts); never throws.
+    // The quiet notice's day state leaves with the board
+    // (quiet-notice-day.ts); never throws.
     if (partition === "private") clearQuietNoticeDay(storeId);
     const cacheDir = digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     rmSync(cacheDir, { recursive: true, force: true });
     digestCaches = existed;
     seenShards = forgetSeenPartition(root, storeId, partition);
+    // The index of transcript paths leaves with the board (session-paths.ts),
+    // under its own lock, waited for within the store's budget: a hook's
+    // write still in flight is not undone, and a lock that stays busy
+    // refuses the leave here, before the held marker goes, so no clean
+    // leave is reported while the file stays (review round 1, finding 4).
+    if (partition === "private" && !clearSessionPaths({ storeId, storeRoot: root, vault })) {
+      throw new Error(
+        "board/session-paths.json, the index of transcript paths, could not be removed",
+      );
+    }
   } catch (err) {
     releasePage?.();
     throw new PartitionLeaveRefusal(
