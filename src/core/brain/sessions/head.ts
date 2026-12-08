@@ -29,10 +29,12 @@ import { SESSION_DETECT_HEAD_BYTES, SESSION_DETECT_HEAD_LINES } from "./registry
  * caller keeps {@link readSessionDetectHead}.
  */
 export function tryReadSessionDetectHead(path: string): string[] | null {
-  // Read one byte past the bound: that extra byte tells whether the line
-  // that reaches the bound ended with a newline, so a line of exactly the
-  // bound followed by a newline is kept.
-  const read = readRegularHeadBytes(path, SESSION_DETECT_HEAD_BYTES + 1, SESSION_DETECT_HEAD_LINES);
+  // Read two bytes past the bound: those bytes tell whether the line that
+  // reaches the bound ended with a terminator, LF (`\n`, one byte) or CRLF
+  // (`\r\n`, two). One byte past the bound saw the `\r` of a CRLF with no
+  // `\n` after it and dropped a complete line; a line still open at the
+  // bound is dropped either way, since the cut decision needs the `\n`.
+  const read = readRegularHeadBytes(path, SESSION_DETECT_HEAD_BYTES + 2, SESSION_DETECT_HEAD_LINES);
   if (read === null) return null;
   // The byte order mark is removed after the cut decision, so a mark
   // padded past the bound still counts as a cut.

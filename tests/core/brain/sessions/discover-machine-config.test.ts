@@ -15,11 +15,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readBoardDreamLogs } from "../../../../src/core/board/dream-reads.ts";
 import {
   discoverSessions,
   type SessionDiscovery,
 } from "../../../../src/core/brain/sessions/discover.ts";
 import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
+import { makeStoreEnv } from "../../store/fixtures/store-env.ts";
 
 let tmp: string;
 let vault: string;
@@ -134,6 +136,28 @@ describe("the sweep against a machine config it cannot read", () => {
     const row = claude(discovery);
     expect(row.found).toBe(1);
     expect(row.gapPaths).toEqual([twinLog]);
+  });
+
+  // The pin of the doc line (`docs/board.md`, the `claude_session_roots`
+  // row): an invalid value is named by session discovery alone. The board's
+  // dream reads take the roots they can and report nothing of it.
+  test("an invalid claude_session_roots is named by the sweep, and by the dream reads not at all", async () => {
+    defaultRootLog();
+    const e = makeStoreEnv("o2b-discover-config-dream-");
+    try {
+      process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"] = "not json";
+      const said = discoverSessions(vault).unreadable.join("\n");
+      expect(said).toContain("claude_session_roots");
+
+      const reads = await readBoardDreamLogs(e.vault);
+      expect(reads).not.toBeNull();
+      const answer = JSON.stringify(reads);
+      expect(answer).not.toContain("claude_session_roots");
+      expect(answer).not.toContain("OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS");
+      expect(answer).not.toContain("not json");
+    } finally {
+      e.cleanup();
+    }
   });
 
   test("a config that is absent is no problem", () => {

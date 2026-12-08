@@ -30,8 +30,8 @@
  * `tests/core/architecture/import-cycles.test.ts` gates.
  */
 
-import { realpathSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, realpathSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import {
   SESSION_ADAPTER_ID,
@@ -421,6 +421,24 @@ const CODEX_SESSION_ROOTS: ReadonlyArray<SessionRootSpec> = Object.freeze(
 );
 
 /**
+ * The real path of `path` when the file system can name one, else the path
+ * as given.
+ *
+ * Exported because the session ledger's containment judgment
+ * (`sessionLogKey` in `src/core/brain/sessions/discover.ts`) must compare
+ * a log and a root by what they are on disk, not by their spelling - the
+ * same rule the root dedup below applies. A second copy of the
+ * try-realpath-else-as-given rule would be a second place for it to drift.
+ */
+export function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
  * `$CODEX_HOME` when the operator set one, else `~/.codex`.
  *
  * Exported because the Codex adapter resolves the same directory for its
@@ -737,9 +755,11 @@ export function resolveSessionRoots(
  * For Claude Code the answer is the roots of the machine, in this order
  * and deduplicated by real path: a profile's `projects` under
  * `CLAUDE_CONFIG_DIR` when the host context's environment names one, the
- * declared `~/.claude/projects`, then the operator's extra roots carried
- * in on the context. Nothing is scanned but these: a sibling directory
- * (`~/.claude-other` or any other) is never walked.
+ * declared `~/.claude/projects`, the `projects` folder of every sibling
+ * profile folder (a `.claude-` name in the home that holds one; see
+ * {@link claudeCodeRoots}), then the
+ * operator's extra roots carried in on the context. Nothing is scanned but
+ * these: a folder that is none of the four is never walked.
  */
 export function resolveSessionRootsFor(
   runtime: SessionRuntimeId,
@@ -754,13 +774,25 @@ export function resolveSessionRootsFor(
 
 /**
  * The Claude Code roots of one host, deduplicated by real path: the
- * profile's `projects` first, then the declared default, then the
- * operator's extras in the order they were named, numbered after the
- * dedup so a report reads them without a gap. An entry equal in fact to
- * one already kept is dropped and the present spelling kept - and when
- * the profile's `projects` is the default one in fact, the profile entry
- * is the one dropped: the ledgers are keyed by path, and logs recorded
- * under the default spelling must not become new.
+ * profile's `projects` first, then the declared default, then the sibling
+ * profile folders, then the operator's extras in the order they were
+ * named, numbered after the dedup so a report reads them without a gap.
+ * An entry equal in fact to one already kept is dropped and the present
+ * spelling kept - and when the profile's `projects` is the default one in
+ * fact, the profile entry is the one dropped: the ledgers are keyed by
+ * path, and logs recorded under the default spelling must not become new.
+ *
+ * The sibling rule: Claude Code is often run under a profile directory
+ * beside the default (`~/.claude-c1`, `~/.claude-work`), and nobody
+ * declared them, so their logs were invisible. A sibling is a profile by
+ * one test and no other - its `projects` is a directory (`statSync`,
+ * following links) - in name order. A folder that fails it
+ * (`~/.claude-backup`, a `~/.claude-old` whose `projects` is a file) is
+ * neither a root nor a problem: a backup beside a profile is ordinary. A
+ * `.claude.json` is not a candidate at all, the dash is required. A home
+ * that cannot be listed yields no sibling and throws nothing. The cost is
+ * one `readdirSync` of the home and one `statSync` per `.claude-` name;
+ * nothing else under the home is listed, read or walked for the roots.
  */
 function claudeCodeRoots(
   declared: ReadonlyArray<ResolvedSessionRoot>,
@@ -780,7 +812,9 @@ function claudeCodeRoots(
   if (configDir !== undefined && configDir.trim() !== "") {
     const profile: ResolvedSessionRoot = {
       id: "claude-code-projects-profile",
-      path: join(configDir, "projects"),
+      // `resolve`, not `join`: a relative value is the working folder's,
+      // as Claude Code itself reads it, and a root must be absolute.
+      path: resolve(configDir, "projects"),
       glob: CLAUDE_CODE_SESSION_GLOB,
       adapter: SESSION_ADAPTER_ID.claude,
       format: CLAUDE_CODE_SESSION_FORMAT,
@@ -796,6 +830,21 @@ function claudeCodeRoots(
     }
   }
   for (const root of declared) push(root);
+  let siblings = 0;
+  for (const name of claudeSiblingNames(ctx.home)) {
+    const projects = join(ctx.home, name, "projects");
+    if (!isDirectory(projects)) continue;
+    const root: ResolvedSessionRoot = {
+      id: "",
+      path: projects,
+      glob: CLAUDE_CODE_SESSION_GLOB,
+      adapter: SESSION_ADAPTER_ID.claude,
+      format: CLAUDE_CODE_SESSION_FORMAT,
+    };
+    if (!push(root)) continue;
+    siblings += 1;
+    out[out.length - 1] = { ...root, id: `claude-code-projects-sibling-${siblings}` };
+  }
   let extras = 0;
   for (const dir of ctx.claudeSessionRoots ?? []) {
     const root: ResolvedSessionRoot = {
@@ -812,11 +861,25 @@ function claudeCodeRoots(
   return out;
 }
 
-/** The real path of `path` when the file system can name one, else the path as given. */
-function realPathOf(path: string): string {
+/** The names of the home folder that start with `.claude-`, sorted; none when it cannot be listed. */
+function claudeSiblingNames(home: string): ReadonlyArray<string> {
+  let entries: ReadonlyArray<{ name: string }>;
   try {
-    return realpathSync(path);
+    entries = readdirSync(home, { withFileTypes: true });
   } catch {
-    return path;
+    return [];
+  }
+  return entries
+    .map((entry) => entry.name)
+    .filter((name) => name.startsWith(".claude-"))
+    .sort();
+}
+
+/** Whether `path` is a directory, following symbolic links; `false` when it cannot be stat'ed. */
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
   }
 }

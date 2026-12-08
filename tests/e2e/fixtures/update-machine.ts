@@ -20,6 +20,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   watch,
   writeFileSync,
@@ -69,7 +70,55 @@ export function scratch(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
-/** One machine under `parent/name`, its vault copied from `fixture`. */
+/** The day the 1.98.0 fixtures carry in their file names and contents. */
+export const FIXTURE_DAY = "2026-11-24";
+
+/** Yesterday's day on the real clock, in UTC, as `YYYY-MM-DD`. */
+function yesterdayUtcDay(): string {
+  return new Date(Date.now() - 24 * 60 * 60_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Move a copied fixture's day from `fromDay` to `toDay`: every file and
+ * folder whose name holds `fromDay` is renamed, and the string is
+ * replaced in every regular file's content (a walk with `readdirSync`
+ * `{ withFileTypes: true }`, no link followed).
+ *
+ * Why: the fixtures were written on a fixed day, and the migration's
+ * silence rule retires a device whose last evidence is over
+ * `migration.silent_device_days` (30 by default) older than the newest
+ * evidence not later than the wall clock (`src/core/store-migration/
+ * device-silence.ts`). From 30 days after the fixture day, machine B of
+ * the two-machines journey is retired by silence at A's first start and
+ * the tree is removed at once, where the test expects it to wait. The
+ * copy is redated to yesterday so the day never comes; the fixture
+ * itself stays as 1.98.0 wrote it.
+ *
+ * The legacy rows' `h`/`prev` hash chain is NOT recomputed: the
+ * migration strips the chain fields before it compares a legacy row with
+ * a store row (`src/core/store-migration/convert.ts`, `contentKey`), so a
+ * stale hash is harmless today. If a later change verifies the chain,
+ * this must recompute `h`.
+ */
+export function redateFixture(root: string, fromDay: string, toDay: string): void {
+  if (fromDay === toDay) return;
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      // A symbolic link is renamed with its name and never followed.
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile()) {
+        const text = readFileSync(path, "utf8");
+        if (text.includes(fromDay)) writeFileSync(path, text.split(fromDay).join(toDay));
+      }
+      if (entry.name.includes(fromDay))
+        renameSync(path, join(dir, entry.name.split(fromDay).join(toDay)));
+    }
+  };
+  walk(root);
+}
+
+/** One machine under `parent/name`, its vault copied from `fixture` and redated to yesterday. */
 export function machine(
   parent: string,
   name: string,
@@ -81,6 +130,7 @@ export function machine(
   const vault = join(root, "vault");
   mkdirSync(root, { recursive: true });
   cpSync(fixture, vault, { recursive: true });
+  redateFixture(vault, FIXTURE_DAY, yesterdayUtcDay());
   const config = join(root, "config", "open-second-brain", "config.yaml");
   mkdirSync(dirname(config), { recursive: true });
   writeFileSync(

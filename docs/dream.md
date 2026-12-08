@@ -418,14 +418,32 @@ rest of the pass still run.
    from its head, the first twenty complete lines of the file within one
    mebibyte, because the host writes metadata lines above the first
    message line. The roots are the `projects` folder of `CLAUDE_CONFIG_DIR`
-   when that variable names one, then `~/.claude/projects`, then the
-   folders the machine setting `claude_session_roots` names (or its
+   when that variable names one (a relative value is the working
+   folder's), then `~/.claude/projects`, then the `projects` folder of
+   every sibling profile folder in the home, a `.claude-` name such as
+   `~/.claude-c1` whose `projects` is a directory, in name order, then
+   the folders the machine setting `claude_session_roots` names (or its
    environment twin `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS`, a JSON array
    of absolute directories, for example
    `claude_session_roots: '["/srv/claude/projects"]'` in the machine
    config); the same folder is never walked twice, and nothing else of
-   the home is scanned. See the machine settings of
+   the home is scanned: a `.claude-backup` without a `projects` folder
+   is no root and no problem. See the machine settings of
    [the board](board.md).
+
+   A log a hook was handed the path of is offered although no root names
+   it. The session lifecycle keeps, per session id, the transcript path
+   its hook payload named, in a device-local index of the dream owner's
+   machine (`board/session-paths.json` beside the board's scan ledger;
+   paths, session ids and times only, never the text of a session, and
+   never synced), and the enumeration offers the logs it names once,
+   beside the logs under the roots. The index is a cache the hooks learn
+   again: an entry is written when the session has none, when its path
+   differs, or when its stamp is older than a day. A log that moved or
+   was deleted is offered from nowhere and named nowhere; its entry goes
+   when it ages out or the session's next event names the new path. The
+   index leaves with the private partition: the leave removes it, and so
+   does the purge that runs when that partition is lost.
 
 Candidates come only from session logs on the dream owner's machine.
 Sessions of other machines reach their own boards through live capture

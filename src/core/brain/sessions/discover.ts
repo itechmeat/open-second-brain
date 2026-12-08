@@ -51,13 +51,15 @@
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix as pathPosix, win32 as pathWin32 } from "node:path";
+import { platform as nodePlatform } from "node:process";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { pathIsInside } from "../../path-safety.ts";
+import { pathIsInsideOn } from "../../path-safety.ts";
 import {
   resolveSessionRootsFor,
   isSessionRuntimeId,
+  realPathOf,
   SESSION_RUNTIME_IDS,
   type HostContext,
   type ResolvedSessionRoot,
@@ -280,6 +282,13 @@ function serializeLedger(entries: Record<string, SessionLedgerEntry>): string {
  * can be running in two processes at once, and two snapshots written back
  * in sequence would each lose the other's entry.
  *
+ * An entry is keyed by {@link sessionLogKey} of the record's path: the
+ * spelling a sweep of the root produces, so a log imported through a
+ * link to its root is found imported by the next sweep and not offered
+ * again. The file is still read and checked at the path the caller gave.
+ * `host` names the machine whose roots judge the key; a caller that gives
+ * none is judged on this one, as the sweep without a host is.
+ *
  * Every OTHER entry that no longer names a file is dropped in the same
  * pass. Dropping only the re-submitted ones left a dead key behind for
  * every transcript a runtime renamed, rotated or deleted - and nothing
@@ -294,6 +303,7 @@ export function recordSessionImports(
   vault: string,
   imports: ReadonlyArray<SessionImportRecord>,
   now: Date = new Date(),
+  host?: HostContext,
 ): boolean {
   assertVaultIdentityForWrite(vault);
   const path = sessionLedgerPath(vault);
@@ -301,12 +311,14 @@ export function recordSessionImports(
   try {
     const entries: Record<string, SessionLedgerEntry> = { ...readSessionLedger(vault).entries };
     const stamp = isoSecond(now);
+    const ctx = host ?? currentHost().host;
     for (const record of imports) {
+      const key = sessionLogKey(record.path, ctx);
       if (!existsSync(record.path)) {
-        delete entries[record.path];
+        delete entries[key];
         continue;
       }
-      entries[record.path] = {
+      entries[key] = {
         hash: hashFile(record.path),
         runtime: record.runtime,
         imported_at: stamp,
@@ -454,29 +466,93 @@ export function discoverSessions(
   });
 }
 
+/** One declared root with the runtime that declares it. */
+export interface RuntimeRoot {
+  readonly runtime: SessionRuntimeId;
+  readonly root: ResolvedSessionRoot;
+}
+
+/** Which runtime's root a log sits under, and the ledger key it is recorded under. */
+export interface SessionLogKey {
+  /** The runtime whose root holds the path, or `null` when none does. */
+  readonly runtime: SessionRuntimeId | null;
+  /** The root's spelling joined with the file's name inside it; the path as given when no root holds it. */
+  readonly key: string;
+}
+
+/**
+ * Which declared root `path` sits under, and the key the ledger records it
+ * under: `join(root, relative(root, path))` for the first root that holds
+ * it, the path as given otherwise.
+ *
+ * Pure string work on the paths `realPath` names - no walk, no stat, no
+ * hash - because the caller is an explicit-path import that has already
+ * done its work and only needs to know whether the file it just imported
+ * is part of this machine's coverage. A log the operator copied to `/tmp`
+ * is not, and recording it under anything but its own path would put a
+ * key in the ledger that no sweep will ever look for again.
+ *
+ * Containment is judged on the REAL paths of both sides, with
+ * `pathIsInsideOn`'s rules for `platform` (a Windows judge folds letter
+ * case, as the vault's containment check does): a log named through a
+ * symbolic link to a root is inside that root. The key is still the
+ * root's own spelling, because that is what the sweep joins
+ * (`filesUnder`), and a ledger keyed by the alias would have the sweep
+ * report an imported log as outstanding for ever. The key is built with
+ * the named platform's own `path` module, so a win32 judgment from any
+ * host gives backslash keys, as a Windows sweep's `join` does.
+ */
+export function sessionLogKeyOn(
+  path: string,
+  roots: ReadonlyArray<RuntimeRoot>,
+  platform: "win32" | "posix",
+  realPath: (path: string) => string = (given) => given,
+): SessionLogKey {
+  const real = realPath(path);
+  for (const { runtime, root } of roots) {
+    const realRoot = realPath(root.path);
+    // `pathIsInsideOn`, not a `${root}/` prefix test: on Windows the
+    // separator is `\` and the filesystem is case-insensitive, so a
+    // hand-rolled `/` prefix matched nothing and an explicit-path import
+    // was never recorded - discovery kept offering a log already imported.
+    if (!pathIsInsideOn(platform, real, realRoot)) continue;
+    const pathImpl = platform === "win32" ? pathWin32 : pathPosix;
+    return { runtime, key: pathImpl.join(root.path, pathImpl.relative(realRoot, real)) };
+  }
+  return { runtime: null, key: path };
+}
+
+/** Every declared root of `ctx`, each with the runtime that declares it, in declared order. */
+function runtimeRoots(ctx: HostContext): ReadonlyArray<RuntimeRoot> {
+  return SESSION_RUNTIME_IDS.flatMap((runtime) =>
+    resolveSessionRootsFor(runtime, ctx).map((root) => ({ runtime, root })),
+  );
+}
+
+/**
+ * The ledger key of a log at `path` on `host` (this machine's by default):
+ * the root's spelling when a declared root holds it, the path as given
+ * otherwise. See {@link sessionLogKeyOn}.
+ */
+export function sessionLogKey(path: string, host?: HostContext): string {
+  const ctx = host ?? currentHost().host;
+  return sessionLogKeyOn(path, runtimeRoots(ctx), hostPlatform(), realPathOf).key;
+}
+
 /**
  * Which declared root `path` sits under, or `null` when it sits under
- * none.
- *
- * Pure path arithmetic - no walk, no stat, no hash - because the caller
- * is an explicit-path import that has already done its work and only
- * needs to know whether the file it just imported is part of this
- * machine's coverage. A log the operator copied to `/tmp` is not, and
- * recording it would put a path in the ledger that no sweep will ever
- * look for again.
+ * none. The runtime half of {@link sessionLogKey}; the two share one
+ * judgment, so a path counted as inside a runtime is recorded under that
+ * runtime's root.
  */
 export function runtimeForPath(path: string, host?: HostContext): SessionRuntimeId | null {
   const ctx = host ?? currentHost().host;
-  for (const runtime of SESSION_RUNTIME_IDS) {
-    for (const root of resolveSessionRootsFor(runtime, ctx)) {
-      // `pathIsInside`, not a `${root}/` prefix test: on Windows the
-      // separator is `\` and the filesystem is case-insensitive, so a
-      // hand-rolled `/` prefix matched nothing and an explicit-path import
-      // was never recorded - discovery kept offering a log already imported.
-      if (pathIsInside(path, root.path)) return runtime;
-    }
-  }
-  return null;
+  return sessionLogKeyOn(path, runtimeRoots(ctx), hostPlatform(), realPathOf).runtime;
+}
+
+/** This host's path-rules name, narrowed to the two `node:path` flavors. */
+function hostPlatform(): "win32" | "posix" {
+  return nodePlatform === "win32" ? "win32" : "posix";
 }
 
 /** Every outstanding log across every runtime, with the runtime that wrote it. */
