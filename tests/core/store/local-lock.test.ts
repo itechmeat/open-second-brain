@@ -2,8 +2,17 @@
  * The device-local store lock (`local-lock.ts`): a crashed holder's lock is
  * taken over, but a live holder stuck in a slow append keeps its lock.
  */
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -60,6 +69,10 @@ function fakeWait(deadlineIn: number, budgetMs: number) {
   let t = 1_000_000;
   return {
     elapsed: () => t - 1_000_000,
+    /** Move the clock on by `ms`, as a slow step between two of the lock's own would. */
+    advance: (ms: number) => {
+      t += ms;
+    },
     options: {
       staleMs: STORE_LOCK_STALE_MS,
       budgetMs,
@@ -98,6 +111,53 @@ describe("a caller's one deadline (session-log-profiles, review round 2, finding
       early();
     }
     expect(existsSync(`${target}${LOCK_HOLDER_SUFFIX}`)).toBe(false);
+  });
+
+  test("a holder record whose write runs past the deadline is never renamed into place: its temporary file goes, the lock stays held until its release", () => {
+    mkdirSync(dirname(target), { recursive: true });
+    const record = `${target}${LOCK_HOLDER_SUFFIX}`;
+    const wait = fakeWait(250, 0);
+    const realWrite = fs.writeFileSync;
+    const realRename = fs.renameSync;
+    const renamed: string[] = [];
+    let slowWrites = 0;
+    // The record's temporary file is slow to write (a scanner holds the folder): the clock
+    // passes the deadline while it is written.
+    const write = spyOn(fs, "writeFileSync").mockImplementation(((
+      path: fs.PathOrFileDescriptor,
+      ...rest: unknown[]
+    ) => {
+      (realWrite as (...a: unknown[]) => void)(path, ...rest);
+      if (String(path).startsWith(`${record}.`)) {
+        slowWrites += 1;
+        wait.advance(500);
+      }
+    }) as typeof fs.writeFileSync);
+    const rename = spyOn(fs, "renameSync").mockImplementation(((
+      from: fs.PathLike,
+      to: fs.PathLike,
+    ) => {
+      renamed.push(String(to));
+      realRename(from, to);
+    }) as typeof fs.renameSync);
+    let release: () => void;
+    try {
+      release = acquireDirLock(target, wait.options);
+    } finally {
+      write.mockRestore();
+      rename.mockRestore();
+    }
+    try {
+      expect(slowWrites).toBe(1);
+      expect(renamed).toEqual([]);
+      expect(existsSync(record)).toBe(false);
+      expect(readdirSync(dirname(target)).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+      // The lock itself is held all the same.
+      expect(existsSync(`${target}.lock`)).toBe(true);
+    } finally {
+      release();
+    }
+    expect(existsSync(`${target}.lock`)).toBe(false);
   });
 });
 

@@ -268,6 +268,52 @@ describe("atomicWriteText", () => {
     atomicWriteText(target, "second\n");
     expect(readFileSync(target, "utf8")).toBe("second\n");
   });
+
+  test("a rename that runs past the deadline counts as written, and the directory flush after it is not started; with no deadline it runs", () => {
+    const target = join(tmp, "x.yaml");
+    let t = 0;
+    const deadline = { at: 100, now: () => t };
+    const realOpen = fs.openSync;
+    const realFsync = fs.fsyncSync;
+    const realRename = fs.renameSync;
+    const dirFds = new Set<number>();
+    let dirFlushes = 0;
+    const open = spyOn(fs, "openSync").mockImplementation(((p: fs.PathLike, ...rest: unknown[]) => {
+      const fd = (realOpen as (...a: unknown[]) => number)(p, ...rest);
+      if (String(p) === tmp) dirFds.add(fd);
+      return fd;
+    }) as typeof fs.openSync);
+    const fsync = spyOn(fs, "fsyncSync").mockImplementation((fd: number) => {
+      if (dirFds.has(fd)) dirFlushes += 1;
+      realFsync(fd);
+    });
+    // The rename into place is slow (a scanner holds the folder): it lands, and the clock has
+    // passed the deadline by then.
+    const rename = spyOn(fs, "renameSync").mockImplementation(((
+      from: fs.PathLike,
+      to: fs.PathLike,
+    ) => {
+      realRename(from, to);
+      if (String(to) === target) t += 500;
+    }) as typeof fs.renameSync);
+    let late: boolean;
+    let lateFlushes: number;
+    try {
+      late = atomicWriteText(target, "late\n", { deadline });
+      lateFlushes = dirFlushes;
+      atomicWriteText(target, "undated\n");
+    } finally {
+      open.mockRestore();
+      fsync.mockRestore();
+      rename.mockRestore();
+    }
+    expect(late).toBe(true);
+    expect(lateFlushes).toBe(0);
+    // The same slow rename with no deadline is flushed as before; Windows has no directory flush.
+    expect(dirFlushes).toBe(process.platform === "win32" ? 0 : 1);
+    expect(readFileSync(target, "utf8")).toBe("undated\n");
+    expect(readdirSync(tmp).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
 });
 
 describe("skipIfUnchanged short-circuit", () => {

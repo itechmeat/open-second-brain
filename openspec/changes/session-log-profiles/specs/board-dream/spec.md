@@ -156,7 +156,7 @@ The index SHALL be read as a regular file of its own name of at most one megabyt
 
 ### Requirement: The index leaves with the private partition
 
-The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait, taken also when no file is there yet. A removal that fails SHALL refuse the leave as `clear-failed`, the partition still held, never a clean leave with the file in place. The purge SHALL answer as before and try again on its next pass. An indexed path that passes no check SHALL offer nothing and be named nowhere.
+The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait, taken also when no file is there yet; only when no file is there and the index's folder refuses the lock's entry to this user (its permissions, a read-only mount) SHALL the index count as removed without the lock, since no writer can publish it into that folder. A removal that fails SHALL refuse the leave as `clear-failed`, the partition still held, never a clean leave with the file in place. The purge SHALL answer as before and try again on its next pass. An indexed path that passes no check SHALL offer nothing and be named nowhere.
 
 #### Scenario: A log that moved or was deleted
 
@@ -178,6 +178,12 @@ The index SHALL be removed by the leave of `private` and by the purge that runs 
 
 - **WHEN** the operator leaves `private` and the removal of the index fails (a sharing violation on Windows, a folder that refuses it)
 - **THEN** the leave is refused with `clear-failed`, the file stays and the partition is still held; the purge leaves the file and answers as before, and a later pass of the purge, or the next leave, removes it
+
+#### Scenario: A read-only index folder with no file
+
+- **GIVEN** the index's folder exists, holds no index file and refuses this user new entries
+- **WHEN** the private partition is left
+- **THEN** the index counts as removed without its lock and the leave is not refused for it; with an index file in that folder, the leave is refused with `clear-failed` and the partition still held
 
 #### Scenario: A first write in flight at the leave
 

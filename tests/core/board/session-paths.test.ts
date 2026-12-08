@@ -15,6 +15,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -662,4 +663,31 @@ describe("the index's writer and its clear (review round 2, findings 13, 14 and 
     expect(clearSessionPaths(HOME, { lockWaitMs: 0 })).toBe(true);
     expect(existsSync(dirname(path))).toBe(false);
   });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a clear in an index folder that refuses new entries: with no file it answers cleared without the lock, since no writer can publish there; with a file it answers that the file stays",
+    () => {
+      setup();
+      const path = sessionPathsPath(HOME.storeId);
+      const dir = dirname(path);
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      // Read-only folder, no index: the lock cannot be made, and no write can land either.
+      chmodSync(dir, 0o500);
+      try {
+        expect(clearSessionPaths(HOME, { lockWaitMs: 0 })).toBe(true);
+        expect(readdirSync(dir)).toEqual([]);
+      } finally {
+        chmodSync(dir, 0o700);
+      }
+      // Read-only folder holding an index: it cannot be removed, and the clear says so.
+      writeFileSync(path, textOf({ s: { path: S, at: isoOf(at(0)) } }), { mode: 0o600 });
+      chmodSync(dir, 0o500);
+      try {
+        expect(clearSessionPaths(HOME, { lockWaitMs: 0 })).toBe(false);
+        expect(readdirSync(dir)).toEqual(["session-paths.json"]);
+      } finally {
+        chmodSync(dir, 0o700);
+      }
+    },
+  );
 });

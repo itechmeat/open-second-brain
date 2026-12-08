@@ -52,7 +52,9 @@
  * snapshot and lose one's entry, and a hook that passed its held check
  * before the leave cannot bring the index back after it; the clear takes
  * the lock even when no file is there yet, since a first write may hold it
- * before its rename (review round 2, finding 13). A write has one deadline,
+ * before its rename (review round 2, finding 13), except in a folder that
+ * refuses the lock's entry, where no write can land either (review round
+ * 3). A write has one deadline,
  * {@link SESSION_PATHS_HOOK_BUDGET_MS} from its call for a hook (review
  * round 2, finding 15): the lock's wait, the lock's holder record and the
  * publication spend what is left of it, and once it has passed nothing
@@ -85,6 +87,7 @@ import { dirname, isAbsolute, join } from "node:path";
 
 import { isoSecond } from "../brain/time.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
+import { LockDirectoryRefusedError } from "../fs-lock.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "../store/local-lock.ts";
 import { deviceStateDirFor } from "../store/store-paths.ts";
 
@@ -315,17 +318,28 @@ function absent(path: string): boolean {
   }
 }
 
+/** The codes of a folder that refuses this user new entries (permissions, a read-only mount). */
+const UNWRITABLE_FOLDER_CODES: ReadonlySet<string> = new Set(["EACCES", "EPERM", "EROFS"]);
+
+/**
+ * What {@link underLock} answers when the lock cannot be made because the
+ * index folder refuses new entries ({@link UNWRITABLE_FOLDER_CODES}): no
+ * writer can publish an index into that folder either.
+ */
+const FOLDER_UNWRITABLE: unique symbol = Symbol("index folder unwritable");
+
 /**
  * Run `fn` under the index's lock of `storeId`, waited for within
  * `budgetMs` and never past `deadline` (a write's one deadline, which the
- * lock's holder record spends too); `null` when the lock is not got by
- * then or cannot be made.
+ * lock's holder record spends too); {@link FOLDER_UNWRITABLE} when the
+ * lock cannot be made because the folder refuses new entries, `null` when
+ * the lock is not got by then or cannot be made for any other reason.
  */
 function underLock<T>(
   storeId: string,
   wait: { readonly budgetMs: number; readonly deadline?: number },
   fn: () => T,
-): T | null {
+): T | typeof FOLDER_UNWRITABLE | null {
   try {
     mkdirSync(dirname(sessionPathsPath(storeId)), { recursive: true, mode: 0o700 });
   } catch {
@@ -340,7 +354,10 @@ function underLock<T>(
       label: "transcript path index lock",
       remedy: "retry once the board's index of transcript paths is no longer being written",
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof LockDirectoryRefusedError && UNWRITABLE_FOLDER_CODES.has(err.code)) {
+      return FOLDER_UNWRITABLE;
+    }
     return null;
   }
   try {
@@ -462,6 +479,11 @@ export function recordSessionTranscriptPath(
  * asks `held` only under it, by when both callers have the partition's
  * identity file gone. A file in a refused folder (the vault, the store,
  * the view) is removed without a lock, since nothing is written there.
+ * And a folder that refuses the lock's entry to this user (`EACCES`,
+ * `EPERM`, `EROFS`; review round 3) answers cleared when no file is
+ * there: no writer can publish an index into a folder it cannot write.
+ * With a file there it answers `false`, since the file cannot be removed
+ * either; any other failure of the lock answers `false` as before.
  * Whether none is left; never throws.
  */
 export function clearSessionPaths(
@@ -483,6 +505,9 @@ export function clearSessionPaths(
         return absent(file);
       },
     );
+    // A folder that refuses the lock refuses a writer's index too: with no
+    // file there, nothing is left to clear and none can come.
+    if (cleared === FOLDER_UNWRITABLE) return absent(file);
     return cleared === true;
   } catch {
     return false;

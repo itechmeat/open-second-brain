@@ -217,7 +217,8 @@ function processCommand(): string {
  * lock was taken over; when the new record cannot be written, the old one
  * is removed instead. Informational: never fails the lock. With `bound`
  * (a caller's one deadline, {@link DirLockOptions.deadline}) nothing is
- * written once it has passed, and the rename is retried only until it,
+ * written once it has passed, a temporary file whose write ran past it is
+ * removed instead of renamed, and the rename is retried only until it,
  * never for the rename's own two seconds on Windows. Returns the text
  * written, for {@link forgetHolder}, or `null` when none was.
  */
@@ -239,6 +240,13 @@ function recordHolder(lockTarget: string, bound?: HolderDeadline): string | null
     const text = `${JSON.stringify(holder)}\n`;
     const tmp = `${path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     writeFileSync(tmp, text, { mode: 0o600, flag: "wx" });
+    // A write slow enough to pass the deadline ends the record here: its
+    // rename is not started, and the lock stays held all the same.
+    if (bound !== undefined && bound.now() >= bound.at) {
+      unlinkQuietly(tmp);
+      unlinkQuietly(path);
+      return null;
+    }
     try {
       renameWithRetry(
         tmp,
@@ -397,9 +405,10 @@ export interface DirLockOptions {
    * A time on the wait's clock that ends everything the lock spends of its
    * caller's time (a caller with one deadline for a whole short write, a
    * hook's): the wait stops at it whatever is left of `budgetMs`, and the
-   * holder's record, informational, is not written once it has passed and
-   * its rename is retried only until it. Absent, the wait has `budgetMs`
-   * and the record its rename's own retry.
+   * holder's record, informational, is not written once it has passed, is
+   * not renamed into place when its write ran past it, and its rename is
+   * retried only until it. Absent, the wait has `budgetMs` and the record
+   * its rename's own retry.
    */
   readonly deadline?: number;
 }
