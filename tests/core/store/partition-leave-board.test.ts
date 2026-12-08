@@ -11,6 +11,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { join } from "node:path";
 
 import { publishBoardHtml, refreshBoardHtml } from "../../../src/core/board/html-state.ts";
+import { recordSessionTranscriptPath } from "../../../src/core/board/session-paths.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
 import * as heldLedger from "../../../src/core/store/held-ledger.ts";
@@ -393,5 +394,21 @@ describe("a lost private partition, with no store handle", () => {
     expect(thrown).toBeInstanceOf(storeOpen.HeldPartitionLostError);
     expect(existsSync(paths.page)).toBe(false);
     expect(existsSync(paths.stamp)).toBe(false);
+  });
+});
+
+describe("the transcript paths are cleared (session-log-profiles D5)", () => {
+  test("after leavePartition of private the index file is gone", () => {
+    const { e, store } = withPrivatePage("osb-leave-index-");
+    const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+    expect(recordSessionTranscriptPath(store.storeId, "s", "/srv/claude/projects/p/s.jsonl")).toBe(
+      true,
+    );
+    expect(existsSync(indexPath)).toBe(true);
+    dropPrivateIdentity(e.storeRoot);
+    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
+      true,
+    );
+    expect(existsSync(indexPath)).toBe(false);
   });
 });

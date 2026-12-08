@@ -22,7 +22,12 @@
  * board command, view pass or dream gate removes it, since the purge
  * removes a page wherever this machine does not hold the private partition.
  * The quiet notice's day state (`board/quiet-notice-day`, a date) goes on
- * the same clearing path; a removal that fails stops nothing.
+ * the same clearing path; a removal that fails stops nothing. The board's
+ * device-local index of transcript paths a hook was handed
+ * (`board/session-paths.json`, change session-log-profiles, design D5)
+ * goes too: the leave clears it on the clearing path, and the purge
+ * clears it before its page check, so a store that never had a page still
+ * loses it.
  */
 
 import {
@@ -37,6 +42,7 @@ import {
 import { join } from "node:path";
 
 import { clearQuietNoticeDay } from "../board/quiet-notice-day.ts";
+import { clearSessionPaths } from "../board/session-paths.ts";
 import { digestCacheRoot } from "../brain/compiled-digest-path.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
@@ -141,6 +147,8 @@ export function takeBoardHtmlLock(
  * on a busy lock nothing is removed, because its holder is a publisher,
  * whose own reads find the loss, or the leave. When the device state lies
  * inside `vault` (where no page is ever written) no lock is taken there.
+ * The same purge removes the board's index of transcript paths a hook was
+ * handed (`board/session-paths.json`) whatever comes of the page.
  * Returns `true` when it removed the page; never throws.
  */
 export function purgeLostBoardHtml(root: string, vault: string | null = null): boolean {
@@ -149,6 +157,9 @@ export function purgeLostBoardHtml(root: string, vault: string | null = null): b
     if (found.held.has("private")) return false;
     if (found.storeId === null) return false;
     const stateDir = deviceStateDirFor(found.storeId);
+    // The index of transcript paths goes with the page, whether or not a
+    // page was ever written (session-paths.ts); never throws.
+    clearSessionPaths(found.storeId);
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);
@@ -297,8 +308,12 @@ export function leavePartition(options: {
   }
   try {
     if (boardPage && !pageBusy) removeBoardHtml(stateDir);
-    // The quiet notice's day state leaves with the board (quiet-notice-day.ts); never throws.
-    if (partition === "private") clearQuietNoticeDay(storeId);
+    // The quiet notice's day state and the index of transcript paths leave
+    // with the board (quiet-notice-day.ts, session-paths.ts); never throws.
+    if (partition === "private") {
+      clearQuietNoticeDay(storeId);
+      clearSessionPaths(storeId);
+    }
     const cacheDir = digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     rmSync(cacheDir, { recursive: true, force: true });

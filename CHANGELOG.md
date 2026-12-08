@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.2] - 2026-12-08
+
+Fixes to where session logs are found and how a session's log is found again.
+
+### Fixed
+
+- **Every Claude Code profile folder beside the home's `.claude` is a root.** The board's dream step and session discovery found a Claude Code session log only under the roots a machine declares: the `projects` folder of `CLAUDE_CONFIG_DIR`, `~/.claude/projects` and the `claude_session_roots` setting. A profile you run Claude Code under on the same machine (`~/.claude-c1`, `~/.claude-c2`) was invisible to every one of them. The `projects` folder of every `~/.claude-*` that holds one is now a root too, in name order, deduplicated by real path with the other roots. A folder that does not hold one is not a root and is not reported; the cost is one listing of the home and one `stat` per such name.
+- **A relative `CLAUDE_CONFIG_DIR` gives an absolute root.** The profile root is now resolved against the working folder before `projects` is appended, so discovery's absolute-path contract holds for a relative value as it does for an absolute one.
+- **A log imported through another spelling of a root is recorded under the spelling the sweep reads.** The containment of an imported log is judged on the real paths of both sides, and the ledger key of a log inside a root is that root's spelling, so an import through a symlinked `CLAUDE_CONFIG_DIR` no longer stays outstanding.
+- **The detection head keeps a line of exactly `SESSION_DETECT_HEAD_BYTES` ended by CRLF.** The head reader asks for two bytes past the bound instead of one, so a line that ends in CRLF at the bound is read whole.
+- **The session lifecycle keeps the transcript path its hook was handed,** in a device-local file of the per-store device state (`board/session-paths.json`, schema 1), never a store record and never synced: no migration. The board's dream enumeration offers the logs it names that no root covers, once, and the file leaves with the private partition, by the leave and by the purge of a lost partition. The index holds paths, session ids and times only, is written atomically with mode 0600, and is a cache the hooks learn again: an entry is written at most once a day per session, entries older than thirty days are dropped, and past two thousand sessions the oldest go.
+- **`docs/board.md` says where an invalid `claude_session_roots` is named.** An invalid value is named by session discovery alone (`o2b brain discover-sessions`); the board's dream reads take the roots they can and report nothing, as they did.
+- **Two date-bound tests are made independent of the day they run.** The two-machines update journey redates its copy of the legacy fixture to yesterday's UTC day, and the merge-pointers test pins the lint's `now`. A third, the launcher bootstrap, is not date-bound: under a shifted clock it fails on the npm registry's certificate, which expires on 2027-01-20, not on a date in the test. A weekly CI job that runs the suite with the clock moved forward is the standing guard for the rest; it comes in a follow-up pull request.
+
 ## [2.5.1] - 2026-12-05
 
 Two corrections to the sentences the pulse board of 2.5.0 checks and shows.
@@ -9419,6 +9433,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
 [Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...HEAD
+[2.5.2]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/itechmeat/open-second-brain/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/itechmeat/open-second-brain/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/itechmeat/open-second-brain/compare/v2.3.1...v2.4.0

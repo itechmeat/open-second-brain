@@ -9,14 +9,27 @@
  *    (`resolveSessionRootsFor`), imported or not, with its path, runtime,
  *    size, content hash, session id and the working directory the log
  *    records. `discoverSessions` is not changed: it reports coverage, this
- *    walk admits logs to one store.
+ *    walk admits logs to one store. Beside the roots' files, the
+ *    device-local index of transcript paths a hook was handed
+ *    (`session-paths.ts`, change session-log-profiles, design D5) adds
+ *    every indexed path that is a regular file and that no root found, as
+ *    a file of a synthetic root, with `runtime: claude-code`: a session of
+ *    a profile no root names is then found like a log under a declared
+ *    one. A log the roots also yield is taken once, under the root's
+ *    spelling. An indexed path that is no longer a regular file (a
+ *    profile folder that moved, a log deleted) offers nothing and is
+ *    named nowhere; its entry stays until it ages out or the session's
+ *    next event names the new path.
  *  - **Admission.** A log is admitted only when its working directory
  *    resolves through `resolveProjectScope` to a project of the vault this
- *    store serves (a linked folder), or when that vault recorded the
+ *    store serves (a linked folder), when that vault recorded the
  *    session: its session import ledger (`sessionLedgerPath`) holds the
  *    log's path, or its session lifecycle names the log's session id. With
- *    no vault a log is admitted only through its working directory. Logs
- *    of other workspaces are never offered: they are counted as withheld.
+ *    no vault a log is admitted only through its working directory. A
+ *    file the index names is admitted because the index names it (this
+ *    machine's hook was handed the path for this store's board), once its
+ *    head detects the Claude adapter. Logs of other workspaces are never
+ *    offered: they are counted as withheld.
  *    The project of an admitted log is its link's, else the board
  *    resolver's (`resolveBoardProject`, D27): a worktree of an unlinked
  *    repository `app` gives `app`, a working directory gone before the
@@ -60,8 +73,10 @@ import { isDreamSessionTranscript } from "../brain/sessions/dream-transcript.ts"
 import { readSessionLedger } from "../brain/sessions/discover.ts";
 import { detectAdapterFromHead } from "../brain/sessions/registry.ts";
 import { readSessionDetectHead } from "../brain/sessions/head.ts";
+import { SESSION_ADAPTER_ID } from "../brain/sessions/types.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
+  realPathOf,
   resolveSessionRootsFor,
   SESSION_RUNTIME_IDS,
   type HostContext,
@@ -74,6 +89,7 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
 import { hashRegularFile, readRegularHead } from "./regular-file.ts";
+import { readSessionPaths } from "./session-paths.ts";
 
 export {
   OFFER_PAYLOAD_MAX_CHARS,
@@ -97,6 +113,20 @@ export const SESSION_LOGS_PER_PASS = 20;
 const HEAD_BYTES = 16 * 1024;
 /** Most of a log's first line read for the same scan. */
 const FIRST_LINE_MAX_BYTES = 1024 * 1024;
+
+/**
+ * The synthetic root of a log the device-local index names and no declared
+ * root covers (change session-log-profiles, design D5): its files are
+ * offered as Claude Code logs because the index was written from a hook
+ * payload, and admitted because the index names them.
+ */
+const LIFECYCLE_ROOT: ResolvedSessionRoot = Object.freeze({
+  id: "claude-code-projects-lifecycle",
+  path: "",
+  glob: "*/*.jsonl",
+  adapter: SESSION_ADAPTER_ID.claude,
+  format: "claude-code-transcript-jsonl",
+});
 
 /**
  * A log larger than this gets no content hash and is not admitted: it is
@@ -373,6 +403,30 @@ export async function enumerateSessionLogs(
       }
     }
   }
+  // The logs the device-local index names (session-paths.ts, change
+  // session-log-profiles, design D5): every indexed path that is a regular
+  // file, under the walk's own rule, and whose real path no root-found file
+  // has, as a file of the lifecycle root. An indexed path that is no regular
+  // file (a profile folder that moved, a log deleted) is skipped silently:
+  // ordinary, and not the roots' to report.
+  const rootReals = new Set(found.map((file) => realPathOf(file.path)));
+  for (const entry of Object.values(readSessionPaths(options.store.storeId).sessions)) {
+    try {
+      const link = lstatSync(entry.path);
+      const stat = link.isSymbolicLink() ? statSync(entry.path) : link;
+      if (!stat.isFile()) continue;
+      if (rootReals.has(realPathOf(entry.path))) continue;
+      found.push({
+        path: entry.path,
+        root: LIFECYCLE_ROOT,
+        runtime: "claude-code",
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+      });
+    } catch {
+      // A path that cannot be stat'ed is gone; nothing is offered from it.
+    }
+  }
   found.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.path < b.path ? -1 : 1));
   const seen = options.seen ?? new Set<string>();
   const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
@@ -391,13 +445,19 @@ export async function enumerateSessionLogs(
     const { adapter, cwd, session: recordedSession } = recorded(file.path, file.root);
     // No shipped adapter reads it: no session log of a known format (ruling 7).
     if (adapter === null) continue;
+    // A file of the lifecycle root is offered only when its head is
+    // Claude's: the index was written from a hook payload of a Claude Code
+    // session, and a Codex rollout copied beside one is no such log.
+    if (file.root === LIFECYCLE_ROOT && adapter !== "claude") continue;
     const stem = basename(file.path).replace(/\.[^.]+$/u, "");
     const session = recordedSession ?? stem;
     if (options.sessions?.has(session) === true) {
       named.set(session, [...(named.get(session) ?? []), file.path]);
     }
     const linked = linkedProject(cwd, options.vault);
-    let admitted = linked !== null;
+    // A file of the lifecycle root is admitted because the index names it:
+    // this machine's hook was handed the path for this store's board.
+    let admitted = linked !== null || file.root === LIFECYCLE_ROOT;
     if (!admitted && options.vault !== null) {
       lifecycle ??= lifecycleSessions(options.vault);
       admitted = imported[file.path] !== undefined || lifecycle.has(session);

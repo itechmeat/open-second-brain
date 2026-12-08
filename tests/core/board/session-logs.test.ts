@@ -25,6 +25,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -36,6 +37,10 @@ import {
   scanLedgerPath,
   writeScanLedger,
 } from "../../../src/core/board/session-logs.ts";
+import {
+  clearSessionPaths,
+  recordSessionTranscriptPath,
+} from "../../../src/core/board/session-paths.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { recordSessionImports } from "../../../src/core/brain/sessions/discover.ts";
@@ -316,6 +321,81 @@ describe("enumerateSessionLogs (12.1)", () => {
     );
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
     expect(found.logs.map((log) => log.path)).toEqual(paths.toReversed().slice(0, 20));
+  });
+
+  test("a session of a profile no root names: a log the index names is found once, admitted, with runtime claude-code", async () => {
+    const { e, sb, store, host } = setup("o2b-logs-indexed-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    // A folder no root names: under a profile the operator keeps outside the home.
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    const indexed = writeLog(
+      join(srv, "s.jsonl"),
+      [claudeLine("s", cafe, "a turn of the session")],
+      1,
+    );
+    recordSessionTranscriptPath(store.storeId, "s", indexed, new Date("2026-11-15T10:00:00Z"));
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(found.unreadable).toEqual([]);
+    expect(found.withheld).toBe(0);
+    expect(
+      found.logs.map((log) => [log.path, log.runtime, log.session, log.cwd, log.project]),
+    ).toEqual([[indexed, "claude-code", "s", cafe, "café"]]);
+    // Without the index the same log is not found at all.
+    clearSessionPaths(store.storeId);
+    expect((await enumerateSessionLogs({ vault: e.vault, store, host })).logs).toEqual([]);
+  });
+
+  test("a log under a root and in the index is found once, under the root's spelling", async () => {
+    const { e, sb, home, store, host } = setup("o2b-logs-indexed-root-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const underRoot = claudeLog(home, "s-both", cafe, 1);
+    // The same file, spelled through a path no root names: a symlink to it.
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    mkdirSync(srv, { recursive: true });
+    symlinkSync(underRoot, join(srv, "s.jsonl"));
+    recordSessionTranscriptPath(
+      store.storeId,
+      "s-both",
+      join(srv, "s.jsonl"),
+      new Date("2026-11-15T10:00:00Z"),
+    );
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(found.logs.map((log) => log.path)).toEqual([underRoot]);
+    expect(found.unreadable).toEqual([]);
+  });
+
+  test("an index entry for a missing file yields nothing and names nothing; one for a file whose head is not Claude's yields nothing", async () => {
+    const { e, sb, store, host } = setup("o2b-logs-indexed-gone-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    const at = new Date("2026-11-15T10:00:00Z");
+    recordSessionTranscriptPath(store.storeId, "s-gone", join(srv, "gone.jsonl"), at);
+    // A Codex rollout copied there: a head no Claude adapter reads.
+    const codexCopy = writeLog(
+      join(srv, "rollout-copy.jsonl"),
+      [
+        {
+          timestamp: "2026-11-01T00:00:00.000Z",
+          type: "session_meta",
+          payload: {
+            id: "codex-session-1",
+            timestamp: "2026-11-01T00:00:00.000Z",
+            cwd: cafe,
+            originator: "codex_exec",
+            cli_version: "0.129.0",
+          },
+        },
+      ],
+      2,
+    );
+    recordSessionTranscriptPath(store.storeId, "codex-session-1", codexCopy, at);
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(found.logs).toEqual([]);
+    expect(found.unreadable).toEqual([]);
+    expect(found.withheld).toBe(0);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(

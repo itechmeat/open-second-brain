@@ -1,10 +1,29 @@
+/**
+ * The session lifecycle capture: what a Claude Code, Codex, Grok or
+ * OpenCode hook's session event writes to the vault (the log event, the
+ * audit row, the signals of feedback markers and facts, the replayed
+ * `brain_feedback` calls, the handoff note) and the boundaries it keeps
+ * (ignored, stateless and suppressed sessions, dream sessions).
+ *
+ * The transcript path a hook was handed is kept per session in the
+ * device-local index of the configured store's board
+ * (`../board/session-paths.ts`, change session-log-profiles, design D5),
+ * once the capture wrote: only for an event that may write and is not a
+ * dry run, only an absolute path, only on a machine whose configured store
+ * holds the private partition, and never as a store record. The step is
+ * fail-soft: a store that cannot be opened (a lost partition) or a file
+ * that cannot be written costs the capture nothing.
+ */
+
 import { beginsWithDreamSessionLine, insideDreamSession } from "./dream-queue/dream-session.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 
 import { delegatedAgentName } from "../agent-identity.ts";
+import { boardHeld, configuredBoardStore } from "../board/read.ts";
+import { recordSessionTranscriptPath } from "../board/session-paths.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { appendLogEvent } from "./log.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "./audit-dirs.ts";
@@ -529,6 +548,30 @@ export async function captureSessionLifecycleEvent(
   let logPath: string | undefined;
   if (mayWrite && !opts.dryRun) {
     logPath = appendLifecycleLog(vault, normalized, capturingAgent, now, counters);
+    // The transcript path the hook was handed (change session-log-profiles,
+    // design D5): kept per session in the device-local index of the
+    // configured store's board, so a log no declared root covers is still
+    // found by the dream. A cache the hooks learn again, and fail-soft: a
+    // store that cannot be opened costs the capture nothing.
+    if (
+      normalized.sessionId !== undefined &&
+      normalized.transcriptPath !== undefined &&
+      isAbsolute(normalized.transcriptPath)
+    ) {
+      try {
+        const store = configuredBoardStore();
+        if (store !== null && boardHeld(store)) {
+          recordSessionTranscriptPath(
+            store.storeId,
+            normalized.sessionId,
+            normalized.transcriptPath,
+            now,
+          );
+        }
+      } catch {
+        // Never a capture blocker: the index is a cache.
+      }
+    }
     // Dedup observability (Unit F): persist the exact-hash drop counts
     // this event produced, keyed by the session being re-ingested.
     // Signals and facts are one count - both are items this event tried
