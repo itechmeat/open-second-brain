@@ -95,7 +95,10 @@ export interface ReplaceableItemAcc {
     readonly at: number;
     readonly op: PulseDiffOp;
     readonly text: string | null;
+    readonly spoken_text: string | null;
     readonly device: string;
+    /** The write's own authority: the ending is the agent's (design D9.1, change pulse-spoken-name). */
+    readonly authority: PulseAuthority;
     readonly seq: number;
   }>;
   updatedAt: number;
@@ -122,9 +125,10 @@ export function applyEditReplaces(
   ms: number,
   seq: number,
   changeText: string | null,
+  spokenText: string | null,
   lookup: ReplaceFoldLookup,
 ): void {
-  const held = applyReplacesClaim(acc, raw, record, ms, seq, changeText, lookup);
+  const held = applyReplacesClaim(acc, raw, record, ms, seq, changeText, spokenText, lookup);
   if (noticeContentChanged(before, noticeDisplayOf(acc), held) && ms > acc.noticeChangedAt) {
     acc.noticeChangedAt = ms;
   }
@@ -141,6 +145,7 @@ export function applyReplacesClaim(
   ms: number,
   seq: number,
   changeText: string | null,
+  spokenText: string | null,
   lookup: ReplaceFoldLookup,
 ): number {
   const predecessorIds = Array.isArray(raw) ? raw.filter(isUlid) : [];
@@ -203,7 +208,9 @@ export function applyReplacesClaim(
       at: ms,
       op: "withdrawn",
       text: changeText,
+      spoken_text: spokenText,
       device: record.device,
+      authority: "agent",
       seq,
     });
     if (ms >= pred.updatedAt) {

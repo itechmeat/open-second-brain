@@ -196,12 +196,21 @@ describe("a change of an item by an agent carries its change text", () => {
     const [raiseRecord] = recordsOfKind(a, "pulse-raise");
     const [editRecord] = recordsOfKind(a, "pulse-transition");
     expect(diffOf("Which database?")).toEqual([
-      { id: raiseRecord!.id, at: atOf(raiseRecord!), op: "raised", text: "Changed for the test." },
+      {
+        id: raiseRecord!.id,
+        at: atOf(raiseRecord!),
+        op: "raised",
+        text: "Changed for the test.",
+        spoken_text: null,
+        fixed: false,
+      },
       {
         id: editRecord!.id,
         at: atOf(editRecord!),
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
+        spoken_text: null,
+        fixed: false,
       },
     ]);
   });
@@ -412,8 +421,23 @@ describe("the fixed sentences (design D15)", () => {
     putRecords(a, [...old, edit]);
     const item = old.find((r) => r.kind === "pulse-item")!;
     expect(diffOf("an old question")).toEqual([
-      { id: item.id, at: atOf(item), op: "raised", text: "Raised by an earlier version." },
-      { id: edit.id, at: atOf(edit), op: "edited", text: "Edited by an earlier version." },
+      {
+        id: item.id,
+        at: atOf(item),
+        op: "raised",
+        text: "Raised by an earlier version.",
+        spoken_text: null,
+        // The sentence of a 2.2.0 record claims neither writer.
+        fixed: false,
+      },
+      {
+        id: edit.id,
+        at: atOf(edit),
+        op: "edited",
+        text: "Edited by an earlier version.",
+        spoken_text: null,
+        fixed: false,
+      },
     ]);
   });
 
@@ -430,6 +454,8 @@ describe("the fixed sentences (design D15)", () => {
         at: atOf(rename),
         op: "renamed",
         text: "Given new letters for its project.",
+        spoken_text: null,
+        fixed: true,
       });
     }
     // An archive: a close kept until yesterday, then any write of the board.
@@ -477,6 +503,8 @@ describe("the fixed sentences (design D15)", () => {
       at: atOf(renumber),
       op: "renumbered",
       text: "Given a new number after two machines raised at once.",
+      spoken_text: null,
+      fixed: true,
     });
     boardLanguageRussian();
     expect(entry()).toEqual({
@@ -484,6 +512,8 @@ describe("the fixed sentences (design D15)", () => {
       at: atOf(renumber),
       op: "renumbered",
       text: "Дан новый номер после одновременного создания на двух машинах.",
+      spoken_text: null,
+      fixed: true,
     });
   });
 

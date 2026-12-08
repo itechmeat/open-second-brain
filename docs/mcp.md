@@ -517,7 +517,7 @@ flags for a narrower per-process full server.
 | `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` (`en`, `ru`, or a regional tag of one) names the language of the human view; it is a store record on every machine, switched or not. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling and the trust and owner-scope toggles of `guardrails`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it. A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
-| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and relays an owner's rename of the project's letters, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification, and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
+| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and relays an owner's rename of the project's letters, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification (with an optional `spoken_text`, the same sentence as it is pronounced), and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
 | `brain_entity`              | Read-only lookup in the entity registry: `view: "get"` resolves one entity by name or alias (`query`, required for `get`) to its canonical record, and `view: "list"` enumerates the registry, optionally filtered by `category` (a slug such as `people`) and `status` (`active`, `archived`, `quarantine`). Writes go through `o2b brain entity` and `brain_intake_entities`. | `view` |
 | `brain_board`               | This machine's private task board (see "The task board" below), at local reach only: `show`, `open`, `why`, `export`, `check` read; `capture` records next steps, requests, promises, waits, discovered work and findings; `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack` and `undo` write, with agent authority. Below local reach every call is refused before anything is read; a machine without the private partition has no board. | `action` |
 | `brain_recall_feedback`     | Record explicit up/down recall feedback for one search result; feeds the deterministic learned-weight fold.                                     | `query`, `result_path`, `verdict`              |
@@ -2019,7 +2019,7 @@ names `en`.
 
 `op: "write"` takes `lines`, `changes` (1 to 20), or both:
 
-1. `lines` (`{ now, recent, next, change_text }`) replaces the calling
+1. `lines` (`{ now, recent, next, change_text, spoken_text }`) replaces the calling
    session's block of work lines whole: `now` is one line or `null`,
    `recent` and `next` up to three lines each; an absent `now` means none,
    an absent `recent` or `next` means empty. A write that changes the
@@ -2029,7 +2029,9 @@ names `en`.
    `lines.change_text`, before the store is touched, and so is a sentence
    that breaks the rule. Lines equal to the session's own block write
    nothing and answer `already_recorded`; a `change_text` given with them
-   is still checked by the rule. A block is kept by the project and the
+   is still checked by the rule. An optional `spoken_text` beside it, by
+   the rule of a spoken text ("The change text" below), is refused the
+   same way, naming `lines.spoken_text`. A block is kept by the project and the
    session stamp, never by the machine; it leaves
    the board when the session ends (the `pulse-session-end` hook) or four
    hours after the session's last board write, and comes back with its
@@ -2048,11 +2050,11 @@ names `en`.
 
 | `action` | Required | Optional |
 | --- | --- | --- |
-| `raise` | `kind`, `summary`, `change_text`; `waiting` unless `kind` is `notice`; `meanwhile` when `waiting` is `continuing` | `key`, `details`, `deadline` (not for a `notice`), `replaces` |
-| `edit` | `number`, `change_text` and at least one optional field | `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline` (`null` clears `details`, `deadline`, `meanwhile` or `waiting`), `replaces` |
-| `close`, `withdraw` | `number`, `change_text` | `answer`, `keep_until`, `checkpoint` |
-| `reopen` | `number`, `reason`, `change_text`; `meanwhile` when `waiting` is `continuing` | `waiting`, `meanwhile` |
-| `answer` | `item`, `text`, `change_text` | none |
+| `raise` | `kind`, `summary`, `change_text`; `waiting` unless `kind` is `notice`; `meanwhile` when `waiting` is `continuing` | `key`, `details`, `deadline` (not for a `notice`), `replaces`, `spoken_text` |
+| `edit` | `number`, `change_text` and at least one optional field | `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline` (`null` clears `details`, `deadline`, `meanwhile` or `waiting`), `replaces`, `spoken_text` |
+| `close`, `withdraw` | `number`, `change_text` | `answer`, `keep_until`, `checkpoint`, `spoken_text` |
+| `reopen` | `number`, `reason`, `change_text`; `meanwhile` when `waiting` is `continuing` | `waiting`, `meanwhile`, `spoken_text` |
+| `answer` | `item`, `text`, `change_text` | `spoken_text` |
 | `rename` | `letters` | `quote` |
 | `checkpoint` | `label` | none |
 
@@ -2207,10 +2209,14 @@ version."; any other op of such a record gets the sentence of its op.
 
 Each item of the board's snapshot (the device-local `pulse/board.json`)
 carries `diff`, its ten newest changes in record order, newest last, each
-`{ id, at, op, text }`: the id of the record that made the change (the
+`{ id, at, op, text, spoken_text, fixed }`: the id of the record that made the change (the
 same on every machine), that record's time, the op (`raised`, `edited`,
 `closed`, `withdrawn`, `reopened`, `answered`, `renumbered`, `renamed`,
-`adopted`, `moved`, `archived`) and the sentence. The eleventh change drops the
+`adopted`, `moved`, `archived`), the sentence, the sentence as it is
+pronounced when the agent gave one (`null` otherwise), and whether the
+sentence is the fixed one the product or the owner's authority wrote.
+An entry of an earlier release reads with `spoken_text` `null` and
+`fixed` `false`. The eleventh change drops the
 oldest; nothing else is kept, and the list leaves with the item. A
 renumber the fold ignores, a rename it rejects and a work line add
 nothing. Neither the page nor a read answer shows it; the change command
@@ -2265,7 +2271,8 @@ the browser, in the session block and in the prompt hook's lines.
 8. `reason`: 1 to 400 characters, one line; `checkpoint` and `label`: 1 to
    60 characters, one line; a work line: 1 to 200 characters, one line;
    `change_text` and `lines.change_text`: 1 to 140 characters, one line,
-   by the rule above;
+   by the rule above; `spoken_text` and `lines.spoken_text`: 1 to 200
+   characters, one line, by the rule of the spoken text above;
    `letters`: two to four lower-case letters, never `q`; `quote`: 1 to 400
    characters.
 
@@ -2345,7 +2352,9 @@ list, a property the action does not take (`rename` takes `letters` and
 `quote`; an `answer` takes `item`, `text` and `change_text`), a change of
 an item without `change_text`, `scope` with `tokens`, `numbers` (which
 `tokens` replaced), or a write with neither `lines` nor `changes`. A
-`lines.change_text` that is not a string is one too. An
+`lines.change_text` that is not a string is one too, and so is a
+`spoken_text` or `lines.spoken_text` given to an action that takes no
+change text, or one that is not a string. An
 `op` other than `read` or `write` answers `unknown_operation`.
 
 A call of the right shape is refused as a whole, in this order, for

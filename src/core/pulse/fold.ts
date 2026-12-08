@@ -298,6 +298,12 @@ export interface FoldedDiffEntry {
   readonly op: PulseDiffOp;
   /** The record's sentence; `null` when the record carries none. */
   readonly text: string | null;
+  /**
+   * The record's sentence as it is pronounced (change pulse-spoken-ear);
+   * `null` when the record carries none. A record without the field
+   * (a release before) folds to `null`.
+   */
+  readonly spoken_text: string | null;
   /** The record's device: the origin of the change it reports, never in the snapshot document. */
   readonly device: string;
   /**
@@ -327,6 +333,8 @@ interface ExtraAcc extends FoldedDiffEntry {
    * it): the fixed one of the board language stands.
    */
   readonly text: null;
+  /** No spoken sentence either: the fixed one is spoken whole (change pulse-spoken-ear). */
+  readonly spoken_text: null;
   /** The item (a renumber), the canonical project (a rename) or the 2.2.0 group key (an adoption). */
   readonly target: string;
   readonly seq: number;
@@ -369,6 +377,11 @@ export interface FoldedBlock {
    * the block of 2.2.0 lines.
    */
   readonly text: string | null;
+  /**
+   * The sentence as it is pronounced (change pulse-spoken-ear):
+   * `lines.spoken_text`; `null` when the record carries none.
+   */
+  readonly spoken_text: string | null;
   /** Its last board write, epoch milliseconds: the newest record of its session, or of the 2.2.0 lines. */
   readonly at: number;
 }
@@ -527,6 +540,8 @@ interface SessionLinesAcc {
   readonly lines: WorkLines;
   /** The sentence of the write that set the lines; `null` on a record of a release before 2.5.0. */
   readonly text: string | null;
+  /** The sentence as it is pronounced (change pulse-spoken-ear); `null` when none. */
+  readonly spoken_text: string | null;
 }
 
 /** The token a renumber gave an item 2.2.0 numbered (design D2, D5): its project, number and the renumber's clock. */
@@ -978,6 +993,7 @@ export class PulseFolder {
             at: ms,
             op: "raised",
             text: null,
+            spoken_text: null,
             device: record.device,
             authority: recordAuthority(body),
             seq,
@@ -1004,7 +1020,7 @@ export class PulseFolder {
       return;
     }
     // Every other kind names an item: a 2.2.0 record carries no sentence (design D15).
-    this.#changeItem(record, record.kind, body, seq, ms, authority, null);
+    this.#changeItem(record, record.kind, body, seq, ms, authority, null, null);
   }
 
   /**
@@ -1020,6 +1036,7 @@ export class PulseFolder {
     ms: number,
     authority: PulseAuthority,
     changeText: string | null,
+    spokenText: string | null,
   ): void {
     const acc = this.#items.get(body["item"] as string);
     if (acc === undefined)
@@ -1051,6 +1068,7 @@ export class PulseFolder {
           ms,
           seq,
           changeText,
+          spokenText,
           this.#replaceLookup(),
         );
       // One entry per record that changes the item, in record order (design D15).
@@ -1061,6 +1079,7 @@ export class PulseFolder {
           at: ms,
           op,
           text: changeText,
+          spoken_text: spokenText,
           device: record.device,
           // The write's own authority: an answer keeps its writer's (design D12.1).
           authority: recordAuthority(body),
@@ -1087,6 +1106,7 @@ export class PulseFolder {
     // The sentence the owner reads for this change (design D15), read
     // before the body takes its 2.2.0 shape, where `text` is an answer.
     const changeText = typeof body["text"] === "string" ? (body["text"] as string) : null;
+    const spokenText = bodySpokenText(body);
     const as = changeAs2_2_0(record.kind, body);
     if (as.kind === PULSE_STATE_KIND) {
       const ref = body["ref"] as string;
@@ -1102,7 +1122,7 @@ export class PulseFolder {
         seq,
       });
     }
-    this.#changeItem(record, as.kind, as.body, seq, ms, as.authority, changeText);
+    this.#changeItem(record, as.kind, as.body, seq, ms, as.authority, changeText, spokenText);
   }
 
   /**
@@ -1139,6 +1159,7 @@ export class PulseFolder {
           at: recordMs(record),
           op: "renamed",
           text: null,
+          spoken_text: null,
           device: record.device,
           // The owner's verb (`o2b brain pulse rename`), whatever body authority names.
           authority: "human",
@@ -1190,6 +1211,7 @@ export class PulseFolder {
           at: ms,
           op: "raised",
           text: body["text"] as string,
+          spoken_text: bodySpokenText(body),
           device: record.device,
           authority: recordAuthority(body),
           seq,
@@ -1211,6 +1233,7 @@ export class PulseFolder {
       ms,
       seq,
       body["text"] as string,
+      bodySpokenText(body),
       this.#replaceLookup(),
     );
     if (projectId === PULSE_OUTSIDE_ID) this.#outsideSeen = true;
@@ -1260,6 +1283,7 @@ export class PulseFolder {
         next: body["next"] as string[],
       },
       text: typeof body["text"] === "string" ? body["text"] : null,
+      spoken_text: bodySpokenText(body),
     });
     this.#newestSessionLines.set(projectId, seq);
     this.#sessionActive(projectId, session, ms, seq);
@@ -1303,6 +1327,7 @@ export class PulseFolder {
         tag: null,
         lines: entry.lines,
         text: entry.text,
+        spoken_text: entry.spoken_text,
         at: last.ms,
         seq: last.seq,
       });
@@ -1343,6 +1368,7 @@ export class PulseFolder {
         lines: won.value,
         // The lines 2.2.0 wrote carry no sentence.
         text: null,
+        spoken_text: null,
         at: newest.ms,
         seq: newest.seq,
       });
@@ -1427,6 +1453,7 @@ export class PulseFolder {
       at: recordMs(record),
       op: "adopted",
       text: null,
+      spoken_text: null,
       device: record.device,
       // The owner's verb (`o2b brain pulse adopt`), whatever body authority names.
       authority: "human",
@@ -1566,6 +1593,7 @@ export class PulseFolder {
         at: claim.at,
         op: "renumbered",
         text: null,
+        spoken_text: null,
         device: claim.record.device,
         // The owner's verb (`o2b brain pulse move` or an adoption), whatever body authority names.
         authority: "human",
@@ -1889,6 +1917,14 @@ export class PulseFolder {
  */
 const recordAuthority = (body: StoreRecord["body"]): PulseAuthority =>
   body["authority"] === "agent" ? "agent" : "human";
+
+/**
+ * The record's sentence as it is pronounced (change pulse-spoken-ear):
+ * `null` when the body carries none, as every record a release before
+ * wrote does.
+ */
+const bodySpokenText = (body: StoreRecord["body"]): string | null =>
+  typeof body["spoken_text"] === "string" ? (body["spoken_text"] as string) : null;
 
 /**
  * The 2.2.0 kind of the same change as a `pulse-transition` or a

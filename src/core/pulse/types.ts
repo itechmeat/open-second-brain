@@ -57,6 +57,19 @@ export interface SnapshotDiffEntry {
   readonly at: string;
   readonly op: PulseDiffOp;
   readonly text: string;
+  /**
+   * The sentence as it is pronounced (change pulse-spoken-ear); `null`
+   * when the record carries none. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly spoken_text: string | null;
+  /**
+   * Whether `text` is the fixed sentence of the op in the board language,
+   * written by the product or the owner's authority, and not by a writer
+   * (change pulse-spoken-ear). Absent in a snapshot of an earlier
+   * release, which a reader takes as `false`.
+   */
+  readonly fixed?: boolean;
 }
 
 /** One notice an item replaced, frozen in the snapshot at replacement time (design D9.2). */
@@ -153,6 +166,12 @@ export interface SnapshotSession {
    * `readPulseSnapshot` returns it with `text` `null`.
    */
   readonly text?: string | null;
+  /**
+   * The sentence as it is pronounced (change pulse-spoken-ear); `null`
+   * when the record carries none. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly spoken_text?: string | null;
   /** ISO 8601 instant of the block's last board write. */
   readonly at: string;
   /** The device of its newest lines (for the change command's origin; never shown). */
@@ -363,6 +382,19 @@ export interface PulseItemChange {
   readonly id: string | null;
   /** The sentence of the change, as the board's JSON holds it. */
   readonly text: string;
+  /**
+   * What the writer gave as the sentence pronounced (change
+   * pulse-spoken-ear); `null` when none. A change of a queue a release
+   * before this change wrote is delivered with `null`.
+   */
+  readonly spoken_text: string | null;
+  /**
+   * The sentence a voice says (change pulse-spoken-ear): `spoken_text`
+   * when it was given, else the fixed sentence of the op followed by the
+   * item's summary when the change's sentence is the product's or the
+   * owner's authority's own, else `text`. Never an empty string.
+   */
+  readonly spoken: string | null;
 }
 
 /** One session block whose work lines changed. */
@@ -384,6 +416,15 @@ export interface PulseLineChange {
    * release before wrote holds.
    */
   readonly text: string | null;
+  /**
+   * What the writer gave as the sentence pronounced (change
+   * pulse-spoken-ear); `null` when none, as on a block a release before
+   * wrote. A line change of a queue a release before this change wrote
+   * is delivered with `null`.
+   */
+  readonly spoken_text: string | null;
+  /** The sentence a voice says (change pulse-spoken-ear): `spoken_text` when it was given, else `text`. */
+  readonly spoken: string | null;
   readonly origin: PulseChangeOrigin;
   readonly at: string;
 }

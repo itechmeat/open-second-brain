@@ -353,6 +353,12 @@ export interface PulseStrings {
    * trigger test` sends, in the board language (change pulse-spoken-name).
    */
   readonly sampleSentence: string;
+  /**
+   * Whether the board language is written in the Latin script (change
+   * pulse-spoken-ear): a `spoken_text` on a board whose language is not
+   * holds no Latin letter, since a voice of that language reads one badly.
+   */
+  readonly latinScript: boolean;
 }
 
 /**
@@ -584,6 +590,7 @@ const en: PulseStrings = {
   staleSentence: "No news from the agent for three days.",
   seenSentence: "Marked as seen by the owner on the page.",
   sampleSentence: "A sample change to test the change command",
+  latinScript: true,
 };
 
 /**
@@ -796,6 +803,7 @@ const ru: PulseStrings = {
   staleSentence: "От агента нет новостей три дня.",
   seenSentence: "Отмечено владельцем как просмотренное на странице.",
   sampleSentence: "Пробное изменение для проверки команды изменений",
+  latinScript: false,
 };
 
 const TABLES: Readonly<Record<string, PulseStrings>> = Object.freeze({ en, ru });
@@ -807,6 +815,14 @@ export const PULSE_LANGUAGES: ReadonlyArray<{ readonly tag: string }> = Object.f
 
 /** The tags that have a table. */
 export const pulseLanguages = (): string[] => Object.keys(TABLES);
+
+/**
+ * Whether the board language `language` is written in the Latin script
+ * (change pulse-spoken-ear): a language with no table uses `en`, whose
+ * script is Latin.
+ */
+export const pulseLatinScript = (language: string): boolean =>
+  pulseLanguage(language).strings.latinScript;
 
 /** The resolved board language: its tag, its words, and whether it fell back to `en`. */
 export interface PulseLanguage {

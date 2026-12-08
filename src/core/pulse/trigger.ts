@@ -63,6 +63,7 @@ import {
   type PulseStrings,
 } from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
+import { spokenFixedSentence } from "./text-shape.ts";
 import {
   PULSE_CHANGE_OPS,
   type PulseChangeOrigin,
@@ -336,6 +337,14 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       // a stale change and an archive keep these.
       id: null,
       text: op === "stale" ? strings.staleSentence : strings.changeSentence.archived,
+      spoken_text: null,
+      // A change no record made speaks the fixed sentence with the item's
+      // summary after it; a change with a record has both filled in
+      // carryOver (change pulse-spoken-ear).
+      spoken: spokenFixedSentence(
+        op === "stale" ? strings.staleSentence : strings.changeSentence.archived,
+        pulseOneLine(change["summary"]),
+      ),
     },
   };
 }
@@ -398,9 +407,39 @@ export function namedQueueChanges(
       ? change
       : { ...change, project_spoken_name: spokenName(change) };
   return {
-    changes: queue.changes.map(named).map(itemChange),
-    line_changes: queue.line_changes.map(named).map(spoken).map(lineChange),
+    changes: queue.changes.map(named).map(itemChange).map(voicedItemChange),
+    line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
   };
+}
+
+/**
+ * What a voice says for a change (change pulse-spoken-ear): a queue a
+ * release before this change wrote holds neither field on its entries,
+ * and each is delivered with `spoken_text` `null` and `spoken` by the
+ * rule, from what the entry holds; an entry that carries the fields
+ * keeps them.
+ */
+function voicedItemChange(change: PulseItemChange): PulseItemChange {
+  const withSpoken: PulseItemChange = Object.hasOwn(change, "spoken_text")
+    ? change
+    : { ...change, spoken_text: null };
+  if (Object.hasOwn(withSpoken, "spoken")) return withSpoken;
+  return {
+    ...withSpoken,
+    spoken:
+      withSpoken.actor === "product"
+        ? spokenFixedSentence(withSpoken.text, withSpoken.summary)
+        : (withSpoken.spoken_text ?? withSpoken.text),
+  };
+}
+
+/** The same for a line change (change pulse-spoken-ear): `spoken` is the spoken sentence, else the text. */
+function voicedLineChange(change: PulseLineChange): PulseLineChange {
+  const withSpoken: PulseLineChange = Object.hasOwn(change, "spoken_text")
+    ? change
+    : { ...change, spoken_text: null };
+  if (Object.hasOwn(withSpoken, "spoken")) return withSpoken;
+  return { ...withSpoken, spoken: withSpoken.spoken_text ?? withSpoken.text };
 }
 
 /**
@@ -431,6 +470,8 @@ function carriedLineChange(change: unknown, strings: PulseStrings): PulseLineCha
     recent: change["recent"].map(pulseOneLine),
     next: change["next"].map(pulseOneLine),
     text: null,
+    spoken_text: null,
+    spoken: null,
     origin: change["origin"],
     at: change["at"],
   };
@@ -469,7 +510,18 @@ function carryOver(
     const entry = (items.get(change.item)?.diff ?? [])
       .filter((e) => e.op === change.op)
       .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))[n];
-    return entry === undefined ? null : { ...change, at: entry.at, id: entry.id, text: entry.text };
+    return entry === undefined
+      ? null
+      : {
+          ...change,
+          at: entry.at,
+          id: entry.id,
+          text: entry.text,
+          spoken_text: entry.spoken_text ?? null,
+          spoken: entry.fixed
+            ? spokenFixedSentence(entry.text, change.summary)
+            : (entry.spoken_text ?? entry.text),
+        };
   });
   const lines = (parsed["line_changes"] as unknown[]).map((raw) => carriedLineChange(raw, strings));
   const kept = changes.filter((c): c is PulseItemChange => c !== null);

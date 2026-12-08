@@ -674,6 +674,9 @@ describe("changes between two snapshots", () => {
           // A 2.2.0 record: its id and time, and the fixed sentence (design D15).
           id: base.records.find((r) => r.kind === "pulse-item")!.id,
           text: "Raised by an earlier version.",
+          // The sentence of a 2.2.0 record claims neither writer, so no fixed one.
+          spoken_text: null,
+          spoken: "Raised by an earlier version.",
         },
       ],
       line_changes: [],
@@ -966,6 +969,8 @@ describe("changes between two snapshots", () => {
           recent: [],
           next: ["release"],
           text: null,
+          spoken_text: null,
+          spoken: null,
           origin: "sync",
           at: iso(at(3)),
         },

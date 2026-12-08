@@ -112,6 +112,7 @@ import {
 } from "./fold.ts";
 import { isSnapshotReplacesList, snapshotReplaces } from "./replace-fold.ts";
 import { EMPTY_LINES, isoOf } from "./read.ts";
+import { spokenFixedSentence } from "./text-shape.ts";
 import { knownProjectOrder, orderPulseGroups, pulseProjectOrderOf } from "./group-order.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import {
@@ -283,6 +284,8 @@ const isSnapshotSession = (b: unknown): boolean =>
   isSnapshotLines(b["lines"]) &&
   // Absent in a snapshot of 2.4.0, which a reader takes as `null` (`readPulseSnapshot`).
   (b["text"] === undefined || isNullableString(b["text"])) &&
+  // Absent in a snapshot of an earlier release, which a reader takes as `null`.
+  (b["spoken_text"] === undefined || isNullableString(b["spoken_text"])) &&
   isDate(b["at"]) &&
   isString(b["device"]);
 
@@ -347,6 +350,14 @@ function withBlockText(snapshot: Record<string, unknown>): void {
   for (const group of snapshot["groups"] as Array<Record<string, unknown>>) {
     for (const block of group["sessions"] as Array<Record<string, unknown>>) {
       if (block["text"] === undefined) block["text"] = null;
+      // A snapshot of an earlier release holds none (change pulse-spoken-ear).
+      if (block["spoken_text"] === undefined) block["spoken_text"] = null;
+    }
+    for (const item of group["items"] as Array<Record<string, unknown>>) {
+      for (const entry of (item["diff"] ?? []) as Array<Record<string, unknown>>) {
+        if (entry["spoken_text"] === undefined) entry["spoken_text"] = null;
+        if (entry["fixed"] === undefined) entry["fixed"] = false;
+      }
     }
   }
 }
@@ -470,6 +481,11 @@ function diffOf(diff: ReadonlyArray<FoldedDiffEntry>, language: string): Snapsho
     at: isoOf(entry.at),
     op: entry.op,
     text: pulseOneLine(entry.text ?? earlier[entry.op] ?? changeSentence[entry.op]),
+    spoken_text: oneLineOrNull(entry.spoken_text),
+    // The record's own write when an agent wrote it; the fixed sentence
+    // of the op stands where the owner's authority or no record wrote
+    // (change pulse-spoken-ear).
+    fixed: entry.authority !== "agent",
   }));
 }
 
@@ -578,6 +594,7 @@ function buildSnapshot(
         session: b.session,
         lines: oneLineLines(b.lines),
         text: oneLineOrNull(b.text),
+        spoken_text: oneLineOrNull(b.spoken_text),
         at: isoOf(b.at),
         device: b.device,
       })),
@@ -675,6 +692,8 @@ interface ItemChange {
   readonly id: string | null;
   readonly at: string;
   readonly text: string;
+  readonly spoken_text: string | null;
+  readonly fixed: boolean;
 }
 
 /**
@@ -709,6 +728,8 @@ function itemChanges(
     id: entry.id,
     at: entry.at,
     text: entry.text,
+    spoken_text: entry.spoken_text ?? null,
+    fixed: entry.fixed ?? false,
   });
   // Every item holds its raise or ten newer entries: its list is never empty.
   if (was === undefined) return newest === undefined ? [] : [whole(newest, null)];
@@ -717,7 +738,18 @@ function itemChanges(
   const previousToken = was.number === item.number ? null : was.number;
   if (op === "stale") {
     const text = pulseLanguage(language).strings.staleSentence;
-    return [{ op, token: item.number, previousToken, id: null, at: staleAt, text }];
+    return [
+      {
+        op,
+        token: item.number,
+        previousToken,
+        id: null,
+        at: staleAt,
+        text,
+        spoken_text: null,
+        fixed: true,
+      },
+    ];
   }
   if (op === "renamed" && numberOf(item.number) !== numberOf(was.number)) {
     const renumber = newestDiffEntry(item.diff, "renumbered");
@@ -798,9 +830,28 @@ function diffPulse(
       // stale mark has no record, and so is the product's.
       const actorChangeOf = (id: string | null): PulseChangeActor =>
         id === null ? "product" : actorOf(folded?.diff.find((entry) => entry.id === id)?.authority);
+      // What a voice says (change pulse-spoken-ear): the writer's spoken
+      // sentence when it gave one, else the written text; a sentence the
+      // product or the owner's authority wrote (a fixed one) is spoken
+      // with the item's summary after it.
+      const voiceOf = (
+        change: {
+          readonly text: string;
+          readonly spoken_text: string | null;
+          readonly fixed: boolean;
+        },
+        summary: string,
+      ): { readonly spoken_text: string | null; readonly spoken: string } =>
+        change.fixed
+          ? { spoken_text: null, spoken: spokenFixedSentence(change.text, summary) }
+          : {
+              spoken_text: change.spoken_text,
+              spoken: change.spoken_text ?? change.text,
+            };
       for (const change of itemChanges(was, item, next.language, staleAt)) {
         changes.push({
           op: change.op,
+          ...voiceOf(change, item.summary),
           token: change.token,
           previous_token: change.previousToken,
           item: item.id,
@@ -832,10 +883,15 @@ function diffPulse(
     const record = folded?.archiveRecord ?? null;
     let source: { readonly id: string | null; readonly at: string; readonly device: string | null };
     let text = archivedSentence;
+    let spokenText: string | null = null;
+    let fixed = true;
     if (record !== null) {
       source = { id: record.id, at: isoOf(record.at), device: record.device };
       // The entry left the ten only when ten later changes followed: the fixed sentence then.
-      text = folded!.diff.find((entry) => entry.id === record.id)?.text ?? archivedSentence;
+      const entry = folded!.diff.find((e) => e.id === record.id);
+      text = entry?.text ?? archivedSentence;
+      spokenText = entry?.spoken_text ?? null;
+      fixed = entry === undefined || entry.authority !== "agent";
     } else {
       const device =
         folded !== undefined && folded.archivedAt !== null ? folded.archivedDevice : null;
@@ -868,6 +924,8 @@ function diffPulse(
       at: source.at,
       id: source.id,
       text,
+      spoken_text: spokenText,
+      spoken: fixed ? spokenFixedSentence(text, item.summary) : (spokenText ?? text),
     });
   }
   // One change per block whose lines differ from the same block's before
@@ -897,6 +955,8 @@ function diffPulse(
         // The sentence of the record that set the lines; a block the
         // snapshot on disk holds without one (2.4.0) is read as `null`.
         text: block.text ?? null,
+        spoken_text: block.spoken_text ?? null,
+        spoken: block.spoken_text ?? block.text ?? null,
         origin: origin(block.device),
         at: block.at,
       });

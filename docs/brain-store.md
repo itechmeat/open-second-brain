@@ -834,7 +834,9 @@ board changes with one JSON document on standard input:
       "origin": "local",
       "at": "2026-11-29T10:05:30.000Z",
       "id": "01JD3F5Q8Z0000000000000001",
-      "text": "Need your choice of database before the index is built."
+      "text": "Need your choice of database before the index is built.",
+      "spoken_text": null,
+      "spoken": "Need your choice of database before the index is built."
     }
   ],
   "line_changes": [
@@ -847,6 +849,8 @@ board changes with one JSON document on standard input:
       "recent": [],
       "next": ["Measuring the search speed"],
       "text": "The index build has started, the first speed check comes next.",
+      "spoken_text": null,
+      "spoken": "The index build has started, the first speed check comes next.",
       "origin": "local",
       "at": "2026-11-29T10:05:31.000Z"
     }
@@ -891,7 +895,21 @@ gave as `lines.change_text` when it wrote the block's lines. It is `null`
 for a block a release before 2.5.0 wrote, for the lines 2.2.0 wrote, and
 on a line change from a queue a release before 2.5.0 left, which the
 dispatcher delivers with `text` added as `null`; a handler that shows the
-sentence shows nothing for `null`. The schema stays 2: `text` is a field
+sentence shows nothing for `null`. Since this change every change and
+every line change also carries `spoken_text`, what the writing agent gave
+as the sentence pronounced (`changes[<i>].spoken_text` or
+`lines.spoken_text`, [mcp.md](mcp.md#the-spoken-text)), `null` when it
+gave none, and `spoken`, the sentence a voice says: `spoken_text` when it
+was given, else `text` (so `null` on a line change of a block a release
+before wrote), and, when the sentence is the product's or the owner's
+authority's own (a fixed sentence of the board language: a stale mark,
+the mark of a notice seen, a fixed archive sentence, and the fixed
+sentences of a renumber, a rename and an adoption), the fixed sentence
+followed by the item's summary, cut to 140 code points at a word boundary
+with no ellipsis. A change or line change a queue a release before this
+change left has neither field: the dispatcher delivers it with
+`spoken_text` `null` and `spoken` by the same rule, from what the entry
+holds. The schema stays 2: `text` is a field
 added to a line change, as `project_name` was in 2.3.1, and a command
 that reads named fields needs no change. A queue the previous build
 left (schema 1) waits, whole, for the first refresh of this release: a

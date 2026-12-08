@@ -832,6 +832,8 @@ export async function testPulseCommand(
         at: now,
         id: "01JD0000000000000000000001",
         text: sample,
+        spoken_text: null,
+        spoken: sample,
       },
     ],
     lineChanges: [],

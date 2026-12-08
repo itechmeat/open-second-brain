@@ -7,6 +7,7 @@
  */
 
 import type { StoreRecord } from "../store/envelope.ts";
+import type { PulseAuthority } from "./constants.ts";
 import type { PulseDiffOp } from "./types.ts";
 
 /** One `(project, n)` token an item held before it moved away. */
@@ -157,7 +158,9 @@ export function applyMoveRecord(
       readonly at: number;
       readonly op: PulseDiffOp;
       readonly text: string | null;
+      readonly spoken_text: string | null;
       readonly device: string;
+      readonly authority: PulseAuthority;
       readonly seq: number;
     }>;
   },
@@ -179,7 +182,17 @@ export function applyMoveRecord(
   acc.projectId = targetId;
   acc.form = "token";
   acc.moves.push({ projectId: targetId, seq });
-  acc.diff.push({ id: record.id, at: ms, op: "moved", text: null, device: record.device, seq });
+  acc.diff.push({
+    id: record.id,
+    at: ms,
+    op: "moved",
+    text: null,
+    spoken_text: null,
+    device: record.device,
+    // The owner's verb (`o2b brain pulse move`), whatever body authority names.
+    authority: "human",
+    seq,
+  });
   if (ms >= acc.updatedAt) {
     acc.updatedAt = ms;
     acc.updatedDevice = record.device;

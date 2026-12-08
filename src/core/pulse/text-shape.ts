@@ -32,7 +32,7 @@
 
 import { escapeRegex } from "../strings.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
-import { pulseChangePhrases } from "./i18n.ts";
+import { pulseChangePhrases, pulseLatinScript } from "./i18n.ts";
 import {
   PULSE_ANSWER_MAX,
   PULSE_CHANGE_TEXT_MAX,
@@ -45,6 +45,7 @@ import {
   PULSE_LINES_MAX,
   PULSE_MEANWHILE_MAX,
   PULSE_REASON_MAX,
+  PULSE_SPOKEN_TEXT_MAX,
   PULSE_SUMMARY_MAX,
 } from "./constants.ts";
 
@@ -633,6 +634,7 @@ export function changeTextProblem(
   language: string,
   tokens: ReadonlySet<string>,
   field: string = "change_text",
+  max: number = PULSE_CHANGE_TEXT_MAX,
 ): ShapeProblem | null {
   const required = {
     field,
@@ -650,10 +652,10 @@ export function changeTextProblem(
   }
   const text = value.trim();
   if (text === "") return required;
-  if (codePoints(text) > PULSE_CHANGE_TEXT_MAX)
+  if (codePoints(text) > max)
     return {
       field,
-      message: `${field} must hold at most ${PULSE_CHANGE_TEXT_MAX} characters (it holds ${codePoints(text)})`,
+      message: `${field} must hold at most ${max} characters (it holds ${codePoints(text)})`,
     };
   if (PULSE_LINE_BREAK_RE.test(text)) return { field, message: `${field} must be one line` };
   if (EARLIER_READING_RE.test(text))
@@ -684,6 +686,63 @@ export interface LinesInput {
   readonly next?: unknown;
   /** The sentence of the write (`lines.change_text`, change pulse-spoken-text), under the rule of a change text. */
   readonly change_text?: unknown;
+  /** The sentence as it is pronounced (`lines.spoken_text`, change pulse-spoken-ear), under the rule of a spoken text. */
+  readonly spoken_text?: unknown;
+}
+
+/**
+ * Why a `spoken_text` is refused (change pulse-spoken-ear), naming
+ * `field`, or `null` when it is accepted or absent (`undefined`: the
+ * field is optional everywhere, and an absent one is not a refusal).
+ * Every refusal of {@link changeTextProblem} applies, with its limit
+ * {@link PULSE_SPOKEN_TEXT_MAX}; besides them, no ASCII digit, and no
+ * Latin letter when the board language's script is not Latin.
+ */
+export function spokenTextProblem(
+  value: unknown,
+  language: string,
+  tokens: ReadonlySet<string>,
+  field: string,
+): ShapeProblem | null {
+  if (value === undefined) return null;
+  const problem = changeTextProblem(value, language, tokens, field, PULSE_SPOKEN_TEXT_MAX);
+  if (problem !== null) return problem;
+  const text = (value as string).trim();
+  const digit = /[0-9]/.exec(text);
+  if (digit !== null)
+    return {
+      field,
+      message:
+        `${field} holds a digit (${digit[0]}): write numbers and names in words ` +
+        "as they are pronounced in the board language",
+    };
+  if (!pulseLatinScript(language)) {
+    const latin = /[A-Za-z]/.exec(text);
+    if (latin !== null)
+      return {
+        field,
+        message:
+          `${field} holds a Latin letter (${latin[0]}): write numbers and names in words ` +
+          "as they are pronounced in the board language",
+      };
+  }
+  return null;
+}
+
+/**
+ * What a voice says for a change whose sentence the product wrote (change
+ * pulse-spoken-ear): the fixed sentence, then the item's summary cut to
+ * 140 code points at a word boundary, with no ellipsis added.
+ */
+export function spokenFixedSentence(sentence: string, summary: string): string {
+  const max = 140;
+  if (codePoints(summary) <= max) return `${sentence} ${summary}`;
+  const cut = [...summary]
+    .slice(0, max)
+    .join("")
+    .replace(/\s+\S*$/, "")
+    .trimEnd();
+  return `${sentence} ${cut === "" ? [...summary].slice(0, max).join("").trimEnd() : cut}`;
 }
 
 /**

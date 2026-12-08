@@ -22,6 +22,7 @@ import { sessionKey } from "../../../src/core/agent-context/session-identity.ts"
 import {
   PULSE_CHANGE_TEXT_MAX,
   PULSE_LINES_SESSION_KIND,
+  PULSE_SPOKEN_TEXT_MAX,
   PULSE_RAISE_KIND,
   PULSE_STREAM,
   PULSE_TRANSITION_KIND,
@@ -40,7 +41,12 @@ import {
 } from "../../../src/core/pulse/snapshot.ts";
 import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
 import { runPulseDispatcher } from "../../../src/core/pulse/trigger-run.ts";
-import { NO_TOKENS, changeTextProblem } from "../../../src/core/pulse/text-shape.ts";
+import {
+  NO_TOKENS,
+  changeTextProblem,
+  spokenFixedSentence,
+  spokenTextProblem,
+} from "../../../src/core/pulse/text-shape.ts";
 import { boardTokens } from "../../../src/core/pulse/tokens.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -60,6 +66,7 @@ import {
 } from "./fixtures/machines.ts";
 import {
   claimAndItem,
+  DAY,
   projectRec,
   raiseRec,
   ref,
@@ -1453,6 +1460,8 @@ describe("the writes the sentence is checked on", () => {
           recent: [],
           next: [],
           text: null,
+          spoken_text: null,
+          spoken: null,
           origin: "local",
           at: new Date(at).toISOString(),
         },
@@ -1745,6 +1754,8 @@ describe("the change command's document", () => {
         "project_spoken_name",
         "recent",
         "session",
+        "spoken",
+        "spoken_text",
         "text",
       ].toSorted(),
     );
@@ -1774,6 +1785,31 @@ describe("the change command's document", () => {
     ]);
   });
 
+  test("a change with a spoken text delivers it as spoken, the queue and the document alike", async () => {
+    writeWith({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which database?",
+          waiting: "blocked",
+          change_text: SENTENCE,
+          spoken_text: "Нужен выбор базы данных",
+        },
+      ],
+    });
+    const [queued] = queue().changes;
+    expect(queued).toMatchObject({ text: SENTENCE, spoken_text: "Нужен выбор базы данных" });
+    expect(await dispatch()).toBe(0);
+    const [payload] = commandCalls(out);
+    const [change] = payload!.changes;
+    expect(change).toMatchObject({
+      text: SENTENCE,
+      spoken_text: "Нужен выбор базы данных",
+      spoken: "Нужен выбор базы данных",
+    });
+  });
+
   test("a queue 2.4.0 left, whose line changes carry no text, is delivered with text null", async () => {
     writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
     const left = queue();
@@ -1800,5 +1836,269 @@ describe("the change command's document", () => {
       ["Migrating the index", null],
       ["Index migrated", "Индекс перенесён"],
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The spoken text (change pulse-spoken-ear)
+// ---------------------------------------------------------------------------
+
+describe("the rule of a spoken text", () => {
+  test("an absent one is accepted: the field is optional everywhere", () => {
+    expect(spokenTextProblem(undefined, "ru", TOKENS, "spoken_text")).toBeNull();
+  });
+
+  test("a plain sentence of the board language passes", () => {
+    expect(spokenTextProblem("Сборка зелёная, откат не нужен", "ru", TOKENS, "spoken_text")).toBe(
+      null,
+    );
+  });
+
+  test("a digit is refused, naming the field and what to write instead", () => {
+    const problem = spokenTextProblem(
+      "Сделано за три, осталось ещё 3 дня",
+      "ru",
+      TOKENS,
+      "spoken_text",
+    );
+    expect(problem).not.toBeNull();
+    expect(problem!.field).toBe("spoken_text");
+    expect(problem!.message).toContain("holds a digit (3)");
+    expect(problem!.message).toContain(
+      "write numbers and names in words as they are pronounced in the board language",
+    );
+    // A Latin-script board refuses the digit too: only the digit rule applies there.
+    expect(spokenTextProblem("Shipped in 3 days", "en", TOKENS, "spoken_text")!.message).toContain(
+      "holds a digit (3)",
+    );
+  });
+
+  test("a Latin letter is refused on a board whose language is not Latin", () => {
+    const problem = spokenTextProblem(
+      "Обновили ZCode до новой версии",
+      "ru",
+      TOKENS,
+      "spoken_text",
+    );
+    expect(problem).not.toBeNull();
+    expect(problem!.message).toContain("holds a Latin letter (Z)");
+    expect(problem!.message).toContain("board language");
+    // The same sentence passes on a Latin-script board, digits aside.
+    expect(spokenTextProblem("Updated ZCode to a new version", "en", TOKENS, "spoken_text")).toBe(
+      null,
+    );
+  });
+
+  test("more than 200 code points is refused", () => {
+    const text = `${"Слово ".repeat(PULSE_SPOKEN_TEXT_MAX / 6 + 1).trimEnd()}`;
+    expect([...text].length).toBeGreaterThan(PULSE_SPOKEN_TEXT_MAX);
+    expect(spokenTextProblem(text, "ru", TOKENS, "spoken_text")!.message).toContain(
+      `must hold at most ${PULSE_SPOKEN_TEXT_MAX}`,
+    );
+  });
+
+  test("an empty one is refused, not ignored", () => {
+    expect(spokenTextProblem("", "ru", TOKENS, "spoken_text")).not.toBeNull();
+    expect(spokenTextProblem("   ", "ru", TOKENS, "spoken_text")).not.toBeNull();
+  });
+
+  test("every refusal of the change text rule applies: a token, a line break, brackets, a private region", () => {
+    expect(spokenTextProblem("Пункт osb4 закрыт", "ru", TOKENS, "spoken_text")!.message).toContain(
+      "holds an item token (osb4)",
+    );
+    expect(spokenTextProblem("Две строки\nодной", "ru", TOKENS, "spoken_text")!.message).toContain(
+      "must be one line",
+    );
+    expect(
+      spokenTextProblem("Файл [notes.md] обновлён", "ru", TOKENS, "spoken_text")!.message,
+    ).toContain("holds no square bracket, no backtick and no address");
+    const privateMessage =
+      "spoken_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
+      "shared, so keep private text out of it";
+    expect(spokenTextProblem("Секрет <private>x</private>", "ru", TOKENS, "spoken_text")).toEqual({
+      field: "spoken_text",
+      message: privateMessage,
+    });
+    // The caller's field is named.
+    expect(spokenTextProblem("Пункт osb4 закрыт", "ru", TOKENS, "lines.spoken_text")!.field).toBe(
+      "lines.spoken_text",
+    );
+  });
+
+  test("a fixed sentence is spoken with the summary after it, cut to 140 at a word boundary with no ellipsis", () => {
+    expect(spokenFixedSentence("Closed by the owner from a terminal.", "Which database?")).toBe(
+      "Closed by the owner from a terminal. Which database?",
+    );
+    const long = "слова ".repeat(40).trimEnd();
+    const spoken = spokenFixedSentence("Closed by the owner from a terminal.", long);
+    const tail = spoken.slice(
+      spokenFixedSentence("Closed by the owner from a terminal.", "").length,
+    );
+    expect([...tail].length).toBeLessThanOrEqual(140);
+    expect(spoken).not.toContain("…");
+    expect(spoken.endsWith("…")).toBe(false);
+    expect(tail.endsWith("слова")).toBe(true);
+  });
+});
+
+describe("the spoken text of a write (change pulse-spoken-ear)", () => {
+  beforeEach(() => {
+    [m] = machines(stores, "dev-a") as [Machine];
+  });
+  afterEach(() => {
+    for (const s of stores.splice(0).toReversed()) s.cleanup();
+  });
+
+  test("an item change stores it on the record, the diff entry and the snapshot, and the change carries it as spoken", () => {
+    const raised = ok(
+      write({
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Which database?",
+            waiting: "blocked",
+            change_text: "Сборка зелёная, нужен выбор базы",
+            spoken_text: "Сборка зелёная, нужен выбор базы данных",
+          },
+        ],
+      }),
+    );
+    const record = recordsOfKind(m, "pulse-raise")[0]!;
+    expect(record.body["spoken_text"]).toBe("Сборка зелёная, нужен выбор базы данных");
+    refreshPulse(handle(), { now: () => T0 + MINUTE });
+    const snapshot = readPulseSnapshot(handle())!;
+    const group = snapshot.groups[0]!;
+    const entry = group.items[0]!.diff.at(-1)!;
+    expect(entry).toMatchObject({
+      text: "Сборка зелёная, нужен выбор базы",
+      spoken_text: "Сборка зелёная, нужен выбор базы данных",
+      fixed: false,
+    });
+    expect(raised.results[0]).toMatchObject({ outcome: "recorded" });
+  });
+
+  test("a change without one carries spoken_text null and spoken as the text", () => {
+    write({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which database?",
+          waiting: "blocked",
+          change_text: "Сборка зелёная",
+        },
+      ],
+    });
+    refreshPulse(handle(), { now: () => T0 + MINUTE });
+    const entry = readPulseSnapshot(handle())!.groups[0]!.items[0]!.diff.at(-1)!;
+    expect(entry).toMatchObject({ text: "Сборка зелёная", spoken_text: null, fixed: false });
+  });
+
+  test("a digit in it is refused invalid naming spoken_text, and nothing is written", () => {
+    const answer = write({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which database?",
+          waiting: "blocked",
+          change_text: "Сборка зелёная, откат не нужен",
+          spoken_text: "Сборка зелёная, версия 3 готова",
+        },
+      ],
+    });
+    expect(answer).toMatchObject({
+      status: "refused",
+      refusals: [
+        {
+          reason: "invalid",
+          field: "spoken_text",
+          index: 0,
+        },
+      ],
+    });
+    expect(recordsOfKind(m, "pulse-raise")).toHaveLength(0);
+  });
+
+  test("the lines store it on the record, the block, the snapshot and the line change", () => {
+    ok(
+      write({
+        lines: {
+          now: "Migrating the index",
+          change_text: "Индекс переносится",
+          spoken_text: "Индекс переносится по частям",
+        },
+      }),
+    );
+    const record = recordsOfKind(m, PULSE_LINES_SESSION_KIND)[0]!;
+    expect(record.body["spoken_text"]).toBe("Индекс переносится по частям");
+    const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
+    expect(block.spoken_text).toBe("Индекс переносится по частям");
+    expect(readPulseSnapshot(handle())!.groups[0]!.sessions[0]).toMatchObject({
+      text: "Индекс переносится",
+      spoken_text: "Индекс переносится по частям",
+    });
+    const { changes } = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE });
+    expect(changes.line_changes).toEqual([]);
+  });
+
+  test("a block of an earlier release, whose record carries none, folds with spoken_text null", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    putRecords(m, [
+      sessionLinesRec({ at: T0, project_id: projectId, session: "old-session", now: "Working" }),
+    ]);
+    const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
+    expect(block.spoken_text).toBe(null);
+    const { changes } = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE });
+    for (const line of changes.line_changes) {
+      expect(line).toMatchObject({ spoken_text: null });
+      expect(Object.hasOwn(line, "spoken")).toBe(true);
+    }
+  });
+});
+
+describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () => {
+  beforeEach(() => {
+    [m] = machines(stores, "dev-a") as [Machine];
+  });
+  afterEach(() => {
+    for (const s of stores.splice(0).toReversed()) s.cleanup();
+  });
+
+  test("a close of the owner's authority speaks the fixed sentence with the summary after it", () => {
+    const { records, item } = claimAndItem({ at: T0, summary: "Какую базу выбрать?" });
+    putRecords(m, records);
+    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    putRecords(m, [
+      transitionRec({
+        at: T0 + MINUTE,
+        item,
+        op: "closed",
+        text: "Closed by the owner from a terminal.",
+        authority: "human",
+      }),
+    ]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    expect(change).toMatchObject({
+      op: "closed",
+      text: "Closed by the owner from a terminal.",
+      spoken_text: null,
+      spoken: "Closed by the owner from a terminal. Какую базу выбрать?",
+    });
+  });
+
+  test("a stale mark speaks the stale sentence with the summary after it", () => {
+    const { records } = claimAndItem({ at: T0, summary: "Ждём ответа владельца" });
+    putRecords(m, records);
+    expect(refreshPulse(handle(), { now: () => T0 + 2 * DAY }).changes.changes).toEqual([]);
+    const [stale] = refreshPulse(handle(), { now: () => T0 + 4 * DAY }).changes.changes;
+    expect(stale).toMatchObject({
+      op: "stale",
+      actor: "product",
+      spoken_text: null,
+      spoken: "No news from the agent for three days. Ждём ответа владельца",
+    });
   });
 });

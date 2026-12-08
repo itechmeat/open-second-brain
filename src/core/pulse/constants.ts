@@ -202,6 +202,12 @@ export const PULSE_QUOTE_MAX = 400;
  * only: a record a release before stored with a longer text still folds.
  */
 export const PULSE_CHANGE_TEXT_MAX = 140;
+/**
+ * The most code points of a `spoken_text` (change pulse-spoken-ear): the
+ * same sentence as it is pronounced, beside the change text. Longer than
+ * the change text's, since words stand where digits and names stood.
+ */
+export const PULSE_SPOKEN_TEXT_MAX = 200;
 /** The recent changes each item of the snapshot keeps, newest last (design D15). */
 export const PULSE_DIFF_MAX = 10;
 /** One work line. */

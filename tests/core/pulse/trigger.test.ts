@@ -413,6 +413,8 @@ const change = (at: string): PulseItemChange => ({
   at,
   id: "01JD0000000000000000000001",
   text: "Need your choice between the two schemas.",
+  spoken_text: null,
+  spoken: "Need your choice between the two schemas.",
 });
 
 /** The trigger log's lines that name a queue file that could not be read. */
@@ -570,6 +572,8 @@ describe("the payload", () => {
         at: new Date(recordMs(raised)).toISOString(),
         id: raised.id,
         text: CHANGE_TEXT,
+        spoken_text: null,
+        spoken: CHANGE_TEXT,
       },
     ]);
     expect(payload!.previous_change_at).not.toBeNull();
@@ -1055,6 +1059,8 @@ describe("a queue the previous build left (schema 1)", () => {
         at: raisedAt,
         id: raised.id,
         text: "Raised by an earlier version.",
+        spoken_text: null,
+        spoken: "Raised by an earlier version.",
       },
     ]);
     expect(calls[0]!.line_changes).toEqual([
@@ -1068,6 +1074,8 @@ describe("a queue the previous build left (schema 1)", () => {
         next: [],
         // A line change 2.2.0 queued carries no sentence (change pulse-spoken-text).
         text: null,
+        spoken_text: null,
+        spoken: null,
         origin: "sync",
         at: raisedAt,
       },
@@ -1211,6 +1219,8 @@ describe("a queue the previous build left (schema 1)", () => {
         at: isoAt(recordMs(raised)),
         id: raised.id,
         text: "Raised by an earlier version.",
+        spoken_text: null,
+        spoken: "Raised by an earlier version.",
       },
     ]);
     const dropped = log()
@@ -1260,6 +1270,8 @@ describe("a queue the previous build left (schema 1)", () => {
         recent: ["Three four"],
         next: ["Five six"],
         text: null,
+        spoken_text: null,
+        spoken: null,
         origin: "sync",
         at: pending.first_queued_at,
       },
@@ -1510,6 +1522,9 @@ describe("the sample change of `trigger test` (change pulse-spoken-name)", () =>
       actor: "agent",
       summary: "Пробное изменение для проверки команды изменений",
       text: "Пробное изменение для проверки команды изменений",
+      // The sample carries both (change pulse-spoken-ear).
+      spoken_text: null,
+      spoken: "Пробное изменение для проверки команды изменений",
     });
   });
 });
@@ -1564,6 +1579,8 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "project",
     "project_name",
     "project_spoken_name",
+    "spoken",
+    "spoken_text",
     "state",
     "summary",
     "text",
