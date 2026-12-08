@@ -22,7 +22,7 @@ import { recordOriginOf } from "./record-origin.ts";
 import { basename, isAbsolute, join } from "node:path";
 
 import { delegatedAgentName } from "../agent-identity.ts";
-import { boardHeld, configuredBoardStore } from "../board/read.ts";
+import { boardHeld, boardStillHeld, configuredBoardStore } from "../board/read.ts";
 import { recordSessionTranscriptPath } from "../board/session-paths.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { appendLogEvent } from "./log.ts";
@@ -552,7 +552,8 @@ export async function captureSessionLifecycleEvent(
     // design D5): kept per session in the device-local index of the
     // configured store's board, so a log no declared root covers is still
     // found by the dream. A cache the hooks learn again, and fail-soft: a
-    // store that cannot be opened costs the capture nothing.
+    // store that cannot be opened, a lock that is busy or a board lost in
+    // between costs the capture nothing.
     if (
       normalized.sessionId !== undefined &&
       normalized.transcriptPath !== undefined &&
@@ -561,11 +562,17 @@ export async function captureSessionLifecycleEvent(
       try {
         const store = configuredBoardStore();
         if (store !== null && boardHeld(store)) {
+          // Under the index's lock the board is asked again before the
+          // rename, from the disk (the handle above names the partitions
+          // it was made with, and a leave or a loss may have run since);
+          // a lock not got within its short bound skips the write: a hook
+          // never waits for it (review round 1, finding 3).
           recordSessionTranscriptPath(
-            store.storeId,
+            { storeId: store.storeId, storeRoot: store.root, vault },
             normalized.sessionId,
             normalized.transcriptPath,
             now,
+            { held: () => boardStillHeld(store) },
           );
         }
       } catch {

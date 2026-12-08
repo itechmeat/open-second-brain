@@ -17,6 +17,7 @@
  * live under the environment's home folder.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import {
   chmodSync,
@@ -24,12 +25,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import {
   enumerateSessionLogs,
@@ -40,8 +42,10 @@ import {
 import {
   clearSessionPaths,
   recordSessionTranscriptPath,
+  sessionPathsPath,
 } from "../../../src/core/board/session-paths.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
+import * as regularFile from "../../../src/core/board/regular-file.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { recordSessionImports } from "../../../src/core/brain/sessions/discover.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
@@ -73,6 +77,48 @@ function setup(prefix: string) {
   mkdirSync(home, { recursive: true });
   const store = configuredBoardStore()!;
   return { e, sb, home, store, host: { home, env: {} } };
+}
+
+/** The index's home of `e` and `store`. */
+const homeOf = (e: StoreEnv, store: { storeId: string; root: string }) => ({
+  storeId: store.storeId,
+  storeRoot: store.root,
+  vault: e.vault,
+});
+
+/** Keep `path` as session `id`'s transcript in the index, as a hook would while the board is held. */
+function index(e: StoreEnv, store: { storeId: string; root: string }, id: string, path: string) {
+  expect(
+    recordSessionTranscriptPath(homeOf(e, store), id, path, new Date("2026-11-15T10:00:00Z"), {
+      held: () => true,
+      lockWaitMs: 0,
+    }),
+  ).toBe(true);
+}
+
+const AT = "2026-11-15T10:00:00Z";
+
+/** The index file as it is, past its reader. */
+function readIndex(store: { storeId: string }): Record<string, { path: string; at: string }> {
+  return (
+    JSON.parse(readFileSync(sessionPathsPath(store.storeId), "utf8")) as {
+      sessions: Record<string, { path: string; at: string }>;
+    }
+  ).sessions;
+}
+
+/** Write the index file as it is, past its writer; what the reader alone must refuse. */
+function writeIndex(
+  store: { storeId: string },
+  sessions: Record<string, { path: string; at: string }>,
+) {
+  mkdirSync(join(sessionPathsPath(store.storeId), ".."), { recursive: true });
+  writeFileSync(sessionPathsPath(store.storeId), JSON.stringify({ schema_version: 1, sessions }));
+}
+
+/** A Claude log of session `id` under a folder no root names; its path. */
+function srvLog(e: StoreEnv, dir: string, id: string, cwd: string, sessionInHead = id): string {
+  return writeLog(join(dir, `${id}.jsonl`), [claudeLine(sessionInHead, cwd, "a turn", 0)], 1);
 }
 
 describe("enumerateSessionLogs (12.1)", () => {
@@ -329,12 +375,8 @@ describe("enumerateSessionLogs (12.1)", () => {
     writeVaultPointer(cafe, e.vault);
     // A folder no root names: under a profile the operator keeps outside the home.
     const srv = join(e.parent, "srv", "claude", "projects", "p");
-    const indexed = writeLog(
-      join(srv, "s.jsonl"),
-      [claudeLine("s", cafe, "a turn of the session")],
-      1,
-    );
-    recordSessionTranscriptPath(store.storeId, "s", indexed, new Date("2026-11-15T10:00:00Z"));
+    const indexed = srvLog(e, srv, "s", cafe);
+    index(e, store, "s", indexed);
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
     expect(found.unreadable).toEqual([]);
     expect(found.withheld).toBe(0);
@@ -342,7 +384,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       found.logs.map((log) => [log.path, log.runtime, log.session, log.cwd, log.project]),
     ).toEqual([[indexed, "claude-code", "s", cafe, "café"]]);
     // Without the index the same log is not found at all.
-    clearSessionPaths(store.storeId);
+    clearSessionPaths(homeOf(e, store), { lockWaitMs: 0 });
     expect((await enumerateSessionLogs({ vault: e.vault, store, host })).logs).toEqual([]);
   });
 
@@ -351,18 +393,10 @@ describe("enumerateSessionLogs (12.1)", () => {
     const cafe = sb.path("Café", true);
     writeVaultPointer(cafe, e.vault);
     const underRoot = claudeLog(home, "s-both", cafe, 1);
-    // The same file, spelled through a path no root names: a symlink to it.
-    const srv = join(e.parent, "srv", "claude", "projects", "p");
-    mkdirSync(srv, { recursive: true });
-    symlinkSync(underRoot, join(srv, "s.jsonl"));
-    recordSessionTranscriptPath(
-      store.storeId,
-      "s-both",
-      join(srv, "s.jsonl"),
-      new Date("2026-11-15T10:00:00Z"),
-    );
+    index(e, store, "s-both", underRoot);
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
-    expect(found.logs.map((log) => log.path)).toEqual([underRoot]);
+    expect(found.logs.map((log) => [log.path, log.runtime])).toEqual([[underRoot, "claude-code"]]);
+    expect(found.withheld).toBe(0);
     expect(found.unreadable).toEqual([]);
   });
 
@@ -372,10 +406,15 @@ describe("enumerateSessionLogs (12.1)", () => {
     writeVaultPointer(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     const at = new Date("2026-11-15T10:00:00Z");
-    recordSessionTranscriptPath(store.storeId, "s-gone", join(srv, "gone.jsonl"), at);
-    // A Codex rollout copied there: a head no Claude adapter reads.
+    expect(
+      recordSessionTranscriptPath(homeOf(e, store), "s-gone", join(srv, "s-gone.jsonl"), at, {
+        held: () => true,
+        lockWaitMs: 0,
+      }),
+    ).toBe(true);
+    // A Codex rollout copied there, named for its own session: a head no Claude adapter reads.
     const codexCopy = writeLog(
-      join(srv, "rollout-copy.jsonl"),
+      join(srv, "codex-session-1.jsonl"),
       [
         {
           timestamp: "2026-11-01T00:00:00.000Z",
@@ -391,11 +430,183 @@ describe("enumerateSessionLogs (12.1)", () => {
       ],
       2,
     );
-    recordSessionTranscriptPath(store.storeId, "codex-session-1", codexCopy, at);
+    index(e, store, "codex-session-1", codexCopy);
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
     expect(found.logs).toEqual([]);
     expect(found.unreadable).toEqual([]);
     expect(found.withheld).toBe(0);
+  });
+
+  test("the index is a hint: an entry is offered only when its file passes every check of it", async () => {
+    const { e, sb, store, host } = setup("o2b-logs-index-refused-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    // The one entry that passes: absolute, its own name `<id>.jsonl`, no link at the name, a
+    // Claude head naming the id, outside the vault, the store and the view.
+    const good = srvLog(e, srv, "good", cafe);
+    index(e, store, "good", good);
+    // A relative path (traversal by spelling: it would move with the reader's folder).
+    writeIndex(store, {
+      ...readIndex(store),
+      rel: { path: "projects/p/good.jsonl", at: AT },
+    });
+    // A file name that is not `<id>.jsonl`.
+    writeIndex(store, {
+      ...readIndex(store),
+      misnamed: { path: srvLog(e, srv, "other", cafe), at: AT },
+    });
+    // A head that names another session.
+    writeIndex(store, {
+      ...readIndex(store),
+      swapped: { path: srvLog(e, srv, "swapped", cafe, "someone-else"), at: AT },
+    });
+    // A link at the file's own name, to the good file and to a file outside.
+    const outside = srvLog(e, join(e.parent, "elsewhere"), "far", cafe);
+    symlinkSync(good, join(srv, "link.jsonl"));
+    symlinkSync(outside, join(srv, "far.jsonl"));
+    writeIndex(store, {
+      ...readIndex(store),
+      link: { path: join(srv, "link.jsonl"), at: AT },
+      far: { path: join(srv, "far.jsonl"), at: AT },
+    });
+    // A parent that is a link into the vault.
+    srvLog(e, join(e.vault, "private", "projects"), "invault", cafe);
+    symlinkSync(join(e.vault, "private", "projects"), join(srv, "..", "via-vault"));
+    writeIndex(store, {
+      ...readIndex(store),
+      invault: {
+        path: join(e.parent, "srv", "claude", "projects", "via-vault", "invault.jsonl"),
+        at: AT,
+      },
+    });
+    // A folder, and a FIFO, in a file's place (the FIFO on POSIX only).
+    mkdirSync(join(srv, "folder.jsonl"));
+    writeIndex(store, { ...readIndex(store), folder: { path: join(srv, "folder.jsonl"), at: AT } });
+    let fifo = false;
+    if (process.platform !== "win32") {
+      execFileSync("mkfifo", [join(srv, "fifo.jsonl")]);
+      writeIndex(store, { ...readIndex(store), fifo: { path: join(srv, "fifo.jsonl"), at: AT } });
+      fifo = true;
+    }
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(found.logs.map((log) => [log.path, log.session])).toEqual([[good, "good"]]);
+    expect(found.withheld).toBe(0);
+    expect(found.unreadable).toEqual([]);
+    expect(Object.keys(readIndex(store)).length).toBe(fifo ? 9 : 8);
+    expect(existsSync(join(srv, "fifo.jsonl"))).toBe(fifo);
+  });
+
+  test("membership is the index's own: an indexed log a declared root also finds is admitted where its folder alone would not admit it", async () => {
+    // The working directory is not a linked folder, the vault never recorded the session: only
+    // the index admits it.
+    const { e, home, store, host } = setup("o2b-logs-indexed-member-");
+    const underRoot = claudeLog(home, "s-member", join(home, "unlinked", "app"), 1);
+    expect((await enumerateSessionLogs({ vault: e.vault, store, host })).withheld).toBe(1);
+    index(e, store, "s-member", underRoot);
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(found.logs.map((log) => [log.path, log.runtime])).toEqual([[underRoot, "claude-code"]]);
+    expect(found.withheld).toBe(0);
+  });
+
+  test("with no vault, an indexed log under the default root is admitted though its folder is linked nowhere", async () => {
+    const { e, home, store, host } = setup("o2b-logs-indexed-novault-");
+    const underRoot = claudeLog(home, "s-novault", join(home, "unlinked", "app"), 1);
+    expect((await enumerateSessionLogs({ vault: null, store, host })).withheld).toBe(1);
+    index(e, store, "s-novault", underRoot);
+    const found = await enumerateSessionLogs({ vault: null, store, host });
+    expect(found.logs.map((log) => log.path)).toEqual([underRoot]);
+    expect(found.withheld).toBe(0);
+  });
+
+  test("entries naming one file by the same path or by aliases offer it once and take one slot", async () => {
+    const { e, sb, store, host } = setup("o2b-logs-indexed-alias-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    // `twin` is a link to `srv`: the same files by a second spelling.
+    const twin = join(e.parent, "srv", "claude-twin", "projects", "p");
+    mkdirSync(join(e.parent, "srv", "claude-twin", "projects"), { recursive: true });
+    symlinkSync(srv, twin);
+    const one = srvLog(e, srv, "one", cafe);
+    const two = writeLog(join(srv, "two.jsonl"), [claudeLine("two", cafe, "a turn")], 2);
+    const underRoot = claudeLog(join(e.parent, "home"), "three", cafe, 3);
+    symlinkSync(join(e.parent, "home", ".claude", "projects"), join(srv, "..", "root-alias"));
+    index(e, store, "one", one);
+    index(e, store, "two", join(twin, "two.jsonl"));
+    // An entry spelled through an alias to a file the default root also finds.
+    index(
+      e,
+      store,
+      "three",
+      join(e.parent, "srv", "claude", "projects", "root-alias", "-p", "three.jsonl"),
+    );
+    writeIndex(store, {
+      ...readIndex(store),
+      // Two more entries naming `one`, by its own path and by the alias: another session's
+      // name, so neither is offered, whatever the order the entries are read in.
+      "one-again": { path: one, at: AT },
+      "one-twin": { path: join(twin, "one.jsonl"), at: AT },
+    });
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    // Each file once, under one spelling or the other.
+    expect(found.logs.map((log) => realpathSync(log.path)).toSorted()).toEqual(
+      [one, two, underRoot].map((path) => realpathSync(path)).toSorted(),
+    );
+    expect(found.logs).toHaveLength(3);
+    expect(found.withheld).toBe(0);
+    // The file the default root finds is taken under the root's spelling.
+    expect(found.logs.map((log) => log.path)).toContain(underRoot);
+    // One slot per file: the oldest two of three files, not two spellings of one.
+    const limited = await enumerateSessionLogs({ vault: e.vault, store, host, limit: 2 });
+    expect(limited.logs.map((log) => realpathSync(log.path)).toSorted()).toEqual(
+      [realpathSync(one), realpathSync(two)].toSorted(),
+    );
+  });
+
+  test("an absolute path that climbs out with `..` is judged by the file it reaches: another session's file, a secret, the store", async () => {
+    const { e, sb, store, host } = setup("o2b-logs-index-traversal-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    mkdirSync(srv, { recursive: true });
+    // A file that is no session log at all, named as the entry's session.
+    const secrets = join(e.parent, "elsewhere");
+    mkdirSync(secrets, { recursive: true });
+    writeFileSync(join(secrets, "secret.jsonl"), '{"password":"hunter2"}\n');
+    // A Claude log of the right session, inside the store root.
+    srvLog(e, join(store.root, "logs"), "stored", cafe);
+    // A Claude log of the right session, reached through `..`, outside every refused place.
+    const climbed = srvLog(e, join(e.parent, "other", "projects", "q"), "climbed", cafe);
+    // The `..` stay in the entry as written (no `join`, which would fold them): from `srv`
+    // four levels up is `e.parent`.
+    const up = [srv, "..", "..", "..", ".."].join(sep);
+    const climb = (...parts: string[]) => [up, ...parts].join(sep);
+    writeIndex(store, {
+      secret: { path: climb("elsewhere", "secret.jsonl"), at: AT },
+      stored: {
+        path: climb(...relative(e.parent, store.root).split(sep), "logs", "stored.jsonl"),
+        at: AT,
+      },
+      climbed: { path: climb("other", "projects", "q", "climbed.jsonl"), at: AT },
+    });
+    expect(readIndex(store)["climbed"]!.path).toContain(`${sep}..${sep}`);
+    // Of a file that fails the head's check nothing is read past the bounded detection head:
+    // the reader of the first line up to a megabyte never opens the secret.
+    const firstLines = spyOn(regularFile, "readRegularHead");
+    restores.push(() => firstLines.mockRestore());
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    // The entry is the file its path reaches, and that file is judged.
+    expect(found.logs.map((log) => [realpathSync(log.path), log.session])).toEqual([
+      [realpathSync(climbed), "climbed"],
+    ]);
+    expect(found.withheld).toBe(0);
+    expect(found.unreadable).toEqual([]);
+    const secret = realpathSync(join(secrets, "secret.jsonl"));
+    expect(firstLines.mock.calls.filter(([path]) => realpathSync(path) === secret)).toEqual([]);
+    expect(
+      firstLines.mock.calls.some(([path]) => realpathSync(path) === realpathSync(climbed)),
+    ).toBe(true);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(

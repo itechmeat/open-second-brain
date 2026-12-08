@@ -376,6 +376,32 @@ function rootPresent(path: string): boolean {
 }
 
 /**
+ * The ledger entry that counts for the log at `path`, for a sweep's
+ * coverage (review round 1, finding 8): the entry keyed by `path` itself,
+ * else one whose key has the same real path, whatever spelling it was
+ * recorded under. The real paths of the keys are taken on the first miss
+ * only, each key once, for the whole sweep; a key that names nothing here
+ * resolves to itself, so it matches no file and counts nothing.
+ */
+function ledgerLookup(
+  ledger: SessionImportLedger,
+): (path: string) => SessionLedgerEntry | undefined {
+  let byReal: Map<string, SessionLedgerEntry> | null = null;
+  return (path) => {
+    const direct = ledger.entries[path];
+    if (direct !== undefined) return direct;
+    if (byReal === null) {
+      byReal = new Map();
+      for (const [key, entry] of Object.entries(ledger.entries)) {
+        const real = realPathOf(key);
+        if (!byReal.has(real)) byReal.set(real, entry);
+      }
+    }
+    return byReal.size === 0 ? undefined : byReal.get(realPathOf(path));
+  };
+}
+
+/**
  * Sweep every declared session root on `opts.host` and report, per
  * runtime, what is here and what has never been imported into `vault`.
  *
@@ -389,6 +415,13 @@ export function discoverSessions(
   const machine = opts.host === undefined ? currentHost() : null;
   const host = opts.host ?? machine!.host;
   const ledger = readSessionLedger(vault);
+  // A ledger entry counts for a log when their real paths are equal,
+  // whatever spelling it was recorded under (review round 1, finding 8):
+  // a root this release newly finds (a sibling profile folder) wins the
+  // deduplication, and a log recorded under the spelling an earlier
+  // release read must not become outstanding again. Each ledger key is
+  // resolved at most once per sweep, and only once a log misses its own.
+  const recordedFor = ledgerLookup(ledger);
   const unreadable: string[] = [];
   // A machine setting this sweep could not use is named where the sweep
   // names every other thing it could not read.
@@ -434,7 +467,7 @@ export function discoverSessions(
           unreadable.push(`${file.path}: ${detail}`);
           continue;
         }
-        if (ledger.entries[file.path]?.hash === hash) imported += 1;
+        if (recordedFor(file.path)?.hash === hash) imported += 1;
         else gapPaths.push(file.path);
       }
       gapPaths.sort();

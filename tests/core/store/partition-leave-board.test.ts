@@ -7,17 +7,26 @@
  * 5).
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { publishBoardHtml, refreshBoardHtml } from "../../../src/core/board/html-state.ts";
-import { recordSessionTranscriptPath } from "../../../src/core/board/session-paths.ts";
+import { boardHeld, boardStillHeld } from "../../../src/core/board/read.ts";
+import {
+  recordSessionTranscriptPath,
+  sessionPathsLockTarget,
+} from "../../../src/core/board/session-paths.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
 import * as heldLedger from "../../../src/core/store/held-ledger.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { acquireDirLock, withBackgroundLockWait } from "../../../src/core/store/local-lock.ts";
-import { leavePartition, purgeLostBoardHtml } from "../../../src/core/store/partition-leave.ts";
+import {
+  leavePartition,
+  PartitionLeaveRefusal,
+  purgeLostBoardHtml,
+} from "../../../src/core/store/partition-leave.ts";
 import * as storeOpen from "../../../src/core/store/store-open.ts";
 import { sleepSync } from "../../../src/core/fs-atomic.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
@@ -401,9 +410,7 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
   test("after leavePartition of private the index file is gone", () => {
     const { e, store } = withPrivatePage("osb-leave-index-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
-    expect(recordSessionTranscriptPath(store.storeId, "s", "/srv/claude/projects/p/s.jsonl")).toBe(
-      true,
-    );
+    expect(record(e, store)).toBe(true);
     expect(existsSync(indexPath)).toBe(true);
     dropPrivateIdentity(e.storeRoot);
     expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
@@ -411,4 +418,150 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     );
     expect(existsSync(indexPath)).toBe(false);
   });
+
+  test("a leave whose index a writer still holds is refused: the file stays, the partition is still held, and the next leave clears it", () => {
+    const { e, store } = withPrivatePage("osb-leave-index-busy-");
+    const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+    expect(record(e, store)).toBe(true);
+    dropPrivateIdentity(e.storeRoot);
+    // A hook's write in flight: the index's lock is another holder's. The
+    // leave waits the store's budget for it, shortened here.
+    const previous = process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
+    process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "200";
+    const release = acquireDirLock(sessionPathsLockTarget(store.storeId), {
+      staleMs: 60_000,
+      budgetMs: 0,
+      label: "test lock",
+      remedy: "none",
+    });
+    try {
+      let refusal: unknown;
+      try {
+        leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+      } catch (err) {
+        refusal = err;
+      }
+      expect(refusal).toBeInstanceOf(PartitionLeaveRefusal);
+      expect((refusal as PartitionLeaveRefusal).reason).toBe("clear-failed");
+      expect((refusal as PartitionLeaveRefusal).message).toMatch(/transcript path/i);
+      expect(existsSync(indexPath)).toBe(true);
+      expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
+    } finally {
+      release();
+      if (previous === undefined) delete process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
+      else process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = previous;
+    }
+    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
+      true,
+    );
+    expect(existsSync(indexPath)).toBe(false);
+    expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
+  });
+
+  test("a purge whose index a writer still holds answers false and leaves the file, and the next purge removes it", () => {
+    const { e, store } = withPrivatePage("osb-leave-purge-index-busy-");
+    const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+    expect(record(e, store)).toBe(true);
+    dropPrivateIdentity(e.storeRoot);
+    const release = acquireDirLock(sessionPathsLockTarget(store.storeId), {
+      staleMs: 60_000,
+      budgetMs: 0,
+      label: "test lock",
+      remedy: "none",
+    });
+    // The page goes whatever comes of the index (the answer is the page's).
+    try {
+      purgeLostBoardHtml(e.storeRoot, e.vault);
+      expect(existsSync(indexPath)).toBe(true);
+    } finally {
+      release();
+    }
+    purgeLostBoardHtml(e.storeRoot, e.vault);
+    expect(existsSync(indexPath)).toBe(false);
+  });
+
+  test("a removal that fails (a sharing violation) refuses the leave as clear-failed, the partition still held; the purge keeps trying and a later pass removes it", () => {
+    const { e, store } = withPrivatePage("osb-leave-index-ebusy-");
+    const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+    expect(record(e, store)).toBe(true);
+    dropPrivateIdentity(e.storeRoot);
+    // Windows refuses the removal of a file another process holds open; any path but the
+    // index's is removed as usual.
+    const realRmSync = fs.rmSync;
+    const rm = spyOn(fs, "rmSync").mockImplementation(((
+      path: fs.PathLike,
+      options?: fs.RmOptions,
+    ) => {
+      if (String(path) === indexPath) {
+        throw Object.assign(new Error(`EBUSY: resource busy or locked, rm '${indexPath}'`), {
+          code: "EBUSY",
+        });
+      }
+      realRmSync(path, options);
+    }) as typeof fs.rmSync);
+    try {
+      let refusal: unknown;
+      try {
+        leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault });
+      } catch (err) {
+        refusal = err;
+      }
+      expect(refusal).toBeInstanceOf(PartitionLeaveRefusal);
+      expect((refusal as PartitionLeaveRefusal).reason).toBe("clear-failed");
+      expect((refusal as PartitionLeaveRefusal).message).toMatch(/transcript path/i);
+      expect(existsSync(indexPath)).toBe(true);
+      expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(true);
+      // The fail-soft purge answers for the page and leaves the index for its next pass.
+      expect(() => purgeLostBoardHtml(e.storeRoot, e.vault)).not.toThrow();
+      expect(existsSync(indexPath)).toBe(true);
+    } finally {
+      rm.mockRestore();
+    }
+    // A later pass of the purge removes it, and the leave then goes through.
+    purgeLostBoardHtml(e.storeRoot, e.vault);
+    expect(existsSync(indexPath)).toBe(false);
+    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
+      true,
+    );
+  });
+
+  test("a hook's write in flight across a leave does not bring the index back: the board is asked again from the disk under the lock", () => {
+    const { e, store } = withPrivatePage("osb-leave-index-inflight-");
+    const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
+    expect(record(e, store)).toBe(true);
+    // The hook made its store handle and passed its check while the board was held...
+    const hookStore = handle(e.storeRoot);
+    expect(boardHeld(hookStore)).toBe(true);
+    expect(boardStillHeld(hookStore)).toBe(true);
+    // ...then the partition is lost and left before the hook's write takes the lock.
+    dropPrivateIdentity(e.storeRoot);
+    expect(boardStillHeld(hookStore)).toBe(false);
+    expect(leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }).left).toBe(
+      true,
+    );
+    expect(existsSync(indexPath)).toBe(false);
+    expect(
+      recordSessionTranscriptPath(
+        { storeId: hookStore.storeId, storeRoot: hookStore.root, vault: e.vault },
+        "late",
+        "/srv/claude/projects/p/late.jsonl",
+        new Date("2026-11-15T11:00:00Z"),
+        { held: () => boardStillHeld(hookStore), lockWaitMs: 0 },
+      ),
+    ).toBe(false);
+    expect(existsSync(indexPath)).toBe(false);
+    // The handle itself still names the partition: only the disk tells the leave happened.
+    expect(boardHeld(hookStore)).toBe(true);
+  });
 });
+
+/** Keep one entry in the index of `store`, as a hook would while the board is held. */
+function record(e: StoreEnv, store: { storeId: string; root: string }): boolean {
+  return recordSessionTranscriptPath(
+    { storeId: store.storeId, storeRoot: store.root, vault: e.vault },
+    "s",
+    "/srv/claude/projects/p/s.jsonl",
+    new Date("2026-11-15T10:00:00Z"),
+    { held: () => true, lockWaitMs: 0 },
+  );
+}

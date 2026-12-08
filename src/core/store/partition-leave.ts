@@ -27,7 +27,10 @@
  * (`board/session-paths.json`, change session-log-profiles, design D5)
  * goes too: the leave clears it on the clearing path, and the purge
  * clears it before its page check, so a store that never had a page still
- * loses it.
+ * loses it. Its removal runs under the index's own lock within the
+ * store's wait, and a removal that fails refuses the leave as
+ * `clear-failed`, the held marker still in place; the purge, which
+ * tries the lock once, answers `false` and tries again on its next pass.
  */
 
 import {
@@ -158,8 +161,10 @@ export function purgeLostBoardHtml(root: string, vault: string | null = null): b
     if (found.storeId === null) return false;
     const stateDir = deviceStateDirFor(found.storeId);
     // The index of transcript paths goes with the page, whether or not a
-    // page was ever written (session-paths.ts); never throws.
-    clearSessionPaths(found.storeId);
+    // page was ever written (session-paths.ts); a writer that still holds
+    // its lock keeps it for this pass, and the next pass tries again; never
+    // throws.
+    clearSessionPaths({ storeId: found.storeId, storeRoot: root, vault }, { lockWaitMs: 0 });
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);
@@ -308,17 +313,24 @@ export function leavePartition(options: {
   }
   try {
     if (boardPage && !pageBusy) removeBoardHtml(stateDir);
-    // The quiet notice's day state and the index of transcript paths leave
-    // with the board (quiet-notice-day.ts, session-paths.ts); never throws.
-    if (partition === "private") {
-      clearQuietNoticeDay(storeId);
-      clearSessionPaths(storeId);
-    }
+    // The quiet notice's day state leaves with the board
+    // (quiet-notice-day.ts); never throws.
+    if (partition === "private") clearQuietNoticeDay(storeId);
     const cacheDir = digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
     rmSync(cacheDir, { recursive: true, force: true });
     digestCaches = existed;
     seenShards = forgetSeenPartition(root, storeId, partition);
+    // The index of transcript paths leaves with the board (session-paths.ts),
+    // under its own lock, waited for within the store's budget: a hook's
+    // write still in flight is not undone, and a lock that stays busy
+    // refuses the leave here, before the held marker goes, so no clean
+    // leave is reported while the file stays (review round 1, finding 4).
+    if (partition === "private" && !clearSessionPaths({ storeId, storeRoot: root, vault })) {
+      throw new Error(
+        "board/session-paths.json, the index of transcript paths, could not be removed",
+      );
+    }
   } catch (err) {
     releasePage?.();
     throw new PartitionLeaveRefusal(

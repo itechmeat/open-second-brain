@@ -9,7 +9,9 @@ its record of shards seen and the cached digests that may hold its text.
 Leaving `private` SHALL also clear the board's device-local state that
 belongs to that partition: the HTML page, the quiet notice's day state and
 the index of transcript paths a hook was handed
-(`board/session-paths.json`). The search index SHALL hold no record of the
+(`board/session-paths.json`), the last under its own lock; a removal of
+it that fails SHALL refuse the leave (`clear-failed`) with the partition
+still held, never a clean leave with the file in place. The search index SHALL hold no record of the
 partition after its next catch-up.
 
 #### Scenario: The index forgets the partition
@@ -23,3 +25,9 @@ partition after its next catch-up.
 - **GIVEN** the device state holds `board/session-paths.json`
 - **WHEN** the operator leaves `private`
 - **THEN** the file is gone after the leave
+
+#### Scenario: The index cannot be removed
+
+- **GIVEN** the device state holds `board/session-paths.json` and its lock is another holder's past the store's wait, or its removal fails (a sharing violation)
+- **WHEN** the operator leaves `private`
+- **THEN** the leave is refused with `clear-failed`, the file stays and the partition is still held here; the next leave removes it

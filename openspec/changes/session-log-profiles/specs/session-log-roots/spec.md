@@ -63,6 +63,12 @@ Whether an imported log lies inside a declared root SHALL be judged on the real 
 - **WHEN** a log copied to a temporary folder is imported
 - **THEN** its path is inside no root and no ledger entry is written for it
 
+#### Scenario: A ledger written under a spelling this release no longer reads
+
+- **GIVEN** a ledger entry recorded by an earlier release under the spelling of a root the operator declared, and the same file found by a root this release adds (a sibling profile folder), whose spelling the sweep now reads
+- **WHEN** discovery computes its coverage
+- **THEN** the log counts as imported when its bytes match the entry, nothing is reported outstanding for it, the ledger is not rewritten, and each ledger key is resolved at most once per sweep
+
 #### Scenario: The Windows rules
 
 - **WHEN** a log and a root are spelled with different letter case on Windows
@@ -70,13 +76,19 @@ Whether an imported log lies inside a declared root SHALL be judged on the real 
 
 ### Requirement: The detection head keeps a line of exactly the byte bound, ended by LF or CRLF
 
-A line of exactly the detection head's byte bound of content bytes SHALL belong to the head when the next byte or two end it with LF or with CRLF; a line still open at the bound SHALL be dropped, as before. The reader SHALL ask for at most two bytes past the bound.
+A line of exactly the detection head's byte bound of content bytes SHALL belong to the head when the next byte or two end it with LF or with CRLF; a line still open at the bound, or one whose content runs past it (one byte more and a newline), SHALL be dropped, as before. The reader SHALL ask for at most two bytes past the bound, and those bytes SHALL hold the line terminator only: the content boundary is enforced by byte offset.
 
 #### Scenario: The CRLF twin
 
 - **GIVEN** a log whose first line holds exactly `SESSION_DETECT_HEAD_BYTES` content bytes followed by CRLF
 - **WHEN** the detection head is read
 - **THEN** the line is returned without its carriage return, as the LF-terminated line of the same length is
+
+#### Scenario: One byte past the bound
+
+- **GIVEN** a log whose first line holds `SESSION_DETECT_HEAD_BYTES + 1` content bytes followed by LF, or by CRLF
+- **WHEN** the detection head is read
+- **THEN** no line is returned
 
 #### Scenario: Still open at the bound
 

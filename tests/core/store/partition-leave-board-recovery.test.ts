@@ -169,9 +169,15 @@ test("the index goes with the page: a store that never had a page loses board/se
   const store = handle(env.storeRoot);
   expect(existsSync(pagePaths(store).page)).toBe(false);
   const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
-  expect(recordSessionTranscriptPath(store.storeId, "s", "/srv/claude/projects/p/s.jsonl")).toBe(
-    true,
-  );
+  expect(
+    recordSessionTranscriptPath(
+      { storeId: store.storeId, storeRoot: store.root, vault: env.vault },
+      "s",
+      "/srv/claude/projects/p/s.jsonl",
+      new Date("2026-11-15T10:00:00Z"),
+      { held: () => true, lockWaitMs: 0 },
+    ),
+  ).toBe(true);
   expect(existsSync(indexPath)).toBe(true);
   dropPrivateIdentity(env.storeRoot);
   expect(purgeLostBoardHtml(env.storeRoot)).toBe(false);

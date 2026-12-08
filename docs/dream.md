@@ -437,13 +437,21 @@ rest of the pass still run.
    machine (`board/session-paths.json` beside the board's scan ledger;
    paths, session ids and times only, never the text of a session, and
    never synced), and the enumeration offers the logs it names once,
-   beside the logs under the roots. The index is a cache the hooks learn
-   again: an entry is written when the session has none, when its path
-   differs, or when its stamp is older than a day. A log that moved or
-   was deleted is offered from nowhere and named nowhere; its entry goes
-   when it ages out or the session's next event names the new path. The
-   index leaves with the private partition: the leave removes it, and so
-   does the purge that runs when that partition is lost.
+   beside the logs under the roots. The index is a hint, never an
+   authority: a path it names is offered only when the path is absolute,
+   its file name is `<session id>.jsonl` for the session it is kept
+   under, its own name is no symbolic link, its real path is a regular
+   file outside the vault, the store and the view folder, and its first
+   lines are a Claude Code log of that same session. The index is
+   neither read nor written when the device state lies inside the vault,
+   the store or the view folder. It is a cache the hooks learn again: an
+   unchanged path is refreshed at most once a day, and a changed path is
+   written at once. A log that moved or was deleted is offered from
+   nowhere and named nowhere; its entry goes when it ages out or the
+   session's next event names the new path. The index leaves with the
+   private partition: the leave removes it, and so does the purge that
+   runs when that partition is lost; a leave that cannot remove it is
+   refused and the partition stays held until a later leave can.
 
 Candidates come only from session logs on the dream owner's machine.
 Sessions of other machines reach their own boards through live capture
