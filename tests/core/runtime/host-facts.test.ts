@@ -598,7 +598,7 @@ describe("the claude code session roots", () => {
 
   describe("the sibling profile folders", () => {
     test("two profiles beside the default: three roots, in name order, each with the glob and adapter", () => {
-      const home = homeWith([".claude-c2", ".claude-c1"]);
+      const home = homeWith([".claude-two", ".claude-one"]);
       try {
         const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, { home, env: {} });
         expect(roots.map((root) => root.id)).toEqual([
@@ -608,8 +608,8 @@ describe("the claude code session roots", () => {
         ]);
         expect(roots.map((root) => root.path)).toEqual([
           join(home, ".claude", "projects"),
-          join(home, ".claude-c1", "projects"),
-          join(home, ".claude-c2", "projects"),
+          join(home, ".claude-one", "projects"),
+          join(home, ".claude-two", "projects"),
         ]);
         for (const root of roots.slice(1)) {
           expect(root).toMatchObject(CLAUDE_ROOT_SHAPE);

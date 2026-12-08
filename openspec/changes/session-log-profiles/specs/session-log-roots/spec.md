@@ -8,9 +8,9 @@ The Claude Code session roots of a machine SHALL be, in this order and deduplica
 
 #### Scenario: Two profiles beside the default
 
-- **GIVEN** a home that holds `.claude/projects`, `.claude-c1/projects` and `.claude-c2/projects` as directories, and no `CLAUDE_CONFIG_DIR`
+- **GIVEN** a home that holds `.claude/projects`, `.claude-one/projects` and `.claude-two/projects` as directories, and no `CLAUDE_CONFIG_DIR`
 - **WHEN** the Claude Code roots are resolved
-- **THEN** they are `~/.claude/projects`, `~/.claude-c1/projects` and `~/.claude-c2/projects`, in that order, each with the glob `*/*.jsonl` and the Claude adapter
+- **THEN** they are `~/.claude/projects`, `~/.claude-one/projects` and `~/.claude-two/projects`, in that order, each with the glob `*/*.jsonl` and the Claude adapter
 
 #### Scenario: A sibling that is the default in fact
 

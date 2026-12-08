@@ -421,7 +421,7 @@ rest of the pass still run.
    when that variable names one (a relative value is the working
    folder's), then `~/.claude/projects`, then the `projects` folder of
    every sibling profile folder in the home, a `.claude-` name such as
-   `~/.claude-c1` whose `projects` is a directory, in name order, then
+   `~/.claude-one` whose `projects` is a directory, in name order, then
    the folders the machine setting `claude_session_roots` names (or its
    environment twin `OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS`, a JSON array
    of absolute directories, for example

@@ -833,7 +833,7 @@ export function resolveSessionRootsFor(
  * path, and logs recorded under the default spelling must not become new.
  *
  * The sibling rule: Claude Code is often run under a profile directory
- * beside the default (`~/.claude-c1`, `~/.claude-work`), and nobody
+ * beside the default (`~/.claude-one`, `~/.claude-work`), and nobody
  * declared them, so their logs were invisible. A sibling is a profile by
  * one test and no other - its `projects` is a directory (`statSync`,
  * following links) - in name order. A folder that fails it
