@@ -15,24 +15,41 @@
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { configuredViewTargetDir } from "../view/target.ts";
 
+/** How a refusal answers when the view folder cannot be resolved. */
+export interface DestinationRefusalOptions {
+  /**
+   * `true`: every path is refused while the machine config that may name
+   * the view folder cannot be read, since a path that cannot be judged is
+   * neither offered nor written (the index of transcript paths and the
+   * logs it names; change session-log-profiles). `false`,
+   * the default: the view is taken as none, and only the vault and the
+   * store are asked of (the HTML publisher, whose page a refusal would
+   * otherwise stop on every machine whose config is broken).
+   */
+  readonly failClosed?: boolean;
+}
+
 /**
  * The refusal of the store at `storeRoot`, the vault `vault` and the view
  * folder the machine config at `configPath` names, as a question asked of
  * one path at a time: whether that path (a folder, or a file), its real
  * path taken, lies inside one of them. The view folder is resolved once,
- * here, so a caller that asks of many paths reads the machine config once.
- * Never throws, and neither does the answer.
+ * here, so a caller that asks of many paths reads the machine config once;
+ * when it cannot be resolved, `options.failClosed` decides. Never throws,
+ * and neither does the answer.
  */
 export function destinationRefusal(
   storeRoot: string,
   vault: string | null,
   configPath: string | undefined,
+  options: DestinationRefusalOptions = {},
 ): (path: string) => boolean {
   const platform = process.platform;
   let view: string | null = null;
   try {
     view = configuredViewTargetDir(configPath);
   } catch {
+    if (options.failClosed === true) return () => true;
     view = null;
   }
   return (path: string): boolean => {
@@ -58,6 +75,7 @@ export function destinationRefused(
   storeRoot: string,
   vault: string | null,
   configPath: string | undefined,
+  options: DestinationRefusalOptions = {},
 ): boolean {
-  return destinationRefusal(storeRoot, vault, configPath)(dir);
+  return destinationRefusal(storeRoot, vault, configPath, options)(dir);
 }

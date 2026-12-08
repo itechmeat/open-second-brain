@@ -247,6 +247,8 @@ export const BOARD_SCAN_LEDGER_UNWRITTEN = "board-scan-ledger-unwritten";
 /** One admitted log as read before the pass: what its offer is built from. */
 export interface BoardOfferLog {
   readonly path: string;
+  /** Where its turns were read, when not at `path` (the enumeration's `readPath`). */
+  readonly readPath?: string;
   /** Its byte count as the enumeration found it; absent when not known. */
   readonly size?: number;
   readonly session: string;
@@ -382,6 +384,11 @@ export function offerSessionLogs(input: {
         subject: key,
         offer: {
           ...range,
+          // The item is hashed at the file its turns were read from, not at
+          // the spelling it is kept under: a link in that spelling changed
+          // since binds no other transcript, and the serve, which reads the
+          // subject, finds such a change.
+          read: log.readPath ?? log.path,
           session: log.session,
           runtime: log.runtime,
           project: log.project,

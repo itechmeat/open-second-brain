@@ -16,11 +16,13 @@
  *  8. `currentInput` answers `unavailable`, not `null`, where the private
  *     partition is not held or the reach is withheld.
  */
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { chmodSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { chmodSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
+import * as regularFile from "../../../src/core/board/regular-file.ts";
 import { scanLedgerPath } from "../../../src/core/board/scan-ledger.ts";
 import type { DreamWorkItem } from "../../../src/core/brain/dream-queue/fold.ts";
 import { dreamWorkOperation } from "../../../src/core/brain/dream-queue/operations.ts";
@@ -217,6 +219,70 @@ describe.skipIf(process.platform === "win32")(
         outstanding: { item: offers[0]!.id },
       });
       expect(ledgerOf(u.env, u.sibling("s-1"))).toBeUndefined();
+    });
+
+    test("an offer kept under the spelling its ledger entry holds is hashed at the file whose turns it offers: a link in that spelling retargeted during the pass binds no other transcript", async () => {
+      const e = setup("o2b-recover-alias-retarget-");
+      const parent = e.d.e.parent;
+      const real = join(parent, "srv", "claude");
+      // 2.5.1 knew the folder through a link an operator declared in `claude_session_roots`.
+      const declared = join(parent, "declared");
+      const host = { ...e.d.host, claudeSessionRoots: [join(declared, "projects")] };
+      const upgraded: OpsEnv = { ...e, d: { ...e.d, host } };
+      const write = (root: string, turns: ReadonlyArray<FixtureTurn>): string => {
+        const path = writeClaudeTranscript(join(root, "projects", "-p", "s-1.jsonl"), "s-1", turns);
+        const lines = readFileSync(path, "utf8").split("\n").filter(Boolean);
+        writeFileSync(
+          path,
+          lines.map((line) => JSON.stringify({ ...JSON.parse(line), cwd: e.linked })).join("\n") +
+            "\n",
+        );
+        return path;
+      };
+      const log = write(real, REQUEST);
+      symlinkSync(real, declared);
+      const recordedAs = join(declared, "projects", "-p", "s-1.jsonl");
+      await boardPass(upgraded);
+      await fakeAgent(upgraded, answer);
+      await boardPass(upgraded);
+      expect(ledgerOf(upgraded, recordedAs)).toMatchObject({ completed: 1, outstanding: null });
+      // A sibling profile folder now names the folder first, the log grows, and another
+      // folder holds a longer log of the same session.
+      symlinkSync(real, join(e.d.home, ".claude-work"));
+      write(real, [...REQUEST, ...MORE]);
+      const elsewhere = [
+        { role: "user" as const, text: "Please remind me to sell the old car before the winter" },
+        { role: "assistant" as const, text: "I will keep the car sale in mind before the winter" },
+      ];
+      write(join(parent, "srv", "other"), [...elsewhere, ...elsewhere, ...elsewhere]);
+      // The declared link is pointed at the other folder while the item is being made.
+      const realLog = realpathSync(log);
+      const realPrefix = regularFile.hashRegularPrefix;
+      let retargeted = false;
+      const prefix = spyOn(regularFile, "hashRegularPrefix").mockImplementation((path, bytes) => {
+        if (!retargeted && realpathSync(path) === realLog) {
+          rmSync(declared);
+          symlinkSync(join(parent, "srv", "other"), declared);
+          retargeted = true;
+        }
+        return realPrefix(path, bytes);
+      });
+      try {
+        await boardPass(upgraded);
+      } finally {
+        prefix.mockRestore();
+      }
+      expect(retargeted).toBe(true);
+      const offers = open(upgraded);
+      expect(
+        offers.map((i) => [i.body.subject, i.body.payload["from"], i.body.payload["to"]]),
+      ).toEqual([[recordedAs, 2, 3]]);
+      // The item binds the bytes of the file its turns came from.
+      const size = Number(offers[0]!.body.payload["size"]);
+      expect(size).toBe(readFileSync(log).length);
+      expect(offers[0]!.body.payload["hash"]).toBe(
+        createHash("sha256").update(readFileSync(log).subarray(0, size)).digest("hex"),
+      );
     });
 
     test("a log with an open offer gets no second one", async () => {

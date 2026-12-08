@@ -79,12 +79,18 @@ The session lifecycle SHALL keep, per session id, the absolute transcript path i
 
 ### Requirement: The index stays out of synced folders
 
-The index SHALL be neither read nor written when its resolved folder lies inside the vault, the store or the view folder, by the rule the board's HTML page is refused there: an index file there SHALL read as empty, and no lock folder SHALL be made there.
+The index SHALL be neither read nor written when its resolved folder lies inside the vault, the store or the view folder, by the rule the board's HTML page is refused there: an index file there SHALL read as empty, and no lock folder SHALL be made there. While the machine config that may name the view folder cannot be read, where that folder lies is unknown: the index SHALL then be neither read nor written, and no log SHALL be offered from it; the leave and the purge still remove it.
 
 #### Scenario: The folder lies in the vault, the store or the view
 
 - **WHEN** the device state, or the `board/` folder of the index, lies inside the vault, the store root or the view folder
 - **THEN** nothing is written, an index file that is there is read as empty, and no lock folder is made there
+
+#### Scenario: A machine config that cannot be read
+
+- **GIVEN** an index that names a log, and a machine config that cannot be read (a folder in its place)
+- **WHEN** a hook writes the index, or the enumeration runs
+- **THEN** nothing is written, the index reads as empty and no log is offered from it, also when the view folder the environment names holds the log; a leave still removes the file
 
 ### Requirement: One lock around the index
 
@@ -188,8 +194,8 @@ The index SHALL be removed by the leave of `private` and by the purge that runs 
 #### Scenario: A first write in flight at the leave
 
 - **GIVEN** a hook's first write of the index holds its lock and passed its held check, and no file is there yet
-- **WHEN** the private partition is lost and left before the write's rename
-- **THEN** the leave waits for the lock and is refused with `clear-failed` while the write holds it, the partition still held; the write lands, and the next leave removes the file
+- **WHEN** the private partition is lost and left before the write's rename, and the write still holds the lock when the store's wait for it runs out
+- **THEN** the leave is refused with `clear-failed`, the partition still held; the write lands, and the next leave removes the file
 
 #### Scenario: A hook in flight across the leave
 
@@ -219,13 +225,19 @@ An index entry SHALL be offered only when this store holds a session lifecycle r
 
 ### Requirement: The judged file is the file read
 
-A log the index names SHALL be offered at the real path its checks judged, and the dream-session check, its hash and its turns SHALL read that real path, never the entry's spelling again.
+A log the index names SHALL be read at the real path its checks judged: offered at that path, or under a root's spelling when a root also finds it. Its head, its dream-session check, its size, its hash, its turns and the hash of the offer made of them SHALL be those of that real path, never read through the entry's spelling or the root's again.
 
 #### Scenario: A parent link retargeted after the checks
 
 - **GIVEN** an entry names its log through a link to a profile folder
 - **WHEN** the link is pointed at another folder holding a log of the same session after the checks and before the log is hashed
 - **THEN** the offered log's path, size, hash and turns are those of the file the checks judged
+
+#### Scenario: A root that finds the log through the same link
+
+- **GIVEN** a sibling profile folder that is a link to the folder of a log, and an entry naming the log through that link
+- **WHEN** the link is pointed at another folder holding a log of the same session after the checks and before the log is hashed
+- **THEN** the log is offered under the root's spelling, and its size, hash and turns are those of the file the checks judged
 
 ### Requirement: One deadline for a hook's write
 
@@ -243,7 +255,7 @@ A hook's write of the index SHALL have one deadline, a quarter of a second from 
 
 ### Requirement: A log keeps the spelling its progress was recorded under
 
-The board's import admission, its scan window (seen logs, open offers, offered sizes) and its offer production (ledger entries, finished and open offers) SHALL match a log to a key recorded under another spelling of the same real path: the key itself first, then every stored key resolved at most once a pass after a first miss. Nothing SHALL be rewritten.
+The board's import admission, its scan window (seen logs, open offers, offered sizes) and its offer production (ledger entries, finished and open offers) SHALL match a log to a key recorded under another spelling of the same real path: the key itself first, then every stored key resolved at most once a pass after a first miss. Nothing SHALL be rewritten. An offer made under a kept spelling SHALL hash the file its turns were read from, not the kept spelling: the serve, which reads the kept spelling, then finds a change of that spelling as a changed log.
 
 #### Scenario: An imported log a sibling folder now spells
 
@@ -261,3 +273,9 @@ The board's import admission, its scan window (seen logs, open offers, offered s
 
 - **WHEN** a log with an open offer is spelled anew by a sibling profile folder and grows
 - **THEN** no second offer is made
+
+#### Scenario: A kept spelling retargeted while the offer is made
+
+- **GIVEN** a log whose offer was answered under a declared root reached through a link, which a sibling profile folder now spells first, and new turns written to it
+- **WHEN** the declared link is pointed at another folder holding a longer log of the same session while the next offer is made
+- **THEN** the offer is kept under the declared spelling, and its size and hash are those of the file whose turns it offers

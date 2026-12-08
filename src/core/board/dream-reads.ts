@@ -197,11 +197,14 @@ async function readLogs(
   // The admitted logs' turns, for the production of their offers (WP14).
   const logs: BoardOfferLog[] = [];
   for (const log of found.logs) {
+    // At the path its bytes were read at (the real path the index's checks
+    // judged, for an indexed log a root also finds), never its spelling again.
     // oxlint-disable-next-line no-await-in-loop -- one log at a time, bounded by the per-pass limit
-    const read = await readSessionTurns(log.path);
+    const read = await readSessionTurns(log.readPath ?? log.path);
     if (read === null) continue;
     logs.push({
       path: log.path,
+      ...(log.readPath !== undefined ? { readPath: log.readPath } : {}),
       size: log.size,
       session: log.session,
       runtime: log.runtime,

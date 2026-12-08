@@ -50,7 +50,7 @@ Every session root SHALL be an absolute path. A relative `CLAUDE_CONFIG_DIR` SHA
 
 ### Requirement: An imported log is recorded under the spelling the sweep reads
 
-Whether an imported log lies inside a declared root SHALL be judged on the real paths of both sides, so a log named through a symbolic link to a root counts as inside it. The ledger entry of a log inside a root SHALL be keyed by the root's spelling joined with the log's name inside the root, which is the key a sweep of that root produces. A log inside no root SHALL be recorded under the path it was given, as before.
+Whether an imported log lies inside a declared root SHALL be judged on the real paths of both sides, so a log named through a symbolic link to a root counts as inside it. The ledger entry of a log inside a root SHALL be keyed by the root's spelling joined with the log's name inside the root, which is the key a sweep of that root produces. A log inside no root SHALL be recorded under the path it was given, as before. An entry the ledger already holds for the same file under another spelling SHALL be written with the same entry, so no spelling of the file keeps the hash of bytes imported before.
 
 #### Scenario: A log imported through a linked profile directory
 
@@ -68,6 +68,12 @@ Whether an imported log lies inside a declared root SHALL be judged on the real 
 - **GIVEN** a ledger entry recorded by an earlier release under the spelling of a root the operator declared, and the same file found by a root this release adds (a sibling profile folder), whose spelling the sweep now reads
 - **WHEN** discovery computes its coverage
 - **THEN** the log counts as imported when its bytes match the entry, nothing is reported outstanding for it, the ledger is not rewritten, and each ledger key is resolved at most once per sweep
+
+#### Scenario: A log imported again under another root's spelling
+
+- **GIVEN** a log imported while `CLAUDE_CONFIG_DIR` named its profile folder, keyed by that spelling, and a sibling profile folder that links to the same folder
+- **WHEN** the log grows and is imported again with no `CLAUDE_CONFIG_DIR`, under the sibling's spelling
+- **THEN** both entries hold the hash of the bytes imported last, and a sweep with or without `CLAUDE_CONFIG_DIR` reports the log as imported
 
 #### Scenario: The Windows rules
 

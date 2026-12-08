@@ -98,6 +98,13 @@ const CANDIDATES_SCHEMA = Object.freeze({
 export interface CandidatesOffer {
   readonly from: number;
   readonly to: number;
+  /**
+   * Where the producer reads the log's bytes, when not at the subject: the
+   * path its turns were read at (a log kept under the spelling an earlier
+   * pass recorded, or read at the real path the index's checks judged).
+   * Absent, as in a recheck, the subject is read.
+   */
+  readonly read?: string;
   /** The log's bytes the item covers; the log's size now when absent (the producer). */
   readonly size?: number;
   readonly session?: string;
@@ -185,14 +192,15 @@ function candidatesSpec(
   path: string,
   offer: CandidatesOffer,
 ): BoardItemSpecAnswer {
+  const at = offer.read ?? path;
   let size = offer.size;
   try {
-    lstatSync(path);
-    size ??= statSync(path).size;
+    lstatSync(at);
+    size ??= statSync(at).size;
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === "ENOENT" ? null : UNAVAILABLE;
   }
-  const prefix = hashRegularPrefix(path, size);
+  const prefix = hashRegularPrefix(at, size);
   if (prefix === null) return UNAVAILABLE;
   // Fewer bytes than the item covers: the log was rewritten.
   if ("short" in prefix) return null;

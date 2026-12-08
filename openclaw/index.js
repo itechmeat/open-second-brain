@@ -169,12 +169,22 @@ function atomicWriteText(targetPath, candidate, opts = {}) {
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate))
     return false;
+  const deadline = opts.deadline;
   withTempFile(targetPath, candidate, (tmpPath) => {
-    renameWithRetry(tmpPath, targetPath);
-  }, opts.mode ?? 384);
+    if (deadline === undefined) {
+      renameWithRetry(tmpPath, targetPath);
+      return;
+    }
+    const now = deadline.now ?? Date.now;
+    renameWithRetry(tmpPath, targetPath, { now, budgetMs: Math.max(0, deadline.at - now()) }, () => {
+      if (now() >= deadline.at) {
+        throw new Error(`the deadline passed before ${targetPath} was renamed into place`);
+      }
+    });
+  }, opts.mode ?? 384, deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at);
   return true;
 }
-function withTempFile(target, contents, commit, mode = 420) {
+function withTempFile(target, contents, commit, mode = 420, flushDir) {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
   const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
@@ -193,6 +203,8 @@ function withTempFile(target, contents, commit, mode = 420) {
     fd = null;
     commit(tmpPath);
     committed = true;
+    if (flushDir !== undefined && !flushDir())
+      return;
     try {
       const dfd = openSync(dir, "r");
       try {
@@ -4741,8 +4753,12 @@ function processCommand() {
   const verb = process.argv.slice(2, 4).filter((a) => !a.startsWith("-"));
   return [name, ...verb].join(" ").slice(0, 120);
 }
-function recordHolder(lockTarget) {
+function recordHolder(lockTarget, bound) {
   const path = holderPath(lockTarget);
+  if (bound !== undefined && bound.now() >= bound.at) {
+    unlinkQuietly(path);
+    return null;
+  }
   try {
     const holder = {
       pid: process.pid,
@@ -4754,13 +4770,19 @@ function recordHolder(lockTarget) {
 `;
     const tmp = `${path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     writeFileSync(tmp, text, { mode: 384, flag: "wx" });
+    if (bound !== undefined && bound.now() >= bound.at) {
+      unlinkQuietly(tmp);
+      unlinkQuietly(path);
+      return null;
+    }
     try {
-      renameWithRetry(tmp, path);
+      renameWithRetry(tmp, path, bound === undefined ? {} : { now: bound.now, budgetMs: Math.max(0, bound.at - bound.now()) });
     } catch (err) {
       unlinkQuietly(tmp);
       throw err;
     }
-    sweepDeadHolderTemps(path);
+    if (bound === undefined || bound.now() < bound.at)
+      sweepDeadHolderTemps(path);
     return text;
   } catch {
     unlinkQuietly(path);
@@ -4850,6 +4872,7 @@ function acquireDirLock(lockTarget, options) {
   const now = options.now ?? background?.now ?? Date.now;
   const sleep = options.sleep ?? background?.sleep ?? sleepSync;
   const started = now();
+  const budgetMs = options.deadline === undefined ? options.budgetMs : Math.min(options.budgetMs, options.deadline - started);
   for (let attempt = 0;; attempt++) {
     let release;
     try {
@@ -4858,7 +4881,7 @@ function acquireDirLock(lockTarget, options) {
       if (!isLockContention(err))
         throw err;
       const waited = now() - started;
-      if (waited >= options.budgetMs) {
+      if (waited >= budgetMs) {
         const holder = describeLockHolder(lockTarget);
         throw new LockBusyError(`${options.label} busy: ${lockTarget}: ` + `${holder ?? "its holder is not recorded"}, still held after waiting ` + `${waited} ms; ${options.remedy}`, lockTarget, holder, err);
       }
@@ -4866,7 +4889,7 @@ function acquireDirLock(lockTarget, options) {
       sleep(1 + Math.floor(Math.random() * ceiling));
       continue;
     }
-    const written = recordHolder(lockTarget);
+    const written = recordHolder(lockTarget, options.deadline === undefined ? undefined : { at: options.deadline, now });
     return () => {
       forgetHolder(lockTarget, written);
       release();
@@ -14462,7 +14485,7 @@ init_platform_dirs();
 // package.json
 var package_default = {
   name: "open-second-brain",
-  version: "2.5.1",
+  version: "2.5.2",
   private: false,
   description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   keywords: [

@@ -288,7 +288,10 @@ function serializeLedger(entries: Record<string, SessionLedgerEntry>): string {
  * link to its root is found imported by the next sweep and not offered
  * again. The file is still read and checked at the path the caller gave.
  * `host` names the machine whose roots judge the key; a caller that gives
- * none is judged on this one, as the sweep without a host is.
+ * none is judged on this one, as the sweep without a host is. An entry the
+ * ledger already holds for the same file under another spelling (its real
+ * path the record's) is written with the same entry, so no spelling of
+ * the file keeps the hash of bytes imported before.
  *
  * Every OTHER entry that no longer names a file is dropped in the same
  * pass. Dropping only the re-submitted ones left a dead key behind for
@@ -313,13 +316,26 @@ export function recordSessionImports(
     const entries: Record<string, SessionLedgerEntry> = { ...readSessionLedger(vault).entries };
     const stamp = isoSecond(now);
     const ctx = host ?? currentHost().host;
+    // The keys the ledger holds, by real path: taken once, when a record
+    // is first written, each key resolved once.
+    let byReal: Map<string, string[]> | undefined;
+    const keysByReal = (): Map<string, string[]> => {
+      if (byReal === undefined) {
+        byReal = new Map();
+        for (const key of Object.keys(entries)) {
+          const keyReal = realPathOf(key);
+          byReal.set(keyReal, [...(byReal.get(keyReal) ?? []), key]);
+        }
+      }
+      return byReal;
+    };
     for (const record of imports) {
       const key = sessionLogKey(record.path, ctx);
       if (!existsSync(record.path)) {
         delete entries[key];
         continue;
       }
-      entries[key] = {
+      const entry: SessionLedgerEntry = {
         hash: hashFile(record.path),
         runtime: record.runtime,
         imported_at: stamp,
@@ -327,6 +343,16 @@ export function recordSessionImports(
           ? { session_id: record.sessionId.trim() }
           : {}),
       };
+      entries[key] = entry;
+      // The same file recorded under another spelling (a root that spelled
+      // it first then) is refreshed with it: a sweep that spells it that
+      // way again finds its own key first, and must not find the old hash
+      // there and report the log outstanding.
+      const real = realPathOf(record.path);
+      const known = keysByReal();
+      const spellings = known.get(real) ?? [];
+      for (const alias of spellings) entries[alias] = entry;
+      if (!spellings.includes(key)) known.set(real, [...spellings, key]);
     }
     for (const path of Object.keys(entries)) {
       if (!existsSync(path)) delete entries[path];

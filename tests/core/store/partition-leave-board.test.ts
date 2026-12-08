@@ -464,10 +464,11 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     expect(heldLedger.isHeldPartitionMarked(e.storeRoot, "private")).toBe(false);
   });
 
-  test("a purge whose index a writer still holds answers false and leaves the file, and the next purge removes it", () => {
-    const { e, store } = withPrivatePage("osb-leave-purge-index-busy-");
+  test("a purge whose index a writer still holds removes the page and answers true, leaves the index, and the next purge removes it", () => {
+    const { e, store, paths } = withPrivatePage("osb-leave-purge-index-busy-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     expect(record(e, store)).toBe(true);
+    expect(existsSync(paths.page)).toBe(true);
     dropPrivateIdentity(e.storeRoot);
     const release = acquireDirLock(sessionPathsLockTarget(store.storeId), {
       staleMs: 60_000,
@@ -477,12 +478,14 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     });
     // The page goes whatever comes of the index (the answer is the page's).
     try {
-      purgeLostBoardHtml(e.storeRoot, e.vault);
+      expect(purgeLostBoardHtml(e.storeRoot, e.vault)).toBe(true);
+      expect(existsSync(paths.page)).toBe(false);
       expect(existsSync(indexPath)).toBe(true);
     } finally {
       release();
     }
-    purgeLostBoardHtml(e.storeRoot, e.vault);
+    // No page is left, so the answer is false; the index goes now.
+    expect(purgeLostBoardHtml(e.storeRoot, e.vault)).toBe(false);
     expect(existsSync(indexPath)).toBe(false);
   });
 

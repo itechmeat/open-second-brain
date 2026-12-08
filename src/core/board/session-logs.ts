@@ -167,6 +167,14 @@ export const SESSION_LOG_HASH_MAX_BYTES = 64 * 1024 * 1024;
 /** One admitted session log. */
 export interface SessionLog {
   readonly path: string;
+  /**
+   * Where the log's bytes were read, when not at `path`: the real path the
+   * index's checks judged, for an indexed log a root also finds and offers
+   * under its own spelling (spec board-dream "The judged file is the file
+   * read"). Its turns and the item made of them are read there too;
+   * absent, everything is read at `path`.
+   */
+  readonly readPath?: string;
   readonly runtime: SessionRuntimeId;
   readonly size: number;
   /** SHA-256 hex of the log's bytes. */
@@ -227,7 +235,8 @@ export interface SessionLogEnumeration {
    * Every log of this machine that names each id of `options.sessions`,
    * oldest first (a Claude sub-agent's log names its parent's id inside
    * it; a resumed Codex session writes a second rollout; review of WP12,
-   * ruling 6).
+   * ruling 6), each at the path its bytes are read at (a log's
+   * {@link SessionLog.readPath} when it has one).
    */
   readonly named: ReadonlyMap<string, ReadonlyArray<string>>;
 }
@@ -464,6 +473,8 @@ export async function enumerateSessionLogs(
   const unreadable: string[] = [];
   const found: Array<{
     path: string;
+    /** Where its bytes are read: `path`, or the real path the index's checks judged. */
+    read: string;
     root: ResolvedSessionRoot;
     runtime: SessionRuntimeId;
     mtimeMs: number;
@@ -485,6 +496,7 @@ export async function enumerateSessionLogs(
           if (!stat.isFile()) continue;
           found.push({
             path,
+            read: path,
             root,
             runtime,
             mtimeMs: stat.mtimeMs,
@@ -515,8 +527,15 @@ export async function enumerateSessionLogs(
   // that path, never the entry's spelling again (finding 12). Membership is
   // kept by real path, whichever root supplied the file: the set grows
   // after each accepted file, so two entries naming one file by two
-  // spellings offer it once (review round 1, findings 6 and 7).
-  const rootReals = new Set(found.map((file) => realOf(file.path)));
+  // spellings offer it once (review round 1, findings 6 and 7). A file a
+  // root also finds keeps the root's spelling, the key its ledgers know it
+  // by, and is read at the real path the checks judged: a link in the
+  // root's spelling changed after the checks redirects no read.
+  const byReal = new Map<string, number>();
+  for (const [at, file] of found.entries()) {
+    const real = realOf(file.path);
+    if (!byReal.has(real)) byReal.set(real, at);
+  }
   const indexedReals = new Set<string>();
   const indexed = Object.entries(
     readSessionPaths({
@@ -526,11 +545,15 @@ export async function enumerateSessionLogs(
       configPath: options.configPath,
     }).sessions,
   );
-  // The machine config's view folder is read once for every entry.
+  // The machine config's view folder is read once for every entry; with a
+  // config that cannot be read, where it lies is unknown and no entry is
+  // offered.
   const refused =
     indexed.length === 0
       ? () => true
-      : destinationRefusal(options.store.root, options.vault, options.configPath);
+      : destinationRefusal(options.store.root, options.vault, options.configPath, {
+          failClosed: true,
+        });
   for (const [id, entry] of indexed) {
     const checked = indexedFile(entry.path, id, refused);
     if (checked === null) continue;
@@ -541,10 +564,23 @@ export async function enumerateSessionLogs(
     // nothing.
     if (!recordedSessions().has(id)) continue;
     indexedReals.add(checked.real);
-    if (rootReals.has(checked.real)) continue;
-    rootReals.add(checked.real);
+    const at = byReal.get(checked.real);
+    if (at !== undefined) {
+      const kept = found[at]!;
+      if (kept.root !== LIFECYCLE_ROOT) {
+        found[at] = {
+          ...kept,
+          read: checked.real,
+          mtimeMs: checked.stat.mtimeMs,
+          size: checked.stat.size,
+        };
+      }
+      continue;
+    }
+    byReal.set(checked.real, found.length);
     found.push({
       path: checked.real,
+      read: checked.real,
       root: LIFECYCLE_ROOT,
       runtime: "claude-code",
       mtimeMs: checked.stat.mtimeMs,
@@ -578,13 +614,13 @@ export async function enumerateSessionLogs(
       adapter,
       cwd,
       session: recordedSession,
-    } = file.recorded ?? recorded(file.path, file.root);
+    } = file.recorded ?? recorded(file.read, file.root);
     // No shipped adapter reads it: no session log of a known format (ruling 7).
     if (adapter === null) continue;
     const stem = basename(file.path).replace(/\.[^.]+$/u, "");
     const session = recordedSession ?? stem;
     if (options.sessions?.has(session) === true) {
-      named.set(session, [...(named.get(session) ?? []), file.path]);
+      named.set(session, [...(named.get(session) ?? []), file.read]);
     }
     const linked = linkedProject(cwd, options.vault);
     // A file the index names is admitted because the index names it: this
@@ -620,8 +656,8 @@ export async function enumerateSessionLogs(
       unreadable.push(tooLarge);
       return null;
     }
-    if (await isDreamSessionTranscript(file.path, file.root.adapter ?? undefined)) return null;
-    const hashed = hashRegularFile(file.path, SESSION_LOG_HASH_MAX_BYTES);
+    if (await isDreamSessionTranscript(file.read, file.root.adapter ?? undefined)) return null;
+    const hashed = hashRegularFile(file.read, SESSION_LOG_HASH_MAX_BYTES);
     if (hashed === null || "over" in hashed) {
       unreadable.push(hashed === null ? `${file.path}: not a regular file that reads` : tooLarge);
       return null;
@@ -637,6 +673,7 @@ export async function enumerateSessionLogs(
     const project = linked ?? resolved;
     return {
       path: file.path,
+      ...(file.read !== file.path ? { readPath: file.read } : {}),
       runtime: file.runtime,
       size: file.size,
       hash,

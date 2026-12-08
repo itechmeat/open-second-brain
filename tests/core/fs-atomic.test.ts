@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   FileAlreadyExistsError,
@@ -274,19 +274,14 @@ describe("atomicWriteText", () => {
     let t = 0;
     const deadline = { at: 100, now: () => t };
     const realOpen = fs.openSync;
-    const realFsync = fs.fsyncSync;
     const realRename = fs.renameSync;
-    const dirFds = new Set<number>();
+    // A directory flush is started by opening the folder: counted before the open runs, so a
+    // platform whose open or flush of a folder fails (best-effort there) counts it all the same.
     let dirFlushes = 0;
     const open = spyOn(fs, "openSync").mockImplementation(((p: fs.PathLike, ...rest: unknown[]) => {
-      const fd = (realOpen as (...a: unknown[]) => number)(p, ...rest);
-      if (String(p) === tmp) dirFds.add(fd);
-      return fd;
+      if (String(p) === dirname(target)) dirFlushes += 1;
+      return (realOpen as (...a: unknown[]) => number)(p, ...rest);
     }) as typeof fs.openSync);
-    const fsync = spyOn(fs, "fsyncSync").mockImplementation((fd: number) => {
-      if (dirFds.has(fd)) dirFlushes += 1;
-      realFsync(fd);
-    });
     // The rename into place is slow (a scanner holds the folder): it lands, and the clock has
     // passed the deadline by then.
     const rename = spyOn(fs, "renameSync").mockImplementation(((
@@ -304,13 +299,12 @@ describe("atomicWriteText", () => {
       atomicWriteText(target, "undated\n");
     } finally {
       open.mockRestore();
-      fsync.mockRestore();
       rename.mockRestore();
     }
     expect(late).toBe(true);
     expect(lateFlushes).toBe(0);
-    // The same slow rename with no deadline is flushed as before; Windows has no directory flush.
-    expect(dirFlushes).toBe(process.platform === "win32" ? 0 : 1);
+    // The same slow rename with no deadline starts the flush as before, on every platform.
+    expect(dirFlushes).toBe(1);
     expect(readFileSync(target, "utf8")).toBe("undated\n");
     expect(readdirSync(tmp).filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });

@@ -46,6 +46,7 @@ import {
   sessionPathsPath,
 } from "../../../src/core/board/session-paths.ts";
 import { readSessionTurns } from "../../../src/core/board/provenance.ts";
+import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import * as regularFile from "../../../src/core/board/regular-file.ts";
 import * as dreamTranscript from "../../../src/core/brain/sessions/dream-transcript.ts";
@@ -114,6 +115,9 @@ function index(e: StoreEnv, store: { storeId: string; root: string }, id: string
 }
 
 const AT = "2026-11-15T10:00:00Z";
+
+/** A link to a folder: a junction on Windows, which needs no privilege and resolves below it. */
+const FOLDER_LINK = process.platform === "win32" ? "junction" : "dir";
 
 /** The index file as it is, past its reader. */
 function readIndex(store: { storeId: string }): Record<string, { path: string; at: string }> {
@@ -399,10 +403,32 @@ describe("enumerateSessionLogs (12.1)", () => {
     expect(found.withheld).toBe(0);
     expect(
       found.logs.map((log) => [log.path, log.runtime, log.session, log.cwd, log.project]),
-    ).toEqual([[indexed, "claude-code", "s", cafe, "café"]]);
+    ).toEqual([[realpathSync(indexed), "claude-code", "s", cafe, "café"]]);
     // Without the index the same log is not found at all.
     clearSessionPaths(homeOf(e, store), { lockWaitMs: 0 });
     expect((await enumerateSessionLogs({ vault: e.vault, store, host })).logs).toEqual([]);
+  });
+
+  test("a machine config that cannot be read offers no log through the index: where the view folder lies is unknown", async () => {
+    const { e, sb, store, host } = setup("o2b-logs-indexed-unread-config-");
+    const cafe = sb.path("Café", true);
+    writeVaultPointer(cafe, e.vault);
+    const srv = join(e.parent, "srv", "claude", "projects", "p");
+    const indexed = srvLog(e, srv, "s", cafe);
+    index(e, store, "s", indexed);
+    expect((await enumerateSessionLogs({ vault: e.vault, store, host })).logs).toHaveLength(1);
+    // The view folder the environment names holds the log; the machine config is a folder.
+    const previous = process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"];
+    process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"] = join(e.parent, "srv");
+    restores.push(() => {
+      if (previous === undefined) delete process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"];
+      else process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"] = previous;
+    });
+    const configPath = join(e.parent, "config-folder");
+    mkdirSync(configPath, { recursive: true });
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host, configPath });
+    expect(found.logs).toEqual([]);
+    expect(found.unreadable).toEqual([]);
   });
 
   test("a log under a root and in the index is found once, under the root's spelling", async () => {
@@ -496,11 +522,11 @@ describe("enumerateSessionLogs (12.1)", () => {
         at: AT,
       },
     });
-    // A folder, and a FIFO, in a file's place (the FIFO on POSIX only).
+    // A folder, and a FIFO, in a file's place (the FIFO where the platform has `mkfifo`).
     mkdirSync(join(srv, "folder.jsonl"));
     writeIndex(store, { ...readIndex(store), folder: { path: join(srv, "folder.jsonl"), at: AT } });
     let fifo = false;
-    if (process.platform !== "win32") {
+    if (process.platform !== "win32" && Bun.which("mkfifo") !== null) {
       execFileSync("mkfifo", [join(srv, "fifo.jsonl")]);
       writeIndex(store, { ...readIndex(store), fifo: { path: join(srv, "fifo.jsonl"), at: AT } });
       fifo = true;
@@ -508,7 +534,9 @@ describe("enumerateSessionLogs (12.1)", () => {
     // This store recorded every one of these sessions: only the checks of the file reject.
     lifecycleRecords(e, "rel", "misnamed", "swapped", "link", "far", "invault", "folder", "fifo");
     const found = await enumerateSessionLogs({ vault: e.vault, store, host });
-    expect(found.logs.map((log) => [log.path, log.session])).toEqual([[good, "good"]]);
+    expect(found.logs.map((log) => [log.path, log.session])).toEqual([
+      [realpathSync(good), "good"],
+    ]);
     expect(found.withheld).toBe(0);
     expect(found.unreadable).toEqual([]);
     expect(Object.keys(readIndex(store)).length).toBe(fifo ? 9 : 8);
@@ -571,14 +599,21 @@ describe("enumerateSessionLogs (12.1)", () => {
     const cafe = sb.path("Café", true);
     writeVaultPointer(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
-    // `twin` is a link to `srv`: the same files by a second spelling.
+    // `twin` is a link to `srv`: the same files by a second spelling. The folder is made before
+    // the link, and the link is a junction on Windows: a link made to a missing target there is
+    // a file link, through which no path below it resolves.
+    mkdirSync(srv, { recursive: true });
     const twin = join(e.parent, "srv", "claude-twin", "projects", "p");
     mkdirSync(join(e.parent, "srv", "claude-twin", "projects"), { recursive: true });
-    symlinkSync(srv, twin);
+    symlinkSync(srv, twin, FOLDER_LINK);
     const one = srvLog(e, srv, "one", cafe);
     const two = writeLog(join(srv, "two.jsonl"), [claudeLine("two", cafe, "a turn")], 2);
     const underRoot = claudeLog(join(e.parent, "home"), "three", cafe, 3);
-    symlinkSync(join(e.parent, "home", ".claude", "projects"), join(srv, "..", "root-alias"));
+    symlinkSync(
+      join(e.parent, "home", ".claude", "projects"),
+      join(srv, "..", "root-alias"),
+      FOLDER_LINK,
+    );
     index(e, store, "one", one);
     index(e, store, "two", join(twin, "two.jsonl"));
     // An entry spelled through an alias to a file the default root also finds.
@@ -713,6 +748,64 @@ describe("enumerateSessionLogs (12.1)", () => {
       // The turns the dream reads for the log's offer are the judged file's.
       const turns = await readSessionTurns(found.logs[0]!.path);
       expect(turns?.turns.map((turn) => turn.text)).toEqual(["the judged transcript's turn"]);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "an indexed log a sibling root also finds through the same profile link is offered under the root's spelling and read at the real path the checks judged: a link retargeted after the checks redirects neither its hash nor its turns",
+    async () => {
+      const { e, sb, home, store, host } = setup("o2b-logs-index-root-retarget-");
+      const cafe = sb.path("Café", true);
+      writeVaultPointer(cafe, e.vault);
+      const srv = join(e.parent, "srv");
+      const judged = writeLog(
+        join(srv, "a", "projects", "p", "s.jsonl"),
+        [claudeLine("s", cafe, "the judged transcript's turn", 0)],
+        1,
+      );
+      writeLog(
+        join(srv, "b", "projects", "p", "s.jsonl"),
+        [
+          claudeLine("s", cafe, "another transcript's first turn", 0),
+          claudeLine("s", cafe, "another transcript's second turn", 1),
+        ],
+        2,
+      );
+      // A profile folder beside the home's `.claude`, a link to the first: a sibling root finds
+      // the log through it, and the hook was handed the path through it too.
+      const link = join(home, ".claude-work");
+      symlinkSync(join(srv, "a"), link);
+      const spelled = join(link, "projects", "p", "s.jsonl");
+      index(e, store, "s", spelled);
+      // Right after the checks, before the log is hashed, the link is pointed at the other one.
+      const realCheck = dreamTranscript.isDreamSessionTranscript;
+      let retargeted = false;
+      const check = spyOn(dreamTranscript, "isDreamSessionTranscript").mockImplementation(
+        async (path, format) => {
+          if (!retargeted) {
+            fs.unlinkSync(link);
+            symlinkSync(join(srv, "b"), link);
+            retargeted = true;
+          }
+          return realCheck(path, format);
+        },
+      );
+      restores.push(() => check.mockRestore());
+      const bytes = readFileSync(judged);
+      const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+      expect(retargeted).toBe(true);
+      expect(found.logs.map((log) => [log.path, log.session, log.size, log.hash])).toEqual([
+        [spelled, "s", bytes.length, createHash("sha256").update(bytes).digest("hex")],
+      ]);
+      // The turns the dream reads for the log's offer are the judged file's too.
+      fs.unlinkSync(link);
+      symlinkSync(join(srv, "a"), link);
+      retargeted = false;
+      const reads = await readBoardDreamLogs(e.vault, { host, store });
+      expect(retargeted).toBe(true);
+      expect(
+        reads?.logs?.map((log) => [log.path, log.size, log.turns.map((turn) => turn.text)]),
+      ).toEqual([[spelled, bytes.length, ["the judged transcript's turn"]]]);
     },
   );
 

@@ -184,13 +184,21 @@ export function sessionPathsLockTarget(storeId: string): string {
   return join(deviceStateDirFor(storeId), "board", "session-paths");
 }
 
-/** Whether the index's folder lies in the vault, the store or the view folder of `home` (links followed). */
-function refused(home: SessionPathsHome): boolean {
+/**
+ * Whether the index's folder lies in the vault, the store or the view
+ * folder of `home` (links followed). A read and a write ask it
+ * `failClosed`: with a machine config that cannot be read, where the view
+ * folder lies is unknown, and the index is neither read nor written. The
+ * clear does not: a refused folder is cleared without the lock, and a
+ * broken config must not take the leave's lock away from it.
+ */
+function refused(home: SessionPathsHome, failClosed: boolean): boolean {
   return destinationRefused(
     dirname(sessionPathsPath(home.storeId)),
     home.storeRoot,
     home.vault,
     home.configPath,
+    { failClosed },
   );
 }
 
@@ -374,7 +382,7 @@ function underLock<T>(
  */
 export function readSessionPaths(home: SessionPathsHome): SessionPaths {
   try {
-    if (refused(home)) return EMPTY;
+    if (refused(home, true)) return EMPTY;
     const path = sessionPathsPath(home.storeId);
     return absent(path) ? EMPTY : (parseIndex(path) ?? EMPTY);
   } catch {
@@ -421,7 +429,7 @@ export function recordSessionTranscriptPath(
     return false;
   }
   try {
-    if (refused(home)) return false;
+    if (refused(home, true)) return false;
     const storeId = home.storeId;
     const file = sessionPathsPath(storeId);
     const stamp = isoSecond(now);
@@ -492,7 +500,7 @@ export function clearSessionPaths(
 ): boolean {
   try {
     const file = sessionPathsPath(home.storeId);
-    if (refused(home)) {
+    if (refused(home, false)) {
       rmSync(file, { force: true, recursive: true });
       return absent(file);
     }

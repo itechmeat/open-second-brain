@@ -501,20 +501,22 @@ describe("the claude code session roots", () => {
   });
 
   test("CLAUDE_CONFIG_DIR set: two roots, the profile's first; set to the default home: one root", () => {
-    const profile: HostContext = {
-      home: "/home/one",
-      env: { CLAUDE_CONFIG_DIR: "/profile/claude" },
-    };
-    expect(
-      resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile).map((r) => r.path),
-    ).toEqual([join("/profile/claude", "projects"), join("/home/one", ".claude", "projects")]);
-    const same: HostContext = {
-      home: "/home/one",
-      env: { CLAUDE_CONFIG_DIR: "/home/one/.claude" },
-    };
-    expect(resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, same).map((r) => r.path)).toEqual([
-      join("/home/one", ".claude", "projects"),
-    ]);
+    // A home of this test's own, and absolute paths on every platform: a root is resolved, so
+    // on Windows a drive-less `/profile/claude` would gain the working drive's letter.
+    const home = homeWith([]);
+    try {
+      const configDir = join(home, "profile", "claude");
+      const profile: HostContext = { home, env: { CLAUDE_CONFIG_DIR: configDir } };
+      expect(
+        resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, profile).map((r) => r.path),
+      ).toEqual([join(configDir, "projects"), join(home, ".claude", "projects")]);
+      const same: HostContext = { home, env: { CLAUDE_CONFIG_DIR: join(home, ".claude") } };
+      expect(
+        resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, same).map((r) => r.path),
+      ).toEqual([join(home, ".claude", "projects")]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   test.skipIf(IS_WINDOWS)(

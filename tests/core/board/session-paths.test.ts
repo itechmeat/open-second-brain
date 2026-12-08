@@ -408,6 +408,31 @@ describe("the transcript path index (session-log-profiles D5)", () => {
     }
   });
 
+  test("a machine config that cannot be read leaves the view folder unknown: the index is neither read nor written there, and the leave still removes it", () => {
+    const dir = setup();
+    expect(recordSessionTranscriptPath(HOME, "s", S, at(0), HELD)).toBe(true);
+    // The view folder the environment names holds the state folder; the machine config is a
+    // folder, which no reader can parse, so the setting a config could hold is unknown too.
+    process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"] = join(dir, "state");
+    const unread = { ...HOME, configPath: join(dir, "config-folder") };
+    mkdirSync(unread.configPath, { recursive: true });
+    try {
+      const before = readFileSync(sessionPathsPath(HOME.storeId), "utf8");
+      expect(recordSessionTranscriptPath(unread, "s2", S, at(0), HELD)).toBe(false);
+      expect(readFileSync(sessionPathsPath(HOME.storeId), "utf8")).toBe(before);
+      expect(readSessionPaths(unread)).toEqual({ sessions: {} });
+      // Without the view the environment names, an unknown view still refuses.
+      delete process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"];
+      expect(recordSessionTranscriptPath(unread, "s2", S, at(0), HELD)).toBe(false);
+      expect(readSessionPaths(unread)).toEqual({ sessions: {} });
+      // The leave's clear still removes the file.
+      expect(clearSessionPaths(unread, { lockWaitMs: 0 })).toBe(true);
+      expect(existsSync(sessionPathsPath(HOME.storeId))).toBe(false);
+    } finally {
+      delete process.env["OPEN_SECOND_BRAIN_VIEW_TARGET"];
+    }
+  });
+
   test("a lock another holder has: the write and the clear are skipped within their bound, never waited for", () => {
     setup();
     recordSessionTranscriptPath(HOME, "s", S, at(0), HELD);

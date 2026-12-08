@@ -446,20 +446,23 @@ rest of the pass still run.
    holds the session lifecycle record of that session, which the hook
    writes before the index entry. The log is then read at the real path
    those checks judged, never again through the path the hook was
-   handed. These checks guard against mistakes (a stale entry, a profile
+   handed; a log a root also finds is offered under the root's spelling,
+   and is still read at that real path, where its offer is hashed too.
+   These checks guard against mistakes (a stale entry, a profile
    folder that moved, a link changed under the hook), not against a
    program running as you: the index is a private file of your own
    device state, and a program that could write it, or fake a hook
    event, could already read every file you can. The index is
    neither read nor written when the device state lies inside the vault,
-   the store or the view folder. It is a cache the hooks learn again: an
-   unchanged path is refreshed at most once a day, and a changed path is
-   written at once; past two thousand sessions, or past one megabyte,
-   the oldest entries go. A hook spends at most a quarter of a second on
-   it, waiting included, and skips the write past that. A log that
-   moved or was deleted is offered from nowhere and named nowhere; its
-   entry goes when it ages out or the session's next event names the
-   new path. The index leaves with the private partition: the leave
+   the store or the view folder, nor while the machine config, which may
+   name the view folder, cannot be read. It is a cache the hooks learn
+   again: an unchanged path is refreshed at most once a day, and a
+   changed path is written at once; past two thousand sessions, or past
+   one megabyte, the oldest entries go. A hook spends at most a quarter
+   of a second on it, waiting included, and skips the write past that.
+   A log that moved or was deleted is offered from nowhere and named
+   nowhere; its entry goes when it ages out or the session's next event
+   names the new path. The index leaves with the private partition: the leave
    removes it, and so does the purge that runs when that partition is
    lost; a leave that cannot remove it, or that meets a hook still
    writing it, is refused and the partition stays held until a later
@@ -470,7 +473,12 @@ rest of the pass still run.
    names a folder you declared in `claude_session_roots`, a log imported
    under the declared spelling is still admitted, and a log already
    offered is offered only its new turns, never again from its first.
-   Nothing recorded is rewritten.
+   Nothing recorded is rewritten. A new offer of such a log is hashed at
+   the file whose turns it offers, so a link of the recorded spelling
+   that changed meanwhile is found as a changed log when the offer is
+   served. An import of a log writes its entry under the spelling the
+   roots give now, and refreshes every entry the import ledger already
+   holds for the same file under another spelling.
 
 Candidates come only from session logs on the dream owner's machine.
 Sessions of other machines reach their own boards through live capture

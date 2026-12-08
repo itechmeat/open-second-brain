@@ -28,9 +28,9 @@ partition after its next catch-up.
 
 #### Scenario: A first write of the index in flight
 
-- **GIVEN** a hook's first write of `board/session-paths.json` holds the index's lock, past its held check and before its rename
+- **GIVEN** a hook's first write of `board/session-paths.json` holds the index's lock, past its held check and before its rename, and still holds it when the store's wait for the lock runs out
 - **WHEN** the operator leaves `private`
-- **THEN** the leave waits for the lock and, while the write holds it, is refused with `clear-failed`, the partition still held; the next leave removes the file the write left
+- **THEN** the leave waits for the lock and is refused with `clear-failed`, the partition still held; the next leave removes the file the write left
 
 #### Scenario: The index cannot be removed
 
