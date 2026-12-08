@@ -112,7 +112,7 @@ import {
 } from "./fold.ts";
 import { isSnapshotReplacesList, snapshotReplaces } from "./replace-fold.ts";
 import { EMPTY_LINES, isoOf } from "./read.ts";
-import { spokenFixedSentence } from "./text-shape.ts";
+import { spokenOfChange } from "./text-shape.ts";
 import { knownProjectOrder, orderPulseGroups, pulseProjectOrderOf } from "./group-order.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import {
@@ -357,6 +357,8 @@ function withBlockText(snapshot: Record<string, unknown>): void {
       for (const entry of (item["diff"] ?? []) as Array<Record<string, unknown>>) {
         if (entry["spoken_text"] === undefined) entry["spoken_text"] = null;
         if (entry["fixed"] === undefined) entry["fixed"] = false;
+        if (entry["via"] === undefined) entry["via"] = null;
+        if (entry["authority"] === undefined) entry["authority"] = "human";
       }
     }
   }
@@ -482,10 +484,18 @@ function diffOf(diff: ReadonlyArray<FoldedDiffEntry>, language: string): Snapsho
     op: entry.op,
     text: pulseOneLine(entry.text ?? earlier[entry.op] ?? changeSentence[entry.op]),
     spoken_text: oneLineOrNull(entry.spoken_text),
-    // The record's own write when an agent wrote it; the fixed sentence
-    // of the op stands where the owner's authority or no record wrote
-    // (change pulse-spoken-ear).
-    fixed: entry.authority !== "agent",
+    // Where the sentence came from, decided where the record's sentence
+    // was read (change pulse-spoken-ear): the product's template when the
+    // record carried none or marked it so, its writer's own otherwise.
+    fixed: entry.fixed,
+    // The record's own authority, as it was written: the actor of a
+    // change a queue an earlier release wrote is restored from it (change
+    // pulse-spoken-name).
+    authority: entry.authority,
+    // The semantic marker of the record (change pulse-silence): the close
+    // the owner's mark of a notice seen made stays marked here, so a
+    // queue an earlier release wrote can keep the silence too.
+    via: entry.via,
   }));
 }
 
@@ -694,6 +704,8 @@ interface ItemChange {
   readonly text: string;
   readonly spoken_text: string | null;
   readonly fixed: boolean;
+  /** The semantic marker of the record (change pulse-silence), when its entry holds one. */
+  readonly via: "seen" | null;
 }
 
 /**
@@ -730,6 +742,7 @@ function itemChanges(
     text: entry.text,
     spoken_text: entry.spoken_text ?? null,
     fixed: entry.fixed ?? false,
+    via: entry.via ?? null,
   });
   // Every item holds its raise or ten newer entries: its list is never empty.
   if (was === undefined) return newest === undefined ? [] : [whole(newest, null)];
@@ -748,6 +761,7 @@ function itemChanges(
         text,
         spoken_text: null,
         fixed: true,
+        via: null,
       },
     ];
   }
@@ -796,10 +810,15 @@ function diffPulse(
   // A project's display name; a 2.2.0 group and outside projects have none.
   const nameOf = (project: string): string | null =>
     fold.projects.has(project) ? (context.names.get(project) ?? null) : null;
-  // What a voice says for a group (change pulse-spoken-name): the same
-  // label the page shows for it, through the one label function.
+  // What a voice says for a group (change pulse-spoken-name, change
+  // pulse-spoken-ear): the same label the page shows for it, through the
+  // one label function — a project's display name when one is set, else
+  // the group's own name, which for a project is its label and for a
+  // 2.2.0 group its key.
+  const groupNames = new Map(next.groups.map((g) => [g.project, g.name]));
   const strings = pulseLanguage(next.language).strings;
-  const spokenOf = (project: string): string => pulseGroupLabel(project, strings, nameOf(project));
+  const spokenOf = (project: string): string =>
+    pulseGroupLabel(project, strings, nameOf(project) ?? groupNames.get(project) ?? null);
   // Who made the change (change pulse-spoken-name): the record's own
   // authority, `owner` for the owner's verb or the page's mark, `agent`
   // for the tool's write (an answer an agent relayed included).
@@ -830,28 +849,19 @@ function diffPulse(
       // stale mark has no record, and so is the product's.
       const actorChangeOf = (id: string | null): PulseChangeActor =>
         id === null ? "product" : actorOf(folded?.diff.find((entry) => entry.id === id)?.authority);
-      // What a voice says (change pulse-spoken-ear): the writer's spoken
-      // sentence when it gave one, else the written text; a sentence the
-      // product or the owner's authority wrote (a fixed one) is spoken
-      // with the item's summary after it.
+      // What a voice says (change pulse-spoken-ear), by the one rule the
+      // queues an earlier release wrote take too ({@link spokenOfChange}):
+      // the writer's sentence, the fixed sentence with the summary after
+      // it for a template, silence for the close the owner's mark of a
+      // notice seen made.
       const voiceOf = (
-        change: {
-          readonly text: string;
-          readonly spoken_text: string | null;
-          readonly fixed: boolean;
-        },
-        summary: string,
-      ): { readonly spoken_text: string | null; readonly spoken: string } =>
-        change.fixed
-          ? { spoken_text: null, spoken: spokenFixedSentence(change.text, summary) }
-          : {
-              spoken_text: change.spoken_text,
-              spoken: change.spoken_text ?? change.text,
-            };
+        change: ItemChange,
+      ): { readonly spoken_text: string | null; readonly spoken: string | null } =>
+        spokenOfChange(change, item.summary);
       for (const change of itemChanges(was, item, next.language, staleAt)) {
         changes.push({
           op: change.op,
-          ...voiceOf(change, item.summary),
+          ...voiceOf(change),
           token: change.token,
           previous_token: change.previousToken,
           item: item.id,
@@ -885,19 +895,27 @@ function diffPulse(
     let text = archivedSentence;
     let spokenText: string | null = null;
     let fixed = true;
+    let via: "seen" | null = null;
     if (record !== null) {
       source = { id: record.id, at: isoOf(record.at), device: record.device };
       // The entry left the ten only when ten later changes followed: the fixed sentence then.
       const entry = folded!.diff.find((e) => e.id === record.id);
       text = entry?.text ?? archivedSentence;
       spokenText = entry?.spoken_text ?? null;
-      fixed = entry === undefined || entry.authority !== "agent";
+      fixed = entry === undefined || entry.fixed;
+      via = entry?.via ?? null;
     } else {
       const device =
         folded !== undefined && folded.archivedAt !== null ? folded.archivedDevice : null;
       const ms = folded?.archivedAt ?? context.now;
       source = { id: null, at: isoOf(device === null ? Math.min(ms, context.now) : ms), device };
     }
+    const voice = spokenOfChange({ text, spoken_text: spokenText, fixed, via }, item.summary);
+    // An archive no record made whose origin is time — a retention that
+    // passed or a reached checkpoint (change pulse-silence) — is silent: a
+    // voice says nothing for an item the board forgot by its rule. An
+    // archive carried in from another device keeps its sentence.
+    const silent = source.id === null && source.device === null;
     changes.push({
       op: "archived",
       token: item.number,
@@ -924,8 +942,8 @@ function diffPulse(
       at: source.at,
       id: source.id,
       text,
-      spoken_text: spokenText,
-      spoken: fixed ? spokenFixedSentence(text, item.summary) : (spokenText ?? text),
+      spoken_text: silent ? null : voice.spoken_text,
+      spoken: silent ? null : voice.spoken,
     });
   }
   // One change per block whose lines differ from the same block's before

@@ -75,6 +75,11 @@ export function planSeen(ctx: PlanContext, mark: PulseSeenMark): SeenPlan {
       // The shape of the owner's terminal close: kept seven days, judged by no `sees`.
       transition(ctx, item.id, "closed", {
         text: pulseLanguage(ctx.language).strings.seenSentence,
+        // The semantic marker that a voice stays silent for, read by the
+        // fold and never judged from the sentence (change pulse-silence).
+        via: "seen",
+        // The sentence is the product's template, not the owner's words.
+        fixed: true,
         ref: ctx.mint(),
         round: item.round,
         answer: null,

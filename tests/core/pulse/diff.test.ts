@@ -139,7 +139,9 @@ describe("an item's recent changes", () => {
         op: "raised",
         text: CHANGE_TEXT,
         spoken_text: null,
+        authority: "agent",
         fixed: false,
+        via: null,
       },
       {
         id: editRecord!.id,
@@ -147,7 +149,9 @@ describe("an item's recent changes", () => {
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
         spoken_text: null,
+        authority: "agent",
         fixed: false,
+        via: null,
       },
     ]);
     // A read of the item by the handler shows nothing of the list: it is the JSON's alone.
@@ -179,7 +183,9 @@ describe("an item's recent changes", () => {
       op: "edited",
       text: "Edit 12 of the deadline.",
       spoken_text: null,
+      authority: "agent",
       fixed: false,
+      via: null,
     });
     expect(diff.at(0)).toEqual({
       id: all[2]!.id,
@@ -187,7 +193,9 @@ describe("an item's recent changes", () => {
       op: "edited",
       text: "Edit 3 of the deadline.",
       spoken_text: null,
+      authority: "agent",
       fixed: false,
+      via: null,
     });
   });
 

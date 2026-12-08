@@ -66,10 +66,13 @@ import {
 } from "./fixtures/machines.ts";
 import {
   claimAndItem,
+  closeRec,
   DAY,
   projectRec,
   raiseRec,
   ref,
+  renameRec,
+  renumberRec,
   sessionLinesRec,
   T0,
   transitionRec,
@@ -1889,17 +1892,35 @@ describe("the rule of a spoken text", () => {
     );
   });
 
-  test("more than 200 code points is refused", () => {
-    const text = `${"Слово ".repeat(PULSE_SPOKEN_TEXT_MAX / 6 + 1).trimEnd()}`;
-    expect([...text].length).toBeGreaterThan(PULSE_SPOKEN_TEXT_MAX);
-    expect(spokenTextProblem(text, "ru", TOKENS, "spoken_text")!.message).toContain(
-      `must hold at most ${PULSE_SPOKEN_TEXT_MAX}`,
+  test("the bounds of the limit are 200 and 201 code points", () => {
+    // The bounds are built by hand, not from the constant, so a change of
+    // the limit cannot slip past the test.
+    const at200 = "слово".repeat(40);
+    expect([...at200].length).toBe(200);
+    expect(spokenTextProblem(at200, "ru", TOKENS, "spoken_text")).toBe(null);
+    const at201 = `${at200}а`;
+    expect([...at201].length).toBe(201);
+    expect(spokenTextProblem(at201, "ru", TOKENS, "spoken_text")!.message).toContain(
+      "must hold at most 200",
     );
   });
 
-  test("an empty one is refused, not ignored", () => {
-    expect(spokenTextProblem("", "ru", TOKENS, "spoken_text")).not.toBeNull();
+  test("an empty one is refused as optional, not ignored", () => {
+    const problem = spokenTextProblem("", "ru", TOKENS, "spoken_text");
+    expect(problem).not.toBeNull();
+    expect(problem!.message).toContain(
+      "spoken_text is optional: omit it or give one non-empty sentence",
+    );
     expect(spokenTextProblem("   ", "ru", TOKENS, "spoken_text")).not.toBeNull();
+  });
+
+  test("every refusal of the field ends with the hint of the ear", () => {
+    const hint = "as they are pronounced in the board language";
+    for (const value of ["", "Пункт osb4 закрыт", 5, "Две строки\nодной"]) {
+      const problem = spokenTextProblem(value, "ru", TOKENS, "spoken_text");
+      expect(problem).not.toBeNull();
+      expect(problem!.message.endsWith(hint)).toBe(true);
+    }
   });
 
   test("every refusal of the change text rule applies: a token, a line break, brackets, a private region", () => {
@@ -1912,12 +1933,13 @@ describe("the rule of a spoken text", () => {
     expect(
       spokenTextProblem("Файл [notes.md] обновлён", "ru", TOKENS, "spoken_text")!.message,
     ).toContain("holds no square bracket, no backtick and no address");
-    const privateMessage =
-      "spoken_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
-      "shared, so keep private text out of it";
+    // Every refusal ends with the hint (change pulse-spoken-ear).
     expect(spokenTextProblem("Секрет <private>x</private>", "ru", TOKENS, "spoken_text")).toEqual({
       field: "spoken_text",
-      message: privateMessage,
+      message:
+        "spoken_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
+        "shared, so keep private text out of it; write numbers and names in words " +
+        "as they are pronounced in the board language",
     });
     // The caller's field is named.
     expect(spokenTextProblem("Пункт osb4 закрыт", "ru", TOKENS, "lines.spoken_text")!.field).toBe(
@@ -2046,16 +2068,20 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
   test("a block of an earlier release, whose record carries none, folds with spoken_text null", () => {
     const projectId = ref(T0 - MINUTE);
     putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    // The snapshot on disk before the block: the baseline takes nothing,
+    // so the block of the earlier release is the one change it reports.
+    expect(refreshPulse(handle(), { now: () => T0 }).changes.line_changes).toEqual([]);
     putRecords(m, [
       sessionLinesRec({ at: T0, project_id: projectId, session: "old-session", now: "Working" }),
     ]);
     const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
     expect(block.spoken_text).toBe(null);
     const { changes } = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE });
-    for (const line of changes.line_changes) {
-      expect(line).toMatchObject({ spoken_text: null });
-      expect(Object.hasOwn(line, "spoken")).toBe(true);
-    }
+    expect(changes.line_changes).toHaveLength(1);
+    const [line] = changes.line_changes;
+    // The record of the earlier release carries no sentence: both stay null.
+    expect(line).toMatchObject({ spoken_text: null, spoken: null });
+    expect(Object.hasOwn(line!, "spoken")).toBe(true);
   });
 });
 
@@ -2078,11 +2104,15 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
         op: "closed",
         text: "Closed by the owner from a terminal.",
         authority: "human",
+        // The owner's command took the fixed sentence: its record marks
+        // the template, as the plan of this release writes it.
+        fixed: true,
       }),
     ]);
     const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
     expect(change).toMatchObject({
       op: "closed",
+      actor: "owner",
       text: "Closed by the owner from a terminal.",
       spoken_text: null,
       spoken: "Closed by the owner from a terminal. Какую базу выбрать?",
@@ -2100,5 +2130,152 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
       spoken_text: null,
       spoken: "No news from the agent for three days. Ждём ответа владельца",
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Who made the change, where the sentence came from, and the silence
+// (change pulse-spoken-name, change pulse-spoken-ear, change pulse-silence)
+// ---------------------------------------------------------------------------
+
+describe("the actor, the fixed sentence and the silence of the changes", () => {
+  beforeEach(() => {
+    [m] = machines(stores, "dev-a") as [Machine];
+  });
+  afterEach(() => {
+    for (const s of stores.splice(0).toReversed()) s.cleanup();
+  });
+
+  test("a rename through the agent's tool keeps the agent's authority, as its actor", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    const item = ref(T0);
+    putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1 })]);
+    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    putRecords(m, [
+      renameRec({
+        at: T0 + MINUTE,
+        project_id: projectId,
+        letters: "ax",
+        was: "al",
+        authority: "agent",
+      }),
+    ]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    // The record carries the agent's authority, and the actor follows it.
+    expect(change).toMatchObject({ op: "renamed", actor: "agent" });
+  });
+
+  test("an automatic renumber of an agent's write keeps the agent's authority, as its actor", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    const first = ref(T0);
+    const second = ref(T0 + MINUTE);
+    putRecords(m, [
+      raiseRec({ at: T0, item: first, project_id: projectId, n: 1 }),
+      raiseRec({ at: T0 + MINUTE, item: second, project_id: projectId, n: 1 }),
+    ]);
+    expect(refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes).toEqual([]);
+    // The second item claimed the number the first holds: it is displaced,
+    // and the renumber the walk applies carries its record's authority.
+    putRecords(m, [renumberRec({ at: T0 + 2 * MINUTE, item: second, n: 2, authority: "agent" })]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE }).changes.changes;
+    expect(change).toMatchObject({ op: "renumbered", actor: "agent" });
+  });
+
+  test("a record of the owner's authority with its own sentence speaks that sentence alone", () => {
+    const { records, item } = claimAndItem({ at: T0, summary: "Какую базу выбрать?" });
+    putRecords(m, records);
+    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    putRecords(m, [
+      transitionRec({
+        at: T0 + MINUTE,
+        item,
+        op: "edited",
+        fields: { deadline: "2026-12-04" },
+        text: "Use the embedded database",
+        authority: "human",
+      }),
+    ]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    // No template marker: the sentence is the record's own, spoken
+    // without the summary after it (change pulse-spoken-ear).
+    expect(change).toMatchObject({
+      op: "edited",
+      actor: "owner",
+      text: "Use the embedded database",
+      spoken_text: null,
+      spoken: "Use the embedded database",
+    });
+  });
+
+  test("the close the owner's mark of a notice seen made is silent, its text unchanged", () => {
+    const { records, item } = claimAndItem({ at: T0, summary: "Deployed: the importer" });
+    putRecords(m, records);
+    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    putRecords(m, [
+      transitionRec({
+        at: T0 + MINUTE,
+        item,
+        op: "closed",
+        text: "Marked as seen by the owner on the page.",
+        authority: "human",
+        fixed: true,
+        // The semantic marker the plan wrote (change pulse-silence).
+        via: "seen",
+      }),
+    ]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    expect(change).toMatchObject({
+      op: "closed",
+      actor: "owner",
+      text: "Marked as seen by the owner on the page.",
+      spoken_text: null,
+      spoken: null,
+    });
+  });
+
+  test("an archive no record made, its origin time, is silent", () => {
+    const { records, item } = claimAndItem({ at: T0, summary: "Old news" });
+    putRecords(m, records);
+    expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
+    // A close kept until yesterday: its retention end passed before now,
+    // and no archive record has been written yet.
+    putRecords(m, [
+      closeRec({
+        at: T0 + MINUTE,
+        item,
+        ref: ref(T0 + MINUTE),
+        keep_until: "2026-11-01",
+      }),
+    ]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
+    expect(change).toMatchObject({
+      op: "archived",
+      actor: "product",
+      id: null,
+      origin: "time",
+      spoken_text: null,
+      spoken: null,
+    });
+  });
+
+  test("what a voice says for a project without a display name is the name the page shows", () => {
+    const projectId = ref(T0 - MINUTE);
+    putRecords(m, [
+      projectRec({
+        at: T0 - MINUTE,
+        key: "my-app",
+        id: projectId,
+        name: "My App",
+        letters: "ma",
+      }),
+    ]);
+    // The baseline takes the project alone.
+    expect(refreshPulse(handle(), { now: () => T0 - MINUTE }).changes.changes).toEqual([]);
+    const item = ref(T0);
+    putRecords(m, [raiseRec({ at: T0, item, project_id: projectId, n: 1 })]);
+    const [change] = refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes;
+    expect(change).toMatchObject({ project: "my-app", project_spoken_name: "My App" });
   });
 });

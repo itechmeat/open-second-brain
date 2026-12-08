@@ -871,16 +871,19 @@ one, for a 2.2.0 group and for "Outside projects"); every other field is
 as before, so a command that reads named fields needs no change. Since
 this change every change and every line change also carries
 `project_spoken_name`, what a voice says for the entry's group, never
-`null`: the display name when one is set, else the label the page shows
-for the group on its chip and heading in the board language — the
-project's own label for a project without a display name, the key of a
-2.2.0 group, and the localized name of "Outside projects". Since this change
+`null`: the label the page shows for the group on its chip and heading in
+the board language — for a project the display name when one is set, else
+the group's own name, and for a 2.2.0 group its key, with the localized
+name of "Outside projects" for outside. Since this change
 every item change also carries `actor`, who made the change it reports:
 `owner` when the record was made by the owner's authority (a verb of the
 shell or the page — an answer, a close, a withdrawal, a reopen, a
 checkpoint, a move, an adoption, a rename, a name — or the owner's mark
 of a notice seen on the page; an answer an agent relayed in the owner's
-words is the agent's record and `actor` `agent`), `product` when no
+words is the agent's record and `actor` `agent`; a rename made through
+the agent's tool and an automatic renumber are their records' own too, so
+their `actor` is `agent` — the actor follows the authority the record
+itself carries, never the verb), `product` when no
 record made it or the product wrote the sentence itself (a stale mark, an
 archive by retention or by a reached checkpoint with no archive record),
 and `agent` for everything else, an agent's `brain_pulse` write. A queue
@@ -888,8 +891,11 @@ and `agent` for everything else, an agent's `brain_pulse` write. A queue
 of its changes gets them when the dispatcher delivers it — the display
 name the snapshot then shows for the project (`null` when it has none or
 is no longer on the board), the label that snapshot shows for the group
-in the board language, and the actor `product` when no record made the
-change, `agent` when one did. Since
+in the board language, and the actor from the record's entry in the
+snapshot when the entry is reachable by its id, the simple fallback
+(`product` when no record made the change, `agent` when one did) where it
+is not. The same restoration fills what the sentence came from and what a
+voice says, by the one rule the fresh changes take. Since
 2.5.0 every line change carries `text`, the sentence the writing agent
 gave as `lines.change_text` when it wrote the block's lines. It is `null`
 for a block a release before 2.5.0 wrote, for the lines 2.2.0 wrote, and
@@ -908,8 +914,17 @@ sentences of a renumber, a rename and an adoption), the fixed sentence
 followed by the item's summary, cut to 140 code points at a word boundary
 with no ellipsis. A change or line change a queue a release before this
 change left has neither field: the dispatcher delivers it with
-`spoken_text` `null` and `spoken` by the same rule, from what the entry
-holds. The schema stays 2: `text` is a field
+`spoken_text` and `spoken` by the same rule, restored from the record's
+entry in the snapshot when that entry is reachable by its id, from the
+entry alone where it is not. Since this change a consumer speaks a change
+when its `spoken` is not `null` and stays silent when it is: `spoken` is
+`null` for the close the owner's mark of a notice seen on the page makes
+(known to every machine by the semantic marker the mark's plan wrote on
+its record, carried through the fold and the snapshot, never judged from
+the sentence) and for an archive no record made whose origin is `time` —
+a retention that passed or a reached checkpoint. `spoken_text` and `text`
+stand unchanged on both; the stale mark keeps its sentence, spoken with
+the summary after it. The schema stays 2: `text` is a field
 added to a line change, as `project_name` was in 2.3.1, and a command
 that reads named fields needs no change. A queue the previous build
 left (schema 1) waits, whole, for the first refresh of this release: a

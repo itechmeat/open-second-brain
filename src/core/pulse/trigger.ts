@@ -63,7 +63,7 @@ import {
   type PulseStrings,
 } from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
-import { spokenFixedSentence } from "./text-shape.ts";
+import { spokenFixedSentence, spokenOfChange } from "./text-shape.ts";
 import {
   PULSE_CHANGE_OPS,
   type PulseChangeOrigin,
@@ -75,6 +75,7 @@ import {
   type PulseTriggerHolder,
   type PulseTriggerQueue,
   type PulseTriggerState,
+  type SnapshotDiffEntry,
   type SpellingIndex,
 } from "./types.ts";
 
@@ -321,7 +322,7 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       project_spoken_name: pulseGroupLabel(
         change["project"],
         strings,
-        displayNameIn(context.snapshot, change["project"]),
+        labelIn(context.snapshot, change["project"]),
       ),
       // A change of a queue 2.2.0 wrote: the product's when no record
       // made it, the agent's when one did, whatever the record's write
@@ -340,11 +341,15 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       spoken_text: null,
       // A change no record made speaks the fixed sentence with the item's
       // summary after it; a change with a record has both filled in
-      // carryOver (change pulse-spoken-ear).
-      spoken: spokenFixedSentence(
-        op === "stale" ? strings.staleSentence : strings.changeSentence.archived,
-        pulseOneLine(change["summary"]),
-      ),
+      // carryOver (change pulse-spoken-ear). An archive whose origin is
+      // time — a retention or a reached checkpoint — stays silent (change
+      // pulse-silence); a stale mark keeps its sentence.
+      spoken:
+        op === "stale"
+          ? spokenFixedSentence(strings.staleSentence, pulseOneLine(change["summary"]))
+          : change["origin"] === "time"
+            ? null
+            : spokenFixedSentence(strings.changeSentence.archived, pulseOneLine(change["summary"])),
     },
   };
 }
@@ -357,6 +362,18 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
 function displayNameIn(snapshot: PulseSnapshot | null | undefined, project: string): string | null {
   const group = snapshot?.groups.find((g) => g.project === project && g.kind === "project");
   return group?.display_name ?? null;
+}
+
+/**
+ * What a voice says for the group `project`, as the page shows it (change
+ * pulse-spoken-name, change pulse-spoken-ear): a project's display name
+ * when one is set, else the group's own name — the project's label, or a
+ * 2.2.0 group's key — through the one label function. Outside projects
+ * are named by the localized string the label function takes.
+ */
+function labelIn(snapshot: PulseSnapshot | null | undefined, project: string): string | null {
+  const group = snapshot?.groups.find((g) => g.project === project);
+  return group === undefined ? null : (group.display_name ?? group.name);
 }
 
 /**
@@ -389,15 +406,33 @@ export function namedQueueChanges(
 ): PulseChanges {
   const strings = pulseLanguage(snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
   const spokenName = (change: { readonly project: string }): string =>
-    pulseGroupLabel(change.project, strings, displayNameIn(snapshot, change.project));
+    pulseGroupLabel(change.project, strings, labelIn(snapshot, change.project));
   const named = <T extends { readonly project: string }>(change: T): T =>
     Object.hasOwn(change, "project_name")
       ? change
       : { ...change, project_name: displayNameIn(snapshot, change.project) };
-  const actorOf = (change: PulseItemChange): PulseItemChange =>
-    Object.hasOwn(change, "actor")
-      ? change
-      : { ...change, actor: change.id === null ? "product" : "agent" };
+  // The item's recent changes the snapshot holds, by the id of the record
+  // that made each: the source an entry of a queue an earlier release
+  // wrote is restored from (change pulse-spoken-name, change
+  // pulse-spoken-ear).
+  const byId = new Map(
+    (snapshot?.groups ?? []).flatMap((g) =>
+      g.items.flatMap((i) => i.diff.map((entry) => [entry.id, entry] as const)),
+    ),
+  );
+  const actorOf = (change: PulseItemChange): PulseItemChange => {
+    if (Object.hasOwn(change, "actor")) return change;
+    // The record's own authority when its entry is reachable in the
+    // snapshot: a close the owner wrote keeps the owner's, whatever build
+    // queued it (change pulse-spoken-name).
+    const found = change.id === null ? undefined : byId.get(change.id);
+    if (found !== undefined)
+      return { ...change, actor: (found.authority ?? "human") === "human" ? "owner" : "agent" };
+    // Not reachable — the item left the board, or the entry aged out of
+    // the ten: the simple fallback, the record's bare existence names the
+    // agent's.
+    return { ...change, actor: change.id === null ? "product" : "agent" };
+  };
   const itemChange = (change: PulseItemChange): PulseItemChange =>
     Object.hasOwn(change, "project_spoken_name")
       ? actorOf(change)
@@ -407,7 +442,10 @@ export function namedQueueChanges(
       ? change
       : { ...change, project_spoken_name: spokenName(change) };
   return {
-    changes: queue.changes.map(named).map(itemChange).map(voicedItemChange),
+    changes: queue.changes
+      .map(named)
+      .map(itemChange)
+      .map((c) => voicedItemChange(c, byId)),
     line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
   };
 }
@@ -415,22 +453,48 @@ export function namedQueueChanges(
 /**
  * What a voice says for a change (change pulse-spoken-ear): a queue a
  * release before this change wrote holds neither field on its entries,
- * and each is delivered with `spoken_text` `null` and `spoken` by the
- * rule, from what the entry holds; an entry that carries the fields
- * keeps them.
+ * and each is delivered with `spoken_text` `null` and `spoken` by the one
+ * rule ({@link spokenOfChange}); an entry that carries the fields keeps
+ * them. When the record's entry is reachable in the snapshot, the rule
+ * takes the sentence's origin from it — the fixed flag and the semantic
+ * marker of the record — so a close the owner's mark of a notice seen
+ * made stays silent and a fixed one keeps the summary after it; where it
+ * is not, the actor alone decides, as before.
  */
-function voicedItemChange(change: PulseItemChange): PulseItemChange {
+function voicedItemChange(
+  change: PulseItemChange,
+  byId: ReadonlyMap<string, SnapshotDiffEntry>,
+): PulseItemChange {
   const withSpoken: PulseItemChange = Object.hasOwn(change, "spoken_text")
     ? change
     : { ...change, spoken_text: null };
   if (Object.hasOwn(withSpoken, "spoken")) return withSpoken;
-  return {
-    ...withSpoken,
-    spoken:
-      withSpoken.actor === "product"
-        ? spokenFixedSentence(withSpoken.text, withSpoken.summary)
-        : (withSpoken.spoken_text ?? withSpoken.text),
-  };
+  const found = withSpoken.id === null ? undefined : byId.get(withSpoken.id);
+  if (found === undefined) {
+    // Not reachable: the fallback of the actor — the product's sentence is
+    // the fixed one, a record's own stands as written.
+    const voice = spokenOfChange(
+      {
+        text: withSpoken.text,
+        spoken_text: withSpoken.spoken_text,
+        fixed: withSpoken.actor === "product",
+      },
+      withSpoken.summary,
+    );
+    return { ...withSpoken, spoken_text: voice.spoken_text, spoken: voice.spoken };
+  }
+  // The pronounced sentence the record carried is restored with the rest.
+  const pronounced = withSpoken.spoken_text ?? found.spoken_text ?? null;
+  const voice = spokenOfChange(
+    {
+      text: withSpoken.text,
+      spoken_text: pronounced,
+      fixed: found.fixed ?? false,
+      via: found.via ?? null,
+    },
+    withSpoken.summary,
+  );
+  return { ...withSpoken, spoken_text: pronounced, spoken: voice.spoken };
 }
 
 /** The same for a line change (change pulse-spoken-ear): `spoken` is the spoken sentence, else the text. */
@@ -510,18 +574,26 @@ function carryOver(
     const entry = (items.get(change.item)?.diff ?? [])
       .filter((e) => e.op === change.op)
       .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))[n];
-    return entry === undefined
-      ? null
-      : {
-          ...change,
-          at: entry.at,
-          id: entry.id,
+    if (entry === undefined) return null;
+    // The record's own authority, as the fresh path reports it (change
+    // pulse-spoken-name), and the one rule of what a voice says (change
+    // pulse-spoken-ear), from the entry's own flag and marker.
+    return {
+      ...change,
+      at: entry.at,
+      id: entry.id,
+      actor: (entry.authority ?? "human") === "human" ? "owner" : "agent",
+      text: entry.text,
+      ...spokenOfChange(
+        {
           text: entry.text,
           spoken_text: entry.spoken_text ?? null,
-          spoken: entry.fixed
-            ? spokenFixedSentence(entry.text, change.summary)
-            : (entry.spoken_text ?? entry.text),
-        };
+          fixed: entry.fixed ?? false,
+          via: entry.via ?? null,
+        },
+        change.summary,
+      ),
+    };
   });
   const lines = (parsed["line_changes"] as unknown[]).map((raw) => carriedLineChange(raw, strings));
   const kept = changes.filter((c): c is PulseItemChange => c !== null);

@@ -159,10 +159,22 @@ describe("the owner's mark ends one notice with human authority", () => {
     expect(markShown(second)).toEqual({ kind: "seen" });
     const [terminal, marked] = closes();
     expect(marked!.kind).toBe(terminal!.kind);
-    expect(Object.keys(marked!.body).toSorted()).toEqual(Object.keys(terminal!.body).toSorted());
+    // The mark carries the semantic marker its plan wrote, which the
+    // terminal close of the owner's verb does not (change pulse-silence).
+    expect(Object.keys(marked!.body).toSorted()).toEqual(
+      [...Object.keys(terminal!.body).toSorted(), "via"].toSorted(),
+    );
+    expect(marked!.body["via"]).toBe("seen");
+    expect(terminal!.body).not.toHaveProperty("via");
     expect(marked!.body["authority"]).toBe(terminal!.body["authority"]);
     // They differ in their text and their fresh identifiers alone.
-    const same = (r: StoreRecord) => ({ ...r.body, item: null, ref: null, text: null });
+    const same = (r: StoreRecord) => ({
+      ...r.body,
+      item: null,
+      ref: null,
+      text: null,
+      via: null,
+    });
     expect(same(marked!)).toEqual(same(terminal!));
     expect(marked!.body["ref"]).not.toBe(terminal!.body["ref"]);
     expect(terminal!.body["text"]).toBe("Closed by the owner from a terminal.");

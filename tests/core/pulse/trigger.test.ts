@@ -36,13 +36,21 @@ import {
 } from "../../../src/core/pulse/handler.ts";
 import { pulseMarkSeen } from "../../../src/core/pulse/seen.ts";
 import { pulseSnapshotPath, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import { appendPulseTriggerLog, pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
+import {
+  appendPulseTriggerLog,
+  namedQueueChanges,
+  pulseTriggerFiles,
+} from "../../../src/core/pulse/trigger.ts";
 import {
   pulseCommandFailure,
   runPulseDispatcher,
   testPulseCommand,
 } from "../../../src/core/pulse/trigger-run.ts";
-import type { PulseItemChange, PulseSnapshot } from "../../../src/core/pulse/types.ts";
+import type {
+  PulseItemChange,
+  PulseSnapshot,
+  PulseTriggerQueue,
+} from "../../../src/core/pulse/types.ts";
 import {
   resolvePulseCommand,
   resolvePulseCommandTimeoutMs,
@@ -1060,7 +1068,9 @@ describe("a queue the previous build left (schema 1)", () => {
         id: raised.id,
         text: "Raised by an earlier version.",
         spoken_text: null,
-        spoken: "Raised by an earlier version.",
+        // The record carries no sentence: the fixed one is spoken with the
+        // summary after it (change pulse-spoken-ear).
+        spoken: "Raised by an earlier version. Old question",
       },
     ]);
     expect(calls[0]!.line_changes).toEqual([
@@ -1220,7 +1230,9 @@ describe("a queue the previous build left (schema 1)", () => {
         id: raised.id,
         text: "Raised by an earlier version.",
         spoken_text: null,
-        spoken: "Raised by an earlier version.",
+        // The record carries no sentence: the fixed one is spoken with the
+        // summary after it (change pulse-spoken-ear).
+        spoken: "Raised by an earlier version. Old question",
       },
     ]);
     const dropped = log()
@@ -1792,5 +1804,127 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
       ["edited", "my-app", "My App"],
     ]);
     expect(payload!.line_changes.every((c) => Object.hasOwn(c, "project_name"))).toBe(true);
+  });
+});
+
+describe("an entry of a queue an earlier release wrote (change pulse-spoken-name, pulse-spoken-ear)", () => {
+  // The snapshot holds the record entries the queue's ids name, one of
+  // them the close the owner's mark of a notice seen made (change
+  // pulse-silence), one of them gone from the board.
+  const snapshot = {
+    language: "en",
+    groups: [
+      {
+        project: "alpha",
+        kind: "project",
+        display_name: null,
+        name: "My App",
+        items: [
+          {
+            id: "item-1",
+            diff: [
+              {
+                id: "rec-owner",
+                op: "closed",
+                text: "Closed by the owner from a terminal.",
+                spoken_text: null,
+                fixed: true,
+                authority: "human",
+              },
+              {
+                id: "rec-agent",
+                op: "closed",
+                text: "Closed by the agent's tool.",
+                spoken_text: "Closed by the agent, said aloud",
+                fixed: false,
+                authority: "agent",
+              },
+              {
+                id: "rec-seen",
+                op: "closed",
+                text: "Marked as seen by the owner on the page.",
+                spoken_text: null,
+                fixed: true,
+                authority: "human",
+                via: "seen",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as PulseSnapshot;
+  const queued = (id: string, text: string): PulseItemChange =>
+    ({
+      op: "closed",
+      token: "al1",
+      previous_token: null,
+      item: "item-1",
+      kind: "question",
+      project: "alpha",
+      summary: "Which database?",
+      waiting: null,
+      state: "open",
+      origin: "local",
+      at: "2026-11-02T09:01:00.000Z",
+      id,
+      text,
+    }) as PulseItemChange;
+
+  test("the actor, the fixed flag and the silence are restored from the record's entry", () => {
+    const { changes } = namedQueueChanges(
+      {
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: "2026-11-02T09:01:00.000Z",
+        changes: [
+          queued("rec-owner", "Closed by the owner from a terminal."),
+          queued("rec-agent", "Closed by the agent's tool."),
+          queued("rec-seen", "Marked as seen by the owner on the page."),
+        ],
+        line_changes: [],
+      } as PulseTriggerQueue,
+      snapshot,
+    );
+    // The owner's close keeps the owner's actor and speaks the fixed
+    // sentence with the summary after it.
+    expect(changes[0]).toMatchObject({
+      actor: "owner",
+      project_spoken_name: "My App",
+      spoken_text: null,
+      spoken: "Closed by the owner from a terminal. Which database?",
+    });
+    // The agent's close keeps the agent's actor and speaks its own
+    // sentence, the pronounced one first.
+    expect(changes[1]).toMatchObject({
+      actor: "agent",
+      spoken_text: "Closed by the agent, said aloud",
+      spoken: "Closed by the agent, said aloud",
+    });
+    // The seen mark stays silent, its text unchanged.
+    expect(changes[2]).toMatchObject({
+      actor: "owner",
+      text: "Marked as seen by the owner on the page.",
+      spoken: null,
+    });
+  });
+
+  test("an entry whose record is not reachable keeps the simple fallback", () => {
+    const { changes } = namedQueueChanges(
+      {
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: "2026-11-02T09:01:00.000Z",
+        changes: [queued("rec-gone", "Closed by a record the board no longer holds.")],
+        line_changes: [],
+      } as PulseTriggerQueue,
+      snapshot,
+    );
+    // The entry's id alone names the agent's, and its sentence is spoken
+    // as it stands.
+    expect(changes[0]).toMatchObject({
+      actor: "agent",
+      spoken: "Closed by a record the board no longer holds.",
+    });
   });
 });

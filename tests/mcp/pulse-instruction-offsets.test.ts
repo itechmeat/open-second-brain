@@ -87,9 +87,10 @@ function measure(scope: ToolScope, agent: string): Offsets {
 }
 
 /**
- * The table of design D2 (updated for D9 rework, D10 and the ear rule of
- * change pulse-spoken-text): a pair is the first index and the index
- * after the last. Each number is measured from the render, never guessed.
+ * The table of design D2 (updated for D9 rework, D10, the ear rule of
+ * change pulse-spoken-text and the silence change): a pair is the first
+ * index and the index after the last. Each number is measured from the
+ * render, never guessed.
  */
 const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
   [
@@ -99,10 +100,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [304, 1842],
       guards: [1844, 2490],
-      tail: [4793, 5695],
+      tail: [4793, 5882],
       board: [2956, 4791],
       lastGuardEnd: 3752,
-      total: 6295,
+      total: 6482,
     },
   ],
   [
@@ -112,10 +113,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [304, 1842],
       guards: [1844, 2490],
-      tail: [2492, 3394],
+      tail: [2492, 3581],
       board: null,
       lastGuardEnd: 2490,
-      total: 5190,
+      total: 5377,
     },
   ],
   [
@@ -125,10 +126,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [170, 1708],
       guards: [1710, 2356],
-      tail: [5082, 5984],
+      tail: [5082, 6171],
       board: [3245, 5080],
       lastGuardEnd: 4041,
-      total: 5984,
+      total: 6171,
     },
   ],
   [
@@ -138,10 +139,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [359, 1897],
       guards: [1899, 2545],
-      tail: [4848, 5750],
+      tail: [4848, 5937],
       board: [3011, 4846],
       lastGuardEnd: 3807,
-      total: 6350,
+      total: 6537,
     },
   ],
   [
@@ -151,10 +152,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [359, 1897],
       guards: [1899, 2545],
-      tail: [2547, 3449],
+      tail: [2547, 3636],
       board: null,
       lastGuardEnd: 2545,
-      total: 5245,
+      total: 5432,
     },
   ],
   [
@@ -164,10 +165,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [225, 1763],
       guards: [1765, 2411],
-      tail: [5137, 6039],
+      tail: [5137, 6226],
       board: [3300, 5135],
       lastGuardEnd: 4096,
-      total: 6039,
+      total: 6226,
     },
   ],
 ];

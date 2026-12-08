@@ -454,10 +454,19 @@ describe("tokens, renames, answers by item and change texts (design D3, D6, D15)
       { action: "rename", letters: "ax", quote: "x y", spoken_text: CHANGE },
     ],
     ["spoken_text: 5", { action: "close", number: "al1", change_text: CHANGE, spoken_text: 5 }],
-    ["lines.spoken_text: 5", { lines: { now: "x", change_text: CHANGE, spoken_text: 5 } }],
   ] as const)("%s fails as invalid parameters", async (_name, change) => {
     const err = await refusal({ op: "write", changes: [change] });
     expect(err.code).toBe(INVALID_PARAMS);
+    expect(records()).toEqual([]);
+  });
+
+  test("lines.spoken_text: 5 fails as invalid parameters naming it, and nothing is read or written", async () => {
+    const err = await refusal({
+      op: "write",
+      lines: { now: "x", change_text: CHANGE, spoken_text: 5 },
+    });
+    expect(err.code).toBe(INVALID_PARAMS);
+    expect(err.message).toContain("lines.spoken_text");
     expect(records()).toEqual([]);
   });
 

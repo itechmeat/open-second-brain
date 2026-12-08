@@ -95,8 +95,17 @@ function changeTextOf(
   change: PulseChangeInput,
   op: PulseDiffOp,
   refuse: Refuse,
-): { readonly text: string; readonly spoken: string | null } | { readonly refusal: ChangeRefusal } {
-  if (ctx.authority !== "agent") return { text: fixedSentence(ctx.language, op), spoken: null };
+):
+  | { readonly text: string; readonly spoken: string | null; readonly fixed: boolean }
+  | {
+      readonly refusal: ChangeRefusal;
+    } {
+  // Whether the sentence is the product's template, decided here where
+  // the text is chosen, never from the authority elsewhere (change
+  // pulse-spoken-ear): the owner's command takes the fixed sentence of
+  // the op, an agent's write takes its own.
+  const fixed = ctx.authority !== "agent";
+  if (fixed) return { text: fixedSentence(ctx.language, op), spoken: null, fixed };
   const problem = changeTextProblem(change["change_text"], ctx.language, boardTokens(ctx.view));
   if (problem !== null) return invalid(refuse, problem);
   const spoken = spokenTextProblem(
@@ -109,12 +118,21 @@ function changeTextOf(
   return {
     text: (change["change_text"] as string).trim(),
     spoken: change["spoken_text"] === undefined ? null : (change["spoken_text"] as string).trim(),
+    fixed: false,
   };
 }
 
 /** The record body fields of a change text and its spoken one, when one was given. */
 const spokenField = (spoken: string | null): Record<string, unknown> =>
   spoken === null ? {} : { spoken_text: spoken };
+
+/**
+ * The body field that marks the sentence as the product's template when
+ * it is one (change pulse-spoken-ear): the fold reads it, so a reader
+ * never judges a sentence by its words or by the authority.
+ */
+const fixedField = (text: { readonly fixed: boolean }): Record<string, unknown> =>
+  text.fixed ? { fixed: true } : {};
 
 /** The op of an item's recent changes each action other than a raise makes (design D15). */
 const ITEM_CHANGE_OPS: Readonly<Record<string, PulseDiffOp>> = {
@@ -288,6 +306,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
             fields,
             text: text.text,
             ...spokenField(text.spoken),
+            ...fixedField(text),
             ...replacesField(replaced),
           }),
         ],
@@ -315,6 +334,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
             fields: {},
             text: text.text,
             ...spokenField(text.spoken),
+            ...fixedField(text),
             ...replacesField(replaced),
           }),
         ],
@@ -339,6 +359,7 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
           session: ctx.session,
           text: text.text,
           ...spokenField(text.spoken),
+          ...fixedField(text),
           ...replacesField(plan.predecessors),
         },
       },
@@ -474,6 +495,7 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
             fields,
             text: text.text,
             ...spokenField(text.spoken),
+            ...fixedField(text),
             ...replacesField(replaced),
           }),
         ]),
@@ -501,6 +523,7 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
         transition(ctx, item.id, state === "done" ? "closed" : "withdrawn", {
           text: text.text,
           ...spokenField(text.spoken),
+          ...fixedField(text),
           ref: ctx.mint(),
           round: item.round,
           answer: (change["answer"] as string | null | undefined) ?? null,
@@ -521,6 +544,7 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
         transition(ctx, item.id, "reopened", {
           text: text.text,
           ...spokenField(text.spoken),
+          ...fixedField(text),
           closes: item.close!.ref,
           reason,
           waiting: (change["waiting"] as string | null | undefined) ?? null,
@@ -541,6 +565,7 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
           answer: change["text"],
           text: text.text,
           ...spokenField(text.spoken),
+          ...fixedField(text),
         }),
       ]);
     }

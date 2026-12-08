@@ -2188,7 +2188,30 @@ example `lines.change_text holds a file name (notes.md): name the file in
 words`. The rule checks the shape of the sentence, not its meaning: it
 cannot tell whether a sentence stands by itself, so leave out an
 abbreviation of your own and a reference to earlier messages as well. The
-text is stored on the change's record, trimmed. The sentence of a write of
+text is stored on the change's record, trimmed.
+
+An optional `spoken_text` beside a change text (and `lines.spoken_text`
+beside `lines.change_text`) takes the same sentence as it is pronounced.
+It is optional everywhere: an empty one is refused `invalid` saying the
+field is optional ("omit it or give one non-empty sentence"), and every
+refusal of the field, whatever broke, ends with the hint to write numbers
+and names in words as they are pronounced in the board language. Besides
+every refusal of the change text rule it holds no ASCII digit, and no
+Latin letter while the board language is written in another script. The
+script comes from the language tag, never from the table of the
+interface: an explicit script subtag decides (`-Latn` allows Latin
+letters, any other script subtag, `-Cyrl` and its like, refuses them);
+without one, a primary-language set of non-Latin-script languages (`ru`,
+`uk`, `el`, `ar`, `hi`, `th`, `zh`, `ja`, `ko` and the rest of the set)
+refuses them, and every other language allows them. A Latin letter is
+refused in any of its Unicode forms: the sentence is normalized (NFKC)
+first, so `É`, `Ｚ` and the letter-like mathematical forms are refused
+where plain `Z` is. The rule of digits stays ASCII alone: a digit of
+another script is not refused. Where the sentence came from — the
+writer's own, or the product's template — the record marks (`fixed`), so
+the snapshot, the payload and every queue an earlier release left say
+alike what a voice reads; the authority of the record is never taken for
+that mark. The sentence of a write of
 work lines is stored on its `pulse-lines-session` record, trimmed, and
 reaches the owner as the `text` of the line change in the change command's
 document ([brain-store.md](brain-store.md#the-change-commands-payload)).
@@ -2209,14 +2232,19 @@ version."; any other op of such a record gets the sentence of its op.
 
 Each item of the board's snapshot (the device-local `pulse/board.json`)
 carries `diff`, its ten newest changes in record order, newest last, each
-`{ id, at, op, text, spoken_text, fixed }`: the id of the record that made the change (the
+`{ id, at, op, text, spoken_text, fixed, authority, via }`: the id of the record that made the change (the
 same on every machine), that record's time, the op (`raised`, `edited`,
 `closed`, `withdrawn`, `reopened`, `answered`, `renumbered`, `renamed`,
 `adopted`, `moved`, `archived`), the sentence, the sentence as it is
-pronounced when the agent gave one (`null` otherwise), and whether the
-sentence is the fixed one the product or the owner's authority wrote.
-An entry of an earlier release reads with `spoken_text` `null` and
-`fixed` `false`. The eleventh change drops the
+pronounced when the agent gave one (`null` otherwise), whether the
+sentence is the product's template (decided where the record's sentence
+was read: the record carried none, or its write marked the template; a
+sentence the record's writer chose is not), the authority the record's
+own body names, and the semantic marker of the record (`"seen"` for the
+close the owner's mark of a notice seen on the page makes, `null`
+otherwise).
+An entry of an earlier release reads with `spoken_text` `null`,
+`fixed` `false`, `authority` `human` and `via` `null`. The eleventh change drops the
 oldest; nothing else is kept, and the list leaves with the item. A
 renumber the fold ignores, a rename it rejects and a work line add
 nothing. Neither the page nor a read answer shows it; the change command

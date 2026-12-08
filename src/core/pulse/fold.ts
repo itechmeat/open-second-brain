@@ -314,6 +314,21 @@ export interface FoldedDiffEntry {
    * pulse-spoken-name).
    */
   readonly authority: PulseAuthority;
+  /**
+   * Whether the sentence is the product's, not its writer's (change
+   * pulse-spoken-ear): `true` when the record carries none (the fixed
+   * one of the op stands) or when its body marks the template with
+   * `fixed: true` (the writer's plan picked the template), `false` when
+   * the record carries its own sentence. Decided where the text is
+   * chosen, never from the authority.
+   */
+  readonly fixed: boolean;
+  /**
+   * The semantic marker of the record that made the change: `"seen"` for
+   * the close the owner's mark of a notice seen on the page makes, `null`
+   * otherwise. A voice stays silent for it, whatever its sentence says.
+   */
+  readonly via: "seen" | null;
 }
 
 /** An entry in the making, with the record's place in fold order. */
@@ -335,6 +350,8 @@ interface ExtraAcc extends FoldedDiffEntry {
   readonly text: null;
   /** No spoken sentence either: the fixed one is spoken whole (change pulse-spoken-ear). */
   readonly spoken_text: null;
+  readonly fixed: true;
+  readonly via: null;
   /** The item (a renumber), the canonical project (a rename) or the 2.2.0 group key (an adoption). */
   readonly target: string;
   readonly seq: number;
@@ -996,6 +1013,9 @@ export class PulseFolder {
             spoken_text: null,
             device: record.device,
             authority: recordAuthority(body),
+            // A record of 2.2.0 carries no sentence: the fixed one stands.
+            fixed: true,
+            via: null,
             seq,
           },
         ],
@@ -1069,6 +1089,9 @@ export class PulseFolder {
           seq,
           changeText,
           spokenText,
+          // Whether the sentence is the template: the same rule as the
+          // entry below takes (change pulse-spoken-ear).
+          changeText === null || body["fixed"] === true,
           this.#replaceLookup(),
         );
       // One entry per record that changes the item, in record order (design D15).
@@ -1083,6 +1106,13 @@ export class PulseFolder {
           device: record.device,
           // The write's own authority: an answer keeps its writer's (design D12.1).
           authority: recordAuthority(body),
+          // The sentence is the writer's own unless the record marks it as
+          // the product's template; a record that carries none is filled
+          // with the template (change pulse-spoken-ear).
+          fixed: changeText === null || body["fixed"] === true,
+          // The owner's mark of a notice seen carries the semantic marker
+          // its plan wrote; a voice stays silent for it.
+          via: body["via"] === "seen" ? "seen" : null,
           seq,
         });
       if (ms >= acc.updatedAt) {
@@ -1161,8 +1191,12 @@ export class PulseFolder {
           text: null,
           spoken_text: null,
           device: record.device,
-          // The owner's verb (`o2b brain pulse rename`), whatever body authority names.
-          authority: "human",
+          // The record's own authority: a rename through the agent's tool
+          // keeps the agent's (change pulse-spoken-name).
+          authority: recordAuthority(body),
+          // No record sentence: the fixed one is rendered from the template.
+          fixed: true,
+          via: null,
           target: renamed,
           seq,
         });
@@ -1214,6 +1248,9 @@ export class PulseFolder {
           spoken_text: bodySpokenText(body),
           device: record.device,
           authority: recordAuthority(body),
+          // The writer's own sentence unless the plan marked the template.
+          fixed: body["fixed"] === true,
+          via: null,
           seq,
         },
       ],
@@ -1234,6 +1271,7 @@ export class PulseFolder {
       seq,
       body["text"] as string,
       bodySpokenText(body),
+      body["fixed"] === true,
       this.#replaceLookup(),
     );
     if (projectId === PULSE_OUTSIDE_ID) this.#outsideSeen = true;
@@ -1457,6 +1495,8 @@ export class PulseFolder {
       device: record.device,
       // The owner's verb (`o2b brain pulse adopt`), whatever body authority names.
       authority: "human",
+      fixed: true,
+      via: null,
       target: oldKey,
       seq,
     });
@@ -1595,8 +1635,12 @@ export class PulseFolder {
         text: null,
         spoken_text: null,
         device: claim.record.device,
-        // The owner's verb (`o2b brain pulse move` or an adoption), whatever body authority names.
-        authority: "human",
+        // The record's own authority: an automatic renumber of an agent's
+        // write or an adoption keeps the agent's (change pulse-spoken-name).
+        authority: recordAuthority(claim.record.body),
+        // No record sentence: the fixed one is rendered from the template.
+        fixed: true,
+        via: null,
         target: claim.item,
         seq: claim.seq,
       });

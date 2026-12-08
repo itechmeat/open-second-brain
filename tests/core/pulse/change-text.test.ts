@@ -202,7 +202,9 @@ describe("a change of an item by an agent carries its change text", () => {
         op: "raised",
         text: "Changed for the test.",
         spoken_text: null,
+        authority: "agent",
         fixed: false,
+        via: null,
       },
       {
         id: editRecord!.id,
@@ -210,7 +212,9 @@ describe("a change of an item by an agent carries its change text", () => {
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
         spoken_text: null,
+        authority: "agent",
         fixed: false,
+        via: null,
       },
     ]);
   });
@@ -427,8 +431,11 @@ describe("the fixed sentences (design D15)", () => {
         op: "raised",
         text: "Raised by an earlier version.",
         spoken_text: null,
-        // The sentence of a 2.2.0 record claims neither writer.
-        fixed: false,
+        authority: "agent",
+        // The record carries no sentence: the fixed one stands (change
+        // pulse-spoken-ear decides it where the text is chosen).
+        fixed: true,
+        via: null,
       },
       {
         id: edit.id,
@@ -436,7 +443,9 @@ describe("the fixed sentences (design D15)", () => {
         op: "edited",
         text: "Edited by an earlier version.",
         spoken_text: null,
-        fixed: false,
+        authority: "agent",
+        fixed: true,
+        via: null,
       },
     ]);
   });
@@ -455,7 +464,9 @@ describe("the fixed sentences (design D15)", () => {
         op: "renamed",
         text: "Given new letters for its project.",
         spoken_text: null,
+        authority: "human",
         fixed: true,
+        via: null,
       });
     }
     // An archive: a close kept until yesterday, then any write of the board.
@@ -504,7 +515,9 @@ describe("the fixed sentences (design D15)", () => {
       op: "renumbered",
       text: "Given a new number after two machines raised at once.",
       spoken_text: null,
+      authority: "agent",
       fixed: true,
+      via: null,
     });
     boardLanguageRussian();
     expect(entry()).toEqual({
@@ -513,7 +526,9 @@ describe("the fixed sentences (design D15)", () => {
       op: "renumbered",
       text: "Дан новый номер после одновременного создания на двух машинах.",
       spoken_text: null,
+      authority: "agent",
       fixed: true,
+      via: null,
     });
   });
 

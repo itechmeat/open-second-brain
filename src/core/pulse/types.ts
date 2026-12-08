@@ -70,6 +70,21 @@ export interface SnapshotDiffEntry {
    * release, which a reader takes as `false`.
    */
   readonly fixed?: boolean;
+  /**
+   * The authority the record's own body names, as it was written (change
+   * pulse-spoken-name): the actor a queue an earlier release wrote is
+   * restored from it. Absent in a snapshot of an earlier release, which a
+   * reader takes as `human`.
+   */
+  readonly authority?: PulseAuthority;
+  /**
+   * The semantic marker of the record that made the change (change
+   * pulse-silence): `"seen"` for the close the owner's mark of a notice
+   * seen on the page makes, so a voice stays silent for it and a queue
+   * an earlier release wrote keeps the silence. Absent in a snapshot of
+   * an earlier release, which a reader takes as `null`.
+   */
+  readonly via?: "seen" | null;
 }
 
 /** One notice an item replaced, frozen in the snapshot at replacement time (design D9.2). */
@@ -391,8 +406,12 @@ export interface PulseItemChange {
   /**
    * The sentence a voice says (change pulse-spoken-ear): `spoken_text`
    * when it was given, else the fixed sentence of the op followed by the
-   * item's summary when the change's sentence is the product's or the
-   * owner's authority's own, else `text`. Never an empty string.
+   * item's summary when the change's sentence is the product's, else
+   * `text`; `null` when the voice stays silent (change pulse-silence):
+   * the close the owner's mark of a notice seen made, and an archive no
+   * record made whose origin is `time` (a retention or a reached
+   * checkpoint). A consumer speaks the change when `spoken` is not
+   * `null` and stays silent when it is.
    */
   readonly spoken: string | null;
 }
