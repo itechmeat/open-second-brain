@@ -678,6 +678,12 @@ describe("changes between two snapshots", () => {
           // the summary after it (change pulse-spoken-ear).
           spoken_text: null,
           spoken: "Raised by an earlier version. Which database?",
+          // The item's details (none here), and no edited fields, answer
+          // or reason on a raise (change pulse-whole-item).
+          details: null,
+          changed: null,
+          answer: null,
+          reason: null,
         },
       ],
       line_changes: [],

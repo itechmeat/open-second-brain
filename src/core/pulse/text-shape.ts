@@ -747,18 +747,12 @@ export function spokenTextProblem(
 
 /**
  * What a voice says for a change whose sentence the product wrote (change
- * pulse-spoken-ear): the fixed sentence, then the item's summary cut to
- * 140 code points at a word boundary, with no ellipsis added.
+ * pulse-spoken-ear): the fixed sentence, then the item's summary whole,
+ * however long it is — nothing of an item is cut (change
+ * pulse-whole-item).
  */
 export function spokenFixedSentence(sentence: string, summary: string): string {
-  const max = 140;
-  if (codePoints(summary) <= max) return `${sentence} ${summary}`;
-  const cut = [...summary]
-    .slice(0, max)
-    .join("")
-    .replace(/\s+\S*$/, "")
-    .trimEnd();
-  return `${sentence} ${cut === "" ? [...summary].slice(0, max).join("").trimEnd() : cut}`;
+  return `${sentence} ${summary}`;
 }
 
 /**

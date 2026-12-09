@@ -350,6 +350,17 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
           : change["origin"] === "time"
             ? null
             : spokenFixedSentence(strings.changeSentence.archived, pulseOneLine(change["summary"])),
+      // The item's details, filled in carryOver from the snapshot where
+      // the item is reachable there; a schema 2 queue an earlier release
+      // wrote gets the same at delivery (change pulse-whole-item).
+      details: null,
+      // No previous values are known for a change an earlier build queued:
+      // `null`, and no answer, no reason and no list of edited fields
+      // until carryOver and delivery restore what the snapshot holds
+      // (change pulse-whole-item).
+      changed: null,
+      answer: null,
+      reason: null,
     },
   };
 }
@@ -420,6 +431,12 @@ export function namedQueueChanges(
       g.items.flatMap((i) => i.diff.map((entry) => [entry.id, entry] as const)),
     ),
   );
+  // The snapshot's items by id: the source an item's details are filled
+  // from at delivery, when the item is still on the board (change
+  // pulse-whole-item).
+  const items = new Map(
+    (snapshot?.groups ?? []).flatMap((g) => g.items.map((i) => [i.id, i] as const)),
+  );
   const actorOf = (change: PulseItemChange): PulseItemChange => {
     if (Object.hasOwn(change, "actor")) return change;
     // The record's own authority when its entry is reachable in the
@@ -441,10 +458,37 @@ export function namedQueueChanges(
     Object.hasOwn(change, "project_spoken_name")
       ? change
       : { ...change, project_spoken_name: spokenName(change) };
+  /**
+   * The whole-item fields of a change (change pulse-whole-item): a queue
+   * a release before this change wrote holds none of them on its entries.
+   * `details` comes from the snapshot item when the item is still on the
+   * board, else `null`; `changed` is not computable at delivery (the
+   * previous values are gone) and is `null`; `answer` and `reason` are
+   * restored from the record's entry where that entry is reachable by its
+   * id, else `null`. An entry that carries the fields keeps them.
+   */
+  const wholeOf = (change: PulseItemChange): PulseItemChange => {
+    if (
+      Object.hasOwn(change, "details") &&
+      Object.hasOwn(change, "changed") &&
+      Object.hasOwn(change, "answer") &&
+      Object.hasOwn(change, "reason")
+    )
+      return change;
+    const found = change.id === null ? undefined : byId.get(change.id);
+    return {
+      ...change,
+      details: change.details ?? items.get(change.item)?.details ?? null,
+      changed: change.changed ?? null,
+      answer: change.answer ?? found?.answer ?? null,
+      reason: change.reason ?? found?.reason ?? null,
+    };
+  };
   return {
     changes: queue.changes
       .map(named)
       .map(itemChange)
+      .map(wholeOf)
       .map((c) => voicedItemChange(c, byId)),
     line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
   };
@@ -554,6 +598,13 @@ function carriedLineChange(change: unknown, strings: PulseStrings): PulseLineCha
  * entry. A queued change with no such entry (more queued than the list
  * holds at that time, an item no longer on the board, or a change no
  * record made, as a 2.2.0 `renumbered` of a letters rename) is dropped.
+ * The answer and the reason the entry holds are restored only when the
+ * entry is the queued change's record beyond doubt: exactly one entry of
+ * that op for the item in the snapshot and exactly one queued change of
+ * that op for the item in the batch. A positional match alone can name
+ * the entry of another change (the answer an earlier delivery took has
+ * left the queue, an entry fell out of the ten), and then both stay
+ * `null`; so does `changed`, which no entry holds.
  */
 function carryOver(
   parsed: Record<string, unknown>,
@@ -564,9 +615,32 @@ function carryOver(
   );
   const strings = pulseLanguage(context.snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
   const taken = new Map<string, number>();
+  // How many entries of each (item, op) pair the snapshot holds, and how
+  // many queued changes of each pair this batch carries: the source record
+  // of a positional match is known with certainty only when both sides
+  // hold exactly one (change pulse-whole-item).
+  const entryCounts = new Map<string, number>();
+  for (const item of items.values())
+    for (const e of item.diff) {
+      const key = `${item.id}\u0000${e.op}`;
+      entryCounts.set(key, (entryCounts.get(key) ?? 0) + 1);
+    }
+  const queuedCounts = new Map<string, number>();
+  for (const raw of parsed["changes"] as unknown[]) {
+    const resolved = resolvedChange(raw, context);
+    if (resolved === null || !resolved.recorded) continue;
+    const key = `${resolved.change.item}\u0000${resolved.change.op}`;
+    queuedCounts.set(key, (queuedCounts.get(key) ?? 0) + 1);
+  }
+  // The item's details as the snapshot holds them, when the item is still
+  // on the board (change pulse-whole-item).
+  const detailsOf = (item: string): string | null => items.get(item)?.details ?? null;
   const changes = (parsed["changes"] as unknown[]).map((raw): PulseItemChange | null => {
     const resolved = resolvedChange(raw, context);
-    if (resolved === null || !resolved.recorded) return resolved?.change ?? null;
+    if (resolved === null || !resolved.recorded)
+      return resolved === null
+        ? null
+        : { ...resolved.change, details: detailsOf(resolved.change.item) };
     const { change } = resolved;
     const key = `${change.item}\u0000${change.op}`;
     const n = taken.get(key) ?? 0;
@@ -577,13 +651,24 @@ function carryOver(
     if (entry === undefined) return null;
     // The record's own authority, as the fresh path reports it (change
     // pulse-spoken-name), and the one rule of what a voice says (change
-    // pulse-spoken-ear), from the entry's own flag and marker.
+    // pulse-spoken-ear), from the entry's own flag and marker. The answer
+    // and the reason come with the entry only when the entry is the
+    // record's beyond doubt: one entry of that op for the item in the
+    // snapshot and one queued change of that op for the item in this
+    // batch. A positional match alone names the entry of another change
+    // (the answer an earlier delivery took left the queue, entries fell
+    // out of the ten), so it restores neither (change pulse-whole-item).
+    // The list of edited fields is never computable here: `null`.
+    const certain = entryCounts.get(key) === 1 && queuedCounts.get(key) === 1;
     return {
       ...change,
+      details: detailsOf(change.item),
       at: entry.at,
       id: entry.id,
       actor: (entry.authority ?? "human") === "human" ? "owner" : "agent",
       text: entry.text,
+      answer: certain ? (entry.answer ?? null) : null,
+      reason: certain ? (entry.reason ?? null) : null,
       ...spokenOfChange(
         {
           text: entry.text,

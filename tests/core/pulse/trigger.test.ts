@@ -68,9 +68,10 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { bodyChecksum, type StoreRecord } from "../../../src/core/store/envelope.ts";
 import { CHANGE_TEXT, withChangeText } from "./fixtures/change-text.ts";
 import {
+  answerRec,
   claimAndItem,
   closeRec,
   editRec,
@@ -423,6 +424,10 @@ const change = (at: string): PulseItemChange => ({
   text: "Need your choice between the two schemas.",
   spoken_text: null,
   spoken: "Need your choice between the two schemas.",
+  details: null,
+  changed: null,
+  answer: null,
+  reason: null,
 });
 
 /** The trigger log's lines that name a queue file that could not be read. */
@@ -582,6 +587,10 @@ describe("the payload", () => {
         text: CHANGE_TEXT,
         spoken_text: null,
         spoken: CHANGE_TEXT,
+        details: null,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ]);
     expect(payload!.previous_change_at).not.toBeNull();
@@ -1071,6 +1080,10 @@ describe("a queue the previous build left (schema 1)", () => {
         // The record carries no sentence: the fixed one is spoken with the
         // summary after it (change pulse-spoken-ear).
         spoken: "Raised by an earlier version. Old question",
+        details: null,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ]);
     expect(calls[0]!.line_changes).toEqual([
@@ -1144,6 +1157,49 @@ describe("a queue the previous build left (schema 1)", () => {
       .filter((line) => line.includes("earlier version"));
     expect(dropped).toHaveLength(1);
     expect(dropped[0]).toContain("dropped 2");
+  });
+
+  test("one queued answered change with two answers of the item in the snapshot is delivered with answer null", async () => {
+    withCommand();
+    holdDispatcher();
+    const { item: answeredItem } = legacyQueue(
+      ({ at }) => [legacyChange({ op: "answered", state: "answered", at: isoAt(at + 3 * MINUTE) })],
+      ({ item, at }) => [
+        // The first answer an earlier delivery already took; the second is
+        // the round's answer the queue still holds. A positional match
+        // would restore the first one.
+        answerRec({ item, text: "Answer A.", at: at + MINUTE, device: DEVICE }),
+        answerRec({ item, text: "Answer B.", at: at + 2 * MINUTE, device: DEVICE }),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({
+        summary: "Old question",
+        item: answeredItem,
+        answer: null,
+        reason: null,
+      }),
+    ]);
+  });
+
+  test("one queued answered change and one answer of the item in the snapshot are delivered with that answer", async () => {
+    withCommand();
+    holdDispatcher();
+    legacyQueue(
+      ({ at }) => [legacyChange({ op: "answered", state: "answered", at: isoAt(at + 2 * MINUTE) })],
+      ({ item, at }) => [
+        answerRec({ item, text: "The only answer.", at: at + MINUTE, device: DEVICE }),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ summary: "Old question", answer: "The only answer." }),
+    ]);
   });
 
   test("two queued edits of one item at one time carry the two edits' ids in order; one more is dropped with its log line", async () => {
@@ -1233,6 +1289,10 @@ describe("a queue the previous build left (schema 1)", () => {
         // The record carries no sentence: the fixed one is spoken with the
         // summary after it (change pulse-spoken-ear).
         spoken: "Raised by an earlier version. Old question",
+        details: null,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ]);
     const dropped = log()
@@ -1581,7 +1641,10 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
   };
   const CHANGE_KEYS = [
     "actor",
+    "answer",
     "at",
+    "changed",
+    "details",
     "id",
     "item",
     "kind",
@@ -1591,6 +1654,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "project",
     "project_name",
     "project_spoken_name",
+    "reason",
     "spoken",
     "spoken_text",
     "state",
@@ -1822,6 +1886,9 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
         items: [
           {
             id: "item-1",
+            // The item's details, filled into an entry of a queue a
+            // release before the field wrote (change pulse-whole-item).
+            details: "The whole item's details.",
             diff: [
               {
                 id: "rec-owner",
@@ -1830,6 +1897,7 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
                 spoken_text: null,
                 fixed: true,
                 authority: "human",
+                answer: "The close carries its answer.",
               },
               {
                 id: "rec-agent",
@@ -1926,5 +1994,241 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
       actor: "agent",
       spoken: "Closed by a record the board no longer holds.",
     });
+  });
+  test("the whole-item fields are filled for an entry of a queue a release before wrote", () => {
+    const { changes } = namedQueueChanges(
+      {
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: "2026-11-02T09:01:00.000Z",
+        changes: [
+          queued("rec-owner", "Closed by the owner from a terminal."),
+          // The item left the board: its details are not reachable, and
+          // neither is its record's entry.
+          {
+            ...queued("rec-gone", "Closed by a record the board no longer holds."),
+            item: "item-gone",
+          },
+        ],
+        line_changes: [],
+      } as PulseTriggerQueue,
+      snapshot,
+    );
+    // The details come from the snapshot item, the answer from the
+    // record's entry; the edited fields are not known at delivery, and a
+    // close holds no reopen reason.
+    expect(changes[0]).toMatchObject({
+      details: "The whole item's details.",
+      changed: null,
+      answer: "The close carries its answer.",
+      reason: null,
+    });
+    expect(changes[1]).toMatchObject({
+      details: null,
+      changed: null,
+      answer: null,
+      reason: null,
+    });
+  });
+});
+
+describe("the whole item in the change document (change pulse-whole-item)", () => {
+  const details = "The full details of the item, kept whole.";
+
+  const tokenOf = (summary: string): string => {
+    const change = queue().changes.find((c) => c.summary === summary);
+    if (change === undefined) throw new Error(`no queued change for ${summary}`);
+    return change.token;
+  };
+
+  test("every item change carries the item's details, null when it holds none", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        { action: "raise", kind: "question", summary: "With details", waiting: "blocked", details },
+        { action: "raise", kind: "question", summary: "Without details", waiting: "blocked" },
+      ],
+    });
+    expect(queue().changes.filter((c) => c.summary === "With details")).toEqual([
+      expect.objectContaining({ op: "raised", details, changed: null, answer: null, reason: null }),
+    ]);
+    expect(queue().changes.find((c) => c.summary === "Without details")!.details).toBeNull();
+  });
+
+  test("an edited change lists exactly the editable fields whose value differs, in the set's order", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which database?",
+          waiting: "blocked",
+          details: "Two schemas are on the table.",
+        },
+      ],
+    });
+    const token = tokenOf("Which database?");
+    holdDispatcher();
+    write({
+      changes: [{ action: "edit", number: token, summary: "Which database serves the index?" }],
+    });
+    const edits = (): (ReadonlyArray<string> | null)[] =>
+      queue()
+        .changes.filter((c) => c.op === "edited")
+        .map((c) => c.changed);
+    // The batch holds every rebuild's change; the last is this rebuild's.
+    expect(edits()).toEqual([["summary"]]);
+    holdDispatcher();
+    write({ changes: [{ action: "edit", number: token, deadline: "2027-01-15" }] });
+    expect(edits()).toEqual([["summary"], ["deadline"]]);
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "edit",
+          number: token,
+          summary: "Which database serves search?",
+          details: "Three schemas now.",
+        },
+      ],
+    });
+    expect(edits()).toEqual([["summary"], ["deadline"], ["summary", "details"]]);
+  });
+
+  test("an answered change whose answer entry left the ten falls back to an edit that reports changed null, never an empty list", () => {
+    withCommand();
+    holdDispatcher();
+    raise("Alternating edit");
+    const item = queue().changes.find((c) => c.summary === "Alternating edit")!.item;
+    holdDispatcher();
+    // One batch between two snapshots: an owner answer and ten summary
+    // edits alternating and ending at the original summary. The answer
+    // leaves the ten, so the change stands for an `edited` entry whose
+    // editable fields all equal the previous snapshot item.
+    // Stamped after the raise, so the fold orders them after it.
+    const base = Date.now() + 1000;
+    const records = [answerRec({ item, text: "Keep the first schema.", at: base, device: DEVICE })];
+    for (let i = 1; i <= 10; i++)
+      records.push(
+        editRec({
+          item,
+          fields: { summary: i % 2 === 0 ? "Alternating edit" : `Alternating edit (${i})` },
+          at: base + i * 1000,
+          device: DEVICE,
+        }),
+      );
+    putRecords({ root: store.root, device: DEVICE }, records);
+    refresh();
+    const edits = queue().changes.filter(
+      (c) => c.op === "edited" && c.summary === "Alternating edit",
+    );
+    expect(edits).toEqual([expect.objectContaining({ changed: null, answer: null })]);
+  });
+
+  test("an edit record whose body carries a stray answer field delivers no answer", () => {
+    withCommand();
+    holdDispatcher();
+    raise("Stray answer");
+    const item = queue().changes.find((c) => c.summary === "Stray answer")!.item;
+    holdDispatcher();
+    // An old record may carry unknown fields: its validators allow them,
+    // and an answer field on an edit is never an answer.
+    // Stamped after the raise, so the fold orders it after it.
+    const edit = editRec({ item, fields: { details: "Edited once." }, at: Date.now() + 1000 });
+    const body = { ...edit.body, answer: "A stale answer an edit never held." };
+    putRecords({ root: store.root, device: DEVICE }, [{ ...edit, body, sum: bodyChecksum(body) }]);
+    refresh();
+    expect(queue().changes.filter((c) => c.op === "edited")).toEqual([
+      expect.objectContaining({ summary: "Stray answer", answer: null, reason: null }),
+    ]);
+  });
+
+  test("an answer and a reopen reason travel with the change, a later edit leaves an earlier one alone", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        { action: "raise", kind: "question", summary: "Owner round", waiting: "blocked" },
+        { action: "raise", kind: "question", summary: "Agent round", waiting: "blocked" },
+      ],
+    });
+    const ownerToken = tokenOf("Owner round");
+    const agentToken = tokenOf("Agent round");
+    holdDispatcher();
+    write({
+      changes: [{ action: "close", number: ownerToken, answer: "The close carries its answer." }],
+    });
+    expect(queue().changes.filter((c) => c.op === "closed")).toEqual([
+      expect.objectContaining({
+        answer: "The close carries its answer.",
+        reason: null,
+        changed: null,
+      }),
+    ]);
+    holdDispatcher();
+    write({
+      changes: [{ action: "reopen", number: ownerToken, reason: "The database came back." }],
+    });
+    expect(queue().changes.filter((c) => c.op === "reopened")).toEqual([
+      expect.objectContaining({ reason: "The database came back.", answer: null, changed: null }),
+    ]);
+    holdDispatcher();
+    write(
+      { changes: [{ action: "answer", number: ownerToken, text: "Use the first schema." }] },
+      { project: null, session: null, authority: "human" },
+    );
+    expect(queue().changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({
+        summary: "Owner round",
+        answer: "Use the first schema.",
+        reason: null,
+      }),
+    ]);
+    holdDispatcher();
+    const agentItem = queue().changes.find((c) => c.summary === "Agent round")!.item;
+    write({ changes: [{ action: "answer", item: agentItem, text: "Relayed for the owner." }] });
+    expect(
+      queue().changes.filter((c) => c.op === "answered" && c.summary === "Agent round"),
+    ).toEqual([expect.objectContaining({ answer: "Relayed for the owner.", actor: "agent" })]);
+    holdDispatcher();
+    write({ changes: [{ action: "edit", number: ownerToken, summary: "Owner round, settled" }] });
+    // The earlier queued answered change keeps the answer it was built with.
+    expect(
+      queue().changes.filter((c) => c.op === "answered" && c.summary === "Owner round"),
+    ).toEqual([expect.objectContaining({ answer: "Use the first schema." })]);
+  });
+
+  test("an archived change carries the item's details", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Archived whole",
+          waiting: "blocked",
+          details,
+        },
+      ],
+    });
+    const token = tokenOf("Archived whole");
+    holdDispatcher();
+    write({ changes: [{ action: "close", number: token }] });
+    holdDispatcher();
+    const closedAt = Date.parse(onDisk().last_change_at!);
+    refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
+    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([
+      expect.objectContaining({
+        summary: "Archived whole",
+        details,
+        changed: null,
+        answer: null,
+        reason: null,
+      }),
+    ]);
   });
 });

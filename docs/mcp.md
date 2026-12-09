@@ -2232,7 +2232,7 @@ version."; any other op of such a record gets the sentence of its op.
 
 Each item of the board's snapshot (the device-local `pulse/board.json`)
 carries `diff`, its ten newest changes in record order, newest last, each
-`{ id, at, op, text, spoken_text, fixed, authority, via }`: the id of the record that made the change (the
+`{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason }`: the id of the record that made the change (the
 same on every machine), that record's time, the op (`raised`, `edited`,
 `closed`, `withdrawn`, `reopened`, `answered`, `renumbered`, `renamed`,
 `adopted`, `moved`, `archived`), the sentence, the sentence as it is
@@ -2242,9 +2242,14 @@ was read: the record carried none, or its write marked the template; a
 sentence the record's writer chose is not), the authority the record's
 own body names, and the semantic marker of the record (`"seen"` for the
 close the owner's mark of a notice seen on the page makes, `null`
-otherwise).
+otherwise). `answer` is the answer text the record holds (a close's
+`answer`, or the text of an owner answer) and `reason` the reason a
+reopen record holds, both `null` where the record holds none — an edit
+record whose body carries a stray `answer` field carries `answer` `null`,
+for validators allow unknown fields on old records.
 An entry of an earlier release reads with `spoken_text` `null`,
-`fixed` `false`, `authority` `human` and `via` `null`. The eleventh change drops the
+`fixed` `false`, `authority` `human`, `via` `null`, `answer` `null` and
+`reason` `null`. The eleventh change drops the
 oldest; nothing else is kept, and the list leaves with the item. A
 renumber the fold ignores, a rename it rejects and a work line add
 nothing. Neither the page nor a read answer shows it; the change command

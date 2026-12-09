@@ -85,6 +85,17 @@ export interface SnapshotDiffEntry {
    * an earlier release, which a reader takes as `null`.
    */
   readonly via?: "seen" | null;
+  /**
+   * The answer text the record holds: a close's `answer`, or the text of
+   * an owner answer. Absent in a snapshot of an earlier release, which a
+   * reader takes as `null`.
+   */
+  readonly answer?: string | null;
+  /**
+   * The reason a reopen record holds. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly reason?: string | null;
 }
 
 /** One notice an item replaced, frozen in the snapshot at replacement time (design D9.2). */
@@ -414,6 +425,37 @@ export interface PulseItemChange {
    * `null` and stays silent when it is.
    */
   readonly spoken: string | null;
+  /**
+   * The item's details exactly as the snapshot item holds them (change
+   * pulse-spoken-ear, the whole item): `null` when it holds none, and on
+   * a change of a queue a release before this change wrote whose item is
+   * no longer on the board at delivery.
+   */
+  readonly details: string | null;
+  /**
+   * The names of the editable item fields whose value differs between
+   * the previous and the current snapshot item, in the editable set's
+   * own order; only an `edited` change holds a list. `null` on every
+   * other op, on an `edited` change of an item the previous snapshot did
+   * not hold, and on an `edited` change of a queue a release before this
+   * change wrote, where the previous values are not known ("not known").
+   */
+  readonly changed: ReadonlyArray<string> | null;
+  /**
+   * The answer text the record of the change holds: a close's `answer`,
+   * or the text of an owner answer (`answered`, and a `closed` or
+   * `withdrawn` change that ends with an answer). `null` on every other
+   * op and where the record carries none. A change of a queue a release
+   * before this change wrote whose record's entry is not reachable at
+   * delivery is delivered with `null`.
+   */
+  readonly answer: string | null;
+  /**
+   * The reason a `reopened` change's record holds; `null` on every other
+   * op and where the record carries none. The same null rule of an old
+   * queue applies as on `answer`.
+   */
+  readonly reason: string | null;
 }
 
 /** One session block whose work lines changed. */

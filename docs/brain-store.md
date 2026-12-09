@@ -794,8 +794,10 @@ the agent wrote with its write of the session's work lines; a record a
 release before wrote carries none, and a machine on 2.4.0 ignores the
 field and folds the record as before. Each item
 of the snapshot carries `diff`, its ten newest changes in record order,
-newest last, each `{ id, at, op, text }` with the id of the record that
-made it; a renumber, a rename of letters, an adoption of a 2.2.0 group
+newest last, each `{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason }` with the id of the record that
+made it; `answer` is the answer text the record holds (a close's `answer`, or the text of an owner answer) and
+`reason` the reason a reopen record holds, both `null` where the record holds none, and both absent in a
+snapshot of an earlier release, which a reader takes as `null`; a renumber, a rename of letters, an adoption of a 2.2.0 group
 and a record of 2.2.0 carry no sentence and add the fixed sentence of
 their op in the board language the snapshot is built in. The list is
 derived from the records, the same on every machine, and nothing else of
@@ -836,7 +838,11 @@ board changes with one JSON document on standard input:
       "id": "01JD3F5Q8Z0000000000000001",
       "text": "Need your choice of database before the index is built.",
       "spoken_text": null,
-      "spoken": "Need your choice of database before the index is built."
+      "spoken": "Need your choice of database before the index is built.",
+      "details": "The index needs a database that answers point queries.",
+      "changed": null,
+      "answer": null,
+      "reason": null
     }
   ],
   "line_changes": [
@@ -911,8 +917,8 @@ before wrote), and, when the sentence is the product's or the owner's
 authority's own (a fixed sentence of the board language: a stale mark,
 the mark of a notice seen, a fixed archive sentence, and the fixed
 sentences of a renumber, a rename and an adoption), the fixed sentence
-followed by the item's summary, cut to 140 code points at a word boundary
-with no ellipsis. A change or line change a queue a release before this
+followed by the item's summary whole, however long it is: nothing of an
+item is cut. A change or line change a queue a release before this
 change left has neither field: the dispatcher delivers it with
 `spoken_text` and `spoken` by the same rule, restored from the record's
 entry in the snapshot when that entry is reachable by its id, from the
@@ -924,7 +930,36 @@ its record, carried through the fold and the snapshot, never judged from
 the sentence) and for an archive no record made whose origin is `time` —
 a retention that passed or a reached checkpoint. `spoken_text` and `text`
 stand unchanged on both; the stale mark keeps its sentence, spoken with
-the summary after it. The schema stays 2: `text` is a field
+the summary after it. Since this change every item change also carries
+four fields that carry the item whole (change pulse-whole-item):
+`details`, the item's details exactly as the snapshot item holds them
+(`null` when it holds none); `changed`, the names of the editable item
+fields whose value differs between the previous and the current snapshot
+item, in the editable set's own order (`kind`, `summary`, `details`,
+`waiting`, `meanwhile`, `deadline`), only on an `edited` change, `null`
+on every other op, on an `edited` change of an item the previous
+snapshot did not hold, and on an `edited` change whose item's editable
+fields all equal the previous snapshot item (an answer's entry left the
+ten and an edit that undid itself stands for the change) — `null` there
+means "not known, or nothing editable differs"; and `answer` and
+`reason`, the answer text the record of an
+`answered` change, or of a `closed` or `withdrawn` change that ends with
+an answer, holds, and the reason a `reopened` change's record holds, read
+through the fold from the record's body by its id, so a later change of
+the item does not leak into an earlier one, `null` on every other op,
+where the record carries none, and on a record of another kind whose
+body carries a stray `answer` field (validators allow unknown fields on
+old records, and an edit or a reopen holds no answer). An answer or a
+reason is written only
+through a call that refused a private region on it already, on the same
+path that judges a summary or a change text, so nothing private reaches
+the document. A change a queue a release before this change wrote holds
+none of the four: the dispatcher delivers it with them filled — the
+details from the snapshot item when the item is still on the board, else
+`null`; `changed` `null`; the answer and the reason restored from the
+record's entry in the snapshot where that entry is reachable by its id,
+`null` where it is not. The
+schema stays 2: `text` is a field
 added to a line change, as `project_name` was in 2.3.1, and a command
 that reads named fields needs no change. A queue the previous build
 left (schema 1) waits, whole, for the first refresh of this release: a
@@ -937,7 +972,13 @@ page shows today for its numbers (a displaced `1@dev-b` is delivered as
 of one entry of the item's recent changes (the n-th queued change of an
 item, op and time takes the n-th entry of that op at that time), and
 `session` `null` and `text` `null` on its line changes; a `stale` change and an archive,
-which a 2.2.0 record never made, keep `id` `null` and the fixed sentence.
+which a 2.2.0 record never made, keep `id` `null` and the fixed sentence;
+the details, the answer and the reason come from the entry and the item
+of the snapshot where they are reachable, and the answer and the reason
+only where the entry is the queued change's record beyond doubt — one
+entry of that op for the item in the snapshot and one queued change of
+that op for the item in the batch (a positional match alone can name the
+entry of another change) — `null` where they are not.
 A change whose fields do not allow that (its number names no single item,
 its former number names another item, no entry is left for it, a field is
 missing) is dropped, with one line in `pulse/trigger.log` that says how

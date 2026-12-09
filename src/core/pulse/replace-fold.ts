@@ -103,6 +103,9 @@ export interface ReplaceableItemAcc {
     readonly fixed: boolean;
     /** The semantic marker of the record; a replacement carries none. */
     readonly via: "seen" | null;
+    /** A replacement holds no answer and no reason. */
+    readonly answer: string | null;
+    readonly reason: string | null;
     readonly seq: number;
   }>;
   updatedAt: number;
@@ -221,6 +224,8 @@ export function applyReplacesClaim(
       // one with the predecessor's summary after it (change pulse-spoken-ear).
       fixed,
       via: null,
+      answer: null,
+      reason: null,
       seq,
     });
     if (ms >= pred.updatedAt) {

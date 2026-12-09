@@ -329,6 +329,16 @@ export interface FoldedDiffEntry {
    * otherwise. A voice stays silent for it, whatever its sentence says.
    */
   readonly via: "seen" | null;
+  /**
+   * The answer text the record holds: a close's `answer`, or the text of
+   * an owner answer; `null` on a record that holds none (a raise, an
+   * edit, a reopen, a renumber, a rename, an adoption, an archive).
+   * Carried through the snapshot entry into the change document, so a
+   * later change of the item does not leak into an earlier one.
+   */
+  readonly answer: string | null;
+  /** The reason a reopen record holds; `null` on every other record. */
+  readonly reason: string | null;
 }
 
 /** An entry in the making, with the record's place in fold order. */
@@ -352,6 +362,9 @@ interface ExtraAcc extends FoldedDiffEntry {
   readonly spoken_text: null;
   readonly fixed: true;
   readonly via: null;
+  /** No answer and no reason: a renumber, a rename and an adoption hold none. */
+  readonly answer: null;
+  readonly reason: null;
   /** The item (a renumber), the canonical project (a rename) or the 2.2.0 group key (an adoption). */
   readonly target: string;
   readonly seq: number;
@@ -1016,6 +1029,8 @@ export class PulseFolder {
             // A record of 2.2.0 carries no sentence: the fixed one stands.
             fixed: true,
             via: null,
+            answer: null,
+            reason: null,
             seq,
           },
         ],
@@ -1113,6 +1128,11 @@ export class PulseFolder {
           // The owner's mark of a notice seen carries the semantic marker
           // its plan wrote; a voice stays silent for it.
           via: body["via"] === "seen" ? "seen" : null,
+          // The answer and the reopen reason the record's body holds,
+          // through to the snapshot entry and the change document (change
+          // pulse-whole-item).
+          answer: bodyAnswer(kind, body),
+          reason: bodyReason(kind, body),
           seq,
         });
       if (ms >= acc.updatedAt) {
@@ -1197,6 +1217,8 @@ export class PulseFolder {
           // No record sentence: the fixed one is rendered from the template.
           fixed: true,
           via: null,
+          answer: null,
+          reason: null,
           target: renamed,
           seq,
         });
@@ -1251,6 +1273,8 @@ export class PulseFolder {
           // The writer's own sentence unless the plan marked the template.
           fixed: body["fixed"] === true,
           via: null,
+          answer: null,
+          reason: null,
           seq,
         },
       ],
@@ -1497,6 +1521,8 @@ export class PulseFolder {
       authority: "human",
       fixed: true,
       via: null,
+      answer: null,
+      reason: null,
       target: oldKey,
       seq,
     });
@@ -1641,6 +1667,8 @@ export class PulseFolder {
         // No record sentence: the fixed one is rendered from the template.
         fixed: true,
         via: null,
+        answer: null,
+        reason: null,
         target: claim.item,
         seq: claim.seq,
       });
@@ -1969,6 +1997,28 @@ const recordAuthority = (body: StoreRecord["body"]): PulseAuthority =>
  */
 const bodySpokenText = (body: StoreRecord["body"]): string | null =>
   typeof body["spoken_text"] === "string" ? (body["spoken_text"] as string) : null;
+
+/**
+ * The answer text the record of the change holds: the close's `answer`
+ * (a state transition), or, for an answer (a 2.2.0 record carries it as
+ * `text`), that text; `null` on every other record, even one whose body
+ * carries a stray `answer` field — an edit or a reopen holds no answer,
+ * and validators allow unknown fields on old records.
+ */
+const bodyAnswer = (kind: PulseRecordKind, body: StoreRecord["body"]): string | null =>
+  kind === PULSE_ANSWER_KIND
+    ? typeof body["text"] === "string"
+      ? (body["text"] as string)
+      : null
+    : kind === PULSE_STATE_KIND && typeof body["answer"] === "string"
+      ? (body["answer"] as string)
+      : null;
+
+/** The reason a reopen record holds; `null` on every other record. */
+const bodyReason = (kind: PulseRecordKind, body: StoreRecord["body"]): string | null =>
+  kind === PULSE_REOPEN_KIND && typeof body["reason"] === "string"
+    ? (body["reason"] as string)
+    : null;
 
 /**
  * The 2.2.0 kind of the same change as a `pulse-transition` or a

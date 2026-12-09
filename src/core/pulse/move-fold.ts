@@ -161,6 +161,8 @@ export function applyMoveRecord(
       readonly spoken_text: string | null;
       readonly device: string;
       readonly authority: PulseAuthority;
+      readonly answer: string | null;
+      readonly reason: string | null;
       readonly seq: number;
     }>;
   },
@@ -191,6 +193,8 @@ export function applyMoveRecord(
     device: record.device,
     // The owner's verb (`o2b brain pulse move`), whatever body authority names.
     authority: "human",
+    answer: null,
+    reason: null,
     seq,
   });
   if (ms >= acc.updatedAt) {

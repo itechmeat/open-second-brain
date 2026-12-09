@@ -142,6 +142,8 @@ describe("an item's recent changes", () => {
         authority: "agent",
         fixed: false,
         via: null,
+        answer: null,
+        reason: null,
       },
       {
         id: editRecord!.id,
@@ -152,6 +154,8 @@ describe("an item's recent changes", () => {
         authority: "agent",
         fixed: false,
         via: null,
+        answer: null,
+        reason: null,
       },
     ]);
     // A read of the item by the handler shows nothing of the list: it is the JSON's alone.
@@ -186,6 +190,8 @@ describe("an item's recent changes", () => {
       authority: "agent",
       fixed: false,
       via: null,
+      answer: null,
+      reason: null,
     });
     expect(diff.at(0)).toEqual({
       id: all[2]!.id,
@@ -196,6 +202,8 @@ describe("an item's recent changes", () => {
       authority: "agent",
       fixed: false,
       via: null,
+      answer: null,
+      reason: null,
     });
   });
 

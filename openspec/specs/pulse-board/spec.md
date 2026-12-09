@@ -245,9 +245,10 @@ SHALL carry `via: "seen"`, the semantic marker of the mark, on its
 record. The change document SHALL carry `spoken_text` (what the agent
 gave, `null` when none) and `spoken` (the sentence a voice says:
 `spoken_text` when it was given, else `text`; a sentence the record marks
-as the product's template is spoken with the item's summary after it, cut
-to 140 code points at a word boundary with no ellipsis; a consumer speaks
-the change when `spoken` is not `null` and stays silent when it is).
+as the product's template is spoken with the item's summary after it,
+whole, however long the summary is: nothing of an item is cut; a consumer
+speaks the change when `spoken` is not `null` and stays silent when it
+is).
 `spoken` SHALL be `null` for the close the owner's mark of a notice seen
 on the page makes, known by the `via` marker and never by the sentence,
 and for an archive no record made whose origin is `time` (a retention

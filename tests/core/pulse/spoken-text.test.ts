@@ -1947,19 +1947,18 @@ describe("the rule of a spoken text", () => {
     );
   });
 
-  test("a fixed sentence is spoken with the summary after it, cut to 140 at a word boundary with no ellipsis", () => {
+  test("a fixed sentence is spoken with the item's summary after it, whole, however long it is", () => {
     expect(spokenFixedSentence("Closed by the owner from a terminal.", "Which database?")).toBe(
       "Closed by the owner from a terminal. Which database?",
     );
-    const long = "слова ".repeat(40).trimEnd();
+    // Nothing of an item is cut (change pulse-whole-item): a summary of
+    // 400 code points is appended whole, no word-boundary cut, no ellipsis.
+    const long = "слово".repeat(80);
+    expect([...long].length).toBe(400);
     const spoken = spokenFixedSentence("Closed by the owner from a terminal.", long);
-    const tail = spoken.slice(
-      spokenFixedSentence("Closed by the owner from a terminal.", "").length,
-    );
-    expect([...tail].length).toBeLessThanOrEqual(140);
+    expect(spoken).toBe(`Closed by the owner from a terminal. ${long}`);
+    expect([...spoken].length).toBeGreaterThan(400);
     expect(spoken).not.toContain("…");
-    expect(spoken.endsWith("…")).toBe(false);
-    expect(tail.endsWith("слова")).toBe(true);
   });
 });
 

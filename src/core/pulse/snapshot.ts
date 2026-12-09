@@ -496,6 +496,12 @@ function diffOf(diff: ReadonlyArray<FoldedDiffEntry>, language: string): Snapsho
     // the owner's mark of a notice seen made stays marked here, so a
     // queue an earlier release wrote can keep the silence too.
     via: entry.via,
+    // The answer and the reopen reason the record's body held, carried
+    // into the change document by the entry's id (change
+    // pulse-whole-item). A snapshot of an earlier release holds neither;
+    // a reader of this release takes their absence as `null`.
+    answer: entry.answer ?? null,
+    reason: entry.reason ?? null,
   }));
 }
 
@@ -706,6 +712,14 @@ interface ItemChange {
   readonly fixed: boolean;
   /** The semantic marker of the record (change pulse-silence), when its entry holds one. */
   readonly via: "seen" | null;
+  /** The item's details, as the snapshot item holds them (change pulse-whole-item). */
+  readonly details: string | null;
+  /** The editable fields the edit changed (change pulse-whole-item); `null` where not computable. */
+  readonly changed: ReadonlyArray<string> | null;
+  /** The answer the record holds (change pulse-whole-item); `null` where it holds none. */
+  readonly answer: string | null;
+  /** The reason the record holds (change pulse-whole-item); `null` where it holds none. */
+  readonly reason: string | null;
 }
 
 /**
@@ -733,6 +747,17 @@ function itemChanges(
   staleAt: string,
 ): ItemChange[] {
   const newest = item.diff.at(-1);
+  // The editable fields the edit changed, in the editable set's order
+  // (change pulse-whole-item): an `edited` change of an item the previous
+  // snapshot did not hold has no previous values, and reports `null`.
+  const changedOf = (op: PulseChangeOp): ReadonlyArray<string> | null => {
+    if (op !== "edited" || was === undefined) return null;
+    const changed = EDITABLE.filter((field) => item[field] !== was[field]);
+    // Nothing editable differs (a fallback entry of another op stands for
+    // an `edited` change of an edit that left the ten and undid itself):
+    // not known rather than an empty list, which the contract forbids.
+    return changed.length === 0 ? null : changed;
+  };
   const whole = (entry: SnapshotDiffEntry, previousToken: string | null): ItemChange => ({
     op: entry.op,
     token: item.number,
@@ -743,6 +768,10 @@ function itemChanges(
     spoken_text: entry.spoken_text ?? null,
     fixed: entry.fixed ?? false,
     via: entry.via ?? null,
+    details: item.details,
+    changed: changedOf(entry.op),
+    answer: entry.answer ?? null,
+    reason: entry.reason ?? null,
   });
   // Every item holds its raise or ten newer entries: its list is never empty.
   if (was === undefined) return newest === undefined ? [] : [whole(newest, null)];
@@ -762,6 +791,10 @@ function itemChanges(
         spoken_text: null,
         fixed: true,
         via: null,
+        details: item.details,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ];
   }
@@ -877,6 +910,10 @@ function diffPulse(
           at: change.at,
           id: change.id,
           text: change.text,
+          details: change.details,
+          changed: change.changed,
+          answer: change.answer,
+          reason: change.reason,
         });
       }
     }
@@ -944,6 +981,13 @@ function diffPulse(
       text,
       spoken_text: silent ? null : voice.spoken_text,
       spoken: silent ? null : voice.spoken,
+      // The item's details as the previous snapshot holds them (change
+      // pulse-whole-item); an archive holds no answer, no reason and no
+      // list of edited fields.
+      details: item.details,
+      changed: null,
+      answer: null,
+      reason: null,
     });
   }
   // One change per block whose lines differ from the same block's before

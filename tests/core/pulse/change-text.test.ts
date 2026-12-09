@@ -205,6 +205,8 @@ describe("a change of an item by an agent carries its change text", () => {
         authority: "agent",
         fixed: false,
         via: null,
+        answer: null,
+        reason: null,
       },
       {
         id: editRecord!.id,
@@ -215,6 +217,8 @@ describe("a change of an item by an agent carries its change text", () => {
         authority: "agent",
         fixed: false,
         via: null,
+        answer: null,
+        reason: null,
       },
     ]);
   });
@@ -436,6 +440,8 @@ describe("the fixed sentences (design D15)", () => {
         // pulse-spoken-ear decides it where the text is chosen).
         fixed: true,
         via: null,
+        answer: null,
+        reason: null,
       },
       {
         id: edit.id,
@@ -446,6 +452,8 @@ describe("the fixed sentences (design D15)", () => {
         authority: "agent",
         fixed: true,
         via: null,
+        answer: null,
+        reason: null,
       },
     ]);
   });
@@ -467,6 +475,8 @@ describe("the fixed sentences (design D15)", () => {
         authority: "human",
         fixed: true,
         via: null,
+        answer: null,
+        reason: null,
       });
     }
     // An archive: a close kept until yesterday, then any write of the board.
@@ -518,6 +528,8 @@ describe("the fixed sentences (design D15)", () => {
       authority: "agent",
       fixed: true,
       via: null,
+      answer: null,
+      reason: null,
     });
     boardLanguageRussian();
     expect(entry()).toEqual({
@@ -529,6 +541,8 @@ describe("the fixed sentences (design D15)", () => {
       authority: "agent",
       fixed: true,
       via: null,
+      answer: null,
+      reason: null,
     });
   });
 
