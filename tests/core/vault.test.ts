@@ -34,6 +34,7 @@ import {
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { isRemotelyReadable } from "../../src/core/graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../../src/core/graph/privacy-markers.ts";
+import { classifyRetrievalTrust } from "../../src/core/brain/trust/retrieval-gate.ts";
 
 /** The real read-scope predicate over a page text's parsed frontmatter. */
 function remoteReadable(text: string): boolean {
@@ -885,12 +886,14 @@ describe("matchFrontmatterBlock on an empty frontmatter block", () => {
 });
 
 describe("an ambiguous empty pair keeps its boundary keys (issue 401 review)", () => {
-  // A page whose text after an empty fence pair declares `visibility:`
-  // or provenance - typically imported Markdown whose template wrapped
-  // a YAML document that already carried its own `---` - reads both as
-  // an empty block and, the old way, as a block carrying those keys.
-  // The old reading wins: an ambiguous page stays as restricted as it
-  // was, so a remote read cannot turn from denied to allowed.
+  // A page whose text after an empty fence pair holds key lines before a
+  // later fence - typically imported Markdown whose template wrapped a
+  // YAML document that already carried its own `---` - reads both as an
+  // empty block and, the old way, as a block carrying those keys. The
+  // old reading wins whenever it yields any key: nothing a filter reads
+  // (visibility, provenance, an owner, a status) is lost, so a remote
+  // read cannot turn from denied to allowed, an export block cannot
+  // lapse, and a quarantined page stays quarantined.
   const ambiguous =
     "---\n---\n\nvisibility: private\norigin_channel: mcp-tool\ncontent_class: prompt-derived\n---\nsecret\n";
 
@@ -930,22 +933,37 @@ describe("an ambiguous empty pair keeps its boundary keys (issue 401 review)", (
 
   test.each([
     [
-      "a setext heading after the pair carries no boundary key: the pair is empty",
+      "a setext heading after the pair holds no key line: the pair is empty",
       "---\n---\n\nTitle\n---\ntext",
       "",
       "\nTitle\n---\ntext",
     ],
     [
-      "a non-boundary key after the pair is not a boundary claim either",
+      "any key line after the pair keeps the old reading, not only a boundary key",
       "---\n---\n\ntitle: x\n---\ntext",
-      "",
-      "\ntitle: x\n---\ntext",
+      "---\n\ntitle: x",
+      "text",
     ],
   ])("%s", (_label, text, block, rest) => {
     const match = matchFrontmatterBlock(text);
     expect(match).not.toBeNull();
     expect(match!.block).toBe(block);
     expect(text.slice(match!.length)).toBe(rest);
+  });
+
+  test("an owner claim after the pair keeps the owner key a shared export blocks on", () => {
+    const text = "---\n---\n\nowner: alice\n---\nsecret\n";
+    const [meta, body] = parseFrontmatterTextWithNotices(text);
+    expect(meta).toEqual({ owner: "alice" });
+    expect(body).toBe("secret");
+  });
+
+  test("a quarantine status after the pair keeps the page quarantined", () => {
+    const text = "---\n---\n\nstatus: quarantine\n---\nsecret\n";
+    const [meta, body] = parseFrontmatterTextWithNotices(text);
+    expect(meta).toEqual({ status: "quarantine" });
+    expect(body).toBe("secret");
+    expect(classifyRetrievalTrust(meta).quarantined).toBe(true);
   });
 
   test("the ambiguous page still appends like any frontmatter page", () => {

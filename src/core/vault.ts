@@ -67,9 +67,8 @@ import {
 } from "./integrity/degradation.ts";
 import { vaultRelative } from "./path-safety.ts";
 import { type TransportReach } from "./graph/transport-reach.ts";
-import { PRIVACY_MARKER_KEYS, remoteDenyVisibilityTokens } from "./graph/privacy-markers.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable, normToken } from "./graph/visibility.ts";
-import { CONTENT_CLASS_FIELD, ORIGIN_CHANNEL_FIELD } from "./origin-channel.ts";
+import { remoteDenyVisibilityTokens } from "./graph/privacy-markers.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./graph/visibility.ts";
 import type { FrontmatterMap, FrontmatterValue, VaultPage } from "./types.ts";
 
 /**
@@ -99,35 +98,18 @@ const FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
 const EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
 
 /**
- * The frontmatter keys that carry a boundary claim: a page's visibility,
- * its provenance (origin channel and content class), and the informal
- * privacy markers. Reused from the readers' own constants - the same
- * spellings the visibility, origin-channel, content-class and
- * privacy-marker readers match on - and compared through the same
- * {@link normToken} normalisation those readers apply to keys, so a vault
- * that spells one of them `Visibility` or `ACCESS` makes the same claim
- * here that it makes to them. `content_class` is imported from
- * `origin-channel.ts` (its content-class home re-exports it) because
- * `content-class.ts` itself imports this module.
+ * Does an old-style frontmatter block hold a line the parser reads as a
+ * key? Decided with the parser's own key-line grammar
+ * ({@link KEY_VALUE_RE}) on each trimmed line, one linear pass - not a
+ * substring search, which would answer yes for a sentence that merely
+ * contains a colon. Any key counts, never a list of chosen keys: many
+ * readers act on a page's metadata (visibility, provenance, owner,
+ * review state, trust markers, status), and a list of them could not
+ * stay complete.
  */
-const BOUNDARY_KEY_TOKENS: ReadonlySet<string> = Object.freeze(
-  new Set(
-    ["visibility", ORIGIN_CHANNEL_FIELD, CONTENT_CLASS_FIELD, ...PRIVACY_MARKER_KEYS].map((key) =>
-      normToken(key),
-    ),
-  ),
-);
-
-/**
- * Does an old-style frontmatter block carry a boundary key? Decided with
- * the parser's own key-line grammar ({@link KEY_VALUE_RE}), one linear
- * pass over the block's lines - not a substring search, which would
- * answer `visibility` for a sentence that merely contains the word.
- */
-function blockCarriesBoundaryKey(block: string): boolean {
+function blockHoldsKeyLine(block: string): boolean {
   for (const line of block.split("\n")) {
-    const key = KEY_VALUE_RE.exec(line.trim())?.[1];
-    if (key !== undefined && BOUNDARY_KEY_TOKENS.has(normToken(key))) return true;
+    if (KEY_VALUE_RE.test(line.trim())) return true;
   }
   return false;
 }
@@ -140,28 +122,29 @@ function blockCarriesBoundaryKey(block: string): boolean {
  * the block goes through here; the empty-block rule lives only in this
  * one place.
  *
- * ## The ambiguity rule: an ambiguous page stays as restricted as it was
+ * ## The ambiguity rule: an ambiguous page keeps its earlier reading
  *
- * A page whose text after an empty fence pair is `visibility: private`,
- * a provenance key or an informal marker - typically imported Markdown
- * whose template wrapped a YAML document that already carried its own
- * `---` - matches BOTH patterns: the empty rule reads `{}` and the
- * pre-401 pattern reads the keys out of the run between the first and
- * the last fence. When the old reading yields at least one boundary
- * key, the OLD match wins here, block and length exactly as
- * {@link FRONTMATTER_RE} gave them: today's readers deny the remote
- * read on those keys, and a parser that returned `{}` would turn a
- * denied page into an allowed one. Pages whose run carries no boundary
- * key (`---\n---\n\nTitle\n---\ntext`, a setext heading; or a plain
- * `title:` line) keep the empty-block reading, which is the only one
- * that reads the body back. The rule costs one extra regex pass on the
- * rare shape where the empty rule matched at all.
+ * A page whose text after an empty fence pair holds key lines before a
+ * later fence - typically imported Markdown whose template wrapped a
+ * YAML document that already carried its own `---` - matches BOTH
+ * patterns: the empty rule reads `{}` and the pre-401 pattern reads the
+ * keys out of the run between the first fence and the next one. When
+ * the old block holds ANY line the parser reads as a key, the OLD match
+ * wins here, block and length exactly as {@link FRONTMATTER_RE} gave
+ * them: an ambiguous page whose old reading yields any metadata keeps
+ * that reading, so nothing a filter reads (visibility, provenance, an
+ * owner, a review state, a trust marker, a status) can be lost by
+ * turning it into `{}`, and such a page keeps today's refusal on write.
+ * Only a run with no key line at all (`---\n---\n\nTitle\n---\ntext`, a
+ * setext heading; plain prose; a heading and text) is an empty block,
+ * the only reading that reads the body back. The rule costs one extra
+ * regex pass on the rare shape where the empty rule matched at all.
  */
 export function matchFrontmatterBlock(text: string): { block: string; length: number } | null {
   const empty = EMPTY_FRONTMATTER_RE.exec(text);
   if (empty !== null) {
     const legacy = FRONTMATTER_RE.exec(text);
-    if (legacy !== null && blockCarriesBoundaryKey(legacy[1]!)) {
+    if (legacy !== null && blockHoldsKeyLine(legacy[1]!)) {
       return { block: legacy[1]!, length: legacy[0].length };
     }
     return { block: "", length: empty[0].length };

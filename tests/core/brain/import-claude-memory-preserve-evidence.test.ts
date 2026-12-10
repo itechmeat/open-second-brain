@@ -69,8 +69,10 @@ describe("UPDATE preserves accumulated evidence", () => {
     // the pair and lifted `scope: [body-only]` out of what the shared
     // parser reads as BODY, overwriting the fresh version's own
     // `scope: [proper]`. The block boundary is the parser's now: an
-    // empty block holds no evidence to preserve.
-    const existing = "---\n---\n\nscope: [body-only]\n---\ntext\n";
+    // empty block holds no evidence to preserve. (A key line followed by
+    // a later fence would keep its old reading by the parser's ambiguity
+    // rule, see `matchFrontmatterBlock`; this body has no later fence.)
+    const existing = "---\n---\n\nscope: [body-only]\n\ntext\n";
     const fresh = "---\nname: rule-x\nscope: [proper]\n---\n\nBody v2.\n";
     expect(mergePreservingEvidence(existing, fresh)).toBe(fresh);
   });

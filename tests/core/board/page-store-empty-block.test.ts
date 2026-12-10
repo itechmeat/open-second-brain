@@ -39,7 +39,9 @@ function readBoard(): ReturnType<typeof vaultBoardPage> {
 describe("vaultBoardPage store check over an empty fence pair", () => {
   test("an o2b_store line in the body under an empty pair does not claim the page", () => {
     viewDir = mkdtempSync(join(tmpdir(), "o2b-board-store-"));
-    writePage(["---", "---", "", `o2b_store: ${STORE}`, "---", "", "- [ ] item", ""].join("\n"));
+    // No later fence: a key line followed by one would keep its old
+    // reading by the parser's ambiguity rule (see `matchFrontmatterBlock`).
+    writePage(["---", "---", "", `o2b_store: ${STORE}`, "", "- [ ] item", ""].join("\n"));
     expect(readBoard()).toEqual({ present: false, reason: "not-this-store" });
   });
 

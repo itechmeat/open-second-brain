@@ -123,12 +123,10 @@ export type OriginChannelStamp = OriginChannel | typeof ORIGIN_CHANNEL_UNSET;
 export const ORIGIN_CHANNEL_FIELD = "origin_channel";
 
 /**
- * The on-disk key of the sibling provenance field. Declared HERE rather
- * than in `brain/provenance/content-class.ts` (which re-exports it) so
- * that module keeps importing this one instead of both importing each
- * other: `content-class.ts` needs `vault.ts`'s parser, and `vault.ts`
- * needs this constant to recognise provenance keys in an ambiguous
- * frontmatter block (see `matchFrontmatterBlock`).
+ * The on-disk key of the sibling provenance field, declared beside
+ * {@link ORIGIN_CHANNEL_FIELD}; `brain/provenance/content-class.ts`
+ * re-exports it, so the stamp, the reserved-update guard and the egress
+ * filter keep one spelling.
  */
 export const CONTENT_CLASS_FIELD = "content_class";
 

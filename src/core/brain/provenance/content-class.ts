@@ -75,7 +75,7 @@ import {
   type OriginChannelStamp,
 } from "../../origin-channel.ts";
 
-/** The on-disk key; declared in origin-channel.ts to keep the imports acyclic (see there). */
+/** The on-disk key; declared in origin-channel.ts beside its sibling field (see there). */
 export { CONTENT_CLASS_FIELD };
 // The block-boundary regex the shared parser itself closes at, and the
 // byte-order mark its text entry strips before matching: the stamp's
