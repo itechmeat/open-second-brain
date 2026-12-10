@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Faster starts and a faster status, with the same answers: the MCP server answers `initialize` before it scans the store, `o2b brain status` and the brain doctor check each store record once per run instead of up to four times, and every `o2b` command loads only its own code.
+
+### Changed
+
+- **The MCP server answers `initialize` before it scans the store.** On stdio, the background vault refresh (the managed-file upgrade and the search index check) no longer runs before the first request is read: it starts once the first `tools/list` has been answered, or ten seconds after the server started, whichever comes first. The HTTP transport starts it at server start, as before. The dream digest notice in the `initialize` instructions now reads the store log under the same memory of verified store records that the session start hook reads that notice under, for that one lookup only: bytes this device verified before and that are proven unchanged are not checked again, every other byte is, and no tool call runs with that trust. The instructions text is unchanged. On a store of about 690 MB the `initialize` answer came after about 0.7 s instead of 2.2 s.
+
+- **`o2b brain status` and the brain doctor check each store record once per run.** The status read the store up to four times over (the doctor, part of it twice, the hygiene scan, the stale scan and the review candidates the same log again), and every read checked every record's checksum again. Within one status snapshot or one doctor pass, a later read now skips the checksum of a shard's bytes that an earlier read of the same run checked and that are proven unchanged. Nothing checked by another process or an earlier run is trusted, nothing is written to disk for it, and a shard with any problem is checked and reported again by every read that meets it. The output is the same; on a store of about 690 MB `o2b brain status` took 14.8 s instead of 21.4 s, and `o2b brain doctor` 11.4 s instead of 12.9 s.
+
+- **Every `o2b` command loads only its own code.** The command line used to load the whole CLI, the MCP server and every brain verb before it read its arguments, about a quarter of a second for every invocation. The entry point now answers `--version`, `version` and `--help` by itself and loads the command body, each subcommand and each brain verb only when it is the one asked for. Output, errors and exit codes are unchanged. `o2b --version` and `o2b --help` take about 14 ms instead of about 250 ms, `o2b brain <verb> --help` about 50 ms instead of about 270 ms, and the MCP server starts about 0.15 s sooner.
+
 ## [2.6.0] - 2026-12-10
 
 The change document the pulse board hands to a command now carries the whole item and what a voice says: who made each change, the name a voice says for the project, a spoken sentence beside every change text, the item's details, the fields an edit changed, and the answer or reason a change ends with; every agent now writes that spoken sentence itself, and what a voice says stays short. Open Second Brain's short name becomes O2B in every name it writes, with the old spellings still read; a project's letters may hold digits, and an agent may change its own project's letters. This release also lets a note whose frontmatter block is empty accept appends again.
