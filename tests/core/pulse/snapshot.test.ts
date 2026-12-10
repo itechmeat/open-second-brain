@@ -722,6 +722,32 @@ describe("changes between two snapshots", () => {
     ]);
   });
 
+  test("archiving a group's last item keeps the name the page showed for it", () => {
+    // The project is named `My App`, no display override: the page shows
+    // the name. The archive empties the group, so the snapshot holds none
+    // of it — the change still says `My App`, not the key.
+    const projectId = ref(at(0));
+    const base = claimAndItem({ at: at(1), project: "my-app" });
+    const records = [
+      projectRec({ at: at(0), key: "my-app", id: projectId, letters: "ma", name: "My App" }),
+      ...base.records,
+      closeRec({ item: base.item, ref: ref(at(5)), at: at(5) }),
+    ];
+    const end = at(5) + 7 * DAY;
+    const recordsBeforeClose = records.slice(0, -1);
+    const [beforeArchive] = between(recordsBeforeClose, records, at(6), at(7)).changes;
+    expect(beforeArchive).toMatchObject({
+      op: "closed",
+      project: "my-app",
+      project_spoken_name: "My App",
+    });
+    expect(
+      between(records, records, at(10), end + MINUTE).changes.map(
+        (c) => [c.op, c.project_spoken_name] as const,
+      ),
+    ).toEqual([["archived", "My App"]]);
+  });
+
   test("an archive record written a day after the retention end gives the change its own id, time, device and text", () => {
     const base = claimAndItem({ at: at(0) });
     const closeRef = ref(at(5));
@@ -1552,6 +1578,24 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     ]);
     const [edited] = refresh(at(6)).changes.changes;
     expect(edited).toMatchObject({ op: "edited", actor: "agent" });
+  });
+
+  test("a snapshot whose diff entries carry no authority is rebuilt once, with no change replayed", () => {
+    const base = claimAndItem({ at: at(1) });
+    put(base.records);
+    expect(refresh(at(2)).changes.changes).toEqual([]);
+    // A snapshot an earlier release wrote: its diff entries name no
+    // authority, and the board has not changed since.
+    const legacy = JSON.parse(readFileSync(snapshotPath(), "utf8")) as Record<string, unknown>;
+    for (const group of legacy["groups"] as Array<Record<string, unknown>>)
+      for (const item of group["items"] as Array<Record<string, unknown>>)
+        for (const entry of item["diff"] as Array<Record<string, unknown>>)
+          delete entry["authority"];
+    writeFileSync(snapshotPath(), `${JSON.stringify(legacy)}\n`);
+    const result = refresh(at(2) + SECOND);
+    expect(result.rebuilt).toBe(true);
+    expect(result.changes.changes).toEqual([]);
+    expect(onDisk().groups[0]!.items[0]!.diff[0]!.authority).toBe("agent");
   });
 
   test("a stale mark is the product's change", () => {

@@ -423,14 +423,23 @@ export function namedQueueChanges(
       ? change
       : { ...change, project_name: displayNameIn(snapshot, change.project) };
   // The item's recent changes the snapshot holds, by the id of the record
-  // that made each: the source an entry of a queue an earlier release
-  // wrote is restored from (change pulse-spoken-name, change
-  // pulse-spoken-ear).
+  // that made each, together with the item it belongs to: an edit that
+  // replaces a notice shares its record id with the withdrawn notice's
+  // entry, and the two entries carry different authorities — the owner's
+  // edit keeps its own (change pulse-spoken-name).
   const byId = new Map(
     (snapshot?.groups ?? []).flatMap((g) =>
-      g.items.flatMap((i) => i.diff.map((entry) => [entry.id, entry] as const)),
+      g.items.flatMap((i) => i.diff.map((entry) => [`${entry.id}\u0000${i.id}`, entry] as const)),
     ),
   );
+  // The record's entry by its id and the item it belongs to; `undefined`
+  // when it is not reachable, or when the entry a release before the
+  // authority carried holds none to restore from.
+  const entryOf = (change: {
+    readonly id: string | null;
+    readonly item: string;
+  }): SnapshotDiffEntry | undefined =>
+    change.id === null ? undefined : byId.get(`${change.id}\u0000${change.item}`);
   // The snapshot's items by id: the source an item's details are filled
   // from at delivery, when the item is still on the board (change
   // pulse-whole-item).
@@ -440,14 +449,16 @@ export function namedQueueChanges(
   const actorOf = (change: PulseItemChange): PulseItemChange => {
     if (Object.hasOwn(change, "actor")) return change;
     // The record's own authority when its entry is reachable in the
-    // snapshot: a close the owner wrote keeps the owner's, whatever build
-    // queued it (change pulse-spoken-name).
-    const found = change.id === null ? undefined : byId.get(change.id);
-    if (found !== undefined)
-      return { ...change, actor: (found.authority ?? "human") === "human" ? "owner" : "agent" };
-    // Not reachable — the item left the board, or the entry aged out of
-    // the ten: the simple fallback, the record's bare existence names the
-    // agent's.
+    // snapshot and carries the authority to restore from: a close the
+    // owner wrote keeps the owner's, whatever build queued it (change
+    // pulse-spoken-name). An entry a release before the authority carried
+    // restores nothing: the simple fallback below decides.
+    const found = entryOf(change);
+    if (found !== undefined && found.authority !== undefined)
+      return { ...change, actor: found.authority === "human" ? "owner" : "agent" };
+    // Not reachable — the item left the board, the entry aged out of
+    // the ten, or its entry holds no authority: the simple fallback, the
+    // record's bare existence names the agent's.
     return { ...change, actor: change.id === null ? "product" : "agent" };
   };
   const itemChange = (change: PulseItemChange): PulseItemChange =>
@@ -475,7 +486,7 @@ export function namedQueueChanges(
       Object.hasOwn(change, "reason")
     )
       return change;
-    const found = change.id === null ? undefined : byId.get(change.id);
+    const found = entryOf(change);
     return {
       ...change,
       details: change.details ?? items.get(change.item)?.details ?? null,
@@ -489,7 +500,7 @@ export function namedQueueChanges(
       .map(named)
       .map(itemChange)
       .map(wholeOf)
-      .map((c) => voicedItemChange(c, byId)),
+      .map((c) => voicedItemChange(c, entryOf)),
     line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
   };
 }
@@ -507,13 +518,25 @@ export function namedQueueChanges(
  */
 function voicedItemChange(
   change: PulseItemChange,
-  byId: ReadonlyMap<string, SnapshotDiffEntry>,
+  entryOf: (change: {
+    readonly id: string | null;
+    readonly item: string;
+  }) => SnapshotDiffEntry | undefined,
 ): PulseItemChange {
   const withSpoken: PulseItemChange = Object.hasOwn(change, "spoken_text")
     ? change
     : { ...change, spoken_text: null };
   if (Object.hasOwn(withSpoken, "spoken")) return withSpoken;
-  const found = withSpoken.id === null ? undefined : byId.get(withSpoken.id);
+  // An archive no record made whose origin is time — a retention that
+  // passed or a reached checkpoint — stays silent, as the fresh path
+  // delivers it: a voice says nothing for an item the board forgot by its
+  // rule (change pulse-silence). Its text and spoken_text stand. An
+  // archive an earlier release queued with another origin — a sync or a
+  // local one restored from an old queue — speaks, as the fresh path
+  // delivers it.
+  if (withSpoken.op === "archived" && withSpoken.id === null && withSpoken.origin === "time")
+    return { ...withSpoken, spoken: null };
+  const found = entryOf(withSpoken);
   if (found === undefined) {
     // Not reachable: the fallback of the actor — the product's sentence is
     // the fixed one, a record's own stands as written.
@@ -659,7 +682,24 @@ function carryOver(
     // (the answer an earlier delivery took left the queue, entries fell
     // out of the ten), so it restores neither (change pulse-whole-item).
     // The list of edited fields is never computable here: `null`.
-    const certain = entryCounts.get(key) === 1 && queuedCounts.get(key) === 1;
+    // The counts alone are no proof of record identity: an answer an
+    // earlier delivery took can have left the ten while a later answer of
+    // the item is the only entry of that op left. A 2.2.0 queue stamps
+    // its `at` with the item's `updated_at`, never before the record that
+    // made the change — so an entry stamped later than the queue's change
+    // took place cannot be that change's record, and restores neither.
+    // And a later answer of the item can be stamped before the queue's
+    // `at` (the item's `updated_at`) while the change's own answer and the
+    // raise that started its round both fell out of the ten: the item's
+    // history in the diff is then provably incomplete, and the entry
+    // still cannot be named. Only when the item's `raised` entry is
+    // still among the diff entries is the item's history whole enough to
+    // restore either field (change pulse-whole-item).
+    const certain =
+      entryCounts.get(key) === 1 &&
+      queuedCounts.get(key) === 1 &&
+      Date.parse(entry.at) <= Date.parse(change.at) &&
+      (items.get(change.item)?.diff ?? []).some((e) => e.op === "raised");
     return {
       ...change,
       details: detailsOf(change.item),

@@ -497,11 +497,14 @@ describe("the newest change of each item (A22, D15)", () => {
           n: 1,
           summary: "Fresh",
           text: "Сборка зелёная",
-          ...{ spoken_text: "Сборка зелёная, все проверки прошли" },
+          spoken_text: "Сборка зелёная, все проверки прошли",
         }),
       ],
       namedAt(2),
     );
+    // The record does carry the spoken text, so the proof below is not empty.
+    const entry = snapshot.groups[0]!.items[0]!.diff.at(-1)!;
+    expect(entry).toMatchObject({ spoken_text: "Сборка зелёная, все проверки прошли" });
     const shown = boardForBrowser(snapshot, { markdownPage: null }).groups[0]!.items[0]!;
     expect(shown.last_change).toMatchObject({ op: "raised", text: "Сборка зелёная" });
     expect(JSON.stringify(shown)).not.toContain("spoken_text");

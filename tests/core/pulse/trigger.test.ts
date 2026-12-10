@@ -26,7 +26,11 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
-import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
+import {
+  PULSE_SNAPSHOT_SCHEMA,
+  PULSE_STREAM,
+  PULSE_TRIGGER_SCHEMA,
+} from "../../../src/core/pulse/constants.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { recordMs } from "../../../src/core/pulse/fold.ts";
 import {
@@ -837,7 +841,12 @@ describe("the changes of schema 2 (design D15)", () => {
       ["adopted", "an old question", "my-app"],
       ["raised", "from the repository", "my-app"],
     ]);
-    expect(queue().changes[0]).toMatchObject({ id: adopt.id, text: "Moved to its project." });
+    // The adoption the write owed is the agent's own (change pulse-spoken-name).
+    expect(queue().changes[0]).toMatchObject({
+      id: adopt.id,
+      text: "Moved to its project.",
+      actor: "agent",
+    });
   });
 
   test("the first write from a folder whose 2.2.0 group holds closed items only moves it outside, one adopted change with the adoption's record", async () => {
@@ -1185,6 +1194,49 @@ describe("a queue the previous build left (schema 1)", () => {
     ]);
   });
 
+  test("a later answer stamped before the queued change restores no answer when the item's raise left the ten", async () => {
+    withCommand();
+    holdDispatcher();
+    // Answer A the queue holds was delivered once and has left the ten.
+    // The queue stamps its `at` with the item's `updated_at`, the time of
+    // the known edit at minute 12. A later sync brings answer B at minute
+    // 3 and the eight edits of minutes 4 to 11: the ten then hold B, the
+    // eight edits and the edit of minute 12, and neither A nor the raise
+    // is among them. One `answered` entry, one queued `answered` change,
+    // and B's stamp is before the queue's `at` — yet B is the record of
+    // another change: the item's history in the diff is provably
+    // incomplete without its `raised` entry, so nothing is restored.
+    const { item } = legacyQueue(
+      ({ at }) => [
+        legacyChange({ op: "answered", state: "answered", at: isoAt(at + 12 * MINUTE) }),
+      ],
+      ({ item, at }) => [
+        answerRec({ item, text: "Answer A.", at: at + 2 * MINUTE, device: DEVICE }),
+        editRec({
+          item,
+          at: at + 12 * MINUTE,
+          device: DEVICE,
+          fields: { deadline: "2026-12-20" },
+        }),
+        answerRec({ item, text: "Answer B.", at: at + 3 * MINUTE, device: DEVICE }),
+        ...Array.from({ length: 8 }, (_, i) =>
+          editRec({
+            item,
+            at: at + (4 + i) * MINUTE,
+            device: DEVICE,
+            fields: { deadline: `2026-12-0${i + 1}` },
+          }),
+        ),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ item, summary: "Old question", answer: null, reason: null }),
+    ]);
+  });
+
   test("one queued answered change and one answer of the item in the snapshot are delivered with that answer", async () => {
     withCommand();
     holdDispatcher();
@@ -1199,6 +1251,37 @@ describe("a queue the previous build left (schema 1)", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
       expect.objectContaining({ summary: "Old question", answer: "The only answer." }),
+    ]);
+  });
+
+  test("a lone answered entry stamped after the queued change restores no answer: the counts alone prove no identity", async () => {
+    withCommand();
+    holdDispatcher();
+    // Answer A the queue holds was delivered once and has left the ten;
+    // the edits that pushed it out left answer B the only `answered`
+    // entry — stamped after the queued change's `at`, which is the item's
+    // `updated_at` when 2.2.0 wrote the queue. One entry, one queued
+    // change: the counts match, and still B is not the queued record.
+    const { item } = legacyQueue(
+      ({ at }) => [legacyChange({ op: "answered", state: "answered", at: isoAt(at + 2 * MINUTE) })],
+      ({ item, at }) => [
+        answerRec({ item, text: "Answer A.", at: at + MINUTE, device: DEVICE }),
+        answerRec({ item, text: "Answer B.", at: at + 3 * MINUTE, device: DEVICE }),
+        ...Array.from({ length: 9 }, (_, i) =>
+          editRec({
+            item,
+            at: at + (4 + i) * MINUTE,
+            device: DEVICE,
+            fields: { deadline: `2026-12-0${(i % 9) + 1}` },
+          }),
+        ),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ item, summary: "Old question", answer: null, reason: null }),
     ]);
   });
 
@@ -2230,5 +2313,226 @@ describe("the whole item in the change document (change pulse-whole-item)", () =
         reason: null,
       }),
     ]);
+  });
+});
+
+/**
+ * The delivery of a queue an earlier release wrote, against a snapshot
+ * this release wrote (change pulse-spoken-name, pulse-spoken-ear,
+ * pulse-silence): the unit level of the restore, where the shapes of both
+ * sides are built by hand.
+ */
+describe("a schema-2 queue an earlier release wrote, delivered now", () => {
+  const AT = "2026-01-05T10:00:00.000Z";
+  /** A snapshot item of `id` with one diff entry. */
+  const item = (id: string, entry: Record<string, unknown>, state: "open" | "done" = "open") => ({
+    id,
+    number: id === "successor" ? "a1" : "a2",
+    diff: [entry],
+    former_numbers: [],
+    displaced: false,
+    was: null,
+    was_until: null,
+    kind: "notice",
+    state,
+    round: 1,
+    waiting: null,
+    meanwhile: null,
+    deadline: null,
+    summary: `summary of ${id}`,
+    details: null,
+    agent: "agent-1",
+    device: DEVICE,
+    raised_at: AT,
+    updated_at: AT,
+    updated_device: DEVICE,
+    stale: false,
+    answers: [],
+    closed_at: state === "done" ? AT : null,
+    keep_until: null,
+    checkpoint: null,
+  });
+  /** A snapshot of one project whose items are listed in the given order. */
+  const snapshotOf = (...items: ReadonlyArray<ReturnType<typeof item>>) =>
+    ({
+      schema: PULSE_SNAPSHOT_SCHEMA,
+      store_id: handle.storeId,
+      device: DEVICE,
+      built_at: AT,
+      generation: null,
+      language: "en",
+      language_seeded: false,
+      notice: false,
+      last_change_at: AT,
+      next_change_at: null,
+      source: {},
+      counts: { groups: 1, open: 0, answered: 0, blocked: 0, stale: 0, closed: 0 },
+      groups: [
+        {
+          project: "alpha",
+          id: "alpha",
+          kind: "project",
+          name: "alpha",
+          display_name: null,
+          letters: "a",
+          sessions: [],
+          more_sessions: 0,
+          open_by_agent: {},
+          items,
+        },
+      ],
+    }) as unknown as PulseSnapshot;
+  /** A queue change of the earlier release: no `actor`, no speech fields. */
+  const queued = (fields: Record<string, unknown>) => ({
+    op: "edited",
+    token: "a1",
+    previous_token: null,
+    kind: "notice",
+    project: "alpha",
+    summary: "summary of successor",
+    waiting: null,
+    state: "open",
+    origin: "local",
+    at: AT,
+    ...fields,
+  });
+  const queueOf = (...changes: ReadonlyArray<Record<string, unknown>>) =>
+    ({
+      schema: PULSE_TRIGGER_SCHEMA,
+      previous_change_at: null,
+      first_queued_at: AT,
+      changes,
+      line_changes: [],
+    }) as unknown as PulseTriggerQueue;
+
+  test("an owner edit that replaced a notice keeps the owner's actor, though both entries share the record id", () => {
+    // Board order: the open successor first, the withdrawn notice after it
+    // (closed items sort last), both entries written by the same record —
+    // the successor's with the owner's authority, the predecessor's with
+    // the agent's of the replacement (design D9.1).
+    const shared = "record-one";
+    const snapshot = snapshotOf(
+      item("successor", {
+        id: shared,
+        at: AT,
+        op: "edited",
+        text: "the owner's sentence",
+        spoken_text: null,
+        fixed: false,
+        via: null,
+        authority: "human",
+      }),
+      item(
+        "predecessor",
+        {
+          id: shared,
+          at: AT,
+          op: "withdrawn",
+          text: "the successor's sentence",
+          spoken_text: null,
+          fixed: false,
+          via: null,
+          authority: "agent",
+        },
+        "done",
+      ),
+    );
+    const [delivered] = namedQueueChanges(
+      queueOf(queued({ id: shared, item: "successor" })),
+      snapshot,
+    ).changes;
+    expect(delivered).toMatchObject({ item: "successor", actor: "owner" });
+  });
+
+  test("an entry of a snapshot before the authority carried restores no actor: the simple fallback names the record's writer's side", () => {
+    // A raise an agent made, whose snapshot entry holds no authority: the
+    // record's bare existence names the agent's, never the owner's.
+    const snapshot = snapshotOf(
+      item("raised", {
+        id: "record-two",
+        at: AT,
+        op: "raised",
+        text: "Raised by an earlier version.",
+        spoken_text: null,
+        fixed: true,
+        via: null,
+      }),
+    );
+    const [delivered] = namedQueueChanges(
+      queueOf(queued({ op: "raised", id: "record-two", item: "raised" })),
+      snapshot,
+    ).changes;
+    expect(delivered).toMatchObject({ actor: "agent" });
+  });
+
+  test("an archive no record made whose origin is time stays silent; a sync or local one speaks; a stale mark keeps its sentence spoken", () => {
+    const snapshot = snapshotOf(
+      item("gone", {
+        id: "record-three",
+        at: AT,
+        op: "closed",
+        text: "Closed by the owner.",
+        spoken_text: null,
+        fixed: false,
+        via: null,
+        authority: "human",
+      }),
+    );
+    // The silence is the retention's alone: an archive a sync or a local
+    // write made and an earlier release queued keeps the sentence, as the
+    // fresh path delivers it.
+    const archive = (origin: string) =>
+      queued({
+        op: "archived",
+        id: null,
+        item: "gone",
+        summary: "summary of gone",
+        text: "Archived by an earlier version.",
+        origin,
+      });
+    const changes = namedQueueChanges(
+      queueOf(
+        archive("time"),
+        archive("sync"),
+        archive("local"),
+        queued({
+          op: "stale",
+          id: null,
+          item: "gone",
+          summary: "summary of gone",
+          text: "Has not moved for three days.",
+        }),
+      ),
+      snapshot,
+    ).changes;
+    expect(changes[0]).toMatchObject({
+      op: "archived",
+      origin: "time",
+      actor: "product",
+      text: "Archived by an earlier version.",
+      spoken_text: null,
+      spoken: null,
+    });
+    expect(changes[1]).toMatchObject({
+      op: "archived",
+      origin: "sync",
+      actor: "product",
+      text: "Archived by an earlier version.",
+      spoken_text: null,
+      spoken: "Archived by an earlier version. summary of gone",
+    });
+    expect(changes[2]).toMatchObject({
+      op: "archived",
+      origin: "local",
+      actor: "product",
+      text: "Archived by an earlier version.",
+      spoken_text: null,
+      spoken: "Archived by an earlier version. summary of gone",
+    });
+    expect(changes[3]).toMatchObject({
+      op: "stale",
+      actor: "product",
+      spoken: "Has not moved for three days. summary of gone",
+    });
   });
 });

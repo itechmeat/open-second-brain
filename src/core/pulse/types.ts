@@ -73,8 +73,9 @@ export interface SnapshotDiffEntry {
   /**
    * The authority the record's own body names, as it was written (change
    * pulse-spoken-name): the actor a queue an earlier release wrote is
-   * restored from it. Absent in a snapshot of an earlier release, which a
-   * reader takes as `human`.
+   * restored from it. Absent in a snapshot of an earlier release: the
+   * snapshot is rebuilt once (the old one stays the diff baseline), and a
+   * queue met before that restores no actor from it.
    */
   readonly authority?: PulseAuthority;
   /**

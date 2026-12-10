@@ -245,6 +245,8 @@ export function raiseRec(
     readonly project_id: string;
     /** The sentence the owner reads for the raise (design D15); a plain one unless given. */
     readonly text?: string;
+    /** The sentence as it is pronounced (change pulse-spoken-ear); none unless given. */
+    readonly spoken_text?: string;
     /** The ids of the open notices the raise replaces (change pulse-notices, design D9.1). */
     readonly replaces?: ReadonlyArray<string>;
   },
@@ -263,6 +265,7 @@ export function raiseRec(
     key: o.key ?? null,
     session: o.session ?? null,
     text: o.text ?? `Raised for the test: item ${o.n}`,
+    ...(o.spoken_text !== undefined ? { spoken_text: o.spoken_text } : {}),
     ...(o.replaces !== undefined ? { replaces: [...o.replaces] } : {}),
   });
 }

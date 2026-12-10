@@ -865,7 +865,9 @@ const NON_LATIN_PRIMARY: ReadonlySet<string> = new Set([
  */
 export function pulseLatinScript(language: string): boolean {
   const subtags = (LANGUAGE_TAG_RE.test(language) ? language : "en").toLowerCase().split("-");
-  const script = subtags.slice(1).find((subtag) => subtag.length === 4);
+  // A script subtag is four letters (BCP 47): a four-character numeric
+  // variant (`de-1996`) is not one, so the primary language decides.
+  const script = subtags.slice(1).find((subtag) => /^[a-z]{4}$/.test(subtag));
   if (script !== undefined) return script === "latn";
   return !NON_LATIN_PRIMARY.has(subtags[0]!);
 }

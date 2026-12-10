@@ -1517,8 +1517,11 @@ export class PulseFolder {
       text: null,
       spoken_text: null,
       device: record.device,
-      // The owner's verb (`o2b brain pulse adopt`), whatever body authority names.
-      authority: "human",
+      // The record's own body authority: the owner's verb (`o2b brain
+      // pulse adopt`) writes `human`, the adoption an agent's write owes
+      // (design D4.3) writes `agent` — the actor follows the record, as
+      // everywhere else (change pulse-spoken-name).
+      authority: recordAuthority(body),
       fixed: true,
       via: null,
       answer: null,

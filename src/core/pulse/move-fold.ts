@@ -161,6 +161,10 @@ export function applyMoveRecord(
       readonly spoken_text: string | null;
       readonly device: string;
       readonly authority: PulseAuthority;
+      /** Whether the sentence is the record's own; as in the fold's entries (change pulse-spoken-ear). */
+      readonly fixed: boolean;
+      /** The semantic marker of the record; a move carries none. */
+      readonly via: "seen" | null;
       readonly answer: string | null;
       readonly reason: string | null;
       readonly seq: number;
@@ -193,6 +197,10 @@ export function applyMoveRecord(
     device: record.device,
     // The owner's verb (`o2b brain pulse move`), whatever body authority names.
     authority: "human",
+    // The move record carries no sentence: the fixed one is rendered from
+    // the template, with the summary after it (change pulse-spoken-ear).
+    fixed: true,
+    via: null,
     answer: null,
     reason: null,
     seq,

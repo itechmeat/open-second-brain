@@ -358,7 +358,11 @@ function withBlockText(snapshot: Record<string, unknown>): void {
         if (entry["spoken_text"] === undefined) entry["spoken_text"] = null;
         if (entry["fixed"] === undefined) entry["fixed"] = false;
         if (entry["via"] === undefined) entry["via"] = null;
-        if (entry["authority"] === undefined) entry["authority"] = "human";
+        // The authority is left as it is when absent: a snapshot an
+        // earlier release wrote holds none, and defaulting it would name
+        // every record of the board the owner's. The absence keeps the
+        // snapshot from counting as unchanged (it is rebuilt once) and
+        // the delivery from restoring an actor (change pulse-spoken-name).
       }
     }
   }
@@ -850,8 +854,16 @@ function diffPulse(
   // 2.2.0 group its key.
   const groupNames = new Map(next.groups.map((g) => [g.project, g.name]));
   const strings = pulseLanguage(next.language).strings;
+  // A group whose last item left the board (archived, withdrawn) holds no
+  // group here: its own name still comes from the fold, so the change
+  // that emptied it says what the page showed for it (change
+  // pulse-spoken-name).
   const spokenOf = (project: string): string =>
-    pulseGroupLabel(project, strings, nameOf(project) ?? groupNames.get(project) ?? null);
+    pulseGroupLabel(
+      project,
+      strings,
+      nameOf(project) ?? groupNames.get(project) ?? fold.groups.get(project)?.name ?? null,
+    );
   // Who made the change (change pulse-spoken-name): the record's own
   // authority, `owner` for the owner's verb or the page's mark, `agent`
   // for the tool's write (an answer an agent relayed included).
@@ -1083,6 +1095,12 @@ const appliesAll = (disk: PulseSnapshot): boolean =>
 /** Step 1: whether the snapshot on disk still shows the board at `now`. */
 function unchanged(store: StoreHandle, disk: PulseSnapshot, now: number): boolean {
   if (!appliesAll(disk)) return false;
+  // A diff entry without its authority was written by a release before
+  // the actor change: the metadata is rebuilt once, with the old
+  // snapshot as the diff baseline, so no change replays and the entries
+  // carry the authority again (change pulse-spoken-name).
+  if (disk.groups.some((g) => g.items.some((i) => i.diff.some((e) => e.authority === undefined))))
+    return false;
   if (disk.next_change_at !== null && Date.parse(disk.next_change_at) <= now) return false;
   const shards = boardShards(store);
   if (shards === null) return false;

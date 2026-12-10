@@ -1892,6 +1892,20 @@ describe("the rule of a spoken text", () => {
     );
   });
 
+  test("a numeric language variant is no script subtag: the primary language decides", () => {
+    // `1996` names a variant of German, not a script: an ordinary German
+    // sentence passes, as it does with a bare `de`.
+    expect(spokenTextProblem("Die Arbeit ist fertig", "de-1996", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem("Die Arbeit ist fertig", "de-DE-1996", TOKENS, "spoken_text")).toBe(
+      null,
+    );
+    expect(spokenTextProblem("Die Arbeit ist fertig", "de", TOKENS, "spoken_text")).toBe(null);
+    // An explicit script subtag keeps deciding: `Latn` allows Latin
+    // letters, another script refuses them.
+    expect(spokenTextProblem("Обновили ZCode", "ru-Latn", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem("Обновили ZCode", "ru-Cyrl", TOKENS, "spoken_text")).not.toBeNull();
+  });
+
   test("the bounds of the limit are 200 and 201 code points", () => {
     // The bounds are built by hand, not from the constant, so a change of
     // the limit cannot slip past the test.
