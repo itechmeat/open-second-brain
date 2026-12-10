@@ -10288,25 +10288,13 @@ var init_privacy_markers = __esm(() => {
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
 });
 
-// src/core/origin-channel.ts
-var ORIGIN_CHANNEL, ORIGIN_CHANNELS, ORIGIN_CHANNEL_FIELD = "origin_channel", CONTENT_CLASS_FIELD = "content_class";
-var init_origin_channel = __esm(() => {
-  ORIGIN_CHANNEL = Object.freeze({
-    mcpTool: "mcp-tool",
-    cli: "cli",
-    import: "import"
-  });
-  ORIGIN_CHANNELS = Object.freeze(Object.values(ORIGIN_CHANNEL));
-});
-
 // src/core/vault.ts
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync20, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { dirname as dirname19, join as join29, relative as relative8 } from "node:path";
-function blockCarriesBoundaryKey(block) {
+function blockHoldsKeyLine(block) {
   for (const line of block.split(`
 `)) {
-    const key = KEY_VALUE_RE.exec(line.trim())?.[1];
-    if (key !== undefined && BOUNDARY_KEY_TOKENS.has(normToken(key)))
+    if (KEY_VALUE_RE.test(line.trim()))
       return true;
   }
   return false;
@@ -10315,7 +10303,7 @@ function matchFrontmatterBlock(text) {
   const empty = EMPTY_FRONTMATTER_RE.exec(text);
   if (empty !== null) {
     const legacy = FRONTMATTER_RE.exec(text);
-    if (legacy !== null && blockCarriesBoundaryKey(legacy[1])) {
+    if (legacy !== null && blockHoldsKeyLine(legacy[1])) {
       return { block: legacy[1], length: legacy[0].length };
     }
     return { block: "", length: empty[0].length };
@@ -10513,7 +10501,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, BOUNDARY_KEY_TOKENS, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8, HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
+var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8, HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_constants();
   init_scoped_rule_key();
@@ -10524,11 +10512,9 @@ var init_vault = __esm(() => {
   init_path_safety();
   init_privacy_markers();
   init_visibility();
-  init_origin_channel();
   init_fs_utils();
   FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
   EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
-  BOUNDARY_KEY_TOKENS = Object.freeze(new Set(["visibility", ORIGIN_CHANNEL_FIELD, CONTENT_CLASS_FIELD, ...PRIVACY_MARKER_KEYS].map((key) => normToken(key))));
   FRONTMATTER_KEY_RE = new RegExp(`^${FRONTMATTER_KEY_PATTERN}$`);
   KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*$`);
   DASH_ITEM_RE = /^-(?:\s+(.*))?$/;
@@ -12066,6 +12052,17 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
+});
+
+// src/core/origin-channel.ts
+var ORIGIN_CHANNEL, ORIGIN_CHANNELS;
+var init_origin_channel = __esm(() => {
+  ORIGIN_CHANNEL = Object.freeze({
+    mcpTool: "mcp-tool",
+    cli: "cli",
+    import: "import"
+  });
+  ORIGIN_CHANNELS = Object.freeze(Object.values(ORIGIN_CHANNEL));
 });
 
 // src/core/store/operation-scope.ts
