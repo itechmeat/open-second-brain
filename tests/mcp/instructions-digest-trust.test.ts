@@ -8,7 +8,7 @@
  * trusting read verified. It is off again once `buildInstructions`
  * returns, so no tool call runs under it.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -32,6 +32,12 @@ import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 const ANNOUNCEMENT = "A dream digest is available: read o2b://digest/latest";
 
 let env: StoreEnv | null = null;
+// The counters and the trust flag are process-wide: in a full run an
+// earlier file may have moved them, so this file starts from zero too.
+beforeEach(() => {
+  resetVerifiedPrefixesForTests();
+});
+
 afterEach(() => {
   resetVerifiedPrefixesForTests();
   env?.cleanup();
