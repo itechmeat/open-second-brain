@@ -15,7 +15,10 @@
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { ROOT_VERSION_FLAG } from "./command-manifest.ts";
-import { sortedReplacer } from "./helpers.ts";
+// From its own import-free module, not `helpers.ts`: the thin entry
+// (`main.ts`) answers this verb without the CLI body, so this module and
+// its static imports are all that `o2b --version` evaluates.
+import { sortedReplacer } from "./sorted-replacer.ts";
 
 /**
  * The root synonym `main.ts` matches on, spelled from the manifest

@@ -19,7 +19,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/main.ts";
+import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
 import { SEARCH_CHECK_EXIT } from "../../src/cli/search/verbs/check.ts";
 import { READINESS_STATUS, type ReadinessReport } from "../../src/core/doctor-readiness.ts";
 import { manifestPath } from "../../src/core/install/manifest.ts";

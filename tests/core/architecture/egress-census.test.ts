@@ -344,8 +344,10 @@ describe("egress site census", () => {
 
   test("every declared destination in a redacting module is matched by a guard call", () => {
     // Presence of ONE guard call is not coverage of the module. A new
-    // verb appended to `src/cli/main.ts` - the CLI dispatcher, the
-    // natural home for a new top-level verb, and a module that already
+    // verb appended to the CLI dispatcher (`src/cli/main.ts` when the
+    // hole was found, `src/cli/dispatch.ts` since the entry was made
+    // thin) - the natural home for a new top-level verb, and a module
+    // that already
     // contained a `redactForEgress` call - passed the presence check
     // while writing raw bytes to its own `--out`. Counting destinations
     // against guard calls closes that: a second destination needs a
@@ -516,7 +518,7 @@ describe("the census cannot pass by finding nothing", () => {
       "src/cli/brain/verbs/graph-export.ts",
       "src/cli/brain/verbs/okf-export.ts",
       "src/cli/brain/verbs/export.ts",
-      "src/cli/main.ts",
+      "src/cli/dispatch.ts",
     ]) {
       expect(`${path}: ${redacting.has(path)}`).toBe(`${path}: true`);
     }

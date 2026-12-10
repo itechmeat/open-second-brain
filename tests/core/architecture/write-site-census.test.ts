@@ -134,9 +134,19 @@ const VAULT_WRITER_FILES: ReadonlyArray<string> = Object.freeze([
  * Over-inclusion is the safe direction for a gate in general; here it
  * defeats the gate's own stated boundary, so the segment separator is
  * required.
+ *
+ * The clause reads a static import (`from "..."`) AND an on-demand one
+ * (`import("...")`). The static form alone let the census shrink by one
+ * site, silently, when the CLI entry was made thin (design o2b-y3bre):
+ * `cmdIndex` reached the index note's path through a static
+ * `../core/brain/paths.ts` import, that import became an `import()` in
+ * the command, and `src/cli/dispatch.ts` - which still writes the
+ * machine-config export by hand and the index note through the shared
+ * writer - left the population with an empty failure list. How a module
+ * loads the vocabulary does not change what it can address.
  */
 const VAULT_VOCABULARY_IMPORT_RE =
-  /^[ \t]*import\b[^;]*?\bfrom\s*"\.(?:[^"]*\/)?(?:paths|path-constants|surfaces)\.ts"/m;
+  /(?:^[ \t]*import\b[^;]*?\bfrom|\bimport\s*\(\s*)\s*"\.(?:[^"]*\/)?(?:paths|path-constants|surfaces)\.ts"/m;
 
 /**
  * A path built from a vault root by hand, which is what `doctor.ts` does
@@ -791,13 +801,15 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`o2b brain continuity export` writes JSONL/JSON export files into an " +
       "operator-named output directory, not vault notes.",
   },
-  "src/cli/main.ts": {
+  "src/cli/dispatch.ts": {
     categories: [C.machineArtifact],
     calls: ["writeFileSync"],
     reason:
       "`o2b config export --output` writes a redacted machine-config snapshot to an " +
-      "operator-named path. In population only because the module imports the vault " +
-      "path vocabulary elsewhere; this write never targets the vault.",
+      "operator-named path. In population because the module imports the vault path " +
+      "vocabulary on demand (`cmdIndex` loads `../core/brain/paths.ts`, whose " +
+      "relative path it resolves the vault's index note under) and writes that " +
+      "note through the shared writer; this write never targets the vault.",
   },
   "src/core/brain/portability/pointer.ts": {
     categories: [C.machineArtifact],

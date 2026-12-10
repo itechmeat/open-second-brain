@@ -189,7 +189,7 @@ export const EGRESS_SITES = Object.freeze({
   "config-export": {
     id: "config-export",
     verb: "o2b export-config",
-    module: "src/cli/main.ts",
+    module: "src/cli/dispatch.ts",
     redaction: R.sharedRedactor,
     reason:
       "the machine-config snapshot an operator hands to someone else when reporting a " +

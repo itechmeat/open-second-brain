@@ -3,7 +3,7 @@
  * artifact for this release.
  *
  * Every `o2b` invocation ends somewhere. This test enumerates those
- * endings FROM THE DISPATCHERS - the switch in `main.ts`, the switch in
+ * endings FROM THE DISPATCHERS - the switch in `dispatch.ts`, the switch in
  * `brain.ts`, the switch in `search.ts` - and requires each to fall into
  * exactly one of three classes:
  *
@@ -392,7 +392,11 @@ interface CensusRow {
   readonly detected: StateClass | null;
 }
 
-/** `case "<verb>": return <handler>(` pairs between `marker` and `default:`. */
+/**
+ * `case "<verb>": return <handler>(` pairs between `marker` and `default:`.
+ * A handler imported in its own case (`return await (await import("./x.ts")).handler(`,
+ * the lazy dispatch of design o2b-y3bre) is read the same way.
+ */
 function dispatcherCases(file: string, marker: string): ReadonlyArray<readonly [string, string]> {
   const text = readSource(join(CLI_ROOT, file));
   const start = text.indexOf(marker);
@@ -402,12 +406,14 @@ function dispatcherCases(file: string, marker: string): ReadonlyArray<readonly [
   return [
     ...text
       .slice(start, end)
-      .matchAll(/case "([^"]+)":\s*\n\s*return (?:await )?([A-Za-z0-9_]+)\(/g),
+      .matchAll(
+        /case "([^"]+)":\s*\n\s*return (?:await )?(?:\(\s*await import\(\s*"[^"]+"\s*\)\s*\)\.)?([A-Za-z0-9_]+)\(/g,
+      ),
   ].map((m) => [m[1]!, m[2]!] as const);
 }
 
 const DISPATCHERS: ReadonlyArray<readonly [string, string, string]> = [
-  ["o2b", "main.ts", "async function dispatchCommand"],
+  ["o2b", "dispatch.ts", "async function dispatchCommand"],
   ["o2b brain", "brain.ts", "export async function handleBrainSubcommand"],
   ["o2b search", "search.ts", "export async function handleSearchSubcommand"],
 ];

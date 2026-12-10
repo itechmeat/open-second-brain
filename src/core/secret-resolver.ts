@@ -309,9 +309,10 @@ function envReferenceLiterals(vault: string, heldNames: ReadonlySet<string>): st
  * the dependency points resolver -> config - the direction that keeps
  * the six-module cycle (config -> resolver -> custody store -> audit ->
  * ledger-shards -> config) cut. Every production entry (the CLI's
- * `main.ts`, the MCP server, the OpenClaw bridge) imports this module
- * statically at startup, which is what wires the port before any command
- * dispatch; a test exercising the reference branch of a config resolver
+ * command body `dispatch.ts`, loaded by `main.ts` before any command it
+ * dispatches; the MCP server; the OpenClaw bridge) imports this module
+ * statically, which is what wires the port before any command runs; the
+ * forms the thin `main.ts` answers itself resolve no secret. A test exercising the reference branch of a config resolver
  * imports this module for the same side effect.
  */
 installNamedSecretResolver({ resolveNamedSecret });
