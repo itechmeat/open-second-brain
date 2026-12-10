@@ -1254,6 +1254,30 @@ describe("a queue the previous build left (schema 1)", () => {
     ]);
   });
 
+  test("a queued change whose snapshot entry carries no authority is the agent's by the simple fallback, never the owner's", async () => {
+    withCommand();
+    holdDispatcher();
+    const { item } = legacyQueue();
+    // The snapshot on disk is one an earlier release wrote: its diff
+    // entries name no authority, so none is restored from them.
+    const legacy = JSON.parse(readFileSync(pulseSnapshotPath(handle), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    for (const group of legacy["groups"] as Array<Record<string, unknown>>)
+      for (const entry of (group["items"] as Array<Record<string, unknown>>).flatMap(
+        (i) => i["diff"] as Array<Record<string, unknown>>,
+      ))
+        delete entry["authority"];
+    writeFileSync(pulseSnapshotPath(handle), `${JSON.stringify(legacy)}\n`);
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes).toEqual([
+      expect.objectContaining({ op: "raised", item, actor: "agent" }),
+    ]);
+  });
+
   test("a lone answered entry stamped after the queued change restores no answer: the counts alone prove no identity", async () => {
     withCommand();
     holdDispatcher();

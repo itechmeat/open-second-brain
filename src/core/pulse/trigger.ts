@@ -623,8 +623,10 @@ function carriedLineChange(change: unknown, strings: PulseStrings): PulseLineCha
  * record made, as a 2.2.0 `renumbered` of a letters rename) is dropped.
  * The answer and the reason the entry holds are restored only when the
  * entry is the queued change's record beyond doubt: exactly one entry of
- * that op for the item in the snapshot and exactly one queued change of
- * that op for the item in the batch. A positional match alone can name
+ * that op for the item in the snapshot, exactly one queued change of
+ * that op for the item in the batch, the entry stamped no later than the
+ * queued change, and the item's `raised` entry still among its entries
+ * (its history whole). A positional match alone can name
  * the entry of another change (the answer an earlier delivery took has
  * left the queue, an entry fell out of the ten), and then both stay
  * `null`; so does `changed`, which no entry holds.
@@ -705,7 +707,11 @@ function carryOver(
       details: detailsOf(change.item),
       at: entry.at,
       id: entry.id,
-      actor: (entry.authority ?? "human") === "human" ? "owner" : "agent",
+      // An entry a release before the authority carried holds none to
+      // restore from: the simple fallback, a record made it, so the
+      // agent's — as delivery decides for a schema 2 queue (change
+      // pulse-spoken-name).
+      actor: entry.authority === "human" ? "owner" : "agent",
       text: entry.text,
       answer: certain ? (entry.answer ?? null) : null,
       reason: certain ? (entry.reason ?? null) : null,
