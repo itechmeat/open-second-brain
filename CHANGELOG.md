@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.6.0] - 2026-12-10
+## [Unreleased]
 
 The change document the pulse board hands to a command now carries the whole item and what a voice says: who made each change, the name a voice says for the project, a spoken sentence beside every change text, the item's details, the fields an edit changed, and the answer or reason a change ends with. This release also lets a note whose frontmatter block is empty accept appends again.
 
@@ -9448,8 +9448,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...HEAD
-[2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
+[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...HEAD
 [2.5.2]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/itechmeat/open-second-brain/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/itechmeat/open-second-brain/compare/v2.4.0...v2.5.0
