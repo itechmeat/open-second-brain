@@ -7,6 +7,11 @@
  * a process that does not opt in (`o2b doctor`, every command) checks
  * every line whatever the memory says; two processes writing the memory at
  * once leave a memory that reads.
+ *
+ * The process-local scope (`withVerifiedOnce`, `withVerifiedOnceAsync`):
+ * inside it a second read of a shard trusts only the bytes the same scope
+ * verified and that are proven unchanged; nothing is read from or written
+ * to disk; outside it, and after it, every line is checked.
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -23,6 +28,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs-stamp.ts";
+import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/doctor/store-gap-check.ts";
+import { buildOperatorSnapshot } from "../../../src/core/brain/operator-snapshot.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
@@ -35,8 +43,11 @@ import {
   trustsVerifiedPrefixes,
   verifiedPrefixStats,
   withTrustedVerifiedPrefixes,
+  withVerifiedOnce,
+  withVerifiedOnceAsync,
 } from "../../../src/core/store/verified-prefixes.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 // The concurrency case spawns processes; see tests/helpers/cli-timeout.ts.
@@ -92,6 +103,25 @@ function trustingRead(e: StoreEnv) {
   flushVerifiedPrefixes();
   resetVerifiedPrefixesForTests();
   return { read, stats };
+}
+
+/** Let another pending scope's continuation run before the next step. */
+function tick(): Promise<void> {
+  return new Promise((done) => setTimeout(done, 5));
+}
+
+interface Counts {
+  readonly trusted: number;
+  readonly verified: number;
+}
+
+function counts(): Counts {
+  const now = verifiedPrefixStats();
+  return { trusted: now.trustedLines, verified: now.verifiedLines };
+}
+
+function between(from: Counts, to: Counts): Counts {
+  return { trusted: to.trusted - from.trusted, verified: to.verified - from.verified };
 }
 
 function memoryFiles(e: StoreEnv): string[] {
@@ -330,4 +360,253 @@ test("an append to the end of the shard is not taken for a change of its prefix"
   const after = trustingRead(env);
   expect(after.stats).toMatchObject({ trustedLines: 4, prefixHashes: 1 });
   expect(after.read.records).toHaveLength(4);
+});
+
+describe("the process-local scope (withVerifiedOnce)", () => {
+  test("a shard read twice in one scope verifies its lines once and returns the same records", () => {
+    env = makeStoreEnv("o2b-once-hit-", { legacyTree: false });
+    append(env, 0, 20);
+    const result = withVerifiedOnce(() => {
+      const first = readLog(env!);
+      const afterFirst = verifiedPrefixStats();
+      const second = readLog(env!);
+      return { first, second, afterFirst, stats: verifiedPrefixStats() };
+    });
+    expect(result.afterFirst).toMatchObject({ trustedLines: 0, verifiedLines: 20, remembered: 1 });
+    // The second read hashed the prefix once (the stamp is inside the racy
+    // window), trusted all 20 lines and remembered the shard anew.
+    expect(result.stats).toMatchObject({
+      trustedLines: 20,
+      verifiedLines: 20,
+      prefixHashes: 1,
+      remembered: 2,
+    });
+    expect(result.second.records).toEqual(result.first.records);
+    expect(result.second.unreadable).toEqual([]);
+    // Nothing on disk: the scope's memory lives and dies in the process.
+    expect(memoryFiles(env)).toEqual([]);
+    expect(verifiedPrefixStats()).toEqual(result.stats);
+  });
+
+  test("outside a scope nothing is trusted, and after the scope a read verifies again", () => {
+    env = makeStoreEnv("o2b-once-outside-", { legacyTree: false });
+    append(env, 0, 10);
+    // Outside any scope a read is not a trusting one: nothing is counted.
+    expect(readLog(env).unreadable).toEqual([]);
+    expect(verifiedPrefixStats()).toEqual({
+      trustedLines: 0,
+      verifiedLines: 0,
+      prefixHashes: 0,
+      remembered: 0,
+    });
+    withVerifiedOnce(() => readLog(env!));
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    // The scope ended: the next scope has no memory of the first one.
+    const again = withVerifiedOnce(() => {
+      readLog(env!);
+      return verifiedPrefixStats();
+    });
+    expect(again).toMatchObject({ trustedLines: 0, verifiedLines: 20 });
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    expect(memoryFiles(env)).toEqual([]);
+  });
+
+  test("an append between the two reads trusts the prefix and verifies only the tail", () => {
+    env = makeStoreEnv("o2b-once-append-", { legacyTree: false });
+    const path = append(env, 0, 20);
+    const stats = withVerifiedOnce(() => {
+      readLog(env!);
+      append(env!, 20, 3);
+      readLog(env!);
+      return verifiedPrefixStats();
+    });
+    expect(stats).toMatchObject({ trustedLines: 20, verifiedLines: 23, prefixHashes: 1 });
+    // The appended records are there to stay.
+    expect(readFileSync(path, "utf8").trim().split("\n")).toHaveLength(23);
+  });
+
+  test("a byte rewritten at the same size between the reads is verified again", () => {
+    env = makeStoreEnv("o2b-once-rewrite-", { legacyTree: false });
+    const path = append(env, 0, 10);
+    let stats: ReturnType<typeof verifiedPrefixStats> | undefined;
+    withVerifiedOnce(() => {
+      readLog(env!);
+      changeByte(path, "event 3", "event X");
+      readLog(env!);
+      stats = verifiedPrefixStats();
+      return undefined;
+    });
+    expect(stats).toMatchObject({ trustedLines: 0, verifiedLines: 20, prefixHashes: 1 });
+  });
+
+  test("a same-size rewrite after the racy window is verified again, not vouched by the stamp", () => {
+    env = makeStoreEnv("o2b-once-settled-", { legacyTree: false });
+    const path = append(env, 0, 10);
+    let stats: ReturnType<typeof verifiedPrefixStats> | undefined;
+    withVerifiedOnce(() => {
+      readLog(env!);
+      // Past the racy window the file's times count as settled, so a stamp
+      // that still matches would vouch: the rewrite must move them.
+      setSystemTime(new Date(Date.now() + RACY_WINDOW_MS + 1_000));
+      changeByte(path, "event 3", "event X");
+      readLog(env!);
+      stats = verifiedPrefixStats();
+      return undefined;
+    });
+    expect(stats).toMatchObject({ trustedLines: 0, verifiedLines: 20 });
+  });
+
+  test("a shard with a corrupt line reports the diagnostic on both reads", () => {
+    env = makeStoreEnv("o2b-once-corrupt-", { legacyTree: false });
+    const path = append(env, 0, 10);
+    changeByte(path, "event 3", "event X");
+    const result = withVerifiedOnce(() => {
+      const first = readShard(path, { partitionRoot: partitionDir(env!.storeRoot, "shared") });
+      const second = readShard(path, { partitionRoot: partitionDir(env!.storeRoot, "shared") });
+      return { first, second, stats: verifiedPrefixStats() };
+    });
+    for (const read of [result.first, result.second]) {
+      expect(read.records).toHaveLength(9);
+      expect(read.diagnostics.map((d) => d.kind)).toEqual(["corrupt-line"]);
+    }
+    expect(result.second.diagnostics).toEqual(result.first.diagnostics);
+    expect(result.stats).toMatchObject({ trustedLines: 0, verifiedLines: 20, remembered: 0 });
+  });
+
+  test("nested and overlapping async scopes keep the memory until depth zero", async () => {
+    env = makeStoreEnv("o2b-once-nested-", { legacyTree: false });
+    append(env, 0, 10);
+    const read = () => {
+      const before = verifiedPrefixStats();
+      readLog(env!);
+      const after = verifiedPrefixStats();
+      return { trusted: after.trustedLines - before.trustedLines };
+    };
+    await withVerifiedOnceAsync(async () => {
+      const first = read();
+      expect(first.trusted).toBe(0);
+      await tick();
+      // Overlapping: the inner scope ends first, the memory must stay.
+      const inner = withVerifiedOnceAsync(async () => {
+        await tick();
+        expect(read().trusted).toBe(10);
+        withVerifiedOnce(() => {
+          expect(read().trusted).toBe(10);
+        });
+        await tick();
+        expect(read().trusted).toBe(10);
+      });
+      const outer = withVerifiedOnce(async () => {
+        await tick();
+        expect(read().trusted).toBe(10);
+      });
+      await Promise.all([inner, outer]);
+      expect(trustsVerifiedPrefixes()).toBe(true);
+      expect(read().trusted).toBe(10);
+      return undefined;
+    });
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    expect(read().trusted).toBe(0);
+    expect(memoryFiles(env)).toEqual([]);
+  });
+
+  test("the memory is dropped when the scoped function throws", () => {
+    env = makeStoreEnv("o2b-once-throw-", { legacyTree: false });
+    append(env, 0, 6);
+    expect(() =>
+      withVerifiedOnce(() => {
+        readLog(env!);
+        throw new Error("boom");
+      }),
+    ).toThrow("boom");
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    // A new scope does not inherit what the failed one verified.
+    const again = withVerifiedOnce(() => {
+      readLog(env!);
+      return verifiedPrefixStats();
+    });
+    expect(again).toMatchObject({ trustedLines: 0, verifiedLines: 12 });
+    expect(memoryFiles(env)).toEqual([]);
+  });
+
+  test("in a process that already trusts the scope changes nothing", async () => {
+    resetVerifiedPrefixesForTests();
+    trustVerifiedPrefixes();
+    env = makeStoreEnv("o2b-once-hook-", { legacyTree: false });
+    append(env, 0, 8);
+    // A hook's read persists what it verified ...
+    expect(readLog(env).unreadable).toEqual([]);
+    flushVerifiedPrefixes();
+    resetVerifiedPrefixesForTests();
+    trustVerifiedPrefixes();
+    // ... and inside the scope the second read trusts that persistent
+    // memory, as it would outside it; nothing is written eagerly.
+    const stats = await withVerifiedOnceAsync(async () => {
+      readLog(env!);
+      readLog(env!);
+      return verifiedPrefixStats();
+    });
+    expect(stats).toMatchObject({ trustedLines: 16, verifiedLines: 0 });
+    expect(trustsVerifiedPrefixes()).toBe(true);
+  });
+
+  test("the doctor reports a corrupt line the same on every pass inside the scope", () => {
+    // A switched (store-only) machine: the doctor's reads then come from
+    // the store, each a whole read of its shard.
+    env = makeStoreEnv("o2b-once-doctor-", { legacyTree: false });
+    switchDevice(env.storeRoot);
+    const path = append(env, 0, 10);
+    changeByte(path, "event 3", "event X");
+    const before = verifiedPrefixStats();
+    const reports = withVerifiedOnce(() => [runDoctor(env!.vault), runDoctor(env!.vault)]);
+    const inScope = verifiedPrefixStats();
+    for (const report of reports) {
+      const corrupt = report.errors.filter((e) => e.code === STORE_SHARD_CORRUPT_LINE_CODE);
+      expect(corrupt).toHaveLength(1);
+      expect(corrupt[0]!.path).toBe(`shared/${SHARD}`);
+    }
+    expect(JSON.stringify(reports[0])).toBe(JSON.stringify(reports[1]));
+    // The corrupt shard is never remembered: each of the three passes
+    // verified its 10 lines again, inside the scope and out of it.
+    expect(inScope.verifiedLines - before.verifiedLines).toBeGreaterThanOrEqual(20);
+    runDoctor(env.vault);
+    expect(JSON.stringify(runDoctor(env.vault))).toBe(JSON.stringify(reports[0]));
+    expect(verifiedPrefixStats().verifiedLines - inScope.verifiedLines).toBeGreaterThanOrEqual(20);
+    expect(memoryFiles(env)).toEqual([]);
+  });
+
+  test("the operator snapshot is the same inside and outside the scope", async () => {
+    env = makeStoreEnv("o2b-once-snapshot-", { legacyTree: false });
+    switchDevice(env.storeRoot);
+    append(env, 0, 30);
+    // A clean store: the second snapshot trusts what the first verified.
+    const plain = JSON.stringify(await buildOperatorSnapshot(env.vault));
+    // Every build is one scope, and one snapshot reads the log shard more
+    // than once, so each build verifies the store once and trusts the rest.
+    const plainStart = counts();
+    const outside = await buildOperatorSnapshot(env.vault);
+    const plainDelta = between(plainStart, counts());
+    const firstStart = counts();
+    const first = await withVerifiedOnceAsync(() => buildOperatorSnapshot(env!.vault));
+    const firstDelta = between(firstStart, counts());
+    const secondStart = counts();
+    const second = await withVerifiedOnceAsync(() => buildOperatorSnapshot(env!.vault));
+    const secondDelta = between(secondStart, counts());
+    expect(firstDelta.trusted).toBeGreaterThan(0);
+    // Each scope stands alone: every build verifies the same lines and
+    // trusts the same, and nothing carries over from the build before.
+    expect(firstDelta).toEqual(plainDelta);
+    expect(secondDelta).toEqual(plainDelta);
+    expect(JSON.stringify(outside)).toBe(plain);
+    expect(JSON.stringify(first)).toBe(plain);
+    expect(JSON.stringify(second)).toBe(plain);
+    expect(memoryFiles(env)).toEqual([]);
+    // A corrupt line: the same snapshot outside and inside the scope.
+    const path = append(env, 30, 5);
+    changeByte(path, "event 3", "event X");
+    const corruptPlain = JSON.stringify(await buildOperatorSnapshot(env.vault));
+    const scoped = await withVerifiedOnceAsync(() => buildOperatorSnapshot(env!.vault));
+    expect(JSON.stringify(scoped)).toBe(corruptPlain);
+    expect(memoryFiles(env)).toEqual([]);
+  });
 });

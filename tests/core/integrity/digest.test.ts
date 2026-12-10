@@ -109,6 +109,45 @@ describe("canonicalJson", () => {
     expect(canonicalJson(null)).toBe("null");
   });
 
+  test("pins the edge cases of the encoding, as JSON.stringify and the key order define them", () => {
+    // A persisted digest is only as stable as these answers, and none of
+    // them is covered by the plain cases above. Any rewrite of the
+    // function must give exactly these strings.
+    expect(canonicalJson({ a: -0 })).toBe('{"a":0}');
+    expect(canonicalJson({ a: 1e21 })).toBe('{"a":1e+21}');
+    expect(canonicalJson({ a: NaN, b: Infinity, c: -Infinity })).toBe(
+      '{"a":null,"b":null,"c":null}',
+    );
+    // Keys sort as strings, whatever they look like.
+    expect(canonicalJson({ "10": "ten", "2": "two", "1": "one", "01": "zero-one" })).toBe(
+      '{"01":"zero-one","1":"one","10":"ten","2":"two"}',
+    );
+    expect(canonicalJson({ "\ud800": 1, "😀": 2, "\u0000": 3 })).toBe(
+      '{"\\u0000":3,"\\ud800":1,"😀":2}',
+    );
+    // Only own enumerable string keys are written, and `JSON.stringify`
+    // writes a function, a symbol or a non-finite number as null.
+    expect(canonicalJson({ d: new Date(0), toJSON: () => ({ b: 1, a: 2 }) })).toBe(
+      '{"d":{},"toJSON":null}',
+    );
+    const fn: Record<string, unknown> = {};
+    Object.defineProperty(fn, "fn", { value: () => 1, enumerable: true });
+    expect(canonicalJson(fn)).toBe('{"fn":null}');
+    expect(canonicalJson({ s: Symbol("s") })).toBe('{"s":null}');
+    const hidden: Record<string, unknown> = { shown: 1 };
+    Object.defineProperty(hidden, "hidden", { value: 1, enumerable: false });
+    expect(canonicalJson(hidden)).toBe('{"shown":1}');
+    // A hole in a sparse array is an empty slot between the commas; an
+    // `undefined` that is present renders as null.
+    const middle: unknown[] = [1, 2, 3];
+    delete middle[1];
+    expect(canonicalJson(middle)).toBe("[1,,3]");
+    const holes: unknown[] = [];
+    holes.length = 3;
+    expect(canonicalJson(holes)).toBe("[,,]");
+    expect(canonicalJson([undefined, [NaN]])).toBe("[null,[null]]");
+  });
+
   test("escapes keys and values through JSON.stringify", () => {
     expect(canonicalJson({ 'a"b': "c\nd" })).toBe('{"a\\"b":"c\\nd"}');
   });

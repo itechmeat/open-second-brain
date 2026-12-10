@@ -107,6 +107,7 @@ import { boardCheck } from "./doctor/board-check.ts";
 import { storeCheck } from "./doctor/store-check.ts";
 import { runStoreSideDoctor, STORE_SIDE_CHECKS } from "./doctor/store-side-pass.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
+import { withVerifiedOnce } from "../store/verified-prefixes.ts";
 import { configuredVaultMissing, storeOnlyMode } from "../store/store-only.ts";
 import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -413,7 +414,12 @@ function runDoctorWithoutVault(opts: RunDoctorOptions): RunDoctorResult {
 export function runDoctor(vault: string | null, opts: RunDoctorOptions = {}): RunDoctorResult {
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
-  return withoutSeenRecording(() => withMissingVaultEntry(runDoctorPass(vault, opts), vault, opts));
+  // One pass verifies each store byte once: a shard the pass reads again
+  // trusts only what this same pass verified and that is unchanged
+  // (`verified-prefixes.ts`). Nothing is read from or written to disk.
+  return withoutSeenRecording(() =>
+    withVerifiedOnce(() => withMissingVaultEntry(runDoctorPass(vault, opts), vault, opts)),
+  );
 }
 
 /**

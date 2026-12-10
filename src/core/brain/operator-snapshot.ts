@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveSearchConfig } from "../search/index.ts";
+import { withVerifiedOnceAsync } from "../store/verified-prefixes.ts";
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import { FREEZE_NEXT_COMMAND, readFreezeMarker, type FreezeMarker } from "./freeze-marker.ts";
 import { runDoctor } from "./doctor.ts";
@@ -219,10 +220,26 @@ export interface BuildOperatorSnapshotOptions {
 /**
  * Compose the operator snapshot. Async because the review-candidates
  * source runs a dry-run dream (read-only). Never mutates the vault.
+ *
+ * The whole build runs in one process-local verification scope: a shard
+ * it reads again trusts only bytes an earlier read of this build
+ * verified and that are unchanged, so each store byte is checked by the
+ * envelope rules once per snapshot. Every record was checked in this
+ * build; nothing from disk or another process is trusted.
  */
-export async function buildOperatorSnapshot(
+export function buildOperatorSnapshot(
   vault: string | null,
   opts: BuildOperatorSnapshotOptions = {},
+): Promise<OperatorSnapshot> {
+  // The status reads the store several times over; inside one scope a
+  // later read trusts only bytes an earlier one verified and that are
+  // unchanged (`verified-prefixes.ts`), nothing from disk.
+  return withVerifiedOnceAsync(() => buildOperatorSnapshotBody(vault, opts));
+}
+
+async function buildOperatorSnapshotBody(
+  vault: string | null,
+  opts: BuildOperatorSnapshotOptions,
 ): Promise<OperatorSnapshot> {
   const now = opts.now ?? new Date();
   const problems: SnapshotProblem[] = [];

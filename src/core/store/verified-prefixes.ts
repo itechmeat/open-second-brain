@@ -21,7 +21,7 @@
  * device still checked against the shard's, and a blob body still read
  * and checked: only the envelope check of unchanged bytes is skipped.
  *
- * Only the hooks opt in (`active-inject`, `view-render`): they must answer
+ * Only the hooks opt in ({@link trustVerifiedPrefixes}): they must answer
  * inside the host's time limit on a large store. One other use is scoped
  * to a single synchronous call, {@link withTrustedVerifiedPrefixes}: the
  * dream digest notice the MCP server builds for its `initialize` answer,
@@ -29,6 +29,18 @@
  * No command does, so `o2b doctor` and every other command find a record
  * that fails verification exactly as before, and no MCP tool call runs
  * with the trust on.
+ *
+ * The second mode is the process-local scope
+ * ({@link withVerifiedOnce}, {@link withVerifiedOnceAsync}), for the
+ * commands that read the store several times over (`o2b brain status`,
+ * `o2b doctor`). It trusts nothing from disk: its memory starts empty
+ * when the outermost scope opens, is never read from or written to a
+ * file, and is dropped when that scope ends. Inside it, a read trusts
+ * only bytes that a read of the same scope verified and that are proven
+ * unchanged by the same rules, so every record a command returns was
+ * checked by the envelope rules in that command. In a process that
+ * already trusts the persistent memory (a hook) the scope changes
+ * nothing.
  *
  * The memory is device-local state (the store's directory under the
  * state base, keyed by the store root as the seen-shards ledger is),
@@ -128,6 +140,10 @@ interface Memory {
 let trusting = false;
 let exitHook = false;
 const memories = new Map<string, Memory>();
+/** Depth of open process-local scopes; the scope memory exists while it is above zero. */
+let scopeDepth = 0;
+/** The memory of the open scope: per memory file, per shard key, `null` while no scope is open. */
+let scopeEntries: Map<string, Map<string, PrefixEntry>> | null = null;
 /** Memory file of each partition root, `null` for one outside a store. */
 const memoryFileOf = new Map<string, { file: string; partition: StorePartition } | null>();
 
@@ -165,9 +181,9 @@ export function trustVerifiedPrefixes(): void {
   }
 }
 
-/** Whether this process trusts remembered verifications. */
+/** Whether this process trusts remembered verifications (a hook, or inside a scope). */
 export function trustsVerifiedPrefixes(): boolean {
-  return trusting;
+  return trusting || scopeDepth > 0;
 }
 
 /**
@@ -193,6 +209,70 @@ export function withTrustedVerifiedPrefixes<T>(fn: () => T): T {
     trusting = false;
     flushVerifiedPrefixes();
   }
+}
+
+/**
+ * Run the synchronous `fn` in a process-local scope: inside it, a shard
+ * read trusts only bytes that a read inside the same open scope verified
+ * and that are proven unchanged since (stamp vouches, or the prefix
+ * hashes to the remembered sha256). Every record the read returns was
+ * checked by the envelope rules inside this scope.
+ *
+ * What is NOT trusted: anything on disk (the memory is neither read nor
+ * written here, there is no flush and no exit hook), anything verified by
+ * another process, and anything verified before the scope opened or
+ * after it ended. A shard with any diagnostic is never remembered, so
+ * each read of it verifies and reports again. In a process that already
+ * trusts the persistent memory (a hook) the scope changes nothing.
+ *
+ * The depth counter is shared with {@link withVerifiedOnceAsync}: the
+ * memory is created when the depth goes from 0 to 1 and dropped when it
+ * returns to 0, in `finally`, also on a throw.
+ */
+export function withVerifiedOnce<T>(fn: () => T): T {
+  if (trusting) return fn();
+  openScope();
+  try {
+    return fn();
+  } finally {
+    closeScope();
+  }
+}
+
+/**
+ * The asynchronous form of {@link withVerifiedOnce}, for a body that
+ * awaits between its reads. Overlapping scopes in one process (a server
+ * answering two calls at once) share one depth counter, so the memory
+ * lives until the last of them ends; nothing is trusted after that.
+ */
+export async function withVerifiedOnceAsync<T>(fn: () => Promise<T>): Promise<T> {
+  if (trusting) return fn();
+  openScope();
+  try {
+    return await fn();
+  } finally {
+    closeScope();
+  }
+}
+
+function openScope(): void {
+  scopeDepth += 1;
+  if (scopeDepth === 1) scopeEntries = new Map();
+}
+
+/** The entries of the open scope for the shards under one memory file. */
+function scopedMemory(file: string): Map<string, PrefixEntry> {
+  let entries = scopeEntries!.get(file);
+  if (entries === undefined) {
+    entries = new Map();
+    scopeEntries!.set(file, entries);
+  }
+  return entries;
+}
+
+function closeScope(): void {
+  scopeDepth -= 1;
+  if (scopeDepth === 0) scopeEntries = null;
 }
 
 function isPartition(value: string): value is StorePartition {
@@ -335,6 +415,8 @@ export function resetVerifiedPrefixesForTests(): void {
   stats.prefixHashes = 0;
   stats.remembered = 0;
   checkedSinceWrite = 0;
+  scopeDepth = 0;
+  scopeEntries = null;
 }
 
 function hashOfPrefix(fd: number, size: number): string | null {
@@ -377,15 +459,16 @@ export interface PrefixTrust {
 
 /**
  * The trust a read of the shard open at `fd` from its start may place in
- * the memory; `null` when this process does not trust (or the shard is
- * outside a store). Never throws.
+ * the memory, the persistent one of a hook or the one of the open
+ * process-local scope; `null` when this process trusts neither (or the
+ * shard is outside a store). Never throws.
  */
 export function prefixTrustFor(
   fd: number,
   path: string,
   partitionRoot: string,
 ): PrefixTrust | null {
-  if (!trusting) return null;
+  if (!trusting && scopeEntries === null) return null;
   let located: { file: string; partition: StorePartition } | null;
   let before: BigIntStats;
   // Before the stat and the read, as the racy-window rule asks (`fs-stamp.ts`).
@@ -397,9 +480,12 @@ export function prefixTrustFor(
   } catch {
     return null;
   }
-  const memory = memoryFor(located.file);
   const key = `${located.partition}/${relative(partitionRoot, path).split("\\").join("/")}`;
-  const entry = memory.entries.get(key);
+  // A hook trusts the persistent memory; a scope trusts its own, in memory.
+  const persistent = trusting;
+  const memory = persistent ? memoryFor(located.file) : null;
+  const entries = memory === null ? scopedMemory(located.file) : memory.entries;
+  const entry = entries.get(key);
   const size = Number(before.size);
   let trustedUntil = 0;
   let stands = false;
@@ -439,14 +525,14 @@ export function prefixTrustFor(
       if (trusted) stats.trustedLines += 1;
       else {
         stats.verifiedLines += 1;
-        checkedSinceWrite += 1;
+        if (memory !== null) checkedSinceWrite += 1;
       }
     },
     finish(read) {
       if (!read.clean) {
         if (entry !== undefined) {
-          memory.entries.delete(key);
-          memory.touched.add(key);
+          entries.delete(key);
+          memory?.touched.add(key);
         }
         return;
       }
@@ -466,7 +552,7 @@ export function prefixTrustFor(
       ) {
         return;
       }
-      memory.entries.set(key, {
+      entries.set(key, {
         size: read.size,
         sha256: hash.digest("hex"),
         dev: after.dev,
@@ -475,7 +561,7 @@ export function prefixTrustFor(
         ctimeNs: after.ctimeNs,
         readAtMs,
       });
-      memory.touched.add(key);
+      if (memory !== null) memory.touched.add(key);
       stats.remembered += 1;
       // A large check is written now, so a kill before the pass ends keeps it.
       if (checkedSinceWrite >= VERIFIED_PREFIXES_EAGER_LINES) flushVerifiedPrefixes();
