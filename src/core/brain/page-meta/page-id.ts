@@ -22,7 +22,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { parseFrontmatter } from "../../vault.ts";
+import { matchFrontmatterBlock, parseFrontmatter } from "../../vault.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "../../store/dual-write.ts";
 import { isPrivatePageFile, preferenceSetRecord } from "../../store/dual-write-records.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
@@ -407,18 +407,25 @@ export function setMergedInto(
       `file has no frontmatter: ${secondaryPath}`,
     );
   }
-  // Inject `merged_into: <canonical>` right before the closing
-  // frontmatter fence, replacing the existing line when present.
-  const end = raw.indexOf("\n---\n", 4);
-  if (end < 0) {
+  // Inject `merged_into: <canonical>` at the end of the frontmatter
+  // block, replacing the existing line when present. The block boundary
+  // is the shared parser's (`matchFrontmatterBlock`), not a first
+  // `\n---\n` scan: on the empty fence pair `formatFrontmatter({})`
+  // writes - in particular an empty pair followed by a `---` horizontal
+  // rule in the body - the first scan finds the pair's own closer and
+  // drops the pointer into the body or mangles the pair, where the
+  // parser reads an empty block.
+  const fm = matchFrontmatterBlock(raw);
+  if (fm === null) {
     throw new MergeChainError(
       "MALFORMED",
       secondaryId,
       `frontmatter has no closing fence: ${secondaryPath}`,
     );
   }
-  const head = raw.slice(0, end);
-  const tail = raw.slice(end);
+  const head = fm.block === "" ? "---" : `---\n${fm.block}`;
+  const closer = raw.slice(head.length + 1, fm.length);
+  const tail = raw.slice(fm.length);
   const existing = head.match(EXISTING_POINTER_RE);
   const previous = existing === null ? null : existing[1]!.trim();
 
@@ -437,7 +444,7 @@ export function setMergedInto(
       ? `${head}\nmerged_into: ${canonicalId}`
       : head.replace(EXISTING_POINTER_RE, `merged_into: ${canonicalId}`);
   routeWrite({
-    legacy: () => atomicWriteFileSync(secondaryPath, `${nextHead}${tail}`),
+    legacy: () => atomicWriteFileSync(secondaryPath, `${nextHead}\n${closer}${tail}`),
     // Brain store dual write (task 1.11): the one field this write sets.
     store: () => mergedIntoRecord(secondaryId, canonicalId, isPrivatePageFile(secondaryPath)),
     context: { vault },

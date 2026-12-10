@@ -24,7 +24,10 @@ import {
   readContentClass,
   stampPromptDerivedLine,
 } from "../../../../src/core/brain/provenance/content-class.ts";
-import { parseFrontmatterText } from "../../../../src/core/vault.ts";
+import {
+  parseFrontmatterText,
+  parseFrontmatterTextWithNotices,
+} from "../../../../src/core/vault.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -109,5 +112,40 @@ describe("stampPromptDerivedLine places the stamp at the parser's boundary", () 
     expect(readFileSync(abs, "utf8")).toBe(
       "---\ntitle: Hand\ntype: note\ncontent_class: agent-session-v2\n---\n\nbody\n",
     );
+  });
+
+  test("an empty frontmatter block stamps inside the block", () => {
+    // Issue 401: `formatFrontmatter({}, body)` writes the empty pair, and
+    // the pre-401 parser could not read that back, so the page had "no
+    // block to stamp" and the refusal stood. The stamp now lands between
+    // the fences: the result re-parses with the value, no line is
+    // dropped, the block carries no blank first line, and the body the
+    // parser reads is unchanged.
+    const raw = "---\n---\n\n# Example\n\nbody\n";
+    const stamped = stamp(raw);
+    expect(stamped).toBe(
+      `---\n${CONTENT_CLASS_FIELD}: ${CONTENT_CLASS.promptDerived}\n---\n\n# Example\n\nbody\n`,
+    );
+    expect(readContentClass(parseFrontmatterText(stamped)[0])).toBe(CONTENT_CLASS.promptDerived);
+    expect(parseFrontmatterText(stamped)[1]).toBe(parseFrontmatterText(raw)[1]);
+    expect(parseFrontmatterTextWithNotices(stamped)[2]).toEqual([]);
+  });
+
+  test("a sloppy close stamps where it always did", () => {
+    // `---junk` closes the block for the parser (the close fence takes
+    // horizontal whitespace, and `junk` is not whitespace), so the stamp
+    // goes before that line exactly as before the empty-block rule.
+    const raw = "---\ntitle: a\n---junk\nbody\n";
+    const stamped = stamp(raw);
+    expect(stamped).toBe(
+      `---\ntitle: a\n${CONTENT_CLASS_FIELD}: ${CONTENT_CLASS.promptDerived}\n---junk\nbody\n`,
+    );
+  });
+
+  test("a page with no frontmatter block is still refused by name", () => {
+    const abs = join(dir, "page.md");
+    writeFileSync(abs, "just prose, no fences\n", "utf8");
+    expect(() => stampPromptDerivedLine(abs)).toThrow(/no frontmatter block to stamp/);
+    expect(readFileSync(abs, "utf8")).toBe("just prose, no fences\n");
   });
 });

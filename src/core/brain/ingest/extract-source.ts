@@ -12,7 +12,7 @@
 
 import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import type { FrontmatterMap } from "../../types.ts";
-import { FRONTMATTER_RE, parseFrontmatterText } from "../../vault.ts";
+import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
 import { isSourceHidden, readSourceOrigin, SourceTrustError } from "../intake/source-trust.ts";
 import {
   INTAKE_TRUST,
@@ -128,11 +128,14 @@ function withoutLeadingFrontmatter(bytes: Uint8Array): {
   } catch {
     return whole;
   }
-  // The vault's own frontmatter pattern, so the block the reach predicate
+  // The vault's own frontmatter matcher, so the block the reach predicate
   // reads a source's visibility from is exactly the block withheld here.
-  const block = FRONTMATTER_RE.exec(text);
+  // The skip is counted in BYTES, so the matched text (code units) is
+  // re-encoded; the empty block that pairs of fences hold skips the same
+  // way, one block of zero content lines.
+  const block = matchFrontmatterBlock(text);
   if (block === null) return whole;
-  const skipped = bom + UTF8_ENCODER.encode(block[0]).length;
+  const skipped = bom + UTF8_ENCODER.encode(text.slice(0, block.length)).length;
   return { bytes: bytes.subarray(skipped), skipped };
 }
 

@@ -45,6 +45,7 @@ import {
   WriteBatchError,
   type WriteOperation,
 } from "../../../src/core/brain/write-batch.ts";
+import { parseFrontmatterText, parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
 import { PRIVACY_MARKER_KEYS } from "../../../src/core/graph/privacy-markers.ts";
 import {
   ORIGIN_CHANNEL,
@@ -1150,5 +1151,84 @@ describe("applyWriteBatch under a permissions document", () => {
     expect(res.results[0]).toMatchObject({ kind: "append_note", appended: true });
     expect(readFileSync(join(vault, "Notes/Allowed.md"), "utf8")).toContain("tail");
     expect(queryDecisionLedger(vault)).toEqual([]);
+  });
+});
+
+/**
+ * GitHub issue 401: an append to a note without frontmatter used to write
+ * `formatFrontmatter({}, body)` - the empty fence pair - and the parser
+ * could not read that pair back, so the next append nested a second empty
+ * pair and the one after was refused as `target_frontmatter_lossy`. The
+ * route is pinned here end to end: three appends in a row over every note
+ * shape the issue showed, each adding at most one fence pair.
+ */
+describe("append_note over a note whose frontmatter block is empty or absent", () => {
+  function threeAppends(rel: string): string {
+    for (const addendum of ["first", "second", "third"]) {
+      applyWriteBatch(vault, [{ kind: "append_note", path: rel, content: addendum }]);
+    }
+    return readFileSync(join(vault, rel), "utf8");
+  }
+
+  function countEmptyPairs(md: string): number {
+    return md.split("---\n---\n\n").length - 1;
+  }
+
+  test("three appends to a note without frontmatter add exactly one empty pair", () => {
+    seedNote("Notes/Bare.md", "# Example\n\nSome text.");
+    const md = threeAppends("Notes/Bare.md");
+    expect(md).toContain("# Example\n\nSome text.");
+    expect(md).toContain("first\n\nsecond\n\nthird");
+    expect(countEmptyPairs(md)).toBe(1);
+    // The result parses back cleanly: no dropped line, no nested pair.
+    const [meta, body, notices] = parseFrontmatterTextWithNotices(md);
+    expect([meta, notices]).toEqual([{}, []]);
+    expect(body).toContain("third");
+  });
+
+  test("three appends to a note with a --- rule in the body keep the rule as body", () => {
+    seedNote("Notes/Ruled.md", "# Example\n\nSome text.\n\n---\n\nMore text.");
+    const md = threeAppends("Notes/Ruled.md");
+    expect(md).toContain("# Example\n\nSome text.");
+    expect(md).toContain("---\n\nMore text.");
+    expect(md).toContain("first\n\nsecond\n\nthird");
+    expect(countEmptyPairs(md)).toBe(1);
+    const [meta, body, notices] = parseFrontmatterTextWithNotices(md);
+    expect([meta, notices]).toEqual([{}, []]);
+    expect(body).toContain("third");
+  });
+
+  test("three appends to a leading-blank-line page leave its effective visibility alone", () => {
+    // The leading blank line keeps the page blockless, so its `visibility:
+    // private` lines are body text, not frontmatter - the page is open
+    // before the appends, and stays open after them.
+    const abs = join(vault, "Notes/Leading.md");
+    mkdirSync(join(abs, ".."), { recursive: true });
+    writeFileSync(abs, "\n---\nvisibility: private\n---\ntext\n");
+    const before = parseFrontmatterText(readFileSync(abs, "utf8"))[0];
+    expect(before["visibility"]).toBeUndefined();
+    const md = threeAppends("Notes/Leading.md");
+    const after = parseFrontmatterText(md)[0];
+    expect(after["visibility"]).toBeUndefined();
+    expect(md).toContain("text");
+    expect(md).toContain("first\n\nsecond\n\nthird");
+    expect(countEmptyPairs(md)).toBe(1);
+  });
+
+  test("three appends to an already damaged note add no pair and read the body back", () => {
+    const abs = join(vault, "Notes/Damaged.md");
+    mkdirSync(join(abs, ".."), { recursive: true });
+    writeFileSync(abs, "---\n---\n\n---\n---\n\n# Example\n");
+    const md = threeAppends("Notes/Damaged.md");
+    // No new pair: the damaged note already holds two, and the fix reads
+    // the first as the empty block, so the second pair stays where it is -
+    // the first lines of a body the appends now reach.
+    expect(md).toContain("---\n---\n\n---\n---\n\n# Example");
+    expect(md).toContain("first\n\nsecond\n\nthird");
+    expect(countEmptyPairs(md)).toBe(2);
+    const [meta, body, notices] = parseFrontmatterTextWithNotices(md);
+    expect([meta, notices]).toEqual([{}, []]);
+    expect(body).toContain("# Example");
+    expect(body).toContain("third");
   });
 });

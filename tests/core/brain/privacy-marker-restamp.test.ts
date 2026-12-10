@@ -374,3 +374,38 @@ describe("vault identity", () => {
     expect(readFileSync(join(vault, "access.md"), "utf8")).toBe(before);
   });
 });
+
+describe("apply on the empty-pair shape issue 401 left behind", () => {
+  test("a damaged page reports no loss and no skip", () => {
+    // An append from a pre-401 build could leave a note as
+    // `---\n---\n\naccess: private` - the empty pair the emitter writes
+    // for an empty map, with the informal marker below it. The pair reads
+    // as an EMPTY block, so the marker lines are body text: the page is
+    // not a candidate, and the run must not report a frontmatter loss for
+    // it (an empty block splits to one empty line, not zero).
+    const abs = join(vault, "damaged.md");
+    writeFileSync(abs, "---\n---\n\naccess: private\nbody text\n");
+    const before = readFileSync(abs, "utf8");
+    const result = planPrivacyMarkerRestamp(vault, { apply: true });
+    expect(result.candidates.map((c) => c.path)).not.toContain("damaged.md");
+    expect(result.skipped.map((s) => s.path)).not.toContain("damaged.md");
+    expect(result.skipped.map((s) => s.reason).join("\n")).not.toContain("round-trip");
+    expect(readFileSync(abs, "utf8")).toBe(before);
+  });
+
+  test("a marked page over the damaged shape is stamped, not refused", () => {
+    // The marker page the pre-401 appends produced twice over: the first
+    // pair is the empty block, the second pair the first lines of its
+    // body, and the informal marker lives in that body - so the read roots
+    // already see no marker and the restamp owes nothing, but it must say
+    // so without a loss reason either way.
+    const abs = join(vault, "double.md");
+    writeFileSync(abs, "---\n---\n\n---\n---\n\naccess: private\nbody text\n");
+    const before = readFileSync(abs, "utf8");
+    const result = planPrivacyMarkerRestamp(vault, { apply: true });
+    expect(result.candidates.map((c) => c.path)).not.toContain("double.md");
+    expect(result.skipped.map((s) => s.path)).not.toContain("double.md");
+    expect(result.skipped.map((s) => s.reason).join("\n")).not.toContain("round-trip");
+    expect(readFileSync(abs, "utf8")).toBe(before);
+  });
+});

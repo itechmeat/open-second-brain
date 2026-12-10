@@ -122,6 +122,16 @@ export type OriginChannelStamp = OriginChannel | typeof ORIGIN_CHANNEL_UNSET;
  */
 export const ORIGIN_CHANNEL_FIELD = "origin_channel";
 
+/**
+ * The on-disk key of the sibling provenance field. Declared HERE rather
+ * than in `brain/provenance/content-class.ts` (which re-exports it) so
+ * that module keeps importing this one instead of both importing each
+ * other: `content-class.ts` needs `vault.ts`'s parser, and `vault.ts`
+ * needs this constant to recognise provenance keys in an ambiguous
+ * frontmatter block (see `matchFrontmatterBlock`).
+ */
+export const CONTENT_CLASS_FIELD = "content_class";
+
 export function isOriginChannel(value: unknown): value is OriginChannel {
   return typeof value === "string" && (ORIGIN_CHANNELS as ReadonlyArray<string>).includes(value);
 }

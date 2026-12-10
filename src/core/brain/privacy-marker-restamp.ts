@@ -51,7 +51,7 @@ import { basename, join } from "node:path";
 
 import {
   EXCLUDED_FILES,
-  FRONTMATTER_RE,
+  matchFrontmatterBlock,
   listVaultPages,
   parseFrontmatterTextWithNotices,
   parseFrontmatterWithNotices,
@@ -206,9 +206,9 @@ function frontmatterLoss(text: string): string | null {
 
 function unroundtrippableFrontmatterLine(raw: string): string | null {
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
-  const match = FRONTMATTER_RE.exec(text);
-  if (match === null) return null;
-  const lines = match[1]!.split("\n");
+  const block = matchFrontmatterBlock(text);
+  if (block === null) return null;
+  const lines = block.block.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const trimmed = line.trim();

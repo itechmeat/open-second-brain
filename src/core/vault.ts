@@ -67,8 +67,9 @@ import {
 } from "./integrity/degradation.ts";
 import { vaultRelative } from "./path-safety.ts";
 import { type TransportReach } from "./graph/transport-reach.ts";
-import { remoteDenyVisibilityTokens } from "./graph/privacy-markers.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./graph/visibility.ts";
+import { PRIVACY_MARKER_KEYS, remoteDenyVisibilityTokens } from "./graph/privacy-markers.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable, normToken } from "./graph/visibility.ts";
+import { CONTENT_CLASS_FIELD, ORIGIN_CHANNEL_FIELD } from "./origin-channel.ts";
 import type { FrontmatterMap, FrontmatterValue, VaultPage } from "./types.ts";
 
 /**
@@ -78,7 +79,97 @@ import type { FrontmatterMap, FrontmatterValue, VaultPage } from "./types.ts";
  * text once per blank line, quadratic in its length. Blank lines after the
  * fence still open the block; they are the first lines of its body.
  */
-export const FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
+const FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
+/**
+ * An EMPTY frontmatter block, the shape {@link formatFrontmatter} writes
+ * for an empty map (`---\n---\n\n<body>`). {@link FRONTMATTER_RE} cannot
+ * read that back - its lazy body needs at least one line between the
+ * fences - so an empty block used to hide its body, gain a second empty
+ * pair on the next append, and be refused as lossy on the one after. The
+ * opener and the closer are two consecutive fence lines (horizontal
+ * whitespace allowed on either, and a carriage return counts as
+ * horizontal, as in {@link FRONTMATTER_RE}); what follows the closer must
+ * be the end of the text or a blank line. Anything else that merely looks
+ * like a pair (`---` then `---x: 1`, or a `visibility:` line right after
+ * the pair with no blank line between) keeps the reading
+ * {@link FRONTMATTER_RE} has always given it. Like the main pattern, the
+ * opener takes horizontal whitespace only, so a long run of blank or
+ * space lines after an unclosed `---` fails in linear time.
+ */
+const EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
+
+/**
+ * The frontmatter keys that carry a boundary claim: a page's visibility,
+ * its provenance (origin channel and content class), and the informal
+ * privacy markers. Reused from the readers' own constants - the same
+ * spellings the visibility, origin-channel, content-class and
+ * privacy-marker readers match on - and compared through the same
+ * {@link normToken} normalisation those readers apply to keys, so a vault
+ * that spells one of them `Visibility` or `ACCESS` makes the same claim
+ * here that it makes to them. `content_class` is imported from
+ * `origin-channel.ts` (its content-class home re-exports it) because
+ * `content-class.ts` itself imports this module.
+ */
+const BOUNDARY_KEY_TOKENS: ReadonlySet<string> = Object.freeze(
+  new Set(
+    ["visibility", ORIGIN_CHANNEL_FIELD, CONTENT_CLASS_FIELD, ...PRIVACY_MARKER_KEYS].map((key) =>
+      normToken(key),
+    ),
+  ),
+);
+
+/**
+ * Does an old-style frontmatter block carry a boundary key? Decided with
+ * the parser's own key-line grammar ({@link KEY_VALUE_RE}), one linear
+ * pass over the block's lines - not a substring search, which would
+ * answer `visibility` for a sentence that merely contains the word.
+ */
+function blockCarriesBoundaryKey(block: string): boolean {
+  for (const line of block.split("\n")) {
+    const key = KEY_VALUE_RE.exec(line.trim())?.[1];
+    if (key !== undefined && BOUNDARY_KEY_TOKENS.has(normToken(key))) return true;
+  }
+  return false;
+}
+
+/**
+ * The leading frontmatter block of `text`, or `null` when there is none.
+ * `block` is the text between the fences (`""` for an empty block) and
+ * `length` is the number of UTF-16 code units of the whole leading block,
+ * so `text.slice(length)` is everything after the block. Every reader of
+ * the block goes through here; the empty-block rule lives only in this
+ * one place.
+ *
+ * ## The ambiguity rule: an ambiguous page stays as restricted as it was
+ *
+ * A page whose text after an empty fence pair is `visibility: private`,
+ * a provenance key or an informal marker - typically imported Markdown
+ * whose template wrapped a YAML document that already carried its own
+ * `---` - matches BOTH patterns: the empty rule reads `{}` and the
+ * pre-401 pattern reads the keys out of the run between the first and
+ * the last fence. When the old reading yields at least one boundary
+ * key, the OLD match wins here, block and length exactly as
+ * {@link FRONTMATTER_RE} gave them: today's readers deny the remote
+ * read on those keys, and a parser that returned `{}` would turn a
+ * denied page into an allowed one. Pages whose run carries no boundary
+ * key (`---\n---\n\nTitle\n---\ntext`, a setext heading; or a plain
+ * `title:` line) keep the empty-block reading, which is the only one
+ * that reads the body back. The rule costs one extra regex pass on the
+ * rare shape where the empty rule matched at all.
+ */
+export function matchFrontmatterBlock(text: string): { block: string; length: number } | null {
+  const empty = EMPTY_FRONTMATTER_RE.exec(text);
+  if (empty !== null) {
+    const legacy = FRONTMATTER_RE.exec(text);
+    if (legacy !== null && blockCarriesBoundaryKey(legacy[1]!)) {
+      return { block: legacy[1]!, length: legacy[0].length };
+    }
+    return { block: "", length: empty[0].length };
+  }
+  const match = FRONTMATTER_RE.exec(text);
+  if (match === null) return null;
+  return { block: match[1]!, length: match[0].length };
+}
 /** U+FEFF, which may precede a page's opening fence. */
 const BYTE_ORDER_MARK = 0xfeff;
 /**
@@ -271,13 +362,13 @@ export function parseFrontmatterTextWithNotices(
   // editor's UTF-8 setting) must not hide the block: a hidden block is a
   // hidden `visibility`, and the page would read as open.
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
-  const match = FRONTMATTER_RE.exec(text);
-  if (!match) {
+  const block = matchFrontmatterBlock(text);
+  if (!block) {
     return [{}, text.trim(), notices];
   }
 
-  const fmBlock = match[1]!;
-  const body = text.slice(match[0].length).trim();
+  const fmBlock = block.block;
+  const body = text.slice(block.length).trim();
   const metadata: FrontmatterMap = {};
 
   // Block-sequence state: when a key is opened with an empty value
@@ -409,6 +500,12 @@ export class FrontmatterKeyError extends Error {
  * the next parse, which trades an injection for a silent loss. So a key
  * outside the grammar is a typed {@link FrontmatterKeyError}, raised
  * before a single byte is rendered.
+ *
+ * An empty map still writes the empty fence pair (`---\n---\n\n<body>`),
+ * never a body-only file: a body whose first line is `---` would be read
+ * back as frontmatter, and the empty pair is the only spelling that
+ * keeps the body where the body belongs (and {@link matchFrontmatterBlock}
+ * now reads that pair back as the empty block it is).
  */
 export function formatFrontmatter(metadata: FrontmatterMap, body: string): string {
   const lines: string[] = ["---"];
