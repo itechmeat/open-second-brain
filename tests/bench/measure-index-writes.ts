@@ -94,7 +94,7 @@ if (source === undefined) {
 const largest = changedArg?.startsWith("largest:") === true;
 const changed = Number(largest ? changedArg!.slice("largest:".length) : (changedArg ?? "200"));
 
-const work = mkdtempSync(join(tmpdir(), "osb-measure-writes-"));
+const work = mkdtempSync(join(tmpdir(), "o2b-measure-writes-"));
 const vault = join(work, "vault");
 try {
   cpSync(source, vault, {

@@ -82,9 +82,7 @@ export function renderDetectTable(rows: ReadonlyArray<DetectResult>): string {
     const target = r.target.padEnd(14);
     const where = r.configPath ?? "";
     lines.push(`  ${target}${status}${where}`);
-    if (r.notes.length > 0) {
-      for (const n of r.notes) lines.push(`                              ${n}`);
-    }
+    for (const n of r.notes) lines.push(`                              ${n}`);
     if (r.status === "installed") installed += 1;
     else if (r.status === "drift") drift += 1;
     else if (r.status === "not-installed") notInstalled += 1;

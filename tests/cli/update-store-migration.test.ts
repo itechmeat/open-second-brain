@@ -34,7 +34,7 @@ let fx: LegacyVaultFixture;
 let env: Record<string, string>;
 let storeRoot: string;
 beforeEach(() => {
-  fx = makeLegacyVault("osb-cli-update-migrate-");
+  fx = makeLegacyVault("o2b-cli-update-migrate-");
   const configPath = join(fx.parent, "config.yaml");
   writeFileSync(configPath, `vault: ${fx.vault}\n`);
   storeRoot = join(fx.parent, "store");

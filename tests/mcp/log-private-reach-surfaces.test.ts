@@ -44,7 +44,7 @@ const PRIVATE_TEXT = "a private note that names nothing";
 
 let env: StoreEnv;
 beforeEach(() => {
-  env = makeStoreEnv("osb-log-private-surfaces-");
+  env = makeStoreEnv("o2b-log-private-surfaces-");
   switchDevice(env.storeRoot);
 });
 afterEach(() => env.cleanup());
@@ -241,7 +241,7 @@ describe("D2 row 1: brain_query preference mode", () => {
 });
 
 describe("D2 row 2: most-applied", () => {
-  test("remote brain_context, osb://preferences/active and osb://digest/latest count the shared event", async () => {
+  test("remote brain_context, o2b://preferences/active and o2b://digest/latest count the shared event", async () => {
     confirmedPreference();
     applied(recentStamp(3000), "Notes/one");
     privately(() => {
@@ -251,11 +251,11 @@ describe("D2 row 2: most-applied", () => {
     expect(json(await call("brain_context", {}, REMOTE))).toContain("(applied_in_window: 1)");
     expect(json(await call("brain_context", {}, LOCAL))).toContain("(applied_in_window: 3)");
     const active = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "osb://preferences/active").text;
+      readResource({ vault: env.vault, reach }, "o2b://preferences/active").text;
     expect(active(REMOTE)).toContain("(applied_in_window: 1)");
     expect(active(LOCAL)).toContain("(applied_in_window: 3)");
     const digest = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "osb://digest/latest").text;
+      readResource({ vault: env.vault, reach }, "o2b://digest/latest").text;
     expect(digest(REMOTE)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 1 applied`);
     expect(digest(LOCAL)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 3 applied`);
   });
@@ -357,9 +357,9 @@ describe("D2 row 5: backlinks and the link-derived answers", () => {
       .map((r) => String(r["source"]))
       .filter((s) => s.startsWith("log-"));
 
-  test("osb://backlinks and brain_backlinks list no log backlink remotely", async () => {
+  test("o2b://backlinks and brain_backlinks list no log backlink remotely", async () => {
     const resource = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, `osb://backlinks/${PREF_ID}`).text;
+      readResource({ vault: env.vault, reach }, `o2b://backlinks/${PREF_ID}`).text;
     expect(resource(REMOTE)).not.toContain("## log-");
     expect(resource(REMOTE)).toContain("Total inbound references: 1");
     expect(resource(LOCAL)).toContain("## log-apply-evidence (1)");
@@ -379,7 +379,7 @@ describe("D2 row 5: backlinks and the link-derived answers", () => {
       body: { text: SHARED_TEXT },
     });
     const inbound = (reach: TransportReach): number => {
-      const text = readResource({ vault: env.vault, reach }, "osb://digest/latest").text;
+      const text = readResource({ vault: env.vault, reach }, "o2b://digest/latest").text;
       const line = text
         .split("\n")
         .find((l) => l.includes(`[[${PREF_ID}|`) && l.includes("inbound"));
@@ -463,7 +463,7 @@ describe("D2 row 6: status", () => {
     const tool = async (reach: TransportReach): Promise<Record<string, unknown>> =>
       (await call("second_brain_status", {}, reach))["brain"] as Record<string, unknown>;
     const resource = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "osb://status").text;
+      readResource({ vault: env.vault, reach }, "o2b://status").text;
     const remote = await tool(REMOTE);
     expect(remote["last_apply_evidence_at"]).toBe(sharedEvidence);
     expect(remote["last_dream_at"]).toBe(sharedDream);
@@ -599,7 +599,7 @@ describe("D2 row 8: the token footprint", () => {
     privateBulk();
     fillToThreshold();
     const digest = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "osb://digest/latest").text;
+      readResource({ vault: env.vault, reach }, "o2b://digest/latest").text;
     expect(digest(REMOTE)).not.toContain(FOOTPRINT_TITLE);
     expect(digest(LOCAL)).toContain(FOOTPRINT_TITLE);
     const brief = async (reach: TransportReach): Promise<string> =>

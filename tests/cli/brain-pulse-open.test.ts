@@ -41,7 +41,7 @@ afterEach(async () => {
 
 /** A fake opener that writes each target it is given into a file; its command line and that file. */
 function fakeOpener(): { readonly command: string; readonly file: string } {
-  const dir = mkTemp("osb-pulse-open-opener-");
+  const dir = mkTemp("o2b-pulse-open-opener-");
   const file = join(dir, "opened.txt");
   const script = join(dir, "open.sh");
   writeFileSync(script, `#!/bin/sh\nprintf '%s\\n' "$1" >> '${file}'\n`);

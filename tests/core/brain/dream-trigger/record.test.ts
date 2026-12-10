@@ -24,7 +24,7 @@ import { resolveConfiguredStoreRoot } from "../../../../src/core/store/store-pat
 let tmp: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-trigger-record-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-trigger-record-"));
 });
 
 afterEach(() => {

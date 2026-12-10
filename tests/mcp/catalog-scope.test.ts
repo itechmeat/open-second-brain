@@ -11,7 +11,7 @@ const mkTemp = tempDirs();
 
 function ctx(): ServerContext {
   return {
-    vault: mkTemp("osb-catalog-"),
+    vault: mkTemp("o2b-catalog-"),
     configPath: null,
     repoRoot: null,
   };
@@ -82,7 +82,7 @@ test("tool_hydrate with names returns full schemas and reports unknowns", async 
 });
 
 test("catalog-scope server lists the compact surface but calls hidden tools", async () => {
-  const vault = mkTemp("osb-catalog-srv-");
+  const vault = mkTemp("o2b-catalog-srv-");
   const server = new MCPServer({ vault }, { scope: "catalog" });
   const listResponse = (await server.handleRequest({
     jsonrpc: "2.0",
@@ -105,7 +105,7 @@ test("catalog-scope server lists the compact surface but calls hidden tools", as
 });
 
 test("initialize instructions for catalog scope explain the hydration contract", async () => {
-  const vault = mkTemp("osb-catalog-ins-");
+  const vault = mkTemp("o2b-catalog-ins-");
   const server = new MCPServer({ vault }, { scope: "catalog" });
   const response = (await server.handleRequest({
     jsonrpc: "2.0",

@@ -50,7 +50,7 @@ function surfacePath(vault: string, id: string): string {
 }
 
 function seedVault(): string {
-  const vault = tempDir("osb-state-migrate-cli-");
+  const vault = tempDir("o2b-state-migrate-cli-");
   for (const [path, body] of [
     [surfacePath(vault, STATE_SURFACE_ID.searchIndex), "index-bytes"],
     [join(surfacePath(vault, STATE_SURFACE_ID.metrics), "recall.jsonl"), "{}\n"],
@@ -64,7 +64,7 @@ function seedVault(): string {
 describe("o2b state migrate", () => {
   test("plans by default and moves nothing", async () => {
     const vault = seedVault();
-    const dest = join(tempDir("osb-state-dest-"), "moved");
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
 
     const r = await runCli(["state", "migrate", "--vault", vault, "--to", dest, "--json"]);
     expect(r.returncode).toBe(0);
@@ -83,7 +83,7 @@ describe("o2b state migrate", () => {
 
   test("refuses --dry-run together with --apply", async () => {
     const vault = seedVault();
-    const dest = join(tempDir("osb-state-dest-"), "moved");
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
     const r = await runCli([
       "state",
       "migrate",
@@ -101,7 +101,7 @@ describe("o2b state migrate", () => {
 
   test("refuses --apply without --yes when nobody can answer a prompt", async () => {
     const vault = seedVault();
-    const dest = join(tempDir("osb-state-dest-"), "moved");
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
     const r = await runCli([
       "state",
       "migrate",
@@ -130,7 +130,7 @@ describe("o2b state migrate", () => {
 
   test("--apply --yes moves the tree and leaves a manifest that rolls it back", async () => {
     const vault = seedVault();
-    const dest = join(tempDir("osb-state-dest-"), "moved");
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
 
     const applied = await runCli([
       "state",
@@ -170,7 +170,7 @@ describe("o2b state rollback", () => {
    */
   test("a vault renamed since the migration is refused, and --to puts the files back", async () => {
     const vault = seedVault();
-    const dest = join(tempDir("osb-state-dest-"), "moved");
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
     await runCli(["state", "migrate", "--vault", vault, "--to", dest, "--apply", "--yes"]);
     const renamed = `${vault}-renamed`;
     renameSync(vault, renamed);
@@ -201,7 +201,7 @@ describe("o2b state rollback", () => {
 
   test("a refused entry is named and exits 1 even though the rest restored", async () => {
     const vault = seedVault();
-    const dest = join(tempDir("osb-state-dest-"), "moved");
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
     await runCli(["state", "migrate", "--vault", vault, "--to", dest, "--apply", "--yes"]);
 
     const edited = join(dest, "Brain/metrics/recall.jsonl");

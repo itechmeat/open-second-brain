@@ -88,7 +88,7 @@ describe(".base files", () => {
   });
 
   test("stamping on a legacy machine writes every template once, force overwrites", () => {
-    env = makeStoreEnv("osb-adapter-bases-", { legacyTree: false });
+    env = makeStoreEnv("o2b-adapter-bases-", { legacyTree: false });
     mkdirSync(join(env.vault, "Brain", "bases"), { recursive: true });
     const first = stampBaseTemplates(env.vault, { storeOnly: false });
     expect(first.created).toHaveLength(BASE_TEMPLATES.length);
@@ -99,7 +99,7 @@ describe(".base files", () => {
   });
 
   test("stamping on a store-only machine writes nothing", () => {
-    env = makeStoreEnv("osb-adapter-bases-so-", { legacyTree: false });
+    env = makeStoreEnv("o2b-adapter-bases-so-", { legacyTree: false });
     const result = stampBaseTemplates(env.vault, { storeOnly: true });
     expect(result).toEqual({ created: [], overwritten: [], skipped: [] });
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
@@ -108,7 +108,7 @@ describe(".base files", () => {
 
 describe("brain init", () => {
   test("with no vault it creates the store and writes nothing else", () => {
-    env = makeStoreEnv("osb-adapter-init-none-", {
+    env = makeStoreEnv("o2b-adapter-init-none-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -125,7 +125,7 @@ describe("brain init", () => {
   });
 
   test("with no vault an existing store keeps its partitions", () => {
-    env = makeStoreEnv("osb-adapter-init-shared-", {
+    env = makeStoreEnv("o2b-adapter-init-shared-", {
       legacyTree: false,
       configureVault: false,
       partitions: ["shared"],
@@ -135,7 +135,7 @@ describe("brain init", () => {
   });
 
   test("with no vault it records this device's switch, as `o2b init` does", () => {
-    env = makeStoreEnv("osb-adapter-init-switch-", {
+    env = makeStoreEnv("o2b-adapter-init-switch-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -150,7 +150,7 @@ describe("brain init", () => {
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)("a switch that could not be recorded is reported", () => {
-    env = makeStoreEnv("osb-adapter-init-switch-fail-", {
+    env = makeStoreEnv("o2b-adapter-init-switch-fail-", {
       legacyTree: false,
       configureVault: false,
       partitions: ["shared"],
@@ -167,7 +167,7 @@ describe("brain init", () => {
   });
 
   test("a first init with no device id binds the store to the id it mints", () => {
-    env = makeStoreEnv("osb-adapter-init-mint-", {
+    env = makeStoreEnv("o2b-adapter-init-mint-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -182,14 +182,14 @@ describe("brain init", () => {
   });
 
   test("with no vault --primary-agent is refused: no _brain.yaml is written", () => {
-    env = makeStoreEnv("osb-adapter-init-agent-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-adapter-init-agent-", { legacyTree: false, configureVault: false });
     expect(() =>
       bootstrapBrain(null, { configPath: env!.configPath, primaryAgent: "codex" }),
     ).toThrow(/o2b brain settings set primary_agent/);
   });
 
   test("a switched machine refuses --primary-agent", () => {
-    env = makeStoreEnv("osb-adapter-init-agent-sw-");
+    env = makeStoreEnv("o2b-adapter-init-agent-sw-");
     switchDevice(env);
     const before = digestVaultTree(join(env.vault, "Brain"));
     expect(() =>
@@ -199,14 +199,14 @@ describe("brain init", () => {
   });
 
   test("with no vault --starter is refused", () => {
-    env = makeStoreEnv("osb-adapter-init-starter-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-adapter-init-starter-", { legacyTree: false, configureVault: false });
     expect(() => bootstrapBrain(null, { configPath: env!.configPath, starter: true })).toThrow(
       /no vault is configured/,
     );
   });
 
   test("with a vault on an unswitched machine it keeps today's tree plus the bases", () => {
-    env = makeStoreEnv("osb-adapter-init-legacy-", { legacyTree: false });
+    env = makeStoreEnv("o2b-adapter-init-legacy-", { legacyTree: false });
     const result = bootstrapBrain(env.vault, { configPath: env.configPath });
     expect(result.legacyTree).toBe(true);
     expect(result.store).toBeUndefined();
@@ -217,7 +217,7 @@ describe("brain init", () => {
   });
 
   test("a switched machine writes no byte under Brain/", () => {
-    env = makeStoreEnv("osb-adapter-init-switched-");
+    env = makeStoreEnv("o2b-adapter-init-switched-");
     switchDevice(env);
     const before = digestVaultTree(join(env.vault, "Brain"));
     const result = bootstrapBrain(env.vault, { configPath: env.configPath, force: true });

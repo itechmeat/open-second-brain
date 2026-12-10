@@ -34,11 +34,11 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The heredoc body: the script exactly as the operator's host will run it. */
 function scriptBody(out: string): string {
-  const open = out.indexOf("<<'OSBEOF'\n");
-  const close = out.indexOf("\nOSBEOF\n", open);
+  const open = out.indexOf("<<'O2BEOF'\n");
+  const close = out.indexOf("\nO2BEOF\n", open);
   expect(open).toBeGreaterThan(-1);
   expect(close).toBeGreaterThan(open);
-  return out.slice(open + "<<'OSBEOF'\n".length, close + 1);
+  return out.slice(open + "<<'O2BEOF'\n".length, close + 1);
 }
 
 /** The job name for `vault`, after proving every recipe section carries it. */
@@ -46,7 +46,7 @@ function namesIn(vault: string): string {
   const name = maintenanceCronName(vault);
   const cron = renderMaintenanceCronTemplate("1h", { vault });
   const systemd = renderMaintenanceCronTemplate("1h", { vault, format: "systemd" });
-  expect(cron).toContain(`cat >~/.local/bin/${name}.sh <<'OSBEOF'`);
+  expect(cron).toContain(`cat >~/.local/bin/${name}.sh <<'O2BEOF'`);
   expect(systemd).toContain(`${name}.service`);
   expect(systemd).toContain(`${name}.timer`);
   return name;
@@ -54,14 +54,14 @@ function namesIn(vault: string): string {
 
 describe("renderMaintenanceCronTemplate", () => {
   test("names the lane job and renders the hourly default", () => {
-    expect(MAINTENANCE_CRON_NAME).toBe("osb-maintenance");
+    expect(MAINTENANCE_CRON_NAME).toBe("o2b-maintenance");
     expect(DEFAULT_MAINTENANCE_INTERVAL).toBe("1h");
     const name = maintenanceCronName("/v");
-    expect(name).toMatch(/^osb-maintenance-[0-9a-f]{8}$/u);
+    expect(name).toMatch(/^o2b-maintenance-[0-9a-f]{8}$/u);
     const out = renderMaintenanceCronTemplate("1h", { vault: "/v" });
     expect(out).toContain("# interval: 1 hours");
     expect(out).toContain(`0 */1 * * *    ~/.local/bin/${name}.sh`);
-    expect(out).toContain(`cat >~/.local/bin/${name}.sh <<'OSBEOF'`);
+    expect(out).toContain(`cat >~/.local/bin/${name}.sh <<'O2BEOF'`);
     expect(out).not.toContain("hermes cron create");
     expect(out).not.toContain(".hermes");
     expect(out).toContain("OPEN_SECOND_BRAIN_ENV_FILE");
@@ -162,7 +162,7 @@ describe("renderMaintenanceCronTemplate", () => {
   });
 
   test("a vault path with a line break is refused by name in both formats", () => {
-    for (const vault of ["/v\nOSBEOF", "/v\rx"]) {
+    for (const vault of ["/v\nO2BEOF", "/v\rx"]) {
       for (const format of ["cron", "systemd"] as const) {
         expect(() => renderMaintenanceCronTemplate("1h", { vault, format })).toThrow(
           /vault path must not contain a line break/u,

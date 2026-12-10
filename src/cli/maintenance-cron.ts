@@ -43,7 +43,7 @@ import {
  * Stem of the per-vault job name. The full name appends a vault suffix
  * ({@link maintenanceCronName}), because the script bakes in its vault.
  */
-export const MAINTENANCE_CRON_NAME = "osb-maintenance";
+export const MAINTENANCE_CRON_NAME = "o2b-maintenance";
 
 /** Hex characters of the vault hash the job name carries. */
 const VAULT_SUFFIX_LENGTH = 8;

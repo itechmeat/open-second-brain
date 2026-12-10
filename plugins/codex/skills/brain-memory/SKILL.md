@@ -59,7 +59,7 @@ Parameters:
 
 Optional:
 
-- `note`: one-line context if useful ("expanded 'OSB' to 'Open Second Brain' on first use", "README diff still contained unexplained 'FT'").
+- `note`: one-line context if useful ("expanded 'O2B' to 'Open Second Brain' on first use", "README diff still contained unexplained 'FT'").
 - `note: "speculative; <reason>"` when the preference's `scope` plausibly applies but you are unsure (e.g. a `writing` rule against a docstring inside a source file). The dream pass filters single-event speculative records that do not recur — recording the uncertainty costs less than missing the signal.
 
 `applied_count` and `violated_count` on the preference are recomputed by `dream`; you write only the per-event evidence record.
@@ -97,7 +97,7 @@ When the board needs a change that is the owner's alone (ending a notice, moving
 | Withdraw an item | `o2b brain pulse withdraw <token>` |
 | Reopen a closed item | `o2b brain pulse reopen <token> --reason <text>` |
 | Declare a checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key>` |
-| Rename a project's letters | `o2b brain pulse rename <old> <new>` |
+| Rename another project's letters (your own project's: a `brain_pulse` `rename` change) | `o2b brain pulse rename <old> <new>` |
 | Set or clear a project's display name | `o2b brain pulse name <project> <name>` / `--clear` |
 | Order projects on every page | `o2b brain pulse order <project>...` / `--clear` |
 | Adopt a 2.2.0 group | `o2b brain pulse adopt <key> <project\|q>` |
@@ -164,7 +164,7 @@ noise. The form of the entry matters as much as the timing — a vague
 *Why:* topic is the stable bucket future signals join. A generic slug collects unrelated rules; a precise one keeps the cluster meaningful and lets `brain_query --topic <slug>` return a focused slice.
 
 **Bad:** `note: "fixed it"`
-**Good:** `note: "expanded 'OSB' to 'Open Second Brain' on first use — README diff still carried the abbreviation, would have confused a new reader"`
+**Good:** `note: "expanded 'O2B' to 'Open Second Brain' on first use — README diff still carried the abbreviation, would have confused a new reader"`
 *Why:* notes survive the artifact. Without the "why" line you cannot tell in three months whether a violation was a regression or a deliberate change.
 
 ## Task board
@@ -187,17 +187,17 @@ noise. The form of the entry matters as much as the timing — a vague
 ## Fallback capture surfaces
 
 When no agent is in the loop at the moment the rule is formed, the
-user can write an `@osb` marker directly into any vault markdown
+user can write an `@o2b` marker directly into any vault markdown
 file — a Daily note, a project plan, a self-chat scratchpad. The
 operator runs `o2b brain scan-inline` later to capture every marker
 into the signal inbox. Two shapes are recognised:
 
 ```text
-@osb feedback negative topic=mocking principle="don't mock DB in integration tests" scope=testing
+@o2b feedback negative topic=mocking principle="don't mock DB in integration tests" scope=testing
 ```
 
 ````markdown
-```osb
+```o2b
 kind: feedback
 signal: negative
 topic: mocking
@@ -209,12 +209,12 @@ scope: testing
 This is a fallback path, not the default. When you (the agent) hear
 a preference live, call `brain_feedback` directly — the inline
 marker exists for situations where MCP is unavailable. After scan,
-the source line becomes `@osb✓ [[sig-...]]` so a second run is
+the source line becomes `@o2b✓ [[sig-...]]` so a second run is
 idempotent.
 
 For session JSONLs (Claude / Codex / Hermes exports) the equivalent
 operator command is `o2b brain import-session <path>` — it replays
-both `@osb` markers in message text and live `brain_feedback`
+both `@o2b` markers in message text and live `brain_feedback`
 tool_use calls. Useful for back-filling sessions where the agent
 didn't make the call. With `--recall` it also stores the turns for
 session recall; oversized content there (data URIs, base64, giant tool

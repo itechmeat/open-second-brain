@@ -344,7 +344,7 @@ const REQUIRED_INPUT_FIELDS: ReadonlyArray<keyof WriteSignalInput> = [
  * | `source_type`  | what it says                                  | axis       |
  * |----------------|-----------------------------------------------|------------|
  * | `live`         | written by live `brain_feedback`              | origin     |
- * | `inline`       | captured from an `@osb` marker in a vault file| origin     |
+ * | `inline`       | captured from an `@o2b` marker in a vault file| origin     |
  * | `session`      | replayed from a session JSONL                 | origin     |
  * | `extracted`    | mined by a regex over structure               | extraction |
  * | `auto_extract` | mined by a model reading prose                | extraction |
@@ -746,7 +746,7 @@ function renderSignalDocument(
     metadata["source"] = [...sanitised.source];
   }
   // Capture-extension fields. `source_type: 'live'` is the implicit
-  // default — we skip writing it so files written by older OSB
+  // default — we skip writing it so files written by older O2B
   // versions and freshly-written live signals stay byte-stable. Only
   // `inline` / `session` get surfaced explicitly.
   if (
@@ -1039,7 +1039,7 @@ function signalFromPage(
 
   // Capture-extension optional fields. Absence stays as `undefined`
   // on the returned object — never coerced to a default, so callers
-  // can distinguish files written by older OSB versions from
+  // can distinguish files written by older O2B versions from
   // explicit values.
   let source_type: BrainSignalSourceType | undefined;
   if (meta["source_type"] !== undefined) {

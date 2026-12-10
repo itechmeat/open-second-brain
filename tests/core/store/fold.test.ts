@@ -488,7 +488,7 @@ describe("settings fold: the board keys (task-board, design D14, L5)", () => {
 describe("a setting changed on one machine applies on another (spec scenario)", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-fold-");
+    tmp = makeTempStore("o2b-store-fold-");
   });
   afterEach(() => tmp.cleanup());
 

@@ -517,7 +517,7 @@ describe("counterparty-brief hook (UserPromptSubmit)", () => {
     expect(entries).toHaveLength(1);
     const entry = entries[0]!;
     expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("OSB: injecting counterparty brief (opt-in)");
+    expect(entry.statusMessage).toBe("O2B: injecting counterparty brief (opt-in)");
     expect(entry.command.trimEnd()).toEndWith(
       "command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook counterparty-brief; exit 0",
     );

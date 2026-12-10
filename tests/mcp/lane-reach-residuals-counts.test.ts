@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 function env(name: string): LaneEnv {
-  const e = makeLaneEnv("store", `osb-lane-counts-${name}-`);
+  const e = makeLaneEnv("store", `o2b-lane-counts-${name}-`);
   lanes.push(e);
   return e;
 }

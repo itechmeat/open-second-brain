@@ -48,7 +48,7 @@ const NOV_2026 = Date.UTC(2026, 10, 6, 12, 0, 0);
 describe("shard appender", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-append-");
+    tmp = makeTempStore("o2b-store-append-");
   });
   afterEach(() => tmp.cleanup());
 
@@ -234,7 +234,7 @@ describe("shard appender", () => {
 describe("concurrent appends on one device", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-concurrent-");
+    tmp = makeTempStore("o2b-store-concurrent-");
   });
   afterEach(() => tmp.cleanup());
 
@@ -339,7 +339,7 @@ describe("concurrent appends on one device", () => {
 describe("a record read before a write", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-append-read-");
+    tmp = makeTempStore("o2b-store-append-read-");
   });
   afterEach(() => tmp.cleanup());
 
@@ -375,7 +375,7 @@ const input = (stream: "log" | "events", n: number) =>
 describe("batch append", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-batch-");
+    tmp = makeTempStore("o2b-store-batch-");
   });
   afterEach(() => tmp.cleanup());
 

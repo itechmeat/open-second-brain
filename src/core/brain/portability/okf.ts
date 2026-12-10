@@ -4,9 +4,9 @@
  *
  * OKF is a portable, producer-agnostic *directory* bundle for knowledge
  * interchange between wiki / second-brain systems. Where the bank bundle
- * ({@link ./bundle.ts}) is a single JSON envelope tuned for OSB-to-OSB
+ * ({@link ./bundle.ts}) is a single JSON envelope tuned for O2B-to-O2B
  * migration, an OKF bundle is a tree of plain markdown a foreign tool can
- * read without knowing OSB internals:
+ * read without knowing O2B internals:
  *
  *   <bundle>/
  *     okf.json            machine-readable manifest (schema, producer,
@@ -29,7 +29,7 @@
  * citations, status, sources, freshness) computed from current page
  * state.
  *
- * Re-export honesty: when OSB imported a page from a *foreign* producer,
+ * Re-export honesty: when O2B imported a page from a *foreign* producer,
  * the page keeps that producer's raw type value (`okf_type:`) and any
  * producer-specific frontmatter (`x-*` keys) on disk. A later
  * {@link buildOkfBundle} surfaces the raw foreign type as
@@ -1129,7 +1129,7 @@ export interface ParsedOkfPage {
 
 export interface ParsedOkfBundle {
   readonly manifest: OkfManifest;
-  /** True when the bundle was produced by some tool other than OSB. */
+  /** True when the bundle was produced by some tool other than O2B. */
   readonly foreign: boolean;
   readonly pages: ReadonlyArray<ParsedOkfPage>;
 }

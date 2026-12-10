@@ -40,7 +40,7 @@ function storeRecordCount(storeRoot: string): number {
 test.skipIf(CHMOD_CANNOT_DENY)(
   "a vault that cannot be looked into is neither store-only nor legacy",
   () => {
-    env = makeStoreEnv("osb-store-only-undetermined-");
+    env = makeStoreEnv("o2b-store-only-undetermined-");
     const { vault, storeRoot } = env;
     const page = join(vault, "Brain", "notes", "guess.md");
     const before = storeRecordCount(storeRoot);
@@ -68,7 +68,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
 );
 
 test("a vault with no Brain/ folder is still store-only, and none at all too", () => {
-  env = makeStoreEnv("osb-store-only-absent-", { legacyTree: false });
+  env = makeStoreEnv("o2b-store-only-absent-", { legacyTree: false });
   expect(storeOnlyMode({ vault: env.vault })).toMatchObject({
     storeOnly: true,
     reason: "no-legacy-tree",

@@ -67,7 +67,7 @@ function schemaAuditRows(e: StoreEnv): unknown[] {
 
 describe("schema apply on a store-only machine", () => {
   test("writes brain.schema.* records, audits to the store, and leaves Brain/ alone", async () => {
-    env = makeStoreEnv("osb-schema-store-");
+    env = makeStoreEnv("o2b-schema-store-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
 
@@ -102,7 +102,7 @@ describe("schema apply on a store-only machine", () => {
   });
 
   test("an entry the pack drops is removed; the next apply builds on the stored pack", async () => {
-    env = makeStoreEnv("osb-schema-store-unset-");
+    env = makeStoreEnv("o2b-schema-store-unset-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], { actor: "t" });
     await applySchemaAdminMutations(
@@ -123,7 +123,7 @@ describe("schema apply on a store-only machine", () => {
   });
 
   test("the CLI writes with human authority, and an agent cannot remove the operator's entry", async () => {
-    env = makeStoreEnv("osb-schema-store-cli-");
+    env = makeStoreEnv("o2b-schema-store-cli-");
     switchDevice(env.storeRoot);
     const cli = await runCli(
       ["brain", "schema", "apply", "--mutation", JSON.stringify(ADD_PAPER), "--json"],
@@ -164,7 +164,7 @@ describe("schema apply on a store-only machine", () => {
 
 /** A second store-only machine of the same store that holds only `shared`, synced from `from`. */
 function sharedOnlyPeer(from: StoreEnv): StoreEnv {
-  const peer = makeStoreEnv("osb-schema-peer-", { partitions: ["shared"], device: "dev-b" });
+  const peer = makeStoreEnv("o2b-schema-peer-", { partitions: ["shared"], device: "dev-b" });
   rmSync(join(peer.storeRoot, "shared"), { recursive: true, force: true });
   cpSync(join(from.storeRoot, "shared"), join(peer.storeRoot, "shared"), { recursive: true });
   switchDevice(peer.storeRoot, "dev-b");
@@ -173,7 +173,7 @@ function sharedOnlyPeer(from: StoreEnv): StoreEnv {
 
 describe("the content-write gates on a store-only machine", () => {
   test("a frozen machine refuses a schema apply and a settings write; a leftover gate does not", async () => {
-    env = makeStoreEnv("osb-schema-store-gates-");
+    env = makeStoreEnv("o2b-schema-store-gates-");
     switchDevice(env.storeRoot);
     const vault = env.vault;
     const settings = { vault, authority: "human" as const, agent: "test" };
@@ -209,7 +209,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
   });
 
   test("is attested, not modified: the audit row lives with the pack it attests", async () => {
-    env = makeStoreEnv("osb-schema-attest-");
+    env = makeStoreEnv("o2b-schema-attest-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER, ALIAS], {
       actor: "t",
@@ -230,7 +230,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
   });
 
   test("a reason that names a private page stays off the shared row", async () => {
-    env = makeStoreEnv("osb-schema-attest-private-");
+    env = makeStoreEnv("o2b-schema-attest-private-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER], {
       actor: "t",
@@ -249,7 +249,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
   });
 
   test("a reason with a private region still attests the apply", async () => {
-    env = makeStoreEnv("osb-schema-attest-region-");
+    env = makeStoreEnv("o2b-schema-attest-region-");
     switchDevice(env.storeRoot);
     await applySchemaAdminMutations(env.vault, [ADD_PAPER], {
       actor: "t",
@@ -265,7 +265,7 @@ describe("a schema apply seen from a machine that holds only shared", () => {
 
 describe("schema apply on an unswitched machine", () => {
   test("writes _brain.yaml and no schema settings record", async () => {
-    env = makeStoreEnv("osb-schema-legacy-");
+    env = makeStoreEnv("o2b-schema-legacy-");
     const result = await applySchemaAdminMutations(env.vault, [ADD_PAPER], { actor: "t" });
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).toContain("    - paper");
     expect(result.audit_path).toContain("schema-mutations");

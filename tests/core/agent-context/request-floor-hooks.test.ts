@@ -36,7 +36,7 @@ const TOPIC = "01KA0000000000000000000001";
 const ENOUGH_MS = MIN_REQUEST_MS * 4;
 
 function config(uses: string, hookBudgetMs?: number) {
-  const vault = mkdtempSync(join(tmpdir(), "osb-floor-hooks-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-floor-hooks-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   dirs.push(vault);
   return resolveDecisionModelConfig({
@@ -62,7 +62,7 @@ function config(uses: string, hookBudgetMs?: number) {
  * that answers second. Returns the config, its vault and both servers.
  */
 async function hangingChain(uses: string) {
-  const vault = mkdtempSync(join(tmpdir(), "osb-floor-hooks-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-floor-hooks-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   dirs.push(vault);
   const hang = await startFakeSystemOne();

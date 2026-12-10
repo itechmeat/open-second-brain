@@ -30,7 +30,7 @@ let savedKey: string | undefined;
 beforeEach(() => {
   savedKey = process.env["TYPESAFE_API_KEY"];
   delete process.env["TYPESAFE_API_KEY"];
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-no-config-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-no-config-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   writeFileSync(join(vault, "fox.md"), "# Fox\n\nThe quick brown fox jumps over the dog.\n");

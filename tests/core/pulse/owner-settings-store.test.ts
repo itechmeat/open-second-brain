@@ -31,8 +31,8 @@ let handle: StoreHandle;
 let real: Record<string, unknown> | null = null;
 
 beforeEach(() => {
-  b = makeTestStore("osb-pulse-owner-store-b-");
-  a = makeTestStore("osb-pulse-owner-store-a-");
+  b = makeTestStore("o2b-pulse-owner-store-b-");
+  a = makeTestStore("o2b-pulse-owner-store-a-");
   handle = openStore({ root: a.root, device: DEVICE });
 });
 afterEach(() => {

@@ -24,7 +24,7 @@ import { applyCrossEncoderRerank } from "../../src/core/search/rerank/index.ts";
 import type { BrainSearchResult } from "../../src/core/search/types.ts";
 
 const LIVE = process.env["O2B_DECISION_MODEL_LIVE"] === "1";
-const vault = mkdtempSync(join(tmpdir(), "osb-dm-live-"));
+const vault = mkdtempSync(join(tmpdir(), "o2b-dm-live-"));
 afterAll(() => rmSync(vault, { recursive: true, force: true }));
 
 function config(uses: string) {

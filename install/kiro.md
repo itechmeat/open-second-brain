@@ -35,7 +35,7 @@ A successful check prints:
 ```text
 o2b install --check
 --------------------
-  kiro          ok                $HOME/.kiro/settings.json: both OSB keys match the canonical payload (configuration comparison; no MCP handshake attempted)
+  kiro          ok                $HOME/.kiro/settings.json: both O2B keys match the canonical payload (configuration comparison; no MCP handshake attempted)
 ```
 
 `$HOME` stands in for your home directory. This block is asserted

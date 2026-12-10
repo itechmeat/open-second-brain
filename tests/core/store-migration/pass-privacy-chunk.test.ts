@@ -27,7 +27,7 @@ afterEach(() => {
 const SHARD = "Brain/log/2026-11-05.dev-a.jsonl";
 
 test("a page made private between two batches makes the later rows private", () => {
-  bench = makeMigrationBench("osb-pass-privacy-");
+  bench = makeMigrationBench("o2b-pass-privacy-");
   const b = bench;
   const rows = Array.from({ length: 8 }, (_, i) =>
     JSON.stringify({
@@ -66,7 +66,7 @@ test("a page made private between two batches makes the later rows private", () 
 });
 
 test("rows the journal already holds count toward the batch, so a resume sees the change too", () => {
-  bench = makeMigrationBench("osb-pass-privacy-");
+  bench = makeMigrationBench("o2b-pass-privacy-");
   const b = bench;
   const rows = Array.from({ length: 8 }, (_, i) =>
     JSON.stringify({
@@ -192,7 +192,7 @@ describe("every item a pass reaches counts toward the batch, whatever becomes of
         ),
     ],
   ])("%s", (_case, plant) => {
-    bench = makeMigrationBench("osb-pass-visits-");
+    bench = makeMigrationBench("o2b-pass-visits-");
     expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
     const before = visits(bench);
     plant(bench);

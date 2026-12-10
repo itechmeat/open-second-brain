@@ -103,7 +103,7 @@ const UNREACHABLE = [
 
 for (const { shape, skip, reason, cutOff } of UNREACHABLE) {
   test.skipIf(skip)(`the store-backed verbs answer while the vault is ${shape}`, () => {
-    const e = switchedMachine(`osb-cli-switched-${shape}-`);
+    const e = switchedMachine(`o2b-cli-switched-${shape}-`);
     cutOff(e.vault);
     const exits: Record<string, string> = {};
     for (const argv of STORE_VERBS) {
@@ -124,7 +124,7 @@ for (const { shape, skip, reason, cutOff } of UNREACHABLE) {
   test.skipIf(skip)(
     `a verb that needs the vault's files refuses in one line while it is ${shape}`,
     () => {
-      const e = switchedMachine(`osb-cli-switched-files-${shape}-`);
+      const e = switchedMachine(`o2b-cli-switched-files-${shape}-`);
       cutOff(e.vault);
       const res = run([CLI, "brain", "migrate-store", "--dry-run"]);
       expect(res.code).toBe(1);
@@ -138,7 +138,7 @@ for (const { shape, skip, reason, cutOff } of UNREACHABLE) {
   test.skipIf(skip)(
     `the SessionStart hook injects the stored rules while the vault is ${shape}`,
     () => {
-      const e = switchedMachine(`osb-hook-switched-${shape}-`);
+      const e = switchedMachine(`o2b-hook-switched-${shape}-`);
       cutOff(e.vault);
       const res = run(
         [HOOK],
@@ -159,7 +159,7 @@ for (const { shape, skip, reason, cutOff } of UNREACHABLE) {
     () => {
       // A switch this machine has not recorded yet: the record sits in the
       // store, and no device-local marker says so.
-      env = makeStoreEnv(`osb-cli-switched-dry-${shape}-`, { legacyTree: false });
+      env = makeStoreEnv(`o2b-cli-switched-dry-${shape}-`, { legacyTree: false });
       switchDevice(env.storeRoot);
       const marker = join(storesStateDir(), "store-only.json");
       expect(existsSync(marker)).toBe(false);

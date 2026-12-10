@@ -47,11 +47,11 @@ function rule(vault: string | null, slug: string, topic: string) {
 }
 
 const SETUPS = [
-  ["a vault page", () => makeStoreEnv("osb-keyed-vault-", { dualWrite: false }), false],
+  ["a vault page", () => makeStoreEnv("o2b-keyed-vault-", { dualWrite: false }), false],
   [
     "a switched vault (the store's fold)",
     () => {
-      const e = makeStoreEnv("osb-keyed-switched-", { dualWrite: false });
+      const e = makeStoreEnv("o2b-keyed-switched-", { dualWrite: false });
       switchDevice(e.storeRoot);
       return e;
     },
@@ -59,7 +59,7 @@ const SETUPS = [
   ],
   [
     "a machine with no vault",
-    () => makeStoreEnv("osb-keyed-novault-", { legacyTree: false, configureVault: false }),
+    () => makeStoreEnv("o2b-keyed-novault-", { legacyTree: false, configureVault: false }),
     true,
   ],
 ] as const;

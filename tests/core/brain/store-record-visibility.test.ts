@@ -91,7 +91,7 @@ describe("store record visibility", () => {
 
 describe("store record visibility with no vault", () => {
   test("a retired private preference spelled pref-x is hidden; lane pages by their record", () => {
-    const env = makeStoreEnv("osb-visibility-novault-", {
+    const env = makeStoreEnv("o2b-visibility-novault-", {
       legacyTree: false,
       configureVault: false,
     });
@@ -129,7 +129,7 @@ describe("store record visibility with no vault", () => {
   });
 
   test("lane pages follow each view's own rule: reach, owner scope, containment", () => {
-    const env = makeStoreEnv("osb-visibility-novault-lanes-", {
+    const env = makeStoreEnv("o2b-visibility-novault-lanes-", {
       legacyTree: false,
       configureVault: false,
     });

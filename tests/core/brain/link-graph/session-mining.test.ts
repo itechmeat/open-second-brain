@@ -93,8 +93,8 @@ describe("session-mining families", () => {
   });
 
   test("qualified-ident: dotted and double-colon shapes of two or more segments", () => {
-    const out = mined("wire osb.core.SessionStore through my_pkg::loader next");
-    expect(out).toContainEqual(["qualified-ident", "osb.core.SessionStore"]);
+    const out = mined("wire o2b.core.SessionStore through my_pkg::loader next");
+    expect(out).toContainEqual(["qualified-ident", "o2b.core.SessionStore"]);
     expect(out).toContainEqual(["qualified-ident", "my_pkg::loader"]);
   });
 
@@ -115,7 +115,7 @@ describe("session-mining families", () => {
   });
 
   test("url: the fact-extract URL family is reproduced exactly on prose", () => {
-    const text = "pin https://osb.example/run?dry=1 and http://intra.internal:8080/status";
+    const text = "pin https://o2b.example/run?dry=1 and http://intra.internal:8080/status";
     const factUrls = extractFacts(text)
       .filter((f) => f.family === "url")
       .map((f) => f.text)
@@ -163,8 +163,8 @@ describe("session-mining families", () => {
   });
 
   test("families do not re-read inside each other: a URL is one mention, not three", () => {
-    const out = mined("clone https://osb.example/repo.git now");
-    expect(out).toEqual([["url", "https://osb.example/repo.git"]]);
+    const out = mined("clone https://o2b.example/repo.git now");
+    expect(out).toEqual([["url", "https://o2b.example/repo.git"]]);
   });
 
   test("span offsets stay aligned across a long turn: the URL claim lands where it must", () => {
@@ -176,11 +176,11 @@ describe("session-mining families", () => {
     const filler = Array.from({ length: 400 }, (_, i) => `filler line ${i} of plain prose`);
     const text = [
       ...filler,
-      "see https://osb.example/deep/link and `OffsetPinStore`",
+      "see https://o2b.example/deep/link and `OffsetPinStore`",
       ...filler,
     ].join("\n");
     const out = mined(text);
-    expect(out).toContainEqual(["url", "https://osb.example/deep/link"]);
+    expect(out).toContainEqual(["url", "https://o2b.example/deep/link"]);
     expect(out).toContainEqual(["symbol", "OffsetPinStore"]);
     expect(out.filter(([family]) => family === "url")).toHaveLength(1);
   });
@@ -233,14 +233,14 @@ describe("secret-shaped refusal", () => {
 
   test("a credential URL (user:pass@host) is refused", () => {
     const pass = fakeCredential("hu", "nter2");
-    const url = `https://deploy:${pass}@osb.example/repo.git`;
+    const url = `https://deploy:${pass}@o2b.example/repo.git`;
     expect(isSecretShapedMention("url", url)).toBe(true);
     expect(mined(`clone ${url} now`)).toEqual([]);
   });
 
   test("a token query form is refused", () => {
     const tok = fakeCredential("tok", "en-9f8e7d6c5b");
-    const url = `https://osb.example/pull?token=${tok}`;
+    const url = `https://o2b.example/pull?token=${tok}`;
     expect(isSecretShapedMention("url", url)).toBe(true);
     expect(mined(`fetch ${url} today`)).toEqual([]);
   });
@@ -250,34 +250,34 @@ describe("secret-shaped refusal", () => {
     // spellings a mined URL meets in the wild must refuse too - the ledger
     // keeps the mention id verbatim in sourceRefs[].id, so the
     // credential-bearing URL must never be minted at all.
-    const url = `https://osb.example/v1/data?api_key=${FAKE_QUERY_KEY}&dry=1`;
+    const url = `https://o2b.example/v1/data?api_key=${FAKE_QUERY_KEY}&dry=1`;
     expect(isSecretShapedMention("url", url)).toBe(true);
     expect(mined(`fetch ${url} today`)).toEqual([]);
   });
 
   test("the sibling credential spellings refuse too: apikey, api-key, access_token, auth_token", () => {
     for (const name of ["apikey", "api-key", "access_token", "auth_token"]) {
-      const url = `https://osb.example/v1/data?${name}=${FAKE_QUERY_KEY}`;
+      const url = `https://o2b.example/v1/data?${name}=${FAKE_QUERY_KEY}`;
       expect(isSecretShapedMention("url", url)).toBe(true);
       expect(mined(`fetch ${url} today`)).toEqual([]);
     }
   });
 
   test("the credential-param refusal is case-insensitive", () => {
-    expect(isSecretShapedMention("url", `https://osb.example/?API_KEY=${FAKE_QUERY_KEY}`)).toBe(
+    expect(isSecretShapedMention("url", `https://o2b.example/?API_KEY=${FAKE_QUERY_KEY}`)).toBe(
       true,
     );
-    expect(isSecretShapedMention("url", `https://osb.example/?Auth-Token=${FAKE_QUERY_KEY}`)).toBe(
+    expect(isSecretShapedMention("url", `https://o2b.example/?Auth-Token=${FAKE_QUERY_KEY}`)).toBe(
       true,
     );
   });
 
   test("a name-shaped path or parameter is not a credential: no over-refusal", () => {
-    expect(isSecretShapedMention("url", "https://osb.example/settings/api_keys?page=2")).toBe(
+    expect(isSecretShapedMention("url", "https://o2b.example/settings/api_keys?page=2")).toBe(
       false,
     );
-    expect(isSecretShapedMention("url", "https://osb.example/?api_key_version=2")).toBe(false);
-    expect(isSecretShapedMention("url", "https://osb.example/run?dry=1")).toBe(false);
+    expect(isSecretShapedMention("url", "https://o2b.example/?api_key_version=2")).toBe(false);
+    expect(isSecretShapedMention("url", "https://o2b.example/run?dry=1")).toBe(false);
   });
 
   test("a credential URL with the token in its PATH is refused: Telegram bot shape", () => {
@@ -299,7 +299,7 @@ describe("secret-shaped refusal", () => {
 
   test("credential query spellings refuse too: private_token and client_secret", () => {
     for (const name of ["private_token", "client_secret"]) {
-      const url = `https://osb.example/v1/data?${name}=${FAKE_QUERY_KEY}`;
+      const url = `https://o2b.example/v1/data?${name}=${FAKE_QUERY_KEY}`;
       expect(isSecretShapedMention("url", url)).toBe(true);
       expect(mined(`fetch ${url} today`)).toEqual([]);
     }
@@ -314,12 +314,12 @@ describe("secret-shaped refusal", () => {
   });
 
   test("a fragment that names no credential keeps the URL: no over-refusal", () => {
-    expect(isSecretShapedMention("url", "https://osb.example/docs#section-2")).toBe(false);
-    expect(isSecretShapedMention("url", "https://osb.example/run?dry=1#top")).toBe(false);
+    expect(isSecretShapedMention("url", "https://o2b.example/docs#section-2")).toBe(false);
+    expect(isSecretShapedMention("url", "https://o2b.example/run?dry=1#top")).toBe(false);
   });
 
   test("a plain public URL is not refused", () => {
-    expect(isSecretShapedMention("url", "https://osb.example/run?dry=1")).toBe(false);
+    expect(isSecretShapedMention("url", "https://o2b.example/run?dry=1")).toBe(false);
   });
 
   test("ordinary identifiers are not refused", () => {
@@ -442,7 +442,7 @@ describe("mineAndRecordTurn", () => {
     const text = [
       "```",
       "const hook = loadWebhook();",
-      `see https://osb.example/pull?token=${FAKE_QUERY_KEY} inside`,
+      `see https://o2b.example/pull?token=${FAKE_QUERY_KEY} inside`,
       "```",
     ].join("\n");
     const seen = new Set<string>();

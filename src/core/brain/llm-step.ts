@@ -1,9 +1,9 @@
 /**
  * The needs-llm-step envelope spine (salience-lifecycle-enrichment, unit 0).
  *
- * OSB never calls an LLM. Every lane that needs generated text hands the
+ * O2B never calls an LLM. Every lane that needs generated text hands the
  * calling agent one envelope describing exactly what to write and where it
- * lands, and OSB owns the sequencing, the validation, and the commit. Three
+ * lands, and O2B owns the sequencing, the validation, and the commit. Three
  * lanes already spoke that grammar with three independent declarations of
  * it - the durable write-session envelope, the diarization profile step,
  * the rollup ladder envelope - and a fourth divergence was one new lane

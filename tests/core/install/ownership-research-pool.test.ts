@@ -51,7 +51,7 @@ beforeEach(() => {
     saved[key] = process.env[key];
     delete process.env[key];
   }
-  tempVault = mkdtempSync(join(tmpdir(), "osb-own-research-"));
+  tempVault = mkdtempSync(join(tmpdir(), "o2b-own-research-"));
   configPath = join(tempVault, "config.yaml");
   writeFileSync(configPath, `vault: "${tempVault}"\n`);
 });

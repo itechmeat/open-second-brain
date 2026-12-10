@@ -96,8 +96,8 @@ describe("a handoff note re-derived in place over an o2b process's note", () => 
     test(name, async () => {
       env =
         machine === "switched"
-          ? switchedMachine("osb-handoff-authority-")
-          : unswitchedMachine("osb-handoff-authority-legacy-");
+          ? switchedMachine("o2b-handoff-authority-")
+          : unswitchedMachine("o2b-handoff-authority-legacy-");
       const session = writeSession(env.parent);
       const written = await runCli(
         ["brain", "handoff", session, "--format", "claude", "--session-id", SESSION_ID, "--json"],

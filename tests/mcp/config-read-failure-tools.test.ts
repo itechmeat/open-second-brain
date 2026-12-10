@@ -32,7 +32,7 @@ import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("osb-config-failure-tools-home-");
+pinHome("o2b-config-failure-tools-home-");
 
 const VALID_CONFIG = `vault: "/srv/example-vault"\napi_key: "secret"\n`;
 

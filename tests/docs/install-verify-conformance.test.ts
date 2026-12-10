@@ -67,9 +67,9 @@ const TIMEZONE = "UTC";
  * adapter-backed document cannot quietly avoid the binding.
  */
 const PIPELINE_HOSTED_DOCS: Readonly<Record<string, string>> = Object.freeze({
-  "claudecode.md": "plugin-hosted; verified with `claude mcp list`, not an OSB adapter",
-  "hermes.md": "provider-hosted; verified with `hermes memory status`, not an OSB adapter",
-  "openclaw.md": "plugin-hosted; verified with `openclaw plugins inspect`, not an OSB adapter",
+  "claudecode.md": "plugin-hosted; verified with `claude mcp list`, not an O2B adapter",
+  "hermes.md": "provider-hosted; verified with `hermes memory status`, not an O2B adapter",
+  "openclaw.md": "plugin-hosted; verified with `openclaw plugins inspect`, not an O2B adapter",
   "prerequisites.md": "shared setup, not a runtime document",
   "windows.md": "shared setup for native Windows, not a runtime document",
   "zcode.md": "manual MCP config in ZCode's own file; no install adapter yet",
@@ -95,8 +95,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-doc-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-doc-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-doc-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-doc-h-"));
 });
 
 afterEach(() => {
@@ -146,7 +146,7 @@ function harness(overrides: Partial<ApplyOpts> = {}): Harness {
  */
 const INSTALLERS: Readonly<Record<string, (adapter: InstallAdapter) => Harness>> = Object.freeze({
   generic: (adapter) => {
-    const h = harness({ outPath: join(home, "osb-mcp.json") });
+    const h = harness({ outPath: join(home, "o2b-mcp.json") });
     return applyInto(adapter, h);
   },
   pi: (adapter) => {

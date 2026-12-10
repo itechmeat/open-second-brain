@@ -30,7 +30,7 @@ const lockedDirs: string[] = [];
 let home: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "osb-transcript-scan-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-transcript-scan-"));
 });
 
 afterEach(() => {

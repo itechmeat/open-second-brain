@@ -1,5 +1,5 @@
 /**
- * §18 of the OSB features summary — machine-enforced write protection
+ * §18 of the O2B features summary — machine-enforced write protection
  * for the `Brain/` subtree against the two runtimes whose native
  * config supports path-level deny / allow rules.
  *
@@ -15,12 +15,12 @@
  * Targets:
  *   - **claudecode** — patches the vault's Claude Code settings file with a
  *     `permissions.deny` / `permissions.allow` array, tracking
- *     OSB-owned entries through a sidecar manifest at
+ *     O2B-owned entries through a sidecar manifest at
  *     `<vault>/.open-second-brain/protect.lock.json`.
  *   - **codex** — patches `~/.codex/config.toml` with a managed
  *     fence (`# >>> open-second-brain managed >>>` ... `# <<<`)
- *     containing `[permissions.osb_protected.filesystem]` plus
- *     `default_permissions = "osb_protected"`.
+ *     containing `[permissions.o2b_protected.filesystem]` plus
+ *     `default_permissions = "o2b_protected"`.
  *
  * Both targets are fully idempotent: a second `applyProtect` on the
  * same state is a byte-identical no-op, and `unprotect` removes
@@ -177,7 +177,7 @@ export interface ClaudeCodeRender {
 /**
  * Render rules into the Claude Code shape. The `snippet` shape mirrors
  * the projected permissions block of the vault's Claude Code settings file; the
- * `manifest` is the authoritative record of which entries OSB owns,
+ * `manifest` is the authoritative record of which entries O2B owns,
  * persisted separately so `unprotect` can remove exactly those without
  * touching user-authored rules.
  */
@@ -252,8 +252,8 @@ interface CodexFilesystemEntry {
 
 /**
  * Render rules into the Codex shape. The body is a self-contained
- * managed block — including the `[permissions.osb_protected.filesystem]`
- * table and `default_permissions = "osb_protected"` — wrapped in the
+ * managed block — including the `[permissions.o2b_protected.filesystem]`
+ * table and `default_permissions = "o2b_protected"` — wrapped in the
  * line-comment fence used by `applyCodex` / `unprotectCodex` to locate
  * the block on subsequent runs.
  */
@@ -265,9 +265,9 @@ function renderCodexEntries(entries: ReadonlyArray<CodexFilesystemEntry>): Codex
   const lines: string[] = [
     FENCE_OPEN,
     `# schema_version = ${PROTECT_SCHEMA_VERSION}`,
-    `default_permissions = "osb_protected"`,
+    `default_permissions = "o2b_protected"`,
     "",
-    "[permissions.osb_protected.filesystem]",
+    "[permissions.o2b_protected.filesystem]",
   ];
   for (const entry of entries) {
     lines.push(`${tomlString(entry.path)} = "${entry.permission}"`);
@@ -296,7 +296,7 @@ function tomlString(value: string): string {
   return JSON.stringify(value);
 }
 
-// ─── Manifest (sidecar truth for what OSB owns) ───────────────────────
+// ─── Manifest (sidecar truth for what O2B owns) ───────────────────────
 
 const MANIFEST_DIR = ".open-second-brain";
 const MANIFEST_FILE = "protect.lock.json";
@@ -314,13 +314,13 @@ interface ManifestRecordCodex {
   readonly target: "codex";
   readonly vault: string;
   /**
-   * Vault-relative POSIX paths OSB owns inside the Codex fence. Kept
+   * Vault-relative POSIX paths O2B owns inside the Codex fence. Kept
    * separately from {@link buildProtectRules} so `unprotect` (and the
    * apply-time stale-purge step) can remove exactly what a prior
    * version added, even if the rule set drifts between releases. A
    * v0.10.4 vault that upgrades to v0.10.5 with renamed sub-paths
    * still finds its old entries via this list instead of leaking
-   * stale OSB permissions.
+   * stale O2B permissions.
    */
   readonly owned_paths: ReadonlyArray<string>;
 }
@@ -531,7 +531,7 @@ export function computeProtect(opts: ApplyOptions): ProtectCompute {
  * write may land only the before/after pair the preview showed. Both
  * halves matter - a `before` that no longer matches means the target file
  * moved under the approved diff; an `after` that no longer matches means
- * the inputs this change derives from (the OSB manifest among them) moved.
+ * the inputs this change derives from (the O2B manifest among them) moved.
  * Either way the approval no longer describes the write, so nothing is
  * written and the refusal names the re-preview remedy - the
  * `brain upgrade --approval-digest` convention, one level down.
@@ -656,7 +656,7 @@ function deriveClaudeCode(vault: string): {
   settings.permissions.deny ??= [];
   settings.permissions.allow ??= [];
 
-  // Remove prior OSB-owned entries so the result is independent of
+  // Remove prior O2B-owned entries so the result is independent of
   // history (idempotency under repeated `--apply`).
   const priorDeny = prev?.owned_deny ?? [];
   const priorAllow = prev?.owned_allow ?? [];
@@ -722,7 +722,7 @@ function deriveClaudeCodeUnprotect(vault: string): ProtectCompute {
   const prev = readManifest(vault, "claudecode") as ManifestRecordClaudeCode | null;
   const before = readFileOrEmpty(dest);
   if (prev === null || !existsSync(dest)) {
-    // Nothing names an OSB-owned entry, or the file is already gone:
+    // Nothing names an O2B-owned entry, or the file is already gone:
     // the host file is not ours to touch (the manifest bookkeeping
     // below is all that is left).
     return Object.freeze({ destination: dest, before, after: before, changed: false });
@@ -867,7 +867,7 @@ function deriveCodex(
   const rules = buildProtectRules(vault);
   const currentEntries = codexEntriesFromRules(rules);
   const currentPaths = new Set(currentEntries.map((e) => e.path));
-  // Drop prior OSB-owned paths so an upgrade that renames or removes
+  // Drop prior O2B-owned paths so an upgrade that renames or removes
   // a protected glob does not leak stale managed entries. Falls back
   // to current rules when no manifest exists yet (first apply, or a
   // pre-v0.10.4 install bootstrapped without the `owned_paths` field).
@@ -931,7 +931,7 @@ function deriveCodexUnprotect(vault: string, homeOverride: string | undefined): 
   if (!existsSync(dest)) {
     return Object.freeze({ destination: dest, before, after: before, changed: false });
   }
-  // Prefer the manifest's record of OSB-owned paths. Fall back to
+  // Prefer the manifest's record of O2B-owned paths. Fall back to
   // current rules only when no manifest is on disk — that handles
   // a hand-edited fence whose manifest was deleted out-of-band.
   const prev = readManifest(vault, "codex") as ManifestRecordCodex | null;

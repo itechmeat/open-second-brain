@@ -53,7 +53,7 @@ let configPath: string;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dream-gate-doors-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dream-gate-doors-"));
   vault = join(tmp, "vault");
   storeRoot = join(tmp, "store");
   configPath = join(tmp, "config.yaml");

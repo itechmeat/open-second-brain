@@ -29,8 +29,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-shape-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-shape-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-shape-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-shape-h-"));
 });
 afterEach(() => {
   try {

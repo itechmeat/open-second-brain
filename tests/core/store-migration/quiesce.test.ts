@@ -30,7 +30,7 @@ let parent: string;
 let vault: string;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-quiesce-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-quiesce-"));
   vault = join(parent, "vault");
   mkdirSync(vault);
 });

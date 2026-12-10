@@ -40,7 +40,7 @@ function payload(): Record<string, unknown> {
 
 /** A private design note for `TOPIC` under the Latin-only slug an older release gave it. */
 function seed(): { e: LaneEnv; held: string } {
-  const e = makeLaneEnv("store", "osb-lane-round5-design-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-design-");
   lanes.push(e);
   const held = join(e.vault, "Brain", "decisions", "design-2026-11-20-zqrelease.md");
   writeLanePage(

@@ -59,7 +59,7 @@ function obligationText(notes: string): string {
 }
 
 function seed(notes: string): { e: LaneEnv; path: string } {
-  const e = makeLaneEnv("store", "osb-lane-round5-errors-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-errors-");
   lanes.push(e);
   const path = obligationPath(e.vault, titleSlug(REVIEW));
   writeLaneText(e.vault, path, obligationText(notes));
@@ -135,7 +135,7 @@ describe("a research report whose two pages other titles hold, one in private (f
   const digest = createHash("sha256").update(TITLE_B, "utf8").digest("hex").slice(0, 8);
 
   async function seeded(): Promise<LaneEnv> {
-    const e = makeLaneEnv("store", "osb-lane-round5-research-");
+    const e = makeLaneEnv("store", "o2b-lane-round5-research-");
     lanes.push(e);
     const local = localServer(e);
     const held = await callJson(local, "brain_research_report", report(TITLE_A, `held ${REGION}`));

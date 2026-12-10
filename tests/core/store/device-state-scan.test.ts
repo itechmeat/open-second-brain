@@ -14,7 +14,7 @@ let parent: string;
 let state: string;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-device-state-scan-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-device-state-scan-"));
   state = join(parent, "state");
 });
 afterEach(() => rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

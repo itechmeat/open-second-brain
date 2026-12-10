@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  const lane = makeLaneEnv("store", "osb-lane-identity-obligation-");
+  const lane = makeLaneEnv("store", "o2b-lane-identity-obligation-");
   lanes.push(lane);
   return lane;
 }

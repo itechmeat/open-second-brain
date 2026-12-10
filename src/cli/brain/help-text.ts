@@ -78,7 +78,7 @@ Brain verbs (observing memory):
                    (--dry-run | --resume | --rollback | --remove-legacy [--force]
                    | --force-release-gate)
   protect          Emit / apply native deny rules for Brain/ (--target {claudecode|codex} [--apply --yes])
-  unprotect        Remove OSB-managed deny rules (preview; --apply writes, --yes consents) (--target {claudecode|codex})
+  unprotect        Remove O2B-managed deny rules (preview; --apply writes, --yes consents) (--target {claudecode|codex})
   permissions      Show the trust policy document and query the decision ledger (show | ledger)
   merge            Merge two near-duplicate preferences (<keep> <drop>; --dry-run, --force)
   upgrade          Migrate release-owned files forward (--dry-run by default; --apply --yes)
@@ -133,7 +133,7 @@ Brain verbs (observing memory):
   authored-at-backfill  Backfill authored_at on session signals (dry-run default; --apply to write)
   privacy-marker-restamp  Formalize informal privacy markers (dry-run default; --apply to write)
   mcp-landscape       List MCP servers configured across the vault (packages, env names)
-  scan-inline         Capture @osb markers from folders listed under the notes.read_paths brain setting
+  scan-inline         Capture @o2b markers from folders listed under the notes.read_paths brain setting
   scan-citations      Promote inline [Source: <name>, YYYY-MM-DD] markers to dated provenance events
   import-session      Replay signals from a registered agent session .jsonl (or directory)
   entity              Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge
@@ -160,7 +160,7 @@ Brain verbs (observing memory):
   obligation          Recurring obligations with cadence-driven next-due dates
   agenda              Synthesize agenda conflicts/focus blocks from provided events
   today               Today dashboard: due obligations, open loops, recent activity, totals
-  apply-markers       Apply @osb set frontmatter write-backs (report by default; --apply writes)
+  apply-markers       Apply @o2b set frontmatter write-backs (report by default; --apply writes)
   pending             Review the write-approval queues (signals/notes/ingest): list | apply <id> | reject <id>
   lessons             Operator-approved lesson promotion: candidates | approve <id> | deny <id> | refresh-blocks
   signal              Fact signal lifecycle: retire <id> --reason <text>
@@ -863,7 +863,7 @@ export const VERB_HELP: Record<string, string> = {
     "sync is not implemented and refuses; it never reported real work.\n",
   "session-hook":
     "usage: o2b brain session-hook [--vault <path>] [--agent <name>] [--dry-run] [--json]\n" +
-    "Read one runtime hook JSON payload from stdin, capture inline @osb markers / brain_feedback tool calls,\n" +
+    "Read one runtime hook JSON payload from stdin, capture inline @o2b markers / brain_feedback tool calls,\n" +
     "and append a non-blocking session-lifecycle audit/log observation. Intended for hooks/session-capture.ts.\n",
   "graph-export":
     "usage: o2b brain graph-export [--vault <path>] [--out <file>]\n" +
@@ -982,10 +982,10 @@ export const VERB_HELP: Record<string, string> = {
   "scan-inline":
     "usage: o2b brain scan-inline [--vault <path>] [--path <subdir>...] [--exclude <subdir>...]\n" +
     "                              [--dry-run] [--strict] [--json] [--agent <name>]\n" +
-    "Walk the vault for @osb markers (inline form and fenced 'osb' blocks),\n" +
+    "Walk the vault for @o2b markers (inline form and fenced 'o2b' blocks),\n" +
     "create brain signals (store records once switched, Brain/inbox/ before),\n" +
     "and annotate the source files with\n" +
-    "@osb✓ [[sig-...]]. Brain/, .git, node_modules, and similar directories\n" +
+    "@o2b✓ [[sig-...]]. Brain/, .git, node_modules, and similar directories\n" +
     "are always skipped. Idempotent on re-run.\n",
   "scan-citations":
     "usage: o2b brain scan-citations [--vault <path>] [--path <subdir>...] [--exclude <subdir>...]\n" +
@@ -1089,7 +1089,7 @@ export const VERB_HELP: Record<string, string> = {
     "       o2b brain import-session --discover [--all] [--vault <vault>] [--progress] [--json]\n" +
     "Extract signals from a registered agent session .jsonl file (or\n" +
     "directory of .jsonl files). Two extraction paths run in parallel:\n" +
-    "@osb markers in user/assistant messages, and replay of brain_feedback\n" +
+    "@o2b markers in user/assistant messages, and replay of brain_feedback\n" +
     "tool_use calls. Dedup against the inbox by normalised payload hash.\n" +
     "With --recall, also stores normalized turns in the continuity-backed\n" +
     "session recall DAG.\n" +
@@ -1312,7 +1312,7 @@ export const VERB_HELP: Record<string, string> = {
     "Every write here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
     "Open notices hold one current item per subject, newest change first; an agent replaces older open notices with replaces on raise or edit.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
-    "A token is a project's letters and a number (osb4; q3 outside projects), a number of an\n" +
+    "A token is a project's letters and a number (o2b4; q3 outside projects), a number of an\n" +
     "earlier version (12, 2.1), or a spelling the item had before a rename, a renumber or a move.\n" +
     "In an agent's session a prompt line =<token> <text> replies to the item, =<token> ? shows\n" +
     "it, and =<token> ! <text> answers an item of another project from there.\n" +
@@ -1407,7 +1407,7 @@ export const VERB_HELP: Record<string, string> = {
   "apply-markers":
     "usage: o2b brain apply-markers [--vault <path>] [--path <subdir>...] [--apply]\n" +
     "                                [--agent <name>] [--json]\n" +
-    "Apply @osb set markers as schema-validated frontmatter attribute writes.\n" +
+    "Apply @o2b set markers as schema-validated frontmatter attribute writes.\n" +
     "Report mode by default: lists each pending marker with its resolved target\n" +
     "and validation verdict and writes nothing. --apply performs the mutations\n" +
     "and requires the guardrails.marker_writeback flag in _brain.yaml; with the\n" +
@@ -1703,8 +1703,9 @@ export const VERB_HELP: Record<string, string> = {
     "       o2b brain payload gc [--apply] [--json]\n" +
     "Session import (--recall) moves data URIs, long base64 runs and turn text past\n" +
     "sessions.payload_max_text_chars into Brain/.payloads/<sha256>.txt, leaving a\n" +
-    "[payload: osb-payload://<sha256> chars=N] placeholder. get pages the exact\n" +
-    "stored (redacted) content (default 4000 chars; raw to stdout without --json).\n" +
+    "[payload: osb-payload://<sha256> chars=N] placeholder (o2b-payload:// is read too).\n" +
+    "get pages the exact stored (redacted) content (default 4000 chars; raw to stdout\n" +
+    "without --json).\n" +
     "list shows stored payloads, reference counts and missing refs. gc names payloads\n" +
     "nothing in the vault references; --apply removes them behind a recovery point.\n",
   session:

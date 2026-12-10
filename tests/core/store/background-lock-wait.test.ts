@@ -56,7 +56,7 @@ let stateDir: string;
 let running: ReturnType<typeof Bun.spawn> | null = null;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-bg-lock-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-bg-lock-"));
   stateDir = join(parent, "state");
 });
 

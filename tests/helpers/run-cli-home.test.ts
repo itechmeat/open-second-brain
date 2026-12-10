@@ -76,7 +76,7 @@ describe("perUserSandbox (either platform's rules, from any host)", () => {
 describe.skipIf(!POSIX)("runCli with a sandboxed HOME (POSIX)", () => {
   for (const subprocess of [false, true]) {
     test(`the default config lives under that HOME (${subprocess ? "subprocess" : "in-process"})`, async () => {
-      const home = mkTemp("osb-run-cli-home-");
+      const home = mkTemp("o2b-run-cli-home-");
       const vault = join(home, "vault");
       mkdirSync(vault);
       const r = await runCli(["doctor", "--vault", vault], {
@@ -102,7 +102,7 @@ describe.skipIf(!POSIX)("runCli with a sandboxed HOME (POSIX)", () => {
 describe.skipIf(POSIX)("runCli with a sandboxed HOME (Windows)", () => {
   for (const subprocess of [false, true]) {
     test(`an emptied %LOCALAPPDATA% puts the default config under that HOME (${subprocess ? "subprocess" : "in-process"})`, async () => {
-      const home = mkTemp("osb-run-cli-home-");
+      const home = mkTemp("o2b-run-cli-home-");
       const vault = join(home, "vault");
       mkdirSync(vault);
       const r = await runCli(["doctor", "--vault", vault], {

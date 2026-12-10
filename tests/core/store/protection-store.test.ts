@@ -48,13 +48,13 @@ function noStore(e: StoreEnv): void {
 
 describe("protectionStore", () => {
   test("a machine that never switched: no store is no store", () => {
-    env = makeStoreEnv("osb-protect-store-legacy-");
+    env = makeStoreEnv("o2b-protect-store-legacy-");
     noStore(env);
     expect(protectionStore()).toBeNull();
   });
 
   test("a switched machine: a missing, a corrupt store or a missing shared partition throws", () => {
-    env = switched("osb-protect-store-switched-");
+    env = switched("o2b-protect-store-switched-");
     expect(protectionStore()?.partitions.has("shared")).toBe(true);
     rmSync(identity(env, "shared"));
     // `shared` was held here, so its loss alone makes the store unavailable.
@@ -70,27 +70,27 @@ describe("protectionStore", () => {
 
 describe("a partition this machine has held lost its identity file", () => {
   test("a switched machine: the store is unavailable, the partition named", () => {
-    env = switched("osb-protect-held-lost-");
+    env = switched("o2b-protect-held-lost-");
     rmSync(identity(env, "private"));
     expect(() => protectionStore()).toThrow(/private partition .* no longer shows store\.json/);
     expect(laneStoreFold().unreadable).toHaveLength(1);
   });
 
   test("a machine with no legacy tree fails closed too, without a switch marker", () => {
-    env = makeStoreEnv("osb-protect-held-fresh-", { legacyTree: false, dualWrite: false });
+    env = makeStoreEnv("o2b-protect-held-fresh-", { legacyTree: false, dualWrite: false });
     expect(isStoreOnly({ vault: env.vault })).toBe(true);
     rmSync(identity(env, "private"));
     expect(() => protectionStore()).toThrow(StoreUnavailableError);
   });
 
   test("a machine that still writes its legacy tree reads no store, as for any it cannot open", () => {
-    env = makeStoreEnv("osb-protect-held-legacy-");
+    env = makeStoreEnv("o2b-protect-held-legacy-");
     rmSync(identity(env, "private"));
     expect(protectionStore()).toBeNull();
   });
 
   test("a switched machine that never held private keeps working as shared-only", () => {
-    env = makeStoreEnv("osb-protect-shared-only-", { dualWrite: false, partitions: ["shared"] });
+    env = makeStoreEnv("o2b-protect-shared-only-", { dualWrite: false, partitions: ["shared"] });
     switchDevice(env.storeRoot);
     expect([...protectionStore(undefined, { needShared: true })!.partitions]).toEqual(["shared"]);
     expect(laneStoreFold().unreadable).toEqual([]);
@@ -99,14 +99,14 @@ describe("a partition this machine has held lost its identity file", () => {
 
 describe("protection readers on a switched machine whose store cannot be opened", () => {
   test("the lane fold lists the store as unseen, so lane privacy fails closed", () => {
-    env = switched("osb-protect-lanes-");
+    env = switched("o2b-protect-lanes-");
     expect(laneStoreFold().unreadable).toEqual([]);
     noStore(env);
     expect(laneStoreFold().unreadable).toHaveLength(1);
   });
 
   test("forgetting a signal refuses instead of answering that there is none", () => {
-    env = switched("osb-protect-forget-");
+    env = switched("o2b-protect-forget-");
     const { id } = writeSignal(env.vault, {
       topic: "forget-me",
       signal: "positive",
@@ -121,14 +121,14 @@ describe("protection readers on a switched machine whose store cannot be opened"
   });
 
   test("the decision ledger refuses to read as empty", () => {
-    env = switched("osb-protect-ledger-");
+    env = switched("o2b-protect-ledger-");
     expect(queryDecisionLedger(env.vault)).toEqual([]);
     noStore(env);
     expect(() => queryDecisionLedger(env!.vault)).toThrow(/permissions ledger cannot be read/);
   });
 
   test("attestations list an entry that refuses, never none", () => {
-    env = switched("osb-protect-attest-");
+    env = switched("o2b-protect-attest-");
     expect(listAttestationRecordFiles(env.vault)).toEqual([]);
     noStore(env);
     const entries = listAttestationRecordFiles(env.vault);

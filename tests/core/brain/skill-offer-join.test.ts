@@ -52,7 +52,7 @@ const SKILLS = [
 const TURN = "cut a release with a changelog and a version bump";
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-skill-offer-join-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-skill-offer-join-"));
   const dirs = brainDirs(vault);
   for (const d of [
     dirs.brain,

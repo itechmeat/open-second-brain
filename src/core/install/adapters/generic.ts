@@ -16,7 +16,7 @@
 import { writeFileSync } from "node:fs";
 
 import { recordEntry, removeEntry, readManifest } from "../manifest.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import type {
   ApplyOpts,
   ApplyResult,
@@ -40,8 +40,8 @@ const LABEL = "Generic (printout)";
 function renderJson(payload: McpPayload): string {
   const out = {
     mcpServers: {
-      [OSB_KEY_FULL]: serializeEntry(payload.full),
-      [OSB_KEY_WRITER]: serializeEntry(payload.writer),
+      [O2B_KEY_FULL]: serializeEntry(payload.full),
+      [O2B_KEY_WRITER]: serializeEntry(payload.writer),
     },
   };
   return JSON.stringify(out, null, 2) + "\n";
@@ -50,8 +50,8 @@ function renderJson(payload: McpPayload): string {
 function renderYaml(payload: McpPayload): string {
   const lines: string[] = ["mcpServers:"];
   for (const [name, entry] of [
-    [OSB_KEY_FULL, payload.full],
-    [OSB_KEY_WRITER, payload.writer],
+    [O2B_KEY_FULL, payload.full],
+    [O2B_KEY_WRITER, payload.writer],
   ] as const) {
     lines.push(`  ${name}:`);
     lines.push(`    command: ${yamlScalar(entry.command)}`);
@@ -101,7 +101,7 @@ export const genericAdapter: InstallAdapter = {
         {
           kind: "print",
           path: null,
-          preview: "render OSB MCP payload to stdout or --out <path>",
+          preview: "render O2B MCP payload to stdout or --out <path>",
         },
       ],
       postNotes: ["Copy the printed snippet into your runtime's MCP config manually."],

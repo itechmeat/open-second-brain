@@ -219,7 +219,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
     // The SHARED file is regenerated unscoped, always. `active.md` is one
     // file for the whole vault - injected into every agent's SessionStart
     // by `hooks/active-inject.ts` and regenerated unscoped by the
-    // `osb://preferences/active` resource - so narrowing the WRITE to this
+    // `o2b://preferences/active` resource - so narrowing the WRITE to this
     // caller would make it thrash and could drop an agent's own memories
     // from its session start (context-integrity-gates, A3).
     counts = regenerateActive(vault).counts;

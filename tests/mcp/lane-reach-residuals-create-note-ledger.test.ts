@@ -37,7 +37,7 @@ afterEach(() => {
 
 /** A store whose permissions document stages every write, and a private staged note for `TARGET`. */
 async function staged(name: string): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", `osb-lane-create-note-ledger-${name}-`);
+  const e = makeLaneEnv("store", `o2b-lane-create-note-ledger-${name}-`);
   lanes.push(e);
   setBrainSetting(
     { vault: e.vault, authority: "human", agent: "operator" },

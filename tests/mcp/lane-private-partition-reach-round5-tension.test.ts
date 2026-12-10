@@ -31,7 +31,7 @@ afterEach(() => {
 
 /** A store whose tension of the `HELD` pair is held in `private`. */
 function seed(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-round5-tension-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-tension-");
   lanes.push(e);
   const held = detectTensions(e.vault, HELD, {
     jaccard: 0.3,

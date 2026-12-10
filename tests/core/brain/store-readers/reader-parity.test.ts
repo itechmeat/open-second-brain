@@ -63,7 +63,7 @@ import {
 
 let twins: MemoryTwins;
 beforeAll(() => {
-  twins = makeMemoryTwins("osb-wp2a-readers-");
+  twins = makeMemoryTwins("o2b-wp2a-readers-");
 });
 afterAll(() => twins.cleanup());
 
@@ -233,12 +233,12 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "active resource",
-    read: (env) => body(readResource({ vault: env.vault }, "osb://preferences/active").text),
+    read: (env) => body(readResource({ vault: env.vault }, "o2b://preferences/active").text),
     holdsData: mentions(FIXTURE.confirmed),
   },
   {
     name: "lessons resource",
-    read: (env) => body(readResource({ vault: env.vault }, "osb://lessons").text),
+    read: (env) => body(readResource({ vault: env.vault }, "o2b://lessons").text),
     holdsData: nonEmptyText,
   },
   {
@@ -246,14 +246,14 @@ const READERS: ReadonlyArray<Reader> = [
     // The rebuilt page carries the page's frontmatter and body; its key
     // order is the fold's, so the page is compared parsed.
     read: (env) =>
-      readResource({ vault: env.vault }, `osb://preference/${FIXTURE.confirmed}`)
+      readResource({ vault: env.vault }, `o2b://preference/${FIXTURE.confirmed}`)
         .text.split("\n")
         .toSorted(),
     holdsData: mentions("Principle of tabs"),
   },
   {
     name: "topic resource",
-    read: (env) => readResource({ vault: env.vault }, "osb://topic/tabs").text,
+    read: (env) => readResource({ vault: env.vault }, "o2b://topic/tabs").text,
     holdsData: mentions("Principle of tabs"),
   },
   {
@@ -284,7 +284,7 @@ describe("compiled digests on a switched machine", () => {
   // write-nothing test reads stay exactly as built, whatever the order.
   let own: MemoryTwins;
   beforeAll(() => {
-    own = makeMemoryTwins("osb-wp2a-digests-");
+    own = makeMemoryTwins("o2b-wp2a-digests-");
   });
   afterAll(() => own.cleanup());
 

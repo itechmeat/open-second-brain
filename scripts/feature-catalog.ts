@@ -937,8 +937,19 @@ export const INDEX_MAX_BYTES = 22_000;
 export const MCP_DOC = "docs/mcp.md";
 /** An index line shows the first keywords only; writers put the most useful first. */
 export const INDEX_KEYWORDS = 5;
-/** A tracker id: no catalog file may carry one. */
-export const FORBIDDEN_ID = /\bosb-[0-9a-z]{4,}\b/;
+/**
+ * A tracker id (`o2b-x9k2`): no catalog file may carry one. The board's
+ * prefix is also the start of the product's own names, so an id is a
+ * whole word of three to eight letters and digits after the prefix, not
+ * part of a longer name (`.o2b-vault.json`, an anchor such as
+ * `#o2b-doctor-exit-code`), and not one of {@link PRODUCT_PREFIXED_NAMES}.
+ */
+export const FORBIDDEN_ID = /(?<![\w-])o2b-[0-9a-z]{3,8}(?![\w-]|\.\w)/g;
+/**
+ * The product's own names of a tracker id's shape that the catalog names.
+ * A new one the check refuses goes here, never a card id.
+ */
+export const PRODUCT_PREFIXED_NAMES: ReadonlySet<string> = new Set(["o2b-hook", "o2b-memory"]);
 export const SURFACE_KINDS = ["cli", "mcp", "hooks", "skills", "config"] as const;
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 
@@ -1740,8 +1751,8 @@ export function checkCatalog(
 
   // No tracker ids anywhere in the folder.
   for (const f of files) {
-    const hit = FORBIDDEN_ID.exec(f.text);
-    if (hit !== null) errors.push(`${at(f.file)}: carries a tracker id (${hit[0]})`);
+    const hit = [...f.text.matchAll(FORBIDDEN_ID)].find((m) => !PRODUCT_PREFIXED_NAMES.has(m[0]));
+    if (hit !== undefined) errors.push(`${at(f.file)}: carries a tracker id (${hit[0]})`);
   }
   return errors;
 }

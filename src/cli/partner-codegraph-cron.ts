@@ -4,7 +4,7 @@
  * An external code index goes stale the moment the repository moves ahead
  * of it, and this project deliberately owns no mechanism that would notice:
  * it refuses daemons and filesystem watchers for this purpose, and the
- * partner module's invariant - OSB never installs, initializes, or writes
+ * partner module's invariant - O2B never installs, initializes, or writes
  * data for codegraph - forbids the obvious alternative of re-indexing from
  * a maintenance lane. The sanctioned mechanism is a cron recipe: text on
  * stdout, in which every write is a shell command the operator's own
@@ -51,7 +51,7 @@ export interface CodegraphResyncOptions extends CronRecipeOptions {
 }
 
 /** Cron job name, and the stem of the script path derived from it. */
-const CODEGRAPH_RESYNC_CRON_NAME = "osb-codegraph-resync";
+const CODEGRAPH_RESYNC_CRON_NAME = "o2b-codegraph-resync";
 
 /**
  * Where the emitted script keeps its stamp: the operator's XDG state

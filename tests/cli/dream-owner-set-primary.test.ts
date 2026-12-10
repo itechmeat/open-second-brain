@@ -25,7 +25,7 @@ let parent: string;
 let storeRoot: string;
 let configPath: string;
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-dream-owner-set-primary-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-dream-owner-set-primary-"));
   storeRoot = join(parent, "store");
   configPath = join(parent, "config.yaml");
   writeFileSync(configPath, "agent_name: claude\n");

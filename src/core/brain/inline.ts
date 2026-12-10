@@ -1,19 +1,21 @@
 /**
- * `@osb` marker parser — the deterministic, no-LLM grammar shared
- * between §9 (vault scan) and §16 (session-text scan).
+ * `@o2b` marker parser — the deterministic, no-LLM grammar shared
+ * between §9 (vault scan) and §16 (session-text scan). It reads the
+ * marker in the spelling a released version wrote too (`short-name.ts`),
+ * so a note written before the rename keeps its markers.
  *
  * Two surface forms, one shape on output. Both are recognised by
  * {@link discoverMarkers}, which walks a file's content line-by-line
- * tracking fenced-code-block state so markers inside non-`osb` fences
+ * tracking fenced-code-block state so markers inside non-marker fences
  * (Python / TypeScript / docs examples) are not mistakenly captured.
  *
  *   - Inline (single line, anchored at start-of-line):
  *
- *       @osb feedback negative topic=mocking principle="don't mock DB"
+ *       @o2b feedback negative topic=mocking principle="don't mock DB"
  *
- *   - Block (fenced code block whose info-string is `osb`):
+ *   - Block (fenced code block whose info-string is `o2b`):
  *
- *       ```osb
+ *       ```o2b
  *       kind: feedback
  *       signal: negative
  *       topic: t
@@ -22,8 +24,8 @@
  *
  * Both produce a {@link ParsedMarker} with the same field set. The
  * `shape` field disambiguates so the rewriter (§9) can re-emit the
- * sentinel correctly (`@osb✓ [[sig-id]] ...` for inline, info-string
- * flip to `osb-checked` for block).
+ * sentinel correctly (`@o2b✓ [[sig-id]] ...` for inline, info-string
+ * flip to `o2b-checked` for block).
  *
  * Strictness: a syntactically wrong marker (unknown `kind`, missing
  * required field, bad enum value) returns `null` from the
@@ -39,6 +41,26 @@
  * store (`fact`, `skill`) turns a marker an author clearly meant into
  * an explicit error naming the field instead of a silent drop.
  */
+
+import { spellingsOf } from "../short-name.ts";
+
+/** The marker sigil every writer writes: `@o2b`. */
+export const MARKER_SIGIL = spellingsOf("markerSigil")[0];
+/** Every sigil a marker is read under, the current first (`short-name.ts`). */
+export const MARKER_SIGILS: ReadonlyArray<string> = spellingsOf("markerSigil");
+/** The info string of a fenced marker block every writer writes: `o2b`. */
+export const MARKER_FENCE_INFO = spellingsOf("markerFence")[0];
+/** The info string a captured fenced block is flipped to: `o2b-checked`. */
+export const CHECKED_FENCE_INFO = spellingsOf("checkedFence")[0];
+
+/** Whether a fence's info string opens a marker block, in either spelling. */
+export const isMarkerFenceInfo = (info: string): boolean =>
+  spellingsOf("markerFence").includes(info);
+
+/** The sigil `line` holds at `i`, or `null`. */
+function sigilAt(line: string, i: number): string | null {
+  return MARKER_SIGILS.find((s) => line.startsWith(s, i)) ?? null;
+}
 
 /**
  * The one kind whose validity is structural rather than a flat presence
@@ -316,7 +338,7 @@ function fieldIssueMessage(
       `${plural("repeated single-valued field", duplicateFields)}: ${duplicateFields.join(", ")}`,
     );
   }
-  return `@osb ${kind} marker at line ${originLine} is not usable - ${parts.join("; ")}`;
+  return `${MARKER_SIGIL} ${kind} marker at line ${originLine} is not usable - ${parts.join("; ")}`;
 }
 
 function plural(label: string, fields: ReadonlyArray<string>): string {
@@ -446,8 +468,8 @@ export interface MarkerDiscoveryResult {
   readonly markers: ReadonlyArray<ParsedMarker>;
   /**
    * Count of syntactically-recognisable marker attempts that failed
-   * validation. Plain prose such as "@osb is great" is not counted;
-   * "@osb feedback ..." with missing / invalid required fields is.
+   * validation. Plain prose such as "@o2b is great" is not counted;
+   * "@o2b feedback ..." with missing / invalid required fields is.
    */
   readonly malformed: number;
   /**
@@ -464,7 +486,7 @@ export interface MarkerDiscoveryResult {
 /**
  * Token-by-token state machine. Accepts:
  *   - whitespace at start of line
- *   - `@osb` literal
+ *   - the `@o2b` sigil (or the released one, {@link MARKER_SIGILS})
  *   - a positional `kind` token (must be in KNOWN_KINDS)
  *   - the remaining grammar per kind:
  *       feedback -> positional `signal` (KNOWN_SIGNALS) then any number
@@ -494,10 +516,11 @@ export function parseInlineMarker(
   };
 
   skipWs();
-  // Must start with `@osb` and a whitespace boundary so `@osb✓` and
-  // `@osbar` don't qualify.
-  if (!line.startsWith("@osb", i)) return null;
-  i += 4;
+  // Must start with a sigil and a whitespace boundary so `@o2b✓` and
+  // `@o2bar` don't qualify.
+  const sigil = sigilAt(line, i);
+  if (sigil === null) return null;
+  i += sigil.length;
   if (i < n && line[i] !== " " && line[i] !== "\t") return null;
   skipWs();
 
@@ -693,7 +716,7 @@ function collectField(
 // ── Block parser ────────────────────────────────────────────────────────────
 
 /**
- * Parse the body of a fenced `osb` block (everything between the open
+ * Parse the body of a fenced marker block (everything between the open
  * and close fences, exclusive). The body follows a very small subset
  * of YAML: `key: value` per line, optional `# comments`, optional
  * blank lines. A `key: |` block scalar carries a multi-line value —
@@ -839,12 +862,13 @@ const FENCE_RE = /^```([A-Za-z0-9_-]*)\s*$/;
  * Walk the file content line-by-line, returning every marker found in
  * document order. Tracks fenced-code-block state so:
  *
- *   - markers inside fences whose info-string is not `osb` are skipped
- *     (technical documentation that contains literal `@osb feedback`
+ *   - markers inside fences whose info-string is not a marker fence are
+ *     skipped (technical documentation that contains literal `@o2b feedback`
  *     example markers stays inert);
- *   - blocks whose info-string is `osb-checked` are skipped (already
+ *   - blocks whose info-string is a checked fence are skipped (already
  *     processed by a prior `scan-inline` run);
- *   - inline lines starting with `@osb✓` (the inline sentinel) are
+ *   - inline lines starting with `@o2b✓` (the inline sentinel, in either
+ *     spelling) are
  *     skipped.
  */
 export function discoverMarkersDetailed(content: string): MarkerDiscoveryResult {
@@ -876,9 +900,9 @@ export function discoverMarkersDetailed(content: string): MarkerDiscoveryResult 
         bodyLines.push(inner);
         i++;
       }
-      if (infoString === "osb") {
+      if (isMarkerFenceInfo(infoString)) {
         if (!closed) {
-          // Unterminated `osb` fence — treat as malformed so trailing
+          // Unterminated marker fence — treat as malformed so trailing
           // document content isn't accidentally parsed as a marker.
           malformed++;
           continue;
@@ -887,17 +911,17 @@ export function discoverMarkersDetailed(content: string): MarkerDiscoveryResult 
         if (parsed) out.push(parsed);
         else malformed++;
       }
-      // `osb-checked` and every other info-string: skip silently.
+      // A checked fence and every other info-string: skip silently.
       continue;
     }
-    // Inline path. Skip the sentinel form `@osb✓ ...` so a re-run
+    // Inline path. Skip the sentinel form `@o2b✓ ...` so a re-run
     // doesn't re-process a previously captured marker.
     const trimmed = line.trimStart();
-    if (trimmed.startsWith("@osb✓")) {
+    if (MARKER_SIGILS.some((s) => trimmed.startsWith(`${s}✓`))) {
       i++;
       continue;
     }
-    if (trimmed.startsWith("@osb")) {
+    if (MARKER_SIGILS.some((s) => trimmed.startsWith(s))) {
       const parsed = parseInlineMarker(line, i + 1, onIssue);
       if (parsed) out.push(parsed);
       else if (looksLikeInlineMarkerAttempt(trimmed)) malformed++;
@@ -916,8 +940,9 @@ export function discoverMarkers(content: string): ReadonlyArray<ParsedMarker> {
 }
 
 function looksLikeInlineMarkerAttempt(trimmedLine: string): boolean {
-  if (!trimmedLine.startsWith("@osb")) return false;
-  const rest = trimmedLine.slice(4);
+  const sigil = MARKER_SIGILS.find((s) => trimmedLine.startsWith(s));
+  if (sigil === undefined) return false;
+  const rest = trimmedLine.slice(sigil.length);
   if (rest.length > 0 && rest[0] !== " " && rest[0] !== "\t") return false;
   const kind = rest.trimStart().split(/[ \t=]/, 1)[0] ?? "";
   return KNOWN_KINDS.has(kind);

@@ -170,7 +170,7 @@ class Cell {
     thing: Thing,
     private readonly clock: Clock,
   ) {
-    this.base = mkTemp("osb-guard-state-");
+    this.base = mkTemp("o2b-guard-state-");
     mkdirSync(join(this.base, "t"));
     mkdirSync(join(this.base, "p"));
     this.path =

@@ -108,7 +108,7 @@ describe("the relocation lock as an append sees it", () => {
   test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "a holder that cannot be examined counts as a relocation that runs",
     () => {
-      scratch = mkdtempSync(join(tmpdir(), "osb-relocation-lock-"));
+      scratch = mkdtempSync(join(tmpdir(), "o2b-relocation-lock-"));
       const state = join(scratch, "state");
       mkdirSync(state);
       // No search permission: the holder file cannot be examined at all.

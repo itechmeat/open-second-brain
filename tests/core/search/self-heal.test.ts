@@ -1,7 +1,7 @@
 /**
  * Lazy self-heal on the search read path: after a plugin upgrade the on-disk
  * index can be a stale schema (SCHEMA_MISMATCH), absent (INDEX_MISSING), or
- * unreadable (INDEX_UNREADABLE — a corrupt or truncated file, or a non-OSB
+ * unreadable (INDEX_UNREADABLE — a corrupt or truncated file, or a non-O2B
  * sqlite db at the index path). A search must transparently rebuild once and
  * return results instead of forcing the user to run `o2b search reindex` /
  * `o2b search index`.

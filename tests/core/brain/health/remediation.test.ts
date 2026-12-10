@@ -26,7 +26,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-remediation-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-remediation-"));
   mkdirSync(brainDirs(vault).preferences, { recursive: true });
 });
 

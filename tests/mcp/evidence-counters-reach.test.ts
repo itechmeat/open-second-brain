@@ -17,7 +17,7 @@ import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts
 
 let env: StoreEnv;
 beforeEach(() => {
-  env = makeStoreEnv("osb-evidence-reach-", { dualWrite: false });
+  env = makeStoreEnv("o2b-evidence-reach-", { dualWrite: false });
   switchDevice(env.storeRoot);
   writePreference(
     env.vault,
@@ -83,7 +83,7 @@ async function call(reach: TransportReach, method: string, params: Record<string
 }
 
 function read(reach: TransportReach): Promise<string> {
-  return call(reach, "resources/read", { uri: "osb://preference/tabs" });
+  return call(reach, "resources/read", { uri: "o2b://preference/tabs" });
 }
 
 /** The text payload of a tool call. */

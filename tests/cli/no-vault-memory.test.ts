@@ -69,7 +69,7 @@ async function searchPaths(extra: Record<string, string> = {}): Promise<string[]
 
 describe("no vault configured", () => {
   test("feedback then search returns the record", async () => {
-    env = noVaultEnv("osb-novault-e2e-");
+    env = noVaultEnv("o2b-novault-e2e-");
     const fb = await cli([...feedbackArgs("kingfisher-naming", PRINCIPLE), "--json"]);
     expect({ code: fb.returncode, stderr: fb.stderr }).toEqual({ code: 0, stderr: "" });
     const written = JSON.parse(fb.stdout) as Record<string, string>;
@@ -80,7 +80,7 @@ describe("no vault configured", () => {
   });
 
   test("a second machine sharing the store sees the record after catch-up", async () => {
-    env = noVaultEnv("osb-novault-peer-");
+    env = noVaultEnv("o2b-novault-peer-");
     const fb = await cli(feedbackArgs("kingfisher-naming", PRINCIPLE));
     expect(fb.returncode).toBe(0);
     expect((await searchPaths()).length).toBeGreaterThan(0);
@@ -111,7 +111,7 @@ describe("no vault configured", () => {
   });
 
   test("the memory-contract verbs run on the store alone", async () => {
-    env = noVaultEnv("osb-novault-verbs-");
+    env = noVaultEnv("o2b-novault-verbs-");
     const fb = await cli([
       ...feedbackArgs("plain-words", "Use plain words in reports."),
       "--force-confirmed",
@@ -154,7 +154,7 @@ describe("no vault configured", () => {
   });
 
   test("modes that work on vault files still refuse by name (exit 1)", async () => {
-    env = noVaultEnv("osb-novault-refuse-");
+    env = noVaultEnv("o2b-novault-refuse-");
     for (const [args, named] of [
       [["doctor", "--repair"], "doctor --repair"],
       [["doctor", "--remediate"], "doctor --remediate"],

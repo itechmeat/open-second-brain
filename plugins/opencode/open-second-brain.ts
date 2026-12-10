@@ -13,7 +13,7 @@
  * 1. Active-context inject: V1 `experimental.chat.system.transform` /
  *    V2 `session.hook("context")`
  *    spawns the bundled `o2b-hook active-inject` PATH shim (override:
- *    `OSB_HOOK_BIN`) with a synthetic SessionStart payload and appends
+ *    `O2B_HOOK_BIN`) with a synthetic SessionStart payload and appends
  *    `hookSpecificOutput.additionalContext` to the system prompt.
  *    Vault resolution, budgeting, and quiet-failure semantics are
  *    inherited from the shim rather than reimplemented here.
@@ -24,7 +24,7 @@
  *    history. The deterministic JSONL spool lives under
  *    `${XDG_DATA_HOME:-~/.local/share}/open-second-brain/opencode/`
  *    (`%LOCALAPPDATA%\\open-second-brain\\opencode\\` on native Windows)
- *    (override: `OSB_OPENCODE_SPOOL_DIR`). The spool format is owned
+ *    (override: `O2B_OPENCODE_SPOOL_DIR`). The spool format is owned
  *    by Open Second Brain (`format: 1`); `o2b brain import-session`
  *    pointed at the spool dir ingests it via the `opencode` session
  *    adapter. Snapshot-rewrite, not append: idempotent and
@@ -262,8 +262,29 @@ interface SpoolTurn {
   }>;
 }
 
+/**
+ * The environment variables this plugin reads, each with the name a
+ * released version read, kept for migration only. This file is copied
+ * into opencode's plugin directory and cannot import the product's
+ * table of released spellings (`src/core/short-name.ts`), which holds the
+ * same two.
+ */
+const RELEASED_ENV = {
+  O2B_HOOK_BIN: "OSB_HOOK_BIN",
+  O2B_OPENCODE_SPOOL_DIR: "OSB_OPENCODE_SPOOL_DIR",
+} as const;
+
+/** A variable's non-empty value under its current name, else under the released one. */
+function envValue(name: keyof typeof RELEASED_ENV): string | undefined {
+  for (const key of [name, RELEASED_ENV[name]]) {
+    const value = process.env[key];
+    if (value !== undefined && value.length > 0) return value;
+  }
+  return undefined;
+}
+
 function spoolDir(): string {
-  const override = process.env["OSB_OPENCODE_SPOOL_DIR"];
+  const override = envValue("O2B_OPENCODE_SPOOL_DIR");
   if (override && override.length > 0) return override;
   const xdg = process.env["XDG_DATA_HOME"];
   // Mirrors `dataBaseDir` in src/core/platform-dirs.ts (this file is copied
@@ -454,7 +475,7 @@ function messageList(response: unknown): unknown[] | null {
  * relay reads); the env override wins. A missing file means every flag
  * is off.
  */
-function osbConfigPath(): string {
+function o2bConfigPath(): string {
   const override = process.env["OPEN_SECOND_BRAIN_CONFIG"]?.trim();
   if (override) return override;
   const xdg = process.env["XDG_CONFIG_HOME"]?.trim();
@@ -531,7 +552,7 @@ function configFlagRaw(envKey: string, configKey: string): string | null {
   if (env) return env;
   let text: string;
   try {
-    text = readFileSync(osbConfigPath(), "utf8");
+    text = readFileSync(o2bConfigPath(), "utf8");
   } catch {
     return null;
   }
@@ -557,7 +578,7 @@ function spawnHookShim(
   payload: Record<string, unknown>,
 ): { ok: boolean; stdout: string } {
   try {
-    const bin = process.env["OSB_HOOK_BIN"] ?? "o2b-hook";
+    const bin = envValue("O2B_HOOK_BIN") ?? "o2b-hook";
     const command = hookCommand(bin, shim);
     if (command === null) return { ok: false, stdout: "" };
     const proc = Bun.spawnSync(command.argv, {
@@ -879,7 +900,7 @@ function activeContextFor(cwd: string): () => string | null {
  * current directory), and cmd gets that path - quoted as a whole with
  * `/s`, the form Node uses for `shell: true`, so spaces and parentheses in
  * it survive. `NoDefaultCurrentDirectoryInExePath` covers the launcher's
- * own `bun` lookup as well. `OSB_HOOK_BIN` is operator-controlled; the
+ * own `bun` lookup as well. `O2B_HOOK_BIN` is operator-controlled; the
  * resolved path is the only non-literal in the command line.
  */
 function hookCommand(

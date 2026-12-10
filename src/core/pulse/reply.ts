@@ -8,8 +8,8 @@
  * one resolver's grammar (`parseSpelling`: a token, a 2.2.0 number, its
  * displaced form as input), followed by the end of the line or white
  * space. It has one of three forms (design D6): a reply with words
- * (`=osb4 text`); a show (`=osb4 ?`, or `=osb4` with no words); an
- * insistence (`=osb4 ! text`), which from another project's session
+ * (`=o2b4 text`); a show (`=o2b4 ?`, or `=o2b4` with no words); an
+ * insistence (`=o2b4 ! text`), which from another project's session
  * records the owner's words on the item by its immutable id and does no
  * work and no close there. Lines inside a fenced code block, fence lines
  * included, are no replies, nor are lines that start with `>`. The
@@ -58,7 +58,7 @@ export const PULSE_REPLY_CANDIDATE_SUMMARY = 80;
 /**
  * A reply line's head: `=`, then every character up to the first white
  * space (the spelling, checked by the resolver's own grammar), then the
- * rest of the line. So `=1.0`, `=12abc`, `=osb4x` and `=osb4!do it` name
+ * rest of the line. So `=1.0`, `=12abc`, `=o2b4x` and `=o2b4!do it` name
  * no spelling, and the hook and the resolver never disagree on what a
  * token is (design D6).
  */

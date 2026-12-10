@@ -152,7 +152,7 @@ describe("the seam every caller passes through", () => {
   // `/nonexistent-vault` resolves to the drive root on Windows, where an
   // ordinary user may create it - so `brain_write_batch` below would write
   // a real Brain/log there, outside anything the suite cleans up.
-  const scratch = mkdtempSync(join(tmpdir(), "osb-arg-guard-"));
+  const scratch = mkdtempSync(join(tmpdir(), "o2b-arg-guard-"));
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
   const server = new MCPServer({ vault: join(scratch, "nonexistent-vault") });
 

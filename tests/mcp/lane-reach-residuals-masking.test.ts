@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function env(mode: "legacy" | "store", name: string): LaneEnv {
-  const e = makeLaneEnv(mode, `osb-lane-masking-${name}-`);
+  const e = makeLaneEnv(mode, `o2b-lane-masking-${name}-`);
   lanes.push(e);
   return e;
 }

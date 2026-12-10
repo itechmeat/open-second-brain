@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function env(mode: LaneMode = "store"): LaneEnv {
-  lane = makeLaneEnv(mode, "osb-lane-residual-refs-");
+  lane = makeLaneEnv(mode, "o2b-lane-residual-refs-");
   return lane;
 }
 

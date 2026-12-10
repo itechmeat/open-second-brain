@@ -51,7 +51,7 @@ async function indexedPaths(config: ResolvedSearchConfig): Promise<string[]> {
 }
 
 test("a switched machine indexes the vault's notes without the legacy Brain/ tree", async () => {
-  env = makeStoreEnv("osb-legacy-archived-", { dualWrite: false });
+  env = makeStoreEnv("o2b-legacy-archived-", { dualWrite: false });
   seed(env.vault);
   switchDevice(env);
   const config = resolveSearchConfig({ vault: env.vault, configPath: env.configPath });
@@ -67,7 +67,7 @@ test("a switched machine indexes the vault's notes without the legacy Brain/ tre
 test.skipIf(IS_WINDOWS)(
   "a link into the archived Brain/ tree is left out with it, other links are not",
   async () => {
-    env = makeStoreEnv("osb-legacy-archived-link-", { dualWrite: false });
+    env = makeStoreEnv("o2b-legacy-archived-link-", { dualWrite: false });
     seed(env.vault);
     switchDevice(env);
     symlinkSync(join(env.vault, "Brain"), join(env.vault, "Archive"));
@@ -89,7 +89,7 @@ test.skipIf(IS_WINDOWS)(
 );
 
 test("a vault that never migrated keeps its Brain/ pages in the index", async () => {
-  env = makeStoreEnv("osb-legacy-kept-", { dualWrite: false });
+  env = makeStoreEnv("o2b-legacy-kept-", { dualWrite: false });
   seed(env.vault);
   const config = resolveSearchConfig({ vault: env.vault, configPath: env.configPath });
   expect(legacyTreeArchived(config)).toBe(false);

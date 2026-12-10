@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 function env(prefix: string): LaneEnv {
-  const lane = makeLaneEnv("store", `osb-lane-ingest-ledger-${prefix}-`);
+  const lane = makeLaneEnv("store", `o2b-lane-ingest-ledger-${prefix}-`);
   lanes.push(lane);
   mkdirSync(join(lane.vault, "Notes"), { recursive: true });
   writeFileSync(join(lane.vault, SOURCE), SOURCE_TEXT, "utf8");

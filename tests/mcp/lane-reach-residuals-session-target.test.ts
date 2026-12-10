@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-session-target-");
+  lane = makeLaneEnv("store", "o2b-lane-session-target-");
   return lane;
 }
 

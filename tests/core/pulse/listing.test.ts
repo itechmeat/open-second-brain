@@ -56,27 +56,27 @@ const numbers = (items: ReadonlyArray<PulseListedItem>): string[] => items.map((
 describe("pulseSections", () => {
   /** The project of the spec's scenario: three notices, a question, an action and an answered approval. */
   const project = [
-    listed("osb1", "notice"),
-    listed("osb2", "notice"),
-    listed("osb3", "question"),
-    listed("osb4", "action"),
-    listed("osb5", "notice"),
-    listed("osb6", "approval", "answered"),
+    listed("o2b1", "notice"),
+    listed("o2b2", "notice"),
+    listed("o2b3", "question"),
+    listed("o2b4", "action"),
+    listed("o2b5", "notice"),
+    listed("o2b6", "approval", "answered"),
   ];
 
   test("asks in number order, answered items, then open notices from the newest to the oldest", () => {
     const sections = pulseSections(project);
-    expect(numbers(sections.asks)).toEqual(["osb3", "osb4"]);
-    expect(numbers(sections.answered)).toEqual(["osb6"]);
-    expect(numbers(sections.news)).toEqual(["osb5", "osb2", "osb1"]);
+    expect(numbers(sections.asks)).toEqual(["o2b3", "o2b4"]);
+    expect(numbers(sections.answered)).toEqual(["o2b6"]);
+    expect(numbers(sections.news)).toEqual(["o2b5", "o2b2", "o2b1"]);
     expect(sections.closed).toEqual([]);
     expect(numbers(pulseLiveItems(project))).toEqual([
-      "osb3",
-      "osb4",
-      "osb6",
-      "osb5",
-      "osb2",
-      "osb1",
+      "o2b3",
+      "o2b4",
+      "o2b6",
+      "o2b5",
+      "o2b2",
+      "o2b1",
     ]);
   });
 
@@ -84,29 +84,29 @@ describe("pulseSections", () => {
     const rng = seededRandom(11);
     for (let i = 0; i < 20; i += 1) {
       expect(numbers(pulseLiveItems(shuffled(rng, project)))).toEqual([
-        "osb3",
-        "osb4",
-        "osb6",
-        "osb5",
-        "osb2",
-        "osb1",
+        "o2b3",
+        "o2b4",
+        "o2b6",
+        "o2b5",
+        "o2b2",
+        "o2b1",
       ]);
     }
   });
 
   test("numbers compare by value, 2.2.0 numbers before tokens, and a shared number by id", () => {
     const mixed = [
-      listed("osb10", "question"),
-      listed("osb9", "question"),
+      listed("o2b10", "question"),
+      listed("o2b9", "question"),
       listed("2.1", "question"),
       listed("12", "question"),
       listed("3", "question"),
     ];
-    expect(numbers(pulseSections(mixed).asks)).toEqual(["3", "12", "2.1", "osb9", "osb10"]);
+    expect(numbers(pulseSections(mixed).asks)).toEqual(["3", "12", "2.1", "o2b9", "o2b10"]);
     const notices = mixed.map((item) => ({ ...item, kind: "notice" as const }));
-    expect(numbers(pulseSections(notices).news)).toEqual(["osb10", "osb9", "2.1", "12", "3"]);
-    const a = { ...listed("osb4", "question"), id: "a" };
-    const b = { ...listed("osb4", "question"), id: "b" };
+    expect(numbers(pulseSections(notices).news)).toEqual(["o2b10", "o2b9", "2.1", "12", "3"]);
+    const a = { ...listed("o2b4", "question"), id: "a" };
+    const b = { ...listed("o2b4", "question"), id: "b" };
     expect(comparePulseListed(a, b)).toBeLessThan(0);
     expect(comparePulseListed(b, a)).toBeGreaterThan(0);
     expect(comparePulseListed(a, a)).toBe(0);
@@ -114,28 +114,28 @@ describe("pulseSections", () => {
 
   test("an answered notice stands with the answered items, and closed items the most recently closed first", () => {
     const sections = pulseSections([
-      listed("osb1", "notice", "answered"),
-      listed("osb2", "question", "answered"),
-      listed("osb3", "notice", "done", "2026-12-01T10:00:00.000Z"),
-      listed("osb4", "question", "withdrawn", "2026-12-02T10:00:00.000Z"),
-      listed("osb5", "notice", "done", "2026-12-01T10:00:00.000Z"),
-      listed("osb6", "notice"),
+      listed("o2b1", "notice", "answered"),
+      listed("o2b2", "question", "answered"),
+      listed("o2b3", "notice", "done", "2026-12-01T10:00:00.000Z"),
+      listed("o2b4", "question", "withdrawn", "2026-12-02T10:00:00.000Z"),
+      listed("o2b5", "notice", "done", "2026-12-01T10:00:00.000Z"),
+      listed("o2b6", "notice"),
     ]);
-    expect(numbers(sections.answered)).toEqual(["osb1", "osb2"]);
-    expect(numbers(sections.news)).toEqual(["osb6"]);
-    expect(numbers(sections.closed)).toEqual(["osb4", "osb3", "osb5"]);
+    expect(numbers(sections.answered)).toEqual(["o2b1", "o2b2"]);
+    expect(numbers(sections.news)).toEqual(["o2b6"]);
+    expect(numbers(sections.closed)).toEqual(["o2b4", "o2b3", "o2b5"]);
     expect(sections.asks).toEqual([]);
   });
 
   test("fifteen notices raised before two questions never come before them", () => {
     const burst = [
-      ...Array.from({ length: 15 }, (_, i) => listed(`osb${i + 1}`, "notice")),
-      listed("osb16", "question"),
-      listed("osb17", "question"),
+      ...Array.from({ length: 15 }, (_, i) => listed(`o2b${i + 1}`, "notice")),
+      listed("o2b16", "question"),
+      listed("o2b17", "question"),
     ];
     const live = numbers(pulseLiveItems(burst));
-    expect(live.slice(0, 2)).toEqual(["osb16", "osb17"]);
-    expect(live.slice(2, 4)).toEqual(["osb15", "osb14"]);
+    expect(live.slice(0, 2)).toEqual(["o2b16", "o2b17"]);
+    expect(live.slice(2, 4)).toEqual(["o2b15", "o2b14"]);
     expect(live).toHaveLength(17);
   });
 
@@ -146,16 +146,16 @@ describe("pulseSections", () => {
       updated_at: string,
     ): PulseListedItem => ({ ...listed(number, kind), updated_at });
     const mixed = [
-      withTime("osb1", "notice", "2026-12-02T12:00:00.000Z"),
-      withTime("osb2", "question", "2026-12-02T09:00:00.000Z"),
-      withTime("osb3", "notice", "2026-12-02T10:00:00.000Z"),
-      withTime("osb4", "question", "2026-12-02T13:00:00.000Z"),
-      withTime("osb5", "notice", "2026-12-02T10:00:00.000Z"),
+      withTime("o2b1", "notice", "2026-12-02T12:00:00.000Z"),
+      withTime("o2b2", "question", "2026-12-02T09:00:00.000Z"),
+      withTime("o2b3", "notice", "2026-12-02T10:00:00.000Z"),
+      withTime("o2b4", "question", "2026-12-02T13:00:00.000Z"),
+      withTime("o2b5", "notice", "2026-12-02T10:00:00.000Z"),
     ];
     const sections = pulseSections(mixed);
-    expect(numbers(sections.asks)).toEqual(["osb2", "osb4"]);
-    expect(numbers(sections.news)).toEqual(["osb1", "osb5", "osb3"]);
-    expect(numbers(pulseLiveItems(mixed))).toEqual(["osb2", "osb4", "osb1", "osb5", "osb3"]);
+    expect(numbers(sections.asks)).toEqual(["o2b2", "o2b4"]);
+    expect(numbers(sections.news)).toEqual(["o2b1", "o2b5", "o2b3"]);
+    expect(numbers(pulseLiveItems(mixed))).toEqual(["o2b2", "o2b4", "o2b1", "o2b5", "o2b3"]);
   });
 });
 
@@ -308,7 +308,7 @@ describe("a snapshot an earlier release built", () => {
   }
 
   test("is a snapshot 2.3.1 reads, listed in the new order and without a notice's stale mark, with no rebuild", () => {
-    const board = boardStore("osb-pulse-listing-earlier-");
+    const board = boardStore("o2b-pulse-listing-earlier-");
     boards.push(board);
     const earlier = earlierSnapshot(board);
     const path = pulseSnapshotPath(board.handle);

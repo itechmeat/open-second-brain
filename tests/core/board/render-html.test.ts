@@ -76,7 +76,7 @@ function twoProjects(extra: ReadonlyArray<PageItemInput> = []): PageItemInput[] 
 
 describe("one answer, every renderer", () => {
   test("sixty items in one column: the page's identities of each column equal the JSON's (sixty), the text of the same answer lists twenty with 40 more, and the request computes one projection", async () => {
-    const e = setup("osb-html-sixty-");
+    const e = setup("o2b-html-sixty-");
     writeBoard(
       e.vault,
       Array.from({ length: 60 }, (_, i) => cardCreate(`Task number ${i}`)),
@@ -108,7 +108,7 @@ describe("one answer, every renderer", () => {
 
 describe("card text is text", () => {
   test("a hostile title, a link-like title and a Waiting condition written through the store, and a project name and a health message holding tags, appear only as escaped text", async () => {
-    const e = setup("osb-html-escaped-");
+    const e = setup("o2b-html-escaped-");
     const hostile = cardCreate(PACKAGE_TITLE);
     const link = cardCreate(LINK_TITLE);
     const waiting = cardCreate("Waiting on the landlord");

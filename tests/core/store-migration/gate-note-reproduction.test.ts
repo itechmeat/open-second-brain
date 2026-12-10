@@ -27,7 +27,7 @@ const RUN = "migrate-20261119T120000000Z";
 
 let bench: MigrationBench;
 beforeEach(() => {
-  bench = makeMigrationBench("osb-gate-note-");
+  bench = makeMigrationBench("o2b-gate-note-");
   // This test process is the live holder of the gate for the vault.
   holdMigrationGate(bench.vault, RUN);
 });

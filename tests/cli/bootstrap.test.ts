@@ -157,9 +157,9 @@ const CODEX_AGENT = "codex-workstation";
 const CLAUDE_AGENT = "claude-workstation";
 const OPENCODE_AGENT = "opencode-workstation";
 
-/** The single osbt-shaped line a mint or rotate prints, trimmed. */
+/** The single o2bt-shaped line a mint or rotate prints, trimmed. */
 function printedMaterial(stdout: string): string {
-  const start = stdout.indexOf("osbt_");
+  const start = stdout.indexOf("o2bt_");
   expect(start).toBeGreaterThanOrEqual(0);
   return stdout.slice(start, stdout.indexOf("\n", start)).trim();
 }
@@ -204,7 +204,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
 
     // The material exists in exactly one output channel, once, with the
     // shown-once notice beside it.
-    const materialStart = r.stdout.indexOf("osbt_");
+    const materialStart = r.stdout.indexOf("o2bt_");
     expect(materialStart).toBeGreaterThanOrEqual(0);
     const lineEnd = r.stdout.indexOf("\n", materialStart);
     const tokenMaterial = r.stdout.slice(materialStart, lineEnd).trim();
@@ -221,7 +221,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     const configToml = bytesOf(codexConfigPath());
     expect(configToml).toContain("[mcp_servers.open-second-brain]");
     expect(configToml).toContain("[mcp_servers.open-second-brain-writer]");
-    expect(configToml).not.toContain("osbt_");
+    expect(configToml).not.toContain("o2bt_");
     expect(configToml).not.toContain(tokenMaterial);
 
     // The receipt: schema 1, owned entries, token name and non-secret
@@ -253,7 +253,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       { env: { CODEX_HOME: codexHome } },
     );
     expect(first.returncode).toBe(0);
-    const materialStart = first.stdout.indexOf("osbt_");
+    const materialStart = first.stdout.indexOf("o2bt_");
     const tokenMaterial = first.stdout
       .slice(materialStart, first.stdout.indexOf("\n", materialStart))
       .trim();
@@ -281,7 +281,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       bootstrapArgs(["--target", "codex", "--agent", CODEX_AGENT, "--token"]),
       { env: { CODEX_HOME: codexHome } },
     );
-    const materialStart = first.stdout.indexOf("osbt_");
+    const materialStart = first.stdout.indexOf("o2bt_");
     const oldMaterial = first.stdout
       .slice(materialStart, first.stdout.indexOf("\n", materialStart))
       .trim();
@@ -316,7 +316,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
         env: { CODEX_HOME: codexHome },
       });
       expect(rotated.returncode).toBe(0);
-      const newStart = rotated.stdout.indexOf("osbt_");
+      const newStart = rotated.stdout.indexOf("o2bt_");
       expect(newStart).toBeGreaterThanOrEqual(0);
       const newMaterial = rotated.stdout
         .slice(newStart, rotated.stdout.indexOf("\n", newStart))
@@ -352,7 +352,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
       expect((await post(oldMaterial)).status).toBe(200);
       expect((await post(newMaterial)).status).toBe(200);
       expect(
-        resolveAgentForToken(vault, fakeCredential("osbt_", "never-minted-material")),
+        resolveAgentForToken(vault, fakeCredential("o2bt_", "never-minted-material")),
       ).toBeNull();
     } finally {
       if (handle !== null) await handle.close();
@@ -441,7 +441,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
 
   test("--check keeps the unreachable verdict when the token half also drifted", async () => {
     setCodexRunner(fakeCodexHost());
-    // The host answers the declared probe but names neither OSB server:
+    // The host answers the declared probe but names neither O2B server:
     // the configuration is right and the runtime has not loaded it, which
     // is the unreachable verdict, not drift.
     setHostProbeRunner({
@@ -492,13 +492,13 @@ describe("o2b bootstrap --target generic (print-and-paste)", () => {
     expect(r.stdout).toContain("second-brain");
     expect(r.stdout).toContain("manual steps");
 
-    const materialStart = r.stdout.indexOf("osbt_");
+    const materialStart = r.stdout.indexOf("o2bt_");
     const tokenMaterial = r.stdout
       .slice(materialStart, r.stdout.indexOf("\n", materialStart))
       .trim();
-    // Exactly one osbt-shaped string on stdout: the minted material.
+    // Exactly one o2bt-shaped string on stdout: the minted material.
     // The payload env block stays credential-free.
-    expect(countOccurrences(r.stdout, "osbt_")).toBe(1);
+    expect(countOccurrences(r.stdout, "o2bt_")).toBe(1);
     expect(countOccurrences(r.stdout, tokenMaterial)).toBe(1);
 
     const receipt = readReceipt();
@@ -524,7 +524,7 @@ describe("o2b bootstrap --target claude-code (plugin verify-only)", () => {
     expect(r.stdout).toContain("verify only");
     expect(r.stdout).toContain("o2b doctor");
 
-    const materialStart = r.stdout.indexOf("osbt_");
+    const materialStart = r.stdout.indexOf("o2bt_");
     const tokenMaterial = r.stdout
       .slice(materialStart, r.stdout.indexOf("\n", materialStart))
       .trim();
@@ -751,7 +751,7 @@ describe("o2b bootstrap when the adapter apply fails after a mint (opencode)", (
     expect(first.returncode).toBe(0);
     const firstMaterial = printedMaterial(first.stdout);
 
-    // Hand-edit: keep the OSB keys but change a value, and stamp an mtime
+    // Hand-edit: keep the O2B keys but change a value, and stamp an mtime
     // newer than the manifest's applied_at - exactly what the adapter's
     // user-modified-block safety net refuses to overwrite.
     const edited = bytesOf(opencodeConfigPath()).replace("o2b", "not-o2b");

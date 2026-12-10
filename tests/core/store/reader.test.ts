@@ -48,7 +48,7 @@ describe("shard reader fixtures", () => {
   let partition: string;
   let shard: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "osb-store-read-"));
+    dir = mkdtempSync(join(tmpdir(), "o2b-store-read-"));
     partition = join(dir, "shared");
     shard = join(partition, "events", "dev-b", "2026-11.jsonl");
     mkdirSync(dirname(shard), { recursive: true });

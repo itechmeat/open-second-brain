@@ -11,7 +11,8 @@
 #        a. $CLAUDE_PLUGIN_ROOT   (Claude Code; the version the host process started with;
 #                                 a reconnect or a resume keeps it)
 #        b. this wrapper's own realpath dir/.. (Codex / stable dir install)
-#        c. $OSB_PLUGIN_ROOT      (explicit override)
+#        c. $O2B_PLUGIN_ROOT      (explicit override; OSB_PLUGIN_ROOT, the name a
+#                                 released version read, when it is unset)
 #      First candidate that actually contains hooks/<name>.ts wins.
 #
 # Because every new Claude Code host process reads hooks.json from the
@@ -58,9 +59,11 @@ resolve_root() {
       return 0
     fi
   fi
-  # c. Explicit override.
-  if [[ -n ${OSB_PLUGIN_ROOT:-} && -f "${OSB_PLUGIN_ROOT}/hooks/${HOOK_NAME}.ts" ]]; then
-    printf '%s\n' "$OSB_PLUGIN_ROOT"
+  # c. Explicit override, under the name a released version read when the
+  #    current one is unset.
+  local override=${O2B_PLUGIN_ROOT:-${OSB_PLUGIN_ROOT:-}}
+  if [[ -n $override && -f "${override}/hooks/${HOOK_NAME}.ts" ]]; then
+    printf '%s\n' "$override"
     return 0
   fi
   return 1

@@ -1,7 +1,7 @@
 /**
  * Repo-scoped driver for the hardcoded-path scanner.
  *
- * Decides *which* files of the OSB tree the hygiene check looks at —
+ * Decides *which* files of the O2B tree the hygiene check looks at —
  * shipped source, docs, generated examples, and plugin config templates
  * — and reads them off disk. The matching logic itself lives in the
  * pure {@link scanFiles} core; this module is the only part that touches
@@ -25,7 +25,7 @@ import { scanFiles, type HardcodedPathFinding } from "./hardcoded-paths.ts";
 
 /**
  * Top-level directories walked recursively. Every entry is a surface
- * that ships to, or is read by, an operator installing OSB.
+ * that ships to, or is read by, an operator installing O2B.
  */
 export const SCAN_DIRS: ReadonlyArray<string> = [
   "src",
@@ -195,7 +195,7 @@ export function listScanTargets(root: string): string[] {
 }
 
 /**
- * Walk the OSB tree under `root`, read every in-scope file, and return
+ * Walk the O2B tree under `root`, read every in-scope file, and return
  * the hardcoded-path findings. Findings carry repo-relative POSIX paths
  * so they are stable across machines and cheap to assert on in tests.
  */

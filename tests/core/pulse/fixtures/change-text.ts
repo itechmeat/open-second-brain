@@ -13,6 +13,17 @@ export const CHANGE_TEXT = "The item changed for this test.";
 /** The sentence a test gives a write of the work lines when the text is not its subject. */
 export const LINES_CHANGE_TEXT = "The work lines changed for this test.";
 
+/**
+ * The sentence for the ear a test gives a change of an item when it is not
+ * its subject. In Cyrillic, so it passes on every board: a board whose
+ * language is not written in the Latin script refuses a Latin letter in a
+ * sentence for the ear, and no board refuses a Cyrillic one.
+ */
+export const SPOKEN_TEXT = "Пункт изменён для теста.";
+
+/** The sentence for the ear a test gives a write of the work lines when it is not its subject. */
+export const LINES_SPOKEN_TEXT = "Строки работы изменены для теста.";
+
 /** The actions of a write that change an item, and so carry a change text. */
 const ITEM_ACTIONS: ReadonlySet<string> = new Set([
   "raise",
@@ -25,21 +36,53 @@ const ITEM_ACTIONS: ReadonlySet<string> = new Set([
 
 /**
  * `input` with {@link CHANGE_TEXT} on every change of an item that names
- * none, and {@link LINES_CHANGE_TEXT} on `lines` that name none.
+ * none, and {@link LINES_CHANGE_TEXT} on `lines` that name none; and with
+ * the sentence for the ear every such write carries ({@link SPOKEN_TEXT},
+ * {@link LINES_SPOKEN_TEXT}) where it names none.
  */
 export function withChangeText(input: PulseWriteInput): PulseWriteInput {
   const { lines } = input;
   const withLines =
-    lines === undefined || lines.change_text !== undefined
+    lines === undefined
       ? input
-      : { ...input, lines: { ...lines, change_text: LINES_CHANGE_TEXT } };
+      : {
+          ...input,
+          lines: {
+            ...lines,
+            ...(lines.change_text === undefined ? { change_text: LINES_CHANGE_TEXT } : {}),
+            ...(lines.spoken_text === undefined ? { spoken_text: LINES_SPOKEN_TEXT } : {}),
+          },
+        };
   if (input.changes === undefined) return withLines;
   return {
     ...withLines,
     changes: input.changes.map((change) =>
-      ITEM_ACTIONS.has(change.action) && change["change_text"] === undefined
-        ? { ...change, change_text: CHANGE_TEXT }
+      ITEM_ACTIONS.has(change.action)
+        ? {
+            ...change,
+            ...(change["change_text"] === undefined ? { change_text: CHANGE_TEXT } : {}),
+            ...(change["spoken_text"] === undefined ? { spoken_text: SPOKEN_TEXT } : {}),
+          }
         : change,
     ),
+  };
+}
+
+/** `input` with only the sentence for the ear added where it names none: a test of the change text itself. */
+export function withSpokenText(input: PulseWriteInput): PulseWriteInput {
+  return {
+    ...input,
+    ...(input.lines === undefined || input.lines.spoken_text !== undefined
+      ? {}
+      : { lines: { ...input.lines, spoken_text: LINES_SPOKEN_TEXT } }),
+    ...(input.changes === undefined
+      ? {}
+      : {
+          changes: input.changes.map((change) =>
+            ITEM_ACTIONS.has(change.action) && change["spoken_text"] === undefined
+              ? { ...change, spoken_text: SPOKEN_TEXT }
+              : change,
+          ),
+        }),
   };
 }

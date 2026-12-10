@@ -67,7 +67,7 @@ describe("two machines updated from 1.98.0 by vault copy", () => {
   test(
     "both end on one store in the vault, with the view and no legacy tree",
     async () => {
-      parent = scratch("osb-update-2x-");
+      parent = scratch("o2b-update-2x-");
       const a = machine(parent, "a", FIXTURE, DEVICE_A);
       const b = machine(parent, "b", FIXTURE, DEVICE_B);
 

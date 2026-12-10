@@ -53,13 +53,13 @@ afterEach(() => {
 });
 
 function migrated(): MigrationBench {
-  bench = makeMigrationBench("osb-scratch-fail-");
+  bench = makeMigrationBench("o2b-scratch-fail-");
   expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
   return bench;
 }
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-scratch-fail-dir-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-scratch-fail-dir-"));
   dirs.push(dir);
   return dir;
 }

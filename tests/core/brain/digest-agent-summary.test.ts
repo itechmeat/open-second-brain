@@ -14,7 +14,7 @@ import { switchDevice } from "./store-only/fixtures.ts";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-agent-summary-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-agent-summary-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
   mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
   mkdirSync(join(vault, "Brain", "log"), { recursive: true });
@@ -129,7 +129,7 @@ describe("computeAgentSummary", () => {
 describe("computeAgentSummary on both machines", () => {
   /** A confirmed and a retired preference, each applied once by one agent. */
   function attributions(mode: "legacy" | "switched") {
-    const env = makeStoreEnv(`osb-agent-summary-${mode}-`, { dualWrite: false });
+    const env = makeStoreEnv(`o2b-agent-summary-${mode}-`, { dualWrite: false });
     try {
       if (mode === "switched") switchDevice(env.storeRoot);
       const pref = (slug: string, extra: Record<string, unknown>) => ({

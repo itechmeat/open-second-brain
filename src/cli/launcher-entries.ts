@@ -62,7 +62,7 @@ export interface EntryState {
   /** The absolute path the entry names, or `null` for an absent entry or a real file. */
   readonly target: string | null;
   /** Whether the entry names an Open Second Brain `scripts/<name>` of some install, cache or not. */
-  readonly osb: boolean;
+  readonly o2b: boolean;
   /** Whether the entry's target does not exist, so the entry is dangling. */
   readonly dangling: boolean;
 }
@@ -76,8 +76,8 @@ function looksLikeScript(target: string, name: string, platform: string): boolea
   );
 }
 
-const ABSENT: EntryState = { kind: "absent", target: null, osb: false, dangling: false };
-const FILE: EntryState = { kind: "file", target: null, osb: false, dangling: false };
+const ABSENT: EntryState = { kind: "absent", target: null, o2b: false, dangling: false };
+const FILE: EntryState = { kind: "file", target: null, o2b: false, dangling: false };
 
 /**
  * The state of the POSIX entry `link`, named `name` (a command name, or
@@ -91,7 +91,7 @@ function posixEntryState(link: string, name: string, launcherDir: string): Entry
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "ENOENT"
       ? ABSENT
-      : { kind: "other", target: null, osb: false, dangling: false };
+      : { kind: "other", target: null, o2b: false, dangling: false };
   }
   const target = resolve(dirname(link), raw);
   let real: string | null = null;
@@ -101,8 +101,8 @@ function posixEntryState(link: string, name: string, launcherDir: string): Entry
     // dangling
   }
   const dangling = real === null || !existsSync(real);
-  const osb = looksLikeScript(target, name, "linux");
-  const state = (kind: EntryKind): EntryState => ({ kind, target, osb, dangling });
+  const o2b = looksLikeScript(target, name, "linux");
+  const state = (kind: EntryKind): EntryState => ({ kind, target, o2b, dangling });
   if (
     samePath(target, join(launcherDir, name)) ||
     within(launcherDir, target) ||
@@ -110,7 +110,7 @@ function posixEntryState(link: string, name: string, launcherDir: string): Entry
   ) {
     return state("launcher");
   }
-  return state(osb && underPluginCache(target) ? "cache-script" : "other");
+  return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 
 /**
@@ -122,11 +122,11 @@ function windowsEntryState(file: string, name: string | null, launcherDir: strin
   if (!existsSync(file)) return ABSENT;
   const target = launcherTarget(file);
   if (target === null) return FILE;
-  const osb = name !== null && looksLikeScript(target, name, "win32");
+  const o2b = name !== null && looksLikeScript(target, name, "win32");
   const state = (kind: EntryKind): EntryState => ({
     kind,
     target,
-    osb,
+    o2b,
     dangling: !existsSync(target),
   });
   if (
@@ -135,7 +135,7 @@ function windowsEntryState(file: string, name: string | null, launcherDir: strin
   ) {
     return state("launcher");
   }
-  return state(osb && underPluginCache(target) ? "cache-script" : "other");
+  return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 
 /**

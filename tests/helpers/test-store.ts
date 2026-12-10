@@ -42,7 +42,7 @@ export interface TestStoreOptions {
 
 /** A store for this test, configured as the machine's store until `cleanup`. */
 export function makeTestStore(
-  prefix = "osb-test-store-",
+  prefix = "o2b-test-store-",
   options: TestStoreOptions = {},
 ): TestStore {
   const parent = mkdtempSync(join(tmpdir(), prefix));

@@ -52,7 +52,7 @@ import {
   setHostProbeRunner,
   type HostProbeRunner,
 } from "../../../src/core/install/host-probe.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../../../src/core/install/json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../src/core/install/json-merge.ts";
 import {
   carriesHostDimensions,
   payloadForHost,
@@ -86,7 +86,7 @@ let home: string;
  * That is not hypothetical. `codex` was pinned here and `copilot` was not,
  * so on a machine with the Copilot CLI installed this file ran four rounds
  * of `copilot mcp remove` + `copilot mcp add` against the developer's own
- * registration, pointing it at a `/tmp/osb-friction-v-*` vault that
+ * registration, pointing it at a `/tmp/o2b-friction-v-*` vault that
  * `afterEach` then deleted - and CI, where no `copilot` exists, reported
  * a clean pass.
  *
@@ -109,8 +109,8 @@ const ABSENT_COPILOT: CopilotRunner = {
 };
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-friction-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-friction-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-friction-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-friction-h-"));
   setCodexRunner(ABSENT_CODEX);
   setCopilotRunner(ABSENT_COPILOT);
 });
@@ -350,7 +350,7 @@ describe("a target that declares a host probe stops claiming a handshake it neve
 
   test("the binary answers: verify names the probe and never the blanket note", () => {
     for (const target of PROBE_BEARING) {
-      setHostProbeRunner(answeringRunner([OSB_KEY_FULL, OSB_KEY_WRITER]));
+      setHostProbeRunner(answeringRunner([O2B_KEY_FULL, O2B_KEY_WRITER]));
       const { status, details } = detailsAfterInstall(target);
       expect(`${target}: ${status}`).toBe(`${target}: ok`);
       expect(details).toContain(hostProbeCommand(RUNTIME_FACTS[target].hostProbe!));
@@ -402,12 +402,12 @@ describe("a target that declares a host probe stops claiming a handshake it neve
       setHostProbeRunner(answeringRunner([]));
       const { status, details } = detailsAfterInstall(target);
       expect(`${target}: ${status}`).toBe(`${target}: mcp-unreachable`);
-      expect(details).toContain(OSB_KEY_FULL);
+      expect(details).toContain(O2B_KEY_FULL);
     }
   });
 
   test("a target with no probe keeps the blanket note, because it is the true answer", () => {
-    setHostProbeRunner(answeringRunner([OSB_KEY_FULL, OSB_KEY_WRITER]));
+    setHostProbeRunner(answeringRunner([O2B_KEY_FULL, O2B_KEY_WRITER]));
     const { details } = detailsAfterInstall("cursor");
     expect(details).toContain(NO_HANDSHAKE_NOTE);
   });

@@ -67,7 +67,7 @@ afterEach(() => ops.unregister());
 describe("partitions", () => {
   let m: Machines;
   beforeEach(() => {
-    m = makeMachines(["dev-a", "dev-b"], "osb-dream-queue-part-");
+    m = makeMachines(["dev-a", "dev-b"], "o2b-dream-queue-part-");
   });
   afterEach(() => m.cleanup());
 
@@ -193,7 +193,7 @@ describe("partitions", () => {
 });
 
 test("a device whose held-partition ledger shows private lost says private work is unknown", () => {
-  const store = makeTestStore("osb-dream-queue-lost-");
+  const store = makeTestStore("o2b-dream-queue-lost-");
   try {
     const a = openStore({ root: store.root, device: "dev-a" });
     claimDreamOwner(a, "claude", human);

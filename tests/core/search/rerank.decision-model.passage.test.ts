@@ -32,7 +32,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 function tempVault(): string {
-  const v = mkdtempSync(join(tmpdir(), "osb-dm-passage-"));
+  const v = mkdtempSync(join(tmpdir(), "o2b-dm-passage-"));
   // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
   mkdirSync(join(v, "Brain"), { recursive: true });
   dirs.push(v);

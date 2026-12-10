@@ -76,7 +76,7 @@ describe("the page's lock never stops the store's clearing (condition 1)", () =>
   test.each([true, false])(
     "the lock held by another process during a leave (json %p): the clearing runs to the end, the page stays, and the command names board-page-not-removed",
     async (json) => {
-      const { e, store, paths } = readyToLeave("osb-leave-busy-");
+      const { e, store, paths } = readyToLeave("o2b-leave-busy-");
       const free = holdLockElsewhere(store);
       let res: Awaited<ReturnType<typeof leaveCli>>;
       try {
@@ -103,7 +103,7 @@ describe("the page's lock never stops the store's clearing (condition 1)", () =>
   );
 
   test("leavePartition reports the page it could not remove, after the same clearing a free lock gets", () => {
-    const free = readyToLeave("osb-leave-free-direct-");
+    const free = readyToLeave("o2b-leave-free-direct-");
     const freeResult = leavePartition({
       root: free.e.storeRoot,
       partition: "private",
@@ -112,7 +112,7 @@ describe("the page's lock never stops the store's clearing (condition 1)", () =>
     expect(freeResult.boardPage).toBeUndefined();
     expect(existsSync(free.paths.page)).toBe(false);
     env?.cleanup();
-    const { e, store, paths } = readyToLeave("osb-leave-busy-direct-");
+    const { e, store, paths } = readyToLeave("o2b-leave-busy-direct-");
     process.env[LOCK_WAIT] = "150";
     const release = holdLockElsewhere(store);
     let result: ReturnType<typeof leavePartition>;
@@ -131,7 +131,7 @@ describe("a page left while the private partition is not held here goes first (c
   test.each(["board command", "view pass", "dream gate", "dream pass", "leave"] as const)(
     "after a leave whose page lock was busy, the next %s removes the page and its stamp",
     async (entry) => {
-      const { e, store, paths } = readyToLeave(`osb-leave-left-${entry.replace(" ", "-")}-`, {
+      const { e, store, paths } = readyToLeave(`o2b-leave-left-${entry.replace(" ", "-")}-`, {
         storeOnly: entry === "dream gate",
       });
       process.env[LOCK_WAIT] = "150";
@@ -165,7 +165,7 @@ describe("a page left while the private partition is not held here goes first (c
 });
 
 test("the index goes with the page: a store that never had a page loses board/session-paths.json at the purge, which returns false", () => {
-  env = makeStoreEnv("osb-leave-index-");
+  env = makeStoreEnv("o2b-leave-index-");
   const store = handle(env.storeRoot);
   expect(existsSync(pagePaths(store).page)).toBe(false);
   const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
@@ -186,7 +186,7 @@ test("the index goes with the page: a store that never had a page loses board/se
 
 describe("an interrupted leave is finished by the next leave or the purge (condition 2)", () => {
   test("interrupted after the page's removal, before the store's clearing: the rerun clears the store and removes the held marker", () => {
-    const { e, paths } = readyToLeave("osb-leave-interrupted-page-first-");
+    const { e, paths } = readyToLeave("o2b-leave-interrupted-page-first-");
     // The step after the page fails, as a leave that dies there leaves it.
     const forgets = spyOn(seenShards, "forgetSeenPartition").mockImplementation(() => {
       throw new Error("the process ended here");
@@ -213,7 +213,7 @@ describe("an interrupted leave is finished by the next leave or the purge (condi
   test.each(["purge", "leave"] as const)(
     "the other way round, the store cleared and the page still there: the %s removes it",
     (finisher) => {
-      const { e, paths } = readyToLeave(`osb-leave-interrupted-store-first-${finisher}-`);
+      const { e, paths } = readyToLeave(`o2b-leave-interrupted-store-first-${finisher}-`);
       const saved = { page: readFileSync(paths.page), stamp: readFileSync(paths.stamp) };
       expect(leavePartition({ root: e.storeRoot, partition: "private" }).left).toBe(true);
       // The state a leave that cleared the store first and died before the

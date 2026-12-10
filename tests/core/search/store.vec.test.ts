@@ -93,7 +93,7 @@ function semanticConfig(
 }
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-vec-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-vec-"));
   dbPath = join(tmp, "brain.sqlite");
 });
 

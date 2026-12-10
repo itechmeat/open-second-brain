@@ -44,7 +44,7 @@ function seed(e: StoreEnv): void {
 }
 
 test("promotion reads the store's preferences and judges approvals against them", () => {
-  env = makeStoreEnv("osb-lessons-store-", { legacyTree: false });
+  env = makeStoreEnv("o2b-lessons-store-", { legacyTree: false });
   seed(env);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
@@ -67,7 +67,7 @@ test("promotion reads the store's preferences and judges approvals against them"
 });
 
 test("the active-budget watermark reads the digest a switched vault keeps", () => {
-  env = makeStoreEnv("osb-budget-store-", { legacyTree: false });
+  env = makeStoreEnv("o2b-budget-store-", { legacyTree: false });
   const path = compiledDigestPath(env.vault, "active");
   mkdirSync(dirname(path), { recursive: true });
   const section = (name: string) =>

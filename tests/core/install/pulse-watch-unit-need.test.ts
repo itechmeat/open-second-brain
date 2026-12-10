@@ -58,9 +58,9 @@ describe("whether the machine needs the watch service", () => {
   });
 
   test("a machine off the brain store does not need it", () => {
-    const config = `${mkTemp("osb-pulse-unit-nostore-")}/config.yaml`;
+    const config = `${mkTemp("o2b-pulse-unit-nostore-")}/config.yaml`;
     const saved = process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
-    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = `${mkTemp("osb-pulse-unit-root-")}/none`;
+    process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = `${mkTemp("o2b-pulse-unit-root-")}/none`;
     leaves.push(() => {
       if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
       else process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = saved;

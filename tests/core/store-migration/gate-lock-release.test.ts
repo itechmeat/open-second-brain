@@ -34,7 +34,7 @@ let savedWait: string | undefined;
 beforeEach(() => {
   savedWait = process.env[LOCK_WAIT_ENV];
   process.env[LOCK_WAIT_ENV] = "200";
-  bench = makeMigrationBench("osb-gate-lock-");
+  bench = makeMigrationBench("o2b-gate-lock-");
   forgetMachineStateCache();
   done = join(bench.fx.parent, "done");
 });

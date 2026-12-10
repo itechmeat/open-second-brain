@@ -66,7 +66,7 @@ function pageTypes(m: Machine): ReadonlyArray<string> | undefined {
 describe("schema field lists edited on two devices at once", () => {
   for (const order of ["a-first", "b-first"] as const) {
     test(`converge to one set on both machines (sync ${order})`, async () => {
-      env = makeStoreEnv(`osb-schema-merge-${order}-`);
+      env = makeStoreEnv(`o2b-schema-merge-${order}-`);
       const [a, b] = twoMachines(env);
       await apply(a, [addType("paper"), addType("report")]);
       sync(a, b);
@@ -116,7 +116,7 @@ function rawSetting(m: Machine, kind: string, body: Record<string, unknown>): vo
 
 describe("schema field lists imported as whole lists", () => {
   test("the migration's whole list reads, and applies on two machines edit it per entry", async () => {
-    env = makeStoreEnv("osb-schema-merge-import-");
+    env = makeStoreEnv("o2b-schema-merge-import-");
     const [a, b] = twoMachines(env);
     use(a);
     tick();
@@ -137,7 +137,7 @@ describe("schema field lists imported as whole lists", () => {
     expect(assessSchemaPackIntegrity(a.vault).status).toBe("ok");
   });
   test("an entry no audited apply wrote still reports the merged pack as modified", async () => {
-    env = makeStoreEnv("osb-schema-merge-forged-");
+    env = makeStoreEnv("o2b-schema-merge-forged-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     await apply(b, [addType("memo")]);
@@ -158,7 +158,7 @@ describe("schema field lists imported as whole lists", () => {
 
 describe("references across fields edited on two devices at once", () => {
   test("a removed type and a reference to it added elsewhere read as one consistent pack", async () => {
-    env = makeStoreEnv("osb-schema-merge-refs-");
+    env = makeStoreEnv("o2b-schema-merge-refs-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper"), addType("note"), { op: "add_link_type", token: "cites" }]);
     sync(a, b);
@@ -206,7 +206,7 @@ describe("references across fields edited on two devices at once", () => {
 
 describe("a keyed field edited on two devices at once", () => {
   test("a concurrent change of one prefix keeps the later value, other prefixes merge", async () => {
-    env = makeStoreEnv("osb-schema-merge-keyed-");
+    env = makeStoreEnv("o2b-schema-merge-keyed-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper"), addType("project"), addType("person")]);
     sync(a, b);
@@ -227,7 +227,7 @@ describe("a keyed field edited on two devices at once", () => {
 
 describe("records under brain.schema. that are no pack field", () => {
   test("do not turn a merged pack into modified", async () => {
-    env = makeStoreEnv("osb-schema-merge-outside-");
+    env = makeStoreEnv("o2b-schema-merge-outside-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     await apply(b, [addType("memo")]);

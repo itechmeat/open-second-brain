@@ -50,7 +50,7 @@ function ruleWithStaleFile(e: StoreEnv, partition: "shared" | "private", slug: s
 }
 
 test("a private store rule is withheld at remote reach although its old file is public", () => {
-  env = makeStoreEnv("osb-filters-store-first-", { dualWrite: false });
+  env = makeStoreEnv("o2b-filters-store-first-", { dualWrite: false });
   switchDevice(env);
   const hidden = ruleWithStaleFile(env, "private", "hidden");
   const open = ruleWithStaleFile(env, "shared", "open");
@@ -62,7 +62,7 @@ test("a private store rule is withheld at remote reach although its old file is 
 });
 
 test("the text of a stored memory page is read from the store, with no file behind it", () => {
-  env = makeStoreEnv("osb-filters-store-text-", { dualWrite: false });
+  env = makeStoreEnv("o2b-filters-store-text-", { dualWrite: false });
   switchDevice(env);
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",

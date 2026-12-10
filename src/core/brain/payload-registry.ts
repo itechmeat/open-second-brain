@@ -11,6 +11,11 @@
  *   Brain/.payloads/<sha256>.txt
  *   [payload: osb-payload://<sha256> chars=N]
  *
+ * This release still writes the scheme released versions wrote, and every
+ * reader here accepts it and the current `o2b-payload://` alike
+ * (`short-name.ts`), so a machine on an older release sharing the vault
+ * keeps every payload it finds a referrer for.
+ *
  * What moves:
  *
  *   - a data URI or a base64 run (>= 80 chars of the base64 alphabet)
@@ -46,6 +51,7 @@ import { redactRawOutput, stripPrivateRegions } from "../redactor.ts";
 import { payloadPath, payloadsDir } from "./paths.ts";
 import { acquireLockSyncWithRetry } from "./sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { PAYLOAD_SCHEME_WRITTEN, spellingsOf } from "../short-name.ts";
 
 export interface PayloadRegistryOptions {
   readonly vault: string;
@@ -82,14 +88,28 @@ export interface PayloadPage {
   readonly nextOffset: number | null;
 }
 
-/** The ref scheme every placeholder and every reader speaks. */
-export const PAYLOAD_REF_PREFIX = "osb-payload://";
+/**
+ * The ref scheme every placeholder is written with: still the released one,
+ * so a machine on an older release that shares the vault keeps the payload
+ * ({@link PAYLOAD_SCHEME_WRITTEN}).
+ */
+export const PAYLOAD_REF_PREFIX = PAYLOAD_SCHEME_WRITTEN;
+
+/** Every scheme a ref is read under, the current first (`short-name.ts`). */
+export const PAYLOAD_REF_PREFIXES: ReadonlyArray<string> = spellingsOf("payloadScheme");
 
 /**
  * Every ref inside a larger text. Global, so callers must use it through
  * `matchAll` (which clones it) rather than `exec` on the shared instance.
  */
-export const PAYLOAD_REF_RE = /osb-payload:\/\/([a-f0-9]{64})/g;
+export const PAYLOAD_REF_RE = new RegExp(
+  `(?:${PAYLOAD_REF_PREFIXES.join("|")})([a-f0-9]{64})`,
+  "g",
+);
+
+/** Whether `text` may hold a ref, in either scheme: the cheap test before a scan. */
+export const mayHoldPayloadRef = (text: string): boolean =>
+  PAYLOAD_REF_PREFIXES.some((prefix) => text.includes(prefix));
 
 /** Default head preview kept beside a whole-text placeholder. */
 export const DEFAULT_PAYLOAD_PREVIEW_CHARS = 1_000;
@@ -101,7 +121,7 @@ const DATA_URI_RE = /data:[^\s\])"'>]+/g;
 const BASE64_RUN_RE = /\b[A-Za-z0-9+/]{80,}={0,2}\b/g;
 const PLACEHOLDER_OPEN = "[payload: ";
 
-/** A ref that is not `osb-payload://<64 lowercase hex>`. */
+/** A ref that is not `osb-payload://` or `o2b-payload://`, then 64 lowercase hex. */
 export class PayloadRefError extends Error {
   constructor(ref: string) {
     super(`invalid payload ref: ${JSON.stringify(ref)} - expected ${PAYLOAD_REF_PREFIX}<sha256>`);
@@ -124,10 +144,10 @@ export class PayloadNotFoundError extends Error {
 
 /** The sha256 a ref names. Throws {@link PayloadRefError} on anything else. */
 export function payloadIdFromRef(ref: string): string {
-  if (typeof ref !== "string" || !ref.startsWith(PAYLOAD_REF_PREFIX)) {
-    throw new PayloadRefError(String(ref));
-  }
-  const id = ref.slice(PAYLOAD_REF_PREFIX.length);
+  const prefix =
+    typeof ref === "string" ? PAYLOAD_REF_PREFIXES.find((p) => ref.startsWith(p)) : undefined;
+  if (prefix === undefined) throw new PayloadRefError(String(ref));
+  const id = ref.slice(prefix.length);
   if (!/^[a-f0-9]{64}$/.test(id)) throw new PayloadRefError(ref);
   return id;
 }

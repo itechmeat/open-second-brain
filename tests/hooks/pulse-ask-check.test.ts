@@ -22,6 +22,7 @@ import {
 } from "../../hooks/lib/pulse-ask-check.ts";
 import { pulseRead, pulseWrite, type PulseCaller } from "../../src/core/pulse/handler.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
+import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
@@ -32,14 +33,14 @@ describe("question lines", () => {
     const message = [
       "Done with the parser.",
       "Which schema should I keep?",
-      "Should I merge the branch (=osb4)?",
+      "Should I merge the branch (=o2b4)?",
       "Do you want the old tests removed?",
       "",
       "1. Is the second option fine?",
       "Can I delete the fixtures?",
     ].join("\n");
     expect(questionLines(message)).toHaveLength(5);
-    expect(uncoveredQuestionLines(message, ["osb4"])).toEqual([
+    expect(uncoveredQuestionLines(message, ["o2b4"])).toEqual([
       "Which schema should I keep?",
       "Do you want the old tests removed?",
       "1. Is the second option fine?",
@@ -48,66 +49,66 @@ describe("question lines", () => {
   });
 
   test("a token on another line covers nothing", () => {
-    const message = "Raised =osb4 for the schema.\nWhich schema should I keep?";
-    expect(uncoveredQuestionLines(message, ["osb4"])).toEqual(["Which schema should I keep?"]);
+    const message = "Raised =o2b4 for the schema.\nWhich schema should I keep?";
+    expect(uncoveredQuestionLines(message, ["o2b4"])).toEqual(["Which schema should I keep?"]);
   });
 
   test("the token of no open or answered item covers nothing", () => {
-    expect(uncoveredQuestionLines("Keep it (=osb9)?", ["osb4"])).toEqual(["Keep it (=osb9)?"]);
+    expect(uncoveredQuestionLines("Keep it (=o2b9)?", ["o2b4"])).toEqual(["Keep it (=o2b9)?"]);
   });
 
   test("a token covers with or without its reply sign, in any letter case, as a whole word", () => {
-    expect(uncoveredQuestionLines("Keep it (osb4)?", ["osb4"])).toEqual([]);
-    expect(uncoveredQuestionLines("Keep it, =OSB4?", ["osb4"])).toEqual([]);
-    expect(uncoveredQuestionLines("Keep it, see `=osb4`?", ["osb4"])).toEqual([]);
+    expect(uncoveredQuestionLines("Keep it (o2b4)?", ["o2b4"])).toEqual([]);
+    expect(uncoveredQuestionLines("Keep it, =O2B4?", ["o2b4"])).toEqual([]);
+    expect(uncoveredQuestionLines("Keep it, see `=o2b4`?", ["o2b4"])).toEqual([]);
     // Part of a longer word is no token.
-    expect(uncoveredQuestionLines("Keep osb41?", ["osb4"])).toEqual(["Keep osb41?"]);
-    expect(uncoveredQuestionLines("Keep xosb4?", ["osb4"])).toEqual(["Keep xosb4?"]);
+    expect(uncoveredQuestionLines("Keep o2b41?", ["o2b4"])).toEqual(["Keep o2b41?"]);
+    expect(uncoveredQuestionLines("Keep xo2b4?", ["o2b4"])).toEqual(["Keep xo2b4?"]);
   });
 
   test("a token is a whole word on both sides, the underscore included", () => {
-    expect(uncoveredQuestionLines("Keep osb4_extra?", ["osb4"])).toEqual(["Keep osb4_extra?"]);
-    expect(uncoveredQuestionLines("Keep =osb4_extra?", ["osb4"])).toEqual(["Keep =osb4_extra?"]);
-    expect(uncoveredQuestionLines("Keep extra_osb4?", ["osb4"])).toEqual(["Keep extra_osb4?"]);
+    expect(uncoveredQuestionLines("Keep o2b4_extra?", ["o2b4"])).toEqual(["Keep o2b4_extra?"]);
+    expect(uncoveredQuestionLines("Keep =o2b4_extra?", ["o2b4"])).toEqual(["Keep =o2b4_extra?"]);
+    expect(uncoveredQuestionLines("Keep extra_o2b4?", ["o2b4"])).toEqual(["Keep extra_o2b4?"]);
     expect(uncoveredQuestionLines("Is =12_b still open?", ["12"])).toEqual([
       "Is =12_b still open?",
     ]);
     // A letter of any script continues the word.
-    expect(uncoveredQuestionLines("Keep osb4ы?", ["osb4"])).toEqual(["Keep osb4ы?"]);
-    expect(uncoveredQuestionLines("Keep éosb4?", ["osb4"])).toEqual(["Keep éosb4?"]);
+    expect(uncoveredQuestionLines("Keep o2b4ы?", ["o2b4"])).toEqual(["Keep o2b4ы?"]);
+    expect(uncoveredQuestionLines("Keep éo2b4?", ["o2b4"])).toEqual(["Keep éo2b4?"]);
   });
 
   test("a reply-sign token anywhere after the question mark is that line's token", () => {
-    expect(uncoveredQuestionLines("Continue? Item =invented.", ["osb4"])).toEqual([
+    expect(uncoveredQuestionLines("Continue? Item =invented.", ["o2b4"])).toEqual([
       "Continue? Item =invented.",
     ]);
-    expect(uncoveredQuestionLines("Continue? (see =osb9 for it)", ["osb4"])).toEqual([
-      "Continue? (see =osb9 for it)",
+    expect(uncoveredQuestionLines("Continue? (see =o2b9 for it)", ["o2b4"])).toEqual([
+      "Continue? (see =o2b9 for it)",
     ]);
-    expect(uncoveredQuestionLines("Continue?=osb9 then", ["osb4"])).toEqual([
-      "Continue?=osb9 then",
+    expect(uncoveredQuestionLines("Continue?=o2b9 then", ["o2b4"])).toEqual([
+      "Continue?=o2b9 then",
     ]);
-    expect(uncoveredQuestionLines("Should I merge? Reply =osb4 when ready.", ["osb4"])).toEqual([]);
+    expect(uncoveredQuestionLines("Should I merge? Reply =o2b4 when ready.", ["o2b4"])).toEqual([]);
     // No reply sign after the mark, or one inside inline code: the line is what it was.
-    expect(questionLines("See https://example.test/?q=osb9 for it.")).toEqual([]);
+    expect(questionLines("See https://example.test/?q=o2b9 for it.")).toEqual([]);
     expect(questionLines("Is x set? Yes, x=1 now.")).toEqual([]);
-    expect(questionLines("Run `x? =osb9` here.")).toEqual([]);
+    expect(questionLines("Run `x? =o2b9` here.")).toEqual([]);
   });
 
   test("a token after the question mark is that line's token, checked like any other", () => {
     // Covered by an open or answered item's token after the mark.
-    expect(questionLines("Keep it? =osb4")).toEqual(["Keep it? =osb4"]);
-    expect(uncoveredQuestionLines("Keep it? =osb4", ["osb4"])).toEqual([]);
-    expect(uncoveredQuestionLines("Keep it? (=osb4)", ["osb4"])).toEqual([]);
-    expect(uncoveredQuestionLines("**Keep it?** osb4", ["osb4"])).toEqual([]);
+    expect(questionLines("Keep it? =o2b4")).toEqual(["Keep it? =o2b4"]);
+    expect(uncoveredQuestionLines("Keep it? =o2b4", ["o2b4"])).toEqual([]);
+    expect(uncoveredQuestionLines("Keep it? (=o2b4)", ["o2b4"])).toEqual([]);
+    expect(uncoveredQuestionLines("**Keep it?** o2b4", ["o2b4"])).toEqual([]);
     // An invented token, or one of no open or answered item, covers nothing.
-    expect(uncoveredQuestionLines("Continue? =invented", ["osb4"])).toEqual([
+    expect(uncoveredQuestionLines("Continue? =invented", ["o2b4"])).toEqual([
       "Continue? =invented",
     ]);
-    expect(uncoveredQuestionLines("Continue? =osb9", ["osb4"])).toEqual(["Continue? =osb9"]);
-    expect(uncoveredQuestionLines("Continue? (osb9)", ["osb4"])).toEqual(["Continue? (osb9)"]);
-    expect(uncoveredQuestionLines("Continue? =osb9 =osb8.", ["osb4"])).toEqual([
-      "Continue? =osb9 =osb8.",
+    expect(uncoveredQuestionLines("Continue? =o2b9", ["o2b4"])).toEqual(["Continue? =o2b9"]);
+    expect(uncoveredQuestionLines("Continue? (o2b9)", ["o2b4"])).toEqual(["Continue? (o2b9)"]);
+    expect(uncoveredQuestionLines("Continue? =o2b9 =o2b8.", ["o2b4"])).toEqual([
+      "Continue? =o2b9 =o2b8.",
     ]);
     // Words after the mark that name no item keep the line what it was.
     expect(questionLines("Is it? No, it is fine.")).toEqual([]);
@@ -294,8 +295,8 @@ describe("the token of a notice covers no question", () => {
   const CHANGE = "The board changed for the owner.";
 
   beforeEach(() => {
-    store = makeTestStore("osb-ask-notice-store-");
-    const dir = mkTemp("osb-ask-notice-");
+    store = makeTestStore("o2b-ask-notice-store-");
+    const dir = mkTemp("o2b-ask-notice-");
     const vault = join(dir, "vault");
     mkdirSync(vault, { recursive: true });
     config = join(dir, "machine-config.yaml");
@@ -304,7 +305,7 @@ describe("the token of a notice covers no question", () => {
     mkdirSync(cwd, { recursive: true });
     const written = pulseWrite(
       { caller: agent },
-      {
+      withSpokenText({
         changes: [
           { action: "raise", kind: "notice", summary: "The release is out.", change_text: CHANGE },
           {
@@ -329,7 +330,7 @@ describe("the token of a notice covers no question", () => {
             change_text: CHANGE,
           },
         ],
-      },
+      }),
     );
     expect(written).toMatchObject({
       status: "ok",
@@ -359,7 +360,7 @@ describe("the token of a notice covers no question", () => {
   test("a question line that names only a notice the owner answered is uncovered", async () => {
     const answered = pulseWrite(
       { caller: owner },
-      { changes: [{ action: "answer", number: "al1", text: "Thank you." }] },
+      withSpokenText({ changes: [{ action: "answer", number: "al1", text: "Thank you." }] }),
     );
     expect(answered).toMatchObject({ status: "ok" });
     const board = pulseRead({ caller: agent }, { tokens: ["al1"] });
@@ -385,7 +386,7 @@ describe("the token of a notice covers no question", () => {
   test("an ask the owner answered still covers its question", async () => {
     const answered = pulseWrite(
       { caller: owner },
-      { changes: [{ action: "answer", number: "al3", text: "The first one." }] },
+      withSpokenText({ changes: [{ action: "answer", number: "al3", text: "The first one." }] }),
     );
     expect(answered).toMatchObject({ status: "ok" });
     expect(await check("Shall I use the first one then (=al3)?")).toBeNull();
@@ -425,7 +426,7 @@ describe("what the check reads", () => {
     config: string,
     message: string,
   ): { readonly answer: string; readonly paths: string } {
-    const dir = mkTemp("osb-ask-trace-");
+    const dir = mkTemp("o2b-ask-trace-");
     const log = join(dir, "trace.log");
     const payload = { hook_event_name: "Stop", cwd: dir, last_assistant_message: message };
     const env: Record<string, string> = {};
@@ -467,8 +468,8 @@ describe("what the check reads", () => {
   test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
     "a FIFO at the pointer file of the process's working folder holds nothing: the check answers in time",
     async () => {
-      const dir = mkTemp("osb-ask-fifo-");
-      const store = makeTestStore("osb-ask-fifo-store-");
+      const dir = mkTemp("o2b-ask-fifo-");
+      const store = makeTestStore("o2b-ask-fifo-store-");
       try {
         const written = pulseWrite(
           {
@@ -479,7 +480,7 @@ describe("what the check reads", () => {
               authority: "agent",
             },
           },
-          {
+          withSpokenText({
             changes: [
               {
                 action: "raise",
@@ -489,7 +490,7 @@ describe("what the check reads", () => {
                 change_text: "A question for the owner was raised.",
               },
             ],
-          },
+          }),
         );
         expect(written).toMatchObject({ status: "ok", results: [{ token: "al1" }] });
         const vault = join(dir, "vault");
@@ -546,7 +547,7 @@ describe("what the check reads", () => {
   test.skipIf(STRACE === null)(
     "a message with no question line does not read the machine config",
     () => {
-      const config = join(mkTemp("osb-ask-config-"), "machine-config.yaml");
+      const config = join(mkTemp("o2b-ask-config-"), "machine-config.yaml");
       writeFileSync(config, 'pulse_ask_check_enabled: "true"\n');
       const plain = traced(config, "Done: the tests pass and the branch is pushed.");
       expect(plain.answer).toBe("null");

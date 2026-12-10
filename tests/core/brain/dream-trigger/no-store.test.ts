@@ -45,7 +45,7 @@ let saved: Record<string, string | undefined>;
 let spawnSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "osb-trigger-nostore-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-trigger-nostore-"));
   state = join(home, "state");
   configPath = join(home, "config", "config.yaml");
   saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));

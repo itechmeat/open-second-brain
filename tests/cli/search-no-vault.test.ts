@@ -27,7 +27,7 @@ function cli(args: ReadonlyArray<string>) {
 }
 
 function noVault(): StoreEnv {
-  return makeStoreEnv("osb-search-novault-", { legacyTree: false, configureVault: false });
+  return makeStoreEnv("o2b-search-novault-", { legacyTree: false, configureVault: false });
 }
 
 describe("search verbs that need a vault, with none", () => {

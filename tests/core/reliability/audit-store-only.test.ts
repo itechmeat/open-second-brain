@@ -26,7 +26,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 let env: StoreEnv;
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-audit-store-only-");
+  env = makeStoreEnv("o2b-audit-store-only-");
   switchDevice(env.storeRoot);
 });
 

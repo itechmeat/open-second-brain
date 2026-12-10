@@ -23,7 +23,7 @@ let configPath: string;
 const human = { writer: "o2b", authority: "human" as const };
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-dream-owner-doctor-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-dream-owner-doctor-"));
   storeRoot = join(parent, "store");
   configPath = join(parent, "config.yaml");
   writeFileSync(configPath, "agent_name: claude\n");

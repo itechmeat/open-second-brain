@@ -267,8 +267,8 @@ describe("renderPlan", () => {
     mkdirSync(configDir, { recursive: true });
     const config = join(configDir, "config.yaml");
     writeFileSync(config, "vault_path: /vault/here\n");
-    const previous = process.env["OSB_HERMES_JOBS"];
-    process.env["OSB_HERMES_JOBS"] = jobsFile;
+    const previous = process.env["O2B_HERMES_JOBS"];
+    process.env["O2B_HERMES_JOBS"] = jobsFile;
     try {
       const text = renderPlan(planUninstall({ configPath: config, applyLocal: false }));
       expect(text).toContain(jobsFile);
@@ -277,8 +277,8 @@ describe("renderPlan", () => {
       expect(text).toContain("hermes cron remove");
       expect(readFileSync(jobsFile, "utf8")).toBe(contents);
     } finally {
-      if (previous === undefined) delete process.env["OSB_HERMES_JOBS"];
-      else process.env["OSB_HERMES_JOBS"] = previous;
+      if (previous === undefined) delete process.env["O2B_HERMES_JOBS"];
+      else process.env["O2B_HERMES_JOBS"] = previous;
     }
   });
 

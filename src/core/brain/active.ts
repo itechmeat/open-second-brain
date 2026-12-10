@@ -10,7 +10,7 @@
  *   - the SessionStart / PostCompact hook → injected as
  *     `additionalContext` so the agent sees current rules at the start
  *     of every session and after `/compact`;
- *   - the MCP resource `osb://preferences/active` so MCP-capable hosts
+ *   - the MCP resource `o2b://preferences/active` so MCP-capable hosts
  *     can pull it on demand.
  *
  * Properties:
@@ -94,7 +94,7 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
    * Deliberately absent from {@link RegenerateActiveOptions}: `active.md`
    * is ONE file shared by every agent on the vault, injected into every
    * SessionStart by `hooks/active-inject.ts` and regenerated unscoped by
-   * the `osb://preferences/active` MCP resource. A per-request visibility
+   * the `o2b://preferences/active` MCP resource. A per-request visibility
    * filter that reached the write would make the file thrash between
    * narrowed and complete, and an agent could lose its OWN memories from
    * session start because another agent read the vault last.

@@ -44,7 +44,7 @@ function wholeFoldReads(e: LaneEnv, count: number): { reads: number; visible: nu
 
 describe("private-partition lane entries are withheld below local reach: resolution cost", () => {
   test("one scope reads a degraded whole fold once, however many references it judges", () => {
-    lane = makeLaneEnv("store", "osb-lane-cost-");
+    lane = makeLaneEnv("store", "o2b-lane-cost-");
     const e = lane;
     const path = join(e.vault, "Brain", "decisions", "zqcosthidden.md");
     writeLanePage(e.vault, path, { title: "zqcost" }, `body ${REGION}\n`);

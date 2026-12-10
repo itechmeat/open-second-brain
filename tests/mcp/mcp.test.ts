@@ -22,7 +22,7 @@ import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("osb-mcp-test-home-");
+pinHome("o2b-mcp-test-home-");
 
 let tmp: string;
 const savedEnv: Record<string, string | undefined> = {};

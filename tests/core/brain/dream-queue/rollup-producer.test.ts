@@ -88,7 +88,7 @@ function workRecordCount(): number {
 }
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dream-queue-rollup-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dream-queue-rollup-"));
   vault = join(tmp, "vault");
   storeRoot = join(tmp, "store");
   configPath = join(tmp, "config.yaml");

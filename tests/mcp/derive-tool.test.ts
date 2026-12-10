@@ -1,7 +1,7 @@
 /**
  * MCP integration test for `brain_derive_fact` (Knowledge Provenance suite).
  * Opt-in behind the derived_fact_synthesis guardrail; the agent supplies the
- * conclusion and premises, OSB validates and commits with provenance.
+ * conclusion and premises, O2B validates and commits with provenance.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";

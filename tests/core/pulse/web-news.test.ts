@@ -45,15 +45,15 @@ function notice(id: string, token: string, over: Partial<PulseWebItem> = {}): Pu
 /** Two asks and `n` notices, the most recently raised first in the document. */
 function burst(n: number): PulseWebItem[] {
   return [
-    webItem({ id: "ask-1", token: "osb1", summary: "First ask" }),
-    webItem({ id: "ask-2", token: "osb2", summary: "Second ask" }),
-    ...Array.from({ length: n }, (_, i): PulseWebItem => notice(`n${n - i}`, `osb${n + 2 - i}`)),
+    webItem({ id: "ask-1", token: "o2b1", summary: "First ask" }),
+    webItem({ id: "ask-2", token: "o2b2", summary: "Second ask" }),
+    ...Array.from({ length: n }, (_, i): PulseWebItem => notice(`n${n - i}`, `o2b${n + 2 - i}`)),
   ];
 }
 
 /** The project card of a board of two asks and `n` notices. */
 const burstBoard = (n: number) =>
-  webBoard([webGroup({ id: "p-osb", name: "open-second-brain", items: burst(n) })], {
+  webBoard([webGroup({ id: "p-o2b", name: "open-second-brain", items: burst(n) })], {
     counts: { waiting_for_owner: 2, news: n, blocking_work: 0, closed_recently: 0 },
   });
 
@@ -97,13 +97,13 @@ describe("the news block", () => {
     expect(head).toEqual(["News: 7"]);
     const shown = listOf(card, "items news").flatMap((list) => rowsOf(list));
     expect(shown).toEqual([
-      "Notice osb9",
-      "Notice osb8",
-      "Notice osb7",
-      "Notice osb6",
-      "Notice osb5",
-      "Notice osb4",
-      "Notice osb3",
+      "Notice o2b9",
+      "Notice o2b8",
+      "Notice o2b7",
+      "Notice o2b6",
+      "Notice o2b5",
+      "Notice o2b4",
+      "Notice o2b3",
     ]);
     expect(rowsOf(listOf(card, "items asks")[0] as FakeElement)).toEqual([
       "First ask",
@@ -120,8 +120,8 @@ describe("the news block", () => {
     expect(title.textContent).toBe("2 more");
     expect(rest.open).toBe(false);
     expect(rowsOf(listOf(rest, "items news")[0] as FakeElement)).toEqual([
-      "Notice osb4",
-      "Notice osb3",
+      "Notice o2b4",
+      "Notice o2b3",
     ]);
     // The owner opens the line, a board arrives, the rebuilt page keeps it open.
     rest.open = true;
@@ -152,7 +152,7 @@ describe("the news block", () => {
   test("no ask, only news: the card says nothing waits and then shows the block", async () => {
     const b = await open(
       webBoard(
-        [webGroup({ id: "p-osb", name: "open-second-brain", items: [notice("n3", "osb3")] })],
+        [webGroup({ id: "p-o2b", name: "open-second-brain", items: [notice("n3", "o2b3")] })],
         { counts: { waiting_for_owner: 0, news: 1, blocking_work: 0, closed_recently: 0 } },
       ),
     );
@@ -209,12 +209,12 @@ describe("the closed tail and the footer", () => {
     webBoard(
       [
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
             webItem({
               id: "c1",
-              token: "osb1",
+              token: "o2b1",
               kind: "notice",
               section: "closed",
               state: "done",
@@ -224,7 +224,7 @@ describe("the closed tail and the footer", () => {
             }),
             webItem({
               id: "c2",
-              token: "osb2",
+              token: "o2b2",
               kind: "notice",
               section: "closed",
               state: "withdrawn",
@@ -235,7 +235,7 @@ describe("the closed tail and the footer", () => {
             }),
             webItem({
               id: "c3",
-              token: "osb3",
+              token: "o2b3",
               section: "closed",
               state: "done",
               needs_owner: false,
@@ -268,12 +268,12 @@ describe("the time of a notice's row (defects seen on the real board)", () => {
     const b = await open(
       webBoard([
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
             // The news block is ordered by the newest change, so the notice
             // edited at 15:00 stands first and its row reads 15:00.
-            notice("edited", "osb2", {
+            notice("edited", "o2b2", {
               raised_at: "2026-11-30T11:00:00.000Z",
               updated_at: "2026-11-30T15:00:00.000Z",
               last_change: {
@@ -283,14 +283,14 @@ describe("the time of a notice's row (defects seen on the real board)", () => {
                 text: "The fix grew its tests",
               },
             }),
-            notice("later", "osb1", {
+            notice("later", "o2b1", {
               raised_at: "2026-11-30T12:00:00.000Z",
               updated_at: "2026-11-30T12:00:00.000Z",
               last_change: {
                 id: "c-raise",
                 at: "2026-11-30T12:00:00.000Z",
                 op: "raised",
-                text: "Raised osb1",
+                text: "Raised o2b1",
               },
             }),
           ],
@@ -311,12 +311,12 @@ describe("the time of a notice's row (defects seen on the real board)", () => {
     const b = await open(
       webBoard([
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
             webItem({
               id: "q1",
-              token: "osb3",
+              token: "o2b3",
               raised_at: "2026-11-30T09:00:00.000Z",
               updated_at: "2026-11-30T14:00:00.000Z",
               last_change: {
@@ -341,10 +341,10 @@ describe("a notice row carries no mark", () => {
     const b = await open(
       webBoard([
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
-            notice("n1", "osb1", {
+            notice("n1", "o2b1", {
               deadline: "2026-12-02",
               stale: true,
               raised_at: "2026-11-26T09:12:00.000Z",
@@ -368,11 +368,11 @@ describe("an answered notice", () => {
     webBoard(
       [
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
-            notice("n1", "osb1"),
-            notice("n2", "osb2", {
+            notice("n1", "o2b1"),
+            notice("n2", "o2b2", {
               section: "answered",
               state: "answered",
               needs_owner: false,
@@ -388,11 +388,11 @@ describe("an answered notice", () => {
     const b = await open(board());
     const card = withClass(byId(b, "board"), "group")[0] as FakeElement;
     const answered = listOf(card, "items answered")[0] as FakeElement;
-    expect(rowsOf(answered)).toEqual(["Notice osb2"]);
+    expect(rowsOf(answered)).toEqual(["Notice o2b2"]);
     expect(answered.textContent).toContain("The owner's words on it");
     expect(withClass(answered, "seen")).toHaveLength(1);
     // Out of the news block and its heading.
-    expect(listOf(card, "items news").flatMap((list) => rowsOf(list))).toEqual(["Notice osb1"]);
+    expect(listOf(card, "items news").flatMap((list) => rowsOf(list))).toEqual(["Notice o2b1"]);
     const head = withClass(card, "sub-head").map((h) => h.textContent);
     expect(head).toEqual(["Answered, waiting for the agent", "News: 1"]);
   });

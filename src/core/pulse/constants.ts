@@ -94,8 +94,15 @@ export const PULSE_OUTSIDE_LETTERS = "q";
  * no 2.2.0 group keyed from a folder name is ever this group.
  */
 export const PULSE_OUTSIDE_GROUP = "outside projects";
-/** A project's letters: two to four lower-case ASCII letters (design D1). */
-export const PULSE_LETTERS_RE = /^[a-z]{2,4}$/;
+/**
+ * A project's letters (design D1): two to four lower-case letters and
+ * digits, the last a letter (`o2b`, `2ab`). Ending in a letter keeps a token
+ * unambiguous: it splits at its last letter, so `o2b12` is the letters `o2b`
+ * and the number 12.
+ */
+export const PULSE_LETTERS_PATTERN = "[a-z0-9]{1,3}[a-z]";
+/** {@link PULSE_LETTERS_PATTERN}, whole. */
+export const PULSE_LETTERS_RE = new RegExp(`^${PULSE_LETTERS_PATTERN}$`);
 
 /** The kinds of an item. */
 export const PULSE_ITEM_KINDS = Object.freeze([
@@ -203,11 +210,13 @@ export const PULSE_QUOTE_MAX = 400;
  */
 export const PULSE_CHANGE_TEXT_MAX = 140;
 /**
- * The most code points of a `spoken_text` (change pulse-spoken-ear): the
- * same sentence as it is pronounced, beside the change text. Longer than
- * the change text's, since words stand where digits and names stood.
+ * The most code points of a `spoken_text` (change pulse-spoken-ear): one
+ * short sentence for the ear, saying that there is an update and what it
+ * concerns. A little longer than the change text's, since words stand
+ * where digits and names stood. The limit binds new writes only: a record
+ * an earlier release stored with up to 200 still folds and is spoken.
  */
-export const PULSE_SPOKEN_TEXT_MAX = 200;
+export const PULSE_SPOKEN_TEXT_MAX = 160;
 /** The recent changes each item of the snapshot keeps, newest last (design D15). */
 export const PULSE_DIFF_MAX = 10;
 /** One work line. */

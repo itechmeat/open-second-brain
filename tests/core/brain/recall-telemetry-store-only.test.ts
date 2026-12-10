@@ -45,7 +45,7 @@ function storeRecordCount(e: StoreEnv): number {
 
 describe("recall telemetry on a switched machine", () => {
   test("lands in the store, reads back, and writes no byte under the vault", () => {
-    env = makeStoreEnv("osb-recall-switched-");
+    env = makeStoreEnv("o2b-recall-switched-");
     switchDevice(env.storeRoot);
     const before = digestVaultTree(env.vault);
     const records = storeRecordCount(env);
@@ -59,7 +59,7 @@ describe("recall telemetry on a switched machine", () => {
 
 describe("recall telemetry with no vault", () => {
   test("emitRecallTelemetry(null) writes the store and reads back", () => {
-    env = makeStoreEnv("osb-recall-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-recall-novault-", { legacyTree: false, configureVault: false });
     const records = storeRecordCount(env);
     const written = emitRecallTelemetry(null, INPUT);
     expect(storeRecordCount(env)).toBe(records + 1);

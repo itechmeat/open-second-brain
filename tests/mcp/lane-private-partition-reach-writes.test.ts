@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 function env(mode: LaneMode = "store"): LaneEnv {
-  lane = makeLaneEnv(mode, "osb-lane-writes-");
+  lane = makeLaneEnv(mode, "o2b-lane-writes-");
   return lane;
 }
 

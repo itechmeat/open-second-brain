@@ -486,7 +486,7 @@ there, never through this machine's pass.
 
 The quiet questions show to readers at local reach only: the session
 start notice, `o2b brain digest`, `brain_brief view=digest` and
-`osb://digest/latest` read locally, `o2b brain morning-brief` and
+`o2b://digest/latest` read locally, `o2b brain morning-brief` and
 `brain_brief view=morning` read locally. A reader over a remote
 transport sees none, the JSON digest never holds them, and so neither
 does the digest's report snapshot. They come the longest quiet first.

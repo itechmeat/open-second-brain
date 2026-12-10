@@ -123,7 +123,7 @@ interface Owned {
  * previous UTC day closed in the trigger record.
  */
 async function ownedMachine(): Promise<Owned> {
-  parent = scratch("osb-dream-auto-vault-");
+  parent = scratch("o2b-dream-auto-vault-");
   const seed = join(parent, "seed-vault");
   mkdirSync(seed, { recursive: true });
   writeFileSync(join(seed, "note.md"), "# A note\n");

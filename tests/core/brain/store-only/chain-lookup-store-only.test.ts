@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe("the chain lookup once switched", () => {
   test("reads neither the legacy memory folders nor the legacy lane folders", () => {
-    env = makeStoreEnv("osb-chain-lookup-", { dualWrite: false });
+    env = makeStoreEnv("o2b-chain-lookup-", { dualWrite: false });
     const page = (dir: string, id: string) => {
       mkdirSync(join(env!.vault, "Brain", dir), { recursive: true });
       writeFileSync(
@@ -47,7 +47,7 @@ describe("the chain lookup once switched", () => {
   });
 
   test("a chain through lane pages resolves from the store on a vault with no Brain/", () => {
-    env = makeStoreEnv("osb-chain-lookup-lanes-", { legacyTree: false });
+    env = makeStoreEnv("o2b-chain-lookup-lanes-", { legacyTree: false });
     const { vault } = env;
     const theses = join(vault, "Brain", "theses");
     writeLaneText(

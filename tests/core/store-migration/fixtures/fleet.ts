@@ -77,7 +77,7 @@ function filesBelow(dir: string): string[] {
 export function makeFleet(names: ReadonlyArray<string>): Fleet {
   const saved = new Map<string, string | undefined>();
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);
-  const base = makeLegacyVault("osb-fleet-");
+  const base = makeLegacyVault("o2b-fleet-");
   for (const rel of UNMAPPED) rmSync(join(base.vault, ...rel.split("/")), { force: true });
   const parent = base.parent;
   const machines = new Map<string, Machine>();

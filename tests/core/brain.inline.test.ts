@@ -1,11 +1,11 @@
 /**
- * Tests for `src/core/brain/inline.ts` — the `@osb` marker parser
+ * Tests for `src/core/brain/inline.ts` — the `@o2b` marker parser
  * shared by §9 (vault scan) and §16 (session-text scan).
  *
  * Three layers:
- *   1. `parseInlineMarker(line, lineNo)` — single-line `@osb ...` syntax.
+ *   1. `parseInlineMarker(line, lineNo)` — single-line `@o2b ...` syntax.
  *   2. `parseBlockMarker(body, fenceStartLine)` — YAML-like fenced
- *      block with info-string `osb`.
+ *      block with info-string `o2b`.
  *   3. `discoverMarkers(content)` — file-level orchestrator that walks
  *      lines, tracks fence state, and ignores already-checked markers.
  */
@@ -25,7 +25,7 @@ import {
 describe("parseInlineMarker", () => {
   test("recognises positional kind + signal + key=value pairs", () => {
     const m = parseInlineMarker(
-      `@osb feedback negative topic=mocking principle="don't mock DB"`,
+      `@o2b feedback negative topic=mocking principle="don't mock DB"`,
       1,
     );
     expect(m).not.toBeNull();
@@ -40,7 +40,7 @@ describe("parseInlineMarker", () => {
 
   test("parses quoted strings with embedded escapes", () => {
     const m = parseInlineMarker(
-      `@osb feedback positive topic=t principle="line with \\"quotes\\" and \\\\backslash"`,
+      `@o2b feedback positive topic=t principle="line with \\"quotes\\" and \\\\backslash"`,
       5,
     );
     expect(m).not.toBeNull();
@@ -49,7 +49,7 @@ describe("parseInlineMarker", () => {
   });
 
   test("accepts unquoted single-word values", () => {
-    const m = parseInlineMarker("@osb feedback positive topic=foo principle=bar scope=writing", 1);
+    const m = parseInlineMarker("@o2b feedback positive topic=foo principle=bar scope=writing", 1);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.topic).toBe("foo");
@@ -58,32 +58,32 @@ describe("parseInlineMarker", () => {
   });
 
   test("returns null when 'kind' is unknown", () => {
-    expect(parseInlineMarker(`@osb foo bar topic=t principle=p`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b foo bar topic=t principle=p`, 1)).toBeNull();
   });
 
-  test("returns null when '@osb' is in the middle of a line", () => {
-    expect(parseInlineMarker(`This is @osb feedback positive topic=t principle=p`, 1)).toBeNull();
+  test("returns null when '@o2b' is in the middle of a line", () => {
+    expect(parseInlineMarker(`This is @o2b feedback positive topic=t principle=p`, 1)).toBeNull();
   });
 
   test("returns null when required field is missing", () => {
     // No `principle`.
-    expect(parseInlineMarker(`@osb feedback positive topic=t`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b feedback positive topic=t`, 1)).toBeNull();
     // No `signal`.
-    expect(parseInlineMarker(`@osb feedback topic=t principle=p`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b feedback topic=t principle=p`, 1)).toBeNull();
   });
 
   test("returns null when signal value is not in the enum", () => {
-    expect(parseInlineMarker(`@osb feedback maybe topic=t principle=p`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b feedback maybe topic=t principle=p`, 1)).toBeNull();
   });
 
-  test("accepts leading whitespace before '@osb'", () => {
-    const m = parseInlineMarker(`   @osb feedback negative topic=t principle=p`, 1);
+  test("accepts leading whitespace before '@o2b'", () => {
+    const m = parseInlineMarker(`   @o2b feedback negative topic=t principle=p`, 1);
     expect(m).not.toBeNull();
   });
 
   test("captures optional agent / note / source", () => {
     const m = parseInlineMarker(
-      `@osb feedback negative topic=t principle=p agent=claude source=[[Daily/2026-05-14]]`,
+      `@o2b feedback negative topic=t principle=p agent=claude source=[[Daily/2026-05-14]]`,
       1,
     );
     expect(m).not.toBeNull();
@@ -143,7 +143,7 @@ describe("parseBlockMarker", () => {
 
 describe("discoverMarkers", () => {
   test("finds inline markers", () => {
-    const text = ["Some note text", "@osb feedback negative topic=t principle=p", "More text"].join(
+    const text = ["Some note text", "@o2b feedback negative topic=t principle=p", "More text"].join(
       "\n",
     );
     const markers = discoverMarkers(text);
@@ -152,10 +152,10 @@ describe("discoverMarkers", () => {
     expect(markers[0]!.originLine).toBe(2);
   });
 
-  test("finds fenced 'osb' blocks", () => {
+  test("finds fenced 'o2b' blocks", () => {
     const text = [
       "Before",
-      "```osb",
+      "```o2b",
       "kind: feedback",
       "signal: positive",
       "topic: t",
@@ -166,23 +166,23 @@ describe("discoverMarkers", () => {
     const markers = discoverMarkers(text);
     expect(markers.length).toBe(1);
     expect(markers[0]!.shape).toBe("block");
-    expect(markers[0]!.originLine).toBe(2); // line with ```osb
+    expect(markers[0]!.originLine).toBe(2); // line with ```o2b
   });
 
-  test("ignores '@osb' inside non-osb fences (code samples in docs)", () => {
-    const text = ["```python", "@osb feedback negative topic=t principle=p", "```"].join("\n");
+  test("ignores '@o2b' inside non-o2b fences (code samples in docs)", () => {
+    const text = ["```python", "@o2b feedback negative topic=t principle=p", "```"].join("\n");
     expect(discoverMarkers(text).length).toBe(0);
   });
 
-  test("ignores already-checked inline markers (@osb✓)", () => {
-    const text = "@osb✓ [[sig-foo]] feedback negative topic=t principle=p";
+  test("ignores already-checked inline markers (@o2b✓)", () => {
+    const text = "@o2b✓ [[sig-foo]] feedback negative topic=t principle=p";
     expect(discoverMarkers(text).length).toBe(0);
   });
 
-  test("ignores already-checked fenced blocks (osb-checked)", () => {
+  test("ignores already-checked fenced blocks (o2b-checked)", () => {
     const text = [
-      "```osb-checked",
-      "<!-- @osb✓ [[sig-x]] -->",
+      "```o2b-checked",
+      "<!-- @o2b✓ [[sig-x]] -->",
       "kind: feedback",
       "signal: positive",
       "topic: t",
@@ -194,11 +194,11 @@ describe("discoverMarkers", () => {
 
   test("finds multiple markers in document order", () => {
     const text = [
-      "@osb feedback negative topic=a principle=p1",
+      "@o2b feedback negative topic=a principle=p1",
       "...",
-      "@osb feedback positive topic=b principle=p2",
+      "@o2b feedback positive topic=b principle=p2",
       "...",
-      "```osb",
+      "```o2b",
       "kind: feedback",
       "signal: negative",
       "topic: c",
@@ -211,7 +211,7 @@ describe("discoverMarkers", () => {
   });
 
   test("preserves verbatim originText for inline markers", () => {
-    const text = `@osb feedback negative topic=t principle="don't mock"`;
+    const text = `@o2b feedback negative topic=t principle="don't mock"`;
     const markers = discoverMarkers(text);
     expect(markers.length).toBe(1);
     expect(markers[0]!.originText).toBe(text);
@@ -219,9 +219,9 @@ describe("discoverMarkers", () => {
 
   test("reports malformed marker attempts separately from prose", () => {
     const text = [
-      "@osb is great prose, not a marker",
-      "@osb feedback negative topic=t",
-      "```osb",
+      "@o2b is great prose, not a marker",
+      "@o2b feedback negative topic=t",
+      "```o2b",
       "kind: feedback",
       "signal: positive",
       "topic: t",
@@ -237,7 +237,7 @@ describe("discoverMarkers", () => {
 
 describe("parseInlineMarker loop", () => {
   test("opens a loop from free text with no id", () => {
-    const m = parseInlineMarker(`@osb loop follow up on the vendor contract`, 3);
+    const m = parseInlineMarker(`@o2b loop follow up on the vendor contract`, 3);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.kind).toBe("loop");
@@ -249,7 +249,7 @@ describe("parseInlineMarker loop", () => {
   });
 
   test("opens a loop and captures an explicit id= pair", () => {
-    const m = parseInlineMarker(`@osb loop review pricing id=pricing-q3`, 1);
+    const m = parseInlineMarker(`@o2b loop review pricing id=pricing-q3`, 1);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.loop).toBe("open");
@@ -258,15 +258,15 @@ describe("parseInlineMarker loop", () => {
   });
 
   test("captures a quoted id= value", () => {
-    const m = parseInlineMarker(`@osb loop ship it id="q3 launch"`, 1);
+    const m = parseInlineMarker(`@o2b loop ship it id="q3 launch"`, 1);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.text).toBe("ship it");
     expect(m.id).toBe("q3 launch");
   });
 
-  test("'@osb loop close the deal' opens a loop titled 'close the deal'", () => {
-    const m = parseInlineMarker(`@osb loop close the deal`, 1);
+  test("'@o2b loop close the deal' opens a loop titled 'close the deal'", () => {
+    const m = parseInlineMarker(`@o2b loop close the deal`, 1);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.loop).toBe("open");
@@ -275,7 +275,7 @@ describe("parseInlineMarker loop", () => {
   });
 
   test("'close' + id= + nothing else parses as a close token", () => {
-    const m = parseInlineMarker(`@osb loop close id=pricing-q3`, 1);
+    const m = parseInlineMarker(`@o2b loop close id=pricing-q3`, 1);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.kind).toBe("loop");
@@ -285,19 +285,19 @@ describe("parseInlineMarker loop", () => {
   });
 
   test("'close' + id= + extra free text rejects (ambiguous)", () => {
-    expect(parseInlineMarker(`@osb loop close id=pricing-q3 and celebrate`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b loop close id=pricing-q3 and celebrate`, 1)).toBeNull();
   });
 
   test("empty loop text rejects", () => {
-    expect(parseInlineMarker(`@osb loop`, 1)).toBeNull();
-    expect(parseInlineMarker(`@osb loop id=only`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b loop`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b loop id=only`, 1)).toBeNull();
   });
 
   test("a present-but-empty id rejects for both close and open forms", () => {
     // A close token cannot reference an empty id, and an open loop must not
     // be named after one - both are parse-level rejects, not usable markers.
-    expect(parseInlineMarker(`@osb loop close id=""`, 1)).toBeNull();
-    expect(parseInlineMarker(`@osb loop review pricing id=""`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b loop close id=""`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b loop review pricing id=""`, 1)).toBeNull();
   });
 });
 
@@ -357,7 +357,7 @@ describe("parseBlockMarker loop", () => {
 
 describe("parseInlineMarker set", () => {
   test("parses note / field / value", () => {
-    const m = parseInlineMarker(`@osb set note=Roadmap field=completion value=65`, 2);
+    const m = parseInlineMarker(`@o2b set note=Roadmap field=completion value=65`, 2);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.kind).toBe("set");
@@ -369,7 +369,7 @@ describe("parseInlineMarker set", () => {
   });
 
   test("accepts a quoted wikilink target and quoted value", () => {
-    const m = parseInlineMarker(`@osb set note="[[Q3 Plan]]" field=status value="in review"`, 1);
+    const m = parseInlineMarker(`@o2b set note="[[Q3 Plan]]" field=status value="in review"`, 1);
     expect(m).not.toBeNull();
     if (m === null) return;
     expect(m.note).toBe("[[Q3 Plan]]");
@@ -378,9 +378,9 @@ describe("parseInlineMarker set", () => {
   });
 
   test("rejects when a required field is missing", () => {
-    expect(parseInlineMarker(`@osb set note=Roadmap field=completion`, 1)).toBeNull();
-    expect(parseInlineMarker(`@osb set field=completion value=65`, 1)).toBeNull();
-    expect(parseInlineMarker(`@osb set note=Roadmap value=65`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b set note=Roadmap field=completion`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b set field=completion value=65`, 1)).toBeNull();
+    expect(parseInlineMarker(`@o2b set note=Roadmap value=65`, 1)).toBeNull();
   });
 });
 
@@ -431,9 +431,9 @@ describe("parseBlockMarker set", () => {
 describe("discoverMarkers widened kinds", () => {
   test("discovers loop and set markers among prose without flagging them malformed", () => {
     const text = [
-      "@osb feedback negative topic=t principle=p",
-      "@osb loop follow up on vendor id=vendor",
-      "@osb set note=Roadmap field=completion value=65",
+      "@o2b feedback negative topic=t principle=p",
+      "@o2b loop follow up on vendor id=vendor",
+      "@o2b set note=Roadmap field=completion value=65",
     ].join("\n");
     const result = discoverMarkersDetailed(text);
     expect(result.malformed).toBe(0);
@@ -441,16 +441,16 @@ describe("discoverMarkers widened kinds", () => {
   });
 
   test("a malformed loop attempt is counted (kind is known)", () => {
-    const result = discoverMarkersDetailed("@osb loop");
+    const result = discoverMarkersDetailed("@o2b loop");
     expect(result.markers.length).toBe(0);
     expect(result.malformed).toBe(1);
   });
 
-  test("loop / set markers inside a non-osb fence are ignored", () => {
+  test("loop / set markers inside a non-o2b fence are ignored", () => {
     const text = [
       "```python",
-      "@osb loop do a thing",
-      "@osb set note=n field=f value=v",
+      "@o2b loop do a thing",
+      "@o2b set note=n field=f value=v",
       "```",
     ].join("\n");
     expect(discoverMarkers(text).length).toBe(0);
@@ -458,9 +458,9 @@ describe("discoverMarkers widened kinds", () => {
 
   test("isFeedbackMarker narrows discovered markers to the feedback kind", () => {
     const text = [
-      "@osb feedback negative topic=t principle=p",
-      "@osb loop follow up",
-      "@osb set note=n field=f value=v",
+      "@o2b feedback negative topic=t principle=p",
+      "@o2b loop follow up",
+      "@o2b set note=n field=f value=v",
     ].join("\n");
     const feedback = discoverMarkers(text).filter(isFeedbackMarker);
     expect(feedback.length).toBe(1);
@@ -483,7 +483,7 @@ describe("a repeated single-valued field is ambiguous whether or not it is requi
     ].join("\n");
     expect(parseBlockMarker(body, 1)).toBeNull();
 
-    const result = discoverMarkersDetailed(["```osb", body, "```"].join("\n"));
+    const result = discoverMarkersDetailed(["```o2b", body, "```"].join("\n"));
     expect(result.markers.length).toBe(0);
     expect(result.malformed).toBe(1);
     expect(result.issues.length).toBe(1);
@@ -493,11 +493,11 @@ describe("a repeated single-valued field is ambiguous whether or not it is requi
 
   test("inline form: a repeated optional `scope` refuses the marker and names it", () => {
     expect(
-      parseInlineMarker(`@osb feedback positive topic=t principle=p scope=coding scope=writing`, 3),
+      parseInlineMarker(`@o2b feedback positive topic=t principle=p scope=coding scope=writing`, 3),
     ).toBeNull();
 
     const result = discoverMarkersDetailed(
-      `@osb feedback positive topic=t principle=p scope=coding scope=writing\n`,
+      `@o2b feedback positive topic=t principle=p scope=coding scope=writing\n`,
     );
     expect(result.markers.length).toBe(0);
     expect(result.malformed).toBe(1);
@@ -507,7 +507,7 @@ describe("a repeated single-valued field is ambiguous whether or not it is requi
 
   test("a repeatable optional field is still collected, not refused", () => {
     const m = parseInlineMarker(
-      `@osb feedback positive topic=t principle=p source=[[A]] source=[[B]]`,
+      `@o2b feedback positive topic=t principle=p source=[[A]] source=[[B]]`,
       1,
     );
     expect(m).not.toBeNull();
@@ -515,7 +515,7 @@ describe("a repeated single-valued field is ambiguous whether or not it is requi
   });
 
   test("a single optional value is unaffected in both shapes", () => {
-    const inline = parseInlineMarker(`@osb feedback positive topic=t principle=p scope=coding`, 1);
+    const inline = parseInlineMarker(`@o2b feedback positive topic=t principle=p scope=coding`, 1);
     expect(inline!.scope).toBe("coding");
     const block = parseBlockMarker(
       ["kind: feedback", "signal: positive", "topic: t", "principle: p", "scope: coding"].join(

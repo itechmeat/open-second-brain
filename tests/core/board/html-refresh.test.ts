@@ -90,7 +90,7 @@ function asOtherMachine(e: StoreEnv, write: () => void): void {
 
 describe("a board command rewrites the page while it exists", () => {
   test("a show and a move through this machine's CLI each rewrite it with the stamp's board and slice, through publishBoardHtml", async () => {
-    const { e, paths } = withPage("osb-html-refresh-cli-");
+    const { e, paths } = withPage("o2b-html-refresh-cli-");
     const id = card(e.vault, "Added by sync");
     expect(page(paths)).not.toContain("Added by sync");
     const publishes = spyOn(htmlState, "publishBoardHtml");
@@ -115,7 +115,7 @@ describe("a board command rewrites the page while it exists", () => {
   });
 
   test("a show of the stamp's level and slice renders its text from the rewrite's answer: one projection and one read of the board; a show of another level renders its own text while the page keeps the stamp's level", () => {
-    const { e, paths } = withPage("osb-html-refresh-one-");
+    const { e, paths } = withPage("o2b-html-refresh-one-");
     card(e.vault, "An app card", { project: "app" });
     const builds = spyOn(projection, "buildBoard");
     const reads = spyOn(boardRead, "readBoardRecords");
@@ -140,7 +140,7 @@ describe("a board command rewrites the page while it exists", () => {
   });
 
   test("a rewrite after a show whose lock stays busy past the wait budget is skipped, and the show and a move still answer", () => {
-    const { e, store, paths } = withPage("osb-html-refresh-busy-");
+    const { e, store, paths } = withPage("o2b-html-refresh-busy-");
     card(e.vault, "Added while busy");
     const before = pageState(paths);
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "150";
@@ -158,7 +158,7 @@ describe("a board command rewrites the page while it exists", () => {
   });
 
   test("where the page does not exist, no show, write, session start or dream pass creates it", () => {
-    env = makeStoreEnv("osb-html-refresh-none-");
+    env = makeStoreEnv("o2b-html-refresh-none-");
     writeSource(env.vault);
     const id = /(c-[0-9a-z]{8})/u.exec(card(env.vault, "No page yet"))![1]!;
     ok(env.vault, { action: "show" });
@@ -173,7 +173,7 @@ describe("a board command rewrites the page while it exists", () => {
 
 describe("remote callers", () => {
   test("a caller below local reach shows and moves: both refused with the one line, no path named, the page's bytes and modification time unchanged", () => {
-    const { e, paths } = withPage("osb-html-refresh-remote-");
+    const { e, paths } = withPage("o2b-html-refresh-remote-");
     const before = pageState(paths);
     const id = /(c-[0-9a-z]{8})/u.exec(page(paths))![1]!;
     const ctx = {
@@ -205,7 +205,7 @@ describe("remote callers", () => {
 
 describe("the session start and the dream pass", () => {
   test("a session start (not throttled) leaves it as it is, and the dream tail rewrites it after the view pass: items synced from another machine are on the page, its cards never are", () => {
-    const { e, paths } = withPage("osb-html-refresh-auto-");
+    const { e, paths } = withPage("o2b-html-refresh-auto-");
     asOtherMachine(e, () => {
       pledge(e.vault, "Pledge synced from the other machine", "2026-06-30");
       card(e.vault, "Card of the other machine");
@@ -227,7 +227,7 @@ describe("the session start and the dream pass", () => {
   });
 
   test("a throttled session start, a spent time budget, and a sync with no session start, dream pass, show or open leave it unchanged", () => {
-    const { e, paths } = withPage("osb-html-refresh-unchanged-");
+    const { e, paths } = withPage("o2b-html-refresh-unchanged-");
     runAutoViewPass({ trigger: "session-start", configPath: e.configPath });
     const before = pageState(paths);
     card(e.vault, "Synced, nothing ran");
@@ -241,7 +241,7 @@ describe("the session start and the dream pass", () => {
   });
 
   test("a failure to rewrite never fails the view pass, and a store without the private partition, or a pass below local reach, publishes nothing", () => {
-    const { e } = withPage("osb-html-refresh-fail-");
+    const { e } = withPage("o2b-html-refresh-fail-");
     const publishes = spyOn(htmlState, "publishBoardHtml").mockImplementation(() => {
       throw new Error("the page could not be written");
     });
@@ -258,7 +258,7 @@ describe("the session start and the dream pass", () => {
       publishes.mockRestore();
     }
     env?.cleanup();
-    env = makeStoreEnv("osb-html-refresh-shared-", { partitions: ["shared"] });
+    env = makeStoreEnv("o2b-html-refresh-shared-", { partitions: ["shared"] });
     const spies = [spyOn(htmlState, "publishBoardHtml"), spyOn(projection, "buildBoard")];
     try {
       runAutoViewPass({ trigger: "dream", configPath: env.configPath });
@@ -269,7 +269,7 @@ describe("the session start and the dream pass", () => {
   });
 
   test("the pass's budget: with the lock held by another process for longer than the budget of a dream pass's view pass, its rewrite gives up within what is left of the budget, not after the default lock wait, and the pass returns within it (the hook's half-ceiling budget is checked in the hook's source text; a free lock with a slow projection is html-publish-review.test.ts)", () => {
-    const { e, store, paths } = withPage("osb-html-refresh-budget-");
+    const { e, store, paths } = withPage("o2b-html-refresh-budget-");
     const before = pageState(paths);
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "20000";
     const free = holdLockElsewhere(store);

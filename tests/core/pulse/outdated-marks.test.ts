@@ -56,7 +56,7 @@ const NOW = Date.parse("2026-12-01T12:00:00.000Z");
 
 /** A device-local state folder of a store, as the marks see it. */
 function storeState(): { readonly deviceStateDir: string } {
-  return { deviceStateDir: mkTemp("osb-outdated-marks-") };
+  return { deviceStateDir: mkTemp("o2b-outdated-marks-") };
 }
 
 /** A child process that lives until the test ends it. */

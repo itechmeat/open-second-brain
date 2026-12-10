@@ -45,7 +45,7 @@ function wideFolder(prefix: string) {
 
 describe.skipIf(IS_WINDOWS)("modes of this device's board state (POSIX only)", () => {
   test("the scan ledger: 0600 in a 0700 folder, and the copy of an unreadable ledger it keeps is 0600", () => {
-    const { store, dir } = wideFolder("osb-modes-ledger-");
+    const { store, dir } = wideFolder("o2b-modes-ledger-");
     const path = scanLedgerPath(store.storeId);
     expect(writeScanLedger(store.storeId, { entries: {} })).toEqual({ written: true });
     expect([mode(dir), mode(path)]).toEqual([0o700, 0o600]);
@@ -56,19 +56,19 @@ describe.skipIf(IS_WINDOWS)("modes of this device's board state (POSIX only)", (
   });
 
   test("the quiet-notice day: 0600 in a 0700 folder", () => {
-    const { store, dir } = wideFolder("osb-modes-quiet-");
+    const { store, dir } = wideFolder("o2b-modes-quiet-");
     expect(recordQuietNoticeDay(store.storeId, new Date("2026-06-19T12:00:00Z"))).toBe(true);
     expect([mode(dir), mode(quietNoticeDayPath(store.storeId))]).toEqual([0o700, 0o600]);
   });
 
   test("the HTML page's stamp: 0600 in a 0700 folder", () => {
-    const { e, store, dir } = wideFolder("osb-modes-stamp-");
+    const { e, store, dir } = wideFolder("o2b-modes-stamp-");
     publishBoardHtml(store, e.vault, writeAlways(stampAt("2026-06-19T10:00:00.000Z")));
     expect([mode(dir), mode(pagePaths(store).stamp)]).toEqual([0o700, 0o600]);
   });
 
   test("the HTML page's lock, while held: a directory holding only the publisher's mark (0600, review of WP18, finding 6) in the 0700 folder, its holder record 0600", () => {
-    const { e, store, dir } = wideFolder("osb-modes-lock-");
+    const { e, store, dir } = wideFolder("o2b-modes-lock-");
     const { lock } = pagePaths(store);
     const real = showAnswer.showBoardAnswer;
     let seen: { dir: number; entries: string[]; mark: number; holder: number } | undefined;

@@ -10,7 +10,7 @@
  * `.code === 'ELOCKED'`; the brain txn layer maps that to a
  * `BrainCollisionError({ kind: 'SourceLock' })`.
  *
- * No retry/backoff. Contention in OSB is rare (single operator, single
+ * No retry/backoff. Contention in O2B is rare (single operator, single
  * MCP server, dream runs from cron). When it does happen, we prefer a
  * loud typed error over a silent retry-then-still-fail loop.
  *

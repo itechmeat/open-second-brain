@@ -125,8 +125,8 @@ describe("renderCronTemplate", () => {
     // The fixture would also pass if the module delegated to some OTHER
     // recipe that happened to render the same text, so pin the identity of
     // the spec the delegation goes through as well.
-    expect(SEARCH_REINDEX_RECIPE.cronName).toBe("osb-reindex");
-    expect(SEARCH_REINDEX_RECIPE.scriptPath).toBe("~/.local/bin/osb-reindex.sh");
+    expect(SEARCH_REINDEX_RECIPE.cronName).toBe("o2b-reindex");
+    expect(SEARCH_REINDEX_RECIPE.scriptPath).toBe("~/.local/bin/o2b-reindex.sh");
   });
 
   test("body contains every expected anchor", () => {
@@ -134,7 +134,7 @@ describe("renderCronTemplate", () => {
     expect(body).toContain("Open Second Brain");
     expect(body).toContain("30 minutes");
     expect(body).toContain("*/30 * * * *");
-    expect(body).toContain("osb-reindex.sh");
+    expect(body).toContain("o2b-reindex.sh");
     expect(body).not.toContain("hermes cron create");
     expect(body).not.toContain(".hermes");
     expect(body).toContain("OPEN_SECOND_BRAIN_ENV_FILE");
@@ -168,7 +168,7 @@ describe("renderCronTemplate", () => {
   test("the systemd format renders a timer on the same cadence", () => {
     const body = renderCronTemplate("30m", { format: "systemd" });
     expect(body).toContain("OnUnitActiveSec=30m");
-    expect(body).toContain("~/.config/systemd/user/osb-reindex.timer");
+    expect(body).toContain("~/.config/systemd/user/o2b-reindex.timer");
     expect(body).toContain("search reindex --embeddings");
     expect(body).not.toContain("hermes cron create");
   });
@@ -203,7 +203,7 @@ describe("o2b search reindex --cron-template (CLI)", () => {
     });
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("*/30 * * * *");
-    expect(r.stdout).toContain("osb-reindex.sh");
+    expect(r.stdout).toContain("o2b-reindex.sh");
     // No new entries in tmp from the CLI itself.
     expect(readdirSync(tmp).toSorted()).toEqual(before.toSorted());
   });
@@ -226,7 +226,7 @@ describe("o2b search reindex --cron-template (CLI)", () => {
     );
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("OnUnitActiveSec=30m");
-    expect(r.stdout).toContain("systemctl --user enable --now osb-reindex.timer");
+    expect(r.stdout).toContain("systemctl --user enable --now o2b-reindex.timer");
     expect(r.stdout).not.toContain("*/30 * * * *");
   });
 

@@ -61,7 +61,7 @@
  */
 
 import { RUNTIME_FACTS, type HostProbeSpec, type InstallTargetId } from "../runtime/host-facts.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "./json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import type { InstallEnv, VerifyStatus } from "./types.ts";
 
 /**
@@ -73,7 +73,7 @@ import type { InstallEnv, VerifyStatus } from "./types.ts";
 export const NO_HANDSHAKE_NOTE = "configuration comparison; no MCP handshake attempted";
 
 /** The two server names an Open Second Brain install registers. */
-const OSB_SERVER_KEYS: ReadonlyArray<string> = Object.freeze([OSB_KEY_FULL, OSB_KEY_WRITER]);
+const O2B_SERVER_KEYS: ReadonlyArray<string> = Object.freeze([O2B_KEY_FULL, O2B_KEY_WRITER]);
 
 /**
  * What came back when this build asked a host about its registrations.
@@ -98,9 +98,9 @@ export interface AnsweredProbe {
   readonly kind: typeof HOST_PROBE_RESULT.answered;
   /** `bin` plus `argv`, the way a reader would re-run it. */
   readonly command: string;
-  /** OSB server names the host reported. */
+  /** O2B server names the host reported. */
   readonly registered: ReadonlyArray<string>;
-  /** OSB server names it did not report. Empty is the clean answer. */
+  /** O2B server names it did not report. Empty is the clean answer. */
   readonly missing: ReadonlyArray<string>;
 }
 
@@ -244,7 +244,7 @@ export function hostProbeCommand(spec: HostProbeSpec): string {
 }
 
 /**
- * The OSB server names `stdout` reports.
+ * The O2B server names `stdout` reports.
  *
  * The first whitespace-delimited token of each line is the name column of
  * every `mcp list` output this build has seen; anything else on the line
@@ -270,7 +270,7 @@ function registeredNames(stdout: string): ReadonlyArray<string> {
       .map((line) => line.trim().split(/\s+/)[0] ?? "")
       .filter((token) => token.length > 0),
   );
-  return OSB_SERVER_KEYS.filter((key) => tokens.has(key));
+  return O2B_SERVER_KEYS.filter((key) => tokens.has(key));
 }
 
 /** The first non-empty line of `text`, trimmed; `""` when there is none. */
@@ -318,7 +318,7 @@ export function probeHost(target: InstallTargetId, env: InstallEnv): HostProbeOu
     kind: HOST_PROBE_RESULT.answered,
     command,
     registered,
-    missing: OSB_SERVER_KEYS.filter((key) => !registered.includes(key)),
+    missing: O2B_SERVER_KEYS.filter((key) => !registered.includes(key)),
   };
 }
 
@@ -333,7 +333,7 @@ export function handshakeNote(outcome: HostProbeOutcome): string {
   switch (outcome.kind) {
     case HOST_PROBE_RESULT.answered:
       return outcome.missing.length === 0
-        ? `\`${outcome.command}\` reports both OSB servers registered`
+        ? `\`${outcome.command}\` reports both O2B servers registered`
         : `\`${outcome.command}\` does not report: ${outcome.missing.join(", ")}`;
     case HOST_PROBE_RESULT.binaryMissing:
     case HOST_PROBE_RESULT.probeFailed:

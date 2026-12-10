@@ -3,7 +3,7 @@
  *
  * Fixtures compose the three already-tested primitives over a shared
  * tmp vault: obligation pages via `addObligation` (per
- * `tests/core/brain/obligations.test.ts`), `@osb loop` markers under a
+ * `tests/core/brain/obligations.test.ts`), `@o2b loop` markers under a
  * configured `notes.read_paths` root (per
  * `tests/core/brain/open-loops.test.ts`), and `Brain/log/<date>.jsonl`
  * day files (per `tests/core/brain/temporal/activity-timeline.test.ts`).
@@ -102,7 +102,7 @@ function seedFullVault(): void {
     now: NOW,
   });
 
-  writeMd("Daily/2026-07-17.md", "@osb loop follow up on the vendor id=vendor\n");
+  writeMd("Daily/2026-07-17.md", "@o2b loop follow up on the vendor id=vendor\n");
 
   writeJsonlDay("2026-07-16", [
     { timestamp: "2026-07-16T09:00:00Z", kind: "note", body: { text: "shipped v1" } },

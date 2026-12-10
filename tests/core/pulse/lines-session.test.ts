@@ -271,7 +271,7 @@ describe("when a block leaves and comes back", () => {
  * then the page file it holds after a refresh at `now`.
  */
 function viewWriter(): (now?: number) => string {
-  const view = mkTemp("osb-pulse-lines-view-");
+  const view = mkTemp("o2b-pulse-lines-view-");
   const store = openStore({ root: m.root, device: m.device });
   refreshPulsePage(store, {
     viewWriter: true,

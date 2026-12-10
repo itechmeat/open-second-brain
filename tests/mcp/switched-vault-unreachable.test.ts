@@ -111,7 +111,7 @@ async function expectStoreServed(server: MCPServer, root: string): Promise<void>
 test.skipIf(CHMOD_CANNOT_DENY)(
   "a switched machine serves the store tools while its vault cannot be read",
   async () => {
-    const { env: e, server } = switchedMachine("osb-mcp-switched-unreadable-");
+    const { env: e, server } = switchedMachine("o2b-mcp-switched-unreadable-");
     chmodSync(e.vault, 0o000);
     undo.push(() => chmodSync(e.vault, 0o755));
     await expectStoreServed(server, e.storeRoot);
@@ -127,7 +127,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
 );
 
 test("a switched machine serves the store tools while its vault folder is gone", async () => {
-  const { env: e, server } = switchedMachine("osb-mcp-switched-gone-");
+  const { env: e, server } = switchedMachine("o2b-mcp-switched-gone-");
   const away = `${e.vault}-away`;
   renameSync(e.vault, away);
   undo.push(() => {
@@ -142,7 +142,7 @@ test("the operator's rules are reported as unread, with the reason, when the vau
   // The rules live in the vault, and the vault is out of reach: the answer
   // says so, naming the reason, instead of reporting no rules - which
   // reads as "the operator wrote none".
-  const { env: e, server } = switchedMachine("osb-mcp-switched-rules-");
+  const { env: e, server } = switchedMachine("o2b-mcp-switched-rules-");
   const away = `${e.vault}-away`;
   renameSync(e.vault, away);
   undo.push(() => {
@@ -222,7 +222,7 @@ for (const { shape, skip, cutOff } of UNREACHABLE)
     test.skipIf(skip)(
       `at ${reach} reach every store-backed tool answers while the vault is ${shape}`,
       async () => {
-        const { env: e } = switchedMachine(`osb-mcp-switched-sweep-${shape}-${reach}-`);
+        const { env: e } = switchedMachine(`o2b-mcp-switched-sweep-${shape}-${reach}-`);
         const server = new MCPServer({ vault: e.vault, configPath: e.configPath }, { reach });
         cutOff(e.vault);
         // A scratchpad with content, written while the vault is gone, so the
@@ -308,7 +308,7 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
   test.skipIf(skip)(
     `a search result past the preview budget is parked while the vault is ${shape}`,
     async () => {
-      const { env: e, server } = switchedMachine(`osb-mcp-switched-park-${shape}-`);
+      const { env: e, server } = switchedMachine(`o2b-mcp-switched-park-${shape}-`);
       for (let i = 0; i < 30; i += 1) {
         writePreference(e.vault, {
           slug: `otters-${i}`,
@@ -373,7 +373,7 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
     test.skipIf(skip)(
       `a handle parked while the vault is ${parkedWhile} resolves after it changes (${shape})`,
       async () => {
-        const { env: e, server } = switchedMachine(`osb-mcp-switched-handle-${shape}-`);
+        const { env: e, server } = switchedMachine(`o2b-mcp-switched-handle-${shape}-`);
         manyOtters(e.vault);
         // With the vault there the search reads its index: built here, so the
         // search does not race the detached build a first search starts.

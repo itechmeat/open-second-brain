@@ -27,7 +27,7 @@ import { newUlid } from "../../src/core/store/ulid.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 4);
 
-const h = neighbourHarness("osb-neighbour-reach-");
+const h = neighbourHarness("o2b-neighbour-reach-");
 
 /** A provider that answers `value` to every question it is asked. */
 async function answering(value: number): Promise<FakeSystemOne> {

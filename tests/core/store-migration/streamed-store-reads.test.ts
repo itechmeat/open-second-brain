@@ -39,7 +39,7 @@ function row(i: number): string {
 
 /** A bench whose legacy log holds `ROWS` more rows than the fixture's. */
 function bigBench(): MigrationBench {
-  const made = makeMigrationBench("osb-streamed-reads-");
+  const made = makeMigrationBench("o2b-streamed-reads-");
   writeFileSync(
     join(made.vault, "Brain", "log", "2026-11-07.dev-a.jsonl"),
     Array.from({ length: ROWS }, (_, i) => row(i)).join("\n") + "\n",

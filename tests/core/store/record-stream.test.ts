@@ -71,7 +71,7 @@ function mixedPartition(e: StoreEnv): string {
 }
 
 test("the record walk of a partition hands on what the collected read holds", () => {
-  env = makeStoreEnv("osb-record-stream-", { legacyTree: false });
+  env = makeStoreEnv("o2b-record-stream-", { legacyTree: false });
   mixedPartition(env);
   const root = partitionDir(env.storeRoot, "shared");
   const collectedCalls: UnreadableShard[] = [];
@@ -114,7 +114,7 @@ test("the record walk of a partition hands on what the collected read holds", ()
 });
 
 test("a shard scanned record by record reads as the collected read of it", () => {
-  env = makeStoreEnv("osb-record-scan-", { legacyTree: false });
+  env = makeStoreEnv("o2b-record-scan-", { legacyTree: false });
   const path = mixedPartition(env);
   const partitionRoot = partitionDir(env.storeRoot, "shared");
   const read = readShard(path, { partitionRoot });
@@ -131,7 +131,7 @@ test("a shard scanned record by record reads as the collected read of it", () =>
 });
 
 test("a record's stamp raises the clock floor before the record is handed on", () => {
-  env = makeStoreEnv("osb-record-clock-", { legacyTree: false });
+  env = makeStoreEnv("o2b-record-clock-", { legacyTree: false });
   const path = write(env, "events", { n: 1 });
   write(env, "events", { n: 2 });
   const partitionRoot = partitionDir(env.storeRoot, "shared");
@@ -146,7 +146,7 @@ test("a record's stamp raises the clock floor before the record is handed on", (
 });
 
 test("a quarantined pending record counts in the walk's totals and cut as in the collected read", () => {
-  env = makeStoreEnv("osb-record-quarantine-", { legacyTree: false });
+  env = makeStoreEnv("o2b-record-quarantine-", { legacyTree: false });
   write(env, "events", { n: 1 });
   const path = write(env, "events", { n: 2, text: "x".repeat(20_000) });
   write(env, "events", { n: 3 });

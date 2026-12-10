@@ -6,7 +6,7 @@
  * An external runtime (e.g. a host agent's pre-compression hook) can
  * inject it just before a context-compression event so the brain's
  * highest-salience constraints survive context rotation without the agent
- * having to remember to query. OSB ships only this builder and the MCP
+ * having to remember to query. O2B ships only this builder and the MCP
  * tool around it; the host-runtime wiring is an out-of-scope recipe.
  *
  * It reuses the shared recall-budget primitive (the same per-entry and

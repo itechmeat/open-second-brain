@@ -25,7 +25,7 @@ import { newUlid } from "../../src/core/store/ulid.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const h = neighbourHarness("osb-neighbour-");
+const h = neighbourHarness("o2b-neighbour-");
 const runHook = h.runHook;
 const hookPayload = h.payload;
 const reindex = h.reindex;

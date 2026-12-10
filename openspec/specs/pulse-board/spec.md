@@ -210,21 +210,26 @@ Every caller text of a board write (the item texts, an answer text, a reason, a 
 - **WHEN** the owner runs `o2b brain pulse done 5 --note "<private>the key</private>"` on a machine whose store holds only `shared`
 - **THEN** the command exits 1 with reason `invalid` naming `--note`, not a store error, and no record is written
 
-### Requirement: A change may carry a spoken text beside its change text
+### Requirement: A change carries a spoken text beside its change text
 
-Every `change_text` and every `lines.change_text` MAY carry `spoken_text`
-or `lines.spoken_text` beside it, the same sentence written as it is
-pronounced for the voice that reads the notification aloud. It SHALL be
-optional everywhere, accepted only where the change text is accepted
-(refused like any unknown key elsewhere, and the refusal for a missing
-change text stands when only a spoken text is given), and refused with
-reason `invalid` naming the property when, after both ends are trimmed,
-it is empty, longer than 200 code points, not one line, carries a private
-region, breaks any refusal of the change text rule (the phrases of an
-earlier reading, an address, a square bracket, a backtick, the token of
-an item on the board, the rule of the ear), holds an ASCII digit, or
-holds a Latin letter while the board language is written in another
-script. The script SHALL come from the language tag, never from the table
+Every `change_text` and every `lines.change_text` a write through this
+release gives SHALL carry `spoken_text` or `lines.spoken_text` beside it:
+one short sentence for the voice that reads the notification aloud,
+saying that there is an update and what it concerns. It SHALL be accepted
+only where the change text is accepted (refused like any unknown key
+elsewhere, and the refusal for a missing change text stands when only a
+spoken text is given), and refused with reason `invalid` naming the
+property when it is absent where a change text is given, or when, after
+both ends are trimmed, it is empty, longer than 160 code points, not one
+line, carries a private region, breaks any refusal of the change text
+rule (the phrases of an earlier reading, an address, a square bracket, a
+backtick, the token of an item on the board, the rule of the ear), holds
+an ASCII digit, a mark of code (`<`, `>`, `{`, `}`, `|`, `=`, `_`, `#`,
+`*`, `@`), a run of two or more exclamation or question marks, the same
+mark three times in a row, or a Latin letter while the board language is
+written in another script. A record an earlier release wrote without one
+SHALL read as before, its change text spoken in its place, and one it
+wrote with up to 200 code points SHALL still read. The script SHALL come from the language tag, never from the table
 of the interface: an explicit script subtag decides (`-Latn` allows Latin
 letters, any other script subtag refuses them); without one, a
 primary-language set of non-Latin-script languages refuses them and every
@@ -232,8 +237,9 @@ other language allows them. A Latin letter SHALL be refused in any of its
 Unicode forms (the sentence normalized NFKC first); the rule of digits
 SHALL stay ASCII alone. Every such
 refusal SHALL say to write numbers and names in words as they are
-pronounced in the board language, and an empty one SHALL be refused
-saying the field is optional ("omit it or give one non-empty sentence").
+pronounced in the board language, and a missing or empty one SHALL be
+refused saying what to write ("one short sentence for the ear saying what
+changed and what it concerns").
 It SHALL be stored on the record beside
 the change text, folded and carried as the change text is; the
 notification body and the board the web page shows SHALL stay the change
@@ -245,8 +251,10 @@ SHALL carry `via: "seen"`, the semantic marker of the mark, on its
 record. The change document SHALL carry `spoken_text` (what the agent
 gave, `null` when none) and `spoken` (the sentence a voice says:
 `spoken_text` when it was given, else `text`; a sentence the record marks
-as the product's template is spoken with the item's summary after it,
-whole, however long the summary is: nothing of an item is cut; a consumer
+as the product's template is spoken with the first sentence of the
+item's summary after it when that sentence holds at most 140 code points,
+and alone when it is longer, never with a cut sentence, while every field
+of the item stays whole; a consumer
 speaks the change when `spoken` is not `null` and stays silent when it
 is).
 `spoken` SHALL be `null` for the close the owner's mark of a notice seen

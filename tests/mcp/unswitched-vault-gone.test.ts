@@ -61,7 +61,7 @@ function errorCode(result: Record<string, any> | undefined): string | null {
 }
 
 test("brain_create_note refuses on an unswitched machine whose vault folder is gone", async () => {
-  const { env: e, server } = unswitchedMachine("osb-mcp-unswitched-gone-");
+  const { env: e, server } = unswitchedMachine("o2b-mcp-unswitched-gone-");
   const response = await request(server, "brain_create_note", {
     path: "Notes/x.md",
     content: "hi\n",
@@ -73,7 +73,7 @@ test("brain_create_note refuses on an unswitched machine whose vault folder is g
 }, 60_000);
 
 test("the write batch refuses on an unswitched machine whose vault folder is gone", async () => {
-  const { env: e, server } = unswitchedMachine("osb-mcp-unswitched-batch-");
+  const { env: e, server } = unswitchedMachine("o2b-mcp-unswitched-batch-");
   const response = await request(server, "brain_write_batch", {
     operations: [{ op: "create_note", path: "Notes/x.md", content: "hi\n" }],
   });
@@ -82,7 +82,7 @@ test("the write batch refuses on an unswitched machine whose vault folder is gon
 }, 60_000);
 
 test("the read-only vault tools answer by their own checks on such a machine", async () => {
-  const { env: e, server } = unswitchedMachine("osb-mcp-unswitched-read-");
+  const { env: e, server } = unswitchedMachine("o2b-mcp-unswitched-read-");
   // The diagnostic reports the condition instead of refusing it: the
   // folder is not there, and the brain is in the store.
   const status = await request(server, "second_brain_status", {});
@@ -96,7 +96,7 @@ test("the read-only vault tools answer by their own checks on such a machine", a
 }, 60_000);
 
 test("the store-backed tools still answer on an unswitched machine whose vault folder is gone", async () => {
-  const { env: e, server } = unswitchedMachine("osb-mcp-unswitched-store-");
+  const { env: e, server } = unswitchedMachine("o2b-mcp-unswitched-store-");
   const response = await request(server, "brain_context", {});
   expect(response.error).toBeUndefined();
   expect(response.result?.["isError"]).not.toBe(true);

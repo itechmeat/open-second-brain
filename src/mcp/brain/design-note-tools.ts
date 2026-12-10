@@ -7,7 +7,7 @@
  * and truth projections and returns one needs-llm-step envelope; called
  * with a `note` it validates the answer - shape, then the
  * exactly-one-recommended rule - and commits under `Brain/decisions/`.
- * OSB runs no model on either path.
+ * O2B runs no model on either path.
  */
 
 import { commitDesignNote, DesignNoteError, planDesignNote } from "../../core/brain/design-note.ts";

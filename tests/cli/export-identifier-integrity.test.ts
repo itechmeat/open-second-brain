@@ -57,7 +57,7 @@ const DIGEST = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90
 const UUID = "f6f02ff9-6785-4ac9-8e4c-95f95be29cb5";
 /** 25 mixed characters that are NOT a content address: the old false positive. */
 const BUILD_ID = "release2024buildXYZabcdef";
-/** A signal id: 26 characters of the shape every OSB provenance link uses. */
+/** A signal id: 26 characters of the shape every O2B provenance link uses. */
 const SIGNAL_ID = "sig-2026-08-16-secret-leak";
 
 let tmp: string;

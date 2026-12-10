@@ -17,8 +17,8 @@ let stderr: Writable;
 let env: InstallEnv;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-generic-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-generic-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-generic-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-generic-h-"));
   stdoutBuf = [];
   stderrBuf = [];
   stdout = new Writable({

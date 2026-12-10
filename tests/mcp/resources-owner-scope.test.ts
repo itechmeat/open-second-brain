@@ -8,7 +8,7 @@
  * `src/mcp/resources.ts` contained no reference to `agentName`,
  * `ownerScope` or `gatedOwnerScopeView` at all. Under the same
  * `integrity.owner_scope_delivery: fail` that made `brain_query`
- * withhold a preference, `resources/read osb://preference/<id>` returned
+ * withhold a preference, `resources/read o2b://preference/<id>` returned
  * that preference's file in full: frontmatter, `owner:` line and body
  * prose. A boundary one verb honours and its neighbour ignores is not a
  * boundary.
@@ -129,15 +129,15 @@ function read(uri: string, agentName: string = OWNER_B): string {
  * Every templated resource that reaches owner-taggable content, with the
  * URI that reaches it.
  *
- * `osb://preference/<id>` names the hidden artifact directly; the other
+ * `o2b://preference/<id>` names the hidden artifact directly; the other
  * three name something the caller is entitled to and reach the hidden
  * one through a fan-out - a shared topic, a shared link target, a shared
  * log day - which is the shape a caller cannot be refused for asking.
  */
 const OWNER_BEARING_URIS: ReadonlyArray<{ uri: string; why: string }> = [
-  { uri: "osb://topic/shared", why: "a topic fans out to every preference carrying it" },
-  { uri: "osb://backlinks/pref-shared", why: "every backlink names its source artifact" },
-  { uri: `osb://log/${LOG_DATE}`, why: "a log event names the preference it was about" },
+  { uri: "o2b://topic/shared", why: "a topic fans out to every preference carrying it" },
+  { uri: "o2b://backlinks/pref-shared", why: "every backlink names its source artifact" },
+  { uri: `o2b://log/${LOG_DATE}`, why: "a log event names the preference it was about" },
 ];
 
 for (const { uri, why } of OWNER_BEARING_URIS) {
@@ -156,24 +156,24 @@ for (const { uri, why } of OWNER_BEARING_URIS) {
 }
 
 /**
- * `osb://preference/{id}` is probed on its own: the caller NAMES the
+ * `o2b://preference/{id}` is probed on its own: the caller NAMES the
  * hidden id, so the refusal echoes it back and a marker check over the
  * whole response would be measuring the caller's own argument. What must
  * not travel is the page.
  */
-test("osb://preference returns the page unscoped and none of it under the gate", () => {
+test("o2b://preference returns the page unscoped and none of it under the gate", () => {
   setGate(GATE_MODE.off);
-  const unscoped = read(`osb://preference/pref-${MARKER}-a`);
+  const unscoped = read(`o2b://preference/pref-${MARKER}-a`);
   expect(unscoped).toContain(`owner: ${OWNER_A}`);
   expect(unscoped).toContain(`principle for ${MARKER}-a`);
 
   setGate(GATE_MODE.fail);
-  const scoped = read(`osb://preference/pref-${MARKER}-a`);
+  const scoped = read(`o2b://preference/pref-${MARKER}-a`);
   expect(scoped).not.toContain(`owner: ${OWNER_A}`);
   expect(scoped).not.toContain(`principle for ${MARKER}-a`);
 
   // Its own owner still reads it in full.
-  expect(read(`osb://preference/pref-${MARKER}-a`, OWNER_A)).toContain(`principle for ${MARKER}-a`);
+  expect(read(`o2b://preference/pref-${MARKER}-a`, OWNER_A)).toContain(`principle for ${MARKER}-a`);
 });
 
 /**
@@ -185,17 +185,17 @@ test("osb://preference returns the page unscoped and none of it under the gate",
  */
 test("a withheld preference resource is reported as an absent one", () => {
   setGate(GATE_MODE.fail);
-  const withheld = read(`osb://preference/pref-${MARKER}-a`);
-  const absent = read("osb://preference/pref-never-existed");
+  const withheld = read(`o2b://preference/pref-${MARKER}-a`);
+  const absent = read("o2b://preference/pref-never-existed");
   expect(withheld).toStartWith("threw:");
   expect(withheld.replace(`${MARKER}-a`, "never-existed")).toBe(absent);
 });
 
 test("the shared half of every resource still travels under the gate", () => {
   setGate(GATE_MODE.fail);
-  expect(read("osb://topic/shared")).toContain("pref-shared");
-  expect(read("osb://preference/pref-shared")).toContain("principle for shared");
-  expect(read(`osb://log/${LOG_DATE}`)).toContain(LOG_DATE);
+  expect(read("o2b://topic/shared")).toContain("pref-shared");
+  expect(read("o2b://preference/pref-shared")).toContain("principle for shared");
+  expect(read(`o2b://log/${LOG_DATE}`)).toContain(LOG_DATE);
 });
 
 /**
@@ -212,7 +212,7 @@ test("gate off leaves every resource unfiltered", () => {
  * scan, so an owned page past the stale-stable cap can reach this
  * surface through `actions` long after it stopped appearing in any
  * windowed section. The scope is threaded into the render itself (the
- * way `osb://preferences/active` does), so the row is judged like the
+ * way `o2b://preferences/active` does), so the row is judged like the
  * sections beside it.
  *
  * The fixture separates the two halves: an ownerless, in-window
@@ -223,7 +223,7 @@ test("gate off leaves every resource unfiltered", () => {
  * section - a marker check over the whole render would pass on the
  * fixture's windowed sections alone and prove nothing about Actions.
  */
-test("osb://digest/latest: the actions section carries the ownership rule too", () => {
+test("o2b://digest/latest: the actions section carries the ownership rule too", () => {
   const now = new Date();
   writePreference(vault, {
     slug: "digest-window-active",
@@ -252,7 +252,7 @@ test("osb://digest/latest: the actions section carries the ownership rule too", 
   });
 
   setGate(GATE_MODE.off);
-  const unscoped = read("osb://digest/latest");
+  const unscoped = read("o2b://digest/latest");
   expect(unscoped).toContain("digest-window-active");
   expect(unscoped).toContain(MARKER);
   // The row under test, in the section under test: a lifecycle action row
@@ -265,7 +265,7 @@ test("osb://digest/latest: the actions section carries the ownership rule too", 
   expect(row).toMatch(/^- \[lifecycle\] impact \d+ — /);
 
   setGate(GATE_MODE.fail);
-  const scoped = read("osb://digest/latest");
+  const scoped = read("o2b://digest/latest");
   // The shared half still travels, so the marker's absence is the
   // ownership rule and not an empty digest.
   expect(scoped).toContain("digest-window-active");
@@ -278,5 +278,5 @@ test("osb://digest/latest: the actions section carries the ownership rule too", 
   expect(scopedActions).not.toContain(`pref-${MARKER}-stale`);
 
   // Its own owner still reads the maintenance suggestion.
-  expect(read("osb://digest/latest", OWNER_A)).toContain(MARKER);
+  expect(read("o2b://digest/latest", OWNER_A)).toContain(MARKER);
 });

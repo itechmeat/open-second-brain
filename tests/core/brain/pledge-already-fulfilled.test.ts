@@ -22,7 +22,7 @@ const SOURCE_REL = "notes/call.md";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pledge-fulfilled-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pledge-fulfilled-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), "I will send the draft by Thursday.\n", "utf8");

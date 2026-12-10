@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function gitDir(name: string): string {
-  const base = mkTemp("osb-move-surf-");
+  const base = mkTemp("o2b-move-surf-");
   extraDirs.push(base);
   const dir = join(base, name);
   mkdirSync(join(dir, ".git"), { recursive: true });

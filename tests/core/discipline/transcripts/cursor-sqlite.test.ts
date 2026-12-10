@@ -10,7 +10,7 @@ describe("cursorTranscript collectDetail", () => {
   let home: string;
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "osb-cursor-"));
+    home = mkdtempSync(join(tmpdir(), "o2b-cursor-"));
   });
 
   afterEach(() => {

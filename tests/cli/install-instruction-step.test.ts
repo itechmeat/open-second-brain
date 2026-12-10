@@ -39,8 +39,8 @@ let home: string;
 let configPath: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-install-step-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-install-step-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-install-step-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-install-step-h-"));
   configPath = join(home, "config.yaml");
   mkdirSync(vault, { recursive: true });
   writeFileSync(configPath, `vault: "${vault}"\nagent_name: "claude-vps"\ntimezone: "UTC"\n`);

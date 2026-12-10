@@ -20,7 +20,7 @@ import { switchDevice } from "./store-only/fixtures.ts";
 let env: StoreEnv;
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-snapshot-derived-switched-");
+  env = makeStoreEnv("o2b-snapshot-derived-switched-");
   switchDevice(env.storeRoot);
 });
 

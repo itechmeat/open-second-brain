@@ -52,9 +52,9 @@ let savedRole: string | undefined;
 const children: Array<ReturnType<typeof Bun.spawn>> = [];
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-tokens-");
+  store = makeTestStore("o2b-pulse-tokens-");
   handle = openStore({ root: store.root, device: DEVICE });
-  scratch = mkTemp("osb-pulse-tokens-scratch-");
+  scratch = mkTemp("o2b-pulse-tokens-scratch-");
   savedRole = process.env[SESSION_ROLE_ENV];
   delete process.env[SESSION_ROLE_ENV];
 });
@@ -69,7 +69,7 @@ afterEach(async () => {
   else process.env[SESSION_ROLE_ENV] = savedRole;
 });
 
-const OSB = repoProject("open-second-brain");
+const SNB = repoProject("sample-notes-box");
 const GF = repoProject("Golden Fish");
 
 const agent = (project: PulseProject | null): PulseCaller => ({
@@ -98,10 +98,10 @@ const kinds = (): string[] =>
 
 describe("a token", () => {
   test("is the project's letters and a counter per project, q outside projects", () => {
-    expect([raise(OSB, "first"), raise(OSB, "second")]).toEqual(["osb1", "osb2"]);
+    expect([raise(SNB, "first"), raise(SNB, "second")]).toEqual(["snb1", "snb2"]);
     expect(raise(GF, "fish")).toBe("gf1");
     expect([raise("outside", "loose"), raise("outside", "looser")]).toEqual(["q1", "q2"]);
-    expect(raise(OSB, "third")).toBe("osb3");
+    expect(raise(SNB, "third")).toBe("snb3");
     // Raised as the new kind only: no slot claim, no 2.2.0 item.
     expect(kinds().filter((k) => k !== "pulse-project")).toEqual(
       Array.from({ length: 6 }, () => "pulse-raise"),
@@ -111,7 +111,7 @@ describe("a token", () => {
   test("a raise carries the owner's language its write named, and none when it named none", () => {
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
-        { caller: agent(OSB) },
+        { caller: agent(SNB) },
         withChangeText({
           owner_language: "ru",
           changes: [{ action: "raise", kind: "notice", summary: "named" }],
@@ -119,7 +119,7 @@ describe("a token", () => {
       ),
     );
     expect(answer.status).toBe("ok");
-    raise(OSB, "unnamed");
+    raise(SNB, "unnamed");
     const raises = readStreamRecords(store.root, "shared", { stream: PULSE_STREAM }).records.filter(
       (r) => r.kind === "pulse-raise",
     );
@@ -127,11 +127,11 @@ describe("a token", () => {
   });
 
   test("two raises of one call take two numbers", () => {
-    const answer = write(agent(OSB), [
+    const answer = write(agent(SNB), [
       { action: "raise", kind: "notice", summary: "one" },
       { action: "raise", kind: "notice", summary: "two" },
     ]);
-    expect(answer.status === "ok" && answer.results.map((r) => r.token)).toEqual(["osb1", "osb2"]);
+    expect(answer.status === "ok" && answer.results.map((r) => r.token)).toEqual(["snb1", "snb2"]);
   });
 
   test("the counter goes on from the largest number folded for the project", () => {
@@ -148,10 +148,10 @@ describe("a token", () => {
       });
     };
     append("pulse-project", {
-      key: "open-second-brain",
+      key: "sample-notes-box",
       id,
-      name: "open-second-brain",
-      letters: "osb",
+      name: "sample-notes-box",
+      letters: "snb",
       origin: "repository",
     });
     append("pulse-raise", {
@@ -168,23 +168,23 @@ describe("a token", () => {
       session: null,
       text: "Raised from the other machine.",
     });
-    expect(raise(OSB, "here")).toBe("osb8");
+    expect(raise(SNB, "here")).toBe("snb8");
     // The project already has its record: this machine mints none.
     expect(kinds().toSorted()).toEqual(["pulse-project", "pulse-raise", "pulse-raise"]);
   });
 
   test("a number is never reused after its item is archived", () => {
-    expect([raise(OSB, "a"), raise(OSB, "b"), raise(OSB, "c")]).toEqual(["osb1", "osb2", "osb3"]);
-    for (const number of ["osb3", "osb2"]) {
+    expect([raise(SNB, "a"), raise(SNB, "b"), raise(SNB, "c")]).toEqual(["snb1", "snb2", "snb3"]);
+    for (const number of ["snb3", "snb2"]) {
       expect(write(owner, [{ action: "close", number }]).status).toBe("ok");
     }
     // Past the seven days a closed item stays on the board.
     setSystemTime(new Date(Date.now() + 8 * DAY));
     const archived = withDeviceId(DEVICE, () =>
-      pulseRead({ caller: agent(OSB) }, { tokens: ["osb3"] }),
+      pulseRead({ caller: agent(SNB) }, { tokens: ["snb3"] }),
     );
-    expect(archived).toMatchObject({ status: "ok", items: [{ token: "osb3", archived: true }] });
-    expect(raise(OSB, "d")).toBe("osb4");
+    expect(archived).toMatchObject({ status: "ok", items: [{ token: "snb3", archived: true }] });
+    expect(raise(SNB, "d")).toBe("snb4");
   });
 });
 

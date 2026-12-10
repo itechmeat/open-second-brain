@@ -2,7 +2,7 @@
  * Derived-fact synthesis tool (Knowledge Provenance suite).
  *
  * The calling agent reasons a second-order conclusion from existing premise
- * preferences and submits it here. OSB runs no model: it validates that each
+ * preferences and submits it here. O2B runs no model: it validates that each
  * premise exists and commits the conclusion as an unconfirmed preference
  * carrying a `deduced`/`inferred` provenance level and premise wikilinks.
  *
@@ -59,7 +59,7 @@ export const DERIVE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Commit a derived fact (a conclusion the agent reasoned from premises) as an unconfirmed preference with premise provenance. Supply `slug`, `topic`, `principle`, `premises` (ids), and `level` (deduced/inferred). OSB validates each premise exists. Opt-in: requires guardrails.derived_fact_synthesis.",
+      "Commit a derived fact (a conclusion the agent reasoned from premises) as an unconfirmed preference with premise provenance. Supply `slug`, `topic`, `principle`, `premises` (ids), and `level` (deduced/inferred). O2B validates each premise exists. Opt-in: requires guardrails.derived_fact_synthesis.",
     inputSchema: {
       type: "object",
       properties: {

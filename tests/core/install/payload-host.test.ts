@@ -68,8 +68,8 @@ const ABSENT_COPILOT: CopilotRunner = {
 };
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-payload-host-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-payload-host-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-payload-host-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-payload-host-h-"));
   setCodexRunner(ABSENT_CODEX);
   setCopilotRunner(ABSENT_COPILOT);
 });
@@ -164,7 +164,7 @@ describe("the declared set is the set that actually writes host dimensions", () 
       // Each target gets a clean home, so one adapter's artifact cannot be
       // credited to the next.
       rmSync(home, { recursive: true, force: true });
-      home = mkdtempSync(join(tmpdir(), "osb-payload-host-h-"));
+      home = mkdtempSync(join(tmpdir(), "o2b-payload-host-h-"));
     }
     expect(measured.toSorted()).toEqual([...HOST_PAYLOAD_TARGETS].toSorted());
   });

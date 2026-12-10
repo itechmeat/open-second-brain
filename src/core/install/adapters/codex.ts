@@ -66,7 +66,7 @@ import {
   HOST_PROBE_RESULT,
 } from "../host-probe.ts";
 import { payloadWithRuntimeIdentity } from "../identity.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { readManifest, recordEntry, removeEntry } from "../manifest.ts";
 import { expectedPayloadFromEnv } from "../payload-equals.ts";
 import { payloadForHost } from "../payload-host.ts";
@@ -91,7 +91,7 @@ import { sessionPathsFor } from "../session-paths.ts";
 const TARGET = INSTALL_TARGET_ID.codex;
 const LABEL = "Codex CLI";
 const FIX_HINT = `o2b install --target ${TARGET} --apply`;
-const SERVER_NAMES: ReadonlyArray<string> = Object.freeze([OSB_KEY_FULL, OSB_KEY_WRITER]);
+const SERVER_NAMES: ReadonlyArray<string> = Object.freeze([O2B_KEY_FULL, O2B_KEY_WRITER]);
 
 /**
  * ChatGPT desktop has no MCP registration of its own: it reads the same
@@ -141,7 +141,7 @@ const defaultRunner: CodexRunner = {
   run(home, args) {
     // Codex refuses to load a configuration whose `CODEX_HOME` does not
     // exist, so the directory is created before the spawn rather than
-    // letting the operator read that refusal as an OSB failure.
+    // letting the operator read that refusal as an O2B failure.
     if (!existsSync(home)) mkdirSync(home, { recursive: true });
     const r = Bun.spawnSync({
       cmd: ["codex", ...args],
@@ -222,8 +222,8 @@ function tomlEntry(entry: McpServerEntry): GrokMcpEntry {
 
 function codexMcpServers(payload: McpPayload): Record<string, GrokMcpEntry> {
   return {
-    [OSB_KEY_FULL]: tomlEntry(payload.full),
-    [OSB_KEY_WRITER]: tomlEntry(payload.writer),
+    [O2B_KEY_FULL]: tomlEntry(payload.full),
+    [O2B_KEY_WRITER]: tomlEntry(payload.writer),
   };
 }
 
@@ -280,8 +280,8 @@ function applyViaCli(
   const base = codexHome(env);
   for (const name of SERVER_NAMES) activeRunner.run(base, ["mcp", "remove", name]);
   for (const [name, entry] of [
-    [OSB_KEY_FULL, payload.full],
-    [OSB_KEY_WRITER, payload.writer],
+    [O2B_KEY_FULL, payload.full],
+    [O2B_KEY_WRITER, payload.writer],
   ] as const) {
     const result = activeRunner.run(base, addArgs(name, entry));
     if (result.exitCode !== 0) {
@@ -363,8 +363,8 @@ export const codexAdapter: InstallAdapter = {
         ...SERVER_NAMES.map((name) => `codex mcp remove ${name}`),
         ...(
           [
-            [OSB_KEY_FULL, payload.full],
-            [OSB_KEY_WRITER, payload.writer],
+            [O2B_KEY_FULL, payload.full],
+            [O2B_KEY_WRITER, payload.writer],
           ] as const
         ).map(([name, entry]) => `codex ${addArgs(name, entry).join(" ")}`),
       ];
@@ -441,7 +441,7 @@ export const codexAdapter: InstallAdapter = {
     const removed_keys: string[] = [];
     const removed_paths: string[] = [];
     const skipped: Array<readonly [string, string]> = [];
-    // A skip is not a failure. "No OSB tables declared" means there was
+    // A skip is not a failure. "No O2B tables declared" means there was
     // nothing left to remove, which is a completed uninstall; only a
     // removal this build attempted and could not carry out may keep the
     // manifest entry alive. Tracked apart from `skipped` for that reason.
@@ -471,7 +471,7 @@ export const codexAdapter: InstallAdapter = {
       removed_keys.push(...SERVER_NAMES);
       removed_paths.push(configPath(env));
     } else {
-      skipped.push([configPath(env), "no OSB tables declared"]);
+      skipped.push([configPath(env), "no O2B tables declared"]);
     }
 
     // Dropping the manifest entry after a FAILED removal is what makes the
@@ -521,7 +521,7 @@ export const codexAdapter: InstallAdapter = {
           status: verdict.status,
           details: [
             declaresBoth
-              ? `${path}: declares both OSB servers, but ${handshakeNote(probe)}`
+              ? `${path}: declares both O2B servers, but ${handshakeNote(probe)}`
               : `${path}: ${undeclared(toml)} (${handshakeNote(probe)})`,
           ],
           fix_hint: verdict.fixHint,
@@ -539,7 +539,7 @@ export const codexAdapter: InstallAdapter = {
         target: TARGET,
         status: "ok",
         details: [
-          `${path}: both OSB servers declared, in the layout the codex CLI wrote ` +
+          `${path}: both O2B servers declared, in the layout the codex CLI wrote ` +
             `(${handshakeNote(probe)})`,
         ],
         fix_hint: null,
@@ -556,7 +556,7 @@ export const codexAdapter: InstallAdapter = {
         status: "drift",
         details: [
           declaresBoth
-            ? `${path}: the OSB tables differ from the canonical payload`
+            ? `${path}: the O2B tables differ from the canonical payload`
             : `${path}: ${undeclared(toml)}`,
         ],
         fix_hint: FIX_HINT,
@@ -578,7 +578,7 @@ export const codexAdapter: InstallAdapter = {
     return {
       target: TARGET,
       status: "ok",
-      details: [`${path}: both OSB tables match the canonical payload (${handshakeNote(probe)})`],
+      details: [`${path}: both O2B tables match the canonical payload (${handshakeNote(probe)})`],
       fix_hint: null,
     };
   },

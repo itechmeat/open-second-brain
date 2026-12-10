@@ -2,7 +2,7 @@
  * Bounded verbatim last-N-turns buffer (C3 / t_92317f91).
  *
  * Short-term continuity scaffolding — NOT curated long-term memory. After a
- * host compaction, OSB retains only summarized/extracted forms (active.md,
+ * host compaction, O2B retains only summarized/extracted forms (active.md,
  * pre-compact extract, session summary); the exact recent wording is lost.
  * This buffer keeps a small, strictly-bounded ring of the last N conversation
  * turns verbatim so the agent can recover "what did the user literally say

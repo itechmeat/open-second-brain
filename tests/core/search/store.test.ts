@@ -89,7 +89,7 @@ function makeConfig(overrides?: Partial<ResolvedSearchConfig>): ResolvedSearchCo
 }
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-store-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-store-"));
   dbPath = join(tmp, "brain.sqlite");
 });
 

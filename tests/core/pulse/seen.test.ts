@@ -52,7 +52,7 @@ const channels: PulseWakeChannel[] = [];
 // A run from a child session must not refuse the writes that set a scene up.
 let savedRole: string | undefined;
 beforeEach(() => {
-  board = boardStore("osb-pulse-seen-");
+  board = boardStore("o2b-pulse-seen-");
   savedRole = process.env[SESSION_ROLE_ENV];
   delete process.env[SESSION_ROLE_ENV];
 });
@@ -410,7 +410,7 @@ describe("a store that cannot take the mark", () => {
     const id = item(token).id;
     const shown = newest(token);
     const before = count();
-    const other = makeTestStore("osb-pulse-seen-other-");
+    const other = makeTestStore("o2b-pulse-seen-other-");
     try {
       expect(mark(id, shown).kind).toBe("not-on-store");
       expect(stored(board.root)).toHaveLength(before);

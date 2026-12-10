@@ -113,9 +113,19 @@ import {
   type PreferenceRestoreFailureRecord,
   type RestoredTopicKeyCollision,
 } from "./preference-restore.ts";
+import { SHORT_NAME_SPELLINGS, spellingsOf } from "../../short-name.ts";
 
 export const KNOWLEDGE_PACK_SCHEMA = "1";
-export const KNOWLEDGE_PACK_KIND = "osb-knowledge-pack";
+/** The `kind` a pack's manifest is written with. */
+export const KNOWLEDGE_PACK_KIND = SHORT_NAME_SPELLINGS.knowledgePackKind.current;
+/** Every `kind` a manifest is read under, the current first (`short-name.ts`). */
+const KNOWLEDGE_PACK_KINDS: ReadonlyArray<string> = spellingsOf("knowledgePackKind");
+/**
+ * The kind the pack digest hashes: the released one, kept so a pack built
+ * before and after the short-name rename from the same files has one stamp
+ * and one uninstall key, and a pack built before it still verifies.
+ */
+const KNOWLEDGE_PACK_DIGEST_KIND = SHORT_NAME_SPELLINGS.knowledgePackKind.released;
 /** Bundle-relative filename of the pack manifest. Not itself hashed: it holds the hashes. */
 export const KNOWLEDGE_PACK_MANIFEST_FILENAME = "knowledge-pack.json";
 /** Bundle-relative filename of the carried preference rows. */
@@ -494,7 +504,7 @@ function packDigest(
   files: Readonly<Record<string, string>>,
 ): string {
   const lines = [
-    `${KNOWLEDGE_PACK_KIND}/${KNOWLEDGE_PACK_SCHEMA}`,
+    `${KNOWLEDGE_PACK_DIGEST_KIND}/${KNOWLEDGE_PACK_SCHEMA}`,
     `name=${name}`,
     `version=${version}`,
   ];
@@ -610,7 +620,7 @@ function parseManifest(raw: unknown): KnowledgePackManifest {
   const m = asRecord(raw);
   if (m === null)
     throw new KnowledgePackError(`${KNOWLEDGE_PACK_MANIFEST_FILENAME} must be a JSON object`);
-  if (m["kind"] !== KNOWLEDGE_PACK_KIND) {
+  if (typeof m["kind"] !== "string" || !KNOWLEDGE_PACK_KINDS.includes(m["kind"])) {
     throw new KnowledgePackError(`not a knowledge pack: kind is ${JSON.stringify(m["kind"])}`);
   }
   if (m["schema"] !== KNOWLEDGE_PACK_SCHEMA) {

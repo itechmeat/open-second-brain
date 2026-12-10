@@ -28,7 +28,7 @@ let scratch: TestStore;
 let store: StoreHandle;
 let dir: string;
 beforeEach(() => {
-  scratch = makeTestStore("osb-journal-scope-");
+  scratch = makeTestStore("o2b-journal-scope-");
   store = openStore({ root: scratch.root, device: "dev-a" });
   dir = join(scratch.root, "migration-dir");
   mkdirSync(dir, { recursive: true });

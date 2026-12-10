@@ -26,7 +26,7 @@ async function collect(path: string) {
 }
 
 function tmpSpool(lines: string[]): string {
-  const dir = mkTemp("osb-oc-adapter-");
+  const dir = mkTemp("o2b-oc-adapter-");
   const path = join(dir, "spool.jsonl");
   writeFileSync(path, lines.join("\n") + "\n");
   return path;
@@ -72,7 +72,7 @@ describe("opencode adapter — iterate", () => {
       role: "user",
       text:
         "How should I handle DB mocking?\n" +
-        '@osb feedback negative topic=mocking principle="don\'t mock DB in integration tests" scope=testing',
+        '@o2b feedback negative topic=mocking principle="don\'t mock DB in integration tests" scope=testing',
     });
     expect(turns[1]!.role).toBe("assistant");
     expect(turns[2]!.toolCalls).toEqual([

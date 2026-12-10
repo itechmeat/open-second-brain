@@ -187,10 +187,10 @@ describe("the session start digest ends in one truncation note", () => {
   test("Codex detection follows CODEX_HOME session roots without matching another host", () => {
     const relocated = {
       hook_event_name: "SessionStart",
-      transcript_path: "/tmp/osb-codex/sessions/2026/11/rollout.jsonl",
+      transcript_path: "/tmp/o2b-codex/sessions/2026/11/rollout.jsonl",
     };
     expect(
-      detectHookRuntime(relocated, { HOME: join(parent, "home"), CODEX_HOME: "/tmp/osb-codex" }),
+      detectHookRuntime(relocated, { HOME: join(parent, "home"), CODEX_HOME: "/tmp/o2b-codex" }),
     ).toBe("codex");
     expect(
       detectHookRuntime(relocated, {
@@ -206,9 +206,9 @@ describe("the session start digest ends in one truncation note", () => {
     const context = await runHook(
       {
         ...codexPayload(),
-        transcript_path: "/tmp/osb-codex/sessions/2026/11/rollout.jsonl",
+        transcript_path: "/tmp/o2b-codex/sessions/2026/11/rollout.jsonl",
       },
-      { CODEX_HOME: "/tmp/osb-codex" },
+      { CODEX_HOME: "/tmp/o2b-codex" },
     );
     expectOneHonestNote(context);
     expectUnderCodexLimit(context);

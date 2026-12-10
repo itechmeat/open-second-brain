@@ -1101,7 +1101,7 @@ describe("reading the stream", () => {
   });
 
   test("a record in private/pulse is never read", () => {
-    store = makeTestStore("osb-pulse-fold-");
+    store = makeTestStore("o2b-pulse-fold-");
     const handle = openStore({ root: store.root, device: "dev-a" });
     const shared = ref(at(0));
     const hidden = ref(at(1));

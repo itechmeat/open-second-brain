@@ -230,7 +230,7 @@ describe("committed take fixtures", () => {
     // read error, never content from cwd.
     const repoRoot = resolve(join(import.meta.dir, "..", "..", ".."));
     const previous = process.cwd();
-    const bare = mkdtempSync(join(tmpdir(), "osb-dm-take-bare-"));
+    const bare = mkdtempSync(join(tmpdir(), "o2b-dm-take-bare-"));
     process.chdir(bare);
     try {
       const ref = "tests/fixtures/decision-model/rerank-take.json";
@@ -251,7 +251,7 @@ describe("committed take fixtures", () => {
     // directory holds is a named read error, never content.
     const repoRoot = resolve(join(import.meta.dir, "..", "..", ".."));
     const previous = process.cwd();
-    const decoy = mkdtempSync(join(tmpdir(), "osb-dm-take-decoy-"));
+    const decoy = mkdtempSync(join(tmpdir(), "o2b-dm-take-decoy-"));
     mkdirSync(join(decoy, "tests", "fixtures", "decision-model"), { recursive: true });
     const ref = "tests/fixtures/decision-model/lookalike-take.json";
     writeFileSync(join(decoy, ref), JSON.stringify({ use: "rerank", items: [] }), "utf8");

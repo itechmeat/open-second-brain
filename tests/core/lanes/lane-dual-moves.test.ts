@@ -62,7 +62,7 @@ function legacyOnly(fn: () => void): void {
 
 describe("an unswitched machine with the dual write on", () => {
   test("removes and moves the stored entries with the pages, one by one and by folder", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-moves-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-moves-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     writeLanePage(vault, join(deadEnds, "de-a.md"), { kind: "brain-dead-end" }, "A.\n");
@@ -80,7 +80,7 @@ describe("an unswitched machine with the dual write on", () => {
   });
 
   test("leaves the store alone for a page that never reached it", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-legacy-only-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-legacy-only-");
     const { vault } = lane;
     const page = join(vault, "Brain", "dead-ends", "de-old.md");
     delete process.env[STORE_DUAL_WRITE_ENV];
@@ -93,7 +93,7 @@ describe("an unswitched machine with the dual write on", () => {
 
 describe("an unswitched machine's dual-written move", () => {
   test("onto its own path writes nothing that removes the entry, page or folder", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-self-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-self-");
     const { vault } = lane;
     const page = join(vault, "Brain", "dead-ends", "de-a.md");
     writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
@@ -110,7 +110,7 @@ describe("an unswitched machine's dual-written move", () => {
   });
 
   test("builds the moved entry from the page as it is on disk after the move", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-moved-content-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-moved-content-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const page = join(deadEnds, "de-a.md");
@@ -133,7 +133,7 @@ describe("an unswitched machine's dual-written move", () => {
   });
 
   test("a private page moved over a shared one leaves no shared copy behind", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-over-shared-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-over-shared-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const target = join(deadEnds, "de-target.md");
@@ -150,7 +150,7 @@ describe("an unswitched machine's dual-written move", () => {
   });
 
   test("a shared page moved over a private one stays private, as a write over it does", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-over-private-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-over-private-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const target = join(deadEnds, "de-target.md");
@@ -177,7 +177,7 @@ describe("an unswitched machine's dual-written move", () => {
   });
 
   test("a page the store never saw, moved over one it holds, replaces the stored entry", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-untracked-over-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-untracked-over-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const target = join(deadEnds, "de-target.md");
@@ -217,7 +217,7 @@ describe("an unswitched machine's dual-written move", () => {
   });
 
   test("while the fold misses a shard, the moved entry stays out of shared", () => {
-    lane = makeLaneEnv("legacy", "osb-lane-dual-incomplete-");
+    lane = makeLaneEnv("legacy", "o2b-lane-dual-incomplete-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const page = join(deadEnds, "de-a.md");
@@ -248,7 +248,7 @@ describe("an unswitched machine's dual-written move", () => {
 
 /** Whether this host lets the test create a symlink (Windows needs a privilege). */
 const CAN_SYMLINK = ((): boolean => {
-  const probe = mkdtempSync(join(tmpdir(), "osb-lane-symlink-probe-"));
+  const probe = mkdtempSync(join(tmpdir(), "o2b-lane-symlink-probe-"));
   try {
     symlinkSync(probe, join(probe, "link"), "dir");
     return true;
@@ -263,7 +263,7 @@ describe("an unswitched machine's dual-written move of a symbolic link", () => {
   test.skipIf(!CAN_SYMLINK)(
     "never reads the link's target into the store, as a page or through a folder",
     () => {
-      lane = makeLaneEnv("legacy", "osb-lane-dual-symlink-");
+      lane = makeLaneEnv("legacy", "o2b-lane-dual-symlink-");
       const { vault } = lane;
       const outside = join(dirname(vault), "outside");
       mkdirSync(join(outside, "s1"), { recursive: true });
@@ -297,7 +297,7 @@ describe("an unswitched machine's dual-written move of a symbolic link", () => {
 
 describe("a store-only machine's move", () => {
   test("of a folder onto itself keeps its entries", () => {
-    lane = makeLaneEnv("store", "osb-lane-store-self-");
+    lane = makeLaneEnv("store", "o2b-lane-store-self-");
     const { vault } = lane;
     const staged = join(vault, "Brain", "dream", "staged", "s1");
     writeLaneText(vault, join(staged, "manifest.json"), '{"schema":"x"}\n');
@@ -306,7 +306,7 @@ describe("a store-only machine's move", () => {
   });
 
   test("of a folder into its own subfolder is refused, as a rename is, and keeps its entries", () => {
-    lane = makeLaneEnv("store", "osb-lane-store-into-self-");
+    lane = makeLaneEnv("store", "o2b-lane-store-into-self-");
     const { vault } = lane;
     const staged = join(vault, "Brain", "dream", "staged", "s1");
     writeLaneText(vault, join(staged, "a.json"), '{"a":1}\n');
@@ -318,7 +318,7 @@ describe("a store-only machine's move", () => {
   });
 
   test("of a private page over a shared one leaves no shared copy behind", () => {
-    lane = makeLaneEnv("store", "osb-lane-store-over-shared-");
+    lane = makeLaneEnv("store", "o2b-lane-store-over-shared-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const target = join(deadEnds, "de-target.md");
@@ -345,7 +345,7 @@ describe("a store-only machine's move", () => {
   });
 
   test("of a shared page or folder over a private entry keeps the entry private", () => {
-    lane = makeLaneEnv("store", "osb-lane-store-over-private-");
+    lane = makeLaneEnv("store", "o2b-lane-store-over-private-");
     const { vault } = lane;
     const deadEnds = join(vault, "Brain", "dead-ends");
     const target = join(deadEnds, "de-target.md");
@@ -364,7 +364,7 @@ describe("a store-only machine's move", () => {
   });
 
   test("onto its own page writes nothing, a trailing slash included", () => {
-    lane = makeLaneEnv("store", "osb-lane-store-self-page-");
+    lane = makeLaneEnv("store", "o2b-lane-store-self-page-");
     const { vault } = lane;
     const page = join(vault, "Brain", "dead-ends", "de-a.md");
     writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
@@ -379,7 +379,7 @@ describe("a store-only machine's move", () => {
 describe("a lane move out of Brain/", () => {
   for (const mode of ["legacy", "store"] as const) {
     test(`is refused before anything moves (${mode})`, () => {
-      lane = makeLaneEnv(mode, `osb-lane-out-${mode}-`);
+      lane = makeLaneEnv(mode, `o2b-lane-out-${mode}-`);
       const { vault } = lane;
       const staged = join(vault, "Brain", "dream", "staged", "s1");
       writeLaneText(vault, join(staged, "a.json"), '{"a":1}\n');

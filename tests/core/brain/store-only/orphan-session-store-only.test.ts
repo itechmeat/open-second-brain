@@ -66,7 +66,7 @@ function orphanIssues(vault: string): DoctorIssue[] {
 }
 
 test("the check names and the repair detaches an orphaned store signal on a vault with no Brain/", () => {
-  env = makeStoreEnv("osb-orphan-store-", { legacyTree: false });
+  env = makeStoreEnv("o2b-orphan-store-", { legacyTree: false });
   appendLogEvent(env.vault, {
     timestamp: "2026-06-01T10:00:00Z",
     eventType: "session-lifecycle",
@@ -99,7 +99,7 @@ test("the check names and the repair detaches an orphaned store signal on a vaul
 });
 
 test("the repair detaches nothing while a signal lifecycle shard cannot be read", () => {
-  env = makeStoreEnv("osb-orphan-store-unseen-", { legacyTree: false });
+  env = makeStoreEnv("o2b-orphan-store-unseen-", { legacyTree: false });
   appendLogEvent(env.vault, {
     timestamp: "2026-06-01T10:00:00Z",
     eventType: "session-lifecycle",
@@ -137,7 +137,7 @@ test("the repair detaches nothing while a signal lifecycle shard cannot be read"
 });
 
 test("the detach writes nothing while the signal fold is incomplete at write time", () => {
-  env = makeStoreEnv("osb-orphan-store-detach-", { legacyTree: false });
+  env = makeStoreEnv("o2b-orphan-store-detach-", { legacyTree: false });
   const id = observe(env.vault, "gone-lane", "session:sess-gone#turn-1");
   const other = observe(env.vault, "other-lane", "session:sess-gone#turn-2");
   // A peer's lifecycle shard, read once, then gone: whatever it held about

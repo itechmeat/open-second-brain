@@ -21,7 +21,7 @@ import { join } from "node:path";
 
 import { INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../brain/policy/blocks/install.ts";
 import { payloadWithRuntimeIdentity, runtimeAgentNameFromPayload } from "./identity.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "./json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import type { GrokMcpEntry } from "./grok-config.ts";
 import { cliArgs } from "./payload.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
@@ -56,8 +56,8 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
     env: { ...entry.env },
   });
   return {
-    [OSB_KEY_FULL]: toEntry(identified.full),
-    [OSB_KEY_WRITER]: toEntry(identified.writer),
+    [O2B_KEY_FULL]: toEntry(identified.full),
+    [O2B_KEY_WRITER]: toEntry(identified.writer),
   };
 }
 

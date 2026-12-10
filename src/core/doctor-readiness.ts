@@ -114,7 +114,7 @@ import {
   type CommandProbeContext,
   type CommandProbeOutcome,
 } from "./install/command-probe.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "./install/json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./install/json-merge.ts";
 import { parseJsoncObject } from "./install/jsonc.ts";
 import { readManifest } from "./install/manifest.ts";
 import { buildInstallEnv } from "./install/env.ts";
@@ -904,7 +904,7 @@ function flattenReason(message: string): string {
 const JSON_MCP_TOP_LEVEL_KEYS: ReadonlyArray<string> = ["mcpServers", "mcp", "mcp.servers"];
 
 /** The Open Second Brain entry names, as JSON keys and as `[mcp_servers.<name>]` tables. */
-const OSB_ENTRY_KEYS: ReadonlySet<string> = new Set([OSB_KEY_FULL, OSB_KEY_WRITER]);
+const O2B_ENTRY_KEYS: ReadonlySet<string> = new Set([O2B_KEY_FULL, O2B_KEY_WRITER]);
 
 /** Matches exactly the `[mcp_servers.<name>]` table header grok/codex write. */
 const TOML_MCP_SERVER_HEADER = /^\[mcp_servers\.([^[\]]+)\]$/;
@@ -1636,7 +1636,7 @@ function extractFromJsonConfig(raw: string): CommandExtraction | null {
     const block = resolveJsonKeyPath(root, topKey);
     if (block === null || typeof block !== "object" || Array.isArray(block)) continue;
     for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
-      if (!OSB_ENTRY_KEYS.has(key) || seen.has(key)) continue;
+      if (!O2B_ENTRY_KEYS.has(key) || seen.has(key)) continue;
       seen.add(key);
       const normalized = normalizeOnDiskEntry(value);
       if (normalized === null) malformed.push(`${topKey}.${key}`);
@@ -1695,7 +1695,7 @@ function extractFromTomlConfig(raw: string): CommandExtraction {
     const line = rawLine.trim();
     if (line.startsWith("[")) {
       const header = TOML_MCP_SERVER_HEADER.exec(line);
-      current = header !== null && OSB_ENTRY_KEYS.has(header[1]!) ? header[1]! : null;
+      current = header !== null && O2B_ENTRY_KEYS.has(header[1]!) ? header[1]! : null;
       continue;
     }
     if (current === null || line.length === 0 || line.startsWith("#")) continue;

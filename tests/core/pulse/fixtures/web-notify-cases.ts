@@ -24,7 +24,7 @@ export interface NotifyCase {
 
 const first = webItem({
   id: "i1",
-  token: "osb1",
+  token: "o2b1",
   last_change: change("rec-raise-1", "raised", "Which schema do we keep"),
 });
 
@@ -55,22 +55,22 @@ const withLines = (board: PulseWebBoard, now: string): PulseWebBoard => ({
 const several = (withNew: boolean): PulseWebBoard =>
   webBoard([
     webGroup({
-      id: "p-osb",
+      id: "p-o2b",
       name: "open-second-brain",
       items: [
         webItem({
           id: "o10",
-          token: "osb10",
+          token: "o2b10",
           last_change: change(withNew ? "c10b" : "c10", "edited", "ten"),
         }),
         webItem({
           id: "o2",
-          token: "osb2",
+          token: "o2b2",
           last_change: change(withNew ? "c2b" : "c2", "edited", "two"),
         }),
         webItem({
           id: "o9",
-          token: "osb9",
+          token: "o2b9",
           last_change: change(withNew ? "c9b" : "c9", "edited", "nine"),
         }),
       ],
@@ -116,7 +116,7 @@ export const NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
       first,
       webItem({
         id: "i2",
-        token: "osb2",
+        token: "o2b2",
         last_change: change("rec-raise-2", "raised", "Need your choice between the two schemas"),
       }),
     ]),
@@ -174,9 +174,9 @@ export const NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
   {
     name: "no change entry",
     previous: oneProject([
-      webItem({ id: "n1", token: "osb5", needs_owner: false, state: "answered" }),
+      webItem({ id: "n1", token: "o2b5", needs_owner: false, state: "answered" }),
     ]),
-    next: oneProject([webItem({ id: "n1", token: "osb5" }), webItem({ id: "n2", token: "osb6" })]),
+    next: oneProject([webItem({ id: "n1", token: "o2b5" }), webItem({ id: "n2", token: "o2b6" })]),
     expected: [],
   },
   {
@@ -240,7 +240,7 @@ export const NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
 const notice = (over: Partial<PulseWebItem> = {}): PulseWebItem =>
   webItem({
     id: "n7",
-    token: "osb7",
+    token: "o2b7",
     kind: "notice",
     section: "news",
     waiting: null,
@@ -274,10 +274,10 @@ const replacedBy = (successor: string): PulseWebItem =>
 const successorOf = (over: Partial<PulseWebItem>): PulseWebItem =>
   webItem({
     id: "n9",
-    token: "osb9",
+    token: "o2b9",
     replaces: [
       {
-        token: "osb7",
+        token: "o2b7",
         summary: "Merged: the import fix",
         details: null,
         replaced_at: "2026-11-30T11:00:00.000Z",
@@ -397,7 +397,7 @@ export const NEWS_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
       first,
       webItem({
         id: "i8",
-        token: "osb8",
+        token: "o2b8",
         last_change: change("rec-raise-8", "raised", "Need your choice of the host"),
       }),
       notice(),
@@ -447,7 +447,7 @@ export const NEWS_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
         summary: "Merged: the import fix and its tests",
         last_change: change("rec-successor", "raised", "The fix grew its tests"),
       }),
-      replacedBy("osb9"),
+      replacedBy("o2b9"),
     ]),
     expected: ["rec-successor"],
     titles: ["Pulse: open-second-brain: news"],
@@ -460,21 +460,21 @@ export const NEWS_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
         kind: "approval",
         last_change: change("rec-successor-ask", "raised", "The import fix needs your approval"),
       }),
-      replacedBy("osb9"),
+      replacedBy("o2b9"),
     ]),
     expected: ["rec-successor-ask"],
     titles: ["Pulse: open-second-brain needs you"],
   },
   {
     name: "an open notice edited into the successor of another",
-    previous: oneProject([notice(), notice({ id: "n9", token: "osb9" })]),
+    previous: oneProject([notice(), notice({ id: "n9", token: "o2b9" })]),
     next: oneProject([
       notice({
         id: "n9",
-        token: "osb9",
+        token: "o2b9",
         replaces: [
           {
-            token: "osb7",
+            token: "o2b7",
             summary: "Merged: the import fix",
             details: null,
             replaced_at: "2026-11-30T11:00:00.000Z",
@@ -482,7 +482,7 @@ export const NEWS_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
         ],
         last_change: change("rec-successor-edit", "edited", "The import fix is folded in"),
       }),
-      replacedBy("osb9"),
+      replacedBy("o2b9"),
     ]),
     expected: ["rec-successor-edit"],
     titles: ["Pulse: open-second-brain: edited"],
@@ -507,11 +507,11 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
   {
     name: "an open ask moved to another project",
     previous: webBoard([
-      webGroup({ id: "p-osb", name: "open-second-brain", items: [first] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [first] }),
       targetGroup([]),
     ]),
     next: webBoard([
-      webGroup({ id: "p-osb", name: "open-second-brain", items: [] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [] }),
       targetGroup([
         {
           ...first,
@@ -527,11 +527,11 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
   {
     name: "an open notice moved to a named project",
     previous: webBoard([
-      webGroup({ id: "p-osb", name: "open-second-brain", items: [notice()] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [notice()] }),
       targetGroup([], "FX Service"),
     ]),
     next: webBoard([
-      webGroup({ id: "p-osb", name: "open-second-brain", items: [] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [] }),
       targetGroup(
         [
           notice({
@@ -549,7 +549,7 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
   {
     name: "an item moved into Outside projects",
     previous: webBoard([
-      webGroup({ id: "p-osb", name: "open-second-brain", items: [first] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [first] }),
       webGroup({
         id: "outside",
         name: "Outside projects",
@@ -559,7 +559,7 @@ export const MOVED_NOTIFY_CASES: ReadonlyArray<NotifyCase> = [
       }),
     ]),
     next: webBoard([
-      webGroup({ id: "p-osb", name: "open-second-brain", items: [] }),
+      webGroup({ id: "p-o2b", name: "open-second-brain", items: [] }),
       webGroup({
         id: "outside",
         name: "Outside projects",

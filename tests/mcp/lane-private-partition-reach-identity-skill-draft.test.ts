@@ -68,7 +68,7 @@ const pendingOfName = (e: LaneEnv): string[] =>
 
 describe("a page draft whose name a private rejected proposal holds", () => {
   test("a remote page draft gets the fixed refusal and drafts nothing", async () => {
-    const e = makeLaneEnv("store", "osb-lane-identity-skill-draft-");
+    const e = makeLaneEnv("store", "o2b-lane-identity-skill-draft-");
     lanes.push(e);
     const id = await seedRejected(e);
     const records = e.laneRecords().length;
@@ -86,7 +86,7 @@ describe("a page draft whose name a private rejected proposal holds", () => {
   });
 
   test("a local page draft of the same name is suppressed", async () => {
-    const e = makeLaneEnv("store", "osb-lane-identity-skill-draft-");
+    const e = makeLaneEnv("store", "o2b-lane-identity-skill-draft-");
     lanes.push(e);
     await seedRejected(e);
     const local = await callJson(localServer(e), "brain_skill_proposals", {

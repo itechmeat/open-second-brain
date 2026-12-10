@@ -213,7 +213,7 @@ describe("store root resolution", () => {
 describe("store root inside the vault through a symlink", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "osb-store-paths-"));
+    dir = mkdtempSync(join(tmpdir(), "o2b-store-paths-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -365,7 +365,7 @@ describe("the blob availability stamp", () => {
 describe("the 2.0.0 default root and its relocation marker, on this host", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "osb-paths-marker-"));
+    dir = mkdtempSync(join(tmpdir(), "o2b-paths-marker-"));
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });

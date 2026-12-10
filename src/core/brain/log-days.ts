@@ -277,7 +277,7 @@ export function logDayReader(
   if (readSource(readContext).kind === "legacy") {
     const root = legacyVaultOf(vault, "logDayReader");
     // The date list walks the log folder, so it is read only when asked
-    // for: a reader of one day (`osb://log/{date}`) never lists them all.
+    // for: a reader of one day (`o2b://log/{date}`) never lists them all.
     let dates: ReadonlyArray<string> | undefined;
     return {
       stored: false,

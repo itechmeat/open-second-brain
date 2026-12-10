@@ -34,7 +34,7 @@ const CJK = "给艾达发送迁移总结";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pledge-slug-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pledge-slug-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), `${QUOTE} of the migration steps.\n`, "utf8");

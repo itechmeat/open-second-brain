@@ -112,7 +112,7 @@ function linkResolves(link: string): boolean {
  * non-current symlink is safe to reclaim (ours, just stale) vs. owned by an
  * unrelated tool (leave it alone).
  */
-function looksLikeOsbScript(absTarget: string, name: string): boolean {
+function looksLikeO2bScript(absTarget: string, name: string): boolean {
   const parts = absTarget.split(sep);
   return parts.at(-1) === name && parts.at(-2) === "scripts";
 }
@@ -128,14 +128,14 @@ function absoluteTarget(link: string): string | null {
 
 /**
  * Explicit `install-cli` may reclaim a symlink that is dangling or that points
- * at any OSB checkout's `scripts/<name>` (the user ran install-cli on purpose,
+ * at any O2B checkout's `scripts/<name>` (the user ran install-cli on purpose,
  * so re-pointing to the running checkout is the intent). It must NOT clobber a
  * symlink owned by an unrelated tool or a real file.
  */
 function canReclaimOnInstall(link: string, name: string): boolean {
   if (!linkResolves(link)) return true; // dangling
   const abs = absoluteTarget(link);
-  return abs !== null && looksLikeOsbScript(abs, name);
+  return abs !== null && looksLikeO2bScript(abs, name);
 }
 
 function safeRealpath(p: string): string {
@@ -234,7 +234,7 @@ function publishEntries(
       errors.push(msg);
       continue;
     }
-    if (state.kind !== "absent" && state.kind !== "launcher" && !state.dangling && !state.osb) {
+    if (state.kind !== "absent" && state.kind !== "launcher" && !state.dangling && !state.o2b) {
       const msg = `error: ${entryFile(name)} already points to ${state.target} (not an Open Second Brain ${platform === "win32" ? "launcher" : "script"}), not overwriting`;
       outcomes.push([name, msg]);
       errors.push(msg);
@@ -288,7 +288,7 @@ export async function installCli(options: InstallCliOptions = {}): Promise<Insta
       if (safeRealpath(link) === safeRealpath(source)) {
         outcomes.push([name, `exists: ${link} → ${source}`]);
       } else if (canReclaimOnInstall(link, name) || leadsToLauncher(link, launcher)) {
-        // Stale OSB symlink (e.g. pointing at a removed/old plugin version), a
+        // Stale O2B symlink (e.g. pointing at a removed/old plugin version), a
         // dangling link, or the launcher's entry: re-point it to the running
         // checkout instead of forcing the user to delete it by hand.
         const fromLauncher = leadsToLauncher(link, launcher);

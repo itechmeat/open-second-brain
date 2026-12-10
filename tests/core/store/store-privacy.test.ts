@@ -85,7 +85,7 @@ function switchThisDevice(): void {
 
 describe("on a store-only machine", () => {
   test("a shared preference names nothing private, a private one does, an unknown one does", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     preference("shared", "open");
     preference("private", "secret");
@@ -100,7 +100,7 @@ describe("on a store-only machine", () => {
   });
 
   test("the legacy pages are not read", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     preference("shared", "open");
     preference("private", "secret");
@@ -111,7 +111,7 @@ describe("on a store-only machine", () => {
   });
 
   test("a path to a preference page is judged by the fold, not the legacy page", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     preference("private", "secret");
     legacyPage("secret", null);
@@ -123,7 +123,7 @@ describe("on a store-only machine", () => {
   });
 
   test("a removed preference marked private by its fields stays private", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     preference("shared", "marked", { visibility: "private" });
     append("shared", "preference-remove", { authority: "agent", preference: "pref-marked" });
@@ -134,7 +134,7 @@ describe("on a store-only machine", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "while an events shard cannot be read every entity is private, and the read is retried",
     () => {
-      env = makeStoreEnv("osb-store-privacy-");
+      env = makeStoreEnv("o2b-store-privacy-");
       switchThisDevice();
       preference("shared", "open");
       appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
@@ -159,7 +159,7 @@ describe("on a store-only machine", () => {
   );
 
   test("signals resolve through the store's signal records", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     signal("shared", "sig-2026-11-06-open");
     signal("private", "sig-2026-11-06-secret");
@@ -172,7 +172,7 @@ describe("on a store-only machine", () => {
   });
 
   test("an operation verdict judges a row's references from the folds", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     preference("shared", "open");
     const open = operationPrivacy(env.vault, { content: [{ value: { ref: "[[pref-open]]" } }] });
@@ -182,7 +182,7 @@ describe("on a store-only machine", () => {
   });
 
   test("with no readable store every preference and signal reference is private", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     switchThisDevice();
     preference("shared", "open");
     signal("shared", "sig-2026-11-06-open");
@@ -199,7 +199,7 @@ describe("on a store-only machine", () => {
 
 describe("with no vault", () => {
   test("a page reference cannot be judged and is private; free text names nothing", () => {
-    env = makeStoreEnv("osb-store-privacy-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-store-privacy-", { legacyTree: false, configureVault: false });
     preference("shared", "open");
     expect(rowNamesPrivatePage(null, { note: "[[Some Note]]" })).toBe(true);
     expect(rowNamesPrivatePage(null, { note: "plain words" })).toBe(false);
@@ -210,7 +210,7 @@ describe("with no vault", () => {
 
 describe("on an unswitched machine", () => {
   test("the legacy pages still decide", () => {
-    env = makeStoreEnv("osb-store-privacy-");
+    env = makeStoreEnv("o2b-store-privacy-");
     preference("private", "open");
     legacyPage("open", null);
     expect(logRefsNamePrivatePage(env.vault, ["[[pref-open]]"])).toBe(false);

@@ -2,7 +2,7 @@
  * CLI tests for the today-operator-surface verbs (Task 7):
  *   - `o2b brain today` renders the read-only dashboard (text + --json)
  *     and fails closed on a malformed numeric flag.
- *   - `o2b brain apply-markers` reports pending `@osb set` write-backs by
+ *   - `o2b brain apply-markers` reports pending `@o2b set` write-backs by
  *     default (no writes), refuses --apply when the guardrail is off, and
  *     mutates + consumes the marker when the guardrail is on.
  *
@@ -136,7 +136,7 @@ describe("brain apply-markers", () => {
     await bootstrap();
     writeMarkerConfig(false);
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     const r = await runCli(["brain", "apply-markers", "--vault", vault], { env: env() });
     expect(r.returncode).toBe(0);
@@ -145,14 +145,14 @@ describe("brain apply-markers", () => {
 
     // Nothing written: target frontmatter untouched, source unconsumed.
     expect(readFileSync(join(vault, "Notes/paper.md"), "utf8")).not.toContain("status: queued");
-    expect(readFileSync(join(vault, "Notes/journal.md"), "utf8")).not.toContain("@osb✓");
+    expect(readFileSync(join(vault, "Notes/journal.md"), "utf8")).not.toContain("@o2b✓");
   });
 
   test("--apply with the guardrail off refuses and writes nothing", async () => {
     await bootstrap();
     writeMarkerConfig(false);
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     const r = await runCli(["brain", "apply-markers", "--vault", vault, "--apply"], {
       env: env(),
@@ -161,14 +161,14 @@ describe("brain apply-markers", () => {
     expect(r.stderr).toMatch(/marker_writeback/);
 
     expect(readFileSync(join(vault, "Notes/paper.md"), "utf8")).not.toContain("status: queued");
-    expect(readFileSync(join(vault, "Notes/journal.md"), "utf8")).not.toContain("@osb✓");
+    expect(readFileSync(join(vault, "Notes/journal.md"), "utf8")).not.toContain("@o2b✓");
   });
 
   test("--apply with the guardrail on mutates frontmatter and consumes the marker", async () => {
     await bootstrap();
     writeMarkerConfig(true);
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     const r = await runCli(["brain", "apply-markers", "--vault", vault, "--apply"], {
       env: env(),
@@ -178,6 +178,6 @@ describe("brain apply-markers", () => {
     expect(r.stdout).toMatch(/applied: 1/);
 
     expect(readFileSync(join(vault, "Notes/paper.md"), "utf8")).toContain("status=queued");
-    expect(readFileSync(join(vault, "Notes/journal.md"), "utf8")).toContain("@osb✓");
+    expect(readFileSync(join(vault, "Notes/journal.md"), "utf8")).toContain("@o2b✓");
   });
 });

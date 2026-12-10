@@ -84,7 +84,7 @@ function toolErrorCode(response: Record<string, any>): string | null {
 test.skipIf(CHMOD_CANNOT_DENY)(
   "the server starts on an unreadable vault, answers vault_unreadable per tool and recovers",
   async () => {
-    env = makeStoreEnv("osb-mcp-vault-unreadable-");
+    env = makeStoreEnv("o2b-mcp-vault-unreadable-");
     const { vault, configPath } = env;
     chmodSync(vault, 0o000);
     const proc = Bun.spawn([process.execPath, CLI, "mcp", "--config", configPath], {

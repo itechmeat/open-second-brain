@@ -20,7 +20,7 @@ describe("makeTreeWritable", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "gives the owner write bit back to every read-only file and folder under the root",
     () => {
-      const parent = mkTemp("osb-writable-tree-");
+      const parent = mkTemp("o2b-writable-tree-");
       mkdirSync(join(parent, "vault", "o2b-memory"), { recursive: true });
       const page = join(parent, "vault", "o2b-memory", "pulse.md");
       const note = join(parent, "vault", "note.md");
@@ -43,7 +43,7 @@ describe("makeTreeWritable", () => {
 
   // The modes asserted here are POSIX modes; where chmod cannot deny they do not exist.
   test.skipIf(CHMOD_CANNOT_DENY)("leaves a symbolic link alone, its target included", () => {
-    const parent = mkTemp("osb-writable-tree-");
+    const parent = mkTemp("o2b-writable-tree-");
     const target = join(parent, "target.txt");
     const link = join(parent, "link.txt");
     writeFileSync(target, "target");

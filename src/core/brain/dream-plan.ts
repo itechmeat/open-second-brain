@@ -145,7 +145,7 @@ export interface RetiredRecord {
   /**
    * The free-form user reason passed to `o2b brain reject --reason`.
    * Presence triggers signal-suppression for future signals on the
-   * same (topic, scope) — see §6 of the OSB features summary.
+   * same (topic, scope) — see §6 of the O2B features summary.
    */
   readonly user_rejected_reason?: string;
   /**

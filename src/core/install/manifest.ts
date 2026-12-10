@@ -2,7 +2,7 @@
  * Sidecar manifest I/O for install adapters.
  *
  * Records exactly what each install wrote to disk, so `uninstall`
- * removes only OSB-owned content and never user-authored config.
+ * removes only O2B-owned content and never user-authored config.
  * One file per vault at `<vault>/.open-second-brain/install.lock.json`.
  *
  * Schema (`schema_version: 1`):

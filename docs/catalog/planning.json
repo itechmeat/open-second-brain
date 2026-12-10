@@ -338,7 +338,7 @@
       "capabilities": [
         "Agents write in `brain_pulse`, each item change with a one-line text; the owner works in `o2b brain pulse`",
         "An item is an ask (whether its agent waits, a deadline) or a notice of an outcome only the owner ends",
-        "Tokens never reused (`osb4`, `q3` outside); the owner's `rename`, `order`, display `name`, `adopt` and `move`",
+        "Tokens never reused (`o2b4`, `q3` outside); the owner's `rename`, `order`, display `name`, `adopt` and `move`",
         "The group is the linked project or repository, else Outside projects; work lines are kept per session",
         "An owner close beats an agent's; a reopen starts a new round; a closed item stays seven days by default",
         "`pulse_command` (`pulse_command_timeout_ms`, `pulse_command_window_ms`) runs after board changes",

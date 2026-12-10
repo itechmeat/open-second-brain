@@ -205,7 +205,7 @@ let tmp: string;
 let configPath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-boost-gate-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-boost-gate-"));
   configPath = join(tmp, "config.yaml");
 });
 

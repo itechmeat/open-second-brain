@@ -239,7 +239,7 @@ o2b search reindex --cron-template
 ```
 
 Prints a watchdog script (a heredoc that, when the operator runs
-the printed block, lands at `~/.local/bin/osb-reindex.sh`), a
+the printed block, lands at `~/.local/bin/o2b-reindex.sh`), a
 crontab line. Add `--format systemd` to print a systemd user timer
 instead. The verb writes nothing on its own. Choose any scheduler and
 add the matching printed recipe.

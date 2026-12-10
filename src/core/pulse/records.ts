@@ -180,7 +180,7 @@ export function isPulseV2RecordKind(kind: string): kind is PulseV2RecordKind {
   return (PULSE_V2_RECORD_KINDS as ReadonlyArray<string>).includes(kind);
 }
 
-/** A project's letters: two to four lower-case ASCII letters, never the `q` of outside projects. */
+/** A project's letters: two to four lower-case letters and digits, the last a letter, never the `q` of outside projects. */
 export const isPulseLetters = (value: unknown): value is string =>
   typeof value === "string" && PULSE_LETTERS_RE.test(value) && value !== PULSE_OUTSIDE_LETTERS;
 

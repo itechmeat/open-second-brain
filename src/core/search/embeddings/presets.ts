@@ -4,12 +4,12 @@
  * A static, shippable catalog of known-good embedding models surfaced when
  * a user registers an OpenAI-compatible provider, plus a recommended
  * multilingual default. Advisory only: the free-form custom `--model`
- * entry stays first-class, and OSB targets arbitrary OpenAI-compatible
+ * entry stays first-class, and O2B targets arbitrary OpenAI-compatible
  * endpoints, so a preset is guidance (model string + dimension + a note),
  * never a constraint. No server, no network - the list is consulted
  * entirely at registration time.
  *
- * Presets are multilingual-first because OSB is language-agnostic: a
+ * Presets are multilingual-first because O2B is language-agnostic: a
  * multilingual default avoids the dimension/quality mistakes that later
  * force a full re-embed. The `dimension` is the model's native embedding
  * width, useful when setting `embedding_dimension` up front.

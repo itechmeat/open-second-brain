@@ -65,7 +65,7 @@ function externalStore(m: Machine): string {
 
 describe("a machine that switched on 2.0.0 with its store outside the vault", () => {
   test("moves only by the command; the other machine then joins the store", async () => {
-    parent = scratch("osb-update-200-");
+    parent = scratch("o2b-update-200-");
     const a = machine(parent, "a", FIXTURE, DEVICE_A);
     const b = machine(parent, "b", FIXTURE, DEVICE_B);
     const outside = externalStore(a);

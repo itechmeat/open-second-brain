@@ -80,7 +80,7 @@ function teamPack(parent: string): string {
 test.skipIf(IS_WINDOWS)(
   "a confirmed uninstall refuses before removing anything when Brain/ cannot be examined",
   () => {
-    env = makeStoreEnv("osb-kpack-undetermined-", { legacyTree: false, dualWrite: false });
+    env = makeStoreEnv("o2b-kpack-undetermined-", { legacyTree: false, dualWrite: false });
     const { vault } = env;
     const pack = readKnowledgePack(teamPack(env.parent));
     installKnowledgePack(vault, pack, { now: new Date("2026-11-02T00:00:00Z") });
@@ -108,7 +108,7 @@ test.skipIf(IS_WINDOWS)(
 );
 
 test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not deleted", () => {
-  env = makeStoreEnv("osb-kpack-refused-");
+  env = makeStoreEnv("o2b-kpack-refused-");
   const { vault } = env;
   const pack = readKnowledgePack(teamPack(env.parent));
   installKnowledgePack(vault, pack, { now: new Date("2026-11-02T00:00:00Z") });

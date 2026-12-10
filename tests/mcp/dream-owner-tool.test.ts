@@ -22,7 +22,7 @@ let configPath: string;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dream-owner-tool-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dream-owner-tool-"));
   storeRoot = join(tmp, "store");
   configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, "agent_name: claude\n");

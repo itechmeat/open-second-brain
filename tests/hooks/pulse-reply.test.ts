@@ -392,9 +392,9 @@ describe("pulse-reply: the three forms, from the item's project and from another
         `Pulse =al1 (question, open, project alpha), summary "Pick a schema". ${SHOW_TAIL}\n` +
         'Pulse =al1 (question, open, project alpha), summary "Pick a schema". The owner insists from ' +
         "another project's session: record the owner's words after the ! as the answer on this " +
-        `item with brain_pulse, an answer change with item ${id} and a change_text saying that ` +
-        "the owner answered; do no work on it and do not close it: the work and the close stay " +
-        "with project alpha.\n" +
+        `item with brain_pulse, an answer change with item ${id}, a change_text saying that ` +
+        "the owner answered and a spoken_text saying it in one short sentence for the ear; do " +
+        "no work on it and do not close it: the work and the close stay with project alpha.\n" +
         "</untrusted_source>",
     );
     expect(storeLines()).toBe(before);

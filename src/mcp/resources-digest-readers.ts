@@ -1,5 +1,5 @@
 /**
- * The compiled-digest readers of the `osb://` surface (task 3.19): the
+ * The compiled-digest readers of the `o2b://` surface (task 3.19): the
  * active preferences, the lessons, the latest digest and the status
  * projection, with the status renderer and the vault-relative paths of
  * the two generated files the delivery binding names. Split from

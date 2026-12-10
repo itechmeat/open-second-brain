@@ -41,7 +41,7 @@ export interface RenderCronTemplateOptions extends CronRecipeOptions {
 }
 
 /** Cron job name, and the stem of the script path derived from it. */
-const SEARCH_REINDEX_CRON_NAME = "osb-reindex";
+const SEARCH_REINDEX_CRON_NAME = "o2b-reindex";
 
 /** The reindex recipe: the reindex-specific half of the shared layout. */
 export const SEARCH_REINDEX_RECIPE: CronRecipeSpec = Object.freeze<CronRecipeSpec>({

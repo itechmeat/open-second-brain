@@ -64,7 +64,7 @@ describe("appendApplyEvidence — happy path", () => {
         artifact: "[[Daily/2026.05.14#section]]",
         result: "applied",
         agent: "claude",
-        note: "Expanded OSB on first use.",
+        note: "Expanded O2B on first use.",
       },
       { now },
     );
@@ -82,7 +82,7 @@ describe("appendApplyEvidence — happy path", () => {
     expect(e.body["artifact"]).toBe("[[Daily/2026.05.14#section]]");
     expect(e.body["agent"]).toBe("claude");
     expect(e.body["result"]).toBe("applied");
-    expect(e.body["note"]).toBe("Expanded OSB on first use.");
+    expect(e.body["note"]).toBe("Expanded O2B on first use.");
   });
 
   test("accepts the bare slug form (without `pref-` prefix)", () => {

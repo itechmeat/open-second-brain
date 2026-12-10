@@ -15,7 +15,7 @@
  *   2. An unknown `schema_version` and corrupt bytes are refused BY NAME -
  *      never a silent reset, which would masquerade completed turns as
  *      pending and re-hash them all.
- *   3. `OSB_INGEST_NO_CHECKPOINT` makes record and read inert, the same env
+ *   3. `O2B_INGEST_NO_CHECKPOINT` makes record and read inert, the same env
  *      var and the same semantics as the ingest lane; two spellings of the
  *      opt-out would be two things to remember.
  *   4. The checkpoint id is scoped to the import's filters, so a run that
@@ -97,11 +97,11 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
-  delete process.env["OSB_INGEST_NO_CHECKPOINT"];
+  delete process.env["O2B_INGEST_NO_CHECKPOINT"];
 });
 
 function marker(topic: string, principle: string): string {
-  return `@osb feedback positive topic=${topic} principle="${principle}"`;
+  return `@o2b feedback positive topic=${topic} principle="${principle}"`;
 }
 
 /**
@@ -227,10 +227,10 @@ describe("the session-import checkpoint substrate", () => {
     expect(() => seedCheckpoint(path, importId, 1.5)).toThrow(/turns_completed/);
   });
 
-  test("OSB_INGEST_NO_CHECKPOINT makes record and read inert, as it does for ingest", () => {
+  test("O2B_INGEST_NO_CHECKPOINT makes record and read inert, as it does for ingest", () => {
     const path = standardTranscript();
     const importId = computeSessionImportId(path, { agent: AGENT });
-    process.env["OSB_INGEST_NO_CHECKPOINT"] = "1";
+    process.env["O2B_INGEST_NO_CHECKPOINT"] = "1";
     expect(seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL)).toBe(false);
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
     expect(readSessionCheckpoint(vault, importId)).toBeNull();
@@ -408,7 +408,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const opts = { agent: AGENT, now: NOW };
     const importId = computeSessionImportId(path, opts);
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
-    process.env["OSB_INGEST_NO_CHECKPOINT"] = "1";
+    process.env["O2B_INGEST_NO_CHECKPOINT"] = "1";
 
     const result = await importSession(vault, path, opts);
     expect(result.turns_resumed).toBe(0);

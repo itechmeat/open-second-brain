@@ -477,8 +477,9 @@ const en: PulseStrings = {
   replyInsist: (token, kind, state, project, summary, id) =>
     `Pulse =${token} (${kind}, ${state}, project ${project}), summary "${summary}". The owner insists from ` +
     "another project's session: record the owner's words after the ! as the answer on this " +
-    `item with brain_pulse, an answer change with item ${id} and a change_text saying that the ` +
-    "owner answered; do no work on it and do not close it: the work and the close stay with " +
+    `item with brain_pulse, an answer change with item ${id}, a change_text saying that the ` +
+    "owner answered and a spoken_text saying it in one short sentence for the ear; do no work " +
+    "on it and do not close it: the work and the close stay with " +
     `project ${project}.`,
   replyInsistClosed: (token, kind, state, project, summary) =>
     `Pulse =${token} (${kind}, ${state}, project ${project}), summary "${summary}". The owner insists from ` +
@@ -533,7 +534,7 @@ const en: PulseStrings = {
   moveNothing: (target) => `nothing to move (already in ${target})`,
   moveArchived: (token) => `item ${token} is archived and cannot be moved`,
   moveInvalidToken: (token) =>
-    `${token} is not an item token such as osb4, or a number of an earlier version such as 2.11`,
+    `${token} is not an item token such as o2b4, or a number of an earlier version such as 2.11`,
   moveIncomplete: (shards) =>
     `${shards.join(", ")} could not be read whole, so nothing was moved; try again once the sync is done`,
   itemLabels: {

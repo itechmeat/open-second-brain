@@ -1,7 +1,7 @@
 /**
  * Batch-plan step for large-folder ingest (A3, t_9eeb8ca2).
  *
- * OSB's ingest pipeline ({@link ingestSource}) handles ONE source at a time and
+ * O2B's ingest pipeline ({@link ingestSource}) handles ONE source at a time and
  * has no planner to shard a large folder into bounded parallel work. This module
  * supplies that planner: {@link planBatches} discovers the ingestible files under
  * a source directory, consults A1's content-hash manifest to skip everything that

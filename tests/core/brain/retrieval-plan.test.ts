@@ -228,7 +228,7 @@ test("no route data yields null reliability without throwing", () => {
 
 let vault: string;
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-retrieval-plan-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-retrieval-plan-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
 });
 afterEach(() => rmSync(vault, { recursive: true, force: true }));

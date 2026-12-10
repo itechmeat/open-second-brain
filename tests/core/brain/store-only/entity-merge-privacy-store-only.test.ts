@@ -38,7 +38,7 @@ afterEach(() => {
 const NOW = new Date("2026-10-17T09:00:00Z");
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-entity-merge-private-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-entity-merge-private-", { dualWrite: false });
   switchDevice(e.storeRoot);
   __clearEntityIndexCache();
   return e;

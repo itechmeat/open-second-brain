@@ -238,7 +238,7 @@ describe("computeBrainStatus — dry-run dream moves nothing in the ledger", () 
 
 describe("computeMaintenanceOverdueFlag on a switched machine", () => {
   test("a dream stamped by a clock already in tomorrow's UTC date is the newest day", () => {
-    const env = makeStoreEnv("osb-overdue-offset-", { dualWrite: false });
+    const env = makeStoreEnv("o2b-overdue-offset-", { dualWrite: false });
     try {
       switchDevice(env.storeRoot);
       const now = Date.now();

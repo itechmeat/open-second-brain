@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 test("add, look up and remove a provider with no vault", () => {
-  env = makeStoreEnv("osb-registry-novault-", { legacyTree: false, configureVault: false });
+  env = makeStoreEnv("o2b-registry-novault-", { legacyTree: false, configureVault: false });
   const profile = {
     name: "mine",
     baseUrl: "http://127.0.0.1:9/v1",

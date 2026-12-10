@@ -37,7 +37,7 @@ const COMMA = "Ship the parser, to Ada";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pledge-title-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pledge-title-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), `${QUOTE} of the migration steps.\n`, "utf8");

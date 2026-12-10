@@ -35,7 +35,7 @@ const IDEA_BODY = "a standalone atomic idea";
 const ROUTED_REL = "captured/a-standalone-atomic-idea.md";
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-drain-hub-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-drain-hub-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

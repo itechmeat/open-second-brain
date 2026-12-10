@@ -152,7 +152,7 @@ describe("realControlFiles", () => {
 
 describe("NewEntryWatcher", () => {
   test("a new entry at any watched depth is reported once, an old one never", () => {
-    const base = mkTemp("osb-guard-");
+    const base = mkTemp("o2b-guard-");
     const own = join(base, "own");
     mkdirSync(join(own, "stores", "held"), { recursive: true });
     mkdirSync(join(own, "stores", "01OLD", "clock"), { recursive: true });
@@ -175,7 +175,7 @@ describe("NewEntryWatcher", () => {
   });
 
   test("a host home is watched at its top level only", () => {
-    const base = mkTemp("osb-guard-");
+    const base = mkTemp("o2b-guard-");
     const host = join(base, "host");
     mkdirSync(join(host, "projects"), { recursive: true });
     const watcher = new NewEntryWatcher([{ path: host, depth: 1 }]);
@@ -186,7 +186,7 @@ describe("NewEntryWatcher", () => {
   });
 
   test("a root that did not exist is reported when it appears, and removal is no leak", () => {
-    const base = mkTemp("osb-guard-");
+    const base = mkTemp("o2b-guard-");
     const root = join(base, "absent");
     const watcher = new NewEntryWatcher([{ path: root, depth: 2 }]);
     expect(watcher.check()).toEqual([]);
@@ -199,7 +199,7 @@ describe("NewEntryWatcher", () => {
   });
 
   test("the SQLite sidecar of a database that was there is no leak, one of a new database is", () => {
-    const base = mkTemp("osb-guard-");
+    const base = mkTemp("o2b-guard-");
     const host = join(base, "host");
     mkdirSync(host);
     writeFileSync(join(host, "kanban.db"), "");
@@ -217,7 +217,7 @@ describe("NewEntryWatcher", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a root that exists but cannot be listed is no finding, and is watched once it can be",
     () => {
-      const base = mkTemp("osb-guard-");
+      const base = mkTemp("o2b-guard-");
       const host = join(base, "host");
       mkdirSync(host);
       writeFileSync(join(host, "old"), "");
@@ -236,7 +236,7 @@ describe("NewEntryWatcher", () => {
   );
 
   test("an entry that is gone again after the grace is not reported", () => {
-    const base = mkTemp("osb-guard-");
+    const base = mkTemp("o2b-guard-");
     const kept = join(base, "kept");
     writeFileSync(kept, "");
     expect(persistentEntries([kept, join(base, "transient.tmp")])).toEqual([kept]);
@@ -244,10 +244,10 @@ describe("NewEntryWatcher", () => {
 });
 
 describe("attribution", () => {
-  const marker = "osb-run-AbC123";
+  const marker = "o2b-run-AbC123";
 
   test("a finding is this run's when its name, content, link target or a nested file names a run root", () => {
-    const base = mkTemp("osb-guard-");
+    const base = mkTemp("o2b-guard-");
     writeFileSync(join(base, "plain.json"), '{"vault":"/elsewhere"}');
     expect(carriesMarker(join(base, "plain.json"), [marker])).toBe(false);
 
@@ -271,7 +271,7 @@ describe("attribution", () => {
   test.skipIf(process.platform === "win32")(
     "a link is this run's when its target names a run root",
     () => {
-      const base = mkTemp("osb-guard-");
+      const base = mkTemp("o2b-guard-");
       symlinkSync(`/tmp/${marker}/bin/o2b`, join(base, "o2b"));
       expect(carriesMarker(join(base, "o2b"), [marker])).toBe(true);
     },

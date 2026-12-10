@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 test("a lane page with an informal marker is a candidate, and the apply stamps it in the store", () => {
-  env = makeStoreEnv("osb-restamp-", { legacyTree: false });
+  env = makeStoreEnv("o2b-restamp-", { legacyTree: false });
   const { vault } = env;
   const lanePage = join(vault, "Brain", "sources", "secret.md");
   writeLaneText(vault, lanePage, "---\ntitle: Secret\naccess: private\n---\n\nBody.\n");
@@ -60,7 +60,7 @@ test("a lane page with an informal marker is a candidate, and the apply stamps i
 });
 
 test("a lane page whose stored text holds lines its fields omit is skipped by name", () => {
-  env = makeStoreEnv("osb-restamp-raw-", { legacyTree: false });
+  env = makeStoreEnv("o2b-restamp-raw-", { legacyTree: false });
   const { vault } = env;
   // A folded block scalar and a comment line: the parsed fields drop both,
   // the stored text keeps them. A rewrite from the fields would lose them.
@@ -98,7 +98,7 @@ test("a lane page whose stored text holds lines its fields omit is skipped by na
 const realVault = { ...vaultModule };
 
 test("a lane entry edited while the apply reads it is skipped and reported, not overwritten", () => {
-  env = makeStoreEnv("osb-restamp-race-", { legacyTree: false });
+  env = makeStoreEnv("o2b-restamp-race-", { legacyTree: false });
   const { vault } = env;
   const lanePage = join(vault, "Brain", "sources", "secret.md");
   const before = "---\ntitle: Secret\naccess: private\n---\n\nBody.\n";
@@ -150,7 +150,7 @@ test("a lane entry edited while the apply reads it is skipped and reported, not 
 });
 
 test("a lane page is not stamped while the lane fold may miss a newer version of it", () => {
-  env = makeStoreEnv("osb-restamp-gap-", { legacyTree: false });
+  env = makeStoreEnv("o2b-restamp-gap-", { legacyTree: false });
   const { vault } = env;
   const lanePage = join(vault, "Brain", "sources", "secret.md");
   writeLaneText(vault, lanePage, "---\ntitle: Secret\naccess: private\n---\n\nBody.\n");
@@ -179,7 +179,7 @@ test("a lane page is not stamped while the lane fold may miss a newer version of
 });
 
 test("the stamp keeps the authority of the entry it stamps, so a later agent rewrite still lands", () => {
-  env = makeStoreEnv("osb-restamp-authority-", { legacyTree: false });
+  env = makeStoreEnv("o2b-restamp-authority-", { legacyTree: false });
   const { vault } = env;
   const lanePage = join(vault, "Brain", "sources", "secret.md");
   // An agent wrote the summary (an unclaimed process writes as an agent).

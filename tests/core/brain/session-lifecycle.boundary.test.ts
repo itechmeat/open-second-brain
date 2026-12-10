@@ -46,7 +46,7 @@ function inboxSignals(): string[] {
 }
 
 const MARKER_PROMPT =
-  '@osb feedback positive topic=boundary-check principle="capture only what passed the boundary"';
+  '@o2b feedback positive topic=boundary-check principle="capture only what passed the boundary"';
 
 describe("ignored sessions", () => {
   test("produce no signals, no lifecycle log, only the audit row", async () => {
@@ -82,7 +82,7 @@ describe("stateless sessions", () => {
 
 describe("message suppression", () => {
   test("a suppressed prompt never reaches marker or fact extraction", async () => {
-    setSessionsPolicy(["sessions:", "  ignore_message_patterns:", '    - "^.osb feedback"']);
+    setSessionsPolicy(["sessions:", "  ignore_message_patterns:", '    - "^.o2b feedback"']);
     const result = await captureSessionLifecycleEvent(
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "real-session", prompt: MARKER_PROMPT },

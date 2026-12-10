@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 function plantedBench(): MigrationBench {
-  const b = makeMigrationBench("osb-sync-copies-");
+  const b = makeMigrationBench("o2b-sync-copies-");
   plantSyncLeftovers(b.fx.write);
   return b;
 }
@@ -516,7 +516,7 @@ describe("after the switch", () => {
   });
 
   test("a copy that appears after the switch is imported by the transition, once", () => {
-    bench = makeMigrationBench("osb-sync-copies-");
+    bench = makeMigrationBench("o2b-sync-copies-");
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const store = bench.store();
     plantSyncLeftovers(bench.fx.write);

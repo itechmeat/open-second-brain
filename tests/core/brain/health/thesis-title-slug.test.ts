@@ -30,7 +30,7 @@ const CJK = "远程办公提高长期效率";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-thesis-slug-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-thesis-slug-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

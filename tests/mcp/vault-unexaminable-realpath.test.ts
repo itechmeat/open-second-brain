@@ -61,7 +61,7 @@ function errorCode(result: Record<string, any>): string | null {
 }
 
 test("status and a writer both answer vault_unreadable when the vault's realpath is refused", async () => {
-  env = makeStoreEnv("osb-mcp-realpath-denied-");
+  env = makeStoreEnv("o2b-mcp-realpath-denied-");
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
     { reach: "local" },
@@ -116,7 +116,7 @@ async function expectEveryToolUnreadable(server: MCPServer, statusPayload = fals
 }
 
 test("a Brain/ whose realpath is refused (a mode-000 Brain/ on macOS) answers vault_unreadable", async () => {
-  env = makeStoreEnv("osb-mcp-brain-realpath-denied-");
+  env = makeStoreEnv("o2b-mcp-brain-realpath-denied-");
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
     { reach: "local" },
@@ -126,7 +126,7 @@ test("a Brain/ whose realpath is refused (a mode-000 Brain/ on macOS) answers va
 });
 
 test("a vault whose stat is refused (a parent that cannot be traversed) answers vault_unreadable", async () => {
-  env = makeStoreEnv("osb-mcp-vault-stat-denied-");
+  env = makeStoreEnv("o2b-mcp-vault-stat-denied-");
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
     { reach: "local" },
@@ -136,7 +136,7 @@ test("a vault whose stat is refused (a parent that cannot be traversed) answers 
 });
 
 test.skipIf(CHMOD_CANNOT_DENY)("a real mode-000 Brain/ answers vault_unreadable", async () => {
-  env = makeStoreEnv("osb-mcp-brain-mode-000-");
+  env = makeStoreEnv("o2b-mcp-brain-mode-000-");
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
     { reach: "local" },

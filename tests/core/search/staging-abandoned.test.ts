@@ -45,7 +45,7 @@ let savedInterval: string | undefined;
 beforeEach(() => {
   savedInterval = process.env[STORE_CATCH_UP_INTERVAL_ENV];
   process.env[STORE_CATCH_UP_INTERVAL_ENV] = "0";
-  fx = makeStoreIndexFixture("osb-staging-abandoned-");
+  fx = makeStoreIndexFixture("o2b-staging-abandoned-");
 });
 afterEach(() => {
   if (savedInterval === undefined) delete process.env[STORE_CATCH_UP_INTERVAL_ENV];

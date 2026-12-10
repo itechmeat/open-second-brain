@@ -39,7 +39,7 @@ function sourcePage(vault: string, slug: string, body: string, sourcePath: strin
 }
 
 test("capture-scope reads the lane pages of the store on a vault with no Brain/", () => {
-  env = makeStoreEnv("osb-hygiene-capture-", { legacyTree: false });
+  env = makeStoreEnv("o2b-hygiene-capture-", { legacyTree: false });
   sourcePage(env.vault, "remote", NEAR_A, "https://example.com/a");
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
@@ -49,7 +49,7 @@ test("capture-scope reads the lane pages of the store on a vault with no Brain/"
 });
 
 test("document dedup reads the ingest summaries of the store on a vault with no Brain/", () => {
-  env = makeStoreEnv("osb-hygiene-docdedup-", { legacyTree: false });
+  env = makeStoreEnv("o2b-hygiene-docdedup-", { legacyTree: false });
   sourcePage(env.vault, "weekly", NEAR_A, "imports/weekly.md");
   sourcePage(env.vault, "daily", NEAR_B, "imports/daily.md");
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);

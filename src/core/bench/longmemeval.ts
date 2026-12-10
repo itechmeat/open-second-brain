@@ -182,7 +182,7 @@ export { isLongMemEvalAbstention, LONGMEMEVAL_ABSTENTION_TYPE };
 export const LONGMEMEVAL_RECALL_CUTOFF = 5;
 
 /**
- * Question types -> OSB's canonical retrieval categories. The official
+ * Question types -> O2B's canonical retrieval categories. The official
  * dataset's six types come first (`single-session-*` all read as the
  * single-hop category - each asks about one session, only the turn
  * role or preference focus differs, and scoring is identical
@@ -545,7 +545,7 @@ function answerOf(value: unknown): string | undefined {
 }
 
 /**
- * Convert a parsed LongMemEval dataset into an OSB {@link BenchFixture}
+ * Convert a parsed LongMemEval dataset into an O2B {@link BenchFixture}
  * plus its receipt. Each entry's evidence is namespaced under its own
  * question's subtree - its sessions become evidence notes and
  * session_turn continuity records at `sessions/<question_id>/...` - and
@@ -641,7 +641,7 @@ export function longMemEvalToBenchFixture(dataset: LongMemEvalDataset): LongMemE
   const fixture = parseBenchFixture({
     name: `longmemeval-${dataset.name ?? "suite"}`,
     description:
-      "LongMemEval dataset converted to the OSB bench fixture; each question's haystack is scoped under its own subtree and abstention questions are excluded from scoring.",
+      "LongMemEval dataset converted to the O2B bench fixture; each question's haystack is scoped under its own subtree and abstention questions are excluded from scoring.",
     notes,
     continuity,
     questions,

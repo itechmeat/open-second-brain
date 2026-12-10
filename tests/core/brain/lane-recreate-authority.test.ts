@@ -120,7 +120,7 @@ async function pledgeThroughCli(configPath: string, args: Record<string, string>
 describe("a create through an agent tool over an entry an o2b process removed", () => {
   for (const machine of ["switched", "unswitched"] as const) {
     test(caseName(machine, "an obligation added again reads back"), async () => {
-      env = machineFor(machine, "osb-obligation-recreate-authority-");
+      env = machineFor(machine, "o2b-obligation-recreate-authority-");
       const ctx = serverContext(env.vault, env.configPath);
       const add = [
         "brain",
@@ -168,7 +168,7 @@ describe("a create through an agent tool over an entry an o2b process removed", 
     });
 
     test(caseName(machine, "a pledge added again reads back"), async () => {
-      env = machineFor(machine, "osb-pledge-recreate-authority-");
+      env = machineFor(machine, "o2b-pledge-recreate-authority-");
       const ctx = serverContext(env.vault, env.configPath);
       mkdirSync(join(env.vault, "notes"), { recursive: true });
       writeFileSync(join(env.vault, SOURCE_REL), SOURCE_TEXT, "utf8");

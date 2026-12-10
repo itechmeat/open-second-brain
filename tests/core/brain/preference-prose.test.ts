@@ -98,7 +98,7 @@ describe("preference prose", () => {
 });
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-wp2b-prose-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-wp2b-prose-", { dualWrite: false });
   switchDevice(e);
   return e;
 }

@@ -9,7 +9,7 @@ let tmp: string;
 let config: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-capture-roles-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-capture-roles-"));
   config = join(tmp, "config.yaml");
 });
 

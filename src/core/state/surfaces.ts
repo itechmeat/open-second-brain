@@ -512,7 +512,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     carries_memory: false,
     reason:
       "One resume point per ingest plan, so an interrupted batch continues rather than restarts. " +
-      "`OSB_INGEST_NO_CHECKPOINT` suppresses writing them; it does not move them.",
+      "`O2B_INGEST_NO_CHECKPOINT` suppresses writing them; it does not move them.",
     sources: ["src/core/brain/ingest/checkpoint.ts", "src/core/brain/checkpoint-store.ts"],
   },
   {
@@ -530,7 +530,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "re-hashing every turn it already finished. Separate from the ingest checkpoints beside it " +
       "because the key is a turn count in one file, not a set of completed paths in a plan. " +
       "Deleting it costs re-work on the next interrupted run, never correctness: the dedup index " +
-      "still suppresses the repeated writes. `OSB_INGEST_NO_CHECKPOINT` suppresses writing them; " +
+      "still suppresses the repeated writes. `O2B_INGEST_NO_CHECKPOINT` suppresses writing them; " +
       "it does not move them.",
     sources: ["src/core/brain/sessions/checkpoint.ts", "src/core/brain/checkpoint-store.ts"],
   },

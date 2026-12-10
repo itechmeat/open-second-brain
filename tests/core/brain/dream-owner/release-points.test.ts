@@ -29,7 +29,7 @@ const saved: Record<string, string | undefined> = {};
 const human = { writer: "o2b", authority: "human" as const };
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dream-owner-release-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dream-owner-release-"));
   vault = join(tmp, "vault");
   storeRoot = join(tmp, "store");
   configPath = join(tmp, "config.yaml");

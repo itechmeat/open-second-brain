@@ -60,7 +60,7 @@ describe("vault-free preload", () => {
     () => {
       const state = process.env["XDG_STATE_HOME"];
       expect(state).toBeDefined();
-      expect(basename(state!).startsWith("osb-test-state-")).toBe(true);
+      expect(basename(state!).startsWith("o2b-test-state-")).toBe(true);
       // The machine state of a vault-free machine lands under that root.
       expect(relative(state!, machineStateRoot(null)).startsWith("..")).toBe(false);
       expect(

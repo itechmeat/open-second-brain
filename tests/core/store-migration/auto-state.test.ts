@@ -102,7 +102,7 @@ function touchClaim(at: Date): void {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "osb-auto-state-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-auto-state-"));
   vault = join(root, "vault");
   // The machine state root is cached per vault; a fresh vault each test.
   forgetMachineStateCache();

@@ -151,7 +151,7 @@ describe("the shard-end read equals the fold", () => {
     (seed) => {
       {
         const rand = prng(seed);
-        env = makeStoreEnv(`osb-newest-gen-${seed}-`);
+        env = makeStoreEnv(`o2b-newest-gen-${seed}-`);
         const { storeRoot } = env;
         const devices = ["dev-a", "dev-b", "dev-c"];
         let store: StoreHandle | null = null;
@@ -217,7 +217,7 @@ describe("the shard-end read equals the fold", () => {
   );
 
   test("an empty newest-month shard never hides a device's older records", () => {
-    env = makeStoreEnv("osb-newest-empty-");
+    env = makeStoreEnv("o2b-newest-empty-");
     const store = writeDevice(env.storeRoot, "dev-a", ["2026-10"], 5, prng(7));
     writeFileSync(join(shardDir(env.storeRoot, "dev-a"), "2026-11.jsonl"), "");
     const read = expectEqualToFold(store, env.storeRoot);
@@ -228,7 +228,7 @@ describe("the shard-end read equals the fold", () => {
   test.skipIf(IS_WINDOWS)(
     "a newest shard that is a link: the fold skips it, the read cannot tell",
     () => {
-      env = makeStoreEnv("osb-newest-link-");
+      env = makeStoreEnv("o2b-newest-link-");
       const store = writeDevice(env.storeRoot, "dev-a", ["2026-10", "2026-11"], 5, prng(8));
       const newest = shards(env.storeRoot, "dev-a").at(-1)!;
       const aside = join(env.parent, "aside.jsonl");
@@ -240,7 +240,7 @@ describe("the shard-end read equals the fold", () => {
   );
 
   test.skipIf(CHMOD_CANNOT_DENY)("an unreadable newest shard: the read cannot tell", () => {
-    env = makeStoreEnv("osb-newest-denied-");
+    env = makeStoreEnv("o2b-newest-denied-");
     const store = writeDevice(env.storeRoot, "dev-a", ["2026-10", "2026-11"], 5, prng(9));
     const newest = shards(env.storeRoot, "dev-a").at(-1)!;
     chmodSync(newest, 0o000);
@@ -250,7 +250,7 @@ describe("the shard-end read equals the fold", () => {
   });
 
   test("a rejected line: the read cannot tell when it may be the newest", () => {
-    env = makeStoreEnv("osb-newest-corrupt-");
+    env = makeStoreEnv("o2b-newest-corrupt-");
     const store = writeDevice(env.storeRoot, "dev-a", ["2026-11"], 8, prng(10));
     const path = shards(env.storeRoot, "dev-a").at(-1)!;
     // A line below the newest verified clock: the fold drops it too, and
@@ -267,7 +267,7 @@ describe("the shard-end read equals the fold", () => {
   });
 
   test.skipIf(IS_WINDOWS)("a special file under a shard name: the read cannot tell", () => {
-    env = makeStoreEnv("osb-newest-fifo-");
+    env = makeStoreEnv("o2b-newest-fifo-");
     const store = writeDevice(env.storeRoot, "dev-a", ["2026-10"], 3, prng(12));
     const fifo = join(shardDir(env.storeRoot, "dev-a"), "2026-11.jsonl");
     expect(Bun.spawnSync(["mkfifo", fifo]).exitCode).toBe(0);
@@ -276,7 +276,7 @@ describe("the shard-end read equals the fold", () => {
   });
 
   test("a shard a verified compaction replaced is no gap", () => {
-    env = makeStoreEnv("osb-newest-compacted-");
+    env = makeStoreEnv("o2b-newest-compacted-");
     const store = writeDevice(env.storeRoot, "dev-a", ["2026-10", "2026-11"], 3, prng(13));
     // Read once: this machine has now seen both shards.
     expect(newestRecordOfEachDevice(store).uncertain.has("dev-a")).toBe(false);
@@ -298,7 +298,7 @@ describe("the shard-end read equals the fold", () => {
   });
 
   test("a shard seen before and gone: the read cannot tell", () => {
-    env = makeStoreEnv("osb-newest-gone-");
+    env = makeStoreEnv("o2b-newest-gone-");
     const store = writeDevice(env.storeRoot, "dev-a", ["2026-10", "2026-11"], 5, prng(11));
     expect(newestRecordOfEachDevice(store).uncertain.has("dev-a")).toBe(false);
     rmSync(shards(env.storeRoot, "dev-a").at(-1)!);

@@ -21,7 +21,7 @@ import { newUlid } from "../../src/core/store/ulid.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const h = neighbourHarness("osb-neighbour-conc-");
+const h = neighbourHarness("o2b-neighbour-conc-");
 
 describe("neighbour updates while another process writes the index", () => {
   test("a decision that arrives while the index writer lock is held is shown in that turn", async () => {

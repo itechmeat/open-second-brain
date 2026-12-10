@@ -48,7 +48,7 @@ const NOW = new Date("2026-06-19T12:00:00Z");
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-obligations-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-obligations-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 
@@ -534,7 +534,7 @@ function openLaneGap(storeRoot: string): void {
 }
 
 test("on a switched store the occurrence guard answers before the 2.0.5 version check", () => {
-  const env = makeStoreEnv("osb-obligation-occurrence-switched-", { legacyTree: false });
+  const env = makeStoreEnv("o2b-obligation-occurrence-switched-", { legacyTree: false });
   try {
     switchDevice(env.storeRoot);
     expect(storeOnlyMode({ vault: env.vault }).storeOnly).toBe(true);
@@ -569,7 +569,7 @@ test("on a switched store the occurrence guard answers before the 2.0.5 version 
 });
 
 test("o2b brain obligation done and brain_obligation show the corrected successor", async () => {
-  const env = makeStoreEnv("osb-obligation-successor-surfaces-");
+  const env = makeStoreEnv("o2b-obligation-successor-surfaces-");
   try {
     const add = (title: string) =>
       runCli(

@@ -30,7 +30,7 @@ test("the loader converts a LoCoMo dataset into a valid BenchFixture", () => {
   for (const c of fixture.continuity) expect(c.kind).toBe("session_turn");
 });
 
-test("QA categories map onto OSB's canonical categories", () => {
+test("QA categories map onto O2B's canonical categories", () => {
   const fixture = loadLocomoFixture(SAMPLE);
   const byId = new Map(fixture.questions.map((q) => [q.id, q]));
   expect(byId.get("locomo-q1")!.category).toBe("single_hop");

@@ -73,7 +73,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { bodyChecksum, type StoreRecord } from "../../../src/core/store/envelope.ts";
-import { CHANGE_TEXT, withChangeText } from "./fixtures/change-text.ts";
+import { CHANGE_TEXT, SPOKEN_TEXT, withChangeText } from "./fixtures/change-text.ts";
 import {
   answerRec,
   claimAndItem,
@@ -99,7 +99,7 @@ let config: string;
 let out: string;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-trigger-");
+  store = makeTestStore("o2b-pulse-trigger-");
   stores.push(store);
   handle = openStore({ root: store.root, device: DEVICE });
   parent = dirname(store.root);
@@ -377,7 +377,7 @@ describe("the queue", () => {
   test("a synced shard queues its change once, with origin sync", () => {
     withCommand();
     holdDispatcher();
-    const other = makeTestStore("osb-pulse-trigger-b-");
+    const other = makeTestStore("o2b-pulse-trigger-b-");
     stores.push(other);
     process.env[STORE_ROOT_ENV] = other.root;
     try {
@@ -478,7 +478,7 @@ describe("a machine config that cannot be read", () => {
 
     // A synced change reaches the board while the config stays unreadable:
     // the refresh queues it, starts no dispatcher and removes nothing.
-    const other = makeTestStore("osb-pulse-trigger-c-");
+    const other = makeTestStore("o2b-pulse-trigger-c-");
     stores.push(other);
     process.env[STORE_ROOT_ENV] = other.root;
     try {
@@ -589,8 +589,8 @@ describe("the payload", () => {
         at: new Date(recordMs(raised)).toISOString(),
         id: raised.id,
         text: CHANGE_TEXT,
-        spoken_text: null,
-        spoken: CHANGE_TEXT,
+        spoken_text: SPOKEN_TEXT,
+        spoken: SPOKEN_TEXT,
         details: null,
         changed: null,
         answer: null,

@@ -11,7 +11,7 @@
  * labeling, import, or downstream recall.
  *
  * This gate runs AFTER the partner has constructed/indexed the graph and
- * BEFORE any OSB surface (the partner report, `o2b doctor`, and any future
+ * BEFORE any O2B surface (the partner report, `o2b doctor`, and any future
  * codegraph-derived edge import) trusts it. It is strictly read-only and
  * non-destructive: it never runs extraction, never mutates the index or the
  * vault, and NEVER aborts. Every problem is surfaced as a warning; the caller

@@ -32,7 +32,7 @@ let root: string;
 let view: string;
 
 beforeEach(() => {
-  env = makeAutoViewEnv("osb-view-auto-");
+  env = makeAutoViewEnv("o2b-view-auto-");
   ({ parent, root, view } = env);
 });
 

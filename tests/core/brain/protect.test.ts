@@ -56,14 +56,14 @@ function cc(absPosix: string): string {
 }
 
 function mkVault(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-protect-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-protect-"));
   mkdirSync(join(dir, "Brain"), { recursive: true });
   tmpRoots.push(dir);
   return dir;
 }
 
 function mkHome(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-codex-home-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-codex-home-"));
   tmpRoots.push(dir);
   return dir;
 }
@@ -166,15 +166,15 @@ describe("claudeCodeRulePath", () => {
 });
 
 describe("renderCodex", () => {
-  test("emits TOML wrapped in osb fence with right keys", () => {
+  test("emits TOML wrapped in the managed fence with right keys", () => {
     const rules = buildProtectRules("/vault");
     const out = renderCodex(rules);
     expect(out.body).toContain("# >>> open-second-brain managed >>>");
     expect(out.body).toContain("# <<< open-second-brain managed <<<");
-    expect(out.body).toContain("[permissions.osb_protected.filesystem]");
+    expect(out.body).toContain("[permissions.o2b_protected.filesystem]");
     expect(out.body).toContain(`"${V}/Brain/preferences/**" = "none"`);
     expect(out.body).toContain(`"${V}/Brain/inbox/**" = "write"`);
-    expect(out.body).toContain('default_permissions = "osb_protected"');
+    expect(out.body).toContain('default_permissions = "o2b_protected"');
     expect(out.body).toContain(`schema_version = ${PROTECT_SCHEMA_VERSION}`);
   });
 
@@ -238,7 +238,7 @@ describe("applyProtect claudecode", () => {
     const c = computeProtect({ target: "claudecode", vault });
     expect(c.changed).toBe(true);
     expect(c.before).toBe(original);
-    // The after-side merges the OSB rules beside the operator's own key.
+    // The after-side merges the O2B rules beside the operator's own key.
     expect(c.after).toContain('"theme": "dark"');
     expect(c.after).toContain(`Write(${cc(abs(vault))}/Brain/preferences/**)`);
     // The compute step is a preview: the file on disk is untouched.
@@ -277,7 +277,7 @@ describe("applyProtect claudecode", () => {
   });
 
   test("apply against unbootstrapped vault throws", () => {
-    const dir = mkdtempSync(join(tmpdir(), "osb-noinit-"));
+    const dir = mkdtempSync(join(tmpdir(), "o2b-noinit-"));
     tmpRoots.push(dir);
     expect(() => applyProtect({ target: "claudecode", vault: dir })).toThrow(BrainProtectError);
   });
@@ -537,7 +537,7 @@ describe("applyProtect codex", () => {
     expect(r.changed).toBe(true);
     const config = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(config).toContain("# >>> open-second-brain managed >>>");
-    expect(config).toContain("[permissions.osb_protected.filesystem]");
+    expect(config).toContain("[permissions.o2b_protected.filesystem]");
     expect(config).toContain(`"${abs(vault)}/Brain/preferences/**" = "none"`);
   });
 
@@ -594,10 +594,10 @@ describe("applyProtect codex", () => {
 
     applyProtect({ target: "codex", vault, __homeOverride: home });
     const after = readFileSync(join(home, ".codex", "config.toml"), "utf8");
-    expect(after.indexOf('default_permissions = "osb_protected"')).toBeLessThan(
+    expect(after.indexOf('default_permissions = "o2b_protected"')).toBeLessThan(
       after.indexOf('[plugins."open-second-brain@open-second-brain"]'),
     );
-    expect(after.indexOf("[permissions.osb_protected.filesystem]")).toBeLessThan(
+    expect(after.indexOf("[permissions.o2b_protected.filesystem]")).toBeLessThan(
       after.indexOf('[plugins."open-second-brain@open-second-brain"]'),
     );
   });
@@ -673,6 +673,6 @@ describe("printSnippet", () => {
   test("codex prints the fenced TOML block", () => {
     const out = printSnippet({ target: "codex", vault: "/v" });
     expect(out.body).toContain("# >>> open-second-brain managed >>>");
-    expect(out.body).toContain("[permissions.osb_protected.filesystem]");
+    expect(out.body).toContain("[permissions.o2b_protected.filesystem]");
   });
 });

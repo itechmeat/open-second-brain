@@ -127,7 +127,7 @@ async function serviceUp(m: CliMachine): Promise<number> {
 describe.skipIf(process.platform === "win32")("a session start starts the watch service", () => {
   test("the session start hook starts it detached and opens no tab", async () => {
     const m = cliMachine(stores, mkTemp, {});
-    const dir = mkTemp("osb-pulse-start-opener-");
+    const dir = mkTemp("o2b-pulse-start-opener-");
     const opened = join(dir, "opened.txt");
     const opener = join(dir, "open.sh");
     writeFileSync(opener, `#!/bin/sh\nprintf '%s\\n' "$1" >> '${opened}'\n`);

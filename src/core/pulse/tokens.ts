@@ -2,7 +2,7 @@
  * Tokens of the pulse board (design D1; spec `pulse-board` "An item is
  * named by a token", "Numbers on one device are allocated under a lock").
  *
- * A token is a project's letters followed by a decimal number (`osb4`);
+ * A token is a project's letters followed by a decimal number (`o2b4`);
  * outside projects the letters are `q` (`q3`). The number is a counter
  * per project: a raise takes the largest number the fold holds for the
  * project, over every raise claim (open, closed, withdrawn and archived

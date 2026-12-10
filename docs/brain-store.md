@@ -910,15 +910,20 @@ dispatcher delivers with `text` added as `null`; a handler that shows the
 sentence shows nothing for `null`. Since this change every change and
 every line change also carries `spoken_text`, what the writing agent gave
 as the sentence pronounced (`changes[<i>].spoken_text` or
-`lines.spoken_text`, [mcp.md](mcp.md#the-spoken-text)), `null` when it
-gave none, and `spoken`, the sentence a voice says: `spoken_text` when it
+`lines.spoken_text`, [mcp.md](mcp.md#the-spoken-text)), which every write
+of a change text carries since the spoken text became required, `null`
+when a record an earlier release wrote holds none, and `spoken`, the sentence a voice says: `spoken_text` when it
 was given, else `text` (so `null` on a line change of a block a release
 before wrote), and, when the sentence is the product's or the owner's
 authority's own (a fixed sentence of the board language: a stale mark,
 the mark of a notice seen, a fixed archive sentence, and the fixed
 sentences of a renumber, a rename and an adoption), the fixed sentence
-followed by the item's summary whole, however long it is: nothing of an
-item is cut. A change or line change a queue a release before this
+followed by the first sentence of the item's summary when that sentence
+holds at most 140 code points (a sentence ends at `.`, `!`, `?` or `…`,
+or a full-width form, followed by white space or the end; a dot inside a
+word ends none), and the fixed sentence alone when it is longer, so the
+voice says that there is an update and what it is about and never a cut
+sentence; every field of the item stays whole. A change or line change a queue a release before this
 change left has neither field: the dispatcher delivers it with
 `spoken_text` and `spoken` by the same rule, restored from the record's
 entry in the snapshot when that entry is reachable by its id, from the

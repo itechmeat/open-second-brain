@@ -1,5 +1,5 @@
 /**
- * The request plumbing every `osb://` resource reader shares (task
+ * The request plumbing every `o2b://` resource reader shares (task
  * 3.19): the visibility view and the delivery binding built once per
  * read, the URI parser and the not-found error, the markdown reader and
  * the markdown MIME type. Split from `resources.ts`.
@@ -14,6 +14,14 @@ import { reachView } from "../core/brain/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/graph/transport-reach.ts";
 import { deliveryView } from "./brain/reach-events.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "./protocol.ts";
+import { spellingsOf } from "../core/short-name.ts";
+
+/**
+ * Every scheme a resource URI is read under, the current first: a URI a
+ * host or another program kept from a released version (`short-name.ts`)
+ * keeps reading the same resource.
+ */
+const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 
 export interface ResourceContext {
   readonly vault: string;
@@ -140,10 +148,12 @@ export type Parsed =
   | { readonly kind: "backlinks"; readonly id: string };
 
 export function parseUri(uri: string): Parsed {
-  if (typeof uri !== "string" || !uri.startsWith("osb://")) {
+  const scheme =
+    typeof uri === "string" ? RESOURCE_SCHEMES.find((s) => uri.startsWith(s)) : undefined;
+  if (scheme === undefined) {
     throw new MCPError(INVALID_PARAMS, `unsupported resource uri: ${uri}`);
   }
-  const remainder = uri.slice("osb://".length);
+  const remainder = uri.slice(scheme.length);
   // Resources have at most one slash for the templated variants
   // (`preference/foo`). We don't accept deeper paths.
   const parts = remainder.split("/");

@@ -3,7 +3,7 @@
  *
  * Open Second Brain is provider-agnostic: it never runs an entity-recognition
  * model. The calling agent (which owns its model) extracts entities from free
- * note text and submits them here; OSB validates the typed payload and commits
+ * note text and submits them here; O2B validates the typed payload and commits
  * it through the shared extraction-intake primitive into the canonical entity
  * registry. No ML dependency is bundled.
  *
@@ -11,7 +11,7 @@
  * triggers it. The agent invokes the tool when it wants discovered entities
  * registered, so extraction adds no latency or token cost to an ordinary save.
  * The contract is structural - the agent returns typed entity/concept records;
- * OSB never matches a natural-language entity-type word list.
+ * O2B never matches a natural-language entity-type word list.
  */
 
 import { intakeExtraction, IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";

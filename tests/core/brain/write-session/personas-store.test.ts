@@ -54,7 +54,7 @@ const personaRecords = (root: string) =>
 
 describe("personas on a store-only machine", () => {
   test("a persona set on one machine is the panel's lens on another, and no file is written", () => {
-    env = makeStoreEnv("osb-personas-store-");
+    env = makeStoreEnv("o2b-personas-store-");
     const [a, b] = twoMachines(env);
     const before = brainTreeDigest(a.vault);
     use(a);
@@ -71,7 +71,7 @@ describe("personas on a store-only machine", () => {
   });
 
   test("removing the last persona brings the default set back on every machine", () => {
-    env = makeStoreEnv("osb-personas-remove-");
+    env = makeStoreEnv("o2b-personas-remove-");
     const [a, b] = twoMachines(env);
     use(a);
     setPersona(a.vault, LEGAL);
@@ -86,13 +86,13 @@ describe("personas on a store-only machine", () => {
   });
 
   test("works with no vault at all", () => {
-    env = makeStoreEnv("osb-personas-novault-", { configureVault: false, legacyTree: false });
+    env = makeStoreEnv("o2b-personas-novault-", { configureVault: false, legacyTree: false });
     setPersona(null, LEGAL);
     expect(listPersonas(null)).toEqual({ source: "custom", personas: [LEGAL] });
   });
 
   test("a slug that is no plain lowercase name, or an empty prompt, is refused", () => {
-    env = makeStoreEnv("osb-personas-refuse-");
+    env = makeStoreEnv("o2b-personas-refuse-");
     switchDevice(env.storeRoot);
     expect(() => setPersona(env!.vault, { ...LEGAL, slug: "../x" })).toThrow(PersonaError);
     expect(() => setPersona(env!.vault, { ...LEGAL, slug: "Legal" })).toThrow(PersonaError);
@@ -103,7 +103,7 @@ describe("personas on a store-only machine", () => {
 
 describe("personas on an unswitched machine", () => {
   test("stay notes under Brain/personas/", () => {
-    env = makeStoreEnv("osb-personas-legacy-", { dualWrite: false });
+    env = makeStoreEnv("o2b-personas-legacy-", { dualWrite: false });
     setPersona(env.vault, LEGAL);
     const path = join(env.vault, "Brain", "personas", "legal.md");
     expect(readFileSync(path, "utf8")).toContain("kind: persona");
@@ -115,7 +115,7 @@ describe("personas on an unswitched machine", () => {
 
 describe("personas on an unswitched machine with dual writes", () => {
   test("a persona removed before the switch stays removed after it", () => {
-    env = makeStoreEnv("osb-personas-dual-remove-");
+    env = makeStoreEnv("o2b-personas-dual-remove-");
     const path = join(env.vault, "Brain", "personas", "legal.md");
     setPersona(env.vault, LEGAL);
     expect(personaRecords(env.storeRoot)).toHaveLength(1);
@@ -127,7 +127,7 @@ describe("personas on an unswitched machine with dual writes", () => {
   });
 
   test("a persona that never reached the store is removed as a file alone", () => {
-    env = makeStoreEnv("osb-personas-dual-legacy-only-", { dualWrite: false });
+    env = makeStoreEnv("o2b-personas-dual-legacy-only-", { dualWrite: false });
     setPersona(env.vault, LEGAL);
     process.env[STORE_DUAL_WRITE_ENV] = "1";
     expect(removePersona(env.vault, "legal")).toBe(true);
@@ -137,7 +137,7 @@ describe("personas on an unswitched machine with dual writes", () => {
 
 describe("the persona verbs of o2b brain panel", () => {
   test("write a human persona record and list it", async () => {
-    env = makeStoreEnv("osb-personas-cli-");
+    env = makeStoreEnv("o2b-personas-cli-");
     switchDevice(env.storeRoot);
     const promptFile = join(env.parent, "prompt.txt");
     writeFileSync(promptFile, `${LEGAL.prompt}\n`);
@@ -160,7 +160,7 @@ describe("the persona verbs of o2b brain panel", () => {
 
 describe("the persona verbs refuse", () => {
   test("in a frozen vault, and while a store migration runs on it", () => {
-    env = makeStoreEnv("osb-personas-frozen-", { dualWrite: false });
+    env = makeStoreEnv("o2b-personas-frozen-", { dualWrite: false });
     const vault = env.vault;
     setPersona(vault, LEGAL);
     const path = join(vault, "Brain", "personas", "legal.md");
@@ -181,7 +181,7 @@ describe("the persona verbs refuse", () => {
   });
 
   test("on a switched machine too, in a frozen vault; a leftover migration gate refuses nothing", () => {
-    env = makeStoreEnv("osb-personas-frozen-switched-");
+    env = makeStoreEnv("o2b-personas-frozen-switched-");
     switchDevice(env.storeRoot);
     const vault = env.vault;
     setPersona(vault, LEGAL);
@@ -206,7 +206,7 @@ describe("the persona verbs refuse", () => {
   });
 
   test("a replacement of a persona that lives in private, by name, and keeps it", () => {
-    env = makeStoreEnv("osb-personas-private-target-");
+    env = makeStoreEnv("o2b-personas-private-target-");
     switchDevice(env.storeRoot);
     const path = join(env.vault, "Brain", "personas", "legal.md");
     writeLanePage(
@@ -230,7 +230,7 @@ describe("the persona verbs refuse", () => {
   });
 
   test("a persona whose text is private, by name", () => {
-    env = makeStoreEnv("osb-personas-private-");
+    env = makeStoreEnv("o2b-personas-private-");
     switchDevice(env.storeRoot);
     for (const input of [
       { ...LEGAL, prompt: "Assess it. <private>the client's name</private>" },
@@ -245,7 +245,7 @@ describe("the persona verbs refuse", () => {
   });
 
   test("a prompt over 16 KB, a lens over 200 characters, and a lens with a line separator", () => {
-    env = makeStoreEnv("osb-personas-bounds-");
+    env = makeStoreEnv("o2b-personas-bounds-");
     switchDevice(env.storeRoot);
     const refused = [
       { ...LEGAL, prompt: "x".repeat(16 * 1024 + 1) },
@@ -263,7 +263,7 @@ describe("the persona verbs refuse", () => {
   });
 
   test("on a note at that path that is no persona", () => {
-    env = makeStoreEnv("osb-personas-other-note-", { dualWrite: false });
+    env = makeStoreEnv("o2b-personas-other-note-", { dualWrite: false });
     const path = join(env.vault, "Brain", "personas", "readme.md");
     mkdirSync(join(env.vault, "Brain", "personas"), { recursive: true });
     const note = "---\nkind: note\n---\nHow to write personas.\n";
@@ -276,7 +276,7 @@ describe("the persona verbs refuse", () => {
 
 describe("the persona verbs with no vault configured", () => {
   test("write and list a persona record", async () => {
-    env = makeStoreEnv("osb-personas-cli-novault-", { configureVault: false, legacyTree: false });
+    env = makeStoreEnv("o2b-personas-cli-novault-", { configureVault: false, legacyTree: false });
     const promptFile = join(env.parent, "prompt.txt");
     writeFileSync(promptFile, `${LEGAL.prompt}\n`);
     const cliEnv = { env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath } };

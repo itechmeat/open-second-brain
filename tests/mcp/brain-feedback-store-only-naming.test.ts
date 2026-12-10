@@ -48,7 +48,7 @@ const PATH_FIELDS = [
 
 describe("brain_feedback record naming", () => {
   test("store-only with a vault: every path field names the store record", async () => {
-    env = makeStoreEnv("osb-mcp-fb-store-only-", { dualWrite: false });
+    env = makeStoreEnv("o2b-mcp-fb-store-only-", { dualWrite: false });
     switchDevice(env);
     const out = await toolBrainFeedback(context(), ARGS);
     expect(out["signal_path"]).toBe(`store:${String(out["signal_id"])}`);
@@ -58,7 +58,7 @@ describe("brain_feedback record naming", () => {
   });
 
   test("unswitched: the absolute path names the file that was written", async () => {
-    env = makeStoreEnv("osb-mcp-fb-legacy-");
+    env = makeStoreEnv("o2b-mcp-fb-legacy-");
     const out = await toolBrainFeedback(context(), ARGS);
     expect(String(out["signal_path"])).toMatch(/^Brain\/inbox\/sig-/);
     expect(existsSync(String(out["signal_absolute_path"]))).toBe(true);

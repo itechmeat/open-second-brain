@@ -51,7 +51,7 @@ afterEach(() => {
  * beside the runtime the CLI runs under; the folder and the log.
  */
 function fakePrograms(): { readonly bin: string; readonly log: string } {
-  const bin = mkTemp("osb-pulse-unit-bin-");
+  const bin = mkTemp("o2b-pulse-unit-bin-");
   const log = join(bin, "calls.log");
   symlinkSync(process.execPath, join(bin, "bun"));
   for (const name of ["systemctl", "launchctl", "o2b"]) {
@@ -82,7 +82,7 @@ interface UnitMachine {
 
 function unitMachine(keys: Readonly<Record<string, string>> = {}): UnitMachine {
   const m = cliMachine(stores, mkTemp, { keys });
-  const vault = mkTemp("osb-pulse-unit-vault-");
+  const vault = mkTemp("o2b-pulse-unit-vault-");
   const { bin, log } = fakePrograms();
   const home = m.env["HOME"]!;
   const xdg = join(home, ".config");

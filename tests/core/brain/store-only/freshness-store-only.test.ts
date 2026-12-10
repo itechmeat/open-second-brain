@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 test("a stale lane page and a stale vault page are both reported", () => {
-  env = makeStoreEnv("osb-freshness-", { legacyTree: false });
+  env = makeStoreEnv("o2b-freshness-", { legacyTree: false });
   const { vault } = env;
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, "notes", "src.md"), "# Source\n\nfirst\n");
@@ -48,7 +48,7 @@ test("a stale lane page and a stale vault page are both reported", () => {
 });
 
 test("the recompile plan re-derives a stale handoff lane page from its transcript", () => {
-  env = makeStoreEnv("osb-freshness-recompile-", { legacyTree: false });
+  env = makeStoreEnv("o2b-freshness-recompile-", { legacyTree: false });
   const { vault, parent } = env;
   const transcript = join(parent, "session.jsonl");
   writeFileSync(transcript, "{}\n");

@@ -54,7 +54,7 @@ let vault: string;
 let stateEnv: PlatformDirsEnv;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-eval-mark-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-eval-mark-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   stateEnv = { platform: "linux", home: tmp, env: { XDG_STATE_HOME: join(tmp, "state") } };

@@ -26,7 +26,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 function dir(): string {
-  const d = mkdtempSync(join(tmpdir(), "osb-worker-log-"));
+  const d = mkdtempSync(join(tmpdir(), "o2b-worker-log-"));
   dirs.push(d);
   return d;
 }

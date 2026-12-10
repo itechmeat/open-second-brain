@@ -49,7 +49,7 @@ function create(id: string, title: string, at: number): StoreRecord {
 
 describe("head_select masks", () => {
   test("a withheld head gets no question and a null probability beside its withheld id", async () => {
-    const vault = mkdtempSync(join(tmpdir(), "osb-head-masks-"));
+    const vault = mkdtempSync(join(tmpdir(), "o2b-head-masks-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
     dirs.push(vault);
     const ids = [
@@ -97,7 +97,7 @@ describe("head_select masks", () => {
   });
 
   test("under enforce a head with an invalid answer keeps its fallback place and is not dropped", async () => {
-    const vault = mkdtempSync(join(tmpdir(), "osb-head-invalid-"));
+    const vault = mkdtempSync(join(tmpdir(), "o2b-head-invalid-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
     dirs.push(vault);
     const ids = [
@@ -147,7 +147,7 @@ describe("head_select masks", () => {
   });
 
   test("withheld heads take no slot of the per-request cap", async () => {
-    const vault = mkdtempSync(join(tmpdir(), "osb-head-cap-"));
+    const vault = mkdtempSync(join(tmpdir(), "o2b-head-cap-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
     dirs.push(vault);
     const cap = TOPIC_DECISION_LIMITS.headsPerRequest;

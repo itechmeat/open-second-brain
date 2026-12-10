@@ -200,7 +200,7 @@ function expectSameFolds(e: StoreEnv, entities: StoreEntities): void {
 
 describe("the streamed entity fold", () => {
   test("folds as the whole-shard fold on a mixed store, and through kept tails after appends", () => {
-    env = makeStoreEnv("osb-streamed-fold-", { legacyTree: false });
+    env = makeStoreEnv("o2b-streamed-fold-", { legacyTree: false });
     const devB = mixedStore(env);
     const store = inspectStore(env.storeRoot)!;
     const first = readEntitiesOf(store);
@@ -221,7 +221,7 @@ describe("the streamed entity fold", () => {
     put(env, "dev-b", "shared", "signal-state", { ...human, signal: "sig-one", state: "archived" });
     put(env, "dev-a", "private", "pinned-set", { ...human, content: "private pin" });
     // A record dev-b wrote elsewhere, its line delivered by a sync tool.
-    const elsewhere = makeStoreEnv("osb-streamed-fold-b-", { legacyTree: false });
+    const elsewhere = makeStoreEnv("o2b-streamed-fold-b-", { legacyTree: false });
     let line: string;
     try {
       const path = put(elsewhere, "dev-b", "shared", "signal-state", {
@@ -243,7 +243,7 @@ describe("the streamed entity fold", () => {
   });
 
   test("a shard replaced under its name reads as the whole-shard fold of the new file", () => {
-    env = makeStoreEnv("osb-streamed-fold-", { legacyTree: false });
+    env = makeStoreEnv("o2b-streamed-fold-", { legacyTree: false });
     const devB = mixedStore(env);
     readEntitiesOf(inspectStore(env.storeRoot)!);
     const lines = readFileSync(devB, "utf8").split("\n");
@@ -252,7 +252,7 @@ describe("the streamed entity fold", () => {
     expectSameFolds(env, readEntitiesOf(inspectStore(env.storeRoot)!));
   });
   test("a shard replaced by one of the same size and modification time is read again", () => {
-    env = makeStoreEnv("osb-streamed-fold-", { legacyTree: false });
+    env = makeStoreEnv("o2b-streamed-fold-", { legacyTree: false });
     const hlc = { physical: T0, counter: 0 };
     const pin = (content: string) =>
       `${JSON.stringify(
@@ -287,7 +287,7 @@ describe("the streamed entity fold", () => {
 
 describe("entities held across this process's own writes", () => {
   test("a partition this machine comes to hold is read in, by the held read and the cache", () => {
-    env = makeStoreEnv("osb-held-partitions-", { legacyTree: false, partitions: ["shared"] });
+    env = makeStoreEnv("o2b-held-partitions-", { legacyTree: false, partitions: ["shared"] });
     put(env, "dev-a", "shared", "signal", { ...human, id: "sig-one", frontmatter: {} });
     const held = holdStoreEntities(env.configPath);
     expect(held.current()!.store.partitions.has("private")).toBe(false);
@@ -301,7 +301,7 @@ describe("entities held across this process's own writes", () => {
   });
 
   test("answer from the held read until another writer changes the store", () => {
-    env = makeStoreEnv("osb-held-entities-", { legacyTree: false });
+    env = makeStoreEnv("o2b-held-entities-", { legacyTree: false });
     put(env, "dev-a", "shared", "signal", { ...human, id: "sig-one", frontmatter: {} });
     const held = holdStoreEntities(env.configPath);
     const first = held.current()!;
@@ -311,7 +311,7 @@ describe("entities held across this process's own writes", () => {
     put(env, "dev-a", "private", "note", { n: 1 });
     expect(held.current()).toBe(first);
     // Another writer's line, delivered by a sync tool: read again.
-    const elsewhere = makeStoreEnv("osb-held-entities-b-", { legacyTree: false });
+    const elsewhere = makeStoreEnv("o2b-held-entities-b-", { legacyTree: false });
     let line: string;
     let rel: string;
     try {

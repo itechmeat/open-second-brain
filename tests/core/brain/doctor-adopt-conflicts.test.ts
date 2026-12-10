@@ -51,12 +51,12 @@ function put(vault: string, text: string, ...segments: string[]): void {
 
 describe("adopt-conflicts doctor check", () => {
   test("is silent with nothing kept aside", () => {
-    env = makeStoreEnv("osb-doctor-adopt-none-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-adopt-none-", { legacyTree: false });
     expect(run(env).issues).toEqual([]);
   });
 
   test("names the folder, the count and the remedy, and changes nothing", () => {
-    env = makeStoreEnv("osb-doctor-adopt-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-adopt-", { legacyTree: false });
     const second = join(env.parent, "second-vault");
     mkdirSync(second);
     for (const [vault, text] of [
@@ -91,7 +91,7 @@ describe("adopt-conflicts doctor check", () => {
   });
 
   test("a fresh vault's kept copies are named beside the live folder of that vault", () => {
-    env = makeStoreEnv("osb-doctor-adopt-fresh-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-adopt-fresh-", { legacyTree: false });
     forgetMachineStateCache();
     const live = freshVaultStateRoot(env.vault, env.configPath);
     const kept = join(dirname(live), "adopt-conflicts", basename(live));

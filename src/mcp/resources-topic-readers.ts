@@ -1,5 +1,5 @@
 /**
- * The topic reader of the `osb://` surface (task 3.5): `osb://topic/{id}`
+ * The topic reader of the `o2b://` surface (task 3.5): `o2b://topic/{id}`
  * answers one topic (design D8) by its id, as the page the human view
  * renders for it.
  *

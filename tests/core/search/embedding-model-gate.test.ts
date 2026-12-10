@@ -60,7 +60,7 @@ let tmp: string;
 let db: Database;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-emb-gate-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-emb-gate-"));
   db = new Database(join(tmp, "brain.sqlite"));
   applyMigrations(db);
 });

@@ -57,7 +57,7 @@ export function fixtureConfig(parent: string): ResolvedSearchConfig {
   });
 }
 
-export function makeStoreIndexFixture(prefix = "osb-store-index-"): StoreIndexFixture {
+export function makeStoreIndexFixture(prefix = "o2b-store-index-"): StoreIndexFixture {
   const parent = mkdtempSync(join(tmpdir(), prefix));
   const vault = join(parent, "vault");
   const root = join(parent, "store");

@@ -45,7 +45,7 @@ function texts(dir: string, out: string[] = []): string[] {
 
 describe("two fresh vaults through a switch", () => {
   test("keep apart before it, and lose no file at it", () => {
-    env = makeStoreEnv("osb-fresh-switch-", { legacyTree: false });
+    env = makeStoreEnv("o2b-fresh-switch-", { legacyTree: false });
     const first = env.vault;
     const second = join(env.parent, "second-vault");
     mkdirSync(second);

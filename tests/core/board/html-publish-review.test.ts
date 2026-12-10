@@ -91,7 +91,7 @@ function beforePageLock(before: (n: number) => void): () => void {
 
 describe("a publisher whose lock was taken over (ruling 2)", () => {
   test("taken over between its projection and its rename: it renames nothing, the page and the stamp are the new holder's, and the new holder's lock is still there", () => {
-    const { e, store, paths } = withPage("osb-html-takeover-");
+    const { e, store, paths } = withPage("o2b-html-takeover-");
     card(e.vault, "Added before the stalled publisher");
     const theirs = {
       page: "<p>the new holder's page</p>\n",
@@ -127,7 +127,7 @@ describe("a publisher whose lock was taken over (ruling 2)", () => {
 
 describe("a publisher knows its lock by the mark it wrote (review of WP18, finding 6)", () => {
   test("a lock directory replaced under the same name holding another mark: it renames nothing and leaves the new holder's lock", () => {
-    const { e, store, paths } = withPage("osb-html-other-mark-");
+    const { e, store, paths } = withPage("o2b-html-other-mark-");
     const answer = withLockTimersCleared(() =>
       publishBoardHtml(store, e.vault, {
         ...writeAlways(S2),
@@ -148,7 +148,7 @@ describe("a publisher knows its lock by the mark it wrote (review of WP18, findi
   });
 
   test("a stale lock directory a dead publisher left with its mark in it is taken over: the next publish writes", () => {
-    const { e, store, paths } = withPage("osb-html-dead-mark-");
+    const { e, store, paths } = withPage("o2b-html-dead-mark-");
     mkdirSync(paths.lock);
     writeFileSync(join(paths.lock, BOARD_HTML_LOCK_MARK), "a dead publisher's mark\n");
     const old = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -160,14 +160,14 @@ describe("a publisher knows its lock by the mark it wrote (review of WP18, findi
   });
 
   test("a released lock leaves no lock directory and no mark", () => {
-    const { paths } = withPage("osb-html-mark-released-");
+    const { paths } = withPage("o2b-html-mark-released-");
     expect(existsSync(paths.lock)).toBe(false);
   });
 });
 
 describe("leftover staging directories (rulings 2 and 5)", () => {
   test("a staging directory left by a crash between the staged write and the rename is gone after the next publish, removed under the lock before the first read", () => {
-    const { e, store, paths } = withPage("osb-html-stage-left-");
+    const { e, store, paths } = withPage("o2b-html-stage-left-");
     const dead = join(paths.stage, "p-crashed");
     mkdirSync(dead, { recursive: true });
     writeFileSync(join(dead, "board.html"), "<p>a private page left by a crash</p>\n");
@@ -191,7 +191,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
   test.each(["projection", "render"] as const)(
     "a free lock and a %s that runs past the pass's budget: nothing is written and nothing after it runs",
     (slow) => {
-      const { e, paths } = withPage(`osb-html-deadline-${slow}-`);
+      const { e, paths } = withPage(`o2b-html-deadline-${slow}-`);
       card(e.vault, "Added before the dream pass");
       const before = pageState(paths);
       let clock = 1_000_000;
@@ -230,7 +230,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
   );
 
   test("inside the budget the rewrite goes on as before", () => {
-    const { e, paths } = withPage("osb-html-deadline-inside-");
+    const { e, paths } = withPage("o2b-html-deadline-inside-");
     card(e.vault, "Added before the dream pass");
     runAutoViewPass({ trigger: "dream", configPath: e.configPath, budgetMs: 60_000 });
     expect(page(paths)).toContain("Added before the dream pass");
@@ -239,7 +239,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
 
 describe("the page and the stamp always name one board (ruling 4)", () => {
   test("a refresh asked under the common board's stamp, whose stamp an open of a project board replaced before the lock, rewrites the project's page under the project's stamp", () => {
-    const { e, store, paths } = withPage("osb-html-refresh-follows-");
+    const { e, store, paths } = withPage("o2b-html-refresh-follows-");
     const projectStamp = {
       opened_at: "2026-06-19T12:00:00.000Z",
       board: "project:app",
@@ -269,7 +269,7 @@ describe("the page and the stamp always name one board (ruling 4)", () => {
   });
 
   test("a show of the stamp's board, whose stamp an open of another board replaced before the lock, answers its own board and writes nothing under the other's stamp", () => {
-    const { e, store, paths } = withPage("osb-html-show-follows-");
+    const { e, store, paths } = withPage("o2b-html-show-follows-");
     const projectStamp = {
       opened_at: "2026-06-19T12:00:00.000Z",
       board: "project:app",
@@ -302,7 +302,7 @@ describe("every refresh of a board action checks the caller's config (ruling 6)"
   test.each(["show", "move"] as const)(
     "a %s (a viewed show computes its own answer) with a config whose view folder holds the device state refuses the rewrite as the publisher refuses it",
     (action) => {
-      const { e, store, paths } = withPage(`osb-html-config-${action}-`);
+      const { e, store, paths } = withPage(`o2b-html-config-${action}-`);
       const other = join(e.parent, "view-over-state.yaml");
       writeFileSync(other, `vault: ${e.vault}\nview_target: ${join(e.parent, "state")}\n`);
       expect(publishBoardHtml(store, e.vault, { ...writeAlways(S2), configPath: other })).toEqual({

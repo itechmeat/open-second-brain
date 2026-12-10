@@ -65,7 +65,7 @@ function cite(evidence: string[]): Parameters<typeof addPledge>[1] {
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pledges-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pledges-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), SOURCE_TEXT, "utf8");

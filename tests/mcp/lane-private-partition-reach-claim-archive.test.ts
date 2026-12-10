@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe("a dead-end trim beside an occupied archive slot", () => {
   test("a remote record keeps an occupied shared archive slot", () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-archive-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-archive-");
     lanes.push(e);
     const first = recordDeadEnd(e.vault, {
       approach: "Zqclaim first approach",

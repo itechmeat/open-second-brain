@@ -87,7 +87,7 @@ function refusal(fn: () => unknown): DeviceRetireRefusal {
 
 describe("listDevices", () => {
   test("names each device with its last record, its state and whether it is this machine", () => {
-    temp = makeTempStore("osb-roster-list-");
+    temp = makeTempStore("o2b-roster-list-");
     switched(temp, "dev-a", NOW - 2 * DAY_MS);
     note(temp, "dev-b", NOW - DAY_MS);
     cohort(temp, ["dev-a", "dev-b", "dev-c"], NOW - 2 * DAY_MS);
@@ -105,14 +105,14 @@ describe("listDevices", () => {
   });
 
   test("a device silent for longer than the roster window is listed but off the roster", () => {
-    temp = makeTempStore("osb-roster-window-");
+    temp = makeTempStore("o2b-roster-window-");
     note(temp, "dev-old", NOW - (DIGEST_ROSTER_WINDOW_DAYS + 1) * DAY_MS);
     const old = listDevices(temp.open("dev-a"), { nowMs: NOW }).find((d) => d.device === "dev-old");
     expect(old).toMatchObject({ state: "legacy", onRoster: false });
   });
 
   test("a switch record outside the shared settings stream switches nothing, as for store-only mode", () => {
-    temp = makeTempStore("osb-roster-stray-switch-");
+    temp = makeTempStore("o2b-roster-stray-switch-");
     appendRecord(
       temp.open("dev-b"),
       {
@@ -131,7 +131,7 @@ describe("listDevices", () => {
 
 describe("retireDevice", () => {
   test("writes one human device-retire record in shared settings, with the reason", () => {
-    temp = makeTempStore("osb-roster-retire-");
+    temp = makeTempStore("o2b-roster-retire-");
     note(temp, "dev-b", NOW - DAY_MS);
     const store = temp.open("dev-a");
     const result = retireDevice(store, {
@@ -155,7 +155,7 @@ describe("retireDevice", () => {
   });
 
   test("a retirement in the same millisecond as the device's last record still sorts after it", () => {
-    temp = makeTempStore("osb-roster-tie-");
+    temp = makeTempStore("o2b-roster-tie-");
     // dev-z sorts after dev-a, so an equal clock would put its record last.
     note(temp, "dev-z", NOW);
     const store = temp.open("dev-a");
@@ -168,7 +168,7 @@ describe("retireDevice", () => {
   });
 
   test("the digest roster and the removal gate both drop the retired device", () => {
-    temp = makeTempStore("osb-roster-gate-");
+    temp = makeTempStore("o2b-roster-gate-");
     switched(temp, "dev-a", NOW - DAY_MS);
     note(temp, "dev-c", NOW - DAY_MS);
     cohort(temp, ["dev-a", "dev-c"], NOW - DAY_MS);
@@ -183,7 +183,7 @@ describe("retireDevice", () => {
   });
 
   test("retiring this machine's own id is refused and writes nothing", () => {
-    temp = makeTempStore("osb-roster-own-");
+    temp = makeTempStore("o2b-roster-own-");
     const store = temp.open("dev-a");
     const before = sharedRecords(temp).length;
     const err = refusal(() => retireDevice(store, { device: "dev-a", agent: "o2b", vault: null }));
@@ -193,7 +193,7 @@ describe("retireDevice", () => {
   });
 
   test("an invalid device id is refused", () => {
-    temp = makeTempStore("osb-roster-invalid-");
+    temp = makeTempStore("o2b-roster-invalid-");
     const err = refusal(() =>
       retireDevice(temp!.open("dev-a"), { device: "Not An Id", agent: "o2b", vault: null }),
     );
@@ -201,7 +201,7 @@ describe("retireDevice", () => {
   });
 
   test("a reason with a <private> region is refused: the record is read by every machine", () => {
-    temp = makeTempStore("osb-roster-private-");
+    temp = makeTempStore("o2b-roster-private-");
     const err = refusal(() =>
       retireDevice(temp!.open("dev-a"), {
         device: "dev-b",
@@ -215,7 +215,7 @@ describe("retireDevice", () => {
   });
 
   test("a device already retired is not retired twice", () => {
-    temp = makeTempStore("osb-roster-twice-");
+    temp = makeTempStore("o2b-roster-twice-");
     const store = temp.open("dev-a");
     retireDevice(store, { device: "dev-b", agent: "o2b", vault: null, now: clock(NOW) });
     const again = retireDevice(store, {
@@ -231,7 +231,7 @@ describe("retireDevice", () => {
 
 describe("a retired device that writes again", () => {
   test("is back on the list with its real state, and is named for doctor", () => {
-    temp = makeTempStore("osb-roster-back-");
+    temp = makeTempStore("o2b-roster-back-");
     note(temp, "dev-b", NOW - DAY_MS);
     const store = temp.open("dev-a");
     retireDevice(store, { device: "dev-b", agent: "o2b", vault: null, now: clock(NOW) });
@@ -244,7 +244,7 @@ describe("a retired device that writes again", () => {
   });
 
   test("a device that stayed quiet after its retirement is not named", () => {
-    temp = makeTempStore("osb-roster-quiet-");
+    temp = makeTempStore("o2b-roster-quiet-");
     note(temp, "dev-b", NOW - DAY_MS);
     retireDevice(temp.open("dev-a"), {
       device: "dev-b",

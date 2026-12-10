@@ -54,7 +54,7 @@ function rows(e: StoreEnv): unknown[] {
 
 describe("edit history once switched", () => {
   test("appends one row, dedups against the store and leaves the vault alone", () => {
-    env = makeStoreEnv("osb-wp7a-edit-history-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-edit-history-", { dualWrite: false });
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     expect(appendEditHistory(env.vault, "alpha", [ENTRY])).toBe(1);
@@ -67,7 +67,7 @@ describe("edit history once switched", () => {
   });
 
   test("the vault identity guard does not run: a changed vault marker refuses nothing", () => {
-    env = makeStoreEnv("osb-wp7a-edit-history-guard-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-edit-history-guard-", { dualWrite: false });
     switchDevice(env.storeRoot);
     markVault(env.vault, "vault-a");
     expect(appendEditHistory(env.vault, "alpha", [ENTRY])).toBe(1);
@@ -79,7 +79,7 @@ describe("edit history once switched", () => {
 
 describe("edit history on an unswitched machine", () => {
   test("keeps the sidecar shard and the vault identity guard", () => {
-    env = makeStoreEnv("osb-wp7a-edit-history-legacy-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-edit-history-legacy-", { dualWrite: false });
     markVault(env.vault, "vault-a");
     expect(appendEditHistory(env.vault, "alpha", [ENTRY])).toBe(1);
     expect(existsSync(preferenceHistoryPath(env.vault, "alpha"))).toBe(true);

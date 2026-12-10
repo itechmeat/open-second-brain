@@ -29,7 +29,7 @@ import { newUlid } from "../../src/core/store/ulid.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const h = neighbourHarness("osb-neighbour-sessions-");
+const h = neighbourHarness("o2b-neighbour-sessions-");
 
 const stamped = (session: string): { extra: Record<string, unknown> } => ({
   extra: { [SESSION_FIELD]: sessionKey(session) },

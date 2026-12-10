@@ -1,6 +1,6 @@
 /**
  * A log event of the store's `private` partition below local reach
- * (review finding F333, the remote side): the `osb://log/{date}` resource
+ * (review finding F333, the remote side): the `o2b://log/{date}` resource
  * withholds it from a remote caller, whatever it names, and still shows it
  * to a local one. A shared event of the same day is shown to both.
  */
@@ -17,12 +17,12 @@ import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts
 
 let env: StoreEnv;
 beforeEach(() => {
-  env = makeStoreEnv("osb-log-private-reach-");
+  env = makeStoreEnv("o2b-log-private-reach-");
   switchDevice(env.storeRoot);
 });
 afterEach(() => env.cleanup());
 
-describe("osb://log/{date} on a switched machine", () => {
+describe("o2b://log/{date} on a switched machine", () => {
   test("a private event is withheld from a remote caller, shown to a local one", () => {
     appendLogEvent(env.vault, {
       timestamp: "2026-06-01T09:00:00Z",
@@ -36,7 +36,7 @@ describe("osb://log/{date} on a switched machine", () => {
         body: { text: "a private note that names nothing" },
       });
     });
-    const uri = "osb://log/2026-06-01";
+    const uri = "o2b://log/2026-06-01";
     const remote = readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, uri).text;
     expect(remote).toContain("a shared note");
     expect(remote).not.toContain("a private note");
@@ -54,7 +54,7 @@ describe("osb://log/{date} on a switched machine", () => {
       });
     });
     expect(() =>
-      readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, "osb://log/2026-06-02"),
+      readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, "o2b://log/2026-06-02"),
     ).toThrow(/no log events for date/);
   });
 });
@@ -78,7 +78,7 @@ describe("the event trace on a switched machine", () => {
   });
 });
 
-describe("osb://digest/latest on a switched machine", () => {
+describe("o2b://digest/latest on a switched machine", () => {
   test("a private event does not reach a remote caller's digest", () => {
     withOperationPrivacy(true, () => {
       appendLogEvent(env.vault, {
@@ -88,7 +88,7 @@ describe("osb://digest/latest on a switched machine", () => {
         body: { text: "a private note that names nothing" },
       });
     });
-    const uri = "osb://digest/latest";
+    const uri = "o2b://digest/latest";
     const remote = readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, uri).text;
     expect(remote).not.toContain("secret-agent");
     const local = readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, uri).text;

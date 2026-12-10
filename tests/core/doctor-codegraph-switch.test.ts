@@ -31,7 +31,7 @@ import { doctor } from "../../src/core/doctor.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("osb-doctor-codegraph-home-");
+pinHome("o2b-doctor-codegraph-home-");
 
 let tmp: string;
 let repo: string;

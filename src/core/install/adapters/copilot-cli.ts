@@ -38,7 +38,7 @@ import {
   probeRefutedVerdict,
   probeRefutes,
 } from "../host-probe.ts";
-import { mergeMcpServers, removeMcpServers, OSB_KEY_FULL, OSB_KEY_WRITER } from "../json-merge.ts";
+import { mergeMcpServers, removeMcpServers, O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { payloadForHost } from "../payload-host.ts";
 import { expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
 import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
@@ -72,7 +72,7 @@ export interface CopilotRunResult {
 }
 
 /**
- * What `detect` needs from the host: which OSB names it reports, or that
+ * What `detect` needs from the host: which O2B names it reports, or that
  * it could not be asked. `verify` does NOT read this - it asks
  * {@link probeHost} directly, so the reason a probe was skipped survives
  * into the verdict instead of collapsing into `ok: false`.
@@ -190,12 +190,12 @@ function applyViaCli(
   stderr: NodeJS.WriteStream | NodeJS.WritableStream,
 ): { ok: boolean; reason?: string } {
   // best-effort remove
-  for (const name of [OSB_KEY_FULL, OSB_KEY_WRITER]) {
+  for (const name of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
     activeRunner.run(["mcp", "remove", name], env);
   }
   for (const [name, entry] of [
-    [OSB_KEY_FULL, payload.full],
-    [OSB_KEY_WRITER, payload.writer],
+    [O2B_KEY_FULL, payload.full],
+    [O2B_KEY_WRITER, payload.writer],
   ] as const) {
     const r = activeRunner.run(addArgs(name, entry), env);
     if (r.exitCode !== 0) {
@@ -236,7 +236,7 @@ function uninstallViaCli(env: InstallEnv): {
 } {
   const removed: string[] = [];
   const failures: Array<readonly [string, string]> = [];
-  for (const name of [OSB_KEY_FULL, OSB_KEY_WRITER]) {
+  for (const name of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
     const r = activeRunner.run(["mcp", "remove", name], env);
     if (r.exitCode === 0) removed.push(name);
     else failures.push([name, `copilot mcp remove exited ${r.exitCode}`]);
@@ -272,20 +272,20 @@ export const copilotCliAdapter: InstallAdapter = {
       const lst = activeRunner.list(env);
       if (lst.ok) {
         const has = (n: string) => lst.names.includes(n);
-        if (has(OSB_KEY_FULL) && has(OSB_KEY_WRITER)) {
+        if (has(O2B_KEY_FULL) && has(O2B_KEY_WRITER)) {
           return {
             target: TARGET,
             status: "installed",
             configPath: null,
-            notes: ["copilot CLI present; both OSB MCP servers registered"],
+            notes: ["copilot CLI present; both O2B MCP servers registered"],
           };
         }
-        if (has(OSB_KEY_FULL) || has(OSB_KEY_WRITER)) {
+        if (has(O2B_KEY_FULL) || has(O2B_KEY_WRITER)) {
           return {
             target: TARGET,
             status: "drift",
             configPath: null,
-            notes: ["copilot CLI present; only one of the two OSB MCP servers registered"],
+            notes: ["copilot CLI present; only one of the two O2B MCP servers registered"],
           };
         }
         return { target: TARGET, status: "not-installed", configPath: null, notes: [] };
@@ -297,20 +297,20 @@ export const copilotCliAdapter: InstallAdapter = {
         const parsed = JSON.parse(readFileSync(fb, "utf8")) as Record<string, unknown>;
         const block = (parsed["mcpServers"] ?? {}) as Record<string, unknown>;
         const has = (n: string) => n in block;
-        if (has(OSB_KEY_FULL) && has(OSB_KEY_WRITER)) {
+        if (has(O2B_KEY_FULL) && has(O2B_KEY_WRITER)) {
           return {
             target: TARGET,
             status: "installed",
             configPath: fb,
-            notes: ["file-fallback: both OSB keys present"],
+            notes: ["file-fallback: both O2B keys present"],
           };
         }
-        if (has(OSB_KEY_FULL) || has(OSB_KEY_WRITER)) {
+        if (has(O2B_KEY_FULL) || has(O2B_KEY_WRITER)) {
           return {
             target: TARGET,
             status: "drift",
             configPath: fb,
-            notes: ["file-fallback: partial OSB keys"],
+            notes: ["file-fallback: partial O2B keys"],
           };
         }
       } catch {
@@ -341,7 +341,7 @@ export const copilotCliAdapter: InstallAdapter = {
           {
             kind: "subprocess",
             path: null,
-            preview: `copilot mcp remove ${OSB_KEY_FULL}; copilot mcp remove ${OSB_KEY_WRITER}; copilot mcp add ${OSB_KEY_FULL} ...; copilot mcp add ${OSB_KEY_WRITER} ...`,
+            preview: `copilot mcp remove ${O2B_KEY_FULL}; copilot mcp remove ${O2B_KEY_WRITER}; copilot mcp add ${O2B_KEY_FULL} ...; copilot mcp add ${O2B_KEY_WRITER} ...`,
           },
         ],
         postNotes: ["copilot CLI present"],
@@ -391,7 +391,7 @@ export const copilotCliAdapter: InstallAdapter = {
       fallback_file: outcome.fallbackFile,
       ...(outcome.viaCli
         ? {}
-        : { owned_keys: [`mcpServers.${OSB_KEY_FULL}`, `mcpServers.${OSB_KEY_WRITER}`] }),
+        : { owned_keys: [`mcpServers.${O2B_KEY_FULL}`, `mcpServers.${O2B_KEY_WRITER}`] }),
     };
     if (!opts.dryRun) recordEntry(env, manifest);
     return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };
@@ -421,7 +421,7 @@ export const copilotCliAdapter: InstallAdapter = {
       if (opts.dryRun) {
         // Dry-run must not touch the runtime's MCP registry. Simulate
         // the two removals so the operator sees what would happen.
-        removed_keys.push(OSB_KEY_FULL, OSB_KEY_WRITER);
+        removed_keys.push(O2B_KEY_FULL, O2B_KEY_WRITER);
       } else {
         const { removed, failures } = uninstallViaCli(env);
         for (const r of removed) removed_keys.push(r);
@@ -435,7 +435,7 @@ export const copilotCliAdapter: InstallAdapter = {
         stored?.fallback_file ?? stored?.config_path ?? null,
       );
       if (touched) {
-        removed_keys.push(`mcpServers.${OSB_KEY_FULL}`, `mcpServers.${OSB_KEY_WRITER}`);
+        removed_keys.push(`mcpServers.${O2B_KEY_FULL}`, `mcpServers.${O2B_KEY_WRITER}`);
       } else {
         skipped.push([path, "fallback file unchanged"]);
       }
@@ -517,11 +517,11 @@ export const copilotCliAdapter: InstallAdapter = {
       const expected = expectedPayloadFromEnv(env, TARGET);
       if (
         payloadKeyEquals(
-          block[OSB_KEY_FULL] as Record<string, unknown> | undefined,
+          block[O2B_KEY_FULL] as Record<string, unknown> | undefined,
           expected.full,
         ) &&
         payloadKeyEquals(
-          block[OSB_KEY_WRITER] as Record<string, unknown> | undefined,
+          block[O2B_KEY_WRITER] as Record<string, unknown> | undefined,
           expected.writer,
         )
       ) {
@@ -548,18 +548,18 @@ export const copilotCliAdapter: InstallAdapter = {
           fix_hint: null,
         };
       }
-      if (block[OSB_KEY_FULL] && block[OSB_KEY_WRITER]) {
+      if (block[O2B_KEY_FULL] && block[O2B_KEY_WRITER]) {
         return {
           target: TARGET,
           status: "drift",
-          details: [`${path}: OSB keys differ from canonical payload`],
+          details: [`${path}: O2B keys differ from canonical payload`],
           fix_hint: "o2b install --target copilot-cli --apply",
         };
       }
       return {
         target: TARGET,
         status: "drift",
-        details: [`${path}: missing OSB keys`],
+        details: [`${path}: missing O2B keys`],
         fix_hint: "o2b install --target copilot-cli --apply",
       };
     } catch {

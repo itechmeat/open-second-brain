@@ -127,8 +127,8 @@ describe("a pledge re-anchored by the intake tool over an o2b process's pledge",
     test(name, async () => {
       env =
         machine === "switched"
-          ? switchedMachine("osb-pledge-reanchor-authority-")
-          : unswitchedMachine("osb-pledge-reanchor-authority-legacy-");
+          ? switchedMachine("o2b-pledge-reanchor-authority-")
+          : unswitchedMachine("o2b-pledge-reanchor-authority-legacy-");
       const ctx = serverContext(env.vault, env.configPath);
       writeSourcePage(env.vault);
       await addThroughCli(env.configPath);

@@ -75,7 +75,7 @@ function sets(e: StoreEnv) {
 
 describe("brain_settings on a store-only machine", () => {
   test("set writes an agent-authority record and nothing under Brain/", async () => {
-    env = makeStoreEnv("osb-settool-store-");
+    env = makeStoreEnv("o2b-settool-store-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     const server = await serverFor(env.vault, env.configPath);
@@ -98,7 +98,7 @@ describe("brain_settings on a store-only machine", () => {
   });
 
   test("a record is attributed to the agent the transport minted, not the config's", async () => {
-    env = makeStoreEnv("osb-settool-identity-");
+    env = makeStoreEnv("o2b-settool-identity-");
     switchDevice(env.storeRoot);
     const server = await serverFor(env.vault, env.configPath);
     const reply = await server.handleRequest(
@@ -118,7 +118,7 @@ describe("brain_settings on a store-only machine", () => {
   });
 
   test("an operator value is refused, not outvoted", async () => {
-    env = makeStoreEnv("osb-settool-human-");
+    env = makeStoreEnv("o2b-settool-human-");
     switchDevice(env.storeRoot);
     setBrainSetting(
       { vault: env.vault, authority: "human", agent: "operator" },
@@ -148,7 +148,7 @@ describe("brain_settings on a store-only machine", () => {
   });
 
   test("a device key names the config key; an invalid value is refused", async () => {
-    env = makeStoreEnv("osb-settool-device-");
+    env = makeStoreEnv("o2b-settool-device-");
     switchDevice(env.storeRoot);
     const server = await serverFor(env.vault, env.configPath);
     const device = await call(server, {
@@ -168,7 +168,7 @@ describe("brain_settings on a store-only machine", () => {
   });
 
   test("a server with no vault reads and writes the store", async () => {
-    env = makeStoreEnv("osb-settool-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settool-novault-", { legacyTree: false, configureVault: false });
     const server = await serverFor(null, env.configPath);
     const set = await call(server, { action: "set", name: "primary_agent", value: "codex" });
     expect(set.result).toMatchObject({ changed: true, mode: "store" });
@@ -179,7 +179,7 @@ describe("brain_settings on a store-only machine", () => {
 
 describe("brain_settings on an unswitched machine", () => {
   test("set edits the settings file and writes no record", async () => {
-    env = makeStoreEnv("osb-settool-legacy-");
+    env = makeStoreEnv("o2b-settool-legacy-");
     const server = await serverFor(env.vault, env.configPath);
     const { result } = await call(server, {
       action: "set",
@@ -192,7 +192,7 @@ describe("brain_settings on an unswitched machine", () => {
   });
 
   test("an agent cannot unset a value that differs from the default; the file is unchanged", async () => {
-    env = makeStoreEnv("osb-settool-legacy-unset-");
+    env = makeStoreEnv("o2b-settool-legacy-unset-");
     const server = await serverFor(env.vault, env.configPath);
     await call(server, { action: "set", name: "dream.candidate_threshold", value: 7 });
     const before = readFileSync(brainConfigPath(env.vault), "utf8");
@@ -205,7 +205,7 @@ describe("brain_settings on an unswitched machine", () => {
   });
 
   test("an operator-only setting is refused with operator_only_setting", async () => {
-    env = makeStoreEnv("osb-settool-operator-");
+    env = makeStoreEnv("o2b-settool-operator-");
     const before = readFileSync(brainConfigPath(env.vault), "utf8");
     const server = await serverFor(env.vault, env.configPath);
     const { error } = await call(server, {
@@ -222,7 +222,7 @@ describe("brain_settings on an unswitched machine", () => {
 describe("the pulse board's display names are the owner's (change pulse-project-names, D4.1)", () => {
   for (const name of ["pulse.project_names", "brain.pulse.project_names"]) {
     test(`${name} is refused with operator_only_setting and nothing is written`, async () => {
-      env = makeStoreEnv("osb-settool-pulse-names-");
+      env = makeStoreEnv("o2b-settool-pulse-names-");
       switchDevice(env.storeRoot);
       const before = partitionRecords(env.storeRoot, "shared").length;
       const server = await serverFor(env.vault, env.configPath);
@@ -237,7 +237,7 @@ describe("the pulse board's display names are the owner's (change pulse-project-
 
 describe("brain_settings on a switched machine whose store cannot be opened", () => {
   test("a remote agent's refusal names neither the lost partition nor the leave remedy", async () => {
-    env = makeStoreEnv("osb-settool-remote-redact-");
+    env = makeStoreEnv("o2b-settool-remote-redact-");
     switchDevice(env.storeRoot);
     setBrainSetting(
       { vault: env.vault, authority: "human", agent: "u" },
@@ -272,7 +272,7 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
   });
 
   test("a refused remote note write names neither the lost partition nor the remedy", async () => {
-    env = makeStoreEnv("osb-settool-remote-permissions-");
+    env = makeStoreEnv("o2b-settool-remote-permissions-");
     switchDevice(env.storeRoot);
     setBrainSetting(
       { vault: env.vault, authority: "human", agent: "u" },
@@ -312,7 +312,7 @@ describe("brain_settings on a switched machine whose store cannot be opened", ()
  */
 describe("the board's settings below local reach (lead ruling 9)", () => {
   test("set and unset of every board key over a remote transport: refused with the local-reach line, nothing written", async () => {
-    env = makeStoreEnv("osb-settool-board-remote-");
+    env = makeStoreEnv("o2b-settool-board-remote-");
     switchDevice(env.storeRoot);
     const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.remote);
     const before = brainTreeDigest(env.storeRoot);
@@ -333,7 +333,7 @@ describe("the board's settings below local reach (lead ruling 9)", () => {
   });
 
   test("a board key spelled with the brain. prefix or spaces, as the settings resolve it, is refused the same", async () => {
-    env = makeStoreEnv("osb-settool-board-remote-spelled-");
+    env = makeStoreEnv("o2b-settool-board-remote-spelled-");
     switchDevice(env.storeRoot);
     const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.remote);
     const before = brainTreeDigest(env.storeRoot);
@@ -349,7 +349,7 @@ describe("the board's settings below local reach (lead ruling 9)", () => {
   });
 
   test("get and list over a remote transport still answer; a non-board key is still set remotely", async () => {
-    env = makeStoreEnv("osb-settool-board-remote-read-");
+    env = makeStoreEnv("o2b-settool-board-remote-read-");
     switchDevice(env.storeRoot);
     const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.remote);
     const got = await call(server, { action: "get", name: "board.capture" });
@@ -360,7 +360,7 @@ describe("the board's settings below local reach (lead ruling 9)", () => {
   });
 
   test("at local reach an agent sets a board key as before", async () => {
-    env = makeStoreEnv("osb-settool-board-local-");
+    env = makeStoreEnv("o2b-settool-board-local-");
     switchDevice(env.storeRoot);
     const server = await serverFor(env.vault, env.configPath, TRANSPORT_REACH.local);
     const reply = await call(server, { action: "set", name: "board.capture", value: "off" });

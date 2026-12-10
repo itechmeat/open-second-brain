@@ -11,7 +11,7 @@ let tmp: string;
 let ctx: ServerContext;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-intention-tool-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-intention-tool-"));
   mkdirSync(join(tmp, "Brain"), { recursive: true });
   // The operator's own shell: a remote caller is answered without the
   // archive name (tests/mcp/obligation-reach.test.ts, intention-reach).

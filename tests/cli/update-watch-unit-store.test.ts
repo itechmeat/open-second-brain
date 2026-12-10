@@ -77,7 +77,7 @@ const COMMAND = "/usr/local/bin/o2b";
 
 /** A machine of `platform` in a folder of its own: its home and its config base. */
 function machineOf(platform: string): PlatformDirsEnv {
-  const root = mkTemp("osb-update-watch-unit-store-");
+  const root = mkTemp("o2b-update-watch-unit-store-");
   const home = join(root, "home");
   mkdirSync(home, { recursive: true });
   return { platform, home, env: { HOME: home, XDG_CONFIG_HOME: join(root, "config") } };
@@ -198,7 +198,7 @@ interface Machine {
  */
 function machineOnStore(platform: string): Machine {
   const dirs = machineOf(platform);
-  const made = makeTestStore("osb-update-watch-unit-store-a-");
+  const made = makeTestStore("o2b-update-watch-unit-store-a-");
   stores.push(made);
   // The config alone names the store: no environment root.
   delete process.env[STORE_ROOT_ENV];
@@ -563,7 +563,7 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
      * runs in, even when that folder holds a store of the same name.
      */
     test(`${platform}: relative paths in the unit resolve against its own start folder, not the update's`, () => {
-      const work = mkTemp("osb-update-watch-unit-relative-");
+      const work = mkTemp("o2b-update-watch-unit-relative-");
       initStore({ root: join(work, "relative-store"), partitions: ["shared", "private"] });
       const vaultStore = vaultStoreRoot(join(work, "relative-vault"), platform);
       initStore({ root: vaultStore, partitions: ["shared", "private"] });

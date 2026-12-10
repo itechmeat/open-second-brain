@@ -28,7 +28,7 @@ import {
   setCodexRunner,
   type CodexRunner,
 } from "../../../../src/core/install/adapters/codex.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
 import { INSTALL_TARGET_ID, INSTALL_TARGET_IDS } from "../../../../src/core/runtime/host-facts.ts";
 import type { InstallEnv } from "../../../../src/core/install/types.ts";
 
@@ -36,8 +36,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-codex-note-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-codex-note-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-codex-note-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-codex-note-h-"));
 });
 
 afterEach(() => {
@@ -83,11 +83,11 @@ function writeConfigWithBothTables(): void {
   writeFileSync(
     join(home, ".codex", "config.toml"),
     [
-      `[mcp_servers.${OSB_KEY_FULL}]`,
+      `[mcp_servers.${O2B_KEY_FULL}]`,
       'command = "o2b"',
       'args = ["mcp"]',
       "",
-      `[mcp_servers.${OSB_KEY_WRITER}]`,
+      `[mcp_servers.${O2B_KEY_WRITER}]`,
       'command = "o2b"',
       'args = ["mcp"]',
       "",
@@ -100,7 +100,7 @@ function writeConfigWithOneTable(): void {
   mkdirSync(join(home, ".codex"), { recursive: true });
   writeFileSync(
     join(home, ".codex", "config.toml"),
-    [`[mcp_servers.${OSB_KEY_FULL}]`, 'command = "o2b"', 'args = ["mcp"]', ""].join("\n"),
+    [`[mcp_servers.${O2B_KEY_FULL}]`, 'command = "o2b"', 'args = ["mcp"]', ""].join("\n"),
   );
 }
 

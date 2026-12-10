@@ -22,10 +22,10 @@ describe("makeMigrationBench", () => {
   for (const order of ["oldest first", "newest first"] as const) {
     test(`two benches that end ${order} leave the environment as it was`, () => {
       const before = snapshot();
-      const older = makeMigrationBench("osb-bench-older-");
+      const older = makeMigrationBench("o2b-bench-older-");
       let newer: ReturnType<typeof makeMigrationBench> | null = null;
       try {
-        newer = makeMigrationBench("osb-bench-newer-");
+        newer = makeMigrationBench("o2b-bench-newer-");
         expect(process.env["OPEN_SECOND_BRAIN_CONFIG"]).toBe(newer.env["OPEN_SECOND_BRAIN_CONFIG"]);
         const [first, second] = order === "oldest first" ? [older, newer] : [newer, older];
         first.cleanup();

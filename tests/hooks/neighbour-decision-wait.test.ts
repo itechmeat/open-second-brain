@@ -47,7 +47,7 @@ describe("the neighbour lane's decision wait", () => {
   });
 
   test("a provider that never answers within a configured budget past the ceiling is asked, and the deterministic gate stands at the end of the wait", async () => {
-    const vault = mkdtempSync(join(tmpdir(), "osb-neighbour-wait-"));
+    const vault = mkdtempSync(join(tmpdir(), "o2b-neighbour-wait-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
     dirs.push(vault);
     server = await startFakeSystemOne();

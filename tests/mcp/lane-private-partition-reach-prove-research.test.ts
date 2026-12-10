@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 function env(prefix: string): LaneEnv {
-  const lane = makeLaneEnv("store", `osb-lane-prove-research-${prefix}-`);
+  const lane = makeLaneEnv("store", `o2b-lane-prove-research-${prefix}-`);
   lanes.push(lane);
   return lane;
 }

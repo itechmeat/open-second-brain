@@ -1,7 +1,7 @@
 /**
  * Hardcoded home / absolute path hygiene scanner.
  *
- * OSB is installed across many machines and vault roots. A concrete
+ * O2B is installed across many machines and vault roots. A concrete
  * home path baked into shipped source, docs, generated examples, or a
  * plugin config template leaks the author's host layout and hands the
  * reader a copy-paste command that only works on the author's machine.

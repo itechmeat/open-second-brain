@@ -1365,7 +1365,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
 
   // --- MCP resources ---------------------------------------------------------
   {
-    surface: "osb://preferences/active",
+    surface: "o2b://preferences/active",
     kind: K.mcpResource,
     category: C.covered,
     reason:
@@ -1378,7 +1378,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "file's own absence of stamps; local keeps the bytes.",
   },
   {
-    surface: "osb://lessons",
+    surface: "o2b://lessons",
     kind: K.mcpResource,
     category: C.covered,
     reason:
@@ -1390,7 +1390,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "remote reach through the same shaper; local keeps the bytes.",
   },
   {
-    surface: "osb://digest/latest",
+    surface: "o2b://digest/latest",
     kind: K.mcpResource,
     category: C.covered,
     reason:
@@ -1404,7 +1404,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "readers make); local keeps the bytes.",
   },
   {
-    surface: "osb://status",
+    surface: "o2b://status",
     kind: K.mcpResource,
     category: C.excluded,
     reason:
@@ -1413,7 +1413,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "deferred residual).",
   },
   {
-    surface: "osb://preference/{id}",
+    surface: "o2b://preference/{id}",
     kind: K.mcpResource,
     category: C.covered,
     reason:
@@ -1425,11 +1425,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "reach, named for the resolved page's own derived provenance; local keeps the bytes.",
   },
   {
-    surface: "osb://rule-topic/{slug}",
+    surface: "o2b://rule-topic/{slug}",
     kind: K.mcpResource,
     category: C.covered,
     reason:
-      "the same root-C view as osb://preference/{id}, with the reach reaching the SELECTION of the " +
+      "the same root-C view as o2b://preference/{id}, with the reach reaching the SELECTION of the " +
       "topic's current rule for the reason the owner scope already reached it: a topic resolves " +
       "to one preference, so filtering afterwards would hide a readable rule whenever a reserved " +
       "one happened to sort ahead of it. Delivery shaping (delivery-trust, lane A): the " +
@@ -1437,7 +1437,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "(the absent-rule probe, fail closed); local keeps the bytes.",
   },
   {
-    surface: "osb://topic/{id}",
+    surface: "o2b://topic/{id}",
     kind: K.mcpResource,
     category: C.covered,
     reason:
@@ -1447,7 +1447,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "a private item of a shared topic is left off the page.",
   },
   {
-    surface: "osb://log/{date}",
+    surface: "o2b://log/{date}",
     kind: K.mcpResource,
     category: C.covered,
     reason:
@@ -1457,7 +1457,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "boundary admits in full stays byte-identical.",
   },
   {
-    surface: "osb://backlinks/{id}",
+    surface: "o2b://backlinks/{id}",
     kind: K.mcpResource,
     category: C.covered,
     reason:

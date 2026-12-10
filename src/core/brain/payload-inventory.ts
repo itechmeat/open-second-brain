@@ -17,7 +17,7 @@
  *
  * Every text-shaped file (`.md`, `.jsonl`, `.json`, `.txt`, `.yaml`,
  * `.yml`, `.canvas`, `.base`) under the vault is scanned for
- * `osb-payload://<sha256>`, except:
+ * `osb-payload://<sha256>` or `o2b-payload://<sha256>`, except:
  *
  *   - `Brain/.payloads/` itself, which is followed TRANSITIVELY instead:
  *     a whole-turn payload can hold the placeholders of the blobs that
@@ -78,6 +78,7 @@ import {
 import {
   PAYLOAD_GC_GRACE_MS,
   PAYLOAD_REF_RE,
+  mayHoldPayloadRef,
   payloadRefFor,
   withPayloadStoreLock,
 } from "./payload-registry.ts";
@@ -281,9 +282,9 @@ export function isPayloadRemotelyReadable(vault: string, sha256: string): boolea
     } catch {
       continue;
     }
-    if (!text.includes("osb-payload://")) continue;
+    if (!mayHoldPayloadRef(text)) continue;
     for (const line of text.split("\n")) {
-      if (!line.includes("osb-payload://") || !continuityRowIsShareable(line)) continue;
+      if (!mayHoldPayloadRef(line) || !continuityRowIsShareable(line)) continue;
       for (const ref of distinctRefs(line)) {
         if (!granted.has(ref)) {
           granted.add(ref);
@@ -506,12 +507,12 @@ function scanFile(
   } catch {
     return;
   }
-  if (!text.includes("osb-payload://")) return;
+  if (!mayHoldPayloadRef(text)) return;
   if (rel.startsWith(CONTINUITY_PREFIX) && rel.endsWith(".jsonl")) {
     const lines = text.split("\n");
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i]!;
-      if (!line.includes("osb-payload://")) continue;
+      if (!mayHoldPayloadRef(line)) continue;
       const remoteReadable = continuityRowIsShareable(line);
       for (const sha256 of distinctRefs(line)) {
         add(sha256, { path: rel, line: i + 1, remoteReadable });

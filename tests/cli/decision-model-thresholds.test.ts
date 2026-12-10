@@ -38,7 +38,7 @@ let configPath: string;
 let storePath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-thr-cli-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-thr-cli-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   configPath = join(tmp, "config.yaml");

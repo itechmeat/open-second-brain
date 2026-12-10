@@ -27,7 +27,7 @@ let env: StoreEnv;
 
 beforeEach(() => {
   // A vault that still holds a legacy Brain/ tree, switched: the strict case.
-  env = makeStoreEnv("osb-merge-store-only-");
+  env = makeStoreEnv("o2b-merge-store-only-");
   switchDevice(env.storeRoot);
 });
 

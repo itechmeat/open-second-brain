@@ -44,9 +44,9 @@ afterEach(() => {
 
 /** A vault that never switched, with no store configured, holding the rule at `SLUG`. */
 function unswitched(visibility: ReadonlyArray<string>): Vault {
-  const vault = mkdtempSync(join(tmpdir(), "osb-owed-feedback-vault-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-owed-feedback-vault-"));
   made.push(vault);
-  const configHome = mkdtempSync(join(tmpdir(), "osb-owed-feedback-cfg-"));
+  const configHome = mkdtempSync(join(tmpdir(), "o2b-owed-feedback-cfg-"));
   made.push(configHome);
   const configPath = join(configHome, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`);

@@ -3,7 +3,7 @@
  *
  * A whole session's extracted memories (taste signals), decisions,
  * learnings, an optional request/next-steps summary, and an optional
- * diary note, persisted in ONE call. OSB already exposes per-signal
+ * diary note, persisted in ONE call. O2B already exposes per-signal
  * writes and a session-summary digest, but closing a session cleanly
  * means several independent writes; a partial failure mid-way leaves the
  * vault in a half-captured state and a naive retry double-appends.

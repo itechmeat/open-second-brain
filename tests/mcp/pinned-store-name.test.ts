@@ -56,7 +56,7 @@ describe("brain_pinned_context result paths", () => {
     [undefined, "store:shared/pinned"],
   ] as const) {
     test(`store-only: write, read and clear name the register, not a vault path (${name})`, async () => {
-      env = makeStoreEnv("osb-pinned-name-");
+      env = makeStoreEnv("o2b-pinned-name-");
       switchDevice(env.storeRoot);
       const before = brainTreeDigest(env.vault);
       const server = await serverFor(env, reach);
@@ -78,14 +78,14 @@ describe("brain_pinned_context result paths", () => {
   }
 
   test("store-only without a private partition: the shared register", async () => {
-    env = makeStoreEnv("osb-pinned-name-shared-", { partitions: ["shared"] });
+    env = makeStoreEnv("o2b-pinned-name-shared-", { partitions: ["shared"] });
     switchDevice(env.storeRoot);
     const result = await pinned(await serverFor(env), { operation: "write", content: "x" });
     expect(result["path"]).toBe("store:shared/pinned");
   });
 
   test("unswitched: the file, as before", async () => {
-    env = makeStoreEnv("osb-pinned-name-legacy-");
+    env = makeStoreEnv("o2b-pinned-name-legacy-");
     const result = await pinned(await serverFor(env), { operation: "write", content: "x" });
     expect(result["path"]).toBe("Brain/pinned.md");
   });

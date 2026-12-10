@@ -10,7 +10,7 @@ import { resolveSearchFocusContextPack } from "../../../src/core/config.ts";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pack-focus-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pack-focus-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
 });
 
@@ -61,7 +61,7 @@ test("a null or expired focus leaves the pack byte-identical", () => {
 });
 
 test("resolveSearchFocusContextPack defaults off and reads the config key", () => {
-  const tmp = mkdtempSync(join(tmpdir(), "osb-pack-focus-cfg-"));
+  const tmp = mkdtempSync(join(tmpdir(), "o2b-pack-focus-cfg-"));
   const config = join(tmp, "config.yaml");
   writeFileSync(config, `vault: "${vault}"\n`);
   expect(resolveSearchFocusContextPack(config)).toBe(false);

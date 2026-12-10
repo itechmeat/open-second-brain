@@ -57,7 +57,7 @@ let savedAuto: string | undefined;
 function setUp(withStore: boolean): void {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
-  bench = makeMigrationBench("osb-claim-writes-", { withStore });
+  bench = makeMigrationBench("o2b-claim-writes-", { withStore });
   dropUnparseable(bench.vault);
   forgetMachineStateCache();
 }

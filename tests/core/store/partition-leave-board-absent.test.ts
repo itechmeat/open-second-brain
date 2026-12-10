@@ -56,7 +56,7 @@ function neverHadPage(prefix: string) {
 
 describe("a leave of a store that never had a page (ruling 1)", () => {
   test("no board folder is made and no page lock is taken; the result is the parent's", () => {
-    const { e, board } = neverHadPage("osb-leave-no-page-");
+    const { e, board } = neverHadPage("o2b-leave-no-page-");
     const { value, locks } = pageLocks(() =>
       leavePartition({ root: e.storeRoot, partition: "private", vault: e.vault }),
     );
@@ -72,7 +72,7 @@ describe("a leave of a store that never had a page (ruling 1)", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a board folder holding only other board files, made read-only: { left: true } as the parent answered, no page lock tried",
     () => {
-      const { e, board } = neverHadPage("osb-leave-no-page-board-ro-");
+      const { e, board } = neverHadPage("o2b-leave-no-page-board-ro-");
       mkdirSync(board, { recursive: true });
       writeFileSync(join(board, "scan-ledger.json"), "{}\n", { mode: 0o600 });
       chmodSync(board, 0o500);
@@ -93,7 +93,7 @@ describe("a leave of a store that never had a page (ruling 1)", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a read-only device state folder: the parent's refusal (the seen-shards ledger's lock), and no board folder made",
     () => {
-      const { e, store, board } = neverHadPage("osb-leave-no-page-ro-");
+      const { e, store, board } = neverHadPage("o2b-leave-no-page-ro-");
       chmodSync(store.deviceStateDir, 0o500);
       readOnly = store.deviceStateDir;
       let refusal: unknown = null;

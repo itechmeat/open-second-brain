@@ -110,7 +110,7 @@ function raiseItem(): void {
     agent: "seed",
     body: {
       authority: "agent",
-      item: "osb-reminder-item",
+      item: "o2b-reminder-item",
       project_id: "alpha",
       claim: { n: 12 },
       kind: "question",

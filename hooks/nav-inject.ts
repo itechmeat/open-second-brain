@@ -10,7 +10,7 @@
  *     immediate no-op with zero output, so the prompt preamble is byte-identical.
  *   - CADENCE-CONTROLLED: the map injects only when no fresh cadence stamp is
  *     live for this session (first-turn trigger, then at most once per window).
- *     Cadence state lives under the namespaced `osb.nav_tier.*` session-state
+ *     Cadence state lives under the namespaced `o2b.nav_tier.*` session-state
  *     key with an explicit epoch-ms expiry.
  *   - STRUCTURAL: the map content is derived from the vault's link graph
  *     (`buildNavmap` -> `graphStats`), never LLM-authored.
@@ -42,7 +42,7 @@ import { resolveHookVault } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 
 /** Namespaced cadence stamp key (binding D1 convention). */
-const NAV_TIER_STAMP_KEY = "osb.nav_tier.last_injected";
+const NAV_TIER_STAMP_KEY = "o2b.nav_tier.last_injected";
 
 const MINUTE_MS = 60_000;
 

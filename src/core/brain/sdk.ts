@@ -8,8 +8,8 @@
  * no logic. It is the in-process analogue of the CLI/MCP surfaces, not a
  * new subsystem.
  *
- * Source-backed writes map to OSB's actual model: `ingestSource` is the
- * write (the upstream `writeStatus` analogue - OSB stamps `updated_at`
+ * Source-backed writes map to O2B's actual model: `ingestSource` is the
+ * write (the upstream `writeStatus` analogue - O2B stamps `updated_at`
  * and rewrites idempotently rather than tracking a separate status
  * lifecycle), and `listSources`/`getSource`/`deleteSource` operate on the
  * `kind: brain-source` summary pages.

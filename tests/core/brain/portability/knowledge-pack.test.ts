@@ -50,6 +50,7 @@ import { queryByPreference } from "../../../../src/core/brain/query.ts";
 import { listSnapshots } from "../../../../src/core/brain/snapshot.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
+import { SHORT_NAME_SPELLINGS } from "../../../../src/core/short-name.ts";
 import { attachTrustMetadata } from "../../../../src/core/search/result-filters.ts";
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 
@@ -226,6 +227,29 @@ describe("export", () => {
     expect(() => selectKnowledgePack(src, ["pref-marked-rule"])).toThrow(
       "every selected entry was blocked as private; nothing is left to pack",
     );
+  });
+});
+
+describe("a pack built by a released version (short-name rename)", () => {
+  test("its released kind reads and verifies, and its digest is the one a pack built now has", () => {
+    seedSource();
+    exportPack(["topic:writing"]);
+    const manifestPath = join(packDir, "knowledge-pack.json");
+    const current = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+    expect(current["kind"]).toBe(SHORT_NAME_SPELLINGS.knowledgePackKind.current);
+    const builtNow = readKnowledgePack(packDir);
+
+    // The same pack as a released version wrote it: only the kind differs.
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({ ...current, kind: SHORT_NAME_SPELLINGS.knowledgePackKind.released }),
+    );
+    for (const _read of [1, 2]) {
+      const released = readKnowledgePack(packDir);
+      expect(released.integrity.verified).toBe(true);
+      expect(released.manifest.integrity.digest).toBe(builtNow.manifest.integrity.digest);
+      expect(previewKnowledgePack(dest, released).integrity.verified).toBe(true);
+    }
   });
 });
 

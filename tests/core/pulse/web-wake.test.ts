@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 const caller: PulseCaller = {
-  project: repoProject("open-second-brain"),
+  project: repoProject("sample-notes-box"),
   agent: "agent-one",
   session: "wake-session-1",
   authority: "agent",
@@ -66,7 +66,7 @@ const stateDirOf = (m: Machine): string =>
 
 describe("no service listens", () => {
   test("a poke writes nothing, makes no file, waits for nothing and fails nothing", () => {
-    const dir = mkTemp("osb-pulse-wake-none-");
+    const dir = mkTemp("o2b-pulse-wake-none-");
     const started = performance.now();
     for (let i = 0; i < 100; i += 1) pokePulseWake(dir);
     expect(performance.now() - started).toBeLessThan(250);
@@ -74,7 +74,7 @@ describe("no service listens", () => {
   });
 
   test("a channel left by a service that ended takes no byte", () => {
-    const dir = mkTemp("osb-pulse-wake-ended-");
+    const dir = mkTemp("o2b-pulse-wake-ended-");
     const { channel } = listen(dir);
     channel.close();
     expect(() => pokePulseWake(dir)).not.toThrow();
@@ -84,7 +84,7 @@ describe("no service listens", () => {
   test.skipIf(process.platform === "win32")(
     "a regular file where the channel lives is never written",
     () => {
-      const dir = mkTemp("osb-pulse-wake-file-");
+      const dir = mkTemp("o2b-pulse-wake-file-");
       const { channel } = listen(dir);
       channel.close();
       const states = join(dir, PULSE_STATE_DIR);
@@ -97,7 +97,7 @@ describe("no service listens", () => {
 
   test("a board write answers as before", () => {
     const [m] = machines(stores, "dev-a") as [Machine];
-    expect(raiseOn(m, caller, "No service")).toBe("osb1");
+    expect(raiseOn(m, caller, "No service")).toBe("snb1");
   });
 });
 
@@ -105,7 +105,7 @@ describe("a service listens", () => {
   test.skipIf(process.platform === "win32")(
     "every poke is heard at once, and a closed channel leaves no file behind",
     async () => {
-      const dir = mkTemp("osb-pulse-wake-heard-");
+      const dir = mkTemp("o2b-pulse-wake-heard-");
       const { channel, heard } = listen(dir);
       pokePulseWake(dir);
       expect(await until(() => heard() >= 1)).toBe(true);

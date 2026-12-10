@@ -362,7 +362,7 @@ function passInstant(day: number, passAt: "minute" | "end"): Date {
 function runHistory(options: HistoryRunOptions): DreamHistoryResult {
   const { seed, coveredDay, replayDay } = options;
   const passAt = options.passAt ?? "minute";
-  const env = makeStoreEnv(`osb-dream-history-${seed}-`);
+  const env = makeStoreEnv(`o2b-dream-history-${seed}-`);
   try {
     switchDevice(env.storeRoot);
     // The baseline of `dream-window-context` wrote this file; a store-only

@@ -244,7 +244,7 @@ describe("adoption on one machine (A15, A7)", () => {
   });
 
   test("an adoption with no other board change moves the items on the view writer's page", () => {
-    const view = mkTemp("osb-pulse-adoption-view-");
+    const view = mkTemp("o2b-pulse-adoption-view-");
     const store = openStore({ root: m.root, device: m.device });
     refreshPulse(store, { now: () => clock });
     refreshPulsePage(store, {

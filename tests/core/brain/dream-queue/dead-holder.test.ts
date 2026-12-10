@@ -39,7 +39,7 @@ let queue: DreamQueue;
 let ops: FixtureOperations;
 
 beforeEach(() => {
-  m = makeMachines(["dev-a"], "osb-dream-dead-holder-");
+  m = makeMachines(["dev-a"], "o2b-dream-dead-holder-");
   store = m.open("dev-a");
   claimDreamOwner(store, "claude", { writer: "o2b", authority: "human" });
   claimSettled(store, readDreamOwner(store));

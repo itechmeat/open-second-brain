@@ -132,7 +132,7 @@ function claimed(vault: string, rel: string): boolean {
 }
 
 describe("files the in-vault state writers name", () => {
-  const parent = mkdtempSync(join(tmpdir(), "osb-writer-targets-"));
+  const parent = mkdtempSync(join(tmpdir(), "o2b-writer-targets-"));
   const vault = join(parent, "vault");
   mkdirSync(vault, { recursive: true });
   const all = targets(vault);

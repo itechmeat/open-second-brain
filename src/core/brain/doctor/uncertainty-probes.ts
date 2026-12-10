@@ -127,11 +127,11 @@ export const vaultMarkerProbe: DoctorCheck = {
   },
 };
 
-/** Code for a `.lock` file the doctor found in one of OSB's vault directories. */
+/** Code for a `.lock` file the doctor found in one of O2B's vault directories. */
 const STALE_LOCK_CODE = "stale-lock";
 
 /**
- * Report every `.lock` file in the directories OSB writes into the vault.
+ * Report every `.lock` file in the directories O2B writes into the vault.
  *
  * The scan takes the VAULT and enumerates its own roots
  * ({@link scanStaleLocks}). This probe used to pass `brainDirs(vault).brain`

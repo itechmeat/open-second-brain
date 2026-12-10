@@ -21,7 +21,7 @@ const NOW = new Date("2026-11-06T12:00:00Z");
 let env: StoreEnv;
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-snapshot-store-only-");
+  env = makeStoreEnv("o2b-snapshot-store-only-");
   switchDevice(env.storeRoot);
 });
 

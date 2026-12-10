@@ -39,7 +39,7 @@ const LINE_BREAKS = Array.from({ length: 0x2030 }, (_, cp) => String.fromCodePoi
 
 let board: BoardStore;
 beforeEach(() => {
-  board = boardStore("osb-pulse-name-render-");
+  board = boardStore("o2b-pulse-name-render-");
   board.put(namedBoardRecords());
   // Refreshed now, so the listing's own refresh finds nothing due and keeps the file.
   board.refresh(Date.now());

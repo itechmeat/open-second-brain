@@ -1,10 +1,10 @@
 /**
- * `@osb set` marker write-back engine (today-operator-surface,
+ * `@o2b set` marker write-back engine (today-operator-surface,
  * t_d7be2a0c).
  *
  * Turns a prose marker like
  *
- *     @osb set note=[[A Paper]] field=status value=finished
+ *     @o2b set note=[[A Paper]] field=status value=finished
  *
  * into a schema-validated frontmatter attribute mutation on the target
  * note. The engine is deliberately decoupled from the vault walker: it
@@ -34,7 +34,7 @@
  *
  * Determinism: files are processed in the given order, markers in
  * document order, and the audit timestamp is injected via `now`. Applied
- * markers are annotated with the `@osb✓` sentinel that `discoverMarkers`
+ * markers are annotated with the `@o2b✓` sentinel that `discoverMarkers`
  * skips, so a second run over the same files applies nothing.
  */
 
@@ -228,7 +228,7 @@ interface AppliedMarker {
 }
 
 /**
- * Apply (or report on) every `@osb set` marker found in `opts.files`.
+ * Apply (or report on) every `@o2b set` marker found in `opts.files`.
  * See the module header for the mode contract.
  */
 export async function applyMarkerWritebacks(

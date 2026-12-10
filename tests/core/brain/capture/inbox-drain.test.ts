@@ -42,7 +42,7 @@ const NOW = new Date("2026-07-19T12:00:00Z");
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-inbox-drain-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-inbox-drain-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

@@ -16,7 +16,7 @@ const NOW = 1_750_000_000_000;
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-lifecycle-focus-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-lifecycle-focus-"));
   mkdirSync(join(vault, "Brain", "inbox"), { recursive: true });
 });
 

@@ -41,7 +41,7 @@ import {
   resetHostProbeRunner,
   setHostProbeRunner,
 } from "../../../../src/core/install/host-probe.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
 import type { InstallEnv, McpPayload } from "../../../../src/core/install/types.ts";
@@ -51,8 +51,8 @@ let home: string;
 let stderrBuf: string[];
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-codex-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-codex-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-codex-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-codex-h-"));
   stderrBuf = [];
 });
 
@@ -153,7 +153,7 @@ function fakeCodex(opts: { available?: boolean; addExitCode?: number } = {}): Fa
     const existing = existsSync(configPath(codexHome))
       ? readFileSync(configPath(codexHome), "utf8")
       : "";
-    // Drop whole `[mcp_servers.<osb>]` sections, header through body, so
+    // Drop whole `[mcp_servers.<o2b>]` sections, header through body, so
     // a re-add does not stack a second copy of the table.
     const kept: string[] = [];
     let skipping = false;
@@ -228,8 +228,8 @@ describe("codex adapter — the CLI is present", () => {
     setCodexRunner(host.runner);
     install();
     const adds = host.calls.filter((c) => c[1] === "add");
-    expect(adds.map((c) => c[2]).toSorted()).toEqual([OSB_KEY_FULL, OSB_KEY_WRITER].toSorted());
-    const full = adds.find((c) => c[2] === OSB_KEY_FULL)!;
+    expect(adds.map((c) => c[2]).toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
+    const full = adds.find((c) => c[2] === O2B_KEY_FULL)!;
     const launcher = launcherCommand();
     expect(full.slice(full.indexOf("--") + 1)).toEqual([
       launcher.command,
@@ -265,7 +265,7 @@ describe("codex adapter — the CLI is present", () => {
     const host = fakeCodex();
     setCodexRunner(host.runner);
     install();
-    const add = host.calls.find((c) => c[1] === "add" && c[2] === OSB_KEY_FULL)!;
+    const add = host.calls.find((c) => c[1] === "add" && c[2] === O2B_KEY_FULL)!;
     expect(add).toContain("VAULT_AGENT_NAME=codex-claude-vps");
     const hostQualified = fakeCodex();
     setCodexRunner(hostQualified.runner);
@@ -284,7 +284,7 @@ describe("codex adapter — the CLI is present", () => {
     const first = readFileSync(configPath(), "utf8");
     install();
     expect(readFileSync(configPath(), "utf8")).toBe(first);
-    expect(host.registered().toSorted()).toEqual([OSB_KEY_FULL, OSB_KEY_WRITER].toSorted());
+    expect(host.registered().toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
   });
 
   test("a dry run registers nothing and records no manifest entry", () => {
@@ -301,7 +301,7 @@ describe("codex adapter — the CLI is present", () => {
     setCodexRunner(host.runner);
     install();
     expect(stderrBuf.join("")).toContain("codex mcp add failed");
-    expect(readFileSync(configPath(), "utf8")).toContain(`[mcp_servers.${OSB_KEY_FULL}]`);
+    expect(readFileSync(configPath(), "utf8")).toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
     expect(readManifest(vault).installs["codex"]!.operation).toBe("managed-block");
   });
 });
@@ -313,8 +313,8 @@ describe("codex adapter — the CLI is absent", () => {
     setCodexRunner(absentCodex());
     install();
     const toml = readFileSync(configPath(), "utf8");
-    expect(toml).toContain(`[mcp_servers.${OSB_KEY_FULL}]`);
-    expect(toml).toContain(`[mcp_servers.${OSB_KEY_WRITER}]`);
+    expect(toml).toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
+    expect(toml).toContain(`[mcp_servers.${O2B_KEY_WRITER}]`);
     expect(toml).toContain(`"--host-target", "codex"`);
     expect(toml).toContain('VAULT_AGENT_NAME = "codex-claude-vps"');
     expect(readManifest(vault).installs["codex"]!.operation).toBe("managed-block");
@@ -331,7 +331,7 @@ describe("codex adapter — the CLI is absent", () => {
       expect(toml).toContain(line);
     }
     expect(toml.indexOf('[plugins."open-second-brain@open-second-brain"]')).toBeLessThan(
-      toml.indexOf(`[mcp_servers.${OSB_KEY_FULL}]`),
+      toml.indexOf(`[mcp_servers.${O2B_KEY_FULL}]`),
     );
   });
 
@@ -365,7 +365,7 @@ describe("codex adapter — detect and plan", () => {
 
   test("detect reports drift when only one of the two tables is declared", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
-    writeFileSync(configPath(), `[mcp_servers.${OSB_KEY_FULL}]\ncommand = "o2b"\nargs = []\n`);
+    writeFileSync(configPath(), `[mcp_servers.${O2B_KEY_FULL}]\ncommand = "o2b"\nargs = []\n`);
     setCodexRunner(absentCodex());
     expect(codexAdapter.detect(env()).status).toBe("drift");
   });
@@ -401,16 +401,16 @@ describe("codex adapter — verify", () => {
     const host = fakeCodex();
     setCodexRunner(host.runner);
     install();
-    stageProbe([OSB_KEY_FULL, OSB_KEY_WRITER]);
+    stageProbe([O2B_KEY_FULL, O2B_KEY_WRITER]);
     const result = codexAdapter.verify(env());
     expect(result.status).toBe("ok");
-    expect(result.details.join("; ")).toContain("`codex mcp list` reports both OSB servers");
+    expect(result.details.join("; ")).toContain("`codex mcp list` reports both O2B servers");
   });
 
   test("the fallback file matching the canonical payload verifies ok", () => {
     setCodexRunner(absentCodex());
     install();
-    stageProbe([OSB_KEY_FULL, OSB_KEY_WRITER]);
+    stageProbe([O2B_KEY_FULL, O2B_KEY_WRITER]);
     const result = codexAdapter.verify(env());
     expect(result.status).toBe("ok");
     expect(result.details.join("; ")).toContain(configPath());
@@ -419,7 +419,7 @@ describe("codex adapter — verify", () => {
   test("an edited table on the fallback path is drift, and re-applying is the remedy", () => {
     setCodexRunner(absentCodex());
     install();
-    stageProbe([OSB_KEY_FULL, OSB_KEY_WRITER]);
+    stageProbe([O2B_KEY_FULL, O2B_KEY_WRITER]);
     writeFileSync(
       configPath(),
       readFileSync(configPath(), "utf8").replace(
@@ -440,7 +440,7 @@ describe("codex adapter — verify", () => {
     setCodexRunner(host.runner);
     install();
     expect(readFileSync(configPath(), "utf8")).not.toContain("--host-target");
-    stageProbe([OSB_KEY_FULL, OSB_KEY_WRITER]);
+    stageProbe([O2B_KEY_FULL, O2B_KEY_WRITER]);
     expect(codexAdapter.verify(env()).status).toBe("ok");
   });
 
@@ -451,7 +451,7 @@ describe("codex adapter — verify", () => {
     stageProbe([]);
     const result = codexAdapter.verify(env());
     expect(result.status).toBe("mcp-unreachable");
-    expect(result.details.join("; ")).toContain(OSB_KEY_FULL);
+    expect(result.details.join("; ")).toContain(O2B_KEY_FULL);
     expect(result.fix_hint ?? "").toContain("restart");
   });
 
@@ -500,7 +500,7 @@ describe("codex adapter — uninstall", () => {
     codexAdapter.uninstall(env(), applyOpts());
     expect(host.registered()).toEqual([]);
     expect(
-      host.calls.filter((c) => c[1] === "remove" && c[2] === OSB_KEY_WRITER).length,
+      host.calls.filter((c) => c[1] === "remove" && c[2] === O2B_KEY_WRITER).length,
     ).toBeGreaterThan(0);
     expect(readManifest(vault).installs["codex"]).toBeUndefined();
   });
@@ -512,8 +512,8 @@ describe("codex adapter — uninstall", () => {
     install();
     codexAdapter.uninstall(env(), applyOpts());
     const toml = readFileSync(configPath(), "utf8");
-    expect(toml).not.toContain(`[mcp_servers.${OSB_KEY_FULL}]`);
-    expect(toml).not.toContain(`[mcp_servers.${OSB_KEY_WRITER}]`);
+    expect(toml).not.toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
+    expect(toml).not.toContain(`[mcp_servers.${O2B_KEY_WRITER}]`);
     expect(toml).toContain("[mcp_servers.some-other-tool]");
     expect(toml).toContain('[plugins."open-second-brain@open-second-brain"]');
   });
@@ -524,14 +524,14 @@ describe("codex adapter — uninstall", () => {
     install();
     setCodexRunner(absentCodex());
     codexAdapter.uninstall(env(), applyOpts());
-    expect(readFileSync(configPath(), "utf8")).not.toContain(`[mcp_servers.${OSB_KEY_FULL}]`);
+    expect(readFileSync(configPath(), "utf8")).not.toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
   });
 
   test("a dry run removes nothing", () => {
     setCodexRunner(absentCodex());
     install();
     codexAdapter.uninstall(env(), { ...applyOpts(), dryRun: true });
-    expect(readFileSync(configPath(), "utf8")).toContain(`[mcp_servers.${OSB_KEY_FULL}]`);
+    expect(readFileSync(configPath(), "utf8")).toContain(`[mcp_servers.${O2B_KEY_FULL}]`);
     expect(readManifest(vault).installs["codex"]).toBeDefined();
   });
 
@@ -587,8 +587,8 @@ describe("a commented-out table is not a declaration", () => {
     });
     const result = codexAdapter.verify(env());
     expect(result.status).toBe("drift");
-    expect(result.details.join("; ")).toContain(OSB_KEY_FULL);
-    expect(result.details.join("; ")).toContain(OSB_KEY_WRITER);
+    expect(result.details.join("; ")).toContain(O2B_KEY_FULL);
+    expect(result.details.join("; ")).toContain(O2B_KEY_WRITER);
   });
 
   test("an indented but uncommented header still counts as declared", () => {
@@ -623,14 +623,14 @@ describe("uninstall does not forget an install it failed to remove", () => {
     const result = codexAdapter.uninstall(env(), { ...applyOpts(), fromSnippet: false });
     expect(result.removed_keys).toEqual([]);
     expect(result.skipped.map(([name]) => name).toSorted()).toEqual(
-      [OSB_KEY_FULL, OSB_KEY_WRITER].toSorted(),
+      [O2B_KEY_FULL, O2B_KEY_WRITER].toSorted(),
     );
     expect(readManifest(vault).installs["codex"]).toBeDefined();
 
     // The retry, once the host is willing again.
     setCodexRunner(host.runner);
     const retry = codexAdapter.uninstall(env(), { ...applyOpts(), fromSnippet: false });
-    expect(retry.removed_keys.toSorted()).toEqual([OSB_KEY_FULL, OSB_KEY_WRITER].toSorted());
+    expect(retry.removed_keys.toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
     expect(readManifest(vault).installs["codex"]).toBeUndefined();
   });
 
@@ -643,7 +643,7 @@ describe("uninstall does not forget an install it failed to remove", () => {
   });
 
   test("nothing left to remove is a completed uninstall, not a failure", () => {
-    // A skip is not a failure. `no OSB tables declared` means the file
+    // A skip is not a failure. `no O2B tables declared` means the file
     // path found nothing to strip, and keeping the entry alive for that
     // would make the manifest unclearable.
     setCodexRunner(absentCodex());

@@ -35,7 +35,7 @@ function tombstonesIn(partition: "shared" | "private"): number {
 }
 
 test("a shared capture with a private later record is forgotten in both partitions", () => {
-  env = makeStoreEnv("osb-forget-signal-", { dualWrite: false });
+  env = makeStoreEnv("o2b-forget-signal-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
     partition: "shared",
@@ -70,7 +70,7 @@ test("a shared capture with a private later record is forgotten in both partitio
 });
 
 test("a removal while a shard of the signal is gone since this machine read it refuses", () => {
-  env = makeStoreEnv("osb-forget-signal-gone-", { dualWrite: false });
+  env = makeStoreEnv("o2b-forget-signal-gone-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
     partition: "shared",
@@ -117,7 +117,7 @@ test("a removal while a shard of the signal is gone since this machine read it r
 });
 
 test("a removal whose shared tombstone failed is finished by a retry", () => {
-  env = makeStoreEnv("osb-forget-signal-retry-", { dualWrite: false });
+  env = makeStoreEnv("o2b-forget-signal-retry-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
     partition: "shared",
@@ -171,7 +171,7 @@ test("a migrated signal record's page body parses as the page, with no doubled h
 });
 
 test("a captured quote that starts with a Raw heading reads back as written", () => {
-  env = makeStoreEnv("osb-signal-raw-heading-", { dualWrite: false });
+  env = makeStoreEnv("o2b-signal-raw-heading-", { dualWrite: false });
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",
@@ -195,7 +195,7 @@ test("a captured quote that starts with a Raw heading reads back as written", ()
 });
 
 test("a migrated signal record rebuilds as a page with one heading over the expanded text", () => {
-  env = makeStoreEnv("osb-migrated-signal-page-", { dualWrite: false });
+  env = makeStoreEnv("o2b-migrated-signal-page-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
     partition: "shared",

@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 test("a legacy Brain/ file on a switched machine is not quote evidence", () => {
-  env = makeStoreEnv("osb-quote-stale-");
+  env = makeStoreEnv("o2b-quote-stale-");
   switchDevice(env.storeRoot);
   writeFileSync(join(env.vault, "Brain", "standing-rules.md"), "Stale text after the switch.\n");
   mkdirSync(join(env.vault, "notes"), { recursive: true });
@@ -46,7 +46,7 @@ test("a legacy Brain/ file on a switched machine is not quote evidence", () => {
 });
 
 test("a preference page is judged against the bullet the session received, never a later read", () => {
-  env = makeStoreEnv("osb-quote-stored-pref-");
+  env = makeStoreEnv("o2b-quote-stored-pref-");
   switchDevice(env.storeRoot);
   writePreference(env.vault, {
     slug: "otters",

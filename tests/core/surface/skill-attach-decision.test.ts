@@ -61,7 +61,7 @@ function writeSkill(root: string, name: string, description: string, extra = "")
 
 beforeEach(() => {
   resetDecisionSpendCache();
-  tmp = mkdtempSync(join(tmpdir(), "osb-skill-dm-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-skill-dm-"));
   vault = join(tmp, "vault");
   // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
   mkdirSync(join(vault, "Brain"), { recursive: true });

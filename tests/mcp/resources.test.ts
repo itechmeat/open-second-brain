@@ -148,10 +148,10 @@ describe("MCP resources — capabilities and discovery", () => {
     const r = await listResources(server);
     const uris = r.result.resources.map((x: any) => x.uri).toSorted();
     expect(uris).toEqual([
-      "osb://digest/latest",
-      "osb://lessons",
-      "osb://preferences/active",
-      "osb://status",
+      "o2b://digest/latest",
+      "o2b://lessons",
+      "o2b://preferences/active",
+      "o2b://status",
     ]);
     for (const desc of r.result.resources) {
       expect(desc.mimeType).toBe("text/markdown");
@@ -166,16 +166,16 @@ describe("MCP resources — capabilities and discovery", () => {
     const r = await listTemplates(server);
     const templates = r.result.resourceTemplates.map((t: any) => t.uriTemplate).toSorted();
     expect(templates).toEqual([
-      "osb://backlinks/{id}",
-      "osb://log/{date}",
-      "osb://preference/{id}",
-      "osb://rule-topic/{slug}",
-      "osb://topic/{id}",
+      "o2b://backlinks/{id}",
+      "o2b://log/{date}",
+      "o2b://preference/{id}",
+      "o2b://rule-topic/{slug}",
+      "o2b://topic/{id}",
     ]);
   });
 });
 
-describe("MCP resources — read osb://preferences/active", () => {
+describe("MCP resources — read o2b://preferences/active", () => {
   test("returns the active.md body", async () => {
     writePreference(vault, {
       slug: "rule-a",
@@ -195,10 +195,10 @@ describe("MCP resources — read osb://preferences/active", () => {
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://preferences/active");
+    const r = await read(server, "o2b://preferences/active");
     expect(r.result.contents).toHaveLength(1);
     const c = r.result.contents[0];
-    expect(c.uri).toBe("osb://preferences/active");
+    expect(c.uri).toBe("o2b://preferences/active");
     expect(c.mimeType).toBe("text/markdown");
     expect(c.text).toContain("pref-rule-a");
     expect(c.text).toContain("Be tidy");
@@ -224,29 +224,29 @@ describe("MCP resources — read osb://preferences/active", () => {
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://preferences/active");
+    const r = await read(server, "o2b://preferences/active");
     expect(r.result.contents[0].text).toContain("pref-rule-b");
   });
 });
 
-describe("MCP resources — read osb://lessons", () => {
+describe("MCP resources — read o2b://lessons", () => {
   test("regenerates lessons.md on demand when missing and returns its body", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://lessons");
+    const r = await read(server, "o2b://lessons");
     expect(r.result.contents).toHaveLength(1);
     const c = r.result.contents[0];
-    expect(c.uri).toBe("osb://lessons");
+    expect(c.uri).toBe("o2b://lessons");
     expect(c.mimeType).toBe("text/markdown");
     expect(c.text).toContain("# Lessons");
   });
 });
 
-describe("MCP resources — read osb://digest/latest", () => {
+describe("MCP resources — read o2b://digest/latest", () => {
   test("returns rendered digest markdown (empty window is non-empty markdown)", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://digest/latest");
+    const r = await read(server, "o2b://digest/latest");
     expect(r.result.contents[0].mimeType).toBe("text/markdown");
     expect(typeof r.result.contents[0].text).toBe("string");
     expect(r.result.contents[0].text.length).toBeGreaterThan(0);
@@ -268,7 +268,7 @@ describe("MCP resources — read osb://digest/latest", () => {
     const initialized = await initialize(server);
     expect(initialized.result.instructions).toContain("A dream digest is available");
     expect(pendingDreamDigest(vault, configPath)?.text).toContain("Read before editing");
-    await read(server, "osb://digest/latest");
+    await read(server, "o2b://digest/latest");
     expect(pendingDreamDigest(vault, configPath)?.text).toContain("Read before editing");
   });
 
@@ -296,7 +296,7 @@ describe("MCP resources — read osb://digest/latest", () => {
   });
 });
 
-describe("MCP resources — read osb://preference/{id}", () => {
+describe("MCP resources — read o2b://preference/{id}", () => {
   test("returns the active pref body, accepting bare slug or prefixed id", async () => {
     writePreference(vault, {
       slug: "named-rule",
@@ -314,8 +314,8 @@ describe("MCP resources — read osb://preference/{id}", () => {
     });
     const server = makeServer();
     await initialize(server);
-    const slug = await read(server, "osb://preference/named-rule");
-    const prefixed = await read(server, "osb://preference/pref-named-rule");
+    const slug = await read(server, "o2b://preference/named-rule");
+    const prefixed = await read(server, "o2b://preference/pref-named-rule");
     expect(slug.result.contents[0].text).toContain("named-rule");
     expect(prefixed.result.contents[0].text).toBe(slug.result.contents[0].text);
   });
@@ -351,14 +351,14 @@ Body.
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://preference/old-thing");
+    const r = await read(server, "o2b://preference/old-thing");
     expect(r.result.contents[0].text).toContain("retired_reason: rebutted");
   });
 
   test("missing id raises a tool error", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://preference/does-not-exist");
+    const r = await read(server, "o2b://preference/does-not-exist");
     expect(r.error).toBeDefined();
     expect(r.error.message).toContain("no preference or retired entry");
   });
@@ -366,14 +366,14 @@ Body.
   test("malformed slug raises INVALID_PARAMS", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://preference/..");
+    const r = await read(server, "o2b://preference/..");
     expect(r.error).toBeDefined();
     // validateSlug throws "slug must not contain '..' traversal".
     expect(r.error.message.toLowerCase()).toMatch(/slug|invalid|traversal/);
   });
 });
 
-describe("MCP resources — read osb://rule-topic/{slug} and its alias osb://topic/{slug}", () => {
+describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://topic/{slug}", () => {
   test("a rule-topic slug shaped like a topic id still answers through the old name", async () => {
     const slug = "01KA0000000000000000000000";
     writeSignal(vault, {
@@ -388,7 +388,7 @@ describe("MCP resources — read osb://rule-topic/{slug} and its alias osb://top
     });
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, `osb://topic/${slug}`);
+    const r = await read(server, `o2b://topic/${slug}`);
     expect(r.result.contents[0].text).toContain(`# Brain topic: ${slug}`);
   });
 
@@ -414,10 +414,10 @@ describe("MCP resources — read osb://rule-topic/{slug} and its alias osb://top
     });
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://rule-topic/tidy");
+    const r = await read(server, "o2b://rule-topic/tidy");
     const text = r.result.contents[0].text as string;
     // The old name answers the same body for one minor version.
-    const alias = await read(server, "osb://topic/tidy");
+    const alias = await read(server, "o2b://topic/tidy");
     expect(alias.result.contents[0].text).toBe(text);
     expect(text).toContain("# Brain topic: tidy");
     expect(text).toContain("pref-tidy");
@@ -431,21 +431,21 @@ describe("MCP resources — read osb://rule-topic/{slug} and its alias osb://top
   });
 });
 
-describe("MCP resources — read osb://log/{date}", () => {
+describe("MCP resources — read o2b://log/{date}", () => {
   test("returns the log file body when present", async () => {
     const path = logPath(vault, "2026-05-14");
     writeFileSync(path, "# Brain Log — 2026-05-14\n\nhello\n", "utf8");
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://log/2026-05-14");
+    const r = await read(server, "o2b://log/2026-05-14");
     expect(r.result.contents[0].text).toContain("hello");
   });
 
   test("missing date raises a tool error", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://log/2026-05-14");
+    const r = await read(server, "o2b://log/2026-05-14");
     expect(r.error).toBeDefined();
     expect(r.error.message).toContain("no log file for date");
   });
@@ -453,12 +453,12 @@ describe("MCP resources — read osb://log/{date}", () => {
   test("malformed date raises INVALID_PARAMS", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://log/not-a-date");
+    const r = await read(server, "o2b://log/not-a-date");
     expect(r.error).toBeDefined();
   });
 });
 
-describe("MCP resources — read osb://status", () => {
+describe("MCP resources — read o2b://status", () => {
   test("returns markdown with counts and activity sections", async () => {
     writePreference(vault, {
       slug: "alpha",
@@ -474,7 +474,7 @@ describe("MCP resources — read osb://status", () => {
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://status");
+    const r = await read(server, "o2b://status");
     const text = r.result.contents[0].text as string;
     expect(text).toContain("# Brain status");
     expect(text).toContain("## Counts");
@@ -493,7 +493,7 @@ describe("MCP resources — read osb://status", () => {
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://status");
+    const r = await read(server, "o2b://status");
     const text = r.result.contents[0].text as string;
     expect(text).toContain("## Maintenance debt");
     expect(text).toContain("never dreamed");
@@ -516,7 +516,7 @@ describe("MCP resources — read osb://status", () => {
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://status");
+    const r = await read(server, "o2b://status");
     const text = r.result.contents[0].text as string;
     expect(text).toContain("## Maintenance debt");
     expect(text).toContain("1 log event");
@@ -524,7 +524,7 @@ describe("MCP resources — read osb://status", () => {
   });
 });
 
-describe("MCP resources — read osb://backlinks/{id}", () => {
+describe("MCP resources — read o2b://backlinks/{id}", () => {
   test("renders count + grouped sources for a referenced pref", async () => {
     writePreference(vault, {
       slug: "target",
@@ -551,7 +551,7 @@ describe("MCP resources — read osb://backlinks/{id}", () => {
 
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://backlinks/pref-target");
+    const r = await read(server, "o2b://backlinks/pref-target");
     const text = r.result.contents[0].text as string;
     expect(text).toContain("# Backlinks to `pref-target`");
     expect(text).toContain("Total inbound references:");
@@ -561,7 +561,7 @@ describe("MCP resources — read osb://backlinks/{id}", () => {
   test("renders zero-state message for targets with no backlinks", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://backlinks/pref-nothing");
+    const r = await read(server, "o2b://backlinks/pref-nothing");
     const text = r.result.contents[0].text as string;
     expect(text).toContain("# Backlinks to `pref-nothing`");
     expect(text).toContain("Total inbound references: 0");
@@ -578,10 +578,10 @@ describe("MCP resources — unknown URI", () => {
     expect(r.error.message).toContain("unsupported resource uri");
   });
 
-  test("returns INVALID_PARAMS for an unrecognised osb:// shape", async () => {
+  test("returns INVALID_PARAMS for an unrecognised o2b:// shape", async () => {
     const server = makeServer();
     await initialize(server);
-    const r = await read(server, "osb://nonsense/x");
+    const r = await read(server, "o2b://nonsense/x");
     expect(r.error).toBeDefined();
   });
 

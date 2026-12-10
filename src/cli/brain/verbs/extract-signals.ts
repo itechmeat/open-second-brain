@@ -6,7 +6,7 @@
  * prints the mining plan plus the single needs-llm-step envelope the
  * calling agent answers. With `--payload` / `--payload-file` it validates
  * that answer and writes the accepted items as speculative inbox signals.
- * OSB runs no model on either path.
+ * O2B runs no model on either path.
  *
  * Every commit records its outcome in the session mining ledger over the
  * session's current mined turns. The plan records the hash of the turns it

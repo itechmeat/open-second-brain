@@ -388,7 +388,7 @@ export function gateFailures(
 async function main(): Promise<number> {
   // One scratch dir for the scanner and the exported tree, removed below:
   // the run leaves nothing on the machine.
-  const scratch = mkdtempSync(join(tmpdir(), "osb-hermes-scan-"));
+  const scratch = mkdtempSync(join(tmpdir(), "o2b-hermes-scan-"));
   try {
     const guard = join(scratch, "guard");
     await writeGuard(guard);

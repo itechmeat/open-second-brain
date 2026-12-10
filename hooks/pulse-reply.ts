@@ -3,8 +3,8 @@
  * UserPromptSubmit hook: the owner's replies to the pulse board.
  *
  * The owner answers an item by starting a prompt line with `=` and its
- * token (`=osb4 use the second option`); `=osb4 ?` or a bare `=osb4`
- * asks to see it, and `=osb4 ! text` insists on the answer from another
+ * token (`=o2b4 use the second option`); `=o2b4 ?` or a bare `=o2b4`
+ * asks to see it, and `=o2b4 ! text` insists on the answer from another
  * project's session (design D6). This hook names, for each such line,
  * what the token names on the board and what the line asks of the agent:
  * in the item's own project the reply is acted on; in another project's

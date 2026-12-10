@@ -154,7 +154,7 @@ const expectedDrawing = (blocks: ReadonlyArray<PulseDetailsBlock>): unknown[] =>
   });
 
 const openWith = (details: string): Promise<Browser> =>
-  open(oneProject([webItem({ id: "i1", token: "osb1", details })]));
+  open(oneProject([webItem({ id: "i1", token: "o2b1", details })]));
 
 describe("the details of an open item are drawn as blocks", () => {
   test("a paragraph of several lines wraps each line, a paragraph of one does not", async () => {
@@ -270,7 +270,7 @@ describe("the details of an open item are drawn as blocks", () => {
 
   test("details of white space only draw nothing", async () => {
     const b = await open(
-      oneProject([webItem({ id: "i1", token: "osb1", details: " \n ", meanwhile: "Waiting" })]),
+      oneProject([webItem({ id: "i1", token: "o2b1", details: " \n ", meanwhile: "Waiting" })]),
     );
     expect(detailsOf(b)).toBeUndefined();
     expect(classed(board(b), "meanwhile")).toHaveLength(1);
@@ -286,7 +286,7 @@ describe("the details of an answered and of a closed item are drawn the same way
       oneProject([
         webItem({
           id: "i1",
-          token: "osb1",
+          token: "o2b1",
           section: "answered",
           state: "answered",
           needs_owner: false,
@@ -302,10 +302,10 @@ describe("the details of an answered and of a closed item are drawn the same way
   test("a closed item", async () => {
     const b = await open(
       oneProject([
-        webItem({ id: "i0", token: "osb9" }),
+        webItem({ id: "i0", token: "o2b9" }),
         webItem({
           id: "i1",
-          token: "osb1",
+          token: "o2b1",
           section: "closed",
           state: "done",
           needs_owner: false,

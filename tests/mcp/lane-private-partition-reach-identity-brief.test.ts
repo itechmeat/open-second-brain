@@ -44,7 +44,7 @@ async function seeded(
 ): Promise<LaneEnv> {
   if (!savedEnv.has(ENV_KEY)) savedEnv.set(ENV_KEY, process.env[ENV_KEY]);
   process.env[ENV_KEY] = "true";
-  const lane = makeLaneEnv("store", "osb-lane-identity-brief-");
+  const lane = makeLaneEnv("store", "o2b-lane-identity-brief-");
   lanes.push(lane);
   const first = await callJson(localServer(lane), "brain_brief", { view, ...args });
   expect(first["error"]).toBeUndefined();

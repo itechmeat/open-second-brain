@@ -2,7 +2,7 @@
  * Source distillation (Ingestion & Import Robustness suite, t_2e2e959f).
  *
  * Condenses one source into discrete atomic claims, each carrying provenance
- * back to the exact block it was drawn from. Composes the primitives OSB
+ * back to the exact block it was drawn from. Composes the primitives O2B
  * already has - block-id wikilinks (`[[Note#^abc]]`), source sha256 provenance,
  * and the idempotent per-source page write - rather than building extraction
  * from scratch.

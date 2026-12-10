@@ -48,7 +48,7 @@ let bench: MigrationBench;
 beforeEach(() => {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
-  bench = makeMigrationBench("osb-run-state-read-");
+  bench = makeMigrationBench("o2b-run-state-read-");
   dropUnparseable(bench.vault);
   forgetMachineStateCache();
 });

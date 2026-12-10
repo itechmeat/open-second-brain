@@ -1,6 +1,6 @@
 /**
  * Grammar coverage for the two capture marker kinds added by
- * "signals that survive" unit 7: `@osb fact` and `@osb skill`.
+ * "signals that survive" unit 7: `@o2b fact` and `@o2b skill`.
  *
  * These kinds ride the SAME parser, fence walker and consumed-sentinel
  * skip as `feedback` / `loop` / `set`, so the tests here assert the two
@@ -24,7 +24,7 @@ import {
 describe("parseInlineMarker fact", () => {
   test("parses topic, principle, a single premise and the derivation level", () => {
     const m = parseInlineMarker(
-      `@osb fact topic=deploy-gate principle="ship only when the gate is green" premise=pref-gate level=deduced`,
+      `@o2b fact topic=deploy-gate principle="ship only when the gate is green" premise=pref-gate level=deduced`,
       7,
     );
     expect(m).not.toBeNull();
@@ -39,15 +39,15 @@ describe("parseInlineMarker fact", () => {
 
   test("collects repeated premise values in source order", () => {
     const m = parseInlineMarker(
-      `@osb fact topic=t principle=p premise=pref-a premise=b level=inferred`,
+      `@o2b fact topic=t principle=p premise=pref-a premise=b level=inferred`,
       1,
     );
     expect(m!.premise).toEqual(["pref-a", "b"]);
   });
 
   test("a missing required field rejects the marker and names the field", () => {
-    expect(parseInlineMarker(`@osb fact topic=t principle=p premise=pref-a`, 1)).toBeNull();
-    const result = discoverMarkersDetailed(`@osb fact topic=t principle=p premise=pref-a\n`);
+    expect(parseInlineMarker(`@o2b fact topic=t principle=p premise=pref-a`, 1)).toBeNull();
+    const result = discoverMarkersDetailed(`@o2b fact topic=t principle=p premise=pref-a\n`);
     expect(result.markers.length).toBe(0);
     expect(result.malformed).toBe(1);
     expect(result.issues.length).toBe(1);
@@ -58,13 +58,13 @@ describe("parseInlineMarker fact", () => {
   });
 
   test("an absent premise is named just like any other required field", () => {
-    const result = discoverMarkersDetailed(`@osb fact topic=t principle=p level=deduced\n`);
+    const result = discoverMarkersDetailed(`@o2b fact topic=t principle=p level=deduced\n`);
     expect(result.issues[0]!.missingFields).toEqual(["premise"]);
     expect(result.issues[0]!.message).toContain("premise");
   });
 
   test("the level value is not vetted by the grammar - the derive path owns it", () => {
-    const m = parseInlineMarker(`@osb fact topic=t principle=p premise=pref-a level=guessed`, 1);
+    const m = parseInlineMarker(`@o2b fact topic=t principle=p premise=pref-a level=guessed`, 1);
     expect(m).not.toBeNull();
     expect(m!.level).toBe("guessed");
   });
@@ -101,7 +101,7 @@ describe("parseBlockMarker fact", () => {
       "level: deduced",
     ].join("\n");
     expect(parseBlockMarker(body, 1)).toBeNull();
-    const result = discoverMarkersDetailed(["```osb", body, "```"].join("\n"));
+    const result = discoverMarkersDetailed(["```o2b", body, "```"].join("\n"));
     expect(result.markers.length).toBe(0);
     expect(result.issues.length).toBe(1);
     expect(result.issues[0]!.duplicateFields).toEqual(["topic"]);
@@ -112,7 +112,7 @@ describe("parseBlockMarker fact", () => {
 describe("parseInlineMarker skill", () => {
   test("parses name and body", () => {
     const m = parseInlineMarker(
-      `@osb skill name="release check" body="run the suite, then the linter"`,
+      `@o2b skill name="release check" body="run the suite, then the linter"`,
       3,
     );
     expect(m).not.toBeNull();
@@ -123,8 +123,8 @@ describe("parseInlineMarker skill", () => {
   });
 
   test("a missing body rejects the marker and names the field", () => {
-    expect(parseInlineMarker(`@osb skill name="release check"`, 1)).toBeNull();
-    const result = discoverMarkersDetailed(`@osb skill name="release check"\n`);
+    expect(parseInlineMarker(`@o2b skill name="release check"`, 1)).toBeNull();
+    const result = discoverMarkersDetailed(`@o2b skill name="release check"\n`);
     expect(result.issues[0]!.kind).toBe("skill");
     expect(result.issues[0]!.missingFields).toEqual(["body"]);
     expect(result.issues[0]!.message).toContain("body");
@@ -151,9 +151,9 @@ describe("parseBlockMarker skill", () => {
 describe("type guards for the new kinds", () => {
   test("isFactMarker and isSkillMarker narrow, and neither claims a feedback marker", () => {
     const text = [
-      "@osb feedback negative topic=t principle=p",
-      "@osb fact topic=ft principle=fp premise=pref-a level=deduced",
-      `@osb skill name="release check" body="run the suite"`,
+      "@o2b feedback negative topic=t principle=p",
+      "@o2b fact topic=ft principle=fp premise=pref-a level=deduced",
+      `@o2b skill name="release check" body="run the suite"`,
     ].join("\n");
     const markers = discoverMarkers(text);
     expect(markers.length).toBe(3);
@@ -168,24 +168,24 @@ describe("type guards for the new kinds", () => {
 });
 
 describe("the walker treats the new kinds exactly like the old ones", () => {
-  test("a fact marker inside a non-osb fence stays inert", () => {
+  test("a fact marker inside a non-o2b fence stays inert", () => {
     const text = [
       "```markdown",
-      "@osb fact topic=t principle=p premise=pref-a level=deduced",
+      "@o2b fact topic=t principle=p premise=pref-a level=deduced",
       "```",
     ].join("\n");
     expect(discoverMarkers(text).length).toBe(0);
   });
 
   test("a consumed inline fact marker is skipped on a re-run", () => {
-    const consumed = "@osb✓ [[pref-t]] fact topic=t principle=p premise=pref-a level=deduced";
+    const consumed = "@o2b✓ [[pref-t]] fact topic=t principle=p premise=pref-a level=deduced";
     expect(discoverMarkers(consumed).length).toBe(0);
   });
 
   test("a consumed skill block is skipped on a re-run", () => {
     const text = [
-      "```osb-checked",
-      "<!-- @osb✓ [[prop-declared_marker-release-check-0badc0de]] -->",
+      "```o2b-checked",
+      "<!-- @o2b✓ [[prop-declared_marker-release-check-0badc0de]] -->",
       "kind: skill",
       "name: release check",
       "body: run the suite",
@@ -197,9 +197,9 @@ describe("the walker treats the new kinds exactly like the old ones", () => {
   test("a file with no fact or skill markers reports no issues", () => {
     const text = [
       "# notes",
-      "@osb feedback negative topic=t principle=p",
-      "@osb loop follow up on the contract",
-      "@osb set note=Roadmap field=completion value=65",
+      "@o2b feedback negative topic=t principle=p",
+      "@o2b loop follow up on the contract",
+      "@o2b set note=Roadmap field=completion value=65",
     ].join("\n");
     const result = discoverMarkersDetailed(text);
     expect(result.markers.length).toBe(3);

@@ -33,7 +33,7 @@ function signalPage(id: string, extra = ""): string {
 }
 
 test("a signal page keeps the state its folder gave it across the migration", () => {
-  bench = makeMigrationBench("osb-signal-folder-state-");
+  bench = makeMigrationBench("o2b-signal-folder-state-");
   const { vault } = bench;
   const inbox = join(vault, "Brain", "inbox");
   mkdirSync(join(inbox, "processed"), { recursive: true });

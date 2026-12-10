@@ -24,7 +24,7 @@ import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 let parent: string;
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-state-moves-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-state-moves-"));
 });
 afterEach(() => rmSync(parent, { recursive: true, force: true }));
 

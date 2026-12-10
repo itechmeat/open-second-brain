@@ -48,7 +48,7 @@ function procedure(title: string, tag: string, held: boolean): string {
 
 /** Both procedures indexed and the graph rebuilt at local reach. */
 async function seeded(): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", "osb-lane-procedural-label-");
+  const e = makeLaneEnv("store", "o2b-lane-procedural-label-");
   lane = e;
   writeLaneText(e.vault, join(e.vault, HELD), procedure("Zqlabel held", "Client Zeta", true));
   writeLaneText(e.vault, join(e.vault, SHARED), procedure("Zqlabel shared", "client-zeta", false));

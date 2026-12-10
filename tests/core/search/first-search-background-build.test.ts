@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 test("the first search after the switch starts the background build and answers from it", async () => {
-  env = makeStoreEnv("osb-first-search-build-", { dualWrite: false });
+  env = makeStoreEnv("o2b-first-search-build-", { dualWrite: false });
   switchDevice(env);
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
@@ -86,7 +86,7 @@ test("the first search after the switch starts the background build and answers 
 });
 
 test("a search whose own settings differ from the config file builds the index itself", async () => {
-  env = makeStoreEnv("osb-first-search-own-", { dualWrite: false });
+  env = makeStoreEnv("o2b-first-search-own-", { dualWrite: false });
   switchDevice(env);
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");
@@ -106,7 +106,7 @@ test("a search whose own settings differ from the config file builds the index i
 });
 
 test("a search waits for the staging file a running build announced instead of refusing it", async () => {
-  env = makeStoreEnv("osb-first-search-staging-", { dualWrite: false });
+  env = makeStoreEnv("o2b-first-search-staging-", { dualWrite: false });
   switchDevice(env);
   mkdirSync(join(env.vault, "Notes"), { recursive: true });
   writeFileSync(join(env.vault, "Notes", "godwit.md"), "# Godwit\n\nBar-tailed godwit notes.\n");

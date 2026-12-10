@@ -63,7 +63,7 @@ export function webGroup(
 ): PulseWebGroup {
   return {
     display_name: null,
-    letters: "osb",
+    letters: "o2b",
     kind: "project",
     sessions: [],
     more_sessions: 0,
@@ -103,7 +103,7 @@ export function webBoard(
 
 /** A board of one project group holding `items`. */
 export function oneProject(items: ReadonlyArray<PulseWebItem>, name = "open-second-brain") {
-  return webBoard([webGroup({ id: "p-osb", name, items })]);
+  return webBoard([webGroup({ id: "p-o2b", name, items })]);
 }
 
 /**
@@ -195,10 +195,10 @@ export function hostileBoard(): PulseWebBoard {
  * "Outside projects". Also what a person serves to look at the page.
  */
 export function sampleBoard(): PulseWebBoard {
-  const osb = [
+  const o2b = [
     webItem({
-      id: "s-osb4",
-      token: "osb4",
+      id: "s-o2b4",
+      token: "o2b4",
       kind: "approval",
       waiting: "blocked",
       blocked: true,
@@ -206,30 +206,30 @@ export function sampleBoard(): PulseWebBoard {
       details:
         "The notes are ready in the chat.\nyes: they go out now and the release follows.\nno: they wait until the review ends.",
       deadline: "2026-12-02",
-      last_change: change("c-osb4", "raised", "Need your word on the release notes"),
+      last_change: change("c-o2b4", "raised", "Need your word on the release notes"),
     }),
     webItem({
-      id: "s-osb5",
-      token: "osb5",
+      id: "s-o2b5",
+      token: "o2b5",
       stale: true,
       summary: "Keep the old snapshot format for one more release?",
       meanwhile: "I keep both formats and write only the new one.",
       raised_at: "2026-11-26T09:12:00.000Z",
-      last_change: change("c-osb5", "raised", "A question about the snapshot format"),
+      last_change: change("c-o2b5", "raised", "A question about the snapshot format"),
     }),
     webItem({
-      id: "s-osb3",
-      token: "osb3",
+      id: "s-o2b3",
+      token: "o2b3",
       section: "answered",
       state: "answered",
       needs_owner: false,
       summary: "Which port should the page use by default?",
       answer: "7857, and move when it is taken.",
-      last_change: change("c-osb3", "answered", "Answered by the owner from a terminal."),
+      last_change: change("c-o2b3", "answered", "Answered by the owner from a terminal."),
     }),
     webItem({
-      id: "s-osb2",
-      token: "osb2",
+      id: "s-o2b2",
+      token: "o2b2",
       section: "closed",
       state: "done",
       needs_owner: false,
@@ -238,8 +238,8 @@ export function sampleBoard(): PulseWebBoard {
       closed_at: "2026-11-30T09:40:00.000Z",
     }),
     webItem({
-      id: "s-osb1",
-      token: "osb1",
+      id: "s-o2b1",
+      token: "o2b1",
       section: "closed",
       state: "withdrawn",
       withdrawn: true,
@@ -252,9 +252,9 @@ export function sampleBoard(): PulseWebBoard {
   return webBoard(
     [
       webGroup({
-        id: "p-osb",
+        id: "p-o2b",
         name: "open-second-brain",
-        items: osb,
+        items: o2b,
         closed_count: 4,
         sessions: [
           {

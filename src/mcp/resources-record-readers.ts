@@ -1,5 +1,5 @@
 /**
- * The record readers of the `osb://` surface (task 3.19): one
+ * The record readers of the `o2b://` surface (task 3.19): one
  * preference, one topic, one log day, each answered at the caller's
  * reach, with the topic and status markdown renderers and the topic
  * objection section. Split from `resources.ts`; dispatch happens
@@ -92,7 +92,7 @@ export function readPreference(
   // `normalized`, not `rawId`: the absent branch above rethrows what
   // `queryByPreference` threw, and that names the NORMALISED id. This
   // reader accepts the bare slug too, so echoing the raw one here made
-  // `osb://preference/acme` answer "...for id 'acme'" when the page
+  // `o2b://preference/acme` answer "...for id 'acme'" when the page
   // existed and was withheld, against "...for id 'pref-acme'" when it did
   // not - the presence of the prefix a one-bit existence oracle over the
   // whole reserved population.

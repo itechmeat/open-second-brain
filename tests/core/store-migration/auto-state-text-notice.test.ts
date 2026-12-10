@@ -67,7 +67,7 @@ describe("a home directory in a kept reason", () => {
 describe("a notice cleared twice while its attempt is unfinished", () => {
   let bench: MigrationBench;
   beforeEach(() => {
-    bench = makeMigrationBench("osb-notice-clear-");
+    bench = makeMigrationBench("o2b-notice-clear-");
   });
   afterEach(() => bench.cleanup());
 

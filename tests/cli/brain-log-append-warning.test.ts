@@ -30,7 +30,7 @@ afterEach(() => {
 
 test("scan-inline reports a log event it could not store", async () => {
   // A fresh vault (store-only) on a machine with no store: every store write fails.
-  env = makeStoreEnv("osb-log-warn-", { legacyTree: false, partitions: [], dualWrite: false });
+  env = makeStoreEnv("o2b-log-warn-", { legacyTree: false, partitions: [], dualWrite: false });
   mkdirSync(join(env.vault, "notes"), { recursive: true });
   writeFileSync(join(env.vault, "notes", "a.md"), "# A\n\nplain text\n");
   const res = await runCli(["brain", "scan-inline", "--vault", env.vault], {

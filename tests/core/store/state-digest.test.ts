@@ -63,7 +63,7 @@ function silentDevices(report: ReturnType<typeof checkStateDigests>): string[] {
 describe("state digests", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-digest-");
+    tmp = makeTempStore("o2b-store-digest-");
   });
   afterEach(() => tmp.cleanup());
 

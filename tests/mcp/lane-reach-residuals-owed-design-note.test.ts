@@ -44,7 +44,7 @@ function payload(): Record<string, unknown> {
 
 /** A shared design note for `TOPIC` under the Latin-only slug an older release gave it. */
 function seeded(mode: LaneMode): LaneEnv {
-  const e = makeLaneEnv(mode, "osb-lane-owed-design-note-");
+  const e = makeLaneEnv(mode, "o2b-lane-owed-design-note-");
   lanes.push(e);
   const held = join(e.vault, "Brain", "decisions", `${HELD}.md`);
   writeLanePage(

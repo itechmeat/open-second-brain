@@ -69,7 +69,7 @@ afterEach(() => {
 });
 
 function planted(): MigrationBench {
-  const b = makeMigrationBench("osb-sibling-families-");
+  const b = makeMigrationBench("o2b-sibling-families-");
   for (const rel of STORE_FAMILY) b.fx.write(rel, "SQLite format 3\0");
   for (const [original, sibling] of WRITER_SIBLINGS) {
     if (!existsSync(join(b.vault, ...original.split("/")))) b.fx.write(original, "{}\n");
@@ -103,7 +103,7 @@ describe("files the product leaves beside a legacy file", () => {
   test.each(MUST_STILL_BE_IMPORTED.map((rel) => [rel]))(
     "%s, with nothing it would become, is still imported",
     (rel) => {
-      bench = makeMigrationBench("osb-sibling-families-");
+      bench = makeMigrationBench("o2b-sibling-families-");
       bench.fx.write(rel, "the person's own file\n");
       expect(planMigrationDryRun(bench.vault).unmapped).toEqual([]);
       expect(runMigration(bench.vault, FAST).ok).toBe(true);
@@ -129,7 +129,7 @@ describe("files the product leaves beside a legacy file", () => {
     ["Brain/log/stray.tmp"],
     ["Brain/log/stray.4242.tmp"],
   ])("an unknown file %s still stops the run", (rel) => {
-    bench = makeMigrationBench("osb-sibling-families-");
+    bench = makeMigrationBench("o2b-sibling-families-");
     bench.fx.write(rel, "x\n");
     const plan = planMigrationDryRun(bench.vault);
     expect(plan.unmapped.map((u) => u.path)).toEqual([rel]);

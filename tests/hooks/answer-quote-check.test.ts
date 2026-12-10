@@ -1323,7 +1323,7 @@ describe("answer-quote-check hook - reply presence records", () => {
     // first one verified the span.
     const run = await runHook(
       {},
-      { OSB_TEST_CLOCK_JUMP_AT: "5" },
+      { O2B_TEST_CLOCK_JUMP_AT: "5" },
       HOOK,
       join(import.meta.dir, "..", "fixtures", "hooks", "quote-check-deadline-cut.ts"),
     );

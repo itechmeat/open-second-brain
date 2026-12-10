@@ -49,7 +49,7 @@ const human = (vault: string | null) => ({ vault, authority: "human" as const, a
 
 describe("view.language", () => {
   test("a switched machine writes the key the renderer reads, nothing under Brain/", () => {
-    env = makeStoreEnv("osb-viewlang-store-");
+    env = makeStoreEnv("o2b-viewlang-store-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     const result = setBrainSetting(human(env.vault), "view.language", "ru");
@@ -71,7 +71,7 @@ describe("view.language", () => {
   });
 
   test("an unswitched machine writes it to the store too and leaves _brain.yaml alone", () => {
-    env = makeStoreEnv("osb-viewlang-legacy-");
+    env = makeStoreEnv("o2b-viewlang-legacy-");
     const yaml = readFileSync(brainConfigPath(env.vault), "utf8");
     const result = setBrainSetting(human(env.vault), "view.language", "ru");
     expect(result.changed).toBe(true);
@@ -81,7 +81,7 @@ describe("view.language", () => {
   });
 
   test("works with no vault, is listed, and unset brings English back", () => {
-    env = makeStoreEnv("osb-viewlang-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-viewlang-novault-", { legacyTree: false, configureVault: false });
     setBrainSetting(human(null), "view.language", "ru");
     expect(listBrainSettings({ vault: null }).settings.map((s) => s.name)).toContain(
       "view.language",
@@ -100,13 +100,13 @@ describe("view.language", () => {
   });
 
   test("the brain. prefix names it as it names every other setting", () => {
-    env = makeStoreEnv("osb-viewlang-prefix-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-viewlang-prefix-", { legacyTree: false, configureVault: false });
     setBrainSetting(human(null), "brain.view.language", "ru");
     expect(getBrainSetting({ vault: null }, "view.language").value).toBe("ru");
   });
 
   test("a language the view has no strings for is refused, naming the ones it has", () => {
-    env = makeStoreEnv("osb-viewlang-bad-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-viewlang-bad-", { legacyTree: false, configureVault: false });
     const unknown = errorOf(() => setBrainSetting(human(null), "view.language", "xx"));
     expect(unknown.code).toBe("invalid_setting_value");
     expect(unknown.message).toContain("en, ru");
@@ -117,7 +117,7 @@ describe("view.language", () => {
   });
 
   test("a regional tag of a supported language is accepted", () => {
-    env = makeStoreEnv("osb-viewlang-region-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-viewlang-region-", { legacyTree: false, configureVault: false });
     setBrainSetting(human(null), "view.language", "ru-RU");
     expect(language(env)).toBe("ru-RU");
   });

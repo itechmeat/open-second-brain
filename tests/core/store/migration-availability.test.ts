@@ -41,7 +41,7 @@ let configPath: string;
 
 beforeEach(() => {
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);
-  parent = mkdtempSync(join(tmpdir(), "osb-migration-available-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-migration-available-"));
   vault = join(parent, "vault");
   root = join(parent, "store");
   configPath = join(parent, "config.yaml");

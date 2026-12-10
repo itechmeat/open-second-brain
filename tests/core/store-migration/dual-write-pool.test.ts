@@ -18,7 +18,7 @@ let scratch: TestStore;
 let store: StoreHandle;
 let clock: number;
 beforeEach(() => {
-  scratch = makeTestStore("osb-dual-pool-");
+  scratch = makeTestStore("o2b-dual-pool-");
   store = openStore({ root: scratch.root, device: "dev-a" });
   clock = Date.UTC(2026, 10, 8, 9);
 });

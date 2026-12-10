@@ -32,7 +32,7 @@ const DEVICE = "dev-a";
 let store: TestStore;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-read-");
+  store = makeTestStore("o2b-pulse-read-");
 });
 afterEach(() => store.cleanup());
 

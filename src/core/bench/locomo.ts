@@ -2,12 +2,12 @@
  * LoCoMo benchmark suite adapter (Retrieval & Ranking Quality, t_8dabe2b0).
  *
  * LoCoMo (Long Conversational Memory) is a widely-cited long-conversation
- * memory benchmark. OSB already owns a staged bench harness
+ * memory benchmark. O2B already owns a staged bench harness
  * (ingest -> index -> retrieve -> evaluate -> report) with its own
  * MemoryBench-inspired categories; this module adds LoCoMo as an ADDITIVE,
  * parallel NAMED suite by converting a LoCoMo-shaped dataset into the
  * existing {@link BenchFixture} the unchanged `runMemoryBench` consumes.
- * OSB's six categories stay canonical; LoCoMo questions are expressed in
+ * O2B's six categories stay canonical; LoCoMo questions are expressed in
  * terms of them (single_hop / temporal / multi_evidence).
  *
  * Deterministic and network-free: the loader is pure over its input, the
@@ -143,7 +143,7 @@ function sessionNotePath(sessionId: string): string {
   return `sessions/${safe}.md`;
 }
 
-/** Map a LoCoMo QA to one of OSB's canonical retrieval categories. */
+/** Map a LoCoMo QA to one of O2B's canonical retrieval categories. */
 function mapCategory(qa: LocomoQa): BenchCategory {
   if (qa.evidence_sessions.length > 1) return "multi_evidence";
   const hint = (qa.category ?? "").toLowerCase();
@@ -152,7 +152,7 @@ function mapCategory(qa: LocomoQa): BenchCategory {
 }
 
 /**
- * Convert a parsed LoCoMo dataset into an OSB {@link BenchFixture}, named
+ * Convert a parsed LoCoMo dataset into an O2B {@link BenchFixture}, named
  * `locomo-<name>`. Sessions become evidence notes (and session_turn
  * continuity records); QA pairs become retrieval questions whose
  * `expected_paths` point at their evidence session notes and whose

@@ -24,8 +24,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-jsonmcp-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-jsonmcp-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-jsonmcp-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-jsonmcp-h-"));
 });
 afterEach(() => {
   try {
@@ -96,7 +96,7 @@ describe("gemini-cli plan diff — secrets from other servers never render", () 
   // (ghp_, sk-, AKIA, xoxb-), so secret scanners do not flag the fixture.
   const leakedMarker = "fake-credential-value-0123456789abcdef";
 
-  function writeMinifiedConfig(osbArgs: string[]) {
+  function writeMinifiedConfig(o2bArgs: string[]) {
     const configPath = join(home, ".gemini", "settings.json");
     mkdirSync(join(home, ".gemini"), { recursive: true });
     // Minified, single line: the whole document lands on one diff line,
@@ -105,7 +105,7 @@ describe("gemini-cli plan diff — secrets from other servers never render", () 
       configPath,
       JSON.stringify({
         mcpServers: {
-          "open-second-brain": { command: "o2b", args: osbArgs },
+          "open-second-brain": { command: "o2b", args: o2bArgs },
           github: {
             command: "gh-mcp",
             env: { GITHUB_TOKEN: leakedMarker, VERSION: "1" },
@@ -127,7 +127,7 @@ describe("gemini-cli plan diff — secrets from other servers never render", () 
   });
 
   test("a token line inside the changed window renders redacted, shape change still shows", () => {
-    // Drifted OSB args above the github entry put a change BEFORE the
+    // Drifted O2B args above the github entry put a change BEFORE the
     // token line; the trailing VERSION line keeps a change boundary
     // below it, so the token's own line falls inside the printed
     // window instead of being trimmed away as context.

@@ -277,7 +277,7 @@ class ProviderRequiredSurfaceTests(unittest.TestCase):
         self.assertEqual(set(by_key), {"vault", "agent_name", "timezone"})
         self.assertTrue(by_key["vault"].get("required"))
 
-    def test_save_config_writes_to_osb_config_and_preserves_others(self):
+    def test_save_config_writes_to_o2b_config_and_preserves_others(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = Path(tmp) / "config.yaml"
             cfg_path.write_text('existing_key: "keep"\n', encoding="utf-8")
@@ -756,8 +756,8 @@ class CliTests(unittest.TestCase):
 
         parser = argparse.ArgumentParser()
         subparsers = parser.add_subparsers(dest="cmd")
-        osb = subparsers.add_parser("open-second-brain")
-        register_cli(osb)
+        o2b = subparsers.add_parser("open-second-brain")
+        register_cli(o2b)
         args = parser.parse_args(["open-second-brain", *argv])
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):

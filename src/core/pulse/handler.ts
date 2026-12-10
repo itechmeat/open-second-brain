@@ -665,7 +665,7 @@ function writeLocked(
       continue;
     }
     if (change.action === "rename") {
-      // The owner's word only (design D3): the command's, or an agent's relay with its quote.
+      // The owner's command, or an agent's rename of its own project: its own, or a relay with the owner's quote.
       const rename = planRename(
         { ...ctx(), transcript: call.caller.transcript ?? null },
         change,
@@ -1286,7 +1286,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
     const bad = input.tokens.findIndex((text) => parseSpelling(text) === null);
     if (bad >= 0) {
       const number = input.tokens[bad]!;
-      const message = `tokens[${bad}] (${number}) is not an item token such as osb4, or a number of an earlier version such as 12 or 2.1`;
+      const message = `tokens[${bad}] (${number}) is not an item token such as o2b4, or a number of an earlier version such as 12 or 2.1`;
       return inLanguage(
         refused("invalid", message, [
           { index: bad, action: null, number, reason: "invalid", field: "tokens", message },

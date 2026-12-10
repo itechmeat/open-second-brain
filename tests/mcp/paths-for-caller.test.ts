@@ -31,7 +31,7 @@ const remote = (e: StoreEnv, value: unknown, configPath = e.configPath) =>
 
 describe("pathsForCaller in prose", () => {
   test("a host path inside a message is named as the device-path rule names it", () => {
-    env = makeStoreEnv("osb-paths-prose-");
+    env = makeStoreEnv("o2b-paths-prose-");
     const note = join(env.vault, "notes", "a.md");
     const out = remote(env, {
       checks: [{ message: `vault exists and is writable: ${env.vault}` }],
@@ -44,7 +44,7 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("text that only looks like a path is left as written", () => {
-    env = makeStoreEnv("osb-paths-lookalike-");
+    env = makeStoreEnv("o2b-paths-lookalike-");
     // A sibling of the temp root is a lookalike only when the temp root is
     // not itself under the home root (a `TMPDIR` under `$HOME` makes the
     // sibling a real home path, which is rewritten as it should be).
@@ -61,7 +61,7 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("a root inside a longer path or a URL is not a root", () => {
-    env = makeStoreEnv("osb-paths-prefix-");
+    env = makeStoreEnv("o2b-paths-prefix-");
     const tmp = tmpdir();
     const text = [`kept in /var${tmp}/x.md`, `see https://host${tmp}/a`, `relative${tmp}/b`].join(
       "\n",
@@ -70,7 +70,7 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("a parsed body keeps a __proto__ key as a key", () => {
-    env = makeStoreEnv("osb-paths-proto-");
+    env = makeStoreEnv("o2b-paths-proto-");
     const body = JSON.parse('{"__proto__": {"polluted": true}, "a": "b"}') as unknown;
     const out = remote(env, { body }) as { body: Record<string, unknown> };
     expect(Object.keys(out.body)).toEqual(["__proto__", "a"]);
@@ -79,14 +79,14 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("a field that is the vault root itself never reads as empty", () => {
-    env = makeStoreEnv("osb-paths-vault-root-");
+    env = makeStoreEnv("o2b-paths-vault-root-");
     expect(remote(env, { vault: env.vault })).toEqual({ vault: "<vault>" });
   });
 
   test.skipIf(process.platform !== "win32" && process.platform !== "darwin")(
     "a host path spelled in another case is named in prose too",
     () => {
-      env = makeStoreEnv("osb-paths-case-");
+      env = makeStoreEnv("o2b-paths-case-");
       const note = join(env.vault, "notes", "a.md").toUpperCase();
       const out = remote(env, { message: `could not read ${note}` }) as { message: string };
       expect(out.message).not.toContain(note);
@@ -94,7 +94,7 @@ describe("pathsForCaller in prose", () => {
   );
 
   test("a JSON text body names no host path, whatever escapes spell it", () => {
-    env = makeStoreEnv("osb-paths-json-");
+    env = makeStoreEnv("o2b-paths-json-");
     const note = join(env.vault, "notes", "a.md");
     // `JSON.stringify` doubles every backslash of a Windows path; a
     // serializer may also escape each forward slash as `\/`.
@@ -115,7 +115,7 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("the human view folder is a root too, wherever it sits", () => {
-    env = makeStoreEnv("osb-paths-view-");
+    env = makeStoreEnv("o2b-paths-view-");
     // A folder under none of the other roots (it need not exist).
     const view = resolve("/o2b-view-elsewhere");
     const saved = process.env[VIEW_TARGET_ENV];
@@ -133,7 +133,7 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("local reach and expose_host_paths keep every path", () => {
-    env = makeStoreEnv("osb-paths-keep-");
+    env = makeStoreEnv("o2b-paths-keep-");
     const value = { message: `at ${env.vault}` };
     expect(pathsForCaller(value, env.vault, TRANSPORT_REACH.local, env.configPath)).toEqual(value);
     writeFileSync(env.configPath, `vault: ${env.vault}\nexpose_host_paths: true\n`);
@@ -141,7 +141,7 @@ describe("pathsForCaller in prose", () => {
   });
 
   test("a refusal frame and a resource answer at remote reach name no host path", async () => {
-    env = makeStoreEnv("osb-paths-frame-");
+    env = makeStoreEnv("o2b-paths-frame-");
     const server = new MCPServer(
       { vault: env.vault, configPath: env.configPath },
       { reach: TRANSPORT_REACH.remote },

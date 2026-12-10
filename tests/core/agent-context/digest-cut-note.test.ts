@@ -92,7 +92,7 @@ describe("renderDigestCutNote", () => {
     const lessons: DigestCut = { ...active, source: "lessons-body", itemsKept: 0, itemsTotal: 1 };
     const note = renderDigestCutNote([lessons]);
     expect(note).toContain("Not shown: 1 of 1 lesson.");
-    expect(note).toContain("`osb://lessons`");
+    expect(note).toContain("`o2b://lessons`");
   });
 
   test("the reserve holds the widest note a digest can carry", () => {

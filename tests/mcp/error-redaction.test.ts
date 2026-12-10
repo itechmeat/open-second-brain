@@ -72,7 +72,7 @@ describe("the server's error channels", () => {
       jsonrpc: JSONRPC_VERSION,
       id: 1,
       method: "resources/read",
-      params: { uri: "osb://preference/pref-x" },
+      params: { uri: "o2b://preference/pref-x" },
     })) as { error?: { code: number; message: string } };
     expect(response.error?.code).toBe(-32603);
     expect(response.error!.message).toContain("<vault>");

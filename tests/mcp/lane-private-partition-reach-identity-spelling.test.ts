@@ -41,7 +41,7 @@ const page = (title: string, body: string): string =>
   `---\ntitle: ${title}\ncreated_at: 2026-11-01T00:00:00Z\n---\n\n${body}\n`;
 
 function env(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-identity-spelling-");
+  const e = makeLaneEnv("store", "o2b-lane-identity-spelling-");
   lanes.push(e);
   writeLaneText(e.vault, join(e.vault, HELD), page("Held", `zqspell held fact ${REGION}`));
   writeLaneText(e.vault, join(e.vault, VARIANT), page("Variant", "zqspell shared variant"));

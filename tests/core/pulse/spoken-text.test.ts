@@ -40,10 +40,13 @@ import {
   refreshPulse,
 } from "../../../src/core/pulse/snapshot.ts";
 import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
+import { withChangeText, withSpokenText } from "./fixtures/change-text.ts";
+import type { PulseChangeInput } from "../../../src/core/pulse/change-context.ts";
 import { runPulseDispatcher } from "../../../src/core/pulse/trigger-run.ts";
 import {
   NO_TOKENS,
   changeTextProblem,
+  firstSentence,
   spokenFixedSentence,
   spokenTextProblem,
 } from "../../../src/core/pulse/text-shape.ts";
@@ -57,11 +60,14 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import {
   foldOn,
+  itemOf,
   machines,
   putRecords,
   recordsOfKind,
+  recordsOn,
   snapshotOn,
   writeOn as writeOnRaw,
+  writeOnBare,
   type Machine,
 } from "./fixtures/machines.ts";
 import {
@@ -87,7 +93,7 @@ import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigge
 // ---------------------------------------------------------------------------
 
 /** The tokens of the board the refusal table is run against. */
-const TOKENS: ReadonlySet<string> = new Set(["osb4", "bc15"]);
+const TOKENS: ReadonlySet<string> = new Set(["o2b4", "bc15"]);
 
 /** What the ear rule refuses in `text`, as its message; `null` when the text passes. */
 const refusalOf = (text: string): string | null =>
@@ -126,9 +132,9 @@ const REFUSED: ReadonlyArray<RefusedRow> = [
   ["Ветка feat/pulse-notices готова", "holds a file path", "feat/pulse-notices"],
   ["Файл watch.ts исправлен", "holds a file name", "watch.ts"],
   ["Ответ ушёл на owner@example.org", "holds an e-mail address", "owner@example.org"],
-  ["Пункт osb4 закрыт", "holds an item token", "osb4"],
+  ["Пункт o2b4 закрыт", "holds an item token", "o2b4"],
   ["Ответ на =bc15 записан", "holds an item token", "bc15"],
-  ["Пункт OSB4 закрыт", "holds an item token", "OSB4"],
+  ["Пункт O2B4 закрыт", "holds an item token", "O2B4"],
   ["Коммит 3f9a2c1d влит", "holds a hash", "3f9a2c1d"],
   ["Сессия sess_4f7ac00e закрыта", "holds an identifier", "sess_4f7ac00e"],
   ["Задан OPEN_SECOND_BRAIN_SESSION_ID", "holds an identifier", "OPEN_SECOND_BRAIN_SESSION_ID"],
@@ -145,7 +151,7 @@ const REFUSED: ReadonlyArray<RefusedRow> = [
 ];
 
 const ACCEPTED: ReadonlyArray<string> = [
-  "Срочно, OSB, вопрос. Миграция трогает старую таблицу заказов: откатить или править схему?",
+  "Срочно, O2B, вопрос. Миграция трогает старую таблицу заказов: откатить или править схему?",
   "Починка поздних стилей в PR 149 проверена: 12 зелёных из 13.",
   "Выпуск 2.4.0 опубликован, установка проверена на macOS, Ubuntu и Windows.",
   "BrainCall теперь слышит доску через Wi-Fi.",
@@ -156,7 +162,7 @@ const ACCEPTED: ReadonlyArray<string> = [
   "Сборка ASP.NET и Vue.js прошла.",
   "Работа с TCP/IP и CI/CD закончена, и/или осталось на завтра.",
   "GPT-5.4 и RTX 4080 SUPER проверены.",
-  "Пункт osb9 закрыт",
+  "Пункт o2b9 закрыт",
   "Release 2.5.0 is out; the old table stays.",
   "Готово - проверки зелёные, кто-то из агентов ждёт ответа.",
 ];
@@ -834,7 +840,7 @@ describe("what a refusal of the ear rule says", () => {
       "owner@example.org",
       "name the person in words",
     ],
-    ["an item token", "Пункт osb4 закрыт", "osb4", "name the item in words"],
+    ["an item token", "Пункт o2b4 закрыт", "o2b4", "name the item in words"],
     ["a hash", "Коммит 3f9a2c1d влит", "3f9a2c1d", "say what the commit did in words"],
     ["an identifier", "Сессия sess_4f7ac00e закрыта", "sess_4f7ac00e", "name the thing in words"],
     ["a call", "Вызов store.write() падает", "store.write()", "say what it does in words"],
@@ -849,7 +855,7 @@ describe("what a refusal of the ear rule says", () => {
 
   test("one category is named: a text that breaks several rules is refused by the first of a fixed order", () => {
     const { message } = changeTextProblem(
-      "Ошибка в src/core/pulse/watch.ts, коммит 3f9a2c1d, пункт osb4",
+      "Ошибка в src/core/pulse/watch.ts, коммит 3f9a2c1d, пункт o2b4",
       "ru",
       TOKENS,
     )!;
@@ -880,17 +886,17 @@ describe("what a refusal of the ear rule says", () => {
   });
 
   test("a token is refused as a whole word, whatever its case, also behind the reply sign", () => {
-    expect(changeTextProblem("пункт osb45 закрыт", "ru", TOKENS)).toBeNull();
-    expect(changeTextProblem("nosb4 закрыт", "ru", TOKENS)).toBeNull();
-    expect(changeTextProblem("пункт OoSb4 закрыт", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("пункт o2b45 закрыт", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("no2b4 закрыт", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("пункт Oo2B4 закрыт", "ru", TOKENS)).toBeNull();
     expect(changeTextProblem("пункт BC15 закрыт", "ru", TOKENS)?.message).toBe(
       "change_text holds an item token (BC15): name the item in words",
     );
-    expect(changeTextProblem("(osb4)", "ru", TOKENS)?.message).toContain("(osb4)");
+    expect(changeTextProblem("(o2b4)", "ru", TOKENS)?.message).toContain("(o2b4)");
   });
 
   test("with no token on the board the token rule refuses nothing, and the rest of the rule stands", () => {
-    expect(changeTextProblem("Пункт osb4 закрыт", "ru", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("Пункт o2b4 закрыт", "ru", NO_TOKENS)).toBeNull();
     expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS)).not.toBeNull();
   });
 
@@ -1013,9 +1019,19 @@ function ok(answer: PulseWriteAnswer): Ok {
   return answer;
 }
 
-/** A write on the machine, as the session `one` unless a caller is given. */
+/**
+ * A write on the machine, as the session `one` unless a caller is given,
+ * with the sentence for the ear every change text carries where it names
+ * none (the subject here is the change text).
+ */
 const write = (input: PulseWriteInput, caller: PulseCaller = sessionIn("one")): PulseWriteAnswer =>
-  writeOnRaw(m, caller, input);
+  writeOnRaw(m, caller, withSpokenText(input));
+
+/** A write exactly as given: a test of the sentence for the ear itself. */
+const writeBare = (
+  input: PulseWriteInput,
+  caller: PulseCaller = sessionIn("one"),
+): PulseWriteAnswer => writeOnBare(m, caller, input);
 
 const handle = (): StoreHandle => openStore({ root: m.root, device: m.device });
 
@@ -1203,7 +1219,18 @@ describe("the writes the sentence is checked on", () => {
         Object.keys(record!.body)
           .filter((key) => key !== "vault_id")
           .toSorted(),
-      ).toEqual(["authority", "next", "now", "project_id", "recent", "session", "text"].toSorted());
+      ).toEqual(
+        [
+          "authority",
+          "next",
+          "now",
+          "project_id",
+          "recent",
+          "session",
+          "spoken_text",
+          "text",
+        ].toSorted(),
+      );
       expect(record!.body).toMatchObject({
         now: "Migrating the index",
         recent: ["wrote the plan"],
@@ -1680,7 +1707,7 @@ describe("the change command's document", () => {
   /** A write with the command's machine config, as `by`. */
   const writeWith = (input: PulseWriteInput, by: PulseCaller = caller): void => {
     const answer = withDeviceId(DEVICE, () =>
-      pulseWrite({ caller: by, configPath: config }, input),
+      pulseWrite({ caller: by, configPath: config }, withSpokenText(input)),
     );
     if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
   };
@@ -1705,7 +1732,7 @@ describe("the change command's document", () => {
   const queue = (): Queue => JSON.parse(readFileSync(files().pending, "utf8")) as Queue;
 
   beforeEach(() => {
-    store = makeTestStore("osb-pulse-spoken-");
+    store = makeTestStore("o2b-pulse-spoken-");
     stores.push(store);
     commandHandle = openStore({ root: store.root, device: DEVICE });
     config = join(dirname(store.root), "config.yaml");
@@ -1847,8 +1874,13 @@ describe("the change command's document", () => {
 // ---------------------------------------------------------------------------
 
 describe("the rule of a spoken text", () => {
-  test("an absent one is accepted: the field is optional everywhere", () => {
-    expect(spokenTextProblem(undefined, "ru", TOKENS, "spoken_text")).toBeNull();
+  test("an absent one is refused as required, saying what to write", () => {
+    const problem = spokenTextProblem(undefined, "ru", TOKENS, "spoken_text");
+    expect(problem).not.toBeNull();
+    expect(problem!.field).toBe("spoken_text");
+    expect(problem!.message).toContain(
+      "spoken_text is required: one short sentence for the ear saying what changed and what it concerns",
+    );
   });
 
   test("a plain sentence of the board language passes", () => {
@@ -1906,31 +1938,68 @@ describe("the rule of a spoken text", () => {
     expect(spokenTextProblem("Обновили ZCode", "ru-Cyrl", TOKENS, "spoken_text")).not.toBeNull();
   });
 
-  test("the bounds of the limit are 200 and 201 code points", () => {
+  test("the bounds of the limit are 160 and 161 code points", () => {
     // The bounds are built by hand, not from the constant, so a change of
     // the limit cannot slip past the test.
-    const at200 = "слово".repeat(40);
-    expect([...at200].length).toBe(200);
-    expect(spokenTextProblem(at200, "ru", TOKENS, "spoken_text")).toBe(null);
-    const at201 = `${at200}а`;
-    expect([...at201].length).toBe(201);
-    expect(spokenTextProblem(at201, "ru", TOKENS, "spoken_text")!.message).toContain(
-      "must hold at most 200",
+    const at160 = "слово".repeat(32);
+    expect([...at160].length).toBe(160);
+    expect(spokenTextProblem(at160, "ru", TOKENS, "spoken_text")).toBe(null);
+    const at161 = `${at160}а`;
+    expect([...at161].length).toBe(161);
+    expect(spokenTextProblem(at161, "ru", TOKENS, "spoken_text")!.message).toContain(
+      "must hold at most 160",
     );
   });
 
-  test("an empty one is refused as optional, not ignored", () => {
+  test("an empty one is refused as required, not ignored", () => {
     const problem = spokenTextProblem("", "ru", TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
-    expect(problem!.message).toContain(
-      "spoken_text is optional: omit it or give one non-empty sentence",
-    );
+    expect(problem!.message).toContain("spoken_text is required: one short sentence for the ear");
     expect(spokenTextProblem("   ", "ru", TOKENS, "spoken_text")).not.toBeNull();
+  });
+
+  test.each([
+    ["a mark of code", "Release ready <now>", "en", "holds a mark of code (<)"],
+    ["a mark of code", "Сборка = готова", "ru", "holds a mark of code (=)"],
+    ["a mark of code", "Ping the team @ once", "en", "holds a mark of code (@)"],
+    ["a mark of code", "Fix the main * branch", "en", "holds a mark of code (*)"],
+    ["a mark of code", "Pick one | the other", "en", "holds a mark of code (|)"],
+    ["an underscore alone", "Name it _ for now", "en", "holds a mark of code (_)"],
+    [
+      "a run of exclamation marks",
+      "Release is out!!",
+      "en",
+      "run of exclamation or question marks (!!)",
+    ],
+    ["a mixed run", "Ready?!", "en", "run of exclamation or question marks (?!)"],
+    ["a full-width run", "Готово！！", "ru", "run of exclamation or question marks (！！)"],
+    ["a mark three times", "Wait for it...", "en", "the same mark three times or more (...)"],
+    ["a mark three times", "Сборка --- готова", "ru", "the same mark three times or more (---)"],
+    ["an address", "See www.example.org now", "en", "holds an address (www.example.org)"],
+    ["an address", "Open https://example.org", "en", "no address"],
+    ["an e-mail address", "Mail ops@example.org about it", "en", "holds an e-mail address"],
+    ["a file path", "Changed src/core/pulse", "en", "holds a file path"],
+    ["a file name", "Fixed README.md today", "en", "holds a file name (README.md)"],
+    ["a backtick", "Ran `bun test`", "en", "no backtick"],
+    ["a line break", "Две строки\nодной", "ru", "must be one line"],
+  ])("%s is refused: %j", (_label, text, language, message) => {
+    const problem = spokenTextProblem(text, language, TOKENS, "spoken_text");
+    expect(problem).not.toBeNull();
+    expect(problem!.message).toContain(message);
+  });
+
+  test.each([
+    ["Сборка зелёная, нужен выбор базы данных.", "ru"],
+    ["Готово? Тогда выпускаем.", "ru"],
+    ["The release notes need your word before Friday.", "en"],
+    ["Ready? Then ship it, as planned.", "en"],
+  ])("a clean sentence for the ear passes: %j", (text, language) => {
+    expect(spokenTextProblem(text, language, TOKENS, "spoken_text")).toBe(null);
   });
 
   test("every refusal of the field ends with the hint of the ear", () => {
     const hint = "as they are pronounced in the board language";
-    for (const value of ["", "Пункт osb4 закрыт", 5, "Две строки\nодной"]) {
+    for (const value of ["", "Пункт o2b4 закрыт", 5, "Две строки\nодной"]) {
       const problem = spokenTextProblem(value, "ru", TOKENS, "spoken_text");
       expect(problem).not.toBeNull();
       expect(problem!.message.endsWith(hint)).toBe(true);
@@ -1938,8 +2007,8 @@ describe("the rule of a spoken text", () => {
   });
 
   test("every refusal of the change text rule applies: a token, a line break, brackets, a private region", () => {
-    expect(spokenTextProblem("Пункт osb4 закрыт", "ru", TOKENS, "spoken_text")!.message).toContain(
-      "holds an item token (osb4)",
+    expect(spokenTextProblem("Пункт o2b4 закрыт", "ru", TOKENS, "spoken_text")!.message).toContain(
+      "holds an item token (o2b4)",
     );
     expect(spokenTextProblem("Две строки\nодной", "ru", TOKENS, "spoken_text")!.message).toContain(
       "must be one line",
@@ -1956,23 +2025,45 @@ describe("the rule of a spoken text", () => {
         "as they are pronounced in the board language",
     });
     // The caller's field is named.
-    expect(spokenTextProblem("Пункт osb4 закрыт", "ru", TOKENS, "lines.spoken_text")!.field).toBe(
+    expect(spokenTextProblem("Пункт o2b4 закрыт", "ru", TOKENS, "lines.spoken_text")!.field).toBe(
       "lines.spoken_text",
     );
   });
 
-  test("a fixed sentence is spoken with the item's summary after it, whole, however long it is", () => {
-    expect(spokenFixedSentence("Closed by the owner from a terminal.", "Which database?")).toBe(
-      "Closed by the owner from a terminal. Which database?",
-    );
-    // Nothing of an item is cut (change pulse-whole-item): a summary of
-    // 400 code points is appended whole, no word-boundary cut, no ellipsis.
-    const long = "слово".repeat(80);
+  test("a fixed sentence is spoken with the first sentence of the item's summary, never a cut one", () => {
+    const fixed = "Closed by the owner from a terminal.";
+    // A short summary of one sentence is appended whole.
+    expect(spokenFixedSentence(fixed, "Which database?")).toBe(`${fixed} Which database?`);
+    expect(spokenFixedSentence(fixed, "Pick the schema")).toBe(`${fixed} Pick the schema`);
+    // A long summary of several sentences: only its first sentence.
+    const first = "The release notes need your word.";
+    const rest = " The changes are listed below, one line each, with the tests they ran.".repeat(6);
+    const long = `${first}${rest}`.slice(0, 400);
     expect([...long].length).toBe(400);
-    const spoken = spokenFixedSentence("Closed by the owner from a terminal.", long);
-    expect(spoken).toBe(`Closed by the owner from a terminal. ${long}`);
-    expect([...spoken].length).toBeGreaterThan(400);
-    expect(spoken).not.toContain("…");
+    expect(spokenFixedSentence(fixed, long)).toBe(`${fixed} ${first}`);
+    // One sentence over the cap is not cut: the fixed sentence alone.
+    const one = "word ".repeat(60).trim();
+    expect([...one].length).toBe(299);
+    expect(spokenFixedSentence(fixed, one)).toBe(fixed);
+    // The cap is 140 code points of the first sentence, end mark included.
+    const at140 = `${"a".repeat(139)}.`;
+    const at141 = `${"a".repeat(140)}.`;
+    expect(spokenFixedSentence(fixed, `${at140} More.`)).toBe(`${fixed} ${at140}`);
+    expect(spokenFixedSentence(fixed, `${at141} More.`)).toBe(fixed);
+    // A dot followed by white space ends a sentence; a dot inside a word does not.
+    expect(spokenFixedSentence(fixed, "v2.5.2 is out. More text.")).toBe(`${fixed} v2.5.2 is out.`);
+    // A colon or a semicolon ends none; `!`, `?` and `…` do.
+    expect(firstSentence("Two choices: a; b. Then c.")).toBe("Two choices: a; b.");
+    expect(firstSentence("Ready! Ship it.")).toBe("Ready!");
+    expect(firstSentence("Wait… then go.")).toBe("Wait…");
+    // A summary in Russian behaves the same, full-width marks too.
+    expect(spokenFixedSentence(fixed, "Сборка зелёная. Нужен выбор базы.")).toBe(
+      `${fixed} Сборка зелёная.`,
+    );
+    expect(firstSentence("準備完了！ 次へ")).toBe("準備完了！");
+    const longRu = "слово ".repeat(40).trim();
+    expect(spokenFixedSentence(fixed, longRu)).toBe(fixed);
+    expect(spokenFixedSentence(fixed, "")).toBe(fixed);
   });
 });
 
@@ -2013,21 +2104,95 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
     expect(raised.results[0]).toMatchObject({ outcome: "recorded" });
   });
 
-  test("a change without one carries spoken_text null and spoken as the text", () => {
-    write({
-      changes: [
-        {
-          action: "raise",
-          kind: "question",
-          summary: "Which database?",
-          waiting: "blocked",
-          change_text: "Сборка зелёная",
+  test.each(["raise", "edit", "close", "withdraw", "reopen", "answer"] as const)(
+    "a %s without one is refused invalid naming spoken_text, and nothing is written",
+    (action) => {
+      ok(
+        write(
+          withChangeText({
+            changes: [
+              { action: "raise", kind: "question", summary: "Which database?", waiting: "blocked" },
+            ],
+          }),
+        ),
+      );
+      if (action === "reopen") {
+        ok(write(withChangeText({ changes: [{ action: "close", number: "al1" }] })));
+      }
+      const before = recordsOn(m).length;
+      const change: Record<string, unknown> = {
+        raise: { action, kind: "notice", summary: "Shipped" },
+        edit: { action, number: "al1", summary: "Which store?" },
+        close: { action, number: "al1" },
+        withdraw: { action, number: "al1" },
+        reopen: { action, number: "al1", reason: "Not done yet" },
+        answer: {
+          action,
+          item: itemOf(foldOn(m), "Which database?").id,
+          text: "Use the second one",
         },
-      ],
-    });
-    refreshPulse(handle(), { now: () => T0 + MINUTE });
+      }[action] as Record<string, unknown>;
+      const answer = writeBare({
+        changes: [{ ...change, change_text: "Сборка зелёная" } as unknown as PulseChangeInput],
+      });
+      expect(answer).toMatchObject({
+        status: "refused",
+        reason: "invalid",
+        refusals: [{ field: "spoken_text", index: 0 }],
+      });
+      expect((answer as { message: string }).message).toContain(
+        "spoken_text is required: one short sentence for the ear",
+      );
+      expect(recordsOn(m).length).toBe(before);
+    },
+  );
+
+  test("a lines write with a change text and without one is refused naming lines.spoken_text", () => {
+    const before = recordsOn(m).length;
+    expect(
+      writeBare({ lines: { now: "Migrating the index", change_text: "The index moves" } }),
+    ).toMatchObject({ status: "refused", refusals: [{ field: "lines.spoken_text" }] });
+    expect(recordsOn(m).length).toBe(before);
+  });
+
+  test("a record an earlier release wrote without one still delivers spoken as its text", () => {
+    const projectId = ref(T0 - MINUTE);
+    const item = ref(T0);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    refreshPulse(handle(), { now: () => T0 });
+    putRecords(m, [
+      raiseRec({ at: T0, item, project_id: projectId, n: 1, text: "Сборка зелёная" }),
+    ]);
+    const { changes } = refreshPulse(handle(), { now: () => T0 + MINUTE });
     const entry = readPulseSnapshot(handle())!.groups[0]!.items[0]!.diff.at(-1)!;
     expect(entry).toMatchObject({ text: "Сборка зелёная", spoken_text: null, fixed: false });
+    expect(changes.changes.at(-1)).toMatchObject({
+      text: "Сборка зелёная",
+      spoken_text: null,
+      spoken: "Сборка зелёная",
+    });
+  });
+
+  test("a record an earlier release wrote with a spoken text of up to 200 still reads and is spoken", () => {
+    const spokenLong = "слово ".repeat(30).trim();
+    expect([...spokenLong].length).toBe(179);
+    const projectId = ref(T0 - MINUTE);
+    const item = ref(T0);
+    putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
+    refreshPulse(handle(), { now: () => T0 });
+    putRecords(m, [
+      raiseRec({
+        at: T0,
+        item,
+        project_id: projectId,
+        n: 1,
+        text: "Сборка зелёная",
+        spoken_text: spokenLong,
+      }),
+    ]);
+    expect(foldOn(m, T0 + MINUTE).rejected).toEqual([]);
+    const { changes } = refreshPulse(handle(), { now: () => T0 + MINUTE });
+    expect(changes.changes.at(-1)).toMatchObject({ spoken_text: spokenLong, spoken: spokenLong });
   });
 
   test("a digit in it is refused invalid naming spoken_text, and nothing is written", () => {

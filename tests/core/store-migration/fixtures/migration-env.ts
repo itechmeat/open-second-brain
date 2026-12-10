@@ -90,7 +90,7 @@ export interface MigrationBench {
 }
 
 export function makeMigrationBench(
-  prefix = "osb-migrate-",
+  prefix = "o2b-migrate-",
   options: { readonly withStore?: boolean } = {},
 ): MigrationBench {
   const fx = makeLegacyVault(prefix);

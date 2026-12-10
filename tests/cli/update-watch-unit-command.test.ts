@@ -107,7 +107,7 @@ process.exit(0);
 
 describe.skipIf(process.platform !== "linux")("o2b update and the ordinary machine's unit", () => {
   test("the command keeps the unit of its own vault-local store and restarts its older service", async () => {
-    const root = mkTemp("osb-update-unit-command-");
+    const root = mkTemp("o2b-update-unit-command-");
     const home = join(root, "home");
     const bin = join(root, "bin");
     const runtime = join(root, "runtime");

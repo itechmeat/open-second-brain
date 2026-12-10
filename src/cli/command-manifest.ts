@@ -592,7 +592,7 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
         command("backlinks", "List inbound Brain references"),
         command("semantics-backfill", "Preview Brain semantics backfill"),
         command("mcp-landscape", "List MCP servers configured across the vault"),
-        command("scan-inline", "Capture inline @osb markers"),
+        command("scan-inline", "Capture inline @o2b markers"),
         command("scan-citations", "Promote inline [Source: ...] citations to dated events", [
           flag("vault", "string"),
           flag("dry-run", "boolean"),
@@ -1041,7 +1041,7 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
         ),
         command("agenda", "Synthesize agenda conflicts and focus blocks from provided events"),
         command("today", "Today dashboard: due obligations, open loops, recent activity, totals"),
-        command("apply-markers", "Apply @osb set frontmatter write-backs (report by default)"),
+        command("apply-markers", "Apply @o2b set frontmatter write-backs (report by default)"),
         command(
           "pending",
           "Review the write-approval queue: list, apply, reject",

@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 function switchedVault(): StoreEnv {
-  const made = makeStoreEnv("osb-switched-readers-", { legacyTree: false });
+  const made = makeStoreEnv("o2b-switched-readers-", { legacyTree: false });
   switchDevice(made.storeRoot);
   expect(existsSync(join(made.vault, "Brain"))).toBe(false);
   return made;

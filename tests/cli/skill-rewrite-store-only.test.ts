@@ -67,7 +67,7 @@ function emptyTranscript(taskId: string, bound: Record<string, string> = {}): st
 }
 
 test("rewrite-plan and rewrite-score read the benchmark from the store on a switched vault", async () => {
-  env = makeStoreEnv("osb-rewrite-store-only-", { legacyTree: false });
+  env = makeStoreEnv("o2b-rewrite-store-only-", { legacyTree: false });
   const { vault, parent } = env;
   writeLaneText(
     vault,

@@ -34,7 +34,7 @@ export const DIGEST_CUT_NOTE_OPEN = "_Injection truncated to budget:";
 const FULL_SET_CALL = "Call `brain_context` for the full preference set and the pinned context";
 
 /** Where the lessons live in full; `brain_context` does not return them. */
-const LESSONS_POINTER = ", and read the `osb://lessons` resource for every lesson";
+const LESSONS_POINTER = ", and read the `o2b://lessons` resource for every lesson";
 
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;

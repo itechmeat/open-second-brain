@@ -88,7 +88,7 @@ const prefInput = (slug: string, extra: Record<string, unknown> = {}) => ({
 });
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-wp1-switched-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-wp1-switched-", { dualWrite: false });
   switchDevice(e);
   return e;
 }
@@ -274,7 +274,7 @@ describe("pinned context once switched", () => {
 
 describe("unswitched machines keep the legacy tree", () => {
   test("a retire moves the file and dual-writes its signal-state record", () => {
-    env = makeStoreEnv("osb-wp1-legacy-");
+    env = makeStoreEnv("o2b-wp1-legacy-");
     const { id } = writeSignal(env.vault, signalInput("legacy"));
     retireSignal(env.vault, id, { reason: "done", now: NOW });
     expect(existsSync(join(env.vault, "Brain", "retired", `${id}.md`))).toBe(true);
@@ -285,7 +285,7 @@ describe("unswitched machines keep the legacy tree", () => {
   });
 
   test("a retired preference record carries real booleans and numbers", () => {
-    env = makeStoreEnv("osb-wp1-legacy-");
+    env = makeStoreEnv("o2b-wp1-legacy-");
     writePreference(env.vault, prefInput("typed", { confidence_value: 0.5, pinned: false }));
     moveToRetired(env.vault, preferencePath(env.vault, "typed"), "stale-no-evidence", {
       now: NOW,
@@ -300,7 +300,7 @@ describe("unswitched machines keep the legacy tree", () => {
   });
 
   test("pinned context still writes Brain/pinned.md", () => {
-    env = makeStoreEnv("osb-wp1-legacy-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp1-legacy-", { dualWrite: false });
     writePinnedContext(env.vault, "legacy fact");
     expect(existsSync(join(env.vault, "Brain", "pinned.md"))).toBe(true);
     expect(records(env)).toEqual([]);

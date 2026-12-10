@@ -47,7 +47,7 @@ const add = (title: string, due: string, notes?: string): Record<string, unknown
 
 /** Both slots of `(TITLE, DUE)` held in `private` by pledges of other identities. */
 async function seeded(): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", "osb-lane-round5-pledge-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-pledge-");
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, SOURCE), "# Source\n\nWe will ship the report.\n", "utf8");

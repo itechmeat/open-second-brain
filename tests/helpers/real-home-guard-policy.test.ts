@@ -26,7 +26,7 @@ const DROPPED = [
   "CODEX_HOME",
   "GROK_HOME",
   "PI_HOME",
-  "OSB_HERMES_JOBS",
+  "O2B_HERMES_JOBS",
   "OPEN_SECOND_BRAIN_CONFIG",
   "OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS",
   "OPEN_SECOND_BRAIN_STORE_ROOT",
@@ -43,7 +43,7 @@ function runChild(
   body: string,
   extraEnv: Record<string, string>,
 ): { code: number; output: string } {
-  const dir = mkTemp("osb-guard-policy-");
+  const dir = mkTemp("o2b-guard-policy-");
   const home = join(dir, "home");
   mkdirSync(join(home, ".codex"), { recursive: true });
   writeFileSync(join(home, ".codex", "config.toml"), 'model = "x"\n');

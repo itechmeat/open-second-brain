@@ -377,7 +377,7 @@ export type PulseChangeOrigin = "local" | "sync" | "time";
  */
 export interface PulseItemChange {
   readonly op: PulseChangeOp;
-  /** The item's token as the page shows it (`osb4`, `q1`, or a 2.2.0 number). */
+  /** The item's token as the page shows it (`o2b4`, `q1`, or a 2.2.0 number). */
   readonly token: string;
   /** Its token before the change when it changed; else `null`. */
   readonly previous_token: string | null;

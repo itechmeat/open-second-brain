@@ -375,11 +375,9 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         if (asJson) {
           okJson(body);
         } else {
-          if (body.committed.length > 0) {
-            for (const row of body.committed) {
-              const r = row as { entity: string; aspect: string; value: string };
-              ok(`anchored claim recorded: ${r.entity} / ${r.aspect} = ${r.value}`);
-            }
+          for (const row of body.committed) {
+            const r = row as { entity: string; aspect: string; value: string };
+            ok(`anchored claim recorded: ${r.entity} / ${r.aspect} = ${r.value}`);
           }
           for (const u of body.ungrounded) {
             ok(

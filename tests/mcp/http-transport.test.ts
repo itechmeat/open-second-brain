@@ -364,7 +364,7 @@ describe("HTTP transport with a minted agent token", () => {
       });
       expect(viaHeader.status).toBe(200);
       const unknown = await post(handle.url, rpc("ping", 2), {
-        key: fakeCredential("osbt_", "unknown-transport"),
+        key: fakeCredential("o2bt_", "unknown-transport"),
       });
       expect(unknown.status).toBe(401);
     } finally {

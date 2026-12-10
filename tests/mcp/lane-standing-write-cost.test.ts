@@ -28,7 +28,7 @@ const SEEDED = 300;
 
 /** A store-only machine whose `decisions` lane holds `SEEDED` shared entries. */
 function seeded(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-write-cost-");
+  const e = makeLaneEnv("store", "o2b-lane-write-cost-");
   lane = e;
   const inputs = Array.from({ length: SEEDED }, (_, i) => {
     const record = laneRecords.laneEntryRecord({

@@ -8,7 +8,7 @@ mechanics are in [`how-it-works.md`](how-it-works.md).
 
 1. **Capture.** Agents record taste signals (`brain_feedback`), notes,
    decisions and evidence (`brain_apply_evidence`) through the MCP tools,
-   the lifecycle hooks, the CLI and `@osb` markers in notes. Every record
+   the lifecycle hooks, the CLI and `@o2b` markers in notes. Every record
    names the agent that wrote it.
 2. **Keep.** Records live in the brain store, append-only files kept
    apart from your notes, in a `shared` and a `private` partition. By
@@ -84,7 +84,7 @@ the machine and the brain, then runs the same install and verifies it
 - **Sharing and backup.** Knowledge packs export a chosen subset; `o2b brain bank-export` writes a one-file bundle, redacted, without prompt-derived pages unless `--include-prompt-derived` is passed and without privacy-marked preferences, so it is a partial export, not a full backup: [knowledge packs](cli-reference.md#knowledge-packs).
 - **Secret custody.** Credentials live encrypted in the vault's state dir behind a capability-gated store; `$secret:NAME` references resolve at the use sites, `o2b brain secret unlock` wraps the keyfile under a passphrase, and `secret export`/`import` move the store between installs as one passphrase-encrypted bundle: [custody CLI](cli-reference.md#write-time-integrity-and-governance-since-v0440).
 - **Task board.** Next steps, requests, promises and waits that agents capture, with the open pledges, obligations and topic milestones beside them, on a board private to the machine that holds it; `o2b brain board` and the `brain_board` tool, an HTML page, and an optional vault board of the shared items: [task board](board.md).
-- **Today view and note markers.** `o2b brain today`, `@osb loop` and `@osb set` markers: [Brain CLI](cli-reference.md#brain-observing-memory).
+- **Today view and note markers.** `o2b brain today`, `@o2b loop` and `@o2b set` markers: [Brain CLI](cli-reference.md#brain-observing-memory).
 - **Self-inspection.** `o2b version`, `o2b install --friction` and `o2b state status` report what is installed and where state lives: [CLI reference](cli-reference.md#core).
 - **MCP surface.** Tools, tool profiles for hosts with tool limits, and the always-loaded writer server: [`docs/mcp.md`](mcp.md).
 

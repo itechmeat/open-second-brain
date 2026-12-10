@@ -98,8 +98,8 @@ function appendUnprotectReceipt(opts: {
           pid: process.pid,
           before_hash: `sha256:${createHash("sha256").update(opts.compute.before).digest("hex")}`,
           summary: opts.result.changed
-            ? `removed OSB-managed rules from ${basename(opts.result.destination)}`
-            : `nothing OSB-managed to remove for ${opts.result.target}`,
+            ? `removed O2B-managed rules from ${basename(opts.result.destination)}`
+            : `nothing O2B-managed to remove for ${opts.result.target}`,
           consent: opts.consent,
           changed: opts.result.changed,
           ...(opts.result.backupPath ? { backup: opts.result.backupPath } : {}),
@@ -216,7 +216,7 @@ export async function cmdBrainUnprotect(argv: string[]): Promise<number> {
     return fail(
       "brain unprotect --yes requires --apply to write; without --apply the verb is a " +
         "read-only preview and nothing was changed. Re-run with --apply to remove the " +
-        "OSB-managed rules (--yes consents in a non-interactive run).",
+        "O2B-managed rules (--yes consents in a non-interactive run).",
     );
   }
 
@@ -280,8 +280,8 @@ export async function cmdBrainUnprotect(argv: string[]): Promise<number> {
         return 0;
       }
       const head = result.changed
-        ? `brain unprotect: removed OSB-managed rules for target=${target}`
-        : `brain unprotect: no changes (no OSB-managed rules for target=${target})`;
+        ? `brain unprotect: removed O2B-managed rules for target=${target}`
+        : `brain unprotect: no changes (no O2B-managed rules for target=${target})`;
       ok(head);
       if (result.backupPath) ok(`  backup: ${result.backupPath}`);
       return 0;
@@ -309,7 +309,7 @@ export async function cmdBrainUnprotect(argv: string[]): Promise<number> {
     if (compute.changed) {
       info(renderUnifiedDiff(compute.before, compute.after, compute.destination));
     } else {
-      info(`# no OSB-managed rules found for this target`);
+      info(`# no O2B-managed rules found for this target`);
     }
     return 0;
   } catch (exc) {

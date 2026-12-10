@@ -73,7 +73,7 @@ function rawRecords(e: LaneEnv): string {
  * suffixed slot also holds a shared pledge of another identity.
  */
 async function seeded(suffixedHeld: boolean): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", "osb-lane-pledge-claim-");
+  const e = makeLaneEnv("store", "o2b-lane-pledge-claim-");
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, SOURCE), "# Source\n\nWe will ship the report.\n", "utf8");

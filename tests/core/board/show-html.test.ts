@@ -58,7 +58,7 @@ const mtime = (path: string): number => statSync(path).mtimeMs;
 
 describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
   test("row 11: auto with an empty board: empty-board and the capture-health line, nothing written or opened", () => {
-    const m = setup("osb-show-empty-");
+    const m = setup("o2b-show-empty-");
     const answer = open(m);
     expect(said(answer)).toMatchObject({ surface: "text", actionTaken: "empty-board" });
     expect(typeof said(answer)["healthLine"]).toBe("string");
@@ -68,7 +68,7 @@ describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
   });
 
   test("the default (L5): auto on a desktop with Obsidian, board.md from an earlier on, board.vault_board unset: the HTML page opens", () => {
-    const m = setup("osb-show-default-");
+    const m = setup("o2b-show-default-");
     obsidianHere(m);
     writeVaultPage(m);
     pledge(m.e.vault, "Send the draft", "2026-12-01");
@@ -78,7 +78,7 @@ describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
   });
 
   test("row 12: board.vault_board on, no card and no placement on the level, Obsidian present: the link without a pane type, the same link when asked twice", () => {
-    const m = setup("osb-show-auto-vault-");
+    const m = setup("o2b-show-auto-vault-");
     obsidianHere(m);
     vaultBoard(m, "on");
     const page = writeVaultPage(m);
@@ -98,7 +98,7 @@ describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
   });
 
   test("row 12 in a project's board opens the project page; board.base for the common board says why and names board_obsidian_page: board", () => {
-    const m = setup("osb-show-auto-pages-");
+    const m = setup("o2b-show-auto-pages-");
     obsidianHere(m);
     vaultBoard(m, "on");
     const projectPage = writeVaultPage(m, { project: "app" });
@@ -115,7 +115,7 @@ describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
   });
 
   test("auto with a topic's board, and a board of private cards only, open the HTML page", () => {
-    const m = setup("osb-show-auto-html-");
+    const m = setup("o2b-show-auto-html-");
     obsidianHere(m);
     vaultBoard(m, "on");
     writeVaultPage(m);
@@ -128,7 +128,7 @@ describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
   });
 
   test("a plain folder never opened in Obsidian gives the text and the HTML page", () => {
-    const m = setup("osb-show-plain-");
+    const m = setup("o2b-show-plain-");
     card(m.e.vault, "Pack the books");
     const answer = open(m);
     expect(answer.text).toContain("Pack the books");
@@ -138,7 +138,7 @@ describe.skipIf(IS_WINDOWS)("rows 11 and 12: auto and the vault board", () => {
 
 describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)", () => {
   test("opened once; again within the window: rewritten, no opener, refreshed-html with how to open a new one; new: true opens; after the window opens; 0 opens every time", () => {
-    const m = setup("osb-show-reuse-");
+    const m = setup("o2b-show-reuse-");
     card(m.e.vault, "Pack the books");
     expect(said(open(m))).toMatchObject({ actionTaken: "opened-html", wrote: [m.paths.page] });
     const first = mtime(m.paths.page);
@@ -167,7 +167,7 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
   });
 
   test("two requests outside the window, the second's lock taken after the first published: the opener runs once and the other refreshes", () => {
-    const m = setup("osb-show-two-");
+    const m = setup("o2b-show-two-");
     card(m.e.vault, "Pack the books");
     const real = localLock.acquireDirLock;
     let first: ReturnType<typeof open> | null = null;
@@ -188,7 +188,7 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
   });
 
   test("one projection, inside the lock, gives the text and the page; the opener runs after the lock is released; the stamp records the board and slice", () => {
-    const m = setup("osb-show-one-");
+    const m = setup("o2b-show-one-");
     card(m.e.vault, "Pack the books", { project: "app" });
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "20000";
     const builds = spyOn(projection, "buildBoard");
@@ -209,7 +209,7 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
   });
 
   test("the lock held by another process past the wait: the text, html-busy, no page and no opener", () => {
-    const m = setup("osb-show-busy-");
+    const m = setup("o2b-show-busy-");
     card(m.e.vault, "Pack the books");
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "150";
     const free = holdLockElsewhere(m.store);
@@ -226,7 +226,7 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
   });
 
   test("a failing render still answers with the text and the reason", () => {
-    const m = setup("osb-show-render-fails-");
+    const m = setup("o2b-show-render-fails-");
     card(m.e.vault, "Pack the books");
     const fails = spyOn(renderHtml, "renderBoardHtml").mockImplementation(() => {
       throw new Error("the page could not be rendered");
@@ -244,7 +244,7 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
   });
 
   test("finding 5 of the closure review: a project page with cards, the private partition left, then open --surface html of that project: BOARD_NEEDS_PRIVATE, no page, nothing opened", async () => {
-    const m = setup("osb-show-left-");
+    const m = setup("o2b-show-left-");
     card(m.e.vault, "A private card", { project: "app" });
     expect(said(open(m, { board: "project:app", surface: "html" }))).toMatchObject({
       actionTaken: "opened-html",
@@ -268,7 +268,7 @@ describe.skipIf(IS_WINDOWS)("row 13: the HTML page and its reuse window (D11.5)"
 
 describe.skipIf(IS_WINDOWS)("the target is one argument the product built (brief point 1)", () => {
   test("a state folder holding spaces, quotes, ;, $(...), &, a newline and --flag: the page's path reaches the opener as one unchanged argument, and nothing else runs", () => {
-    const m = setup("osb-show-hostile-path-");
+    const m = setup("o2b-show-hostile-path-");
     const marker = `${m.e.parent}/marker`;
     const state = `${m.e.parent}/st "a" 'b'; $(touch ${marker}) & c\n--flag`;
     process.env["XDG_STATE_HOME"] = state;
@@ -290,7 +290,7 @@ describe.skipIf(IS_WINDOWS)("the target is one argument the product built (brief
 
 describe.skipIf(IS_WINDOWS)("row 14 and the opener's answers (D11.4, brief point 3)", () => {
   test("a failing Obsidian link under auto falls back to the HTML page once, through one more publication, and names the status", () => {
-    const m = setup("osb-show-fallback-", { failOn: "obsidian://" });
+    const m = setup("o2b-show-fallback-", { failOn: "obsidian://" });
     obsidianHere(m);
     vaultBoard(m, "on");
     writeVaultPage(m);
@@ -319,7 +319,7 @@ describe.skipIf(IS_WINDOWS)("row 14 and the opener's answers (D11.4, brief point
   });
 
   test("an explicit vault that fails does not fall back; both openers failing report both attempts", () => {
-    const m = setup("osb-show-fail-", { fail: true });
+    const m = setup("o2b-show-fail-", { fail: true });
     obsidianHere(m);
     vaultBoard(m, "on");
     writeVaultPage(m);
@@ -338,7 +338,7 @@ describe.skipIf(IS_WINDOWS)("row 14 and the opener's answers (D11.4, brief point
   });
 
   test("a configured command still running at the deadline is opened with still-running, and the answer comes", () => {
-    const m = setup("osb-show-still-");
+    const m = setup("o2b-show-still-");
     card(m.e.vault, "Pack the books");
     const stays = `${m.opener.path}-stays`;
     Bun.write(stays, `#!/bin/sh\necho $$ > '${stays}.pid'\nexec sleep 30\n`);

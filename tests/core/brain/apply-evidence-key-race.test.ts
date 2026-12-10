@@ -35,7 +35,7 @@ afterEach(() => {
 test(
   "the same key applied by concurrent processes counts once",
   async () => {
-    env = makeStoreEnv("osb-evidence-race-", { dualWrite: false });
+    env = makeStoreEnv("o2b-evidence-race-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(
       env.vault,

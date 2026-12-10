@@ -51,7 +51,7 @@ const saved = new Map<string, string | undefined>();
 
 beforeEach(() => {
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);
-  parent = mkdtempSync(join(tmpdir(), "osb-row-privacy-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-row-privacy-"));
   vault = join(parent, "vault");
   storeRoot = join(parent, "store");
   mkdirSync(vault, { recursive: true });

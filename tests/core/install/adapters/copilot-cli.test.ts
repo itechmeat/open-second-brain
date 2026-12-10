@@ -15,7 +15,7 @@ import {
   setHostProbeRunner,
 } from "../../../../src/core/install/host-probe.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 
 let vault: string;
@@ -23,8 +23,8 @@ let home: string;
 let stderrBuf: string[];
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-copilot-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-copilot-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-copilot-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-copilot-h-"));
   stderrBuf = [];
 });
 afterEach(() => {
@@ -121,7 +121,7 @@ function namesOf(calls: ReadonlyArray<ReadonlyArray<string>>, action: string): s
 }
 
 /** Both server names, sorted: the assertions below compare name SETS. */
-const BOTH_KEYS = [OSB_KEY_FULL, OSB_KEY_WRITER].toSorted();
+const BOTH_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER].toSorted();
 
 describe("copilot-cli adapter — happy path via CLI subprocess", () => {
   test("apply calls `copilot mcp remove` + `copilot mcp add` for both names", () => {
@@ -135,8 +135,8 @@ describe("copilot-cli adapter — happy path via CLI subprocess", () => {
     expect(namesOf(host.calls, "remove")).toEqual(BOTH_KEYS);
     // …and the two adds carry the two DIFFERENT entries, so registering the
     // full payload under both names is not a way to satisfy the line above.
-    const writerAdd = host.calls.find((c) => c[1] === "add" && c[2] === OSB_KEY_WRITER)!;
-    const fullAdd = host.calls.find((c) => c[1] === "add" && c[2] === OSB_KEY_FULL)!;
+    const writerAdd = host.calls.find((c) => c[1] === "add" && c[2] === O2B_KEY_WRITER)!;
+    const fullAdd = host.calls.find((c) => c[1] === "add" && c[2] === O2B_KEY_FULL)!;
     expect(writerAdd).toContain("--writer-only");
     expect(fullAdd).not.toContain("--writer-only");
     const manifest = readManifest(vault).installs["copilot-cli"];

@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-standing-unverified-");
+  const e = makeLaneEnv("store", "o2b-lane-standing-unverified-");
   lanes.push(e);
   return e;
 }

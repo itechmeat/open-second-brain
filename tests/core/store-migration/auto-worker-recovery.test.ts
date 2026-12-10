@@ -62,7 +62,7 @@ let bench: MigrationBench;
 beforeEach(() => {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
-  bench = makeMigrationBench("osb-auto-recovery-");
+  bench = makeMigrationBench("o2b-auto-recovery-");
   dropUnparseable(bench.vault);
 });
 

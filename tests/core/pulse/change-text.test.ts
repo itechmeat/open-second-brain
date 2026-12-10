@@ -25,7 +25,7 @@ import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
-import { LINES_CHANGE_TEXT } from "./fixtures/change-text.ts";
+import { LINES_CHANGE_TEXT, SPOKEN_TEXT, withSpokenText } from "./fixtures/change-text.ts";
 import { claimAndItem, editRec } from "./fixtures/records.ts";
 import { on } from "./fixtures/store-on.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
@@ -84,7 +84,7 @@ function write(
               : change,
           ),
         };
-  return writeOn(a, caller, given);
+  return writeOn(a, caller, caller.authority === "agent" ? withSpokenText(given) : given);
 }
 
 type Ok = Extract<PulseWriteAnswer, { status: "ok" }>;
@@ -201,7 +201,7 @@ describe("a change of an item by an agent carries its change text", () => {
         at: atOf(raiseRecord!),
         op: "raised",
         text: "Changed for the test.",
-        spoken_text: null,
+        spoken_text: SPOKEN_TEXT,
         authority: "agent",
         fixed: false,
         via: null,
@@ -213,7 +213,7 @@ describe("a change of an item by an agent carries its change text", () => {
         at: atOf(editRecord!),
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
-        spoken_text: null,
+        spoken_text: SPOKEN_TEXT,
         authority: "agent",
         fixed: false,
         via: null,
@@ -493,16 +493,20 @@ describe("the fixed sentences (design D15)", () => {
     const [b] = machines(stores, "dev-b") as [Machine];
     deliver(a, b);
     ok(
-      writeOn(b, agent, {
-        changes: [
-          {
-            action: "raise",
-            kind: "notice",
-            summary: "from b",
-            change_text: "Raised on the other machine.",
-          },
-        ],
-      }),
+      writeOn(
+        b,
+        agent,
+        withSpokenText({
+          changes: [
+            {
+              action: "raise",
+              kind: "notice",
+              summary: "from b",
+              change_text: "Raised on the other machine.",
+            },
+          ],
+        }),
+      ),
     );
     ok(
       write({

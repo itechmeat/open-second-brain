@@ -287,7 +287,7 @@ export function brainManualPath(vault: string): string {
  * Path of the auto-generated active-preferences digest written by
  * `dream` and CLI verbs that mutate preference state. Read by the
  * `SessionStart` / `PostCompact` hook and exposed as the MCP resource
- * `osb://preferences/active`.
+ * `o2b://preferences/active`.
  */
 export function brainActivePath(vault: string): string {
   return ensureInsideVault(join(brainDirs(vault).brain, BRAIN_ACTIVE_FILE), vault);
@@ -298,7 +298,7 @@ export function brainActivePath(vault: string): string {
  * by `dream`: the unified, signed, recency-scored corpus over
  * preferences and dead-ends. Read by the `SessionStart` / `PostCompact`
  * hook alongside `active.md` and exposed as the MCP resource
- * `osb://lessons`.
+ * `o2b://lessons`.
  */
 export function brainLessonsPath(vault: string): string {
   return ensureInsideVault(join(brainDirs(vault).brain, BRAIN_LESSONS_FILE), vault);
@@ -386,7 +386,7 @@ export function payloadsDir(vault: string): string {
  * One externalized payload: `Brain/.payloads/<sha256>.txt`.
  *
  * The digest is validated rather than trusted: it reaches this builder
- * from an `osb-payload://` ref a caller typed or a row an operator may
+ * from a payload ref (`osb-payload://` or `o2b-payload://`) a caller typed or a row an operator may
  * have hand-edited, and a separator smuggled through it would be a
  * traversal out of the store.
  */

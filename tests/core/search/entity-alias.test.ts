@@ -37,7 +37,7 @@ function seedRegistry(): void {
   upsertEntity(tmp.vault, {
     category: "projects",
     name: "Open Second Brain",
-    aliases: ["OSB", "the vault project"],
+    aliases: ["O2B", "the vault project"],
     agent: "claude-dev-agent",
     now: NOW,
   });
@@ -71,8 +71,8 @@ function writeMatchableNote(): void {
 describe("expandQueryEntities", () => {
   test("query naming an alias gains the canonical name forms", () => {
     seedRegistry();
-    const out = expandQueryEntities(tmp.vault, ["osb"]);
-    expect(out.expanded).toContain("osb");
+    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    expect(out.expanded).toContain("o2b");
     expect(out.expanded).toContain("open second brain");
     expect(out.added).toContain("open second brain");
     expect(out.sourceIds).toEqual(["ent-projects-open-second-brain"]);
@@ -81,12 +81,12 @@ describe("expandQueryEntities", () => {
   test("query naming the canonical name gains the alias forms", () => {
     seedRegistry();
     const out = expandQueryEntities(tmp.vault, ["open second brain"]);
-    expect(out.added).toContain("osb");
+    expect(out.added).toContain("o2b");
   });
 
   test("no registry means identity expansion", () => {
-    const out = expandQueryEntities(tmp.vault, ["osb"]);
-    expect(out.expanded).toEqual(["osb"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    expect(out.expanded).toEqual(["o2b"]);
     expect(out.added).toEqual([]);
     expect(out.sourceIds).toEqual([]);
   });
@@ -94,7 +94,7 @@ describe("expandQueryEntities", () => {
   test("archived entities do not expand", () => {
     seedRegistry();
     archiveEntity(tmp.vault, { category: "projects", query: "Open Second Brain" }, { now: NOW });
-    const out = expandQueryEntities(tmp.vault, ["osb"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"]);
     expect(out.added).toEqual([]);
   });
 });
@@ -145,9 +145,9 @@ describe("person-variant expansion", () => {
     seedRegistry();
     mkdirSync(join(tmp.vault, "Brain", "entities"), { recursive: true });
     writeFileSync(join(tmp.vault, PERSON_NICKNAMES_ARTIFACT_REL), "{ not json");
-    const out = expandQueryEntities(tmp.vault, ["osb"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"]);
     expect(out.added).toEqual(["open second brain", "the vault project"]);
-    expect(out.expanded).toEqual(["osb", "open second brain", "the vault project"]);
+    expect(out.expanded).toEqual(["o2b", "open second brain", "the vault project"]);
   });
 
   test("a form two entities share is attributed to the declaration, never to both lanes", () => {
@@ -174,10 +174,10 @@ describe("person-variant expansion", () => {
   test("a vault with no person entities returns the identity expansion byte-identically", () => {
     seedRegistry();
     writeNicknames({ bob: ["ada lovelace"] });
-    const out = expandQueryEntities(tmp.vault, ["osb"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"]);
     // Exactly the pre-variant expansion: every declared non-query form
     // in `added`, nothing derived.
-    expect(out.expanded).toEqual(["osb", "open second brain", "the vault project"]);
+    expect(out.expanded).toEqual(["o2b", "open second brain", "the vault project"]);
     expect(out.added).toEqual(["open second brain", "the vault project"]);
     expect(out.derived).toEqual([]);
     expect(out.sourceIds).toEqual(["ent-projects-open-second-brain"]);
@@ -306,16 +306,16 @@ describe("alias-aware search boost", () => {
     // literal alias and stay tied.
     writeFileSync(
       join(tmp.vault, "notes", "canonical.md"),
-      "---\ntitle: Canonical\n---\n\nThe payment flow OSB runs through Open Second Brain to pay memory costs.\n",
+      "---\ntitle: Canonical\n---\n\nThe payment flow O2B runs through Open Second Brain to pay memory costs.\n",
     );
     writeFileSync(
       join(tmp.vault, "notes", "plain.md"),
-      "---\ntitle: Plain\n---\n\nThe payment flow OSB runs through other second things to pay memory costs.\n",
+      "---\ntitle: Plain\n---\n\nThe payment flow O2B runs through other second things to pay memory costs.\n",
     );
     const config = makeConfig({ vault: tmp.vault, dbPath: tmp.dbPath, maxHops: 0 });
     await indexVault(config, {});
 
-    const out = await search(config, { query: "payment pay memory OSB", limit: 10 });
+    const out = await search(config, { query: "payment pay memory O2B", limit: 10 });
     const canonical = out.results.findIndex((r) => r.path === "notes/canonical.md");
     const plain = out.results.findIndex((r) => r.path === "notes/plain.md");
     expect(canonical).toBeGreaterThanOrEqual(0);

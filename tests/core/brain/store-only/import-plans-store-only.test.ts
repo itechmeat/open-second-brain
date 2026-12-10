@@ -41,7 +41,7 @@ describe("claude memory re-import once switched", () => {
     `---\nname: rule-x\ndescription: A rule.\nmetadata:\n  type: feedback\n---\n\n${body}\n`;
 
   test("an unchanged memory is skipped and a changed one is an update", () => {
-    env = switched("osb-import-plan-so-");
+    env = switched("o2b-import-plan-so-");
     memDir = mkdtempSync(join(env.parent, "mem-"));
     writeFileSync(join(memDir, "feedback_x.md"), memory("Body v1."), "utf8");
     const run = (at: Date) =>
@@ -61,7 +61,7 @@ describe("claude memory re-import once switched", () => {
   });
 
   test("a changed memory of a retired preference does not revive it", () => {
-    env = switched("osb-import-retired-so-");
+    env = switched("o2b-import-retired-so-");
     memDir = mkdtempSync(join(env.parent, "mem-"));
     writeFileSync(join(memDir, "feedback_x.md"), memory("Body v1."), "utf8");
     const run = (at: Date) =>
@@ -90,7 +90,7 @@ describe("claude memory re-import once switched", () => {
 
 describe("host memory promotion once switched", () => {
   test("a second run skips what landed and writes nothing under Brain/", () => {
-    env = switched("osb-promote-plan-so-");
+    env = switched("o2b-promote-plan-so-");
     mkdirSync(join(env.vault, "Brain"), { recursive: true });
     recordHostMemoryWrite(env.vault, {
       action: "add",
@@ -107,7 +107,7 @@ describe("host memory promotion once switched", () => {
   });
 
   test("a preference retired in the store is not promoted again", () => {
-    env = switched("osb-promote-retired-so-");
+    env = switched("o2b-promote-retired-so-");
     recordHostMemoryWrite(env.vault, {
       action: "add",
       target: "user",

@@ -76,7 +76,7 @@ function indexedIds(e: LaneEnv): string[] {
  * pre-switch file left on disk, then the private page removed locally.
  */
 async function seeded(prefix: string): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", `osb-lane-round8-procedural-${prefix}-`);
+  const e = makeLaneEnv("store", `o2b-lane-round8-procedural-${prefix}-`);
   lanes.push(e);
   const heldText = procedure("Zqround8 held procedure", true);
   writeLaneText(e.vault, join(e.vault, HELD), heldText);

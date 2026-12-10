@@ -131,8 +131,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     id: "opencode_session_spool",
     label: "opencode session spool",
     location: WINDOWS
-      ? "%OSB_OPENCODE_SPOOL_DIR% if set, else (%XDG_DATA_HOME% if set, else %LOCALAPPDATA%)\\open-second-brain\\opencode\\"
-      : "${OSB_OPENCODE_SPOOL_DIR:-${XDG_DATA_HOME:-~/.local/share}}/open-second-brain/opencode/",
+      ? "%O2B_OPENCODE_SPOOL_DIR% if set, else (%XDG_DATA_HOME% if set, else %LOCALAPPDATA%)\\open-second-brain\\opencode\\"
+      : "${O2B_OPENCODE_SPOOL_DIR:-${XDG_DATA_HOME:-~/.local/share}}/open-second-brain/opencode/",
     carries_memory: true,
     created_by: "the bundled opencode plugin, on every opencode session it observes",
     removed_by: "deleting that directory yourself - no verb in this tool prunes or removes it",
@@ -902,7 +902,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/core/brain/sessions/opencode.ts",
-    "the spool root is read from OSB_OPENCODE_SPOOL_DIR when set; the plugin that writes the " +
+    "the spool root is read from O2B_OPENCODE_SPOOL_DIR when set; the plugin that writes the " +
       "turns (plugins/opencode/open-second-brain.ts) does carry the XDG token and IS swept, so " +
       "the location is covered even though this reader is not",
   ],

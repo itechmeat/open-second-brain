@@ -52,7 +52,7 @@ afterEach(() => {
   for (const s of stores.splice(0).toReversed()) s.cleanup();
 });
 
-const OSB = repoProject("open-second-brain");
+const SNB = repoProject("sample-notes-box");
 const GF = repoProject("golden-fish");
 /** Session stamps long enough that no other value of the board can hold one by chance. */
 const SESSION_A = "walk-session-a-6f1d2c9e8b7a";
@@ -94,27 +94,27 @@ const raise = (m: Machine, caller: PulseCaller, summary: string, more: object = 
  * is beyond the three shown), and two sessions' work lines.
  */
 function richBoard(m: Machine): void {
-  const osb = agent(OSB, "agent-one");
-  const blocked = raise(m, osb, "Pick the schema", { waiting: "blocked", meanwhile: undefined });
-  raise(m, osb, "Review the wording");
-  const answered = raise(m, osb, "Choose a name");
+  const snb = agent(SNB, "agent-one");
+  const blocked = raise(m, snb, "Pick the schema", { waiting: "blocked", meanwhile: undefined });
+  raise(m, snb, "Review the wording");
+  const answered = raise(m, snb, "Choose a name");
   write(m, owner, { action: "answer", number: answered, text: "Use the short one." });
   for (const summary of ["Closed one", "Closed two", "Closed three", "Closed four"]) {
-    const token = raise(m, osb, summary);
-    write(m, osb, { action: "close", number: token, answer: `Done with ${summary}.` });
+    const token = raise(m, snb, summary);
+    write(m, snb, { action: "close", number: token, answer: `Done with ${summary}.` });
   }
-  writeOn(m, osb, withChangeText({ lines: { now: "Writing the parser", next: ["Tests"] } }));
+  writeOn(m, snb, withChangeText({ lines: { now: "Writing the parser", next: ["Tests"] } }));
   tick();
   writeOn(
     m,
-    agent(OSB, "agent-two", SESSION_B),
+    agent(SNB, "agent-two", SESSION_B),
     withChangeText({ lines: { now: "Reading the spec" } }),
   );
   tick();
   raise(m, agent(GF, "agent-one"), "Golden question");
   raiseOn(m, agent("outside", "agent-one"), "Outside notice");
   tick();
-  expect(blocked).toBe("osb1");
+  expect(blocked).toBe("snb1");
 }
 
 /** The page's groups: each heading with the tokens of its item lines, in order. */
@@ -161,7 +161,7 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
 
     expect(docGroups(doc)).toEqual(pageGroups(page));
     expect(doc.groups.map((g) => g.kind)).toEqual(["project", "project", "outside"]);
-    expect(doc.groups.map((g) => g.letters)).toEqual(["osb", "gf", "q"]);
+    expect(doc.groups.map((g) => g.letters)).toEqual(["snb", "gf", "q"]);
     // News is counted apart from what waits for the owner (change pulse-notices):
     // the one open notice of the board is outside projects.
     expect(doc.counts).toEqual({
@@ -204,9 +204,9 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
     const [m] = machines(stores, "device-walk-a") as [Machine];
     richBoard(m);
     const doc = boardForBrowser(snapshotOf(m), { markdownPage: null });
-    const osb = doc.groups[0]!;
+    const snb = doc.groups[0]!;
     expect(
-      osb.items.map((i) => [i.summary, i.section, i.needs_owner, i.blocked, i.withdrawn]),
+      snb.items.map((i) => [i.summary, i.section, i.needs_owner, i.blocked, i.withdrawn]),
     ).toEqual([
       ["Pick the schema", "open", true, true, false],
       ["Review the wording", "open", true, false, false],
@@ -215,15 +215,15 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
       ["Closed three", "closed", false, false, false],
       ["Closed two", "closed", false, false, false],
     ]);
-    expect(osb.items[2]!.answer).toBe("Use the short one.");
-    expect(osb.items[3]).toMatchObject({
+    expect(snb.items[2]!.answer).toBe("Use the short one.");
+    expect(snb.items[3]).toMatchObject({
       state: "done",
       answer: "Done with Closed four.",
       archived: false,
     });
-    expect(osb.items[3]!.closed_at).not.toBeNull();
-    expect(osb.items[0]).toMatchObject({
-      token: "osb1",
+    expect(snb.items[3]!.closed_at).not.toBeNull();
+    expect(snb.items[0]).toMatchObject({
+      token: "snb1",
       former_token: null,
       was_until: null,
       number_changing: false,
@@ -325,12 +325,12 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
 
   test("an answered notice stands in answered whoever recorded the answer", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    const osb = agent(OSB, "agent-one");
-    const byOwner = raiseOn(m, osb, "Answered from a terminal");
+    const snb = agent(SNB, "agent-one");
+    const byOwner = raiseOn(m, snb, "Answered from a terminal");
     tick();
-    raiseOn(m, osb, "Answered through an agent");
+    raiseOn(m, snb, "Answered through an agent");
     tick();
-    const open = raiseOn(m, osb, "Still news");
+    const open = raiseOn(m, snb, "Still news");
     tick();
     write(m, owner, { action: "answer", number: byOwner, text: "Noted." });
     const relayed = boardForBrowser(snapshotOf(m), { markdownPage: null }).groups[0]!.items.find(
@@ -352,8 +352,8 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
   test("the work lines of each session, labelled, with no session stamp", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
     richBoard(m);
-    const osb = boardForBrowser(snapshotOf(m), { markdownPage: null }).groups[0]!;
-    expect(osb.sessions).toEqual([
+    const snb = boardForBrowser(snapshotOf(m), { markdownPage: null }).groups[0]!;
+    expect(snb.sessions).toEqual([
       { label: "agent-two", tag: null, lines: { now: "Reading the spec", recent: [], next: [] } },
       {
         label: "agent-one",
@@ -361,19 +361,19 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
         lines: { now: "Writing the parser", recent: [], next: ["Tests"] },
       },
     ]);
-    expect(osb.more_sessions).toBe(0);
+    expect(snb.more_sessions).toBe(0);
   });
 
   test("the document passes the markdown page it is given", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raiseOn(m, agent(OSB, "agent-one"), "One");
+    raiseOn(m, agent(SNB, "agent-one"), "One");
     const doc = boardForBrowser(snapshotOf(m), { markdownPage: "o2b-memory/pulse.md" });
     expect(doc.markdown_page).toBe("o2b-memory/pulse.md");
   });
 
   test("outside projects is last and present while it holds nothing, as on the page", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raiseOn(m, agent(OSB, "agent-one"), "One");
+    raiseOn(m, agent(SNB, "agent-one"), "One");
     const snapshot = snapshotOf(m);
     const doc = boardForBrowser(snapshot, { markdownPage: null });
     expect(docGroups(doc)).toEqual(pageGroups(renderPulsePage(snapshot)));
@@ -382,7 +382,7 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
 
   test("the notice of a writer still on the earlier version is the page's", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raiseOn(m, agent(OSB, "agent-one"), "One");
+    raiseOn(m, agent(SNB, "agent-one"), "One");
     const snapshot = snapshotOf(m);
     expect(boardForBrowser(snapshot, { markdownPage: null }).notice).toBe(false);
     expect(boardForBrowser({ ...snapshot, notice: true }, { markdownPage: null }).notice).toBe(
@@ -393,7 +393,7 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
   test("the count of the outdated servers is a number of the document, zero by default", () => {
     // Change stale-session-after-update, design D7.5: the page words the line itself.
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raiseOn(m, agent(OSB, "agent-one"), "One");
+    raiseOn(m, agent(SNB, "agent-one"), "One");
     const snapshot = snapshotOf(m);
     expect(boardForBrowser(snapshot, { markdownPage: null }).outdated_servers).toBe(0);
     expect(
@@ -411,7 +411,7 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
 
   test("a board in Russian keeps every summary exactly as stored", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raiseOn(m, agent(OSB, "agent-one"), "Выбрать схему: A или B?");
+    raiseOn(m, agent(SNB, "agent-one"), "Выбрать схему: A или B?");
     const snapshot = { ...snapshotOf(m), language: "ru" };
     const doc = boardForBrowser(snapshot, { markdownPage: null });
     expect(doc.language).toBe("ru");
@@ -422,25 +422,25 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
 describe("the marks of a collision (D2)", () => {
   test("a displaced item is number_changing; after its renumber the former token and its end", () => {
     const [a, b] = machines(stores, "device-walk-a", "device-walk-b") as [Machine, Machine];
-    const osb = agent(OSB, "agent-one");
-    raiseOn(a, osb, "On a");
+    const snb = agent(SNB, "agent-one");
+    raiseOn(a, snb, "On a");
     tick();
-    raiseOn(b, osb, "On b");
+    raiseOn(b, snb, "On b");
     tick();
     deliver(a, b);
     deliver(b, a);
     const before = boardForBrowser(snapshotOf(a), { markdownPage: null }).groups[0]!.items;
     // Both are open notices, listed from the newest to the oldest (change pulse-notices).
     expect(before.map((i) => [i.summary, i.token, i.number_changing])).toEqual([
-      ["On b", "osb1", true],
-      ["On a", "osb1", false],
+      ["On b", "snb1", true],
+      ["On a", "snb1", false],
     ]);
     // The next board write folds the collision and appends the renumber.
-    writeOn(a, osb, withChangeText({ lines: { now: "Folding" } }));
+    writeOn(a, snb, withChangeText({ lines: { now: "Folding" } }));
     tick();
     const after = boardForBrowser(snapshotOf(a), { markdownPage: null }).groups[0]!.items;
     const moved = after.find((i) => i.summary === "On b")!;
-    expect(moved).toMatchObject({ token: "osb2", former_token: "osb1", number_changing: false });
+    expect(moved).toMatchObject({ token: "snb2", former_token: "snb1", number_changing: false });
     expect(moved.was_until).not.toBeNull();
     expect(moved.last_change).toMatchObject({ op: "renumbered" });
   });
@@ -449,10 +449,10 @@ describe("the marks of a collision (D2)", () => {
 describe("the newest change of each item (A22, D15)", () => {
   test("last_change is the newest entry alone, with its id, time, op and text; no key diff", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    const osb = agent(OSB, "agent-one");
-    const token = raise(m, osb, "Edited often");
+    const snb = agent(SNB, "agent-one");
+    const token = raise(m, snb, "Edited often");
     for (let i = 1; i <= 12; i += 1) {
-      write(m, osb, {
+      write(m, snb, {
         action: "edit",
         number: token,
         summary: `Edited often ${i}`,
@@ -479,7 +479,7 @@ describe("the newest change of each item (A22, D15)", () => {
 
   test("a raise carries its own sentence as its newest change", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    raise(m, agent(OSB, "agent-one"), "Fresh");
+    raise(m, agent(SNB, "agent-one"), "Fresh");
     const shown = boardForBrowser(snapshotOf(m), { markdownPage: null }).groups[0]!.items[0]!;
     expect(shown.last_change).toMatchObject({ op: "raised", text: "The raise of this test." });
   });
@@ -578,15 +578,15 @@ describe("the display name of a project (change pulse-project-names, D6)", () =>
 describe("replaced notices and newest-change order (change pulse-notices, design D9.2)", () => {
   test("an edited old notice moves to the top of news while asks keep number order", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    const osb = agent(OSB, "agent-one");
-    const n1 = raiseOn(m, osb, "Merged: first fix");
+    const snb = agent(SNB, "agent-one");
+    const n1 = raiseOn(m, snb, "Merged: first fix");
     tick();
-    const q1 = raise(m, osb, "First question");
-    const n2 = raiseOn(m, osb, "Merged: second fix");
+    const q1 = raise(m, snb, "First question");
+    const n2 = raiseOn(m, snb, "Merged: second fix");
     tick();
-    const q2 = raise(m, osb, "Second question");
-    write(m, osb, { action: "edit", number: n1, summary: "Merged: first fix with tests" });
-    write(m, osb, { action: "edit", number: q2, summary: "Second question, clarified" });
+    const q2 = raise(m, snb, "Second question");
+    write(m, snb, { action: "edit", number: n1, summary: "Merged: first fix with tests" });
+    write(m, snb, { action: "edit", number: q2, summary: "Second question, clarified" });
     const doc = boardForBrowser(snapshotOf(m), { markdownPage: null });
     expect(doc.groups[0]!.items.map((i) => [i.token, i.section])).toEqual([
       [q1, "open"],
@@ -598,24 +598,24 @@ describe("replaced notices and newest-change order (change pulse-notices, design
 
   test("the board document gives a successor its direct predecessors as they stood, and replaced_by on each predecessor", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
-    const osb = agent(OSB, "agent-one");
-    const a = write(m, osb, {
+    const snb = agent(SNB, "agent-one");
+    const a = write(m, snb, {
       action: "raise",
       kind: "notice",
       summary: "Merged: importer",
       details: "Line one of details.",
     }).results[0]!.token!;
-    const b = write(m, osb, {
+    const b = write(m, snb, {
       action: "raise",
       kind: "notice",
       summary: "Merged: exporter",
     }).results[0]!.token!;
-    write(m, osb, {
+    write(m, snb, {
       action: "edit",
       number: a,
       summary: "Merged: importer (rebased)",
     });
-    const next = write(m, osb, {
+    const next = write(m, snb, {
       action: "raise",
       kind: "notice",
       summary: "Merged: importer and exporter",

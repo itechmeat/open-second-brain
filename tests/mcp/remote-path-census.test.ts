@@ -158,12 +158,12 @@ async function leaks(e: StoreEnv): Promise<string[]> {
 
 describe("remote path census", () => {
   test("no tool answers a remote caller with a host path, before the switch", async () => {
-    env = makeStoreEnv("osb-remote-census-legacy-");
+    env = makeStoreEnv("o2b-remote-census-legacy-");
     expect(await leaks(env)).toEqual([]);
   }, 120_000);
 
   test("no tool answers a remote caller with a host path, once switched", async () => {
-    env = makeStoreEnv("osb-remote-census-store-", { dualWrite: false });
+    env = makeStoreEnv("o2b-remote-census-store-", { dualWrite: false });
     switchDevice(env.storeRoot);
     expect(await leaks(env)).toEqual([]);
   }, 120_000);

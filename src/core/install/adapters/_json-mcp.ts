@@ -29,8 +29,8 @@ import {
   mergeMcpServers,
   removeMcpServers,
   JsonMergeError,
-  OSB_KEY_FULL,
-  OSB_KEY_WRITER,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
 } from "../json-merge.ts";
 import { payloadForHost } from "../payload-host.ts";
 import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
@@ -209,8 +209,8 @@ function readOnDisk(spec: JsonMcpAdapterSpec, env: InstallEnv, payload: McpPaylo
       mtimeMs: fileMtimeMs(path),
     };
   }
-  const full = block[OSB_KEY_FULL] as Record<string, unknown> | undefined;
-  const writer = block[OSB_KEY_WRITER] as Record<string, unknown> | undefined;
+  const full = block[O2B_KEY_FULL] as Record<string, unknown> | undefined;
+  const writer = block[O2B_KEY_WRITER] as Record<string, unknown> | undefined;
   const equals = resolveEntryEquals(spec);
   const canonical = equals(full, payload.full) && equals(writer, payload.writer);
   return { exists: true, canonical, full, writer, raw, mtimeMs: fileMtimeMs(path) };
@@ -319,8 +319,8 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           notes: [...baseNotes, `${topKey} is not a JSON object`],
         };
       }
-      const hasFull = OSB_KEY_FULL in block;
-      const hasWriter = OSB_KEY_WRITER in block;
+      const hasFull = O2B_KEY_FULL in block;
+      const hasWriter = O2B_KEY_WRITER in block;
       if (!hasFull && !hasWriter) {
         return {
           target: spec.target,
@@ -334,7 +334,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           target: spec.target,
           status: "installed",
           configPath: path,
-          notes: [...baseNotes, `both OSB keys present under ${topKey}`],
+          notes: [...baseNotes, `both O2B keys present under ${topKey}`],
         };
       }
       return {
@@ -343,7 +343,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         configPath: path,
         notes: [
           ...baseNotes,
-          `partial OSB install: ${hasFull ? "writer key missing" : "full-server key missing"}`,
+          `partial O2B install: ${hasFull ? "writer key missing" : "full-server key missing"}`,
         ],
       };
     },
@@ -357,8 +357,8 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const payload = payloadForSpec(spec, rawPayload, env);
       const preview =
         `json-merge two keys into ${topKey} at ${path}: ` +
-        `${OSB_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
-        `${OSB_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`;
+        `${O2B_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
+        `${O2B_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`;
       const diff = planDiff(spec, payload, path);
       return {
         target: spec.target,
@@ -385,8 +385,8 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         manifestEntry &&
         onDisk.exists &&
         !onDisk.canonical &&
-        // Mixed: file exists but OSB keys are not exactly canonical.
-        // If at least one OSB key is present, treat as potentially
+        // Mixed: file exists but O2B keys are not exactly canonical.
+        // If at least one O2B key is present, treat as potentially
         // hand-edited.
         (onDisk.full !== undefined || onDisk.writer !== undefined) &&
         !opts.force
@@ -430,7 +430,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         applied_at: appliedAt,
         operation: "json-merge",
         config_path: path,
-        owned_keys: [`${topKey}.${OSB_KEY_FULL}`, `${topKey}.${OSB_KEY_WRITER}`],
+        owned_keys: [`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`],
       };
       if (!opts.dryRun && (contentChanged || !existing || originChanged)) {
         recordEntry(env, manifest);
@@ -471,7 +471,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       if (!opts.dryRun && next !== raw) {
         atomicWriteFileSync(path, next);
       }
-      removed_keys.push(`${topKey}.${OSB_KEY_FULL}`, `${topKey}.${OSB_KEY_WRITER}`);
+      removed_keys.push(`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`);
       if (!opts.dryRun) removeEntry(env.vault, spec.target);
       return { target: spec.target, removed_keys, removed_paths, skipped };
     },
@@ -523,14 +523,14 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
         };
       }
-      const hasFull = OSB_KEY_FULL in block;
-      const hasWriter = OSB_KEY_WRITER in block;
+      const hasFull = O2B_KEY_FULL in block;
+      const hasWriter = O2B_KEY_WRITER in block;
       if (!hasFull || !hasWriter) {
         return {
           target: spec.target,
           status: "drift",
           details: [
-            `${hasFull ? "" : OSB_KEY_FULL + " key missing; "}${hasWriter ? "" : OSB_KEY_WRITER + " key missing"}`.trim(),
+            `${hasFull ? "" : O2B_KEY_FULL + " key missing; "}${hasWriter ? "" : O2B_KEY_WRITER + " key missing"}`.trim(),
           ],
           fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
         };
@@ -538,13 +538,13 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const expected = expectedPayloadForSpec(spec, env);
       const equals = resolveEntryEquals(spec);
       if (
-        !equals(block[OSB_KEY_FULL] as Record<string, unknown> | undefined, expected.full) ||
-        !equals(block[OSB_KEY_WRITER] as Record<string, unknown> | undefined, expected.writer)
+        !equals(block[O2B_KEY_FULL] as Record<string, unknown> | undefined, expected.full) ||
+        !equals(block[O2B_KEY_WRITER] as Record<string, unknown> | undefined, expected.writer)
       ) {
         return {
           target: spec.target,
           status: "drift",
-          details: [`${path}: OSB keys differ from canonical payload`],
+          details: [`${path}: O2B keys differ from canonical payload`],
           fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
         };
       }
@@ -578,7 +578,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       return {
         target: spec.target,
         status: "ok",
-        details: [`${path}: both OSB keys match the canonical payload (${handshakeNote(probe)})`],
+        details: [`${path}: both O2B keys match the canonical payload (${handshakeNote(probe)})`],
         fix_hint: null,
       };
     },

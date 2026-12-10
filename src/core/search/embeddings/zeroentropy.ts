@@ -18,7 +18,7 @@
  * vectors unit-normalised so cosine equals 1 - L2²/2.
  *
  * The interface is symmetric (one `embed`), so `input_type` is fixed to
- * "document" - consistent with how OSB treats query and passage embeddings
+ * "document" - consistent with how O2B treats query and passage embeddings
  * uniformly across every provider.
  */
 

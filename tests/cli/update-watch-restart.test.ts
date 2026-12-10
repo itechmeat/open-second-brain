@@ -77,7 +77,7 @@ function machineOf(platform: string): {
   readonly dirs: PlatformDirsEnv;
   readonly store: { readonly deviceStateDir: string };
 } {
-  const root = mkTemp("osb-update-watch-restart-");
+  const root = mkTemp("o2b-update-watch-restart-");
   const home = join(root, "home");
   mkdirSync(home, { recursive: true });
   return {

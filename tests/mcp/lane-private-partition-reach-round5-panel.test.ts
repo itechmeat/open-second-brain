@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function seed(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-round5-panel-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-panel-");
   lanes.push(e);
   writeLanePage(
     e.vault,

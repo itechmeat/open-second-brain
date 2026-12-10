@@ -217,13 +217,13 @@ def _is_prewrapped(entry: dict) -> bool:
     """A schema is pre-wrapped when it carries the Chat-Completions function
     envelope (``{"type": "function", "function": {...}}``) at the top level
     instead of a flat tool schema. Upstream Hermes PR #52140 makes core unwrap
-    such entries before it re-wraps them; OSB must never hand core a pre-wrapped
+    such entries before it re-wraps them; O2B must never hand core a pre-wrapped
     entry in the first place, or a strict provider (DeepSeek) 400s the turn."""
     return entry.get("type") == "function" and isinstance(entry.get("function"), dict)
 
 
 class NormalizeContractTests(unittest.TestCase):
-    """Guard OSB's exported schema shape against core's new
+    """Guard O2B's exported schema shape against core's new
     normalize/validate-before-wrap (Hermes PR #52140). The exported entries
     must be flat and named so core's ``normalize_tool_schema()`` neither
     unwraps nor drops any of them."""

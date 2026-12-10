@@ -404,7 +404,7 @@ describe("one item id and one change id only", () => {
       { item: ITEM, seen: CHANGE, all: true },
       { item: ITEM, seen: CHANGE, project: "p-alpha" },
       { item: "al1", seen: null },
-      { item: "osb7", seen: null },
+      { item: "o2b7", seen: null },
       { item: ITEM.toLowerCase(), seen: CHANGE },
       { item: `${ITEM}0`, seen: CHANGE },
       { item: ITEM.slice(1), seen: CHANGE },
@@ -519,7 +519,7 @@ describe("a rate of its own", () => {
     const { origin, post, marks } = serve();
     for (let i = 0; i < 60; i += 1) {
       // oxlint-disable-next-line no-await-in-loop -- the marks are counted in order
-      expect((await post(`/${TOKEN}/seen`, good(origin, { item: "osb7" }))).status).toBe(400);
+      expect((await post(`/${TOKEN}/seen`, good(origin, { item: "o2b7" }))).status).toBe(400);
     }
     await answered(await post(`/${TOKEN}/seen`, good(origin)), 429);
     expect(marks).toEqual([]);

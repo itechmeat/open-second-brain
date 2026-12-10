@@ -533,7 +533,7 @@ export const RECALL_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     kind: "read",
     previewBudget: MCP_PREVIEW_BUDGET,
     description:
-      "Expand a session recall raw or summary node to immediate sources and paginated exact raw turn content. With payload instead of id, page the exact content behind an [payload: osb-payload://<sha256> chars=N] placeholder.",
+      "Expand a session recall raw or summary node to immediate sources and paginated exact raw turn content. With payload instead of id, page the exact content behind an [payload: o2b-payload://<sha256> chars=N] placeholder.",
     inputSchema: {
       type: "object",
       properties: {
@@ -554,7 +554,7 @@ export const RECALL_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         payload: {
           type: "string",
           description:
-            "An osb-payload://<sha256> ref from a placeholder; pages that payload instead of a record.",
+            "An osb-payload://<sha256> ref from a placeholder (o2b-payload:// too); pages that payload instead of a record.",
         },
         payload_chars: {
           type: "integer",

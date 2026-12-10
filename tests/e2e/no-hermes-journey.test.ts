@@ -57,7 +57,7 @@ describe("no-Hermes journey", () => {
       GROK_HOME: join(root, "grok"),
       PI_HOME: join(root, "pi"),
       HERMES_HOME: join(root, "hermes"),
-      OSB_HERMES_JOBS: join(root, "hermes", "cron", "jobs.json"),
+      O2B_HERMES_JOBS: join(root, "hermes", "cron", "jobs.json"),
       O2B_DEVICE_ID: "device-a",
     };
     mkdirSync(join(root, "home"), { recursive: true });

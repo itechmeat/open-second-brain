@@ -55,7 +55,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 let tmpRoot: string;
 
 beforeEach(() => {
-  tmpRoot = mkdtempSync(join(tmpdir(), "osb-sync-lock-"));
+  tmpRoot = mkdtempSync(join(tmpdir(), "o2b-sync-lock-"));
 });
 
 afterEach(() => {

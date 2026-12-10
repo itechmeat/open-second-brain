@@ -52,7 +52,7 @@ const EVENT: RecallFeedbackEvent = {
 };
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-wp7a-brain-log-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-wp7a-brain-log-", { dualWrite: false });
   switchDevice(e.storeRoot);
   return e;
 }
@@ -152,7 +152,7 @@ describe("the device-local surfaces live in the machine state", () => {
   });
 
   test("a bare vault (no Brain/) gets nothing written into it", () => {
-    env = makeStoreEnv("osb-wp7b-bare-vault-", { dualWrite: false, legacyTree: false });
+    env = makeStoreEnv("o2b-wp7b-bare-vault-", { dualWrite: false, legacyTree: false });
     const before = digestVaultTree(env.vault);
     seedPromotion(env.vault);
     recordRecallFeedback(env.vault, EVENT);
@@ -166,7 +166,7 @@ describe("the device-local surfaces live in the machine state", () => {
 
 describe("an unswitched machine keeps its vault files", () => {
   test("feedback, learned weights and the secret custody trail", () => {
-    env = makeStoreEnv("osb-wp7a-brain-log-legacy-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-brain-log-legacy-", { dualWrite: false });
     recordRecallFeedback(env.vault, EVENT);
     expect(readdirSync(feedbackDir(env.vault))).toHaveLength(1);
     expect(existsSync(learnedWeightsPath(env.vault))).toBe(true);
@@ -178,7 +178,7 @@ describe("an unswitched machine keeps its vault files", () => {
   });
 
   test("a dream pass keeps its workrun under the Brain log", () => {
-    env = makeStoreEnv("osb-wp7a-brain-log-legacy-dream-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-brain-log-legacy-dream-", { dualWrite: false });
     seedPromotion(env.vault);
     expect(dream(env.vault, { now: NOW }).changed).toBe(true);
     expect(readdirSync(dreamRunsDir(env.vault)).length).toBeGreaterThan(0);

@@ -41,7 +41,7 @@ function snapshot(e: LaneEnv): string {
 
 describe("a remote submit of a review-required session", () => {
   test("a target raised to private after the open refuses the submit before the park", () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-session-park-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-session-park-");
     lane = e;
     const opened = withPrivateWithheld(true, () =>
       openArtifactSession(e.vault, {
@@ -70,7 +70,7 @@ describe("a remote submit of a review-required session", () => {
   });
 
   test("an invalid artifact for a target held in private refuses without saving the attempt", () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-session-park-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-session-park-");
     lane = e;
     const opened = openArtifactSession(e.vault, {
       agent: "fixture-agent",
@@ -94,7 +94,7 @@ describe("a remote submit of a review-required session", () => {
   });
 
   test("a panel synthesis for a target raised to private after the open refuses before the park", () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-session-park-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-session-park-");
     lane = e;
     const opened = withPrivateWithheld(true, () =>
       openPanelSession(e.vault, {

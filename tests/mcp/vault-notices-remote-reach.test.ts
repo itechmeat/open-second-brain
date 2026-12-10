@@ -47,22 +47,22 @@ const MACHINES = [
   {
     label: "an unswitched machine without a store whose vault folder is gone",
     skip: false,
-    make: () => unswitchedVaultGone("osb-reach-gone-nostore-", false),
+    make: () => unswitchedVaultGone("o2b-reach-gone-nostore-", false),
   },
   {
     label: "an unswitched machine with a store whose vault folder is gone",
     skip: false,
-    make: () => unswitchedVaultGone("osb-reach-gone-store-", true),
+    make: () => unswitchedVaultGone("o2b-reach-gone-store-", true),
   },
   {
     label: "a switched machine whose vault folder is gone",
     skip: false,
-    make: () => switchedMachine("osb-reach-switched-gone-", "gone"),
+    make: () => switchedMachine("o2b-reach-switched-gone-", "gone"),
   },
   {
     label: "a switched machine whose vault is at mode 000",
     skip: CHMOD_CANNOT_DENY,
-    make: () => switchedMachine("osb-reach-switched-000-", "unreadable"),
+    make: () => switchedMachine("o2b-reach-switched-000-", "unreadable"),
   },
 ] as const;
 
@@ -92,7 +92,7 @@ function holdsPath(value: unknown, path: string): boolean {
 }
 
 test("the sweep finds a path however deep the answer serialises it", () => {
-  const path = String.raw`C:\Users\someone\osb-reach-x`;
+  const path = String.raw`C:\Users\someone\o2b-reach-x`;
   const nested = { result: { content: [{ text: JSON.stringify({ note: `at ${path}` }) }] } };
   expect(JSON.stringify(nested).includes(path)).toBe(false);
   expect(holdsPath(nested, path)).toBe(true);
@@ -136,7 +136,7 @@ for (const { label, skip, make } of MACHINES) {
 }
 
 test("a tool error keeps the missing-vault notice, with the vault named only at local reach", async () => {
-  env = unswitchedVaultGone("osb-reach-gone-notice-", false);
+  env = unswitchedVaultGone("o2b-reach-gone-notice-", false);
   const answerAt = async (reach: "local" | "remote"): Promise<string> => {
     const server = new MCPServer({ vault: env!.vault, configPath: env!.configPath }, { reach });
     // A tool that fails with a plain exception, not a typed refusal.

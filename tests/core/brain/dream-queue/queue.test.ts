@@ -103,7 +103,7 @@ function stateOf(id: string) {
 
 beforeEach(() => {
   clock = NOW;
-  m = makeMachines(["dev-a", "dev-b"], "osb-dream-queue-");
+  m = makeMachines(["dev-a", "dev-b"], "o2b-dream-queue-");
   ops = registerFixtureOperations();
   a = m.open("dev-a");
   bindOwner(a);

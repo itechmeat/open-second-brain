@@ -23,7 +23,7 @@ import { importSession } from "../../../src/core/brain/sessions/import.ts";
 const NOW = new Date("2026-06-02T10:00:00Z");
 const LINE = dreamSessionLine("0b0c3a2e-1111-4222-8333-444455556666");
 const MARKER_PROMPT =
-  '@osb feedback positive topic=dream-capture principle="capture only what passed the boundary"';
+  '@o2b feedback positive topic=dream-capture principle="capture only what passed the boundary"';
 
 let root: string;
 let vault: string;

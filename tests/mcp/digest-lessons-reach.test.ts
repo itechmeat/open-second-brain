@@ -1,8 +1,8 @@
 /**
  * The activity digest and the lessons digest answer at the caller's reach.
  *
- * `brain_brief view=digest`, the `osb://digest/latest` resource and the
- * `osb://lessons` resource all render preference records. A preference,
+ * `brain_brief view=digest`, the `o2b://digest/latest` resource and the
+ * `o2b://lessons` resource all render preference records. A preference,
  * retired record or dead-end reserved against remote reads must be absent
  * from what a remote caller receives: its principle, its rows and every
  * count it would move.
@@ -49,8 +49,8 @@ const LATE_SLUG = "late";
 const LATE_PRINCIPLE = "Prefer late rules.";
 /** A contradicted topic with no preference file on disk. */
 const OPEN_SLUG = "commit-style";
-const DIGEST_URI = "osb://digest/latest";
-const LESSONS_URI = "osb://lessons";
+const DIGEST_URI = "o2b://digest/latest";
+const LESSONS_URI = "o2b://lessons";
 const SNAPSHOTS_ON = "report_snapshots_enabled: true";
 const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -346,7 +346,7 @@ describe("the activity and lessons digests treat a withheld record as absent at 
     expect(remote).toBe(await morning(TRANSPORT_REACH.local));
   });
 
-  test("the osb://digest/latest resource answers identically", () => {
+  test("the o2b://digest/latest resource answers identically", () => {
     const withheld = resource(fixture(true), TRANSPORT_REACH.remote, DIGEST_URI);
     const absent = resource(fixture(false), TRANSPORT_REACH.remote, DIGEST_URI);
     expect(withheld).not.toContain(MARKER);
@@ -354,7 +354,7 @@ describe("the activity and lessons digests treat a withheld record as absent at 
     expect(withheld).toBe(absent);
   });
 
-  test("the osb://lessons resource answers identically", () => {
+  test("the o2b://lessons resource answers identically", () => {
     const withheld = resource(fixture(true), TRANSPORT_REACH.remote, LESSONS_URI);
     const absent = resource(fixture(false), TRANSPORT_REACH.remote, LESSONS_URI);
     expect(withheld).not.toContain(MARKER);
@@ -362,7 +362,7 @@ describe("the activity and lessons digests treat a withheld record as absent at 
     expect(withheld).toBe(absent);
   });
 
-  test("the osb://lessons resource answers identically when the file on disk is stale", () => {
+  test("the o2b://lessons resource answers identically when the file on disk is stale", () => {
     // A shared preference with evidence lands after the last regeneration:
     // the remote render is built from the records, not from the stale file.
     const late = (f: Fixture): string => {

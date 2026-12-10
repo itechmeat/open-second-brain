@@ -100,7 +100,7 @@ function fixtureDeclinedConfig(): {
   readonly configPath: string;
   readonly cleanup: () => void;
 } {
-  const dir = mkdtempSync(join(tmpdir(), "osb-pending-declined-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-pending-declined-"));
   const configPath = join(dir, "config.yaml");
   writeFileSync(configPath, "search_semantic_enabled: false\n");
   return { configPath, cleanup: () => rmSync(dir, { recursive: true, force: true }) };

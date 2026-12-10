@@ -22,7 +22,7 @@ import { storesStateDir, type StoreRootSource } from "../../../src/core/store/st
 let parent: string;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-store-location-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-store-location-"));
 });
 afterEach(() => rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 

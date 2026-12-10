@@ -45,7 +45,7 @@ function walk(dir: string): string[] {
   return out;
 }
 
-export function makeMachines(devices: ReadonlyArray<string>, prefix = "osb-view-"): Machines {
+export function makeMachines(devices: ReadonlyArray<string>, prefix = "o2b-view-"): Machines {
   const parent = mkdtempSync(join(tmpdir(), prefix));
   const root = (device: string) => join(parent, "stores", device);
   const view = (device: string) => join(parent, "views", device);

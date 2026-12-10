@@ -29,7 +29,7 @@ const mkTemp = tempDirs();
 let parent: string;
 let env: Record<string, string>;
 beforeEach(() => {
-  parent = mkTemp("osb-pulse-name-cli-");
+  parent = mkTemp("o2b-pulse-name-cli-");
   const config = join(parent, "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   env = {

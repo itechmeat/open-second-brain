@@ -12,9 +12,9 @@
  * detection grammar in `text/neutralize-markdown.ts`.
  *
  * The population is split the way authorship actually splits. For the
- * marker and osb-fence families it is EVERY readable page under `Brain/`:
- * no Brain writer ever emits a live `@osb` marker line or a live ```osb
- * fence (the consumed `@osb✓` sentinel is not detection), so a live one
+ * marker and o2b-fence families it is EVERY readable page under `Brain/`:
+ * no Brain writer ever emits a live `@o2b` marker line or a live ```o2b
+ * fence (the consumed `@o2b✓` sentinel is not detection), so a live one
  * anywhere in the derived layer is planted by construction - the same
  * structure the §9 vault scan would harvest into signals from any page
  * it walks. For the wikilink and atx-heading families it stays the
@@ -31,7 +31,7 @@
  *
  * The scan over each page's body is the neutralizer's own detection, so
  * an inert excerpt inside a fenced code block counts nothing while a
- * planted ```osb fence line does. Staged copies under `Brain/pending/`
+ * planted ```o2b fence line does. Staged copies under `Brain/pending/`
  * are deduplicated against their publish targets by content: the pending
  * directory holds a byte-verbatim copy of the page under review, so the
  * same rows would otherwise be reported twice. The dedupe answers to the
@@ -149,8 +149,8 @@ function inThirdPartyLane(meta: FrontmatterMap): boolean {
  * module docblock); there the lane key IS the authorship signal.
  */
 const ALWAYS_PLANTED_KINDS: ReadonlySet<MarkdownStructureKind> = new Set([
-  MARKDOWN_STRUCTURE_KIND.osbInline,
-  MARKDOWN_STRUCTURE_KIND.osbFence,
+  MARKDOWN_STRUCTURE_KIND.o2bInline,
+  MARKDOWN_STRUCTURE_KIND.o2bFence,
 ]);
 
 /** Heading of the body section the capture contract renders for guidance (capture-note.ts). */

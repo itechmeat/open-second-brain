@@ -9,7 +9,7 @@ let vault: string;
 let configPath: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-onboarding-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-onboarding-"));
   configPath = join(vault, "config.yaml");
   writeFileSync(configPath, `vault: "${vault}"\n`, "utf8");
 });

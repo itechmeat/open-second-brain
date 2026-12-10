@@ -69,7 +69,7 @@ const SUPPORTED_SCHEMA_VERSIONS: readonly ManifestSchemaVersion[] = Object.freez
   SCHEMA_VERSION,
 ]);
 
-/** Vault-relative directory holding OSB machine artifacts (not curated memory). */
+/** Vault-relative directory holding O2B machine artifacts (not curated memory). */
 const MACHINE_ARTIFACT_DIR = ".open-second-brain";
 
 /** Basename of the ingest content-hash manifest. */

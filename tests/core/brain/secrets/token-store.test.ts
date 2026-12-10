@@ -92,7 +92,7 @@ function auditLines(): string[] {
 describe("mintAgentToken", () => {
   test("returns material exactly once and persists only the hash plus a non-secret prefix", () => {
     const { tokenMaterial, record } = mint();
-    expect(tokenMaterial).toMatch(/^osbt_/);
+    expect(tokenMaterial).toMatch(/^o2bt_/);
     expect(record).toMatchObject({
       name: "mcp_token_codex",
       agent: "codex",
@@ -115,6 +115,24 @@ describe("mintAgentToken", () => {
     expect(parsed.tokens["mcp_token_codex"]?.token_hash).toBe(hashOf(tokenMaterial));
   });
 
+  test("a token a released version minted, under its released prefix, still authenticates", () => {
+    const { tokenMaterial } = mint();
+    // A release minted `osbt_...`: the store keeps only the hash of the whole
+    // material, so the prefix is never looked up.
+    const released = `osbt_${tokenMaterial.slice("o2bt_".length)}`;
+    const path = tokenStorePath(vault);
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as {
+      tokens: Record<string, { token_hash: string; token_prefix: string }>;
+    };
+    parsed.tokens["mcp_token_codex"]!.token_hash = hashOf(released);
+    parsed.tokens["mcp_token_codex"]!.token_prefix = released.slice(0, TOKEN_PREFIX_LENGTH);
+    writeFileSync(path, JSON.stringify(parsed));
+    for (const _read of [1, 2]) {
+      expect(resolveAgentForToken(vault, released)).toMatchObject({ agent: "codex" });
+    }
+    expect(resolveAgentForToken(vault, tokenMaterial)).toBeNull();
+  });
+
   test("the store file is created 0600 on POSIX", () => {
     if (IS_WINDOWS) return; // access there is the owner ACL, pinned via custodyTargets
     mint();
@@ -124,7 +142,7 @@ describe("mintAgentToken", () => {
 
   test("a fresh vault keeps the store absent until the first mint", () => {
     expect(listAgentTokens(vault)).toEqual([]);
-    expect(resolveAgentForToken(vault, fakeCredential("osbt_", "nothing-here"))).toBeNull();
+    expect(resolveAgentForToken(vault, fakeCredential("o2bt_", "nothing-here"))).toBeNull();
     expect(existsSync(secretsDir(vault))).toBe(false);
   });
 
@@ -185,7 +203,7 @@ describe("resolveAgentForToken", () => {
       agent: "codex",
       name: "mcp_token_codex",
     });
-    expect(resolveAgentForToken(vault, fakeCredential("osbt_", "unknown-material"))).toBeNull();
+    expect(resolveAgentForToken(vault, fakeCredential("o2bt_", "unknown-material"))).toBeNull();
     expect(resolveAgentForToken(vault, "")).toBeNull();
     expect(resolveAgentForToken(vault, tokenMaterial.slice(0, 8))).toBeNull();
   });
@@ -256,7 +274,7 @@ describe("resolveAgentForToken", () => {
     // file out from under the cache and resolve again.
     const stale = mint();
     expect(resolveAgentForToken(vault, stale.tokenMaterial)?.agent).toBe("codex");
-    const elsewhere = fakeCredential("osbt_", "rotated-elsewhere-9c22");
+    const elsewhere = fakeCredential("o2bt_", "rotated-elsewhere-9c22");
     const file = JSON.parse(readFileSync(tokenStorePath(vault), "utf8")) as {
       version: number;
       tokens: Record<string, unknown>;

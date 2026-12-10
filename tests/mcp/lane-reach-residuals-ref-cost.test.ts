@@ -46,7 +46,7 @@ function reads(spy: { mock: { calls: unknown[] } }, fn: () => void): number {
 
 describe("the references of one report below local reach", () => {
   test("each distinct reference reads the fold at most once, and a string that cannot name a lane entry never", () => {
-    const e = makeLaneEnv("store", "osb-lane-ref-cost-");
+    const e = makeLaneEnv("store", "o2b-lane-ref-cost-");
     lane = e;
     writeLanePage(
       e.vault,
@@ -72,7 +72,7 @@ describe("the references of one report below local reach", () => {
   });
 
   test("control: the spy sees the fold reads of a reference view", () => {
-    const e = makeLaneEnv("store", "osb-lane-ref-cost-");
+    const e = makeLaneEnv("store", "o2b-lane-ref-cost-");
     lane = e;
     const view = reachView(e.vault, TRANSPORT_REACH.remote);
     const spy = spyOn(foldCache, "wholeLaneStoreFold");

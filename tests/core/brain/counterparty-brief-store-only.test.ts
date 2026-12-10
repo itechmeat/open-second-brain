@@ -27,7 +27,7 @@ let vault: string;
 
 beforeEach(() => {
   // A bare vault (no Brain/ tree), switched: the store is the only memory.
-  env = makeStoreEnv("osb-brief-store-only-", { legacyTree: false });
+  env = makeStoreEnv("o2b-brief-store-only-", { legacyTree: false });
   vault = env.vault;
   switchDevice(env.storeRoot);
   upsertEntity(vault, { category: "people", name: "Ada Lovelace", agent: "t", now: NOW });

@@ -58,7 +58,7 @@ function logRecords(root: string, partition: "shared" | "private") {
 
 describe("appendLogEvent on a store-only machine", () => {
   test("one log-event record and no byte under Brain/", () => {
-    env = makeStoreEnv("osb-wp3-log-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp3-log-", { dualWrite: false });
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     const res = appendLogEvent(env.vault, note("hello"));
@@ -79,7 +79,7 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("a store record carries no per-record hash chain (D14 item 10)", () => {
-    env = makeStoreEnv("osb-wp3-log-");
+    env = makeStoreEnv("o2b-wp3-log-");
     switchDevice(env.storeRoot);
     appendLogEvent(env.vault, note("one"));
     appendLogEvent(env.vault, note("two"));
@@ -92,7 +92,7 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("an event of a private operation lands in private only", () => {
-    env = makeStoreEnv("osb-wp3-log-");
+    env = makeStoreEnv("o2b-wp3-log-");
     switchDevice(env.storeRoot);
     appendLogEvent(env.vault, note("secret"), { storePrivate: true });
     expect(logRecords(env.storeRoot, "shared")).toHaveLength(0);
@@ -100,7 +100,7 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("the reader facade returns the store events", () => {
-    env = makeStoreEnv("osb-wp3-log-");
+    env = makeStoreEnv("o2b-wp3-log-");
     switchDevice(env.storeRoot);
     appendLogEvent(env.vault, note("first"));
     appendLogEvent(env.vault, { ...note("second"), timestamp: `${DATE}T10:00:01Z` });
@@ -109,14 +109,14 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("with no vault at all the event still lands in the store", () => {
-    env = makeStoreEnv("osb-wp3-log-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-wp3-log-", { legacyTree: false, configureVault: false });
     const res = appendLogEvent(null, note("vault-free"));
     expect(res.stored).toBe("store");
     expect(logRecords(env.storeRoot, "shared")).toHaveLength(1);
   });
 
   test("telemetry writers are fail-open: counted, never thrown", () => {
-    env = makeStoreEnv("osb-wp3-telemetry-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-telemetry-", { partitions: [], legacyTree: false });
     const before = readStoreWriteStatus().failures;
     appendMetric(env.vault, { surface: "search", runAt: TS, payload: { n: 1 } });
     appendJournal(env.vault, { ts: TS, holder: "h", verdict: MAINTENANCE_VERDICT.run, task: "t" });
@@ -124,7 +124,7 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("no store fails the append with the init remedy", () => {
-    env = makeStoreEnv("osb-wp3-log-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-log-", { partitions: [], legacyTree: false });
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     let caught: unknown;
     try {
@@ -138,7 +138,7 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("a fail-open caller is counted and continues", () => {
-    env = makeStoreEnv("osb-wp3-log-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-log-", { partitions: [], legacyTree: false });
     const before = readStoreWriteStatus().failures;
     const res = appendLogEvent(env.vault, note("hook"), { failOpen: true });
     expect(res).toMatchObject({ stored: "store", recordId: null, logPath: "" });
@@ -148,7 +148,7 @@ describe("appendLogEvent on a store-only machine", () => {
   });
 
   test("brain_note reports the store shard and the record id", () => {
-    env = makeStoreEnv("osb-wp3-log-");
+    env = makeStoreEnv("o2b-wp3-log-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     const res = appendBrainNote({ vault: env.vault, text: "shipped", agent: "@tester" });
@@ -160,7 +160,7 @@ describe("appendLogEvent on a store-only machine", () => {
 
 describe("the forget plan over store log days", () => {
   test("a source with a backslash or a quote matches the log events that cite it", () => {
-    env = makeStoreEnv("osb-forget-log-");
+    env = makeStoreEnv("o2b-forget-log-");
     switchDevice(env.storeRoot);
     const source = 'C:\\notes\\the "x".md';
     appendLogEvent(env.vault, {
@@ -175,7 +175,7 @@ describe("the forget plan over store log days", () => {
 
 describe("a note's shared-namespace mirror once switched", () => {
   test("is not written: the note is one store record, nothing lands in the shared vault", () => {
-    env = makeStoreEnv("osb-note-mirror-");
+    env = makeStoreEnv("o2b-note-mirror-");
     switchDevice(env.storeRoot);
     const shared = join(env.parent, "shared-vault");
     mkdirSync(shared, { recursive: true });
@@ -197,7 +197,7 @@ describe("a note's shared-namespace mirror once switched", () => {
 
 describe("appendLogEvent on an unswitched machine", () => {
   test("the legacy day files and the dual write, as before", () => {
-    env = makeStoreEnv("osb-wp3-log-");
+    env = makeStoreEnv("o2b-wp3-log-");
     const res = appendLogEvent(env.vault, note("legacy"));
     expect(res).toMatchObject({ stored: "legacy", recordId: null, storeShard: null });
     expect(res.logPath).toBe(logPath(env.vault, DATE).replace(/\.md$/, ".dev-a.md"));
@@ -208,7 +208,7 @@ describe("appendLogEvent on an unswitched machine", () => {
   });
 
   test("with dual writes off the store is untouched", () => {
-    env = makeStoreEnv("osb-wp3-log-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp3-log-", { dualWrite: false });
     appendLogEvent(env.vault, note("legacy"));
     expect(logRecords(env.storeRoot, "shared")).toHaveLength(0);
   });
@@ -216,7 +216,7 @@ describe("appendLogEvent on an unswitched machine", () => {
 
 describe("audit trails on a store-only machine", () => {
   test("one reliability-audit row, nothing under the vault", () => {
-    env = makeStoreEnv("osb-wp3-audit-");
+    env = makeStoreEnv("o2b-wp3-audit-");
     switchDevice(env.storeRoot);
     const before = digestVaultTree(env.vault);
     const root = join(env.vault, "Brain", "log", "hygiene-audit");
@@ -250,7 +250,7 @@ describe("audit trails on a store-only machine", () => {
   });
 
   test("a trail outside the vault stays a device-local file", () => {
-    env = makeStoreEnv("osb-wp3-audit-");
+    env = makeStoreEnv("o2b-wp3-audit-");
     switchDevice(env.storeRoot);
     const root = join(env.parent, "state", "hook-audit");
     const path = appendAuditRecord(root, {
@@ -267,7 +267,7 @@ describe("audit trails on a store-only machine", () => {
   });
 
   test("a failed store write is fail-open for an audit marked so, and throws otherwise", () => {
-    env = makeStoreEnv("osb-wp3-audit-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-audit-", { partitions: [], legacyTree: false });
     // A bare vault is store-only, so the hook audit is device-local machine
     // state: it lands as a file and needs no store.
     const hookRoot = hookAuditDir(env.vault);
@@ -289,7 +289,7 @@ describe("audit trails on a store-only machine", () => {
 
 describe("o2b brain log verify on a store-only machine", () => {
   test("it says the store records carry no chain and walks the legacy day files only", async () => {
-    env = makeStoreEnv("osb-wp3-verify-");
+    env = makeStoreEnv("o2b-wp3-verify-");
     appendLogEvent(env.vault, note("legacy, chained"));
     switchDevice(env.storeRoot);
     appendLogEvent(env.vault, { ...note("store"), timestamp: `${DATE}T10:00:05Z` });
@@ -307,7 +307,7 @@ describe("o2b brain log verify on a store-only machine", () => {
 
 describe("the orphan-session check on a store-only machine", () => {
   test("sessions known only to the store are known", () => {
-    env = makeStoreEnv("osb-wp3-orphan-");
+    env = makeStoreEnv("o2b-wp3-orphan-");
     switchDevice(env.storeRoot);
     appendLogEvent(env.vault, {
       timestamp: TS,
@@ -328,7 +328,7 @@ describe("the orphan-session check on a store-only machine", () => {
 
 describe("doctor on a machine whose fail-open writes did not land", () => {
   test("names the count and the last reason", () => {
-    env = makeStoreEnv("osb-wp3-doctor-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-doctor-", { partitions: [], legacyTree: false });
     appendLogEvent(env.vault, note("lost"), { failOpen: true });
     // The doctor reads a vault with a legacy tree; the counter is device-local.
     mkdirSync(join(env.vault, "Brain"), { recursive: true });

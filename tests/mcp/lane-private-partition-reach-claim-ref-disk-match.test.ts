@@ -43,7 +43,7 @@ function seed(e: LaneEnv, laneRel: string, diskRel: string): void {
 
 describe("a bare id of a private lane entry beside a legacy file of the same stem", () => {
   test("a remote reference view hides the id the write-side judge holds", () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-ref-disk-match-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-ref-disk-match-");
     lane = e;
     seed(e, `Brain/decisions/${ID}.md`, `Brain/sources/${ID}.md`);
     const judged = logRefsNamePrivatePage(e.vault, [ID]);

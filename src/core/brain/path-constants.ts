@@ -282,7 +282,7 @@ export const BRAIN_LESSONS_FILE = "lessons.md";
  * a generic page reader cannot measure it. The shared reach predicate
  * (`isPathReadableAtReach`) therefore withholds these pages at remote reach;
  * their dedicated readers (`brain_context`, `brain_pre_compress_pack`, and
- * the `osb://preferences/active` and `osb://lessons` resources) render the
+ * the `o2b://preferences/active` and `o2b://lessons` resources) render the
  * digest per reader instead.
  */
 export const BRAIN_COMPILED_DIGEST_RELS: ReadonlyArray<string> = Object.freeze([

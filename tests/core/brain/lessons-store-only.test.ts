@@ -49,7 +49,7 @@ function row(prefId: string): LessonApprovalRow {
 
 describe("lessons on a switched machine", () => {
   test("the approvals ledger round-trips outside the vault, writing no byte under it", () => {
-    env = makeStoreEnv("osb-lessons-switched-");
+    env = makeStoreEnv("o2b-lessons-switched-");
     switchDevice(env.storeRoot);
     const before = digestVaultTree(env.vault);
     recordLessonApproval(env.vault, row("pref-a"));
@@ -61,7 +61,7 @@ describe("lessons on a switched machine", () => {
 
 describe("lessons with no vault", () => {
   test("the digest renders into the device-local cache, and a reader sees only its pages", () => {
-    env = makeStoreEnv("osb-lessons-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-lessons-novault-", { legacyTree: false, configureVault: false });
     for (const slug of ["seen", "hidden"]) {
       writePreference(null, {
         slug,
@@ -97,7 +97,7 @@ describe("lessons with no vault", () => {
   });
 
   test("evidence recorded in the private partition is not counted for a remote reader", () => {
-    env = makeStoreEnv("osb-lessons-private-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-lessons-private-", { legacyTree: false, configureVault: false });
     writePreference(null, {
       slug: "quiet",
       topic: "quiet",

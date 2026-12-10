@@ -10,7 +10,7 @@ import { redactRawOutput } from "../../src/core/redactor.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("osb-cli-json-home-");
+pinHome("o2b-cli-json-home-");
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

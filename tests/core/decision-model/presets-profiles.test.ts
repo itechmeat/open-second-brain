@@ -331,7 +331,7 @@ describe("check and doctor for the new presets", () => {
   });
 
   test("doctor passes a keyless loopback server without claiming a key", async () => {
-    const tmp = mkdtempSync(join(tmpdir(), "osb-dm-doctor-"));
+    const tmp = mkdtempSync(join(tmpdir(), "o2b-dm-doctor-"));
     try {
       const configPath = join(tmp, "config.yaml");
       writeFileSync(
@@ -470,7 +470,7 @@ describe("the converse preset", () => {
   });
 
   test("doctor resolves the preset and names the key variable it waits for", async () => {
-    const tmp = mkdtempSync(join(tmpdir(), "osb-dm-doctor-converse-"));
+    const tmp = mkdtempSync(join(tmpdir(), "o2b-dm-doctor-converse-"));
     try {
       const configPath = join(tmp, "config.yaml");
       writeFileSync(

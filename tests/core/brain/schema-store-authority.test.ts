@@ -73,7 +73,7 @@ describe("an agent's whole-list write of a field folded per entry", () => {
     ["paper", "memo"],
   ]) {
     test(`cannot bring back an entry the operator removed: ${JSON.stringify(list)}`, async () => {
-      env = storeOnly("osb-schema-authority-list-");
+      env = storeOnly("o2b-schema-authority-list-");
       await operatorRemovedPaper(env);
       expect(code(() => setBrainSetting(agentCtx(env!), "schema.page_types", list))).toBe(
         "human_value_in_force",
@@ -83,7 +83,7 @@ describe("an agent's whole-list write of a field folded per entry", () => {
   }
 
   test("an agent unset that would remove a human entry is refused", async () => {
-    env = storeOnly("osb-schema-authority-unset-");
+    env = storeOnly("o2b-schema-authority-unset-");
     await apply(env, "human", [type("add_type", "paper")]);
     await apply(env, "agent", [type("add_type", "memo")]);
     expect(code(() => unsetBrainSetting(agentCtx(env!), "schema.page_types"))).toBe(
@@ -93,7 +93,7 @@ describe("an agent's whole-list write of a field folded per entry", () => {
   });
 
   test("an accepted write reports the value the fold holds, not the one requested", async () => {
-    env = storeOnly("osb-schema-authority-report-");
+    env = storeOnly("o2b-schema-authority-report-");
     await apply(env, "agent", [type("add_type", "memo")]);
     const result = setBrainSetting(agentCtx(env), "schema.page_types", ["memo", "Memo", "person"]);
     expect(result.changed).toBe(true);
@@ -105,14 +105,14 @@ describe("an agent's whole-list write of a field folded per entry", () => {
 
 describe("an agent apply beside the operator's entries", () => {
   test("an agent may add an entry no human record decides", async () => {
-    env = storeOnly("osb-schema-authority-add-");
+    env = storeOnly("o2b-schema-authority-add-");
     await apply(env, "human", [type("add_type", "paper")]);
     await apply(env, "agent", [type("add_type", "extra")]);
     expect(loadSchemaPack(env.vault).declarations.page_types).toEqual(["paper", "extra"]);
   });
 
   test("an agent may not remove an entry the operator added", async () => {
-    env = storeOnly("osb-schema-authority-remove-");
+    env = storeOnly("o2b-schema-authority-remove-");
     await apply(env, "human", [type("add_type", "paper")]);
     await apply(env, "agent", [type("add_type", "memo")]);
     await expect(apply(env, "agent", [type("remove_type", "paper")])).rejects.toMatchObject({
@@ -122,7 +122,7 @@ describe("an agent apply beside the operator's entries", () => {
   });
 
   test("the operator may remove an entry an agent added", async () => {
-    env = storeOnly("osb-schema-authority-human-");
+    env = storeOnly("o2b-schema-authority-human-");
     await apply(env, "agent", [type("add_type", "memo")]);
     await apply(env, "human", [type("remove_type", "memo")]);
     expect(loadSchemaPack(env.vault).declarations.page_types).toBeUndefined();

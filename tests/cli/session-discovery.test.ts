@@ -139,7 +139,7 @@ function claudeLine(topic: string, uuid: string): string {
         message: {
           role: "user",
           content:
-            `@osb feedback positive topic=${topic} principle="Declare the roots exactly once. ` +
+            `@o2b feedback positive topic=${topic} principle="Declare the roots exactly once. ` +
             `Never paste the token: ${FIXTURE_SECRET} into a prompt."`,
         },
         uuid,
@@ -214,7 +214,7 @@ function claudeMarkerLog(name: string, topic: string): string {
       type: "user",
       message: {
         role: "user",
-        content: `@osb feedback positive topic=${topic} principle="Declare the roots exactly once."`,
+        content: `@o2b feedback positive topic=${topic} principle="Declare the roots exactly once."`,
       },
       uuid: `u-${topic}`,
       timestamp: "2026-08-16T09:00:00.000Z",

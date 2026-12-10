@@ -222,7 +222,7 @@ A successful check prints:
 ```text
 o2b install --check
 --------------------
-  opencode      ok                $HOME/.config/opencode/opencode.json: both OSB keys match the canonical payload (configuration comparison; no MCP handshake attempted)
+  opencode      ok                $HOME/.config/opencode/opencode.json: both O2B keys match the canonical payload (configuration comparison; no MCP handshake attempted)
 ```
 
 `$HOME` stands in for your home directory. This block is asserted

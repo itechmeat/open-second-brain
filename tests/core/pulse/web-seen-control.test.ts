@@ -47,11 +47,11 @@ function notice(
 /** A project card of two asks and `n` open notices, newest first. */
 function burstBoard(n: number, over: Partial<BrowserOptions> = {}): unknown {
   const items = [
-    webItem({ id: "ask-1", token: "osb1", summary: "First ask" }),
-    webItem({ id: "ask-2", token: "osb2", summary: "Second ask" }),
-    ...Array.from({ length: n }, (_, i): PulseWebItem => notice(`n${n - i}`, `osb${n + 2 - i}`)),
+    webItem({ id: "ask-1", token: "o2b1", summary: "First ask" }),
+    webItem({ id: "ask-2", token: "o2b2", summary: "Second ask" }),
+    ...Array.from({ length: n }, (_, i): PulseWebItem => notice(`n${n - i}`, `o2b${n + 2 - i}`)),
   ];
-  return webBoard([webGroup({ id: "p-osb", name: "open-second-brain", items })], {
+  return webBoard([webGroup({ id: "p-o2b", name: "open-second-brain", items })], {
     counts: { waiting_for_owner: 2, news: n, blocking_work: 0, closed_recently: 0 },
     ...over,
   });
@@ -62,9 +62,9 @@ function twoNoticeBoard(): unknown {
   return webBoard(
     [
       webGroup({
-        id: "p-osb",
+        id: "p-o2b",
         name: "open-second-brain",
-        items: [notice("n2", "osb4", "Notice osb4"), notice("n1", "osb3", "Notice osb3")],
+        items: [notice("n2", "o2b4", "Notice o2b4"), notice("n1", "o2b3", "Notice o2b3")],
       }),
     ],
     { counts: { waiting_for_owner: 0, news: 2, blocking_work: 0, closed_recently: 0 } },
@@ -151,22 +151,22 @@ const headerCounts = (b: Browser): string =>
 describe("the control of a notice", () => {
   test("a native button named Mark as seen: and the summary as text, with the tooltip", async () => {
     const b = await open(burstBoard(1));
-    const button = controlOf(b, "Notice osb3");
+    const button = controlOf(b, "Notice o2b3");
     expect(button.tagName).toBe("button");
     expect(button.fakeAttributes.get("type")).toBe("button");
     expect(button.fakeAttributes.get("title")).toBe("Mark as seen");
     // The name is text: the summary stands in spoken spans, not in an attribute.
     const spoken = withClass(button, "spoken").map((s) => s.textContent);
     expect(spoken[0]).toBe("Mark as seen: ");
-    expect(spoken[1]).toBe("Notice osb3");
-    expect(button.textContent).toBe("Mark as seen: Notice osb3");
+    expect(spoken[1]).toBe("Notice o2b3");
+    expect(button.textContent).toBe("Mark as seen: Notice o2b3");
     const icon = button.fakeNodes.find(
       (c) => "tagName" in c && (c as FakeElement).tagName === "svg",
     );
     expect(icon).toBeDefined();
     expect(withClass(byId(b, "board"), "seen")).toHaveLength(1);
     // The press of the control it names sends the mark of that notice.
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts.map((p) => p.url)).toEqual(["/seen"]);
     expect(JSON.parse(b.posts[0]?.body ?? "")).toEqual({ item: "n1", seen: "c-n1" });
@@ -176,26 +176,26 @@ describe("the control of a notice", () => {
     const b = await open(
       webBoard([
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
-            notice("n1", "osb5", "Notice osb5", {
+            notice("n1", "o2b5", "Notice o2b5", {
               section: "answered",
               state: "answered",
               needs_owner: false,
               answer: "The owner's words",
             }),
-            webItem({ id: "q1", token: "osb1" }),
-            webItem({ id: "a1", token: "osb2", kind: "approval" }),
-            webItem({ id: "x1", token: "osb3", kind: "action" }),
+            webItem({ id: "q1", token: "o2b1" }),
+            webItem({ id: "a1", token: "o2b2", kind: "approval" }),
+            webItem({ id: "x1", token: "o2b3", kind: "action" }),
           ],
         }),
       ]),
     );
     const summaries = withClass(byId(b, "board"), "seen").map((c) => c.textContent);
-    expect(summaries).toEqual(["Mark as seen: Notice osb5"]);
+    expect(summaries).toEqual(["Mark as seen: Notice o2b5"]);
     // The press of the answered notice's control ends it: one close, and the news count does not move.
-    press(b, "Notice osb5");
+    press(b, "Notice o2b5");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     expect(JSON.parse(b.posts[0]?.body ?? "")).toEqual({ item: "n1", seen: "c-n1" });
@@ -206,12 +206,12 @@ describe("the control of a notice", () => {
     const b = await open(
       webBoard([
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "open-second-brain",
           items: [
-            webItem({ id: "q1", token: "osb1", details: "a line" }),
-            webItem({ id: "a1", token: "osb2", kind: "approval", blocked: true }),
-            webItem({ id: "x1", token: "osb3", kind: "action" }),
+            webItem({ id: "q1", token: "o2b1", details: "a line" }),
+            webItem({ id: "a1", token: "o2b2", kind: "approval", blocked: true }),
+            webItem({ id: "x1", token: "o2b3", kind: "action" }),
           ],
         }),
       ]),
@@ -234,11 +234,11 @@ describe("the control of a notice", () => {
     // The page does answer a press where there is a control: a notice on the
     // same board sends its mark, so the empty result above is the page's own
     // doing and not the test's deafness.
-    const shown = notice("n1", "osb5", "Notice osb5");
-    const board = webBoard([webGroup({ id: "p-osb", name: "open-second-brain", items: [shown] })]);
+    const shown = notice("n1", "o2b5", "Notice o2b5");
+    const board = webBoard([webGroup({ id: "p-o2b", name: "open-second-brain", items: [shown] })]);
     const other = runShell(html(), { board });
     await other.flush();
-    press(other, "Notice osb5");
+    press(other, "Notice o2b5");
     await other.flush();
     expect(other.posts).toHaveLength(1);
   });
@@ -251,7 +251,7 @@ describe("the mark", () => {
       ["/s3cret-token-0123456789/", "/s3cret-token-0123456789/seen"],
     ] as const) {
       const b = await open(burstBoard(1), { pathname });
-      press(b, "Notice osb3");
+      press(b, "Notice o2b3");
       await b.flush();
       expect(b.posts.map((p) => p.url)).toEqual([base]);
       expect(b.posts[0]?.headers).toEqual({ "Content-Type": "application/json" });
@@ -262,14 +262,14 @@ describe("the mark", () => {
   test("the pending state: busy, disabled to a second press, the focus kept", async () => {
     const b = await open(burstBoard(1));
     b.holdPosts = true;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
-    const button = controlOf(b, "Notice osb3");
+    const button = controlOf(b, "Notice o2b3");
     expect(button.classList.contains("is-pending")).toBe(true);
     expect(button.fakeAttributes.get("aria-disabled")).toBe("true");
     expect(button.fakeAttributes.get("aria-busy")).toBe("true");
     expect(b.document.activeElement).toBe(button);
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     b.answerPost(204);
@@ -280,12 +280,12 @@ describe("the mark", () => {
   test("two notices pressed in turn: both pending, the second mark after the first is answered", async () => {
     const b = await open(burstBoard(2));
     b.holdPosts = true;
-    press(b, "Notice osb4");
-    press(b, "Notice osb3");
+    press(b, "Notice o2b4");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(1);
-    expect(controlOf(b, "Notice osb4").classList.contains("is-pending")).toBe(true);
-    expect(controlOf(b, "Notice osb3").classList.contains("is-pending")).toBe(true);
+    expect(controlOf(b, "Notice o2b4").classList.contains("is-pending")).toBe(true);
+    expect(controlOf(b, "Notice o2b3").classList.contains("is-pending")).toBe(true);
     b.answerPost(204);
     await b.flush();
     expect(b.posts).toHaveLength(2);
@@ -301,11 +301,11 @@ describe("a successful mark", () => {
     const b = await open(burstBoard(3));
     expect(headerCounts(b)).toBe("waiting for you2news3blocking work0closed recently0");
     expect(card(b).textContent).toContain("News: 3");
-    press(b, "Notice osb5");
+    press(b, "Notice o2b5");
     await b.flush();
     expect(controls(b).map((c) => c.textContent)).toEqual([
-      "Mark as seen: Notice osb4",
-      "Mark as seen: Notice osb3",
+      "Mark as seen: Notice o2b4",
+      "Mark as seen: Notice o2b3",
     ]);
     expect(headerCounts(b)).toBe("waiting for you2news2blocking work0closed recently1");
     expect(card(b).textContent).toContain("News: 2");
@@ -319,7 +319,7 @@ describe("a successful mark", () => {
 
   test("the last notice: the block and the heading go, and the live region says no news is left", async () => {
     const b = await open(burstBoard(1));
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(withClass(card(b), "sub-head")).toHaveLength(0);
     expect(listOf(card(b), "items news")).toHaveLength(0);
@@ -329,20 +329,20 @@ describe("a successful mark", () => {
 
   test("a board that still lists the notice with the same newest change keeps it ended", async () => {
     const b = await open(burstBoard(2));
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     const before = b.requests.length;
     b.board = burstBoard(2); // fetched before the service's own check
     b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
     expect(b.requests.length).toBeGreaterThan(before);
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb3"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b3"]);
     expect(headerCounts(b)).toBe("waiting for you2news1blocking work0closed recently1");
   });
 
   test("a board that lists it with another newest change shows it again", async () => {
     const b = await open(burstBoard(1));
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     const reopened = JSON.parse(JSON.stringify(burstBoard(1))) as {
       groups: Array<{ items: Array<{ last_change: unknown }> }>;
@@ -355,22 +355,22 @@ describe("a successful mark", () => {
     b.board = reopened;
     b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb3"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b3"]);
     expect(headerCounts(b)).toBe("waiting for you2news1blocking work0closed recently0");
   });
 
   test("a board that arrives while a mark is out keeps the row pending", async () => {
     const b = await open(burstBoard(2));
     b.holdPosts = true;
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     b.board = burstBoard(2);
     b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
-    expect(controlOf(b, "Notice osb4").classList.contains("is-pending")).toBe(true);
+    expect(controlOf(b, "Notice o2b4").classList.contains("is-pending")).toBe(true);
     b.answerPost(204);
     await b.flush();
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb3"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b3"]);
   });
 });
 
@@ -378,12 +378,12 @@ describe("the focus after a mark", () => {
   test("moves to the control shown next, and the line N more stays closed", async () => {
     const b = await open(burstBoard(7));
     expect(withClass(card(b), "news-rest")).toHaveLength(1);
-    const first = controlOf(b, "Notice osb9");
+    const first = controlOf(b, "Notice o2b9");
     first.focus();
     expect(b.document.activeElement).toBe(first);
-    press(b, "Notice osb9");
+    press(b, "Notice o2b9");
     await b.flush();
-    expect(b.document.activeElement?.textContent).toBe("Mark as seen: Notice osb8");
+    expect(b.document.activeElement?.textContent).toBe("Mark as seen: Notice o2b8");
     const rest = withClass(card(b), "news-rest")[0] as FakeElement;
     expect(rest.open).toBe(false);
     expect(b.document.activeElement).not.toBe(null);
@@ -392,18 +392,18 @@ describe("the focus after a mark", () => {
 
   test("on the last one shown, to the last one shown before it", async () => {
     const b = await open(burstBoard(2));
-    const last = controlOf(b, "Notice osb3");
+    const last = controlOf(b, "Notice o2b3");
     last.focus();
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
-    expect(b.document.activeElement?.textContent).toBe("Mark as seen: Notice osb4");
+    expect(b.document.activeElement?.textContent).toBe("Mark as seen: Notice o2b4");
   });
 
   test("when the card shows none, to the card's title", async () => {
     const b = await open(burstBoard(1));
     const title = elementsOf(card(b)).find((e) => e.tagName === "h2") as FakeElement;
-    controlOf(b, "Notice osb3").focus();
-    press(b, "Notice osb3");
+    controlOf(b, "Notice o2b3").focus();
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.document.activeElement).not.toBe(null);
     const titles = elementsOf(card(b)).filter((e) => e.tagName === "h2");
@@ -444,13 +444,13 @@ describe("a failed mark", () => {
     const b = await open(burstBoard(1));
     const before = b.requests.length;
     b.postStatus = 409;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     // The board the fetch at once serves names another newest change of the notice.
     const edited = JSON.parse(JSON.stringify(burstBoard(1))) as {
       groups: Array<{ items: Array<{ last_change: unknown; summary: string }> }>;
     };
     edited.groups[0]!.items[2]!.last_change = change("c-n1-2", "edited", "New words");
-    edited.groups[0]!.items[2]!.summary = "Notice osb3, new words";
+    edited.groups[0]!.items[2]!.summary = "Notice o2b3, new words";
     b.board = edited;
     await b.flush();
     expect(byId(b, "live").textContent).toBe(
@@ -460,12 +460,12 @@ describe("a failed mark", () => {
       "This notice changed while the page showed it. Read it again, then mark it.",
     );
     expect(b.requests.length).toBeGreaterThan(before);
-    const button = controlOf(b, "Notice osb3, new words");
+    const button = controlOf(b, "Notice o2b3, new words");
     expect(button.classList.contains("is-pending")).toBe(false);
     expect(button.fakeAttributes.get("aria-disabled")).toBe("false");
     expect(b.document.activeElement).toBe(button);
     // The retry names the change the new board holds, not the stale one.
-    press(b, "Notice osb3, new words");
+    press(b, "Notice o2b3, new words");
     await b.flush();
     expect(b.posts).toHaveLength(2);
     expect(JSON.parse(b.posts[1]?.body ?? "")).toEqual({ item: "n1", seen: "c-n1-2" });
@@ -479,7 +479,7 @@ describe("a failed mark", () => {
       const b = await open(burstBoard(1));
       const before = b.requests.length;
       b.postStatus = status;
-      press(b, "Notice osb3");
+      press(b, "Notice o2b3");
       await b.flush();
       expect(byId(b, "live").textContent).toBe(line);
       expect(b.requests.length).toBeGreaterThan(before);
@@ -489,20 +489,20 @@ describe("a failed mark", () => {
   test("429 answered with its header names the Retry-After seconds", async () => {
     const b = await open(burstBoard(1));
     b.holdPosts = true;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     b.answerPost(429, { headers: { "Retry-After": "20" } });
     await b.flush();
     expect(byId(b, "live").textContent).toBe(
       "Too many marks in a minute. Try again in 20 seconds.",
     );
-    expect(controlOf(b, "Notice osb3").classList.contains("is-pending")).toBe(false);
+    expect(controlOf(b, "Notice o2b3").classList.contains("is-pending")).toBe(false);
   });
 
   test("401 and 403: the page may not write here", async () => {
     for (const status of [401, 403]) {
       const b = await open(burstBoard(1));
       b.postStatus = status;
-      press(b, "Notice osb3");
+      press(b, "Notice o2b3");
       await b.flush();
       expect(byId(b, "live").textContent).toBe("The page may not write here. Reload it.");
       expect(b.requests).toHaveLength(1); // the board is not fetched for it
@@ -512,8 +512,8 @@ describe("a failed mark", () => {
   test("no answer in ten seconds: the line, the control enabled with the focus, and the queued mark tried in its turn", async () => {
     const b = await open(burstBoard(2));
     b.holdPosts = true;
-    press(b, "Notice osb4");
-    press(b, "Notice osb3");
+    press(b, "Notice o2b4");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     b.runTimers();
@@ -521,20 +521,20 @@ describe("a failed mark", () => {
     // The first mark failed, and the one that waited is sent without a press.
     expect(byId(b, "live").textContent).toBe("The mark could not be saved. Try again.");
     expect(b.posts).toHaveLength(2);
-    const button = controlOf(b, "Notice osb4");
+    const button = controlOf(b, "Notice o2b4");
     expect(button.classList.contains("is-pending")).toBe(false);
     expect(b.document.activeElement).toBe(button);
-    expect(controlOf(b, "Notice osb3").classList.contains("is-pending")).toBe(true);
+    expect(controlOf(b, "Notice o2b3").classList.contains("is-pending")).toBe(true);
     // The failed notice keeps its line until its control is pressed again.
     expect(card(b).textContent).toContain("The mark could not be saved. Try again.");
     b.answerPost(204); // the aborted request's slot, then the mark that waited
     b.answerPost(204);
     await b.flush();
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb4"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b4"]);
     b.holdPosts = false;
     b.postStatus = 204;
     afterQuiet(b);
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     expect(controls(b)).toHaveLength(0);
     expect(card(b).textContent).not.toContain("The mark could not be saved");
@@ -543,7 +543,7 @@ describe("a failed mark", () => {
   test("any other answer says the line and keeps the notice", async () => {
     const b = await open(burstBoard(1));
     b.holdPosts = true;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     b.answerPost(500);
     await b.flush();
     expect(byId(b, "live").textContent).toBe("The mark could not be saved. Try again.");
@@ -553,13 +553,13 @@ describe("a failed mark", () => {
   test("the failure line goes at the next press of the control", async () => {
     const b = await open(burstBoard(1));
     b.postStatus = 422;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(card(b).textContent).toContain(
       "This item is not a notice any more. Answer it in a session.",
     );
     b.postStatus = 204;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(card(b).textContent).not.toContain("This item is not a notice any more");
     expect(controls(b)).toHaveLength(0);
@@ -570,16 +570,16 @@ describe("a press around a changed page", () => {
   test("a board that replaces the pending row: its answer resets the control now on the page", async () => {
     const b = await open(burstBoard(1));
     b.holdPosts = true;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     // A board arrives while the mark is out: the row, with its control, is built again.
     b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
-    const old = controlOf(b, "Notice osb3");
+    const old = controlOf(b, "Notice o2b3");
     expect(old.classList.contains("is-pending")).toBe(true);
     b.answerPost(503);
     await b.flush();
-    const now = controlOf(b, "Notice osb3");
+    const now = controlOf(b, "Notice o2b3");
     expect(now.isConnected).toBe(true);
     expect(now.classList.contains("is-pending")).toBe(false);
     expect(now.fakeAttributes.get("aria-disabled")).toBe("false");
@@ -589,7 +589,7 @@ describe("a press around a changed page", () => {
 
   test("a press on a control no longer on the page, or no longer the current control of its item, sends nothing", async () => {
     const b = await open(burstBoard(1));
-    const button = controlOf(b, "Notice osb3");
+    const button = controlOf(b, "Notice o2b3");
     // A board arrives: the control of the notice is built again.
     b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
@@ -600,7 +600,7 @@ describe("a press around a changed page", () => {
     await b.flush();
     expect(b.posts).toEqual([]);
     // The current control still works.
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(1);
   });
@@ -611,10 +611,10 @@ describe("a press around a changed page", () => {
     rest.open = true;
     fire(rest, "toggle");
     await b.flush();
-    const sixth = controlOf(b, "Notice osb4");
+    const sixth = controlOf(b, "Notice o2b4");
     sixth.focus();
     expect(b.document.activeElement).toBe(sixth);
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     expect(byId(b, "live").textContent).toBe("Marked as seen. 6 left in open-second-brain.");
     const after = b.document.activeElement;
@@ -625,34 +625,34 @@ describe("a press around a changed page", () => {
 
   test("a failure after a successful mark names the line on the row the rebuild holds", async () => {
     const b = await open(burstBoard(2));
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     afterQuiet(b);
     b.postStatus = 503;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     const line = withClass(card(b), "seen-fail")[0] as FakeElement;
     expect(line.textContent).toBe("The mark could not be saved. Try again.");
     // The line stands on the row the page holds: the row that carries the control.
     const row = (line.fakeParent as FakeElement).fakeParent as FakeElement;
     expect(row.isConnected).toBe(true);
-    expect(row === controlOf(b, "Notice osb3").fakeParent).toBe(true);
+    expect(row === controlOf(b, "Notice o2b3").fakeParent).toBe(true);
     expect(byId(b, "live").textContent).toBe("The mark could not be saved. Try again.");
   });
 
   test("Space marks like Enter does, a double press sends one mark, and mixed presses queue in order", async () => {
     for (const key of ["Enter", " "] as const) {
       const b = await open(burstBoard(1));
-      press(b, "Notice osb3", key);
+      press(b, "Notice o2b3", key);
       await b.flush();
       expect(b.posts.map((p) => JSON.parse(p.body))).toEqual([{ item: "n1", seen: "c-n1" }]);
     }
     const b = await open(burstBoard(2));
     b.holdPosts = true;
-    press(b, "Notice osb4", "Enter");
-    press(b, "Notice osb4", "click");
-    press(b, "Notice osb4", " ");
-    press(b, "Notice osb3", "click");
+    press(b, "Notice o2b4", "Enter");
+    press(b, "Notice o2b4", "click");
+    press(b, "Notice o2b4", " ");
+    press(b, "Notice o2b3", "click");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     b.answerPost(204);
@@ -666,9 +666,9 @@ describe("a press around a changed page", () => {
       webBoard(
         [
           webGroup({
-            id: "p-osb",
+            id: "p-o2b",
             name: "open-second-brain",
-            items: [notice("n1", "osb3", "Notice osb3", { last_change: null })],
+            items: [notice("n1", "o2b3", "Notice o2b3", { last_change: null })],
           }),
         ],
         {
@@ -676,7 +676,7 @@ describe("a press around a changed page", () => {
         },
       ),
     );
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(JSON.parse(b.posts[0]?.body ?? "")).toEqual({ item: "n1", seen: null });
   });
@@ -684,14 +684,14 @@ describe("a press around a changed page", () => {
   test("a network rejection says the line and keeps the notice", async () => {
     const b = await open(burstBoard(1));
     b.postReject = true;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(byId(b, "live").textContent).toBe("The mark could not be saved. Try again.");
-    const button = controlOf(b, "Notice osb3");
+    const button = controlOf(b, "Notice o2b3");
     expect(button.classList.contains("is-pending")).toBe(false);
     expect(b.document.activeElement).toBe(button);
     b.postReject = false;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(2);
     expect(controls(b)).toHaveLength(0);
@@ -707,12 +707,12 @@ describe("a press around a changed page", () => {
     ] as const) {
       const b = await open(burstBoard(1));
       b.holdPosts = true;
-      press(b, "Notice osb3");
+      press(b, "Notice o2b3");
       b.answerPost(status, { headers });
       await b.flush();
       expect(byId(b, "live").textContent).toBe("The mark could not be saved. Try again.");
       expect(card(b).textContent).toContain("The mark could not be saved. Try again.");
-      expect(controlOf(b, "Notice osb3").classList.contains("is-pending")).toBe(false);
+      expect(controlOf(b, "Notice o2b3").classList.contains("is-pending")).toBe(false);
     }
   });
 });
@@ -720,7 +720,7 @@ describe("a press around a changed page", () => {
 describe("the remembered mark of a notice", () => {
   test("a board that shows the marked notice closed makes the page forget the mark", async () => {
     const b = await open(burstBoard(1));
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(controls(b)).toHaveLength(0);
     const ended = JSON.parse(JSON.stringify(burstBoard(1))) as {
@@ -738,15 +738,15 @@ describe("the remembered mark of a notice", () => {
     b.board = burstBoard(1);
     b.sources.at(-1)?.fakeEmit(3);
     await b.flush();
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb3"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b3"]);
     expect(headerCounts(b)).toBe("waiting for you2news1blocking work0closed recently0");
   });
 
   test("a board that no longer lists the marked notice makes the page forget the mark", async () => {
     const b = await open(burstBoard(2));
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb3"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b3"]);
     const gone = burstBoard(1);
     b.board = gone;
     b.sources.at(-1)?.fakeEmit(2);
@@ -756,8 +756,8 @@ describe("the remembered mark of a notice", () => {
     b.sources.at(-1)?.fakeEmit(3);
     await b.flush();
     expect(controls(b).map((c) => c.textContent)).toEqual([
-      "Mark as seen: Notice osb4",
-      "Mark as seen: Notice osb3",
+      "Mark as seen: Notice o2b4",
+      "Mark as seen: Notice o2b3",
     ]);
     expect(headerCounts(b)).toBe("waiting for you2news2blocking work0closed recently0");
   });
@@ -767,16 +767,16 @@ describe("the remembered mark of a notice", () => {
       webBoard(
         [
           webGroup({
-            id: "p-osb",
+            id: "p-o2b",
             name: "open-second-brain",
             items: [
-              notice("n1", "osb5", "Notice osb5", {
+              notice("n1", "o2b5", "Notice o2b5", {
                 section: "answered",
                 state: "answered",
                 needs_owner: false,
                 answer: "The owner's words",
               }),
-              notice("n2", "osb4", "Notice osb4"),
+              notice("n2", "o2b4", "Notice o2b4"),
             ],
           }),
         ],
@@ -786,12 +786,12 @@ describe("the remembered mark of a notice", () => {
       ),
     );
     expect(headerCounts(b)).toBe("waiting for you0news1blocking work0closed recently0");
-    press(b, "Notice osb5");
+    press(b, "Notice o2b5");
     await b.flush();
     expect(headerCounts(b)).toBe("waiting for you0news1blocking work0closed recently1");
     expect(card(b).textContent).toContain("News: 1");
     expect(withClass(byId(b, "board"), "seen").map((c) => c.textContent)).toEqual([
-      "Mark as seen: Notice osb4",
+      "Mark as seen: Notice o2b4",
     ]);
     expect(byId(b, "live").textContent).toBe("Marked as seen. 1 left in open-second-brain.");
     const tail = withClass(card(b), "closed")[0] as FakeElement;
@@ -803,14 +803,14 @@ describe("the remembered mark of a notice", () => {
 describe("a press right after a mark landed (a double click ends one notice)", () => {
   test("for 400 ms after a mark lands no seen control takes a press, then each takes one again", async () => {
     const b = await open(burstBoard(3));
-    press(b, "Notice osb5");
+    press(b, "Notice o2b5");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     expect(b.timers()).toContain(QUIET_MS);
     // The next row stands where the pressed one stood: a click, Enter and Space reach nothing.
-    press(b, "Notice osb4");
-    press(b, "Notice osb4", "Enter");
-    press(b, "Notice osb3", " ");
+    press(b, "Notice o2b4");
+    press(b, "Notice o2b4", "Enter");
+    press(b, "Notice o2b3", " ");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     for (const control of controls(b)) {
@@ -819,7 +819,7 @@ describe("a press right after a mark landed (a double click ends one notice)", (
     }
     afterQuiet(b);
     expect(b.timers()).not.toContain(QUIET_MS);
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     expect(b.posts).toHaveLength(2);
     expect(JSON.parse(b.posts[1]?.body ?? "")).toEqual({ item: "n2", seen: "c-n2" });
@@ -828,13 +828,13 @@ describe("a press right after a mark landed (a double click ends one notice)", (
   test("a press inside the quiet time keeps a failure line where it stands", async () => {
     const b = await open(burstBoard(2));
     b.postStatus = 503;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(withClass(card(b), "seen-fail")).toHaveLength(1);
     b.postStatus = 204;
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(2);
     expect(withClass(card(b), "seen-fail")).toHaveLength(1);
@@ -843,11 +843,11 @@ describe("a press right after a mark landed (a double click ends one notice)", (
   test("a mark that failed starts no quiet time: the same control takes the next press at once", async () => {
     const b = await open(burstBoard(1));
     b.postStatus = 503;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.timers()).not.toContain(QUIET_MS);
     b.postStatus = 204;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(2);
     expect(controls(b)).toHaveLength(0);
@@ -856,33 +856,33 @@ describe("a press right after a mark landed (a double click ends one notice)", (
   test("a mark that waited its turn in the queue is sent inside the quiet time of the one before it", async () => {
     const b = await open(burstBoard(3));
     b.holdPosts = true;
-    press(b, "Notice osb5");
-    press(b, "Notice osb4");
+    press(b, "Notice o2b5");
+    press(b, "Notice o2b4");
     await b.flush();
     b.answerPost(204);
     await b.flush();
     expect(b.posts).toHaveLength(2);
     b.answerPost(204);
     await b.flush();
-    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice osb3"]);
+    expect(controls(b).map((c) => c.textContent)).toEqual(["Mark as seen: Notice o2b3"]);
     // One quiet time stands, counted from the mark that landed last.
     expect(b.timers().filter((ms) => ms === QUIET_MS)).toHaveLength(1);
   });
 
   test("the second click of a double click marks nothing, whenever it comes", async () => {
     const b = await open(burstBoard(2));
-    fire(controlOf(b, "Notice osb4"), "click", { detail: 2 });
-    fire(controlOf(b, "Notice osb4"), "click", { detail: 3 });
+    fire(controlOf(b, "Notice o2b4"), "click", { detail: 2 });
+    fire(controlOf(b, "Notice o2b4"), "click", { detail: 3 });
     await b.flush();
     expect(b.posts).toHaveLength(0);
     // A first click of a pointer press marks the notice it went down on.
-    pointerDown(b, "Notice osb4");
-    fire(controlOf(b, "Notice osb4"), "click", { detail: 1 });
+    pointerDown(b, "Notice o2b4");
+    fire(controlOf(b, "Notice o2b4"), "click", { detail: 1 });
     await b.flush();
     expect(b.posts).toHaveLength(1);
     // A click made by the keyboard or by a script carries the count 0.
     afterQuiet(b);
-    fire(controlOf(b, "Notice osb3"), "click", { detail: 0 });
+    fire(controlOf(b, "Notice o2b3"), "click", { detail: 0 });
     await b.flush();
     expect(b.posts).toHaveLength(2);
   });
@@ -891,8 +891,8 @@ describe("a press right after a mark landed (a double click ends one notice)", (
     const b = await open(burstBoard(2));
     let prevented = 0;
     const held = { key: "Enter", repeat: true, preventDefault: () => void (prevented += 1) };
-    fire(controlOf(b, "Notice osb4"), "keydown", held);
-    fire(controlOf(b, "Notice osb4"), "keydown", { ...held, key: " " });
+    fire(controlOf(b, "Notice o2b4"), "keydown", held);
+    fire(controlOf(b, "Notice o2b4"), "keydown", { ...held, key: " " });
     await b.flush();
     expect(b.posts).toHaveLength(0);
     // The repeat is still taken from the browser, so it presses nothing by itself.
@@ -904,12 +904,12 @@ describe("the live region says a repeated line again", () => {
   test("the same line twice: the region is emptied, then set on the next frame", async () => {
     const b = await open(burstBoard(1));
     b.postStatus = 503;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     const live = byId(b, "live");
     expect(live.textContent).toBe("The mark could not be saved. Try again.");
     expect(b.frames()).toBe(0);
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     // An unchanged text is no change to a screen reader: the region is empty for one frame.
     expect(live.textContent).toBe("");
@@ -921,14 +921,14 @@ describe("the live region says a repeated line again", () => {
   test("another line said before that frame stands, and the frame changes nothing", async () => {
     const b = await open(burstBoard(2));
     b.postStatus = 503;
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     const live = byId(b, "live");
     expect(live.textContent).toBe("");
     b.postStatus = 204;
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     expect(live.textContent).toBe("Marked as seen. 1 left in open-second-brain.");
     b.runFrames();
@@ -937,10 +937,10 @@ describe("the live region says a repeated line again", () => {
 
   test("a line that differs from the one before it is set at once", async () => {
     const b = await open(burstBoard(3));
-    press(b, "Notice osb5");
+    press(b, "Notice o2b5");
     await b.flush();
     afterQuiet(b);
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     expect(byId(b, "live").textContent).toBe("Marked as seen. 1 left in open-second-brain.");
     expect(b.frames()).toBe(0);
@@ -950,16 +950,16 @@ describe("the live region says a repeated line again", () => {
 describe("a click whose pointer went down on another notice's control", () => {
   test("a board rebuilt under a resting pointer: the click on the row that took its place marks nothing", async () => {
     const b = await open(burstBoard(2));
-    pointerDown(b, "Notice osb4");
+    pointerDown(b, "Notice o2b4");
     // The board arrives while the pointer rests: every row is built again.
     b.sources.at(-1)?.fakeEmit(2);
     await b.flush();
-    fire(controlOf(b, "Notice osb3"), "click", { detail: 1 });
+    fire(controlOf(b, "Notice o2b3"), "click", { detail: 1 });
     await b.flush();
     expect(b.posts).toEqual([]);
     // The pointer down and the click on one control still make one mark.
-    pointerDown(b, "Notice osb3");
-    fire(controlOf(b, "Notice osb3"), "click", { detail: 1 });
+    pointerDown(b, "Notice o2b3");
+    fire(controlOf(b, "Notice o2b3"), "click", { detail: 1 });
     await b.flush();
     expect(b.posts).toHaveLength(1);
     expect(JSON.parse(b.posts[0]?.body ?? "")).toEqual({ item: "n1", seen: "c-n1" });
@@ -967,16 +967,16 @@ describe("a click whose pointer went down on another notice's control", () => {
 
   test("a pointer press the browser cancels marks nothing", async () => {
     const b = await open(burstBoard(1));
-    fire(controlOf(b, "Notice osb3"), "pointerdown", { pointerType: "mouse", button: 0 });
-    fire(controlOf(b, "Notice osb3"), "pointercancel", {});
-    fire(controlOf(b, "Notice osb3"), "click", { detail: 1 });
+    fire(controlOf(b, "Notice o2b3"), "pointerdown", { pointerType: "mouse", button: 0 });
+    fire(controlOf(b, "Notice o2b3"), "pointercancel", {});
+    fire(controlOf(b, "Notice o2b3"), "click", { detail: 1 });
     await b.flush();
     expect(b.posts).toEqual([]);
   });
 
   test("a click with no pointer behind it, as from the keyboard or assistive technology, still marks", async () => {
     const b = await open(burstBoard(1));
-    fire(controlOf(b, "Notice osb3"), "click", { detail: 0 });
+    fire(controlOf(b, "Notice o2b3"), "click", { detail: 0 });
     await b.flush();
     expect(b.posts).toHaveLength(1);
     expect(JSON.parse(b.posts[0]?.body ?? "")).toEqual({ item: "n1", seen: "c-n1" });
@@ -986,10 +986,10 @@ describe("a click whose pointer went down on another notice's control", () => {
 describe("a press the quiet time drops", () => {
   test("the live region says the page is working on the mark that is out", async () => {
     const b = await open(burstBoard(2));
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     expect(byId(b, "live").textContent).toBe("Marked as seen. 1 left in open-second-brain.");
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     expect(b.posts).toHaveLength(1);
     expect(byId(b, "live").textContent).toBe("One moment.");
@@ -999,26 +999,26 @@ describe("a press the quiet time drops", () => {
 describe("the focus when the marked row is gone without a success", () => {
   test("404 and a board without the notice: the focus moves to the next control of the card", async () => {
     const b = await open(burstBoard(2));
-    const first = controlOf(b, "Notice osb4");
+    const first = controlOf(b, "Notice o2b4");
     first.focus();
     b.postStatus = 404;
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     // The board the page fetches no longer lists the notice.
     b.board = burstBoard(1);
     await b.flush();
     expect(byId(b, "live").textContent).toBe("This notice is no longer on the board.");
     const after = b.document.activeElement;
     expect(after?.classList.contains("seen")).toBe(true);
-    expect(after?.textContent).toBe("Mark as seen: Notice osb3");
+    expect(after?.textContent).toBe("Mark as seen: Notice o2b3");
     expect(withClass(card(b), "seen-fail")).toHaveLength(0);
   });
 
   test("204 after a board removed the row already: the focus moves and the page still says it", async () => {
     const b = await open(burstBoard(2));
     b.holdPosts = true;
-    const first = controlOf(b, "Notice osb4");
+    const first = controlOf(b, "Notice o2b4");
     first.focus();
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     // A board arrives without the notice while the mark is out: the row and its control are gone.
     b.board = burstBoard(1);
@@ -1029,14 +1029,14 @@ describe("the focus when the marked row is gone without a success", () => {
     await b.flush();
     const after = b.document.activeElement;
     expect(after?.classList.contains("seen")).toBe(true);
-    expect(after?.textContent).toBe("Mark as seen: Notice osb3");
+    expect(after?.textContent).toBe("Mark as seen: Notice o2b3");
     expect(byId(b, "live").textContent).toBe("Marked as seen. 1 left in open-second-brain.");
   });
 
   test("the last notice of the card: the focus rests on the card's title", async () => {
     const b = await open(burstBoard(1));
     b.postStatus = 404;
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     b.board = burstBoard(0);
     await b.flush();
     const titles = elementsOf(card(b)).filter((e) => e.tagName === "h2");
@@ -1047,9 +1047,9 @@ describe("the focus when the marked row is gone without a success", () => {
   test("204 with the notice ended in the closed tail: the focus moves to the next control", async () => {
     const b = await open(twoNoticeBoard());
     b.holdPosts = true;
-    const first = controlOf(b, "Notice osb4");
+    const first = controlOf(b, "Notice o2b4");
     first.focus();
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     await b.flush();
     // A board arrives with the notice ended from outside: it still stands on
     // the board, in the closed tail of its project, with no live control.
@@ -1061,16 +1061,16 @@ describe("the focus when the marked row is gone without a success", () => {
     await b.flush();
     const after = b.document.activeElement;
     expect(after?.classList.contains("seen")).toBe(true);
-    expect(after?.textContent).toBe("Mark as seen: Notice osb3");
+    expect(after?.textContent).toBe("Mark as seen: Notice o2b3");
     expect(byId(b, "live").textContent).toBe("Marked as seen. 1 left in open-second-brain.");
   });
 
   test("204 with the notice ended in the closed tail and no control left: the focus rests on the card's title", async () => {
     const b = await open(burstBoard(1));
     b.holdPosts = true;
-    const first = controlOf(b, "Notice osb3");
+    const first = controlOf(b, "Notice o2b3");
     first.focus();
-    press(b, "Notice osb3");
+    press(b, "Notice o2b3");
     await b.flush();
     b.board = endedInTail(burstBoard(1), "n1");
     b.sources.at(-1)?.fakeEmit(2);
@@ -1085,10 +1085,10 @@ describe("the focus when the marked row is gone without a success", () => {
 
   test("409 with the notice ended in the closed tail: the focus moves to the next control, not the body", async () => {
     const b = await open(twoNoticeBoard());
-    const first = controlOf(b, "Notice osb4");
+    const first = controlOf(b, "Notice o2b4");
     first.focus();
     b.postStatus = 409;
-    press(b, "Notice osb4");
+    press(b, "Notice o2b4");
     // The board the failure fetches shows the notice ended in the closed tail.
     b.board = endedInTail(twoNoticeBoard(), "n2");
     await b.flush();
@@ -1097,6 +1097,6 @@ describe("the focus when the marked row is gone without a success", () => {
     );
     const after = b.document.activeElement;
     expect(after?.classList.contains("seen")).toBe(true);
-    expect(after?.textContent).toBe("Mark as seen: Notice osb3");
+    expect(after?.textContent).toBe("Mark as seen: Notice o2b3");
   });
 });

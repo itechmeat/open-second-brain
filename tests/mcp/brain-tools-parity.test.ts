@@ -466,7 +466,7 @@ describe("MCPServer.classifiesWrite fail-closed gates", () => {
   });
 
   function serverWithVault(): MCPServer {
-    const dir = mkdtempSync(join(tmpdir(), "osb-write-classifier-"));
+    const dir = mkdtempSync(join(tmpdir(), "o2b-write-classifier-"));
     tempVaults.push(dir);
     return new MCPServer({ vault: dir });
   }

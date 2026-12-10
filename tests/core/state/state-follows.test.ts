@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe("state an older release kept in a bare vault", () => {
   test("is found in the relocated root, once, and the vault is only read", () => {
-    env = makeStoreEnv("osb-state-seed-", { legacyTree: false });
+    env = makeStoreEnv("o2b-state-seed-", { legacyTree: false });
     const inVault = join(env.vault, ".open-second-brain", "bootstrap.lock.json");
     mkdirSync(join(inVault, ".."), { recursive: true });
     writeFileSync(inVault, '{"schema_version":1,"entries":{}}\n');
@@ -47,7 +47,7 @@ describe("state an older release kept in a bare vault", () => {
 
 describe("state kept with no vault before the store existed", () => {
   test("moves into the store's own folder once the store is there", () => {
-    env = makeStoreEnv("osb-state-nostore-", {
+    env = makeStoreEnv("o2b-state-nostore-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -64,7 +64,7 @@ describe("state kept with no vault before the store existed", () => {
   });
 
   test("a folder that appears after a first look still moves in the same process", () => {
-    env = makeStoreEnv("osb-state-late-", {
+    env = makeStoreEnv("o2b-state-late-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],

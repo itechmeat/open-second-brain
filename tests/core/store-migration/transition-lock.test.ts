@@ -18,7 +18,7 @@ import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-en
 
 let bench: MigrationBench;
 beforeEach(() => {
-  bench = makeMigrationBench("osb-transition-lock-");
+  bench = makeMigrationBench("o2b-transition-lock-");
 });
 afterEach(() => bench.cleanup());
 

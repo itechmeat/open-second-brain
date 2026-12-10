@@ -70,7 +70,7 @@ function batch(artifacts: ReadonlyArray<string>, key: string, snippet: string): 
 
 /** A store with one private preference, five shared ones and an expired private batch trigger over all six. */
 function seed(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-round5-trigger-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-trigger-");
   lanes.push(e);
   pref(e, HELD, `Held rule ${REGION}`);
   for (const id of SHARED) pref(e, id.slice("pref-".length), `Open rule ${id}`);

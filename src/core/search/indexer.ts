@@ -3183,7 +3183,7 @@ export async function indexCheck(
   // §E.2 — Actionable hints derived from the check state.
   // Rules match the design doc table; agents and operators read the
   // list to know what command to run next without learning the
-  // internals of OSB.
+  // internals of O2B.
   // Names only, and only for a credential-missing tier: every other tier
   // yields null and the result stays byte-identical.
   const credentialSources =

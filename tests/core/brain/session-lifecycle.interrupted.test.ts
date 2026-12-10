@@ -45,7 +45,7 @@ function writeClaudeTranscript(sessionId: string, userTexts: ReadonlyArray<strin
         content: [
           {
             type: "text",
-            text: '@osb feedback negative topic=assistant-noise principle="should not be captured"',
+            text: '@o2b feedback negative topic=assistant-noise principle="should not be captured"',
           },
         ],
       },
@@ -65,7 +65,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
   test("consumes the pre-restart transcript and records interrupted honestly", async () => {
     const sessionId = "session-interrupted";
     const transcriptPath = writeClaudeTranscript(sessionId, [
-      '@osb feedback positive topic=interrupted-capture principle="capture in-flight turns"',
+      '@o2b feedback positive topic=interrupted-capture principle="capture in-flight turns"',
     ]);
 
     const result = await captureSessionLifecycleEvent(
@@ -101,7 +101,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
   test("resuming the same session does not re-capture turns already captured", async () => {
     const sessionId = "session-resume";
     const transcriptPath = writeClaudeTranscript(sessionId, [
-      '@osb feedback positive topic=resume-dedup principle="no double counting on resume"',
+      '@o2b feedback positive topic=resume-dedup principle="no double counting on resume"',
     ]);
 
     const first = await captureSessionLifecycleEvent(

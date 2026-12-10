@@ -452,7 +452,7 @@ export function withMemoryFixture<T>(
   body: (env: StoreEnv) => T,
   options: { readonly seed?: boolean } = {},
 ): T {
-  const env = makeStoreEnv(`osb-wp2b-${mode}-`, { dualWrite: false });
+  const env = makeStoreEnv(`o2b-wp2b-${mode}-`, { dualWrite: false });
   try {
     if (mode === "switched") switchDevice(env);
     if (options.seed ?? true) writeMemoryFixture(env);
@@ -469,7 +469,7 @@ export async function withMemoryFixtureAsync<T>(
   body: (env: StoreEnv) => Promise<T>,
   options: { readonly seed?: boolean } = {},
 ): Promise<T> {
-  const env = makeStoreEnv(`osb-wp2b-${mode}-`, { dualWrite: false });
+  const env = makeStoreEnv(`o2b-wp2b-${mode}-`, { dualWrite: false });
   try {
     if (mode === "switched") switchDevice(env);
     if (options.seed ?? true) writeMemoryFixture(env);

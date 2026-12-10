@@ -60,7 +60,7 @@
  *     stays untouched.
  *
  * The delivered agent ids live in the per-session hook-state ledger
- * (`osb.subagent_inject.delivered`, capped, 24 h TTL); the fallback
+ * (`o2b.subagent_inject.delivered`, capped, 24 h TTL); the fallback
  * consults it before emitting, the primary channel does not. Each record
  * also names the vault-relative note paths the delivered payload was
  * built from, so the answer-time quote check (answer-trust wave) can

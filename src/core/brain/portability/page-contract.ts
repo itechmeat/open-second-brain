@@ -4,7 +4,7 @@
  * `projectPageContracts` serialises every user vault page (the Brain
  * machinery root and the standard ignored dirs excluded) into a stable,
  * sorted, schema-versioned interchange record a downstream importer can
- * consume without knowing OSB internals. Each record carries the page's
+ * consume without knowing O2B internals. Each record carries the page's
  * `path`, `kind`, advisory `confidence`/`provenance`, flattened
  * `citations`, `aliases`, and `freshness`.
  *

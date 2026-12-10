@@ -152,7 +152,7 @@ export const aiderAdapter: InstallAdapter = {
         {
           kind: "managed-block",
           path: conf,
-          preview: `add OSB managed block to ${conf} (read: → ${sidecar})`,
+          preview: `add O2B managed block to ${conf} (read: → ${sidecar})`,
         },
       ],
       postNotes: [

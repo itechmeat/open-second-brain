@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-round5-entity-");
+  const e = makeLaneEnv("store", "o2b-lane-round5-entity-");
   lanes.push(e);
   return e;
 }

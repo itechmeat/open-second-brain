@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function store(): StoreHandle {
-  scratch = makeTestStore("osb-stream-tails-");
+  scratch = makeTestStore("o2b-stream-tails-");
   return openStore({ root: scratch.root, device: "dev-a" });
 }
 
@@ -188,7 +188,7 @@ describe("stream reads through kept tails", () => {
     const path = append(s, 0, 3);
     // Another copy of the same shard, written by a device with the same id
     // elsewhere: other records, so other bytes from the first line on.
-    const other = makeTestStore("osb-stream-tails-other-");
+    const other = makeTestStore("o2b-stream-tails-other-");
     let foreign: string;
     try {
       const o = openStore({ root: other.root, device: "dev-a" });

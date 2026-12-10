@@ -25,8 +25,8 @@ import { withChangeText } from "./fixtures/change-text.ts";
 
 describe("proposeLetters", () => {
   test.each([
-    ["Open Second Brain", "osb"],
-    ["open-second-brain", "osb"],
+    ["Sample Notes Box", "snb"],
+    ["sample-notes-box", "snb"],
     ["agentic playbooks builder and more", "apb"],
     ["Golden Fish", "gf"],
     ["golden_fish", "gf"],
@@ -55,9 +55,9 @@ describe("proposeLetters", () => {
     // Pairs in lexical order, skipping q and every taken pair.
     const aToP = "abcdefghijklmnop".split("").map((c) => `g${c}`);
     expect(proposeLetters("Golden Fish", [...tail, ...aToP])).toBe("gr");
-    expect(proposeLetters("Open Second Brain", ["osb"])).toBe("osx");
-    expect(proposeLetters("Open Second Brain", ["osb", "osx", "osz", "osv", "osw", "osj"])).toBe(
-      "oa",
+    expect(proposeLetters("Sample Notes Box", ["snb"])).toBe("snx");
+    expect(proposeLetters("Sample Notes Box", ["snb", "snx", "snz", "snv", "snw", "snj"])).toBe(
+      "sa",
     );
   });
 
@@ -126,27 +126,27 @@ describe("projects in the fold", () => {
       projectRec({
         at: at(0),
         device: "dev-a",
-        key: "open-second-brain",
-        name: "Open Second Brain",
+        key: "sample-notes-box",
+        name: "Sample Notes Box",
         id: idA,
-        letters: "osb",
+        letters: "snb",
       }),
       raiseRec({ at: at(1), device: "dev-a", item: itemA, project_id: idA, n: 1 }),
       projectRec({
         at: at(2),
         device: "dev-b",
-        key: "open-source-bot",
-        name: "Open Source Bot",
+        key: "silver-north-bay",
+        name: "Silver North Bay",
         id: idB,
-        letters: "osb",
+        letters: "snb",
       }),
       raiseRec({ at: at(3), device: "dev-b", item: itemB, project_id: idB, n: 1 }),
     ];
     const byItem = new Map(tokens(records).map(([item, token]) => [item, token]));
-    expect(byItem.get(itemA)).toBe("osb1");
+    expect(byItem.get(itemA)).toBe("snb1");
     // The other project's next proposal with the first's letters taken.
-    expect(byItem.get(itemB)).toBe(proposeLetters("Open Source Bot", ["osb"]) + "1");
-    expect(byItem.get(itemB)).toBe("osx1");
+    expect(byItem.get(itemB)).toBe(proposeLetters("Silver North Bay", ["snb"]) + "1");
+    expect(byItem.get(itemB)).toBe("snx1");
   });
 
   test("a raise naming a project no record defines is rejected", () => {
@@ -191,7 +191,7 @@ describe("the project record of a write", () => {
   let store: TestStore;
   let savedRole: string | undefined;
   beforeEach(() => {
-    store = makeTestStore("osb-pulse-projects-");
+    store = makeTestStore("o2b-pulse-projects-");
     savedRole = process.env[SESSION_ROLE_ENV];
     delete process.env[SESSION_ROLE_ENV];
   });
@@ -204,15 +204,15 @@ describe("the project record of a write", () => {
   const records = () => readStreamRecords(store.root, "shared", { stream: PULSE_STREAM }).records;
 
   test("the first raise of a project writes its record once, before the item", () => {
-    raise(repoProject("Open Second Brain"), "first");
-    raise(repoProject("Open Second Brain"), "second");
+    raise(repoProject("Sample Notes Box"), "first");
+    raise(repoProject("Sample Notes Box"), "second");
     const all = records();
     expect(all.map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise", "pulse-raise"]);
     const project = all[0]!.body;
     expect(project).toMatchObject({
-      key: "open-second-brain",
-      name: "Open Second Brain",
-      letters: "osb",
+      key: "sample-notes-box",
+      name: "Sample Notes Box",
+      letters: "snb",
       origin: "repository",
       authority: "agent",
     });
@@ -221,12 +221,12 @@ describe("the project record of a write", () => {
   });
 
   test("an association keeps its origin, and a second project takes free letters", () => {
-    raise({ origin: "association", name: "Open Second Brain", key: "open-second-brain" }, "one");
-    raise(repoProject("Open Source Bot"), "two");
+    raise({ origin: "association", name: "Sample Notes Box", key: "sample-notes-box" }, "one");
+    raise(repoProject("Silver North Bay"), "two");
     const projects = records().filter((r) => r.kind === "pulse-project");
     expect(projects.map((r) => [r.body["origin"], r.body["letters"]])).toEqual([
-      ["association", "osb"],
-      ["repository", "osx"],
+      ["association", "snb"],
+      ["repository", "snx"],
     ]);
   });
 

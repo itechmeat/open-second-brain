@@ -91,7 +91,7 @@ function namesDevicePath(e: StoreEnv, result: unknown): boolean {
 
 describe("reportedPath", () => {
   test("names each kind of path by the caller's reach", () => {
-    env = switchedEnv("osb-wp7b-device-path-");
+    env = switchedEnv("o2b-wp7b-device-path-");
     const inVault = join(env.vault, "notes", "a.md");
     const shard = join(env.storeRoot, "shared", "streams", "events", "x.jsonl");
     const local = machineStatePath(env.vault, "Brain", ".snapshots", "run-1");
@@ -119,7 +119,7 @@ describe("reportedPath", () => {
 
 describe("brain_attestations list", () => {
   test("remote reach names the store record and the device-local file without a host path", async () => {
-    env = switchedEnv("osb-wp7b-attest-remote-");
+    env = switchedEnv("o2b-wp7b-attest-remote-");
     seedAttestations(env);
     const out = await call(env, TRANSPORT_REACH.remote, "brain_attestations", {
       operation: "list",
@@ -132,7 +132,7 @@ describe("brain_attestations list", () => {
   });
 
   test("local reach keeps the full paths", async () => {
-    env = switchedEnv("osb-wp7b-attest-local-");
+    env = switchedEnv("o2b-wp7b-attest-local-");
     seedAttestations(env);
     const out = await call(env, TRANSPORT_REACH.local, "brain_attestations", {
       operation: "list",
@@ -145,7 +145,7 @@ describe("brain_attestations list", () => {
 
 describe("second_brain_status", () => {
   test("remote reach names the store and its state directory without a host path", async () => {
-    env = switchedEnv("osb-wp7b-status-remote-");
+    env = switchedEnv("o2b-wp7b-status-remote-");
     const out = await call(env, TRANSPORT_REACH.remote, "second_brain_status");
     const store = out["store"] as {
       root: { path: string };
@@ -162,7 +162,7 @@ describe("second_brain_status", () => {
   });
 
   test("local reach keeps the store paths", async () => {
-    env = switchedEnv("osb-wp7b-status-local-");
+    env = switchedEnv("o2b-wp7b-status-local-");
     const out = await call(env, TRANSPORT_REACH.local, "second_brain_status");
     const store = out["store"] as { root: { path: string } };
     expect(store.root.path).toBe(env.storeRoot);
@@ -188,7 +188,7 @@ describe("brain_dream", () => {
   // Below local reach only a dry run is served, which writes no snapshot;
   // the pass a local caller runs names its device-local snapshot in full.
   test("local reach names the device-local snapshot in full", async () => {
-    env = switchedEnv("osb-wp7b-dream-local-");
+    env = switchedEnv("o2b-wp7b-dream-local-");
     seedPromotion(env.vault);
     const out = await call(env, TRANSPORT_REACH.local, "brain_dream", {});
     expect(out["changed"]).toBe(true);
@@ -200,7 +200,7 @@ describe("brain_dream", () => {
   });
 
   test("a remote dry run names no device path", async () => {
-    env = switchedEnv("osb-wp7b-dream-remote-");
+    env = switchedEnv("o2b-wp7b-dream-remote-");
     seedPromotion(env.vault);
     const out = await call(env, TRANSPORT_REACH.remote, "brain_dream", { dry_run: true });
     expect(namesDevicePath(env, out)).toBe(false);

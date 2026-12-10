@@ -109,7 +109,7 @@ async function until(check: () => boolean, ms = 10_000): Promise<boolean> {
 async function startHook(
   mode: "reparented" | "child",
 ): Promise<{ hook: ReturnType<typeof Bun.spawn>; spawned: number; report: string }> {
-  const dir = mkdtempSync(join(tmpdir(), "osb-reparent-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-reparent-"));
   dirs.push(dir);
   const report = join(dir, "standin.json");
   const hook = Bun.spawn([process.execPath, "run", PARENT, mode, STANDIN, report], {

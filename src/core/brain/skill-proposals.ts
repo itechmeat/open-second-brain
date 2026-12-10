@@ -84,7 +84,7 @@ import { VERIFIER_REJECTION_LEDGER_STEM } from "./path-constants.ts";
 
 /**
  * Pattern kind stamped on a proposal an author DECLARED through an
- * `@osb skill` marker rather than one the miner inferred from
+ * `@o2b skill` marker rather than one the miner inferred from
  * continuity records.
  *
  * It is deliberately outside the verifier gate. That gate
@@ -574,7 +574,7 @@ export type DeclaredSkillProposalResult = DeclaredSkillProposalResultBase &
   );
 
 /**
- * Draft a PENDING proposal from an author's `@osb skill` declaration.
+ * Draft a PENDING proposal from an author's `@o2b skill` declaration.
  *
  * The write lands in `pending` and nowhere else: acceptance stays the
  * human step, exactly as it is for a mined proposal. See

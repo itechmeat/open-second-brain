@@ -49,7 +49,7 @@ function stateRecords(e: StoreEnv, partition: "shared" | "private"): string[] {
 
 describe("batched store-only signal moves", () => {
   test("one append per partition per batch, each record where its signal lives", () => {
-    env = makeStoreEnv("osb-signal-batch-", { dualWrite: false });
+    env = makeStoreEnv("o2b-signal-batch-", { dualWrite: false });
     switchDevice(env.storeRoot);
     const ids = signals(env, BATCH + 3);
     const calls = spyOn(appender, "appendRecords");
@@ -76,7 +76,7 @@ describe("batched store-only signal moves", () => {
   });
 
   test("a failed batch leaves its signals live, and a rerun writes them once", () => {
-    env = makeStoreEnv("osb-signal-batch-", { dualWrite: false });
+    env = makeStoreEnv("o2b-signal-batch-", { dualWrite: false });
     switchDevice(env.storeRoot);
     const ids = signals(env, BATCH + 3).slice(1);
     const real = appender.appendRecords;

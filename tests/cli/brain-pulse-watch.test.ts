@@ -166,7 +166,7 @@ describe("o2b brain pulse watch status (A16, A19)", () => {
 
 describe("without a store", () => {
   test("watch and watch status refuse not-on-store", async () => {
-    const parent = mkdtempSync(join(tmpdir(), "osb-pulse-watch-nostore-"));
+    const parent = mkdtempSync(join(tmpdir(), "o2b-pulse-watch-nostore-"));
     try {
       const config = join(parent, "config.yaml");
       writeFileSync(config, "agent_name: owner-agent\n");

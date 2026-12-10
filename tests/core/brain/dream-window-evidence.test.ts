@@ -58,7 +58,7 @@ function evidenceSections(vault: string, slug: string): string[] {
 
 describe("dream window evidence", () => {
   test("slug lookup matches the existing collector, including ret targets", () => {
-    const env = makeStoreEnv("osb-window-evidence-lookup-");
+    const env = makeStoreEnv("o2b-window-evidence-lookup-");
     try {
       switchDevice(env.storeRoot);
       seedPreference(env.vault, "window-rule");
@@ -75,7 +75,7 @@ describe("dream window evidence", () => {
   });
 
   test("slug lookup excludes events older than its cutoff", () => {
-    const env = makeStoreEnv("osb-window-evidence-cutoff-");
+    const env = makeStoreEnv("o2b-window-evidence-cutoff-");
     try {
       switchDevice(env.storeRoot);
       seedPreference(env.vault, "cutoff-rule");
@@ -93,7 +93,7 @@ describe("dream window evidence", () => {
   });
 
   test("cutoff lookup skips a long older application history", () => {
-    const env = makeStoreEnv("osb-window-evidence-long-cutoff-");
+    const env = makeStoreEnv("o2b-window-evidence-long-cutoff-");
     try {
       switchDevice(env.storeRoot);
       writePreference(env.vault, {
@@ -157,8 +157,8 @@ describe("dream window evidence", () => {
   }, 30_000);
 
   test("pass and command-line retirements write identical evidence sections", () => {
-    const passEnv = makeStoreEnv("osb-window-evidence-pass-");
-    const cliEnv = makeStoreEnv("osb-window-evidence-cli-");
+    const passEnv = makeStoreEnv("o2b-window-evidence-pass-");
+    const cliEnv = makeStoreEnv("o2b-window-evidence-cli-");
     try {
       seedPreference(passEnv.vault, "same-rule");
       seedPreference(cliEnv.vault, "same-rule");

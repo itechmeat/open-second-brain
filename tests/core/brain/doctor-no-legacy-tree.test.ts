@@ -49,14 +49,14 @@ function seedRemovedSignal(e: StoreEnv): void {
 
 describe("doctor without a legacy tree", () => {
   test("no vault and a store: clean", () => {
-    env = makeStoreEnv("osb-doctor-novault-store-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-doctor-novault-store-", { legacyTree: false, configureVault: false });
     const result = runDoctor(null);
     expect(codes(result)).toEqual([]);
     expect(result.trust_verdict).toBe("clean");
   });
 
   test("no vault and a store: the store-side checks run and report what they find", () => {
-    env = makeStoreEnv("osb-doctor-novault-finding-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-doctor-novault-finding-", { legacyTree: false, configureVault: false });
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
     appendRecord(store, {
       partition: "shared",
@@ -77,7 +77,7 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("no vault and no store: the absence is named with the remedy", () => {
-    env = makeStoreEnv("osb-doctor-novault-none-", {
+    env = makeStoreEnv("o2b-doctor-novault-none-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -89,7 +89,7 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("a bound vault with no Brain/ and a store: clean", () => {
-    env = makeStoreEnv("osb-doctor-fresh-store-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-fresh-store-", { legacyTree: false });
     bindVaultToStore(env.vault, { configPath: env.configPath });
     expect(codes(runDoctor(env.vault))).toEqual([]);
   });
@@ -97,14 +97,14 @@ describe("doctor without a legacy tree", () => {
   test("an unbound vault with no Brain/ keeps the root-absent warning despite a store", () => {
     // The Unit J case: a legacy machine whose vault root resolved wrong,
     // with a store that phase 1 dual write created.
-    env = makeStoreEnv("osb-doctor-misresolved-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-misresolved-", { legacyTree: false });
     const result = runDoctor(env.vault);
     expect(codes(result)).toEqual(["brain-root-absent"]);
     expect(result.warnings[0]!.message).toContain("o2b init --vault");
   });
 
   test("a vault with no Brain/ on a switched machine and an empty store: clean", () => {
-    env = makeStoreEnv("osb-doctor-switched-fresh-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-switched-fresh-", { legacyTree: false });
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
       stream: "settings",
@@ -116,7 +116,7 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("a vault with no Brain/ on a switched machine: the store-side checks still run", () => {
-    env = makeStoreEnv("osb-doctor-switched-finding-", { legacyTree: false });
+    env = makeStoreEnv("o2b-doctor-switched-finding-", { legacyTree: false });
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
     appendRecord(store, {
       partition: "shared",
@@ -130,7 +130,7 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("no vault, the default store root and no dual write: the store is still checked", () => {
-    env = makeStoreEnv("osb-doctor-default-root-", {
+    env = makeStoreEnv("o2b-doctor-default-root-", {
       legacyTree: false,
       configureVault: false,
       dualWrite: false,
@@ -149,12 +149,12 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("a vault with no Brain/ and no store keeps the root-absent warning", () => {
-    env = makeStoreEnv("osb-doctor-fresh-none-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-doctor-fresh-none-", { legacyTree: false, partitions: [] });
     expect(codes(runDoctor(env.vault))).toEqual(["brain-root-absent"]);
   });
 
   test("a switched machine without _brain.yaml reports no missing config", () => {
-    env = makeStoreEnv("osb-doctor-switched-");
+    env = makeStoreEnv("o2b-doctor-switched-");
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
       stream: "settings",
@@ -169,7 +169,7 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("an explicit machine config decides the mode, not the default one", () => {
-    env = makeStoreEnv("osb-doctor-explicit-config-");
+    env = makeStoreEnv("o2b-doctor-explicit-config-");
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
       stream: "settings",
@@ -187,7 +187,7 @@ describe("doctor without a legacy tree", () => {
   });
 
   test("an unswitched machine without _brain.yaml still reports it missing", () => {
-    env = makeStoreEnv("osb-doctor-legacy-noconfig-");
+    env = makeStoreEnv("o2b-doctor-legacy-noconfig-");
     rmSync(join(env.vault, "Brain", "_brain.yaml"));
     expect(codes(runDoctor(env.vault))).toContain("config-missing");
   });

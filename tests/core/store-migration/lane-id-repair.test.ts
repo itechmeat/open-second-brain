@@ -139,7 +139,7 @@ describe("the repair stays repaired", () => {
   });
 
   test("a machine without the private partition repairs nothing", () => {
-    lane = makeLaneEnv("store", "osb-lane-", { partitions: ["shared"] });
+    lane = makeLaneEnv("store", "o2b-lane-", { partitions: ["shared"] });
     const { vault } = lane;
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "The page.\n");
     const before = lane.laneRecords().length;
@@ -202,7 +202,7 @@ describe("a page mis-filed after a finished pass", () => {
 
 describe("the doctor", () => {
   test("names a mis-filed page on a machine without private, with the remedy", () => {
-    lane = makeLaneEnv("store", "osb-lane-", { partitions: ["shared"] });
+    lane = makeLaneEnv("store", "o2b-lane-", { partitions: ["shared"] });
     imported(lane, "x.json", "Brain/entities/x.json.md", { kind: "note" }, "The page.\n");
     const [finding] = misfiled(lane.vault);
     expect(finding?.message).toContain("entities/x.json (its own id is entities/x.json.md)");

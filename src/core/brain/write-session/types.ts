@@ -4,9 +4,9 @@
  * One generic, file-backed session lifecycle serves every agent-facing
  * structured write: a caller opens a session, receives a JSON envelope
  * telling it exactly what to generate, submits the artifact back, and
- * OSB validates locally before anything lands in the vault. The kernel
- * is provider-agnostic by construction - OSB never calls an LLM; the
- * calling agent owns generation, OSB owns sequencing, validation, and
+ * O2B validates locally before anything lands in the vault. The kernel
+ * is provider-agnostic by construction - O2B never calls an LLM; the
+ * calling agent owns generation, O2B owns sequencing, validation, and
  * the final atomic commit.
  *
  * The decision panel (t_0cc6fdff) is a session KIND on this kernel,
@@ -22,7 +22,7 @@ export type WriteSessionKind = "artifact" | "panel";
 /**
  * Envelope statuses (design doc grammar, stable across CLI and MCP):
  *
- *   - `needs-llm-step`   - OSB needs the caller to generate the current
+ *   - `needs-llm-step`   - O2B needs the caller to generate the current
  *                          step's text (artifact body or persona answer).
  *   - `needs-correction` - the last submit failed validation; errors and
  *                          a compact correction prompt are attached and

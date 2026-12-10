@@ -57,7 +57,7 @@ export function replacesProblem(value: unknown): ShapeProblem | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > PULSE_REPLACES_MAX)
     return { field: "replaces", message: TOKENS_MESSAGE };
   if (!value.every(isSpelling))
-    return { field: "replaces", message: "replaces must hold item tokens such as osb4" };
+    return { field: "replaces", message: "replaces must hold item tokens such as o2b4" };
   return null;
 }
 

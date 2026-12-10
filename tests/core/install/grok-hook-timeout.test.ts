@@ -108,8 +108,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-grok-timeout-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-grok-timeout-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-grok-timeout-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-grok-timeout-h-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

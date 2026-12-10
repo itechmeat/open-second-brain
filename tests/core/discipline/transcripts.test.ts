@@ -15,7 +15,7 @@ import { collectTranscriptActivity } from "../../../src/core/discipline/transcri
 let home: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "osb-transcripts-h-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-transcripts-h-"));
 });
 afterEach(() => {
   try {

@@ -56,7 +56,7 @@ let tmp: string;
 let dbPath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-event-time-census-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-event-time-census-"));
   dbPath = join(tmp, "test.sqlite");
 });
 

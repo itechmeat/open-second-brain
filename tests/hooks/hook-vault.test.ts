@@ -20,17 +20,17 @@ afterEach(() => {
 
 describe("hook vault resolution", () => {
   test("the configured vault", () => {
-    env = makeStoreEnv("osb-hook-vault-set-");
+    env = makeStoreEnv("o2b-hook-vault-set-");
     expect(resolveHookVault()).toBe(env.vault);
   });
 
   test("no vault: null", () => {
-    env = makeStoreEnv("osb-hook-vault-none-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-hook-vault-none-", { legacyTree: false, configureVault: false });
     expect(resolveHookVault()).toBeNull();
   });
 
   test("an unreadable machine config resolves to no vault instead of throwing", () => {
-    env = makeStoreEnv("osb-hook-vault-bad-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-hook-vault-bad-", { legacyTree: false, configureVault: false });
     const dirAsConfig = join(env.parent, "config-dir");
     mkdirSync(dirAsConfig);
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = dirAsConfig;
@@ -40,7 +40,7 @@ describe("hook vault resolution", () => {
 
 describe("hook target", () => {
   test("a configured vault: the vault part of the hook runs", () => {
-    env = makeStoreEnv("osb-hook-target-vault-");
+    env = makeStoreEnv("o2b-hook-target-vault-");
     // The target carries the config it was resolved from: the dream day
     // check reads it, so the config is read once.
     expect(resolveHookTarget()).toEqual({
@@ -51,7 +51,7 @@ describe("hook target", () => {
   });
 
   test("no vault but a brain store: the store-side part runs on the no-vault stand-in", () => {
-    env = makeStoreEnv("osb-hook-target-store-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-hook-target-store-", { legacyTree: false, configureVault: false });
     expect(resolveHookTarget()).toEqual({
       vault: noVaultRoot(),
       hasVault: false,
@@ -60,7 +60,7 @@ describe("hook target", () => {
   });
 
   test("neither a vault nor a store: null, the hook returns quietly", () => {
-    env = makeStoreEnv("osb-hook-target-none-", {
+    env = makeStoreEnv("o2b-hook-target-none-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],

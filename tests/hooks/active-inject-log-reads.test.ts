@@ -67,7 +67,7 @@ async function runHook(e: StoreEnv): Promise<{ context: string; counters: Counte
 }
 
 function storeOnlyWithEvidence(): StoreEnv {
-  const e = makeStoreEnv("osb-inject-log-reads-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-inject-log-reads-", { dualWrite: false });
   // Held before anything else can throw, so afterEach removes it.
   env = e;
   switchDevice(e);

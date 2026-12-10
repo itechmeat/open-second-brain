@@ -146,7 +146,7 @@ function registeredHooks(): string[] {
 
 describe("hooks with no vault", () => {
   test("active-inject injects the active context the store's folds render", async () => {
-    env = noVaultEnv("osb-hook-novault-active-");
+    env = noVaultEnv("o2b-hook-novault-active-");
     writePreference(null, {
       slug: "otters",
       topic: "otters",
@@ -173,7 +173,7 @@ describe("hooks with no vault", () => {
   });
 
   test("session-capture captures a marker into the store as a signal", async () => {
-    env = noVaultEnv("osb-hook-novault-capture-");
+    env = noVaultEnv("o2b-hook-novault-capture-");
     const cwd = join(env.parent, "work");
     mkdirSync(cwd, { recursive: true });
     const untouched = outsideSandbox(env);
@@ -182,7 +182,7 @@ describe("hooks with no vault", () => {
       {
         hook_event_name: "UserPromptSubmit",
         session_id: "nv-session",
-        prompt: "@osb feedback positive topic=novault principle=capture-without-a-vault",
+        prompt: "@o2b feedback positive topic=novault principle=capture-without-a-vault",
       },
       cwd,
       { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" },
@@ -326,7 +326,7 @@ describe("hooks with no vault", () => {
     test(`${name} exits 0 and writes nothing outside the state and the store`, async () => {
       const hook = HOOK_CASES[name];
       expect(hook).toBeDefined();
-      env = noVaultEnv(`osb-hook-novault-${name}-`);
+      env = noVaultEnv(`o2b-hook-novault-${name}-`);
       const cwd = join(env.parent, "work");
       mkdirSync(cwd, { recursive: true });
       const untouched = outsideSandbox(env);
@@ -348,7 +348,7 @@ describe("hooks with no vault", () => {
   }
 
   test("pretool-host-backup backs a settings file up beside it and writes nothing else", async () => {
-    env = noVaultEnv("osb-hook-novault-hostbackup-");
+    env = noVaultEnv("o2b-hook-novault-hostbackup-");
     const cwd = join(env.parent, "work");
     const settings = join(cwd, ".claude", "settings.json");
     mkdirSync(join(cwd, ".claude"), { recursive: true });
@@ -382,7 +382,7 @@ describe("hooks with no vault", () => {
   }, 30_000);
 
   test("log-catchup hands over another agent's log lines from the store", async () => {
-    env = noVaultEnv("osb-hook-novault-logcatchup-");
+    env = noVaultEnv("o2b-hook-novault-logcatchup-");
     // This device is "me" by its agent name; the line below is another agent's.
     writeFileSync(env.configPath, "agent_name: me-agent\n");
     appendLogEvent(null, {
@@ -406,7 +406,7 @@ describe("hooks with no vault", () => {
   });
 
   test("gap-promote turns recurring recall gaps into a gap task, and gap-agenda lists it", async () => {
-    env = noVaultEnv("osb-hook-novault-gaps-");
+    env = noVaultEnv("o2b-hook-novault-gaps-");
     for (let i = 0; i < 3; i++) {
       emitRecallTelemetry(noVaultRoot(), {
         host: "test",
@@ -444,7 +444,7 @@ describe("hooks with no vault", () => {
   });
 
   test("session-capture records a session end in the store (log and continuity)", async () => {
-    env = noVaultEnv("osb-hook-novault-sessionend-");
+    env = noVaultEnv("o2b-hook-novault-sessionend-");
     const cwd = join(env.parent, "work");
     mkdirSync(cwd, { recursive: true });
     const untouched = outsideSandbox(env);
@@ -467,7 +467,7 @@ describe("hooks with no vault", () => {
   });
 
   test("subagent-inject hands a sub-agent the store's active context", async () => {
-    env = noVaultEnv("osb-hook-novault-subagent-");
+    env = noVaultEnv("o2b-hook-novault-subagent-");
     writePreference(null, {
       slug: "otters",
       topic: "otters",

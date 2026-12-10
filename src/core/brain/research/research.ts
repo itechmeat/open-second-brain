@@ -6,8 +6,8 @@
  * report is auditable back to its inputs and becomes a first-class recall
  * input itself.
  *
- * Provider-agnostic: the agent pulls the sources and writes the findings; OSB
- * runs no model. OSB owns the deterministic half - validating that every
+ * Provider-agnostic: the agent pulls the sources and writes the findings; O2B
+ * runs no model. O2B owns the deterministic half - validating that every
  * finding cites at least one of the consulted sources (no uncited claims),
  * stamping provenance, and writing the report page idempotently (one
  * date+title maps to one report, rewritten in place).

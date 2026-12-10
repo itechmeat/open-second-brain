@@ -80,7 +80,7 @@ function writeSessionFile(name: string, texts: readonly string[]): string {
 }
 
 function marker(topic: string, principle: string): string {
-  return `@osb feedback positive topic=${topic} principle="${principle}"`;
+  return `@o2b feedback positive topic=${topic} principle="${principle}"`;
 }
 
 function hashOf(topic: string, principle: string): string {

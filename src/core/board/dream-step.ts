@@ -552,7 +552,7 @@ export const BOARD_QUIET_ORIGIN = "board-quiet";
 
 /**
  * Who reads a render of the quiet questions: an agent (the session-start
- * notice, an MCP tool's answer, `osb://digest/latest`), or a person (the
+ * notice, an MCP tool's answer, `o2b://digest/latest`), or a person (the
  * CLI's text).
  */
 export type QuietReader = "agent" | "person";

@@ -26,7 +26,7 @@ let tmpRoot: string;
 let vault: string;
 
 beforeEach(() => {
-  tmpRoot = mkdtempSync(join(tmpdir(), "osb-pref-txn-"));
+  tmpRoot = mkdtempSync(join(tmpdir(), "o2b-pref-txn-"));
   vault = tmpRoot;
   // Ensure Brain/preferences/ exists so the writer can drop the file.
   require("node:fs").mkdirSync(brainDirs(vault).preferences, {

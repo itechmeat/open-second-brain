@@ -145,14 +145,14 @@ async function abRow(
   };
 }
 
-const logResource: Ask = (f, reach) => read(f, `osb://log/${f.date}`, reach);
+const logResource: Ask = (f, reach) => read(f, `o2b://log/${f.date}`, reach);
 const querySince: Ask = (f, reach) =>
   call(f, "brain_query", { since: `${f.date}T00:00:00Z` }, reach);
 const queryTopic: Ask = (f, reach) => call(f, "brain_query", { topic: SHARED_SLUG }, reach);
 
 describe("a dream shared with a reserved preference is kept for its public transition", () => {
   for (const [label, ask] of [
-    ["osb://log/{date}", logResource],
+    ["o2b://log/{date}", logResource],
     ["brain_query since", querySince],
   ] as const) {
     test(`${label} shows the shared dream remotely as the vault that never had the record`, async () => {
@@ -168,7 +168,7 @@ describe("a dream shared with a reserved preference is kept for its public trans
 
 describe("a retired reserved record is judged under its pref- spelling", () => {
   for (const [label, ask, prepare] of [
-    ["osb://log/{date}", logResource, retiredOnlyDream],
+    ["o2b://log/{date}", logResource, retiredOnlyDream],
     ["brain_query since", querySince, retiredOnlyDream],
     ["brain_query topic", queryTopic, retiredArtifactEvidence],
   ] as const) {
@@ -180,8 +180,8 @@ describe("a retired reserved record is judged under its pref- spelling", () => {
     });
   }
 
-  test("osb://backlinks/pref-bygone answers as an absent page", async () => {
-    const row = await abRow((f, reach) => read(f, `osb://backlinks/pref-${RETIRED_SLUG}`, reach));
+  test("o2b://backlinks/pref-bygone answers as an absent page", async () => {
+    const row = await abRow((f, reach) => read(f, `o2b://backlinks/pref-${RETIRED_SLUG}`, reach));
     expect(row.withheld).toBe(row.absent);
     expect(row.local).toContain("log-dream");
   });
@@ -197,9 +197,9 @@ describe("a reserved preference page that fails to parse answers as an absent on
         call(f, "brain_query", { preference: `pref-${RETIRED_SLUG}` }, reach),
     ],
     [
-      "osb://preference/{id}",
+      "o2b://preference/{id}",
       (f: Fixture, reach?: TransportReach) =>
-        read(f, `osb://preference/pref-${RETIRED_SLUG}`, reach),
+        read(f, `o2b://preference/pref-${RETIRED_SLUG}`, reach),
     ],
   ] as const) {
     test(`${label} on the retired reserved record`, async () => {

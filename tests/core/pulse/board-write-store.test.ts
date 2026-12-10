@@ -30,8 +30,8 @@ let b: TestStore;
 const restore: Array<() => void> = [];
 
 beforeEach(() => {
-  b = makeTestStore("osb-pulse-write-store-b-");
-  a = makeTestStore("osb-pulse-write-store-a-");
+  b = makeTestStore("o2b-pulse-write-store-b-");
+  a = makeTestStore("o2b-pulse-write-store-a-");
 });
 afterEach(() => {
   // The runner keeps a module mock past the file: the real modules go back in their place.

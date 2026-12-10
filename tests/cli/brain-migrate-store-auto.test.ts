@@ -36,7 +36,7 @@ let storeRoot: string;
 const saved = new Map<string, string | undefined>();
 
 beforeEach(() => {
-  fx = makeLegacyVault("osb-cli-migrate-auto-");
+  fx = makeLegacyVault("o2b-cli-migrate-auto-");
   const configPath = join(fx.parent, "config.yaml");
   writeFileSync(configPath, `vault: ${fx.vault}\n`);
   storeRoot = join(fx.parent, "store");

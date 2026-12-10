@@ -26,7 +26,7 @@ let vault: string;
 const repoRoot = process.cwd();
 
 beforeAll(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-surface-e2e-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-surface-e2e-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

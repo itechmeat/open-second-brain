@@ -24,7 +24,7 @@ function cli(args: ReadonlyArray<string>) {
 
 describe("o2b brain reject on a store-only machine", () => {
   test("an unknown preference is not found in the store, with no page path", async () => {
-    env = makeStoreEnv("osb-reject-store-");
+    env = makeStoreEnv("o2b-reject-store-");
     switchDevice(env.storeRoot);
     const res = await cli(["brain", "reject", "--id", "pref-none", "--reason", "x"]);
     expect(res.returncode).toBe(2);

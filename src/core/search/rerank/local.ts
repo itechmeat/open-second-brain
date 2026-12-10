@@ -7,7 +7,7 @@
  * cross-encoder provider implements, but computed locally with no model
  * runtime and no network.
  *
- * Following the OSB idiom (the local embedder is pure feature-hashing, not a
+ * Following the O2B idiom (the local embedder is pure feature-hashing, not a
  * bundled neural model), the score is a blend of lexical/structural
  * query-document features rather than a learned transformer:
  *   - coverage  - fraction of distinct query terms present in the document,

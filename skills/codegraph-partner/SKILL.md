@@ -5,8 +5,9 @@ description: Use when the user explicitly mentions codegraph, asks structural co
 
 # Codegraph partner
 
-OSB and codegraph are complementary, not overlapping. OSB owns the vault
-(Markdown prose, the Brain layer, preferences, paid-action audit). The
+Open Second Brain and codegraph are complementary, not overlapping. Open
+Second Brain owns the vault (Markdown prose, the Brain layer, preferences,
+paid-action audit). The
 codegraph CLI and its MCP server own the code-symbol graph of a
 repository - callers, callees, impact radius, AST. This skill teaches the
 agent to detect codegraph in the current scope and to use, recommend, or
@@ -34,7 +35,7 @@ Run these checks in order. Stop at the first state that matches.
    `{"initialized": true, ...}`. The same command on an uninitialized
    project returns `{"initialized": false, ...}` rather than failing.
 
-The structured way to ask is `o2b doctor`. When OSB is installed in the
+The structured way to ask is `o2b doctor`. When Open Second Brain is installed in the
 workspace, the doctor report carries a `code_graph` line that summarises
 the detection result with node count and file count.
 
@@ -44,7 +45,7 @@ by passing each project's path to `codegraph status`, and the line
 aggregates one entry per project (`N code projects:` followed by a bullet
 per project naming its path and index state/health). This per-query
 project-path threading is feature-detected: if the installed codegraph CLI
-does not document a positional `[path]` argument for `status`, OSB cannot
+does not document a positional `[path]` argument for `status`, Open Second Brain cannot
 trust per-project queries, so it degrades to reporting the first project
 only and appends an explicit `note: codegraph CLI has no per-query
 project_path support - reported 1 of N discovered projects only`. A

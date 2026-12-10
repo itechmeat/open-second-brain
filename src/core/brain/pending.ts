@@ -147,7 +147,7 @@ export interface RejectPendingOptions {
  * frontmatter (`_status: "retired"`, `retired_at`, `retired_reason`), keeping
  * the original signal fields for the audit trail. A missing id is a typed
  * error. The `brain/signal` tag is swapped for `brain/retired` so the moved
- * file reads as a retired artifact, and the queue stamps `osb_pending_lane`
+ * file reads as a retired artifact, and the queue stamps `o2b_pending_lane`
  * with the lane the entry came from. Delegates to {@link rejectPendingLane}.
  */
 export function rejectPending(

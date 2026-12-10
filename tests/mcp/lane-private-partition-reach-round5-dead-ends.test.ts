@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe("a dead-end trim whose archive slot a private entry holds", () => {
   test("a remote record archives the overflow beside the private entry and keeps it", () => {
-    const e = makeLaneEnv("store", "osb-lane-round5-dead-ends-");
+    const e = makeLaneEnv("store", "o2b-lane-round5-dead-ends-");
     lanes.push(e);
     const first = recordDeadEnd(e.vault, {
       approach: "Zqtrim first approach",

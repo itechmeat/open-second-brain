@@ -43,7 +43,7 @@ async function seeded(): Promise<{
   derived: string[];
   privateDerived: string[];
 }> {
-  const e = makeLaneEnv("store", "osb-lane-prove-cleanup-");
+  const e = makeLaneEnv("store", "o2b-lane-prove-cleanup-");
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   const original = join(e.vault, SOURCE);

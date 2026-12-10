@@ -56,7 +56,7 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-/** Build a one-turn claude-format session with an `@osb` marker. */
+/** Build a one-turn claude-format session with an `@o2b` marker. */
 function claudeSession(opts: { topic: string; principle: string; timestamp?: string }): string {
   const line: Record<string, unknown> = {
     parentUuid: null,
@@ -65,7 +65,7 @@ function claudeSession(opts: { topic: string; principle: string; timestamp?: str
     type: "user",
     message: {
       role: "user",
-      content: `@osb feedback positive topic=${opts.topic} principle="${opts.principle}"`,
+      content: `@o2b feedback positive topic=${opts.topic} principle="${opts.principle}"`,
     },
     uuid: "u1",
   };

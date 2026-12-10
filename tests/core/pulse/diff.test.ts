@@ -18,7 +18,7 @@ import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
-import { CHANGE_TEXT, LINES_CHANGE_TEXT } from "./fixtures/change-text.ts";
+import { CHANGE_TEXT, LINES_CHANGE_TEXT, SPOKEN_TEXT } from "./fixtures/change-text.ts";
 import {
   deliver,
   foldOn,
@@ -138,7 +138,7 @@ describe("an item's recent changes", () => {
         at: atOf(raiseRecord!),
         op: "raised",
         text: CHANGE_TEXT,
-        spoken_text: null,
+        spoken_text: SPOKEN_TEXT,
         authority: "agent",
         fixed: false,
         via: null,
@@ -150,7 +150,7 @@ describe("an item's recent changes", () => {
         at: atOf(editRecord!),
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
-        spoken_text: null,
+        spoken_text: SPOKEN_TEXT,
         authority: "agent",
         fixed: false,
         via: null,
@@ -186,7 +186,7 @@ describe("an item's recent changes", () => {
       at: atOf(all.at(-1)!),
       op: "edited",
       text: "Edit 12 of the deadline.",
-      spoken_text: null,
+      spoken_text: SPOKEN_TEXT,
       authority: "agent",
       fixed: false,
       via: null,
@@ -198,7 +198,7 @@ describe("an item's recent changes", () => {
       at: atOf(all[2]!),
       op: "edited",
       text: "Edit 3 of the deadline.",
-      spoken_text: null,
+      spoken_text: SPOKEN_TEXT,
       authority: "agent",
       fixed: false,
       via: null,

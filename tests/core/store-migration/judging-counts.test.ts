@@ -28,7 +28,7 @@ afterEach(() => {
 
 /** A switched bench whose legacy tree holds `rows` extra log rows naming a preference. */
 function switchedWith(rows: number): MigrationBench {
-  const b = makeMigrationBench("osb-judging-counts-");
+  const b = makeMigrationBench("o2b-judging-counts-");
   const text =
     Array.from({ length: rows }, (_, i) =>
       JSON.stringify({

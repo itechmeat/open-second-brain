@@ -43,7 +43,7 @@ let savedWait: string | undefined;
 beforeEach(() => {
   savedWait = process.env[LOCK_WAIT_ENV];
   process.env[LOCK_WAIT_ENV] = "200";
-  bench = makeMigrationBench("osb-gate-owner-");
+  bench = makeMigrationBench("o2b-gate-owner-");
   dropUnparseable(bench.vault);
   forgetMachineStateCache();
   done = join(bench.fx.parent, "done");

@@ -24,14 +24,14 @@ afterEach(() => {
 
 describe("compiled digest paths", () => {
   test("no vault and its stand-in path share one cache, and a blank vault is no vault", () => {
-    env = makeStoreEnv("osb-digest-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-digest-novault-", { legacyTree: false, configureVault: false });
     const cache = compiledDigestPath(null, "active");
     expect(compiledDigestPath(noVaultRoot(), "active")).toBe(cache);
     expect(compiledDigestPath("", "active")).toBe(cache);
   });
 
   test("a switched machine whose vault folder is missing still renders on demand", () => {
-    env = makeStoreEnv("osb-digest-switched-");
+    env = makeStoreEnv("o2b-digest-switched-");
     switchDevice(env.storeRoot);
     const missing = join(env.parent, "unmounted-vault");
     expect(digestsRenderedOnDemand(missing)).toBe(true);

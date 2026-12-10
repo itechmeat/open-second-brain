@@ -32,13 +32,13 @@ afterEach(() => {
 });
 
 const PROJECT_RULE = "---\nscope: coding\nrevision: '7'\nnote:\n---\n\nRun the census.\n";
-const IDENTITY = { project: "osb", harness: null, host: null } as const;
+const IDENTITY = { project: "o2b", harness: null, host: null } as const;
 
 /** Write the entry again as a release before `raw` imported it: fields and text only. */
 function dropRaw(b: MigrationBench, change: (body: Record<string, unknown>) => void = () => {}) {
   const record = b
     .records()
-    .findLast((r) => r.kind === "lane-entry" && r.body["entry"] === "project/osb");
+    .findLast((r) => r.kind === "lane-entry" && r.body["entry"] === "project/o2b");
   expect(record).toBeDefined();
   expect(record!.body["raw"]).toBe(PROJECT_RULE);
   const { raw: _raw, ...body } = record!.body as Record<string, unknown>;
@@ -53,9 +53,9 @@ function dropRaw(b: MigrationBench, change: (body: Record<string, unknown>) => v
 }
 
 function migrated(): MigrationBench {
-  const made = makeMigrationBench("osb-rules-pre-raw-");
+  const made = makeMigrationBench("o2b-rules-pre-raw-");
   mkdirSync(join(made.vault, "Brain", "standing-rules", "project"), { recursive: true });
-  writeFileSync(join(made.vault, "Brain", "standing-rules", "project", "osb.md"), PROJECT_RULE);
+  writeFileSync(join(made.vault, "Brain", "standing-rules", "project", "o2b.md"), PROJECT_RULE);
   expect(runMigration(made.vault, { settleMs: 0 }).ok).toBe(true);
   return made;
 }

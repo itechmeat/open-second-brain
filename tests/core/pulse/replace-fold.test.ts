@@ -406,7 +406,7 @@ describe("one record carries a replacement", () => {
   test("a predecessor that left the board by retention stays in successor history with token_at fallback", () => {
     const old = notice(2, 1, { summary: "Old notice", details: "Old details" });
     const next = notice(4, 2, { summary: "Current notice", replaces: [old.id] });
-    const board = boardStore("osb-pulse-replace-retention-");
+    const board = boardStore("o2b-pulse-replace-retention-");
     try {
       board.put([project, old.record, next.record]);
       const afterRetention = at(4) + 8 * DAY_MS;
@@ -450,7 +450,7 @@ describe("one record carries a replacement", () => {
       kind: PULSE_MOVE_KIND,
       body: { item: old.id, project_id: otherProjectId, claim: { n: 1 }, authority: "human" },
     });
-    const board = boardStore("osb-pulse-replace-moved-");
+    const board = boardStore("o2b-pulse-replace-moved-");
     try {
       board.put([project, otherProject, old.record, next.record, moveOld]);
       const snapLive = board.refresh(NOW).snapshot;
@@ -491,7 +491,7 @@ describe("one record carries a replacement", () => {
       project_id: projectId,
       n: 2,
       kind: "notice",
-      replaces: ["osb1"],
+      replaces: ["o2b1"],
     });
     const fold = foldPulse([project, old.record, bad], { now: NOW });
     expect(fold.rejected.map((r) => r.id)).toEqual([bad.id]);
@@ -528,7 +528,7 @@ describe("one record carries a replacement", () => {
   test("the snapshot carries frozen replaces and replaced_by, and the 2.3.0 reader still lists the items", () => {
     const old = notice(2, 1, { summary: "Old summary", details: "Old details" });
     const next = notice(5, 2, { summary: "New summary", replaces: [old.id] });
-    const board = boardStore("osb-pulse-replace-fold-");
+    const board = boardStore("o2b-pulse-replace-fold-");
     try {
       board.put([project, old.record, next.record]);
       const snapshot = board.refresh(NOW).snapshot;

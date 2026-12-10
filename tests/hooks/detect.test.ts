@@ -127,7 +127,7 @@ describe("summarizeTurn", () => {
     expect(s).toEqual({ hadArtifact: true, hadBrainEvent: false });
   });
 
-  test("bash without an OSB log command does NOT count as log", () => {
+  test("bash without an O2B log command does NOT count as log", () => {
     const s = summarizeTurn([{ name: "Write" }, { name: "Bash" }], ["echo hello"]);
     expect(s).toEqual({ hadArtifact: true, hadBrainEvent: false });
   });
@@ -440,7 +440,7 @@ describe("runsPulseWrite", () => {
     ['pwsh -Command "o2b brain pulse adopt zz q"'],
     // The owner's move of one item (change pulse-notices, design D10.1).
     ["o2b brain pulse move 2.11 fx"],
-    ["bash -lc 'o2b brain pulse move osb4 q'"],
+    ["bash -lc 'o2b brain pulse move o2b4 q'"],
     ["env -i o2b brain pulse move 2.11 fx"],
     ['cmd /c "o2b brain pulse move 2.11 fx"'],
     ['pwsh -Command "o2b brain pulse move 2.11 fx"'],
@@ -471,8 +471,8 @@ describe("runsPulseWrite", () => {
     ["pnpm exec o2b brain pulse done 3"],
     ["bun x o2b brain pulse done 3"],
     ["bun ./bin/o2b.js brain pulse done 3"],
-    ["bun run /opt/osb/bin/o2b.js brain pulse done 3"],
-    ["node /opt/osb/bin/o2b.js brain pulse done 3"],
+    ["bun run /opt/o2b/bin/o2b.js brain pulse done 3"],
+    ["node /opt/o2b/bin/o2b.js brain pulse done 3"],
     ["/usr/local/bin/node --no-warnings bin/o2b.js brain pulse done 3"],
     // A runner's own command string (`-c`, `--call`, `--call=`).
     ["npx -c 'o2b brain pulse done 5'"],
@@ -1011,15 +1011,15 @@ describe("runsPulseToolWrite", () => {
     // PowerShell's own escape of a code point inside a double-quoted string.
     ["pwsh -Command 'o2b tool-call brain_pulse --tool-arg \"op=`u{77}rite\"'"],
     // The product's own entry file run through bun.
-    ["bun run /opt/osb/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write"],
-    ["bun /opt/osb/src/cli/main.ts tool-call --tool-arg=op=write brain_pulse"],
-    ["bun --cwd /opt/osb run src/cli/main.ts tool-call brain_pulse --tool-arg op=write"],
+    ["bun run /opt/o2b/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write"],
+    ["bun /opt/o2b/src/cli/main.ts tool-call --tool-arg=op=write brain_pulse"],
+    ["bun --cwd /opt/o2b run src/cli/main.ts tool-call brain_pulse --tool-arg op=write"],
     [
       "env OPEN_SECOND_BRAIN_SESSION_ID=s1 bun run ./src/cli/main.ts tool-call brain_pulse --tool-arg op=write",
     ],
-    ["bash -c 'bun run /opt/osb/src/cli/main.ts tool-call brain_pulse --tool-arg op=write'"],
+    ["bash -c 'bun run /opt/o2b/src/cli/main.ts tool-call brain_pulse --tool-arg op=write'"],
     [
-      "pwsh -Command 'bun run C:\\osb\\src\\cli\\main.ts tool-call brain_pulse --tool-arg op=write'",
+      "pwsh -Command 'bun run C:\\o2b\\src\\cli\\main.ts tool-call brain_pulse --tool-arg op=write'",
     ],
     // A value cut at its NUL, and a word the shell computes in the binary's,
     // the tool's or the `op`'s place (second review of the project names, finding 1).
@@ -1053,15 +1053,15 @@ describe("runsPulseToolWrite", () => {
 
 describe("runsPulseWrite through the product's entry file", () => {
   test.each([
-    ["bun run /opt/osb/2.3.2/src/cli/main.ts brain pulse done 5"],
-    ["bun /opt/osb/src/cli/main.ts brain pulse order osb q"],
-    ["pwsh -Command 'bun run C:\\osb\\src\\cli\\main.ts brain pulse answer 4 yes'"],
+    ["bun run /opt/o2b/2.3.2/src/cli/main.ts brain pulse done 5"],
+    ["bun /opt/o2b/src/cli/main.ts brain pulse order o2b q"],
+    ["pwsh -Command 'bun run C:\\o2b\\src\\cli\\main.ts brain pulse answer 4 yes'"],
   ])("denies %p", (command) => {
     expect(runsPulseWrite(command)).toBe(true);
   });
 
   test("passes a read through the entry file", () => {
-    expect(runsPulseWrite("bun run /opt/osb/src/cli/main.ts brain pulse list")).toBe(false);
+    expect(runsPulseWrite("bun run /opt/o2b/src/cli/main.ts brain pulse list")).toBe(false);
   });
 });
 
@@ -1190,14 +1190,14 @@ describe("runsPulseWrite and here-documents", () => {
 
   test("an unquoted body keeps its command substitutions in view", () => {
     for (const body of [
-      "$(o2b brain pulse done osb1)",
-      "`o2b brain pulse done osb1`",
-      "x ${Y:-$(o2b brain pulse done osb1)} z",
-      'a "$(o2b brain pulse done osb1)" b',
-      "a '$(o2b brain pulse done osb1)' b",
-      "$(cd d && o2b brain pulse done osb1)",
-      "$((1 + $(o2b brain pulse done osb1)))",
-      "\\\\$(o2b brain pulse done osb1)",
+      "$(o2b brain pulse done o2b1)",
+      "`o2b brain pulse done o2b1`",
+      "x ${Y:-$(o2b brain pulse done o2b1)} z",
+      'a "$(o2b brain pulse done o2b1)" b',
+      "a '$(o2b brain pulse done o2b1)' b",
+      "$(cd d && o2b brain pulse done o2b1)",
+      "$((1 + $(o2b brain pulse done o2b1)))",
+      "\\\\$(o2b brain pulse done o2b1)",
       "line one",
     ]) {
       const expected = body !== "line one";
@@ -1740,7 +1740,7 @@ describe("runsPulsePagePost: a shell call that names a write route of the pulse 
     "curl -X POST http://127.0.0.1:078570/seen",
     "curl -X POST http://127.0.0.1:07856/seen",
     "curl -X POST http://127.0.0.1:07867/seen",
-    "o2b brain pulse show osb5",
+    "o2b brain pulse show o2b5",
     "ls -la && git status",
   ])("passes %s", (command) => {
     expect(runsPulsePagePost(command)).toBe(false);

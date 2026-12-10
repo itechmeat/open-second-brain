@@ -71,7 +71,7 @@ function fixture(withPrivate: boolean): Fixture {
   const f = buildReachLogFixture(base, withPrivate);
   appendFileSync(join(f.vault, "Brain", "_brain.yaml"), "\nnotes:\n  read_paths:\n    - Notes\n");
   mkdirSync(join(f.vault, "Notes"), { recursive: true });
-  writeFileSync(join(f.vault, "Notes", "open.md"), `# open\n\n@osb loop ${PUBLIC_LOOP}\n`);
+  writeFileSync(join(f.vault, "Notes", "open.md"), `# open\n\n@o2b loop ${PUBLIC_LOOP}\n`);
   addObligation(f.vault, { title: "Water the plants", cadence: "weekly", agent: AGENT });
   writeFileSync(
     join(f.vault, PLEDGE_SOURCE_REL),
@@ -87,7 +87,7 @@ function fixture(withPrivate: boolean): Fixture {
   if (withPrivate) {
     writeFileSync(
       join(f.vault, PRIVATE_PATH),
-      `---\n${RESERVE_LINE}\n---\n# p\n\n@osb loop ${PRIVATE_LOOP}\n`,
+      `---\n${RESERVE_LINE}\n---\n# p\n\n@o2b loop ${PRIVATE_LOOP}\n`,
     );
     const duty = addObligation(f.vault, {
       title: PRIVATE_OBLIGATION,

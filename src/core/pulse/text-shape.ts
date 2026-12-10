@@ -703,15 +703,28 @@ const spokenRefusal = (field: string, message: string): ShapeProblem => ({
   message: `${message}; ${PRONUNCIATION_HINT}`,
 });
 
+/** What a refused or missing `spoken_text` asks for. */
+const SPOKEN_TEXT_ASK = "one short sentence for the ear saying what changed and what it concerns";
+
+/** A mark of code or markup the ear cannot say (a backtick and square brackets are the change text's rule). */
+const SPOKEN_CODE_MARK_RE = /[<>{}|=_#*@]/u;
+/** Two or more exclamation or question marks in a row, in any mix, full-width forms too. */
+const SPOKEN_EXCLAIM_RUN_RE = /[!?！？]{2,}/u;
+/** One other punctuation mark or symbol three or more times in a row: `...`, `---`, `;;;`. */
+const SPOKEN_MARK_RUN_RE = /([\p{P}\p{S}])\1{2,}/u;
+
 /**
  * Why a `spoken_text` is refused (change pulse-spoken-ear), naming
- * `field`, or `null` when it is accepted or absent (`undefined`: the
- * field is optional everywhere, and an absent one is not a refusal).
- * Every refusal of {@link changeTextProblem} applies, with its limit
- * {@link PULSE_SPOKEN_TEXT_MAX}; besides them, no ASCII digit, and no
+ * `field`, or `null` when it is accepted. Every write of a change text
+ * carries one, so an absent or empty one is refused as required (a record
+ * an earlier release wrote without one still reads, its change text
+ * spoken in its place). Every refusal of {@link changeTextProblem}
+ * applies, with its limit {@link PULSE_SPOKEN_TEXT_MAX}; besides them, no
+ * ASCII digit, no mark of code or markup, no run of two or more
+ * exclamation or question marks, no mark three times in a row, and no
  * Latin letter when the board language's script is not Latin. Every
  * refusal names the field and ends with the hint to write numbers and
- * names in words; an empty one says the field is optional.
+ * names in words.
  */
 export function spokenTextProblem(
   value: unknown,
@@ -719,11 +732,10 @@ export function spokenTextProblem(
   tokens: ReadonlySet<string>,
   field: string,
 ): ShapeProblem | null {
-  if (value === undefined) return null;
+  if (value === undefined) return spokenRefusal(field, `${field} is required: ${SPOKEN_TEXT_ASK}`);
   if (typeof value !== "string") return spokenRefusal(field, `${field} must be a string`);
   const text = value.trim();
-  if (text === "")
-    return spokenRefusal(field, `${field} is optional: omit it or give one non-empty sentence`);
+  if (text === "") return spokenRefusal(field, `${field} is required: ${SPOKEN_TEXT_ASK}`);
   if (textCarriesPrivateRegion(value))
     return spokenRefusal(
       field,
@@ -735,6 +747,21 @@ export function spokenTextProblem(
   const digit = /[0-9]/.exec(text);
   if (digit !== null)
     return spokenRefusal(field, `${field} holds a digit (${digit[0]}): write numbers and names`);
+  const mark = SPOKEN_CODE_MARK_RE.exec(text);
+  if (mark !== null)
+    return spokenRefusal(field, `${field} holds a mark of code (${mark[0]}): say it in words`);
+  const exclaim = SPOKEN_EXCLAIM_RUN_RE.exec(text);
+  if (exclaim !== null)
+    return spokenRefusal(
+      field,
+      `${field} holds a run of exclamation or question marks (${exclaim[0]}): end with one mark`,
+    );
+  const run = SPOKEN_MARK_RUN_RE.exec(text);
+  if (run !== null)
+    return spokenRefusal(
+      field,
+      `${field} holds the same mark three times or more (${run[0]}): write one mark or words`,
+    );
   // Compatible forms count as the letter they render: NFKC first, then
   // the whole Unicode Latin script, not ASCII letters alone.
   const normalized = text.normalize("NFKC");
@@ -745,14 +772,38 @@ export function spokenTextProblem(
   return null;
 }
 
+/** The most code points a summary's first sentence holds to be spoken after a fixed sentence. */
+export const PULSE_SPOKEN_SUMMARY_MAX = 140;
+
+/**
+ * A sentence end: a full stop, an exclamation mark, a question mark or an
+ * ellipsis (or a full-width form) followed by white space or the end. A
+ * colon or a semicolon ends no sentence, and neither does a dot inside a
+ * word (`v2.5.2`).
+ */
+const SENTENCE_END_RE = /[.!?…。．！？](?=\s|$)/u;
+
+/** A summary's first sentence, its end mark included; the whole summary when it holds no end. */
+export function firstSentence(summary: string): string {
+  const text = summary.trim();
+  const end = SENTENCE_END_RE.exec(text);
+  return end === null ? text : text.slice(0, end.index + end[0].length);
+}
+
 /**
  * What a voice says for a change whose sentence the product wrote (change
- * pulse-spoken-ear): the fixed sentence, then the item's summary whole,
- * however long it is — nothing of an item is cut (change
- * pulse-whole-item).
+ * pulse-spoken-ear): short, so the ear learns that there is an update and
+ * what it is about. The fixed sentence, then the first sentence of the
+ * item's summary when it holds at most {@link PULSE_SPOKEN_SUMMARY_MAX}
+ * code points; a longer first sentence is never cut, the fixed sentence is
+ * spoken alone. Only what a voice says is short: every field of the item
+ * stays whole (change pulse-whole-item).
  */
 export function spokenFixedSentence(sentence: string, summary: string): string {
-  return `${sentence} ${summary}`;
+  const first = firstSentence(summary);
+  return first !== "" && codePoints(first) <= PULSE_SPOKEN_SUMMARY_MAX
+    ? `${sentence} ${first}`
+    : sentence;
 }
 
 /**
@@ -765,7 +816,8 @@ export function spokenFixedSentence(sentence: string, summary: string): string {
  *    silent: `spoken` is `null`, whatever the sentence says, while
  *    `spoken_text` and `text` stand unchanged;
  *  - a fixed sentence (the product's template, marked where the text was
- *    chosen) is spoken with the summary after it;
+ *    chosen) is spoken with the summary's short first sentence after it
+ *    ({@link spokenFixedSentence});
  *  - any other sentence is spoken as it stands, `spoken_text` first.
  */
 export function spokenOfChange(

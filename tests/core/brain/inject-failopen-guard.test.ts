@@ -22,8 +22,8 @@ let vault: string;
 let outside: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-failopen-guard-vault-"));
-  outside = mkdtempSync(join(tmpdir(), "osb-failopen-guard-outside-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-failopen-guard-vault-"));
+  outside = mkdtempSync(join(tmpdir(), "o2b-failopen-guard-outside-"));
 });
 
 afterEach(() => {

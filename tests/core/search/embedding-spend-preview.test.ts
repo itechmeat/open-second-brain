@@ -63,7 +63,7 @@ let tmp: string;
 let vault: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-spend-preview-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-spend-preview-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });

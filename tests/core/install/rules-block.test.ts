@@ -48,7 +48,7 @@ import {
 let tmp: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-rules-block-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-rules-block-"));
 });
 
 afterEach(() => {

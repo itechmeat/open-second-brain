@@ -53,7 +53,7 @@ function twoProjects(prefix: string): { b: BoardBed; app: string; web: string } 
 
 describe("the generic retirement never sees the family", () => {
   test("a second pass keeps every live project page byte-identical and the generic retirement names no family file", () => {
-    const { b } = twoProjects("osb-board-retire-generic-");
+    const { b } = twoProjects("o2b-board-retire-generic-");
     const pages = ["board.md", projectPage(b, "app"), projectPage(b, "web")];
     const before = pages.map((rel) => b.read(rel));
     const report = b.pass();
@@ -67,7 +67,7 @@ describe("the generic retirement never sees the family", () => {
 
 describe("the family's own retirement", () => {
   test("a project page whose project left the board is removed, its last bytes kept", () => {
-    const { b, web } = twoProjects("osb-board-retire-left-");
+    const { b, web } = twoProjects("o2b-board-retire-left-");
     const page = projectPage(b, "web");
     const last = b.read(page);
     b.topicStatus(web, "on-hold");
@@ -83,7 +83,7 @@ describe("the family's own retirement", () => {
   });
 
   test("an edited project page is kept recoverable with o2b view recover before it is removed", () => {
-    const { b, app } = twoProjects("osb-board-retire-edited-");
+    const { b, app } = twoProjects("o2b-board-retire-edited-");
     const page = projectPage(b, "app");
     const edited = `${b.read(page)}\n- [ ] typed by hand\n`;
     writeFileSync(join(b.view(), page), edited);
@@ -94,7 +94,7 @@ describe("the family's own retirement", () => {
   });
 
   test("a file of another name, and one of the right shape with no render record, stay", () => {
-    const { b, web } = twoProjects("osb-board-retire-foreign-");
+    const { b, web } = twoProjects("o2b-board-retire-foreign-");
     const dir = join(b.view(), "board-projects");
     writeFileSync(join(dir, "notes.md"), "my notes\n");
     writeFileSync(join(dir, "zz-abcdef.md"), "my page\n");
@@ -105,7 +105,7 @@ describe("the family's own retirement", () => {
   });
 
   test("a page whose name is read back decomposed (NFD) is retired", () => {
-    const b = (bed = makeBoardBed("osb-board-retire-nfd-"));
+    const b = (bed = makeBoardBed("o2b-board-retire-nfd-"));
     b.setting(ON, "on");
     const cafe = b.topic("Cafe work", `project:${"café"}`);
     b.milestone(cafe, "m1", "Cafe step");
@@ -120,7 +120,7 @@ describe("the family's own retirement", () => {
   });
 
   test("a pass whose projection is partial retires nothing and is deferred", () => {
-    const { b, web } = twoProjects("osb-board-retire-partial-");
+    const { b, web } = twoProjects("o2b-board-retire-partial-");
     const page = projectPage(b, "web");
     b.topicStatus(web, "on-hold");
     const real = projection.buildBoard;
@@ -143,7 +143,7 @@ describe("the family's own retirement", () => {
 
 describe("a name already taken", () => {
   test("a user's board.md at the vault root stays; the family takes the prefixed names for good", () => {
-    const b = (bed = makeBoardBed("osb-board-retire-prefixed-"));
+    const b = (bed = makeBoardBed("o2b-board-retire-prefixed-"));
     b.setting(ON, "on");
     const root = b.vault();
     mkdirSync(root, { recursive: true });
@@ -178,7 +178,7 @@ describe("a name already taken", () => {
   });
 
   test("a user's Board.md, equal to board.md under case folding, takes the plain names on every platform", () => {
-    const b = (bed = makeBoardBed("osb-board-retire-case-"));
+    const b = (bed = makeBoardBed("o2b-board-retire-case-"));
     b.setting(ON, "on");
     mkdirSync(b.view(), { recursive: true });
     writeFileSync(join(b.view(), "Board.md"), "my own board\n");
@@ -196,7 +196,7 @@ describe("a name already taken", () => {
   });
 
   test("with the prefixed names taken too nothing is written, and doctor reports board-name-taken only at local reach", async () => {
-    const e = (env = makeStoreEnv("osb-board-retire-taken-"));
+    const e = (env = makeStoreEnv("o2b-board-retire-taken-"));
     const store = openStore({ root: e.storeRoot, device: "dev-a" });
     seedSetting(store, Date.now(), ON, "on");
     const view = join(e.vault, VIEW_DEFAULT_DIR);
@@ -231,7 +231,7 @@ describe("a name already taken", () => {
   });
 
   test("with both name sets taken a pass writes no family file", () => {
-    const b = (bed = makeBoardBed("osb-board-retire-both-"));
+    const b = (bed = makeBoardBed("o2b-board-retire-both-"));
     b.setting(ON, "on");
     const root = b.vault();
     mkdirSync(root, { recursive: true });

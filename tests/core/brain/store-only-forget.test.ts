@@ -36,7 +36,7 @@ const NOW = new Date("2026-11-20T12:00:00Z");
 const SOURCE = "notes/leaked.md";
 
 function switchedBench(): MigrationBench {
-  const made = makeMigrationBench("osb-forget-store-");
+  const made = makeMigrationBench("o2b-forget-store-");
   const { vault } = made;
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE), "# Leaked\n\nA secret the owner wants gone.\n");
@@ -67,7 +67,7 @@ test("the forget plan names the store's lane entries and records", () => {
 });
 
 test("a lane entry's plan id is the store page's, not a stale legacy file's", () => {
-  bench = makeMigrationBench("osb-forget-id-");
+  bench = makeMigrationBench("o2b-forget-id-");
   const { vault } = bench;
   mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
   writeFileSync(

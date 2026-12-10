@@ -52,7 +52,7 @@ const RULE_SENTENCES =
 /** The whole description of `brain_pulse` (D4). */
 const PULSE_DESCRIPTION =
   "Pulse board: outcomes the owner should know (notice) and requests to the owner. write: " +
-  "lines, changes (raise, edit, close, withdraw, reopen, answer carry change_text; rename: " +
+  "lines, changes (item changes carry change_text, spoken_text; rename: " +
   "letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from " +
   "another project. In board language.";
 

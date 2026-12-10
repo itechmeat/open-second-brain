@@ -44,7 +44,7 @@ const HIDDEN = "zqrecoverhidden";
 const SHARED = "zqrecovershared";
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-recover-");
+  lane = makeLaneEnv("store", "o2b-lane-recover-");
   return lane;
 }
 

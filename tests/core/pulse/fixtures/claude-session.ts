@@ -20,7 +20,7 @@ export function claudeSession(
   readonly env: Record<string, string>;
   readonly home: string;
 } {
-  const profile = mkTemp("osb-pulse-claude-profile-");
+  const profile = mkTemp("o2b-pulse-claude-profile-");
   const folder = join(profile, "projects", "-work-golden-fish");
   mkdirSync(folder, { recursive: true });
   const lines = turns.map(([role, text], n) =>
@@ -42,6 +42,6 @@ export function claudeSession(
   writeFileSync(join(folder, `${CLAUDE_SESSION_ID}.jsonl`), `${lines.join("\n")}\n`);
   return {
     env: { CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION_ID, CLAUDE_CONFIG_DIR: profile },
-    home: mkTemp("osb-pulse-claude-home-"),
+    home: mkTemp("o2b-pulse-claude-home-"),
   };
 }

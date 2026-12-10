@@ -1,5 +1,5 @@
 /**
- * The backlinks reader of the `osb://` surface (task 3.19), with the
+ * The backlinks reader of the `o2b://` surface (task 3.19), with the
  * markdown renderer it answers through. Split from `resources.ts`;
  * dispatch happens through that module's `readResource`.
  */

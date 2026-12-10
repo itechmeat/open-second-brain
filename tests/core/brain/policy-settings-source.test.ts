@@ -74,7 +74,7 @@ function unsetShared(e: StoreEnv, key: string): void {
 
 describe("brain settings without _brain.yaml", () => {
   test("no vault and no records: the defaults", () => {
-    env = makeStoreEnv("osb-settings-none-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settings-none-", { legacyTree: false, configureVault: false });
     const config = loadBrainConfig(null);
     expect(config.dream).toEqual(DEFAULT_BRAIN_CONFIG.dream);
     expect(config.snapshots.retention_count).toBe(DEFAULT_BRAIN_CONFIG.snapshots.retention_count);
@@ -82,7 +82,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("no vault and no store at all: the defaults", () => {
-    env = makeStoreEnv("osb-settings-nostore-", {
+    env = makeStoreEnv("o2b-settings-nostore-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -91,7 +91,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("a shared record sets a block; missing fields keep their defaults", () => {
-    env = makeStoreEnv("osb-settings-shared-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settings-shared-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 7);
     setShared(env, brainSettingKey("primary_agent"), "claude");
     const config = loadBrainConfig(null);
@@ -103,7 +103,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("the later record wins and an unset falls back to the default", () => {
-    env = makeStoreEnv("osb-settings-fold-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settings-fold-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 3);
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 4);
     expect(loadBrainConfig(null).dream.candidate_threshold).toBe(4);
@@ -114,14 +114,14 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("human authority wins over a later agent seed (design D4)", () => {
-    env = makeStoreEnv("osb-settings-authority-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settings-authority-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 8, "human");
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 5, "agent");
     expect(loadBrainConfig(null).dream.candidate_threshold).toBe(8);
   });
 
   test("device keys come from the machine config lines, never from shared records", () => {
-    env = makeStoreEnv("osb-settings-device-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settings-device-", { legacyTree: false, configureVault: false });
     // A shared record for a device key is ignored: it would force one machine's value on all.
     setShared(env, brainSettingKey("snapshots", "retention_count"), 3);
     setShared(env, brainSettingKey("hygiene", "resolver_cmd"), "./shared.sh");
@@ -150,7 +150,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("a config line for a shared field of a device block is ignored", () => {
-    env = makeStoreEnv("osb-settings-device-shared-field-", {
+    env = makeStoreEnv("o2b-settings-device-shared-field-", {
       legacyTree: false,
       configureVault: false,
     });
@@ -165,7 +165,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("the migration's import reads back as the file it came from", () => {
-    env = makeStoreEnv("osb-settings-roundtrip-");
+    env = makeStoreEnv("o2b-settings-roundtrip-");
     writeFileSync(
       brainConfigPath(env.vault),
       [
@@ -199,7 +199,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("a folded value that does not validate raises instead of answering defaults", () => {
-    env = makeStoreEnv("osb-settings-bad-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-settings-bad-", { legacyTree: false, configureVault: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), -1);
     expect(() => loadBrainConfig(null)).toThrow(BrainConfigError);
     expect(brainConfigUnreadableReport(null)).toContain("The brain settings could not be read");
@@ -209,7 +209,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("a vault with no Brain/ tree is store-only and reads the store", () => {
-    env = makeStoreEnv("osb-settings-fresh-vault-", { legacyTree: false });
+    env = makeStoreEnv("o2b-settings-fresh-vault-", { legacyTree: false });
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 6);
     appendFileSync(env.configPath, "brain_maintenance_host_pressure_percent: 80\n");
     expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(6);
@@ -217,7 +217,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("an unswitched machine keeps reading _brain.yaml and ignores the records", () => {
-    env = makeStoreEnv("osb-settings-legacy-");
+    env = makeStoreEnv("o2b-settings-legacy-");
     setShared(env, brainSettingKey("dream", "candidate_threshold"), 9);
     expect(loadBrainConfig(env.vault).dream.candidate_threshold).toBe(
       DEFAULT_BRAIN_CONFIG.dream.candidate_threshold,
@@ -226,7 +226,7 @@ describe("brain settings without _brain.yaml", () => {
   });
 
   test("a switched machine reads the store even when _brain.yaml is still there", () => {
-    env = makeStoreEnv("osb-settings-switched-");
+    env = makeStoreEnv("o2b-settings-switched-");
     writeFileSync(
       brainConfigPath(env.vault),
       "schema_version: 1\ndream:\n  candidate_threshold: 4\n",
@@ -273,7 +273,7 @@ function touch(path: string): void {
 describe("a capture exclusion whose settings shard cannot be seen", () => {
   // POSIX modes only, and root reads a 0000 file anyway.
   test.skipIf(CHMOD_CANNOT_DENY)("unreadable: the excluded session is not captured", () => {
-    env = makeStoreEnv("osb-settings-capture-unreadable-", { legacyTree: false });
+    env = makeStoreEnv("o2b-settings-capture-unreadable-", { legacyTree: false });
     const shard = excluded(env);
     expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
     chmodSync(shard, 0o000);
@@ -292,7 +292,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
   });
 
   test("gone since this machine read it: the excluded session is not captured", () => {
-    env = makeStoreEnv("osb-settings-capture-gone-", { legacyTree: false });
+    env = makeStoreEnv("o2b-settings-capture-gone-", { legacyTree: false });
     const shard = excluded(env);
     expect(buildCaptureBoundary(env.vault).sessionDecision("secret-1")).toBe("ignore");
     rmSync(shard);
@@ -301,7 +301,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
   });
 
   test("read only in part: a corrupt exclusion line before a readable one is not captured over", () => {
-    env = makeStoreEnv("osb-settings-capture-corrupt-", { legacyTree: false });
+    env = makeStoreEnv("o2b-settings-capture-corrupt-", { legacyTree: false });
     const shard = excluded(env);
     // A later record of dev-b's shard stays readable.
     appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
@@ -334,7 +334,7 @@ describe("a switched machine whose store cannot be opened", () => {
   ];
   for (const [name, breakStore] of cases) {
     test(`${name}: capture closes and no default is answered`, () => {
-      env = makeStoreEnv("osb-settings-nostore-");
+      env = makeStoreEnv("o2b-settings-nostore-");
       excluded(env);
       switchDevice(env.storeRoot);
       // The first answer that sees the switch records the sticky marker.

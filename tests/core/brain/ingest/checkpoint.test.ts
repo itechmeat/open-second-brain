@@ -23,6 +23,7 @@ const CONTRACT_FP_A = "contract-fp-a";
 const CONTRACT_FP_B = "contract-fp-b";
 
 afterEach(() => {
+  delete process.env["O2B_INGEST_NO_CHECKPOINT"];
   delete process.env["OSB_INGEST_NO_CHECKPOINT"];
 });
 
@@ -146,11 +147,11 @@ describe("clearCheckpoint", () => {
   });
 });
 
-describe("OSB_INGEST_NO_CHECKPOINT opt-out", () => {
+describe("O2B_INGEST_NO_CHECKPOINT opt-out", () => {
   test("makes record/read inert", () => {
     const vault = setupVault();
     try {
-      process.env["OSB_INGEST_NO_CHECKPOINT"] = "1";
+      process.env["O2B_INGEST_NO_CHECKPOINT"] = "1";
       expect(checkpointingEnabled()).toBe(false);
       const planId = computePlanId("docs", ["docs/a.md"], CONTRACT_FP_A);
       expect(recordCompleted(vault, planId, "docs", ["docs/a.md"], AT)).toBe(false);
@@ -162,11 +163,18 @@ describe("OSB_INGEST_NO_CHECKPOINT opt-out", () => {
   });
 
   test("treats empty/0/false as still-enabled", () => {
-    process.env["OSB_INGEST_NO_CHECKPOINT"] = "0";
+    process.env["O2B_INGEST_NO_CHECKPOINT"] = "0";
     expect(checkpointingEnabled()).toBe(true);
-    process.env["OSB_INGEST_NO_CHECKPOINT"] = "false";
+    process.env["O2B_INGEST_NO_CHECKPOINT"] = "false";
     expect(checkpointingEnabled()).toBe(true);
-    process.env["OSB_INGEST_NO_CHECKPOINT"] = "";
+    process.env["O2B_INGEST_NO_CHECKPOINT"] = "";
+    expect(checkpointingEnabled()).toBe(true);
+  });
+
+  test("is read under the name a released version read when the current one is unset", () => {
+    process.env["OSB_INGEST_NO_CHECKPOINT"] = "1";
+    expect(checkpointingEnabled()).toBe(false);
+    process.env["O2B_INGEST_NO_CHECKPOINT"] = "0";
     expect(checkpointingEnabled()).toBe(true);
   });
 });

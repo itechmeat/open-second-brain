@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function configWith(values: Record<string, number>) {
-  const dir = mkdtempSync(join(tmpdir(), "osb-use-thresholds-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-use-thresholds-"));
   dirs.push(dir);
   const path = decisionThresholdsPath(join(dir, "config.yaml"));
   writeThresholdEntry(path, "kind-model", "event_kind", { values, source: "set" });

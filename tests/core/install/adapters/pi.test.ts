@@ -24,9 +24,9 @@ let pluginRoot: string;
 let skillSource: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pi-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-pi-h-"));
-  pluginRoot = mkdtempSync(join(tmpdir(), "osb-pi-r-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pi-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-pi-h-"));
+  pluginRoot = mkdtempSync(join(tmpdir(), "o2b-pi-r-"));
   skillSource = join(pluginRoot, "skills", "brain-memory");
   mkdirSync(skillSource, { recursive: true });
   writeFileSync(join(skillSource, "SKILL.md"), "# brain-memory skill\n");
@@ -124,7 +124,7 @@ describe("pi adapter", () => {
   });
 
   test("piSkillDir override changes target location", () => {
-    const altDir = mkdtempSync(join(tmpdir(), "osb-pi-alt-"));
+    const altDir = mkdtempSync(join(tmpdir(), "o2b-pi-alt-"));
     piAdapter.apply(
       piAdapter.plan(payload, env()),
       payload,

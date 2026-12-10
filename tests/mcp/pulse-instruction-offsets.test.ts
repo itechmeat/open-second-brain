@@ -100,10 +100,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [304, 1842],
       guards: [1844, 2490],
-      tail: [4793, 5882],
+      tail: [4793, 5900],
       board: [2956, 4791],
       lastGuardEnd: 3752,
-      total: 6482,
+      total: 6500,
     },
   ],
   [
@@ -113,10 +113,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [304, 1842],
       guards: [1844, 2490],
-      tail: [2492, 3581],
+      tail: [2492, 3599],
       board: null,
       lastGuardEnd: 2490,
-      total: 5377,
+      total: 5395,
     },
   ],
   [
@@ -126,10 +126,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [170, 1708],
       guards: [1710, 2356],
-      tail: [5082, 6171],
+      tail: [5082, 6189],
       board: [3245, 5080],
       lastGuardEnd: 4041,
-      total: 6171,
+      total: 6189,
     },
   ],
   [
@@ -139,10 +139,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [359, 1897],
       guards: [1899, 2545],
-      tail: [4848, 5937],
+      tail: [4848, 5955],
       board: [3011, 4846],
       lastGuardEnd: 3807,
-      total: 6537,
+      total: 6555,
     },
   ],
   [
@@ -152,10 +152,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [359, 1897],
       guards: [1899, 2545],
-      tail: [2547, 3636],
+      tail: [2547, 3654],
       board: null,
       lastGuardEnd: 2545,
-      total: 5432,
+      total: 5450,
     },
   ],
   [
@@ -165,10 +165,10 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     {
       core: [225, 1763],
       guards: [1765, 2411],
-      tail: [5137, 6226],
+      tail: [5137, 6244],
       board: [3300, 5135],
       lastGuardEnd: 4096,
-      total: 6226,
+      total: 6244,
     },
   ],
 ];

@@ -1,5 +1,5 @@
 /**
- * Tests for `inline-scan.ts` — the vault walker that finds @osb markers,
+ * Tests for `inline-scan.ts` — the vault walker that finds @o2b markers,
  * dedups against the existing inbox, writes signals, and rewrites the
  * source files.
  */
@@ -56,7 +56,7 @@ describe("scanInline empty notes.read_paths", () => {
     // Override the beforeEach config to drop notes.read_paths entirely.
     atomicWriteFileSync(join(brainDirs(tmp).brain, "_brain.yaml"), DEFAULT_BRAIN_CONFIG_YAML);
     // Plant a marker in Daily/ — old behaviour would find it.
-    writeMd("Daily/2026-05-16.md", "@osb feedback negative topic=should-be-skipped principle=p\n");
+    writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=should-be-skipped principle=p\n");
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.scanned).toBe(0);
     expect(result.found).toBe(0);
@@ -67,7 +67,7 @@ describe("scanInline empty notes.read_paths", () => {
     atomicWriteFileSync(join(brainDirs(tmp).brain, "_brain.yaml"), DEFAULT_BRAIN_CONFIG_YAML);
     writeMd(
       "Journal/2026-05-16.md",
-      "@osb feedback negative topic=explicit-override principle=p\n",
+      "@o2b feedback negative topic=explicit-override principle=p\n",
     );
     const result = await scanInline(tmp, {
       agent: "test",
@@ -82,8 +82,8 @@ describe("scanInline empty notes.read_paths", () => {
       join(brainDirs(tmp).brain, "_brain.yaml"),
       `${DEFAULT_BRAIN_CONFIG_YAML}\nnotes:\n  read_paths:\n    - Daily\n    - Journal\n`,
     );
-    writeMd("Daily/2026-05-16.md", "@osb feedback negative topic=daily-one principle=p\n");
-    writeMd("Journal/2026-05-16.md", "@osb feedback negative topic=journal-one principle=p\n");
+    writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=daily-one principle=p\n");
+    writeMd("Journal/2026-05-16.md", "@o2b feedback negative topic=journal-one principle=p\n");
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.found).toBe(2);
     expect(result.created).toBe(2);
@@ -94,7 +94,7 @@ describe("scanInline empty notes.read_paths", () => {
       join(brainDirs(tmp).brain, "_brain.yaml"),
       `${DEFAULT_BRAIN_CONFIG_YAML}\nnotes:\n  read_paths:\n    - Daily\n    - Missing\n`,
     );
-    writeMd("Daily/2026-05-16.md", "@osb feedback negative topic=found-here principle=p\n");
+    writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=found-here principle=p\n");
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.found).toBe(1);
     expect(result.errors.length).toBe(0);
@@ -105,7 +105,7 @@ describe("scanInline", () => {
   test("finds an inline marker in Daily/ and creates a signal in inbox/", async () => {
     writeMd(
       "Daily/2026-05-16.md",
-      'Note text\n@osb feedback negative topic=mocking principle="don\'t mock DB"\n',
+      'Note text\n@o2b feedback negative topic=mocking principle="don\'t mock DB"\n',
     );
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.scanned).toBeGreaterThan(0);
@@ -125,27 +125,27 @@ describe("scanInline", () => {
     // Plant a marker-like line INSIDE Brain/ to confirm we skip it.
     writeFileSync(
       join(brainDirs(tmp).inbox, "sig-fake.md"),
-      "---\nkind: brain-signal\n---\n@osb feedback negative topic=fake principle=x\n",
+      "---\nkind: brain-signal\n---\n@o2b feedback negative topic=fake principle=x\n",
       "utf8",
     );
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.found).toBe(0);
   });
 
-  test("rewrites the source file to '@osb✓ [[sig-...]]'", async () => {
+  test("rewrites the source file to '@o2b✓ [[sig-...]]'", async () => {
     const notePath = writeMd(
       "Daily/2026-05-16.md",
-      "@osb feedback negative topic=rewrite principle=p\n",
+      "@o2b feedback negative topic=rewrite principle=p\n",
     );
     await scanInline(tmp, { agent: "test" });
     const after = readFileSync(notePath, "utf8");
     expect(after).toMatch(
-      /^@osb✓ \[\[sig-.*-rewrite\]\] feedback negative topic=rewrite principle=p$/m,
+      /^@o2b✓ \[\[sig-.*-rewrite\]\] feedback negative topic=rewrite principle=p$/m,
     );
   });
 
   test("is idempotent on second run (rewritten markers ignored)", async () => {
-    writeMd("Daily/2026-05-16.md", "@osb feedback negative topic=idemp principle=p\n");
+    writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=idemp principle=p\n");
     const first = await scanInline(tmp, { agent: "test" });
     expect(first.created).toBe(1);
 
@@ -159,12 +159,12 @@ describe("scanInline", () => {
     // First run creates one signal.
     const notePath = writeMd(
       "Daily/2026-05-16.md",
-      "@osb feedback negative topic=dup principle=p\n",
+      "@o2b feedback negative topic=dup principle=p\n",
     );
     await scanInline(tmp, { agent: "test" });
 
     // Restore the marker (simulate user re-pasting).
-    writeFileSync(notePath, "@osb feedback negative topic=dup principle=p\n");
+    writeFileSync(notePath, "@o2b feedback negative topic=dup principle=p\n");
 
     const second = await scanInline(tmp, { agent: "test" });
     expect(second.found).toBe(1);
@@ -179,7 +179,7 @@ describe("scanInline", () => {
   test("--dry-run does not write signals or rewrite files", async () => {
     const notePath = writeMd(
       "Daily/2026-05-16.md",
-      "@osb feedback negative topic=dry principle=p\n",
+      "@o2b feedback negative topic=dry principle=p\n",
     );
     const before = readFileSync(notePath, "utf8");
     const result = await scanInline(tmp, { agent: "test", dryRun: true });
@@ -190,7 +190,7 @@ describe("scanInline", () => {
     expect(inboxFiles.length).toBe(0);
   });
 
-  test("processes a fenced 'osb' block and writes signal + rewrites info-string", async () => {
+  test("processes a fenced 'o2b' block and writes signal + rewrites info-string", async () => {
     atomicWriteFileSync(
       join(brainDirs(tmp).brain, "_brain.yaml"),
       `${DEFAULT_BRAIN_CONFIG_YAML}\nnotes:\n  read_paths:\n    - Projects\n`,
@@ -199,7 +199,7 @@ describe("scanInline", () => {
       "Projects/foo.md",
       [
         "Before",
-        "```osb",
+        "```o2b",
         "kind: feedback",
         "signal: positive",
         "topic: block-test",
@@ -212,13 +212,13 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.created).toBe(1);
     const after = readFileSync(notePath, "utf8");
-    expect(after).toMatch(/^```osb-checked$/m);
-    expect(after).toMatch(/^<!-- @osb✓ \[\[sig-.*-block-test\]\] -->$/m);
+    expect(after).toMatch(/^```o2b-checked$/m);
+    expect(after).toMatch(/^<!-- @o2b✓ \[\[sig-.*-block-test\]\] -->$/m);
   });
 
   test("--paths narrows the walker to specific subdirs", async () => {
-    writeMd("Daily/d.md", "@osb feedback negative topic=in-daily principle=p\n");
-    writeMd("Projects/p.md", "@osb feedback negative topic=in-projects principle=p\n");
+    writeMd("Daily/d.md", "@o2b feedback negative topic=in-daily principle=p\n");
+    writeMd("Projects/p.md", "@o2b feedback negative topic=in-projects principle=p\n");
     const result = await scanInline(tmp, {
       agent: "test",
       paths: ["Daily"],
@@ -232,8 +232,8 @@ describe("scanInline", () => {
   });
 
   test("--exclude excludes additional directories", async () => {
-    writeMd("Daily/d.md", "@osb feedback negative topic=ok principle=p\n");
-    writeMd("Private/p.md", "@osb feedback negative topic=secret principle=p\n");
+    writeMd("Daily/d.md", "@o2b feedback negative topic=ok principle=p\n");
+    writeMd("Private/p.md", "@o2b feedback negative topic=secret principle=p\n");
     const result = await scanInline(tmp, {
       agent: "test",
       exclude: ["Private"],
@@ -248,9 +248,9 @@ describe("scanInline", () => {
   });
 
   test("skips .git and node_modules by default", async () => {
-    writeMd(".git/info.md", "@osb feedback negative topic=git principle=p\n");
-    writeMd("node_modules/lib.md", "@osb feedback negative topic=nm principle=p\n");
-    writeMd("Daily/d.md", "@osb feedback negative topic=visible principle=p\n");
+    writeMd(".git/info.md", "@o2b feedback negative topic=git principle=p\n");
+    writeMd("node_modules/lib.md", "@o2b feedback negative topic=nm principle=p\n");
+    writeMd("Daily/d.md", "@o2b feedback negative topic=visible principle=p\n");
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.created).toBe(1);
   });
@@ -262,7 +262,7 @@ describe("scanInline", () => {
     );
     // Build a marker preceded by 1.5 MiB of filler.
     const filler = "x".repeat(1_500_000);
-    writeMd("Big/huge.md", `${filler}\n@osb feedback negative topic=huge principle=p\n`);
+    writeMd("Big/huge.md", `${filler}\n@o2b feedback negative topic=huge principle=p\n`);
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.found).toBe(0);
     expect(result.errors.some((e) => e.message.includes("too large"))).toBe(true);
@@ -272,10 +272,10 @@ describe("scanInline", () => {
     const notePath = writeMd(
       "Daily/2026-05-16.md",
       [
-        "@osb feedback negative topic=kept principle=p",
-        "@osb loop follow up on the vendor id=vendor",
-        "@osb loop close id=old-loop",
-        "@osb set note=Roadmap field=completion value=65",
+        "@o2b feedback negative topic=kept principle=p",
+        "@o2b loop follow up on the vendor id=vendor",
+        "@o2b loop close id=old-loop",
+        "@o2b set note=Roadmap field=completion value=65",
         "",
       ].join("\n"),
     );
@@ -286,17 +286,17 @@ describe("scanInline", () => {
     const inboxFiles = readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md"));
     expect(inboxFiles.length).toBe(1);
     // Loop / set markers are left verbatim - never annotated with the
-    // `@osb✓` consumed sentinel.
+    // `@o2b✓` consumed sentinel.
     const after = readFileSync(notePath, "utf8");
-    expect(after).toContain("@osb loop follow up on the vendor id=vendor");
-    expect(after).toContain("@osb loop close id=old-loop");
-    expect(after).toContain("@osb set note=Roadmap field=completion value=65");
-    expect(after).not.toMatch(/@osb✓.*loop/);
-    expect(after).not.toMatch(/@osb✓.*set/);
+    expect(after).toContain("@o2b loop follow up on the vendor id=vendor");
+    expect(after).toContain("@o2b loop close id=old-loop");
+    expect(after).toContain("@o2b set note=Roadmap field=completion value=65");
+    expect(after).not.toMatch(/@o2b✓.*loop/);
+    expect(after).not.toMatch(/@o2b✓.*set/);
   });
 
   test("counts malformed marker attempts without creating signals", async () => {
-    writeMd("Daily/bad.md", "@osb feedback negative topic=missing-principle\n");
+    writeMd("Daily/bad.md", "@o2b feedback negative topic=missing-principle\n");
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.found).toBe(0);
     expect(result.created).toBe(0);
@@ -309,10 +309,10 @@ describe("scanInline", () => {
     mkdirSync(join(tmp, ".obsidian", "plugins", "foo"), { recursive: true });
     writeFileSync(
       join(tmp, ".obsidian", "plugins", "foo", "note.md"),
-      `@osb feedback negative topic=obsidian-leak principle="should not be captured"\n`,
+      `@o2b feedback negative topic=obsidian-leak principle="should not be captured"\n`,
       "utf8",
     );
-    writeMd("Daily/keep.md", `@osb feedback negative topic=visible principle=p\n`);
+    writeMd("Daily/keep.md", `@o2b feedback negative topic=visible principle=p\n`);
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.created).toBe(1);
     const inbox = readdirSync(brainDirs(tmp).inbox);
@@ -330,7 +330,7 @@ describe("scanInline", () => {
     );
     writeFileSync(
       join(brainDirs(tmp).brain, "stray.md"),
-      `@osb feedback positive topic=brain-self principle=x\n`,
+      `@o2b feedback positive topic=brain-self principle=x\n`,
       "utf8",
     );
     const result = await scanInline(tmp, { agent: "test" });
@@ -347,7 +347,7 @@ describe("scanInline", () => {
     // derived layer and must still be discoverable by scan-inline.
     writeMd(
       "projects/Brain/notes.md",
-      `@osb feedback negative topic=nested-brain-keep principle=p\n`,
+      `@o2b feedback negative topic=nested-brain-keep principle=p\n`,
     );
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.created).toBe(1);
@@ -360,8 +360,8 @@ describe("scanInline", () => {
       join(brainDirs(tmp).brain, "_brain.yaml"),
       `schema_version: 1\nvault:\n  ignore_paths:\n    - Drafts\nnotes:\n  read_paths:\n    - Drafts\n    - Daily\n`,
     );
-    writeMd("Drafts/x.md", `@osb feedback negative topic=drafted principle=p\n`);
-    writeMd("Daily/d.md", `@osb feedback negative topic=visible principle=p\n`);
+    writeMd("Drafts/x.md", `@o2b feedback negative topic=drafted principle=p\n`);
+    writeMd("Daily/d.md", `@o2b feedback negative topic=visible principle=p\n`);
     const result = await scanInline(tmp, { agent: "test" });
     expect(result.created).toBe(1);
     const inbox = readdirSync(brainDirs(tmp).inbox);

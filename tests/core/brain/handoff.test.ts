@@ -68,7 +68,7 @@ test("empty sections render an explicit placeholder, never vanish", () => {
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-handoff-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-handoff-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

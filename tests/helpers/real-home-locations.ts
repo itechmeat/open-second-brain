@@ -257,7 +257,7 @@ export function realControlFiles(
     j(home, ".kiro", "settings.json"),
     j(home, ".aider.conf.yml"),
     j(home, ".hermes", "config.yaml"),
-    nonEmpty(env["OSB_HERMES_JOBS"]) ?? j(home, ".hermes", "cron", "jobs.json"),
+    nonEmpty(env["O2B_HERMES_JOBS"]) ?? j(home, ".hermes", "cron", "jobs.json"),
   );
   for (const base of hostConfigBases(env, home, platform)) {
     files.push(

@@ -33,7 +33,7 @@
  * this contract did not author - so under the markdown-neutralization
  * gate's `enforce` mode they pass through the pure neutralizer
  * (`text/neutralize-markdown.ts`) before anything is composed: planted
- * wikilinks, `@osb` markers, ```osb fence lines and ATX headings are
+ * wikilinks, `@o2b` markers, ```o2b fence lines and ATX headings are
  * backslash-escaped, and the conditional `neutralized_markers` key names
  * the kinds that changed. The writer's own `## Guidance` heading is
  * renderer-authored and never passes through the neutralizer, so a body

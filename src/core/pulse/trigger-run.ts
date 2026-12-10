@@ -817,7 +817,7 @@ export async function testPulseCommand(
     changes: [
       {
         op: "raised",
-        token: "osb1",
+        token: "o2b1",
         previous_token: null,
         item: "01JD0000000000000000000000",
         kind: "question",

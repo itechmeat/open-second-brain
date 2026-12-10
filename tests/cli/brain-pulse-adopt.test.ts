@@ -57,7 +57,7 @@ const HOUR = 3_600_000;
 let parent: string;
 let env: Record<string, string>;
 beforeEach(() => {
-  parent = mkTemp("osb-pulse-adopt-cli-");
+  parent = mkTemp("o2b-pulse-adopt-cli-");
   const config = join(parent, "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   env = {

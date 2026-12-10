@@ -686,7 +686,7 @@ describe.each(LANE_MODES.filter((m) => m !== "legacy"))(
 
 describe("a store-only machine that never held private", () => {
   test("keeps writing lane pages to shared", () => {
-    lane = makeLaneEnv("store", "osb-lane-", { partitions: ["shared"] });
+    lane = makeLaneEnv("store", "o2b-lane-", { partitions: ["shared"] });
     const page = join(lane.vault, "Brain", "obligations", "obl-y.md");
     writeLanePage(lane.vault, page, { kind: "brain-obligation" }, "Open.\n");
     expect(readLanePage(lane.vault, page)?.body.trim()).toBe("Open.");

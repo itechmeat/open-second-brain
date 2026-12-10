@@ -46,7 +46,7 @@ function write(
 describe("partition checks read record by record", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-streamed-checks-");
+    tmp = makeTempStore("o2b-streamed-checks-");
   });
   afterEach(() => tmp.cleanup());
 

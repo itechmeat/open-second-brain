@@ -1,6 +1,6 @@
 /**
  * Multi-instance isolation + writer-lock heartbeat (Indexer Durability
- * suite, t_ea80ddb5 / t_672c751e). The honest OSB reading of upstream's
+ * suite, t_ea80ddb5 / t_672c751e). The honest O2B reading of upstream's
  * "multi-instance" support: the MCP server is stdio-only, so there is
  * no port to multiplex. Isolation comes from the per-dbPath writer
  * lock - two instances on DIFFERENT vaults run conflict-free, and a

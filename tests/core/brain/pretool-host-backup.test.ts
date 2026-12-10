@@ -72,7 +72,7 @@ function decide(home: string, cwd: string, filePath: string, toolName = "Write")
 
 describe("decideHostBackup", () => {
   test("tilde, cwd-relative and symlinked settings paths resolve to one canonical target", () => {
-    const home = tmpDir("osb-hb-home-");
+    const home = tmpDir("o2b-hb-home-");
     mkdirSync(join(home, "f", ".claude"), { recursive: true });
     writeFileSync(join(home, "f", ".claude", "settings.json"), "{}\n");
 
@@ -96,7 +96,7 @@ describe("decideHostBackup", () => {
   });
 
   test("settings.local.json and the user-level settings file are protected", () => {
-    const home = tmpDir("osb-hb-home2-");
+    const home = tmpDir("o2b-hb-home2-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     writeFileSync(join(home, ".claude", "settings.local.json"), "{}\n");
     const local = decide(home, home, "~/.claude/settings.local.json");
@@ -109,7 +109,7 @@ describe("decideHostBackup", () => {
   });
 
   test("unrelated paths return allow", () => {
-    const home = tmpDir("osb-hb-home3-");
+    const home = tmpDir("o2b-hb-home3-");
     mkdirSync(join(home, "proj"), { recursive: true });
     writeFileSync(join(home, "proj", "note.md"), "hi\n");
     for (const p of [
@@ -125,13 +125,13 @@ describe("decideHostBackup", () => {
   });
 
   test("codex config.toml is excluded: protect's own fence manages it", () => {
-    const home = tmpDir("osb-hb-home4-");
+    const home = tmpDir("o2b-hb-home4-");
     const d = decide(home, home, "~/.codex/config.toml");
     expect(d.kind).toBe("allow");
   });
 
   test("a non-write tool or a missing path argument allows", () => {
-    const home = tmpDir("osb-hb-home5-");
+    const home = tmpDir("o2b-hb-home5-");
     const read = decideHostBackup({
       runtime: "claudecode",
       toolName: "Read",
@@ -153,7 +153,7 @@ describe("decideHostBackup", () => {
 
 describe("decideHostBackup — Codex apply_patch payloads", () => {
   test("an Update File header naming a protected path backs up", () => {
-    const home = tmpDir("osb-hb-ap-");
+    const home = tmpDir("o2b-hb-ap-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     writeFileSync(join(home, ".claude", "settings.json"), "{}\n");
     const d = decideHostBackup({
@@ -174,7 +174,7 @@ describe("decideHostBackup — Codex apply_patch payloads", () => {
   });
 
   test("every header path is collected; only the protected ones back up", () => {
-    const home = tmpDir("osb-hb-ap2-");
+    const home = tmpDir("o2b-hb-ap2-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     writeFileSync(join(home, ".claude", "settings.json"), "{}\n");
     writeFileSync(join(home, ".claude", "settings.local.json"), "{}\n");
@@ -207,7 +207,7 @@ describe("decideHostBackup — Codex apply_patch payloads", () => {
   });
 
   test("a relative header path resolves against the hook cwd", () => {
-    const home = tmpDir("osb-hb-ap3-");
+    const home = tmpDir("o2b-hb-ap3-");
     const proj = join(home, "proj");
     mkdirSync(join(proj, ".claude"), { recursive: true });
     writeFileSync(join(proj, ".claude", "settings.local.json"), "{}\n");
@@ -226,7 +226,7 @@ describe("decideHostBackup — Codex apply_patch payloads", () => {
 
 describe("decideHostBackup — symlinked settings files", () => {
   test("a settings file that is itself a symlink is protected via its lexical path", () => {
-    const home = tmpDir("osb-hb-symlink-");
+    const home = tmpDir("o2b-hb-symlink-");
     mkdirSync(join(home, "dotfiles"), { recursive: true });
     mkdirSync(join(home, ".claude"), { recursive: true });
     const real = join(home, "dotfiles", "settings.json");
@@ -243,7 +243,7 @@ describe("decideHostBackup — symlinked settings files", () => {
   });
 
   test("the symlinked file's backup carries the real bytes through the link", () => {
-    const home = tmpDir("osb-hb-symlink2-");
+    const home = tmpDir("o2b-hb-symlink2-");
     mkdirSync(join(home, "dotfiles"), { recursive: true });
     mkdirSync(join(home, ".claude"), { recursive: true });
     const real = join(home, "dotfiles", "settings.json");
@@ -266,7 +266,7 @@ describe("decideHostBackup — symlinked settings files", () => {
 
 describe("executeHostBackup — backups root git hygiene", () => {
   test("the first project backup drops a *-ignore into the backups root", () => {
-    const home = tmpDir("osb-hb-ignore-");
+    const home = tmpDir("o2b-hb-ignore-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.local.json");
     writeFileSync(target, '{"allow":["Bash"]}\n');
@@ -288,7 +288,7 @@ describe("executeHostBackup — backups root git hygiene", () => {
   });
 
   test("a second backup never rewrites the ignore file", () => {
-    const home = tmpDir("osb-hb-ignore2-");
+    const home = tmpDir("o2b-hb-ignore2-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.json");
     writeFileSync(target, "x\n");
@@ -308,8 +308,8 @@ describe("executeHostBackup — backups root git hygiene", () => {
 
 describe("executeHostBackup", () => {
   test("two backups inside one second produce two distinct files", () => {
-    const home = tmpDir("osb-hb-exec-");
-    const vault = tmpDir("osb-hb-vault-");
+    const home = tmpDir("o2b-hb-exec-");
+    const vault = tmpDir("o2b-hb-vault-");
     mkdirSync(join(vault, "Brain"), { recursive: true }); // a legacy tree: unswitched
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.json");
@@ -335,8 +335,8 @@ describe("executeHostBackup", () => {
   test.skipIf(IS_WINDOWS)(
     "the backup file is private 0600 - settings backups carry secrets",
     () => {
-      const home = tmpDir("osb-hb-mode-");
-      const vault = tmpDir("osb-hb-vault-mode-");
+      const home = tmpDir("o2b-hb-mode-");
+      const vault = tmpDir("o2b-hb-vault-mode-");
       mkdirSync(join(home, ".claude"), { recursive: true });
       const target = join(home, ".claude", "settings.json");
       writeFileSync(target, '{"token":"s3cret"}\n');
@@ -355,8 +355,8 @@ describe("executeHostBackup", () => {
   );
 
   test("exhausted collision attempts raise a typed error, never overwriting", () => {
-    const home = tmpDir("osb-hb-exh-");
-    const vault = tmpDir("osb-hb-vault2-");
+    const home = tmpDir("o2b-hb-exh-");
+    const vault = tmpDir("o2b-hb-vault2-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.json");
     writeFileSync(target, "x\n");
@@ -381,8 +381,8 @@ describe("executeHostBackup", () => {
   });
 
   test("a missing source file allows with no receipt", () => {
-    const home = tmpDir("osb-hb-miss-");
-    const vault = tmpDir("osb-hb-vault3-");
+    const home = tmpDir("o2b-hb-miss-");
+    const vault = tmpDir("o2b-hb-vault3-");
     const target = join(home, ".claude", "settings.json");
     const out = executeHostBackup({ target, vault, now: new Date(), actor: "hook:claudecode" });
     expect(out.kind).toBe("allow-no-source");
@@ -392,8 +392,8 @@ describe("executeHostBackup", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an unreadable source returns a typed failure naming the path",
     () => {
-      const home = tmpDir("osb-hb-unread-");
-      const vault = tmpDir("osb-hb-vault4-");
+      const home = tmpDir("o2b-hb-unread-");
+      const vault = tmpDir("o2b-hb-vault4-");
       mkdirSync(join(home, ".claude"), { recursive: true });
       const target = join(home, ".claude", "settings.json");
       writeFileSync(target, "secret\n");
@@ -414,8 +414,8 @@ describe("executeHostBackup", () => {
   );
 
   test("a failed copy raises a typed failure naming the path", () => {
-    const home = tmpDir("osb-hb-failcopy-");
-    const vault = tmpDir("osb-hb-vault5-");
+    const home = tmpDir("o2b-hb-failcopy-");
+    const vault = tmpDir("o2b-hb-vault5-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.json");
     writeFileSync(target, "x\n");
@@ -432,8 +432,8 @@ describe("executeHostBackup", () => {
   });
 
   test("success appends exactly one receipt with actor, pid, before-hash, summary", () => {
-    const home = tmpDir("osb-hb-rcpt-");
-    const vault = tmpDir("osb-hb-vault6-");
+    const home = tmpDir("o2b-hb-rcpt-");
+    const vault = tmpDir("o2b-hb-vault6-");
     mkdirSync(join(vault, "Brain"), { recursive: true }); // a legacy tree: unswitched
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.json");
@@ -470,7 +470,7 @@ describe("executeHostBackup", () => {
   });
 
   test("a missing vault skips the receipt without failing the backup", () => {
-    const home = tmpDir("osb-hb-novault-");
+    const home = tmpDir("o2b-hb-novault-");
     mkdirSync(join(home, ".claude"), { recursive: true });
     const target = join(home, ".claude", "settings.json");
     writeFileSync(target, "x\n");

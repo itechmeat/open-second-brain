@@ -49,7 +49,7 @@ afterEach(() => {
 
 /** A store with both partitions, opened by dev-a (its markers recorded device-locally). */
 function storeUnder(): string {
-  parent = mkdtempSync(join(tmpdir(), "osb-partition-leave-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-partition-leave-"));
   const root = join(parent, "store");
   initStore({ root });
   openStore({ root, device: "dev-a" });
@@ -306,7 +306,7 @@ describe("leaving a partition, the core", () => {
     ["its folder removed", false],
     ["its files left and --force", true],
   ])("the search index forgets the partition on its next catch-up, %s", async (_, force) => {
-    const fx = makeStoreIndexFixture("osb-partition-leave-index-");
+    const fx = makeStoreIndexFixture("o2b-partition-leave-index-");
     const saved = process.env[STORE_CATCH_UP_INTERVAL_ENV];
     process.env[STORE_CATCH_UP_INTERVAL_ENV] = "0";
     try {

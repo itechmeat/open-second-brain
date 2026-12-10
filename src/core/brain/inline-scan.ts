@@ -1,5 +1,5 @@
 /**
- * Vault walker for `o2b brain scan-inline` (§9). Finds `@osb` markers
+ * Vault walker for `o2b brain scan-inline` (§9). Finds `@o2b` markers
  * in markdown files outside `Brain/`, dedups them against the
  * existing inbox via {@link computeDedupHash}, writes a new signal
  * via {@link writeSignal}, and annotates the source file in place
@@ -29,7 +29,7 @@
  * carries its own review gate: `feedback` into `Brain/inbox/`, `fact`
  * into the unconfirmed preferences, and `skill` into the pending
  * proposal queue (see `marker-routing.ts`). Every routed marker is
- * consumed through the same `@osb✓` sentinel, so a rescan is a no-op;
+ * consumed through the same `@o2b✓` sentinel, so a rescan is a no-op;
  * a marker whose destination REFUSED it, or declined it without storing
  * its content, is left live and reported, so the operator can fix the
  * marker and rescan. `loop` and `set` markers are not routed here -

@@ -57,7 +57,7 @@ import { writeSource } from "./fixtures/projection.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** Session roots the environment could move away from the test's home folder. */
-const ROOT_KEYS = ["CODEX_HOME", "GROK_HOME", "OSB_OPENCODE_SPOOL_DIR", "XDG_DATA_HOME"] as const;
+const ROOT_KEYS = ["CODEX_HOME", "GROK_HOME", "O2B_OPENCODE_SPOOL_DIR", "XDG_DATA_HOME"] as const;
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];

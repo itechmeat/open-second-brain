@@ -59,7 +59,7 @@ const { appendSeparated, scanLinesFromEnd } =
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "osb-log-append-io-"));
+  dir = mkdtempSync(join(tmpdir(), "o2b-log-append-io-"));
   armed = undefined;
   shortWriteDone = false;
 });

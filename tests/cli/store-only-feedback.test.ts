@@ -24,7 +24,7 @@ let vault: string;
 let env: Record<string, string>;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-cli-store-only-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-cli-store-only-"));
   vault = join(parent, "vault");
   mkdirSync(vault, { recursive: true });
   const config = join(parent, "config.yaml");

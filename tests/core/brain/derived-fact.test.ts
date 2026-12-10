@@ -1,6 +1,6 @@
 /**
  * Derived-fact synthesis with premise provenance (Knowledge Provenance suite).
- * The agent reasons the conclusion; OSB validates premises and commits the
+ * The agent reasons the conclusion; O2B validates premises and commits the
  * derived fact with a deduced/inferred provenance level and premise links.
  * Tests cover the deterministic plumbing (provenance round-trip, premise
  * validation, trust ordering) - never model-generated reasoning text.

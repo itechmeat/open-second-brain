@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 test("the ledger is written outside the vault", async () => {
-  env = makeStoreEnv("osb-hygiene-store-only-", { legacyTree: false, dualWrite: false });
+  env = makeStoreEnv("o2b-hygiene-store-only-", { legacyTree: false, dualWrite: false });
   const now = Date.now();
   for (const [hours, agent, value, source] of [
     [48, "agent-a", "Berlin", "[[note-a]]"],

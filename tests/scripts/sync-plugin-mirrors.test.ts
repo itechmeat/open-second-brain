@@ -242,7 +242,7 @@ describe("drift detection", () => {
   let root: string;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "osb-plugin-mirrors-"));
+    root = mkdtempSync(join(tmpdir(), "o2b-plugin-mirrors-"));
     mkdirSync(join(root, "skills/alpha"), { recursive: true });
     writeFileSync(join(root, "skills/alpha/SKILL.md"), "alpha\n");
     mkdirSync(join(root, "hooks"), { recursive: true });

@@ -47,7 +47,7 @@ function fresh(prefix: string, options: { device?: string } = {}): StoreEnv {
 
 describe("binding a store-only vault", () => {
   test("binds in the device-local state and writes nothing into the vault", () => {
-    const e = fresh("osb-vbind-bind-");
+    const e = fresh("o2b-vbind-bind-");
     const binding = bindVaultToStore(e.vault, { configPath: e.configPath });
     expect(binding).not.toBeNull();
     expect(binding!.root).toBe(e.storeRoot);
@@ -58,7 +58,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("the migration binds with its own store handle", () => {
-    const e = fresh("osb-vbind-handle-", { device: "" });
+    const e = fresh("o2b-vbind-handle-", { device: "" });
     const store = openStore({ root: e.storeRoot, device: "dev-m" });
     const binding = bindVaultToStore(e.vault, { store });
     expect(binding?.device).toBe("dev-m");
@@ -67,19 +67,19 @@ describe("binding a store-only vault", () => {
   });
 
   test("an unbound vault is reported unbound and the note guard lets it through", () => {
-    const e = fresh("osb-vbind-unbound-");
+    const e = fresh("o2b-vbind-unbound-");
     expect(vaultBindingStatus(e.vault, { configPath: e.configPath }).state).toBe("unbound");
     expect(assertNoteVaultForWrite(e.vault, "create note")).toBe(e.vault);
   });
 
   test("a machine with no device id has no device-local state to bind in", () => {
-    const e = fresh("osb-vbind-nodevice-", { device: "" });
+    const e = fresh("o2b-vbind-nodevice-", { device: "" });
     expect(bindVaultToStore(e.vault, { configPath: e.configPath })).toBeNull();
     expect(existsSync(vaultBindingPath())).toBe(false);
   });
 
   test("another vault directory is refused by the note guard", () => {
-    const e = fresh("osb-vbind-other-");
+    const e = fresh("o2b-vbind-other-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     const other = join(e.parent, "other-vault");
     mkdirSync(other);
@@ -89,7 +89,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a directory swapped in at the bound path is refused", () => {
-    const e = fresh("osb-vbind-swap-");
+    const e = fresh("o2b-vbind-swap-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     // The original stays on disk, so the new directory cannot reuse its inode.
     renameSync(e.vault, join(e.parent, "vault-original"));
@@ -103,7 +103,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("the bound vault moved to another path is still the bound vault", () => {
-    const e = fresh("osb-vbind-moved-");
+    const e = fresh("o2b-vbind-moved-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     const moved = join(e.parent, "vault-moved");
     renameSync(e.vault, moved);
@@ -111,7 +111,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("an unreadable binding file refuses note writes and is kept aside by a new bind", () => {
-    const e = fresh("osb-vbind-corrupt-");
+    const e = fresh("o2b-vbind-corrupt-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     writeFileSync(vaultBindingPath(), "{ not json");
     const other = join(e.parent, "other-vault");
@@ -129,7 +129,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a rollback's unbind leaves an unreadable binding file in place", () => {
-    const e = fresh("osb-vbind-unbind-corrupt-");
+    const e = fresh("o2b-vbind-unbind-corrupt-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     writeFileSync(vaultBindingPath(), "{ not json");
     unbindVaultFromStore(e.storeRoot);
@@ -139,7 +139,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a binding file that cannot be read at all is never moved aside", () => {
-    const e = fresh("osb-vbind-io-");
+    const e = fresh("o2b-vbind-io-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     // A folder at the file's name: every read is an I/O error, not a parse error.
     rmSync(vaultBindingPath());
@@ -155,7 +155,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a store root spelled another way finds the binding", () => {
-    const e = fresh("osb-vbind-spelling-");
+    const e = fresh("o2b-vbind-spelling-");
     // The migration binds with its store handle's root as given: here with
     // a trailing separator, which the configured root never carries.
     const store = openStore({ root: `${e.storeRoot}${sep}`, device: "dev-a" });
@@ -168,7 +168,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("binding again accepts the swapped vault", () => {
-    const e = fresh("osb-vbind-rebind-");
+    const e = fresh("o2b-vbind-rebind-");
     bindVaultToStore(e.vault, { configPath: e.configPath });
     const other = join(e.parent, "other-vault");
     mkdirSync(other);
@@ -178,7 +178,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a legacy vault with its own marker keeps its marker guard and ignores the binding", () => {
-    env = makeStoreEnv("osb-vbind-legacy-");
+    env = makeStoreEnv("o2b-vbind-legacy-");
     const e = env;
     const other = join(e.parent, "other-vault");
     mkdirSync(join(other, "Brain"), { recursive: true });
@@ -189,7 +189,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("the refusal names no other vault's path", () => {
-    const e = fresh("osb-vbind-nopath-");
+    const e = fresh("o2b-vbind-nopath-");
     const other = join(e.parent, "bound-elsewhere");
     mkdirSync(other, { recursive: true });
     bindVaultToStore(other, { configPath: e.configPath });
@@ -204,7 +204,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a stray Brain/ folder with no marker does not bypass the binding", () => {
-    env = makeStoreEnv("osb-vbind-stray-");
+    env = makeStoreEnv("o2b-vbind-stray-");
     const e = env;
     const other = join(e.parent, "other-vault");
     mkdirSync(join(other, "Brain"), { recursive: true });
@@ -213,7 +213,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("an unswitched legacy vault with no marker is not refused for a damaged binding file", () => {
-    env = makeStoreEnv("osb-vbind-unswitched-corrupt-");
+    env = makeStoreEnv("o2b-vbind-unswitched-corrupt-");
     const e = env;
     bindVaultToStore(e.vault, { configPath: e.configPath });
     writeFileSync(vaultBindingPath(), "{ not json");
@@ -223,7 +223,7 @@ describe("binding a store-only vault", () => {
   });
 
   test("a switched machine whose legacy tree is kept checks the binding", () => {
-    env = makeStoreEnv("osb-vbind-switched-");
+    env = makeStoreEnv("o2b-vbind-switched-");
     const e = env;
     appendRecord(openStore({ root: e.storeRoot, device: "dev-a" }), {
       partition: "shared",

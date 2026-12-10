@@ -5,7 +5,7 @@
  * chat transcripts in its own JSONL schema (opencode via the spool
  * the bundled plugin writes). An adapter normalises one
  * such schema into the `SessionTurn` shape so the orchestrator
- * (`sessions/import.ts`) can extract `@osb` markers from text and
+ * (`sessions/import.ts`) can extract `@o2b` markers from text and
  * replay `brain_feedback` tool-use calls without caring which
  * runtime wrote the file.
  *

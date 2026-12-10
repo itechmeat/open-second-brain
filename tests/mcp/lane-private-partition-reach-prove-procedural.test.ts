@@ -76,7 +76,7 @@ function localCounters(e: LaneEnv): Record<string, unknown> {
 
 /** Both procedures indexed, the private one's counters ticked; its counters before the remote call. */
 async function seeded(prefix: string): Promise<{ e: LaneEnv; heldBefore: unknown }> {
-  const e = makeLaneEnv("store", `osb-lane-prove-procedural-${prefix}-`);
+  const e = makeLaneEnv("store", `o2b-lane-prove-procedural-${prefix}-`);
   lanes.push(e);
   writeLaneText(e.vault, join(e.vault, HELD), procedure("Zqprove held procedure", true));
   writeLaneText(e.vault, join(e.vault, SHARED), procedure("Zqprove shared procedure", false));

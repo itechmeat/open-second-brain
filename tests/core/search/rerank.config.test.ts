@@ -31,7 +31,7 @@ const ENV_KEYS = [
 let origEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-rerank-cfg-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-rerank-cfg-"));
   configPath = join(tmp, "config.yaml");
   origEnv = {};
   for (const k of ENV_KEYS) {

@@ -61,7 +61,7 @@ type Seed = "private-summary" | "private-signal" | "private-preference" | "share
 
 /** A store whose source has a summary, an entity and the memory records `seed` asks for. */
 async function seeded(seed: Seed): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", `osb-lane-cleanup-members-${seed}-`);
+  const e = makeLaneEnv("store", `o2b-lane-cleanup-members-${seed}-`);
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, SOURCE), "# Source\n\nWe will ship the report.\n", "utf8");

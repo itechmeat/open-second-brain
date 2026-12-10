@@ -15,7 +15,7 @@
  * a machine artifact (not curated memory), mirroring the manifest's location and
  * atomic-write / no-op-on-unchanged discipline.
  *
- * Opt-out: setting `OSB_INGEST_NO_CHECKPOINT` to a truthy value makes record and
+ * Opt-out: setting `O2B_INGEST_NO_CHECKPOINT` to a truthy value makes record and
  * read inert - the deterministic-test escape hatch mirroring upstream graphify's
  * `GRAPHIFY_NO_INCREMENTAL_CACHE`.
  *

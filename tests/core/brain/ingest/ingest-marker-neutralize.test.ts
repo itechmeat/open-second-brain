@@ -38,9 +38,9 @@ const MARKER_SUMMARY = [
   "",
   "quotes [[planted-note]] inline",
   "",
-  "@osb set note=[[x]] field=a value=b",
+  "@o2b set note=[[x]] field=a value=b",
   "",
-  "```osb",
+  "```o2b",
   "kind: set",
   "note: n",
   "field: a",
@@ -111,11 +111,11 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
       // Every planted family escaped in the summary prose.
       expect(raw).toContain("\\#\\# Planted Heading");
       expect(raw).toContain("\\[\\[planted-note\\]\\]");
-      expect(raw).toContain("\\@osb set note=");
-      expect(raw).toContain("\\`\\`\\`osb");
+      expect(raw).toContain("\\@o2b set note=");
+      expect(raw).toContain("\\`\\`\\`o2b");
       expect(raw).not.toContain("[[planted-note]]");
       // The conditional provenance key names every kind, sorted.
-      expect(raw).toContain("neutralized_markers: [atx-heading, osb-fence, osb-inline, wikilink]");
+      expect(raw).toContain("neutralized_markers: [atx-heading, o2b-fence, o2b-inline, wikilink]");
       // Vault-authored sections are appended untouched: the Sources and
       // Entities link rows stay live, and their headings stay live.
       const body = pageBody(join(vault, result.summaryPath));
@@ -259,7 +259,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
     });
     const body = pageBody(join(vault, result.summaryPath));
     expect(body).toContain("[[planted-note]]");
-    expect(body).toContain("@osb set note=");
+    expect(body).toContain("@o2b set note=");
     expect(body).toContain("## Planted Heading");
     const [meta] = parseFrontmatter(join(vault, result.summaryPath));
     expect(meta["neutralized_markers"]).toBeUndefined();
@@ -294,7 +294,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
       // caller may read is the trusted lane, and its summary is the
       // caller's own writing about the operator's own material.
       expect(body).toContain("[[planted-note]]");
-      expect(body).toContain("@osb set note=");
+      expect(body).toContain("@o2b set note=");
       const [meta] = parseFrontmatter(join(vault, result.summaryPath));
       expect(meta["neutralized_markers"]).toBeUndefined();
       expect(meta["untrusted_source"]).toBeUndefined();

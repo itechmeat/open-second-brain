@@ -78,7 +78,7 @@ function deadEnd(id: string, approach: string, created_at: string): DeadEndEntry
 describe("computeLessons", () => {
   let vault: string;
   beforeEach(() => {
-    vault = mkdtempSync(join(tmpdir(), "osb-lessons-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-lessons-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
   });
   afterEach(() => {
@@ -237,7 +237,7 @@ describe("computeLessons", () => {
 describe("regenerateLessons", () => {
   let vault: string;
   beforeEach(() => {
-    vault = mkdtempSync(join(tmpdir(), "osb-lessons-regen-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-lessons-regen-"));
     mkdirSync(join(vault, "Brain"), { recursive: true });
   });
   afterEach(() => {

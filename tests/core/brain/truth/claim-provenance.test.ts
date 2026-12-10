@@ -32,7 +32,7 @@ let tmp: string;
 let vault: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-claim-prov-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-claim-prov-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });

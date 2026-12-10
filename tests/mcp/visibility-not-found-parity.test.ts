@@ -4,7 +4,7 @@
  *
  * The third root is the pair of primitives that take a caller-supplied
  * KEY rather than a query: a chunk id (`expandHit`) and a Brain artifact
- * id (the templated `osb://` resources). Both hand back a page's path,
+ * id (the templated `o2b://` resources). Both hand back a page's path,
  * title and body, and neither ever consulted `visibility:`.
  *
  * What this file pins is not only that the page is withheld but that the
@@ -155,11 +155,11 @@ function read(uri: string, reach: TransportReach): string {
  * instead.
  */
 const FAN_OUT_URIS: ReadonlyArray<{ readonly uri: string; readonly why: string }> = [
-  { uri: `osb://backlinks/pref-${SHARED_TOPIC}`, why: "a backlink names its source artifact" },
-  { uri: `osb://log/${LOG_DATE}`, why: "a log event names the preference it was about" },
+  { uri: `o2b://backlinks/pref-${SHARED_TOPIC}`, why: "a backlink names its source artifact" },
+  { uri: `o2b://log/${LOG_DATE}`, why: "a log event names the preference it was about" },
 ];
 
-describe("templated osb:// resources", () => {
+describe("templated o2b:// resources", () => {
   for (const { uri, why } of FAN_OUT_URIS) {
     test(`${uri}: reaches the reserved artifact locally and withholds it remotely`, () => {
       expect(read(uri, TRANSPORT_REACH.local), `${uri} local (${why})`).toContain(MARKER);
@@ -167,25 +167,25 @@ describe("templated osb:// resources", () => {
     });
   }
 
-  test("osb://topic renders the reserved rule locally and not remotely", () => {
+  test("o2b://topic renders the reserved rule locally and not remotely", () => {
     // A topic whose only rule is reserved reads, at remote reach, as a
     // topic with no rule - the shape the renderer already has for a topic
     // that never reached promotion - rather than as a topic that refused.
-    const uri = `osb://topic/${RESERVED_TOPIC}`;
+    const uri = `o2b://topic/${RESERVED_TOPIC}`;
     expect(read(uri, TRANSPORT_REACH.local)).toContain(`principle for ${MARKER}-r`);
     expect(read(uri, TRANSPORT_REACH.remote)).not.toContain(`principle for ${MARKER}-r`);
   });
 
-  test("osb://preference returns the page locally and none of it remotely", () => {
-    const local = read(`osb://preference/pref-${MARKER}-r`, TRANSPORT_REACH.local);
+  test("o2b://preference returns the page locally and none of it remotely", () => {
+    const local = read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.local);
     expect(local).toContain(`principle for ${MARKER}-r`);
-    const remote = read(`osb://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
+    const remote = read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
     expect(remote).not.toContain(`principle for ${MARKER}-r`);
   });
 
   test("a withheld preference is reported byte for byte as an absent one", () => {
-    const withheld = read(`osb://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
-    const absent = read("osb://preference/pref-never-existed", TRANSPORT_REACH.remote);
+    const withheld = read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
+    const absent = read("o2b://preference/pref-never-existed", TRANSPORT_REACH.remote);
     expect(withheld).toStartWith("threw:");
     // The id each message echoes is the caller's own argument, so the
     // comparison is made over the message with that argument removed.
@@ -201,8 +201,8 @@ describe("templated osb:// resources", () => {
     // it); the withheld branch echoed the raw one, so the presence of the
     // `pref-` prefix in the message answered "does this page exist" over
     // exactly the reserved population.
-    const withheld = read(`osb://preference/${MARKER}-r`, TRANSPORT_REACH.remote);
-    const absent = read("osb://preference/never-existed", TRANSPORT_REACH.remote);
+    const withheld = read(`o2b://preference/${MARKER}-r`, TRANSPORT_REACH.remote);
+    const absent = read("o2b://preference/never-existed", TRANSPORT_REACH.remote);
     expect(withheld).toStartWith("threw:");
     expect(withheld.replace(`pref-${MARKER}-r`, "ID")).toBe(
       absent.replace("pref-never-existed", "ID"),

@@ -44,7 +44,7 @@ afterEach(() => {
 
 /** A store-only machine with a cased corpus; with `lexicon`, a fresh lexicon held in `private`. */
 function seeded(lexicon: boolean): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-owed-truth-lexicon-");
+  const e = makeLaneEnv("store", "o2b-lane-owed-truth-lexicon-");
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, "Notes", "zqcorpus.md"), "# Corpus\n\nZqalpha met Zqbeta.\n");

@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 test("the stand-in root and no vault name the same cached digest", () => {
-  env = makeStoreEnv("osb-digest-novault-", { legacyTree: false, configureVault: false });
+  env = makeStoreEnv("o2b-digest-novault-", { legacyTree: false, configureVault: false });
   for (const digest of ["active", "lessons"] as const) {
     expect(digestCachePath(noVaultRoot(), digest)).toBe(digestCachePath(null, digest));
   }

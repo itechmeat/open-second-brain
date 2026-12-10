@@ -45,7 +45,7 @@ describe("_brain.yaml key census", () => {
 
 let bench: MigrationBench;
 beforeEach(() => {
-  bench = makeMigrationBench("osb-brain-settings-");
+  bench = makeMigrationBench("o2b-brain-settings-");
   bench.fx.write(
     "Brain/_brain.yaml",
     [

@@ -79,7 +79,7 @@ function item(overrides: Partial<PledgeIntakeItem> = {}): PledgeIntakeItem {
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pledge-intake-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pledge-intake-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), SOURCE_TEXT, "utf8");

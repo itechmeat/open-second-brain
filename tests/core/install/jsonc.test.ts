@@ -325,14 +325,14 @@ describe("setJsoncEntry", () => {
   "a": {"x": 1} // keep me with a
 }
 `;
-    const result = setJsoncEntry(text, [], "osb", { enabled: true });
+    const result = setJsoncEntry(text, [], "o2b", { enabled: true });
     // The separator lands at the old value end, before the comment, and
     // the comment keeps annotating a's line - not the inserted entry.
     expect(result).toContain('"a": {"x": 1}, // keep me with a\n');
     const commentLine = result.split("\n").find((line) => line.includes("// keep me with a"));
     expect(commentLine).toContain('"a"');
-    expect(commentLine).not.toContain('"osb"');
-    expect(parseJsoncObject(result)).toEqual({ a: { x: 1 }, osb: { enabled: true } });
+    expect(commentLine).not.toContain('"o2b"');
+    expect(parseJsoncObject(result)).toEqual({ a: { x: 1 }, o2b: { enabled: true } });
   });
 
   test("install then uninstall restores a commented trailing-comma line byte for byte", () => {
@@ -340,12 +340,12 @@ describe("setJsoncEntry", () => {
   "a": 1, // note a
 }
 `;
-    const grown = setJsoncEntry(text, [], "osb", { enabled: true });
-    expect(parseJsoncObject(grown)).toEqual({ a: 1, osb: { enabled: true } });
+    const grown = setJsoncEntry(text, [], "o2b", { enabled: true });
+    expect(parseJsoncObject(grown)).toEqual({ a: 1, o2b: { enabled: true } });
     // The inserted entry opens the line after a's, past the comma and
     // the comment.
-    expect(grown).toContain('"a": 1, // note a\n  "osb": {');
-    expect(removeJsoncEntry(grown, [], "osb")).toBe(text);
+    expect(grown).toContain('"a": 1, // note a\n  "o2b": {');
+    expect(removeJsoncEntry(grown, [], "o2b")).toBe(text);
   });
 
   test("an insert never lands inside a block comment that runs past the value's line", () => {
@@ -462,11 +462,11 @@ describe("removeJsoncEntry", () => {
     const text = `{
   "mcp": {
     "keep": 1,
-    "osb": 2 /* operator note */
+    "o2b": 2 /* operator note */
   }
 }
 `;
-    const result = removeJsoncEntry(text, ["mcp"], "osb");
+    const result = removeJsoncEntry(text, ["mcp"], "o2b");
     expect(result).toContain("/* operator note */");
     expect(parseJsoncObject(result)).toEqual({ mcp: { keep: 1 } });
   });
@@ -536,15 +536,15 @@ describe("removeJsoncEntry", () => {
     // \r is horizontal whitespace in the separator scans: a walk-back
     // that stopped at the carriage return would miss the comma and
     // strand a trailing comma instead of restoring the bytes.
-    const text = '{\r\n  "a": 1,\r\n  "osb": 2\r\n}\r\n';
-    expect(removeJsoncEntry(text, [], "osb")).toBe('{\r\n  "a": 1\r\n}\r\n');
+    const text = '{\r\n  "a": 1,\r\n  "o2b": 2\r\n}\r\n';
+    expect(removeJsoncEntry(text, [], "o2b")).toBe('{\r\n  "a": 1\r\n}\r\n');
   });
 
   test("a CRLF comma-first document survives removing either entry", () => {
-    const text = '{\r\n  "a": 1\r\n  , "osb": 2\r\n}\r\n';
+    const text = '{\r\n  "a": 1\r\n  , "o2b": 2\r\n}\r\n';
     const withoutFirst = removeJsoncEntry(text, [], "a");
-    expect(parseJsoncObject(withoutFirst)).toEqual({ osb: 2 });
-    const withoutLast = removeJsoncEntry(text, [], "osb");
+    expect(parseJsoncObject(withoutFirst)).toEqual({ o2b: 2 });
+    const withoutLast = removeJsoncEntry(text, [], "o2b");
     expect(parseJsoncObject(withoutLast)).toEqual({ a: 1 });
     expect(withoutLast).toBe('{\r\n  "a": 1\r\n}\r\n');
   });
@@ -554,11 +554,11 @@ describe("removeJsoncEntry", () => {
     // the next entry's leading comma with it, or the remainder is `{ // c
     // , "b": 2 }` - JSONC no parser accepts.
     const text = `{
-  "osb": 1 // note on osb
+  "o2b": 1 // note on o2b
   , "b": 2
 }
 `;
-    const result = removeJsoncEntry(text, [], "osb");
+    const result = removeJsoncEntry(text, [], "o2b");
     expect(parseJsoncObject(result)).toEqual({ b: 2 });
     expect(result).toContain('"b": 2');
   });

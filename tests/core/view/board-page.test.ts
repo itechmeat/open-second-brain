@@ -50,7 +50,7 @@ function familyReports(report: ReturnType<BoardBed["pass"]>): string[] {
 
 describe("15.3a the default, the page and its lanes, the pass report", () => {
   test("with board.vault_board unset, a pass writes no family file or folder and reports none", () => {
-    bed = makeBoardBed("osb-board-page-off-");
+    bed = makeBoardBed("o2b-board-page-off-");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
     const report = bed.pass();
     expect(report.status).toBe("rendered");
@@ -59,7 +59,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("with it on, board.md in the default view folder is exactly the Kanban subset", () => {
-    bed = makeBoardBed("osb-board-page-on-");
+    bed = makeBoardBed("o2b-board-page-on-");
     expect(bed.view().endsWith(VIEW_DEFAULT_DIR)).toBe(true);
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
@@ -96,7 +96,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("sixty items in one column give no heading ending in a number in parentheses", () => {
-    bed = makeBoardBed("osb-board-page-sixty-");
+    bed = makeBoardBed("o2b-board-page-sixty-");
     bed.setting(ON, "on");
     for (let i = 0; i < 60; i++) bed.pledge(`p-${i}`, { title: `Pledge ${i}`, due: day(5) });
     bed.pass();
@@ -114,7 +114,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("a render with nothing changed changes no file's bytes or modification time", () => {
-    bed = makeBoardBed("osb-board-page-idle-");
+    bed = makeBoardBed("o2b-board-page-idle-");
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
     bed.pass();
@@ -130,7 +130,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("the family renders from one vault-audience buildBoard per pass", () => {
-    bed = makeBoardBed("osb-board-page-one-read-");
+    bed = makeBoardBed("o2b-board-page-one-read-");
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
     const spy = spyOn(projection, "buildBoard");
@@ -145,7 +145,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("a machine that is not the view writer writes nothing", () => {
-    bed = makeBoardBed("osb-board-page-not-writer-", ["dev-a", "dev-b"]);
+    bed = makeBoardBed("o2b-board-page-not-writer-", ["dev-a", "dev-b"]);
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
     bed.m.sync();
@@ -156,7 +156,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("switched off it writes nothing and leaves the last files; switched on again it writes the board's state", () => {
-    bed = makeBoardBed("osb-board-page-switch-");
+    bed = makeBoardBed("o2b-board-page-switch-");
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(3) });
     bed.pass();
@@ -171,7 +171,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("a pass that wrote a family file writes no view-pass heartbeat; an idle one writes it", () => {
-    bed = makeBoardBed("osb-board-page-heartbeat-");
+    bed = makeBoardBed("o2b-board-page-heartbeat-");
     bed.setting(ON, "on");
     bed.pledge("send-draft", { title: "Send the draft", due: day(30) });
     bed.pass();
@@ -196,7 +196,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("a board read that throws: one refused line for board.md; the pages, their stats and the heartbeat as without the family", () => {
-    bed = makeBoardBed("osb-board-page-throws-");
+    bed = makeBoardBed("o2b-board-page-throws-");
     bed.pledge("send-draft", { title: "Send the draft", due: day(30) });
     bed.pass();
     bed.pass();
@@ -234,7 +234,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("the time budget runs out inside the family: the files after it are deferred, nothing retired", () => {
-    bed = makeBoardBed("osb-board-page-budget-");
+    bed = makeBoardBed("o2b-board-page-budget-");
     bed.setting(ON, "on");
     const topic = bed.topic("App work", "project:app");
     bed.milestone(topic, "m1", "App step");
@@ -258,7 +258,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
   });
 
   test("the family lists its notes folder once a pass, not once a note", () => {
-    bed = makeBoardBed("osb-board-page-listing-");
+    bed = makeBoardBed("o2b-board-page-listing-");
     bed.setting(ON, "on");
     for (let i = 0; i < 5; i++) {
       bed.pledge(`p-${i}`, { title: `Pledge ${i}`, due: day(3 + i) });
@@ -304,7 +304,7 @@ function projectPages(b: BoardBed): string[] {
 
 describe("15.3b ordering, the cap and the project pages", () => {
   test("a column is ordered by project, then topic name, no topic last, shared items without a project after every project", () => {
-    bed = makeBoardBed("osb-board-page-order-");
+    bed = makeBoardBed("o2b-board-page-order-");
     bed.setting(ON, "on");
     const beta = bed.topic("Beta", "project:app");
     const alpha = bed.topic("Alpha", "project:app");
@@ -330,7 +330,7 @@ describe("15.3b ordering, the cap and the project pages", () => {
   });
 
   test("a project page per project, keyed by the project key, and a shared pledge on no project page", () => {
-    bed = makeBoardBed("osb-board-page-projects-");
+    bed = makeBoardBed("o2b-board-page-projects-");
     bed.setting(ON, "on");
     const upper = bed.topic("Upper", `project:${"Café"}`);
     const lower = bed.topic("Lower", `project:${"café"}`);
@@ -350,7 +350,7 @@ describe("15.3b ordering, the cap and the project pages", () => {
 
   // Its own budget, as the next test's: a pass over 500 records takes 3 to 6 s on a CI runner.
   test("500 milestones of one project give 300 items on board.md and the project page, 200 not shown", () => {
-    bed = makeBoardBed("osb-board-page-cap-");
+    bed = makeBoardBed("o2b-board-page-cap-");
     bed.setting(ON, "on");
     const busy = bed.topic("Busy", "project:app");
     for (let i = 0; i < 500; i++) bed.milestone(busy, `m${i}`, `Step ${i}`);
@@ -367,7 +367,7 @@ describe("15.3b ordering, the cap and the project pages", () => {
   }, 30_000);
 
   test("project A with 500 in To do and project B with three in Waiting: B's three are on board.md and B's page", () => {
-    bed = makeBoardBed("osb-board-page-minimum-");
+    bed = makeBoardBed("o2b-board-page-minimum-");
     bed.setting(ON, "on");
     const a = bed.topic("Busy", "project:a-app");
     const b = bed.topic("Quiet", "project:b-app");
@@ -458,7 +458,7 @@ describe("15.3c the interrupted render and the temp handle", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a pass stopped before board.md's render record: the next pass recovers the record, and keeps no edit",
     () => {
-      bed = makeBoardBed("osb-board-page-intent-");
+      bed = makeBoardBed("o2b-board-page-intent-");
       bed.setting(ON, "on");
       bed.pledge("send-draft", { title: "Send the draft", due: day(20) });
       const logDir = join(bed.m.root("dev-a"), "shared", "log", "dev-a");
@@ -483,9 +483,9 @@ describe("15.3c the interrupted render and the temp handle", () => {
   );
 
   test("a pass on a temp handle with no vault renders that handle's shared records only", () => {
-    const env = makeStoreEnv("osb-board-page-handle-env-");
+    const env = makeStoreEnv("o2b-board-page-handle-env-");
     try {
-      bed = makeBoardBed("osb-board-page-handle-");
+      bed = makeBoardBed("o2b-board-page-handle-");
       bed.setting(ON, "on");
       bed.obligation("water", "Water the plants", day(2));
       appendRecord(bed.a, {

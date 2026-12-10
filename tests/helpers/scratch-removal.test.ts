@@ -11,7 +11,7 @@ import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "./platform.ts";
 import { removalDiagnostic, removalOutcomeLine, removeScratchFolder } from "./scratch-removal.ts";
 
 function twoEntries(): string {
-  const folder = mkdtempSync(join(tmpdir(), "osb-scratch-removal-"));
+  const folder = mkdtempSync(join(tmpdir(), "o2b-scratch-removal-"));
   mkdirSync(join(folder, "inner"));
   writeFileSync(join(folder, "inner", "note.txt"), "x");
   writeFileSync(join(folder, "top.txt"), "y");

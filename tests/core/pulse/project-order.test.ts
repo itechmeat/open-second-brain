@@ -46,7 +46,7 @@ let store: TestStore;
 let handle: StoreHandle;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-order-");
+  store = makeTestStore("o2b-pulse-order-");
   handle = openStore({ root: store.root, device: DEVICE });
 });
 afterEach(() => store.cleanup());
@@ -352,7 +352,7 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
 
   test("a store the configuration no longer names refuses the write, and neither store is written", () => {
     const ids = threeProjects();
-    const other = makeTestStore("osb-pulse-order-other-");
+    const other = makeTestStore("o2b-pulse-order-other-");
     try {
       const written = orderAs([ids["gamma"]!], { vault: null, agent: "owner" });
       expect(written.kind).toBe("other-store");

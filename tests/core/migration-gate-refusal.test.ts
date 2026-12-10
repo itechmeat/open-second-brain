@@ -281,7 +281,7 @@ describe("another vault's gate", () => {
 
 describe("a migration that is running", () => {
   test("tells a refused writer how far it is", () => {
-    const bench = makeMigrationBench("osb-gate-progress-");
+    const bench = makeMigrationBench("o2b-gate-progress-");
     try {
       dropUnparseable(bench.vault);
       const messages: string[] = [];
