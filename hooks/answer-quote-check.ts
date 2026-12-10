@@ -133,6 +133,10 @@ import {
 import { readHookStamp } from "./lib/session-state.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import {
+  flushVerifiedPrefixes,
+  trustVerifiedPrefixes,
+} from "../src/core/store/verified-prefixes.ts";
 
 /**
  * The last assistant messages of the turn the check reads. Everything
@@ -1116,6 +1120,9 @@ async function main(): Promise<void> {
   try {
     text = checkTurn(payload, handsOver);
   } finally {
+    // What this run verified is kept now, not at exit: a hook killed at
+    // the host's time limit keeps it.
+    flushVerifiedPrefixes();
     // Past the switch the deliver hook waits for this producer, so the
     // hand-over is written on every path, "nothing" and a crash included.
     if (handsOver) writeStopAdvisoryHandover(payload, "answer-quote-check", text);
@@ -1322,6 +1329,10 @@ function checkTurn(payload: HookPayloadBase, deferred: boolean): string | null {
 // Run only as the hook process itself (the `o2b-hook` shim execs this
 // file), not when the module is imported for its constants in tests.
 if (import.meta.main) {
+  // The hook trusts what this machine verified of the store before
+  // (`verified-prefixes.ts`): the ledgers and the record append read
+  // the store, most of the Stop wait on a large store.
+  trustVerifiedPrefixes();
   main().catch((err: unknown) => {
     // Never deadlock on a hook crash: one stderr audit line, exit 0.
     process.stderr.write(`${AUDIT_PREFIX} ${err instanceof Error ? err.message : String(err)}\n`);

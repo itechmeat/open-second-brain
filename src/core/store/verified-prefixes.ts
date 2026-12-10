@@ -22,8 +22,10 @@
  * and checked: only the envelope check of unchanged bytes is skipped.
  *
  * Only the hooks opt in ({@link trustVerifiedPrefixes}): they must answer
- * inside the host's time limit on a large store. One other use is scoped
- * to a single synchronous call, {@link withTrustedVerifiedPrefixes}: the
+ * inside the host's time limit on a large store (today the session start
+ * injection, the view render, the lifecycle capture with its workers and
+ * the Stop quote check). One other use is scoped to a single synchronous
+ * call, {@link withTrustedVerifiedPrefixes}: the
  * dream digest notice the MCP server builds for its `initialize` answer,
  * which is the notice the session start hook reads under the same trust.
  * No command does, so `o2b doctor` and every other command find a record

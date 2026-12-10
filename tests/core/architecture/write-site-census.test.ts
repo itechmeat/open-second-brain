@@ -726,6 +726,18 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "inside `withDestructiveSnapshot`, which the destructive-site census holds, and the " +
       "plan is re-measured inside that recovery point so a newly referenced payload survives.",
   },
+  "src/core/brain/anticipatory-queue.ts": {
+    categories: [C.machineArtifact, C.lockPrimitive],
+    calls: ["renameSync", "unlinkSync", "writeFileSync"],
+    reason:
+      "the anticipatory refresh queue, device-local state under the store state " +
+      "directory and never in a vault (it lives under `src/core/brain/`, which is " +
+      "what puts it in population): one JSON request file per event, written to " +
+      "a `.tmp` and renamed into place so the worker never reads a partial file " +
+      "and unlinked as the worker takes it; and the queue's `worker.lock`, an " +
+      "exclusive create released only while it is still the file this worker " +
+      "created. Nothing here is vault content a shared writer could author.",
+  },
   "src/core/brain/anticipatory-prune.ts": {
     categories: [C.retentionDelete],
     calls: ["unlinkSync"],
@@ -1522,8 +1534,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 90 -> 91: `src/core/brain/dream-trigger/claim.ts` creates and removes the dream trigger's claim beside the day record, machine state.
  * 91 -> 92: `src/core/brain/dream-trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
+ * 93 -> 94: the anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  */
-const DIRECT_WRITE_ROWS = 93;
+const DIRECT_WRITE_ROWS = 94;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1944,8 +1957,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 89 -> 90: the dream trigger's claim file beside the day record (machine state, no note).
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
+ * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/brain/anticipatory-queue.ts`), device-local machine state, no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 92;
+const UNSTAMPED_DIRECT_ROWS = 93;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

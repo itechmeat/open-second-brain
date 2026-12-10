@@ -476,6 +476,7 @@ src/core/brain/agent-source/vault-provider.ts
 src/core/brain/answer-quotes/check.ts
 src/core/brain/anticipatory-cache.ts
 src/core/brain/anticipatory-prune.ts
+src/core/brain/anticipatory-queue.ts
 src/core/brain/applier-capability.ts
 src/core/brain/apply-evidence.ts
 src/core/brain/architect/decisions.ts

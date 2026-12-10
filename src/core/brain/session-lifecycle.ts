@@ -77,6 +77,20 @@ export interface CaptureSessionLifecycleOptions {
    * that would outlast the host's timeout stops at a file boundary.
    */
   readonly safeguard?: Safeguard;
+  /**
+   * Hand the anticipatory cache refresh (the one at the end of the
+   * capture, same gate, same arguments) to somewhere else: returns true
+   * when it took the request, and the refresh is NOT run here. Absent, or
+   * returning false, the refresh runs inline exactly as before (the CLI
+   * verb `o2b brain session-hook`, the tests, a hand-off that failed).
+   * The session capture hook uses it to move the refresh off the prompt's
+   * path (`src/core/brain/anticipatory-queue.ts`).
+   */
+  readonly deferAnticipatoryRefresh?: (request: {
+    readonly sessionId: string;
+    readonly signalText?: string;
+    readonly now: Date;
+  }) => boolean;
 }
 
 export interface CaptureSessionLifecycleResult {
@@ -535,11 +549,14 @@ export async function captureSessionLifecycleEvent(
     (normalized.event === "UserPromptSubmit" || normalized.event === "PostToolUse")
   ) {
     try {
-      refreshAnticipatoryCache(vault, {
+      const request = {
         sessionId: normalized.sessionId,
         ...(promptText !== undefined ? { signalText: promptText } : {}),
         now,
-      });
+      };
+      if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
+        refreshAnticipatoryCache(vault, request);
+      }
     } catch {
       // The cache is an enhancement, never a capture blocker.
     }
