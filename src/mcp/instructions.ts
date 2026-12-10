@@ -17,6 +17,7 @@
 import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/brain/digest-brief.ts";
 import type { TransportReach } from "../core/graph/transport-reach.ts";
+import { withTrustedVerifiedPrefixes } from "../core/store/verified-prefixes.ts";
 import { TOOL_SCOPE, type ToolCapabilityReport, type ToolScope } from "./tool-contract.ts";
 
 export interface BuildInstructionsOpts {
@@ -93,8 +94,16 @@ function identityLine(agent: string | Error): string {
  */
 export function buildInstructions(opts: BuildInstructionsOpts): string {
   const scope = opts.scope ?? TOOL_SCOPE.full;
-  const digest = opts.vault
-    ? pendingDreamDigest(opts.vault, opts.configPath ?? undefined, opts.reach)
+  // The digest lookup reads the whole store `log` stream, which on a
+  // large store is most of the time to the `initialize` answer. It runs
+  // under the scoped trust of the verified-prefix memory, the same trust
+  // the session start hook reads this notice under; the scope is off
+  // again before this returns, so no tool call runs under it.
+  const vault = opts.vault;
+  const digest = vault
+    ? withTrustedVerifiedPrefixes(() =>
+        pendingDreamDigest(vault, opts.configPath ?? undefined, opts.reach),
+      )
     : null;
   const announcement = digest
     ? "A dream digest is available: read o2b://digest/latest or call brain_brief with view=digest."

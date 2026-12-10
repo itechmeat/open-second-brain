@@ -1190,10 +1190,11 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // a stray rejection from core can end the process mid-session, and
   // Claude Code and Codex never restart a dead MCP server. Installed
   // before the background vault refresh (its detached work is the first
-  // that could reject) and released before the verb returns, so the
-  // top-level `main().catch` still fails loudly once the server stops.
-  // The probe above returns before this point: a one-shot check should
-  // crash loudly. See `mcp-fault-guard.ts`.
+  // that could reject; on stdio it starts only once the first
+  // `tools/list` answer is out, still under this guard) and released
+  // before the verb returns, so the top-level `main().catch` still fails
+  // loudly once the server stops. The probe above returns before this
+  // point: a one-shot check should crash loudly. See `mcp-fault-guard.ts`.
   const faults = installMcpFaultGuard();
   try {
     // Hands-off post-upgrade maintenance: if the vault's on-disk state lags the
@@ -1201,13 +1202,21 @@ async function cmdMcp(argv: string[]): Promise<number> {
     // bring it current with no user action. Fire-and-forget, full scope only
     // (the writer server skips it), never blocks or fails server start; a needed
     // reindex runs detached in the background.
-    if (scope === "full" && vault !== null) {
+    let vaultRefreshStarted = false;
+    let vaultRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const startVaultRefresh = (): void => {
+      if (scope !== "full" || vault === null) return;
+      if (vaultRefreshStarted) return;
+      vaultRefreshStarted = true;
+      clearTimeout(vaultRefreshTimer);
       void ensureVaultCurrent(vault, { background: true, configPath: config }).catch(() => {
         // best-effort; the server must come up regardless
       });
-    }
+    };
 
     if (transport === "http") {
+      // The HTTP transport keeps starting it at server start.
+      startVaultRefresh();
       // Enforcement needs both halves: the operator key AND a map to
       // enforce against. With the key on but nothing minted yet the server
       // starts and only says so - an outage would be the wrong answer for
@@ -1263,12 +1272,23 @@ async function cmdMcp(argv: string[]): Promise<number> {
     // binding to `null` at both reads below.
     const stdio: { signals: McpSignalDrainHandle | null } = { signals: null };
     try {
+      // On stdio the refresh waits for the handshake: its synchronous
+      // part used to run before the first line was read and delayed the
+      // `initialize` answer by most of its duration. It starts once, from
+      // the first of: the answer to the first `tools/list` (a client that
+      // got this far is served), or a fallback timer that covers a client
+      // which never lists tools. The timer is unref'd, so it never holds
+      // the process open, and it is cleared when the callback starts the
+      // refresh first.
+      vaultRefreshTimer = setTimeout(startVaultRefresh, 10_000);
+      vaultRefreshTimer.unref();
       const code = await serveStdio(
         { vault, configPath: config, repoRoot },
         {
           onStart: (live) => {
             stdio.signals = installMcpSignalDrain({ close: () => live.close() });
           },
+          afterFirstToolsList: startVaultRefresh,
         },
         {
           scope,
@@ -1283,6 +1303,8 @@ async function cmdMcp(argv: string[]): Promise<number> {
       );
       return stdio.signals?.exitCode() ?? code;
     } finally {
+      // A server that stopped before either trigger never starts it.
+      clearTimeout(vaultRefreshTimer);
       stdio.signals?.release();
     }
   } finally {

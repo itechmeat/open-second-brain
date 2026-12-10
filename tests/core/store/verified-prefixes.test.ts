@@ -32,7 +32,9 @@ import {
   flushVerifiedPrefixes,
   resetVerifiedPrefixesForTests,
   trustVerifiedPrefixes,
+  trustsVerifiedPrefixes,
   verifiedPrefixStats,
+  withTrustedVerifiedPrefixes,
 } from "../../../src/core/store/verified-prefixes.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
@@ -262,6 +264,60 @@ describe("verified prefixes", () => {
     // does, but a busy machine may let a read end between two appends.
     expect(after.stats.trustedLines).toBeGreaterThanOrEqual(30);
     expect(after.stats.trustedLines).toBeLessThanOrEqual(35);
+  });
+});
+
+describe("the scoped trust (withTrustedVerifiedPrefixes)", () => {
+  test("trust is on inside and off after, and a read inside it writes the memory", () => {
+    env = makeStoreEnv("o2b-verified-scoped-", { legacyTree: false });
+    append(env, 0, 12);
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    const stats = withTrustedVerifiedPrefixes(() => {
+      expect(trustsVerifiedPrefixes()).toBe(true);
+      const read = readLog(env!);
+      expect(read.records).toHaveLength(12);
+      return verifiedPrefixStats();
+    });
+    expect(stats).toMatchObject({ trustedLines: 0, verifiedLines: 12, remembered: 1 });
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    // The flush at the end of the scope put what the read verified on disk.
+    expect(memoryFiles(env)).toHaveLength(1);
+    expect(trustingRead(env).stats).toMatchObject({ trustedLines: 12, verifiedLines: 0 });
+  });
+
+  test("trust is off again when the scoped function throws", () => {
+    env = makeStoreEnv("o2b-verified-scoped-throw-", { legacyTree: false });
+    append(env, 0, 4);
+    expect(() =>
+      withTrustedVerifiedPrefixes(() => {
+        expect(trustsVerifiedPrefixes()).toBe(true);
+        // A read verified the shard before the scope failed.
+        readLog(env!);
+        throw new Error("boom");
+      }),
+    ).toThrow("boom");
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    expect(memoryFiles(env)).toHaveLength(1);
+  });
+
+  test("a nested scope leaves trust on until the outer one ends", () => {
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    withTrustedVerifiedPrefixes(() => {
+      withTrustedVerifiedPrefixes(() => undefined);
+      expect(trustsVerifiedPrefixes()).toBe(true);
+    });
+    expect(trustsVerifiedPrefixes()).toBe(false);
+  });
+
+  test("inside a process that already trusts it leaves trust on after it returns", () => {
+    resetVerifiedPrefixesForTests();
+    trustVerifiedPrefixes();
+    const answer = withTrustedVerifiedPrefixes(() => {
+      expect(trustsVerifiedPrefixes()).toBe(true);
+      return 41 + 1;
+    });
+    expect(answer).toBe(42);
+    expect(trustsVerifiedPrefixes()).toBe(true);
   });
 });
 

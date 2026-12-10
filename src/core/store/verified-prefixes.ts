@@ -22,9 +22,13 @@
  * and checked: only the envelope check of unchanged bytes is skipped.
  *
  * Only the hooks opt in (`active-inject`, `view-render`): they must answer
- * inside the host's time limit on a large store. No command does, so
- * `o2b doctor` and every other command find a record that fails
- * verification exactly as before.
+ * inside the host's time limit on a large store. One other use is scoped
+ * to a single synchronous call, {@link withTrustedVerifiedPrefixes}: the
+ * dream digest notice the MCP server builds for its `initialize` answer,
+ * which is the notice the session start hook reads under the same trust.
+ * No command does, so `o2b doctor` and every other command find a record
+ * that fails verification exactly as before, and no MCP tool call runs
+ * with the trust on.
  *
  * The memory is device-local state (the store's directory under the
  * state base, keyed by the store root as the seen-shards ledger is),
@@ -164,6 +168,31 @@ export function trustVerifiedPrefixes(): void {
 /** Whether this process trusts remembered verifications. */
 export function trustsVerifiedPrefixes(): boolean {
   return trusting;
+}
+
+/**
+ * Run the synchronous `fn` with the shard reads trusting the memory, when
+ * the process does not already trust, and turn it off again in `finally`
+ * (after a flush, as a hook's read pass ends with one). In a process that
+ * already trusts ({@link trustVerifiedPrefixes}) it only runs `fn`.
+ *
+ * The scope is SYNCHRONOUS only: `trusting` is one flag for the whole
+ * process, so an `await` inside `fn` would let other work run under the
+ * trust after the scope meant to end. It exists for the dream digest
+ * notice of the MCP handshake (`buildInstructions`), which is the notice
+ * the session start hook reads under the same trust; tool calls never
+ * run inside it. No exit hook is installed: the flush in `finally`
+ * covers what the scope verified.
+ */
+export function withTrustedVerifiedPrefixes<T>(fn: () => T): T {
+  if (trusting) return fn();
+  trusting = true;
+  try {
+    return fn();
+  } finally {
+    trusting = false;
+    flushVerifiedPrefixes();
+  }
 }
 
 function isPartition(value: string): value is StorePartition {
