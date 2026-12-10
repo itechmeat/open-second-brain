@@ -3,7 +3,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { importClaudeMemory } from "../../../src/core/brain/import-claude-memory.ts";
+import {
+  importClaudeMemory,
+  mergePreservingEvidence,
+} from "../../../src/core/brain/import-claude-memory.ts";
 import { bootstrapBrain } from "../../../src/core/brain/init.ts";
 
 describe("UPDATE preserves accumulated evidence", () => {
@@ -58,5 +61,27 @@ describe("UPDATE preserves accumulated evidence", () => {
 
     rmSync(vault, { recursive: true });
     rmSync(mem, { recursive: true });
+  });
+
+  test("an empty fence pair over a body is not mined for evidence (issue 401 review)", () => {
+    // Issue 401's review: an existing page left by the empty-pair bug is
+    // `---\n---\n\n<old body>` - the old private fence regex scanned past
+    // the pair and lifted `scope: [body-only]` out of what the shared
+    // parser reads as BODY, overwriting the fresh version's own
+    // `scope: [proper]`. The block boundary is the parser's now: an
+    // empty block holds no evidence to preserve. (A key line followed by
+    // a later fence would keep its old reading by the parser's ambiguity
+    // rule, see `matchFrontmatterBlock`; this body has no later fence.)
+    const existing = "---\n---\n\nscope: [body-only]\n\ntext\n";
+    const fresh = "---\nname: rule-x\nscope: [proper]\n---\n\nBody v2.\n";
+    expect(mergePreservingEvidence(existing, fresh)).toBe(fresh);
+  });
+
+  test("a real frontmatter block still preserves its evidence fields", () => {
+    const existing = "---\nname: rule-x\nscope: [keep-me]\n---\n\nold body\n";
+    const fresh = "---\nname: rule-x\nscope: [proper]\n---\n\nBody v2.\n";
+    expect(mergePreservingEvidence(existing, fresh)).toBe(
+      "---\nname: rule-x\nscope: [keep-me]\n---\n\nBody v2.\n",
+    );
   });
 });

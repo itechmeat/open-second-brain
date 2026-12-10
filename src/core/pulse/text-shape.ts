@@ -32,7 +32,7 @@
 
 import { escapeRegex } from "../strings.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
-import { pulseChangePhrases } from "./i18n.ts";
+import { pulseChangePhrases, pulseLatinScript } from "./i18n.ts";
 import {
   PULSE_ANSWER_MAX,
   PULSE_CHANGE_TEXT_MAX,
@@ -45,6 +45,7 @@ import {
   PULSE_LINES_MAX,
   PULSE_MEANWHILE_MAX,
   PULSE_REASON_MAX,
+  PULSE_SPOKEN_TEXT_MAX,
   PULSE_SUMMARY_MAX,
 } from "./constants.ts";
 
@@ -633,6 +634,7 @@ export function changeTextProblem(
   language: string,
   tokens: ReadonlySet<string>,
   field: string = "change_text",
+  max: number = PULSE_CHANGE_TEXT_MAX,
 ): ShapeProblem | null {
   const required = {
     field,
@@ -650,10 +652,10 @@ export function changeTextProblem(
   }
   const text = value.trim();
   if (text === "") return required;
-  if (codePoints(text) > PULSE_CHANGE_TEXT_MAX)
+  if (codePoints(text) > max)
     return {
       field,
-      message: `${field} must hold at most ${PULSE_CHANGE_TEXT_MAX} characters (it holds ${codePoints(text)})`,
+      message: `${field} must hold at most ${max} characters (it holds ${codePoints(text)})`,
     };
   if (PULSE_LINE_BREAK_RE.test(text)) return { field, message: `${field} must be one line` };
   if (EARLIER_READING_RE.test(text))
@@ -684,6 +686,101 @@ export interface LinesInput {
   readonly next?: unknown;
   /** The sentence of the write (`lines.change_text`, change pulse-spoken-text), under the rule of a change text. */
   readonly change_text?: unknown;
+  /** The sentence as it is pronounced (`lines.spoken_text`, change pulse-spoken-ear), under the rule of a spoken text. */
+  readonly spoken_text?: unknown;
+}
+
+/**
+ * The hint every refusal of a `spoken_text` ends with: the field is for
+ * the ear, so whatever is refused is written out in words.
+ */
+const PRONUNCIATION_HINT =
+  "write numbers and names in words as they are pronounced in the board language";
+
+/** A refusal of a `spoken_text`: the field named, the hint appended (the one place of the rule). */
+const spokenRefusal = (field: string, message: string): ShapeProblem => ({
+  field,
+  message: `${message}; ${PRONUNCIATION_HINT}`,
+});
+
+/**
+ * Why a `spoken_text` is refused (change pulse-spoken-ear), naming
+ * `field`, or `null` when it is accepted or absent (`undefined`: the
+ * field is optional everywhere, and an absent one is not a refusal).
+ * Every refusal of {@link changeTextProblem} applies, with its limit
+ * {@link PULSE_SPOKEN_TEXT_MAX}; besides them, no ASCII digit, and no
+ * Latin letter when the board language's script is not Latin. Every
+ * refusal names the field and ends with the hint to write numbers and
+ * names in words; an empty one says the field is optional.
+ */
+export function spokenTextProblem(
+  value: unknown,
+  language: string,
+  tokens: ReadonlySet<string>,
+  field: string,
+): ShapeProblem | null {
+  if (value === undefined) return null;
+  if (typeof value !== "string") return spokenRefusal(field, `${field} must be a string`);
+  const text = value.trim();
+  if (text === "")
+    return spokenRefusal(field, `${field} is optional: omit it or give one non-empty sentence`);
+  if (textCarriesPrivateRegion(value))
+    return spokenRefusal(
+      field,
+      `${field} holds a private region (<private> or ***PRIVATE***); the pulse board is ` +
+        "shared, so keep private text out of it",
+    );
+  const problem = changeTextProblem(text, language, tokens, field, PULSE_SPOKEN_TEXT_MAX);
+  if (problem !== null) return spokenRefusal(field, problem.message);
+  const digit = /[0-9]/.exec(text);
+  if (digit !== null)
+    return spokenRefusal(field, `${field} holds a digit (${digit[0]}): write numbers and names`);
+  // Compatible forms count as the letter they render: NFKC first, then
+  // the whole Unicode Latin script, not ASCII letters alone.
+  const normalized = text.normalize("NFKC");
+  if (!pulseLatinScript(language)) {
+    const latin = /\p{Script=Latin}/u.exec(normalized);
+    if (latin !== null) return spokenRefusal(field, `${field} holds a Latin letter (${latin[0]})`);
+  }
+  return null;
+}
+
+/**
+ * What a voice says for a change whose sentence the product wrote (change
+ * pulse-spoken-ear): the fixed sentence, then the item's summary whole,
+ * however long it is — nothing of an item is cut (change
+ * pulse-whole-item).
+ */
+export function spokenFixedSentence(sentence: string, summary: string): string {
+  return `${sentence} ${summary}`;
+}
+
+/**
+ * The one rule of what a voice says for a change (change
+ * pulse-spoken-ear), shared by the fresh diff and every queue an earlier
+ * release wrote, so the two never drift. Takes the sentence as the fold
+ * or the snapshot entry holds it, and the item's summary:
+ *
+ *  - a change the owner's mark of a notice seen made (`via: "seen"`) is
+ *    silent: `spoken` is `null`, whatever the sentence says, while
+ *    `spoken_text` and `text` stand unchanged;
+ *  - a fixed sentence (the product's template, marked where the text was
+ *    chosen) is spoken with the summary after it;
+ *  - any other sentence is spoken as it stands, `spoken_text` first.
+ */
+export function spokenOfChange(
+  change: {
+    readonly text: string;
+    readonly spoken_text: string | null;
+    readonly fixed: boolean;
+    readonly via?: "seen" | null;
+  },
+  summary: string,
+): { readonly spoken_text: string | null; readonly spoken: string | null } {
+  if (change.via === "seen") return { spoken_text: change.spoken_text, spoken: null };
+  return change.fixed
+    ? { spoken_text: null, spoken: spokenFixedSentence(change.text, summary) }
+    : { spoken_text: change.spoken_text, spoken: change.spoken_text ?? change.text };
 }
 
 /**

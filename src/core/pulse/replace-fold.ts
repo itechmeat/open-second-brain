@@ -95,7 +95,17 @@ export interface ReplaceableItemAcc {
     readonly at: number;
     readonly op: PulseDiffOp;
     readonly text: string | null;
+    readonly spoken_text: string | null;
     readonly device: string;
+    /** The write's own authority: the ending is the agent's (design D9.1, change pulse-spoken-name). */
+    readonly authority: PulseAuthority;
+    /** Whether the sentence is the record's own; as in the fold's entries (change pulse-spoken-ear). */
+    readonly fixed: boolean;
+    /** The semantic marker of the record; a replacement carries none. */
+    readonly via: "seen" | null;
+    /** A replacement holds no answer and no reason. */
+    readonly answer: string | null;
+    readonly reason: string | null;
     readonly seq: number;
   }>;
   updatedAt: number;
@@ -122,9 +132,11 @@ export function applyEditReplaces(
   ms: number,
   seq: number,
   changeText: string | null,
+  spokenText: string | null,
+  fixed: boolean,
   lookup: ReplaceFoldLookup,
 ): void {
-  const held = applyReplacesClaim(acc, raw, record, ms, seq, changeText, lookup);
+  const held = applyReplacesClaim(acc, raw, record, ms, seq, changeText, spokenText, fixed, lookup);
   if (noticeContentChanged(before, noticeDisplayOf(acc), held) && ms > acc.noticeChangedAt) {
     acc.noticeChangedAt = ms;
   }
@@ -141,6 +153,8 @@ export function applyReplacesClaim(
   ms: number,
   seq: number,
   changeText: string | null,
+  spokenText: string | null,
+  fixed: boolean,
   lookup: ReplaceFoldLookup,
 ): number {
   const predecessorIds = Array.isArray(raw) ? raw.filter(isUlid) : [];
@@ -203,7 +217,15 @@ export function applyReplacesClaim(
       at: ms,
       op: "withdrawn",
       text: changeText,
+      spoken_text: spokenText,
       device: record.device,
+      authority: "agent",
+      // The ending speaks the successor writer's sentence, or the fixed
+      // one with the predecessor's summary after it (change pulse-spoken-ear).
+      fixed,
+      via: null,
+      answer: null,
+      reason: null,
       seq,
     });
     if (ms >= pred.updatedAt) {

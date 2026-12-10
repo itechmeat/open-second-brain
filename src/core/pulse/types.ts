@@ -13,6 +13,7 @@ import type {
   PULSE_INDEX_SCHEMA,
   PULSE_SNAPSHOT_SCHEMA,
   PulseAuthority,
+  PulseChangeActor,
   PulseItemKind,
   PulseOutcome,
   PulseState,
@@ -56,6 +57,46 @@ export interface SnapshotDiffEntry {
   readonly at: string;
   readonly op: PulseDiffOp;
   readonly text: string;
+  /**
+   * The sentence as it is pronounced (change pulse-spoken-ear); `null`
+   * when the record carries none. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly spoken_text: string | null;
+  /**
+   * Whether `text` is the fixed sentence of the op in the board language,
+   * written by the product or the owner's authority, and not by a writer
+   * (change pulse-spoken-ear). Absent in a snapshot of an earlier
+   * release, which a reader takes as `false`.
+   */
+  readonly fixed?: boolean;
+  /**
+   * The authority the record's own body names, as it was written (change
+   * pulse-spoken-name): the actor a queue an earlier release wrote is
+   * restored from it. Absent in a snapshot of an earlier release: the
+   * snapshot is rebuilt once (the old one stays the diff baseline), and a
+   * queue met before that restores no actor from it.
+   */
+  readonly authority?: PulseAuthority;
+  /**
+   * The semantic marker of the record that made the change (change
+   * pulse-silence): `"seen"` for the close the owner's mark of a notice
+   * seen on the page makes, so a voice stays silent for it and a queue
+   * an earlier release wrote keeps the silence. Absent in a snapshot of
+   * an earlier release, which a reader takes as `null`.
+   */
+  readonly via?: "seen" | null;
+  /**
+   * The answer text the record holds: a close's `answer`, or the text of
+   * an owner answer. Absent in a snapshot of an earlier release, which a
+   * reader takes as `null`.
+   */
+  readonly answer?: string | null;
+  /**
+   * The reason a reopen record holds. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly reason?: string | null;
 }
 
 /** One notice an item replaced, frozen in the snapshot at replacement time (design D9.2). */
@@ -152,6 +193,12 @@ export interface SnapshotSession {
    * `readPulseSnapshot` returns it with `text` `null`.
    */
   readonly text?: string | null;
+  /**
+   * The sentence as it is pronounced (change pulse-spoken-ear); `null`
+   * when the record carries none. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly spoken_text?: string | null;
   /** ISO 8601 instant of the block's last board write. */
   readonly at: string;
   /** The device of its newest lines (for the change command's origin; never shown). */
@@ -344,6 +391,15 @@ export interface PulseItemChange {
    * 2.2.0 group and outside projects.
    */
   readonly project_name: string | null;
+  /**
+   * What a voice says for the entry's group (change pulse-spoken-name):
+   * the display name when one is set, else the label the page shows for
+   * the group in the board language (the project's own label, the key of
+   * a 2.2.0 group, the fixed name of "Outside projects"). Never `null`.
+   */
+  readonly project_spoken_name: string;
+  /** Who made the change (change pulse-spoken-name): an owner verb or the page's mark (`owner`), no record or the product's own sentence (`product`), an agent's write otherwise (`agent`). */
+  readonly actor: PulseChangeActor;
   readonly summary: string;
   readonly waiting: PulseWaiting | null;
   readonly state: PulseState;
@@ -353,6 +409,54 @@ export interface PulseItemChange {
   readonly id: string | null;
   /** The sentence of the change, as the board's JSON holds it. */
   readonly text: string;
+  /**
+   * What the writer gave as the sentence pronounced (change
+   * pulse-spoken-ear); `null` when none. A change of a queue a release
+   * before this change wrote is delivered with `null`.
+   */
+  readonly spoken_text: string | null;
+  /**
+   * The sentence a voice says (change pulse-spoken-ear): `spoken_text`
+   * when it was given, else the fixed sentence of the op followed by the
+   * item's summary when the change's sentence is the product's, else
+   * `text`; `null` when the voice stays silent (change pulse-silence):
+   * the close the owner's mark of a notice seen made, and an archive no
+   * record made whose origin is `time` (a retention or a reached
+   * checkpoint). A consumer speaks the change when `spoken` is not
+   * `null` and stays silent when it is.
+   */
+  readonly spoken: string | null;
+  /**
+   * The item's details exactly as the snapshot item holds them (change
+   * pulse-spoken-ear, the whole item): `null` when it holds none, and on
+   * a change of a queue a release before this change wrote whose item is
+   * no longer on the board at delivery.
+   */
+  readonly details: string | null;
+  /**
+   * The names of the editable item fields whose value differs between
+   * the previous and the current snapshot item, in the editable set's
+   * own order; only an `edited` change holds a list. `null` on every
+   * other op, on an `edited` change of an item the previous snapshot did
+   * not hold, and on an `edited` change of a queue a release before this
+   * change wrote, where the previous values are not known ("not known").
+   */
+  readonly changed: ReadonlyArray<string> | null;
+  /**
+   * The answer text the record of the change holds: a close's `answer`,
+   * or the text of an owner answer (`answered`, and a `closed` or
+   * `withdrawn` change that ends with an answer). `null` on every other
+   * op and where the record carries none. A change of a queue a release
+   * before this change wrote whose record's entry is not reachable at
+   * delivery is delivered with `null`.
+   */
+  readonly answer: string | null;
+  /**
+   * The reason a `reopened` change's record holds; `null` on every other
+   * op and where the record carries none. The same null rule of an old
+   * queue applies as on `answer`.
+   */
+  readonly reason: string | null;
 }
 
 /** One session block whose work lines changed. */
@@ -360,6 +464,8 @@ export interface PulseLineChange {
   readonly project: string;
   /** The display name of `project` in force, as in {@link PulseItemChange}. */
   readonly project_name: string | null;
+  /** What a voice says for the entry's group, as in {@link PulseItemChange}. */
+  readonly project_spoken_name: string;
   /** The session stamp of the block; `null` for the lines 2.2.0 wrote. */
   readonly session: string | null;
   readonly now: string | null;
@@ -372,6 +478,15 @@ export interface PulseLineChange {
    * release before wrote holds.
    */
   readonly text: string | null;
+  /**
+   * What the writer gave as the sentence pronounced (change
+   * pulse-spoken-ear); `null` when none, as on a block a release before
+   * wrote. A line change of a queue a release before this change wrote
+   * is delivered with `null`.
+   */
+  readonly spoken_text: string | null;
+  /** The sentence a voice says (change pulse-spoken-ear): `spoken_text` when it was given, else `text`. */
+  readonly spoken: string | null;
   readonly origin: PulseChangeOrigin;
   readonly at: string;
 }

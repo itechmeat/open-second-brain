@@ -798,6 +798,8 @@ function writeLocked(
         reason: due.reason,
         closes: due.closes,
         text: sentences.archived,
+        // The sentence is the product's template (change pulse-spoken-ear).
+        fixed: true,
       },
     })),
   );

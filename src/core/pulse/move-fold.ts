@@ -7,6 +7,7 @@
  */
 
 import type { StoreRecord } from "../store/envelope.ts";
+import type { PulseAuthority } from "./constants.ts";
 import type { PulseDiffOp } from "./types.ts";
 
 /** One `(project, n)` token an item held before it moved away. */
@@ -157,7 +158,15 @@ export function applyMoveRecord(
       readonly at: number;
       readonly op: PulseDiffOp;
       readonly text: string | null;
+      readonly spoken_text: string | null;
       readonly device: string;
+      readonly authority: PulseAuthority;
+      /** Whether the sentence is the record's own; as in the fold's entries (change pulse-spoken-ear). */
+      readonly fixed: boolean;
+      /** The semantic marker of the record; a move carries none. */
+      readonly via: "seen" | null;
+      readonly answer: string | null;
+      readonly reason: string | null;
       readonly seq: number;
     }>;
   },
@@ -179,7 +188,23 @@ export function applyMoveRecord(
   acc.projectId = targetId;
   acc.form = "token";
   acc.moves.push({ projectId: targetId, seq });
-  acc.diff.push({ id: record.id, at: ms, op: "moved", text: null, device: record.device, seq });
+  acc.diff.push({
+    id: record.id,
+    at: ms,
+    op: "moved",
+    text: null,
+    spoken_text: null,
+    device: record.device,
+    // The owner's verb (`o2b brain pulse move`), whatever body authority names.
+    authority: "human",
+    // The move record carries no sentence: the fixed one is rendered from
+    // the template, with the summary after it (change pulse-spoken-ear).
+    fixed: true,
+    via: null,
+    answer: null,
+    reason: null,
+    seq,
+  });
   if (ms >= acc.updatedAt) {
     acc.updatedAt = ms;
     acc.updatedDevice = record.device;

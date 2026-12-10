@@ -348,6 +348,11 @@ export interface PulseStrings {
    * the web page (change pulse-notices, design D5), stored with the record.
    */
   readonly seenSentence: string;
+  /**
+   * The summary and the text of the sample change `o2b brain pulse
+   * trigger test` sends, in the board language (change pulse-spoken-name).
+   */
+  readonly sampleSentence: string;
 }
 
 /**
@@ -578,6 +583,7 @@ const en: PulseStrings = {
   },
   staleSentence: "No news from the agent for three days.",
   seenSentence: "Marked as seen by the owner on the page.",
+  sampleSentence: "A sample change to test the change command",
 };
 
 /**
@@ -789,6 +795,7 @@ const ru: PulseStrings = {
   },
   staleSentence: "От агента нет новостей три дня.",
   seenSentence: "Отмечено владельцем как просмотренное на странице.",
+  sampleSentence: "Пробное изменение для проверки команды изменений",
 };
 
 const TABLES: Readonly<Record<string, PulseStrings>> = Object.freeze({ en, ru });
@@ -800,6 +807,70 @@ export const PULSE_LANGUAGES: ReadonlyArray<{ readonly tag: string }> = Object.f
 
 /** The tags that have a table. */
 export const pulseLanguages = (): string[] => Object.keys(TABLES);
+
+/**
+ * The primary-language subtags whose script is not Latin (change
+ * pulse-spoken-ear): on a board of one of these a `spoken_text` holds no
+ * Latin letter, since a voice of that language reads one badly. Every
+ * other language is written in the Latin script or reads one well.
+ */
+const NON_LATIN_PRIMARY: ReadonlySet<string> = new Set([
+  "ru",
+  "uk",
+  "be",
+  "bg",
+  "mk",
+  "sr",
+  "kk",
+  "ky",
+  "tg",
+  "mn",
+  "el",
+  "he",
+  "yi",
+  "ar",
+  "fa",
+  "ur",
+  "ps",
+  "hi",
+  "bn",
+  "pa",
+  "gu",
+  "ta",
+  "te",
+  "kn",
+  "ml",
+  "mr",
+  "ne",
+  "si",
+  "th",
+  "lo",
+  "km",
+  "my",
+  "ka",
+  "hy",
+  "am",
+  "zh",
+  "ja",
+  "ko",
+]);
+
+/**
+ * Whether the board language `language` is written in the Latin script
+ * (change pulse-spoken-ear), from the language tag and never from the
+ * table of the interface: an explicit script subtag decides (`Latn`
+ * allows Latin letters, any other script subtag refuses them), else the
+ * primary-language subtag does, against {@link NON_LATIN_PRIMARY}; a tag
+ * that is none of the set allows them.
+ */
+export function pulseLatinScript(language: string): boolean {
+  const subtags = (LANGUAGE_TAG_RE.test(language) ? language : "en").toLowerCase().split("-");
+  // A script subtag is four letters (BCP 47): a four-character numeric
+  // variant (`de-1996`) is not one, so the primary language decides.
+  const script = subtags.slice(1).find((subtag) => /^[a-z]{4}$/.test(subtag));
+  if (script !== undefined) return script === "latn";
+  return !NON_LATIN_PRIMARY.has(subtags[0]!);
+}
 
 /** The resolved board language: its tag, its words, and whether it fell back to `en`. */
 export interface PulseLanguage {

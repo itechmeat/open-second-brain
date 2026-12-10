@@ -123,6 +123,20 @@ describe("setMergedInto", () => {
     expect(readFileSync(path, "utf8")).toContain("merged_into: pref-canonical");
   });
 
+  test("an empty fence pair followed by a --- rule gets the pointer in frontmatter (issue 401 review)", () => {
+    // Issue 401's review: on the empty pair `formatFrontmatter({})`
+    // writes, the first `\n---\n` scan found the pair's own closer and
+    // dropped `merged_into` after it - into what the parser reads as
+    // body - so the pointer never resolved. The block boundary is the
+    // shared parser's now.
+    writePref("canonical", { topic: "x", principle: "y" });
+    const path = join(vault, "Brain", "preferences", "pref-secondary.md");
+    writeFileSync(path, "---\n---\n\n---\n\nsome body\n", "utf8");
+    setMergedInto(vault, "pref-secondary", "pref-canonical");
+    const written = readFileSync(path, "utf8");
+    expect(written).toBe("---\nmerged_into: pref-canonical\n---\n\n---\n\nsome body\n");
+  });
+
   test("reports the write it performed", () => {
     writePref("canonical", { topic: "x", principle: "y" });
     writePref("secondary", { topic: "x", principle: "y" });

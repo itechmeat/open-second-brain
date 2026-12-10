@@ -26,7 +26,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { memoryFromStore, storePageInPreferenceFolders } from "../memory-pages.ts";
-import { FRONTMATTER_RE } from "../../vault.ts";
+import { matchFrontmatterBlock } from "../../vault.ts";
 import { buildBacklinkIndex } from "../backlinks.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { brainDirs, vaultRelative } from "../paths.ts";
@@ -340,9 +340,9 @@ function locateArtifact(
 }
 
 function stripFrontmatter(text: string): string {
-  const m = FRONTMATTER_RE.exec(text);
-  if (!m) return text;
-  return text.slice(m[0].length);
+  const block = matchFrontmatterBlock(text);
+  if (!block) return text;
+  return text.slice(block.length);
 }
 
 function uniq<T>(values: ReadonlyArray<T>): T[] {

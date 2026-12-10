@@ -63,6 +63,7 @@ import { enumProblem, itemValueProblem, ITEM_FIELDS, optionalProblem } from "./c
 import {
   changeTextProblem,
   linesProblem,
+  spokenTextProblem,
   textProblem,
   type LinesInput,
   type ShapeProblem,
@@ -84,20 +85,54 @@ export type {
  * The `text` of the record a change of an item writes (design D15): an
  * agent's `change_text`, trimmed and checked by the rule, against the
  * tokens of the items on the board the change is planned against (change
- * pulse-spoken-text); for the owner's command, which takes no text, the
- * fixed sentence of `op` in the board language.
+ * pulse-spoken-text); with it the optional `spoken_text` (change
+ * pulse-spoken-ear), under the rule of a spoken text; for the owner's
+ * command, which takes no text, the fixed sentence of `op` in the board
+ * language, and no spoken one.
  */
 function changeTextOf(
   ctx: PlanContext,
   change: PulseChangeInput,
   op: PulseDiffOp,
   refuse: Refuse,
-): { readonly text: string } | { readonly refusal: ChangeRefusal } {
-  if (ctx.authority !== "agent") return { text: fixedSentence(ctx.language, op) };
+):
+  | { readonly text: string; readonly spoken: string | null; readonly fixed: boolean }
+  | {
+      readonly refusal: ChangeRefusal;
+    } {
+  // Whether the sentence is the product's template, decided here where
+  // the text is chosen, never from the authority elsewhere (change
+  // pulse-spoken-ear): the owner's command takes the fixed sentence of
+  // the op, an agent's write takes its own.
+  const fixed = ctx.authority !== "agent";
+  if (fixed) return { text: fixedSentence(ctx.language, op), spoken: null, fixed };
   const problem = changeTextProblem(change["change_text"], ctx.language, boardTokens(ctx.view));
   if (problem !== null) return invalid(refuse, problem);
-  return { text: (change["change_text"] as string).trim() };
+  const spoken = spokenTextProblem(
+    change["spoken_text"],
+    ctx.language,
+    boardTokens(ctx.view),
+    "spoken_text",
+  );
+  if (spoken !== null) return invalid(refuse, spoken);
+  return {
+    text: (change["change_text"] as string).trim(),
+    spoken: change["spoken_text"] === undefined ? null : (change["spoken_text"] as string).trim(),
+    fixed: false,
+  };
 }
+
+/** The record body fields of a change text and its spoken one, when one was given. */
+const spokenField = (spoken: string | null): Record<string, unknown> =>
+  spoken === null ? {} : { spoken_text: spoken };
+
+/**
+ * The body field that marks the sentence as the product's template when
+ * it is one (change pulse-spoken-ear): the fold reads it, so a reader
+ * never judges a sentence by its words or by the authority.
+ */
+const fixedField = (text: { readonly fixed: boolean }): Record<string, unknown> =>
+  text.fixed ? { fixed: true } : {};
 
 /** The op of an item's recent changes each action other than a raise makes (design D15). */
 const ITEM_CHANGE_OPS: Readonly<Record<string, PulseDiffOp>> = {
@@ -270,6 +305,8 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
           transition(ctx, same.id, "edited", {
             fields,
             text: text.text,
+            ...spokenField(text.spoken),
+            ...fixedField(text),
             ...replacesField(replaced),
           }),
         ],
@@ -296,6 +333,8 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
           transition(ctx, same.id, "edited", {
             fields: {},
             text: text.text,
+            ...spokenField(text.spoken),
+            ...fixedField(text),
             ...replacesField(replaced),
           }),
         ],
@@ -319,6 +358,8 @@ function planRaise(ctx: PlanContext, change: PulseChangeInput, refuse: Refuse): 
           key,
           session: ctx.session,
           text: text.text,
+          ...spokenField(text.spoken),
+          ...fixedField(text),
           ...replacesField(plan.predecessors),
         },
       },
@@ -453,6 +494,8 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
           transition(ctx, item.id, "edited", {
             fields,
             text: text.text,
+            ...spokenField(text.spoken),
+            ...fixedField(text),
             ...replacesField(replaced),
           }),
         ]),
@@ -479,6 +522,8 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
       return ok("recorded", [
         transition(ctx, item.id, state === "done" ? "closed" : "withdrawn", {
           text: text.text,
+          ...spokenField(text.spoken),
+          ...fixedField(text),
           ref: ctx.mint(),
           round: item.round,
           answer: (change["answer"] as string | null | undefined) ?? null,
@@ -498,6 +543,8 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
       return ok("recorded", [
         transition(ctx, item.id, "reopened", {
           text: text.text,
+          ...spokenField(text.spoken),
+          ...fixedField(text),
           closes: item.close!.ref,
           reason,
           waiting: (change["waiting"] as string | null | undefined) ?? null,
@@ -514,7 +561,12 @@ function planItemChange(ctx: PlanContext, change: PulseChangeInput, refuse: Refu
         );
       }
       return ok("recorded", [
-        transition(ctx, item.id, "answered", { answer: change["text"], text: text.text }),
+        transition(ctx, item.id, "answered", {
+          answer: change["text"],
+          text: text.text,
+          ...spokenField(text.spoken),
+          ...fixedField(text),
+        }),
       ]);
     }
   }
@@ -588,6 +640,13 @@ export function planLines(
   );
   if (text !== null && !(same && sentence === undefined))
     return linesRefusal(text.message, text.field);
+  const spoken = spokenTextProblem(
+    lines["spoken_text"],
+    ctx.language,
+    boardTokens(ctx.view),
+    "lines.spoken_text",
+  );
+  if (spoken !== null) return linesRefusal(spoken.message, spoken.field);
   if (same) return { refusal: null, outcome: "already_recorded", records: [] };
   return {
     refusal: null,
@@ -600,6 +659,9 @@ export function planLines(
           session: ctx.session,
           ...next,
           text: (sentence as string).trim(),
+          ...spokenField(
+            lines["spoken_text"] === undefined ? null : (lines["spoken_text"] as string).trim(),
+          ),
         },
       },
     ],

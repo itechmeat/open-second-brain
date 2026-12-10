@@ -20,6 +20,7 @@ import type { MemorySourceBackend } from "./agent-backend/types.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath } from "./paths.ts";
 import { preferencePresence, resolvedOwnerFor } from "./preference.ts";
 import { TagSyntaxError } from "./tag-syntax.ts";
+import { matchFrontmatterBlock } from "../vault.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface ImportClaudeMemoryOpts {
@@ -173,10 +174,15 @@ export function mergePreservingEvidence(existingBody: string, freshBody: string)
     "scope",
   ] as const;
 
-  // Extract key: value lines from existing frontmatter (between the --- fences).
-  const fmMatch = existingBody.match(/^---\n([\s\S]*?)\n---/);
+  // Extract key: value lines from the existing frontmatter block. The
+  // block boundary is the shared parser's (`matchFrontmatterBlock`), so
+  // the empty fence pair `formatFrontmatter({})` writes reads back as an
+  // empty block here exactly as it does to the parser - a private regex
+  // would lift `scope` and friends out of a body that merely sits under
+  // such a pair and overwrite the fresh version's own values with them.
+  const fmMatch = matchFrontmatterBlock(existingBody);
   if (!fmMatch) return freshBody;
-  const existingFm = fmMatch[1]!;
+  const existingFm = fmMatch.block;
 
   let result = freshBody;
   for (const key of PRESERVED) {

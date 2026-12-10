@@ -483,6 +483,33 @@ describe("the newest change of each item (A22, D15)", () => {
     const shown = boardForBrowser(snapshotOf(m), { markdownPage: null }).groups[0]!.items[0]!;
     expect(shown.last_change).toMatchObject({ op: "raised", text: "The raise of this test." });
   });
+
+  test("a spoken text beside the sentence is not in the document: the body stays the change text (change pulse-spoken-ear)", () => {
+    const projectId = ref(namedAt(0));
+    const id = ref(namedAt(1));
+    const snapshot = snapshotOfRecords(
+      [
+        projectRec({ at: namedAt(0), key: "alpha", id: projectId, letters: "al" }),
+        raiseRec({
+          at: namedAt(1),
+          item: id,
+          project_id: projectId,
+          n: 1,
+          summary: "Fresh",
+          text: "Сборка зелёная",
+          spoken_text: "Сборка зелёная, все проверки прошли",
+        }),
+      ],
+      namedAt(2),
+    );
+    // The record does carry the spoken text, so the proof below is not empty.
+    const entry = snapshot.groups[0]!.items[0]!.diff.at(-1)!;
+    expect(entry).toMatchObject({ spoken_text: "Сборка зелёная, все проверки прошли" });
+    const shown = boardForBrowser(snapshot, { markdownPage: null }).groups[0]!.items[0]!;
+    expect(shown.last_change).toMatchObject({ op: "raised", text: "Сборка зелёная" });
+    expect(JSON.stringify(shown)).not.toContain("spoken_text");
+    expect(JSON.stringify(shown)).not.toContain("проверки прошли");
+  });
 });
 
 describe("nothing of the machine (D13.8)", () => {

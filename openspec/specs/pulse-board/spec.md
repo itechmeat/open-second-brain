@@ -210,6 +210,67 @@ Every caller text of a board write (the item texts, an answer text, a reason, a 
 - **WHEN** the owner runs `o2b brain pulse done 5 --note "<private>the key</private>"` on a machine whose store holds only `shared`
 - **THEN** the command exits 1 with reason `invalid` naming `--note`, not a store error, and no record is written
 
+### Requirement: A change may carry a spoken text beside its change text
+
+Every `change_text` and every `lines.change_text` MAY carry `spoken_text`
+or `lines.spoken_text` beside it, the same sentence written as it is
+pronounced for the voice that reads the notification aloud. It SHALL be
+optional everywhere, accepted only where the change text is accepted
+(refused like any unknown key elsewhere, and the refusal for a missing
+change text stands when only a spoken text is given), and refused with
+reason `invalid` naming the property when, after both ends are trimmed,
+it is empty, longer than 200 code points, not one line, carries a private
+region, breaks any refusal of the change text rule (the phrases of an
+earlier reading, an address, a square bracket, a backtick, the token of
+an item on the board, the rule of the ear), holds an ASCII digit, or
+holds a Latin letter while the board language is written in another
+script. The script SHALL come from the language tag, never from the table
+of the interface: an explicit script subtag decides (`-Latn` allows Latin
+letters, any other script subtag refuses them); without one, a
+primary-language set of non-Latin-script languages refuses them and every
+other language allows them. A Latin letter SHALL be refused in any of its
+Unicode forms (the sentence normalized NFKC first); the rule of digits
+SHALL stay ASCII alone. Every such
+refusal SHALL say to write numbers and names in words as they are
+pronounced in the board language, and an empty one SHALL be refused
+saying the field is optional ("omit it or give one non-empty sentence").
+It SHALL be stored on the record beside
+the change text, folded and carried as the change text is; the
+notification body and the board the web page shows SHALL stay the change
+text. Whether the sentence is the product's template SHALL be decided
+where the record's text is chosen, never from the authority, and the
+record SHALL mark it (`fixed: true`) when the plan took the fixed
+sentence of the op; the close the owner's mark of a notice seen makes
+SHALL carry `via: "seen"`, the semantic marker of the mark, on its
+record. The change document SHALL carry `spoken_text` (what the agent
+gave, `null` when none) and `spoken` (the sentence a voice says:
+`spoken_text` when it was given, else `text`; a sentence the record marks
+as the product's template is spoken with the item's summary after it,
+whole, however long the summary is: nothing of an item is cut; a consumer
+speaks the change when `spoken` is not `null` and stays silent when it
+is).
+`spoken` SHALL be `null` for the close the owner's mark of a notice seen
+on the page makes, known by the `via` marker and never by the sentence,
+and for an archive no record made whose origin is `time` (a retention
+that passed or a reached checkpoint); `spoken_text` and `text` SHALL
+stand unchanged on both, and the stale mark SHALL keep its sentence
+spoken with the summary after it. A queued entry a release before the
+fields carried SHALL be delivered with `spoken_text` and `spoken` by the
+same rule, restored from the record's entry in the snapshot by its id
+where that entry is reachable, from the entry alone where it is not.
+
+#### Scenario: A digit in a spoken text of a Russian board
+- **WHEN** an agent gives `change_text` "Нужно решить до 3 числа" with `spoken_text` "Нужно решить до третьего числа" on a board whose language is `ru`
+- **THEN** the write is recorded, and the change document carries `spoken_text` "Нужно решить до третьего числа" and `spoken` the same sentence
+
+#### Scenario: A Latin name in a spoken text of a Russian board
+- **WHEN** an agent gives `spoken_text` "Обновили ZCode до новой версии" on a board whose language is `ru`
+- **THEN** the change is refused `invalid` naming `spoken_text`, saying to write numbers and names in words as they are pronounced in the board language
+
+#### Scenario: A digit refused on a Latin board
+- **WHEN** an agent gives `spoken_text` "Shipped in 3 days" on a board whose language is `en`
+- **THEN** the change is refused `invalid` naming `spoken_text`, saying to write numbers and names in words as they are pronounced in the board language
+
 ### Requirement: A board write reads only the board and the settings
 
 A board write and a refresh SHALL read only the `pulse` stream of `shared` and, for the board language and to decide whether this machine writes the page, the `settings` stream of `shared`. A shard of any other stream or partition, readable or not, SHALL NOT change what they do.

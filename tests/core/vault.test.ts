@@ -21,6 +21,7 @@ import {
   extractWikilinks,
   formatFrontmatter,
   listVaultPages,
+  matchFrontmatterBlock,
   parseFrontmatter,
   parseFrontmatterText,
   parseFrontmatterTextWithNotices,
@@ -31,6 +32,15 @@ import {
   writeFrontmatterAtomic,
 } from "../../src/core/vault.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { isRemotelyReadable } from "../../src/core/graph/visibility.ts";
+import { remoteDenyVisibilityTokens } from "../../src/core/graph/privacy-markers.ts";
+import { classifyRetrievalTrust } from "../../src/core/brain/trust/retrieval-gate.ts";
+
+/** The real read-scope predicate over a page text's parsed frontmatter. */
+function remoteReadable(text: string): boolean {
+  const [meta] = parseFrontmatterText(text);
+  return isRemotelyReadable(remoteDenyVisibilityTokens(meta), TRANSPORT_REACH.remote);
+}
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 let tmp: string;
@@ -761,5 +771,226 @@ describe("writeFrontmatterAtomic mtime stability", () => {
     // The no-overwrite branch keeps its collision semantics: it refuses,
     // it does not compare and skip.
     expect(() => writeFrontmatterAtomic(path, { title: "T" }, "other")).toThrow();
+  });
+});
+
+describe("matchFrontmatterBlock on an empty frontmatter block", () => {
+  // GitHub issue 401: `formatFrontmatter({}, body)` writes `---\n---\n\n<body>`,
+  // and the pre-401 pattern could not read that pair back, so the body was
+  // hidden, the next append added a second empty pair, and the one after
+  // was refused as lossy. The empty rule reads back exactly what the
+  // emitter writes and nothing that merely looks like a pair.
+  test.each([
+    [
+      "an empty pair over a body",
+      "---\n---\n\n# Example\n\nSome text.\n",
+      "",
+      "\n# Example\n\nSome text.\n",
+    ],
+    [
+      "an empty pair with a --- rule later in the body",
+      "---\n---\n\n# Example\n\nSome text.\n\n---\n\nMore text.\n",
+      "",
+      "\n# Example\n\nSome text.\n\n---\n\nMore text.\n",
+    ],
+    [
+      "a note already damaged by an earlier release: the second pair is body",
+      "---\n---\n\n---\n---\n\n# Example\n",
+      "",
+      "\n---\n---\n\n# Example\n",
+    ],
+    [
+      "a sloppy close keeps its block",
+      "---\ntitle: a\n---junk\nbody\n",
+      "title: a",
+      "junk\nbody\n",
+    ],
+    ["a four-dash line is not a close fence", "---\n----\nbody\n", null, null],
+    [
+      "a key line right after the pair keeps its two-line block",
+      "---\n---x: 1\ntitle: a\n---\nbody\n",
+      "---x: 1\ntitle: a",
+      "body\n",
+    ],
+    ["an empty pair at the end of the text", "---\n---", "", ""],
+    ["trailing spaces on both fences, text end after the closer", "---  \n---  \n", "", ""],
+    [
+      "CRLF fences with a blank line before the body",
+      "---\r\n---\r\n\r\nbody\r\n",
+      "",
+      "\r\nbody\r\n",
+    ],
+    ["the empty block ends at its closer's own line end", "---\n---\n\n  x", "", "\n  x"],
+  ])("%s", (_label, text, block, rest) => {
+    const match = matchFrontmatterBlock(text);
+    if (block === null) {
+      expect(match).toBeNull();
+      return;
+    }
+    expect(match).not.toBeNull();
+    expect(match!.block).toBe(block);
+    expect(text.slice(match!.length)).toBe(rest!);
+    expect(match!.length).toBe(text.length - rest!.length);
+  });
+
+  test("a pair followed straight by a key line is not an empty block", () => {
+    // The page's effective visibility is what it has always been here: the
+    // block is `---\nvisibility: private`, line 1 is dropped with a notice,
+    // and the value still resolves. No blank line after the pair means no
+    // empty block.
+    const text = "---\n---\nvisibility: private\n---\nsecret\n";
+    const match = matchFrontmatterBlock(text);
+    expect(match).not.toBeNull();
+    expect(match!.block).toBe("---\nvisibility: private");
+    const [meta, body, notices] = parseFrontmatterTextWithNotices(text);
+    expect(meta["visibility"]).toBe("private");
+    expect(body).toBe("secret");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.code).toBe(DEGRADATION_CODE.frontmatterLineDropped);
+  });
+
+  test("an empty block parses to an empty map and its body, with no notices", () => {
+    const [meta, body, notices] = parseFrontmatterTextWithNotices("---\n---\n\nbody\n");
+    expect([meta, body, notices]).toEqual([{}, "body", []]);
+  });
+
+  test("a long run of blank or space lines after an unclosed opener stays linear", () => {
+    // The empty rule's opener takes horizontal whitespace only, like the
+    // main pattern's, so neither re-scans the run once per line.
+    for (const pad of ["\n".repeat(50_000), " ".repeat(50_000)]) {
+      const started = performance.now();
+      expect(matchFrontmatterBlock(`---\n${pad}`)).toBeNull();
+      expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
+    }
+  });
+
+  test("a long run of blank or space lines BEFORE the closer stays linear", () => {
+    // Decision 3 of issue 401's review: the run then a fence, so the
+    // timed path actually reaches the second fence instead of failing at
+    // the opener - the lazy body must not rescan the run per line.
+    // Blank lines are body lines (the run minus one newline is the
+    // block); a run of spaces is horizontal-only before the closer's
+    // newline, so no block closes and the answer is null - also linear.
+    const blankText = `---\n${"\n".repeat(50_000)}---\nbody\n`;
+    const started = performance.now();
+    const blank = matchFrontmatterBlock(blankText);
+    expect(blank).not.toBeNull();
+    expect(blank!.block).toBe("\n".repeat(49_999));
+    expect(blankText.slice(blank!.length)).toBe("body\n");
+    expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
+
+    const spaceStarted = performance.now();
+    expect(matchFrontmatterBlock(`---\n${" ".repeat(50_000)}---\nbody\n`)).toBeNull();
+    expect(performance.now() - spaceStarted).toBeLessThan(LINEAR_CEILING_MS);
+  });
+});
+
+describe("an ambiguous empty pair keeps its boundary keys (issue 401 review)", () => {
+  // A page whose text after an empty fence pair holds key lines before a
+  // later fence - typically imported Markdown whose template wrapped a
+  // YAML document that already carried its own `---` - reads both as an
+  // empty block and, the old way, as a block carrying those keys. The
+  // old reading wins whenever it yields any key: nothing a filter reads
+  // (visibility, provenance, an owner, a status) is lost, so a remote
+  // read cannot turn from denied to allowed, an export block cannot
+  // lapse, and a quarantined page stays quarantined.
+  const ambiguous =
+    "---\n---\n\nvisibility: private\norigin_channel: mcp-tool\ncontent_class: prompt-derived\n---\nsecret\n";
+
+  test("the three-key pair keeps all three keys and its remote read stays denied", () => {
+    const match = matchFrontmatterBlock(ambiguous);
+    expect(match).not.toBeNull();
+    expect(match!.block).toBe(
+      "---\n\nvisibility: private\norigin_channel: mcp-tool\ncontent_class: prompt-derived",
+    );
+    expect(ambiguous.slice(match!.length)).toBe("secret\n");
+    const [meta, body] = parseFrontmatterTextWithNotices(ambiguous);
+    expect(meta).toEqual({
+      visibility: "private",
+      origin_channel: "mcp-tool",
+      content_class: "prompt-derived",
+    });
+    expect(body).toBe("secret");
+    expect(remoteReadable(ambiguous)).toBe(false);
+  });
+
+  test("an indented boundary key, which the parser reads after trimming, keeps the old reading too", () => {
+    const text = "---\n---\n\n  visibility: private\n---\nsecret\n";
+    expect(parseFrontmatterTextWithNotices(text)[0]).toEqual({ visibility: "private" });
+    expect(remoteReadable(text)).toBe(false);
+  });
+
+  test("the same shape with only access: private denies the remote read too", () => {
+    const text = "---\n---\n\naccess: private\n---\nsecret\n";
+    const match = matchFrontmatterBlock(text);
+    expect(match).not.toBeNull();
+    expect(match!.block).toBe("---\n\naccess: private");
+    const [meta, body] = parseFrontmatterTextWithNotices(text);
+    expect(meta).toEqual({ access: "private" });
+    expect(body).toBe("secret");
+    expect(remoteReadable(text)).toBe(false);
+  });
+
+  test.each([
+    [
+      "a setext heading after the pair holds no key line: the pair is empty",
+      "---\n---\n\nTitle\n---\ntext",
+      "",
+      "\nTitle\n---\ntext",
+    ],
+    [
+      "any key line after the pair keeps the old reading, not only a boundary key",
+      "---\n---\n\ntitle: x\n---\ntext",
+      "---\n\ntitle: x",
+      "text",
+    ],
+  ])("%s", (_label, text, block, rest) => {
+    const match = matchFrontmatterBlock(text);
+    expect(match).not.toBeNull();
+    expect(match!.block).toBe(block);
+    expect(text.slice(match!.length)).toBe(rest);
+  });
+
+  test("an owner claim after the pair keeps the owner key a shared export blocks on", () => {
+    const text = "---\n---\n\nowner: alice\n---\nsecret\n";
+    const [meta, body] = parseFrontmatterTextWithNotices(text);
+    expect(meta).toEqual({ owner: "alice" });
+    expect(body).toBe("secret");
+  });
+
+  test("a quarantine status after the pair keeps the page quarantined", () => {
+    const text = "---\n---\n\nstatus: quarantine\n---\nsecret\n";
+    const [meta, body] = parseFrontmatterTextWithNotices(text);
+    expect(meta).toEqual({ status: "quarantine" });
+    expect(body).toBe("secret");
+    expect(classifyRetrievalTrust(meta).quarantined).toBe(true);
+  });
+
+  test("the ambiguous page still appends like any frontmatter page", () => {
+    // Today's reading includes today's write behaviour: the page parses
+    // with its keys, so an append rewrites a real frontmatter block and
+    // never nests a second empty pair.
+    const path = join(tmp, "Ambiguous.md");
+    writeFileSync(path, ambiguous, "utf8");
+    writeFrontmatter(path, parseFrontmatterText(ambiguous)[0], "secret\n\nappended");
+    const written = readFileSync(path, "utf8");
+    const [meta, body] = parseFrontmatterTextWithNotices(written);
+    expect(meta).toMatchObject({ visibility: "private" });
+    expect(body).toContain("appended");
+    expect(written.split("---\n---\n\n").length - 1).toBe(0);
+  });
+});
+
+describe("parseFrontmatterText round-trips what formatFrontmatter writes", () => {
+  test.each([
+    [{}, ""],
+    [{}, "plain"],
+    [{ visibility: "private" }, "plain"],
+    [{}, "a\n\n---\n\nb"],
+    [{}, "---\nvisibility: private\n---\ntext"],
+    [{}, "---\n---\n\nbody"],
+    [{}, "---"],
+  ])("map %j, body %j", (map, body) => {
+    expect(parseFrontmatterText(formatFrontmatter(map, body))).toEqual([map, body]);
   });
 });

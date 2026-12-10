@@ -7008,7 +7008,7 @@ var init_private_region = __esm(() => {
 });
 
 // src/core/pulse/constants.ts
-var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_MOVE_KIND = "pulse-move", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
+var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_MOVE_KIND = "pulse-move", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_CHANGE_ACTORS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
 var init_constants2 = __esm(() => {
   PULSE_RECORD_KINDS = Object.freeze([
     PULSE_SLOT_KIND,
@@ -7053,6 +7053,7 @@ var init_constants2 = __esm(() => {
   PULSE_STATES = Object.freeze(["open", "answered", "done", "withdrawn"]);
   PULSE_CLOSE_STATES = Object.freeze(["done", "withdrawn"]);
   PULSE_ARCHIVE_REASONS = Object.freeze(["retention", "checkpoint"]);
+  PULSE_CHANGE_ACTORS = Object.freeze(["agent", "owner", "product"]);
   PULSE_AUTHORITIES = Object.freeze(["human", "agent"]);
   PULSE_REFUSAL_REASONS = Object.freeze([
     "not-on-store",
@@ -10290,6 +10291,28 @@ var init_privacy_markers = __esm(() => {
 // src/core/vault.ts
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync20, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { dirname as dirname19, join as join29, relative as relative8 } from "node:path";
+function blockHoldsKeyLine(block) {
+  for (const line of block.split(`
+`)) {
+    if (KEY_VALUE_RE.test(line.trim()))
+      return true;
+  }
+  return false;
+}
+function matchFrontmatterBlock(text) {
+  const empty = EMPTY_FRONTMATTER_RE.exec(text);
+  if (empty !== null) {
+    const legacy = FRONTMATTER_RE.exec(text);
+    if (legacy !== null && blockHoldsKeyLine(legacy[1])) {
+      return { block: legacy[1], length: legacy[0].length };
+    }
+    return { block: "", length: empty[0].length };
+  }
+  const match = FRONTMATTER_RE.exec(text);
+  if (match === null)
+    return null;
+  return { block: match[1], length: match[0].length };
+}
 function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
@@ -10311,12 +10334,12 @@ function parseFrontmatterTextWithNotices(raw, opts = {}) {
   const notices = [];
   const site = opts.site ?? FRONTMATTER_SITE;
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
-  const match = FRONTMATTER_RE.exec(text);
-  if (!match) {
+  const block = matchFrontmatterBlock(text);
+  if (!block) {
     return [{}, text.trim(), notices];
   }
-  const fmBlock = match[1];
-  const body = text.slice(match[0].length).trim();
+  const fmBlock = block.block;
+  const body = text.slice(block.length).trim();
   const metadata = {};
   const lines = fmBlock.split(`
 `);
@@ -10478,7 +10501,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var FRONTMATTER_RE, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8, HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
+var FRONTMATTER_RE, EMPTY_FRONTMATTER_RE, BYTE_ORDER_MARK = 65279, FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*", FRONTMATTER_KEY_RE, KEY_VALUE_RE, DASH_ITEM_RE, MEDIA_EXTENSIONS, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8, HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_constants();
   init_scoped_rule_key();
@@ -10491,6 +10514,7 @@ var init_vault = __esm(() => {
   init_visibility();
   init_fs_utils();
   FRONTMATTER_RE = /^---[^\S\n]*\n([\s\S]*?)\n---\s*\n?/;
+  EMPTY_FRONTMATTER_RE = /^---[^\S\n]*\n---[^\S\n]*(?:\n|$)(?=$|[^\S\n]*(?:\n|$))/;
   FRONTMATTER_KEY_RE = new RegExp(`^${FRONTMATTER_KEY_PATTERN}$`);
   KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*$`);
   DASH_ITEM_RE = /^-(?:\s+(.*))?$/;

@@ -88,6 +88,8 @@ export const PULSE_TAIL_TEXT =
   "and record the answer with an answer change naming that item's id. A change text is read " +
   "aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no " +
   "address, e-mail address, file path or file name, item token, identifier, hash, call or " +
-  "flag, and no reference to earlier messages; name each in words. On a write, give " +
+  "flag, and no reference to earlier messages; name each in words. When the change text holds " +
+  "digits, Latin words or abbreviations, also give spoken_text: the same sentence as it is " +
+  "pronounced, with digits and Latin names in words of the board language. On a write, give " +
   "owner_language, the language the owner writes to you in, and leave it out when no owner is " +
   "in the conversation.";

@@ -122,6 +122,14 @@ export type OriginChannelStamp = OriginChannel | typeof ORIGIN_CHANNEL_UNSET;
  */
 export const ORIGIN_CHANNEL_FIELD = "origin_channel";
 
+/**
+ * The on-disk key of the sibling provenance field, declared beside
+ * {@link ORIGIN_CHANNEL_FIELD}; `brain/provenance/content-class.ts`
+ * re-exports it, so the stamp, the reserved-update guard and the egress
+ * filter keep one spelling.
+ */
+export const CONTENT_CLASS_FIELD = "content_class";
+
 export function isOriginChannel(value: unknown): value is OriginChannel {
   return typeof value === "string" && (ORIGIN_CHANNELS as ReadonlyArray<string>).includes(value);
 }

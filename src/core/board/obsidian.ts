@@ -40,6 +40,7 @@ import { isPathInsideResolved } from "../store/store-paths.ts";
 import { boardFamilyNames, projectPageName } from "../view/board-names.ts";
 import { catchUpWhere } from "../view/catch-up.ts";
 import { VIEW_RENDER_KIND } from "../view/constants.ts";
+import { matchFrontmatterBlock } from "../vault.ts";
 import { isOwnDirectory, isOwnRegularFile, readOwnRegularFile } from "./regular-file.ts";
 import type { BoardObsidianPage } from "./machine-settings.ts";
 import type { BoardLevel } from "./projection.ts";
@@ -120,9 +121,14 @@ const PAGE_HEAD_BYTES = 64 * 1024;
 
 /** The store a page's frontmatter names (`o2b_store`), or `null`. */
 function pageStore(text: string): string | null {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text);
-  if (match === null) return null;
-  const line = /^o2b_store:\s*"?([^"\r\n]*?)"?\s*$/mu.exec(match[1]!);
+  // The block boundary is the shared parser's (`matchFrontmatterBlock`),
+  // not a private lazy-fence regex: on the empty fence pair
+  // `formatFrontmatter({})` writes, a private regex scans past the pair
+  // and can lift an `o2b_store:` line out of the body the parser reads
+  // as body, claiming another store's board page as this one's.
+  const fm = matchFrontmatterBlock(text);
+  if (fm === null) return null;
+  const line = /^o2b_store:\s*"?([^"\r\n]*?)"?\s*$/mu.exec(fm.block);
   return line === null ? null : line[1]!;
 }
 

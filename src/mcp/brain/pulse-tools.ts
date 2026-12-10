@@ -81,6 +81,7 @@ const ACTION_PROPERTIES: Readonly<
     deadline: "nullable",
     replaces: "stringList",
     change_text: "required",
+    spoken_text: "string",
   },
   edit: {
     number: "string",
@@ -92,6 +93,7 @@ const ACTION_PROPERTIES: Readonly<
     deadline: "nullable",
     replaces: "stringList",
     change_text: "required",
+    spoken_text: "string",
   },
   close: {
     number: "string",
@@ -99,6 +101,7 @@ const ACTION_PROPERTIES: Readonly<
     keep_until: "string",
     checkpoint: "string",
     change_text: "required",
+    spoken_text: "string",
   },
   withdraw: {
     number: "string",
@@ -106,6 +109,7 @@ const ACTION_PROPERTIES: Readonly<
     keep_until: "string",
     checkpoint: "string",
     change_text: "required",
+    spoken_text: "string",
   },
   reopen: {
     number: "string",
@@ -113,8 +117,9 @@ const ACTION_PROPERTIES: Readonly<
     waiting: "nullable",
     meanwhile: "nullable",
     change_text: "required",
+    spoken_text: "string",
   },
-  answer: { item: "required", text: "required", change_text: "required" },
+  answer: { item: "required", text: "required", change_text: "required", spoken_text: "string" },
   rename: { letters: "required", quote: "string" },
   name: { name: "required", quote: "required" },
   checkpoint: { label: "string" },
@@ -163,13 +168,15 @@ function readInput(args: Record<string, unknown>): {
 
 function linesInput(value: unknown): Record<string, unknown> {
   if (!isObject(value)) throw shapeError("lines must be an object");
-  onlyKeys(value, ["now", "recent", "next", "change_text"], "lines");
+  onlyKeys(value, ["now", "recent", "next", "change_text", "spoken_text"], "lines");
   if (value["now"] !== undefined && value["now"] !== null && typeof value["now"] !== "string")
     throw shapeError("lines.now must be a string or null");
   // Whether the lines need it is the handler's to judge (refused `invalid`
   // naming `lines.change_text`): lines equal to the session's block do not.
   if (value["change_text"] !== undefined && typeof value["change_text"] !== "string")
     throw shapeError("lines.change_text must be a string");
+  if (value["spoken_text"] !== undefined && typeof value["spoken_text"] !== "string")
+    throw shapeError("lines.spoken_text must be a string");
   for (const key of ["recent", "next"]) {
     if (value[key] !== undefined) stringList(value[key], `lines.${key}`, 0, PULSE_LINES_MAX);
   }
@@ -362,6 +369,11 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               description:
                 "One sentence in the board language on what changed in the session's work, under change_text's rule; required whenever lines change the session's block, or clear it.",
             },
+            spoken_text: {
+              type: "string",
+              description:
+                "Optional: the same sentence as pronounced, digits and Latin names in words of the board language; give it when change_text holds digits, Latin words or abbreviations.",
+            },
           },
         },
         owner_language: {
@@ -395,6 +407,11 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
                 type: "string",
                 description:
                   "All but rename, name, checkpoint: read aloud: a raise's gist, else what changed and for what; board language, one line, max 140; no addresses, files, tokens, ids, code.",
+              },
+              spoken_text: {
+                type: "string",
+                description:
+                  "Optional: the same sentence as pronounced, digits and Latin names in words of the board language; give it when change_text holds digits, Latin words or abbreviations.",
               },
               item: {
                 type: "string",

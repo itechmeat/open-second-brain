@@ -145,6 +145,52 @@ test("a page clearing the trio and the reuse floor is admitted with one envelope
   expect(candidate.reuseScore).toBeGreaterThanOrEqual(MATURE_PAGE_REUSE_FLOOR);
 });
 
+test("the body of an empty-pair page with a --- rule keeps its first lines (issue 401 review)", () => {
+  // Issue 401's review: `readPageBody` used to locate the block's end
+  // with the first `\n---` scan. On the empty fence pair
+  // `formatFrontmatter({})` writes, that scan skips the pair's own
+  // closer and cuts at the next fence-looking line, so the body's first
+  // lines never reach the draft prompt (probed against the old logic:
+  // it returned just "rule" for this text). The boundary is the shared
+  // parser's now. The page itself carries no frontmatter keys, so the
+  // maturity trio still skips it - confidence defaults to low - which
+  // is why the assertion below runs at the only level the trio admits:
+  // the same body shape under a real frontmatter block.
+  writeFileSync(
+    join(vault, "notes/damaged.md"),
+    "---\n---\n\nBody opening line.\n\n---\nrule\n",
+    "utf8",
+  );
+  writeFileSync(
+    join(vault, "notes/admitted-with-rule.md"),
+    [
+      "---",
+      "title: Admitted with rule",
+      "tier: core",
+      "_lifecycle: verified",
+      "_confidence: high",
+      `created_at: ${FRESH}`,
+      "---",
+      "",
+      "Body opening line.",
+      "",
+      "---",
+      "rule",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  recordReuse("notes/admitted-with-rule.md", 4);
+
+  const report = plan();
+  const candidate = report.admitted.find((a) => a.path === "notes/admitted-with-rule.md");
+  expect(candidate).toBeDefined();
+  expect(candidate!.llmStep.prompt).toContain("Body opening line.");
+  // And the damaged empty-pair page is not mistaken for skill material:
+  // with no frontmatter at all its tier resolves to the default.
+  expect(skipReasonFor("notes/damaged.md")).toBe(SKILL_PAGE_SKIP_REASON.tier);
+});
+
 test("each trio dimension rejects by name, and no envelope is built for it", () => {
   writePage("notes/low-tier.md", { title: "Low tier", tier: "supporting" });
   writePage("notes/stale.md", { title: "Stale", lifecycle: "stable", created: ANCIENT });

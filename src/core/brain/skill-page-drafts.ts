@@ -40,7 +40,7 @@ import { posix, relative } from "node:path";
 import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { discoverSkills, skillRoots } from "../surface/skills.ts";
-import { EXCLUDED_DIRS, listVaultPages, slugify } from "../vault.ts";
+import { EXCLUDED_DIRS, listVaultPages, matchFrontmatterBlock, slugify } from "../vault.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
 import { observedReuseRates } from "./observed-use.ts";
 import {
@@ -448,8 +448,13 @@ function readPageBody(abs: string): string {
     );
   }
   if (!text.startsWith("---\n")) return text.trim();
-  const end = text.indexOf("\n---", 4);
-  return end < 0 ? text.trim() : text.slice(end + "\n---".length).trim();
+  // The block boundary is the shared parser's (`matchFrontmatterBlock`),
+  // not a first `\n---` scan: on the empty fence pair
+  // `formatFrontmatter({})` writes, the first scan skips the pair's own
+  // closer and then cuts at the next fence-looking line, dropping the
+  // body's first lines out of the prompt the draft is grounded in.
+  const fm = matchFrontmatterBlock(text);
+  return fm === null ? text.trim() : text.slice(fm.length).trim();
 }
 
 function toPosixRel(vault: string, abs: string): string {

@@ -122,6 +122,10 @@ export type PulseCloseState = (typeof PULSE_CLOSE_STATES)[number];
 export const PULSE_ARCHIVE_REASONS = Object.freeze(["retention", "checkpoint"] as const);
 export type PulseArchiveReason = (typeof PULSE_ARCHIVE_REASONS)[number];
 
+/** Who made the change a change-command entry reports: the owner's record, the product itself, or an agent's. */
+export const PULSE_CHANGE_ACTORS = Object.freeze(["agent", "owner", "product"] as const);
+export type PulseChangeActor = (typeof PULSE_CHANGE_ACTORS)[number];
+
 /** The authorities a board record carries: `agent` from the tool, `human` from the verb. */
 export const PULSE_AUTHORITIES = Object.freeze(["human", "agent"] as const);
 export type PulseAuthority = (typeof PULSE_AUTHORITIES)[number];
@@ -198,6 +202,12 @@ export const PULSE_QUOTE_MAX = 400;
  * only: a record a release before stored with a longer text still folds.
  */
 export const PULSE_CHANGE_TEXT_MAX = 140;
+/**
+ * The most code points of a `spoken_text` (change pulse-spoken-ear): the
+ * same sentence as it is pronounced, beside the change text. Longer than
+ * the change text's, since words stand where digits and names stood.
+ */
+export const PULSE_SPOKEN_TEXT_MAX = 200;
 /** The recent changes each item of the snapshot keeps, newest last (design D15). */
 export const PULSE_DIFF_MAX = 10;
 /** One work line. */

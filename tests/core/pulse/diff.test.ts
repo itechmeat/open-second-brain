@@ -133,12 +133,29 @@ describe("an item's recent changes", () => {
     const [raiseRecord] = recordsOfKind(a, "pulse-raise");
     const [editRecord] = recordsOfKind(a, "pulse-transition");
     expect(diffOn(a, "Which database?")).toEqual([
-      { id: raiseRecord!.id, at: atOf(raiseRecord!), op: "raised", text: CHANGE_TEXT },
+      {
+        id: raiseRecord!.id,
+        at: atOf(raiseRecord!),
+        op: "raised",
+        text: CHANGE_TEXT,
+        spoken_text: null,
+        authority: "agent",
+        fixed: false,
+        via: null,
+        answer: null,
+        reason: null,
+      },
       {
         id: editRecord!.id,
         at: atOf(editRecord!),
         op: "edited",
         text: "Deadline moved to Friday so the review fits",
+        spoken_text: null,
+        authority: "agent",
+        fixed: false,
+        via: null,
+        answer: null,
+        reason: null,
       },
     ]);
     // A read of the item by the handler shows nothing of the list: it is the JSON's alone.
@@ -169,12 +186,24 @@ describe("an item's recent changes", () => {
       at: atOf(all.at(-1)!),
       op: "edited",
       text: "Edit 12 of the deadline.",
+      spoken_text: null,
+      authority: "agent",
+      fixed: false,
+      via: null,
+      answer: null,
+      reason: null,
     });
     expect(diff.at(0)).toEqual({
       id: all[2]!.id,
       at: atOf(all[2]!),
       op: "edited",
       text: "Edit 3 of the deadline.",
+      spoken_text: null,
+      authority: "agent",
+      fixed: false,
+      via: null,
+      answer: null,
+      reason: null,
     });
   });
 

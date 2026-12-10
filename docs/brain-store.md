@@ -794,8 +794,10 @@ the agent wrote with its write of the session's work lines; a record a
 release before wrote carries none, and a machine on 2.4.0 ignores the
 field and folds the record as before. Each item
 of the snapshot carries `diff`, its ten newest changes in record order,
-newest last, each `{ id, at, op, text }` with the id of the record that
-made it; a renumber, a rename of letters, an adoption of a 2.2.0 group
+newest last, each `{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason }` with the id of the record that
+made it; `answer` is the answer text the record holds (a close's `answer`, or the text of an owner answer) and
+`reason` the reason a reopen record holds, both `null` where the record holds none, and both absent in a
+snapshot of an earlier release, which a reader takes as `null`; a renumber, a rename of letters, an adoption of a 2.2.0 group
 and a record of 2.2.0 carry no sentence and add the fixed sentence of
 their op in the board language the snapshot is built in. The list is
 derived from the records, the same on every machine, and nothing else of
@@ -826,24 +828,35 @@ board changes with one JSON document on standard input:
       "kind": "question",
       "project": "alpha",
       "project_name": null,
+      "project_spoken_name": "alpha",
+      "actor": "agent",
       "summary": "Which database should the index use?",
       "waiting": "blocked",
       "state": "open",
       "origin": "local",
       "at": "2026-11-29T10:05:30.000Z",
       "id": "01JD3F5Q8Z0000000000000001",
-      "text": "Need your choice of database before the index is built."
+      "text": "Need your choice of database before the index is built.",
+      "spoken_text": null,
+      "spoken": "Need your choice of database before the index is built.",
+      "details": "The index needs a database that answers point queries.",
+      "changed": null,
+      "answer": null,
+      "reason": null
     }
   ],
   "line_changes": [
     {
       "project": "alpha",
       "project_name": null,
+      "project_spoken_name": "alpha",
       "session": "9f2c1e40a7b3",
       "now": "Building the index",
       "recent": [],
       "next": ["Measuring the search speed"],
       "text": "The index build has started, the first speed check comes next.",
+      "spoken_text": null,
+      "spoken": "The index build has started, the first speed check comes next.",
       "origin": "local",
       "at": "2026-11-29T10:05:31.000Z"
     }
@@ -861,16 +874,92 @@ command written for schema 1 needs adapting. Since 2.3.1 every change and
 every line change also carries `project_name`, the display name of
 `project` in force in the rebuild that built the document (`null` without
 one, for a 2.2.0 group and for "Outside projects"); every other field is
-as before, so a command that reads named fields needs no change. A queue
-2.3.0 left has no `project_name`: each of its changes gets it when the
-dispatcher delivers it, the display name the snapshot then shows for the
-project, `null` when it has none or is no longer on the board. Since
+as before, so a command that reads named fields needs no change. Since
+this change every change and every line change also carries
+`project_spoken_name`, what a voice says for the entry's group, never
+`null`: the label the page shows for the group on its chip and heading in
+the board language — for a project the display name when one is set, else
+the group's own name, and for a 2.2.0 group its key, with the localized
+name of "Outside projects" for outside. Since this change
+every item change also carries `actor`, who made the change it reports:
+`owner` when the record was made by the owner's authority (a verb of the
+shell or the page — an answer, a close, a withdrawal, a reopen, a
+checkpoint, a move, an adoption, a rename, a name — or the owner's mark
+of a notice seen on the page; an answer an agent relayed in the owner's
+words is the agent's record and `actor` `agent`; a rename made through
+the agent's tool and an automatic renumber are their records' own too, so
+their `actor` is `agent` — the actor follows the authority the record
+itself carries, never the verb), `product` when no
+record made it or the product wrote the sentence itself (a stale mark, an
+archive by retention or by a reached checkpoint with no archive record),
+and `agent` for everything else, an agent's `brain_pulse` write. A queue
+2.3.0 left has no `project_name`, `project_spoken_name` or `actor`: each
+of its changes gets them when the dispatcher delivers it — the display
+name the snapshot then shows for the project (`null` when it has none or
+is no longer on the board), the label that snapshot shows for the group
+in the board language, and the actor from the record's entry in the
+snapshot when the entry is reachable by its id, the simple fallback
+(`product` when no record made the change, `agent` when one did) where it
+is not. The same restoration fills what the sentence came from and what a
+voice says, by the one rule the fresh changes take. Since
 2.5.0 every line change carries `text`, the sentence the writing agent
 gave as `lines.change_text` when it wrote the block's lines. It is `null`
 for a block a release before 2.5.0 wrote, for the lines 2.2.0 wrote, and
 on a line change from a queue a release before 2.5.0 left, which the
 dispatcher delivers with `text` added as `null`; a handler that shows the
-sentence shows nothing for `null`. The schema stays 2: `text` is a field
+sentence shows nothing for `null`. Since this change every change and
+every line change also carries `spoken_text`, what the writing agent gave
+as the sentence pronounced (`changes[<i>].spoken_text` or
+`lines.spoken_text`, [mcp.md](mcp.md#the-spoken-text)), `null` when it
+gave none, and `spoken`, the sentence a voice says: `spoken_text` when it
+was given, else `text` (so `null` on a line change of a block a release
+before wrote), and, when the sentence is the product's or the owner's
+authority's own (a fixed sentence of the board language: a stale mark,
+the mark of a notice seen, a fixed archive sentence, and the fixed
+sentences of a renumber, a rename and an adoption), the fixed sentence
+followed by the item's summary whole, however long it is: nothing of an
+item is cut. A change or line change a queue a release before this
+change left has neither field: the dispatcher delivers it with
+`spoken_text` and `spoken` by the same rule, restored from the record's
+entry in the snapshot when that entry is reachable by its id, from the
+entry alone where it is not. Since this change a consumer speaks a change
+when its `spoken` is not `null` and stays silent when it is: `spoken` is
+`null` for the close the owner's mark of a notice seen on the page makes
+(known to every machine by the semantic marker the mark's plan wrote on
+its record, carried through the fold and the snapshot, never judged from
+the sentence) and for an archive no record made whose origin is `time` —
+a retention that passed or a reached checkpoint. `spoken_text` and `text`
+stand unchanged on both; the stale mark keeps its sentence, spoken with
+the summary after it. Since this change every item change also carries
+four fields that carry the item whole (change pulse-whole-item):
+`details`, the item's details exactly as the snapshot item holds them
+(`null` when it holds none); `changed`, the names of the editable item
+fields whose value differs between the previous and the current snapshot
+item, in the editable set's own order (`kind`, `summary`, `details`,
+`waiting`, `meanwhile`, `deadline`), only on an `edited` change, `null`
+on every other op, on an `edited` change of an item the previous
+snapshot did not hold, and on an `edited` change whose item's editable
+fields all equal the previous snapshot item (an answer's entry left the
+ten and an edit that undid itself stands for the change) — `null` there
+means "not known, or nothing editable differs"; and `answer` and
+`reason`, the answer text the record of an
+`answered` change, or of a `closed` or `withdrawn` change that ends with
+an answer, holds, and the reason a `reopened` change's record holds, read
+through the fold from the record's body by its id, so a later change of
+the item does not leak into an earlier one, `null` on every other op,
+where the record carries none, and on a record of another kind whose
+body carries a stray `answer` field (validators allow unknown fields on
+old records, and an edit or a reopen holds no answer). An answer or a
+reason is written only
+through a call that refused a private region on it already, on the same
+path that judges a summary or a change text, so nothing private reaches
+the document. A change a queue a release before this change wrote holds
+none of the four: the dispatcher delivers it with them filled — the
+details from the snapshot item when the item is still on the board, else
+`null`; `changed` `null`; the answer and the reason restored from the
+record's entry in the snapshot where that entry is reachable by its id,
+`null` where it is not. The
+schema stays 2: `text` is a field
 added to a line change, as `project_name` was in 2.3.1, and a command
 that reads named fields needs no change. A queue the previous build
 left (schema 1) waits, whole, for the first refresh of this release: a
@@ -883,7 +972,13 @@ page shows today for its numbers (a displaced `1@dev-b` is delivered as
 of one entry of the item's recent changes (the n-th queued change of an
 item, op and time takes the n-th entry of that op at that time), and
 `session` `null` and `text` `null` on its line changes; a `stale` change and an archive,
-which a 2.2.0 record never made, keep `id` `null` and the fixed sentence.
+which a 2.2.0 record never made, keep `id` `null` and the fixed sentence;
+the details, the answer and the reason come from the entry and the item
+of the snapshot where they are reachable, and the answer and the reason
+only where the entry is the queued change's record beyond doubt — one
+entry of that op for the item in the snapshot and one queued change of
+that op for the item in the batch (a positional match alone can name the
+entry of another change) — `null` where they are not.
 A change whose fields do not allow that (its number names no single item,
 its former number names another item, no entry is left for it, a field is
 missing) is dropped, with one line in `pulse/trigger.log` that says how

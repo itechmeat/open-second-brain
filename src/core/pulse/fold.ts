@@ -263,6 +263,8 @@ export interface FoldedItem {
     readonly id: string;
     readonly at: number;
     readonly device: string;
+    /** The authority the record's own body names, as in {@link FoldedDiffEntry}. */
+    readonly authority: PulseAuthority;
   } | null;
   /** Whether its agent owes news on it; never `true` for a notice (change pulse-notices). */
   readonly stale: boolean;
@@ -296,8 +298,47 @@ export interface FoldedDiffEntry {
   readonly op: PulseDiffOp;
   /** The record's sentence; `null` when the record carries none. */
   readonly text: string | null;
+  /**
+   * The record's sentence as it is pronounced (change pulse-spoken-ear);
+   * `null` when the record carries none. A record without the field
+   * (a release before) folds to `null`.
+   */
+  readonly spoken_text: string | null;
   /** The record's device: the origin of the change it reports, never in the snapshot document. */
   readonly device: string;
+  /**
+   * The authority the record's own body names, as it was written: an
+   * answer keeps its writer's, though the round folds it with the
+   * owner's (design D12.1). The change command reports the change as the
+   * actor `owner` for `human` and `agent` otherwise (change
+   * pulse-spoken-name).
+   */
+  readonly authority: PulseAuthority;
+  /**
+   * Whether the sentence is the product's, not its writer's (change
+   * pulse-spoken-ear): `true` when the record carries none (the fixed
+   * one of the op stands) or when its body marks the template with
+   * `fixed: true` (the writer's plan picked the template), `false` when
+   * the record carries its own sentence. Decided where the text is
+   * chosen, never from the authority.
+   */
+  readonly fixed: boolean;
+  /**
+   * The semantic marker of the record that made the change: `"seen"` for
+   * the close the owner's mark of a notice seen on the page makes, `null`
+   * otherwise. A voice stays silent for it, whatever its sentence says.
+   */
+  readonly via: "seen" | null;
+  /**
+   * The answer text the record holds: a close's `answer`, or the text of
+   * an owner answer; `null` on a record that holds none (a raise, an
+   * edit, a reopen, a renumber, a rename, an adoption, an archive).
+   * Carried through the snapshot entry into the change document, so a
+   * later change of the item does not leak into an earlier one.
+   */
+  readonly answer: string | null;
+  /** The reason a reopen record holds; `null` on every other record. */
+  readonly reason: string | null;
 }
 
 /** An entry in the making, with the record's place in fold order. */
@@ -317,6 +358,13 @@ interface ExtraAcc extends FoldedDiffEntry {
    * it): the fixed one of the board language stands.
    */
   readonly text: null;
+  /** No spoken sentence either: the fixed one is spoken whole (change pulse-spoken-ear). */
+  readonly spoken_text: null;
+  readonly fixed: true;
+  readonly via: null;
+  /** No answer and no reason: a renumber, a rename and an adoption hold none. */
+  readonly answer: null;
+  readonly reason: null;
   /** The item (a renumber), the canonical project (a rename) or the 2.2.0 group key (an adoption). */
   readonly target: string;
   readonly seq: number;
@@ -359,6 +407,11 @@ export interface FoldedBlock {
    * the block of 2.2.0 lines.
    */
   readonly text: string | null;
+  /**
+   * The sentence as it is pronounced (change pulse-spoken-ear):
+   * `lines.spoken_text`; `null` when the record carries none.
+   */
+  readonly spoken_text: string | null;
   /** Its last board write, epoch milliseconds: the newest record of its session, or of the 2.2.0 lines. */
   readonly at: number;
 }
@@ -517,6 +570,8 @@ interface SessionLinesAcc {
   readonly lines: WorkLines;
   /** The sentence of the write that set the lines; `null` on a record of a release before 2.5.0. */
   readonly text: string | null;
+  /** The sentence as it is pronounced (change pulse-spoken-ear); `null` when none. */
+  readonly spoken_text: string | null;
 }
 
 /** The token a renumber gave an item 2.2.0 numbered (design D2, D5): its project, number and the renumber's clock. */
@@ -558,6 +613,7 @@ interface RoundAcc {
     readonly id: string;
     readonly at: number;
     readonly device: string;
+    readonly authority: PulseAuthority;
     readonly seq: number;
     readonly closes: string | null;
   }>;
@@ -961,7 +1017,23 @@ export class PulseFolder {
         rounds: [newRound(1, null)],
         humanAnswers: [],
         // The first record of the item in order is its raise (design D15).
-        diff: [{ id: record.id, at: ms, op: "raised", text: null, device: record.device, seq }],
+        diff: [
+          {
+            id: record.id,
+            at: ms,
+            op: "raised",
+            text: null,
+            spoken_text: null,
+            device: record.device,
+            authority: recordAuthority(body),
+            // A record of 2.2.0 carries no sentence: the fixed one stands.
+            fixed: true,
+            via: null,
+            answer: null,
+            reason: null,
+            seq,
+          },
+        ],
         raiseSeq: seq,
         updatedAt: ms,
         updatedDevice: record.device,
@@ -983,7 +1055,7 @@ export class PulseFolder {
       return;
     }
     // Every other kind names an item: a 2.2.0 record carries no sentence (design D15).
-    this.#changeItem(record, record.kind, body, seq, ms, authority, null);
+    this.#changeItem(record, record.kind, body, seq, ms, authority, null, null);
   }
 
   /**
@@ -999,6 +1071,7 @@ export class PulseFolder {
     ms: number,
     authority: PulseAuthority,
     changeText: string | null,
+    spokenText: string | null,
   ): void {
     const acc = this.#items.get(body["item"] as string);
     if (acc === undefined)
@@ -1030,12 +1103,38 @@ export class PulseFolder {
           ms,
           seq,
           changeText,
+          spokenText,
+          // Whether the sentence is the template: the same rule as the
+          // entry below takes (change pulse-spoken-ear).
+          changeText === null || body["fixed"] === true,
           this.#replaceLookup(),
         );
       // One entry per record that changes the item, in record order (design D15).
       const op = diffOpOf(kind, body);
       if (op !== null)
-        acc.diff.push({ id: record.id, at: ms, op, text: changeText, device: record.device, seq });
+        acc.diff.push({
+          id: record.id,
+          at: ms,
+          op,
+          text: changeText,
+          spoken_text: spokenText,
+          device: record.device,
+          // The write's own authority: an answer keeps its writer's (design D12.1).
+          authority: recordAuthority(body),
+          // The sentence is the writer's own unless the record marks it as
+          // the product's template; a record that carries none is filled
+          // with the template (change pulse-spoken-ear).
+          fixed: changeText === null || body["fixed"] === true,
+          // The owner's mark of a notice seen carries the semantic marker
+          // its plan wrote; a voice stays silent for it.
+          via: body["via"] === "seen" ? "seen" : null,
+          // The answer and the reopen reason the record's body holds,
+          // through to the snapshot entry and the change document (change
+          // pulse-whole-item).
+          answer: bodyAnswer(kind, body),
+          reason: bodyReason(kind, body),
+          seq,
+        });
       if (ms >= acc.updatedAt) {
         acc.updatedAt = ms;
         acc.updatedDevice = record.device;
@@ -1057,6 +1156,7 @@ export class PulseFolder {
     // The sentence the owner reads for this change (design D15), read
     // before the body takes its 2.2.0 shape, where `text` is an answer.
     const changeText = typeof body["text"] === "string" ? (body["text"] as string) : null;
+    const spokenText = bodySpokenText(body);
     const as = changeAs2_2_0(record.kind, body);
     if (as.kind === PULSE_STATE_KIND) {
       const ref = body["ref"] as string;
@@ -1072,7 +1172,7 @@ export class PulseFolder {
         seq,
       });
     }
-    this.#changeItem(record, as.kind, as.body, seq, ms, as.authority, changeText);
+    this.#changeItem(record, as.kind, as.body, seq, ms, as.authority, changeText, spokenText);
   }
 
   /**
@@ -1109,7 +1209,16 @@ export class PulseFolder {
           at: recordMs(record),
           op: "renamed",
           text: null,
+          spoken_text: null,
           device: record.device,
+          // The record's own authority: a rename through the agent's tool
+          // keeps the agent's (change pulse-spoken-name).
+          authority: recordAuthority(body),
+          // No record sentence: the fixed one is rendered from the template.
+          fixed: true,
+          via: null,
+          answer: null,
+          reason: null,
           target: renamed,
           seq,
         });
@@ -1158,7 +1267,14 @@ export class PulseFolder {
           at: ms,
           op: "raised",
           text: body["text"] as string,
+          spoken_text: bodySpokenText(body),
           device: record.device,
+          authority: recordAuthority(body),
+          // The writer's own sentence unless the plan marked the template.
+          fixed: body["fixed"] === true,
+          via: null,
+          answer: null,
+          reason: null,
           seq,
         },
       ],
@@ -1178,6 +1294,8 @@ export class PulseFolder {
       ms,
       seq,
       body["text"] as string,
+      bodySpokenText(body),
+      body["fixed"] === true,
       this.#replaceLookup(),
     );
     if (projectId === PULSE_OUTSIDE_ID) this.#outsideSeen = true;
@@ -1227,6 +1345,7 @@ export class PulseFolder {
         next: body["next"] as string[],
       },
       text: typeof body["text"] === "string" ? body["text"] : null,
+      spoken_text: bodySpokenText(body),
     });
     this.#newestSessionLines.set(projectId, seq);
     this.#sessionActive(projectId, session, ms, seq);
@@ -1270,6 +1389,7 @@ export class PulseFolder {
         tag: null,
         lines: entry.lines,
         text: entry.text,
+        spoken_text: entry.spoken_text,
         at: last.ms,
         seq: last.seq,
       });
@@ -1310,6 +1430,7 @@ export class PulseFolder {
         lines: won.value,
         // The lines 2.2.0 wrote carry no sentence.
         text: null,
+        spoken_text: null,
         at: newest.ms,
         seq: newest.seq,
       });
@@ -1394,7 +1515,17 @@ export class PulseFolder {
       at: recordMs(record),
       op: "adopted",
       text: null,
+      spoken_text: null,
       device: record.device,
+      // The record's own body authority: the owner's verb (`o2b brain
+      // pulse adopt`) writes `human`, the adoption an agent's write owes
+      // (design D4.3) writes `agent` — the actor follows the record, as
+      // everywhere else (change pulse-spoken-name).
+      authority: recordAuthority(body),
+      fixed: true,
+      via: null,
+      answer: null,
+      reason: null,
       target: oldKey,
       seq,
     });
@@ -1531,7 +1662,16 @@ export class PulseFolder {
         at: claim.at,
         op: "renumbered",
         text: null,
+        spoken_text: null,
         device: claim.record.device,
+        // The record's own authority: an automatic renumber of an agent's
+        // write or an adoption keeps the agent's (change pulse-spoken-name).
+        authority: recordAuthority(claim.record.body),
+        // No record sentence: the fixed one is rendered from the template.
+        fixed: true,
+        via: null,
+        answer: null,
+        reason: null,
         target: claim.item,
         seq: claim.seq,
       });
@@ -1844,6 +1984,46 @@ export class PulseFolder {
 }
 
 /**
+ * The authority the record's own body names, as it was written: `agent`
+ * from the tool, `human` from the verb and from a record that names none
+ * (a 2.2.0 record). An answer keeps its writer's, though the round folds
+ * it with the owner's (design D12.1); the change command reports the
+ * actor from this one (change pulse-spoken-name).
+ */
+const recordAuthority = (body: StoreRecord["body"]): PulseAuthority =>
+  body["authority"] === "agent" ? "agent" : "human";
+
+/**
+ * The record's sentence as it is pronounced (change pulse-spoken-ear):
+ * `null` when the body carries none, as every record a release before
+ * wrote does.
+ */
+const bodySpokenText = (body: StoreRecord["body"]): string | null =>
+  typeof body["spoken_text"] === "string" ? (body["spoken_text"] as string) : null;
+
+/**
+ * The answer text the record of the change holds: the close's `answer`
+ * (a state transition), or, for an answer (a 2.2.0 record carries it as
+ * `text`), that text; `null` on every other record, even one whose body
+ * carries a stray `answer` field — an edit or a reopen holds no answer,
+ * and validators allow unknown fields on old records.
+ */
+const bodyAnswer = (kind: PulseRecordKind, body: StoreRecord["body"]): string | null =>
+  kind === PULSE_ANSWER_KIND
+    ? typeof body["text"] === "string"
+      ? (body["text"] as string)
+      : null
+    : kind === PULSE_STATE_KIND && typeof body["answer"] === "string"
+      ? (body["answer"] as string)
+      : null;
+
+/** The reason a reopen record holds; `null` on every other record. */
+const bodyReason = (kind: PulseRecordKind, body: StoreRecord["body"]): string | null =>
+  kind === PULSE_REOPEN_KIND && typeof body["reason"] === "string"
+    ? (body["reason"] as string)
+    : null;
+
+/**
  * The 2.2.0 kind of the same change as a `pulse-transition` or a
  * `pulse-archive-2` (design D12.1), its body in that kind's shape, and the
  * authority the change is folded with: an answer is the owner's.
@@ -2063,7 +2243,15 @@ function applyItemRecord(
           reason: `archives the close ${closes}, not the winning close of round ${named.round}`,
           changesItem: true,
         };
-      named.archives.push({ id: record.id, at: ms, device: record.device, seq, closes });
+      named.archives.push({
+        id: record.id,
+        at: ms,
+        device: record.device,
+        // The write's own authority, as in the item's diff entries (change pulse-spoken-name).
+        authority: recordAuthority(body),
+        seq,
+        closes,
+      });
       return applied(true);
     }
     default:
@@ -2224,7 +2412,12 @@ function finishItem(
     archiveRecord:
       firstRecord === null
         ? null
-        : { id: firstRecord.id, at: firstRecord.at, device: firstRecord.device },
+        : {
+            id: firstRecord.id,
+            at: firstRecord.at,
+            device: firstRecord.device,
+            authority: firstRecord.authority,
+          },
     stale: staleAt !== null && now >= staleAt,
     staleAt,
     raisedAt: acc.raisedAt,

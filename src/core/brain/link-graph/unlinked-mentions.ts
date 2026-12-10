@@ -22,7 +22,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { memoryFromStore, storePageInPreferenceFolders, storePagesIn } from "../memory-pages.ts";
-import { FRONTMATTER_RE, parseFrontmatter } from "../../vault.ts";
+import { matchFrontmatterBlock, parseFrontmatter } from "../../vault.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { UNFILTERED_ARTIFACT_REFS, type ArtifactRefView } from "../artifact-ref-view.ts";
 import { brainDirs } from "../paths.ts";
@@ -207,9 +207,9 @@ function scanDir(
 }
 
 function stripFrontmatter(text: string): string {
-  const m = FRONTMATTER_RE.exec(text);
-  if (!m) return text;
-  return text.slice(m[0].length);
+  const block = matchFrontmatterBlock(text);
+  if (!block) return text;
+  return text.slice(block.length);
 }
 
 function scanBody(

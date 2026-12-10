@@ -127,6 +127,20 @@ describe("a leading frontmatter block is not source data", () => {
     expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
   });
 
+  test("an empty block skips its bytes, with non-ASCII text right after it", () => {
+    // Issue 401: the empty pair `formatFrontmatter({}, body)` writes. The
+    // skip is counted in BYTES of the whole file, so the multi-byte
+    // heading after the block must not shift the offsets: the block is
+    // 8 ASCII bytes and one blank line follows it.
+    const res = extractSource(
+      "Clips/h.html",
+      utf8("---\n---\n\n<h1>Ünï 北京</h1>\n<p>nach文本</p>"),
+    );
+    if (!("html" in res) || !res.html.extracted) throw new Error("expected an extraction");
+    expect(res.html.parts.map((p) => p.sourceOffset)).toEqual([9]);
+    expect(res.html.parts.map((p) => p.heading)).toEqual(["Ünï 北京"]);
+  });
+
   test("an unclosed block is data, as the frontmatter reader treats it", () => {
     const res = extractSource("Clips/h.csv", utf8("---\nname\nbolt\n"));
     if (!("table" in res) || !res.table.rendered) throw new Error("expected a rendering");

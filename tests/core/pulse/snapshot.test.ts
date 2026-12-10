@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  appendFileSync,
   chmodSync,
   cpSync,
   existsSync,
@@ -28,6 +29,7 @@ import {
   PULSE_PAGE_LOCK,
   PULSE_REFRESH_LOCK,
   PULSE_SNAPSHOT_FILE,
+  PULSE_OUTSIDE_GROUP,
   PULSE_SNAPSHOT_SCHEMA,
   PULSE_STATE_DIR,
   PULSE_STREAM,
@@ -69,6 +71,8 @@ import {
   checkpointRec,
   claimAndItem,
   closeRec,
+  projectRec,
+  raiseRec,
   DAY,
   editRec,
   itemRec,
@@ -659,6 +663,9 @@ describe("changes between two snapshots", () => {
           project: "alpha",
           // A 2.2.0 group has no display name (change pulse-project-names).
           project_name: null,
+          // Its label, and who made the change (change pulse-spoken-name).
+          project_spoken_name: "alpha",
+          actor: "agent",
           summary: "Which database?",
           waiting: "blocked",
           state: "open",
@@ -667,6 +674,16 @@ describe("changes between two snapshots", () => {
           // A 2.2.0 record: its id and time, and the fixed sentence (design D15).
           id: base.records.find((r) => r.kind === "pulse-item")!.id,
           text: "Raised by an earlier version.",
+          // The record carries no sentence: the fixed one is spoken with
+          // the summary after it (change pulse-spoken-ear).
+          spoken_text: null,
+          spoken: "Raised by an earlier version. Which database?",
+          // The item's details (none here), and no edited fields, answer
+          // or reason on a raise (change pulse-whole-item).
+          details: null,
+          changed: null,
+          answer: null,
+          reason: null,
         },
       ],
       line_changes: [],
@@ -703,6 +720,32 @@ describe("changes between two snapshots", () => {
         at: iso(end),
       }),
     ]);
+  });
+
+  test("archiving a group's last item keeps the name the page showed for it", () => {
+    // The project is named `My App`, no display override: the page shows
+    // the name. The archive empties the group, so the snapshot holds none
+    // of it — the change still says `My App`, not the key.
+    const projectId = ref(at(0));
+    const base = claimAndItem({ at: at(1), project: "my-app" });
+    const records = [
+      projectRec({ at: at(0), key: "my-app", id: projectId, letters: "ma", name: "My App" }),
+      ...base.records,
+      closeRec({ item: base.item, ref: ref(at(5)), at: at(5) }),
+    ];
+    const end = at(5) + 7 * DAY;
+    const recordsBeforeClose = records.slice(0, -1);
+    const [beforeArchive] = between(recordsBeforeClose, records, at(6), at(7)).changes;
+    expect(beforeArchive).toMatchObject({
+      op: "closed",
+      project: "my-app",
+      project_spoken_name: "My App",
+    });
+    expect(
+      between(records, records, at(10), end + MINUTE).changes.map(
+        (c) => [c.op, c.project_spoken_name] as const,
+      ),
+    ).toEqual([["archived", "My App"]]);
   });
 
   test("an archive record written a day after the retention end gives the change its own id, time, device and text", () => {
@@ -952,12 +995,15 @@ describe("changes between two snapshots", () => {
         {
           project: "alpha",
           project_name: null,
+          project_spoken_name: "alpha",
           // The lines 2.2.0 wrote name no session and carry no sentence.
           session: null,
           now: "building",
           recent: [],
           next: ["release"],
           text: null,
+          spoken_text: null,
+          spoken: null,
           origin: "sync",
           at: iso(at(3)),
         },
@@ -1419,5 +1465,144 @@ describe("the display names of the projects (change pulse-project-names, D6)", (
     refresh(Date.now() + SECOND);
     expect(onDisk().groups[0]?.display_name).toBe("Alpha Site");
     expect(readPulseSnapshot230(handle)).not.toBeNull();
+  });
+});
+
+/** The records of the board put into the pulse stream, as sync would store them. */
+function put(records: ReadonlyArray<StoreRecord>): void {
+  for (const record of records) {
+    const month = new Date(parseHlc(record.hlc)!.physical).toISOString().slice(0, 7);
+    const dir = join(partitionDir(store.root, "shared"), PULSE_STREAM, record.device);
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, `${month}.jsonl`), `${JSON.stringify(record)}\n`);
+  }
+}
+
+/** The shared setting `key` set to `value` by the owner. */
+function setSetting(key: string, value: string): void {
+  appendRecord(handle, {
+    partition: "shared",
+    stream: "settings",
+    kind: "setting-set",
+    agent: "owner",
+    body: { key, value, authority: "human" },
+  });
+}
+
+describe("the spoken name and the actor of a change (change pulse-spoken-name)", () => {
+  test("a named project carries its display name; an agent's write is the agent's change", () => {
+    const id = ref(at(1));
+    put([projectRec({ at: at(1), key: "my-app", id, letters: "ma", name: "my-app" })]);
+    put([
+      raiseRec({
+        at: at(2),
+        item: ref(at(2)),
+        project_id: id,
+        n: 1,
+        summary: "of my-app",
+      }),
+    ]);
+    expect(refresh(at(3)).changes.changes).toEqual([]);
+    nameProject("my-app", "My App");
+    expect(refresh(at(4)).changes.changes).toEqual([]);
+    put([
+      editRec({ at: at(5), item: onDisk().groups[0]!.items[0]!.id, fields: { summary: "edited" } }),
+    ]);
+    const [change] = refresh(at(6)).changes.changes;
+    expect(change).toMatchObject({
+      project: "my-app",
+      project_name: "My App",
+      project_spoken_name: "My App",
+      actor: "agent",
+    });
+  });
+
+  test("an unnamed project, an old group and outside projects carry the labels the page shows", () => {
+    put(claimAndItem({ at: at(1), project: "notes", kind: "notice" }).records);
+    put([
+      raiseRec({ at: at(2), item: ref(at(2)), project_id: "outside", n: 1, summary: "of nobody" }),
+    ]);
+    expect(refresh(at(3)).changes.changes).toEqual([]);
+    put([
+      raiseRec({
+        at: at(4),
+        item: ref(at(4)),
+        project_id: "outside",
+        n: 2,
+        summary: "another of nobody",
+      }),
+    ]);
+    put(claimAndItem({ at: at(5), project: "notes", kind: "notice" }).records);
+    const changes = refresh(at(6)).changes.changes;
+    expect(changes.map((c) => [c.project, c.project_name, c.project_spoken_name, c.actor])).toEqual(
+      [
+        ["notes", null, "notes", "agent"],
+        ["outside projects", null, "Outside projects", "agent"],
+      ],
+    );
+  });
+
+  test("outside projects is spoken in the board language", () => {
+    put([
+      raiseRec({ at: at(1), item: ref(at(1)), project_id: "outside", n: 1, summary: "of nobody" }),
+    ]);
+    expect(refresh(at(2)).changes.changes).toEqual([]);
+    setSetting("pulse.language", "ru");
+    put([
+      raiseRec({
+        at: at(3),
+        item: ref(at(3)),
+        project_id: "outside",
+        n: 2,
+        summary: "another of nobody",
+      }),
+    ]);
+    const [change] = refresh(at(4)).changes.changes;
+    expect(change).toMatchObject({
+      project: PULSE_OUTSIDE_GROUP,
+      project_spoken_name: "Вне проектов",
+    });
+  });
+
+  test("an owner verb is the owner's change", () => {
+    const base = claimAndItem({ at: at(1) });
+    put(base.records);
+    expect(refresh(at(2)).changes.changes).toEqual([]);
+    put([
+      closeRec({ at: at(3), item: base.item, ref: ref(at(3)), state: "done", authority: "human" }),
+    ]);
+    const [closed] = refresh(at(4)).changes.changes;
+    expect(closed).toMatchObject({ op: "closed", actor: "owner" });
+    put([
+      editRec({ at: at(5), item: base.item, fields: { summary: "again" }, authority: "agent" }),
+    ]);
+    const [edited] = refresh(at(6)).changes.changes;
+    expect(edited).toMatchObject({ op: "edited", actor: "agent" });
+  });
+
+  test("a snapshot whose diff entries carry no authority is rebuilt once, with no change replayed", () => {
+    const base = claimAndItem({ at: at(1) });
+    put(base.records);
+    expect(refresh(at(2)).changes.changes).toEqual([]);
+    // A snapshot an earlier release wrote: its diff entries name no
+    // authority, and the board has not changed since.
+    const legacy = JSON.parse(readFileSync(snapshotPath(), "utf8")) as Record<string, unknown>;
+    for (const group of legacy["groups"] as Array<Record<string, unknown>>)
+      for (const item of group["items"] as Array<Record<string, unknown>>)
+        for (const entry of item["diff"] as Array<Record<string, unknown>>)
+          delete entry["authority"];
+    writeFileSync(snapshotPath(), `${JSON.stringify(legacy)}\n`);
+    const result = refresh(at(2) + SECOND);
+    expect(result.rebuilt).toBe(true);
+    expect(result.changes.changes).toEqual([]);
+    expect(onDisk().groups[0]!.items[0]!.diff[0]!.authority).toBe("agent");
+  });
+
+  test("a stale mark is the product's change", () => {
+    const base = claimAndItem({ at: at(1) });
+    put(base.records);
+    expect(refresh(at(2)).changes.changes).toEqual([]);
+    const [stale] = refresh(at(1) + 4 * DAY).changes.changes;
+    expect(stale).toMatchObject({ op: "stale", id: null, actor: "product" });
   });
 });

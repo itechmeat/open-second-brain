@@ -69,12 +69,19 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { FrontmatterMap } from "../../types.ts";
-import { ORIGIN_CHANNEL, type OriginChannelStamp } from "../../origin-channel.ts";
+import {
+  CONTENT_CLASS_FIELD,
+  ORIGIN_CHANNEL,
+  type OriginChannelStamp,
+} from "../../origin-channel.ts";
+
+/** The on-disk key; declared in origin-channel.ts beside its sibling field (see there). */
+export { CONTENT_CLASS_FIELD };
 // The block-boundary regex the shared parser itself closes at, and the
 // byte-order mark its text entry strips before matching: the stamp's
 // insertion point and the parser's read boundary are the same decision,
 // so they share the constant rather than two spellings of it.
-import { FRONTMATTER_RE, parseFrontmatterText } from "../../vault.ts";
+import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
 
 /** U+FEFF, which may precede a page's opening fence (see vault.ts). */
 const BYTE_ORDER_MARK = 0xfeff;
@@ -99,13 +106,6 @@ export type ContentClass = (typeof CONTENT_CLASS)[keyof typeof CONTENT_CLASS];
 export const CONTENT_CLASSES: ReadonlyArray<ContentClass> = Object.freeze(
   Object.values(CONTENT_CLASS),
 );
-
-/**
- * The on-disk key. One constant because the stamp, the reserved-update
- * guard and the egress filter all spell it; a key that drifted between
- * them would be a key no reader could query on.
- */
-export const CONTENT_CLASS_FIELD = "content_class";
 
 /** Takes `unknown`: a value can arrive from frontmatter or a caller. */
 export function isContentClass(value: unknown): value is ContentClass {
@@ -188,7 +188,7 @@ export function withoutCallerContentClass(frontmatter: FrontmatterMap): Frontmat
  * refuses to paper over.
  *
  * The insertion point is the block boundary the SHARED PARSER closes at
- * ({@link FRONTMATTER_RE}), never a raw fence search: a close fence that
+ * ({@link matchFrontmatterBlock}), never a raw fence search: a close fence that
  * carries trailing whitespace - or ends the file without a newline -
  * is a close the parser accepts and a `"\n---\n"` search misses, and a
  * search that misses runs on to the next bare `---` line in the page,
@@ -202,7 +202,7 @@ export function stampPromptDerivedLine(abs: string): void {
   // around the write so a BOM'd page keeps its first byte.
   const stripped = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
   const prefix = raw.length - stripped.length;
-  const match = FRONTMATTER_RE.exec(stripped);
+  const match = matchFrontmatterBlock(stripped);
   if (match === null) {
     throw new Error(`stampPromptDerivedLine: ${abs} has no frontmatter block to stamp`);
   }
@@ -224,10 +224,11 @@ export function stampPromptDerivedLine(abs: string): void {
   }
   // The block match ends with the close fence (`\n---` plus any
   // trailing whitespace), and the close is the only `\n---` inside the
-  // match - the lazy body stops at the first one. The line goes right
+  // match - a non-empty lazy body stops at the first one, and an empty
+  // block is a close fence right after its opener. The line goes right
   // after the newline that precedes that fence: the last line INSIDE
   // the block, wherever the fence's own line ends.
-  const closeStart = match[0].lastIndexOf("\n---");
+  const closeStart = stripped.slice(0, match.length).lastIndexOf("\n---");
   if (closeStart < 0) {
     throw new Error(`stampPromptDerivedLine: ${abs} has a frontmatter block with no close fence`);
   }

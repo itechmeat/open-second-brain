@@ -14,6 +14,8 @@ import {
   PULSE_NUMBER_KIND,
   PULSE_PROJECT_KIND,
   PULSE_RAISE_KIND,
+  PULSE_RENAME_KIND,
+  PULSE_RENUMBER_KIND,
   PULSE_REOPEN_KIND,
   PULSE_SESSION_END_KIND,
   PULSE_SLOT_KIND,
@@ -243,6 +245,8 @@ export function raiseRec(
     readonly project_id: string;
     /** The sentence the owner reads for the raise (design D15); a plain one unless given. */
     readonly text?: string;
+    /** The sentence as it is pronounced (change pulse-spoken-ear); none unless given. */
+    readonly spoken_text?: string;
     /** The ids of the open notices the raise replaces (change pulse-notices, design D9.1). */
     readonly replaces?: ReadonlyArray<string>;
   },
@@ -261,8 +265,40 @@ export function raiseRec(
     key: o.key ?? null,
     session: o.session ?? null,
     text: o.text ?? `Raised for the test: item ${o.n}`,
+    ...(o.spoken_text !== undefined ? { spoken_text: o.spoken_text } : {}),
     ...(o.replaces !== undefined ? { replaces: [...o.replaces] } : {}),
   });
+}
+
+/**
+ * A rename of a project's letters (design D2): the owner's verb or, with
+ * `authority: "agent"`, the agent's tool (change pulse-spoken-name).
+ */
+export function renameRec(
+  o: Common & {
+    readonly project_id: string;
+    readonly letters: string;
+    readonly was: string;
+    readonly quote?: string;
+  },
+): StoreRecord {
+  return make(PULSE_RENAME_KIND, o, {
+    project_id: o.project_id,
+    letters: o.letters,
+    was: o.was,
+    quote: o.quote ?? null,
+  });
+}
+
+/**
+ * A renumber of a displaced item (design D2), automatic or by the
+ * owner's move, with the authority its record carries (change
+ * pulse-spoken-name).
+ */
+export function renumberRec(
+  o: Common & { readonly item: string; readonly n: number },
+): StoreRecord {
+  return make(PULSE_RENUMBER_KIND, o, { item: o.item, claim: { n: o.n } });
 }
 
 /** The end of a session (design D11.2): its blocks of work lines in project `project_id` end. */
@@ -339,14 +375,20 @@ export function transitionRec(
     readonly sees?: string | null;
     /** The ids of the open notices an edit replaces (design D9.1). */
     readonly replaces?: ReadonlyArray<string>;
+    /** Marks the sentence as the product's template (change pulse-spoken-ear). */
+    readonly fixed?: boolean;
+    /** The semantic marker of the record (change pulse-silence). */
+    readonly via?: "seen" | null;
   },
 ): StoreRecord {
   const text = o.text ?? `Changed for the test: ${o.op}`;
+  const marked = { ...(o.fixed === true ? { fixed: true } : {}), ...(o.via ? { via: o.via } : {}) };
   if (o.op === "closed" || o.op === "withdrawn") {
     return make(PULSE_TRANSITION_KIND, o, {
       item: o.item,
       op: o.op,
       text,
+      ...marked,
       ref: o.ref ?? ref(o.at),
       round: o.round ?? 1,
       answer: o.answer ?? null,

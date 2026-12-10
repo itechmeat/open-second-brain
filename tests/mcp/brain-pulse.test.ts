@@ -449,9 +449,24 @@ describe("tokens, renames, answers by item and change texts (design D3, D6, D15)
       { action: "answer", item: "x", number: "al1", text: "use B", change_text: CHANGE },
     ],
     ["change_text: 5", { action: "close", number: "al1", change_text: 5 }],
+    [
+      "spoken_text on a rename",
+      { action: "rename", letters: "ax", quote: "x y", spoken_text: CHANGE },
+    ],
+    ["spoken_text: 5", { action: "close", number: "al1", change_text: CHANGE, spoken_text: 5 }],
   ] as const)("%s fails as invalid parameters", async (_name, change) => {
     const err = await refusal({ op: "write", changes: [change] });
     expect(err.code).toBe(INVALID_PARAMS);
+    expect(records()).toEqual([]);
+  });
+
+  test("lines.spoken_text: 5 fails as invalid parameters naming it, and nothing is read or written", async () => {
+    const err = await refusal({
+      op: "write",
+      lines: { now: "x", change_text: CHANGE, spoken_text: 5 },
+    });
+    expect(err.code).toBe(INVALID_PARAMS);
+    expect(err.message).toContain("lines.spoken_text");
     expect(records()).toEqual([]);
   });
 
@@ -885,6 +900,31 @@ describe("the tool's place", () => {
     expect(changes.description).not.toMatch(/[Ee]ach change/);
   });
 
+  test("the spoken text is described beside the change text, on a change and in lines (change pulse-spoken-ear)", () => {
+    const tool = PULSE_TOOLS[0]!;
+    const schema = tool.inputSchema as {
+      properties: Record<
+        string,
+        {
+          properties?: Record<string, { description: string }>;
+          items?: { properties?: Record<string, { description: string }> };
+        }
+      >;
+    };
+    const spoken = schema.properties["changes"]!.items!.properties!["spoken_text"]!;
+    const linesSpoken = schema.properties["lines"]!.properties!["spoken_text"]!;
+    for (const [name, property] of [
+      ["spoken_text", spoken],
+      ["lines.spoken_text", linesSpoken],
+    ] as const) {
+      expect(property.description, name).toContain("the same sentence");
+      expect(property.description, name).toContain("as pronounced");
+      expect(property.description, name).toContain("in words of the board language");
+      expect(property.description, name).toContain("digits, Latin words or abbreviations");
+      expect(property.description.length, name).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
+    }
+  });
+
   test("descriptions stay within their caps and the answer has a preview budget", () => {
     expect(auditToolDescriptions(PULSE_TOOLS)).toEqual([]);
     expect(PULSE_TOOLS[0]!.description.length).toBeLessThanOrEqual(300);
@@ -930,7 +970,7 @@ describe("the instructions", () => {
     ["the minimal profile", TOOL_SCOPE.full, TOOL_SURFACE_PROFILES["minimal"]!.window],
   ] as const)("%s carries the pulse rule in its three parts", (_name, scope, window) => {
     const text = render(scope, window);
-    expect(RULES.length).toBe(21);
+    expect(RULES.length).toBe(22);
     for (const rule of RULES) expect(text).toContain(rule);
     // Each part is a paragraph of its own, the guards right after the core.
     expect(text).toContain(`${PULSE_CORE}\n\n${PULSE_GUARDS}\n\n`);

@@ -26,7 +26,11 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
-import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
+import {
+  PULSE_SNAPSHOT_SCHEMA,
+  PULSE_STREAM,
+  PULSE_TRIGGER_SCHEMA,
+} from "../../../src/core/pulse/constants.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { recordMs } from "../../../src/core/pulse/fold.ts";
 import {
@@ -36,13 +40,21 @@ import {
 } from "../../../src/core/pulse/handler.ts";
 import { pulseMarkSeen } from "../../../src/core/pulse/seen.ts";
 import { pulseSnapshotPath, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import { appendPulseTriggerLog, pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
+import {
+  appendPulseTriggerLog,
+  namedQueueChanges,
+  pulseTriggerFiles,
+} from "../../../src/core/pulse/trigger.ts";
 import {
   pulseCommandFailure,
   runPulseDispatcher,
   testPulseCommand,
 } from "../../../src/core/pulse/trigger-run.ts";
-import type { PulseItemChange, PulseSnapshot } from "../../../src/core/pulse/types.ts";
+import type {
+  PulseItemChange,
+  PulseSnapshot,
+  PulseTriggerQueue,
+} from "../../../src/core/pulse/types.ts";
 import {
   resolvePulseCommand,
   resolvePulseCommandTimeoutMs,
@@ -60,9 +72,10 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { bodyChecksum, type StoreRecord } from "../../../src/core/store/envelope.ts";
 import { CHANGE_TEXT, withChangeText } from "./fixtures/change-text.ts";
 import {
+  answerRec,
   claimAndItem,
   closeRec,
   editRec,
@@ -404,6 +417,8 @@ const change = (at: string): PulseItemChange => ({
   kind: "question",
   project: "alpha",
   project_name: null,
+  project_spoken_name: "alpha",
+  actor: "agent",
   summary: "Which database?",
   waiting: "blocked",
   state: "open",
@@ -411,6 +426,12 @@ const change = (at: string): PulseItemChange => ({
   at,
   id: "01JD0000000000000000000001",
   text: "Need your choice between the two schemas.",
+  spoken_text: null,
+  spoken: "Need your choice between the two schemas.",
+  details: null,
+  changed: null,
+  answer: null,
+  reason: null,
 });
 
 /** The trigger log's lines that name a queue file that could not be read. */
@@ -559,6 +580,8 @@ describe("the payload", () => {
         kind: "question",
         project: "alpha",
         project_name: null,
+        project_spoken_name: "alpha",
+        actor: "agent",
         summary: "Which database?",
         waiting: "blocked",
         state: "open",
@@ -566,6 +589,12 @@ describe("the payload", () => {
         at: new Date(recordMs(raised)).toISOString(),
         id: raised.id,
         text: CHANGE_TEXT,
+        spoken_text: null,
+        spoken: CHANGE_TEXT,
+        details: null,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ]);
     expect(payload!.previous_change_at).not.toBeNull();
@@ -812,7 +841,12 @@ describe("the changes of schema 2 (design D15)", () => {
       ["adopted", "an old question", "my-app"],
       ["raised", "from the repository", "my-app"],
     ]);
-    expect(queue().changes[0]).toMatchObject({ id: adopt.id, text: "Moved to its project." });
+    // The adoption the write owed is the agent's own (change pulse-spoken-name).
+    expect(queue().changes[0]).toMatchObject({
+      id: adopt.id,
+      text: "Moved to its project.",
+      actor: "agent",
+    });
   });
 
   test("the first write from a folder whose 2.2.0 group holds closed items only moves it outside, one adopted change with the adoption's record", async () => {
@@ -1042,6 +1076,8 @@ describe("a queue the previous build left (schema 1)", () => {
         kind: "question",
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
+        actor: "agent",
         summary: "Old question",
         waiting: "blocked",
         state: "open",
@@ -1049,18 +1085,29 @@ describe("a queue the previous build left (schema 1)", () => {
         at: raisedAt,
         id: raised.id,
         text: "Raised by an earlier version.",
+        spoken_text: null,
+        // The record carries no sentence: the fixed one is spoken with the
+        // summary after it (change pulse-spoken-ear).
+        spoken: "Raised by an earlier version. Old question",
+        details: null,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ]);
     expect(calls[0]!.line_changes).toEqual([
       {
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
         session: null,
         now: "Old work line",
         recent: [],
         next: [],
         // A line change 2.2.0 queued carries no sentence (change pulse-spoken-text).
         text: null,
+        spoken_text: null,
+        spoken: null,
         origin: "sync",
         at: raisedAt,
       },
@@ -1119,6 +1166,147 @@ describe("a queue the previous build left (schema 1)", () => {
       .filter((line) => line.includes("earlier version"));
     expect(dropped).toHaveLength(1);
     expect(dropped[0]).toContain("dropped 2");
+  });
+
+  test("one queued answered change with two answers of the item in the snapshot is delivered with answer null", async () => {
+    withCommand();
+    holdDispatcher();
+    const { item: answeredItem } = legacyQueue(
+      ({ at }) => [legacyChange({ op: "answered", state: "answered", at: isoAt(at + 3 * MINUTE) })],
+      ({ item, at }) => [
+        // The first answer an earlier delivery already took; the second is
+        // the round's answer the queue still holds. A positional match
+        // would restore the first one.
+        answerRec({ item, text: "Answer A.", at: at + MINUTE, device: DEVICE }),
+        answerRec({ item, text: "Answer B.", at: at + 2 * MINUTE, device: DEVICE }),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({
+        summary: "Old question",
+        item: answeredItem,
+        answer: null,
+        reason: null,
+      }),
+    ]);
+  });
+
+  test("a later answer stamped before the queued change restores no answer when the item's raise left the ten", async () => {
+    withCommand();
+    holdDispatcher();
+    // Answer A the queue holds was delivered once and has left the ten.
+    // The queue stamps its `at` with the item's `updated_at`, the time of
+    // the known edit at minute 12. A later sync brings answer B at minute
+    // 3 and the eight edits of minutes 4 to 11: the ten then hold B, the
+    // eight edits and the edit of minute 12, and neither A nor the raise
+    // is among them. One `answered` entry, one queued `answered` change,
+    // and B's stamp is before the queue's `at` — yet B is the record of
+    // another change: the item's history in the diff is provably
+    // incomplete without its `raised` entry, so nothing is restored.
+    const { item } = legacyQueue(
+      ({ at }) => [
+        legacyChange({ op: "answered", state: "answered", at: isoAt(at + 12 * MINUTE) }),
+      ],
+      ({ item, at }) => [
+        answerRec({ item, text: "Answer A.", at: at + 2 * MINUTE, device: DEVICE }),
+        editRec({
+          item,
+          at: at + 12 * MINUTE,
+          device: DEVICE,
+          fields: { deadline: "2026-12-20" },
+        }),
+        answerRec({ item, text: "Answer B.", at: at + 3 * MINUTE, device: DEVICE }),
+        ...Array.from({ length: 8 }, (_, i) =>
+          editRec({
+            item,
+            at: at + (4 + i) * MINUTE,
+            device: DEVICE,
+            fields: { deadline: `2026-12-0${i + 1}` },
+          }),
+        ),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ item, summary: "Old question", answer: null, reason: null }),
+    ]);
+  });
+
+  test("one queued answered change and one answer of the item in the snapshot are delivered with that answer", async () => {
+    withCommand();
+    holdDispatcher();
+    legacyQueue(
+      ({ at }) => [legacyChange({ op: "answered", state: "answered", at: isoAt(at + 2 * MINUTE) })],
+      ({ item, at }) => [
+        answerRec({ item, text: "The only answer.", at: at + MINUTE, device: DEVICE }),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ summary: "Old question", answer: "The only answer." }),
+    ]);
+  });
+
+  test("a queued change whose snapshot entry carries no authority is the agent's by the simple fallback, never the owner's", async () => {
+    withCommand();
+    holdDispatcher();
+    const { item } = legacyQueue();
+    // The snapshot on disk is one an earlier release wrote: its diff
+    // entries name no authority, so none is restored from them.
+    const legacy = JSON.parse(readFileSync(pulseSnapshotPath(handle), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    for (const group of legacy["groups"] as Array<Record<string, unknown>>)
+      for (const entry of (group["items"] as Array<Record<string, unknown>>).flatMap(
+        (i) => i["diff"] as Array<Record<string, unknown>>,
+      ))
+        delete entry["authority"];
+    writeFileSync(pulseSnapshotPath(handle), `${JSON.stringify(legacy)}\n`);
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes).toEqual([
+      expect.objectContaining({ op: "raised", item, actor: "agent" }),
+    ]);
+  });
+
+  test("a lone answered entry stamped after the queued change restores no answer: the counts alone prove no identity", async () => {
+    withCommand();
+    holdDispatcher();
+    // Answer A the queue holds was delivered once and has left the ten;
+    // the edits that pushed it out left answer B the only `answered`
+    // entry — stamped after the queued change's `at`, which is the item's
+    // `updated_at` when 2.2.0 wrote the queue. One entry, one queued
+    // change: the counts match, and still B is not the queued record.
+    const { item } = legacyQueue(
+      ({ at }) => [legacyChange({ op: "answered", state: "answered", at: isoAt(at + 2 * MINUTE) })],
+      ({ item, at }) => [
+        answerRec({ item, text: "Answer A.", at: at + MINUTE, device: DEVICE }),
+        answerRec({ item, text: "Answer B.", at: at + 3 * MINUTE, device: DEVICE }),
+        ...Array.from({ length: 9 }, (_, i) =>
+          editRec({
+            item,
+            at: at + (4 + i) * MINUTE,
+            device: DEVICE,
+            fields: { deadline: `2026-12-0${(i % 9) + 1}` },
+          }),
+        ),
+      ],
+    );
+    expect(await dispatch()).toBe(0);
+    const calls = commandCalls(out);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({ item, summary: "Old question", answer: null, reason: null }),
+    ]);
   });
 
   test("two queued edits of one item at one time carry the two edits' ids in order; one more is dropped with its log line", async () => {
@@ -1195,6 +1383,8 @@ describe("a queue the previous build left (schema 1)", () => {
         kind: "question",
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
+        actor: "agent",
         summary: "Old question",
         waiting: "blocked",
         state: "open",
@@ -1202,6 +1392,14 @@ describe("a queue the previous build left (schema 1)", () => {
         at: isoAt(recordMs(raised)),
         id: raised.id,
         text: "Raised by an earlier version.",
+        spoken_text: null,
+        // The record carries no sentence: the fixed one is spoken with the
+        // summary after it (change pulse-spoken-ear).
+        spoken: "Raised by an earlier version. Old question",
+        details: null,
+        changed: null,
+        answer: null,
+        reason: null,
       },
     ]);
     const dropped = log()
@@ -1245,11 +1443,14 @@ describe("a queue the previous build left (schema 1)", () => {
       {
         project: "notes",
         project_name: null,
+        project_spoken_name: "notes",
         session: null,
         now: "One two",
         recent: ["Three four"],
         next: ["Five six"],
         text: null,
+        spoken_text: null,
+        spoken: null,
         origin: "sync",
         at: pending.first_queued_at,
       },
@@ -1474,6 +1675,39 @@ describe("the time limit", () => {
   });
 });
 
+describe("the sample change of `trigger test` (change pulse-spoken-name)", () => {
+  test("carries the spoken name and the actor, its sentence in the board language", async () => {
+    withCommand();
+    holdDispatcher();
+    raise("Which database?");
+    appendRecord(handle, {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-set",
+      agent: "owner",
+      body: { key: "pulse.language", value: "ru", authority: "human" },
+    });
+    holdDispatcher();
+    raise("Another question");
+    writeMachineConfig(config, { pulse_command: commandLine(out) });
+    const tested = await testPulseCommand(handle, config);
+    expect(tested.kind).toBe("ran");
+    const [payload] = commandCalls(out);
+    expect(payload!.event).toBe("pulse-test");
+    expect(payload!.language).toBe("ru");
+    const [sample] = payload!.changes;
+    expect(sample).toMatchObject({
+      project_spoken_name: "Example",
+      actor: "agent",
+      summary: "Пробное изменение для проверки команды изменений",
+      text: "Пробное изменение для проверки команды изменений",
+      // The sample carries both (change pulse-spoken-ear).
+      spoken_text: null,
+      spoken: "Пробное изменение для проверки команды изменений",
+    });
+  });
+});
+
 describe("captured output past its bound", () => {
   const posix = process.platform !== "win32";
 
@@ -1513,7 +1747,11 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     session: "my-app-session",
   };
   const CHANGE_KEYS = [
+    "actor",
+    "answer",
     "at",
+    "changed",
+    "details",
     "id",
     "item",
     "kind",
@@ -1522,6 +1760,10 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "previous_token",
     "project",
     "project_name",
+    "project_spoken_name",
+    "reason",
+    "spoken",
+    "spoken_text",
     "state",
     "summary",
     "text",
@@ -1694,10 +1936,18 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
       ["my-app", "My App"],
       ["alpha", null],
     ]);
+    // What a voice says for the group, filled for a queue a release
+    // before the field queued, and who made each change: no record made
+    // the queued entries of 2.3.0, so each is the product's.
+    expect(payload!.changes.map((c) => [c["project_spoken_name"], c["actor"]])).toEqual([
+      ["My App", "product"],
+      ["alpha", "product"],
+    ]);
     expect(payload!.line_changes.map((c) => [c["project"], c["project_name"]])).toEqual([
       ["my-app", "My App"],
       ["gone", null],
     ]);
+    expect(payload!.line_changes.map((c) => c["project_spoken_name"])).toEqual(["My App", "gone"]);
   });
 
   test("a rebuild that queues behind a queue 2.3.0 left delivers every change with project_name", async () => {
@@ -1725,5 +1975,588 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
       ["edited", "my-app", "My App"],
     ]);
     expect(payload!.line_changes.every((c) => Object.hasOwn(c, "project_name"))).toBe(true);
+  });
+});
+
+describe("an entry of a queue an earlier release wrote (change pulse-spoken-name, pulse-spoken-ear)", () => {
+  // The snapshot holds the record entries the queue's ids name, one of
+  // them the close the owner's mark of a notice seen made (change
+  // pulse-silence), one of them gone from the board.
+  const snapshot = {
+    language: "en",
+    groups: [
+      {
+        project: "alpha",
+        kind: "project",
+        display_name: null,
+        name: "My App",
+        items: [
+          {
+            id: "item-1",
+            // The item's details, filled into an entry of a queue a
+            // release before the field wrote (change pulse-whole-item).
+            details: "The whole item's details.",
+            diff: [
+              {
+                id: "rec-owner",
+                op: "closed",
+                text: "Closed by the owner from a terminal.",
+                spoken_text: null,
+                fixed: true,
+                authority: "human",
+                answer: "The close carries its answer.",
+              },
+              {
+                id: "rec-agent",
+                op: "closed",
+                text: "Closed by the agent's tool.",
+                spoken_text: "Closed by the agent, said aloud",
+                fixed: false,
+                authority: "agent",
+              },
+              {
+                id: "rec-seen",
+                op: "closed",
+                text: "Marked as seen by the owner on the page.",
+                spoken_text: null,
+                fixed: true,
+                authority: "human",
+                via: "seen",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as PulseSnapshot;
+  const queued = (id: string, text: string): PulseItemChange =>
+    ({
+      op: "closed",
+      token: "al1",
+      previous_token: null,
+      item: "item-1",
+      kind: "question",
+      project: "alpha",
+      summary: "Which database?",
+      waiting: null,
+      state: "open",
+      origin: "local",
+      at: "2026-11-02T09:01:00.000Z",
+      id,
+      text,
+    }) as PulseItemChange;
+
+  test("the actor, the fixed flag and the silence are restored from the record's entry", () => {
+    const { changes } = namedQueueChanges(
+      {
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: "2026-11-02T09:01:00.000Z",
+        changes: [
+          queued("rec-owner", "Closed by the owner from a terminal."),
+          queued("rec-agent", "Closed by the agent's tool."),
+          queued("rec-seen", "Marked as seen by the owner on the page."),
+        ],
+        line_changes: [],
+      } as PulseTriggerQueue,
+      snapshot,
+    );
+    // The owner's close keeps the owner's actor and speaks the fixed
+    // sentence with the summary after it.
+    expect(changes[0]).toMatchObject({
+      actor: "owner",
+      project_spoken_name: "My App",
+      spoken_text: null,
+      spoken: "Closed by the owner from a terminal. Which database?",
+    });
+    // The agent's close keeps the agent's actor and speaks its own
+    // sentence, the pronounced one first.
+    expect(changes[1]).toMatchObject({
+      actor: "agent",
+      spoken_text: "Closed by the agent, said aloud",
+      spoken: "Closed by the agent, said aloud",
+    });
+    // The seen mark stays silent, its text unchanged.
+    expect(changes[2]).toMatchObject({
+      actor: "owner",
+      text: "Marked as seen by the owner on the page.",
+      spoken: null,
+    });
+  });
+
+  test("an entry whose record is not reachable keeps the simple fallback", () => {
+    const { changes } = namedQueueChanges(
+      {
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: "2026-11-02T09:01:00.000Z",
+        changes: [queued("rec-gone", "Closed by a record the board no longer holds.")],
+        line_changes: [],
+      } as PulseTriggerQueue,
+      snapshot,
+    );
+    // The entry's id alone names the agent's, and its sentence is spoken
+    // as it stands.
+    expect(changes[0]).toMatchObject({
+      actor: "agent",
+      spoken: "Closed by a record the board no longer holds.",
+    });
+  });
+  test("the whole-item fields are filled for an entry of a queue a release before wrote", () => {
+    const { changes } = namedQueueChanges(
+      {
+        schema: 2,
+        previous_change_at: null,
+        first_queued_at: "2026-11-02T09:01:00.000Z",
+        changes: [
+          queued("rec-owner", "Closed by the owner from a terminal."),
+          // The item left the board: its details are not reachable, and
+          // neither is its record's entry.
+          {
+            ...queued("rec-gone", "Closed by a record the board no longer holds."),
+            item: "item-gone",
+          },
+        ],
+        line_changes: [],
+      } as PulseTriggerQueue,
+      snapshot,
+    );
+    // The details come from the snapshot item, the answer from the
+    // record's entry; the edited fields are not known at delivery, and a
+    // close holds no reopen reason.
+    expect(changes[0]).toMatchObject({
+      details: "The whole item's details.",
+      changed: null,
+      answer: "The close carries its answer.",
+      reason: null,
+    });
+    expect(changes[1]).toMatchObject({
+      details: null,
+      changed: null,
+      answer: null,
+      reason: null,
+    });
+  });
+});
+
+describe("the whole item in the change document (change pulse-whole-item)", () => {
+  const details = "The full details of the item, kept whole.";
+
+  const tokenOf = (summary: string): string => {
+    const change = queue().changes.find((c) => c.summary === summary);
+    if (change === undefined) throw new Error(`no queued change for ${summary}`);
+    return change.token;
+  };
+
+  test("every item change carries the item's details, null when it holds none", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        { action: "raise", kind: "question", summary: "With details", waiting: "blocked", details },
+        { action: "raise", kind: "question", summary: "Without details", waiting: "blocked" },
+      ],
+    });
+    expect(queue().changes.filter((c) => c.summary === "With details")).toEqual([
+      expect.objectContaining({ op: "raised", details, changed: null, answer: null, reason: null }),
+    ]);
+    expect(queue().changes.find((c) => c.summary === "Without details")!.details).toBeNull();
+  });
+
+  test("an edited change lists exactly the editable fields whose value differs, in the set's order", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Which database?",
+          waiting: "blocked",
+          details: "Two schemas are on the table.",
+        },
+      ],
+    });
+    const token = tokenOf("Which database?");
+    holdDispatcher();
+    write({
+      changes: [{ action: "edit", number: token, summary: "Which database serves the index?" }],
+    });
+    const edits = (): (ReadonlyArray<string> | null)[] =>
+      queue()
+        .changes.filter((c) => c.op === "edited")
+        .map((c) => c.changed);
+    // The batch holds every rebuild's change; the last is this rebuild's.
+    expect(edits()).toEqual([["summary"]]);
+    holdDispatcher();
+    write({ changes: [{ action: "edit", number: token, deadline: "2027-01-15" }] });
+    expect(edits()).toEqual([["summary"], ["deadline"]]);
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "edit",
+          number: token,
+          summary: "Which database serves search?",
+          details: "Three schemas now.",
+        },
+      ],
+    });
+    expect(edits()).toEqual([["summary"], ["deadline"], ["summary", "details"]]);
+  });
+
+  test("an answered change whose answer entry left the ten falls back to an edit that reports changed null, never an empty list", () => {
+    withCommand();
+    holdDispatcher();
+    raise("Alternating edit");
+    const item = queue().changes.find((c) => c.summary === "Alternating edit")!.item;
+    holdDispatcher();
+    // One batch between two snapshots: an owner answer and ten summary
+    // edits alternating and ending at the original summary. The answer
+    // leaves the ten, so the change stands for an `edited` entry whose
+    // editable fields all equal the previous snapshot item.
+    // Stamped after the raise, so the fold orders them after it.
+    const base = Date.now() + 1000;
+    const records = [answerRec({ item, text: "Keep the first schema.", at: base, device: DEVICE })];
+    for (let i = 1; i <= 10; i++)
+      records.push(
+        editRec({
+          item,
+          fields: { summary: i % 2 === 0 ? "Alternating edit" : `Alternating edit (${i})` },
+          at: base + i * 1000,
+          device: DEVICE,
+        }),
+      );
+    putRecords({ root: store.root, device: DEVICE }, records);
+    refresh();
+    const edits = queue().changes.filter(
+      (c) => c.op === "edited" && c.summary === "Alternating edit",
+    );
+    expect(edits).toEqual([expect.objectContaining({ changed: null, answer: null })]);
+  });
+
+  test("an edit record whose body carries a stray answer field delivers no answer", () => {
+    withCommand();
+    holdDispatcher();
+    raise("Stray answer");
+    const item = queue().changes.find((c) => c.summary === "Stray answer")!.item;
+    holdDispatcher();
+    // An old record may carry unknown fields: its validators allow them,
+    // and an answer field on an edit is never an answer.
+    // Stamped after the raise, so the fold orders it after it.
+    const edit = editRec({ item, fields: { details: "Edited once." }, at: Date.now() + 1000 });
+    const body = { ...edit.body, answer: "A stale answer an edit never held." };
+    putRecords({ root: store.root, device: DEVICE }, [{ ...edit, body, sum: bodyChecksum(body) }]);
+    refresh();
+    expect(queue().changes.filter((c) => c.op === "edited")).toEqual([
+      expect.objectContaining({ summary: "Stray answer", answer: null, reason: null }),
+    ]);
+  });
+
+  test("an answer and a reopen reason travel with the change, a later edit leaves an earlier one alone", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        { action: "raise", kind: "question", summary: "Owner round", waiting: "blocked" },
+        { action: "raise", kind: "question", summary: "Agent round", waiting: "blocked" },
+      ],
+    });
+    const ownerToken = tokenOf("Owner round");
+    const agentToken = tokenOf("Agent round");
+    holdDispatcher();
+    write({
+      changes: [{ action: "close", number: ownerToken, answer: "The close carries its answer." }],
+    });
+    expect(queue().changes.filter((c) => c.op === "closed")).toEqual([
+      expect.objectContaining({
+        answer: "The close carries its answer.",
+        reason: null,
+        changed: null,
+      }),
+    ]);
+    holdDispatcher();
+    write({
+      changes: [{ action: "reopen", number: ownerToken, reason: "The database came back." }],
+    });
+    expect(queue().changes.filter((c) => c.op === "reopened")).toEqual([
+      expect.objectContaining({ reason: "The database came back.", answer: null, changed: null }),
+    ]);
+    holdDispatcher();
+    write(
+      { changes: [{ action: "answer", number: ownerToken, text: "Use the first schema." }] },
+      { project: null, session: null, authority: "human" },
+    );
+    expect(queue().changes.filter((c) => c.op === "answered")).toEqual([
+      expect.objectContaining({
+        summary: "Owner round",
+        answer: "Use the first schema.",
+        reason: null,
+      }),
+    ]);
+    holdDispatcher();
+    const agentItem = queue().changes.find((c) => c.summary === "Agent round")!.item;
+    write({ changes: [{ action: "answer", item: agentItem, text: "Relayed for the owner." }] });
+    expect(
+      queue().changes.filter((c) => c.op === "answered" && c.summary === "Agent round"),
+    ).toEqual([expect.objectContaining({ answer: "Relayed for the owner.", actor: "agent" })]);
+    holdDispatcher();
+    write({ changes: [{ action: "edit", number: ownerToken, summary: "Owner round, settled" }] });
+    // The earlier queued answered change keeps the answer it was built with.
+    expect(
+      queue().changes.filter((c) => c.op === "answered" && c.summary === "Owner round"),
+    ).toEqual([expect.objectContaining({ answer: "Use the first schema." })]);
+  });
+
+  test("an archived change carries the item's details", () => {
+    withCommand();
+    holdDispatcher();
+    write({
+      changes: [
+        {
+          action: "raise",
+          kind: "question",
+          summary: "Archived whole",
+          waiting: "blocked",
+          details,
+        },
+      ],
+    });
+    const token = tokenOf("Archived whole");
+    holdDispatcher();
+    write({ changes: [{ action: "close", number: token }] });
+    holdDispatcher();
+    const closedAt = Date.parse(onDisk().last_change_at!);
+    refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
+    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([
+      expect.objectContaining({
+        summary: "Archived whole",
+        details,
+        changed: null,
+        answer: null,
+        reason: null,
+      }),
+    ]);
+  });
+});
+
+/**
+ * The delivery of a queue an earlier release wrote, against a snapshot
+ * this release wrote (change pulse-spoken-name, pulse-spoken-ear,
+ * pulse-silence): the unit level of the restore, where the shapes of both
+ * sides are built by hand.
+ */
+describe("a schema-2 queue an earlier release wrote, delivered now", () => {
+  const AT = "2026-01-05T10:00:00.000Z";
+  /** A snapshot item of `id` with one diff entry. */
+  const item = (id: string, entry: Record<string, unknown>, state: "open" | "done" = "open") => ({
+    id,
+    number: id === "successor" ? "a1" : "a2",
+    diff: [entry],
+    former_numbers: [],
+    displaced: false,
+    was: null,
+    was_until: null,
+    kind: "notice",
+    state,
+    round: 1,
+    waiting: null,
+    meanwhile: null,
+    deadline: null,
+    summary: `summary of ${id}`,
+    details: null,
+    agent: "agent-1",
+    device: DEVICE,
+    raised_at: AT,
+    updated_at: AT,
+    updated_device: DEVICE,
+    stale: false,
+    answers: [],
+    closed_at: state === "done" ? AT : null,
+    keep_until: null,
+    checkpoint: null,
+  });
+  /** A snapshot of one project whose items are listed in the given order. */
+  const snapshotOf = (...items: ReadonlyArray<ReturnType<typeof item>>) =>
+    ({
+      schema: PULSE_SNAPSHOT_SCHEMA,
+      store_id: handle.storeId,
+      device: DEVICE,
+      built_at: AT,
+      generation: null,
+      language: "en",
+      language_seeded: false,
+      notice: false,
+      last_change_at: AT,
+      next_change_at: null,
+      source: {},
+      counts: { groups: 1, open: 0, answered: 0, blocked: 0, stale: 0, closed: 0 },
+      groups: [
+        {
+          project: "alpha",
+          id: "alpha",
+          kind: "project",
+          name: "alpha",
+          display_name: null,
+          letters: "a",
+          sessions: [],
+          more_sessions: 0,
+          open_by_agent: {},
+          items,
+        },
+      ],
+    }) as unknown as PulseSnapshot;
+  /** A queue change of the earlier release: no `actor`, no speech fields. */
+  const queued = (fields: Record<string, unknown>) => ({
+    op: "edited",
+    token: "a1",
+    previous_token: null,
+    kind: "notice",
+    project: "alpha",
+    summary: "summary of successor",
+    waiting: null,
+    state: "open",
+    origin: "local",
+    at: AT,
+    ...fields,
+  });
+  const queueOf = (...changes: ReadonlyArray<Record<string, unknown>>) =>
+    ({
+      schema: PULSE_TRIGGER_SCHEMA,
+      previous_change_at: null,
+      first_queued_at: AT,
+      changes,
+      line_changes: [],
+    }) as unknown as PulseTriggerQueue;
+
+  test("an owner edit that replaced a notice keeps the owner's actor, though both entries share the record id", () => {
+    // Board order: the open successor first, the withdrawn notice after it
+    // (closed items sort last), both entries written by the same record —
+    // the successor's with the owner's authority, the predecessor's with
+    // the agent's of the replacement (design D9.1).
+    const shared = "record-one";
+    const snapshot = snapshotOf(
+      item("successor", {
+        id: shared,
+        at: AT,
+        op: "edited",
+        text: "the owner's sentence",
+        spoken_text: null,
+        fixed: false,
+        via: null,
+        authority: "human",
+      }),
+      item(
+        "predecessor",
+        {
+          id: shared,
+          at: AT,
+          op: "withdrawn",
+          text: "the successor's sentence",
+          spoken_text: null,
+          fixed: false,
+          via: null,
+          authority: "agent",
+        },
+        "done",
+      ),
+    );
+    const [delivered] = namedQueueChanges(
+      queueOf(queued({ id: shared, item: "successor" })),
+      snapshot,
+    ).changes;
+    expect(delivered).toMatchObject({ item: "successor", actor: "owner" });
+  });
+
+  test("an entry of a snapshot before the authority carried restores no actor: the simple fallback names the record's writer's side", () => {
+    // A raise an agent made, whose snapshot entry holds no authority: the
+    // record's bare existence names the agent's, never the owner's.
+    const snapshot = snapshotOf(
+      item("raised", {
+        id: "record-two",
+        at: AT,
+        op: "raised",
+        text: "Raised by an earlier version.",
+        spoken_text: null,
+        fixed: true,
+        via: null,
+      }),
+    );
+    const [delivered] = namedQueueChanges(
+      queueOf(queued({ op: "raised", id: "record-two", item: "raised" })),
+      snapshot,
+    ).changes;
+    expect(delivered).toMatchObject({ actor: "agent" });
+  });
+
+  test("an archive no record made whose origin is time stays silent; a sync or local one speaks; a stale mark keeps its sentence spoken", () => {
+    const snapshot = snapshotOf(
+      item("gone", {
+        id: "record-three",
+        at: AT,
+        op: "closed",
+        text: "Closed by the owner.",
+        spoken_text: null,
+        fixed: false,
+        via: null,
+        authority: "human",
+      }),
+    );
+    // The silence is the retention's alone: an archive a sync or a local
+    // write made and an earlier release queued keeps the sentence, as the
+    // fresh path delivers it.
+    const archive = (origin: string) =>
+      queued({
+        op: "archived",
+        id: null,
+        item: "gone",
+        summary: "summary of gone",
+        text: "Archived by an earlier version.",
+        origin,
+      });
+    const changes = namedQueueChanges(
+      queueOf(
+        archive("time"),
+        archive("sync"),
+        archive("local"),
+        queued({
+          op: "stale",
+          id: null,
+          item: "gone",
+          summary: "summary of gone",
+          text: "Has not moved for three days.",
+        }),
+      ),
+      snapshot,
+    ).changes;
+    expect(changes[0]).toMatchObject({
+      op: "archived",
+      origin: "time",
+      actor: "product",
+      text: "Archived by an earlier version.",
+      spoken_text: null,
+      spoken: null,
+    });
+    expect(changes[1]).toMatchObject({
+      op: "archived",
+      origin: "sync",
+      actor: "product",
+      text: "Archived by an earlier version.",
+      spoken_text: null,
+      spoken: "Archived by an earlier version. summary of gone",
+    });
+    expect(changes[2]).toMatchObject({
+      op: "archived",
+      origin: "local",
+      actor: "product",
+      text: "Archived by an earlier version.",
+      spoken_text: null,
+      spoken: "Archived by an earlier version. summary of gone",
+    });
+    expect(changes[3]).toMatchObject({
+      op: "stale",
+      actor: "product",
+      spoken: "Has not moved for three days. summary of gone",
+    });
   });
 });
