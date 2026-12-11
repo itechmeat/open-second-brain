@@ -152,9 +152,13 @@ export interface DecisionRecord {
 export interface RecordDecisionInput {
   readonly title: string;
   readonly chosen: string;
-  readonly assumption: string;
-  /** Review date (`YYYY-MM-DD`); opens exactly one review obligation. */
-  readonly reviewDate: string;
+  /** The key assumption the decision rides on; optional (stored empty). */
+  readonly assumption?: string;
+  /**
+   * Review date (`YYYY-MM-DD`); when given, opens exactly one review
+   * obligation. Without one no obligation is opened.
+   */
+  readonly reviewDate?: string;
   readonly premortem?: string;
   readonly notes?: string;
   /** Optional quality rating captured at record time (B2). */
@@ -184,9 +188,9 @@ export interface RecordDecisionInput {
 
 export interface RecordDecisionResult {
   readonly record: DecisionRecord;
-  /** Slug of the opened review obligation. */
-  readonly reviewObligationSlug: string;
-  /** False when the review obligation already existed (idempotent). */
+  /** Slug of the review obligation; `null` when no review date was given. */
+  readonly reviewObligationSlug: string | null;
+  /** False when the review obligation already existed (idempotent) or none was opened. */
   readonly obligationCreated: boolean;
 }
 
@@ -536,8 +540,13 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
   assertLaneWrite(vault);
   const title = requireField(input.title, "title");
   const chosen = requireField(input.chosen, "chosen");
-  const assumption = requireField(input.assumption, "assumption");
-  const reviewDate = requireReviewDate(input.reviewDate);
+  // A decision is cheap to record: the assumption and the review date are
+  // optional, and only a given review date opens a review obligation.
+  const assumption = optionalField(input.assumption) ?? "";
+  const reviewDate =
+    input.reviewDate === undefined || input.reviewDate.trim() === ""
+      ? null
+      : requireReviewDate(input.reviewDate.trim());
   const premortem = optionalField(input.premortem);
   const rating = input.rating !== undefined ? requireRating(input.rating) : null;
   const rationale =
@@ -565,7 +574,8 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
   }
   // Decided before the page is written, so a refusal leaves no decision
   // without its review obligation.
-  const reviewPlan = planReviewObligation(vault, title, input.readable);
+  const reviewPlan =
+    reviewDate === null ? null : planReviewObligation(vault, title, input.readable);
 
   const explicitAgent = normalizeAgentArgument(input.agent ?? null);
   const agent = explicitAgent ?? resolveAgentName(input.configPath);
@@ -589,21 +599,25 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
   };
 
   const path = decisionPath(vault, slug);
-  const reviewPath = reviewPlan.existing ? [] : [obligationPath(vault, reviewPlan.slug)];
+  const reviewPath =
+    reviewPlan === null || reviewPlan.existing ? [] : [obligationPath(vault, reviewPlan.slug)];
   assertLaneWriteAtReach(vault, [path, ...reviewPath]);
   // The review obligation carries the title: the decision's partition (design D12).
   const placedPrivate = laneTextLandsPrivate(vault, path, render(record));
   writeLaneText(vault, path, render(record));
 
-  const review = withOperationPrivacy(placedPrivate, () =>
-    ensureReviewObligation(vault, {
-      title,
-      reviewDate,
-      agent,
-      now,
-      ...(input.readable !== undefined ? { readable: input.readable } : {}),
-    }),
-  );
+  const review =
+    reviewDate === null
+      ? null
+      : withOperationPrivacy(placedPrivate, () =>
+          ensureReviewObligation(vault, {
+            title,
+            reviewDate,
+            agent,
+            now,
+            ...(input.readable !== undefined ? { readable: input.readable } : {}),
+          }),
+        );
 
   appendLogEvent(vault, {
     timestamp: isoSecond(now),
@@ -612,8 +626,12 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
       decision: `[[${record.id}]]`,
       title,
       chosen,
-      review_date: reviewDate,
-      obligation: review.created ? review.slug : `${review.slug} (existing)`,
+      ...(review !== null && reviewDate !== null
+        ? {
+            review_date: reviewDate,
+            obligation: review.created ? review.slug : `${review.slug} (existing)`,
+          }
+        : {}),
       agent,
       ...originFields(input.origin),
     },
@@ -626,7 +644,7 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
     before: RECEIPT_ABSENT_STATE,
     after: `${RECEIPT_CHOSEN_PREFIX}${chosen}`,
     actor: agent,
-    rationale: assumption,
+    ...(assumption !== "" ? { rationale: assumption } : {}),
     reasonCode: DECISION_CHANGE_REASON.record,
     ts: isoSecond(now),
     ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
@@ -634,8 +652,8 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
 
   return {
     record: Object.freeze({ ...record, path }),
-    reviewObligationSlug: review.slug,
-    obligationCreated: review.created,
+    reviewObligationSlug: review?.slug ?? null,
+    obligationCreated: review?.created ?? false,
   };
 }
 

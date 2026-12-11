@@ -19,6 +19,15 @@ export interface ViewStrings {
   readonly decisionsTitle: string;
   readonly decisionsIntro: string;
   readonly decisionsEmpty: string;
+  /** `decisions.md` when every decision is older than its window. */
+  readonly decisionsRecentEmpty: string;
+  /** The line of `decisions.md` that links the year pages. */
+  readonly decisionsOlder: (links: string) => string;
+  readonly decisionsYearTitle: (year: string) => string;
+  readonly decisionsYearIntro: string;
+  readonly decisionsBack: string;
+  /** The heading of the board's outside projects on a decisions page. */
+  readonly outsideProjects: string;
   readonly reviewOn: (date: string) => string;
   readonly historyTitle: (year: number, week: number) => string;
   readonly historyIntro: string;
@@ -84,8 +93,18 @@ const EN: ViewStrings = {
   aboutEmpty: "No confirmed rules yet.",
   generalSubject: "General",
   decisionsTitle: "Decisions",
-  decisionsIntro: "Decisions recorded by you and your agents, newest first.",
+  decisionsIntro:
+    "Decisions of the last 90 days, newest first: the ones recorded by you and your agents, " +
+    "and your answers to questions and approvals on the pulse board, by project. Deleting a " +
+    "line hides it on this page; deleting an answer's line changes nothing on the board.",
   decisionsEmpty: "No decisions yet.",
+  decisionsRecentEmpty: "No decisions in the last 90 days.",
+  decisionsOlder: (links) => `Older decisions, one page per year: ${links}`,
+  decisionsYearTitle: (year) => `Decisions of ${year}`,
+  decisionsYearIntro:
+    "Decisions older than 90 days, by month, newest first. Deleting a line hides it on this page.",
+  decisionsBack: "Back to the decisions",
+  outsideProjects: "Outside projects",
   reviewOn: (date) => `review on ${date}`,
   historyTitle: (year, week) => `Week ${week} of ${year}`,
   historyIntro: "What happened this week, day by day.",

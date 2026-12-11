@@ -153,8 +153,8 @@
       "summary": "Decision notes with options, assumptions, outcomes and ratings, open decisions, persona panels and design notes.",
       "status": "stable",
       "capabilities": [
-        "Records a decision page in Brain/decisions/: chosen option, assumption, review date, pre-mortem, commitment",
-        "Opens one yearly review obligation per decision, anchored at its review date, idempotently",
+        "Records a decision page in Brain/decisions/ from a title and the chosen option; the rest is optional",
+        "Opens one yearly review obligation only for a decision given a review date, idempotently",
         "Finds similar past decisions and their outcomes by token overlap, with no model",
         "Parks an open question with enumerated options until it is resolved into a decision page or discarded",
         "Backfills the outcome of a decision and rates its quality from 1 to 5",

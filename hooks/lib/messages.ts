@@ -81,13 +81,19 @@ export function postWriteReminder({ toolName, filePath, runtime }: PostWriteRemi
     "`brain_apply_evidence` with `result: applied | violated | outdated`",
     "so the dream pass can update confidence and retire stale rules.",
     "",
+    // A decision has its own record, which the view's decisions page
+    // shows; it never goes to the note log.
+    "A decision (a choice between alternatives that binds later work)",
+    "is recorded with `brain_decision` action `record`: a title and the",
+    "option chosen are enough.",
+    "",
     // The log is private memory; an outcome the owner should see goes to
     // the pulse board. The last sentence is the notice rule's own (change
     // pulse-notices, design D1), so it cannot drift from the instructions.
     "If neither a new preference nor an evidence event fits but this",
     "turn still produced a fact worth referencing later (a fact",
-    "discovered, a decision recorded), call `brain_note` with a one-line",
-    "description: it lands in today's brain log, private memory",
+    "discovered), call `brain_note` with a one-line description: it",
+    "lands in today's brain log, private memory",
     "the owner does not read on the pulse board.",
     PULSE_NOTICE_RULE.note,
     "",

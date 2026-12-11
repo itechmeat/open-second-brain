@@ -18,9 +18,10 @@
  * What a page shows:
  *
  *  - about-me: confirmed preferences, grouped by their scope (the subject);
- *  - decisions: `decision-record` and `decision-resolved` log events, newest first,
- *    each as "<title>: <choice>" (an older event without a title is named by
- *    its decision page's);
+ *  - decisions (`decisions-page.ts`): `decision-record` and
+ *    `decision-resolved` log events, one line per decision, each as
+ *    "<title>: <choice>" (an older event without a title is named by its
+ *    decision page's), and the owner's answers on the pulse board;
  *  - history: per ISO week (UTC), day by day, the notes (`note` log events),
  *    decisions, and the rules confirmed that day.
  *
@@ -41,12 +42,7 @@ import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { isDecisionEvent } from "../topics/held-decisions.ts";
 import { decisionEventTitle, type DecisionTitles } from "../topics/decision-titles.ts";
-import {
-  VIEW_ABOUT_ME_PAGE,
-  VIEW_DECISIONS_PAGE,
-  VIEW_HISTORY_DIR,
-  VIEW_PAGE_EXT,
-} from "./constants.ts";
+import { VIEW_ABOUT_ME_PAGE, VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 
 /** One line of a page and the key of what it shows (`null`: layout only). */
@@ -188,6 +184,8 @@ export interface ViewEntry {
   readonly kind: "note" | "decision" | "rule" | "retired";
   readonly text: string;
   readonly review?: string;
+  /** A decision that closed an open decision (`decision-resolved`). */
+  readonly resolved?: boolean;
   /** Fold position, for a stable order within a day. */
   readonly order: StoreRecord;
   /**
@@ -285,12 +283,17 @@ export function viewEntries(
   /**
    * The decision page titles of the same read (`decision-titles.ts`, every
    * shared version folded, none when the read missed a version): an older
-   * decision event is named by its page's title.
+   * decision event is named by its page's title, and an event whose page
+   * was forgotten (removed or tombstoned) is not shown.
    */
   titles: DecisionTitles,
 ): ViewEntry[] {
   const entries: ViewEntry[] = [];
   const hiddenNotes = historyHiddenNotes(shared);
+  // One entry per decision: the events that name the same decision page
+  // (a resolve writes a `decision-record` and a `decision-resolved` for
+  // it) give one line, keyed by the first of them.
+  const decisionAt = new Map<string, number>();
   for (const record of shared) {
     if (record.kind !== LOG_EVENT_KIND || valueCarriesPrivateRegion(record.body)) continue;
     const type = record.body["event_type"];
@@ -304,6 +307,12 @@ export function viewEntries(
         entries.push({ key, day, kind: "note", text, order: record, at });
       }
     } else if (type === DECISION_RECORD_EVENT || type === DECISION_RESOLVED_EVENT) {
+      const link =
+        typeof payload === "object" && payload !== null
+          ? (payload as Record<string, unknown>)["decision"]
+          : undefined;
+      // A forgotten decision leaves every page that names it.
+      if (titles.gone(link)) continue;
       const text = decisionEntryText(
         payload,
         type === DECISION_RECORD_EVENT ? "chosen" : "choice",
@@ -311,12 +320,26 @@ export function viewEntries(
       );
       if (text === null) continue;
       const review = textField(payload, "review_date") ?? undefined;
+      const resolved = type === DECISION_RESOLVED_EVENT;
+      const page = typeof link === "string" && link.trim() !== "" ? link.trim() : null;
+      const held = page === null ? undefined : decisionAt.get(page);
+      if (held !== undefined) {
+        const first = entries[held]!;
+        entries[held] = {
+          ...first,
+          ...(first.review === undefined && review !== undefined ? { review } : {}),
+          ...(resolved ? { resolved: true } : {}),
+        };
+        continue;
+      }
+      if (page !== null) decisionAt.set(page, entries.length);
       entries.push({
         key,
         day,
         kind: "decision",
         text,
         ...(review !== undefined ? { review } : {}),
+        ...(resolved ? { resolved: true } : {}),
         order: record,
         at,
       });
@@ -355,27 +378,6 @@ export function viewEntries(
     });
   }
   return entries;
-}
-
-/** The `decisions.md` page: every decision entry, newest first. */
-export function decisionsPage(
-  storeId: string,
-  entries: ReadonlyArray<ViewEntry>,
-  strings: ViewStrings,
-): PageModel {
-  const lines: PageLine[] = [idLine(storeId, VIEW_DECISIONS_PAGE), BLANK];
-  lines.push({ key: "h:title", text: `# ${strings.decisionsTitle}` }, BLANK);
-  lines.push({ key: "p:intro", text: strings.decisionsIntro }, BLANK);
-  const decisions = entries
-    .filter((e) => e.kind === "decision")
-    .toSorted((a, b) => a.at - b.at || compareRecords(a.order, b.order))
-    .toReversed();
-  if (decisions.length === 0) lines.push({ key: "p:empty", text: strings.decisionsEmpty });
-  for (const entry of decisions) {
-    const review = entry.review !== undefined ? ` (${strings.reviewOn(entry.review)})` : "";
-    lines.push({ key: entry.key, text: `- ${entry.day}: ${entry.text}${review}` });
-  }
-  return { page: VIEW_DECISIONS_PAGE, lines };
 }
 
 /** The history line text of one entry, by its kind. */

@@ -71,6 +71,7 @@ import { clearOriginChannel } from "../src/core/origin-channel.ts";
 import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../src/core/brain/text/neutralize-markdown.ts";
 import { forgetMachineStateCache } from "../src/core/state/machine-state.ts";
 import { storeWriteStatusPath } from "../src/core/store/store-write.ts";
+import { TEST_PRELOAD_ENV } from "../src/core/store/test-isolation.ts";
 import { installInflightRecorder } from "./helpers/inflight-recorder.ts";
 import { envLeak, guardedEnv } from "./helpers/env-leak-guard.ts";
 import { DEFAULT_STORE_ROOT_ENV } from "./helpers/test-store.ts";
@@ -86,6 +87,12 @@ import { endShellCaseLeftovers } from "./helpers/shell-case.ts";
 // names one was written by this process tree and fails the test; any other
 // change fails it only on CI and is otherwise listed at the end of the run.
 const realHomeGuard = installRealHomeGuard({ ...process.env });
+
+// The mark of this preload: a store write from a test runner without it is
+// refused before anything is written (`src/core/store/test-isolation.ts`),
+// so a test file run from another directory never reaches the real store.
+// Children spawned with this environment carry it too.
+process.env[TEST_PRELOAD_ENV] = "1";
 
 // The origin channel (`src/core/origin-channel.ts`) is process-scoped by
 // design: an entry point claims it once and every record written under

@@ -368,7 +368,8 @@ store into the `view_target` folder:
 | --- | --- |
 | `about-me.md` | What the brain knows about you: confirmed rules, grouped by subject |
 | `history/<YYYY>-W<ww>.md` | One page per week of what happened, in plain language |
-| `decisions.md` | Decisions that were recorded, each as its title with the option chosen (an event that carries no title is named by the title of its decision page, a shared one; the choice alone when there is none) |
+| `decisions.md` | Decisions of the last 90 days by month, newest first: each recorded decision once, as its title with the option chosen (an event that carries no title is named by the title of its decision page, a shared one; the choice alone when there is none), and your own answers to questions and approvals on the pulse board, grouped by project |
+| `decisions/<YYYY>.md` | The decisions older than 90 days, one page per year, by month |
 | `topics/<date>-<slug>/topic.md` | One page per shared topic: status, goal, milestones, decisions, open questions, log and related, with an `archive.md` beside it for older entries |
 | `reports/<entry>.md` | One page per research report |
 | `sources/<entry>.md` | One page per ingested source summary |
@@ -1442,6 +1443,19 @@ The writer keeps the bytes it replaces for 30 days, and when those bytes
 differ from what it rendered last, it records them as an edit and renders
 again, so the edit shows up one render later. A sync-conflict copy of a
 page, when your sync tool makes one, is taken in the same way and removed.
+On `decisions.md` a line is one decision. A resolve of an open decision,
+which records the decision and its resolution, is one line marked
+`(resolved open decision)`. A decision whose page you forgot (`o2b brain
+lifecycle tombstone`, or a removed page) leaves `decisions.md`, its year
+page and its history week at the next render; the log keeps its events.
+An answer of yours on the pulse board (a question or an approval with
+your own words, not withdrawn) is a line "<day>: <item summary>:
+<answer>" under its project's heading; an item an agent ended without
+your words is no line. Deleting such a line hides it on the page and
+changes nothing on the board. A decision older than 90 days moves to its
+year's page, `decisions/<YYYY>.md`, which the last line of
+`decisions.md` links.
+
 To see or restore an older version of a page:
 
 <!-- doc-test: scenario=setup machine=laptop exit=0 -->

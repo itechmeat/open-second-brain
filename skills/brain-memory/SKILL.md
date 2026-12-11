@@ -79,7 +79,8 @@ When a turn changed files (Write / Edit / MultiEdit / apply_patch) and none of `
 
 - a rule the user stated this turn → `brain_feedback`;
 - an active preference (`brain_context` lists them) applied, violated or made obsolete by the change → `brain_apply_evidence` with `result: applied | violated | outdated`;
-- a fact worth keeping that fits neither (a fact discovered, a decision recorded) → `brain_note`: private memory the owner does not read on the pulse board;
+- a decision (a choice between alternatives that binds later work) → `brain_decision` action `record`: a title and the option chosen are enough, and a review date only when it should be reviewed;
+- a fact worth keeping that fits none of these (a fact discovered) → `brain_note`: private memory the owner does not read on the pulse board;
 - an outcome the owner should see (a merge, a release, an acceptance verdict, a failure) → a notice with `brain_pulse`; `brain_note` only for a milestone the owner need not see; keep one current notice per subject: if yours updates open notices, raise or edit it with `replaces` naming them and carry over every fact that still holds; unrelated outcomes stay separate;
 - nothing worth recording (the four cases under "When NOT to call") → finish the reply without comment.
 

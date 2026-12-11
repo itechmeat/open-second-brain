@@ -46,6 +46,12 @@ export const VIEW_ABOUT_ME_PAGE = "about-me.md";
 /** The decisions page. */
 export const VIEW_DECISIONS_PAGE = "decisions.md";
 
+/** Folder of the decisions pages per year, `decisions/<YYYY>.md`: decisions older than the window. */
+export const VIEW_DECISIONS_DIR = "decisions";
+
+/** `decisions.md` holds the decisions of this many days before the render; older ones go to their year's page. */
+export const VIEW_DECISIONS_RECENT_DAYS = 90;
+
 /**
  * The pulse board's page: rendered from the board's device-local
  * snapshot (`src/core/view/pulse-page.ts`), read-only, never read back
@@ -85,6 +91,7 @@ export const VIEW_RETIRING_DIRS = Object.freeze([
   VIEW_TOPICS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
+  VIEW_DECISIONS_DIR,
 ]);
 
 /** Extension of every view page. */

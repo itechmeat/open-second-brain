@@ -19,9 +19,11 @@ the time this context was generated. Use the `o2b` CLI on PATH:
 - `o2b brain apply-evidence --pref <pref-id> --artifact "[[path]]" \
    --result applied|violated|outdated` after producing a durable
   artifact that touches an active preference.
-- `o2b brain note "..."` for durable facts that fit neither category
-  (a fact discovered, a decision recorded): private memory the owner
-  does not read on the pulse board.
+- `o2b brain decision record --title "..." --chosen "..."` for a
+  decision: a choice between alternatives that binds later work.
+- `o2b brain note "..."` for durable facts that fit no category above
+  (a fact discovered): private memory the owner does not read on the
+  pulse board.
 - An outcome the owner should see (a merge, a release, an acceptance
   verdict, a failure) is a notice on the pulse board: raise it with
   `o2b tool-call brain_pulse` (see the pulse board in the MCP

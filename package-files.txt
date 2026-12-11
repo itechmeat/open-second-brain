@@ -1822,6 +1822,7 @@ src/core/store/store-privacy.ts
 src/core/store/store-relocation.ts
 src/core/store/store-status.ts
 src/core/store/store-write.ts
+src/core/store/test-isolation.ts
 src/core/store/torn-line.ts
 src/core/store/ulid.ts
 src/core/store/verified-prefixes.ts
@@ -1884,6 +1885,7 @@ src/core/view/board-page.ts
 src/core/view/catch-up.ts
 src/core/view/constants.ts
 src/core/view/corrections.ts
+src/core/view/decisions-page.ts
 src/core/view/default-folder.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts

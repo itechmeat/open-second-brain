@@ -98,6 +98,7 @@
       "status": "stable",
       "capabilities": [
         "Renders `about-me.md`, weekly history, `decisions.md`, topic, report and source pages (default `o2b-memory/`)",
+        "`decisions.md`: 90 days by month, one line per decision and the owner's board answers; older years on pages",
         "Renders on one device only, the view writer (`view writer`)",
         "Spots a human edit against the writer's own renders and three-way merges it, the user winning, into records",
         "Turns a reworded or deleted rule line of `about-me.md` into a human preference change or retirement",

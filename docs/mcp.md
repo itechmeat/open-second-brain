@@ -3575,7 +3575,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `brain_lifecycle` (tombstone / supersede / temporal-replace / tip /
   curator), `brain_claims` (claim-graph queries: current truth,
   truth-at-instant, replaced-by, contested-by), `brain_decision`
-  (record / outcome / rate / list / compare / similar / history / recall,
+  (record / outcome / rate / list / compare / similar / history / recall;
+  `record` needs only `title` and `chosen`: `assumption` and
+  `review_date` are optional, and a review obligation is opened only when
+  a review date is given,
   plus the open-decision actions open / list_open / show_open / resolve /
   discard that park a question with enumerated options at
   `Brain/decisions/open-<slug>.md` and later mint the real decision page

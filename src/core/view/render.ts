@@ -66,10 +66,10 @@ import {
   replacePage,
   type ReplaceHooks,
 } from "./page-io.ts";
+import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import {
   aboutMePage,
   confirmedPreferences,
-  decisionsPage,
   historyPages,
   isViewInput,
   sharedPreferences,
@@ -171,8 +171,16 @@ export type ViewPassReport =
       readonly notice?: string;
     };
 
-/** Every page the store renders to now, with the user's corrections applied. */
-export function buildPages(store: StoreHandle, read: ViewCatchUp): Map<string, PageModel> {
+/**
+ * Every page the store renders to now, with the user's corrections
+ * applied. `now` is the render's clock: the decisions page holds the
+ * decisions of a window before it.
+ */
+export function buildPages(
+  store: StoreHandle,
+  read: ViewCatchUp,
+  now: number = Date.now(),
+): Map<string, PageModel> {
   const shared = partitionRecords(read, "shared");
   const strings = VIEW_STRINGS;
   const all = sharedPreferences(shared);
@@ -193,7 +201,7 @@ export function buildPages(store: StoreHandle, read: ViewCatchUp): Map<string, P
   const records = viewHeldRecords(read, topics);
   const models = [
     aboutMePage(store.storeId, prefs, strings),
-    decisionsPage(store.storeId, entries, strings),
+    ...decisionsPages(store.storeId, entries, boardDecisions(shared, now), strings, now),
     ...historyPages(store.storeId, entries, strings),
     ...topicPages(store.storeId, topics, strings, { records }),
     ...lanePages(store.storeId, shared, strings),
@@ -219,8 +227,13 @@ interface PageContext {
   readonly stats: PageStats;
 }
 
+/** The pass's clock, in ms. */
+function nowOf(ctx: PageContext): number {
+  return (ctx.options.now ?? Date.now)();
+}
+
 function modelOf(ctx: PageContext, page: string): PageModel | undefined {
-  ctx.models ??= buildPages(ctx.store, ctx.read);
+  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
   return ctx.models.get(page);
 }
 
@@ -462,16 +475,16 @@ const PAGE_BUSY_CODES: ReadonlySet<string> = new Set(["EBUSY", "EPERM", "EACCES"
 function renderPages(ctx: PageContext, target: string): PageReport[] {
   recoverIntents(ctx, target);
   const reports: PageReport[] = [];
-  ctx.models ??= buildPages(ctx.store, ctx.read);
+  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
   const retire: RetireContext = {
     store: ctx.store,
     read: () => ctx.read,
-    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read)),
+    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx))),
     stats: ctx.stats,
     ingest: (page, base, text, reason) => ingest(ctx, page, base, text, reason).records,
   };
   reports.push(...retirePages(retire, target, pageFailure, ctx.options.shouldStop));
-  ctx.models ??= buildPages(ctx.store, ctx.read);
+  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
   // The page list of this pass: an ingest may rebuild the models, and a
   // page it renamed is retired by the next pass.
   for (const page of ctx.models.keys()) {

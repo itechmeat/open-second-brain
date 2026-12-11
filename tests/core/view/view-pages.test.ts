@@ -96,7 +96,9 @@ describe("view pages", () => {
         "",
         "# Decisions",
         "",
-        "Decisions recorded by you and your agents, newest first.",
+        "Decisions of the last 90 days, newest first: the ones recorded by you and your agents, and your answers to questions and approvals on the pulse board, by project. Deleting a line hides it on this page; deleting an answer's line changes nothing on the board.",
+        "",
+        "## November 2026",
         "",
         "- 2026-11-04: Keep the store outside the vault (review on 2026-12-01)",
         "",
@@ -226,7 +228,9 @@ describe("view pages", () => {
     render();
     const decisions = page("decisions.md");
     expect(decisions).toContain("- 2026-11-03: Release page format: one markdown page\n");
-    expect(decisions).toContain("- 2026-11-04: Which release cadence? per release\n");
+    expect(decisions).toContain(
+      "- 2026-11-04: Which release cadence? per release (resolved open decision)\n",
+    );
     expect(decisions).toContain("- 2026-11-05: Keep the store outside the vault\n");
     const week = page("history/2026-W45.md");
     expect(week).toContain("- Decision: Release page format: one markdown page\n");

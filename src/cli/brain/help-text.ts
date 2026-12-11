@@ -408,10 +408,11 @@ export const VERB_HELP: Record<string, string> = {
     "marker, and --at / --history are how such a claim is placed in time.\n",
   decision:
     "usage: o2b brain decision <record|outcome|rate|show|list|compare|similar|history|recall|open|list_open|show_open|resolve|discard> [...] [--vault <path>] [--json]\n" +
-    "Decision-record note family under Brain/decisions/. record --title <t> --chosen <c>\n" +
-    "--assumption <a> --review-date <YYYY-MM-DD> [--premortem <p>] [--notes <n>]\n" +
-    "[--rating <1-5>] [--rationale <r>] captures a type: decision note and opens one review\n" +
-    "obligation idempotently; outcome <slug> --outcome <text> backfills the hindsight\n" +
+    "Decision-record note family under Brain/decisions/. A decision is a choice between\n" +
+    "alternatives that binds later work. record --title <t> --chosen <c> [--assumption <a>]\n" +
+    "[--review-date <YYYY-MM-DD>] [--premortem <p>] [--notes <n>] [--rating <1-5>]\n" +
+    "[--rationale <r>] captures a type: decision note; only a given review date opens one\n" +
+    "review obligation, idempotently; outcome <slug> --outcome <text> backfills the hindsight\n" +
     "outcome; rate <slug> --rating <1-5> [--rationale <r>] sets a rating (logged); show\n" +
     "<slug> and list [--rated] read stored decisions (--rated sorts by rating); compare\n" +
     "<slug...> reads decisions side by side; similar --title <t> [--chosen <c>] surfaces\n" +
