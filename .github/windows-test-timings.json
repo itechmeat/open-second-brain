@@ -1612,8 +1612,6 @@
     "tests/core/pulse/handler-write.test.ts": 2113,
     "tests/core/pulse/i18n.test.ts": 20,
     "tests/core/pulse/identity.test.ts": 38,
-    "tests/core/pulse/language-seed.test.ts": 506,
-    "tests/core/pulse/language.test.ts": 191,
     "tests/core/pulse/line-breaks.test.ts": 72,
     "tests/core/pulse/lines-session.test.ts": 827,
     "tests/core/pulse/name-render.test.ts": 263,
