@@ -43,6 +43,7 @@ import { openPulseStore, pulseWrite, type PulseCaller } from "../../src/core/pul
 import { readPulseSnapshot, refreshPulse } from "../../src/core/pulse/snapshot.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";
@@ -784,10 +785,7 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
     expect(provider.requests).toHaveLength(0);
   });
 
-  const posixUser =
-    process.platform !== "win32" && typeof process.getuid === "function" && process.getuid() !== 0;
-
-  test.skipIf(!posixUser)(
+  test.skipIf(CHMOD_CANNOT_DENY)(
     "a vault folder or a brain config that cannot be read sends nothing; the question-mark rule still runs",
     async () => {
       for (const lock of ["folder", "file"] as const) {

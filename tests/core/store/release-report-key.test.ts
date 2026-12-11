@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 /** Run `fn` with stderr captured; return what was written. */
 function said(fn: () => void): string {
@@ -44,9 +45,7 @@ function count(text: string, needle: string): number {
 }
 
 // A read-only folder refuses nothing to the superuser, and Windows has no such mode.
-const canRefuse = process.platform !== "win32" && process.getuid?.() !== 0;
-
-describe.skipIf(!canRefuse)("the report of a lock that cannot be released", () => {
+describe.skipIf(CHMOD_CANNOT_DENY)("the report of a lock that cannot be released", () => {
   test("names one lock once, however its path is spelled", () => {
     const dir = mkdtempSync(join(tmpdir(), "o2b-release-key-"));
     try {
