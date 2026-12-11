@@ -534,12 +534,20 @@ describe("ci.yml: the jobs that read the delta", () => {
     .map(([id]) => id)
     .toSorted();
 
-  test("only the Windows shards and the macOS package job read it", () => {
-    expect(readers).toEqual(["package-macos", "windows-tests"]);
+  // The jobs that skip on it, and the aggregate that reads it to accept
+  // their skip (`tests/scripts/ci-validate-shards.test.ts` holds how).
+  const SKIPPERS = ["package-macos", "windows-tests"];
+
+  test("only the Windows shards, their aggregate and the macOS package job read it", () => {
+    expect(readers).toEqual(["package-macos", "windows", "windows-tests"]);
+  });
+
+  test("the aggregate reads it in its verdict only, and never skips on it", () => {
+    expect(jobs["windows"]!.if?.replace(/\s+/g, "")).toBe("${{always()}}");
   });
 
   test("each skips only on a positive light, so a missing output runs it", () => {
-    for (const id of readers) {
+    for (const id of SKIPPERS) {
       const condition = jobs[id]!.if ?? "";
       expect(condition).toContain("needs.changes.outputs.delta != 'light'");
       expect(condition.match(/outputs\.delta/g)).toHaveLength(1);

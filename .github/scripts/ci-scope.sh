@@ -51,8 +51,10 @@
 # the launcher prints with `package.json`, which one version line moves
 # together, and none of them names a prose file; the macOS job installs
 # the packed package, which `validate` also does on Linux. Only those two
-# jobs read this output (`tests/scripts/ci-scope.test.ts` holds it). A
-# push to main and the release workflow never read it.
+# jobs skip on this output; the `windows` check reads it only to tell
+# shards skipped on purpose from shards skipped by a fault
+# (`tests/scripts/ci-scope.test.ts` holds both). A push to main and the
+# release workflow never read it.
 #
 # The API is read with the job token (`actions: read`, `contents: read`);
 # CI_SCOPE_API names a command that takes an API path and prints the JSON

@@ -35,6 +35,7 @@ const VALIDATE_JOBS = [STATIC_JOB, SHARDS_JOB, AGGREGATE] as const;
 interface Step {
   readonly name?: string;
   readonly id?: string;
+  readonly if?: string;
   readonly run?: string;
   readonly uses?: string;
   readonly with?: Record<string, unknown>;
@@ -116,29 +117,7 @@ describe("ci.yml: validate is one check over its static job and its test shards"
   test.skipIf(process.platform === "win32")(
     "the aggregate passes only when every job it waits for succeeded",
     () => {
-      const agg = jobs[AGGREGATE]!;
-      const first = agg.steps![0]!;
-      const vars = new Map<string, string>();
-      for (const [name, value] of Object.entries(first.env ?? {})) {
-        const m = /^\$\{\{\s*needs\.([\w-]+)\.result\s*\}\}$/.exec(value);
-        if (m) vars.set(m[1]!, name);
-      }
-      // Every job it waits for is read, so a new one cannot go unchecked.
-      expect([...vars.keys()].toSorted()).toEqual(needsOf(agg).toSorted());
-
-      const results = ["success", "failure", "cancelled", "skipped"];
-      const ids = [...vars.keys()];
-      const combos = ids.reduce<string[][]>(
-        (acc) => acc.flatMap((c) => results.map((r) => [...c, r])),
-        [[]],
-      );
-      for (const combo of combos) {
-        const env: Record<string, string> = { PATH: process.env["PATH"] ?? "" };
-        ids.forEach((id, i) => (env[vars.get(id)!] = combo[i]!));
-        const run = spawnSync("bash", ["-e", "-c", first.run!], { encoding: "utf8", env });
-        const green = combo.every((r) => r === "success");
-        expect({ combo, status: run.status }).toEqual({ combo, status: green ? 0 : 1 });
-      }
+      expectVerdicts(AGGREGATE, (r) => [...r.values()].every((v) => v === "success"));
     },
   );
 
@@ -197,6 +176,111 @@ describe("ci.yml: validate is one check over its static job and its test shards"
       expect(carriers[0]![1].strategy?.matrix).toBeUndefined();
     }
   });
+});
+
+/**
+ * Runs the verdict step (the first step) of aggregate `id` over every
+ * combination of the results and scope outputs it reads, and holds its exit
+ * status to `green`. A result is one of the four a job can end with; an
+ * output of the scope job is each value it writes, or empty when the job
+ * wrote nothing. Every job the aggregate waits for must be read, so a new
+ * one cannot go unchecked.
+ */
+function expectVerdicts(id: string, green: (read: ReadonlyMap<string, string>) => boolean): void {
+  const agg = jobs[id]!;
+  const first = agg.steps![0]!;
+  const vars: Array<{ key: string; name: string; values: ReadonlyArray<string> }> = [];
+  for (const [name, value] of Object.entries(first.env ?? {})) {
+    const result = /^\$\{\{\s*needs\.([\w-]+)\.result\s*\}\}$/.exec(value);
+    const output = /^\$\{\{\s*needs\.([\w-]+)\.outputs\.(\w+)\s*\}\}$/.exec(value);
+    if (result) {
+      vars.push({
+        key: `${result[1]}.result`,
+        name,
+        values: ["success", "failure", "cancelled", "skipped"],
+      });
+    } else if (output) {
+      const values = SCOPE_OUTPUTS[output[2]!];
+      expect({ output: output[2], known: values !== undefined }).toEqual({
+        output: output[2],
+        known: true,
+      });
+      vars.push({ key: `${output[1]}.${output[2]}`, name, values: values! });
+    }
+  }
+  const results = vars.filter((v) => v.key.endsWith(".result")).map((v) => v.key.split(".")[0]);
+  expect(results.toSorted()).toEqual(needsOf(agg).toSorted());
+  // The verdict must run whatever came before it, a cancelled run included.
+  expect(first.if?.replace(/\s+/g, "")).toBe("${{always()}}");
+
+  const combos = vars.reduce<string[][]>(
+    (acc, v) => acc.flatMap((c) => v.values.map((x) => [...c, x])),
+    [[]],
+  );
+  for (const combo of combos) {
+    const env: Record<string, string> = { PATH: process.env["PATH"] ?? "" };
+    const read = new Map<string, string>();
+    vars.forEach((v, i) => {
+      env[v.name] = combo[i]!;
+      read.set(v.key, combo[i]!);
+    });
+    const run = spawnSync("bash", ["-e", "-c", first.run!], { encoding: "utf8", env });
+    const want = green(read) ? 0 : 1;
+    expect({ combo, status: run.status === 0 ? 0 : 1 }).toEqual({ combo, status: want });
+  }
+}
+
+/** Every value `ci-scope.sh` writes to each output, and the empty value of a scope that wrote none. */
+const SCOPE_OUTPUTS: Record<string, ReadonlyArray<string>> = {
+  code: ["true", "false", ""],
+  delta: ["light", "full", ""],
+};
+
+describe("ci.yml: windows is one check over its shards that a cancelled run fails", () => {
+  test("the aggregate carries the name windows, waits for the scope and the shards, and runs even on cancel", () => {
+    const agg = jobs["windows"]!;
+    expect(agg.name).toBe("windows");
+    expect(needsOf(agg).toSorted()).toEqual(["changes", "windows-tests"]);
+    expect(agg.if?.replace(/\s+/g, "")).toBe("${{always()}}");
+    expect(agg.strategy).toBeUndefined();
+  });
+
+  // The aggregate accepts a skip exactly where this condition skips the
+  // shards on purpose; a change here must be made there too.
+  test("the shards skip only on a cancelled run or a positive scope", () => {
+    expect(jobs["windows-tests"]!.if?.replace(/\s+/g, "")).toBe(
+      "${{!cancelled()&&needs.changes.outputs.code!='false'&&needs.changes.outputs.delta!='light'}}",
+    );
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "the aggregate passes on green shards, or on shards the scope skipped on purpose",
+    () => {
+      expectVerdicts("windows", (r) => {
+        const shards = r.get("windows-tests.result");
+        if (shards === "success") return true;
+        if (shards !== "skipped") return false;
+        return (
+          r.get("changes.result") === "success" &&
+          (r.get("changes.code") === "false" || r.get("changes.delta") === "light")
+        );
+      });
+    },
+  );
+});
+
+describe("ci.yml: an aggregate fails a cancelled run", () => {
+  for (const id of [AGGREGATE, "windows"]) {
+    test(`${id} has a step that runs only on a cancelled run and fails`, () => {
+      const cancel = (jobs[id]!.steps ?? []).filter(
+        (s) => s.if?.replace(/\s+/g, "") === "${{cancelled()}}",
+      );
+      expect(cancel).toHaveLength(1);
+      if (process.platform === "win32") return;
+      const run = spawnSync("bash", ["-e", "-c", cancel[0]!.run!], { encoding: "utf8" });
+      expect(run.status).not.toBe(0);
+    });
+  }
 });
 
 describe.skipIf(process.platform === "win32")("shard-coverage.sh", () => {

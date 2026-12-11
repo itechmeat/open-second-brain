@@ -39,7 +39,8 @@ jobs:
   # successful run for its head, so light pushes chain; that holds because
   # a chain of light deltas is itself light and `validate` runs everything
   # on every head (see the script). Only the Windows shards and the macOS
-  # package job read `delta` (`tests/scripts/ci-scope.test.ts`). Any doubt,
+  # package job skip on `delta`, and the `windows` check reads it only to
+  # accept their skip (`tests/scripts/ci-scope.test.ts`). Any doubt,
   # a fork whose token cannot read the API included, is `full`. A push to
   # main never reads `delta`.
   changes:
@@ -316,7 +317,9 @@ jobs:
   # ruleset can require `validate` without listing shard names, and
   # `release.yml` reads it by that name. It runs even when the run is
   # cancelled (`always()`): a cancelled shard then fails this check instead
-  # of skipping it, because a skipped check reads as passed to a ruleset.
+  # of skipping it, because a skipped check reads as passed to a ruleset;
+  # its verdict step runs under `always()` too, and a cancelled run fails
+  # its own step whatever the results say.
   # None of the jobs it waits for is ever skipped on purpose, so only
   # `success` passes. A run whose shards all passed then proves from their
   # uploads that every test file ran in exactly one shard.
@@ -328,6 +331,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: The static checks and every test shard passed
+        if: ${{ always() }}
         env:
           STATIC: ${{ needs.validate-static.result }}
           SHARDS: ${{ needs.validate-tests.result }}
@@ -335,6 +339,12 @@ jobs:
           echo "validate (static): $STATIC"
           echo "validate test shards: $SHARDS"
           [ "$STATIC" = "success" ] && [ "$SHARDS" = "success" ]
+
+      - name: The run was not cancelled
+        if: ${{ cancelled() }}
+        run: |
+          echo "the run was cancelled, so the suite is not proven"
+          exit 1
 
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -698,18 +708,39 @@ jobs:
           if-no-files-found: ignore
 
   # One stable check name over the ten shards, so a ruleset can require
-  # `windows` without listing shard names. Shards skipped for a prose-only
-  # pull request or a light follow-up push count as passed.
+  # `windows` without listing shard names. It runs even when the run is
+  # cancelled (`always()`), and then fails: with `!cancelled()` it was
+  # skipped on a cancelled run, and a skipped check reads as passed to a
+  # ruleset. Skipped shards pass only when the scope skipped them on
+  # purpose: the `changes` job succeeded and said "prose only" or "a light
+  # follow-up push", the complement of the shards' own condition. Any other
+  # skip (a cancelled run, a failed scope) fails.
   windows:
     name: windows
-    needs: windows-tests
-    if: ${{ !cancelled() }}
+    needs: [changes, windows-tests]
+    if: ${{ always() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
-      - name: Every Windows shard passed or was skipped
+      - name: Every Windows shard passed, or the scope skipped them on purpose
+        if: ${{ always() }}
         env:
-          RESULT: ${{ needs.windows-tests.result }}
+          SHARDS: ${{ needs.windows-tests.result }}
+          SCOPE: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          DELTA: ${{ needs.changes.outputs.delta }}
         run: |
-          echo "windows shards: $RESULT"
-          [ "$RESULT" = "success" ] || [ "$RESULT" = "skipped" ]
+          echo "windows shards: $SHARDS (scope: $SCOPE, code=$CODE, delta=$DELTA)"
+          case "$SHARDS" in
+            success) ;;
+            skipped)
+              [ "$SCOPE" = "success" ] && { [ "$CODE" = "false" ] || [ "$DELTA" = "light" ]; }
+              ;;
+            *) exit 1 ;;
+          esac
+
+      - name: The run was not cancelled
+        if: ${{ cancelled() }}
+        run: |
+          echo "the run was cancelled, so the Windows shards are not proven"
+          exit 1
