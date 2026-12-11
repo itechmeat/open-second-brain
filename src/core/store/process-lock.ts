@@ -22,6 +22,11 @@
  *    identity could not be read, or the record cannot be read) falls back
  *    to the age rule, {@link STORE_LOCK_STALE_MS}.
  *
+ *   One lock rules age out entirely ({@link ProcessLockOptions.unknownHolderIsLive},
+ *   the anticipatory refresh queue's worker): there a live pid whose start
+ *   identity cannot be read counts as held for as long as it runs. An
+ *   unreadable record keeps the age rule under that option too.
+ *
  * Taking, taking over and releasing run under the short device-local
  * mutex of the same name (`withLocalLock`), so two waiters never both
  * remove a stale holder, and a release removes the file only while it
@@ -60,6 +65,12 @@ type HolderSeen =
   | { readonly kind: "record"; readonly holder: ProcessLockHolder }
   | { readonly kind: "unreadable"; readonly mtimeMs: number };
 
+/** What the holder file of a lock says, for a caller that judges it itself: no record, a record, or one that cannot be read. */
+export type ProcessLockHolderSeen =
+  | { readonly kind: "absent" }
+  | { readonly kind: "record"; readonly holder: { readonly pid: number; readonly at: number } }
+  | { readonly kind: "unreadable" };
+
 export interface ProcessLockOptions {
   /** What the refusal calls the lock ("dream pass lock"). */
   readonly label?: string;
@@ -69,6 +80,15 @@ export interface ProcessLockOptions {
   readonly now?: () => number;
   /** Longest wait for a live holder (default: the shared lock budget). */
   readonly budgetMs?: number;
+  /**
+   * A holder whose pid is alive but whose start identity cannot be read
+   * (none was recorded, or none can be read now) counts as held, never
+   * taken over by age. Off by default: every other lock falls back to the
+   * age rule for such a holder. A record that cannot be read keeps the age
+   * rule under this option too: it is written under the mutex, so an
+   * unreadable one means its writer was killed mid-write and is gone.
+   */
+  readonly unknownHolderIsLive?: true;
 }
 
 let ownStartIdentity: string | null | undefined;
@@ -107,14 +127,14 @@ function readHolder(path: string): HolderSeen {
 }
 
 /** Whether the holder seen may be taken over now. */
-function abandoned(seen: HolderSeen, now: number): boolean {
+function abandoned(seen: HolderSeen, now: number, unknownHolderIsLive: boolean): boolean {
   if (seen.kind === "absent") return true;
   // A record being written, or one that is not a record: the age rule.
   if (seen.kind === "unreadable") return now - seen.mtimeMs > STORE_LOCK_STALE_MS;
   const liveness = holderLiveness(seen.holder.pid, seen.holder.started);
   if (liveness === "dead") return true;
   if (liveness === "alive") return false;
-  return now - seen.holder.at > STORE_LOCK_STALE_MS;
+  return !unknownHolderIsLive && now - seen.holder.at > STORE_LOCK_STALE_MS;
 }
 
 function removeIfMissing(path: string): void {
@@ -144,6 +164,7 @@ export function acquireProcessLock(
 ): () => void {
   const now = options.now ?? Date.now;
   const budgetMs = options.budgetMs ?? resolveLockWaitBudgetMs();
+  const unknownHolderIsLive = options.unknownHolderIsLive === true;
   const holderPath = `${lockTarget}${HOLDER_SUFFIX}`;
   const record = (): ProcessLockHolder => ({
     pid: process.pid,
@@ -165,7 +186,7 @@ export function acquireProcessLock(
         };
         if ("created" in tryCreateLockFile(holderPath, write)) return { token: mine.token };
         const seen = readHolder(holderPath);
-        if (!abandoned(seen, now())) return seen;
+        if (!abandoned(seen, now(), unknownHolderIsLive)) return seen;
         removeIfMissing(holderPath);
         if ("created" in tryCreateLockFile(holderPath, write)) return { token: mine.token };
         return readHolder(holderPath);
@@ -216,5 +237,28 @@ export function processLockHeld(lockTarget: string, now: () => number = Date.now
   } catch {
     return true;
   }
-  return !abandoned(seen, now());
+  return !abandoned(seen, now(), false);
+}
+
+/**
+ * What the holder file of the lock named by `lockTarget` says, read only
+ * and without judging it: no record (`absent`), a record (its pid and
+ * when it was taken), or a record that cannot be read. Never throws and
+ * takes nothing: for a path that must stay cheap (a hook's, where the
+ * holder's exact check can cost an external query) and leaves the
+ * judgement to a worker. Unknown is reported as what it is.
+ */
+export function readProcessLockHolder(lockTarget: string): ProcessLockHolderSeen {
+  let text: string;
+  try {
+    text = readFileSync(`${lockTarget}${HOLDER_SUFFIX}`, "utf8");
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT"
+      ? { kind: "absent" }
+      : { kind: "unreadable" };
+  }
+  const holder = parseHolder(text);
+  return holder === null
+    ? { kind: "unreadable" }
+    : { kind: "record", holder: { pid: holder.pid, at: holder.at } };
 }

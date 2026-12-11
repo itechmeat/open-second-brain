@@ -26,9 +26,13 @@
  *     wait on a large store, and no hook reads that cache): it puts the
  *     request on the vault's device-local queue
  *     (`src/core/brain/anticipatory-queue.ts`) and starts this worker,
- *     which drains the queue oldest first under the queue's worker lock.
- *     When the queue or the start fails, the hook refreshes inline, so
- *     nothing is dropped.
+ *     which drains the queue oldest first under the queue's worker lock
+ *     and rebuilds the cache per request (`queuedRefresh`). When the
+ *     queue refuses the request, the hook refreshes inline; when the
+ *     worker cannot be started, the hook drains the queue itself under
+ *     its own deadline, so nothing is dropped. The worker is started
+ *     whenever a request was enqueued, also when the capture failed on a
+ *     later line.
  *
  * `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` disables both hand-offs:
  * every event is captured inline, and the anticipatory refresh stays
@@ -59,6 +63,8 @@ import { removeStaleLockSync } from "../src/core/brain/sync-lockfile.ts";
 import { refreshAnticipatoryCache } from "../src/core/brain/anticipatory-cache.ts";
 import {
   ANTICIPATORY_WORKER_CEILING_MS,
+  type AnticipatoryRefresh,
+  type AnticipatoryRefreshRequest,
   anticipatoryWorkerWanted,
   drainAnticipatoryQueue,
   enqueueAnticipatoryRefresh,
@@ -85,6 +91,13 @@ const WORKER_CEILING_MS = 10 * 60_000;
 const WORKER_LOCK_WAIT_MS = 5 * 60_000;
 /** A lock older than this belongs to a worker that died; it is taken over. */
 const WORKER_LOCK_STALE_MS = WORKER_CEILING_MS + 60_000;
+/**
+ * How far in front of the hook's own ceiling the fallback drain of the
+ * anticipatory queue must be done: the drain cannot be interrupted
+ * inside one refresh, so it stops starting requests this early and the
+ * hook still exits before the ceiling.
+ */
+const FALLBACK_DRAIN_MARGIN_MS = 2_000;
 
 function audit(vault: string | null, action: string, details: Record<string, unknown>): void {
   if (vault === null) return;
@@ -131,6 +144,16 @@ function handOff(payload: unknown): boolean {
     return false;
   }
 }
+
+/**
+ * The anticipatory refresh as the refresh worker runs it: the real one
+ * with its `queued` flag, so the cache the queue leaves is never staler
+ * than the inline order would have left it (never debounced, never moved
+ * back in event time).
+ */
+const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
+  refreshAnticipatoryCache(vault, { ...request, queued: true });
+};
 
 function lockPath(vault: string): string {
   const key = createHash("sha256").update(vault).digest("hex").slice(0, 16);
@@ -189,36 +212,31 @@ async function acquireWorkerLock(vault: string): Promise<(() => void) | null> {
 }
 
 /**
+ * The hand-off of one anticipatory refresh request: it answers whether it
+ * took the request (false makes the capture refresh inline).
+ */
+type AnticipatoryRefreshHandoff = (request: AnticipatoryRefreshRequest) => boolean;
+
+/**
  * Capture one event. With `deferRefresh`, the anticipatory cache refresh
- * is enqueued for the refresh worker instead of running inline; the
- * function reports whether it did (false when the queue refused the
- * request and the capture refreshed inline).
+ * is handed to it instead of running inline: it receives the request and
+ * answers whether it took it (false makes the capture refresh inline).
+ * The capture's own errors (other than the cooperative deadline) leave
+ * this function, as they left it before.
  */
 async function capture(
   vault: string,
   payload: unknown,
   safeguard: Safeguard,
-  deferRefresh: boolean,
-): Promise<boolean> {
+  deferRefresh?: AnticipatoryRefreshHandoff,
+): Promise<void> {
   // Normalize grok's camelCase payload to the internal snake_case shape so the
   // lifecycle capture reads the same fields it does for Claude Code and Codex.
-  let enqueued = false;
   try {
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
       agent: resolveAgentName(),
       safeguard,
-      ...(deferRefresh
-        ? {
-            deferAnticipatoryRefresh: (request: {
-              readonly sessionId: string;
-              readonly signalText?: string;
-              readonly now: Date;
-            }) => {
-              enqueued = enqueueAnticipatoryRefresh(vault, request);
-              return enqueued;
-            },
-          }
-        : {}),
+      ...(deferRefresh === undefined ? {} : { deferAnticipatoryRefresh: deferRefresh }),
     });
   } catch (err) {
     // The cooperative deadline tripped inside synchronous work (the dedup
@@ -226,11 +244,10 @@ async function capture(
     // inside. Nothing was written past the checkpoint.
     if (err instanceof SafeguardTimeoutError) {
       audit(vault, "hook_ceiling_exceeded", { cooperative: true });
-      return enqueued;
+      return;
     }
     throw err;
   }
-  return enqueued;
 }
 
 async function runWorker(spool: string): Promise<void> {
@@ -259,7 +276,7 @@ async function runWorker(spool: string): Promise<void> {
   try {
     // The dedup worker is nobody's continuation of the prompt: its
     // refresh runs inline, as the capture always did.
-    await capture(vault, payload, safeguard, false);
+    await capture(vault, payload, safeguard);
   } finally {
     // What this run verified is kept now, not at exit: a worker killed
     // at its ceiling keeps it.
@@ -275,11 +292,32 @@ async function runHook(): Promise<void> {
   // the hook process or blocking the host agent.
   let auditVault: string | null = null;
   const ceilingMs = resolveHookCeilingMs();
+  const ceilingAt = Date.now() + ceilingMs;
   const disarm = armProcessCeiling({
     ceilingMs,
     onExpire: () => audit(auditVault, "hook_ceiling_exceeded", {}),
   });
   const safeguard = ceilingSafeguard(ceilingMs);
+  // Set by the capture the moment a refresh request is on the queue.
+  // Kept outside the capture, so a capture that throws after that moment
+  // still leaves it set.
+  let enqueued = false;
+  let workerVault: string | undefined;
+  const startWorker = (): void => {
+    if (!enqueued || workerVault === undefined || !anticipatoryWorkerWanted(workerVault)) return;
+    try {
+      // This hook's own file, under the runtime that runs it
+      // (`spawnSelfDetached`): detached, streams ignored, the live env.
+      spawnSelfDetached([...selfCommand(import.meta.path), ANTICIPATE_FLAG]);
+    } catch {
+      // The worker could not start: drain the queue here, under this
+      // hook's own deadline, so the request is not left for a worker
+      // that never comes and the hook still ends before the ceiling.
+      drainAnticipatoryQueue(workerVault, queuedRefresh, {
+        deadline: ceilingAt - FALLBACK_DRAIN_MARGIN_MS,
+      });
+    }
+  };
   try {
     // With no vault the capture lands in the brain store (design D14, task 2.10).
     const target = resolveHookTarget();
@@ -294,21 +332,20 @@ async function runHook(): Promise<void> {
     }
     const normalized = normalizeHookPayload(payload);
     if (deferEnabled() && lifecycleEventNeedsDedup(normalized) && handOff(normalized)) return;
+    workerVault = vault;
     // Enqueue BEFORE looking at the worker lock (the queue's ordering
     // guarantee): a worker about to exit finds the request in its last look.
-    const enqueued = await capture(vault, normalized, safeguard, deferEnabled());
-    if (enqueued && anticipatoryWorkerWanted(vault)) {
-      try {
-        // This hook's own file, under the runtime that runs it
-        // (`spawnSelfDetached`): detached, streams ignored, the live env.
-        spawnSelfDetached([...selfCommand(import.meta.path), ANTICIPATE_FLAG]);
-      } catch {
-        // The worker could not start: drain the queue here, so the
-        // request is not left for a worker that never comes.
-        drainAnticipatoryQueue(vault, refreshAnticipatoryCache);
-      }
-    }
+    const deferRefresh: AnticipatoryRefreshHandoff | undefined = deferEnabled()
+      ? (request) => {
+          enqueued = enqueueAnticipatoryRefresh(vault, request);
+          return enqueued;
+        }
+      : undefined;
+    await capture(vault, normalized, safeguard, deferRefresh);
   } finally {
+    // The request is on disk from the moment it was enqueued: a worker
+    // is started for it also when the capture failed on a later line.
+    startWorker();
     // What this run verified is kept now, not at exit: a hook killed
     // at the host's time limit keeps it.
     flushVerifiedPrefixes();
@@ -318,8 +355,9 @@ async function runHook(): Promise<void> {
 
 /**
  * The refresh worker (`--anticipate`): drain the vault's anticipatory
- * refresh queue under its worker lock. Returns at once when another
- * worker holds the lock; the ceiling is the queue's own.
+ * refresh queue under its worker lock, rebuilding the cache per request.
+ * Returns at once when another worker holds the lock; the ceiling is the
+ * queue's own, and the drain's default deadline sits inside it.
  */
 async function runRefreshWorker(): Promise<void> {
   const target = resolveHookTarget();
@@ -330,7 +368,7 @@ async function runRefreshWorker(): Promise<void> {
     onExpire: () => audit(vault, "hook_ceiling_exceeded", { mode: "anticipate" }),
   });
   try {
-    drainAnticipatoryQueue(vault, refreshAnticipatoryCache);
+    drainAnticipatoryQueue(vault, queuedRefresh);
   } finally {
     // What this run verified is kept now, not at exit: a worker killed
     // at its ceiling keeps it.

@@ -115,6 +115,62 @@ describe("refreshAnticipatoryCache", () => {
   });
 });
 
+describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)", () => {
+  const SESSION = "s-queued";
+
+  test("never debounces: a request inside the TTL rebuilds with its own signal", () => {
+    expect(
+      refreshAnticipatoryCache(vault, { sessionId: SESSION, signalText: "first", now: T0 })
+        .refreshed,
+    ).toBe(true);
+    const second = refreshAnticipatoryCache(vault, {
+      sessionId: SESSION,
+      signalText: "second",
+      now: new Date(T0.getTime() + 30_000),
+      queued: true,
+    });
+    expect(second.refreshed).toBe(true);
+    const cache = JSON.parse(readFileSync(anticipatoryCachePath(vault, SESSION), "utf8")) as {
+      signal: string;
+    };
+    expect(cache.signal).toBe("second");
+  });
+
+  test("an equal event time rebuilds (a repeat after a killed worker)", () => {
+    expect(
+      refreshAnticipatoryCache(vault, { sessionId: SESSION, now: T0, queued: true }).refreshed,
+    ).toBe(true);
+    expect(
+      refreshAnticipatoryCache(vault, { sessionId: SESSION, now: T0, queued: true }).refreshed,
+    ).toBe(true);
+  });
+
+  test("a request earlier than the cache on disk is skipped without writing", () => {
+    const later = new Date(T0.getTime() + 120_000);
+    expect(refreshAnticipatoryCache(vault, { sessionId: SESSION, now: later }).refreshed).toBe(
+      true,
+    );
+    const path = anticipatoryCachePath(vault, SESSION);
+    const before = readFileSync(path, "utf8");
+    const skipped = refreshAnticipatoryCache(vault, {
+      sessionId: SESSION,
+      signalText: "earlier",
+      now: T0,
+      queued: true,
+    });
+    expect(skipped.refreshed).toBe(false);
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+
+  test("without the flag the refresh inside the TTL is still debounced", () => {
+    expect(refreshAnticipatoryCache(vault, { sessionId: SESSION, now: T0 }).refreshed).toBe(true);
+    expect(
+      refreshAnticipatoryCache(vault, { sessionId: SESSION, now: new Date(T0.getTime() + 30_000) })
+        .refreshed,
+    ).toBe(false);
+  });
+});
+
 describe("readAnticipatoryContext", () => {
   test("returns the warm cache inside the TTL", () => {
     refreshAnticipatoryCache(vault, { sessionId: "s-2", signalText: "warm topic", now: T0 });

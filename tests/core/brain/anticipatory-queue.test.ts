@@ -4,9 +4,26 @@
  * Requests are written atomically, processed oldest first, one worker
  * per vault, and a request that arrives while the worker is finishing is
  * still processed before the drain returns.
+ *
+ * A request is removed only after its refresh: the worker marks it in
+ * flight (`.a1.json`, `.a2.json`, ...), refreshes, then removes it. A
+ * worker killed in between leaves the request for the next one, up to
+ * three attempts. The worker never debounces and never moves the cache
+ * back in event time (`queued: true` of `refreshAnticipatoryCache`), so
+ * the cache the queue leaves is never staler than the inline order would
+ * have left it. The worker lock is the product's process lock, judged by
+ * its holder's process, never by age alone.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -14,8 +31,8 @@ import {
   refreshAnticipatoryCache,
 } from "../../../src/core/brain/anticipatory-cache.ts";
 import {
-  ANTICIPATORY_LOCK_STALE_MS,
   ANTICIPATORY_QUEUE_MAX,
+  ANTICIPATORY_REQUEST_MAX_ATTEMPTS,
   ANTICIPATORY_WORKER_CEILING_MS,
   anticipatoryQueueDir,
   anticipatoryWorkerWanted,
@@ -25,8 +42,11 @@ import {
   type AnticipatoryRefreshRequest,
 } from "../../../src/core/brain/anticipatory-queue.ts";
 import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
+import { brainDirs, brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
+import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -37,11 +57,36 @@ afterEach(() => {
 const T0 = new Date("2026-06-10T12:00:00Z");
 const SESSION = "queue-session-1";
 
-/** A store env with a bootstrapped vault (the fixture's legacy `Brain/` tree). */
-function vaultEnv(): StoreEnv {
+/**
+ * The mtime every file the pack's stamp covers is given on a fixture
+ * vault: two fixture vaults built the same way then stamp equally, so a
+ * cache built on one is byte-identical to a cache built on the other.
+ */
+const TWIN_STAMP_TIME = new Date(1_700_000_000_000);
+
+/** A store env with a bootstrapped vault (the fixture's legacy `Brain/` tree), its stamp files set to one time. */
+function makeVaultEnv(): StoreEnv {
   const e = makeStoreEnv("o2b-anticipatory-queue-");
   // Held before anything else can throw, so afterEach removes it.
   env = e;
+  const dirs = brainDirs(e.vault);
+  for (const path of [
+    brainConfigPath(e.vault),
+    ...[dirs.preferences, dirs.retired].flatMap(listFiles),
+  ]) {
+    utimesSync(path, TWIN_STAMP_TIME, TWIN_STAMP_TIME);
+  }
+  return e;
+}
+
+function listFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).map((name) => join(dir, name));
+}
+
+/** A store env whose vault knows the session's lineage root (`root-1`). */
+function vaultEnv(): StoreEnv {
+  const e = makeVaultEnv();
   recordLineageObservation(e.vault, {
     sessionId: SESSION,
     at: T0.toISOString(),
@@ -54,7 +99,9 @@ function vaultEnv(): StoreEnv {
 function queueFiles(vault: string, suffix: string): string[] {
   const dir = anticipatoryQueueDir(vault);
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((name) => name.endsWith(suffix));
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(suffix))
+    .toSorted();
 }
 
 /** A refresh that records every call, and optionally enqueues on a given call. */
@@ -78,8 +125,59 @@ function recordingRefresh(onCall?: (index: number) => void): {
   };
 }
 
-function lockPath(vault: string): string {
-  return join(anticipatoryQueueDir(vault), "worker.lock");
+/**
+ * The refresh the refresh worker runs: the real one, with the queued
+ * flag (`queued: true`): never debounced, never back in event time.
+ */
+const queuedRefresh: AnticipatoryRefresh = (vault, request) => {
+  refreshAnticipatoryCache(vault, { ...request, queued: true });
+};
+
+function workerHolderPath(vault: string): string {
+  return join(anticipatoryQueueDir(vault), "refresh-worker.holder");
+}
+
+/** A worker lock holder record, as `acquireProcessLock` writes it. */
+function writeWorkerHolder(
+  vault: string,
+  holder: { readonly pid: number; readonly started: string | null; readonly at: number },
+): string {
+  const path = workerHolderPath(vault);
+  mkdirSync(anticipatoryQueueDir(vault), { recursive: true });
+  writeFileSync(path, JSON.stringify({ ...holder, token: "a-token" }));
+  return path;
+}
+
+/** The name a request takes while its first attempt is in flight. */
+function inFlight(name: string): string {
+  return name.replace(/\.json$/, ".a1.json");
+}
+
+function cachePath(vault: string): string {
+  return anticipatoryCachePath(vault, "root-1");
+}
+
+function cacheSignal(vault: string): string | undefined {
+  return (JSON.parse(readFileSync(cachePath(vault), "utf8")) as { signal?: string }).signal;
+}
+
+/** A preference page under `Brain/preferences/`, the way the cache tests make the pack's stamp drift. */
+function writePref(vault: string, slug: string, body: string, mtimeSeconds: number): void {
+  const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
+  writeFileSync(
+    path,
+    [
+      "---",
+      `id: pref-${slug}`,
+      `topic: ${slug}`,
+      "principle: p",
+      "tier: core",
+      "---",
+      "",
+      body,
+    ].join("\n"),
+  );
+  utimesSync(path, mtimeSeconds, mtimeSeconds);
 }
 
 describe("enqueueAnticipatoryRefresh", () => {
@@ -127,17 +225,47 @@ describe("enqueueAnticipatoryRefresh", () => {
 });
 
 describe("anticipatoryWorkerWanted", () => {
-  test("true with no lock, false with a fresh lock, true with a stale lock", () => {
+  test("true with no holder record", () => {
     const { vault } = vaultEnv();
     expect(anticipatoryWorkerWanted(vault)).toBe(true);
     enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 }); // makes the directory
-    const lock = lockPath(vault);
-    writeFileSync(lock, "");
-    expect(anticipatoryWorkerWanted(vault)).toBe(false);
-    const stale = new Date(Date.now() - ANTICIPATORY_LOCK_STALE_MS - 60_000);
-    utimesSync(lock, stale, stale);
     expect(anticipatoryWorkerWanted(vault)).toBe(true);
-    expect(ANTICIPATORY_LOCK_STALE_MS).toBe(ANTICIPATORY_WORKER_CEILING_MS + 60_000);
+  });
+
+  test("false while a live young holder runs", () => {
+    const { vault } = vaultEnv();
+    writeWorkerHolder(vault, {
+      pid: process.pid,
+      started: processStartIdentity(process.pid),
+      at: Date.now(),
+    });
+    expect(anticipatoryWorkerWanted(vault)).toBe(false);
+  });
+
+  test("true when the holder's pid is gone", () => {
+    const { vault } = vaultEnv();
+    const dead = Bun.spawnSync([process.execPath, "-e", ""]);
+    writeWorkerHolder(vault, { pid: dead.pid, started: null, at: Date.now() });
+    expect(anticipatoryWorkerWanted(vault)).toBe(true);
+  });
+
+  test(`true while a live holder is older than the ceiling plus 60 s (${ANTICIPATORY_WORKER_CEILING_MS} ms ceiling)`, () => {
+    const { vault } = vaultEnv();
+    const tooOld = Date.now() - ANTICIPATORY_WORKER_CEILING_MS - 60_000 - 1;
+    writeWorkerHolder(vault, {
+      pid: process.pid,
+      started: processStartIdentity(process.pid),
+      at: tooOld,
+    });
+    expect(anticipatoryWorkerWanted(vault)).toBe(true);
+  });
+
+  test("true when the holder record cannot be read", () => {
+    const { vault } = vaultEnv();
+    const path = workerHolderPath(vault);
+    mkdirSync(anticipatoryQueueDir(vault), { recursive: true });
+    writeFileSync(path, "{not a record");
+    expect(anticipatoryWorkerWanted(vault)).toBe(true);
   });
 });
 
@@ -154,60 +282,284 @@ describe("drainAnticipatoryQueue", () => {
       { sessionId: SESSION, signalText: "second", now: later },
     ]);
     expect(queueFiles(vault, ".json")).toEqual([]);
-    expect(existsSync(lockPath(vault))).toBe(false);
+    expect(existsSync(workerHolderPath(vault))).toBe(false);
   });
 
-  test("the real refresh through the queue writes what two inline calls write", () => {
-    const { vault } = vaultEnv();
-    const later = new Date(T0.getTime() + 30_000);
-    const first: AnticipatoryRefreshRequest = {
+  test("a single request through the queue writes what one inline call writes on a twin vault", () => {
+    const request: AnticipatoryRefreshRequest = {
       sessionId: SESSION,
       signalText: "debugging the indexer",
       now: T0,
     };
-    const second: AnticipatoryRefreshRequest = { sessionId: SESSION, now: later };
-    // Inline, on this very vault (its stamp tokens depend on its own
-    // files' times, so a twin vault would differ by a stamp, not content).
-    expect(refreshAnticipatoryCache(vault, first).refreshed).toBe(true);
-    expect(refreshAnticipatoryCache(vault, second).refreshed).toBe(false);
-    const inlineBytes = readFileSync(anticipatoryCachePath(vault, "root-1"), "utf8");
-    rmSync(anticipatoryCachePath(vault, "root-1"));
+    // Inline, on a twin vault: built by the same fixture with the same
+    // stamp file times, so its pack stamps and reads the same.
+    const twin = vaultEnv();
+    expect(refreshAnticipatoryCache(twin.vault, request).refreshed).toBe(true);
+    const inlineBytes = readFileSync(cachePath(twin.vault), "utf8");
+    expect(cacheSignal(twin.vault)).toBe("debugging the indexer");
+    twin.cleanup();
+    env = undefined;
 
-    expect(enqueueAnticipatoryRefresh(vault, first)).toBe(true);
-    expect(enqueueAnticipatoryRefresh(vault, second)).toBe(true);
-    const results: boolean[] = [];
-    drainAnticipatoryQueue(vault, (target, request) => {
-      results.push(refreshAnticipatoryCache(target, request).refreshed);
+    const { vault } = vaultEnv();
+    expect(enqueueAnticipatoryRefresh(vault, request)).toBe(true);
+    expect(drainAnticipatoryQueue(vault, queuedRefresh)).toBe(1);
+    expect(queueFiles(vault, ".json")).toEqual([]);
+    // The same input gives the same bytes.
+    expect(readFileSync(cachePath(vault), "utf8")).toBe(inlineBytes);
+  });
+
+  describe("the worker's refresh is never staler than inline (queued: true)", () => {
+    // The reviewer's case: event A, then a preference changes, then
+    // event B inside the TTL. Inline, A's cache carries the old stamp, B
+    // sees the drift and rebuilds with B's signal. The worker builds A
+    // after the change, so B finds nothing to refuse: with the debounce it
+    // kept A's signal, staler than inline.
+    test("a later request inside the TTL rebuilds with its own signal", () => {
+      const { vault } = vaultEnv();
+      const later = new Date(T0.getTime() + 60_000);
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "first", now: T0 });
+      writePref(vault, "moved", "a body", 1_700_000_500);
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "second", now: later });
+      expect(drainAnticipatoryQueue(vault, queuedRefresh)).toBe(2);
+      expect(cacheSignal(vault)).toBe("second");
     });
-    // First rebuilds, second is debounced inside the TTL: as two inline calls.
-    expect(results).toEqual([true, false]);
-    // The same `now` inputs give the same bytes.
-    expect(readFileSync(anticipatoryCachePath(vault, "root-1"), "utf8")).toBe(inlineBytes);
+
+    // The design's counter-example to "a cache written after the event
+    // cannot debounce it": the worker builds A (with the new stamp) BEFORE
+    // event B, and B falls inside the TTL. A rule by the cache's write
+    // time debounces B (the cache predates the event) and keeps A's
+    // signal; only a worker that never debounces ends with B's.
+    test("a request inside the TTL after the worker built the previous one rebuilds", () => {
+      const { vault } = vaultEnv();
+      // Real times: event A half a minute ago, its cache written now.
+      const a = new Date(Date.now() - 30_000);
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "first", now: a });
+      writePref(vault, "moved", "a body", 1_700_000_500);
+      expect(drainAnticipatoryQueue(vault, queuedRefresh)).toBe(1);
+      expect(cacheSignal(vault)).toBe("first");
+      // Event B: after the cache file was written, inside the TTL.
+      const b = new Date(statSync(cachePath(vault)).mtimeMs + 1);
+      expect(b.getTime() - a.getTime()).toBeLessThan(120_000);
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "second", now: b });
+      expect(drainAnticipatoryQueue(vault, queuedRefresh)).toBe(1);
+      expect(cacheSignal(vault)).toBe("second");
+    });
+
+    test("a request older than the cache on disk never moves it back in event time", () => {
+      const { vault } = vaultEnv();
+      // An inline refresh (the dedup worker, the CLI) for the later event.
+      const later = new Date(T0.getTime() + 120_000);
+      expect(
+        refreshAnticipatoryCache(vault, { sessionId: SESSION, signalText: "later", now: later })
+          .refreshed,
+      ).toBe(true);
+      const before = readFileSync(cachePath(vault), "utf8");
+      const earlier = new Date(T0.getTime() + 60_000);
+      enqueueAnticipatoryRefresh(vault, {
+        sessionId: SESSION,
+        signalText: "earlier",
+        now: earlier,
+      });
+      expect(drainAnticipatoryQueue(vault, queuedRefresh)).toBe(1);
+      expect(readFileSync(cachePath(vault), "utf8")).toBe(before);
+      expect(cacheSignal(vault)).toBe("later");
+      expect(queueFiles(vault, ".json")).toEqual([]);
+    });
   });
 
-  test("a held fresh lock leaves the queue untouched and returns 0", () => {
-    const { vault } = vaultEnv();
-    enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
-    writeFileSync(lockPath(vault), "");
-    const { calls, refresh } = recordingRefresh();
-    expect(drainAnticipatoryQueue(vault, refresh)).toBe(0);
-    expect(calls).toEqual([]);
-    expect(queueFiles(vault, ".json")).toHaveLength(1);
-    // The lock is the other worker's: it is still there.
-    expect(existsSync(lockPath(vault))).toBe(true);
+  describe("the worker lock", () => {
+    test("a live holder is never taken over by age: 0, the queue untouched", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      const path = writeWorkerHolder(vault, {
+        pid: process.pid,
+        started: processStartIdentity(process.pid),
+        at: Date.now() - 3_600_000,
+      });
+      const old = new Date(Date.now() - 3_600_000);
+      utimesSync(path, old, old);
+      const { calls, refresh } = recordingRefresh();
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(0);
+      expect(calls).toEqual([]);
+      expect(queueFiles(vault, ".json")).toHaveLength(1);
+      // The lock is the other worker's: it is still there.
+      expect(existsSync(path)).toBe(true);
+    });
+
+    test("a holder whose pid is gone is taken over", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      const dead = Bun.spawnSync([process.execPath, "-e", ""]);
+      writeWorkerHolder(vault, { pid: dead.pid, started: null, at: Date.now() - 3_600_000 });
+      const { calls, refresh } = recordingRefresh();
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
+      expect(calls).toHaveLength(1);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+    });
+
+    test("a holder whose pid now names another process is taken over", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      writeWorkerHolder(vault, {
+        pid: process.pid,
+        started: "another-process-entirely",
+        at: Date.now(),
+      });
+      const { calls, refresh } = recordingRefresh();
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
+      expect(calls).toHaveLength(1);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+    });
   });
 
-  test("a stale lock is taken over", () => {
-    const { vault } = vaultEnv();
-    enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
-    const lock = lockPath(vault);
-    writeFileSync(lock, "");
-    const stale = new Date(Date.now() - ANTICIPATORY_LOCK_STALE_MS - 60_000);
-    utimesSync(lock, stale, stale);
-    const { calls, refresh } = recordingRefresh();
-    expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
-    expect(calls).toHaveLength(1);
-    expect(existsSync(lock)).toBe(false);
+  describe("the deadline", () => {
+    test("past it between two requests, the second stays queued and the lock is free", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "first", now: T0 });
+      enqueueAnticipatoryRefresh(vault, {
+        sessionId: SESSION,
+        signalText: "second",
+        now: new Date(T0.getTime() + 1_000),
+      });
+      const start = Date.now();
+      let clock = start;
+      const { calls, refresh } = recordingRefresh(() => {
+        clock = start + 10_000; // the first refresh ran past the deadline
+      });
+      const processed = drainAnticipatoryQueue(vault, refresh, {
+        deadline: start + 5_000,
+        now: () => clock,
+      });
+      expect(processed).toBe(1);
+      expect(calls.map((call) => call.signalText)).toEqual(["first"]);
+      expect(queueFiles(vault, ".json")).toHaveLength(1);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+      expect(anticipatoryWorkerWanted(vault)).toBe(true);
+      // The next worker takes the rest.
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
+      expect(queueFiles(vault, ".json")).toEqual([]);
+    });
+
+    test("a deadline already passed takes nothing and leaves the queue", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      const { calls, refresh } = recordingRefresh();
+      expect(drainAnticipatoryQueue(vault, refresh, { deadline: Date.now() - 1 })).toBe(0);
+      expect(calls).toEqual([]);
+      expect(queueFiles(vault, ".json")).toHaveLength(1);
+    });
+
+    test("a throw inside the loop releases the lock", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      enqueueAnticipatoryRefresh(vault, {
+        sessionId: SESSION,
+        now: new Date(T0.getTime() + 1_000),
+      });
+      let reads = 0;
+      const { refresh } = recordingRefresh();
+      const processed = drainAnticipatoryQueue(vault, refresh, {
+        deadline: T0.getTime(),
+        now: () => {
+          reads += 1;
+          // The entry check and the check before the first request read the
+          // clock; the one before the second request throws.
+          if (reads === 3) throw new Error("the clock failed");
+          return 0;
+        },
+      });
+      expect(processed).toBe(1);
+      expect(queueFiles(vault, ".json")).toHaveLength(1);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+      expect(anticipatoryWorkerWanted(vault)).toBe(true);
+    });
+  });
+
+  describe("a request is removed only after its refresh", () => {
+    test("the in-flight request is on disk while its refresh runs, and in queue order", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "first", now: T0 });
+      enqueueAnticipatoryRefresh(vault, {
+        sessionId: SESSION,
+        signalText: "second",
+        now: new Date(T0.getTime() + 1_000),
+      });
+      const [first, second] = queueFiles(vault, ".json");
+      const seen: string[][] = [];
+      const { refresh } = recordingRefresh(() => {
+        seen.push(queueFiles(vault, ".json").toSorted());
+      });
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(2);
+      // The attempt suffix keeps the key, so the in-flight request stays
+      // in its place of the queue order.
+      expect(seen).toEqual([[inFlight(first!), second!], [inFlight(second!)]]);
+      expect(queueFiles(vault, ".json")).toEqual([]);
+    });
+
+    test("a request already on its last attempt is dropped without a refresh", () => {
+      const { vault } = vaultEnv();
+      const dir = anticipatoryQueueDir(vault);
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      const last = ANTICIPATORY_REQUEST_MAX_ATTEMPTS;
+      expect(last).toBe(3);
+      writeFileSync(
+        join(dir, `${T0.getTime()}-1-000000000000.a${last}.json`),
+        JSON.stringify({ vault, sessionId: "poison", now: T0.toISOString() }),
+      );
+      const { calls, refresh } = recordingRefresh();
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
+      expect(calls.map((call) => call.sessionId)).toEqual([SESSION]);
+      expect(queueFiles(vault, ".json")).toEqual([]);
+    });
+
+    test("a failing refresh removes its request and the next one is processed", () => {
+      const { vault } = vaultEnv();
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
+      enqueueAnticipatoryRefresh(vault, {
+        sessionId: SESSION,
+        now: new Date(T0.getTime() + 30_000),
+      });
+      let calls = 0;
+      const processed = drainAnticipatoryQueue(vault, (_target, request) => {
+        calls += 1;
+        expect(queueFiles(vault, ".json").some((name) => name.endsWith(".a1.json"))).toBe(true);
+        if (calls === 1) {
+          throw new Error("refresh failed");
+        }
+        expect(request.now.getTime()).toBe(T0.getTime() + 30_000);
+      });
+      expect(processed).toBe(2);
+      expect(calls).toBe(2);
+      expect(queueFiles(vault, ".json")).toEqual([]);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+    });
+
+    // SIGKILL of its own process is not a portable way to end a child on
+    // Windows, so the kill itself is proven on the other platforms only.
+    test.skipIf(IS_WINDOWS)(
+      "a worker killed mid-refresh leaves the request in flight for the next one",
+      () => {
+        const { vault } = vaultEnv();
+        enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "again", now: T0 });
+        const child = join(import.meta.dir, "fixtures", "anticipatory-queue-kill-child.ts");
+        const killed = Bun.spawnSync({
+          cmd: [process.execPath, "run", child, vault],
+          env: process.env,
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        expect(killed.exitCode).not.toBe(0);
+        // The request is still queued, marked as its first attempt.
+        expect(queueFiles(vault, ".json")).toHaveLength(1);
+        expect(queueFiles(vault, ".json")[0]).toMatch(/\.a1\.json$/);
+
+        const { calls, refresh } = recordingRefresh();
+        expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
+        expect(calls).toEqual([{ sessionId: SESSION, signalText: "again", now: T0 }]);
+        expect(queueFiles(vault, ".json")).toEqual([]);
+        expect(existsSync(workerHolderPath(vault))).toBe(false);
+      },
+    );
   });
 
   test("a request of another vault is dropped and never passed to the refresh", () => {
@@ -226,35 +578,39 @@ describe("drainAnticipatoryQueue", () => {
     expect(queueFiles(vault, ".json")).toEqual([]);
   });
 
+  describe("a request that is not a plain object (null, a number, a string, an array)", () => {
+    test("each is dropped, the valid request after them is processed, the lock is free", () => {
+      const { vault } = vaultEnv();
+      const dir = anticipatoryQueueDir(vault);
+      enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "valid", now: T0 });
+      const bad = ["null", "42", '"x"', "[]"];
+      bad.forEach((text, i) => {
+        const key = `${T0.getTime() - 10_000 + i}-1-000000000000`;
+        writeFileSync(join(dir, `${key}.json`), text);
+      });
+      const { calls, refresh } = recordingRefresh();
+      expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
+      expect(calls).toEqual([{ sessionId: SESSION, signalText: "valid", now: T0 }]);
+      expect(queueFiles(vault, ".json")).toEqual([]);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+      expect(anticipatoryWorkerWanted(vault)).toBe(true);
+    });
+  });
+
   test("a request enqueued during the last refresh is processed before the drain returns", () => {
     const { vault } = vaultEnv();
     enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "first", now: T0 });
     const later = new Date(T0.getTime() + 30_000);
     const { calls, refresh } = recordingRefresh((index) => {
       if (index === 1) {
-        expect(existsSync(lockPath(vault))).toBe(true);
+        expect(existsSync(workerHolderPath(vault))).toBe(true);
         enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "late", now: later });
       }
     });
     expect(drainAnticipatoryQueue(vault, refresh)).toBe(2);
     expect(calls.map((call) => call.signalText)).toEqual(["first", "late"]);
     expect(queueFiles(vault, ".json")).toEqual([]);
-    expect(existsSync(lockPath(vault))).toBe(false);
-  });
-
-  test("a failing refresh does not stop the drain", () => {
-    const { vault } = vaultEnv();
-    enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: T0 });
-    enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, now: new Date(T0.getTime() + 30_000) });
-    let calls = 0;
-    const processed = drainAnticipatoryQueue(vault, () => {
-      calls += 1;
-      throw new Error("refresh failed");
-    });
-    expect(processed).toBe(2);
-    expect(calls).toBe(2);
-    expect(queueFiles(vault, ".json")).toEqual([]);
-    expect(existsSync(lockPath(vault))).toBe(false);
+    expect(existsSync(workerHolderPath(vault))).toBe(false);
   });
 
   test("an empty queue returns 0 and leaves no lock", () => {
@@ -262,7 +618,10 @@ describe("drainAnticipatoryQueue", () => {
     const { calls, refresh } = recordingRefresh();
     expect(drainAnticipatoryQueue(vault, refresh)).toBe(0);
     expect(calls).toEqual([]);
-    expect(existsSync(lockPath(vault))).toBe(false);
+    expect(existsSync(workerHolderPath(vault))).toBe(false);
+    // No mutex, no holder record: nothing of the lock stays behind.
+    const dir = anticipatoryQueueDir(vault);
+    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
   });
 });
 

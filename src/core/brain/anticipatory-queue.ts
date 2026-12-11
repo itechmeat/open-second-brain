@@ -9,21 +9,42 @@
  * anticipate` and the MCP tool `brain_anticipatory_context` do. So in
  * hook mode the capture puts the request on disk and returns, and a
  * detached worker refreshes the cache from the store as it stands after
- * the hook's own appends, a few hundred milliseconds later. Nothing is
- * coalesced or reordered, so for a given sequence of requests the cache
- * ends as it would have inline (prompt N rebuilds, N+1 is debounced).
+ * the hook's own appends, a few hundred milliseconds later.
+ *
+ * Never staler than inline. The worker does not coalesce: it rebuilds the
+ * cache for every request it processes, with the `queued` flag of
+ * `refreshAnticipatoryCache` (no TTL debounce), so for a given sequence
+ * of requests the cache ends with the latest processed event's signal,
+ * built from sources no older than the inline refresh would have read at
+ * that event. It never moves the cache back in event time either: a
+ * request whose event time is earlier than the cache on disk was built
+ * for (another writer got there first) is skipped. Fresher is fine; a
+ * debounce by write time is not, since the worker cannot know the
+ * sources as they were at an event's own moment.
+ *
+ * Removed only after its refresh. A request is marked in flight by a
+ * rename (`<key>.json` to `<key>.a1.json`, then `.a2`, `.a3`: the key
+ * keeps the queue order), refreshed, and only then unlinked. A worker
+ * killed between two steps leaves the request for the next one; a
+ * request that killed three workers in a row is dropped, so one that
+ * kills its worker cannot block the queue for ever.
  *
  * Where. One directory per vault under the device-local store state
  * (`anticipatoryQueueDir`), never synced, this user's own state: one
  * `*.json` file per request, written to `<name>.tmp` and renamed, so a
- * worker never sees a partial file; and `worker.lock`, held by the one
- * worker the vault runs at a time.
+ * worker never sees a partial file. The worker lock is the product's
+ * process lock (`acquireProcessLock`: holder file `refresh-worker.holder`
+ * under the mutex `refresh-worker.lock`): its holder is judged by its
+ * process, a dead pid or a reused one is taken over, and a live one is
+ * never taken over by age alone.
  *
  * Ordering guarantee. The hook enqueues BEFORE it looks at the worker
  * lock, and the worker releases the lock BEFORE it looks at the queue a
  * last time (re-taking the lock and continuing when a request arrived).
  * So a request is never left behind by a worker that was about to exit,
- * and two workers never refresh the same vault at once.
+ * and two workers never refresh the same vault at once. A worker that
+ * stops at its deadline skips the last look: the rest stays queued and
+ * the next hook starts a worker for it.
  *
  * Every function here never throws: the queue is an enhancement, and the
  * hook refreshes inline whenever the hand-off fails.
@@ -31,11 +52,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import {
-  closeSync,
-  fstatSync,
-  lstatSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -45,7 +62,8 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { removeStaleLockSync } from "./sync-lockfile.ts";
+import { processAlive } from "../store-migration/holder-liveness.ts";
+import { acquireProcessLock, readProcessLockHolder } from "../store/process-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 
 /** A pending refresh, as the hook captured it: the event's own `now`. */
@@ -56,9 +74,9 @@ export interface AnticipatoryRefreshRequest {
 }
 
 /**
- * The refresh the worker runs per request (`refreshAnticipatoryCache` in
- * the worker; anything a test needs). Errors are the caller's to see:
- * the drain catches them and goes on.
+ * The refresh the worker runs per request (`refreshAnticipatoryCache`
+ * with its `queued` flag, in the worker; anything a test needs). Errors
+ * are the caller's to see: the drain catches them and goes on.
  */
 export type AnticipatoryRefresh = (vault: string, request: AnticipatoryRefreshRequest) => unknown;
 
@@ -72,15 +90,45 @@ export const ANTICIPATORY_QUEUE_MAX = 64;
 /** The refresh worker has no host deadline, but it must still end. */
 export const ANTICIPATORY_WORKER_CEILING_MS = 120_000;
 
-/** A worker lock older than this belongs to a worker that died; it is taken over. */
-export const ANTICIPATORY_LOCK_STALE_MS = ANTICIPATORY_WORKER_CEILING_MS + 60_000;
+/**
+ * How far in front of the ceiling the worker stops starting requests:
+ * the ceiling cannot interrupt a synchronous refresh, so the deadline is
+ * checked between requests and the last one must still fit.
+ */
+export const ANTICIPATORY_WORKER_DEADLINE_MARGIN_MS = 10_000;
+
+/**
+ * A live worker older than this (the ceiling plus a minute) is not
+ * waited for by a hook: the hook starts a worker of its own, which does
+ * the exact check and returns at once when the holder still runs.
+ * Starting one is not a takeover.
+ */
+export const ANTICIPATORY_WORKER_STALE_MS = ANTICIPATORY_WORKER_CEILING_MS + 60_000;
+
+/**
+ * How long a worker waits for a holder it may not take over. Short: the
+ * request stays queued and the next hook starts a worker for it.
+ */
+export const ANTICIPATORY_WORKER_LOCK_BUDGET_MS = 1_000;
+
+/**
+ * Attempts a request gets before it is dropped. An attempt that died (a
+ * worker killed between marking the request in flight and removing it)
+ * leaves the attempt count in the name; a request that killed a worker
+ * on every attempt is dropped, as one that cannot be processed must not
+ * block the queue for ever.
+ */
+export const ANTICIPATORY_REQUEST_MAX_ATTEMPTS = 3;
 
 /** A `.tmp` a hook never renamed (it was killed in between) is removed after this. */
 const TMP_STALE_MS = 10 * 60_000;
 
-const LOCK_NAME = "worker.lock";
+/** The worker lock's name under the queue directory (`refresh-worker.holder`, `refresh-worker.lock`). */
+const WORKER_LOCK_NAME = "refresh-worker";
 const REQUEST_SUFFIX = ".json";
 const TMP_SUFFIX = ".tmp";
+/** The attempt count of an in-flight request's name: `<key>.a<N>`. */
+const ATTEMPT_PATTERN = /^(.*)\.a([1-9]\d*)$/;
 
 /** The queue directory of `vault`, under the device-local store state. */
 export function anticipatoryQueueDir(vault: string): string {
@@ -95,6 +143,11 @@ interface StoredRequest {
   readonly now: unknown;
 }
 
+/**
+ * The request files of `dir`, oldest first. The name sorts by event
+ * time, then by the writing process; an in-flight name (`<key>.aN.json`)
+ * keeps its key, so the request stays in its place.
+ */
 function requestFiles(dir: string): string[] {
   try {
     return readdirSync(dir)
@@ -147,66 +200,66 @@ export function enqueueAnticipatoryRefresh(
 
 /**
  * Whether a hook should start a refresh worker for `vault`: true when no
- * worker holds the lock, or the lock is older than
- * {@link ANTICIPATORY_LOCK_STALE_MS} (its worker died). True on any error:
- * a worker that finds the lock held exits at once, so starting one costs
- * little, and a request must not wait on a lock nobody can read. Never
- * throws.
+ * worker holds the lock, when the holder's record cannot be read, when
+ * the holder's pid is gone, or when a live holder is older than
+ * {@link ANTICIPATORY_WORKER_STALE_MS}. True on any error: a worker that
+ * finds the lock held returns at once, so starting one costs little, and
+ * a request must not wait on a lock nobody can read. Never throws.
+ *
+ * Cheap by design: the holder file is read and its pid probed (signal
+ * 0), nothing more. The exact check (the holder's start identity, which
+ * on Windows is a PowerShell query) is the worker's, which takes the lock
+ * through `acquireProcessLock` or returns 0.
  */
 export function anticipatoryWorkerWanted(vault: string): boolean {
   try {
-    const lock = join(anticipatoryQueueDir(vault), LOCK_NAME);
-    return Date.now() - statSync(lock).mtimeMs > ANTICIPATORY_LOCK_STALE_MS;
+    const seen = readProcessLockHolder(join(anticipatoryQueueDir(vault), WORKER_LOCK_NAME));
+    if (seen.kind !== "record") return true;
+    if (!processAlive(seen.holder.pid)) return true;
+    return Date.now() - seen.holder.at > ANTICIPATORY_WORKER_STALE_MS;
   } catch {
     return true;
   }
 }
 
-/** Whether the worker lock is older than {@link ANTICIPATORY_LOCK_STALE_MS}. */
-function workerLockAbandoned(st: { readonly mtimeMs: bigint }): boolean {
-  return Date.now() - Number(st.mtimeMs) > ANTICIPATORY_LOCK_STALE_MS;
-}
-
 /**
- * Take the worker lock without waiting; returns its release, or null
- * when another worker holds it. A lock older than
- * {@link ANTICIPATORY_LOCK_STALE_MS} is removed through
- * `removeStaleLockSync`, so of two workers that both judged it abandoned
- * only one removes it. The release removes the lock only while it is
- * still the file this worker created (`acquireWorkerLock` in
- * `hooks/session-capture.ts`).
+ * Take the worker lock without waiting long; returns its release, or
+ * null when another worker holds it or it could not be taken, in which
+ * case the queue is not touched. The holder is judged by its process
+ * (`acquireProcessLock`): a dead pid, or a reused one, is taken over; a
+ * live one keeps the lock however old, also when its start identity
+ * cannot be read (`unknownHolderIsLive`: age alone never takes a lock
+ * from a process that runs). Only a record that cannot be read, which
+ * means its writer died mid-write, goes by age.
  */
 function takeWorkerLock(dir: string): (() => void) | null {
-  const path = join(dir, LOCK_NAME);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let fd = -1;
-    try {
-      fd = openSync(path, "wx", 0o600);
-    } catch {
-      if (attempt === 0) removeStaleLockSync(path, workerLockAbandoned);
-      continue;
-    }
-    let mine: { readonly dev: bigint; readonly ino: bigint } | null = null;
-    try {
-      mine = fstatSync(fd, { bigint: true });
-    } catch {
-      // unknown identity: release falls back to removing the name
-    } finally {
-      closeSync(fd);
-    }
+  try {
+    const release = acquireProcessLock(join(dir, WORKER_LOCK_NAME), {
+      label: "anticipatory refresh worker lock",
+      remedy: "leave the queue as it is; the next session capture hook starts a worker",
+      budgetMs: ANTICIPATORY_WORKER_LOCK_BUDGET_MS,
+      unknownHolderIsLive: true,
+    });
     return () => {
       try {
-        const now = lstatSync(path, { bigint: true });
-        if (mine !== null && mine.ino !== 0n && (now.dev !== mine.dev || now.ino !== mine.ino)) {
-          return; // taken over and re-acquired by another worker: theirs now
-        }
-        unlinkSync(path);
+        release();
       } catch {
-        // already gone
+        // The mutex stayed busy. The record names this process, which is
+        // on its way out; the next worker takes the lock over once it is gone.
       }
     };
+  } catch {
+    return null;
   }
-  return null;
+}
+
+/** Remove a file that may already be gone. */
+function removeQuietly(path: string): void {
+  try {
+    unlinkSync(path);
+  } catch {
+    // already gone
+  }
 }
 
 /** Remove `.tmp` files older than {@link TMP_STALE_MS}. Never throws. */
@@ -228,45 +281,128 @@ function sweepStaleTmp(dir: string): void {
   }
 }
 
-/** One pass over the queue: every request present now, oldest first. */
-function drainPass(dir: string, vault: string, refresh: AnticipatoryRefresh): number {
-  let processed = 0;
+/**
+ * The request a queue file holds, or null when it is not one: a file
+ * that does not parse, or parses to anything but an object (`null`, a
+ * number, a string, an array), a request of another vault, or one
+ * without a session and an event time.
+ */
+function parseRequest(text: string, vault: string): AnticipatoryRefreshRequest | null {
+  let stored: unknown;
+  try {
+    stored = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (stored === null || typeof stored !== "object" || Array.isArray(stored)) return null;
+  const { vault: storedVault, sessionId, signalText, now } = stored as StoredRequest;
+  if (storedVault !== vault || typeof sessionId !== "string" || typeof now !== "string")
+    return null;
+  const at = new Date(now);
+  if (Number.isNaN(at.getTime())) return null;
+  return {
+    sessionId,
+    ...(typeof signalText === "string" ? { signalText } : {}),
+    now: at,
+  };
+}
+
+/**
+ * Process one request file; returns whether its refresh ran. In this
+ * order: read; parse and drop what is not a request; drop a request
+ * already on its last attempt; rename it to its next attempt (in
+ * flight); refresh; remove the in-flight file.
+ *
+ * Why repeating a refresh is safe (a worker killed between two of these
+ * steps leaves the request for the next one): the worker's refresh is a
+ * pure function of the request and of the store as it stands, and it
+ * replaces one cache file by an atomic rename. Under the `queued` flag a
+ * repeat of the same event time rebuilds and an older event is skipped;
+ * the prune it runs is rate-limited and idempotent; it writes no store.
+ *
+ * The whole handling sits in its own try, so one bad request never ends
+ * the pass; the refresh has a try of its own because its errors are
+ * swallowed (the cache is an enhancement, as the inline refresh does)
+ * while the request is removed all the same.
+ */
+function processRequest(
+  dir: string,
+  vault: string,
+  name: string,
+  refresh: AnticipatoryRefresh,
+): boolean {
+  const path = join(dir, name);
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return false; // unreadable, or taken by another pass
+  }
+  const request = parseRequest(text, vault);
+  if (request === null) {
+    removeQuietly(path); // not a request: dropped
+    return false;
+  }
+  const stem = name.slice(0, -REQUEST_SUFFIX.length);
+  const match = ATTEMPT_PATTERN.exec(stem);
+  const key = match === null ? stem : match[1]!;
+  const attempt = match === null ? 0 : Number(match[2]);
+  if (attempt >= ANTICIPATORY_REQUEST_MAX_ATTEMPTS) {
+    removeQuietly(path); // every attempt died: dropped
+    return false;
+  }
+  const inFlight = join(dir, `${key}.a${attempt + 1}${REQUEST_SUFFIX}`);
+  try {
+    renameSync(path, inFlight);
+  } catch {
+    return false; // taken by another pass, or gone
+  }
+  try {
+    refresh(vault, request);
+  } catch {
+    // The cache is an enhancement, never a blocker: as the inline refresh.
+  } finally {
+    removeQuietly(inFlight);
+  }
+  return true;
+}
+
+/**
+ * One pass over the queue: every request present now, oldest first, none
+ * started past the deadline. Returns whether the pass stopped at the
+ * deadline (requests left in the queue); `tally` counts the requests
+ * whose refresh ran, also when the pass is left by a throw.
+ */
+function drainPass(
+  dir: string,
+  vault: string,
+  refresh: AnticipatoryRefresh,
+  deadline: number,
+  now: () => number,
+  tally: { processed: number },
+): boolean {
   for (const name of requestFiles(dir)) {
-    const path = join(dir, name);
-    let text: string;
+    // Before each request: a refresh cannot be interrupted, so this is
+    // the one place the worker's time is checked.
+    if (now() >= deadline) return true;
     try {
-      text = readFileSync(path, "utf8");
-      unlinkSync(path);
+      if (processRequest(dir, vault, name, refresh)) tally.processed += 1;
     } catch {
-      continue; // unreadable, or taken by another pass
-    }
-    let stored: StoredRequest;
-    try {
-      stored = JSON.parse(text) as StoredRequest;
-    } catch {
-      continue; // a file that does not parse is dropped
-    }
-    if (
-      stored.vault !== resolve(vault) ||
-      typeof stored.sessionId !== "string" ||
-      typeof stored.now !== "string"
-    ) {
-      continue; // another vault's request, or not a request
-    }
-    const now = new Date(stored.now);
-    if (Number.isNaN(now.getTime())) continue;
-    processed += 1;
-    try {
-      refresh(vault, {
-        sessionId: stored.sessionId,
-        ...(typeof stored.signalText === "string" ? { signalText: stored.signalText } : {}),
-        now,
-      });
-    } catch {
-      // The cache is an enhancement, never a blocker: as the inline refresh.
+      // One request never ends the pass.
     }
   }
-  return processed;
+  return false;
+}
+
+export interface DrainAnticipatoryQueueOptions {
+  /**
+   * Epoch milliseconds after which no further request is started (default:
+   * now plus the worker ceiling, less {@link ANTICIPATORY_WORKER_DEADLINE_MARGIN_MS}).
+   * The rest stays queued for the next worker.
+   */
+  readonly deadline?: number;
+  /** Clock of the deadline (default `Date.now`). */
+  readonly now?: () => number;
 }
 
 /**
@@ -274,26 +410,44 @@ function drainPass(dir: string, vault: string, refresh: AnticipatoryRefresh): nu
  * when another worker holds it), process every request oldest first,
  * release the lock, and look once more - a request that arrived while
  * the worker was finishing is taken before this returns (re-take the
- * lock and continue, or return when it cannot be taken). Returns how
- * many requests were processed. Never throws.
+ * lock and continue, or return when it cannot be taken). Between two
+ * requests the deadline is checked: past it, the worker stops with the
+ * rest left in the queue and no last look. Returns how many requests
+ * were processed. Never throws, and releases the lock on every path.
  */
-export function drainAnticipatoryQueue(vault: string, refresh: AnticipatoryRefresh): number {
-  let processed = 0;
+export function drainAnticipatoryQueue(
+  vault: string,
+  refresh: AnticipatoryRefresh,
+  options: DrainAnticipatoryQueueOptions = {},
+): number {
+  const now = options.now ?? Date.now;
+  const deadline =
+    options.deadline ??
+    now() + ANTICIPATORY_WORKER_CEILING_MS - ANTICIPATORY_WORKER_DEADLINE_MARGIN_MS;
+  const tally = { processed: 0 };
   try {
+    // A deadline already passed (a hook's fallback drain that waited too
+    // long): nothing is taken, not even the lock.
+    if (now() >= deadline) return 0;
     const dir = anticipatoryQueueDir(vault);
-    let release = takeWorkerLock(dir);
+    let release: (() => void) | null = takeWorkerLock(dir);
     if (release === null) return 0;
-    for (;;) {
-      processed += drainPass(dir, vault, refresh);
-      // Release BEFORE the last look, so a hook that enqueues after the
-      // release sees no lock and starts a worker of its own.
-      release();
-      sweepStaleTmp(dir);
-      if (requestFiles(dir).length === 0) return processed;
-      release = takeWorkerLock(dir);
-      if (release === null) return processed; // another worker took it
+    try {
+      for (;;) {
+        if (drainPass(dir, vault, refresh, deadline, now, tally)) return tally.processed;
+        // Release BEFORE the last look, so a hook that enqueues after the
+        // release sees no lock and starts a worker of its own.
+        release();
+        release = null;
+        sweepStaleTmp(dir);
+        if (requestFiles(dir).length === 0 || now() >= deadline) return tally.processed;
+        release = takeWorkerLock(dir);
+        if (release === null) return tally.processed; // another worker took it
+      }
+    } finally {
+      release?.();
     }
   } catch {
-    return processed;
+    return tally.processed;
   }
 }

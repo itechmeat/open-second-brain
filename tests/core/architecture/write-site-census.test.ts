@@ -733,10 +733,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "the anticipatory refresh queue, device-local state under the store state " +
       "directory and never in a vault (it lives under `src/core/brain/`, which is " +
       "what puts it in population): one JSON request file per event, written to " +
-      "a `.tmp` and renamed into place so the worker never reads a partial file " +
-      "and unlinked as the worker takes it; and the queue's `worker.lock`, an " +
-      "exclusive create released only while it is still the file this worker " +
-      "created. Nothing here is vault content a shared writer could author.",
+      "a `.tmp` and renamed into place so the worker never reads a partial file, " +
+      "renamed again by the worker to its attempt name (`.a1.json`, ...) to mark " +
+      "it in flight, and unlinked only after its refresh (or at once when it is " +
+      "not a request); its worker lock is the store's process lock " +
+      "(`process-lock.ts`, which writes the holder record), taken and released " +
+      "through that module, no lock file of its own. Nothing here is vault " +
+      "content a shared writer could author.",
   },
   "src/core/brain/anticipatory-prune.ts": {
     categories: [C.retentionDelete],

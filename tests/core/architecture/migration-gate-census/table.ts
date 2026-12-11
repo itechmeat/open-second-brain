@@ -1009,7 +1009,9 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   "self-heal search reindex": { kind: "same-as", entry: "cli:search reindex" },
   "deferred session capture": { kind: "same-as", entry: "hook:Stop:session-capture" },
   // The refresh worker runs the anticipatory cache refresh the prompt
-  // hook used to run inline (`refreshAnticipatoryCache`), and nothing else.
+  // hook used to run inline (`refreshAnticipatoryCache`), and nothing else
+  // that reaches a vault: its worker lock (the store's process lock) is
+  // device-local state.
   "anticipatory refresh worker": {
     kind: "same-as",
     entry: "hook:UserPromptSubmit:session-capture",
