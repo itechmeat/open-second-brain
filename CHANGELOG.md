@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.3] - 2026-12-11
+
+A prompt hook no longer times out after another session's hook was killed while it wrote to the store.
+
+### Fixed
+
+- **A store lock left by a killed hook no longer makes the next hooks time out.** Every store write takes this machine's device clock lock for a moment. A hook its host killed in that moment (a session closed while its Stop or session end hook ran, or a hook past its own time limit) left the lock behind, and for the next minute every write of every other hook waited five seconds for it before it gave up. An ordinary prompt makes three such writes, so the prompt hook ran for fifteen seconds and Claude Code reported "UserPromptSubmit hook [O2B: capturing prompt markers] timed out after 10s", which could in turn leave the next abandoned lock. Three changes end that:
+  - A lock whose holder is provably gone is taken over at once instead of after a minute: its process no longer runs, or, on Linux, its process number now belongs to another process. The proof is the holder record of that very lock, written on this machine; a lock held by a running process, a record that cannot be read or was written by an older release or another machine, and on Windows and macOS a process number in use again, keep the one-minute rule. Of several writers that find the same abandoned lock, one takes it over.
+  - All the lock waits of one hook run share one small budget: one second for the hooks of a turn, half a second for the Stop, subagent stop and session end hooks. A lock that stays busy costs a hook that budget once, and the hook still ends with its normal output; a write it skipped is counted where a skipped hook write always is, and `o2b brain doctor` reports it. The background workers the hooks start keep the longer wait.
+  - The temporary files a killed writer left beside the device clock (and beside the other files the store's local locks guard) are removed by the next writer that takes the lock, when their writer no longer runs or after ten minutes; a running writer's file is never touched.
+
 ## [2.6.2] - 2026-12-11
 
 Two fixes reported from outside: an agent connected over HTTP with its own token is told its own name when it connects, and the Open Second Brain hooks run again in Codex on Windows.
@@ -9486,6 +9497,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.6.3]: https://github.com/itechmeat/open-second-brain/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
