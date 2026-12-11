@@ -314,6 +314,33 @@ describe("on Windows, a lock name still being deleted", () => {
     expect(lockWaitAllowanceLeft()).toBe(0);
   });
 
+  test("a caller's own deadline bounds the settle sleeps with no allowance armed", () => {
+    const target = join(mkTemp("o2b-lock-settle-deadline-"), "dev-a.json");
+    const refusals = deletePending(target);
+    const clock = fakeClock();
+    const from = clock.now();
+    const real = performance.now();
+    try {
+      acquireDirLock(target, {
+        staleMs: STORE_LOCK_STALE_MS,
+        budgetMs: 5_000,
+        deadline: from + 25,
+        label: "store lock",
+        remedy: "-",
+        now: clock.now,
+        sleep: clock.sleep,
+      })();
+    } catch (err) {
+      if (!isLockBusy(err)) throw err;
+    }
+    // 10 ms, then 15 of the 30, on the caller's clock: the deadline ends
+    // the wait there, and no settle sleep runs on another clock.
+    expect(clock.elapsed(from)).toBe(25);
+    // At once, again at once, after 10 ms and after 15 ms: one attempt.
+    expect(refusals.calls()).toBe(4);
+    expect(performance.now() - real).toBeLessThan(1_000);
+  });
+
   test("with no allowance armed the settle policy is as before", () => {
     const target = join(mkTemp("o2b-lock-settle-unarmed-"), "dev-a.json");
     const refusals = deletePending(target);

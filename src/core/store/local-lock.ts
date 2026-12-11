@@ -522,11 +522,14 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       ? options.budgetMs
       : Math.min(options.budgetMs, options.deadline - started);
   const budgetMs = allowedLockWaitMs(ownBudgetMs);
-  // With an allowance armed, the settle retries inside one attempt (a
-  // name Windows still deletes) end with this wait's share of it too:
-  // sleeps after it is spent would block past the hook's budget.
+  // With an allowance armed or a deadline of the caller's own, the settle
+  // retries inside one attempt (a name Windows still deletes) end with
+  // this wait too, on its clock: sleeps after it would block past the
+  // hook's budget or the caller's deadline.
   const settle =
-    lockWaitAllowanceLeft() === null ? undefined : { deadline: started + budgetMs, now, sleep };
+    lockWaitAllowanceLeft() === null && options.deadline === undefined
+      ? undefined
+      : { deadline: started + budgetMs, now, sleep };
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
@@ -645,29 +648,46 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
   return value;
 }
 
-/** The locks this process has reported it could not release: each is reported once. */
+/**
+ * The locks this process has reported it could not release, each with the
+ * kind of its report: a lock is reported once per kind, so a lock first
+ * left to the age rule and later holding a file only a removal by hand
+ * clears is told again. Keyed by the resolved path, so one lock is one
+ * entry however its path was spelled; the oldest entry is forgotten past
+ * {@link RELEASE_REPORTED_MAX}, so a long-lived process (an MCP server)
+ * keeps a bounded set.
+ */
 const releaseReported = new Set<string>();
+
+/** How many reported locks a process remembers. */
+const RELEASE_REPORTED_MAX = 256;
 
 /**
  * Release a lock whose work has ended; a release that fails (its
  * directory refused on Windows, or holding a file something else put
- * there) is written to stderr once per lock in a process and leaves the
- * lock to the age rule. A takeover removes the directory the same way, so
- * a lock that holds a file is named as one to remove by hand. Never throws.
+ * there) is written to stderr once per lock and kind of failure in a
+ * process and leaves the lock to the age rule. A takeover removes the
+ * directory the same way, so a lock that holds a file is named as one to
+ * remove by hand. Never throws.
  */
 function releaseReporting(lockTarget: string, release: () => void): void {
   try {
     release();
   } catch (err) {
-    if (releaseReported.has(lockTarget)) return;
-    releaseReported.add(lockTarget);
     const code = (err as NodeJS.ErrnoException).code ?? String(err);
-    const after =
-      code === "ENOTEMPTY"
-        ? "a file inside it keeps it from being taken over too, so writes under it are " +
-          "refused until that directory is removed by hand"
-        : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` +
-          "if it can remove it then";
+    const byHand = code === "ENOTEMPTY";
+    const key = `${resolve(lockTarget)}\0${byHand ? "hand" : "age"}`;
+    if (releaseReported.has(key)) return;
+    releaseReported.add(key);
+    if (releaseReported.size > RELEASE_REPORTED_MAX) {
+      const oldest = releaseReported.values().next().value;
+      if (oldest !== undefined) releaseReported.delete(oldest);
+    }
+    const after = byHand
+      ? "a file inside it keeps it from being taken over too, so writes under it are " +
+        "refused until that directory is removed by hand"
+      : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` +
+        "if it can remove it then";
     try {
       process.stderr.write(
         `Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` +
