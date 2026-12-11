@@ -16,6 +16,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -24,7 +25,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   anticipatoryCachePath,
@@ -46,7 +47,7 @@ import { brainDirs, brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env.ts";
-import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -151,6 +152,46 @@ function writeWorkerHolder(
 /** The name a request takes while its first attempt is in flight. */
 function inFlight(name: string): string {
   return name.replace(/\.json$/, ".a1.json");
+}
+
+/** A clock that counts how often the drain asks it, on the real time. */
+function countingClock(): { now: () => number; reads: () => number } {
+  let reads = 0;
+  return { now: () => ((reads += 1), Date.now()), reads: () => reads };
+}
+
+/** The vault's queue directory, made (the first enqueue makes it otherwise). */
+function queueDir(vault: string): string {
+  const dir = anticipatoryQueueDir(vault);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** A queue entry the worker cannot advance, sorted before any real request of `T0`. */
+const STUCK_NAME = "0000000000001-1-aaaaaaaaaaaa.json";
+
+/**
+ * The drain under a deadline of a few seconds: the valid request is
+ * refreshed, and the drain returns long before the deadline instead of
+ * passing over the entry it cannot advance until the deadline. The clock
+ * is asked once on entry, once per entry met and once at the last look:
+ * a bounded count, not one per pass of a busy loop.
+ */
+function assertReturnsPromptly(vault: string, stuckPath: string): void {
+  enqueueAnticipatoryRefresh(vault, { sessionId: SESSION, signalText: "valid", now: T0 });
+  const clock = countingClock();
+  const { calls, refresh } = recordingRefresh();
+  const start = Date.now();
+  expect(drainAnticipatoryQueue(vault, refresh, { deadline: start + 3_000, now: clock.now })).toBe(
+    1,
+  );
+  expect(Date.now() - start).toBeLessThan(1_000);
+  expect(calls).toEqual([{ sessionId: SESSION, signalText: "valid", now: T0 }]);
+  expect(clock.reads()).toBeLessThanOrEqual(8);
+  // Left for whoever can advance it; the lock is free for the next worker.
+  expect(existsSync(stuckPath)).toBe(true);
+  expect(existsSync(workerHolderPath(vault))).toBe(false);
+  expect(anticipatoryWorkerWanted(vault)).toBe(true);
 }
 
 function cachePath(vault: string): string {
@@ -266,6 +307,32 @@ describe("anticipatoryWorkerWanted", () => {
     mkdirSync(anticipatoryQueueDir(vault), { recursive: true });
     writeFileSync(path, "{not a record");
     expect(anticipatoryWorkerWanted(vault)).toBe(true);
+  });
+
+  // A worker killed whose pid now names another process: its record is
+  // dead all the same, and a hook must not wait for the stale limit before
+  // it starts a worker (nor skip the fallback drain) for a queued request.
+  // The identity query is a PowerShell process on Windows, too slow for a
+  // hook: there the pid probe alone decides, and this record reads as live.
+  test.skipIf(IS_WINDOWS)(
+    "true when the holder's pid is alive but names another process now",
+    () => {
+      const { vault } = vaultEnv();
+      writeWorkerHolder(vault, {
+        pid: process.pid,
+        started: "another-process-entirely",
+        at: Date.now(),
+      });
+      expect(anticipatoryWorkerWanted(vault)).toBe(true);
+    },
+  );
+
+  // No identity was recorded (a record written where none could be read):
+  // the pid probe alone cannot tell, so the age rule stands.
+  test("false for a young live holder whose start identity was not recorded", () => {
+    const { vault } = vaultEnv();
+    writeWorkerHolder(vault, { pid: process.pid, started: null, at: Date.now() });
+    expect(anticipatoryWorkerWanted(vault)).toBe(false);
   });
 });
 
@@ -576,6 +643,84 @@ describe("drainAnticipatoryQueue", () => {
     expect(drainAnticipatoryQueue(vault, refresh)).toBe(1);
     expect(calls.map((call) => call.sessionId)).toEqual([SESSION]);
     expect(queueFiles(vault, ".json")).toEqual([]);
+  });
+
+  describe("the vault as the hook spells it", () => {
+    // The request stores `resolve(vault)`; a vault configured as
+    // `VAULT_DIR=/x/vault/` reaches the hook with the slash, since
+    // `resolveVault` keeps the env value. One queue either way (its key is
+    // a digest of the resolved path), and the drain compares and refreshes
+    // with the resolved path: with the slash as given, every request read
+    // as another vault's and was dropped unrefreshed.
+    test.each([
+      [
+        "the plain path enqueued, the slashed path drained",
+        (v: string) => v,
+        (v: string) => `${v}/`,
+      ],
+      [
+        "the slashed path enqueued, the plain path drained",
+        (v: string) => `${v}/`,
+        (v: string) => v,
+      ],
+    ])("%s: the request is refreshed and the queue is empty", (_case, enqueueVault, drainVault) => {
+      const { vault } = vaultEnv();
+      expect(
+        enqueueAnticipatoryRefresh(enqueueVault(vault), {
+          sessionId: SESSION,
+          signalText: "warm",
+          now: T0,
+        }),
+      ).toBe(true);
+      // The resolved path names the same cache file as the slashed one, so
+      // the worker's refresh lands where the inline refresh would.
+      expect(anticipatoryCachePath(`${vault}/`, "root-1")).toBe(
+        anticipatoryCachePath(vault, "root-1"),
+      );
+      const targets: string[] = [];
+      const { calls } = recordingRefresh();
+      expect(
+        drainAnticipatoryQueue(drainVault(vault), (target, request) => {
+          targets.push(target);
+          calls.push({
+            sessionId: request.sessionId,
+            signalText: request.signalText,
+            now: request.now,
+          });
+        }),
+      ).toBe(1);
+      expect(calls).toEqual([{ sessionId: SESSION, signalText: "warm", now: T0 }]);
+      expect(targets).toEqual([resolve(vault)]);
+      expect(queueFiles(vault, ".json")).toEqual([]);
+      expect(existsSync(workerHolderPath(vault))).toBe(false);
+    });
+  });
+
+  describe("a pass that changes nothing ends the drain", () => {
+    test("an entry that is a directory", () => {
+      const { vault } = vaultEnv();
+      const dir = queueDir(vault);
+      mkdirSync(join(dir, STUCK_NAME));
+      assertReturnsPromptly(vault, join(dir, STUCK_NAME));
+    });
+
+    // A file mode 000 cannot be built on Windows (chmod keeps it readable)
+    // nor read as denied by root.
+    test.skipIf(CHMOD_CANNOT_DENY)("an entry that cannot be read", () => {
+      const { vault } = vaultEnv();
+      const dir = queueDir(vault);
+      const dark = join(dir, STUCK_NAME);
+      writeFileSync(
+        dark,
+        JSON.stringify({ vault: resolve(vault), sessionId: SESSION, now: T0.toISOString() }),
+      );
+      chmodSync(dark, 0o000);
+      try {
+        assertReturnsPromptly(vault, dark);
+      } finally {
+        chmodSync(dark, 0o600); // so the fixture can be removed
+      }
+    });
   });
 
   describe("a request that is not a plain object (null, a number, a string, an array)", () => {

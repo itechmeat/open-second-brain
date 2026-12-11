@@ -59,9 +59,10 @@ describe("acquireProcessLock with unknownHolderIsLive", () => {
     // The default rule: unknown falls back to the age rule, so it is taken
     // over, and the record then names the taker.
     expect(refused(() => acquireProcessLock(target, { now: () => now, budgetMs: 20 }))).toBe(false);
+    // The record then names the taker, with this process's own identity.
     expect(readProcessLockHolder(target)).toEqual({
       kind: "record",
-      holder: { pid: process.pid, at: now },
+      holder: { pid: process.pid, started: processStartIdentity(process.pid), at: now },
     });
 
     writeHolder(target, { pid: process.pid, started: null, at: now - 10 * STORE_LOCK_STALE_MS });
@@ -127,14 +128,21 @@ describe("acquireProcessLock with unknownHolderIsLive", () => {
 });
 
 describe("readProcessLockHolder", () => {
-  test("absent, a record, or unreadable: read only, never judging, never throwing", () => {
+  test("absent, a record (with the identity its holder wrote), or unreadable: read only, never judging, never throwing", () => {
     const target = lockTarget();
     expect(readProcessLockHolder(target)).toEqual({ kind: "absent" });
     const at = Date.now() - 5_000;
     writeHolder(target, { pid: process.pid, started: processStartIdentity(process.pid), at });
     expect(readProcessLockHolder(target)).toEqual({
       kind: "record",
-      holder: { pid: process.pid, at },
+      holder: { pid: process.pid, started: processStartIdentity(process.pid), at },
+    });
+    // A holder that recorded no identity says so as null, for a caller
+    // that judges a live pid by it (the anticipatory queue's hook check).
+    writeHolder(target, { pid: process.pid, started: null, at });
+    expect(readProcessLockHolder(target)).toEqual({
+      kind: "record",
+      holder: { pid: process.pid, started: null, at },
     });
     writeFileSync(holderPath(target), "{not a record");
     expect(readProcessLockHolder(target)).toEqual({ kind: "unreadable" });

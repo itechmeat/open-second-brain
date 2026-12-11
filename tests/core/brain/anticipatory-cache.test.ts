@@ -10,7 +10,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -24,6 +32,7 @@ import {
   refreshAnticipatoryCache,
 } from "../../../src/core/brain/anticipatory-cache.ts";
 import { PACK_STAMP_FIELD } from "../../../src/core/brain/pack-stamp.ts";
+import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 
 let vault: string;
 
@@ -168,6 +177,54 @@ describe("refreshAnticipatoryCache with the queued flag (the refresh worker's)",
       refreshAnticipatoryCache(vault, { sessionId: SESSION, now: new Date(T0.getTime() + 30_000) })
         .refreshed,
     ).toBe(false);
+  });
+});
+
+describe("the write of one cache file is under one short lock", () => {
+  const SESSION = "s-write-lock";
+
+  /**
+   * Several writers replace the same cache file (the refresh worker's
+   * queued refresh, `o2b brain anticipate --refresh`, the MCP tool, the
+   * hook's inline refresh), and the queued one builds for hundreds of
+   * milliseconds before its rename: a later event's cache written inside
+   * that window used to be overwritten by the earlier event's. The write
+   * now sits under the device-local lock beside the cache file, and a
+   * queued refresh that cannot take it within about a second reports
+   * `refreshed: false`, as any cache error, and writes nothing.
+   *
+   * The interleaving itself needs two processes, so what is proven here
+   * is the lock and its budget: with the lock held by another writer (the
+   * same lock module, as the refresh takes it), neither kind of refresh
+   * writes. The rule a queued refresh applies once it holds the lock is
+   * the one proven above: a cache built for a later event skips, an equal
+   * event time rebuilds.
+   */
+  test.each([
+    ["queued", { queued: true } as const],
+    ["inline", {} as const],
+  ])(
+    "a %s refresh finds the lock held: refreshed false within the budget, nothing written",
+    (_kind, flag) => {
+      const path = anticipatoryCachePath(vault, SESSION);
+      mkdirSync(dirname(path), { recursive: true });
+      withLocalLock(path, () => {
+        const started = Date.now();
+        const result = refreshAnticipatoryCache(vault, { sessionId: SESSION, now: T0, ...flag });
+        expect(result.refreshed).toBe(false);
+        // The wait is bounded by about a second, not the store's default.
+        expect(Date.now() - started).toBeLessThan(2_000);
+        expect(existsSync(path)).toBe(false);
+      });
+    },
+  );
+
+  test("the lock is released after a refresh that wrote", () => {
+    expect(
+      refreshAnticipatoryCache(vault, { sessionId: SESSION, now: T0, queued: true }).refreshed,
+    ).toBe(true);
+    // A second writer takes the same lock at once.
+    withLocalLock(anticipatoryCachePath(vault, SESSION), () => {}, 100);
   });
 });
 

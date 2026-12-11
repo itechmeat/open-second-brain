@@ -46,12 +46,19 @@
  * stops at its deadline skips the last look: the rest stays queued and
  * the next hook starts a worker for it.
  *
+ * A pass that changes nothing ends the worker. An entry a pass met and
+ * could not advance (it cannot be read or renamed, a drop cannot be
+ * removed) is remembered by name; when the last look finds nothing but
+ * such names, the worker returns instead of passing over them again until
+ * its deadline. The entries stay queued for the next worker.
+ *
  * Every function here never throws: the queue is an enhancement, and the
  * hook refreshes inline whenever the hand-off fails.
  */
 
 import { createHash, randomBytes } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -62,7 +69,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { processAlive } from "../store-migration/holder-liveness.ts";
+import { gateHolderLiveness } from "../store-migration/holder-liveness.ts";
 import { acquireProcessLock, readProcessLockHolder } from "../store/process-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 
@@ -201,21 +208,33 @@ export function enqueueAnticipatoryRefresh(
 /**
  * Whether a hook should start a refresh worker for `vault`: true when no
  * worker holds the lock, when the holder's record cannot be read, when
- * the holder's pid is gone, or when a live holder is older than
+ * the holder's process is gone or its pid now names another process
+ * (outside Windows, see below), or when a live holder is older than
  * {@link ANTICIPATORY_WORKER_STALE_MS}. True on any error: a worker that
  * finds the lock held returns at once, so starting one costs little, and
  * a request must not wait on a lock nobody can read. Never throws.
  *
  * Cheap by design: the holder file is read and its pid probed (signal
- * 0), nothing more. The exact check (the holder's start identity, which
- * on Windows is a PowerShell query) is the worker's, which takes the lock
- * through `acquireProcessLock` or returns 0.
+ * 0). Only a live pid is judged further, by its recorded start identity
+ * (`holderLiveness`): a worker killed whose pid was reused is gone, and
+ * waiting for the stale limit on it left a queued request with neither a
+ * worker nor the hook's fallback drain. On Windows the identity is a
+ * PowerShell query, too slow for a hook, so the pid probe alone decides
+ * there and such a holder reads as live until the stale limit. The
+ * worker's own check through `acquireProcessLock` is exact on every
+ * platform.
  */
 export function anticipatoryWorkerWanted(vault: string): boolean {
   try {
     const seen = readProcessLockHolder(join(anticipatoryQueueDir(vault), WORKER_LOCK_NAME));
     if (seen.kind !== "record") return true;
-    if (!processAlive(seen.holder.pid)) return true;
+    // The gate's two judgements: the pid probe alone on Windows, the
+    // identity too elsewhere (a live pid is at best `unknown` without it).
+    const liveness = gateHolderLiveness(
+      seen.holder,
+      process.platform === "win32" ? "cheap" : "exact",
+    );
+    if (liveness === "dead") return true;
     return Date.now() - seen.holder.at > ANTICIPATORY_WORKER_STALE_MS;
   } catch {
     return true;
@@ -260,6 +279,18 @@ function removeQuietly(path: string): void {
   } catch {
     // already gone
   }
+}
+
+/** Drop a request file; returns whether it is gone (also when it already was). */
+function dropRequest(path: string): boolean {
+  removeQuietly(path);
+  let gone = false;
+  try {
+    gone = !existsSync(path);
+  } catch {
+    // a path that cannot be stat'd is left alone
+  }
+  return gone;
 }
 
 /** Remove `.tmp` files older than {@link TMP_STALE_MS}. Never throws. */
@@ -307,11 +338,20 @@ function parseRequest(text: string, vault: string): AnticipatoryRefreshRequest |
   };
 }
 
+/** What a pass came to with one request file. */
+type RequestOutcome =
+  /** Marked in flight, refreshed and removed. */
+  | "refreshed"
+  /** Gone from the queue without a refresh: not a request, or on its last attempt. */
+  | "dropped"
+  /** Met and left as it was: the pass could not advance it. */
+  | "stuck";
+
 /**
- * Process one request file; returns whether its refresh ran. In this
- * order: read; parse and drop what is not a request; drop a request
- * already on its last attempt; rename it to its next attempt (in
- * flight); refresh; remove the in-flight file.
+ * Process one request file; returns how it ended ({@link
+ * RequestOutcome}). In this order: read; parse and drop what is not a
+ * request; drop a request already on its last attempt; rename it to its
+ * next attempt (in flight); refresh; remove the in-flight file.
  *
  * Why repeating a refresh is safe (a worker killed between two of these
  * steps leaves the request for the next one): the worker's refresh is a
@@ -330,32 +370,30 @@ function processRequest(
   vault: string,
   name: string,
   refresh: AnticipatoryRefresh,
-): boolean {
+): RequestOutcome {
   const path = join(dir, name);
   let text: string;
   try {
     text = readFileSync(path, "utf8");
   } catch {
-    return false; // unreadable, or taken by another pass
+    return "stuck"; // unreadable, or taken by another pass
   }
   const request = parseRequest(text, vault);
   if (request === null) {
-    removeQuietly(path); // not a request: dropped
-    return false;
+    return dropRequest(path) ? "dropped" : "stuck"; // not a request: dropped
   }
   const stem = name.slice(0, -REQUEST_SUFFIX.length);
   const match = ATTEMPT_PATTERN.exec(stem);
   const key = match === null ? stem : match[1]!;
   const attempt = match === null ? 0 : Number(match[2]);
   if (attempt >= ANTICIPATORY_REQUEST_MAX_ATTEMPTS) {
-    removeQuietly(path); // every attempt died: dropped
-    return false;
+    return dropRequest(path) ? "dropped" : "stuck"; // every attempt died: dropped
   }
   const inFlight = join(dir, `${key}.a${attempt + 1}${REQUEST_SUFFIX}`);
   try {
     renameSync(path, inFlight);
   } catch {
-    return false; // taken by another pass, or gone
+    return "stuck"; // taken by another pass, or gone
   }
   try {
     refresh(vault, request);
@@ -364,14 +402,16 @@ function processRequest(
   } finally {
     removeQuietly(inFlight);
   }
-  return true;
+  return "refreshed";
 }
 
 /**
  * One pass over the queue: every request present now, oldest first, none
  * started past the deadline. Returns whether the pass stopped at the
  * deadline (requests left in the queue); `tally` counts the requests
- * whose refresh ran, also when the pass is left by a throw.
+ * whose refresh ran, also when the pass is left by a throw. Every name
+ * the pass could not advance is put into `stuck`, and every name it
+ * took off the queue is removed from it.
  */
 function drainPass(
   dir: string,
@@ -380,16 +420,21 @@ function drainPass(
   deadline: number,
   now: () => number,
   tally: { processed: number },
+  stuck: Set<string>,
 ): boolean {
   for (const name of requestFiles(dir)) {
     // Before each request: a refresh cannot be interrupted, so this is
     // the one place the worker's time is checked.
     if (now() >= deadline) return true;
+    let outcome: RequestOutcome = "stuck"; // a throw left it where it was
     try {
-      if (processRequest(dir, vault, name, refresh)) tally.processed += 1;
+      outcome = processRequest(dir, vault, name, refresh);
     } catch {
       // One request never ends the pass.
     }
+    if (outcome === "refreshed") tally.processed += 1;
+    if (outcome === "stuck") stuck.add(name);
+    else stuck.delete(name);
   }
   return false;
 }
@@ -410,10 +455,16 @@ export interface DrainAnticipatoryQueueOptions {
  * when another worker holds it), process every request oldest first,
  * release the lock, and look once more - a request that arrived while
  * the worker was finishing is taken before this returns (re-take the
- * lock and continue, or return when it cannot be taken). Between two
- * requests the deadline is checked: past it, the worker stops with the
- * rest left in the queue and no last look. Returns how many requests
- * were processed. Never throws, and releases the lock on every path.
+ * lock and continue, or return when it cannot be taken). The look
+ * continues only for a name no pass left stuck: a new arrival, or one a
+ * pass renamed (an in-flight retry); a queue of names the passes could
+ * not advance ends the worker, which would otherwise pass over them
+ * until its deadline. Between two requests the deadline is checked:
+ * past it, the worker stops with the rest left in the queue and no last
+ * look. `vault` is resolved once, so it names the queue, the requests
+ * (which store the resolved path) and the refresh the same whichever
+ * way round the caller spells it. Returns how many requests were
+ * processed. Never throws, and releases the lock on every path.
  */
 export function drainAnticipatoryQueue(
   vault: string,
@@ -425,22 +476,27 @@ export function drainAnticipatoryQueue(
     options.deadline ??
     now() + ANTICIPATORY_WORKER_CEILING_MS - ANTICIPATORY_WORKER_DEADLINE_MARGIN_MS;
   const tally = { processed: 0 };
+  // The names the passes met and could not advance.
+  const stuck = new Set<string>();
   try {
     // A deadline already passed (a hook's fallback drain that waited too
     // long): nothing is taken, not even the lock.
     if (now() >= deadline) return 0;
-    const dir = anticipatoryQueueDir(vault);
+    const target = resolve(vault);
+    const dir = anticipatoryQueueDir(target);
     let release: (() => void) | null = takeWorkerLock(dir);
     if (release === null) return 0;
     try {
       for (;;) {
-        if (drainPass(dir, vault, refresh, deadline, now, tally)) return tally.processed;
+        if (drainPass(dir, target, refresh, deadline, now, tally, stuck)) return tally.processed;
         // Release BEFORE the last look, so a hook that enqueues after the
         // release sees no lock and starts a worker of its own.
         release();
         release = null;
         sweepStaleTmp(dir);
-        if (requestFiles(dir).length === 0 || now() >= deadline) return tally.processed;
+        const left = requestFiles(dir);
+        if (left.length === 0 || now() >= deadline) return tally.processed;
+        if (left.every((name) => stuck.has(name))) return tally.processed;
         release = takeWorkerLock(dir);
         if (release === null) return tally.processed; // another worker took it
       }

@@ -68,7 +68,15 @@ type HolderSeen =
 /** What the holder file of a lock says, for a caller that judges it itself: no record, a record, or one that cannot be read. */
 export type ProcessLockHolderSeen =
   | { readonly kind: "absent" }
-  | { readonly kind: "record"; readonly holder: { readonly pid: number; readonly at: number } }
+  | {
+      readonly kind: "record";
+      readonly holder: {
+        readonly pid: number;
+        /** The holder's start identity as it recorded it; null when it recorded none. */
+        readonly started: string | null;
+        readonly at: number;
+      };
+    }
   | { readonly kind: "unreadable" };
 
 export interface ProcessLockOptions {
@@ -242,11 +250,12 @@ export function processLockHeld(lockTarget: string, now: () => number = Date.now
 
 /**
  * What the holder file of the lock named by `lockTarget` says, read only
- * and without judging it: no record (`absent`), a record (its pid and
- * when it was taken), or a record that cannot be read. Never throws and
- * takes nothing: for a path that must stay cheap (a hook's, where the
- * holder's exact check can cost an external query) and leaves the
- * judgement to a worker. Unknown is reported as what it is.
+ * and without judging it: no record (`absent`), a record (its pid, its
+ * start identity as it recorded it, and when it was taken), or a record
+ * that cannot be read. Never throws and takes nothing: for a path that
+ * must stay cheap (a hook's, where the holder's exact check can cost an
+ * external query) and leaves the judgement to its caller or a worker.
+ * Unknown is reported as what it is.
  */
 export function readProcessLockHolder(lockTarget: string): ProcessLockHolderSeen {
   let text: string;
@@ -260,5 +269,8 @@ export function readProcessLockHolder(lockTarget: string): ProcessLockHolderSeen
   const holder = parseHolder(text);
   return holder === null
     ? { kind: "unreadable" }
-    : { kind: "record", holder: { pid: holder.pid, at: holder.at } };
+    : {
+        kind: "record",
+        holder: { pid: holder.pid, started: holder.started, at: holder.at },
+      };
 }

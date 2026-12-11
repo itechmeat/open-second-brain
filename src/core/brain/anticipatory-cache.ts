@@ -36,6 +36,7 @@ import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { searchSessionRecall, type SessionRecallHit } from "./session-recall.ts";
 import { loadBrainConfig } from "./policy.ts";
 import { machineStatePath } from "../state/machine-state.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 
 /**
  * Cache-file schema token. Bumped to `v2` by context-integrity-gates
@@ -47,6 +48,19 @@ import { machineStatePath } from "../state/machine-state.ts";
  * rebuilt on the next refresh.
  */
 export const ANTICIPATORY_SCHEMA_VERSION = "o2b.anticipatory.v2";
+
+/**
+ * How long the writers of one cache file wait for the lock beside it
+ * (`<cache file>.lock`, in the cache file's own state directory, so it is
+ * on the machine the file is written on). The lock is held for one
+ * directory creation and one atomic rename: the refresh is built outside
+ * it, since a build takes hundreds of milliseconds and the hook, the CLI
+ * verb, the MCP tool and the refresh worker all write this file. A writer
+ * that still holds it after this long stalled mid-write; the refresh that
+ * gave up reports `refreshed: false`, as any cache error, and the next
+ * event builds again.
+ */
+export const ANTICIPATORY_WRITE_LOCK_BUDGET_MS = 1_000;
 
 /** Default debounce/freshness window. */
 export const DEFAULT_ANTICIPATORY_TTL_SECONDS = 120;
@@ -395,7 +409,10 @@ function deriveWindowBudget(vault: string): DerivedWindowBudget | undefined {
 /**
  * Refresh the cache for the session's lineage root unless a fresh copy
  * already exists (TTL debounce), or, for the refresh worker
- * (`input.queued`), unless the cache on disk was built for a later event.
+ * (`input.queued`), unless the cache on disk was built for a later event
+ * - a rule checked once before the build and once more under the write's
+ * lock, since another writer may have written a later event's cache while
+ * this one built.
  *
  * Fail-soft by design: every cache-building error is swallowed and
  * reported as `refreshed: false`. The ONE exception is the vault-identity
@@ -417,6 +434,8 @@ export function refreshAnticipatoryCache(
   const maxTokens = input.maxTokens ?? derived?.budget ?? DEFAULT_ANTICIPATORY_MAX_TOKENS;
   const disclosure =
     derived?.disclosed !== undefined ? { derivedMaxTokens: derived.disclosed } : {};
+  const notRefreshed = (): RefreshAnticipatoryCacheResult =>
+    Object.freeze({ refreshed: false, rootSessionId: rootId, path, ...disclosure });
   try {
     const existing = readCacheFile(path);
     // TTL debounce applies only to a cache built under the same token
@@ -434,12 +453,7 @@ export function refreshAnticipatoryCache(
       // The worker never moves the cache back in event time: a cache
       // built for a later event stays (rule 2 of the queue's design).
       if (existing !== null && Date.parse(existing.generated_at) > input.now.getTime()) {
-        return Object.freeze({
-          refreshed: false,
-          rootSessionId: rootId,
-          path,
-          ...disclosure,
-        });
+        return notRefreshed();
       }
       // Otherwise rebuild, without the debounce below.
     } else if (existing !== null && existing.max_tokens === maxTokens) {
@@ -450,12 +464,7 @@ export function refreshAnticipatoryCache(
         age < ttlMs &&
         cacheRefusal(vault, existing, input.now) === null
       ) {
-        return Object.freeze({
-          refreshed: false,
-          rootSessionId: rootId,
-          path,
-          ...disclosure,
-        });
+        return notRefreshed();
       }
     }
     const bundle = buildBundle(vault, {
@@ -476,9 +485,32 @@ export function refreshAnticipatoryCache(
       stamp: toCacheStamp(bundle.stamp),
       context: bundle.context,
     };
-    // The file's own parent: one resolution of the state root per write.
-    mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, `${JSON.stringify(cache, null, 2)}\n`);
+    const text = `${JSON.stringify(cache, null, 2)}\n`;
+    // The write alone is under the lock beside the cache file: every
+    // writer of this file takes the same one, so two of them never
+    // replace it at once, and the queued refresh - which must never move
+    // the cache back in event time - reads once more under it. A writer
+    // that cannot take the lock within the budget throws into the catch
+    // below, as any cache error does.
+    const written = withLocalLock(
+      path,
+      (): boolean => {
+        if (input.queued === true) {
+          // An inline writer may have written a later event's cache while
+          // this one built; an equal event time still writes (a repeat
+          // after a killed worker).
+          const latest = readCacheFile(path);
+          if (latest !== null && Date.parse(latest.generated_at) > input.now.getTime())
+            return false;
+        }
+        // The file's own parent: one resolution of the state root per write.
+        mkdirSync(dirname(path), { recursive: true });
+        atomicWriteFileSync(path, text);
+        return true;
+      },
+      ANTICIPATORY_WRITE_LOCK_BUDGET_MS,
+    );
+    if (!written) return notRefreshed();
     // Retention rides on the write, never on the read path: entries are
     // one per session and nothing else deletes them (rate-limited inside).
     pruneAnticipatoryCache(vault, { keep: path });
@@ -489,12 +521,7 @@ export function refreshAnticipatoryCache(
       ...disclosure,
     });
   } catch {
-    return Object.freeze({
-      refreshed: false,
-      rootSessionId: rootId,
-      path,
-      ...disclosure,
-    });
+    return notRefreshed();
   }
 }
 
