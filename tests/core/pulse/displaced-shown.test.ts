@@ -106,7 +106,7 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
     expect(page).not.toMatch(/@|dev-[ab]/);
   });
 
-  test("the session block shows the mark in the page's order, inside its budget, in the board language", () => {
+  test("the session block shows the mark in the page's order, inside its budget, in English on every board", () => {
     const block = blockOn(board.root, "dev-a", "alpha");
     const lines = block.split("\n");
     expect(lines.slice(1, 3)).toEqual([
@@ -116,8 +116,9 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
     expect(block).not.toMatch(/@|dev-[ab]/);
     expect(block.length).toBeLessThanOrEqual(400);
     board.setting("pulse.language", "ru");
-    expect(blockOn(board.root, "dev-a", "alpha").split("\n")[1]).toBe(
-      "=1 (номер меняется) вопрос работа стоит: Lost one",
+    // A ru board: the line under the header names the language, the marks stay English.
+    expect(blockOn(board.root, "dev-a", "alpha").split("\n")[2]).toBe(
+      "=1 (number is changing) question blocked: Lost one",
     );
   });
 

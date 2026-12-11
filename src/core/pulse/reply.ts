@@ -28,7 +28,13 @@
 
 import { fenceUntrustedContent, neutralizeUntrustedText } from "../brain/untrusted-source.ts";
 import { PULSE_BLOCK_ORIGIN, pulseOneLine } from "./constants.ts";
-import { pulseGroupLabel, pulseLanguage, pulseTokenMarks, type PulseStrings } from "./i18n.ts";
+import {
+  PULSE_STRINGS,
+  pulseGroupLabel,
+  pulseOwnerLanguageLine,
+  pulseTokenMarks,
+  type PulseStrings,
+} from "./i18n.ts";
 import { cutText } from "./read.ts";
 import {
   parseSpelling,
@@ -218,7 +224,7 @@ const asData = (text: string): string => pulseOneLine(text).replaceAll('"', "'")
  * ("number is changing", never `n@device`), project, raise time and a
  * summary cut to `cut` code points ({@link PULSE_REPLY_CANDIDATE_SUMMARY}
  * by default), quoted as data; then the count of the rest and where to
- * read them, in the board language.
+ * read them.
  */
 export function listSpellingCandidates(
   items: ReadonlyArray<SpellingEntry>,
@@ -335,15 +341,17 @@ function renderReplyLine(
   fits: Fits,
 ): string | null {
   const { spelling, form } = reply;
-  const { strings, noTable } = pulseLanguage(snapshot.language);
+  const strings = PULSE_STRINGS;
   // The display names of the projects the snapshot shows (change
   // pulse-project-names, D6); the index of spellings names keys only.
   const names = displayNames(snapshot);
-  const note = noTable === "" ? "" : ` (${noTable})`;
-  if (found.kind === "unknown") return whole(`${strings.replyUnknown(spelling)}${note}`, fits);
+  if (found.kind === "unknown") return whole(strings.replyUnknown(spelling), fits);
   if (found.kind === "several") {
     const several = (count: number, cut: number): string =>
-      `${strings.replySeveral(spelling, listSpellingCandidates(found.items, strings, count, cut, names))}${note}`;
+      strings.replySeveral(
+        spelling,
+        listSpellingCandidates(found.items, strings, count, cut, names),
+      );
     if (fits.least === true) return several(0, 0);
     for (const test of [fits.share, fits.room]) {
       for (let count = Math.min(PULSE_REPLY_CANDIDATES, found.items.length); count >= 1; count--) {
@@ -365,7 +373,7 @@ function renderReplyLine(
           pulseGroupLabel(entry.project, strings, names.get(entry.project) ?? null),
           entry.raised_at,
           summary,
-        )}${note}`,
+        )}`,
       entry.summary,
       PULSE_REPLY_SUMMARY,
       fits,
@@ -374,16 +382,10 @@ function renderReplyLine(
   const { item, project } = named;
   const label = pulseGroupLabel(project, strings, named.old ? null : (names.get(project) ?? null));
   const own = ownItem(named, group, folderKey);
-  if (!own && form === "reply")
-    return whole(`${strings.replyOtherProject(item.number, label)}${note}`, fits);
+  if (!own && form === "reply") return whole(strings.replyOtherProject(item.number, label), fits);
   // The item's line with the tail of the form: its words never cut, its summary cut to fit.
   const line = (make: (summary: string) => string, tail = ""): string | null =>
-    withSummary(
-      (summary) => `${make(summary)}${note}${tail}`,
-      item.summary,
-      PULSE_REPLY_SUMMARY,
-      fits,
-    );
+    withSummary((summary) => `${make(summary)}${tail}`, item.summary, PULSE_REPLY_SUMMARY, fits);
   const kind = strings.kind[item.kind];
   const state = strings.state[item.state];
   if (form === "show") {
@@ -493,7 +495,7 @@ function contextLines(
     }
     return out;
   };
-  const { strings } = pulseLanguage(snapshot.language);
+  const strings = PULSE_STRINGS;
   let lines = fill(room === null ? null : room.room);
   if (lines.length < planned.length && room !== null) {
     // Room for the line that names the lines not read, and its line break:
@@ -541,10 +543,11 @@ export interface ReplyBudget {
  * by listing fewer candidates or a shorter summary, never by losing its
  * closing instruction or an item's id; a line that cannot fit is not
  * read, and the last line then says how many reply lines were not read
- * and asks the agent to have the owner send them again, in the board
- * language. The lines come in prompt order. The session is in `group`,
- * and its folder had the key `folderKey` under 2.2.0 (`null` when
- * unknown).
+ * and asks the agent to have the owner send them again. The lines come
+ * in prompt order, then, on a board whose language is not English, the
+ * sentence that names it for the agent's texts (its room is kept first).
+ * The session is in `group`, and its folder had the key `folderKey` under
+ * 2.2.0 (`null` when unknown).
  */
 export function renderReplyContext(
   snapshot: PulseSnapshot,
@@ -558,20 +561,29 @@ export function renderReplyContext(
   // is measured as the fence writes it.
   const measure = (line: string): number => budget.measure(neutralizeUntrustedText(line));
   const fence = budget.measure(fenceUntrustedContent("", PULSE_BLOCK_ORIGIN));
+  const language = pulseOwnerLanguageLine(snapshot.language);
   const lines = contextLines(snapshot, index, group, replies, folderKey, {
     measure,
-    room: budget.ceiling - fence,
+    room: budget.ceiling - fence - (language === null ? 0 : measure(language) + 1),
   });
-  return fenceUntrustedContent(lines.join("\n"), PULSE_BLOCK_ORIGIN);
+  return fenceUntrustedContent(
+    [...lines, ...(language === null ? [] : [language])].join("\n"),
+    PULSE_BLOCK_ORIGIN,
+  );
 }
 
 /**
  * The prompt hook's context when the board could not be read just now
  * (its refresh lock stayed busy past the hook's budget and no snapshot is
- * on disk; review of step S5): one line, in the board language
- * `language`, telling the agent to read the item with `brain_pulse`
- * before acting on the owner's line.
+ * on disk; review of step S5): one line telling the agent to read the
+ * item with `brain_pulse` before acting on the owner's line, then, when
+ * the board language `language` is not English, the sentence that names
+ * it for the agent's texts.
  */
 export function renderReplyBusy(language: string): string {
-  return fenceUntrustedContent(pulseLanguage(language).strings.replyBoardBusy, PULSE_BLOCK_ORIGIN);
+  const named = pulseOwnerLanguageLine(language);
+  return fenceUntrustedContent(
+    named === null ? PULSE_STRINGS.replyBoardBusy : `${PULSE_STRINGS.replyBoardBusy}\n${named}`,
+    PULSE_BLOCK_ORIGIN,
+  );
 }

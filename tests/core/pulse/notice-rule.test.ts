@@ -114,24 +114,14 @@ describe("the definition (design D1)", () => {
       "raise/edit: notice for a significant outcome needing no reply (agents edit or replace; " +
         "owner ends); question, approval or action for an owner request.",
     );
-    expect(PULSE_NOTICE_RULE.footer.en).toBe(
+    expect(PULSE_NOTICE_RULE.footer).toBe(
       "Each turn: merge, release, verdict, failure, published task, changed " +
         "decision, on the board with brain_pulse.",
     );
-    expect(PULSE_NOTICE_RULE.footer.ru).toBe(
-      "Итог этого хода (слияние, релиз, вердикт, сбой, задача, решение) на доску: " +
-        "поднимите через brain_pulse.",
-    );
-    expect(PULSE_NOTICE_RULE.turnReminder.en).toBe(
+    expect(PULSE_NOTICE_RULE.turnReminder).toBe(
       "A significant outcome this turn (a merge, a release, a verdict, a failure, " +
         "a published task, a changed decision) goes on the pulse board before the turn " +
         "ends: raise or update its notice with brain_pulse, one current notice per subject.",
-    );
-    expect(PULSE_NOTICE_RULE.turnReminder.ru).toBe(
-      "Существенный итог этого хода (слияние, релиз, вердикт, сбой, опубликованная " +
-        "задача, изменённое решение) попадает на доску Пульса до конца хода: поднимите " +
-        "или обновите его уведомление через brain_pulse, по каждой теме одно " +
-        "актуальное уведомление.",
     );
     expect(PULSE_NOTICE_RULE.note).toBe(
       "An outcome the owner should see is raised as a notice with brain_pulse.",
@@ -385,10 +375,8 @@ describe("the description of brain_note (design D3)", () => {
 });
 
 describe("the footer of the session block (change pulse-notices, C3)", () => {
-  test("blockFooter of every table holds the rule's footer of its language", async () => {
-    const { pulseLanguage, pulseLanguages } = await import("../../../src/core/pulse/i18n.ts");
-    for (const tag of pulseLanguages() as ReadonlyArray<"en" | "ru">) {
-      expect(pulseLanguage(tag).strings.blockFooter).toContain(PULSE_NOTICE_RULE.footer[tag]);
-    }
+  test("blockFooter holds the rule's footer", async () => {
+    const { PULSE_STRINGS } = await import("../../../src/core/pulse/i18n.ts");
+    expect(PULSE_STRINGS.blockFooter).toContain(PULSE_NOTICE_RULE.footer);
   });
 });

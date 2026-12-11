@@ -988,7 +988,7 @@ describe("the layout of the page (design D7)", () => {
       renderPulsePage(snapshotOfRecords(records, at(0) + DAY, language)).split("\n")[4];
     // Seconds are dropped, never rounded up.
     expect(header("en")).toStartWith("Language: en. Last change: 2026-11-02 23:07 UTC. ");
-    expect(header("ru")).toStartWith("Язык: ru. Последнее изменение: 2026-11-02 23:07 UTC. ");
+    expect(header("ru")).toStartWith("Language: ru. Last change: 2026-11-02 23:07 UTC. ");
     expect(renderPulsePage(snapshotOfRecords([], at(0))).split("\n")[4]).toStartWith(
       "Language: en. Last change: none. ",
     );
@@ -1018,7 +1018,7 @@ describe("the layout of the page (design D7)", () => {
     ]);
   });
 
-  test("in ru the title and every fixed word come from the table; a closed item does not say it waits (A9)", () => {
+  test("on a ru board the title and every fixed word are English, the record texts as written; a closed item does not say it waits (A9)", () => {
     const claim = ref(at(-1));
     const ids = Array.from({ length: 5 }, (_, n) => ref(at(n)));
     const records = [
@@ -1086,44 +1086,41 @@ describe("the layout of the page (design D7)", () => {
       [
         VIEW_PULSE_MARKER,
         "",
-        "# Пульс",
+        "# Pulse board",
         "",
-        "Язык: ru. Последнее изменение: 2026-11-02 09:30 UTC. Ждут владельца: 2, " +
-          "новости: 0, работа стоит: 2, закрыто недавно: 2.",
+        "Language: ru. Last change: 2026-11-02 09:30 UTC. 2 waiting for the owner, " +
+          "0 news, 2 blocking work, 2 closed recently.",
         "",
         "## beta",
         "",
-        "=1 открыт · вопрос · работа стоит · agent-1 · с 2026-11-02: Какую базу взять для релиза?",
+        "=1 open · question · blocked · agent-1 · since 2026-11-02: Какую базу взять для релиза?",
         "> Нужна до среды.",
         "",
-        "=2 отвечен (ждёт агента) · согласование · работа стоит · agent-1 · с 2026-11-02: Можно выпускать в пятницу?",
+        "=2 answered (waits for the agent) · approval · blocked · agent-1 · since 2026-11-02: Можно выпускать в пятницу?",
         "",
-        "=3 закрыт 2026-11-02 · вопрос: Какой порт открыть? — ответ: 8080",
+        "=3 done 2026-11-02 · question: Какой порт открыть? — answer: 8080",
         "",
         "## alpha",
         "",
-        "=4 открыт · действие · работа идёт · agent-2 · с 2026-11-02 · до 2026-11-06: Обновить ключ доступа",
-        "Тем временем: готовлю миграцию",
+        "=4 open · action · continuing · agent-2 · since 2026-11-02 · by 2026-11-06: Обновить ключ доступа",
+        "Meanwhile: готовлю миграцию",
         "",
-        "- сейчас: Пишу тесты страницы",
-        "- недавно: Разобрал отчёт",
-        "- дальше: Выпустить версию",
+        "- now: Пишу тесты страницы",
+        "- recent: Разобрал отчёт",
+        "- next: Выпустить версию",
         "",
-        "=5 снят 2026-11-02 · уведомление: Сборка была красной",
+        "=5 withdrawn 2026-11-02 · notice: Сборка была красной",
         "",
-        "## Вне проектов",
+        "## Outside projects",
         "",
       ].join("\n"),
     );
-    // Past the generated marker (a comment no reader sees), the record
-    // texts and the language tag, no Latin letter is left: no English
-    // fixed word is on the page.
-    const fixed = rendered
-      .split("\n")
-      .slice(1)
-      .join("\n")
-      .replaceAll(/agent-\d|alpha|beta|\bru\b|\bUTC\b/gu, "");
-    expect(fixed).not.toMatch(/[A-Za-z]/u);
+    // The record texts are the only Cyrillic on the page.
+    const fixed = rendered.replaceAll(
+      /Какую базу взять для релиза\?|Нужна до среды\.|Можно выпускать в пятницу\?|Какой порт открыть\?|Обновить ключ доступа|готовлю миграцию|Пишу тесты страницы|Разобрал отчёт|Выпустить версию|Сборка была красной/gu,
+      "",
+    );
+    expect(fixed).not.toMatch(/\p{Script=Cyrillic}/u);
   });
 });
 
@@ -1178,25 +1175,14 @@ describe("the line of the outdated servers", () => {
   const EN_TWO =
     "2 outdated Open Second Brain servers on the machine that writes this page cannot write " +
     "the board: restart their sessions.";
-  const RU_ONE =
-    "1 устаревший сервер Open Second Brain на машине, которая пишет эту страницу, не может " +
-    "писать на доску: перезапустите его сеанс.";
-  const RU_THREE =
-    "3 устаревших сервера Open Second Brain на машине, которая пишет эту страницу, не могут " +
-    "писать на доску: перезапустите их сеансы.";
-  const RU_FIVE =
-    "5 устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не могут " +
-    "писать на доску: перезапустите их сеансы.";
-
-  test("the line in English and Russian, singular and plural, after the header", () => {
+  test("the line, singular and plural, after the header, English on a ru board too", () => {
     const en = snapshotOfRecords([], NOW);
     const ru = snapshotOfRecords([], NOW, "ru");
     const cases: Array<[typeof en, number, string]> = [
       [en, 1, EN_ONE],
       [en, 2, EN_TWO],
-      [ru, 1, RU_ONE],
-      [ru, 3, RU_THREE],
-      [ru, 5, RU_FIVE],
+      [ru, 1, EN_ONE],
+      [ru, 2, EN_TWO],
     ];
     for (const [snapshot, n, line] of cases) {
       const lines = renderPulsePage(snapshot, { outdatedServers: n }).split("\n");
@@ -1213,7 +1199,7 @@ describe("the line of the outdated servers", () => {
   });
 
   // A check that stopped at its bounds having counted none (review of the
-  // asks, finding 5): the line says so, in both languages, instead of hiding.
+  // asks, finding 5): the line says so instead of hiding.
   test("a check that stopped at its bounds having counted none says the count is unknown", () => {
     const en = renderPulsePage(snapshotOfRecords([], NOW), {
       outdatedServers: 0,
@@ -1224,18 +1210,9 @@ describe("the line of the outdated servers", () => {
       "The check of the outdated Open Second Brain servers on the machine that writes this page " +
         "could not be completed: their count is unknown.",
     ]);
-    const ru = renderPulsePage(snapshotOfRecords([], NOW, "ru"), {
-      outdatedServers: 0,
-      outdatedServersAtLeast: true,
-    }).split("\n");
-    expect(ru.slice(5, 7)).toEqual([
-      "",
-      "Проверка устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не " +
-        "завершена: их число неизвестно.",
-    ]);
   });
 
-  test("a count past the check's bounds says at least, in both languages", () => {
+  test("a count past the check's bounds says at least", () => {
     const en = renderPulsePage(snapshotOfRecords([], NOW), {
       outdatedServers: 16,
       outdatedServersAtLeast: true,
@@ -1244,15 +1221,6 @@ describe("the line of the outdated servers", () => {
       "",
       "At least 16 outdated Open Second Brain servers on the machine that writes this page " +
         "cannot write the board: restart their sessions.",
-    ]);
-    const ru = renderPulsePage(snapshotOfRecords([], NOW, "ru"), {
-      outdatedServers: 16,
-      outdatedServersAtLeast: true,
-    }).split("\n");
-    expect(ru.slice(5, 7)).toEqual([
-      "",
-      "Как минимум 16 устаревших серверов Open Second Brain на машине, которая пишет эту " +
-        "страницу, не могут писать на доску: перезапустите их сеансы.",
     ]);
   });
 
@@ -1356,8 +1324,8 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
         "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
     );
     expect(linesOf(records, "ru")[4]).toBe(
-      "Язык: ru. Последнее изменение: 2026-11-02 09:45 UTC. " +
-        "Ждут владельца: 2, новости: 3, работа стоит: 1, закрыто недавно: 4.",
+      "Language: ru. Last change: 2026-11-02 09:45 UTC. " +
+        "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
     );
   });
 
@@ -1405,10 +1373,9 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     const { records } = alpha([{ n: 1 }, { n: 2 }]);
     const text = linesOf(records).join("\n");
     expect(text).not.toContain("News:");
-    expect(text).not.toContain("Новости:");
   });
 
-  test("a notice the owner ended reads seen with the date, in en and ru", () => {
+  test("a notice the owner ended reads seen with the date, on every board", () => {
     const { records, items } = alpha([
       { n: 1, kind: "notice" },
       { n: 2, kind: "notice" },
@@ -1421,12 +1388,12 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       "=o2b1 seen 2026-11-02 · notice: item 1",
     ]);
     expect(linesOf(records, "ru").filter((line) => line.startsWith("=o2b"))).toEqual([
-      "=o2b2 снят 2026-11-02 · уведомление: item 2",
-      "=o2b1 просмотрено 2026-11-02 · уведомление: item 1",
+      "=o2b2 withdrawn 2026-11-02 · notice: item 2",
+      "=o2b1 seen 2026-11-02 · notice: item 1",
     ]);
   });
 
-  test("a successor's line is followed by Replaces with the current tokens of its predecessors, in en and ru", () => {
+  test("a successor's line is followed by Replaces with the current tokens of its predecessors, on every board", () => {
     const { records, items } = alpha([
       { n: 1, kind: "notice" },
       { n: 2, kind: "notice" },
@@ -1450,14 +1417,12 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       "=o2b1 replaced by o2b3 2026-11-02 · notice: item 1",
       "=o2b2 replaced by o2b3 2026-11-02 · notice: item 2",
     ]);
-    expect(linesOf(records, "ru").filter((line) => /^(=o2b|Заменяет|заменено)/.test(line))).toEqual(
-      [
-        "=o2b3 уведомление · agent-1 · с 2026-11-02: item 3",
-        "Заменяет: o2b1, o2b2",
-        "=o2b1 заменено пунктом o2b3 2026-11-02 · уведомление: item 1",
-        "=o2b2 заменено пунктом o2b3 2026-11-02 · уведомление: item 2",
-      ],
-    );
+    expect(linesOf(records, "ru").filter((line) => /^(=o2b|Replaces)/.test(line))).toEqual([
+      "=o2b3 notice · agent-1 · since 2026-11-02: item 3",
+      "Replaces: o2b1, o2b2",
+      "=o2b1 replaced by o2b3 2026-11-02 · notice: item 1",
+      "=o2b2 replaced by o2b3 2026-11-02 · notice: item 2",
+    ]);
   });
 
   test("the tokens of a Replaces line are resolved over every group of the board", () => {
@@ -1575,23 +1540,16 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     ]);
   });
 
-  test("a Russian page counts the notices as новости and holds no English fixed word", () => {
+  test("a ru page counts the notices as news in English, the summaries as written", () => {
     const { records } = alpha([
       { n: 1, kind: "notice", summary: "Сборка была красной" },
       { n: 2, kind: "notice", summary: "Релиз вышел" },
       { n: 3, kind: "notice", summary: "Перенос закончен" },
     ]);
     const rendered = linesOf(records, "ru").join("\n");
-    expect(rendered).toContain("новости: 3");
-    expect(rendered).toContain("Новости: 3");
-    // Past the generated marker (a comment no reader sees), the record
-    // texts and the language tag, no Latin letter is left: no English
-    // fixed word is on the page.
-    const fixed = rendered
-      .split("\n")
-      .slice(1)
-      .join("\n")
-      .replaceAll(/agent-\d|alpha|Язык: ru|o2b\d+|\bUTC\b/gu, "");
-    expect(fixed).not.toMatch(/[A-Za-z]/u);
+    expect(rendered).toContain("3 news");
+    expect(rendered).toContain("News: 3");
+    const fixed = rendered.replaceAll(/Сборка была красной|Релиз вышел|Перенос закончен/gu, "");
+    expect(fixed).not.toMatch(/\p{Script=Cyrillic}/u);
   });
 });

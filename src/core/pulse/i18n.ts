@@ -1,18 +1,17 @@
 /**
- * The fixed words of the pulse board (design D9; spec `pulse-board`
- * "Every fixed word follows the board language"): the title, the counts,
- * every state, kind and waiting word, the work line labels, the marks,
- * the words of the session block and of the reply messages, from one
- * table per language. The language is the board language the snapshot
- * names (`pulse.language`, seeded or set); a language with no table
- * falls back to `en`, and {@link PulseLanguage} says so, so an answer
- * can name it.
+ * The fixed words of the pulse board (design D9; spec `pulse-board`): the
+ * title, the counts, every state, kind and waiting word, the work line
+ * labels, the marks, the words of the session block and of the reply
+ * messages, the refusals and the fixed change sentences. They are English
+ * whatever the board language: the board language (`pulse.language`,
+ * seeded or set) is the owner's language, which agents are told to write
+ * their texts in ({@link pulseLanguageNote}, {@link pulseOwnerLanguageLine}),
+ * and it never selects a word of the product.
  *
  * The record text (summaries, details, answers, work lines) never passes
- * through here: it is what an agent or the owner wrote. Stored enum
- * values (`open`, `blocked`, the kinds) never change; only what is shown
- * for them does. A tag is matched on its primary subtag, so `ru-RU` uses
- * the `ru` table.
+ * through here: it is what an agent or the owner wrote, in any language.
+ * Stored enum values (`open`, `blocked`, the kinds) never change; only
+ * what is shown for them does.
  *
  * A leaf: it imports the board's constants and the leaf rule of a
  * display name only, so the view's page
@@ -38,7 +37,7 @@ export type PulseEarlierOp = Extract<
   "raised" | "edited" | "closed" | "withdrawn" | "reopened" | "answered"
 >;
 
-/** The default board language, used while nothing has seeded the setting. */
+/** The default board language, used while nothing has seeded the setting; also the language of every fixed word. */
 export const PULSE_DEFAULT_LANGUAGE = "en";
 
 /** What the header of the page counts. */
@@ -247,8 +246,8 @@ export interface PulseStrings {
   readonly contextCut: (kept: number, total: number) => string;
   /** The instruction of every read and write answer: write owner-facing text in the board language. */
   readonly languageNote: (tag: string) => string;
-  /** Said when the board language has no table, so its fixed words are English. */
-  readonly noTable: (tag: string) => string;
+  /** The short form of {@link languageNote}: the session block, the turn reminder and the reply hook end with it. */
+  readonly ownerLanguage: (tag: string) => string;
   /** The verb: its line for the board being empty. */
   readonly emptyBoard: string;
   /** The verb: the outcome of a write's result. */
@@ -350,53 +349,30 @@ export interface PulseStrings {
   readonly seenSentence: string;
   /**
    * The summary and the text of the sample change `o2b brain pulse
-   * trigger test` sends, in the board language (change pulse-spoken-name).
+   * trigger test` sends (change pulse-spoken-name).
    */
   readonly sampleSentence: string;
 }
 
 /**
- * The phrases that refer to an earlier reading, by language (design
- * D15): a change text holding one of them, case-insensitively and as a
- * substring, is refused. A language with no row here uses `en`, whatever
- * table gives it its fixed words.
+ * The phrases that refer to an earlier reading (design D15): a change
+ * text holding one of them, case-insensitively and as a substring, is
+ * refused, whatever the board language.
  */
-const CHANGE_PHRASES: Readonly<Record<string, ReadonlyArray<string>>> = Object.freeze({
-  en: [
-    "since last time",
-    "since the last time",
-    "like last time",
-    "as last time",
-    "as before",
-    "same as before",
-    "as earlier",
-    "as above",
-    "see above",
-    "as mentioned",
-    "as discussed",
-    "as previously",
-  ],
-  ru: [
-    "с прошлого раза",
-    "как в прошлый раз",
-    "как раньше",
-    "как ранее",
-    "как прежде",
-    "то же что раньше",
-    "как выше",
-    "см. выше",
-    "смотри выше",
-    "как упоминалось",
-    "как обсуждалось",
-    "как сказано выше",
-  ],
-});
-
-/** The phrases that refer to an earlier reading in the board language `tag`; `en` for a language with no row. */
-export function pulseChangePhrases(tag: string): ReadonlyArray<string> {
-  const primary = LANGUAGE_TAG_RE.test(tag) ? tag.split("-")[0]!.toLowerCase() : "en";
-  return Object.hasOwn(CHANGE_PHRASES, primary) ? CHANGE_PHRASES[primary]! : CHANGE_PHRASES.en!;
-}
+export const PULSE_CHANGE_PHRASES: ReadonlyArray<string> = Object.freeze([
+  "since last time",
+  "since the last time",
+  "like last time",
+  "as last time",
+  "as before",
+  "same as before",
+  "as earlier",
+  "as above",
+  "see above",
+  "as mentioned",
+  "as discussed",
+  "as previously",
+]);
 
 const en: PulseStrings = {
   title: "Pulse board",
@@ -447,12 +423,12 @@ const en: PulseStrings = {
   // The closing line is the notice rule's own duty sentence (change
   // pulse-notices, D11), taken from its one definition; it names
   // brain_pulse itself, so the block keeps its room for the items.
-  blockFooter: PULSE_NOTICE_RULE.footer.en,
+  blockFooter: PULSE_NOTICE_RULE.footer,
   blockReplies: (tokens, more) =>
     `Replies waiting: ${[...tokens, ...(more > 0 ? [`+${more}`] : [])].join(", ")}. ` +
-    PULSE_NOTICE_RULE.footer.en,
+    PULSE_NOTICE_RULE.footer,
   blockMore: (n) => `+${n} more`,
-  turnReminder: PULSE_NOTICE_RULE.turnReminder.en,
+  turnReminder: PULSE_NOTICE_RULE.turnReminder,
   childSession:
     "This session runs as a child session (OPEN_SECOND_BRAIN_SESSION_ROLE=child): it may read " +
     "the pulse board but not write it. Put your question for the owner into your report to " +
@@ -498,7 +474,7 @@ const en: PulseStrings = {
     `_Injection truncated to budget: kept ${kept} of ${total} characters to fit the host's context limit._`,
   languageNote: (tag) =>
     `Board language: ${tag}. Write every text the owner reads (summaries, details, work lines, answers, change texts) in ${tag}.`,
-  noTable: (tag) => `the board language ${tag} has no table, so the fixed words are English`,
+  ownerLanguage: (tag) => `Board language: ${tag}. Write every text the owner reads in ${tag}.`,
   emptyBoard: "the pulse board is empty",
   written: (outcome) => outcome,
   orderSet: (letters) =>
@@ -588,322 +564,44 @@ const en: PulseStrings = {
 };
 
 /**
- * The form of a Russian noun after the number `n`: `one` after 1, 21,
- * 31 and the like, `few` after 2 to 4 and their like, `many` otherwise
- * (5 to 20, and 11 to 14 of every hundred).
- */
-function ruPlural(n: number, one: string, few: string, many: string): string {
-  const tens = n % 100;
-  const units = n % 10;
-  if (tens >= 11 && tens <= 14) return many;
-  if (units === 1) return one;
-  if (units >= 2 && units <= 4) return few;
-  return many;
-}
-
-const ru: PulseStrings = {
-  title: "Пульс",
-  kind: {
-    question: "вопрос",
-    approval: "согласование",
-    action: "действие",
-    notice: "уведомление",
-  },
-  state: { open: "открыт", answered: "отвечен", done: "закрыт", withdrawn: "снят" },
-  answered: "отвечен (ждёт агента)",
-  waiting: { blocked: "работа стоит", continuing: "работа идёт" },
-  line: { now: "сейчас", recent: "недавно", next: "дальше" },
-  stale: "давно ждёт",
-  numberChanging: "номер меняется",
-  was: (token) => `был ${token}`,
-  language: "Язык",
-  lastChange: "Последнее изменение",
-  noChange: "ещё не было",
-  instant: (day, time) => `${day} ${time} UTC`,
-  counts: (c) =>
-    `Ждут владельца: ${c.owner}, новости: ${c.news}, работа стоит: ${c.blocked}, закрыто недавно: ${c.closed}.`,
-  newsLabel: (n) => `Новости: ${n}`,
-  outsideProjects: "Вне проектов",
-  emptyGroup: "На доске ничего нет.",
-  since: (day) => `с ${day}`,
-  deadline: (day) => `до ${day}`,
-  meanwhile: "Тем временем",
-  closed: (state, day) => `${state === "done" ? "закрыт" : "снят"} ${day}`,
-  seen: (day) => `просмотрено ${day}`,
-  replaces: (tokens) => `Заменяет: ${tokens.join(", ")}`,
-  replacedBy: (token, day) => `заменено пунктом ${token} ${day}`,
-  answer: "ответ",
-  closedMore: (n) => `ещё закрыто: ${n}`,
-  moreSessions: (n) => `ещё ${n} ${ruPlural(n, "сеанс", "сеанса", "сеансов")}`,
-  notice220:
-    "На эту доску пишет машина, где ещё стоит версия 2.2.0, и она видит не все изменения " +
-    "отсюда: обновите каждую машину.",
-  webPage: (address) => `Веб-страница: ${address}`,
-  outdatedServers: (n, atLeast = false) =>
-    (atLeast ? "Как минимум " : "") +
-    `${n} ${ruPlural(n, "устаревший сервер", "устаревших сервера", "устаревших серверов")} ` +
-    "Open Second Brain на машине, которая пишет эту страницу, " +
-    `${ruPlural(n, "не может", "не могут", "не могут")} писать на доску: перезапустите ` +
-    `${ruPlural(n, "его сеанс", "их сеансы", "их сеансы")}.`,
-  outdatedServersUncompleted: () =>
-    "Проверка устаревших серверов Open Second Brain на машине, которая пишет эту страницу, не " +
-    "завершена: их число неизвестно.",
-  blockHeader: (tag, project, c) =>
-    `Пульс (${tag}), проект ${project}: открыто: ${c.open}, отвечено: ${c.answered}, ` +
-    `уведомлений: ${c.news}, давно ждут: ${c.stale}.`,
-  blockFooter: PULSE_NOTICE_RULE.footer.ru,
-  blockReplies: (tokens, more) =>
-    `Ответы ждут: ${[...tokens, ...(more > 0 ? [`ещё ${more}`] : [])].join(", ")}. ` +
-    PULSE_NOTICE_RULE.footer.ru,
-  blockMore: (n) => `ещё ${n}`,
-  turnReminder: PULSE_NOTICE_RULE.turnReminder.ru,
-  childSession:
-    "Этот сеанс запущен как дочерний (OPEN_SECOND_BRAIN_SESSION_ROLE=child): он может читать " +
-    "доску Пульса, но не писать на неё. Свой вопрос владельцу включите в отчёт сеансу, " +
-    "который вас запустил.",
-  replyUnknown: (spelling) => `Пульс =${spelling}: пункта с таким номером нет.`,
-  replySeveral: (spelling, list) =>
-    `Пульс =${spelling} называет несколько пунктов: ${list}. Спросите владельца, какой из них он имеет в виду.`,
-  replyMore: (n) => `и ещё ${n}: прочитайте их инструментом`,
-  replyArchived: (token, project, raisedAt, summary) =>
-    `Пульс =${token} в архиве (проект ${project}, поднят ${raisedAt}), тема "${summary}". Записывать ничего не нужно.`,
-  replyOtherProject: (token, project) =>
-    `Пульс =${token} относится к проекту ${project}. Ничего не записано. Скажите об этом ` +
-    `владельцу и о том, что =${token} ? показывает пункт здесь, а =${token} ! с текстом ` +
-    "ответа записывает отсюда ответ на него.",
-  replyOwn: (token, kind, state, project, summary) =>
-    `Пульс =${token} (${kind}, ${state}, проект ${project}), тема "${summary}". Строка владельца — ответ на этот ` +
-    "пункт: выполните его, запишите ответ через brain_pulse и закройте пункт.",
-  replyClosed: (state) =>
-    ` Пункт ${state}; если ответ этого требует, откройте его снова с причиной.`,
-  replyShow: (token, kind, state, project, summary) =>
-    `Пульс =${token} (${kind}, ${state}, проект ${project}), тема "${summary}". Владелец просит показать ` +
-    "этот пункт: прочитайте его целиком через brain_pulse и покажите владельцу; записывать " +
-    "ничего не нужно.",
-  replyInsist: (token, kind, state, project, summary, id) =>
-    `Пульс =${token} (${kind}, ${state}, проект ${project}), тема "${summary}". Владелец настаивает из ` +
-    "сеанса другого проекта: запишите слова владельца после ! как ответ на этот пункт через " +
-    `brain_pulse, назвав пункт неизменным идентификатором ${id}, с текстом изменения о том, ` +
-    "что владелец ответил; работу по пункту не выполняйте и не закрывайте его: работа и " +
-    `закрытие остаются за проектом ${project}.`,
-  replyInsistClosed: (token, kind, state, project, summary) =>
-    `Пульс =${token} (${kind}, ${state}, проект ${project}), тема "${summary}". Владелец настаивает из ` +
-    `сеанса другого проекта, но пункт ${state} и ответа не принимает: ничего не записывайте и ` +
-    `скажите владельцу, что сначала пункт нужно открыть снова в проекте ${project}.`,
-  replyDropped: (n) =>
-    `Пульс: не прочитано строк ответа владельца: ${n}. Попросите владельца прислать их снова.`,
-  replyBoardBusy:
-    "Пульс: доску сейчас не удалось прочитать. Прочитайте пункт через brain_pulse, прежде " +
-    "чем выполнять строку владельца.",
-  candidate: (token, marks, project, raisedAt, summary) =>
-    `${token} (${[...marks, `проект ${project}`, `поднят ${raisedAt}`].join(", ")}), тема "${summary}"`,
-  contextCut: (kept, total) =>
-    `_Текст сокращён до бюджета: оставлено ${kept} из ${total} символов, чтобы уложиться в предел хоста._`,
-  languageNote: (tag) =>
-    `Язык доски: ${tag}. Пишите каждый текст, который читает владелец (темы, подробности, строки работы, ответы, тексты изменений), на языке ${tag}.`,
-  noTable: (tag) => `у языка доски ${tag} нет таблицы, поэтому служебные слова — по-английски`,
-  emptyBoard: "доска Пульса пуста",
-  written: (outcome) => {
-    switch (outcome) {
-      case "recorded":
-        return "записано";
-      case "updated":
-        return "обновлено";
-      case "already_recorded":
-        return "уже записано";
-      default:
-        return outcome;
-    }
-  },
-  orderSet: (letters) =>
-    `порядок проектов: ${letters.join(", ")}; остальные проекты идут за ними в порядке появления на доске`,
-  orderCleared: "порядок проектов снят: проекты идут в порядке появления на доске",
-  orderUnknown: (name) => `на доске нет проекта ${name}`,
-  orderIncomplete: (shards) =>
-    `${shards.join(", ")} не прочитаны целиком, поэтому порядок не изменён; повторите после синхронизации`,
-  orderOtherStore:
-    "конфигурация теперь указывает на другое хранилище, а не на открытое, поэтому порядок не изменён",
-  nameSet: (letters, name) => `проект ${letters} показан как ${name}`,
-  nameCleared: (letters) => `проект ${letters} снова показан по ключу`,
-  nameUnknown: (name) => `на доске нет проекта ${name}`,
-  nameNotAProject: (name) =>
-    `${name} — не проект: «Вне проектов» и группа предыдущей версии сохраняют свои подписи`,
-  nameInvalid: (problem) => `название не задано: ${problem}`,
-  nameIncomplete: (shards) =>
-    `${shards.join(", ")} не прочитаны целиком, поэтому название не изменено; повторите после синхронизации`,
-  nameOtherStore:
-    "конфигурация теперь указывает на другое хранилище, а не на открытое, поэтому название не изменено",
-  adoptionRefused: (key, open, answered) =>
-    `Первая запись из этой папки навсегда перенесла бы пункты группы ${key} версии 2.2.0 ` +
-    `(открыто: ${open}, отвечено: ${answered}) во «Вне проектов». Ничего не записано. Попросите ` +
-    `владельца выполнить o2b brain pulse adopt ${key} <проект>, чтобы разместить их, или adopt ` +
-    `${key} q, чтобы разрешить перенос; затем запишите снова.`,
-  adoptDone: (key, target, items) =>
-    `Группа ${key} теперь относится к ${target} (${ruPlural(items, "пункт", "пункта", "пунктов")}: ${items}).`,
-  adoptUnknownGroup: (key) => `на доске нет группы предыдущей версии с ключом ${key}`,
-  adoptAlready: (key, target) => `группа ${key} уже относится к ${target}`,
-  adoptIncomplete: (shards) =>
-    `${shards.join(", ")} не прочитаны целиком, поэтому ничего не перенесено; повторите после синхронизации`,
-  moveRecorded: (token) => `записано, теперь =${token}`,
-  moveNothing: (target) => `переносить нечего (уже в ${target})`,
-  moveArchived: (token) => `пункт ${token} в архиве и не может быть перенесён`,
-  moveInvalidToken: (token) => `${token} не является токеном пункта или номером предыдущей версии`,
-  moveIncomplete: (shards) =>
-    `${shards.join(", ")} не прочитаны целиком, поэтому пункт не перенесён; повторите после синхронизации`,
-  itemLabels: {
-    summary: "тема",
-    details: "подробности",
-    waiting: "ожидание",
-    meanwhile: "тем временем",
-    deadline: "срок",
-    key: "ключ",
-    agent: "агент",
-    raised: "поднят",
-    formerNumbers: "прежние номера",
-    displaced: "номер меняется: заявленный номер занят другим пунктом",
-    stale: "давно ждёт",
-    archived: "в архиве",
-    keptUntil: "держать до",
-    keptUntilCheckpoint: "держать до контрольной точки",
-    answer: "ответ",
-    round: "раунд",
-    project: "проект",
-    updated: "обновлён",
-    human: "владелец",
-    byAgent: "агент",
-  },
-  noSuchNumber: (number) => `пункта с номером ${number} нет`,
-  changeSentence: {
-    raised: "Создано предыдущей версией.",
-    edited: "Изменено предыдущей версией.",
-    closed: "Закрыто владельцем из терминала.",
-    withdrawn: "Отозвано владельцем из терминала.",
-    reopened: "Открыто снова владельцем из терминала.",
-    answered: "Отвечено владельцем из терминала.",
-    renumbered: "Дан новый номер после одновременного создания на двух машинах.",
-    renamed: "Даны новые буквы проекта.",
-    adopted: "Перенесено в свой проект.",
-    moved: "Перенесено владельцем в другой проект.",
-    archived: "Архивировано после истечения срока хранения.",
-  },
-  earlierChangeSentence: {
-    raised: "Создано предыдущей версией.",
-    edited: "Изменено предыдущей версией.",
-    closed: "Закрыто предыдущей версией.",
-    withdrawn: "Отозвано предыдущей версией.",
-    reopened: "Открыто снова предыдущей версией.",
-    answered: "Отвечено предыдущей версией.",
-  },
-  staleSentence: "От агента нет новостей три дня.",
-  seenSentence: "Отмечено владельцем как просмотренное на странице.",
-  sampleSentence: "Пробное изменение для проверки команды изменений",
-};
-
-const TABLES: Readonly<Record<string, PulseStrings>> = Object.freeze({ en, ru });
-
-/** The languages that have a table. */
-export const PULSE_LANGUAGES: ReadonlyArray<{ readonly tag: string }> = Object.freeze(
-  Object.keys(TABLES).map((tag) => Object.freeze({ tag })),
-);
-
-/** The tags that have a table. */
-export const pulseLanguages = (): string[] => Object.keys(TABLES);
-
-/**
- * The primary-language subtags whose script is not Latin (change
- * pulse-spoken-ear): on a board of one of these a `spoken_text` holds no
- * Latin letter, since a voice of that language reads one badly. Every
- * other language is written in the Latin script or reads one well.
- */
-const NON_LATIN_PRIMARY: ReadonlySet<string> = new Set([
-  "ru",
-  "uk",
-  "be",
-  "bg",
-  "mk",
-  "sr",
-  "kk",
-  "ky",
-  "tg",
-  "mn",
-  "el",
-  "he",
-  "yi",
-  "ar",
-  "fa",
-  "ur",
-  "ps",
-  "hi",
-  "bn",
-  "pa",
-  "gu",
-  "ta",
-  "te",
-  "kn",
-  "ml",
-  "mr",
-  "ne",
-  "si",
-  "th",
-  "lo",
-  "km",
-  "my",
-  "ka",
-  "hy",
-  "am",
-  "zh",
-  "ja",
-  "ko",
-]);
-
-/**
  * Whether the board language `language` is written in the Latin script
- * (change pulse-spoken-ear), from the language tag and never from the
- * table of the interface: an explicit script subtag decides (`Latn`
- * allows Latin letters, any other script subtag refuses them), else the
- * primary-language subtag does, against {@link NON_LATIN_PRIMARY}; a tag
- * that is none of the set allows them.
+ * (change pulse-spoken-ear), from the language tag and never from a
+ * language list of this product: the platform's likely-subtag data
+ * (`Intl.Locale.maximize`, CLDR) names the tag's script, an explicit
+ * script subtag included (`sr-Latn` is Latin, `sr` is not). A tag whose
+ * script is unknown allows Latin letters.
  */
 export function pulseLatinScript(language: string): boolean {
-  const subtags = (LANGUAGE_TAG_RE.test(language) ? language : "en").toLowerCase().split("-");
-  // A script subtag is four letters (BCP 47): a four-character numeric
-  // variant (`de-1996`) is not one, so the primary language decides.
-  const script = subtags.slice(1).find((subtag) => /^[a-z]{4}$/.test(subtag));
-  if (script !== undefined) return script === "latn";
-  return !NON_LATIN_PRIMARY.has(subtags[0]!);
+  if (!LANGUAGE_TAG_RE.test(language)) return true;
+  let script: string | undefined;
+  try {
+    script = new Intl.Locale(language).maximize().script;
+  } catch {
+    return true;
+  }
+  return script === undefined || script === "Latn";
 }
 
-/** The resolved board language: its tag, its words, and whether it fell back to `en`. */
-export interface PulseLanguage {
-  readonly tag: string;
-  readonly strings: PulseStrings;
-  /** `true` when the tag has no table and the words are English. */
-  readonly fallback: boolean;
-  /** The sentence that names the fallback; "" when there is none. */
-  readonly noTable: string;
-}
-
-/** Resolve `tag` to its table, on its primary subtag; no table: `en`, and the answer names it. */
-export function pulseLanguage(tag: string): PulseLanguage {
-  const primary = LANGUAGE_TAG_RE.test(tag) ? tag.split("-")[0]!.toLowerCase() : "en";
-  const table = Object.hasOwn(TABLES, primary) ? TABLES[primary] : undefined;
-  if (table !== undefined) return { tag, strings: table, fallback: false, noTable: "" };
-  return { tag, strings: en, fallback: true, noTable: en.noTable(tag) };
-}
-
-/** The refusal message of a write in a child session, in the board language `tag` (design D12, D9). */
-export const childSessionMessage = (tag: string): string => pulseLanguage(tag).strings.childSession;
+/** The fixed words of the board: English, whatever the board language. */
+export const PULSE_STRINGS: PulseStrings = en;
 
 /**
  * The instruction to write owner-facing text in the board language `tag`,
- * which every read and write answer carries (design D9.3); a language
- * with no table adds that its fixed words are English.
+ * which every read and write answer carries (design D9.3).
  */
-export function pulseLanguageNote(tag: string): string {
-  const { strings, noTable } = pulseLanguage(tag);
-  const note = strings.languageNote(tag);
-  return noTable === "" ? note : `${note} ${noTable.charAt(0).toUpperCase()}${noTable.slice(1)}.`;
-}
+export const pulseLanguageNote = (tag: string): string => en.languageNote(tag);
+
+/** Whether `tag` is English, the default board language, on its primary subtag. */
+const isDefaultLanguage = (tag: string): boolean =>
+  tag.split("-")[0]!.toLowerCase() === PULSE_DEFAULT_LANGUAGE;
+
+/**
+ * The short sentence that names the board language for the agent's texts
+ * in the session block, the turn reminder and the reply hook's context;
+ * `null` on an English board, where the fixed words already show it.
+ */
+export const pulseOwnerLanguageLine = (tag: string): string | null =>
+  isDefaultLanguage(tag) ? null : en.ownerLanguage(tag);
 
 /**
  * The name a group is shown by: a project's display name when one is
@@ -933,6 +631,3 @@ export const pulseTokenMarks = (
   ...(item.displaced ? [strings.numberChanging] : []),
   ...(item.was === null ? [] : [strings.was(item.was)]),
 ];
-
-/** The words of a language with no table, as the page's header names it. */
-export const pulseNoTableNote = (tag: string): string => pulseLanguage(tag).noTable;

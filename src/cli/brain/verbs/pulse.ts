@@ -46,7 +46,7 @@ import {
   type PulseWriteAnswer,
 } from "../../../core/pulse/handler.ts";
 import type { PulseChangeInput, ChangeRefusal } from "../../../core/pulse/outcomes.ts";
-import { pulseLanguage, pulseTokenMarks, type PulseStrings } from "../../../core/pulse/i18n.ts";
+import { PULSE_STRINGS, pulseTokenMarks, type PulseStrings } from "../../../core/pulse/i18n.ts";
 import type { CompactItem, FullItem } from "../../../core/pulse/read.ts";
 import {
   pulseCommandFailure,
@@ -233,13 +233,14 @@ function itemLine(item: CompactItem, w: PulseStrings): string {
 }
 
 /**
- * The listing in the board language (design D9): a first line naming the
- * board and its language, then every group with its work lines and its
- * items in the page's order. Record texts are printed as written.
+ * The listing (design D9): a first line naming the board and its
+ * language, then every group with its work lines and its items in the
+ * page's order. Fixed words are English; record texts are printed as
+ * written.
  */
 function printBoard(answer: Extract<PulseReadAnswer, { scope: unknown }>): void {
-  const { tag, strings: w, noTable } = pulseLanguage(answer.language);
-  ok(`${w.title} (${tag})${noTable === "" ? "" : `: ${noTable}`}`);
+  const w = PULSE_STRINGS;
+  ok(`${w.title} (${answer.language})`);
   if (answer.groups.length === 0) ok(w.emptyBoard);
   for (const group of answer.groups) {
     // A project's display name in place of its key (change pulse-project-names, D6).
@@ -347,7 +348,7 @@ function changeOf(
 }
 
 function printWrite(sub: string, answer: Extract<PulseWriteAnswer, { status: "ok" }>): void {
-  const { strings: w } = pulseLanguage(answer.language);
+  const w = PULSE_STRINGS;
   for (const result of answer.results) {
     const what =
       result.letters !== undefined
@@ -401,7 +402,7 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
     const answer = pulseRead(call, { tokens: positional });
     if (answer.status === "refused") return refuse(sub, answer, json);
     if (!("items" in answer) || answer.items.length === 0) {
-      const message = pulseLanguage(answer.language).strings.noSuchNumber(positional[0]!);
+      const message = PULSE_STRINGS.noSuchNumber(positional[0]!);
       // The refusal shape every other refusal of the verb prints.
       const unknown: PulseRefusal = {
         status: "refused",
@@ -426,8 +427,7 @@ export async function cmdBrainPulse(argv: string[]): Promise<number> {
       okJson({ ...answer });
       return 0;
     }
-    const { strings } = pulseLanguage(answer.language);
-    for (const item of answer.items) printItem(item, strings);
+    for (const item of answer.items) printItem(item, PULSE_STRINGS);
     return 0;
   }
 

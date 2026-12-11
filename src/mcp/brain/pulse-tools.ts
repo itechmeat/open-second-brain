@@ -379,7 +379,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         owner_language: {
           type: "string",
           description:
-            "write: the language the owner writes to you in (a tag such as en or ru); leave it out when no owner is in the conversation. It seeds an unset board language.",
+            "write: the language the owner writes to you in (a tag such as en or en-GB); leave it out when no owner is in the conversation. It seeds an unset board language.",
         },
         changes: {
           type: "array",

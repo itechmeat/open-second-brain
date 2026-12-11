@@ -76,7 +76,7 @@ import {
 } from "../pulse/constants.ts";
 import { orderPulseGroups } from "../pulse/group-order.ts";
 import { pulseShownName } from "../pulse/name-rule.ts";
-import { pulseLanguage, pulseTokenMarks, type PulseStrings } from "../pulse/i18n.ts";
+import { PULSE_STRINGS, pulseTokenMarks, type PulseStrings } from "../pulse/i18n.ts";
 import {
   pulseReplaces,
   pulseSections,
@@ -122,7 +122,7 @@ const dayOf = (iso: string): string => iso.slice(0, 10);
 /**
  * An ISO instant as the page's header shows it: the same UTC day the item
  * lines show, its time to the minute (seconds dropped, never rounded),
- * and the zone, worded by the language table.
+ * and the zone.
  */
 const instantOf = (iso: string, strings: PulseStrings): string =>
   strings.instant(dayOf(iso), iso.slice(11, 16));
@@ -279,8 +279,7 @@ export interface PulsePageRenderOptions {
 }
 
 /**
- * The page's text for `snapshot` (design D7; spec `pulse-page` "The page
- * is written in the board language with the layout of the owner"): the
+ * The page's text for `snapshot` (design D7; spec `pulse-page`): the
  * marker, the title, one header line naming the board language, the time
  * of the board's last change (never the time of the rebuild, so a
  * rebuild with no visible change renders the same bytes) and the counts
@@ -293,14 +292,14 @@ export interface PulsePageRenderOptions {
  * line while a machine still on 2.2.0 writes the
  * board (design D12.3); then every group in the snapshot's order (the
  * projects, the 2.2.0 groups nobody adopted yet under their old label,
- * design D4.3), "Outside projects" last. Every fixed word comes from the
- * language table of the board language; no device id is written.
+ * design D4.3), "Outside projects" last. Every fixed word is English,
+ * whatever the board language; no device id is written.
  */
 export function renderPulsePage(
   snapshot: PulseSnapshot,
   options: PulsePageRenderOptions = {},
 ): string {
-  const { tag, strings, noTable } = pulseLanguage(snapshot.language);
+  const strings = PULSE_STRINGS;
   // Every item of the board, of every group: the tokens of a successor's
   // predecessors are resolved over them all, so an item that another
   // project's group holds is named by the token it carries now (change
@@ -317,7 +316,7 @@ export function renderPulsePage(
     "",
     `# ${strings.title}`,
     "",
-    `${strings.language}: ${tag}${noTable === "" ? "" : ` (${noTable})`}. ` +
+    `${strings.language}: ${snapshot.language}. ` +
       `${strings.lastChange}: ${
         snapshot.last_change_at === null
           ? strings.noChange

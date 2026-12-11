@@ -129,12 +129,7 @@ import { isLanguageTag } from "./text-shape.ts";
 import type { LinesInput } from "./text-shape.ts";
 import type { PulseSnapshot, PulseResult } from "./types.ts";
 import { pokePulseWake } from "./web-wake.ts";
-import {
-  childSessionMessage,
-  PULSE_DEFAULT_LANGUAGE,
-  pulseLanguageNote,
-  pulseLanguage,
-} from "./i18n.ts";
+import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseLanguageNote } from "./i18n.ts";
 
 /** Who calls, as the tool or the verb resolved it; never named by the caller. */
 export interface PulseCaller {
@@ -415,7 +410,7 @@ export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteA
   const store = opened.store;
   if (isChildSession()) {
     const language = languageOf(store);
-    return inLanguage(refused("child-session", childSessionMessage(language)), language);
+    return inLanguage(refused("child-session", PULSE_STRINGS.childSession), language);
   }
   if (store === null) return inLanguage(notOnStore(opened.cause), PULSE_DEFAULT_LANGUAGE);
   // No mark: the tool and the verb never carry the owner's mark of a notice.
@@ -427,7 +422,7 @@ type PulseWriteDone = Extract<PulseWriteAnswer, { readonly status: "ok" }>;
 
 /** What {@link writeBoard} did. */
 export interface PulseBoardWrite {
-  /** The answer of the write, its refusal not yet in the board language. */
+  /** The answer of the write, its refusal not yet naming the board language. */
   readonly answer: PulseWriteDone | PulseBoardRefusal;
   /** What the owner's mark did; `null` for a write that carried none, and for a refused one. */
   readonly seen: PulseSeenOutcome | null;
@@ -451,7 +446,7 @@ export function writeBoard(
   if (caller.authority === "agent" && callerGroup === null)
     return refusedWith(refused("no-group", NO_GROUP_MESSAGE));
   if (input.owner_language !== undefined && !isLanguageTag(input.owner_language)) {
-    const message = `owner_language must be a language tag such as en or pt-BR, not ${JSON.stringify(input.owner_language)}`;
+    const message = `owner_language must be a language tag such as en or en-GB, not ${JSON.stringify(input.owner_language)}`;
     return refusedWith(
       refused("invalid", message, [
         {
@@ -578,7 +573,7 @@ function writeLocked(
   // project's record when the project has none yet. Applied to the working
   // copy first, so the changes of this call find the adopted items in the
   // caller's group.
-  const owed = adoptionDue(view, call.caller, mint, pulseBoardLanguage(store));
+  const owed = adoptionDue(view, call.caller, mint);
   if ("refusal" in owed)
     return refusedWithFoldListing(owed.refusal, board, groupOf(call.caller), call.caller.session);
   const adoption = owed.records;
@@ -586,8 +581,7 @@ function writeLocked(
 
   const refusals: ChangeRefusal[] = [];
   const project = call.caller.project;
-  // The board language (design D9): the row of phrases a change text is
-  // checked against, and its fixed sentences (design D15).
+  // The board language (design D9): a spoken text is held to its script.
   const language = pulseBoardLanguage(store);
   const ctx = () => ({
     view,
@@ -782,7 +776,7 @@ function writeLocked(
   // What the working copy shows as due once every change applied: the
   // renumbers of the write's projects, then the archive records, so a
   // checkpoint declared again finds nothing left to write.
-  const sentences = pulseLanguage(language).strings.changeSentence;
+  const sentences = PULSE_STRINGS.changeSentence;
   const tail: PlannedRecord[] = renumbersDue(
     () => view,
     writeProjects(view, project, touched, renamed),
@@ -961,7 +955,6 @@ function adoptionDue(
   view: PulseFold,
   caller: PulseCaller,
   mint: () => string,
-  language: string,
 ): { readonly records: PlannedRecord[] } | { readonly refusal: Refused } {
   const project = caller.project;
   if (caller.authority !== "agent" || project === null) return { records: [] };
@@ -977,7 +970,7 @@ function adoptionDue(
     if (live.length > 0) {
       const answered = live.filter((item) => item.state === "answered").length;
       const cmd = ownerAdoptCommand(key);
-      const message = `${pulseLanguage(language).strings.adoptionRefused(
+      const message = `${PULSE_STRINGS.adoptionRefused(
         key,
         live.length - answered,
         answered,
@@ -1054,8 +1047,7 @@ function writeProjects(
  * which no project's write would ever settle; an archived one waits until
  * it comes back. Never a 2.2.0 record kind:
  * a 2.2.0 number is issued only under a slot claim. A renumber carries no
- * sentence: its fixed one is rendered in the board language wherever it
- * is shown (design D15).
+ * sentence: its fixed one is rendered wherever it is shown (design D15).
  */
 function renumbersDue(
   current: () => PulseFold,

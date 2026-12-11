@@ -587,7 +587,7 @@ describe("writing with the owner's authority", () => {
 });
 
 describe("the board language on the command line (design D9; A9)", () => {
-  test("every answer names the board language, the command line never seeds it, and in ru every fixed word is Russian", async () => {
+  test("every answer names the board language, the command line never seeds it, and on a ru board every fixed word is English", async () => {
     await init();
     const empty = JSON.parse((await o2b(["--json"])).stdout);
     expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
@@ -607,30 +607,23 @@ describe("the board language on the command line (design D9; A9)", () => {
     expect(seeded).toMatchObject({ status: "ok", language: "ru" });
     const listed = await o2b([]);
     expect(listed.returncode).toBe(0);
-    expect(listed.stdout.split("\n")[0]).toBe("Пульс (ru)");
-    expect(listed.stdout).toContain(
-      "  =al2 вопрос открыт работа стоит: Какую базу взять? [agent-1]",
-    );
+    expect(listed.stdout.split("\n")[0]).toBe("Pulse board (ru)");
+    expect(listed.stdout).toContain("  =al2 question open blocked: Какую базу взять? [agent-1]");
     const answered = await o2b(["answer", "al2", "Берите вторую"]);
-    expect(answered.stdout).toBe("=al2 answer: записано\n");
+    expect(answered.stdout).toBe("=al2 answer: recorded\n");
     const shown = await o2b(["show", "al2"]);
-    expect(shown.stdout).toContain("=al2 вопрос, отвечен (раунд 1), проект alpha");
-    expect(shown.stdout).toContain("  тема: Какую базу взять?");
-    expect(shown.stdout).toContain("  ожидание: работа стоит");
-    expect(shown.stdout).toMatch(/  ответ, раунд 1, владелец, \S+: Берите вторую/u);
-    // Past the record texts, the names, the times and the subcommand the
-    // owner typed, no English fixed word is printed.
+    expect(shown.stdout).toContain("=al2 question, answered (round 1), project alpha");
+    expect(shown.stdout).toContain("  summary: Какую базу взять?");
+    expect(shown.stdout).toContain("  waiting: blocked");
+    expect(shown.stdout).toMatch(/  answer, round 1, human, \S+: Берите вторую/u);
+    // The record texts are the only Cyrillic printed.
     const printed = [listed.stdout, shown.stdout, answered.stdout]
       .join("\n")
-      .replaceAll(
-        /First, in English|fine|agent-1|owner-agent|alpha|dev-a|\bru\b|\banswer\b|\bal[0-9]+\b/gu,
-        "",
-      )
-      .replaceAll(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, "");
-    expect(printed).not.toMatch(/[A-Za-z]{2,}/u);
+      .replaceAll(/Какую базу взять\?|Берите вторую/gu, "");
+    expect(printed).not.toMatch(/\p{Script=Cyrillic}/u);
     const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
     expect(json).toMatchObject({ status: "ok", language: "ru" });
-    expect(json.language_note).toContain("ru");
+    expect(json.language_note).toContain("Board language: ru.");
   });
 });
 

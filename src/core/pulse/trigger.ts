@@ -56,12 +56,7 @@ import {
   PULSE_WAITING,
   pulseOneLine,
 } from "./constants.ts";
-import {
-  PULSE_DEFAULT_LANGUAGE,
-  pulseGroupLabel,
-  pulseLanguage,
-  type PulseStrings,
-} from "./i18n.ts";
+import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
 import { spokenFixedSentence, spokenOfChange } from "./text-shape.ts";
 import {
@@ -307,7 +302,7 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
   const previousToken =
     previous === null ? null : formerPageSpelling(previous, item, context.index);
   if (previous !== null && previousToken === null) return null;
-  const strings = pulseLanguage(context.snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
+  const strings = PULSE_STRINGS;
   const recorded = op !== "stale" && op !== "archived";
   return {
     recorded,
@@ -408,14 +403,14 @@ const spoken = (change: PulseLineChange): PulseLineChange =>
  * delivered with `text` `null`. The same for what a voice says for the
  * group and for who made the change (change pulse-spoken-name): a queue a
  * release before this change wrote holds neither, and each change gets
- * the label `snapshot` shows for its project in the board language and
+ * the label `snapshot` shows for its project and
  * the actor `product` when no record made it, `agent` otherwise.
  */
 export function namedQueueChanges(
   queue: PulseTriggerQueue,
   snapshot: PulseSnapshot | null,
 ): PulseChanges {
-  const strings = pulseLanguage(snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
+  const strings = PULSE_STRINGS;
   const spokenName = (change: { readonly project: string }): string =>
     pulseGroupLabel(change.project, strings, labelIn(snapshot, change.project));
   const named = <T extends { readonly project: string }>(change: T): T =>
@@ -638,7 +633,7 @@ function carryOver(
   const items = new Map(
     (context.snapshot?.groups ?? []).flatMap((g) => g.items.map((i) => [i.id, i] as const)),
   );
-  const strings = pulseLanguage(context.snapshot?.language ?? PULSE_DEFAULT_LANGUAGE).strings;
+  const strings = PULSE_STRINGS;
   const taken = new Map<string, number>();
   // How many entries of each (item, op) pair the snapshot holds, and how
   // many queued changes of each pair this batch carries: the source record

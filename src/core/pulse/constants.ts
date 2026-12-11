@@ -225,7 +225,7 @@ export const PULSE_LINE_MAX = 200;
 export const PULSE_LINES_MAX = 3;
 /** Most changes of one write and most numbers of one read. */
 export const PULSE_BATCH_MAX = 20;
-/** A language tag such as `en`, `ru` or `pt-BR` (the shape `owner_language` and `pulse.language` take). */
+/** A language tag such as `en` or `en-GB` (the shape `owner_language` and `pulse.language` take). */
 export const LANGUAGE_TAG_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
 /** An item key: lower-case letters, digits and hyphens, at most 64. */

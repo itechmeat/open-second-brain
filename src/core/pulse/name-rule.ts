@@ -6,7 +6,7 @@
  * stored name through before it prints it.
  *
  * A leaf: it imports the board's constants and the key rule only, so the
- * settings fold (`store/fold-setting-lists.ts`), the language tables and
+ * settings fold (`store/fold-setting-lists.ts`), the board's fixed words and
  * every reader take the rule from here without an import cycle.
  */
 

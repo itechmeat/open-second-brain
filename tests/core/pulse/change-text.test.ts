@@ -3,13 +3,13 @@
  * `pulse-board` "An agent writes a text for every change of an item", "A
  * change text is refused by an exact rule", "A change no agent makes
  * gets a fixed sentence"): required on every change an agent makes,
- * refused by the exact rule, stored on the record as written; the fixed
- * sentences of the language table where the owner's command acts or no
- * agent acts at all, as the record and the snapshot hold them.
+ * refused by the exact rule, stored on the record as written; the English
+ * fixed sentences, whatever the board language, where the owner's command
+ * acts or no agent acts at all, as the record and the snapshot hold them.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { pulseLanguage, pulseChangePhrases } from "../../../src/core/pulse/i18n.ts";
+import { PULSE_CHANGE_PHRASES, PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import {
   PULSE_CHANGE_TEXT_MAX as CHANGE_TEXT_MAX,
   PULSE_STREAM,
@@ -262,8 +262,8 @@ describe("the refusal rule (design D15)", () => {
     ).toMatchObject({ status: "ok" });
   });
 
-  test("every phrase of the en row is refused", () => {
-    expect(pulseChangePhrases("en")).toEqual([
+  test("every phrase of the list is refused", () => {
+    expect(PULSE_CHANGE_PHRASES).toEqual([
       "since last time",
       "since the last time",
       "like last time",
@@ -278,7 +278,7 @@ describe("the refusal rule (design D15)", () => {
       "as previously",
     ]);
     raise();
-    for (const phrase of pulseChangePhrases("en")) {
+    for (const phrase of PULSE_CHANGE_PHRASES) {
       const answer = write(EDIT(`moved ${phrase}`), agent, null);
       expect(answer).toMatchObject({ status: "refused", refusals: [{ field: "change_text" }] });
       expect(String((answer as { message: string }).message)).toContain(
@@ -288,68 +288,26 @@ describe("the refusal rule (design D15)", () => {
     expect(recordsOfKind(a, "pulse-transition")).toHaveLength(0);
   });
 
-  test("every phrase of the ru row is refused with the board language ru, and a Russian sentence with none is accepted", () => {
+  test("on a board whose language is ru the English list applies and a Russian sentence is accepted as written", () => {
     boardLanguageRussian();
-    expect(pulseChangePhrases("ru")).toEqual([
-      "с прошлого раза",
-      "как в прошлый раз",
-      "как раньше",
-      "как ранее",
-      "как прежде",
-      "то же что раньше",
-      "как выше",
-      "см. выше",
-      "смотри выше",
-      "как упоминалось",
-      "как обсуждалось",
-      "как сказано выше",
-    ]);
     const token = raise("Какую схему?");
-    for (const phrase of pulseChangePhrases("ru")) {
-      expect(
-        write(
-          {
-            changes: [
-              {
-                action: "edit",
-                number: token,
-                deadline: "2026-12-04",
-                change_text: `перенесено ${phrase}`,
-              },
-            ],
-          },
-          agent,
-          null,
-        ),
-      ).toMatchObject({ status: "refused", refusals: [{ field: "change_text" }] });
-    }
-    expect(
+    const edit = (change_text: string) =>
       write(
-        {
-          changes: [
-            {
-              action: "edit",
-              number: token,
-              deadline: "2026-12-04",
-              change_text: "перенесено на пятницу, чтобы успеть на обзор",
-            },
-          ],
-        },
+        { changes: [{ action: "edit", number: token, deadline: "2026-12-04", change_text }] },
         agent,
         null,
-      ),
-    ).toMatchObject({ status: "ok" });
-  });
-
-  test("a board language with no row uses the en phrases", () => {
-    expect(pulseChangePhrases("pt-BR")).toEqual(pulseChangePhrases("en"));
-    expect(pulseChangePhrases("ru-RU")).toEqual(pulseChangePhrases("ru"));
+      );
+    expect(edit("moved as before")).toMatchObject({
+      status: "refused",
+      refusals: [{ field: "change_text" }],
+    });
+    expect(edit("перенесено на пятницу, чтобы успеть на обзор")).toMatchObject({ status: "ok" });
   });
 });
 
 describe("the fixed sentences (design D15)", () => {
-  test("the en table", () => {
-    expect(pulseLanguage("en").strings.changeSentence).toEqual({
+  test("the sentences are English", () => {
+    expect(PULSE_STRINGS.changeSentence).toEqual({
       raised: "Raised by an earlier version.",
       edited: "Edited by an earlier version.",
       closed: "Closed by the owner from a terminal.",
@@ -362,32 +320,10 @@ describe("the fixed sentences (design D15)", () => {
       moved: "Moved to another project by the owner.",
       archived: "Archived after its retention ended.",
     });
-    expect(pulseLanguage("en").strings.staleSentence).toBe(
-      "No news from the agent for three days.",
-    );
+    expect(PULSE_STRINGS.staleSentence).toBe("No news from the agent for three days.");
   });
 
-  test("the ru table", () => {
-    expect(pulseLanguage("ru").strings.changeSentence).toEqual({
-      raised: "Создано предыдущей версией.",
-      edited: "Изменено предыдущей версией.",
-      closed: "Закрыто владельцем из терминала.",
-      withdrawn: "Отозвано владельцем из терминала.",
-      reopened: "Открыто снова владельцем из терминала.",
-      answered: "Отвечено владельцем из терминала.",
-      renumbered: "Дан новый номер после одновременного создания на двух машинах.",
-      renamed: "Даны новые буквы проекта.",
-      adopted: "Перенесено в свой проект.",
-      moved: "Перенесено владельцем в другой проект.",
-      archived: "Архивировано после истечения срока хранения.",
-    });
-    expect(pulseLanguage("ru").strings.staleSentence).toBe("От агента нет новостей три дня.");
-    expect(pulseLanguage("pt").strings.changeSentence).toEqual(
-      pulseLanguage("en").strings.changeSentence,
-    );
-  });
-
-  test("the owner's commands store the fixed sentence, in the board language", () => {
+  test("the owner's commands store the English fixed sentence, whatever the board language", () => {
     boardLanguageRussian();
     const token = raise();
     ok(write({ changes: [{ action: "answer", number: token, text: "use B" }] }, owner));
@@ -398,23 +334,23 @@ describe("the fixed sentences (design D15)", () => {
     ok(write({ changes: [{ action: "close", number: token }] }, owner));
     expect(recordsOfKind(a, "pulse-transition").map((r) => [r.body["op"], r.body["text"]])).toEqual(
       [
-        ["answered", "Отвечено владельцем из терминала."],
-        ["closed", "Закрыто владельцем из терминала."],
-        ["reopened", "Открыто снова владельцем из терминала."],
-        ["withdrawn", "Отозвано владельцем из терминала."],
-        ["reopened", "Открыто снова владельцем из терминала."],
-        ["closed", "Закрыто владельцем из терминала."],
+        ["answered", "Answered by the owner from a terminal."],
+        ["closed", "Closed by the owner from a terminal."],
+        ["reopened", "Reopened by the owner from a terminal."],
+        ["withdrawn", "Withdrawn by the owner from a terminal."],
+        ["reopened", "Reopened by the owner from a terminal."],
+        ["closed", "Closed by the owner from a terminal."],
       ],
     );
     // An agent's own change of the same board keeps its own text.
     expect(diffOf("Which database?").map((e) => e.text)).toEqual([
       "Changed for the test.",
-      "Отвечено владельцем из терминала.",
-      "Закрыто владельцем из терминала.",
-      "Открыто снова владельцем из терминала.",
-      "Отозвано владельцем из терминала.",
-      "Открыто снова владельцем из терминала.",
-      "Закрыто владельцем из терминала.",
+      "Answered by the owner from a terminal.",
+      "Closed by the owner from a terminal.",
+      "Reopened by the owner from a terminal.",
+      "Withdrawn by the owner from a terminal.",
+      "Reopened by the owner from a terminal.",
+      "Closed by the owner from a terminal.",
     ]);
   });
 
@@ -487,7 +423,7 @@ describe("the fixed sentences (design D15)", () => {
     expect(archive.map((r) => r.body["text"])).toEqual(["Archived after its retention ended."]);
   });
 
-  test("a renumber stores no sentence: the board shows the fixed one in the board language, also after the language changes", () => {
+  test("a renumber stores no sentence: the board shows the English fixed one, also after the board language changes", () => {
     raise("seed");
     // Two machines raise the same number before they sync.
     const [b] = machines(stores, "dev-b") as [Machine];
@@ -540,7 +476,7 @@ describe("the fixed sentences (design D15)", () => {
       id: renumber.id,
       at: atOf(renumber),
       op: "renumbered",
-      text: "Дан новый номер после одновременного создания на двух машинах.",
+      text: "Given a new number after two machines raised at once.",
       spoken_text: null,
       authority: "agent",
       fixed: true,

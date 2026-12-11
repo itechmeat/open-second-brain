@@ -64,7 +64,7 @@ export interface SnapshotDiffEntry {
    */
   readonly spoken_text: string | null;
   /**
-   * Whether `text` is the fixed sentence of the op in the board language,
+   * Whether `text` is the fixed sentence of the op,
    * written by the product or the owner's authority, and not by a writer
    * (change pulse-spoken-ear). Absent in a snapshot of an earlier
    * release, which a reader takes as `false`.
@@ -304,6 +304,13 @@ export interface PulseSnapshot {
    * release applies is rebuilt once, whatever its stamps.
    */
   readonly settings_applied?: ReadonlyArray<string>;
+  /**
+   * The language of the fixed sentences the snapshot holds: `en` from the
+   * release that made every fixed word English. Absent in a snapshot of an
+   * earlier release, whose fixed sentences followed the board language: it
+   * is rebuilt once, whatever its stamps.
+   */
+  readonly fixed_words?: string;
   readonly groups: ReadonlyArray<SnapshotGroup>;
 }
 
@@ -394,7 +401,7 @@ export interface PulseItemChange {
   /**
    * What a voice says for the entry's group (change pulse-spoken-name):
    * the display name when one is set, else the label the page shows for
-   * the group in the board language (the project's own label, the key of
+   * the group (the project's own label, the key of
    * a 2.2.0 group, the fixed name of "Outside projects"). Never `null`.
    */
   readonly project_spoken_name: string;

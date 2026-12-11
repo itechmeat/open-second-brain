@@ -232,7 +232,7 @@ function projectRecord(name: string, letters: string): string {
 // below hold the reminder instead of an empty answer.
 const REMINDER_FENCE =
   `<untrusted_source origin="pulse-board">\n` +
-  `${PULSE_NOTICE_RULE.turnReminder.en}\n` +
+  `${PULSE_NOTICE_RULE.turnReminder}\n` +
   "</untrusted_source>";
 
 const OWN_TAIL =

@@ -127,11 +127,21 @@ function raiseItem(): void {
 }
 
 describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
-  test("a plain prompt prints the reminder as one fenced line in the board language", async () => {
+  test("a plain prompt prints the reminder as one fenced line", async () => {
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +
-        `${PULSE_NOTICE_RULE.turnReminder.en}\n` +
+        `${PULSE_NOTICE_RULE.turnReminder}\n` +
+        "</untrusted_source>",
+    );
+  });
+
+  test("on a board whose language is not English the reminder stays English and names that language", async () => {
+    appendSetting("pulse.language", "ru");
+    const context = await runHook("Check the alerts, please.\n");
+    expect(context).toBe(
+      '<untrusted_source origin="pulse-board">\n' +
+        `${PULSE_NOTICE_RULE.turnReminder} Board language: ru. Write every text the owner reads in ru.\n` +
         "</untrusted_source>",
     );
   });
@@ -140,7 +150,7 @@ describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
     raiseItem();
     const context = await runHook("=12 the second one\n");
     expect(context).toContain("Pulse =12");
-    expect(context).not.toContain(PULSE_NOTICE_RULE.turnReminder.en);
+    expect(context).not.toContain(PULSE_NOTICE_RULE.turnReminder);
   });
 
   test("the setting `pulse.turn_reminder` off silences the reminder line", async () => {

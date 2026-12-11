@@ -283,8 +283,8 @@ export interface FoldedItem {
    * The item's ten newest changes in record order, newest last (design
    * D15). `text` is the record's sentence; `null` for a record that
    * carries none (a 2.2.0 record, a renumber, a rename, an adoption),
-   * which the snapshot fills with the fixed sentence of the op in the
-   * board language. A `stale` mark has no record and adds no entry.
+   * which the snapshot fills with the fixed sentence of the op. A
+   * `stale` mark has no record and adds no entry.
    */
   readonly diff: ReadonlyArray<FoldedDiffEntry>;
 }
@@ -355,7 +355,7 @@ interface ExtraAcc extends FoldedDiffEntry {
   /**
    * The record of a renumber, a rename or an adoption carries no
    * sentence (a renumber an earlier build wrote with one is read without
-   * it): the fixed one of the board language stands.
+   * it): the fixed one stands.
    */
   readonly text: null;
   /** No spoken sentence either: the fixed one is spoken whole (change pulse-spoken-ear). */

@@ -82,7 +82,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { partitionDir } from "../store/store-paths.ts";
 import { refreshPulsePage, renderPulsePage } from "../view/pulse-page.ts";
 import { DEVICE_HOOK_AUDIT_DIR } from "../view/constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, pulseGroupLabel, pulseLanguage } from "./i18n.ts";
+import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { foldViewWriter } from "../view/writer-fold.ts";
 import {
   PULSE_AUTHORITIES,
@@ -409,7 +409,8 @@ export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
     typeof parsed["notice"] !== "boolean" ||
     !isNullableString(parsed["generation"]) ||
     !(parsed["project_order"] === undefined || isStringList(parsed["project_order"])) ||
-    !(parsed["settings_applied"] === undefined || isStringList(parsed["settings_applied"]))
+    !(parsed["settings_applied"] === undefined || isStringList(parsed["settings_applied"])) ||
+    !(parsed["fixed_words"] === undefined || isString(parsed["fixed_words"]))
   ) {
     return null;
   }
@@ -472,15 +473,15 @@ export function pulseSnapshotIndex(
 
 /**
  * An item's recent changes as the snapshot holds them (design D15): the
- * record's sentence, or the fixed sentence of its op in the board
- * language `language` where the record carries none (a 2.2.0 record, a
+ * record's sentence, or the fixed sentence of its op where the record
+ * carries none (a 2.2.0 record, a
  * renumber, a rename, an adoption), so every machine shows the same
  * list. A raise or a change of an item with no sentence was made by a
  * record of 2.2.0 (every such record of this release carries one), which
  * an agent or the owner may have written: its sentence names neither.
  */
-function diffOf(diff: ReadonlyArray<FoldedDiffEntry>, language: string): SnapshotDiffEntry[] {
-  const { changeSentence, earlierChangeSentence } = pulseLanguage(language).strings;
+function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
+  const { changeSentence, earlierChangeSentence } = PULSE_STRINGS;
   const earlier: Readonly<Partial<Record<PulseDiffOp, string>>> = earlierChangeSentence;
   return diff.map((entry) => ({
     id: entry.id,
@@ -525,17 +526,13 @@ const oneLineLines = (lines: SnapshotLines): SnapshotLines => ({
  * item that replaced it while a replacement is its winning close, else
  * `null`. The successor is looked up among the items of the same fold.
  */
-function snapshotItem(
-  item: FoldedItem,
-  language: string,
-  items: ReadonlyMap<string, FoldedItem>,
-): SnapshotItem {
+function snapshotItem(item: FoldedItem, items: ReadonlyMap<string, FoldedItem>): SnapshotItem {
   return {
     replaced_by: item.replacedBy === null ? null : (items.get(item.replacedBy)?.number ?? null),
     replaces: snapshotReplaces(item.replaces),
     id: item.id,
     number: item.number,
-    diff: diffOf(item.diff, language),
+    diff: diffOf(item.diff),
     former_numbers: item.formerNumbers,
     displaced: item.displaced,
     was: item.was,
@@ -590,7 +587,7 @@ function buildSnapshot(
   const counts = { groups: 0, open: 0, answered: 0, blocked: 0, stale: 0, closed: 0 };
   for (const group of fold.groups.values()) {
     if (group.sessions.length === 0 && group.items.length === 0) continue;
-    const items = group.items.map((item) => snapshotItem(item, meta.language, fold.items));
+    const items = group.items.map((item) => snapshotItem(item, fold.items));
     for (const item of items) {
       if (item.state === "open") counts.open += 1;
       if (item.state === "answered") counts.answered += 1;
@@ -643,6 +640,7 @@ function buildSnapshot(
     counts,
     ...(order.length > 0 ? { project_order: order } : {}),
     settings_applied: meta.settingsApplied,
+    fixed_words: PULSE_DEFAULT_LANGUAGE,
     groups: orderPulseGroups(groups, order),
   };
 }
@@ -747,7 +745,6 @@ interface ItemChange {
 function itemChanges(
   was: SnapshotItem | undefined,
   item: SnapshotItem,
-  language: string,
   staleAt: string,
 ): ItemChange[] {
   const newest = item.diff.at(-1);
@@ -783,7 +780,7 @@ function itemChanges(
   if (op === null) return [];
   const previousToken = was.number === item.number ? null : was.number;
   if (op === "stale") {
-    const text = pulseLanguage(language).strings.staleSentence;
+    const text = PULSE_STRINGS.staleSentence;
     return [
       {
         op,
@@ -853,7 +850,7 @@ function diffPulse(
   // the group's own name, which for a project is its label and for a
   // 2.2.0 group its key.
   const groupNames = new Map(next.groups.map((g) => [g.project, g.name]));
-  const strings = pulseLanguage(next.language).strings;
+  const strings = PULSE_STRINGS;
   // A group whose last item left the board (archived, withdrawn) holds no
   // group here: its own name still comes from the fold, so the change
   // that emptied it says what the page showed for it (change
@@ -903,7 +900,7 @@ function diffPulse(
         change: ItemChange,
       ): { readonly spoken_text: string | null; readonly spoken: string | null } =>
         spokenOfChange(change, item.summary);
-      for (const change of itemChanges(was, item, next.language, staleAt)) {
+      for (const change of itemChanges(was, item, staleAt)) {
         changes.push({
           op: change.op,
           ...voiceOf(change),
@@ -930,7 +927,7 @@ function diffPulse(
       }
     }
   }
-  const archivedSentence = pulseLanguage(next.language).strings.changeSentence.archived;
+  const archivedSentence = PULSE_STRINGS.changeSentence.archived;
   for (const [id, { item, project }] of before) {
     if (onBoard.has(id)) continue;
     const folded = fold.items.get(id);
@@ -1095,6 +1092,10 @@ const appliesAll = (disk: PulseSnapshot): boolean =>
 /** Step 1: whether the snapshot on disk still shows the board at `now`. */
 function unchanged(store: StoreHandle, disk: PulseSnapshot, now: number): boolean {
   if (!appliesAll(disk)) return false;
+  // A snapshot an earlier release built holds its fixed sentences in the
+  // board language, and its page shows them: it is rebuilt once, with the
+  // old snapshot as the diff baseline, so no change replays.
+  if (disk.fixed_words !== PULSE_DEFAULT_LANGUAGE) return false;
   // A diff entry without its authority was written by a release before
   // the actor change: the metadata is rebuilt once, with the old
   // snapshot as the diff baseline, so no change replays and the entries
@@ -1227,7 +1228,6 @@ function readSettings(store: StoreHandle, options: RefreshOptions): BoardSetting
  * The board language and whether it was seeded (design D9): the setting
  * `pulse.language` when a record sets it, else `null` for the default
  * `en`, which stays unset so the first real seed still applies.
- * `view.language` is no fallback.
  */
 function boardLanguage(records: ReadonlyArray<StoreRecord>): {
   readonly language: string | null;

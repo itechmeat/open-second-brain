@@ -68,7 +68,7 @@ import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse
 import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
 import { openPulseStore } from "../src/core/pulse/handler.ts";
 import type { StoreHandle } from "../src/core/store/store-open.ts";
-import { pulseLanguage } from "../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS, pulseOwnerLanguageLine } from "../src/core/pulse/i18n.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "../src/core/pulse/identity.ts";
 import { renderReplyBusy, renderReplyContext, replyLines } from "../src/core/pulse/reply.ts";
 import {
@@ -134,8 +134,10 @@ interface ReplyRoom {
 }
 
 /**
- * The turn reminder (change pulse-notices, design D11), one fenced line
- * in the board language, wrapped as the hook's other output is: the
+ * The turn reminder (change pulse-notices, design D11), one fenced line,
+ * English like every fixed word, ending with the sentence that names the
+ * board language for the agent's texts when that is not English; wrapped
+ * as the hook's other output is: the
  * server instructions are read once at the start, so a later turn is
  * given the duty to raise a notice again. Printed on every prompt that
  * holds no item token, never beside one (the reply lines then carry the
@@ -143,8 +145,9 @@ interface ReplyRoom {
  */
 function turnReminderLine(store: StoreHandle): string | null {
   if (!pulseTurnReminderOn(store)) return null;
+  const language = pulseOwnerLanguageLine(pulseBoardLanguage(store));
   return fenceUntrustedContent(
-    pulseLanguage(pulseBoardLanguage(store)).strings.turnReminder,
+    language === null ? PULSE_STRINGS.turnReminder : `${PULSE_STRINGS.turnReminder} ${language}`,
     PULSE_BLOCK_ORIGIN,
   );
 }
@@ -203,11 +206,10 @@ function boardReply(
       { measure: room.measure, ceiling: room.ceiling },
       pulseFolderKeyOf(cwd, vault),
     );
-    // The last guard, as every hook applies it; its notice in the board language.
+    // The last guard, as every hook applies it.
     // The context is built within the same ceiling, so the guard cuts nothing.
-    const { strings } = pulseLanguage(snapshot.language);
     return fitHostContext(text, "", room.ceiling, room.measure, (kept, total) =>
-      strings.contextCut(kept, total),
+      PULSE_STRINGS.contextCut(kept, total),
     );
   } catch (err) {
     audit(vault, "pulse_reply", {

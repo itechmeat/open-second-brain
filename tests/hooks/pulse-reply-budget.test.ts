@@ -5,14 +5,15 @@
  * names many items stays whole under the host's ceiling, so its closing
  * instruction is never cut. With several reply lines the budget is
  * divided among them: every line keeps its own closing instruction, none
- * is dropped, and the notice of a cut is in the board language. The lines
+ * is dropped, a board whose language is not English ends the context with
+ * the line naming it, and the notice of a cut is English. The lines
  * come from the public renderer over the files the refresh writes, and
  * the budget from the helper the hook applies.
  */
 import { describe, expect, test } from "bun:test";
 
 import { fenceUntrustedContent } from "../../src/core/brain/untrusted-source.ts";
-import { pulseLanguage } from "../../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS } from "../../src/core/pulse/i18n.ts";
 import {
   renderReplyContext,
   renderReplyLines,
@@ -81,8 +82,11 @@ const SPELLINGS = ["1", "2.1", "3.1", "4.1", "5.1"];
 const replies = (spellings: ReadonlyArray<string>): ReplyLine[] =>
   spellings.map((spelling) => ({ spelling, form: "reply" }));
 
-/** How many candidates a Russian reply line lists: one raise time each. */
-const listed = (line: string): number => line.split("поднят ").length - 1;
+/** How many candidates a reply line lists: one raise time each. */
+const listed = (line: string): number => line.split("raised ").length - 1;
+
+/** The line a `ru` board's context ends with, naming its language for the agent's texts. */
+const RU_LINE = "Board language: ru. Write every text the owner reads in ru.";
 
 const context = (board: BoardFiles, spellings: ReadonlyArray<string>): string =>
   fenceUntrustedContent(
@@ -126,13 +130,13 @@ describe("the pulse reply hook's output budget", () => {
 });
 
 describe("several reply lines share the budget", () => {
-  const RU_CLOSE = "Спросите владельца, какой из них он имеет в виду.";
+  const CLOSE = "Ask the owner which one is meant.";
 
   for (const [name, measure] of [
     ["UTF-8 bytes", utf8Bytes],
     ["UTF-16 units", utf16Length],
   ] as const) {
-    test(`five lines of 21 items, 64-code-point CJK projects, in ru: every line keeps its instruction (${name})`, () => {
+    test(`five lines of 21 items, 64-code-point CJK projects, on a ru board: every line keeps its instruction (${name})`, () => {
       const board = crowded(5, { project: longProject, language: "ru" });
       const text = renderReplyContext(board.snapshot, board.index, "alpha", replies(SPELLINGS), {
         measure,
@@ -143,12 +147,13 @@ describe("several reply lines share the budget", () => {
       expect(fitHostContext(text, "", HOST_CONTEXT_CEILING_CHARS, measure)).toBe(text);
       expect(text).not.toContain("Injection truncated");
       const lines = text.split("\n").slice(1, -1);
-      expect(lines).toHaveLength(5);
-      for (const [i, line] of lines.entries()) {
-        expect(line).toStartWith(`Пульс =${SPELLINGS[i]} называет несколько пунктов: `);
-        expect(line).toEndWith(RU_CLOSE);
+      expect(lines).toHaveLength(6);
+      expect(lines.at(-1)).toBe(RU_LINE);
+      for (const [i, line] of lines.slice(0, 5).entries()) {
+        expect(line).toStartWith(`Pulse =${SPELLINGS[i]} names more than one item: `);
+        expect(line).toEndWith(CLOSE);
         // Fewer candidates listed than five where the share is short, the rest counted.
-        expect(line).toMatch(/и ещё \d+: прочитайте их инструментом/u);
+        expect(line).toMatch(/and \d+ more: read them with the tool/u);
       }
     });
   }
@@ -194,26 +199,25 @@ describe("several reply lines share the budget", () => {
     );
     expect(utf8Bytes(text)).toBeLessThanOrEqual(3000);
     const lines = text.split("\n").slice(1, -1);
-    expect(lines).toHaveLength(5);
-    for (const line of lines) {
-      expect(line).toEndWith("запишите ответ через brain_pulse и закройте пункт.");
+    expect(lines).toHaveLength(6);
+    expect(lines.at(-1)).toBe(RU_LINE);
+    for (const line of lines.slice(0, 5)) {
+      expect(line).toEndWith("record the answer on it with brain_pulse and close it.");
       expect(line).toContain("…");
     }
   });
 
-  test("a cut the last guard must still make ends with the notice in the board language", () => {
+  test("a cut the last guard must still make ends with the English notice on a ru board", () => {
     const board = crowded(5, { project: longProject, language: "ru" });
     const text = renderReplyContext(board.snapshot, board.index, "alpha", replies(SPELLINGS), {
       measure: utf8Bytes,
       ceiling: HOST_CONTEXT_CEILING_CHARS,
     });
-    const { strings } = pulseLanguage("ru");
     const cut = fitHostContext(text, "", 1500, utf8Bytes, (kept, total) =>
-      strings.contextCut(kept, total),
+      PULSE_STRINGS.contextCut(kept, total),
     );
     expect(utf8Bytes(cut)).toBeLessThanOrEqual(1500);
-    expect(cut).toMatch(/_Текст сокращён до бюджета: оставлено \d+ из \d+ символов/u);
-    expect(cut).not.toContain("Injection truncated");
+    expect(cut).toMatch(/_Injection truncated to budget: kept \d+ of \d+ characters/u);
   });
 });
 

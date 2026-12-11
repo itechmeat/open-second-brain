@@ -38,7 +38,7 @@
 import { PULSE_INDEX_SUMMARY, PULSE_LETTERS_PATTERN, pulseOneLine } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
 import { cutText, isoOf } from "./format.ts";
-import { pulseLanguage } from "./i18n.ts";
+import { PULSE_STRINGS } from "./i18n.ts";
 import { formatPulseNumber, parsePulseNumber, type ParsedNumber } from "./numbers.ts";
 import type { PulseSnapshot, SpellingIndex, SpellingItem } from "./types.ts";
 
@@ -220,7 +220,7 @@ export function resolveSpelling(
  * so the one meant can be named by its id (the verb's `--item`).
  */
 export function listSpellingItems(items: ReadonlyArray<SpellingEntry>): string {
-  const { strings } = pulseLanguage("en");
+  const strings = PULSE_STRINGS;
   return items
     .map(
       (e) =>

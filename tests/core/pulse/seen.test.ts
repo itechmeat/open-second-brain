@@ -45,7 +45,6 @@ import { repoProject } from "./fixtures/project.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 
 const SEEN_EN = "Marked as seen by the owner on the page.";
-const SEEN_RU = "Отмечено владельцем как просмотренное на странице.";
 
 let board: BoardStore;
 const channels: PulseWakeChannel[] = [];
@@ -139,17 +138,15 @@ describe("the owner's mark ends one notice with human authority", () => {
     expect(after.diff.at(-1)).toMatchObject({ op: "closed", text: SEEN_EN });
   });
 
-  test("the sentence is the board language's, stored with the record", () => {
+  test("the sentence is English on a board of another language, stored with the record", () => {
     board.setting("pulse.language", "ru");
     const token = raised(notice("Merged: the import fix"));
     expect(markShown(token)).toEqual({ kind: "seen" });
-    expect(closes()[0]!.body["text"]).toBe(SEEN_RU);
-    // A later change of the board language does not change it.
-    board.setting("pulse.language", "en");
+    expect(closes()[0]!.body["text"]).toBe(SEEN_EN);
     const snapshot = withDeviceId(BOARD_DEVICE, () => board.refresh(Date.now()).snapshot);
     const shown = snapshot.groups[0]!.items.find((i) => i.number === token)!;
-    expect(snapshot.language).toBe("en");
-    expect(shown.diff.at(-1)).toMatchObject({ op: "closed", text: SEEN_RU });
+    expect(snapshot.language).toBe("ru");
+    expect(shown.diff.at(-1)).toMatchObject({ op: "closed", text: SEEN_EN });
   });
 
   test("the record has the kind, the fields and the authority of the owner's terminal close", () => {
