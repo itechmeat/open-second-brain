@@ -450,10 +450,28 @@ test("an append to the end of the shard is not taken for a change of its prefix"
   expect(after.read.records).toHaveLength(4);
 });
 
+/** A gate a test opens by hand. */
+interface Gate {
+  readonly reached: Promise<void>;
+  readonly release: () => void;
+}
+
+function gate(): Gate {
+  let open!: () => void;
+  const reached = new Promise<void>((done) => {
+    open = done;
+  });
+  return { reached, release: open };
+}
+
 describe("the process-local scope (withVerifiedOnce)", () => {
   test("a shard read twice in one scope verifies its lines once and returns the same records", () => {
     env = makeStoreEnv("o2b-once-hit-", { legacyTree: false });
-    append(env, 0, 20);
+    const path = append(env, 0, 20);
+    // Pinned inside the racy window: on a runner paused for two seconds
+    // between the append and the read the times would count as settled,
+    // and the second read would take stamp mode (no hash) instead.
+    setSystemTime(new Date(statSync(path).mtimeMs));
     const result = withVerifiedOnce(() => {
       const first = readLog(env!);
       const afterFirst = verifiedPrefixStats();
@@ -463,7 +481,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     expect(result.afterFirst).toMatchObject({ trustedLines: 0, verifiedLines: 20, remembered: 1 });
     // The second read compared the prefix's one block by hash (the stamp
     // is inside the racy window), trusted all 20 lines and remembered the
-    // shard anew.
+    // shard anew. The file's `afterEach` resets the clock.
     expect(result.stats).toMatchObject({
       trustedLines: 20,
       verifiedLines: 20,
@@ -531,18 +549,40 @@ describe("the process-local scope (withVerifiedOnce)", () => {
   test("a same-size rewrite after the racy window is verified again, not vouched by the stamp", () => {
     env = makeStoreEnv("o2b-once-settled-", { legacyTree: false });
     const path = append(env, 0, 10);
-    let stats: ReturnType<typeof verifiedPrefixStats> | undefined;
-    withVerifiedOnce(() => {
-      readLog(env!);
-      // Past the racy window the file's times count as settled, so a stamp
-      // that still matches would vouch: the rewrite must move them.
-      setSystemTime(new Date(Date.now() + RACY_WINDOW_MS + 1_000));
+    // The clock past the racy window BEFORE the first read: the stamp the
+    // read records is settled, so an unchanged second read is vouched by
+    // it (no hash), and only a rewrite that moves the file's times makes
+    // the third read verify again.
+    setSystemTime(new Date(statSync(path).mtimeMs + RACY_WINDOW_MS + 1_000));
+    let second: ReturnType<typeof readLog> | undefined;
+    let third: ReturnType<typeof readLog> | undefined;
+    const stats = withVerifiedOnce(() => {
+      const first = readLog(env!);
+      const afterFirst = verifiedPrefixStats();
+      second = readLog(env!);
+      const afterSecond = verifiedPrefixStats();
+      expect(second.records).toEqual(first.records);
+      expect(second.unreadable).toEqual([]);
+      // Unchanged and settled: the stamp vouched, nothing was hashed.
+      expect(afterSecond.trustedLines - afterFirst.trustedLines).toBe(10);
+      expect(afterSecond.prefixHashes).toBe(afterFirst.prefixHashes);
+
+      // A rewrite at the same size, on a clock coarse enough to need it:
+      // a different modification and change time than the first write.
+      Bun.sleepSync(50);
       changeByte(path, "event 3", "event X");
-      readLog(env!);
-      stats = verifiedPrefixStats();
-      return undefined;
+      const before = verifiedPrefixStats();
+      third = readLog(env!);
+      const after = verifiedPrefixStats();
+      // Nothing trusted, every line verified, the corrupt line reported.
+      expect(after.trustedLines).toBe(before.trustedLines);
+      expect(after.verifiedLines - before.verifiedLines).toBe(10);
+      return after;
     });
-    expect(stats).toMatchObject({ trustedLines: 0, verifiedLines: 20 });
+    expect(third!.unreadable).toEqual([SHARD]);
+    expect(third!.records).toHaveLength(9);
+    // The third read compared the remembered block by hash and found it changed.
+    expect(stats).toMatchObject({ trustedLines: 10, verifiedLines: 20, prefixHashes: 1 });
   });
 
   test("a shard with a corrupt line reports the diagnostic on both reads", () => {
@@ -560,6 +600,49 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     }
     expect(result.second.diagnostics).toEqual(result.first.diagnostics);
     expect(result.stats).toMatchObject({ trustedLines: 0, verifiedLines: 20, remembered: 0 });
+  });
+
+  test("overlapping sibling async scopes with no enclosing scope keep the memory until the last one ends", async () => {
+    env = makeStoreEnv("o2b-once-siblings-", { legacyTree: false });
+    append(env, 0, 10);
+    const read = () => {
+      const before = verifiedPrefixStats();
+      const result = readLog(env!);
+      const after = verifiedPrefixStats();
+      return { read: result, trusted: after.trustedLines - before.trustedLines };
+    };
+    const aHolds = gate();
+    const aRead = gate();
+    const bHolds = gate();
+    const bStarted = gate();
+    let bReads = 0;
+    const scopeA = withVerifiedOnceAsync(async () => {
+      expect(read().trusted).toBe(0);
+      aRead.release();
+      await aHolds.reached;
+    });
+    const scopeB = withVerifiedOnceAsync(async () => {
+      bStarted.release();
+      await bHolds.reached;
+      // A ended while B was open: the memory must have survived it.
+      bReads = read().trusted;
+    });
+    await aRead.reached;
+    await bStarted.reached;
+    expect(trustsVerifiedPrefixes()).toBe(true);
+    // A is released and ends while B is still open.
+    aHolds.release();
+    await scopeA;
+    expect(trustsVerifiedPrefixes()).toBe(true);
+    bHolds.release();
+    await scopeB;
+    expect(bReads).toBe(10);
+    expect(trustsVerifiedPrefixes()).toBe(false);
+    // After both: a new scope verifies again, and outside trust is off.
+    const closed = counts();
+    withVerifiedOnce(() => readLog(env!));
+    expect(between(closed, counts())).toEqual({ trusted: 0, verified: 10 });
+    expect(memoryFiles(env)).toEqual([]);
   });
 
   test("nested and overlapping async scopes keep the memory until depth zero", async () => {

@@ -15,6 +15,7 @@ import {
   listContinuityRecords,
 } from "../../src/core/brain/continuity/store.ts";
 import { switchDevice } from "../core/brain/fixtures/memory-twins.ts";
+import { recordRecallInjected } from "../../hooks/lib/injection-ledger.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
@@ -114,9 +115,11 @@ function storeEnvWithContinuityRecords(prefix: string): StoreEnv {
   return e;
 }
 
-/** The quote check's durable write: the reply-presence continuity record. */
-function writesLanded(): boolean {
-  return listContinuityRecords(env!.vault, { kind: "reply_presence" }).length > 0;
+/** The reply-presence records the quote check wrote for `sessionId`. */
+function presenceRecordsOf(sessionId: string): number {
+  return listContinuityRecords(env!.vault, { kind: "reply_presence" }).filter(
+    (record) => (record.payload as { session_id?: unknown }).session_id === sessionId,
+  ).length;
 }
 
 function promptPayload(sessionId: string, prompt: string): Record<string, unknown> {
@@ -154,6 +157,10 @@ describe("answer-quote-check trusts the verified-prefix memory", () => {
     const e = env!;
     mkdirSync(join(e.vault, "notes"), { recursive: true });
     writeFileSync(join(e.vault, "notes", "restaking.md"), "Restaking reuses staked capital.\n");
+    // The session's recall ledger, the shape of the recall keys the hook
+    // parses (`tests/hooks/answer-quote-check.test.ts`): with no injected
+    // note the hook builds no write candidate and appends no record.
+    expect(recordRecallInjected(e.vault, session, ["local:notes/restaking.md#L1-L1"])).toBe(true);
     const transcript = join(e.parent, "transcript.jsonl");
     writeFileSync(
       transcript,
@@ -192,7 +199,10 @@ describe("answer-quote-check trusts the verified-prefix memory", () => {
     expect(first.exit).toBe(0);
     expect(first.stderr).toBe("");
     expect(first.stdout).not.toBe("");
-    expect(writesLanded()).toBe(true);
+    // The hook appended its own record for this session: the three the
+    // fixture seeded are other sessions'.
+    expect(presenceRecordsOf(session)).toBe(1);
+    expect(listContinuityRecords(env!.vault, { kind: "reply_presence" })).toHaveLength(4);
     expect(first.counters.prefixes?.verifiedLines ?? 0).toBeGreaterThan(0);
 
     const second = await runHook(QUOTE_CHECK, stopPayload(), hookEnv);

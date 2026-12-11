@@ -70,7 +70,7 @@ mock.module("node:fs", () => ({
         plan!.rewrite();
       }
     }
-    return realReadSync(fd, buffer, offset, length, position);
+    return realReadSync(fd, buffer, offset, shortLength(fd, length), position);
   },
   closeSync(fd: number): void {
     // A read that never reached the n-th call (one read of the whole
@@ -82,6 +82,29 @@ mock.module("node:fs", () => ({
     realCloseSync(fd);
   },
 }));
+
+/**
+ * A short read to force: the shard's descriptor, and how many bytes
+ * fewer than asked its n-th `readSync` moves (the rest stays for the
+ * next call, as a short read does). Independent of `plan`.
+ */
+let short:
+  | {
+      readonly dev: number;
+      readonly ino: number;
+      readonly call: number;
+      readonly by: number;
+      calls: number;
+    }
+  | undefined;
+
+function shortLength(fd: number, length: number): number {
+  if (short === undefined || length <= short.by) return length;
+  const st = realFstatSync(fd);
+  if (st.dev !== short.dev || st.ino !== short.ino) return length;
+  short.calls += 1;
+  return short.calls === short.call ? length - short.by : length;
+}
 
 const { RACY_WINDOW_MS } = await import("../../../src/core/fs-stamp.ts");
 const { appendRecords } = await import("../../../src/core/store/appender.ts");
@@ -107,6 +130,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 let env: StoreEnv | null = null;
 afterEach(() => {
   plan = undefined;
+  short = undefined;
   setSystemTime();
   resetVerifiedPrefixesForTests();
   env?.cleanup();
@@ -188,6 +212,14 @@ function readShardTrusted(e: StoreEnv, path: string) {
   return readShard(path, { partitionRoot: partitionDir(e.storeRoot, "shared") });
 }
 
+/** Make the shard's n-th `readSync` move `by` bytes fewer than asked. */
+function armShort(path: string, call: number, by: number): void {
+  const probe = realOpenSync(path, "r");
+  const st = realFstatSync(probe);
+  realCloseSync(probe);
+  short = { dev: st.dev, ino: st.ino, call, by, calls: 0 };
+}
+
 /** Make the times of the shard settle, as `verified-prefixes.test.ts` does, before the read that remembers it. */
 function settle(): void {
   setSystemTime(new Date(Date.now() + RACY_WINDOW_MS + 1_000));
@@ -219,6 +251,21 @@ function readLogOriginal(e: StoreEnv, path: string): ReturnType<typeof readShard
 function bigText(i: number): { readonly find: string; readonly replace: string } {
   const find = `event ${i} `;
   return { find, replace: `event X${" ".repeat(find.length - 7)}` };
+}
+
+/** A remembered shard of two blocks with one record appended after it: the prefix is proven by hash. */
+function twoBlocks(prefix: string): { readonly path: string; readonly size: number } {
+  env = makeStoreEnv(prefix, { legacyTree: false });
+  const path = bigShard(270);
+  const size = fsNamespace.statSync(path).size;
+  // Two remembered blocks: a little over one.
+  expect(size).toBeGreaterThan(VERIFIED_PREFIXES_BLOCK_BYTES);
+  expect(size).toBeLessThan(2 * VERIFIED_PREFIXES_BLOCK_BYTES);
+  trusting();
+  expect(readLog(env).unreadable).toEqual([]);
+  flushVerifiedPrefixes();
+  append(env, 270, 1, (i) => `event ${i}`);
+  return { path, size };
 }
 
 describe("the proof of a trusted prefix is the buffer that is parsed", () => {
@@ -379,6 +426,66 @@ describe("the proof of a trusted prefix is the buffer that is parsed", () => {
       trustedLines: 600,
       verifiedLines: 0,
       remembered: 0,
+    });
+  });
+
+  test("hash mode: a chunk one byte short still compares both blocks, and a change in block 1 is found", () => {
+    const { path, size } = twoBlocks("o2b-verified-mid-short-byte-");
+    // The first chunk comes up one byte short, so the second one starts
+    // at `B - 1` and crosses the boundary between block 0 and block 1:
+    // each byte must land in its own block's hash, or block 0 mismatches.
+    armShort(path, 1, 1);
+    trusting();
+    const read = readShardTrusted(env!, path);
+    expect(short?.calls).toBeGreaterThanOrEqual(2);
+    expect(read.diagnostics).toEqual([]);
+    expect(read.records).toHaveLength(271);
+    const ranges = lineRanges(fsNamespace.readFileSync(path).subarray(0, size));
+    // The lines of the first chunk were parsed before block 0's bytes
+    // were complete, so they were verified, as was the appended line past
+    // the remembered prefix. Block 0 and block 1 were each compared from
+    // its own bytes and matched, and every line parsed after that was
+    // trusted.
+    const lagging = ranges.filter((r) => r.end <= VERIFIED_PREFIXES_BLOCK_BYTES - 1).length;
+    expect(lagging).toBeGreaterThan(0);
+    expect(verifiedPrefixStats()).toMatchObject({
+      trustedLines: 270 - lagging,
+      verifiedLines: lagging + 1,
+      prefixHashes: 2,
+    });
+
+    // A short chunk of half a block with a change in block 1: the second
+    // chunk completes block 0, which is compared and confirmed, so the
+    // lines of it that end in block 0 are trusted; block 1 does not
+    // match, and every line from there on is verified, the changed one
+    // reported.
+    resetVerifiedPrefixesForTests();
+    const bytes = fsNamespace.readFileSync(path);
+    const inside = ranges.findIndex(
+      (r) => r.start >= VERIFIED_PREFIXES_BLOCK_BYTES + 10 && r.end <= size - 10,
+    );
+    expect(inside).toBeGreaterThan(0);
+    const text = bigText(inside);
+    const changed = ranges[inside]!;
+    const wfd = realOpenSync(path, "r+");
+    realWriteSync(wfd, Buffer.from(text.replace), 0, text.replace.length, bytes.indexOf(text.find));
+    realCloseSync(wfd);
+    armShort(path, 1, VERIFIED_PREFIXES_BLOCK_BYTES / 2);
+    trusting();
+    const after = readShardTrusted(env!, path);
+    expect(short?.calls).toBeGreaterThanOrEqual(2);
+    expect(after.diagnostics.map((d) => [d.kind, d.offset])).toEqual([
+      ["corrupt-line", changed.start],
+    ]);
+    expect(after.records.some((r) => JSON.stringify(r.record).includes("event X"))).toBe(false);
+    expect(after.records).toHaveLength(270);
+    const firstChunk = ranges.filter((r) => r.end <= VERIFIED_PREFIXES_BLOCK_BYTES / 2).length;
+    const inBlock0 = ranges.filter((r) => r.end <= VERIFIED_PREFIXES_BLOCK_BYTES).length;
+    expect(inBlock0 - firstChunk).toBeGreaterThan(0);
+    expect(verifiedPrefixStats()).toMatchObject({
+      trustedLines: inBlock0 - firstChunk,
+      verifiedLines: 271 - (inBlock0 - firstChunk),
+      prefixHashes: 2,
     });
   });
 

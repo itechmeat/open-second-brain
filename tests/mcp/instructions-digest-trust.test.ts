@@ -14,14 +14,13 @@ import { dirname } from "node:path";
 
 import { appendLogEvent, type BrainLogEntry } from "../../src/core/brain/log.ts";
 import {
-  flushVerifiedPrefixes,
   resetVerifiedPrefixesForTests,
   trustVerifiedPrefixes,
   trustsVerifiedPrefixes,
   verifiedPrefixStats,
 } from "../../src/core/store/verified-prefixes.ts";
 import { workrunPath } from "../../src/core/brain/dream-workrun.ts";
-import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
+import { storeLogDays, withWholeLogReadPass } from "../../src/core/brain/log-days.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
@@ -83,28 +82,54 @@ function instructions(e: StoreEnv): string {
   });
 }
 
+/** What a `buildInstructions` call verified and trusted, and that trust is off again once it returned. */
+function call(e: StoreEnv): {
+  readonly text: string;
+  readonly trusted: number;
+  readonly verified: number;
+} {
+  const before = verifiedPrefixStats();
+  const text = instructions(e);
+  expect(trustsVerifiedPrefixes()).toBe(false);
+  const after = verifiedPrefixStats();
+  return {
+    text,
+    trusted: after.trustedLines - before.trustedLines,
+    verified: after.verifiedLines - before.verifiedLines,
+  };
+}
+
 describe("buildInstructions under the scoped verified-prefix trust", () => {
-  test("the text is the same with and without a memory file, the warm read trusts it, and trust is off after", () => {
+  test("the cold call persists what it verified: the next call trusts it with no manual warm-up", () => {
     const e = digestVault();
-    // Cold: this process loaded no memory and nothing wrote one, so
-    // every line is verified in the scope.
-    const cold = instructions(e);
-    expect(cold).toContain(ANNOUNCEMENT);
-    expect(trustsVerifiedPrefixes()).toBe(false);
-    const coldStats = verifiedPrefixStats();
-    expect(coldStats.trustedLines).toBe(0);
-    expect(coldStats.verifiedLines).toBeGreaterThan(0);
-
-    // A hook's read pass warms the memory, as the session start hook does.
-    trustVerifiedPrefixes();
-    readStreamRecords(e.storeRoot, "shared", { stream: "log" });
-    flushVerifiedPrefixes();
+    // Cold: this process loaded no memory, so every line is verified in
+    // the scope, which writes what it verified when it returns.
+    const cold = call(e);
+    expect(cold.text).toContain(ANNOUNCEMENT);
+    expect(cold.trusted).toBe(0);
+    expect(cold.verified).toBeGreaterThan(0);
+    // A new process over the same state base: the in-memory copy of the
+    // memory is dropped (the file on disk is not), nothing warms it by hand.
     resetVerifiedPrefixesForTests();
+    const warm = call(e);
+    expect(warm.text).toBe(cold.text);
+    expect(warm.trusted).toBe(cold.verified);
+    expect(warm.verified).toBe(0);
+  });
 
-    const warm = instructions(e);
-    expect(warm).toBe(cold);
-    expect(trustsVerifiedPrefixes()).toBe(false);
-    expect(verifiedPrefixStats().trustedLines).toBeGreaterThan(0);
-    expect(verifiedPrefixStats().verifiedLines).toBe(0);
+  test("the hook-written memory: the warm read trusts it, and trust is off after", async () => {
+    const e = digestVault();
+    // A hook's read pass warms the memory, as the session start hook does:
+    // the store log read under the trust, flushed when the pass ends.
+    trustVerifiedPrefixes();
+    await withWholeLogReadPass(async () => storeLogDays(e.vault));
+    const hook = verifiedPrefixStats();
+    expect(hook.verifiedLines).toBeGreaterThan(0);
+    expect(hook.trustedLines).toBe(0);
+    resetVerifiedPrefixesForTests();
+    const warm = call(e);
+    expect(warm.text).toContain(ANNOUNCEMENT);
+    expect(warm.trusted).toBeGreaterThan(0);
+    expect(warm.verified).toBe(0);
   });
 });

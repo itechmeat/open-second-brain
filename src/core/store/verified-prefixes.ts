@@ -577,7 +577,8 @@ export function prefixTrustFor(
   /** The first byte not yet fed. */
   let fed = 0;
   // Hash mode: the remembered block being confirmed, and its running hash
-  // from the block's start (`null` once every block is confirmed).
+  // from the block's start (`null` once every block is confirmed or one
+  // mismatched).
   let block = 0;
   let blockHash: Hash | null = compared ? createHash("sha256") : null;
   // The new entry: the blocks of the whole read, hashed as fed. None in
@@ -618,23 +619,28 @@ export function prefixTrustFor(
         }
         return;
       }
-      // Hash mode: the bytes of the remembered prefix feed the block being confirmed.
-      const inPrefix = Math.min(end, entry!.size) - base;
-      if (inPrefix > 0 && blockHash !== null) blockHash.update(bytes.subarray(0, inPrefix));
-      // Every remembered block whose bytes are complete is compared; the
-      // first mismatch ends the trust for good.
-      while (
-        block < entry!.blocks.length &&
-        fed >= Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry!.size)
+      // Hash mode: the bytes inside the remembered prefix feed the block
+      // being confirmed, cut at each remembered block's end, so a chunk
+      // that crosses a boundary puts each byte in its own block's hash.
+      // A block is compared as soon as its bytes are complete; the first
+      // mismatch ends the trust for good.
+      for (
+        let cursor = 0;
+        blockHash !== null && cursor < bytes.length && base + cursor < entry!.size;
       ) {
-        const sum = blockHash!.digest("hex");
+        const blockEnd = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry!.size);
+        const take = Math.min(bytes.length - cursor, blockEnd - (base + cursor));
+        blockHash.update(bytes.subarray(cursor, cursor + take));
+        cursor += take;
+        if (base + cursor !== blockEnd) continue;
+        const sum = blockHash.digest("hex");
         stats.prefixHashes += 1;
         if (sum !== entry!.blocks[block]) {
           stopped = true;
           blockHash = null;
           return;
         }
-        confirmed = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry!.size);
+        confirmed = blockEnd;
         block += 1;
         blockHash = block < entry!.blocks.length ? createHash("sha256") : null;
       }
