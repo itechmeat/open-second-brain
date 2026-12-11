@@ -23,9 +23,11 @@ import { TOOL_SCOPE, type ToolCapabilityReport, type ToolScope } from "./tool-co
 export interface BuildInstructionsOpts {
   /**
    * Resolved agent identity (e.g. "hermes-vps-agent"), or the error
-   * explaining why it could not be resolved.
+   * explaining why it could not be resolved. Over HTTP a per-agent token
+   * supplies it (the name that token's tool calls are attributed to);
+   * otherwise it is the config identity.
    *
-   * The error form exists because the identity comes from the plugin
+   * The error form exists because the config identity comes from the plugin
    * config, and a config that is present but unreadable has no identity in
    * it to state. Substituting one would be the worst available answer: the
    * instructions tell the agent to always log under the name they carry,
