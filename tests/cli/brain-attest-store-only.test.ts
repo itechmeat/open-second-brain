@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 test("attest sign refuses on a switched vault whose legacy log is gone", async () => {
-  env = makeStoreEnv("osb-attest-store-only-", { legacyTree: false });
+  env = makeStoreEnv("o2b-attest-store-only-", { legacyTree: false });
   const cliEnv = {
     OPEN_SECOND_BRAIN_CONFIG: env.configPath,
     [STORE_ROOT_ENV]: env.storeRoot,

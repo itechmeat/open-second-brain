@@ -102,7 +102,7 @@ describe("hooks.json command shape", () => {
       const cmd = cmds[0]!;
       const env = { ...process.env } as Record<string, string | undefined>;
       delete env["CLAUDE_PLUGIN_ROOT"];
-      delete env["OSB_PLUGIN_ROOT"];
+      delete env["O2B_PLUGIN_ROOT"];
       // Minimal PATH: sh + coreutils resolve, but the `o2b-hook` fallback
       // (installed under ~/.local/bin) does not.
       env["PATH"] = "/usr/bin:/bin";
@@ -225,7 +225,7 @@ describe("hooks.json subagent-inject entry", () => {
     expect(hooks[hooks.indexOf(carrier) - 1]!.command).toContain("o2b-hook post-write-reminder");
     expect(carrier.type).toBe("command");
     expect(carrier.timeout).toBe(10);
-    expect(carrier.statusMessage).toBe("OSB: delivering context to a subagent");
+    expect(carrier.statusMessage).toBe("O2B: delivering context to a subagent");
     // Fail-soft shape identical to its sibling: same wrapper, same PATH
     // fallback, same never-blocks tail, only the dispatch name differs.
     // Both occurrences of the name (plugin-root branch and fallback) must
@@ -310,7 +310,7 @@ describe("hooks.json SessionStart backlog-nudge entry", () => {
     const entry = hooks.find((h) => h.command.includes("o2b-hook log-catchup"))!;
     expect(entry.type).toBe("command");
     expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("OSB: injecting cross-agent log catch-up (opt-in)");
+    expect(entry.statusMessage).toBe("O2B: injecting cross-agent log catch-up (opt-in)");
     // The dispatch target resolves to an existing hook file, so the
     // registered name can never silently no-op.
     expect(existsSync(join(REPO, "hooks", "log-catchup.ts"))).toBe(true);
@@ -326,7 +326,7 @@ describe("hooks.json SessionStart backlog-nudge entry", () => {
     const entry = hooks.find((h) => h.command.includes("o2b-hook backlog-nudge"))!;
     expect(entry.type).toBe("command");
     expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("OSB: injecting undistilled backlog count (opt-in)");
+    expect(entry.statusMessage).toBe("O2B: injecting undistilled backlog count (opt-in)");
     // The dispatch target resolves to an existing hook file, so the
     // registered name can never silently no-op.
     expect(existsSync(join(REPO, "hooks", "backlog-nudge.ts"))).toBe(true);
@@ -354,7 +354,7 @@ describe("hooks.json PreToolUse host-settings backup entry (t_f4555087)", () => 
     const entry = carriers[0]!;
     expect(entry.type).toBe("command");
     expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("OSB: backing up host settings before writes (opt-in)");
+    expect(entry.statusMessage).toBe("O2B: backing up host settings before writes (opt-in)");
     expect(entry.command.trimEnd()).toEndWith(
       "command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pretool-host-backup; exit 0",
     );
@@ -410,7 +410,7 @@ describe("hooks.json SessionEnd pulse-session-end entry (design D11.2)", () => {
     const entry = carriers[0]!;
     expect(entry.type).toBe("command");
     expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("OSB: ending this session's pulse work lines");
+    expect(entry.statusMessage).toBe("O2B: ending this session's pulse work lines");
     expect(entry.command.trimEnd()).toEndWith(
       "command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-session-end; exit 0",
     );

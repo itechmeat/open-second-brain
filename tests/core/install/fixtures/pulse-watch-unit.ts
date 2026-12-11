@@ -52,7 +52,7 @@ export function machineDirs(
   mkTemp: (prefix: string) => string,
   platform: NodeJS.Platform,
 ): PlatformDirsEnv & { readonly env: { readonly XDG_CONFIG_HOME: string; readonly HOME: string } } {
-  const home = mkTemp("osb-pulse-unit-home-");
+  const home = mkTemp("o2b-pulse-unit-home-");
   const config = join(home, "xdg-config");
   mkdirSync(config, { recursive: true });
   return { platform, home, env: { XDG_CONFIG_HOME: config, HOME: home } };

@@ -41,8 +41,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-opencode-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-opencode-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-opencode-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-opencode-h-"));
 });
 afterEach(() => {
   try {
@@ -118,7 +118,7 @@ describe("opencode adapter - config path", () => {
   });
 
   test("XDG_CONFIG_HOME override is honoured", () => {
-    const xdg = mkdtempSync(join(tmpdir(), "osb-xdg-"));
+    const xdg = mkdtempSync(join(tmpdir(), "o2b-xdg-"));
     const r = opencodeAdapter.detect(env({ XDG_CONFIG_HOME: xdg }));
     expect(r.configPath).toBe(join(xdg, "opencode", "opencode.json"));
     try {

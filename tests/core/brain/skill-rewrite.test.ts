@@ -1,7 +1,7 @@
 /**
  * The rewrite gate kernels (agent-presence, Lane A, A3).
  *
- * OSB never calls a model. The envelope builder hands the calling agent
+ * O2B never calls a model. The envelope builder hands the calling agent
  * one step per DEV task - held-out ids are refused by construction and
  * their task text never reaches a prompt before the single held-out
  * check. The scorer reads structural predicates only and refuses any

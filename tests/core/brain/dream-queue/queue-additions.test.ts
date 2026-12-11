@@ -90,7 +90,7 @@ function stateOf(id: string) {
 
 beforeEach(() => {
   clock = NOW;
-  m = makeMachines(["dev-a"], "osb-dream-queue-add-");
+  m = makeMachines(["dev-a"], "o2b-dream-queue-add-");
   ops = registerFixtureOperations();
   a = m.open("dev-a");
   claimDreamOwner(a, "claude", human);
@@ -204,7 +204,7 @@ describe("produceWorkBatch", () => {
     const specs = [spec("x1"), spec("x2", { sources: ["private"] })];
     const batch = produceWorkBatch(q, specs);
     m.cleanup();
-    m = makeMachines(["dev-a"], "osb-dream-queue-add-");
+    m = makeMachines(["dev-a"], "o2b-dream-queue-add-");
     a = m.open("dev-a");
     clock = NOW;
     claimDreamOwner(a, "claude", human);

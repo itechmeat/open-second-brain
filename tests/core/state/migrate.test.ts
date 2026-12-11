@@ -69,7 +69,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-state-migrate-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-state-migrate-"));
   temps.push(dir);
   return dir;
 }

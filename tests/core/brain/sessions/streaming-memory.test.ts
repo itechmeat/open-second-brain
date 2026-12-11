@@ -80,7 +80,7 @@ interface Fixture {
 }
 
 function write(name: string, lines: readonly string[]): Fixture {
-  const dir = mkTemp("osb-streaming-");
+  const dir = mkTemp("o2b-streaming-");
   const path = join(dir, name);
   writeFileSync(path, `${lines.join("\n")}\n`);
   return {

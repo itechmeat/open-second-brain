@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 describe("importSession", () => {
-  test("creates signals from @osb markers in claude user messages", async () => {
+  test("creates signals from @o2b markers in claude user messages", async () => {
     const res = await importSession(tmp, CLAUDE, { agent: "test" });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);
@@ -69,7 +69,7 @@ describe("importSession", () => {
       fixturePath,
       [
         '{"type":"queue-operation","timestamp":"2026-05-16T10:00:00.000Z","sessionId":"x"}',
-        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@osb feedback negative topic=match principle=\\"same-principle\\""},"uuid":"u1","timestamp":"2026-05-16T10:00:01.000Z"}',
+        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@o2b feedback negative topic=match principle=\\"same-principle\\""},"uuid":"u1","timestamp":"2026-05-16T10:00:01.000Z"}',
         '{"parentUuid":"u1","sessionId":"x","entrypoint":"sdk-cli","type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu-1","name":"brain_feedback","input":{"topic":"match","signal":"negative","principle":"same-principle"}}]},"uuid":"a1","timestamp":"2026-05-16T10:00:02.000Z"}',
         "",
       ].join("\n"),
@@ -82,9 +82,9 @@ describe("importSession", () => {
   test("imports only feedback markers, ignoring loop and set kinds", async () => {
     const fixturePath = join(tmp, "kinds.jsonl");
     const userText =
-      "@osb feedback negative topic=kept principle=p\\n" +
-      "@osb loop follow up on vendor id=vendor\\n" +
-      "@osb set note=Roadmap field=completion value=65";
+      "@o2b feedback negative topic=kept principle=p\\n" +
+      "@o2b loop follow up on vendor id=vendor\\n" +
+      "@o2b set note=Roadmap field=completion value=65";
     writeFileSync(
       fixturePath,
       [
@@ -249,12 +249,12 @@ describe("importSession", () => {
     expect((caught as SessionImportError).code).toBe("DETECT_FAIL");
   });
 
-  test("counts malformed @osb marker attempts in session text", async () => {
+  test("counts malformed @o2b marker attempts in session text", async () => {
     const fixturePath = join(tmp, "malformed-marker.jsonl");
     writeFileSync(
       fixturePath,
       [
-        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@osb feedback negative topic=missing-principle"},"uuid":"u1","timestamp":"2026-05-16T10:00:01.000Z"}',
+        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@o2b feedback negative topic=missing-principle"},"uuid":"u1","timestamp":"2026-05-16T10:00:01.000Z"}',
         "",
       ].join("\n"),
     );
@@ -285,7 +285,7 @@ describe("importSessionPath (directory walk)", () => {
     writeFileSync(
       join(dir, "a.jsonl"),
       [
-        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@osb feedback negative topic=dir-a principle=p"},"uuid":"u","timestamp":"2026-05-16T10:00:00Z"}',
+        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@o2b feedback negative topic=dir-a principle=p"},"uuid":"u","timestamp":"2026-05-16T10:00:00Z"}',
         "",
       ].join("\n"),
     );
@@ -293,7 +293,7 @@ describe("importSessionPath (directory walk)", () => {
       join(dir, "b.jsonl"),
       [
         '{"role":"session_meta","tools":[]}',
-        '{"role":"user","content":"@osb feedback negative topic=dir-b principle=p","timestamp":"2026-05-16T10:00:00"}',
+        '{"role":"user","content":"@o2b feedback negative topic=dir-b principle=p","timestamp":"2026-05-16T10:00:00"}',
         "",
       ].join("\n"),
     );
@@ -310,7 +310,7 @@ describe("importSessionPath (directory walk)", () => {
     writeFileSync(
       join(dir, "valid.jsonl"),
       [
-        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@osb feedback negative topic=mixed principle=p"},"uuid":"u","timestamp":"2026-05-16T10:00:00Z"}',
+        '{"parentUuid":null,"sessionId":"x","entrypoint":"sdk-cli","type":"user","message":{"role":"user","content":"@o2b feedback negative topic=mixed principle=p"},"uuid":"u","timestamp":"2026-05-16T10:00:00Z"}',
         "",
       ].join("\n"),
     );

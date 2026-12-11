@@ -50,7 +50,7 @@ function logRow(ts: string, kind: string, payload: Record<string, unknown>): unk
   return { ts, kind, payload, prev: null, h: "0".repeat(64) };
 }
 
-export function makeLegacyVault(prefix = "osb-legacy-vault-"): LegacyVaultFixture {
+export function makeLegacyVault(prefix = "o2b-legacy-vault-"): LegacyVaultFixture {
   const parent = mkdtempSync(join(tmpdir(), prefix));
   const vault = join(parent, "vault");
   mkdirSync(vault, { recursive: true });
@@ -147,7 +147,7 @@ export function makeLegacyVault(prefix = "osb-legacy-vault-"): LegacyVaultFixtur
   write("Brain/procedures/deploy.md", page({ id: "proc-deploy" }, "Steps."));
   write("Brain/obligations/archive/obl-old.md", page({ visibility: "private" }, "Owed."));
   write("Brain/standing-rules.md", "Always answer in full sentences.\n");
-  write("Brain/standing-rules/project/osb.md", page({ scope: "coding" }, "Run the census."));
+  write("Brain/standing-rules/project/o2b.md", page({ scope: "coding" }, "Run the census."));
   write("Brain/state/current-focus.md", page({ aspect: "focus" }, "Migration."));
 
   // Entries no mapping covers.

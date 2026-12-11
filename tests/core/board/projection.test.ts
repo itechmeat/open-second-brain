@@ -69,7 +69,7 @@ function on(level: Parameters<typeof localBoard>[1]): string[] {
 
 describe("pledges", () => {
   test("an open pledge is in To do, overdue computed on read", () => {
-    const e = setup("osb-projection-pledge-open-");
+    const e = setup("o2b-projection-pledge-open-");
     const slug = pledge(e.vault, "Send the draft", "2026-06-17");
     const item = itemOf(localBoard(e.vault), `pledge:${slug}`);
     expect(item).toMatchObject({
@@ -85,7 +85,7 @@ describe("pledges", () => {
   });
 
   test("a fulfilled pledge is in Done for the window, the boundary day included, then gone", () => {
-    const e = setup("osb-projection-pledge-done-");
+    const e = setup("o2b-projection-pledge-done-");
     const slug = pledge(e.vault, "Send the draft", "2026-06-25");
     fulfillPledge(e.vault, { slug, date: "2026-06-19", now: NOW });
     const column = (day: string) =>
@@ -96,7 +96,7 @@ describe("pledges", () => {
   });
 
   test("an archived pledge is absent", () => {
-    const e = setup("osb-projection-pledge-archived-");
+    const e = setup("o2b-projection-pledge-archived-");
     const slug = pledge(e.vault, "Send the draft", "2026-06-25");
     const archive = join(e.vault, "Brain", "pledges", "archive");
     mkdirSync(archive, { recursive: true });
@@ -105,7 +105,7 @@ describe("pledges", () => {
   });
 
   test("a pledge fulfilled through fulfillPledge moves to Done on the next read with no board write", () => {
-    const e = setup("osb-projection-pledge-fulfil-");
+    const e = setup("o2b-projection-pledge-fulfil-");
     const slug = pledge(e.vault, "Send the draft", "2026-06-25");
     expect(itemOf(localBoard(e.vault), `pledge:${slug}`)?.column).toBe("todo");
     fulfillPledge(e.vault, { slug, date: "2026-06-19", now: NOW });
@@ -117,7 +117,7 @@ describe("pledges", () => {
 
 describe("obligation occurrences", () => {
   test("an occurrence is present from its lead date and absent the day before", () => {
-    const e = setup("osb-projection-occurrence-lead-");
+    const e = setup("o2b-projection-occurrence-lead-");
     const slug = obligation(e.vault, "Pay rent", "monthly", "2026-07-01");
     const shown = (day: string) =>
       identities(localBoard(e.vault, { kind: "common" }, { now: at(day) })).includes(
@@ -128,7 +128,7 @@ describe("obligation occurrences", () => {
   });
 
   test("a completed occurrence is in Done under its original due date, also when completed late", () => {
-    const e = setup("osb-projection-occurrence-done-");
+    const e = setup("o2b-projection-occurrence-done-");
     const onTime = obligation(e.vault, "Water plants", "weekly", "2026-06-19");
     completeObligation(e.vault, { slug: onTime, date: "2026-06-19" });
     const late = obligation(e.vault, "Weekly sync", "weekly", "2026-06-15");
@@ -140,7 +140,7 @@ describe("obligation occurrences", () => {
   });
 
   test("a page without last_due is in Done under last_done", () => {
-    const e = setup("osb-projection-occurrence-legacy-");
+    const e = setup("o2b-projection-occurrence-legacy-");
     const slug = obligation(e.vault, "Water plants", "weekly", "2026-06-12");
     const path = join(e.vault, "Brain", "obligations", `${slug}.md`);
     writeFileSync(
@@ -154,7 +154,7 @@ describe("obligation occurrences", () => {
   });
 
   test("a daily obligation completed yesterday and today gives one Done row, today's", () => {
-    const e = setup("osb-projection-occurrence-daily-");
+    const e = setup("o2b-projection-occurrence-daily-");
     const slug = obligation(e.vault, "Water plants", "daily", "2026-06-18");
     completeObligation(e.vault, { slug, date: "2026-06-18" });
     completeObligation(e.vault, { slug, date: "2026-06-19" });
@@ -165,7 +165,7 @@ describe("obligation occurrences", () => {
   });
 
   test("the next occurrence is absent until its lead date", () => {
-    const e = setup("osb-projection-occurrence-next-");
+    const e = setup("o2b-projection-occurrence-next-");
     const slug = obligation(e.vault, "Pay rent", "monthly", "2026-06-19");
     completeObligation(e.vault, { slug, date: "2026-06-19" });
     expect(identities(localBoard(e.vault))).not.toContain(`obligation:${slug}@2026-07-19`);
@@ -175,7 +175,7 @@ describe("obligation occurrences", () => {
   });
 
   test("an occurrence placed in Doing and completed with the obligation's own function shows Done", () => {
-    const e = setup("osb-projection-occurrence-placed-");
+    const e = setup("o2b-projection-occurrence-placed-");
     const slug = obligation(e.vault, "Water plants", "weekly", "2026-06-19");
     const identity = `obligation:${slug}@2026-06-19`;
     writeBoard(e.vault, [placement(identity, "doing")]);
@@ -187,7 +187,7 @@ describe("obligation occurrences", () => {
 
 describe("milestones", () => {
   test("milestones by topic status, with the owner topic in the identity", () => {
-    const e = setup("osb-projection-milestones-");
+    const e = setup("o2b-projection-milestones-");
     void e;
     const statuses = ["active", "waiting", "blocked", "on-hold", "done", "closed"] as const;
     const ids = new Map<string, string>();
@@ -225,7 +225,7 @@ describe("milestones", () => {
   });
 
   test("two merged topics holding one item id give two items, shown under the topic merged into", () => {
-    setup("osb-projection-milestones-merged-");
+    setup("o2b-projection-milestones-merged-");
     const a = topic("First", "personal");
     const b = topic("Second", "personal");
     milestone(a, "m1", "First milestone");
@@ -240,7 +240,7 @@ describe("milestones", () => {
   });
 
   test("milestones by project: a topic's scope decides only its milestones' project", () => {
-    setup("osb-projection-milestones-project-");
+    setup("o2b-projection-milestones-project-");
     const app = topic("App work", "project:app");
     const appUpper = topic("App work two", "project:App");
     const personal = topic("Mine", "personal");
@@ -261,7 +261,7 @@ describe("milestones", () => {
 
 describe("project and topic are independent", () => {
   test("a card of the project app on a personal topic keeps its project", () => {
-    setup("osb-projection-card-project-");
+    setup("o2b-projection-card-project-");
     const personal = topic("Mine", "personal");
     const identity = card(env!.vault, "Fix the login", { project: "app", topic: personal });
     expect(itemOf(localBoard(env!.vault, { kind: "project", key: "app" }), identity)).toMatchObject(
@@ -274,7 +274,7 @@ describe("project and topic are independent", () => {
   });
 
   test("a card whose topic merged away is shown under the topic it merged into", () => {
-    setup("osb-projection-card-merged-");
+    setup("o2b-projection-card-merged-");
     const a = topic("First", "personal");
     const b = topic("Second", "personal");
     const identity = card(env!.vault, "Fix the login", { topic: a });
@@ -286,7 +286,7 @@ describe("project and topic are independent", () => {
   });
 
   test("level topic holds that topic's cards of any project and none, and its milestones", () => {
-    setup("osb-projection-level-topic-");
+    setup("o2b-projection-level-topic-");
     const scoped = topic("App work", "project:app");
     milestone(scoped, "m1", "App milestone");
     const ofApp = card(env!.vault, "App card", { project: "app", topic: scoped });
@@ -301,7 +301,7 @@ describe("project and topic are independent", () => {
   });
 
   test("level project with key café holds a card stored with project café", () => {
-    setup("osb-projection-level-cafe-");
+    setup("o2b-projection-level-cafe-");
     const identity = card(env!.vault, "Order beans", { project: "café" });
     expect(identities(localBoard(env!.vault, { kind: "project", key: "café" }))).toContain(
       identity,
@@ -309,7 +309,7 @@ describe("project and topic are independent", () => {
   });
 
   test("level no-project holds the cards without a project, pledges and occurrences", () => {
-    const e = setup("osb-projection-level-none-");
+    const e = setup("o2b-projection-level-none-");
     const loose = card(e.vault, "Loose card");
     const ofApp = card(e.vault, "App card", { project: "app" });
     const p = pledge(e.vault, "Send the draft", "2026-06-25");
@@ -320,7 +320,7 @@ describe("project and topic are independent", () => {
   });
 
   test("pledges and obligations have no project: on the common and no-project boards only", () => {
-    const e = setup("osb-projection-projected-no-project-");
+    const e = setup("o2b-projection-projected-no-project-");
     const p = pledge(e.vault, "Send the draft", "2026-06-25");
     const o = obligation(e.vault, "Water plants", "weekly", "2026-06-20");
     const expected = [`pledge:${p}`, `obligation:${o}@2026-06-20`];
@@ -333,7 +333,7 @@ describe("project and topic are independent", () => {
 
 describe("the answer", () => {
   test("captureDefaults names the capture project with its via, unchanged, and that cards stay here", () => {
-    const e = setup("osb-projection-capture-defaults-");
+    const e = setup("o2b-projection-capture-defaults-");
     const linked = localBoard(
       e.vault,
       { kind: "common" },
@@ -362,7 +362,7 @@ describe("the answer", () => {
   });
 
   test("buildBoard makes one store read per call", () => {
-    const e = setup("osb-projection-one-read-");
+    const e = setup("o2b-projection-one-read-");
     card(e.vault, "Fix the login");
     const spy = spyOn(boardRead, "readBoardRecords");
     try {
@@ -378,7 +378,7 @@ describe("the answer", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an unreadable shard of this device's board stream gives partial, naming it (POSIX only)",
     () => {
-      const e = setup("osb-projection-partial-board-");
+      const e = setup("o2b-projection-partial-board-");
       card(e.vault, "Fix the login");
       const dir = join(e.storeRoot, "private", "board", "dev-a");
       const shard = join(dir, readdirSync(dir)[0]!);
@@ -394,7 +394,7 @@ describe("the answer", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a pledge folder that cannot be listed gives partial, naming it (POSIX only)",
     () => {
-      const e = setup("osb-projection-partial-pledges-");
+      const e = setup("o2b-projection-partial-pledges-");
       pledge(e.vault, "Send the draft", "2026-06-25");
       const dir = join(e.vault, "Brain", "pledges");
       chmodSync(dir, 0o000);
@@ -407,19 +407,19 @@ describe("the answer", () => {
   );
 
   test("a whole read is not partial", () => {
-    const e = setup("osb-projection-whole-");
+    const e = setup("o2b-projection-whole-");
     card(e.vault, "Fix the login");
     expect(localBoard(e.vault).partial).toBeNull();
   });
 });
 
 describe("vault notes never make an item", () => {
-  test("open tasks and an @osb line in a note yield no item and nothing is written", () => {
-    const e = setup("osb-projection-notes-");
+  test("open tasks and an @o2b line in a note yield no item and nothing is written", () => {
+    const e = setup("o2b-projection-notes-");
     const lines = Array.from({ length: 50 }, (_, i) => `- [ ] task ${i}`);
     writeFileSync(
       join(e.vault, "notes", "todo.md"),
-      [...lines, "@osb task Buy milk", ""].join("\n"),
+      [...lines, "@o2b task Buy milk", ""].join("\n"),
     );
     const before = treeState(e.storeRoot);
     const answer = localBoard(e.vault);

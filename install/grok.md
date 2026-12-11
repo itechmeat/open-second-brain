@@ -78,7 +78,7 @@ o2b brain import-session \
 ```
 
 Autodetect resolves the `grok` format; pass `--format grok` to force it. The
-importer extracts `@osb` markers from messages and replays `brain_feedback`
+importer extracts `@o2b` markers from messages and replays `brain_feedback`
 tool calls (grok's `open-second-brain__brain_feedback` is normalized to the
 bare name first).
 

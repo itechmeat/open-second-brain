@@ -53,7 +53,7 @@ import {
   removeJsoncEntry,
   setJsoncEntry,
 } from "../jsonc.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { OPENCODE_PLUGIN_FILENAME, installedPluginContent } from "../opencode-plugin-asset.ts";
 import { deepJsonEquals, expectedPayloadFromEnv } from "../payload-equals.ts";
@@ -262,20 +262,20 @@ function routesThroughEditor(state: ConfigState): boolean {
   return state.jsonc || state.v2;
 }
 
-function hasOsbKeyIn(block: Record<string, unknown> | null): boolean {
+function hasO2bKeyIn(block: Record<string, unknown> | null): boolean {
   // Own-property checks: whether the file carries our keys is a question
   // about the block itself, and an `in` test would read a prototype
   // chain a crafted document could have forged.
   return (
-    block !== null && (Object.hasOwn(block, OSB_KEY_FULL) || Object.hasOwn(block, OSB_KEY_WRITER))
+    block !== null && (Object.hasOwn(block, O2B_KEY_FULL) || Object.hasOwn(block, O2B_KEY_WRITER))
   );
 }
 
 /** Our keys under either shape: a shape change on an install we own is still a modification of it. */
-function hasOsbKeyAnywhere(parsed: Record<string, unknown>): boolean {
+function hasO2bKeyAnywhere(parsed: Record<string, unknown>): boolean {
   return (
-    hasOsbKeyIn(blockAtPath(parsed, V2_SHAPE_PATH)) ||
-    hasOsbKeyIn(blockAtPath(parsed, V1_SHAPE_PATH))
+    hasO2bKeyIn(blockAtPath(parsed, V2_SHAPE_PATH)) ||
+    hasO2bKeyIn(blockAtPath(parsed, V1_SHAPE_PATH))
   );
 }
 
@@ -287,10 +287,10 @@ function canonicalUnderShape(
   const block = blockAtPath(parsed, shapePath);
   if (block === null) return false;
   const serialize = serializerFor(shapePath === V2_SHAPE_PATH);
-  if (!Object.hasOwn(block, OSB_KEY_FULL) || !Object.hasOwn(block, OSB_KEY_WRITER)) return false;
+  if (!Object.hasOwn(block, O2B_KEY_FULL) || !Object.hasOwn(block, O2B_KEY_WRITER)) return false;
   return (
-    deepJsonEquals(block[OSB_KEY_FULL], serialize(payload.full)) &&
-    deepJsonEquals(block[OSB_KEY_WRITER], serialize(payload.writer))
+    deepJsonEquals(block[O2B_KEY_FULL], serialize(payload.full)) &&
+    deepJsonEquals(block[O2B_KEY_WRITER], serialize(payload.writer))
   );
 }
 
@@ -301,7 +301,7 @@ function canonicalForGuard(
   payload: McpPayload,
 ): boolean {
   if (!canonicalUnderShape(parsed, v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH, payload)) return false;
-  if (v2 && hasOsbKeyIn(blockAtPath(parsed, V1_SHAPE_PATH))) return false;
+  if (v2 && hasO2bKeyIn(blockAtPath(parsed, V1_SHAPE_PATH))) return false;
   return true;
 }
 
@@ -317,7 +317,7 @@ function expectedPayloadForOpencode(env: InstallEnv): McpPayload {
 
 function ownedKeysFor(shapePath: ReadonlyArray<string>): ReadonlyArray<string> {
   const prefix = shapePath.join(".");
-  return [`${prefix}.${OSB_KEY_FULL}`, `${prefix}.${OSB_KEY_WRITER}`];
+  return [`${prefix}.${O2B_KEY_FULL}`, `${prefix}.${O2B_KEY_WRITER}`];
 }
 
 function fileMtimeMs(path: string): number | null {
@@ -363,7 +363,7 @@ function applyViaEditor(
   if (
     manifestEntry &&
     !canonicalForGuard(state.parsed, state.v2, payload) &&
-    hasOsbKeyAnywhere(state.parsed) &&
+    hasO2bKeyAnywhere(state.parsed) &&
     !opts.force
   ) {
     const appliedAt = Date.parse(manifestEntry.applied_at);
@@ -382,13 +382,13 @@ function applyViaEditor(
   const serialize = serializerFor(state.v2);
   let next = state.raw;
   try {
-    next = setJsoncEntry(next, shapePath, OSB_KEY_FULL, serialize(payload.full));
-    next = setJsoncEntry(next, shapePath, OSB_KEY_WRITER, serialize(payload.writer));
+    next = setJsoncEntry(next, shapePath, O2B_KEY_FULL, serialize(payload.full));
+    next = setJsoncEntry(next, shapePath, O2B_KEY_WRITER, serialize(payload.writer));
     if (state.v2) {
       // Our own shadowed copies under the legacy top-level key would
       // outlive the write; they are ours to clean, user keys stay.
-      next = removeJsoncEntry(next, V1_SHAPE_PATH, OSB_KEY_FULL);
-      next = removeJsoncEntry(next, V1_SHAPE_PATH, OSB_KEY_WRITER);
+      next = removeJsoncEntry(next, V1_SHAPE_PATH, O2B_KEY_FULL);
+      next = removeJsoncEntry(next, V1_SHAPE_PATH, O2B_KEY_WRITER);
     }
   } catch (e) {
     throw refusable(e, path);
@@ -462,27 +462,27 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
       fix_hint: FIX_HINT,
     };
   }
-  const hasFull = Object.hasOwn(block, OSB_KEY_FULL);
-  const hasWriter = Object.hasOwn(block, OSB_KEY_WRITER);
+  const hasFull = Object.hasOwn(block, O2B_KEY_FULL);
+  const hasWriter = Object.hasOwn(block, O2B_KEY_WRITER);
   if (!hasFull || !hasWriter) {
     return {
       target: "opencode",
       status: "drift",
       details: [
-        `${hasFull ? "" : OSB_KEY_FULL + " key missing; "}${hasWriter ? "" : OSB_KEY_WRITER + " key missing"}`.trim(),
+        `${hasFull ? "" : O2B_KEY_FULL + " key missing; "}${hasWriter ? "" : O2B_KEY_WRITER + " key missing"}`.trim(),
       ],
       fix_hint: FIX_HINT,
     };
   }
   const expected = expectedPayloadForOpencode(env);
   if (
-    !deepJsonEquals(block[OSB_KEY_FULL], serialize(expected.full)) ||
-    !deepJsonEquals(block[OSB_KEY_WRITER], serialize(expected.writer))
+    !deepJsonEquals(block[O2B_KEY_FULL], serialize(expected.full)) ||
+    !deepJsonEquals(block[O2B_KEY_WRITER], serialize(expected.writer))
   ) {
     return {
       target: "opencode",
       status: "drift",
-      details: [`${path}: OSB keys differ from canonical payload`],
+      details: [`${path}: O2B keys differ from canonical payload`],
       fix_hint: FIX_HINT,
     };
   }
@@ -496,7 +496,7 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
     const shadowed =
       legacy === null
         ? []
-        : [OSB_KEY_FULL, OSB_KEY_WRITER].filter((key) => Object.hasOwn(legacy, key));
+        : [O2B_KEY_FULL, O2B_KEY_WRITER].filter((key) => Object.hasOwn(legacy, key));
     if (shadowed.length > 0) {
       return {
         target: "opencode",
@@ -528,7 +528,7 @@ function verifyViaEditor(env: InstallEnv): VerifyResult {
   return {
     target: "opencode",
     status: "ok",
-    details: [`${path}: both OSB keys match the canonical payload (${handshakeNote(probe)})`],
+    details: [`${path}: both O2B keys match the canonical payload (${handshakeNote(probe)})`],
     fix_hint: null,
   };
 }
@@ -565,7 +565,7 @@ function uninstallViaEditor(
   let next = raw;
   try {
     for (const shapePath of [V2_SHAPE_PATH, V1_SHAPE_PATH]) {
-      for (const key of [OSB_KEY_FULL, OSB_KEY_WRITER]) {
+      for (const key of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
         const after = removeJsoncEntry(next, shapePath, key);
         if (after !== next) {
           removed_keys.push(`${shapePath.join(".")}.${key}`);
@@ -629,8 +629,8 @@ function detectViaEditor(env: InstallEnv, state: ConfigState): DetectResult {
       notes: [`${shapeKey} is not a JSON object`],
     };
   }
-  const hasFull = Object.hasOwn(block, OSB_KEY_FULL);
-  const hasWriter = Object.hasOwn(block, OSB_KEY_WRITER);
+  const hasFull = Object.hasOwn(block, O2B_KEY_FULL);
+  const hasWriter = Object.hasOwn(block, O2B_KEY_WRITER);
   if (!hasFull && !hasWriter) {
     // Our keys under the OTHER shape are an owned install at a site the
     // resolved shape does not read, not an absent one: verify names that
@@ -638,7 +638,7 @@ function detectViaEditor(env: InstallEnv, state: ConfigState): DetectResult {
     // not-installed verdict here would make `o2b update`, which skips
     // only not-installed targets, skip the repair. Neither block
     // holding our keys stays the "never heard of us" verdict.
-    if (hasOsbKeyAnywhere(state.parsed)) {
+    if (hasO2bKeyAnywhere(state.parsed)) {
       return {
         target: "opencode",
         status: "drift",
@@ -655,14 +655,14 @@ function detectViaEditor(env: InstallEnv, state: ConfigState): DetectResult {
       target: "opencode",
       status: "installed",
       configPath: path,
-      notes: [`both OSB keys present under ${shapeKey}`],
+      notes: [`both O2B keys present under ${shapeKey}`],
     };
   }
   return {
     target: "opencode",
     status: "drift",
     configPath: path,
-    notes: [`partial OSB install: ${hasFull ? "writer key missing" : "full-server key missing"}`],
+    notes: [`partial O2B install: ${hasFull ? "writer key missing" : "full-server key missing"}`],
   };
 }
 
@@ -678,8 +678,8 @@ function editorPlanStep(state: ConfigState, rawPayload: McpPayload, env: Install
     path,
     preview:
       `json-merge two keys into ${shapeKey} at ${path}${preserved}: ` +
-      `${OSB_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
-      `${OSB_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`,
+      `${O2B_KEY_FULL} → ${payload.full.command} ${payload.full.args.join(" ")}; ` +
+      `${O2B_KEY_WRITER} → ${payload.writer.command} ${payload.writer.args.join(" ")}`,
   };
 }
 
@@ -699,9 +699,9 @@ function migrateLegacyMcpJson(env: InstallEnv, opts: ApplyOpts): void {
     const servers = root["mcpServers"];
     if (servers === null || typeof servers !== "object" || Array.isArray(servers)) return;
     const block = servers as Record<string, unknown>;
-    if (!(OSB_KEY_FULL in block) && !(OSB_KEY_WRITER in block)) return;
-    delete block[OSB_KEY_FULL];
-    delete block[OSB_KEY_WRITER];
+    if (!(O2B_KEY_FULL in block) && !(O2B_KEY_WRITER in block)) return;
+    delete block[O2B_KEY_FULL];
+    delete block[O2B_KEY_WRITER];
     const fileIsEmpty = Object.keys(block).length === 0 && Object.keys(root).length === 1;
     if (fileIsEmpty) {
       rmSync(path);

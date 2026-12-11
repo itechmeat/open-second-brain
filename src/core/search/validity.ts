@@ -2,7 +2,7 @@
  * Event-time validity windows (Time-Aware Recall & Activation Suite,
  * t_b7191486).
  *
- * OSB stores bi-temporal frontmatter (`valid_from` / `valid_until` =
+ * O2B stores bi-temporal frontmatter (`valid_from` / `valid_until` =
  * event time, file mtime = storage time) but time-range recall used to
  * filter on mtime alone - the classic storage-vs-event-time confusion
  * (the largest LongMemEval failure category). This module makes the

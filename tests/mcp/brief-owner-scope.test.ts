@@ -413,7 +413,7 @@ describe("brain_brief view=digest answers the same caller as the digest resource
   }
 
   function digestResource(agentName: string): string {
-    return readResource({ vault, agentName, reach: TRANSPORT_REACH.local }, "osb://digest/latest")
+    return readResource({ vault, agentName, reach: TRANSPORT_REACH.local }, "o2b://digest/latest")
       .text;
   }
 

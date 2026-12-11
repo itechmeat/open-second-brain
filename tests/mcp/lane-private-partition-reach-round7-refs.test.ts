@@ -31,7 +31,7 @@ afterEach(() => {
 
 /** A lane entry `ID` held in `private`, beside a legacy file of the same stem. */
 function seed(): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-round7-refs-");
+  const e = makeLaneEnv("store", "o2b-lane-round7-refs-");
   lane = e;
   const laneRel = `Brain/decisions/${ID}.md`;
   const diskRel = `Brain/sources/${ID}.md`;

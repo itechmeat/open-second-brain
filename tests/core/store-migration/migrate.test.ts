@@ -107,7 +107,7 @@ const FIXTURE_ITEM_KEYS = [
   "Brain/procedures/deploy.md",
   "Brain/retired/ret-gone.md",
   "Brain/standing-rules.md",
-  "Brain/standing-rules/project/osb.md",
+  "Brain/standing-rules/project/o2b.md",
   "Brain/state/current-focus.md",
 ];
 

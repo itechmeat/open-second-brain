@@ -33,7 +33,7 @@ export interface DreamReplayFixture {
   cleanup(): void;
 }
 
-export function makeDreamReplayFixture(prefix = "osb-dream-replay-"): DreamReplayFixture {
+export function makeDreamReplayFixture(prefix = "o2b-dream-replay-"): DreamReplayFixture {
   const env = makeStoreEnv(prefix);
   let store: ReturnType<typeof openStore>;
   try {

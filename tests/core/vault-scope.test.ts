@@ -347,7 +347,7 @@ test("mayDescend: a name-kind include root can appear at any depth, so descent c
 let scopeVault: string;
 
 beforeEach(() => {
-  scopeVault = mkdtempSync(join(tmpdir(), "osb-scope-"));
+  scopeVault = mkdtempSync(join(tmpdir(), "o2b-scope-"));
   mkdirSync(join(scopeVault, "Brain"), { recursive: true });
 });
 
@@ -538,7 +538,7 @@ test("walkVaultScope: empty vault yields zero counts", () => {
 });
 
 test("walkVaultScope: symlinked file escaping vault is not counted (symmetric with search walker)", () => {
-  const outside = mkdtempSync(join(tmpdir(), "osb-scope-outside-"));
+  const outside = mkdtempSync(join(tmpdir(), "o2b-scope-outside-"));
   try {
     writeFileSync(join(outside, "leak.md"), "secret");
     writeFileSync(join(scopeVault, "real.md"), "x");

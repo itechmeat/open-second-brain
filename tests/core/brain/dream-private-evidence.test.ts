@@ -67,7 +67,7 @@ function sharedView(e: StoreEnv, slug: string): Record<string, unknown> {
 
 describe("private evidence in a dream pass on a switched machine", () => {
   test("does not confirm a shared preference or move its confidence", () => {
-    env = makeStoreEnv("osb-dream-private-ev-", { dualWrite: false });
+    env = makeStoreEnv("o2b-dream-private-ev-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), { authority: "agent" });
     // A twin with no evidence at all: what the shared fields must read like.
@@ -92,7 +92,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
   });
 
   test("a shared event next to it still counts", () => {
-    env = makeStoreEnv("osb-dream-private-ev-shared-", { dualWrite: false });
+    env = makeStoreEnv("o2b-dream-private-ev-shared-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), { authority: "agent" });
     privateEvidence(env, "tabs");
@@ -111,7 +111,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
   });
 
   test("settles: the pass after the one that read the evidence changes nothing", () => {
-    env = makeStoreEnv("osb-dream-private-ev-settle-", { dualWrite: false });
+    env = makeStoreEnv("o2b-dream-private-ev-settle-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), { authority: "agent" });
     appendApplyEvidence(
@@ -134,7 +134,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
   });
 
   test("confirms a preference that is itself private", () => {
-    env = makeStoreEnv("osb-dream-private-ev-own-", { dualWrite: false });
+    env = makeStoreEnv("o2b-dream-private-ev-own-", { dualWrite: false });
     switchDevice(env.storeRoot);
     withOperationPrivacy(true, () =>
       writePreference(env!.vault, prefInput("hush"), { authority: "agent" }),
@@ -147,7 +147,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
 
 describe("a merge on a switched machine", () => {
   test("keeps a private use of the drop out of shared, in the copies and in the sums", () => {
-    env = makeStoreEnv("osb-merge-private-ev-", { dualWrite: false });
+    env = makeStoreEnv("o2b-merge-private-ev-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(
       env.vault,
@@ -183,7 +183,7 @@ describe("a merge on a switched machine", () => {
 
 describe("a merge retried after its copies partly landed", () => {
   test("counts a copied use once", () => {
-    env = makeStoreEnv("osb-merge-retry-", { dualWrite: false });
+    env = makeStoreEnv("o2b-merge-retry-", { dualWrite: false });
     switchDevice(env.storeRoot);
     for (const slug of ["keep", "drop"]) {
       writePreference(
@@ -226,7 +226,7 @@ describe("a merge retried after its copies partly landed", () => {
 
 describe("a merge into a private keep", () => {
   test("counts the shared drop's private use, which the keep now holds", () => {
-    env = makeStoreEnv("osb-merge-private-keep-", { dualWrite: false });
+    env = makeStoreEnv("o2b-merge-private-keep-", { dualWrite: false });
     switchDevice(env.storeRoot);
     withOperationPrivacy(true, () =>
       writePreference(

@@ -34,7 +34,7 @@ const SHA = "a".repeat(40);
 
 describe("the git watermark once switched", () => {
   test("is kept in the store's device-local state and cleared there", () => {
-    env = makeStoreEnv("osb-git-state-", { dualWrite: false });
+    env = makeStoreEnv("o2b-git-state-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writeGitState(env.vault, "repo-1", { repoPath: "/r", lastSha: SHA, lastIngestedAt: "t" });
     const path = machineStatePath(env.vault, "Brain", "projects", "git", "repo-1", STATE_FILE_NAME);
@@ -64,7 +64,7 @@ describe("the git timeline on both machines", () => {
 
   /** One append, out of time order, with a tag that carries no time. */
   function timeline(mode: "legacy" | "switched") {
-    env = makeStoreEnv(`osb-git-timeline-${mode}-`, { dualWrite: false });
+    env = makeStoreEnv(`o2b-git-timeline-${mode}-`, { dualWrite: false });
     if (mode === "switched") switchDevice(env.storeRoot);
     appendGitRecords(env.vault, "repo-1", [
       commit(1, "2026-11-01T10:00:00Z"),

@@ -457,7 +457,7 @@ describe("probeRegisteredCommands", () => {
    * client configs it names. Bare-name legs get a PATH that resolves
    * nothing (`opts.env`), so a developer shell cannot flip a verdict.
    */
-  const noPathEnv = { PATH: "/nonexistent-osb-probe-bin" };
+  const noPathEnv = { PATH: "/nonexistent-o2b-probe-bin" };
 
   test("an absent install manifest is skipped, never a pass", async () => {
     writeConfig("");
@@ -886,7 +886,7 @@ describe("probeWritebackContract", () => {
     "# >>> open-second-brain managed >>>",
     "Memory write gate: write every durable fact you learn to the Open Second",
     "Brain in the same turn, as an atomic fact, through the note tools;",
-    "@osb set mutations require guardrails.marker_writeback in _brain.yaml.",
+    "@o2b set mutations require guardrails.marker_writeback in _brain.yaml.",
     "# <<< open-second-brain managed <<<",
   ].join("\n");
 

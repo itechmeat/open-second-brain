@@ -5,7 +5,7 @@
  * One tool, two phases, mirroring the CLI verb. Called without `items`
  * it is read-only and returns the mining plan plus the single
  * needs-llm-step envelope; called with `items` it validates the answer
- * and writes the accepted ones as speculative inbox signals. OSB runs no
+ * and writes the accepted ones as speculative inbox signals. O2B runs no
  * model on either path.
  */
 

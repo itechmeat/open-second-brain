@@ -1,15 +1,17 @@
 /**
- * Atomic in-place annotation of `@osb` markers with their captured
- * signal id.
+ * Atomic in-place annotation of `@o2b` markers with their captured
+ * signal id. A marker written in the spelling of a released version
+ * (`short-name.ts`) is annotated in the current one, so the rewrite that
+ * happens anyway carries the note to the new spelling.
  *
  * Two shapes:
  *
- *   - Inline: prepend `✓ [[<sig-id>]] ` between `@osb` and the rest of
- *     the line. The leading sentinel `@osb✓` is what {@link
+ *   - Inline: replace the sigil with `@o2b✓ [[<sig-id>]]`, keeping the
+ *     rest of the line. The leading sentinel `@o2b✓` is what {@link
  *     discoverMarkers} skips on a re-run, providing idempotency.
  *
- *   - Block: flip the opening info-string `osb` → `osb-checked` and
- *     insert `<!-- @osb✓ [[<sig-id>]] -->` as the new first body line.
+ *   - Block: flip the opening info-string to `o2b-checked` and insert
+ *     `<!-- @o2b✓ [[<sig-id>]] -->` as the new first body line.
  *     The fence body is preserved verbatim so the human-readable
  *     payload stays in the source file (Obsidian renderers don't
  *     interpret HTML comments inside fenced blocks).
@@ -29,7 +31,19 @@ import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { lockDir } from "../fs-lock.ts";
-import type { ParsedMarker } from "./inline.ts";
+import {
+  CHECKED_FENCE_INFO,
+  isMarkerFenceInfo,
+  MARKER_SIGIL,
+  MARKER_SIGILS,
+  type ParsedMarker,
+} from "./inline.ts";
+
+/** A leading sigil, in either spelling, followed by white space. */
+const SIGIL_RE = new RegExp(`(?:${MARKER_SIGILS.join("|")})(?=\\s)`);
+
+/** An opening fence line and its info string. */
+const FENCE_OPEN_RE = /^\s*```([A-Za-z0-9_-]*)\s*$/;
 
 export interface RewriteOp {
   readonly marker: ParsedMarker;
@@ -80,24 +94,24 @@ export async function rewriteMarkers(path: string, ops: ReadonlyArray<RewriteOp>
       }
       if (op.marker.shape === "inline") {
         const line = lines[idx]!;
-        // Replace the leading '@osb' with '@osb✓ [[id]]' — preserve any
-        // leading whitespace.
-        const replaced = line.replace(/@osb(?=\s)/, `@osb✓ [[${op.signalId}]]`);
+        // Replace the leading sigil with the current one and `✓ [[id]]` —
+        // preserve any leading whitespace.
+        const replaced = line.replace(SIGIL_RE, `${MARKER_SIGIL}✓ [[${op.signalId}]]`);
         lines[idx] = replaced;
       } else {
-        // Block form: idx points at the opening ```osb line. Use an
-        // exact-match check so an already-rewritten `\`\`\`osb-checked`
+        // Block form: idx points at the opening marker fence line. Use an
+        // exact-match check so an already-rewritten checked fence
         // fence (from a stale op replay) cannot be re-annotated.
         const fenceLine = lines[idx]!;
-        if (!/^\s*```osb\s*$/.test(fenceLine)) {
+        if (!isMarkerFenceInfo(FENCE_OPEN_RE.exec(fenceLine)?.[1] ?? "")) {
           continue;
         }
         // Preserve any leading whitespace before the fence (CommonMark
         // allows up to 3 spaces of indentation on a fence).
         const indent = fenceLine.match(/^\s*/)?.[0] ?? "";
-        lines[idx] = `${indent}\`\`\`osb-checked`;
+        lines[idx] = `${indent}\`\`\`${CHECKED_FENCE_INFO}`;
         // Insert the HTML-comment sentinel as the first body line.
-        lines.splice(idx + 1, 0, `<!-- @osb✓ [[${op.signalId}]] -->`);
+        lines.splice(idx + 1, 0, `<!-- ${MARKER_SIGIL}✓ [[${op.signalId}]] -->`);
       }
     }
 

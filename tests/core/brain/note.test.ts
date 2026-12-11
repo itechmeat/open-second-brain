@@ -24,7 +24,7 @@ function bootstrap(vault: string): void {
 describe("appendBrainNote", () => {
   let vault: string;
   beforeEach(() => {
-    vault = mkdtempSync(join(tmpdir(), "osb-brain-note-core-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-brain-note-core-"));
     bootstrap(vault);
   });
   afterEach(() => {

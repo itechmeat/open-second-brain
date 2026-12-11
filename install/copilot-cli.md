@@ -54,7 +54,7 @@ A successful check prints:
 ```text
 o2b install --check
 --------------------
-  copilot-cli   ok                `copilot mcp list` reports both OSB servers registered
+  copilot-cli   ok                `copilot mcp list` reports both O2B servers registered
 ```
 
 `$HOME` stands in for your home directory. This block is asserted

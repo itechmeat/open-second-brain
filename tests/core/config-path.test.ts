@@ -35,8 +35,8 @@ describe("resolveDefaultConfigPath — supported platforms", () => {
 
   test("the explicit override wins over the home fallback", () => {
     expect(
-      resolveDefaultConfigPath(envFor("linux", { OPEN_SECOND_BRAIN_CONFIG: "/etc/osb.yaml" })),
-    ).toBe("/etc/osb.yaml");
+      resolveDefaultConfigPath(envFor("linux", { OPEN_SECOND_BRAIN_CONFIG: "/etc/o2b.yaml" })),
+    ).toBe("/etc/o2b.yaml");
   });
 
   test("XDG_CONFIG_HOME wins over the home fallback", () => {
@@ -94,9 +94,9 @@ describe("resolveDefaultConfigPath — native Windows", () => {
   test("an explicit override is still honoured on win32", () => {
     expect(
       resolveDefaultConfigPath(
-        envFor("win32", { OPEN_SECOND_BRAIN_CONFIG: "C:\\osb\\config.yaml" }),
+        envFor("win32", { OPEN_SECOND_BRAIN_CONFIG: "C:\\o2b\\config.yaml" }),
       ),
-    ).toBe("C:\\osb\\config.yaml");
+    ).toBe("C:\\o2b\\config.yaml");
   });
 
   test("XDG_CONFIG_HOME is still honoured on win32", () => {

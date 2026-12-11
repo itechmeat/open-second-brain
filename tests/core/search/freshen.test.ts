@@ -92,7 +92,7 @@ describe("decideFreshen", () => {
 describe("claim, state and backoff", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "osb-freshen-"));
+    dir = mkdtempSync(join(tmpdir(), "o2b-freshen-"));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -196,7 +196,7 @@ describe("maybeFreshenIndex", () => {
   };
 
   beforeEach(() => {
-    vault = mkdtempSync(join(tmpdir(), "osb-freshen-vault-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-freshen-vault-"));
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     calls = [];
     config = {
@@ -429,7 +429,7 @@ describe("maybeFreshenIndex", () => {
 describe("claim races", () => {
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "osb-freshen-race-"));
+    dir = mkdtempSync(join(tmpdir(), "o2b-freshen-race-"));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -484,7 +484,7 @@ describe("the pending-refresh marker a refused forced claim leaves", () => {
   // more incremental pass when the marker is newer than its scan start.
   let dir: string;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "osb-freshen-pending-"));
+    dir = mkdtempSync(join(tmpdir(), "o2b-freshen-pending-"));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -687,7 +687,7 @@ describe("the pending-refresh marker a refused forced claim leaves", () => {
 });
 
 test("the spawned run is told where its state lives", () => {
-  const vault = mkdtempSync(join(tmpdir(), "osb-freshen-statedir-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-freshen-statedir-"));
   try {
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     const calls: string[][] = [];

@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-reader-gaps-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-reader-gaps-", { dualWrite: false });
   switchDevice(e.storeRoot);
   return e;
 }
@@ -82,7 +82,7 @@ describe("ledger appends on a switched machine name no device path", () => {
 
 describe("ledgers with no vault", () => {
   test("a decision row written with no vault is read back with no vault", () => {
-    env = makeStoreEnv("osb-ledger-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-ledger-novault-", { legacyTree: false, configureVault: false });
     const row = {
       ts: "2026-11-06T10:00:00Z",
       actor: "@t",
@@ -99,7 +99,7 @@ describe("ledgers with no vault", () => {
 });
 
 test("recall telemetry written with no vault is listed and summarised with no vault", () => {
-  env = makeStoreEnv("osb-telemetry-novault-", { legacyTree: false, configureVault: false });
+  env = makeStoreEnv("o2b-telemetry-novault-", { legacyTree: false, configureVault: false });
   emitRecallTelemetry(null, {
     host: "test",
     channel: RECALL_CHANNEL.cli,

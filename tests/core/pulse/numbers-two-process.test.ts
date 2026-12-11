@@ -25,9 +25,9 @@ let scratch: string;
 const children: Array<ReturnType<typeof Bun.spawn>> = [];
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-procs-");
+  store = makeTestStore("o2b-pulse-procs-");
   handle = openStore({ root: store.root, device: DEVICE });
-  scratch = mkdtempSync(join(tmpdir(), "osb-pulse-procs-scratch-"));
+  scratch = mkdtempSync(join(tmpdir(), "o2b-pulse-procs-scratch-"));
 });
 
 afterEach(async () => {

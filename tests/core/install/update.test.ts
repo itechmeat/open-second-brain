@@ -22,8 +22,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-update-"));
-  home = mkdtempSync(join(tmpdir(), "osb-update-home-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-update-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-update-home-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
 });

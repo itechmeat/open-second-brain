@@ -61,7 +61,7 @@ let detached: ReturnType<typeof spyOn<typeof o2bCommand, "spawnSelfDetached">>;
 let holder: ReturnType<typeof Bun.spawn> | null = null;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "osb-start-identity-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-start-identity-"));
   vault = join(root, "vault");
   configPath = join(root, "config.yaml");
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);

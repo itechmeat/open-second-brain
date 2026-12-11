@@ -18,7 +18,7 @@ import { discoverSkills } from "../../../src/core/surface/skills.ts";
 let tmp: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-skill-shadow-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-skill-shadow-"));
 });
 
 afterEach(() => {

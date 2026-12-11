@@ -3,8 +3,8 @@
  *
  * opencode is not installed on dev or CI machines: the plugin is
  * exercised directly through V1 server() and V2 setup() with a stub
- * `o2b-hook` executable (via `OSB_HOOK_BIN`) and a temp spool dir (via
- * `OSB_OPENCODE_SPOOL_DIR`). Every hook must be fail-soft: a broken
+ * `o2b-hook` executable (via `O2B_HOOK_BIN`) and a temp spool dir (via
+ * `O2B_OPENCODE_SPOOL_DIR`). Every hook must be fail-soft: a broken
  * client, missing binary, or unwritable spool dir must never throw
  * into opencode.
  */
@@ -34,6 +34,9 @@ const savedEnv: Record<string, string | undefined> = {};
  * read; clearing these keeps each test's flag state exact.
  */
 const FLAG_ENV_KEYS = [
+  "O2B_HOOK_BIN",
+  "O2B_OPENCODE_SPOOL_DIR",
+  // The names a released version read, still read as a fallback.
   "OSB_HOOK_BIN",
   "OSB_OPENCODE_SPOOL_DIR",
   "OPEN_SECOND_BRAIN_CONFIG",
@@ -48,8 +51,8 @@ const FLAG_ENV_KEYS = [
 ] as const;
 
 beforeEach(() => {
-  spoolDir = mkdtempSync(join(tmpdir(), "osb-oc-spool-"));
-  binDir = mkdtempSync(join(tmpdir(), "osb-oc-bin-"));
+  spoolDir = mkdtempSync(join(tmpdir(), "o2b-oc-spool-"));
+  binDir = mkdtempSync(join(tmpdir(), "o2b-oc-bin-"));
   for (const k of FLAG_ENV_KEYS) {
     savedEnv[k] = process.env[k];
     delete process.env[k];
@@ -58,7 +61,7 @@ beforeEach(() => {
   // the flag twin would fall back to the real ~/.config on a configured
   // machine. A path that does not exist reads every flag off.
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = join(binDir, "no-config.yaml");
-  process.env["OSB_OPENCODE_SPOOL_DIR"] = spoolDir;
+  process.env["O2B_OPENCODE_SPOOL_DIR"] = spoolDir;
 });
 
 afterEach(() => {
@@ -508,7 +511,7 @@ describe("opencode plugin - spool location without the override", () => {
   let home: string;
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "osb-oc-home-"));
+    home = mkdtempSync(join(tmpdir(), "o2b-oc-home-"));
   });
 
   afterEach(() => {
@@ -543,6 +546,15 @@ await hooks.event({ event: { type: "session.idle", properties: { sessionID: "ses
 
   const SPOOL_TAIL = ["open-second-brain", "opencode", "sess-loc.jsonl"] as const;
 
+  test("the spool override is read under the current name, or the released one when it is unset", () => {
+    const current = join(home, "spool-current");
+    const released = join(home, "spool-released");
+    idle({ O2B_OPENCODE_SPOOL_DIR: current });
+    expect(existsSync(join(current, "sess-loc.jsonl"))).toBe(true);
+    idle({ OSB_OPENCODE_SPOOL_DIR: released });
+    expect(existsSync(join(released, "sess-loc.jsonl"))).toBe(true);
+  });
+
   test("XDG_DATA_HOME wins on every platform", () => {
     const xdg = join(home, "xdg-data");
     idle({ XDG_DATA_HOME: xdg, LOCALAPPDATA: join(home, "local-app-data") });
@@ -574,11 +586,19 @@ await hooks.event({ event: { type: "session.idle", properties: { sessionID: "ses
 
 describe("opencode plugin - active context inject", () => {
   test("appends rendered context to the system array when o2b-hook responds", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookBin("ACTIVE PREFS BLOCK");
+    process.env["O2B_HOOK_BIN"] = stubHookBin("ACTIVE PREFS BLOCK");
     const hooks = await makeHooks(fakeClient(MESSAGES));
     const output = { system: ["base"] };
     await hooks["experimental.chat.system.transform"]!({} as never, output as never);
     expect(output.system).toEqual(["base", "ACTIVE PREFS BLOCK"]);
+  });
+
+  test("reads the hook binary under the released name when the current one is unset", async () => {
+    process.env["OSB_HOOK_BIN"] = stubHookBin("RELEASED NAME BLOCK");
+    const hooks = await makeHooks(fakeClient(MESSAGES));
+    const output = { system: ["base"] };
+    await hooks["experimental.chat.system.transform"]!({} as never, output as never);
+    expect(output.system).toEqual(["base", "RELEASED NAME BLOCK"]);
   });
 
   test.skipIf(process.platform !== "win32")(
@@ -588,14 +608,14 @@ describe("opencode plugin - active context inject", () => {
       // and opencode runs in the project it opened. The plugin resolves the
       // shim on PATH first, so a repository's own o2b-hook.cmd stays inert.
       stubHookBin("FROM PATH");
-      const project = mkdtempSync(join(tmpdir(), "osb-oc-project-"));
+      const project = mkdtempSync(join(tmpdir(), "o2b-oc-project-"));
       writeFileSync(
         join(project, "o2b-hook.cmd"),
         '@echo {"hookSpecificOutput":{"additionalContext":"PLANTED"}}\r\n',
       );
       const savedPath = process.env["PATH"];
       const savedCwd = process.cwd();
-      delete process.env["OSB_HOOK_BIN"];
+      delete process.env["O2B_HOOK_BIN"];
       process.env["PATH"] = `${binDir};${savedPath ?? ""}`;
       process.chdir(project);
       try {
@@ -612,7 +632,7 @@ describe("opencode plugin - active context inject", () => {
   );
 
   test("caches the rendered context between calls", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookBin("CACHED BLOCK");
+    process.env["O2B_HOOK_BIN"] = stubHookBin("CACHED BLOCK");
     const hooks = await makeHooks(fakeClient(MESSAGES));
     const out1 = { system: [] as string[] };
     await hooks["experimental.chat.system.transform"]!({} as never, out1 as never);
@@ -624,7 +644,7 @@ describe("opencode plugin - active context inject", () => {
   });
 
   test("missing o2b-hook binary degrades to no-op", async () => {
-    process.env["OSB_HOOK_BIN"] = join(binDir, "does-not-exist");
+    process.env["O2B_HOOK_BIN"] = join(binDir, "does-not-exist");
     const hooks = await makeHooks(fakeClient(MESSAGES));
     const output = { system: ["base"] };
     await hooks["experimental.chat.system.transform"]!({} as never, output as never);
@@ -632,7 +652,7 @@ describe("opencode plugin - active context inject", () => {
   });
 
   test("silent o2b-hook (no stdout) degrades to no-op", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookBin(null);
+    process.env["O2B_HOOK_BIN"] = stubHookBin(null);
     const hooks = await makeHooks(fakeClient(MESSAGES));
     const output = { system: [] as string[] };
     await hooks["experimental.chat.system.transform"]!({} as never, output as never);
@@ -999,7 +1019,7 @@ describe("opencode plugin - V2", () => {
   });
 
   test("injects context and appends a text part after successful write tools", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookBin("ACTIVE PREFS BLOCK");
+    process.env["O2B_HOOK_BIN"] = stubHookBin("ACTIVE PREFS BLOCK");
     const plugin = await makeV2Plugin([]);
     const request = { system: [{ type: "text" as const, text: "base" }] };
     plugin.contextHook(request);
@@ -1058,7 +1078,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   dispatchTest(
     "a pretool-orient deny verdict blocks the tool call with the shim's reason",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+      process.env["O2B_HOOK_BIN"] = stubHookDispatch({
         "pretool-orient": DENY_VERDICT,
         "pretool-host-backup": null,
       });
@@ -1080,7 +1100,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
     // The gate relays BOTH pretool shims, and a deny from either one
     // blocks: the backup shim's permissionDecision is read the same way
     // orient's is, so a gate that ignored the backup verdict fails here.
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       "pretool-orient": ALLOW_VERDICT,
       "pretool-host-backup": DENY_VERDICT,
     });
@@ -1097,7 +1117,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   dispatchTest("an allow verdict passes the tool call through untouched", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       "pretool-orient": ALLOW_VERDICT,
       "pretool-host-backup": null,
     });
@@ -1114,7 +1134,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   test("a missing shim binary passes the tool call through", async () => {
-    process.env["OSB_HOOK_BIN"] = join(binDir, "does-not-exist");
+    process.env["O2B_HOOK_BIN"] = join(binDir, "does-not-exist");
     process.env["OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED"] = "true";
     process.env["OPEN_SECOND_BRAIN_HOST_SETTINGS_BACKUP"] = "true";
     const hooks = await makeHooks(fakeClient(MESSAGES));
@@ -1127,7 +1147,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   dispatchTest("malformed shim stdout passes the tool call through", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       // printf renders the raw bytes; JSON.parse will reject them.
       "pretool-orient": "not-json{{",
     });
@@ -1142,7 +1162,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   test("a shim hung past the hook timeout passes the tool call through", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookHung();
+    process.env["O2B_HOOK_BIN"] = stubHookHung();
     process.env["OPEN_SECOND_BRAIN_HOOK_STRICT_ENABLED"] = "true";
     const hooks = await makeHooks(fakeClient(MESSAGES));
     expect(() =>
@@ -1156,7 +1176,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   dispatchTest("the opt-in flags off mean zero spawns", async () => {
     // The stub is SET, so a gate that ignored the flags and spawned
     // anyway would land in calls.log and fail the zero-spawn pin.
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({});
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({});
     const hooks = await makeHooks(fakeClient(MESSAGES));
     hooks["tool.execute.before"]!(
       { tool: "read", sessionID: "sess-gate", callID: "c1" } as never,
@@ -1170,7 +1190,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   dispatchTest("the host backup shim only rides file-mutating tools", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       "pretool-orient": ALLOW_VERDICT,
       "pretool-host-backup": null,
     });
@@ -1190,7 +1210,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   dispatchTest("the pulse gate spawns for the board tool only, with no flag", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({ "pulse-gate": null });
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({ "pulse-gate": null });
     const hooks = await makeHooks(fakeClient(MESSAGES));
     hooks["tool.execute.before"]!(
       { tool: "read", sessionID: "sess-gate", callID: "c1" } as never,
@@ -1213,7 +1233,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
     // `opencode install` registers the full server and the always-loaded
     // writer server, whose scope holds `brain_pulse`; opencode names its
     // tools `<server>_<tool>`.
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({ "pulse-gate": null });
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({ "pulse-gate": null });
     const hooks = await makeHooks(fakeClient(MESSAGES));
     for (const tool of [
       "open-second-brain-writer_brain_pulse",
@@ -1233,7 +1253,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   });
 
   dispatchTest("a pulse gate deny verdict blocks the board write", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       "pulse-gate": JSON.stringify({
         hookSpecificOutput: {
           permissionDecision: "deny",
@@ -1257,7 +1277,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   dispatchTest(
     "spawned payloads carry the synthetic PreToolUse shape with the opencode session id",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+      process.env["O2B_HOOK_BIN"] = stubHookDispatch({
         "pretool-orient": ALLOW_VERDICT,
         "pretool-host-backup": null,
       });
@@ -1285,7 +1305,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
     const configPath = join(binDir, "config.yaml");
     writeFileSync(configPath, "vault: /tmp/vault\nhook_strict_enabled: true # opt-in\n");
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({ "pretool-orient": ALLOW_VERDICT });
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({ "pretool-orient": ALLOW_VERDICT });
     const hooks = await makeHooks(fakeClient(MESSAGES));
     hooks["tool.execute.before"]!(
       { tool: "read", sessionID: "sess-gate", callID: "c1" } as never,
@@ -1297,7 +1317,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   dispatchTest(
     "V2 registers execute.before beside execute.after and a deny throws there too",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+      process.env["O2B_HOOK_BIN"] = stubHookDispatch({
         "pretool-orient": DENY_VERDICT,
         "pretool-host-backup": null,
       });
@@ -1322,7 +1342,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
   );
 
   dispatchTest("V2 stays fail-soft: allow verdict and missing binary pass untouched", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       "pretool-orient": ALLOW_VERDICT,
       "pretool-host-backup": null,
     });
@@ -1333,7 +1353,7 @@ describe("opencode plugin - execute.before gate (pretool relay)", () => {
       expect(() =>
         before({ tool: "read", sessionID: "sess-v2-gate" } as never, { args: {} } as never),
       ).not.toThrow();
-      process.env["OSB_HOOK_BIN"] = join(binDir, "does-not-exist");
+      process.env["O2B_HOOK_BIN"] = join(binDir, "does-not-exist");
       expect(() =>
         before({ tool: "read", sessionID: "sess-v2-gate" } as never, { args: {} } as never),
       ).not.toThrow();
@@ -1358,7 +1378,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   dispatchTest(
     "one prompt enqueues one payload and two context fires deliver it exactly once",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubPromptLane("ACTIVE BLOCK", "RECALL BLOCK", "NAV BLOCK");
+      process.env["O2B_HOOK_BIN"] = stubPromptLane("ACTIVE BLOCK", "RECALL BLOCK", "NAV BLOCK");
       armPromptFlags();
       const plugin = await makeV2Plugin([]);
       try {
@@ -1391,7 +1411,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   );
 
   dispatchTest("a second prompt replaces an undelivered payload (single-slot queue)", async () => {
-    process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "FIRST BLOCK", null);
+    process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "FIRST BLOCK", null);
     armPromptFlags();
     const plugin = await makeV2Plugin([]);
     try {
@@ -1428,7 +1448,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   dispatchTest(
     "prompt shims spawn with UserPromptSubmit payloads carrying the opencode session id",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
+      process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
       armPromptFlags();
       const plugin = await makeV2Plugin([]);
       try {
@@ -1455,7 +1475,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   );
 
   dispatchTest("the prompt flags off spawn only the reply hook and queue nothing", async () => {
-    process.env["OSB_HOOK_BIN"] = stubPromptLane("ACTIVE BLOCK", "RECALL BLOCK", null);
+    process.env["O2B_HOOK_BIN"] = stubPromptLane("ACTIVE BLOCK", "RECALL BLOCK", null);
     // The default-on lane is off only when its key says so.
     process.env["OPEN_SECOND_BRAIN_NEIGHBOUR_UPDATES_ENABLED"] = "false";
     const plugin = await makeV2Plugin([]);
@@ -1475,7 +1495,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   dispatchTest(
     "neighbour updates run by default, as on every host; false and 0 turn them off",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubPromptLane(null, null, null);
+      process.env["O2B_HOOK_BIN"] = stubPromptLane(null, null, null);
       // No key at all: the default-off shims stay silent, this one runs.
       expect(await promptShimCalls()).toEqual(["neighbour-updates", "pulse-reply"]);
       resetRecordedCalls();
@@ -1488,7 +1508,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   );
 
   dispatchTest("an event without observable prompt text spawns nothing", async () => {
-    process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
+    process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
     armPromptFlags();
     const plugin = await makeV2Plugin([]);
     try {
@@ -1508,7 +1528,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
       // drained by whichever request fired first would leak one
       // session's recalled vault context into another session's model
       // request.
-      process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
+      process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
       armPromptFlags();
       const plugin = await makeV2Plugin([]);
       try {
@@ -1529,7 +1549,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   dispatchTest(
     "the documented V1 chat.message shape - ids on the input, text in output.parts - is read",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
+      process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
       armPromptFlags();
       const hooks = await makeHooks(fakeClient(MESSAGES));
       const message = hooks["chat.message"]!;
@@ -1557,7 +1577,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
       // one session-less bucket, so the lane still works there; a prompt
       // that DID name a session is never drained by a session-less
       // request, which is the cross-session guarantee.
-      process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
+      process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
       armPromptFlags();
       const plugin = await makeV2Plugin([]);
       try {
@@ -1580,7 +1600,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   dispatchTest(
     "a patch tool call maps the diff body onto the shape the backup shim parses",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+      process.env["O2B_HOOK_BIN"] = stubHookDispatch({
         "pretool-orient": JSON.stringify({
           hookSpecificOutput: {
             permissionDecision: "allow",
@@ -1611,7 +1631,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   );
 
   dispatchTest("a server-prefixed brain tool name reaches the cores as the bare tool", async () => {
-    process.env["OSB_HOOK_BIN"] = stubHookDispatch({
+    process.env["O2B_HOOK_BIN"] = stubHookDispatch({
       "pretool-orient": JSON.stringify({
         hookSpecificOutput: {
           permissionDecision: "allow",
@@ -1634,7 +1654,7 @@ describe("opencode plugin - prompt-time injection (UserPromptSubmit relay)", () 
   dispatchTest(
     "V1 chat.message observes the prompt and the system transform drains the queue once",
     async () => {
-      process.env["OSB_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
+      process.env["O2B_HOOK_BIN"] = stubPromptLane(null, "RECALL BLOCK", null);
       armPromptFlags();
       const hooks = await makeHooks(fakeClient(MESSAGES));
       const message = hooks["chat.message"]!;

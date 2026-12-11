@@ -48,7 +48,7 @@ const everything = (m: ShowMachine): string[] =>
 
 describe.skipIf(IS_WINDOWS)("row 1 and the private partition (L2, L3)", () => {
   test("below local reach, through runBoardAction: the fixed line, remote-caller, no board text, no path, nothing written or run", () => {
-    const m = setup("osb-show-remote-");
+    const m = setup("o2b-show-remote-");
     card(m.e.vault, "Pack the books");
     const before = everything(m);
     const answer = withPrivateWithheld(true, () => open(m, { surface: "html" }));
@@ -66,7 +66,7 @@ describe.skipIf(IS_WINDOWS)("row 1 and the private partition (L2, L3)", () => {
   ])(
     "%s: every surface answers BOARD_NEEDS_PRIVATE with no-store, opens nothing and writes no file",
     (_name, partitions) => {
-      const m = setup("osb-show-no-private-", { partitions: [...partitions] });
+      const m = setup("o2b-show-no-private-", { partitions: [...partitions] });
       const before = everything(m);
       for (const surface of [undefined, "auto", "vault", "html", "text"] as const) {
         const answer = open(m, surface === undefined ? {} : { surface });
@@ -84,7 +84,7 @@ describe.skipIf(IS_WINDOWS)("row 1 and the private partition (L2, L3)", () => {
 
 describe.skipIf(IS_WINDOWS)("rows 2 to 5: text, opening off, no desktop", () => {
   test("row 2: text by request and by board_surface: nothing opened, no HTML file", () => {
-    const m = setup("osb-show-text-");
+    const m = setup("o2b-show-text-");
     card(m.e.vault, "Pack the books");
     const byRequest = open(m, { surface: "text" });
     process.env["OPEN_SECOND_BRAIN_BOARD_SURFACE"] = "text";
@@ -98,7 +98,7 @@ describe.skipIf(IS_WINDOWS)("rows 2 to 5: text, opening off, no desktop", () => 
   });
 
   test("row 3: board_open_command none: opening-off with the paths of the vault page and the HTML page where they exist", () => {
-    const m = setup("osb-show-none-", { command: "none" });
+    const m = setup("o2b-show-none-", { command: "none" });
     card(m.e.vault, "Pack the books");
     const nothing = open(m);
     expect(said(nothing)).toMatchObject({ surface: "text", actionTaken: "opening-off", paths: {} });
@@ -120,7 +120,7 @@ describe.skipIf(IS_WINDOWS)("rows 2 to 5: text, opening off, no desktop", () => 
   ] as const)(
     "row 4: %s, the command unset, auto and vault: no-desktop, why, nothing written",
     (_name, remote, reason) => {
-      const m = setup("osb-show-no-desktop-", { desktop: remote, remote, command: "platform" });
+      const m = setup("o2b-show-no-desktop-", { desktop: remote, remote, command: "platform" });
       card(m.e.vault, "Pack the books");
       for (const surface of ["auto", "vault"] as const) {
         expect(said(open(m, { surface }))).toMatchObject({
@@ -135,7 +135,7 @@ describe.skipIf(IS_WINDOWS)("rows 2 to 5: text, opening off, no desktop", () => 
   );
 
   test("row 5: no desktop and html: the file written, nothing opened, its path named", () => {
-    const m = setup("osb-show-no-desktop-html-", { desktop: false, command: "platform" });
+    const m = setup("o2b-show-no-desktop-html-", { desktop: false, command: "platform" });
     card(m.e.vault, "Pack the books");
     const answer = open(m, { surface: "html" });
     expect(said(answer)).toMatchObject({
@@ -150,7 +150,7 @@ describe.skipIf(IS_WINDOWS)("rows 2 to 5: text, opening off, no desktop", () => 
   });
 
   test("a configured command over a remote shell runs once: rows 4 and 5 do not apply", () => {
-    const m = setup("osb-show-remote-command-", { desktop: false, remote: true });
+    const m = setup("o2b-show-remote-command-", { desktop: false, remote: true });
     card(m.e.vault, "Pack the books");
     const answer = open(m, { surface: "auto" });
     expect(said(answer)).toMatchObject({ surface: "html", actionTaken: "opened-html" });
@@ -160,7 +160,7 @@ describe.skipIf(IS_WINDOWS)("rows 2 to 5: text, opening off, no desktop", () => 
 
 describe.skipIf(IS_WINDOWS)("rows 6 to 8: the vault surface asked for", () => {
   test("row 6: the view off, board.vault_board off, not rendered yet, another store's page, a topic's board: vault-unavailable, each reason named", () => {
-    const m = setup("osb-show-vault-missing-");
+    const m = setup("o2b-show-vault-missing-");
     obsidianHere(m);
     card(m.e.vault, "Pack the books");
     const reasonOf = (request = {}) => {
@@ -183,7 +183,7 @@ describe.skipIf(IS_WINDOWS)("rows 6 to 8: the vault surface asked for", () => {
   });
 
   test("row 7: the page present, Obsidian absent and no command: vault-unavailable, the page's path, nothing opened", () => {
-    const m = setup("osb-show-vault-no-obsidian-", { command: "platform" });
+    const m = setup("o2b-show-vault-no-obsidian-", { command: "platform" });
     vaultBoard(m, "on");
     const page = writeVaultPage(m);
     const answer = open(m, { surface: "vault" });
@@ -197,7 +197,7 @@ describe.skipIf(IS_WINDOWS)("rows 6 to 8: the vault surface asked for", () => {
   });
 
   test("row 8: the page present and Obsidian present: the link opened once, the file named, no card on the vault board", () => {
-    const m = setup("osb-show-vault-open-", { command: "platform" });
+    const m = setup("o2b-show-vault-open-", { command: "platform" });
     obsidianHere(m);
     vaultBoard(m, "on");
     const page = writeVaultPage(m);
@@ -216,7 +216,7 @@ describe.skipIf(IS_WINDOWS)("rows 6 to 8: the vault surface asked for", () => {
 
 describe.skipIf(IS_WINDOWS)("row 10 and what every answer carries", () => {
   test("row 10: a page folder in the vault refuses html and auto with html-refused, nothing written or opened", () => {
-    const m = setup("osb-show-refused-");
+    const m = setup("o2b-show-refused-");
     card(m.e.vault, "Pack the books");
     const state = join(m.e.vault, "state-here");
     process.env["XDG_STATE_HOME"] = state;
@@ -231,7 +231,7 @@ describe.skipIf(IS_WINDOWS)("row 10 and what every answer carries", () => {
   });
 
   test("every answer carries the text board, surface and actionTaken; layout table reaches the text", () => {
-    const m = setup("osb-show-every-", { command: "none" });
+    const m = setup("o2b-show-every-", { command: "none" });
     card(m.e.vault, "Pack the books");
     pledge(m.e.vault, "Send the draft", "2026-12-01");
     for (const surface of ["auto", "vault", "html", "text"] as const) {

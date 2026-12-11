@@ -32,7 +32,7 @@ const KEYS = ["OPEN_SECOND_BRAIN_CONFIG", "VAULT_DIR", "HOME", "XDG_STATE_HOME",
 
 beforeEach(() => {
   for (const key of KEYS) saved.set(key, process.env[key]);
-  parent = mkdtempSync(join(tmpdir(), "osb-no-vault-mcp-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-no-vault-mcp-"));
   configPath = join(parent, "config", "config.yaml");
   mkdirSync(join(parent, "config"), { recursive: true });
   writeFileSync(configPath, "agent_name: tester\n");

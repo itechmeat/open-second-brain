@@ -3,10 +3,10 @@
  * writer server. `read` shows the board (the caller's project, or every
  * project) or items by token; `write` replaces this session's work lines
  * and raises, edits, closes, withdraws and reopens items, relays an
- * owner's answer on an item named by its id (design D2, D6) and an
- * owner's rename of the project's letters (design D3) and the owner's
- * naming of the project (change pulse-project-names, design D8), in one
- * batch.
+ * owner's answer on an item named by its id (design D2, D6), renames
+ * the project's letters on the agent's own word or relays the owner's
+ * (design D3), and relays the owner's naming of the project (change
+ * pulse-project-names, design D8), in one batch.
  *
  * The caller never names a project, an agent, a device or a session: the
  * project is resolved from the server's launch directory, the agent is the
@@ -324,7 +324,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     kind: "write",
     // The head is the notice rule's wording for the tool (design D1 of
     // change pulse-notices); op, scope and tokens describe every read.
-    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}. write: lines, changes (raise, edit, close, withdraw, reopen, answer carry change_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.`,
+    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}. write: lines, changes (item changes carry change_text, spoken_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -340,7 +340,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           minItems: 1,
           maxItems: PULSE_BATCH_MAX,
           description:
-            "read: full items by token (osb4, q3, a 2.2.0 number such as 2.1), archived included; one naming several items lists them all.",
+            "read: full items by token (o2b4, q3, a 2.2.0 number such as 2.1), archived included; one naming several items lists them all.",
         },
         lines: {
           type: "object",
@@ -372,7 +372,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
             spoken_text: {
               type: "string",
               description:
-                "Optional: the same sentence as pronounced, digits and Latin names in words of the board language; give it when change_text holds digits, Latin words or abbreviations.",
+                "Required with change_text: a short sentence for the ear on what changed and what it concerns, max 160; numbers, names as words; no address, file, token, code or mark.",
             },
           },
         },
@@ -386,7 +386,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           minItems: 1,
           maxItems: PULSE_BATCH_MAX,
           description:
-            "write: item changes, applied in order; any refusal refuses the batch. raise, edit, close, withdraw, reopen, answer need change_text; no reference to earlier messages.",
+            "write: changes in order; any refusal refuses the batch. raise, edit, close, withdraw, reopen, answer need change_text, spoken_text; no reference to earlier messages.",
           items: {
             type: "object",
             additionalProperties: false,
@@ -411,7 +411,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               spoken_text: {
                 type: "string",
                 description:
-                  "Optional: the same sentence as pronounced, digits and Latin names in words of the board language; give it when change_text holds digits, Latin words or abbreviations.",
+                  "Required with change_text: a short sentence for the ear on what changed and what it concerns, max 160; numbers, names as words; no address, file, token, code or mark.",
               },
               item: {
                 type: "string",
@@ -425,7 +425,8 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               },
               letters: {
                 type: "string",
-                description: "rename: the project's new letters, two to four lower-case letters.",
+                description:
+                  "rename: the project's new letters, two to four lower-case letters and digits, the last a letter.",
               },
               name: {
                 type: "string",
@@ -435,7 +436,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               quote: {
                 type: "string",
                 description:
-                  "rename, name: the owner's own words asking for the new letters or the name, as they stand in this session.",
+                  "name; rename relaying the owner: the owner's own words asking for the name or the new letters, as they stand in this session. A rename without it is your own.",
               },
               kind: {
                 type: "string",

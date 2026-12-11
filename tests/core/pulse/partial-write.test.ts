@@ -30,7 +30,7 @@ const items = () => [...foldPulse(records(), { now: Date.now() }).items.values()
 const storeWrite = writer.storeWrite;
 let restore: (() => void) | undefined;
 beforeEach(() => {
-  board = boardStore("osb-pulse-partial-");
+  board = boardStore("o2b-pulse-partial-");
 });
 afterEach(() => {
   restore?.();

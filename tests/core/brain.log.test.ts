@@ -89,7 +89,7 @@ describe("appendLogEvent — multi-event same day", () => {
         artifact: "[[Daily/2026.05.14#section-blog-post]]",
         agent: "claude",
         result: "applied",
-        note: "Expanded OSB on first use.",
+        note: "Expanded O2B on first use.",
       },
     });
     const { entries, warnings } = parseLogDay(tmp, "2026-05-14");

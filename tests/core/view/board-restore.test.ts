@@ -79,7 +79,7 @@ const EDITS: ReadonlyArray<readonly [string, (text: string) => string | null]> =
 describe("15.5a plain edits and conflict copies", () => {
   for (const [name, edit] of EDITS) {
     test(`${name}: no record derived, the page written again, the bytes recoverable`, () => {
-      const b = rendered("osb-board-restore-edit-");
+      const b = rendered("o2b-board-restore-edit-");
       const original = b.read("board.md");
       const edited = edit(original);
       if (edited === null) unlinkSync(pageOf(b));
@@ -94,7 +94,7 @@ describe("15.5a plain edits and conflict copies", () => {
   }
 
   test("a conflict copy of board.md is kept and taken out; one of board.base is left in place, unread", () => {
-    const b = rendered("osb-board-restore-copy-");
+    const b = rendered("o2b-board-restore-copy-");
     const copy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.md");
     const baseCopy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.base");
     writeFileSync(copy, "an old copy\n");
@@ -111,7 +111,7 @@ describe("15.5a plain edits and conflict copies", () => {
   });
 
   test("the same edited bytes seen in two passes are stored once", () => {
-    const b = rendered("osb-board-restore-once-");
+    const b = rendered("o2b-board-restore-once-");
     const edited = `${b.read("board.md")}\n- [ ] typed\n`;
     writeFileSync(pageOf(b), edited);
     b.pass();
@@ -123,7 +123,7 @@ describe("15.5a plain edits and conflict copies", () => {
   });
 
   test("an edited project page is written again, nothing derived from it", () => {
-    const b = rendered("osb-board-restore-agent-");
+    const b = rendered("o2b-board-restore-agent-");
     const page = b.files().find((rel) => rel.startsWith("board-projects/"))!;
     const original = b.read(page);
     writeFileSync(join(b.view(), page), "---\nlabels: [x]\n---\n- [ ] written by an agent\n");
@@ -139,7 +139,7 @@ const privateEdit = (text: string) =>
 
 describe("15.5b privacy, the refused writer and the unknown file", () => {
   test("without the private partition a private edit is left in place, unread, and refused; the other files still render", () => {
-    const b = rendered("osb-board-restore-refused-", { sharedOnly: true });
+    const b = rendered("o2b-board-restore-refused-", { sharedOnly: true });
     expect(b.a.partitions.has("private")).toBe(false);
     const edited = privateEdit(b.read("board.md"));
     writeFileSync(pageOf(b), edited);
@@ -156,7 +156,7 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
   });
 
   test("with the private partition held the private edit goes to private, and the shared partition holds none of it", () => {
-    const b = rendered("osb-board-restore-private-");
+    const b = rendered("o2b-board-restore-private-");
     const edited = privateEdit(b.read("board.md"));
     writeFileSync(pageOf(b), edited);
     b.pass();
@@ -167,7 +167,7 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
   });
 
   test("a plain-text edit is kept in the shared partition, as the view keeps every edited page", () => {
-    const b = rendered("osb-board-restore-plain-");
+    const b = rendered("o2b-board-restore-plain-");
     const edited = b.read("board.md").replace("Send the draft", "Send it");
     writeFileSync(pageOf(b), edited);
     b.pass();
@@ -177,7 +177,7 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
   });
 
   test("a whitespace-only board.base this store never rendered is never overwritten", () => {
-    const b = (bed = makeBoardBed("osb-board-restore-blank-"));
+    const b = (bed = makeBoardBed("o2b-board-restore-blank-"));
     b.setting("board.vault_board", "on");
     b.setting("board.vault_notes", "off");
     b.pledge("send", { title: "Send the draft", due: "2026-06-25" });
@@ -194,7 +194,7 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
   });
 
   test("a file in board-projects/ the writer never rendered is left in place", () => {
-    const b = rendered("osb-board-restore-unknown-");
+    const b = rendered("o2b-board-restore-unknown-");
     const path = join(b.view(), "board-projects", "mine-abcdef.md");
     writeFileSync(path, "mine\n");
     b.pass();

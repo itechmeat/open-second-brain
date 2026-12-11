@@ -243,7 +243,7 @@ describe("run --cron-template prints the lane recipe and writes nothing", () => 
   test("prints a recipe naming the job and the vault; no lease, no journal", async () => {
     const printed = await recipe([]);
     expect(printed.returncode).toBe(MAINTENANCE_EXIT.ok);
-    expect(printed.stdout).toContain("osb-maintenance");
+    expect(printed.stdout).toContain("o2b-maintenance");
     expect(printed.stdout).toContain(`o2b brain maintenance run --vault '${vault}' --json`);
     expect(printed.stdout).toContain("0 */1 * * *");
     // Returned before the lease and the journal: printing a recipe is not

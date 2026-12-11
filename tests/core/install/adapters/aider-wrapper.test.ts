@@ -20,10 +20,10 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-aiderwrap-v-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-aiderwrap-v-"));
   // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
   mkdirSync(join(vault, "Brain"), { recursive: true });
-  home = mkdtempSync(join(tmpdir(), "osb-aiderwrap-h-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-aiderwrap-h-"));
 });
 afterEach(() => {
   for (const p of [vault, home]) {

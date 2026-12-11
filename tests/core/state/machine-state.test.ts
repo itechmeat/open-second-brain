@@ -45,7 +45,7 @@ function switchDevice(e: StoreEnv): void {
 
 describe("machineStateRoot", () => {
   test("an unswitched machine keeps its state in the vault", () => {
-    env = makeStoreEnv("osb-machine-state-");
+    env = makeStoreEnv("o2b-machine-state-");
     expect(isMachineStateRelocated(env.vault)).toBe(false);
     expect(machineStateRoot(env.vault)).toBe(env.vault);
     expect(machineStatePath(env.vault, ".open-second-brain", "secrets")).toBe(
@@ -54,7 +54,7 @@ describe("machineStateRoot", () => {
   });
 
   test("a switched machine keeps it in the migration's device-local folder", () => {
-    env = makeStoreEnv("osb-machine-state-");
+    env = makeStoreEnv("o2b-machine-state-");
     switchDevice(env);
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
     const local = join(migrationDir(store), "local");
@@ -67,13 +67,13 @@ describe("machineStateRoot", () => {
   });
 
   test("a machine with no vault keeps it in the device-local folder too", () => {
-    env = makeStoreEnv("osb-machine-state-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-machine-state-", { legacyTree: false, configureVault: false });
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
     expect(machineStateRoot(null)).toBe(join(migrationDir(store), "local"));
   });
 
   test("with no store yet, the folder of all stores holds it", () => {
-    env = makeStoreEnv("osb-machine-state-", {
+    env = makeStoreEnv("o2b-machine-state-", {
       legacyTree: false,
       configureVault: false,
       partitions: [],
@@ -87,7 +87,7 @@ describe("machineStateRoot", () => {
     // One rule with the store-only predicate (`store/store-only.ts`): a
     // bare vault writes to the store only, so its machine state is
     // device-local too, in a folder of its own.
-    env = makeStoreEnv("osb-machine-state-", { legacyTree: false });
+    env = makeStoreEnv("o2b-machine-state-", { legacyTree: false });
     expect(isStoreOnly({ vault: env.vault })).toBe(true);
     expect(isMachineStateRelocated(env.vault)).toBe(true);
     const root = machineStateRoot(env.vault);
@@ -98,14 +98,14 @@ describe("machineStateRoot", () => {
   });
 
   test("two bare vaults on one machine keep separate state", () => {
-    env = makeStoreEnv("osb-machine-state-", { legacyTree: false });
+    env = makeStoreEnv("o2b-machine-state-", { legacyTree: false });
     const other = join(env.parent, "other-vault");
     mkdirSync(other);
     expect(machineStateRoot(other)).not.toBe(machineStateRoot(env.vault));
   });
 
   test("a bare vault's state moves into the store's folder once the store exists", () => {
-    env = makeStoreEnv("osb-machine-state-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-machine-state-", { legacyTree: false, partitions: [] });
     const before = machineStatePath(env.vault, ".open-second-brain", "secrets", "keyfile");
     mkdirSync(join(before, ".."), { recursive: true });
     writeFileSync(before, "key");
@@ -118,7 +118,7 @@ describe("machineStateRoot", () => {
   });
 
   test("a bare vault's state moves into the switched folder once the machine is switched", () => {
-    env = makeStoreEnv("osb-machine-state-", { legacyTree: false });
+    env = makeStoreEnv("o2b-machine-state-", { legacyTree: false });
     const before = machineStatePath(env.vault, ".open-second-brain", "hook-state", "s.json");
     mkdirSync(join(before, ".."), { recursive: true });
     writeFileSync(before, "{}");
@@ -134,7 +134,7 @@ describe("machineStateRoot", () => {
   });
 
   test("a segment that climbs out of the root throws", () => {
-    env = makeStoreEnv("osb-machine-state-");
+    env = makeStoreEnv("o2b-machine-state-");
     switchDevice(env);
     expect(() => machineStatePath(env!.vault, "..", "..", "escape")).toThrow(VaultEscapeError);
   });
@@ -149,7 +149,7 @@ describe("backup-class restore", () => {
   }
 
   test("the backed-up files are restored into the live folder once", () => {
-    env = makeStoreEnv("osb-machine-state-");
+    env = makeStoreEnv("o2b-machine-state-");
     backedUp(env, ".open-second-brain/secrets/store.json", "secret");
     backedUp(env, ".open-second-brain/install.lock.json", "lock");
     switchDevice(env);
@@ -167,7 +167,7 @@ describe("backup-class restore", () => {
   });
 
   test("a live copy is never overwritten by its backup", () => {
-    env = makeStoreEnv("osb-machine-state-");
+    env = makeStoreEnv("o2b-machine-state-");
     backedUp(env, ".open-second-brain/install.lock.json", "old");
     switchDevice(env);
     const live = join(deviceLocalStateRoot(), ".open-second-brain", "install.lock.json");

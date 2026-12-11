@@ -100,7 +100,7 @@ function board(vault: string | null) {
 
 describe("a pledge", () => {
   test("done fulfils it once; a second done answers already-done with nothing written", () => {
-    const e = setup("osb-route-pledge-once-");
+    const e = setup("o2b-route-pledge-once-");
     const slug = pledge(e.vault, "Send the draft", shift(5));
     expect(completeItem(e.vault, `pledge:${slug}`, human)).toBe("done");
     expect(showPledge(e.vault, { slug })?.fulfilled).toBe(TODAY);
@@ -110,7 +110,7 @@ describe("a pledge", () => {
   });
 
   test("an agent's done with relay and no evidence fulfils it", () => {
-    const e = setup("osb-route-pledge-relay-");
+    const e = setup("o2b-route-pledge-relay-");
     const slug = pledge(e.vault, "Send the draft", shift(5));
     expect(completeItem(e.vault, `pledge:${slug}`, agentWith({ relay: "yes, it is sent" }))).toBe(
       "done",
@@ -119,7 +119,7 @@ describe("a pledge", () => {
   });
 
   test("the twin-card trap: after show, a move to Doing and done, no board record holds the title", () => {
-    const e = setup("osb-route-twin-");
+    const e = setup("o2b-route-twin-");
     const slug = pledge(e.vault, "Send the quarterly draft", shift(5));
     expect(itemOf(board(e.vault), `pledge:${slug}`)?.column).toBe("todo");
     writeBoard(e.vault, [placement(`pledge:${slug}`, "doing")]);
@@ -134,7 +134,7 @@ describe("a pledge", () => {
 
 describe("an obligation occurrence", () => {
   test("sent twice, the obligation advances one period and gains one completion date", () => {
-    const e = setup("osb-route-occurrence-twice-");
+    const e = setup("o2b-route-occurrence-twice-");
     const slug = obligation(e.vault, "Water plants", "weekly", TODAY);
     expect(completeItem(e.vault, `obligation:${slug}@${TODAY}`, human)).toBe("done");
     expect(completeItem(e.vault, `obligation:${slug}@${TODAY}`, human)).toBe("already-done");
@@ -145,7 +145,7 @@ describe("an obligation occurrence", () => {
   });
 
   test("tomorrow's occurrence of a daily obligation, sent today and again", () => {
-    const e = setup("osb-route-occurrence-tomorrow-");
+    const e = setup("o2b-route-occurrence-tomorrow-");
     const slug = obligation(e.vault, "Water plants", "daily", shift(1));
     expect(completeItem(e.vault, `obligation:${slug}@${shift(1)}`, human)).toBe("done");
     expect(completeItem(e.vault, `obligation:${slug}@${shift(1)}`, human)).toBe("already-done");
@@ -156,7 +156,7 @@ describe("an obligation occurrence", () => {
   });
 
   test("after the obligation's own done, a board done on that occurrence answers already-done", () => {
-    const e = setup("osb-route-occurrence-own-first-");
+    const e = setup("o2b-route-occurrence-own-first-");
     const slug = obligation(e.vault, "Water plants", "daily", shift(1));
     completeObligation(e.vault, { slug });
     const before = treeState(e.storeRoot);
@@ -169,7 +169,7 @@ describe("an obligation occurrence", () => {
   });
 
   test("sent by two callers started together, it completes once", async () => {
-    const e = setup("osb-route-occurrence-race-");
+    const e = setup("o2b-route-occurrence-race-");
     const slug = obligation(e.vault, "Water plants", "weekly", TODAY);
     const script = join(e.parent, "complete-item.ts");
     const modulePath = join(import.meta.dir, "../../../src/core/board/route-completion.ts");
@@ -210,7 +210,7 @@ describe("an obligation occurrence", () => {
 
 describe("a milestone", () => {
   test("an agent without evidence gets looks-done; a human's done completes it; a second answers already-done", () => {
-    setup("osb-route-milestone-");
+    setup("o2b-route-milestone-");
     const id = topic("App work", "project:app");
     milestone(id, "m1", "Ship the beta");
     const identity = `milestone:${id}/m1`;
@@ -228,7 +228,7 @@ describe("a milestone", () => {
   });
 
   test("a milestone of a merged topic is completed under the topic that owns it", () => {
-    setup("osb-route-milestone-merged-");
+    setup("o2b-route-milestone-merged-");
     const a = topic("First", "personal");
     const b = topic("Second", "personal");
     milestone(a, "m1", "First milestone");
@@ -248,7 +248,7 @@ describe("a milestone", () => {
 
 describe("a card", () => {
   test("done on a native card already done answers already-done", () => {
-    const e = setup("osb-route-card-done-");
+    const e = setup("o2b-route-card-done-");
     const identity = card(e.vault, "Renew the house policy");
     expect(completeItem(e.vault, identity, human)).toBe("done");
     const before = treeState(e.storeRoot);
@@ -257,7 +257,7 @@ describe("a card", () => {
   });
 
   test("an agent's done with neither evidence nor relay produces the looks-done mark", () => {
-    const e = setup("osb-route-card-looks-done-");
+    const e = setup("o2b-route-card-looks-done-");
     const identity = card(e.vault, "Renew the house policy");
     expect(completeItem(e.vault, identity, agentWith({}))).toBe("looks-done");
     expect(itemOf(board(e.vault), identity)).toMatchObject({
@@ -267,7 +267,7 @@ describe("a card", () => {
   });
 
   test("an agent's done of an Inbox card with evidence and no relay is refused needs-relay, nothing written", () => {
-    const e = setup("osb-route-card-inbox-");
+    const e = setup("o2b-route-card-inbox-");
     const identity = card(e.vault, "Maybe renew the policy", { column: "inbox" });
     const before = treeState(e.storeRoot);
     expect(completeItem(e.vault, identity, agentWith({ evidence: "renewed it" }))).toMatchObject({
@@ -280,7 +280,7 @@ describe("a card", () => {
 
 describe("the completion grounds", () => {
   test("a routed completion writes one private board-done; the pages gain no line from the board", () => {
-    const e = setup("osb-route-grounds-");
+    const e = setup("o2b-route-grounds-");
     const p = pledge(e.vault, "Send the draft", shift(5));
     const o = obligation(e.vault, "Water plants", "weekly", TODAY);
     expect(
@@ -342,7 +342,7 @@ describe("the completion grounds", () => {
 
 describe("the board side of tool-lane-write-keeps-standing (design L8)", () => {
   test("an obligation a person added completed by an agent holds on a fresh read; the repeat is already-done", () => {
-    const e = switchedMachine("osb-route-standing-obligation-");
+    const e = switchedMachine("o2b-route-standing-obligation-");
     setOriginChannel(ORIGIN_CHANNEL.cli);
     const slug = obligation(e.vault, "Water plants", "weekly", TODAY);
     setOriginChannel(ORIGIN_CHANNEL.mcpTool);
@@ -362,7 +362,7 @@ describe("the board side of tool-lane-write-keeps-standing (design L8)", () => {
   });
 
   test("a pledge a person added fulfilled by an agent with the user's words holds; the repeat is already-done", () => {
-    const e = switchedMachine("osb-route-standing-pledge-");
+    const e = switchedMachine("o2b-route-standing-pledge-");
     setOriginChannel(ORIGIN_CHANNEL.cli);
     const slug = pledge(e.vault, "Send the draft", shift(5));
     setOriginChannel(ORIGIN_CHANNEL.mcpTool);
@@ -380,7 +380,7 @@ describe("the board side of tool-lane-write-keeps-standing (design L8)", () => {
   });
 
   test("a lane write refused by 2.0.5's version check answers entry-changed and writes no board-done", () => {
-    const e = switchedMachine("osb-route-standing-changed-");
+    const e = switchedMachine("o2b-route-standing-changed-");
     const slug = obligation(e.vault, "Water plants", "weekly", TODAY);
     // A shard read and then gone: the next base is not whole (lane-standing case (i)).
     const peer = appendRecord(openStore({ root: e.storeRoot, device: "dev-b" }), {
@@ -440,7 +440,7 @@ function aheadOnReadBack(e: StoreEnv, rel: string): { fired: boolean; restore: (
 
 describe("2.0.5's not-applied and a grounds write that fails (review of WP3 and WP5, finding 5)", () => {
   test("a lane write the store does not apply answers not-applied and writes no board-done", () => {
-    const e = switchedMachine("osb-route-not-applied-");
+    const e = switchedMachine("o2b-route-not-applied-");
     const slug = obligation(e.vault, "Water plants", "weekly", TODAY);
     const race = aheadOnReadBack(e, `obligations/${slug}.md`);
     let answer: unknown;
@@ -460,7 +460,7 @@ describe("2.0.5's not-applied and a grounds write that fails (review of WP3 and 
   });
 
   test("grounds the board writer refuses: the pledge is done, the answer names the lost grounds, a retry is already-done", () => {
-    const e = setup("osb-route-grounds-refused-");
+    const e = setup("o2b-route-grounds-refused-");
     const slug = pledge(e.vault, "Send the draft", shift(5));
     const evidence = "x".repeat(BOARD_TEXT_MAX_CHARS + 1);
     const answer = completeItem(e.vault, `pledge:${slug}`, agentWith({ evidence }));
@@ -497,7 +497,7 @@ describe("2.0.5's not-applied and a grounds write that fails (review of WP3 and 
   test.skipIf(CHMOD_CANNOT_DENY)(
     "POSIX only, not as root: a grounds write that throws leaves the occurrence done and throws nothing",
     () => {
-      const e = setup("osb-route-grounds-throws-");
+      const e = setup("o2b-route-grounds-throws-");
       const slug = obligation(e.vault, "Water plants", "weekly", TODAY);
       const folder = join(e.storeRoot, "private", "board");
       mkdirSync(folder, { recursive: true });
@@ -524,7 +524,7 @@ describe("2.0.5's not-applied and a grounds write that fails (review of WP3 and 
 
 describe("a store handle that no machine config names (design L8, Limits 22)", () => {
   test("a pledge and an obligation are refused, a milestone of the handle is completed on it", () => {
-    const e = setup("osb-route-handle-");
+    const e = setup("o2b-route-handle-");
     const p = pledge(e.vault, "Send the draft", shift(5));
     const o = obligation(e.vault, "Water plants", "weekly", TODAY);
     const root = join(e.parent, "other-store");

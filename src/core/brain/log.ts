@@ -979,7 +979,7 @@ function parseIsoUtc(timestamp: string): IsoUtcParts {
  *
  * A log entry is the one record shape whose SUBJECT is another artifact:
  * it says what was applied to which preference, over which page. Two
- * surfaces filter log rows by what they name - the `osb://log/{date}`
+ * surfaces filter log rows by what they name - the `o2b://log/{date}`
  * resource and `brain_query` - and a second copy of the answer would be
  * how one of the two comes to disclose more than the other.
  *

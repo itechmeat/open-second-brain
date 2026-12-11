@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 test.skipIf(CHMOD_CANNOT_DENY)("a failed adoption leaves nothing, and the next read adopts", () => {
-  env = makeStoreEnv("osb-secrets-adopt-", { legacyTree: false });
+  env = makeStoreEnv("o2b-secrets-adopt-", { legacyTree: false });
   // The state moves out of the vault and is seeded before any secret exists.
   mkdirSync(join(env.vault, DERIVED_STORE_DIR), { recursive: true });
   writeFileSync(join(env.vault, DERIVED_STORE_DIR, "bootstrap.json"), "{}");

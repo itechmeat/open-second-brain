@@ -2,7 +2,7 @@
  * Source-ingest pipeline (Knowledge Provenance suite). One text-bearing source
  * becomes entity/concept pages plus a per-source summary page that backlinks
  * the source, lists the entities it introduced, and lists its connections to
- * pre-existing material. Idempotent on the source path. OSB runs no model -
+ * pre-existing material. Idempotent on the source path. O2B runs no model -
  * the agent supplies the extraction and the summary prose.
  */
 

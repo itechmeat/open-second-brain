@@ -39,7 +39,7 @@ const CONFORMING_BLOCK = [
   "# >>> open-second-brain managed >>>",
   "Memory write gate: write every durable fact you learn to the Open Second",
   "Brain in the same turn, as an atomic fact, through the note tools;",
-  "@osb set mutations require guardrails.marker_writeback in _brain.yaml.",
+  "@o2b set mutations require guardrails.marker_writeback in _brain.yaml.",
   "# <<< open-second-brain managed <<<",
 ].join("\n");
 

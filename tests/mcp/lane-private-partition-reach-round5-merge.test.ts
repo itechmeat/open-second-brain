@@ -50,7 +50,7 @@ function attempt(e: LaneEnv, remote: boolean): unknown {
 
 describe("a preference merge the entity guard refuses with no private entry held", () => {
   test("a remote merge gets the guard's own refusal, as a local one does", () => {
-    const e = makeLaneEnv("store", "osb-lane-round5-merge-");
+    const e = makeLaneEnv("store", "o2b-lane-round5-merge-");
     lanes.push(e);
     for (const name of ["Zqmary Somerville", "Zqada Lovelace"]) {
       upsertEntity(e.vault, { category: "people", name, agent: AGENT, now: NOW });

@@ -65,7 +65,7 @@ const FAST = { settleMs: 0 } as const;
 
 /** Whether this host lets the test create a symlink (Windows needs a privilege). */
 const CAN_SYMLINK = ((): boolean => {
-  const probe = mkdtempSync(join(tmpdir(), "osb-symlink-probe-"));
+  const probe = mkdtempSync(join(tmpdir(), "o2b-symlink-probe-"));
   try {
     symlinkSync(probe, join(probe, "link"), "dir");
     return true;

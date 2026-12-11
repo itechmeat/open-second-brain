@@ -305,12 +305,12 @@ describe("planBatches — resume (t_ba1fa5f6)", () => {
     expect(plan.resumedCompleted).toBe(0);
   });
 
-  test("OSB_INGEST_NO_CHECKPOINT makes resume a no-op (nothing excluded)", () => {
+  test("O2B_INGEST_NO_CHECKPOINT makes resume a no-op (nothing excluded)", () => {
     writeSized("Big/a.md", 100);
     writeSized("Big/b.md", 100);
     const fresh = planBatches(vault, "Big", { maxBatchBytes: 10_000, maxBatchFiles: 100 });
     try {
-      process.env["OSB_INGEST_NO_CHECKPOINT"] = "1";
+      process.env["O2B_INGEST_NO_CHECKPOINT"] = "1";
       // record is inert under the opt-out, and so is the resume read.
       recordCompleted(vault, fresh.planId, "Big", ["Big/a.md"], new Date());
       const plan = planBatches(vault, "Big", {
@@ -321,7 +321,7 @@ describe("planBatches — resume (t_ba1fa5f6)", () => {
       expect(plan.totalFiles).toBe(2);
       expect(plan.resumedCompleted).toBe(0);
     } finally {
-      delete process.env["OSB_INGEST_NO_CHECKPOINT"];
+      delete process.env["O2B_INGEST_NO_CHECKPOINT"];
     }
   });
 });

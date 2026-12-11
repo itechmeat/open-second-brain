@@ -18,7 +18,7 @@ import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND } from "../../../src/core/brai
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-digest-ma-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-digest-ma-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
   mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
   mkdirSync(join(vault, "Brain", "log"), { recursive: true });

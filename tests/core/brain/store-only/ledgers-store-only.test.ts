@@ -266,7 +266,7 @@ const CASES: ReadonlyArray<LedgerCase> = [
 describe("a switched machine writes every ledger to the store only", () => {
   for (const c of CASES) {
     test(`${c.name}: one ${c.ledger} row, no byte under the vault, read back`, () => {
-      env = makeStoreEnv("osb-wp3-ledger-", { dualWrite: false });
+      env = makeStoreEnv("o2b-wp3-ledger-", { dualWrite: false });
       switchDevice(env.storeRoot);
       const before = vaultDigest(env.vault);
       c.write(env.vault);
@@ -277,7 +277,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   }
 
   test("an idempotency key remembered in the store is honoured on a retry", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     switchDevice(env.storeRoot);
     expect(rememberKey(env.vault, { key: "k", contentHash: "c" }).status).toBe("inserted");
     expect(rememberKey(env.vault, { key: "k", contentHash: "c" }).status).toBe("duplicate_match");
@@ -286,7 +286,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   });
 
   test("git dedups against the store and keeps its watermark device-local", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     switchDevice(env.storeRoot);
     const before = vaultDigest(env.vault);
     CASES.find((c) => c.ledger === "git-commits")!.write(env.vault);
@@ -299,7 +299,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   });
 
   test("the truth state is folded from the store rows, and a sweep is refused", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     switchDevice(env.storeRoot);
     CASES.find((c) => c.ledger === "truth-claims")!.write(env.vault);
     expect(readTruthState(env.vault)?.slots).toHaveLength(1);
@@ -307,7 +307,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   });
 
   test("the maintenance journal sweep rewrites nothing", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     switchDevice(env.storeRoot);
     const before = vaultDigest(env.vault);
     sweepJournal(env.vault, 0);
@@ -315,7 +315,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   });
 
   test("a store failure fails a ledger write with its reason", () => {
-    env = makeStoreEnv("osb-wp3-ledger-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-ledger-", { partitions: [], legacyTree: false });
     expect(() =>
       appendDecisionChangeReceipt(env!.vault, {
         subject: "tabs",
@@ -330,7 +330,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   });
 
   test("telemetry and the lineage hook path stay fail-open", () => {
-    env = makeStoreEnv("osb-wp3-ledger-", { partitions: [], legacyTree: false });
+    env = makeStoreEnv("o2b-wp3-ledger-", { partitions: [], legacyTree: false });
     expect(recordQueryDemand(env.vault, { query: "alpha beta", resultCount: 1 })).not.toBeNull();
     expect(() =>
       appendMetric(env!.vault, { surface: "dream_run", runAt: TS, payload: { n: 1 } }),
@@ -347,7 +347,7 @@ describe("a switched machine writes every ledger to the store only", () => {
   });
 
   test("a gap recorded before the switch is still reported after it", () => {
-    env = makeStoreEnv("osb-lineage-gap-switch-", { dualWrite: false });
+    env = makeStoreEnv("o2b-lineage-gap-switch-", { dualWrite: false });
     // Recorded while unswitched: the sidecar sits under the vault's state.
     const legacyGaps = sessionLineageGapsPath(env.vault);
     mkdirSync(dirname(legacyGaps), { recursive: true });
@@ -364,7 +364,7 @@ describe("a switched machine writes every ledger to the store only", () => {
 describe("an unswitched machine keeps its legacy ledgers", () => {
   for (const c of CASES) {
     test(`${c.name}: the legacy file and the dual write`, () => {
-      env = makeStoreEnv("osb-wp3-ledger-");
+      env = makeStoreEnv("o2b-wp3-ledger-");
       const before = vaultDigest(env.vault);
       c.write(env.vault);
       expect(vaultDigest(env.vault)).not.toBe(before);
@@ -392,7 +392,7 @@ function malformedUpdate(vault: string): void {
 
 describe("the ledgers the migration names get their first store writers", () => {
   test("capture decisions, search feedback and search reinforce land in the store only", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     switchDevice(env.storeRoot);
     const before = vaultDigest(env.vault);
     malformedUpdate(env.vault);
@@ -411,7 +411,7 @@ describe("the ledgers the migration names get their first store writers", () => 
   });
 
   test("a gate naming the vault refuses the feedback before its ledger row is appended", () => {
-    env = makeStoreEnv("osb-wp3-feedback-gate-");
+    env = makeStoreEnv("o2b-wp3-feedback-gate-");
     switchDevice(env.storeRoot);
     holdMigrationGate(env.vault, "migrate-stale");
     try {
@@ -423,7 +423,7 @@ describe("the ledgers the migration names get their first store writers", () => 
   });
 
   test("learned weights are folded from the feedback rows when the cache is missing or behind", () => {
-    env = makeStoreEnv("osb-wp3-weights-");
+    env = makeStoreEnv("o2b-wp3-weights-");
     switchDevice(env.storeRoot);
     recordRecallFeedback(env.vault, FEEDBACK);
     // As after the migration, which drops the cache: the rows are there.
@@ -442,7 +442,7 @@ describe("the ledgers the migration names get their first store writers", () => 
   });
 
   test("a weights cache cut short is folded again from the rows", () => {
-    env = makeStoreEnv("osb-wp3-weights-torn-");
+    env = makeStoreEnv("o2b-wp3-weights-torn-");
     switchDevice(env.storeRoot);
     recordRecallFeedback(env.vault, FEEDBACK);
     // A crash during the cache's plain write left half a file.
@@ -451,7 +451,7 @@ describe("the ledgers the migration names get their first store writers", () => 
   });
 
   test("a reinforce reset is a store row that hides every earlier event", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     switchDevice(env.storeRoot);
     recordReinforce(env.vault, ["Notes/x.md"], { nowMs: 1 });
     const before = reinforceFingerprint(env.vault);
@@ -470,7 +470,7 @@ describe("the ledgers the migration names get their first store writers", () => 
   });
 
   test("an unswitched machine keeps their legacy files and writes no store row", () => {
-    env = makeStoreEnv("osb-wp3-ledger-");
+    env = makeStoreEnv("o2b-wp3-ledger-");
     malformedUpdate(env.vault);
     recordRecallFeedback(env.vault, FEEDBACK);
     recordReinforce(env.vault, ["Notes/x.md"], { nowMs: Date.parse(TS) });
@@ -485,7 +485,7 @@ describe("the ledgers the migration names get their first store writers", () => 
 
 describe("device-local surfaces of a store-only machine (D14 item 11)", () => {
   test("search activation and dream workruns live in device-local state", () => {
-    env = makeStoreEnv("osb-wp3-local-");
+    env = makeStoreEnv("o2b-wp3-local-");
     switchDevice(env.storeRoot);
     const before = vaultDigest(env.vault);
     const storeBefore = allStoreRecords().length;

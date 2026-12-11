@@ -12,7 +12,7 @@ Open Second Brain carries what agents learn into future sessions. Four
 responsibilities:
 
 1. **Capture.** Agents and people record taste signals, notes, decisions
-   and evidence through the MCP tools, the hooks, the CLI and `@osb`
+   and evidence through the MCP tools, the hooks, the CLI and `@o2b`
    markers. Every record names the agent that wrote it.
 2. **Keep.** Records go to the **brain store**: append-only files outside
    the vault, in a `shared` and a `private` partition. A sync tool you
@@ -99,7 +99,7 @@ caller names and can move a note to a second top-level directory,
 │   └── brain.sqlite                # SQLite + FTS5 + optional sqlite-vec
 │
 └── Daily/                          # OPERATOR-OWNED user notes (any folder name)
-    └── 2026-05-14.md               # listed in notes.read_paths for @osb scanning
+    └── 2026-05-14.md               # listed in notes.read_paths for @o2b scanning
 ```
 
 `Brain/active.md` and `.open-second-brain/brain.sqlite` are **derived** —
@@ -123,7 +123,7 @@ flowchart LR
 (daily journals, weekly notes, etc.) live in folders the operator
 names — wherever they want them. List those folders under
 `notes.read_paths` in `_brain.yaml` to opt the agent into scanning
-them for `@osb` markers.
+them for `@o2b` markers.
 
 ## A preference's lifecycle
 
@@ -238,8 +238,8 @@ Two important properties of this flow:
 Four independent paths land a signal in `Brain/inbox/`:
 
 - **Live** - the agent calls `brain_feedback` (MCP) or `o2b brain feedback` (CLI) the moment the rule is formulated. This is the path the end-to-end sequence above documents.
-- **Inline** - the user (or agent) writes an `@osb` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@osb✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@osb feedback negative topic=... principle="..."` or a fenced ` ```osb` block with YAML inside.
-- **Session import** - `o2b brain import-session <path>` reads a Claude Code / Codex CLI / Hermes session JSONL and extracts both `@osb` markers from message text and replays of `brain_feedback` tool-use calls. Useful when MCP was not available at recording time or the agent did not make the call live. Since v1.50.0 the same verb also sweeps the machine: `--status` reports per-runtime coverage over the session roots this build declares, `--discover` lists the logs that have never been imported, and `--discover --all` imports them through the same code path a named path takes. A content-digest ledger under `<vault>/.open-second-brain/` keeps a re-run from re-parsing a log whose bytes have not changed.
+- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside.
+- **Session import** - `o2b brain import-session <path>` reads a Claude Code / Codex CLI / Hermes session JSONL and extracts both `@o2b` markers from message text and replays of `brain_feedback` tool-use calls. Useful when MCP was not available at recording time or the agent did not make the call live. Since v1.50.0 the same verb also sweeps the machine: `--status` reports per-runtime coverage over the session roots this build declares, `--discover` lists the logs that have never been imported, and `--discover --all` imports them through the same code path a named path takes. A content-digest ledger under `<vault>/.open-second-brain/` keeps a re-run from re-parsing a log whose bytes have not changed.
 - **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which captures the payload in-process through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb), handing an event that needs the signal dedup index to a detached worker. `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs are captured immediately through the same signal dedup hash, while SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations append non-blocking lifecycle audit/log rows. The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
 
 Session capture is role-filterable (since v0.37.0): `session_capture_roles`
@@ -504,7 +504,7 @@ flowchart LR
     Dream[dream pass] -- regenerate --> Active[Brain/active.md]
     Pin[o2b brain pin / unpin] -- regenerate --> Active
     Active -- "SessionStart hook<br/>(startup | resume | clear | compact)" --> ClaudeStart["Claude Code / Codex<br/>session start + after /compact"]
-    Active -- "osb://preferences/active" --> MCPHost["MCP host (Hermes, others)"]
+    Active -- "o2b://preferences/active" --> MCPHost["MCP host (Hermes, others)"]
     Active -- "brain_context tool" --> PullRT["Aider / raw API<br/>(no SessionStart hook)"]
     Pinned[Brain/pinned.md] -- "brain_context tool" --> PullRT
 ```
@@ -684,7 +684,7 @@ flowchart LR
   model turn of its own; on runtimes where
   a Stop block would force a continuation turn the hook stays silent.
 - **MCP Resources** expose the same content for hosts that prefer
-  pull access (`osb://preferences/active` and friends in the table
+  pull access (`o2b://preferences/active` and friends in the table
   above). The MCP `initialize` reply advertises the `resources`
   capability so clients know to enumerate them.
 - **`brain_context` MCP tool** (v0.10.10) lives in the always-loaded
@@ -829,7 +829,7 @@ are mirrored in MCP; destructive operations are CLI-only by design.
 | Upgrade managed files      | `o2b brain upgrade`                                                     | — (CLI-only)           | migrates the two release-owned files (`Brain/_brain.yaml`, `Brain/_BRAIN.md`) forward and repairs `principle` frontmatter in `Brain/preferences/` corrupted by leaked tool-call fragments or escaped quote chains. `_brain.yaml` is text-merged additively (user values, comments, and ordering preserved); `_BRAIN.md` is byte-compared and overwritten, unless the synced copy comes from a newer release. `--dry-run` prints a per-file plan; `--check` exits 2 on pending updates (CI-friendly); `--apply --yes` applies the plan it showed: a file edited after the plan was read is refused before the `upgrade-<ts>` snapshot, and again at each write, instead of being overwritten. After a plugin update the MCP server and the `SessionStart` hook run the same upgrade in a detached worker, off the start-up path, and back off after a failure (see `docs/updating.md`). |
 | Export active prefs        | `o2b brain export --format json\|llms-txt`                              | — (CLI-only)           | read-only dump of `confirmed \| unconfirmed \| quarantine` preferences from `Brain/preferences/`. `--out <path>` writes a file (refuses to overwrite without `--force`); default sink is stdout. Retired and signal artifacts are deliberately excluded.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Export a transcript corpus | `o2b brain export --format transcripts-jsonl --transcripts <file\|dir>` | — (CLI-only)           | since v1.50.0: one JSON object per line, one per CONVERSATION, built from recorded session logs. Reads no vault. Messages carry role, text and the NAMES of the tools a turn called, never the tool inputs. `--runtime` filters by adapter; `--since`/`--until` select whole conversations by their start. Guarded record by record; a secret-shaped identifier refuses the whole export and writes nothing. Full contract in [`cli-reference.md`](cli-reference.md).                                                                                                                                                                                                                                                     |
-| Force-directed explorer    | `o2b brain explorer [--port \| --export]`                               | — (CLI-only)           | live HTTP on `127.0.0.1` (default `:7777`) or single-file HTML at `<path>`; renders preferences + retired as a graph; zero backend. Keyboard-accessible `<ul role="listbox">` mirror of visible nodes (ArrowUp/Down/Home/End/Enter/Escape); layout + filter state persisted to `localStorage` under `osb-explorer-layout:<vault_basename>`; "Reset layout" button clears the key.                                                                                                                                                                                                                                                                                                                                         |
+| Force-directed explorer    | `o2b brain explorer [--port \| --export]`                               | — (CLI-only)           | live HTTP on `127.0.0.1` (default `:7777`) or single-file HTML at `<path>`; renders preferences + retired as a graph; zero backend. Keyboard-accessible `<ul role="listbox">` mirror of visible nodes (ArrowUp/Down/Home/End/Enter/Escape); layout + filter state persisted to `localStorage` under `o2b-explorer-layout:<vault_basename>`; "Reset layout" button clears the key.                                                                                                                                                                                                                                                                                                                                         |
 | Import Claude memory       | `o2b brain import-claude-memory`                                        | — (CLI-only)           | imports `metadata.type=feedback` entries from a Claude Code memory directory into `Brain/preferences/`. `--dry-run` prints a per-file plan; `--apply --yes` takes an `import-claude-memory-<ts>` snapshot before writing. Sidecar manifest `Brain/.imports/claude-memory.json` keys idempotency on body sha256. `UPDATE` preserves the eight evidence-related frontmatter fields. `CONFLICT` (existing pref outside the manifest) lands the safe writes and exits 2.                                                                                                                                                                                                                                                      |
 | Daily discipline report    | `o2b discipline report`                                                 | — (CLI-only)           | renders a deterministic plain Markdown report comparing per-agent brain-events vs runtime-agnostic activity (git/mtime/vault delta) plus a complexity-to-thinking ratio; doctor reports the daily verdict as advice. `alert` fires when taste events (`feedback`+`apply_evidence`) are zero while activity is non-zero, or when structural churn grows much faster than recorded thinking. The 1.x installer is removed; doctor names the Hermes jobs it left. |
 
@@ -845,14 +845,14 @@ content as **resources** (added in v0.9.1):
 
 | Resource URI               | Body                                                                                                                                               |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `osb://preferences/active` | `Brain/active.md` (auto-regenerated on first read if missing)                                                                                      |
-| `osb://digest/latest`      | the digest, the same body as `brain_brief` with `view=digest`                                                                                      |
-| `osb://status`             | Markdown form of the `second_brain_status.brain` block                                                                                             |
-| `osb://preference/{id}`    | one `pref-` / `ret-` file                                                                                                                          |
-| `osb://rule-topic/{slug}`  | every signal + active/retired pref for a rule topic (`osb://topic/{slug}` is an alias for one minor version)                                       |
-| `osb://topic/{id}`         | one topic's page (see [topics.md](topics.md))                                                                                                      |
-| `osb://log/{date}`         | one day's `Brain/log/YYYY-MM-DD.md` (a parallel `YYYY-MM-DD.jsonl` sidecar carries the same events as one JSON row per line for machine consumers) |
-| `osb://backlinks/{id}`     | inverted reference map for `<id>`                                                                                                                  |
+| `o2b://preferences/active` | `Brain/active.md` (auto-regenerated on first read if missing)                                                                                      |
+| `o2b://digest/latest`      | the digest, the same body as `brain_brief` with `view=digest`                                                                                      |
+| `o2b://status`             | Markdown form of the `second_brain_status.brain` block                                                                                             |
+| `o2b://preference/{id}`    | one `pref-` / `ret-` file                                                                                                                          |
+| `o2b://rule-topic/{slug}`  | every signal + active/retired pref for a rule topic (`o2b://topic/{slug}` is an alias for one minor version)                                       |
+| `o2b://topic/{id}`         | one topic's page (see [topics.md](topics.md))                                                                                                      |
+| `o2b://log/{date}`         | one day's `Brain/log/YYYY-MM-DD.md` (a parallel `YYYY-MM-DD.jsonl` sidecar carries the same events as one JSON row per line for machine consumers) |
+| `o2b://backlinks/{id}`     | inverted reference map for `<id>`                                                                                                                  |
 
 Resources are pure read; mutating verbs stay on `tools/call`.
 

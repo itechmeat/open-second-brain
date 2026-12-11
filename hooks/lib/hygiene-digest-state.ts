@@ -43,9 +43,9 @@ import type { HygieneFinding } from "../../src/core/brain/hygiene/types.ts";
  * the hook's static import graph stays free of the session-state module
  * (and its lock machinery) on the flag-off path.
  */
-const OSB_DIR_NAME = ".open-second-brain";
+const O2B_DIR_NAME = ".open-second-brain";
 
-/** The single ledger file name, directly under {@link OSB_DIR_NAME}. */
+/** The single ledger file name, directly under {@link O2B_DIR_NAME}. */
 export const HYGIENE_DIGEST_HASH_FILENAME = "hygiene-digest.hash";
 
 /** A ledger file holds exactly one lowercase hex SHA-256 and nothing else. */
@@ -56,7 +56,7 @@ const HASH_LINE_RE = /^[0-9a-f]{64}$/;
  * itself on an unswitched machine).
  */
 export function hygieneDigestHashPath(stateRoot: string): string {
-  return join(stateRoot, OSB_DIR_NAME, HYGIENE_DIGEST_HASH_FILENAME);
+  return join(stateRoot, O2B_DIR_NAME, HYGIENE_DIGEST_HASH_FILENAME);
 }
 
 /**
@@ -88,7 +88,7 @@ export function hygieneDigestHashMatches(stateRoot: string, hash: string): boole
  */
 export function writeHygieneDigestHash(stateRoot: string, hash: string): boolean {
   try {
-    if (derivedDirIsSymlinked(stateRoot, OSB_DIR_NAME)) return false;
+    if (derivedDirIsSymlinked(stateRoot, O2B_DIR_NAME)) return false;
     if (!HASH_LINE_RE.test(hash)) return false;
     const path = hygieneDigestHashPath(stateRoot);
     mkdirSync(dirname(path), { recursive: true });

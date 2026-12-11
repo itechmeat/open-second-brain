@@ -79,7 +79,7 @@ function syncShards(from: string, to: string): void {
 }
 
 test("two switched devices minting from one input both keep their records", () => {
-  env = makeStoreEnv("osb-cross-device-ids-", { dualWrite: false, legacyTree: false });
+  env = makeStoreEnv("o2b-cross-device-ids-", { dualWrite: false, legacyTree: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   for (const device of ["dev-a", "dev-b"]) {
     appendRecord(store, {

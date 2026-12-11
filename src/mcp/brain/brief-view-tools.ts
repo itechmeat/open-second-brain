@@ -206,7 +206,7 @@ export async function toolBrainDigest(
   // record below the caller's reach, or withheld by the enforced ownership
   // scope, is absent from every row and count. Passing the predicate
   // whenever it would withhold anything - rather than only below local
-  // reach - is the view the `osb://digest/latest` resource renders the
+  // reach - is the view the `o2b://digest/latest` resource renders the
   // same caller with, so the agent summary, the backlink counts and the
   // connection health cannot count the events and records those sections
   // beside them already withhold. With no rule live the predicate is
@@ -622,7 +622,7 @@ export async function toolBrainOperatorSummary(
  * `brain_brief view=today` - the today operator dashboard: due/overdue
  * obligations, one-off pledges, open loops, merged recent activity, and
  * a totals rollup. Read-only; the clock is resolved at the tool boundary
- * so the core builder stays deterministic. Write-back (the `@osb set`
+ * so the core builder stays deterministic. Write-back (the `@o2b set`
  * engine) stays CLI-only in this release and is deliberately not
  * exposed here.
  */

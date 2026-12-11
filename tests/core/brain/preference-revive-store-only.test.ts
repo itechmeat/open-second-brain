@@ -42,7 +42,7 @@ const input = {
 };
 
 test("a create over a retired fold entry starts with no retire metadata", () => {
-  env = makeStoreEnv("osb-pref-revive-", { dualWrite: false });
+  env = makeStoreEnv("o2b-pref-revive-", { dualWrite: false });
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",
@@ -65,7 +65,7 @@ test("a create over a retired fold entry starts with no retire metadata", () => 
 });
 
 test("a create over a retired fold entry carries no field of the old life", () => {
-  env = makeStoreEnv("osb-pref-revive-fields-", { dualWrite: false });
+  env = makeStoreEnv("o2b-pref-revive-fields-", { dualWrite: false });
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",
@@ -89,7 +89,7 @@ test("a create over a retired fold entry carries no field of the old life", () =
 });
 
 test("an overwrite of a preference the fold holds as private stays in private", () => {
-  env = makeStoreEnv("osb-pref-overwrite-private-", { dualWrite: false });
+  env = makeStoreEnv("o2b-pref-overwrite-private-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
     partition: "shared",
@@ -123,7 +123,7 @@ test("an overwrite of a preference the fold holds as private stays in private", 
 });
 
 test("a preference the fold holds as private keeps its retire in private", () => {
-  env = makeStoreEnv("osb-pref-retire-private-", { dualWrite: false });
+  env = makeStoreEnv("o2b-pref-retire-private-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
     partition: "shared",
@@ -159,7 +159,7 @@ test("a preference the fold holds as private keeps its retire in private", () =>
 });
 
 test("a page rewrite that drops a field clears it in the fold", () => {
-  env = makeStoreEnv("osb-pref-rewrite-drop-", { dualWrite: false });
+  env = makeStoreEnv("o2b-pref-rewrite-drop-", { dualWrite: false });
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",
@@ -176,7 +176,7 @@ test("a page rewrite that drops a field clears it in the fold", () => {
 });
 
 test("the timeline shows a retire the fold holds", () => {
-  env = makeStoreEnv("osb-timeline-retire-", { dualWrite: false });
+  env = makeStoreEnv("o2b-timeline-retire-", { dualWrite: false });
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",
@@ -196,7 +196,7 @@ test("the timeline shows a retire the fold holds", () => {
 });
 
 test("a merge pointer to a live preference is resolved, and pref-x never points at ret-x", () => {
-  env = makeStoreEnv("osb-merge-chain-store-", { dualWrite: false });
+  env = makeStoreEnv("o2b-merge-chain-store-", { dualWrite: false });
   appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",

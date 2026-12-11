@@ -49,7 +49,7 @@ describe("a link at one of the page's paths (POSIX only)", () => {
   test.skipIf(IS_WINDOWS).each(["page", "stamp"] as const)(
     "a link at the %s to a note of the vault: the publish replaces the link itself, and the note is unchanged",
     (at) => {
-      const { e, store, paths, target } = setup(`osb-html-link-${at}-`);
+      const { e, store, paths, target } = setup(`o2b-html-link-${at}-`);
       const note = join(target, "note.md");
       symlinkSync(note, paths[at]);
       expect(publishBoardHtml(store, e.vault, writeAlways(S1), {})).toMatchObject({ wrote: true });
@@ -62,7 +62,7 @@ describe("a link at one of the page's paths (POSIX only)", () => {
   test.skipIf(IS_WINDOWS)(
     "a link at the lock to a folder of the vault: nothing is published, and the folder is left as it was",
     () => {
-      const { e, store, paths, target } = setup("osb-html-link-lock-");
+      const { e, store, paths, target } = setup("o2b-html-link-lock-");
       symlinkSync(target, paths.lock, "dir");
       expect(publishBoardHtml(store, e.vault, writeAlways(S1), { waitMs: 100 })).toEqual({
         busy: true,
@@ -75,7 +75,7 @@ describe("a link at one of the page's paths (POSIX only)", () => {
   test.skipIf(IS_WINDOWS)(
     "a link at the staging folder to a folder of the vault: nothing is staged or removed there, and the page is published through a staging folder of its own",
     () => {
-      const { e, store, paths, target } = setup("osb-html-link-stage-");
+      const { e, store, paths, target } = setup("o2b-html-link-stage-");
       symlinkSync(target, paths.stage, "dir");
       expect(publishBoardHtml(store, e.vault, writeAlways(S1), {})).toMatchObject({ wrote: true });
       expect(readdirSync(target)).toEqual(["note.md"]);
@@ -88,7 +88,7 @@ describe("a link at one of the page's paths (POSIX only)", () => {
 
 describe("a state folder named through ..", () => {
   test("a state folder whose path climbs out of a folder of the vault and back into it refuses with html-refused", () => {
-    env = makeStoreEnv("osb-html-dotdot-");
+    env = makeStoreEnv("o2b-html-dotdot-");
     card(env.vault, "Renew the lease");
     const state = join(env.vault, "sub", "..", "state-here");
     process.env["XDG_STATE_HOME"] = state;

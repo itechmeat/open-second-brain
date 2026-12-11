@@ -301,7 +301,7 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
   const { spawnSync } = nodeChildProcess;
 
   const withStub = (fn: (stubDir: string) => void): void => {
-    const dir = mkdtempSync(join(nodeOs.tmpdir(), "osb-owner-command-"));
+    const dir = mkdtempSync(join(nodeOs.tmpdir(), "o2b-owner-command-"));
     try {
       const stub = join(dir, "o2b");
       writeFileSync(stub, '#!/bin/sh\nfor a in "$@"; do printf \'%s\\n\' "$a"; done\n');

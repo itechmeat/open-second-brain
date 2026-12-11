@@ -115,7 +115,7 @@ describe("Obsidian is present (D11.2)", () => {
   ] as const)(
     "%s: with the view folder in the vault, .obsidian/ in the vault root and obsidian.json in its place",
     (platform, place, envRel) => {
-      const m = machine(`osb-obsidian-${platform}-`);
+      const m = machine(`o2b-obsidian-${platform}-`);
       const env = Object.fromEntries(
         Object.entries(envRel).map(([key, value]) => [key, join(m.root, value)]),
       );
@@ -135,7 +135,7 @@ describe("Obsidian is present (D11.2)", () => {
   );
 
   test("the Flatpak and Snap places are Linux's only, and another platform's place does not count", () => {
-    const m = machine("osb-obsidian-cross-");
+    const m = machine("o2b-obsidian-cross-");
     mkdirSync(join(m.vault, ".obsidian"));
     touch(join(m.home, ".config", "obsidian", "obsidian.json"));
     const options = { vault: m.vault, viewDir: m.view, env: {}, home: m.home };
@@ -182,7 +182,7 @@ describe("the page Obsidian is asked to open (D11.3)", () => {
   ])(
     "auto picks board.base with Bases enabled in %s, no Kanban plugin, notes on and the base present",
     (_form, core) => {
-      const m = machine("osb-target-base-");
+      const m = machine("o2b-target-base-");
       vaultWith(m, { community: '["dataview"]', core, base: true });
       expect(target(m)).toEqual({ path: join(m.view, "board.base"), base: true });
     },
@@ -201,13 +201,13 @@ describe("the page Obsidian is asked to open (D11.3)", () => {
     ["notes off", { community: "[]", core: '["bases"]', base: true }, false],
     ["the base missing", { community: "[]", core: '["bases"]', base: false }, true],
   ] as const)("auto opens board.md with %s", (_name, files, notes) => {
-    const m = machine("osb-target-board-");
+    const m = machine("o2b-target-board-");
     vaultWith(m, files);
     expect(target(m, { notes })).toEqual({ path: join(m.view, "board.md"), base: false });
   });
 
   test("board_obsidian_page: base opens board.base where it exists, board.md where not; board opens board.md", () => {
-    const m = machine("osb-target-setting-");
+    const m = machine("o2b-target-setting-");
     vaultWith(m, { community: '["obsidian-kanban"]', core: "[]", base: true });
     expect(target(m, { setting: "base" })).toEqual({
       path: join(m.view, "board.base"),
@@ -219,7 +219,7 @@ describe("the page Obsidian is asked to open (D11.3)", () => {
   });
 
   test("a project board always opens its project page, also with board_obsidian_page: base", () => {
-    const m = machine("osb-target-project-");
+    const m = machine("o2b-target-project-");
     vaultWith(m, { community: "[]", core: '["bases"]', base: true });
     const projectPage = join(m.view, "board-projects", "app-abcdef.md");
     for (const setting of ["auto", "base", "board"] as const) {

@@ -1,9 +1,9 @@
 /**
  * Open-loops live scan (today-operator-surface, Task 2).
  *
- * An open loop is an `@osb loop <free text>` marker jotted into note
+ * An open loop is an `@o2b loop <free text>` marker jotted into note
  * prose. It stays in the prose forever and is never consumed; it counts
- * as open until a structural close token `@osb loop close id=<id>`
+ * as open until a structural close token `@o2b loop close id=<id>`
  * referencing its id appears anywhere in the scanned note space. There
  * is no store - the open set is re-derived on every call, so a hand
  * edit that deletes the marker silently closes the loop (accepted, per
@@ -69,7 +69,7 @@ export interface DuplicateOpenLoop {
 }
 
 /**
- * A `@osb loop close id=<id>` token whose id matches no open marker
+ * A `@o2b loop close id=<id>` token whose id matches no open marker
  * anywhere in the scanned space. Not an error - the open marker may have
  * been hand-deleted (design.md accepts prose edits as loop closure) - so
  * it is surfaced for visibility instead of failing the scan.

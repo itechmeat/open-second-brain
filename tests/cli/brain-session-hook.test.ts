@@ -33,7 +33,7 @@ describe("o2b brain session-hook", () => {
     const payload = {
       hook_event_name: "UserPromptSubmit",
       session_id: "cli-session",
-      prompt: "@osb feedback negative topic=cli-hook principle=capture-cli-hook",
+      prompt: "@o2b feedback negative topic=cli-hook principle=capture-cli-hook",
     };
 
     const result = await runCli(["brain", "session-hook", "--json"], {
@@ -55,7 +55,7 @@ describe("o2b brain session-hook", () => {
       env: env(),
       stdin: JSON.stringify({
         hook_event_name: "UserPromptSubmit",
-        prompt: "@osb feedback positive topic=dry-run principle=no-write",
+        prompt: "@o2b feedback positive topic=dry-run principle=no-write",
       }),
     });
 

@@ -49,7 +49,7 @@ async function call(
 
 describe("memory-contract tools with no vault", () => {
   test("brain_query looks a preference up in the store", async () => {
-    const server = serverWithoutVault("osb-novault-mcp-query-");
+    const server = serverWithoutVault("o2b-novault-mcp-query-");
     const fb = await call(server, "brain_feedback", {
       topic: "otter-rota",
       signal: "positive",
@@ -70,7 +70,7 @@ describe("memory-contract tools with no vault", () => {
   });
 
   test("brain_feedback then brain_search returns the record", async () => {
-    const server = serverWithoutVault("osb-novault-mcp-search-");
+    const server = serverWithoutVault("o2b-novault-mcp-search-");
     const written = await call(server, "brain_feedback", {
       topic: "kingfisher-naming",
       signal: "positive",
@@ -84,7 +84,7 @@ describe("memory-contract tools with no vault", () => {
   });
 
   test("evidence, note, pinned context, context, changes, dream, doctor and status answer", async () => {
-    const server = serverWithoutVault("osb-novault-mcp-tools-");
+    const server = serverWithoutVault("o2b-novault-mcp-tools-");
     const fb = await call(server, "brain_feedback", {
       topic: "plain-words",
       signal: "positive",

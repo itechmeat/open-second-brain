@@ -3,7 +3,7 @@
  *
  * The agent pulls N sources and synthesizes findings; it submits the title,
  * the consulted sources, and the findings (each citing the source that flagged
- * it). OSB runs no model - it validates the citation contract and writes a
+ * it). O2B runs no model - it validates the citation contract and writes a
  * dated, cited report page into the vault. A finding with no source, or one
  * citing an unconsulted source, is rejected as INVALID_PARAMS.
  */
@@ -58,7 +58,7 @@ export const RESEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Write a dated, cited research report. Supply `title`, consulted `sources`, and `findings` (each citing its source). OSB rejects uncited findings, then writes one report page per date+title (idempotent). OSB runs no model.",
+      "Write a dated, cited research report. Supply `title`, consulted `sources`, and `findings` (each citing its source). O2B rejects uncited findings, then writes one report page per date+title (idempotent). O2B runs no model.",
     inputSchema: {
       type: "object",
       properties: {

@@ -1662,6 +1662,7 @@ src/core/search/with-timeout.ts
 src/core/secret-ref.ts
 src/core/secret-resolver.ts
 src/core/shell-quote.ts
+src/core/short-name.ts
 src/core/sqlite-close.ts
 src/core/sqlite-file-set.ts
 src/core/state/machine-state.ts

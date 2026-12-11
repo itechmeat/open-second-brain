@@ -22,8 +22,8 @@ const temp = tempDirs();
 let store: TestStore;
 let vault: string;
 beforeEach(() => {
-  store = makeTestStore("osb-exporters-");
-  vault = temp("osb-exporters-vault-");
+  store = makeTestStore("o2b-exporters-");
+  vault = temp("o2b-exporters-vault-");
   mkdirSync(join(vault, "Brain", "log"), { recursive: true });
 });
 afterEach(() => store.cleanup());

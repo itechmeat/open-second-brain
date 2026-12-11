@@ -1,6 +1,6 @@
 /**
  * MCP integration test for `brain_research_report` (Knowledge Provenance
- * suite). The agent supplies title + consulted sources + cited findings; OSB
+ * suite). The agent supplies title + consulted sources + cited findings; O2B
  * validates the citation contract and writes a dated report page.
  */
 

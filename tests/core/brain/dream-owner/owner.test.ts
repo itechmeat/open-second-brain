@@ -37,7 +37,7 @@ let m: Machines;
 let savedWait: string | undefined;
 beforeEach(() => {
   clock = NOW;
-  m = makeMachines(["dev-a", "dev-b", "dev-c"], "osb-dream-owner-");
+  m = makeMachines(["dev-a", "dev-b", "dev-c"], "o2b-dream-owner-");
   savedWait = process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"];
   process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "100";
 });

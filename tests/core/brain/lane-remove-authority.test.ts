@@ -93,7 +93,7 @@ describe("a removal or a move through an agent tool over an operator's entry", (
     test(
       caseName(machine, "an obligation removed by the tool leaves the list and is archived"),
       async () => {
-        env = machineFor(machine, "osb-obligation-remove-authority-");
+        env = machineFor(machine, "o2b-obligation-remove-authority-");
         const ctx = serverContext(env.vault, env.configPath);
         await cli(env.configPath, [
           "brain",
@@ -124,7 +124,7 @@ describe("a removal or a move through an agent tool over an operator's entry", (
     );
 
     test(caseName(machine, "an intention moved to history leaves no active chain"), async () => {
-      env = machineFor(machine, "osb-intention-move-authority-");
+      env = machineFor(machine, "o2b-intention-move-authority-");
       const ctx = serverContext(env.vault, env.configPath);
       await cli(env.configPath, [
         "brain",

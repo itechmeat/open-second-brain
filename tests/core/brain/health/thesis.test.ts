@@ -38,7 +38,7 @@ const NOW = new Date("2026-07-08T12:00:00Z");
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-thesis-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-thesis-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

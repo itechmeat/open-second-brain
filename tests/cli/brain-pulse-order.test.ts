@@ -28,7 +28,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 let parent: string;
 let env: Record<string, string>;
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-pulse-order-cli-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-pulse-order-cli-"));
   const config = join(parent, "config.yaml");
   writeFileSync(config, "agent_name: owner-agent\n");
   env = {

@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  dir = mkdtempSync(join(tmpdir(), "osb-spill-map-"));
+  dir = mkdtempSync(join(tmpdir(), "o2b-spill-map-"));
   return dir;
 }
 

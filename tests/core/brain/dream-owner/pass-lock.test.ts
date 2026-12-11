@@ -24,7 +24,7 @@ const lateClock = () => Date.now() + 10 * STORE_LOCK_STALE_MS;
 let m: Machines;
 let savedWait: string | undefined;
 beforeEach(() => {
-  m = makeMachines(["dev-a"], "osb-dream-pass-lock-");
+  m = makeMachines(["dev-a"], "o2b-dream-pass-lock-");
   savedWait = process.env[WAIT_ENV];
   process.env[WAIT_ENV] = "100";
 });

@@ -12,7 +12,7 @@ import {
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-explorer-dl-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-explorer-dl-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
   mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
 });

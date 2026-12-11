@@ -670,7 +670,7 @@ function newOwnerAnswer(was: SnapshotItem, item: SnapshotItem): boolean {
 }
 
 /** The letters of a token as the page shows it; "" for a 2.2.0 number. */
-const lettersOf = (token: string): string => /^[a-z]+/.exec(token)?.[0] ?? "";
+const lettersOf = (token: string): string => /^([a-z0-9]*[a-z])[1-9][0-9]*$/.exec(token)?.[1] ?? "";
 
 /** The number of a token as the page shows it, its letters aside; the whole of a 2.2.0 number. */
 const numberOf = (token: string): string => token.slice(lettersOf(token).length);

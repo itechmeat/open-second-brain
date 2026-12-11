@@ -8,7 +8,7 @@
  * a unit-bound number - so every stated preference in a transcript is
  * invisible to it. This module is the batch counterpart: it hands the
  * calling agent the user turns of an ALREADY-IMPORTED session and asks for
- * the taste signals in them. OSB still calls no model; it owns the turns it
+ * the taste signals in them. O2B still calls no model; it owns the turns it
  * offers, the limits the answer must satisfy, and the write.
  *
  * Two phases, diarization-shaped:

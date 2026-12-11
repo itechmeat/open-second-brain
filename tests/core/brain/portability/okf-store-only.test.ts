@@ -36,7 +36,7 @@ import { switchDevice } from "../store-only/fixtures.ts";
 let env: StoreEnv;
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-okf-store-only-");
+  env = makeStoreEnv("o2b-okf-store-only-");
   switchDevice(env.storeRoot);
 });
 
@@ -210,7 +210,7 @@ describe("private log events in the bundle", () => {
 
   test("a store-only machine never switched, with a corrupt store, refuses the export", () => {
     // No switch marker: store-only because the vault has no legacy tree.
-    const plain = makeStoreEnv("osb-okf-unswitched-store-", { legacyTree: false });
+    const plain = makeStoreEnv("o2b-okf-unswitched-store-", { legacyTree: false });
     try {
       appendLogEvent(plain.vault, {
         timestamp: "2026-06-01T09:00:00Z",

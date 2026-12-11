@@ -38,12 +38,12 @@ export type BrainSignalSign = (typeof BRAIN_SIGNAL_SIGN)[keyof typeof BRAIN_SIGN
 
 /**
  * Where the signal came from (§9 / §16 capture extensions). Absent
- * on signals written by older OSB versions; the reader treats absence
+ * on signals written by older O2B versions; the reader treats absence
  * as `live` but never injects a default into the parsed object.
  *
  *   - `live`    — written by live `brain_feedback` (CLI or MCP).
  *   - `inline`  — captured by `o2b brain scan-inline` from an
- *                 `@osb` marker in a vault file.
+ *                 `@o2b` marker in a vault file.
  *   - `session` — replayed from a session JSONL by
  *                 `o2b brain import-session`.
  *
@@ -304,7 +304,7 @@ export const BRAIN_LOG_EVENT_KIND = {
   entityAnchorSkip: "entity-anchor-skip",
   /**
    * `attribute-write` (today-operator-surface, t_d7be2a0c) - one audit
-   * row per applied `@osb set` marker write-back. Payload carries the
+   * row per applied `@o2b set` marker write-back. Payload carries the
    * mutated note path, the field, the prior value (`null` when the
    * field was absent), the new value, the marker source path + line,
    * and the agent identity. Because the event lands in the Brain log,
@@ -945,7 +945,7 @@ export interface BrainSignal {
   readonly rawCodec?: boolean;
   /**
    * Origin of the signal (§9 / §16). Absent on signals written by
-   * older OSB versions — downstream code must treat undefined as
+   * older O2B versions — downstream code must treat undefined as
    * semantically equivalent to `live`, never inject a default.
    */
   readonly source_type?: BrainSignalSourceType;
@@ -954,7 +954,7 @@ export interface BrainSignal {
   /**
    * Normalised payload hash anchored to (topic, signal, principle,
    * scope). Idempotency anchor for `scan-inline` (§9) and
-   * `import-session` (§16). Absent on signals written by older OSB
+   * `import-session` (§16). Absent on signals written by older O2B
    * versions.
    */
   readonly dedup_hash?: string;
@@ -1894,7 +1894,7 @@ export interface BrainGuardrailConfig {
    * `true`, the `brain_derive_fact` tool is enabled: an agent supplies a
    * second-order conclusion plus its premise preference ids, and it is
    * committed as an unconfirmed preference carrying premise links and a
-   * `deduced`/`inferred` provenance level. Synthesis is agent-driven (OSB runs
+   * `deduced`/`inferred` provenance level. Synthesis is agent-driven (O2B runs
    * no model); the flag gates the tool, not an automatic dream phase. Defaults
    * to `false`, so the tool refuses and no derived facts are produced.
    */
@@ -1915,7 +1915,7 @@ export interface BrainGuardrailConfig {
   readonly owner_scoped_facts?: boolean;
   /**
    * Opt-in marker write-back (today-operator-surface, t_d7be2a0c). When
-   * `true`, the `@osb set note=... field=... value=...` marker write-back
+   * `true`, the `@o2b set note=... field=... value=...` marker write-back
    * engine is permitted to APPLY mutations: it resolves each target
    * fail-closed, validates the assignment against the schema pack, writes
    * the frontmatter attribute, and emits one `attribute-write` audit
@@ -2252,7 +2252,7 @@ export interface BrainRecallInjectConfig {
 /**
  * Optional `notes:` block (v0.11.0). User-authored notes the agent
  * may read from. The list is purely a READ surface: `scan-inline`
- * and session-import scan these roots for `@osb` markers. The agent
+ * and session-import scan these roots for `@o2b` markers. The agent
  * never writes here; user-named folders (`Daily/`, `Journal/`, ...)
  * stay user-owned.
  */

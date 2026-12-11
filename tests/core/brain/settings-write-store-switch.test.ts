@@ -30,8 +30,8 @@ let b: TestStore;
 let real: Record<string, unknown> | null = null;
 
 beforeEach(() => {
-  b = makeTestStore("osb-settings-switch-b-");
-  a = makeTestStore("osb-settings-switch-a-");
+  b = makeTestStore("o2b-settings-switch-b-");
+  a = makeTestStore("o2b-settings-switch-a-");
 });
 afterEach(() => {
   // The runner keeps a module mock past the file: the real module goes back in its place.

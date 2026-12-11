@@ -18,7 +18,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let parent: string;
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-store-init-claim-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-store-init-claim-"));
   writeFileSync(join(parent, "config.yaml"), "");
 });
 afterEach(() => rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

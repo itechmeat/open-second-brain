@@ -1521,7 +1521,7 @@ describe("brain scan-inline", () => {
     await bootstrap();
     const notePath = join(vault, "Daily", "2026-05-16.md");
     mkdirSync(join(vault, "Daily"), { recursive: true });
-    writeFileSync(notePath, "@osb feedback negative topic=cli-test principle=p\n", "utf8");
+    writeFileSync(notePath, "@o2b feedback negative topic=cli-test principle=p\n", "utf8");
 
     const r = await runCli(["brain", "scan-inline", "--vault", vault, "--path", "Daily"], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
@@ -1530,7 +1530,7 @@ describe("brain scan-inline", () => {
     expect(r.stdout).toMatch(/created: 1/);
 
     const after = readFileSync(notePath, "utf8");
-    expect(after).toMatch(/@osb✓ \[\[sig-/);
+    expect(after).toMatch(/@o2b✓ \[\[sig-/);
 
     const inbox = join(vault, "Brain", "inbox");
     const sigs = readdirSync(inbox).filter((n) => n.startsWith("sig-"));
@@ -1541,7 +1541,7 @@ describe("brain scan-inline", () => {
     await bootstrap();
     const notePath = join(vault, "Daily", "2026-05-16.md");
     mkdirSync(join(vault, "Daily"), { recursive: true });
-    writeFileSync(notePath, "@osb feedback negative topic=dry principle=p\n", "utf8");
+    writeFileSync(notePath, "@o2b feedback negative topic=dry principle=p\n", "utf8");
     const before = readFileSync(notePath, "utf8");
 
     const r = await runCli(
@@ -1559,7 +1559,7 @@ describe("brain scan-inline", () => {
     mkdirSync(join(vault, "Daily"), { recursive: true });
     writeFileSync(
       join(vault, "Daily", "x.md"),
-      "@osb feedback negative topic=jt principle=p\n",
+      "@o2b feedback negative topic=jt principle=p\n",
       "utf8",
     );
     const r = await runCli(
@@ -1578,7 +1578,7 @@ describe("brain scan-inline", () => {
     mkdirSync(join(vault, "Daily"), { recursive: true });
     writeFileSync(
       join(vault, "Daily", "bad.md"),
-      "@osb feedback negative topic=missing-principle\n",
+      "@o2b feedback negative topic=missing-principle\n",
       "utf8",
     );
     const r = await runCli(
@@ -1871,7 +1871,7 @@ describe("brain protect", () => {
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("removed");
     const parsed = JSON.parse(readFileSync(join(vault, ".claude", "settings.json"), "utf8"));
-    // After unprotect, OSB-owned deny entries are gone. The keys may
+    // After unprotect, O2B-owned deny entries are gone. The keys may
     // remain empty (user could have other rules) — assert via filter.
     const ownedLeft = (parsed.permissions?.deny ?? []).filter((e: string) =>
       e.includes("Brain/preferences"),

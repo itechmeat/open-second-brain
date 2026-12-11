@@ -18,7 +18,7 @@ let vault: string;
 let configPath: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-notices-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-notices-"));
   configPath = join(vault, "config.yaml");
 });
 

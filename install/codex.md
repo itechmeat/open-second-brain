@@ -146,7 +146,7 @@ A successful check prints:
 ```text
 o2b install --check
 --------------------
-  codex         ok                `codex mcp list` reports both OSB servers registered
+  codex         ok                `codex mcp list` reports both O2B servers registered
 ```
 
 That line is the host's own answer: the check runs `codex mcp list` and

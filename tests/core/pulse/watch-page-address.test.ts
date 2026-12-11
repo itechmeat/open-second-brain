@@ -116,7 +116,7 @@ describe("the Markdown page names the bound address", () => {
 
 /** A repository folder of the project, the working directory of a session. */
 function workspace(): string {
-  const dir = join(mkTemp("osb-pulse-block-address-"), PROJECT);
+  const dir = join(mkTemp("o2b-pulse-block-address-"), PROJECT);
   mkdirSync(join(dir, ".git"), { recursive: true });
   return dir;
 }

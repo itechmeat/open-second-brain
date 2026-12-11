@@ -51,11 +51,11 @@ function resolveIn(vaultless: boolean, topic: string, readable?: (rel: string) =
 }
 
 const SETUPS = [
-  ["a vault page", () => makeStoreEnv("osb-pref-slug-vault-", { dualWrite: false }), false],
+  ["a vault page", () => makeStoreEnv("o2b-pref-slug-vault-", { dualWrite: false }), false],
   [
     "a switched vault (the store's fold)",
     () => {
-      const e = makeStoreEnv("osb-pref-slug-switched-", { dualWrite: false });
+      const e = makeStoreEnv("o2b-pref-slug-switched-", { dualWrite: false });
       switchDevice(e.storeRoot);
       return e;
     },
@@ -63,7 +63,7 @@ const SETUPS = [
   ],
   [
     "a machine with no vault",
-    () => makeStoreEnv("osb-pref-slug-novault-", { legacyTree: false, configureVault: false }),
+    () => makeStoreEnv("o2b-pref-slug-novault-", { legacyTree: false, configureVault: false }),
     true,
   ],
 ] as const;

@@ -53,7 +53,7 @@ function storeOnly(prefix: string): LaneEnv {
 
 /** A store-only machine holding a private decision whose review obligation an earlier release wrote in `shared`. */
 function oldReview(): { e: LaneEnv; obligation: string; decision: string } {
-  const e = storeOnly("osb-lane-old-review-");
+  const e = storeOnly("o2b-lane-old-review-");
   const added = addObligation(e.vault, {
     title: REVIEW,
     cadence: "quarterly",
@@ -85,7 +85,7 @@ function oldReview(): { e: LaneEnv; obligation: string; decision: string } {
  * earlier release wrote in `shared`.
  */
 function oldReviewByReference(): { e: LaneEnv; obligation: string; decision: string } {
-  const e = storeOnly("osb-lane-old-review-ref-");
+  const e = storeOnly("o2b-lane-old-review-ref-");
   const secret = recordDecision(e.vault, {
     title: "Zqoldreview secret",
     chosen: "zqoldreview hidden path",
@@ -224,7 +224,7 @@ describe("the doctor names review obligations written before the reach rule", ()
   });
 
   test("local control: a review recorded under the reach rule is not named", async () => {
-    const e = storeOnly("osb-lane-old-review-control-");
+    const e = storeOnly("o2b-lane-old-review-control-");
     const recorded = recordDecision(e.vault, {
       title: TITLE,
       chosen: "zqoldreview path",

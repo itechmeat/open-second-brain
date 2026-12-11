@@ -10,7 +10,7 @@
  * Used by:
  *
  *   - the MCP `second_brain_status` tool (extended `brain` field)
- *   - the MCP resource `osb://status` (markdown render)
+ *   - the MCP resource `o2b://status` (markdown render)
  *   - the MCP `brain_context` tool, which reads only the cheap, bounded
  *     `computeMaintenanceOverdueFlag` below — never this whole function
  *     — because it is the always-loaded reader (see that function's
@@ -282,7 +282,7 @@ function computeBrainStatusInPass(
  * dreamed yesterday and logged something unrelated today still reads
  * `true`. Callers that need the precise count read
  * `maintenance_debt.log_events_since_dream` from `computeBrainStatus`
- * instead (`second_brain_status` / `osb://status`).
+ * instead (`second_brain_status` / `o2b://status`).
  */
 export function computeMaintenanceOverdueFlag(
   vault: string | null,

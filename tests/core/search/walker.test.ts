@@ -76,7 +76,7 @@ test("v0.10.9 default: full .obsidian directory is excluded", () => {
 });
 
 test("ignores symlinks pointing outside vault", () => {
-  const outside = mkdtempSync(join(tmpdir(), "osb-walker-out-"));
+  const outside = mkdtempSync(join(tmpdir(), "o2b-walker-out-"));
   writeFileSync(join(outside, "leak.md"), "secret");
   mkdirSync(join(vault, "inside"), { recursive: true });
 

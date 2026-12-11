@@ -36,7 +36,7 @@ function settingSets(e: StoreEnv) {
 
 describe("o2b brain settings on a store-only machine", () => {
   test("set, get, list and unset write records and no byte under Brain/", async () => {
-    env = makeStoreEnv("osb-setcli-store-");
+    env = makeStoreEnv("o2b-setcli-store-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
 
@@ -69,7 +69,7 @@ describe("o2b brain settings on a store-only machine", () => {
   });
 
   test("works with no vault configured", async () => {
-    env = makeStoreEnv("osb-setcli-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-setcli-novault-", { legacyTree: false, configureVault: false });
     const set = await cli(["brain", "settings", "set", "decision_model.enabled", "false"]);
     expect(set.returncode).toBe(0);
     const get = await cli(["brain", "settings", "get", "decision_model.enabled"]);
@@ -77,7 +77,7 @@ describe("o2b brain settings on a store-only machine", () => {
   });
 
   test("a device key exits 2 and names the machine-config line", async () => {
-    env = makeStoreEnv("osb-setcli-device-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-setcli-device-", { legacyTree: false, configureVault: false });
     const res = await cli(["brain", "settings", "set", "storage.max_bytes", "10"]);
     expect(res.returncode).toBe(2);
     expect(res.stderr).toContain("brain_storage_max_bytes: 10");
@@ -85,14 +85,14 @@ describe("o2b brain settings on a store-only machine", () => {
   });
 
   test("an invalid value exits 1 and writes nothing", async () => {
-    env = makeStoreEnv("osb-setcli-bad-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-setcli-bad-", { legacyTree: false, configureVault: false });
     const res = await cli(["brain", "settings", "set", "dream.candidate_threshold", "-1"]);
     expect(res.returncode).toBe(1);
     expect(settingSets(env)).toHaveLength(0);
   });
 
   test("set-primary writes the shared setting, not _brain.yaml", async () => {
-    env = makeStoreEnv("osb-setcli-primary-");
+    env = makeStoreEnv("o2b-setcli-primary-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     const res = await cli(["brain", "set-primary", "claude", "--json"]);
@@ -111,7 +111,7 @@ describe("o2b brain settings on a store-only machine", () => {
 
 describe("o2b brain set-primary --agent", () => {
   test("a blank --agent falls back to the configured agent, never a blank attribution", async () => {
-    env = makeStoreEnv("osb-setcli-primary-agent-");
+    env = makeStoreEnv("o2b-setcli-primary-agent-");
     switchDevice(env.storeRoot);
     const res = await cli(["brain", "set-primary", "claude", "--agent", "  "]);
     expect(res.returncode).toBe(0);
@@ -125,7 +125,7 @@ describe("o2b brain set-primary --agent", () => {
 
 describe("o2b brain settings on an unswitched machine", () => {
   test("set edits _brain.yaml and writes no settings record", async () => {
-    env = makeStoreEnv("osb-setcli-legacy-");
+    env = makeStoreEnv("o2b-setcli-legacy-");
     const res = await cli(["brain", "settings", "set", "dream.candidate_threshold", "9"]);
     expect(res.returncode).toBe(0);
     expect(res.stdout).not.toContain("record");
@@ -136,7 +136,7 @@ describe("o2b brain settings on an unswitched machine", () => {
   });
 
   test("set-primary keeps editing _brain.yaml", async () => {
-    env = makeStoreEnv("osb-setcli-legacy-primary-");
+    env = makeStoreEnv("o2b-setcli-legacy-primary-");
     const res = await cli(["brain", "set-primary", "claude"]);
     expect(res.returncode).toBe(0);
     expect(readFileSync(brainConfigPath(env.vault), "utf8")).toContain('primary_agent: "claude"');

@@ -217,14 +217,14 @@ describe("several reply lines share the budget", () => {
   });
 });
 
-/** Item osb4 of project osb with a 400-code-point summary of four-byte characters, and items q1 to q4. */
+/** Item o2b4 of project o2b with a 400-code-point summary of four-byte characters, and items q1 to q4. */
 function insistBoard(): { readonly files: BoardFiles; readonly item: string } {
-  const osb = ref(at(0));
+  const o2b = ref(at(0));
   const item = ref(at(1));
   const files = boardOfRecords(
     [
-      projectRec({ key: "osb", id: osb, letters: "osb", at: at(0) }),
-      raiseRec({ item, project_id: osb, n: 4, at: at(1), summary: "\u{1F600}".repeat(400) }),
+      projectRec({ key: "o2b", id: o2b, letters: "o2b", at: at(0) }),
+      raiseRec({ item, project_id: o2b, n: 4, at: at(1), summary: "\u{1F600}".repeat(400) }),
       ...[1, 2, 3, 4].map((n) =>
         raiseRec({
           item: ref(at(1 + n)),
@@ -243,7 +243,7 @@ function insistBoard(): { readonly files: BoardFiles; readonly item: string } {
 describe("a cut keeps the owner's insistence and its item's id (review of step S5)", () => {
   test("every line stays within its share, so the host's last guard cuts nothing, and spellings that name no item go first", () => {
     const { files, item } = insistBoard();
-    const prompt = "=zz1 ok\n=q1 ?\n=q2 ?\n=zz2 ok\n=osb4 ! go\n=q3 ?\n=q4 ?";
+    const prompt = "=zz1 ok\n=q1 ?\n=q2 ?\n=zz2 ok\n=o2b4 ! go\n=q3 ?\n=q4 ?";
     for (const measure of [utf8Bytes, utf16Length]) {
       const text = renderReplyContext(files.snapshot, files.index, "gf", replyLines(prompt), {
         measure,
@@ -252,7 +252,7 @@ describe("a cut keeps the owner's insistence and its item's id (review of step S
       expect(measure(text)).toBeLessThanOrEqual(2000);
       expect(fitHostContext(text, "", 2000, measure)).toBe(text);
       // The insistence with its item's id, its summary shortened; no line naming no item.
-      expect(text).toContain(`an answer change with item ${item} and a change_text`);
+      expect(text).toContain(`an answer change with item ${item}, a change_text`);
       expect(text).toContain("…");
       expect(text).not.toContain("=zz");
       expect(text).toMatch(
@@ -263,7 +263,7 @@ describe("a cut keeps the owner's insistence and its item's id (review of step S
 
   test("with room for one line only, the insistence is the line kept, whole with its id", () => {
     const { files, item } = insistBoard();
-    const prompt = "=q1 ?\n=zz1 ok\n=osb4 ! go";
+    const prompt = "=q1 ?\n=zz1 ok\n=o2b4 ! go";
     const text = renderReplyContext(files.snapshot, files.index, "gf", replyLines(prompt), {
       measure: utf8Bytes,
       ceiling: 600,
@@ -272,7 +272,7 @@ describe("a cut keeps the owner's insistence and its item's id (review of step S
     const lines = text.split("\n").slice(1, -1);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain(`item ${item}`);
-    expect(lines[0]).toEndWith("the work and the close stay with project osb.");
+    expect(lines[0]).toEndWith("the work and the close stay with project o2b.");
     expect(lines[1]).toBe(
       "Pulse: 2 reply lines of the owner were not read. Tell the owner to send them again.",
     );

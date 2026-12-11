@@ -25,7 +25,7 @@ import { withDeviceId } from "../../../helpers/device-id.ts";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-edit-history-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-edit-history-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
 });
 

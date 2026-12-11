@@ -28,7 +28,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 let home: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "osb-wizard-h-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-wizard-h-"));
 });
 afterEach(() => {
   try {
@@ -270,7 +270,7 @@ describe("init wizard", () => {
     // twice for the same consent. The wizard executes through the
     // default runner in a fresh process with non-TTY stdin: exactly the
     // piped shape.
-    const setupHome = mkdtempSync(join(tmpdir(), "osb-wizard-run-h-"));
+    const setupHome = mkdtempSync(join(tmpdir(), "o2b-wizard-run-h-"));
     const configPath = join(setupHome, "config.yaml");
     // A detectable runtime: the gemini-cli adapter's marker file, so
     // the detected list is non-empty and index 5 names gemini-cli

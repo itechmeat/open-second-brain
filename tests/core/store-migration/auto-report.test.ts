@@ -47,7 +47,7 @@ let savedAuto: string | undefined;
 beforeEach(() => {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
-  bench = makeMigrationBench("osb-auto-report-");
+  bench = makeMigrationBench("o2b-auto-report-");
   dropUnparseable(bench.vault);
 });
 afterEach(() => {
@@ -172,7 +172,7 @@ describe("autoMigrationReport", () => {
   });
 
   test("not needed: a vault with no legacy data", () => {
-    const root = mkdtempSync(join(tmpdir(), "osb-auto-report-fresh-"));
+    const root = mkdtempSync(join(tmpdir(), "o2b-auto-report-fresh-"));
     try {
       mkdirSync(join(root, "Brain"), { recursive: true });
       const r = autoMigrationReport({ vault: root, now: NOW });
@@ -232,7 +232,7 @@ describe("a switched machine whose vault is not bound", () => {
       );
       expect([step, warning?.message.includes("the disk is full")]).toEqual([step, true]);
       bench.cleanup();
-      bench = makeMigrationBench("osb-auto-report-");
+      bench = makeMigrationBench("o2b-auto-report-");
       dropUnparseable(bench.vault);
     }
   });

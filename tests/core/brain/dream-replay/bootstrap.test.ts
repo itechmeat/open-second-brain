@@ -186,7 +186,7 @@ describe("dream replay: the first replay on an existing brain", () => {
   });
 
   test("the first live pass after the switch is the inventory; a legacy pass is never covered", () => {
-    legacy = makeStoreEnv("osb-dream-replay-legacy-");
+    legacy = makeStoreEnv("o2b-dream-replay-legacy-");
     capture(legacy.vault, "l1", "tabs", 0);
     const before = dream(legacy.vault, { now: end(2) });
     expect(before.windows).toBeUndefined();

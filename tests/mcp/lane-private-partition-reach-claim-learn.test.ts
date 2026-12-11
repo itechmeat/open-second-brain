@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-claim-learn-");
+  lane = makeLaneEnv("store", "o2b-lane-claim-learn-");
   return lane;
 }
 

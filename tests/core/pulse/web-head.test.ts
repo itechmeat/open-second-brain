@@ -174,7 +174,7 @@ describe("the meta tags", () => {
       expect({
         value,
         machine:
-          /https?:|\/\/|example\.org|localhost|127\.0\.0\.1|\.md\b|=osb|token|[{}<>]/i.test(
+          /https?:|\/\/|example\.org|localhost|127\.0\.0\.1|\.md\b|=o2b|token|[{}<>]/i.test(
             value,
           ) || value.includes(OPEN_SECOND_BRAIN_VERSION),
       }).toEqual({ value, machine: false });

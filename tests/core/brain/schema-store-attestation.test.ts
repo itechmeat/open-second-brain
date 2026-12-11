@@ -98,7 +98,7 @@ const schemaRows = (root: string, partition: "shared" | "private") =>
 
 describe("an unattested record under an apply", () => {
   test("the apply refuses with a named reason, and another machine's apply attests nothing of it", async () => {
-    env = makeStoreEnv("osb-schema-attest-forged-");
+    env = makeStoreEnv("o2b-schema-attest-forged-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     sync(a, b);
@@ -118,7 +118,7 @@ describe("an unattested record under an apply", () => {
   });
 
   test("the operator adopts it by name: the row records the adoption and the pack is attested again", async () => {
-    env = makeStoreEnv("osb-schema-attest-adopt-");
+    env = makeStoreEnv("o2b-schema-attest-adopt-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     sync(a, b);
@@ -134,7 +134,7 @@ describe("an unattested record under an apply", () => {
   });
 
   test("an agent cannot adopt", async () => {
-    env = makeStoreEnv("osb-schema-attest-agent-");
+    env = makeStoreEnv("o2b-schema-attest-agent-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     sync(a, b);
@@ -145,7 +145,7 @@ describe("an unattested record under an apply", () => {
   });
 
   test("the CLI adopts with --adopt-unattested and names the operator", async () => {
-    env = makeStoreEnv("osb-schema-attest-cli-");
+    env = makeStoreEnv("o2b-schema-attest-cli-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     sync(a, b);
@@ -164,7 +164,7 @@ describe("an unattested record under an apply", () => {
 
 describe("a record the attestation names", () => {
   test("is attested only in the version the row saw: another body under its id is a finding", async () => {
-    env = makeStoreEnv("osb-schema-attest-reused-id-");
+    env = makeStoreEnv("o2b-schema-attest-reused-id-");
     const [a] = twoMachines(env);
     await apply(a, [addType("paper")]);
     expect(assessSchemaPackIntegrity(a.vault).status).toBe("ok");
@@ -187,7 +187,7 @@ describe("a record the attestation names", () => {
 
 describe("a record under brain.schema. that no pack field reads", () => {
   test("is not attested and does not hold up the next apply", async () => {
-    env = makeStoreEnv("osb-schema-attest-not-a-field-");
+    env = makeStoreEnv("o2b-schema-attest-not-a-field-");
     const [a] = twoMachines(env);
     await apply(a, [addType("paper")]);
     forge(a, SETTING_SET_KIND, { authority: "human", key: "brain.schema.notes", value: ["x"] });
@@ -210,7 +210,7 @@ function shardHolding(root: string, id: string): string {
 
 describe("adoption on its own", () => {
   test("o2b brain schema apply --adopt-unattested adopts with no mutation and changes no entry", async () => {
-    env = makeStoreEnv("osb-schema-attest-adopt-only-");
+    env = makeStoreEnv("o2b-schema-attest-adopt-only-");
     const [a, b] = twoMachines(env);
     await apply(a, [addType("paper")]);
     sync(a, b);
@@ -241,7 +241,7 @@ describe("adoption on its own", () => {
 
 describe("adoption on its own on an unswitched machine", () => {
   test("is refused, and _brain.yaml is left as it is", async () => {
-    env = makeStoreEnv("osb-schema-attest-adopt-unswitched-", { dualWrite: false });
+    env = makeStoreEnv("o2b-schema-attest-adopt-unswitched-", { dualWrite: false });
     const config = "schema_version: 1\nschema:\n  page_types: [ Paper ]\n";
     writeFileSync(brainConfigPath(env.vault), config);
     const opts = { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: env.configPath } };
@@ -257,7 +257,7 @@ describe("adoption on its own on an unswitched machine", () => {
 
 describe("the migration's import", () => {
   test("attests the records it wrote, so the first apply after the switch goes through", async () => {
-    env = makeStoreEnv("osb-schema-attest-import-");
+    env = makeStoreEnv("o2b-schema-attest-import-");
     writeFileSync(
       brainConfigPath(env.vault),
       "schema_version: 1\nschema:\n  page_types:\n    - paper\n    - memo\n",
@@ -273,7 +273,7 @@ describe("the migration's import", () => {
 
 describe("audit rows written before rows named records", () => {
   test("keep the digest comparison, and an apply over the pack they attest goes through", async () => {
-    env = makeStoreEnv("osb-schema-attest-legacy-");
+    env = makeStoreEnv("o2b-schema-attest-legacy-");
     switchDevice(env.storeRoot);
     const [a] = twoMachines(env);
     forge(a, SETTING_SET_KIND, {
@@ -304,7 +304,7 @@ describe("audit rows written before rows named records", () => {
 
 describe("a shared row whose mutations are withheld", () => {
   test("still names the records it attests", async () => {
-    env = makeStoreEnv("osb-schema-attest-withheld-");
+    env = makeStoreEnv("o2b-schema-attest-withheld-");
     switchDevice(env.storeRoot);
     await apply(env, [addType("paper")], { reason: "<private>why</private>" });
     const [row] = schemaRows(env.storeRoot, "shared");

@@ -47,6 +47,7 @@ function freshRoot(withHook: string | null): string {
 function runHook(wrapperPath: string, args: string[], env: Record<string, string | undefined>) {
   const baseEnv = { ...process.env };
   delete baseEnv["CLAUDE_PLUGIN_ROOT"];
+  delete baseEnv["O2B_PLUGIN_ROOT"];
   delete baseEnv["OSB_PLUGIN_ROOT"];
   return spawnSync("bash", [wrapperPath, ...args], {
     env: { ...baseEnv, ...env },
@@ -72,6 +73,22 @@ describe.skipIf(process.platform === "win32")("o2b-hook resilience", () => {
     const r = runHook(WRAPPER, ["probe"], { CLAUDE_PLUGIN_ROOT: root });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("PROBE_OK:probe");
+  });
+
+  test("an explicit plugin root is read under the current name, or the released one when it is unset", () => {
+    const wrapperOnly = freshRoot(null);
+    const target = freshRoot("probe");
+    const wrapper = join(wrapperOnly, "scripts", "o2b-hook");
+    for (const env of [{ O2B_PLUGIN_ROOT: target }, { OSB_PLUGIN_ROOT: target }]) {
+      const r = runHook(wrapper, ["probe"], env);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("PROBE_OK:probe");
+    }
+    const r = runHook(wrapper, ["probe"], {
+      O2B_PLUGIN_ROOT: wrapperOnly,
+      OSB_PLUGIN_ROOT: target,
+    });
+    expect(r.stdout).not.toContain("PROBE_OK:probe");
   });
 
   test("missing hook fails soft: exit 0, never 2, with a warning", () => {

@@ -41,8 +41,8 @@ let home: string;
 let configPath: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-install-verb-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-install-verb-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-install-verb-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-install-verb-h-"));
   configPath = join(home, "config.yaml");
   writeFileSync(configPath, `vault: "${vault}"\nagent_name: "claude-vps"\ntimezone: "UTC"\n`);
 });
@@ -369,12 +369,12 @@ describe("o2b uninstall --target X", () => {
     const r = await runCli(["uninstall", "--target", "cursor"], { env: envBase() });
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("dry-run");
-    // file still has OSB keys
+    // file still has O2B keys
     const parsed = JSON.parse(readFileSync(join(home, ".cursor", "mcp.json"), "utf8"));
     expect(parsed.mcpServers["open-second-brain"]).toBeDefined();
   });
 
-  test("--apply removes OSB keys", async () => {
+  test("--apply removes O2B keys", async () => {
     await runCli(["install", "--target", "cursor", "--apply", "--yes"], { env: envBase() });
     const r = await runCli(["uninstall", "--target", "cursor", "--apply"], { env: envBase() });
     expect(r.returncode).toBe(0);

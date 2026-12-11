@@ -113,7 +113,7 @@ describePosix("uninstallCli from a checkout", () => {
   });
 });
 
-function fakeOsbScript(root: string, name: string): string {
+function fakeO2bScript(root: string, name: string): string {
   const dir = join(root, "scripts");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, name);
@@ -131,8 +131,8 @@ describePosix("installCli (idempotent reclaim, no manual rm)", () => {
     expect(readlinkSync(join(tmp, "o2b"))).toContain(`scripts${"/"}o2b`);
   });
 
-  test("reclaims a stale symlink pointing at another OSB checkout", async () => {
-    const stale = fakeOsbScript(join(tmp, "old-version"), "o2b");
+  test("reclaims a stale symlink pointing at another O2B checkout", async () => {
+    const stale = fakeO2bScript(join(tmp, "old-version"), "o2b");
     symlinkSync(stale, join(tmp, "o2b"));
     const result = await installCli({ bindir: tmp });
     expect(result.errors).toEqual([]);
@@ -193,11 +193,11 @@ describePosix("the session start keeps the launcher (healCliSymlinks)", () => {
     expect(existsSync(realpathSync(dangling))).toBe(true);
   });
 
-  test("an OSB entry that lives inside a plugin cache leads to the launcher", async () => {
+  test("an O2B entry that lives inside a plugin cache leads to the launcher", async () => {
     const installed = machine.folder("2.3.1");
     const old = machine.folder("2.3.0");
     machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
-    const stale = fakeOsbScript(old, "o2b");
+    const stale = fakeO2bScript(old, "o2b");
     entry("o2b", stale);
     const r = await sessionStart(installed, "2.3.1");
     expect(r.outcomes.some(([n, m]) => n === "o2b" && m === "moved")).toBe(true);
@@ -211,7 +211,7 @@ describePosix("the session start keeps the launcher (healCliSymlinks)", () => {
     machine.record([{ scope: "user", installPath: installed, version: "2.3.2" }]);
     mkdirSync(machine.launcherDir, { recursive: true });
     writeFileSync(join(machine.launcherDir, "pointer"), `${installed}\n`);
-    const stale = fakeOsbScript(machine.rootOf("2.3.0"), "o2b");
+    const stale = fakeO2bScript(machine.rootOf("2.3.0"), "o2b");
     entry("o2b", stale);
     const r = await sessionStart(old, "2.3.1");
     expect(r.pointer).toBe("kept");
@@ -237,7 +237,7 @@ describePosix("the session start keeps the launcher (healCliSymlinks)", () => {
   test("leaves a stable-directory install alone (not under a plugin cache)", async () => {
     const installed = machine.folder("2.3.1");
     machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
-    const stableTarget = fakeOsbScript(join(machine.tmp, "srv", "open-second-brain"), "o2b");
+    const stableTarget = fakeO2bScript(join(machine.tmp, "srv", "open-second-brain"), "o2b");
     entry("o2b", stableTarget);
     const r = await sessionStart(installed, "2.3.1");
     expect(r.outcomes.filter(([, m]) => m === "moved")).toEqual([]);
@@ -414,7 +414,7 @@ describePosix("installCli from a plugin-cache install", () => {
   test("an entry that leads to a checkout's scripts moves to the launcher, as today's install-cli reclaims any scripts/<name>", async () => {
     const installed = machine.folder("2.3.1");
     machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
-    const checkoutScripts = fakeOsbScript(join(machine.tmp, "checkout"), "o2b");
+    const checkoutScripts = fakeO2bScript(join(machine.tmp, "checkout"), "o2b");
     symlinkSync(checkoutScripts, join(machine.bin, "o2b"));
     const result = await installCli({
       bindir: machine.bin,

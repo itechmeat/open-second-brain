@@ -2,13 +2,14 @@
  * Pi adapter — skill symlink, no MCP.
  *
  * Pi (pi.dev / pi-mono) intentionally chose "CLI-tool + README + skill"
- * over MCP. For OSB this means: drop the `brain-memory` skill into
+ * over MCP. For O2B this means: drop the `brain-memory` skill into
  * Pi's `~/.pi/skills/` directory as a symlink and let the agent
  * invoke `o2b brain *` CLI commands from there.
  *
  * Plugin-source resolution order:
  *   1. `opts.piSkillSource` (tests)
- *   2. `OSB_PLUGIN_ROOT` env var + `/skills/brain-memory`
+ *   2. `O2B_PLUGIN_ROOT` env var + `/skills/brain-memory` (the name a released
+ *      version read still works, `short-name.ts`)
  *   3. `import.meta.url` based — walks up to repo root
  *
  * Target-side resolution order:
@@ -46,6 +47,7 @@ import {
 import { sessionPathsFor } from "../session-paths.ts";
 import { recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { defaultRegistry } from "../registry.ts";
+import { envValue } from "../../short-name.ts";
 
 const TARGET = "pi";
 const LABEL = "Pi (pi.dev)";
@@ -56,7 +58,7 @@ function repoRoot(): string {
 
 function resolveSourcePath(opts: ApplyOpts): string {
   if (opts.piSkillSource) return opts.piSkillSource;
-  const envRoot = process.env["OSB_PLUGIN_ROOT"];
+  const envRoot = envValue(process.env, "O2B_PLUGIN_ROOT");
   if (envRoot) return join(envRoot, "skills", "brain-memory");
   return join(repoRoot(), "skills", "brain-memory");
 }

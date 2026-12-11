@@ -61,7 +61,7 @@ type Step = "persona" | "invalid" | "colliding-synthesis" | "direct-commit-synth
  * in `private` (a local writer published a private page there).
  */
 function sessionOnHeldTarget(remote: boolean, step: Step): { e: LaneEnv; id: string } {
-  const e = makeLaneEnv("store", `osb-lane-panel-submit-${step}-`);
+  const e = makeLaneEnv("store", `o2b-lane-panel-submit-${step}-`);
   lanes.push(e);
   const id = withPrivateWithheld(remote, () => {
     const opened = openPanelSession(e.vault, {

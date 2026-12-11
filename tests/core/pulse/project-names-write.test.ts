@@ -43,7 +43,7 @@ const channels: PulseWakeChannel[] = [];
 const children: Array<ReturnType<typeof Bun.spawn>> = [];
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-names-write-");
+  store = makeTestStore("o2b-pulse-names-write-");
   handle = openStore({ root: store.root, device: DEVICE });
 });
 afterEach(async () => {
@@ -154,7 +154,7 @@ describe("a name is one entry record of the owner", () => {
 
   test("a store the configuration no longer names refuses other-store, and neither store is written", () => {
     raise("my-app", "first of my-app");
-    const other = makeTestStore("osb-pulse-names-other-");
+    const other = makeTestStore("o2b-pulse-names-other-");
     try {
       const written = asDevice(() => writePulseProjectName(handle, "my-app", "My App", ctx));
       expect(written).toEqual({ kind: "other-store" });
@@ -177,7 +177,7 @@ describe("a name is one entry record of the owner", () => {
 
   test("a write whose privacy verdict is private is refused private_setting_value, in no partition", () => {
     raise("my-app", "first of my-app");
-    const vault = join(mkTemp("osb-pulse-names-vault-"), "vault");
+    const vault = join(mkTemp("o2b-pulse-names-vault-"), "vault");
     mkdirSync(join(vault, "Notes"), { recursive: true });
     bootstrapBrain(vault);
     writeFileSync(join(vault, "Notes", "secret.md"), "---\nvisibility: [private]\n---\n\nbody\n");
@@ -208,7 +208,7 @@ describe("two processes of one machine", () => {
   test("naming two projects at once both hold, each with one record", async () => {
     raise("my-app", "first of my-app");
     raise("site", "first of site");
-    const scratch = mkTemp("osb-pulse-names-procs-");
+    const scratch = mkTemp("o2b-pulse-names-procs-");
     const go = join(scratch, "go");
     const started = [
       ["my-app", "My App"],

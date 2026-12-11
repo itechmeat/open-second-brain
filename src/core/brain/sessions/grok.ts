@@ -11,7 +11,7 @@
  * (shapes captured from live grok 0.2.45). The kinds this adapter maps:
  *   - `user_message_chunk` / `agent_message_chunk`: `update.content.text` is a
  *     fragment of a streamed message. Consecutive chunks of the same role are
- *     coalesced into one turn so a message - and any `@osb` marker inside it -
+ *     coalesced into one turn so a message - and any `@o2b` marker inside it -
  *     is never split across turns.
  *   - `tool_call`: `update.title` is the tool name (e.g.
  *     `open-second-brain__brain_note`), `update.rawInput` the input,

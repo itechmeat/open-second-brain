@@ -27,7 +27,7 @@ afterEach(() => {
 
 /** A checkout with the launcher's precheck and, when `present`, the probe file. */
 function checkout(present: boolean): string {
-  const root = mkdtempSync(join(tmpdir(), "osb-deps-"));
+  const root = mkdtempSync(join(tmpdir(), "o2b-deps-"));
   roots.push(root);
   mkdirSync(join(root, "scripts"), { recursive: true });
   writeFileSync(join(root, "scripts", "_bun-precheck.sh"), PRECHECK);
@@ -66,7 +66,7 @@ describe("the dependency rule is the launcher's", () => {
   });
 
   test("a checkout whose precheck names no probe is taken as present", () => {
-    const root = mkdtempSync(join(tmpdir(), "osb-deps-none-"));
+    const root = mkdtempSync(join(tmpdir(), "o2b-deps-none-"));
     roots.push(root);
     expect(dependencyTreeMissing(root, {})).toBe(false);
   });

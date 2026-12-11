@@ -36,7 +36,7 @@ const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
   for (const k of ENV_KEYS) saved[k] = process.env[k];
-  fx = makeStoreIndexFixture("osb-cross-vault-store-");
+  fx = makeStoreIndexFixture("o2b-cross-vault-store-");
   external = join(fx.parent, "external-vault");
   mkdirSync(join(external, "Brain"), { recursive: true });
   configPath = join(fx.parent, "config.yaml");

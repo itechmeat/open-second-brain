@@ -191,7 +191,7 @@ import { cmdBrainBoard } from "./brain/verbs/board.ts";
  * would be a copy that goes stale the first time one is renamed.
  *
  * Membership is "replays records this operator did not author now",
- * which is why `scan-inline` is absent: it captures `@osb` markers the
+ * which is why `scan-inline` is absent: it captures `@o2b` markers the
  * operator wrote in their own vault during this session, and that is a
  * `cli` capture wearing an unusual input format.
  */

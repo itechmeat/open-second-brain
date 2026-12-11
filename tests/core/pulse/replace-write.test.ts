@@ -43,7 +43,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 let board: BoardStore;
 let savedRole: string | undefined;
 beforeEach(() => {
-  board = boardStore("osb-pulse-replace-write-");
+  board = boardStore("o2b-pulse-replace-write-");
   savedRole = process.env[SESSION_ROLE_ENV];
   delete process.env[SESSION_ROLE_ENV];
 });
@@ -444,7 +444,7 @@ describe("every refusal, atomic for the batch", () => {
       {
         reason: "invalid",
         field: "replaces",
-        message: "replaces must hold item tokens such as osb4",
+        message: "replaces must hold item tokens such as o2b4",
       },
     );
   });

@@ -2,7 +2,7 @@
  * The active-preferences digest answers at the caller's reach.
  *
  * `Brain/active.md` is one shared file, written unscoped. Its remote
- * readers - `brain_context`, the `osb://preferences/active` resource and
+ * readers - `brain_context`, the `o2b://preferences/active` resource and
  * the `brain_pre_compress_pack` head and top-K walk - must treat a preference the caller cannot read at its reach as absent:
  * principle, counts and the most-applied list alike.
  *
@@ -41,7 +41,7 @@ const MARKER = "zzwithheldprinciplezz";
 const PRIVATE_SLUG = "withheld";
 const PRIVATE_PATH = `Brain/preferences/pref-${PRIVATE_SLUG}.md`;
 const PRIVATE_RETIRED = `ret-${PRIVATE_SLUG}`;
-const ACTIVE_URI = "osb://preferences/active";
+const ACTIVE_URI = "o2b://preferences/active";
 const LATE_PRINCIPLE = "Name the late rule.";
 const FOREIGN_MARKER = "zzforeignownerzz";
 const OTHER_AGENT = "other-agent";
@@ -250,7 +250,7 @@ describe("the active digest treats a withheld preference as absent at remote rea
     expect(withheld).toBe(absent);
   });
 
-  test("the osb://preferences/active resource answers identically", async () => {
+  test("the o2b://preferences/active resource answers identically", async () => {
     const withheld = await resource(fixture(true), TRANSPORT_REACH.remote);
     const absent = await resource(fixture(false), TRANSPORT_REACH.remote);
     expect(withheld).not.toContain(MARKER);

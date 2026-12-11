@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  const lane = makeLaneEnv("store", "osb-lane-prove-labels-");
+  const lane = makeLaneEnv("store", "o2b-lane-prove-labels-");
   lanes.push(lane);
   mkdirSync(join(lane.vault, "Notes"), { recursive: true });
   writeFileSync(join(lane.vault, NOTE), NOTE_TEXT, "utf8");

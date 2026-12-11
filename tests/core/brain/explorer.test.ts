@@ -342,7 +342,7 @@ describe("renderExportedHtml", () => {
   test("template wires localStorage layout persistence", () => {
     writePreference(vault, basePref("store"));
     const html = renderExportedHtml(collectExplorerData(vault));
-    expect(html).toContain("osb-explorer-layout:");
+    expect(html).toContain("o2b-explorer-layout:");
     expect(html).toContain("STORAGE_KEY");
     expect(html).toContain("saveLayout");
   });

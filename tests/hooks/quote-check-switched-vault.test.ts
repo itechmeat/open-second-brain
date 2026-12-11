@@ -103,7 +103,7 @@ function cli(e: StoreEnv, args: ReadonlyArray<string>) {
 }
 
 test("set on a switched vault, the quote check finds the session start's notes and records the turn", async () => {
-  env = makeStoreEnv("osb-quote-switched-", { legacyTree: false });
+  env = makeStoreEnv("o2b-quote-switched-", { legacyTree: false });
   switchDevice(env.storeRoot);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
   writePreference(env.vault, {

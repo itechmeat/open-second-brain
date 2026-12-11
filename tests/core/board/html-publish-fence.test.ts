@@ -50,7 +50,7 @@ const S2 = stampAt("2026-06-19T11:00:00.000Z");
 
 describe("a publisher that stalls while the leave runs", () => {
   test("paused after its first read and its projection while the lock ages past the stale time and the leave takes it over: its second read differs, it writes neither the page nor the stamp, and the page's path holds no file", () => {
-    const e = setup("osb-html-stall-");
+    const e = setup("o2b-html-stall-");
     const store = handle(e.storeRoot);
     const paths = pagePaths(store);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
@@ -85,7 +85,7 @@ describe("a publisher that stalls while the leave runs", () => {
 
 describe("the staging fence", () => {
   test("the staging directory is made in board/html-stage/ before the first read, and never again", () => {
-    const e = setup("osb-html-stage-once-");
+    const e = setup("o2b-html-stage-once-");
     const store = handle(e.storeRoot);
     const paths = pagePaths(store);
     const staged: string[][] = [];
@@ -106,7 +106,7 @@ describe("the staging fence", () => {
   });
 
   test("a publisher paused after its second read and its staged write, before the rename, while the leave takes the lock over: a reader finds no page, the staging directory is gone, the rename fails ENOENT, neither page nor stamp is written, { busy: true }, and the reader again finds no file", () => {
-    const e = setup("osb-html-fence-rename-");
+    const e = setup("o2b-html-fence-rename-");
     const store = handle(e.storeRoot);
     const paths = pagePaths(store);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
@@ -140,7 +140,7 @@ describe("the staging fence", () => {
   });
 
   test("the same with the barrier before the staged write: its exclusive create fails with ENOENT, nothing is written, { busy: true }", () => {
-    const e = setup("osb-html-fence-create-");
+    const e = setup("o2b-html-fence-create-");
     const store = handle(e.storeRoot);
     const paths = pagePaths(store);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
@@ -165,7 +165,7 @@ describe("the staging fence", () => {
   });
 
   test("a publisher that starts after the leave answers needs-private and writes no page, on the old handle and on a new one", () => {
-    const e = setup("osb-html-after-leave-");
+    const e = setup("o2b-html-after-leave-");
     const store = handle(e.storeRoot);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
     withLockTimersCleared(() => leaveWhileStalled(store));
@@ -183,7 +183,7 @@ describe("a read of the held partitions that fails", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "the private partition's store.json made unreadable between the two reads (POSIX only): the read throws EACCES, nothing is published, { busy: true }",
     () => {
-      const e = setup("osb-html-unknown-");
+      const e = setup("o2b-html-unknown-");
       const store = handle(e.storeRoot);
       expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
       const before = readHtmlStamp(store);
@@ -214,7 +214,7 @@ describe("a read of the held partitions that fails", () => {
 
 describe("a loss without the leave, right before the rename (lead ruling D30.7)", () => {
   test("the private partition's store.json removed by hand between the second read and the rename: the rename succeeds, the third read differs, the page and the stamp are removed, and the path holds no file when it returns", () => {
-    const e = setup("osb-html-third-read-");
+    const e = setup("o2b-html-third-read-");
     const store = handle(e.storeRoot);
     const paths = pagePaths(store);
     const renamed: string[] = [];

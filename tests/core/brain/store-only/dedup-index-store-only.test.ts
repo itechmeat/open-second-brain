@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 test("the dedup index holds the store's signals on a vault with no Brain/", async () => {
-  env = makeStoreEnv("osb-dedup-store-", { legacyTree: false });
+  env = makeStoreEnv("o2b-dedup-store-", { legacyTree: false });
   const hash = computeDedupHash({ topic: "tabs", signal: "positive", principle: "Use tabs" });
   writeSignal(env.vault, {
     topic: "tabs",
@@ -47,7 +47,7 @@ test("the dedup index holds the store's signals on a vault with no Brain/", asyn
 });
 
 test("the store fold honours the hook deadline at its record boundaries", () => {
-  env = makeStoreEnv("osb-dedup-deadline-", { legacyTree: false });
+  env = makeStoreEnv("o2b-dedup-deadline-", { legacyTree: false });
   for (let i = 0; i < 20; i++) {
     writeSignal(env.vault, {
       topic: `tabs-${i}`,

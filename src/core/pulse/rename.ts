@@ -3,17 +3,20 @@
  * the owner's word renames letters", "Answers, reasons, labels and work
  * lines are bounded").
  *
- * Only the owner's word renames: typed as the command
- * `o2b brain pulse rename <old> <new>` (human authority, no quote), or
- * relayed by an agent through a `rename` change (`letters`, `quote`) of
- * its own project, whose quote the server finds in an owner's turn of the
- * calling session by the check the task board applies to a relayed
- * request (`locateQuote`, then `checkCaptureQuote` on the turn it stands
- * in: at least two words, no board identity, a turn the owner wrote, not
- * one the host, a model or a sub-agent wrote into the user's role), and
- * whose letters stand as a word of their own in the quote and in that turn
- * as the owner typed it. A relayed rename with no such quote, or on a host
- * whose session log cannot be read, is refused `invalid` naming `quote`.
+ * The owner renames any project with the command
+ * `o2b brain pulse rename <old> <new>` (human authority, no quote). An
+ * agent renames its own project through a `rename` change: with `quote`
+ * it relays the owner's request, and the server finds the quote in an
+ * owner's turn of the calling session by the check the task board applies
+ * to a relayed request (`locateQuote`, then `checkCaptureQuote` on the
+ * turn it stands in: at least two words, no board identity, a turn the
+ * owner wrote, not one the host, a model or a sub-agent wrote into the
+ * user's role), with the letters standing as a word of their own in the
+ * quote and in that turn as the owner typed it; a quote that is not found
+ * so, or one given on a host whose session log cannot be read, is refused
+ * `invalid` naming `quote`, since an agent must not claim the owner's
+ * words. Without `quote` the rename is the agent's own: it is recorded on
+ * the agent's authority with no quote.
  *
  * {@link readCallerTranscript} reads the calling session's log where the
  * host names it to its server: Claude Code gives a server it starts the
@@ -21,7 +24,7 @@
  * profile's `projects` folder or of an extra root the machine names
  * (`claude_session_roots` or its environment twin), the roots every other
  * reader of session logs walks. Every other host gives no log to read, so
- * only the command renames there.
+ * a quote cannot be found there and an agent's rename is its own.
  *
  * {@link planRename} checks a rename against the folded board: letters of
  * the right shape; a project of the old letters (the command) or the
@@ -53,6 +56,9 @@ import type { FoldedProject } from "./projects.ts";
 import { isPulseLetters } from "./records.ts";
 
 export type { SessionTurnsRead };
+
+/** What a refused quote tells the agent about the rename it may record itself. */
+const OWN_RENAME_HINT = "send the rename without quote to record it as your own";
 
 /** A session id that names a file: letters, digits, dots, hyphens and underscores, not only dots. */
 const SESSION_FILE_ID_RE = /^(?!\.+$)[A-Za-z0-9._-]{1,128}$/;
@@ -204,8 +210,8 @@ function projectOf(view: PulseFold, named: string): FoldedProject | undefined {
 /**
  * Plan a rename at `index` against the working copy `view` (design D3).
  * The owner's (`human`) names the project by its letters or key in
- * `from`; an agent's renames its caller's project `group` and carries the
- * owner's words in `quote`, found in `transcript`.
+ * `from`; an agent's renames its caller's project `group`, on its own
+ * authority, or relaying the owner's words in `quote`, found in `transcript`.
  */
 export function planRename(
   ctx: {
@@ -236,16 +242,19 @@ export function planRename(
   if (!isPulseLetters(letters)) {
     return refuse(
       "letters",
-      `letters must be two to four lower-case letters, and not q, not ${JSON.stringify(letters ?? null)}`,
+      `letters must be two to four lower-case letters and digits, the last a letter, and not q, not ${JSON.stringify(letters ?? null)}`,
     );
   }
   const agent = ctx.authority === "agent";
-  const quote = agent ? change["quote"] : null;
-  if (agent) {
+  // An agent's rename with a quote relays the owner's words; without one it
+  // is the agent's own, recorded on its authority with no quote.
+  const given = agent ? change["quote"] : undefined;
+  const quote = given === undefined || given === null ? null : given;
+  if (quote !== null) {
     if (typeof quote !== "string" || quote.trim() === "" || [...quote].length > PULSE_QUOTE_MAX) {
       return refuse(
         "quote",
-        `quote must be the owner's own words asking for the rename, 1 to ${PULSE_QUOTE_MAX} characters`,
+        `quote must be the owner's own words asking for the rename, 1 to ${PULSE_QUOTE_MAX} characters; ${OWN_RENAME_HINT}`,
       );
     }
   }
@@ -280,18 +289,17 @@ export function planRename(
   if (holder !== undefined) {
     return refuse("letters", `the letters ${letters} are project ${holder.key}'s`);
   }
-  if (agent) {
+  if (agent && quote !== null) {
     const cmd = ownerRenameCommand(project.letters, letters);
-    const found = ownerQuoteTurns(quote as string, ctx.transcript);
-    if ("problem" in found) return refuse("quote", `${found.problem}. Owner command: ${cmd}`, cmd);
+    const found = ownerQuoteTurns(quote, ctx.transcript);
+    if ("problem" in found) {
+      return refuse("quote", `${found.problem}; ${OWN_RENAME_HINT}. Owner command: ${cmd}`, cmd);
+    }
     // The letters as the owner typed them, in the quote and in a turn it stands in.
-    if (
-      !holdsLetters(quote as string, letters) ||
-      !found.turns.some((text) => holdsLetters(text, letters))
-    ) {
+    if (!holdsLetters(quote, letters) || !found.turns.some((text) => holdsLetters(text, letters))) {
       return refuse(
         "quote",
-        `the owner's words in quote must hold the letters ${letters} as they are written. Owner command: ${cmd}`,
+        `the owner's words in quote must hold the letters ${letters} as they are written; ${OWN_RENAME_HINT}. Owner command: ${cmd}`,
         cmd,
       );
     }

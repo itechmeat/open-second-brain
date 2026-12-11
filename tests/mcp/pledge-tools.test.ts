@@ -59,7 +59,7 @@ let ctx: ServerContext;
 
 beforeEach(() => {
   setSystemTime(NOW);
-  vault = mkdtempSync(join(tmpdir(), "osb-pledge-tools-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pledge-tools-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), SOURCE_TEXT, "utf8");

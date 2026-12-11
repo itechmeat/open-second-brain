@@ -31,7 +31,7 @@ beforeEach(() => {
   saved["interval"] = process.env[STORE_CATCH_UP_INTERVAL_ENV];
   saved["device"] = process.env["O2B_DEVICE_ID"];
   process.env[STORE_CATCH_UP_INTERVAL_ENV] = "0";
-  fx = makeStoreIndexFixture("osb-store-edges-");
+  fx = makeStoreIndexFixture("o2b-store-edges-");
 });
 afterEach(() => {
   if (saved["interval"] === undefined) delete process.env[STORE_CATCH_UP_INTERVAL_ENV];

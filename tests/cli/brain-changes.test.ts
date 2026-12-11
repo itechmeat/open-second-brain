@@ -29,7 +29,7 @@ let fx: StoreIndexFixture;
 let env: Record<string, string>;
 
 beforeEach(() => {
-  fx = makeStoreIndexFixture("osb-cli-changes-");
+  fx = makeStoreIndexFixture("o2b-cli-changes-");
   fx.open(LOCAL_DEVICE);
   fx.writeNote("notes/a.md", "# A\n\nA note.\n");
   const configPath = join(fx.parent, "config.yaml");

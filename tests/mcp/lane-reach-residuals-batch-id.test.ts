@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 function env(prefix: string): LaneEnv {
-  const e = makeLaneEnv("store", `osb-lane-batch-id-${prefix}-`);
+  const e = makeLaneEnv("store", `o2b-lane-batch-id-${prefix}-`);
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, SOURCE), "# Source\n\nWe will ship the report.\n", "utf8");

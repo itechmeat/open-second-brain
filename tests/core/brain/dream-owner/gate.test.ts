@@ -30,7 +30,7 @@ import { makeTestVault } from "../../../helpers/test-vault.ts";
 const human = { writer: "o2b", authority: "human" as const };
 let s: TestStore;
 beforeEach(() => {
-  s = makeTestStore("osb-dream-gate-");
+  s = makeTestStore("o2b-dream-gate-");
 });
 afterEach(() => s.cleanup());
 
@@ -197,7 +197,7 @@ describe("assertDreamOwner", () => {
 
   test("a brain on the legacy tree answers unbound", () => {
     own("dev-a");
-    const v = makeTestVault("osb-dream-gate-legacy-");
+    const v = makeTestVault("o2b-dream-gate-legacy-");
     try {
       const gate = withDeviceId("dev-b", () =>
         assertDreamOwner(v.vault, { live: true, configPath: v.configPath }),
@@ -211,7 +211,7 @@ describe("assertDreamOwner", () => {
 
 describe("a device that does not hold the shared partition", () => {
   test("a live pass is refused as unknown ownership, naming the partition; a preview answers", () => {
-    const privateOnly = makeTestStore("osb-dream-gate-private-", { partitions: ["private"] });
+    const privateOnly = makeTestStore("o2b-dream-gate-private-", { partitions: ["private"] });
     try {
       let caught: unknown;
       try {

@@ -32,7 +32,7 @@ function request(key: string): IncomingMessage {
 
 describe("MCP tokens once switched", () => {
   test("minting writes its custody audit to the store and no byte under Brain/", () => {
-    env = makeStoreEnv("osb-wp2b-token-audit-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp2b-token-audit-", { dualWrite: false });
     switchDevice(env);
     const brain = join(env.vault, "Brain");
     const before = digestVaultTree(brain);
@@ -48,7 +48,7 @@ describe("MCP tokens once switched", () => {
   });
 
   test("writers and the server agree on the token map of an explicit config", () => {
-    env = makeStoreEnv("osb-token-explicit-config-", { dualWrite: false });
+    env = makeStoreEnv("o2b-token-explicit-config-", { dualWrite: false });
     switchDevice(env);
     // The server and the token verbs run with a config other than the
     // process's default one, in its own folder.
@@ -66,7 +66,7 @@ describe("MCP tokens once switched", () => {
   });
 
   test("a token minted on a switched machine authenticates", () => {
-    env = makeStoreEnv("osb-wp2b-token-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp2b-token-", { dualWrite: false });
     switchDevice(env);
     const { tokenMaterial } = mintAgentToken(env.vault, "mcp_token_edge", "edge-agent");
     const context = { vault: env.vault, configPath: env.configPath };
@@ -84,7 +84,7 @@ describe("MCP tokens once switched", () => {
   });
 
   test("a revocation lands on a switched machine, whatever the per-vault file holds", () => {
-    env = makeStoreEnv("osb-wp2b-token-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp2b-token-", { dualWrite: false });
     switchDevice(env);
     const { tokenMaterial } = mintAgentToken(env.vault, "mcp_token_edge", "edge-agent");
     const context = { vault: env.vault, configPath: env.configPath };

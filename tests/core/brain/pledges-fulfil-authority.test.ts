@@ -139,7 +139,7 @@ async function pledgeThroughCli(
 
 describe("a pledge fulfilled through an agent tool", () => {
   test("on a switched machine the fulfilment of a human-written pledge is kept", async () => {
-    env = switchedMachine("osb-pledge-authority-");
+    env = switchedMachine("o2b-pledge-authority-");
     const ctx = serverContext(env.vault, env.configPath);
     writeSourcePage(env.vault);
 
@@ -163,7 +163,7 @@ describe("a pledge fulfilled through an agent tool", () => {
   });
 
   test("on a switched machine a second fulfilment is refused as already fulfilled", async () => {
-    env = switchedMachine("osb-pledge-authority-retry-");
+    env = switchedMachine("o2b-pledge-authority-retry-");
     const ctx = serverContext(env.vault, env.configPath);
     writeSourcePage(env.vault);
 
@@ -181,7 +181,7 @@ describe("a pledge fulfilled through an agent tool", () => {
   });
 
   test("control: the same fulfilment through an o2b process is kept", async () => {
-    env = switchedMachine("osb-pledge-authority-cli-");
+    env = switchedMachine("o2b-pledge-authority-cli-");
     const ctx = serverContext(env.vault, env.configPath);
     writeSourcePage(env.vault);
 
@@ -199,7 +199,7 @@ describe("a pledge fulfilled through an agent tool", () => {
   test("control: on a machine that has not switched the fulfilment is kept", async () => {
     // A vault with a legacy `Brain/` tree: the page is a file, and the read
     // comes from the file, not from a register.
-    env = makeStoreEnv("osb-pledge-authority-legacy-");
+    env = makeStoreEnv("o2b-pledge-authority-legacy-");
     expect(storeOnlyMode({ vault: env.vault })).toMatchObject({
       storeOnly: false,
       reason: "legacy",

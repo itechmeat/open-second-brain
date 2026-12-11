@@ -1,7 +1,7 @@
 /**
  * The rewrite gate kernels (agent-presence, Lane A).
  *
- * One gated rewrite round, kernel by kernel. OSB never calls a model:
+ * One gated rewrite round, kernel by kernel. O2B never calls a model:
  * the envelope builders hand the calling agent one `needs-llm-step` per
  * task - dev members only, until the single held-out check after a
  * promote - and the calling agent executes and submits transcripts. The

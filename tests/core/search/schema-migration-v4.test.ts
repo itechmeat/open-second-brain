@@ -21,7 +21,7 @@ let tmp: string;
 let dbPath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-mig-v4-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-mig-v4-"));
   dbPath = join(tmp, "test.sqlite");
 });
 afterEach(() => {

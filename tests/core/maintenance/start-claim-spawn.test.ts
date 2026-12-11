@@ -65,7 +65,7 @@ describe("a start's worker on its claim", () => {
 describe("the start that spawned a worker sees it exit", () => {
   let bench: MigrationBench;
   beforeEach(() => {
-    bench = makeMigrationBench("osb-start-exit-");
+    bench = makeMigrationBench("o2b-start-exit-");
   });
   afterEach(() => bench.cleanup());
 
@@ -127,7 +127,7 @@ describe("the start that spawned a worker sees it exit", () => {
 describe("a start never waits for the claim's mutex", () => {
   let bench: MigrationBench;
   beforeEach(() => {
-    bench = makeMigrationBench("osb-start-claim-");
+    bench = makeMigrationBench("o2b-start-claim-");
   });
   afterEach(() => bench.cleanup());
 

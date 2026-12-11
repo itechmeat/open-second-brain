@@ -186,7 +186,7 @@ export function useTableFixture(): void {
 }
 
 function setUp(): void {
-  root = mkdtempSync(join(tmpdir(), "osb-auto-table-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-auto-table-"));
   vault = join(root, "vault");
   storeRoot = join(root, "store");
   configPath = join(root, "config.yaml");

@@ -36,8 +36,8 @@ import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookVault } from "./lib/hook-vault.ts";
 
 /** Namespaced stamps (binding D2 convention). */
-const ORIENTED_RECENT_KEY = "osb.oriented.recent";
-const ORIENTED_BLOCKED_KEY = "osb.oriented.blocked";
+const ORIENTED_RECENT_KEY = "o2b.oriented.recent";
+const ORIENTED_BLOCKED_KEY = "o2b.oriented.blocked";
 
 /** "Recently oriented" window: a brain search suppresses the block this long. */
 const ORIENT_RECENT_TTL_MS = 30 * 60_000;

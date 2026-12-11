@@ -30,7 +30,7 @@ const THESIS =
   "contradicts: [pref-write-cache]\n---\n\nWhy.\n";
 
 test("the claim graph reads the store once the legacy tree is gone", () => {
-  bench = makeMigrationBench("osb-claims-store-");
+  bench = makeMigrationBench("o2b-claims-store-");
   const { vault } = bench;
   mkdirSync(join(vault, "Brain", "theses"), { recursive: true });
   writeFileSync(join(vault, "Brain", "theses", "thesis-cache.md"), THESIS);

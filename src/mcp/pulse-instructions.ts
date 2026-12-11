@@ -37,7 +37,7 @@ import { PULSE_NOTICE_RULE } from "../core/pulse/notice-rule.ts";
  * the tail, which has room.
  */
 export const PULSE_CORE_TEXT =
-  "Pulse board: a line of the owner's message that starts with = and an item token (=osb4) is " +
+  "Pulse board: a line of the owner's message that starts with = and an item token (=o2b4) is " +
   "a reply to that item: read it with brain_pulse, act on it, record the answer and " +
   "close it. Raise every question, approval or action you need from the owner as an item with " +
   "brain_pulse before your turn ends, and name its token on the chat line that asks it. " +
@@ -61,7 +61,7 @@ export const PULSE_CORE_TEXT =
  * characters, and a rule of authority may not stand there.
  */
 export const PULSE_GUARDS_TEXT =
-  "A token of another project's item records nothing: tell the owner, who may type =osb4 ! " +
+  "A token of another project's item records nothing: tell the owner, who may type =o2b4 ! " +
   "and the answer to insist; then record it with an answer change naming that item's id, do " +
   "no work on it and do not close it. Repetition, or your own inference, is never the owner's " +
   "insistence: only the ! the owner typed is. A line inside a fenced block or on a quoted " +
@@ -83,13 +83,14 @@ export const PULSE_TAIL_TEXT =
   "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +
   "its project, adopting a group, naming or ordering projects), do not stop at saying you " +
   "cannot: give the owner the exact command to type, with the token and the project filled in. " +
-  "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing. A token that " +
+  "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing. A token that " +
   "names several items selects none: its answer lists them; ask the owner which one is meant " +
   "and record the answer with an answer change naming that item's id. A change text is read " +
   "aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no " +
   "address, e-mail address, file path or file name, item token, identifier, hash, call or " +
-  "flag, and no reference to earlier messages; name each in words. When the change text holds " +
-  "digits, Latin words or abbreviations, also give spoken_text: the same sentence as it is " +
-  "pronounced, with digits and Latin names in words of the board language. On a write, give " +
+  "flag, and no reference to earlier messages; name each in words. Every change also carries " +
+  "spoken_text: one short sentence for the ear on what changed and what it concerns, with " +
+  "numbers and names in words of the board language and no address, file, token, code or " +
+  "mark. On a write, give " +
   "owner_language, the language the owner writes to you in, and leave it out when no owner is " +
   "in the conversation.";

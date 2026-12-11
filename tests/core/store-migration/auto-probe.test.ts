@@ -26,7 +26,7 @@ let vault: string;
 let logDir: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "osb-auto-probe-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-auto-probe-"));
   vault = join(root, "vault");
   logDir = join(vault, "Brain", "log");
   mkdirSync(logDir, { recursive: true });

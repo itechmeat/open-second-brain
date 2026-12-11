@@ -285,7 +285,7 @@ describe("the census can fail", () => {
 describe("a census case whose preparation fails", () => {
   let template: CensusTemplate;
   beforeAll(() => {
-    template = makeCensusTemplate("osb-gate-census-prep-", { inProcess: false });
+    template = makeCensusTemplate("o2b-gate-census-prep-", { inProcess: false });
   });
   afterAll(() => template.cleanup());
 
@@ -306,7 +306,7 @@ describe("a census case whose preparation fails", () => {
 describe("the self-heal upgrade worker under the gate", () => {
   let template: CensusTemplate;
   beforeAll(() => {
-    template = makeCensusTemplate("osb-gate-census-worker-");
+    template = makeCensusTemplate("o2b-gate-census-worker-");
   });
   afterAll(() => template.cleanup());
 

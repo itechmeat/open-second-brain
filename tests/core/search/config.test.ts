@@ -49,7 +49,7 @@ const ENV_KEYS = [
 ];
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-cfg-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-cfg-"));
   configPath = join(tmp, "config.yaml");
   origEnv = {};
   for (const k of ENV_KEYS) {

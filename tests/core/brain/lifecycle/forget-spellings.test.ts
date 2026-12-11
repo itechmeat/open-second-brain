@@ -49,7 +49,7 @@ import { brainOutsideLog, switchDevice } from "../store-only/fixtures.ts";
  * reaches the frozen tree through a linking note cannot be set up then.
  */
 const FILE_LINKS: boolean = (() => {
-  const dir = mkdtempSync(join(tmpdir(), "osb-link-probe-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-link-probe-"));
   try {
     writeFileSync(join(dir, "target.md"), "");
     symlinkSync(join(dir, "target.md"), join(dir, "link.md"), "file");
@@ -94,7 +94,7 @@ interface Fixture {
  * any case, as a case-insensitive file system does. `no-tree`: it left.
  */
 function fixture(layout: Layout): Fixture {
-  const e = makeStoreEnv(`osb-forget-spell-${layout}-`, { dualWrite: true });
+  const e = makeStoreEnv(`o2b-forget-spell-${layout}-`, { dualWrite: true });
   env = e;
   const a = writeSignal(e.vault, signalInput("spelled"));
   const b = writeSignal(e.vault, signalInput("successor"));
@@ -243,7 +243,7 @@ describe("verb x layout x spelling: the store record changes, the legacy tree ne
 describe("Unicode normal forms", () => {
   for (const layout of ["tree", "no-tree"] as const) {
     test(`an NFD spelling of a lane page resolves its NFC store entry (${layout})`, () => {
-      const e = makeStoreEnv(`osb-forget-nfd-${layout}-`, { dualWrite: true });
+      const e = makeStoreEnv(`o2b-forget-nfd-${layout}-`, { dualWrite: true });
       env = e;
       const nfc = "café".normalize("NFC");
       const page = join(e.vault, "Brain", "dead-ends", `${nfc}.md`);

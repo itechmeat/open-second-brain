@@ -45,7 +45,7 @@ describe("writeBlob", () => {
   let tmp: TempStore;
   let partition: string;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-blob-");
+    tmp = makeTempStore("o2b-store-blob-");
     partition = partitionDir(tmp.open("dev-a").root, "shared");
   });
   afterEach(() => tmp.cleanup());
@@ -213,7 +213,7 @@ describe("writeBlob", () => {
 describe("appendRecord spills through the device-local temp dir", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-blob-append-");
+    tmp = makeTempStore("o2b-store-blob-append-");
   });
   afterEach(() => tmp.cleanup());
 

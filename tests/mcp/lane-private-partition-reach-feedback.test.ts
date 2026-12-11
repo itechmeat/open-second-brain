@@ -45,7 +45,7 @@ function weightsOnDisk(vault: string): Record<string, unknown> {
 
 for (const remote of [false, true]) {
   test(`a ${remote ? "remote" : "local"} feedback folds the weights from every recorded contribution`, () => {
-    const e = makeLaneEnv("store", "osb-lane-reach-feedback-");
+    const e = makeLaneEnv("store", "o2b-lane-reach-feedback-");
     lanes.push(e);
     // Recorded at local reach first: on a machine that holds `private`,
     // the row lands there.

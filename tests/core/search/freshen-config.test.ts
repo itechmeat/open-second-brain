@@ -18,7 +18,7 @@ let configPath: string;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-freshen-cfg-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-freshen-cfg-"));
   configPath = join(tmp, "config.yaml");
   for (const k of ENV_KEYS) {
     saved[k] = process.env[k];

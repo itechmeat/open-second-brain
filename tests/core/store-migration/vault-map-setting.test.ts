@@ -51,7 +51,7 @@ function settingRecords(b: MigrationBench) {
 }
 
 test("the migration carries the vault map into the operator's setting", () => {
-  bench = makeMigrationBench("osb-vault-map-");
+  bench = makeMigrationBench("o2b-vault-map-");
   const { vault } = bench;
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(planMigrationDryRun(vault).unmapped.map((e) => e.path)).not.toContain(
@@ -73,7 +73,7 @@ test("the migration carries the vault map into the operator's setting", () => {
 });
 
 test("a machine that switched before reads the archived vault map once and stores it", () => {
-  bench = makeMigrationBench("osb-vault-map-archive-");
+  bench = makeMigrationBench("o2b-vault-map-archive-");
   const { vault } = bench;
   // As a release without the import left it: the migration ran, the map
   // stayed in the tree with no setting, and the removal archived it.
@@ -96,7 +96,7 @@ test("a machine that switched before reads the archived vault map once and store
 });
 
 test("an operator's unset of the carried-over vault map is not undone by the archive", () => {
-  bench = makeMigrationBench("osb-vault-map-unset-");
+  bench = makeMigrationBench("o2b-vault-map-unset-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
@@ -114,7 +114,7 @@ test("an operator's unset of the carried-over vault map is not undone by the arc
 });
 
 test("the archived vault map is not carried over while a settings shard cannot be read", () => {
-  bench = makeMigrationBench("osb-vault-map-unseen-");
+  bench = makeMigrationBench("o2b-vault-map-unseen-");
   const { vault, storeRoot } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
@@ -152,7 +152,7 @@ test("the archived vault map is not carried over while a settings shard cannot b
 });
 
 test("the archived vault map is not carried over while a settings record waits for its blob", () => {
-  bench = makeMigrationBench("osb-vault-map-pending-");
+  bench = makeMigrationBench("o2b-vault-map-pending-");
   const { vault, storeRoot } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
@@ -182,7 +182,7 @@ const realSettingsWrite = { ...settingsWrite };
 const realCarryOver = realSettingsWrite.carryOverBrainSetting;
 
 test("a carry-over refused because the operator set the map meanwhile answers that map", () => {
-  bench = makeMigrationBench("osb-vault-map-raced-");
+  bench = makeMigrationBench("o2b-vault-map-raced-");
   const { vault, storeRoot } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);

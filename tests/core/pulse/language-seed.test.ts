@@ -44,7 +44,7 @@ let store: TestStore;
 let handle: StoreHandle;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-seed-");
+  store = makeTestStore("o2b-pulse-seed-");
   handle = openStore({ root: store.root, device: DEVICE });
 });
 afterEach(() => store.cleanup());

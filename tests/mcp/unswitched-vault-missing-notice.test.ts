@@ -60,7 +60,7 @@ function answerOf(response: {
 for (const shape of STORE_SHAPES) {
   test(`brain_context leads with the notice on an unswitched machine ${shape.label} whose vault folder is gone`, async () => {
     env = unswitchedVaultGone(
-      `osb-mcp-gone-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-mcp-gone-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const server = new MCPServer(
@@ -82,7 +82,7 @@ for (const shape of STORE_SHAPES) {
 
   test(`brain_doctor reports the missing folder ahead of the brain-root-absent entry (${shape.label})`, async () => {
     env = unswitchedVaultGone(
-      `osb-mcp-gone-doctor-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-mcp-gone-doctor-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const server = new MCPServer(
@@ -108,7 +108,7 @@ for (const shape of STORE_SHAPES) {
 
   test(`a write refusal names the missing folder before the store advice (${shape.label})`, async () => {
     env = unswitchedVaultGone(
-      `osb-mcp-gone-write-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-mcp-gone-write-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const server = new MCPServer(
@@ -136,7 +136,7 @@ for (const shape of STORE_SHAPES) {
 // ----- The refusals, on the machine without a store -------------------------
 
 test("every refusal names the missing folder before the advice to initialise", async () => {
-  env = unswitchedVaultGone("osb-mcp-gone-refusals-", false);
+  env = unswitchedVaultGone("o2b-mcp-gone-refusals-", false);
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
     { reach: "local" },
@@ -165,7 +165,7 @@ test("every refusal names the missing folder before the advice to initialise", a
 for (const shape of STORE_SHAPES) {
   test(`a machine with no vault configured keeps today's guidance (${shape.label})`, async () => {
     env = noVaultConfigured(
-      `osb-mcp-novault-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-mcp-novault-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const server = new MCPServer({ vault: null, configPath: env.configPath }, { reach: "local" });

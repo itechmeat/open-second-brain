@@ -73,7 +73,7 @@ let tmp: string;
 let vault: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-claim-prov-scans-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-claim-prov-scans-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   receiptReads = 0;

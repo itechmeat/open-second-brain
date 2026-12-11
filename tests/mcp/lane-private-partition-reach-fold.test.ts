@@ -48,7 +48,7 @@ afterEach(() => {
 const NOW = new Date("2026-11-20T10:00:00Z");
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-fold-");
+  lane = makeLaneEnv("store", "o2b-lane-fold-");
   return lane;
 }
 

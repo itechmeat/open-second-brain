@@ -44,7 +44,7 @@ const profile = (name: string) => ({
 
 let bench: MigrationBench;
 beforeEach(() => {
-  bench = makeMigrationBench("osb-gate-window-");
+  bench = makeMigrationBench("o2b-gate-window-");
   dropUnparseable(bench.vault);
   // A device-local surface the migration moves: the registered providers.
   addProviderProfile(bench.vault, profile("before"));

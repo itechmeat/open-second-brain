@@ -65,7 +65,7 @@ function partitionUnreadable(e: StoreEnv): string[] {
 
 describe("a shard this machine has seen", () => {
   test("gone now: the stream and partition readers name it, never read it as empty", () => {
-    env = makeStoreEnv("osb-seen-gone-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-gone-", { legacyTree: false });
     note(env, "dev-a");
     const peer = note(env, "dev-b");
     expect(events(env).unreadable).toEqual([]);
@@ -77,7 +77,7 @@ describe("a shard this machine has seen", () => {
   });
 
   test("a read limited to a device or a month names only the shards it covers", () => {
-    env = makeStoreEnv("osb-seen-scope-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-scope-", { legacyTree: false });
     note(env, "dev-a");
     const old = note(env, "dev-b", OCT);
     events(env);
@@ -88,14 +88,14 @@ describe("a shard this machine has seen", () => {
   });
 
   test("never seen on this machine: an absent shard is just absent", () => {
-    env = makeStoreEnv("osb-seen-never-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-never-", { legacyTree: false });
     const peer = note(env, "dev-b");
     rmSync(peer);
     expect(events(env).unreadable).toEqual([]);
   });
 
   test("a store created anew under the same root starts a fresh ledger", () => {
-    env = makeStoreEnv("osb-seen-recreated-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-recreated-", { legacyTree: false });
     note(env, "dev-b");
     events(env);
     rmSync(env.storeRoot, { recursive: true, force: true });
@@ -106,7 +106,7 @@ describe("a shard this machine has seen", () => {
 
 describe("a read-only surface", () => {
   test("records nothing, and still names a shard the ledger knows that is gone", () => {
-    env = makeStoreEnv("osb-seen-readonly-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-readonly-", { legacyTree: false });
     const unseen = note(env, "dev-b");
     withoutSeenRecording(() => events(env!));
     rmSync(unseen);
@@ -122,7 +122,7 @@ describe("a read-only surface", () => {
 
 describe("a shard removed on purpose is not reported", () => {
   test("every shard of a device a human retired", () => {
-    env = makeStoreEnv("osb-seen-retired-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-retired-", { legacyTree: false });
     const peer = note(env, "dev-b");
     events(env);
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
@@ -138,7 +138,7 @@ describe("a shard removed on purpose is not reported", () => {
   });
 
   test("a shard a compaction replaced", () => {
-    env = makeStoreEnv("osb-seen-compacted-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-compacted-", { legacyTree: false });
     const old = note(env, "dev-b", OCT);
     events(env);
     appendRecord(
@@ -162,7 +162,7 @@ describe("a shard removed on purpose is not reported", () => {
 
 describe("the decision ledger, an accountability ledger", () => {
   test("a shard of it gone since this machine read it throws, never reads as no decision", () => {
-    env = makeStoreEnv("osb-seen-decisions-", {
+    env = makeStoreEnv("o2b-seen-decisions-", {
       legacyTree: false,
       configureVault: false,
     });
@@ -186,7 +186,7 @@ describe("the decision ledger, an accountability ledger", () => {
 
 describe("two processes on one machine", () => {
   test("a shard one tracks and a partition clearing the other runs both survive", async () => {
-    env = makeStoreEnv("osb-seen-two-proc-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-two-proc-", { legacyTree: false });
     const ROUNDS = 200;
     appendRecord(openStore({ root: env.storeRoot, device: "leave-0" }), {
       partition: "private",
@@ -271,7 +271,7 @@ describe("two processes on one machine", () => {
 
 describe("a ledger lock a crashed process left behind", () => {
   test("costs the tracking reads of a process one bounded wait, not one per read", () => {
-    env = makeStoreEnv("osb-seen-busy-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-busy-", { legacyTree: false });
     note(env, "dev-a");
     events(env);
     const storeId = readStoreId(partitionDir(env.storeRoot, "shared")) as string;
@@ -298,7 +298,7 @@ describe("a ledger lock a crashed process left behind", () => {
 
 describe("a tracking update that gave way to a busy lock", () => {
   test("keeps the shard it saw, so its loss is still named", () => {
-    env = makeStoreEnv("osb-seen-queued-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-queued-", { legacyTree: false });
     note(env, "dev-a");
     events(env);
     const storeId = readStoreId(partitionDir(env.storeRoot, "shared")) as string;
@@ -315,7 +315,7 @@ describe("a tracking update that gave way to a busy lock", () => {
   });
 
   test("stays queued in this process: the ledger file another process reads does not hold it yet", () => {
-    env = makeStoreEnv("osb-seen-queued-file-", { legacyTree: false });
+    env = makeStoreEnv("o2b-seen-queued-file-", { legacyTree: false });
     note(env, "dev-a");
     events(env);
     const storeId = readStoreId(partitionDir(env.storeRoot, "shared")) as string;

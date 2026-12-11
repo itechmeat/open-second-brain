@@ -57,7 +57,7 @@ const human = (vault: string | null) => ({ vault, authority: "human" as const, a
 
 describe("the settings writer", () => {
   test("a switched machine sets the shared fields one at a time", () => {
-    env = makeStoreEnv("osb-discipline-single-");
+    env = makeStoreEnv("o2b-discipline-single-");
     switchDevice(env.storeRoot);
     const first = setBrainSetting(human(env.vault), "discipline_report.enabled", true);
     expect(first).toMatchObject({ value: true, changed: true, mode: "store" });
@@ -72,7 +72,7 @@ describe("the settings writer", () => {
   });
 
   test("a machine that has not switched sets one field in _brain.yaml", () => {
-    env = makeStoreEnv("osb-discipline-single-legacy-");
+    env = makeStoreEnv("o2b-discipline-single-legacy-");
     const first = setBrainSetting(human(env.vault), "discipline_report.enabled", true);
     expect(first).toMatchObject({ value: true, changed: true, mode: "legacy" });
     setBrainSetting(human(env.vault), "discipline_report.known_agents", ["claude"]);
@@ -86,7 +86,7 @@ describe("the settings writer", () => {
 
   for (const mode of ["store", "legacy"] as const) {
     test(`an invalid value for a field the parser reads is refused, the settings unchanged (${mode})`, () => {
-      env = makeStoreEnv(`osb-discipline-invalid-${mode}-`);
+      env = makeStoreEnv(`o2b-discipline-invalid-${mode}-`);
       if (mode === "store") switchDevice(env.storeRoot);
       setBrainSetting(human(env.vault), "discipline_report.enabled", true);
       const read = () =>

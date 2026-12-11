@@ -27,7 +27,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("osb-vault-health-home-");
+pinHome("o2b-vault-health-home-");
 
 async function health(vault: string): Promise<Record<string, unknown>> {
   // A local caller: the inventory is compared with the host paths it holds.

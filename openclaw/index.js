@@ -7008,7 +7008,7 @@ var init_private_region = __esm(() => {
 });
 
 // src/core/pulse/constants.ts
-var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_MOVE_KIND = "pulse-move", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_CHANGE_ACTORS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
+var PULSE_SLOT_KIND = "pulse-slot", PULSE_ITEM_KIND = "pulse-item", PULSE_NUMBER_KIND = "pulse-number", PULSE_EDIT_KIND = "pulse-edit", PULSE_STATE_KIND = "pulse-state", PULSE_ANSWER_KIND = "pulse-answer", PULSE_REOPEN_KIND = "pulse-reopen", PULSE_LINES_KIND = "pulse-lines", PULSE_CHECKPOINT_KIND = "pulse-checkpoint", PULSE_ARCHIVE_KIND = "pulse-archive", PULSE_RECORD_KINDS, PULSE_PROJECT_KIND = "pulse-project", PULSE_ADOPT_KIND = "pulse-adopt", PULSE_MOVE_KIND = "pulse-move", PULSE_RENAME_KIND = "pulse-rename", PULSE_RAISE_KIND = "pulse-raise", PULSE_TRANSITION_KIND = "pulse-transition", PULSE_RENUMBER_KIND = "pulse-renumber", PULSE_CHECKPOINT_DECLARED_KIND = "pulse-checkpoint-declared", PULSE_ARCHIVE_2_KIND = "pulse-archive-2", PULSE_LINES_SESSION_KIND = "pulse-lines-session", PULSE_SESSION_END_KIND = "pulse-session-end", PULSE_V2_RECORD_KINDS, PULSE_TRANSITION_OPS, PULSE_PROJECT_ORIGINS, PULSE_LETTERS_PATTERN = "[a-z0-9]{1,3}[a-z]", PULSE_LETTERS_RE, PULSE_ITEM_KINDS, PULSE_WAITING, PULSE_STATES, PULSE_CLOSE_STATES, PULSE_ARCHIVE_REASONS, PULSE_CHANGE_ACTORS, PULSE_AUTHORITIES, PULSE_REFUSAL_REASONS, PULSE_OUTCOMES, PULSE_ACTIONS, PULSE_ANSWER_MAX = 1500, PULSE_TEXT_FILE_MAX_BYTES, PULSE_LINE_BREAK_CHARS = "\\n\\v\\f\\r\\u0085\\u2028\\u2029", PULSE_LINE_BREAK_RE, LINE_BREAK_RUN_RE, PULSE_DEFAULT_KEEP_MS, PULSE_STALE_MS, PULSE_TRIGGER_TEST_BUFFER;
 var init_constants2 = __esm(() => {
   PULSE_RECORD_KINDS = Object.freeze([
     PULSE_SLOT_KIND,
@@ -7043,6 +7043,7 @@ var init_constants2 = __esm(() => {
     "answered"
   ]);
   PULSE_PROJECT_ORIGINS = Object.freeze(["association", "repository"]);
+  PULSE_LETTERS_RE = new RegExp(`^${PULSE_LETTERS_PATTERN}$`);
   PULSE_ITEM_KINDS = Object.freeze([
     "question",
     "approval",
@@ -14447,8 +14448,8 @@ function looksLikeScript(target, name, platform) {
   const parts = resolve25(target).split(sep8);
   return parts.at(-1)?.toLowerCase() === launcherFileName(name, platform).toLowerCase() && parts.at(-2)?.toLowerCase() === "scripts";
 }
-var ABSENT = { kind: "absent", target: null, osb: false, dangling: false };
-var FILE = { kind: "file", target: null, osb: false, dangling: false };
+var ABSENT = { kind: "absent", target: null, o2b: false, dangling: false };
+var FILE = { kind: "file", target: null, o2b: false, dangling: false };
 function posixEntryState(link, name, launcherDir) {
   let raw;
   try {
@@ -14456,7 +14457,7 @@ function posixEntryState(link, name, launcherDir) {
       return FILE;
     raw = readlinkSync2(link);
   } catch (error) {
-    return error.code === "ENOENT" ? ABSENT : { kind: "other", target: null, osb: false, dangling: false };
+    return error.code === "ENOENT" ? ABSENT : { kind: "other", target: null, o2b: false, dangling: false };
   }
   const target = resolve25(dirname27(link), raw);
   let real = null;
@@ -14464,12 +14465,12 @@ function posixEntryState(link, name, launcherDir) {
     real = realpathSync9(link);
   } catch {}
   const dangling = real === null || !existsSync15(real);
-  const osb = looksLikeScript(target, name, "linux");
-  const state = (kind) => ({ kind, target, osb, dangling });
+  const o2b = looksLikeScript(target, name, "linux");
+  const state = (kind) => ({ kind, target, o2b, dangling });
   if (samePath2(target, join39(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved(launcherDir), real)) {
     return state("launcher");
   }
-  return state(osb && underPluginCache(target) ? "cache-script" : "other");
+  return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 function windowsEntryState(file, name, launcherDir) {
   if (!existsSync15(file))
@@ -14477,17 +14478,17 @@ function windowsEntryState(file, name, launcherDir) {
   const target = launcherTarget(file);
   if (target === null)
     return FILE;
-  const osb = name !== null && looksLikeScript(target, name, "win32");
+  const o2b = name !== null && looksLikeScript(target, name, "win32");
   const state = (kind) => ({
     kind,
     target,
-    osb,
+    o2b,
     dangling: !existsSync15(target)
   });
   if (name !== null && samePath2(target, join39(launcherDir, launcherFileName(name, "win32"))) || within(launcherDir, target)) {
     return state("launcher");
   }
-  return state(osb && underPluginCache(target) ? "cache-script" : "other");
+  return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 function entryState(bindir, name, launcherDir, platform) {
   return isWindows({ platform }) ? windowsEntryState(join39(bindir, launcherFileName(name, "win32")), name, launcherDir) : posixEntryState(join39(bindir, name), name, launcherDir);
@@ -14509,7 +14510,7 @@ init_platform_dirs();
 // package.json
 var package_default = {
   name: "open-second-brain",
-  version: "2.5.2",
+  version: "2.6.0",
   private: false,
   description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   keywords: [
@@ -14606,8 +14607,8 @@ var package_default = {
     "@types/node": "^22.20.5",
     "@types/proper-lockfile": "^4.1.4",
     commonmark: "0.31.2",
-    oxfmt: "0.80.0",
-    oxlint: "1.95.0",
+    oxfmt: "0.81.0",
+    oxlint: "1.96.0",
     typescript: "^5.5.0"
   },
   optionalDependencies: {

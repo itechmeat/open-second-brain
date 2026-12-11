@@ -35,7 +35,7 @@ function baseInput(overrides: Partial<WriteSignalInput> = {}): WriteSignalInput 
     slug: "no-internal-abbrev",
     scope: "writing",
     source: ["[[Daily/2026.05.14]]", "[[blog-header-draft]]"],
-    raw: "Sergey pointed out that OSB appeared as an abbreviation.",
+    raw: "Sergey pointed out that O2B appeared as an abbreviation.",
     ...overrides,
   };
 }

@@ -134,7 +134,7 @@ test("filters prompt-injection-like pre-compress snippets", () => {
 test.skipIf(CHMOD_CANNOT_DENY)(
   "a switched machine's digest that cannot be rendered is named without a device path",
   () => {
-    const env = makeStoreEnv("osb-precompress-render-", { dualWrite: false });
+    const env = makeStoreEnv("o2b-precompress-render-", { dualWrite: false });
     try {
       switchDevice(env.storeRoot);
       const cache = dirname(compiledDigestPath(env.vault, "active"));

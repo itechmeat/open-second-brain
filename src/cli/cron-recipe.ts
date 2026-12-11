@@ -47,7 +47,13 @@
  * same message - a recipe cannot say one thing in cron and another in
  * systemd. {@link parseRecipeFormat} maps a `--format` flag onto one of
  * {@link RECIPE_FORMATS}.
+ *
+ * A job a released recipe installed under another name
+ * (`short-name.ts`) is named in the header with how to remove it first, so
+ * an operator who installs the new recipe never runs both.
  */
+
+import { releasedJobName } from "../core/short-name.ts";
 
 export class CronTemplateError extends Error {
   constructor(message: string) {
@@ -257,7 +263,7 @@ const OPERATOR_SCRIPT_DIR = "~/.local/bin/";
 const SCRIPT_EXTENSION = ".sh";
 
 /** Heredoc delimiter wrapping the script body. */
-const HEREDOC_MARKER = "OSBEOF";
+const HEREDOC_MARKER = "O2BEOF";
 
 /** Prefix of a tilde-relative home path, and its shell-variable form. */
 const TILDE_HOME_PREFIX = "~/";
@@ -289,8 +295,8 @@ const SYSTEMD_BOOT_DELAY = "5m";
 
 /**
  * Conventional install path for a recipe's script, derived from the cron
- * job name so the two can never drift: `osb-reindex` becomes
- * `~/.local/bin/osb-reindex.sh`.
+ * job name so the two can never drift: `o2b-reindex` becomes
+ * `~/.local/bin/o2b-reindex.sh`.
  */
 export function operatorScriptPath(cronName: string): string {
   return OPERATOR_SCRIPT_DIR + cronName + SCRIPT_EXTENSION;
@@ -326,7 +332,12 @@ function recipeInputs<TOptions extends CronRecipeOptions>(
 }
 
 /** The opening block: title, interval and the format's own lead lines. */
-function renderHeader(title: string, parsed: ParsedInterval, lead: ReadonlyArray<string>): string {
+function renderHeader(
+  title: string,
+  parsed: ParsedInterval,
+  lead: ReadonlyArray<string>,
+  cronName: string,
+): string {
   return (
     RULE +
     "# " +
@@ -336,9 +347,24 @@ function renderHeader(title: string, parsed: ParsedInterval, lead: ReadonlyArray
     parsed.human +
     "\n" +
     "#\n" +
-    lead.map((line) => "# " + line + "\n").join("") +
+    [...lead, ...releasedJobLines(cronName)].map((line) => "# " + line + "\n").join("") +
     RULE
   );
+}
+
+/**
+ * The header lines naming the job a released recipe installed under
+ * another name, and how to remove it before installing this one; none
+ * for a job no released recipe named.
+ */
+function releasedJobLines(cronName: string): ReadonlyArray<string> {
+  const released = releasedJobName(cronName);
+  if (released === null) return [];
+  return [
+    `Earlier releases named this job ${released}. If it is installed,`,
+    "remove its crontab line or disable its timer, and delete",
+    `${operatorScriptPath(released)}, so the two never run together.`,
+  ];
 }
 
 /** Section 1, identical in every format: save the script, make it executable. */
@@ -400,10 +426,15 @@ export function renderCronRecipe<TOptions extends CronRecipeOptions>(
   opts: TOptions,
 ): string {
   const { parsed, resolved } = recipeInputs(interval, opts);
-  const header = renderHeader(spec.title, parsed, [
-    "Pick ONE of the two paths below. The watchdog script is the",
-    "common piece; both crontab and systemd rely on it.",
-  ]);
+  const header = renderHeader(
+    spec.title,
+    parsed,
+    [
+      "Pick ONE of the two paths below. The watchdog script is the",
+      "common piece; both crontab and systemd rely on it.",
+    ],
+    spec.cronName,
+  );
   const watchdog = renderScriptSection(spec, resolved);
   const nativeCron =
     "## 2. Native crontab - open 'crontab -e' and append:\n" +
@@ -436,10 +467,15 @@ export function renderSystemdTimer<TOptions extends CronRecipeOptions>(
   const servicePath = SYSTEMD_USER_UNIT_DIR + spec.cronName + ".service";
   const timerPath = SYSTEMD_USER_UNIT_DIR + spec.cronName + ".timer";
   const timerUnit = spec.cronName + ".timer";
-  const header = renderHeader(spec.title, parsed, [
-    "systemd user timer. Save the script and both units below, then",
-    "enable the timer. Nothing here is installed for you.",
-  ]);
+  const header = renderHeader(
+    spec.title,
+    parsed,
+    [
+      "systemd user timer. Save the script and both units below, then",
+      "enable the timer. Nothing here is installed for you.",
+    ],
+    spec.cronName,
+  );
   const watchdog = renderScriptSection(spec, resolved);
   const service =
     "## 2. systemd service - save to " +

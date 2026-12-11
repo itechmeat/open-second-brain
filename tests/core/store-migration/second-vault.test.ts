@@ -106,7 +106,7 @@ function switchedForA(withIdentity = true): { a: Machine; vaultB: string } {
   a.use();
   if (withIdentity) writeVaultIdentity(a.vault);
   expect(runMigration(a.vault, FAST).ok).toBe(true);
-  second = makeLegacyVault("osb-second-vault-");
+  second = makeLegacyVault("o2b-second-vault-");
   for (const rel of UNMAPPED_LEGACY_ENTRIES) {
     rmSync(join(second.vault, ...rel.split("/")), { force: true });
   }

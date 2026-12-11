@@ -27,7 +27,7 @@ let configPath: string;
 let storeRoot: string;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-init-no-vault-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-init-no-vault-"));
   configPath = join(parent, "config.yaml");
   storeRoot = join(parent, "store");
   writeFileSync(configPath, "");

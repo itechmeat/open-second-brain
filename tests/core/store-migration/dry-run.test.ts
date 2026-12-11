@@ -155,7 +155,7 @@ describe("planMigrationDryRun", () => {
   });
 
   test("passes once every entry has a destination", () => {
-    const clean = makeLegacyVault("osb-legacy-clean-");
+    const clean = makeLegacyVault("o2b-legacy-clean-");
     try {
       for (const rel of [
         "Brain/log/stray.sync-conflict-20261101-120000-ABC.txt",
@@ -225,7 +225,7 @@ describe("the dry run writes nothing", () => {
   beforeEach(() => {
     // Every root a run could write under one parent: the vault, HOME, the
     // config, the device-local state and data dirs, and the store.
-    bench = makeMigrationBench("osb-dry-run-");
+    bench = makeMigrationBench("o2b-dry-run-");
   });
   afterEach(() => bench.cleanup());
 

@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-claim-alias-ambiguity-");
+  lane = makeLaneEnv("store", "o2b-lane-claim-alias-ambiguity-");
   return lane;
 }
 

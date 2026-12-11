@@ -15,7 +15,7 @@ import { neverHeld } from "../../helpers/held-partitions.ts";
 describe("opening a brain store", () => {
   let tmp: TempStore;
   beforeEach(() => {
-    tmp = makeTempStore("osb-store-open-");
+    tmp = makeTempStore("o2b-store-open-");
   });
   afterEach(() => tmp.cleanup());
 

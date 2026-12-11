@@ -48,7 +48,7 @@ const row = (n: number, text = `row ${n}`): string =>
 
 /** A switched bench whose shard holds four rows, imported. */
 function switched(): MigrationBench {
-  const b = makeMigrationBench("osb-incremental-");
+  const b = makeMigrationBench("o2b-incremental-");
   b.fx.write(SHARD, [1, 2, 3, 4].map((n) => row(n)).join("\n") + "\n");
   expect(runMigration(b.vault, FAST).ok).toBe(true);
   return b;

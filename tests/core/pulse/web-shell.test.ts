@@ -135,7 +135,7 @@ describe("the packaged file", () => {
     );
     const res = await fetch(`http://127.0.0.1:${listener.port}/`);
     const served = await res.text();
-    const script = /<script>([\s\S]*?)<\/script>/.exec(served)?.[1] ?? "";
+    const script = /<script>([\s\S]*?)<\/script>/i.exec(served)?.[1] ?? "";
     const style = /<style>([\s\S]*?)<\/style>/.exec(served)?.[1] ?? "";
     const policy = res.headers.get("content-security-policy") ?? "";
     expect(policy).toContain(`script-src 'sha256-${cspHash(script)}'`);
@@ -199,7 +199,7 @@ describe("the packaged file", () => {
   });
 
   test("every element the script looks up by id is in the markup", async () => {
-    const b = await open(oneProject([webItem({ id: "i1", token: "osb1" })]));
+    const b = await open(oneProject([webItem({ id: "i1", token: "o2b1" })]));
     expect(b.document.fakeRequestedIds.size).toBeGreaterThan(0);
     for (const id of b.document.fakeRequestedIds) expect(html()).toContain(`id="${id}"`);
   });
@@ -287,22 +287,22 @@ describe("record text stays text (A18)", () => {
   test("the token button copies only its token, and nothing while the number is changing", async () => {
     const b = await open(
       oneProject([
-        webItem({ id: "i1", token: "osb1" }),
-        webItem({ id: "i2", token: "osb2", number_changing: true }),
+        webItem({ id: "i1", token: "o2b1" }),
+        webItem({ id: "i2", token: "o2b2", number_changing: true }),
       ]),
     );
     const [first, second] = withClass(byId(b, "board"), "token");
     if (first === undefined || second === undefined) throw new Error("two token buttons expected");
     expect(first.tagName).toBe("button");
-    expect(first.textContent).toBe("=osb1");
+    expect(first.textContent).toBe("=o2b1");
     expect(dirOf(first)).toBe("ltr");
     fire(first, "click");
     await b.flush();
-    expect(b.clipboard).toEqual(["=osb1"]);
+    expect(b.clipboard).toEqual(["=o2b1"]);
     expect(second.disabled).toBe(true);
     fire(second, "click");
     await b.flush();
-    expect(b.clipboard).toEqual(["=osb1"]);
+    expect(b.clipboard).toEqual(["=o2b1"]);
     expect(pageText(b)).toContain("number is changing");
   });
 });
@@ -373,10 +373,10 @@ describe("the line of the outdated servers", () => {
 describe("words, layout and connection", () => {
   test("fixed words are English with board language ru, and summaries are as stored", async () => {
     const items = [
-      webItem({ id: "i1", token: "osb1", summary: "Какую схему оставить?", agent: "агент" }),
+      webItem({ id: "i1", token: "o2b1", summary: "Какую схему оставить?", agent: "агент" }),
       webItem({
         id: "i2",
-        token: "osb2",
+        token: "o2b2",
         section: "closed",
         state: "done",
         needs_owner: false,
@@ -387,7 +387,7 @@ describe("words, layout and connection", () => {
     const board = webBoard(
       [
         webGroup({
-          id: "p-osb",
+          id: "p-o2b",
           name: "проект",
           items,
           sessions: [
@@ -419,7 +419,7 @@ describe("words, layout and connection", () => {
   test("per project: what needs the owner, the answered, now recent and next, then the closed tail", async () => {
     const board = webBoard([
       webGroup({
-        id: "p-osb",
+        id: "p-o2b",
         name: "open-second-brain",
         sessions: [
           {
@@ -431,17 +431,17 @@ describe("words, layout and connection", () => {
         ],
         more_sessions: 1,
         items: [
-          webItem({ id: "i1", token: "osb1" }),
+          webItem({ id: "i1", token: "o2b1" }),
           webItem({
             id: "i2",
-            token: "osb2",
+            token: "o2b2",
             section: "answered",
             state: "answered",
             needs_owner: false,
           }),
           webItem({
             id: "i3",
-            token: "osb3",
+            token: "o2b3",
             section: "closed",
             state: "done",
             needs_owner: false,
@@ -530,8 +530,8 @@ describe("words, layout and connection", () => {
     const earlier = "2026-11-26T09:12:00.000Z";
     const b = await open(
       oneProject([
-        webItem({ id: "i1", token: "osb1", raised_at: today }),
-        webItem({ id: "i2", token: "osb2", raised_at: earlier }),
+        webItem({ id: "i1", token: "o2b1", raised_at: today }),
+        webItem({ id: "i2", token: "o2b2", raised_at: earlier }),
       ]),
     );
     const full = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "long" });
@@ -582,7 +582,7 @@ describe("words, layout and connection", () => {
       "Outside projectsone-off work",
     ]);
     const badges = withClass(byId(b, "board"), "group-letters");
-    expect(badges.map((x) => x.textContent)).toEqual(["osb", "ab", "q"]);
+    expect(badges.map((x) => x.textContent)).toEqual(["o2b", "ab", "q"]);
     for (const badge of badges) {
       expect(badge.fakeAttributes.get("dir")).toBe("ltr");
       expect(badge.fakeAttributes.get("aria-hidden")).toBe("true");
@@ -600,7 +600,7 @@ describe("words, layout and connection", () => {
   });
 
   test("a cut stream shows the disconnected line with the board's time, and a reopened one hides it", async () => {
-    const b = await open(oneProject([webItem({ id: "i1", token: "osb1" })]));
+    const b = await open(oneProject([webItem({ id: "i1", token: "o2b1" })]));
     const line = byId(b, "connection");
     const stream = byId(b, "stream");
     expect(line.hidden).toBe(true);
@@ -611,22 +611,22 @@ describe("words, layout and connection", () => {
     expect(line.textContent.startsWith("Live updates disconnected; showing the board of ")).toBe(
       true,
     );
-    expect(pageText(b)).toContain("Summary of osb1");
+    expect(pageText(b)).toContain("Summary of o2b1");
     b.sources.at(-1)?.fakeOpen();
     expect(line.hidden).toBe(true);
   });
 
   test("a failed fetch after an announcement is tried again at 1, 2 and 4 seconds, then every 10, and the page does not say live meanwhile", async () => {
-    const one = webItem({ id: "i1", token: "osb1" });
+    const one = webItem({ id: "i1", token: "o2b1" });
     const b = await open(oneProject([one]));
     await update(b, oneProject([one]), 1);
     const stream = byId(b, "stream");
     expect(stream.fakeAttributes.get("data-state")).toBe("live");
     b.fetchAnswer = "fail";
-    await update(b, { ...oneProject([one, webItem({ id: "i2", token: "osb2" })]), revision: 2 }, 2);
+    await update(b, { ...oneProject([one, webItem({ id: "i2", token: "o2b2" })]), revision: 2 }, 2);
     expect(stream.fakeAttributes.get("data-state")).not.toBe("live");
     expect(byId(b, "stream-word").textContent).not.toBe("live");
-    expect(pageText(b)).not.toContain("Summary of osb2");
+    expect(pageText(b)).not.toContain("Summary of o2b2");
     const waits: number[] = [];
     for (let i = 0; i < 5; i += 1) {
       waits.push(...b.timers());
@@ -639,14 +639,14 @@ describe("words, layout and connection", () => {
     b.fetchAnswer = "board";
     b.runTimers();
     await b.flush();
-    expect(pageText(b)).toContain("Summary of osb2");
+    expect(pageText(b)).toContain("Summary of o2b2");
     expect(stream.fakeAttributes.get("data-state")).toBe("live");
     expect(byId(b, "stream-word").textContent).toBe("live");
     expect(b.timers()).toEqual([]);
   });
 
   test("the retries of a failed fetch stop when the stream drops", async () => {
-    const one = webItem({ id: "i1", token: "osb1" });
+    const one = webItem({ id: "i1", token: "o2b1" });
     const b = await open(oneProject([one]));
     b.fetchAnswer = "fail";
     await update(b, { ...oneProject([one]), revision: 2 }, 2);
@@ -706,11 +706,11 @@ describe("notifications (D14)", () => {
   });
 
   test("a denied permission is one line, and the page works", async () => {
-    const b = await open(oneProject([webItem({ id: "i1", token: "osb1" })]), {
+    const b = await open(oneProject([webItem({ id: "i1", token: "o2b1" })]), {
       permission: "denied",
     });
     expect(notifyText(b)).toBe("Notifications are denied for this page in the browser's settings");
-    expect(pageText(b)).toContain("Summary of osb1");
+    expect(pageText(b)).toContain("Summary of o2b1");
   });
 
   test("the button asks on a click, and the grant is remembered and shown", async () => {
@@ -729,16 +729,16 @@ describe("notifications (D14)", () => {
   });
 
   test("storage that throws leaves the page and the button working", async () => {
-    const b = await open(oneProject([webItem({ id: "i1", token: "osb1" })]), {
+    const b = await open(oneProject([webItem({ id: "i1", token: "o2b1" })]), {
       permission: "granted",
       storageThrows: true,
     });
-    expect(pageText(b)).toContain("Summary of osb1");
+    expect(pageText(b)).toContain("Summary of o2b1");
     const [button] = withClass(byId(b, "notify"), "notify-button");
     expect(button?.fakeAttributes.get("aria-pressed")).toBe("true");
     fire(button as FakeElement, "click");
     await b.flush();
-    expect(pageText(b)).toContain("Summary of osb1");
+    expect(pageText(b)).toContain("Summary of o2b1");
   });
 
   test("none on the first load; one per change after it, the change text as body and never on the page", async () => {
@@ -759,7 +759,7 @@ describe("notifications (D14)", () => {
     expect(b.notifications).toHaveLength(1);
     b.notifications[0]?.onclick?.();
     expect(b.window.fakeFocused).toBe(1);
-    const target = withClass(byId(b, "board"), "item").find((e) => e.textContent.includes("=osb2"));
+    const target = withClass(byId(b, "board"), "item").find((e) => e.textContent.includes("=o2b2"));
     expect(target?.fakeScrolled).toHaveLength(1);
     expect(target?.classList.contains("is-highlighted")).toBe(true);
   });
@@ -770,7 +770,7 @@ describe("notifications (D14)", () => {
     const b = await open(pair.previous, { permission: "denied" });
     await update(b, pair.next);
     expect(b.notifications).toEqual([]);
-    expect(pageText(b)).toContain("Summary of osb2");
+    expect(pageText(b)).toContain("Summary of o2b2");
   });
 
   test("the page's rule agrees with the module's on every case of the table", async () => {
@@ -782,7 +782,7 @@ describe("notifications (D14)", () => {
       });
     }
     const odd = oneProject([
-      webItem({ id: "z", token: "osb3", last_change: change("c-z", "renamed", "New letters") }),
+      webItem({ id: "z", token: "o2b3", last_change: change("c-z", "renamed", "New letters") }),
     ]);
     expect(b.api.notificationsFor(oneProject([]), odd)).toEqual(
       pulseNotifications(oneProject([]), odd),
@@ -791,7 +791,7 @@ describe("notifications (D14)", () => {
     const raised = oneProject([
       webItem({
         id: "z",
-        token: "osb3",
+        token: "o2b3",
         kind: "notice",
         section: "news",
         needs_owner: false,

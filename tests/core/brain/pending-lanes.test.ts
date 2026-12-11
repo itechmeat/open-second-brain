@@ -7,7 +7,7 @@
  * summary page stages at `Brain/pending/ingest/ing-<date>-<basename>.md`.
  * The staged bytes are byte-for-byte what the publish target would have
  * received, apply moves them verbatim into the decoded target, and
- * reject renders into `Brain/retired/` with a `osb_pending_lane` stamp.
+ * reject renders into `Brain/retired/` with a `o2b_pending_lane` stamp.
  * The target encoding is a reversible percent-encoding over a
  * Windows-legal alphabet, round-tripped here against CJK, spaces, dots
  * and nested paths, with the 255-character filename bound refused by
@@ -432,7 +432,7 @@ describe("rejectPendingLane", () => {
     const [meta] = parseFrontmatter(rejected.path);
     expect(meta["_status"]).toBe("retired");
     expect(meta["retired_reason"]).toBe("not useful");
-    expect(meta["osb_pending_lane"]).toBe("notes");
+    expect(meta["o2b_pending_lane"]).toBe("notes");
     expect(meta["title"]).toBe("Doomed");
   });
 
@@ -482,7 +482,7 @@ describe("rejectPendingLane", () => {
     });
     const rejected = rejectPendingLane(vault, staged.id, "nope");
     const [meta] = parseFrontmatter(rejected.path);
-    expect(meta["osb_pending_lane"]).toBe("signals");
+    expect(meta["o2b_pending_lane"]).toBe("signals");
   });
 });
 

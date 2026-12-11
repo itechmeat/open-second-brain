@@ -49,7 +49,7 @@ function page(slug: string, body: string): string {
 }
 
 function switchedWithPreferences(): StoreEnv {
-  const e = makeStoreEnv("osb-private-outbound-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-private-outbound-", { dualWrite: false });
   env = e;
   switchDevice(e.storeRoot);
   upsertEntity(e.vault, { category: "people", name: "Ada Lovelace", agent: "t", now: NOW });

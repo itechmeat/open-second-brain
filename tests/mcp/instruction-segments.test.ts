@@ -601,7 +601,7 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   [
     "the reply by token",
     [
-      "starts with = and an item token (=osb4) is a reply to that item",
+      "starts with = and an item token (=o2b4) is a reply to that item",
       "act on it, record the answer and close it",
     ],
   ],
@@ -612,12 +612,12 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
       "name its token on the chat line that asks it",
     ],
   ],
-  ["showing an item", ["=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing"]],
+  ["showing an item", ["=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing"]],
   [
     "a token of another project",
     [
       "A token of another project's item records nothing",
-      "who may type =osb4 ! and the answer to insist",
+      "who may type =o2b4 ! and the answer to insist",
       "an answer change naming that item's id, do no work on it and do not close it",
     ],
   ],

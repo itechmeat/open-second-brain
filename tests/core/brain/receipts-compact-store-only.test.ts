@@ -38,7 +38,7 @@ let shard: string;
 
 beforeEach(() => {
   // A switched machine that still holds its legacy tree, receipts and all.
-  env = makeStoreEnv("osb-receipts-store-only-");
+  env = makeStoreEnv("o2b-receipts-store-only-");
   shard = `2026-08.${resolveAppendShardId()}.jsonl`;
   mkdirSync(continuityLogDir(env.vault), { recursive: true });
   writeFileSync(

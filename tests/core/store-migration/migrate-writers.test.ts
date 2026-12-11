@@ -17,7 +17,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let bench: MigrationBench;
 beforeEach(() => {
-  bench = makeMigrationBench("osb-migrate-writers-");
+  bench = makeMigrationBench("o2b-migrate-writers-");
 });
 afterEach(() => bench.cleanup());
 

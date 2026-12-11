@@ -316,7 +316,7 @@ describe("interface shape smoke (compile-time)", () => {
       artifact: "[[Daily/2026.05.14#section-blog-post]]",
       agent: "claude",
       result: BRAIN_APPLY_RESULT.applied,
-      note: "Expanded OSB on first use",
+      note: "Expanded O2B on first use",
     } as const satisfies BrainApplyEvidenceLogEvent;
     expect(ev.kind).toBe("apply-evidence");
     expect(ev.result).toBe("applied");

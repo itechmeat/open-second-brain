@@ -53,10 +53,10 @@ describe("hermesAdapter.iterate", () => {
     expect(turns.some((t) => t.role === "tool")).toBe(false);
   });
 
-  test("user text contains the @osb marker", async () => {
+  test("user text contains the @o2b marker", async () => {
     const turns = await collect(FIXTURE);
     const user = turns.find((t) => t.role === "user");
-    expect(user?.text).toContain("@osb feedback negative");
+    expect(user?.text).toContain("@o2b feedback negative");
   });
 
   test("parses tool_calls block, decoding JSON arguments", async () => {

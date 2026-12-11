@@ -26,7 +26,7 @@ let store: TestStore;
 let handle: StoreHandle;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-language-");
+  store = makeTestStore("o2b-pulse-language-");
   handle = openStore({ root: store.root, device: DEVICE });
 });
 afterEach(() => store.cleanup());

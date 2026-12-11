@@ -8,7 +8,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 
 - `feedback-signals` — Agents record taste signals, applied or violated evidence and log milestones; reminders keep them doing it. | kw: preference learning, feedback capture, memory write tool, explicit memory, user corrections
 - `session-capture` — Lifecycle hooks turn prompt markers, facts and brain_feedback calls into signals and log session events. | kw: automatic memory capture, conversation logging, lifecycle hooks, passive capture, transcript mining
-- `inline-markers` — @osb markers and inline citations in notes become captured items, dated events or front matter write-backs. | kw: inline tags, annotation syntax, frontmatter write-back, source citations, note markup
+- `inline-markers` — @o2b markers and inline citations in notes become captured items, dated events or front matter write-backs. | kw: inline tags, annotation syntax, frontmatter write-back, source citations, note markup
 - `inbox-capture` — Stages captures from the terminal or a Telegram bot and routes them to sources, notes or obligations. | kw: quick capture, inbox triage, mobile capture, chat bot capture, fleeting notes
 - `session-summaries` — Stores a structured session digest of decisions, learnings and next steps, and writes handoff notes. | kw: session summary, conversation summarization, handoff notes, end-of-session checkpoint, episodic memory
 

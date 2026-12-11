@@ -64,7 +64,7 @@ const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).diges
 
 describe("readShardsFrom", () => {
   test("returns only the records after a position, and the new position", () => {
-    env = makeStoreEnv("osb-from-after-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-after-", { legacyTree: false });
     note(env, { n: 1 });
     const path = note(env, { n: 2 });
     const first = only(read(env));
@@ -94,7 +94,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a last line still arriving is held back and is not a gap", () => {
-    env = makeStoreEnv("osb-from-tail-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-tail-", { legacyTree: false });
     const path = note(env, { n: 1 });
     const whole = readFileSync(path).length;
     appendFileSync(path, '{"v":1,"id":"01J');
@@ -106,7 +106,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a corrupt line in the middle is a gap and keeps the position", () => {
-    env = makeStoreEnv("osb-from-corrupt-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-corrupt-", { legacyTree: false });
     const path = note(env, { n: 1 });
     const start = only(read(env)).position;
     note(env, { n: 2 });
@@ -122,7 +122,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a record whose body blob has not arrived is a gap and keeps the position", () => {
-    env = makeStoreEnv("osb-from-pending-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-pending-", { legacyTree: false });
     note(env, { n: 1 });
     const start = only(read(env)).position;
     note(env, { n: 2, text: "x".repeat(20_000) });
@@ -140,7 +140,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a stored prefix digest that matches passes, one that does not is reported", () => {
-    env = makeStoreEnv("osb-from-prefix-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-prefix-", { legacyTree: false });
     const path = note(env, { n: 1 });
     note(env, { n: 2 });
     const start = only(read(env)).position;
@@ -159,7 +159,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a prefix whose read is refused once is a gap that keeps the position, not a rewrite", () => {
-    env = makeStoreEnv("osb-from-refused-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-refused-", { legacyTree: false });
     note(env, { n: 1 });
     note(env, { n: 2 });
     const start = only(read(env)).position;
@@ -186,7 +186,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a shard named in a compacted record is reported as replaced", () => {
-    env = makeStoreEnv("osb-from-replaced-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-replaced-", { legacyTree: false });
     note(env, { n: 1 });
     const start = only(read(env)).position;
     const into = "events/dev-c/2026-11.c1.jsonl";
@@ -212,7 +212,7 @@ describe("readShardsFrom", () => {
   });
 
   test("a positioned shard that disappeared with no compaction is missing", () => {
-    env = makeStoreEnv("osb-from-missing-", { legacyTree: false });
+    env = makeStoreEnv("o2b-from-missing-", { legacyTree: false });
     const path = note(env, { n: 1 });
     const start = only(read(env)).position;
     rmSync(path);

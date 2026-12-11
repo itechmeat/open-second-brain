@@ -1,5 +1,5 @@
 /**
- * `brain_topic` and `osb://topic/{id}` (task 3.5): the contract of the
+ * `brain_topic` and `o2b://topic/{id}` (task 3.5): the contract of the
  * topic tool. A request is stored as a human topic record and an agent's
  * own entry as an agent one; reads answer at the caller's reach, so a
  * caller below local reach never sees a private topic, not in a list, a
@@ -110,7 +110,7 @@ describe("brain_topic", () => {
     expect(shown["page"]).toContain("Status: Waiting");
     expect(shown["page"]).toContain(", blocker: Sync conflicts on pinned.md");
     expect(
-      readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, `osb://topic/${topic}`).text,
+      readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, `o2b://topic/${topic}`).text,
     ).toBe(shown["page"] as string);
   });
 
@@ -158,9 +158,9 @@ describe("brain_topic", () => {
       }
       return text.replaceAll(personal, "<id>").replaceAll(missing, "<id>");
     };
-    expect(resource(`osb://topic/${personal}`)).toBe(resource(`osb://topic/${missing}`));
+    expect(resource(`o2b://topic/${personal}`)).toBe(resource(`o2b://topic/${missing}`));
     expect(
-      readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, `osb://topic/${personal}`)
+      readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, `o2b://topic/${personal}`)
         .text,
     ).toContain("# Health");
   });

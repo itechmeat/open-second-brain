@@ -23,8 +23,8 @@ let stdoutBuf: string[];
 let stderrBuf: string[];
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-cursor-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-cursor-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-cursor-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-cursor-h-"));
   stdoutBuf = [];
   stderrBuf = [];
 });
@@ -94,7 +94,7 @@ describe("cursor adapter", () => {
     expect(r.configPath).toBe(cursorConfigPath());
   });
 
-  test("apply on clean home creates config with both OSB keys", () => {
+  test("apply on clean home creates config with both O2B keys", () => {
     const p = payload();
     const plan = cursorAdapter.plan(p, makeEnv());
     const result = cursorAdapter.apply(plan, p, makeEnv(), applyOpts());
@@ -183,7 +183,7 @@ describe("cursor adapter", () => {
     expect(v.fix_hint).toContain("o2b install --target cursor --apply");
   });
 
-  test("verify reports drift when OSB key payload was manually changed", () => {
+  test("verify reports drift when O2B key payload was manually changed", () => {
     const p = payload();
     const plan = cursorAdapter.plan(p, makeEnv());
     cursorAdapter.apply(plan, p, makeEnv(), applyOpts());
@@ -202,7 +202,7 @@ describe("cursor adapter", () => {
     expect(r.status).toBe("drift");
   });
 
-  test("uninstall removes both OSB keys, preserves user key, drops manifest entry", () => {
+  test("uninstall removes both O2B keys, preserves user key, drops manifest entry", () => {
     mkdirSync(join(home, ".cursor"), { recursive: true });
     writeFileSync(
       cursorConfigPath(),

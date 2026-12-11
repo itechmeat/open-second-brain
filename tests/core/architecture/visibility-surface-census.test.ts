@@ -812,16 +812,16 @@ describe("visibility surface census", () => {
           .map((e) => e.surface)
           .toSorted();
       expect(byCategory(VISIBILITY_SURFACE_CATEGORY.covered)).toEqual([
-        "osb://backlinks/{id}",
-        "osb://digest/latest",
-        "osb://lessons",
-        "osb://log/{date}",
-        "osb://preference/{id}",
-        "osb://preferences/active",
-        "osb://rule-topic/{slug}",
-        "osb://topic/{id}",
+        "o2b://backlinks/{id}",
+        "o2b://digest/latest",
+        "o2b://lessons",
+        "o2b://log/{date}",
+        "o2b://preference/{id}",
+        "o2b://preferences/active",
+        "o2b://rule-topic/{slug}",
+        "o2b://topic/{id}",
       ]);
-      expect(byCategory(VISIBILITY_SURFACE_CATEGORY.excluded)).toEqual(["osb://status"]);
+      expect(byCategory(VISIBILITY_SURFACE_CATEGORY.excluded)).toEqual(["o2b://status"]);
     });
   });
 

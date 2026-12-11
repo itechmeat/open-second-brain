@@ -33,7 +33,7 @@ const at = (iso: string): number => Date.parse(iso);
 
 describe("legacy evidence", () => {
   test("shard name dates and row times, per device", () => {
-    vault = makeLegacyVault("osb-evidence-");
+    vault = makeLegacyVault("o2b-evidence-");
     const evidence = legacyDeviceEvidence(vault.vault);
     // dev-a: log rows at 10:00 and 11:00, its month and metric shards older.
     expect(evidence.get("dev-a")).toBe(at("2026-11-01T11:00:00Z"));
@@ -44,7 +44,7 @@ describe("legacy evidence", () => {
   });
 
   test("a file's modification time is never evidence", () => {
-    vault = makeLegacyVault("osb-evidence-mtime-");
+    vault = makeLegacyVault("o2b-evidence-mtime-");
     const path = join(vault.vault, "Brain", "log", "continuity", "2026-09.dev-c.jsonl");
     const future = new Date(at("2030-01-01T00:00:00Z"));
     utimesSync(path, future, future);
@@ -52,7 +52,7 @@ describe("legacy evidence", () => {
   });
 
   test("a device whose shards carry no date and no row time is known, with no evidence", () => {
-    vault = makeLegacyVault("osb-evidence-nodate-");
+    vault = makeLegacyVault("o2b-evidence-nodate-");
     vault.write("Brain/logs/idempotency/2026-11.dev-q.jsonl", "");
     // A month base dates it; a fixed stem would not.
     expect(legacyDeviceEvidence(vault.vault).get("dev-q")).toBe(at("2026-11-01T00:00:00Z"));
@@ -63,7 +63,7 @@ describe("legacy evidence", () => {
   });
 
   test("the newest row of a shard larger than the tail read is found", () => {
-    vault = makeLegacyVault("osb-evidence-tail-");
+    vault = makeLegacyVault("o2b-evidence-tail-");
     const old = JSON.stringify({ ts: "2026-01-01T00:00:00Z", event_type: "note", text: "x" });
     const lines = Array.from({ length: Math.ceil((TAIL_BYTES * 2) / old.length) }, () => old);
     lines.push(JSON.stringify({ ts: "2026-11-18T08:00:00Z", event_type: "note", text: "new" }));
@@ -72,7 +72,7 @@ describe("legacy evidence", () => {
   });
 
   test("a newest row longer than the tail read still dates its device", () => {
-    vault = makeLegacyVault("osb-evidence-longrow-");
+    vault = makeLegacyVault("o2b-evidence-longrow-");
     const old = JSON.stringify({ ts: "2026-11-02T00:00:00Z", key: "k1" });
     const long = JSON.stringify({ ts: "2026-11-18T08:00:00Z", key: "x".repeat(TAIL_BYTES * 2) });
     vault.write("Brain/logs/idempotency/2026-11.dev-w.jsonl", `${old}\n${long}\n`);
@@ -196,7 +196,7 @@ describe("legacy evidence over every shard naming scheme", () => {
   const NEWEST = "2026-11-04T19:27:16Z";
 
   test("the newest row time dates the device, whatever the scheme and the time field", () => {
-    vault = makeLegacyVault("osb-evidence-schemes-");
+    vault = makeLegacyVault("o2b-evidence-schemes-");
     const locators = migrationCatalogue(vault.vault)
       .flatMap((entry) => entry.locators.map((l) => ({ id: entry.id, l })))
       .filter(({ l }) => l.shape === "jsonl");
@@ -232,7 +232,7 @@ describe("legacy evidence over every shard naming scheme", () => {
   });
 
   test("the name's period is the floor when every row is older or has no time", () => {
-    vault = makeLegacyVault("osb-evidence-floor-");
+    vault = makeLegacyVault("o2b-evidence-floor-");
     vault.write(
       "Brain/log/continuity/2026-11.dev-f.jsonl",
       `${JSON.stringify({ createdAt: "2026-10-30T00:00:00Z" })}\n`,

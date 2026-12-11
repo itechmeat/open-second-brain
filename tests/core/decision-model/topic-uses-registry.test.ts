@@ -62,7 +62,7 @@ const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
 let tmp: string;
 let storePath: string;
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-topic-uses-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-topic-uses-"));
   storePath = decisionThresholdsPath(join(tmp, "config.yaml"));
   resetThresholdsStoreCache();
 });

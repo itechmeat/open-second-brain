@@ -2,7 +2,7 @@
  * A quiet question's title is data wherever it is printed (task-board,
  * review of WP12, ruling 4; design D10.1, D10.2, L4): in every render that
  * reaches an agent (the session-start notice, the `brain_brief` digest and
- * morning brief, `osb://digest/latest`) the titles sit inside one
+ * morning brief, `o2b://digest/latest`) the titles sit inside one
  * untrusted-content fence, and the product's command lines stand apart
  * from them and hold only the card's identity; in the render for a person
  * (the CLI's text) a title is quoted on its line, as the digest quotes a
@@ -108,11 +108,11 @@ describe("a quiet question's title is data (review of WP12, ruling 4)", () => {
     ]);
   });
 
-  test("brain_brief view=digest and osb://digest/latest at local reach: the section holds the fenced titles, then the commands by identity", async () => {
+  test("brain_brief view=digest and o2b://digest/latest at local reach: the section holds the fenced titles, then the commands by identity", async () => {
     const { d, ids } = hostileBoard("o2b-quiet-titles-digest-");
     const tool = await briefThrough(d.e, TRANSPORT_REACH.local, { view: "digest" });
     expect(sectionOf(String(tool["content"]))).toEqual(agentSection(ids));
-    const resource = await resourceThrough(d.e, TRANSPORT_REACH.local, "osb://digest/latest");
+    const resource = await resourceThrough(d.e, TRANSPORT_REACH.local, "o2b://digest/latest");
     expect(sectionOf(resource)).toEqual(agentSection(ids));
   });
 

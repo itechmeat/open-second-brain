@@ -21,7 +21,7 @@ afterEach(() => {
 
 describe("a remote dismissal beside a private dismissal list", () => {
   test("a remote dismissal answers the same for a dismissed and an absent pair and keeps the list", async () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-bridge-dismiss-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-bridge-dismiss-");
     lane = e;
     const { privatePair, openPair } = await seedBridgeIndex(e);
     const local = localServer(e);

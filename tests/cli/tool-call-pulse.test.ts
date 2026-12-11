@@ -21,6 +21,7 @@ import { runsPulseToolWrite } from "../../hooks/lib/detect.ts";
 import { shellWord } from "../../src/core/shell-quote.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { LINES_SPOKEN_TEXT, SPOKEN_TEXT } from "../core/pulse/fixtures/change-text.ts";
 
 let env: StoreEnv;
 let alpha: string;
@@ -40,7 +41,14 @@ const raiseArgs = (summary: string): string[] => [
   "op=write",
   "--tool-arg",
   `changes=${JSON.stringify([
-    { action: "raise", kind: "question", summary, waiting: "blocked", change_text: CHANGE },
+    {
+      action: "raise",
+      kind: "question",
+      summary,
+      waiting: "blocked",
+      change_text: CHANGE,
+      spoken_text: SPOKEN_TEXT,
+    },
   ])}`,
 ];
 
@@ -122,7 +130,11 @@ describe("o2b tool-call brain_pulse", () => {
       [
         ...raiseArgs("Merge the branch now?"),
         "--tool-arg",
-        'lines={"now":"Writing the tests","change_text":"Tests are written for the merge"}',
+        `lines=${JSON.stringify({
+          now: "Writing the tests",
+          change_text: "Tests are written for the merge",
+          spoken_text: LINES_SPOKEN_TEXT,
+        })}`,
       ],
       alpha,
       "bridge-session-1",

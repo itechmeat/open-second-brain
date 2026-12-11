@@ -21,7 +21,7 @@ let view: string;
 let vault: string;
 
 beforeEach(() => {
-  env = makeAutoViewEnv("osb-view-dream-budget-");
+  env = makeAutoViewEnv("o2b-view-dream-budget-");
   view = env.view;
   vault = makeLegacyDreamVault(env.parent);
   seedWriterStore(env.root);

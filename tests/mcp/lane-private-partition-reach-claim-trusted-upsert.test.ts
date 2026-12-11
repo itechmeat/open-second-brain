@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-claim-trusted-upsert-");
+  lane = makeLaneEnv("store", "o2b-lane-claim-trusted-upsert-");
   return lane;
 }
 

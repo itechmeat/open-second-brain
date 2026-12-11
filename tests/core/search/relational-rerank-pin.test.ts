@@ -120,7 +120,7 @@ let tmp: string;
 let configPath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-rel-pin-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-rel-pin-"));
   configPath = join(tmp, "config.yaml");
 });
 

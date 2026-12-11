@@ -109,7 +109,7 @@ async function addThroughCli(configPath: string): Promise<void> {
 
 describe("an obligation completed through an agent tool", () => {
   test("on a switched machine the completion of a human-written obligation is kept", async () => {
-    env = switchedMachine("osb-obligation-authority-");
+    env = switchedMachine("o2b-obligation-authority-");
     const ctx = serverContext(env.vault, env.configPath);
 
     // The operator's own shell: the entry is written at authority `human`.
@@ -132,7 +132,7 @@ describe("an obligation completed through an agent tool", () => {
   });
 
   test("on a switched machine a retry does not complete the obligation again", async () => {
-    env = switchedMachine("osb-obligation-authority-retry-");
+    env = switchedMachine("o2b-obligation-authority-retry-");
     const ctx = serverContext(env.vault, env.configPath);
 
     await addThroughCli(env.configPath);
@@ -153,7 +153,7 @@ describe("an obligation completed through an agent tool", () => {
   });
 
   test("control: the same completion through the command line is kept", async () => {
-    env = switchedMachine("osb-obligation-authority-cli-");
+    env = switchedMachine("o2b-obligation-authority-cli-");
     const ctx = serverContext(env.vault, env.configPath);
 
     await addThroughCli(env.configPath);
@@ -176,7 +176,7 @@ describe("an obligation completed through an agent tool", () => {
   test("control: on a machine that has not switched the completion is kept", async () => {
     // A vault with a legacy `Brain/` tree: the page is a file, and the read
     // comes from the file, not from a register.
-    env = makeStoreEnv("osb-obligation-authority-legacy-");
+    env = makeStoreEnv("o2b-obligation-authority-legacy-");
     expect(storeOnlyMode({ vault: env.vault })).toMatchObject({
       storeOnly: false,
       reason: "legacy",

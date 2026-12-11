@@ -31,7 +31,7 @@ import {
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
 
 function tempVault(): string {
-  const v = mkdtempSync(join(tmpdir(), "osb-dm-thr-vault-"));
+  const v = mkdtempSync(join(tmpdir(), "o2b-dm-thr-vault-"));
   extraDirs.push(v);
   mkdirSync(join(v, "Brain", "preferences"), { recursive: true });
   mkdirSync(join(v, "Brain", "retired"), { recursive: true });
@@ -65,7 +65,7 @@ let storePath: string;
 const extraDirs: string[] = [];
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-thr-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-thr-"));
   configPath = join(tmp, "config.yaml");
   storePath = decisionThresholdsPath(configPath);
   resetThresholdsStoreCache();

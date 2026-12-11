@@ -2,7 +2,7 @@
  * Dashboard-ready metrics sink (link-recall-intelligence, Task 1):
  * one append-only schema-versioned JSONL file per surface under
  * `Brain/metrics/`, the stable on-disk contract a dashboard plugin
- * reads without importing OSB internals. Envelope mirrors the
+ * reads without importing O2B internals. Envelope mirrors the
  * continuity-record discipline: additive-optional fields keep the
  * version, renames/removals bump it.
  */

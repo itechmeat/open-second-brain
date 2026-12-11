@@ -54,7 +54,7 @@ function writeNote(rel: string, content: string): void {
 
 describe("--strict and a marker its destination refused", () => {
   test("an unresolvable premise exits non-zero instead of reporting a clean scan", async () => {
-    writeNote("Daily/2026-07-27.md", "@osb fact topic=t principle=p premise=nope level=deduced\n");
+    writeNote("Daily/2026-07-27.md", "@o2b fact topic=t principle=p premise=nope level=deduced\n");
 
     const strict = await runCli(["brain", "scan-inline", "--strict"], { env: env() });
     expect(strict.stdout).toContain("was refused");
@@ -62,7 +62,7 @@ describe("--strict and a marker its destination refused", () => {
   });
 
   test("without --strict the same scan still reports the refusal and exits 0", async () => {
-    writeNote("Daily/2026-07-27.md", "@osb fact topic=t principle=p premise=nope level=deduced\n");
+    writeNote("Daily/2026-07-27.md", "@o2b fact topic=t principle=p premise=nope level=deduced\n");
 
     const lenient = await runCli(["brain", "scan-inline"], { env: env() });
     expect(lenient.stdout).toContain("was refused");
@@ -70,7 +70,7 @@ describe("--strict and a marker its destination refused", () => {
   });
 
   test("a scan with nothing to refuse still exits 0 under --strict", async () => {
-    writeNote("Daily/2026-07-27.md", "@osb feedback positive topic=t principle=p\n");
+    writeNote("Daily/2026-07-27.md", "@o2b feedback positive topic=t principle=p\n");
 
     const strict = await runCli(["brain", "scan-inline", "--strict"], { env: env() });
     expect(strict.returncode).toBe(0);
@@ -80,7 +80,7 @@ describe("--strict and a marker its destination refused", () => {
   test("--dry-run --json reports the routed work it would do", async () => {
     writeNote(
       "Daily/2026-07-27.md",
-      ['@osb skill name="release check" body="run the suite"', ""].join("\n"),
+      ['@o2b skill name="release check" body="run the suite"', ""].join("\n"),
     );
 
     const dry = await runCli(["brain", "scan-inline", "--dry-run", "--json"], { env: env() });

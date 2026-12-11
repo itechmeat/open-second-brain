@@ -11,7 +11,7 @@
 ##    probe note line
 ##    Sources the optional Open Second Brain env file when readable.
 
-cat >~/.local/bin/probe-runner.sh <<'OSBEOF'
+cat >~/.local/bin/probe-runner.sh <<'O2BEOF'
 #!/usr/bin/env bash
 set -euo pipefail
 env_file="${OPEN_SECOND_BRAIN_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/open-second-brain/env}"
@@ -19,7 +19,7 @@ if [[ -r "$env_file" && -f "$env_file" ]]; then
   set -a; . "$env_file"; set +a
 fi
 probe_body_marker o2b
-OSBEOF
+O2BEOF
 chmod +x ~/.local/bin/probe-runner.sh
 
 

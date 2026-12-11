@@ -46,7 +46,7 @@ const saved = new Map<string, string | undefined>();
 
 beforeEach(() => {
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);
-  parent = mkdtempSync(join(tmpdir(), "osb-dual-write-bytes-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-dual-write-bytes-"));
   storeRoot = join(parent, "store");
   process.env["HOME"] = join(parent, "home");
   process.env["XDG_STATE_HOME"] = join(parent, "state");

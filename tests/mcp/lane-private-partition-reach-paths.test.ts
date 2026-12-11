@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-paths-");
+  lane = makeLaneEnv("store", "o2b-lane-paths-");
   mkdirSync(join(lane.vault, "Notes"), { recursive: true });
   writeFileSync(join(lane.vault, "Notes", "plan.md"), "# Plan\n\nShip the widget.\n", "utf8");
   return lane;

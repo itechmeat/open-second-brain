@@ -4,7 +4,7 @@
  *
  * Third-party text written into the vault can plant structure the Brain
  * then treats as its own: a `[[wikilink]]` joins the link graph, an
- * `@osb` line joins the marker scanners, a ```osb fence plants a block
+ * `@o2b` line joins the marker scanners, a ```o2b fence plants a block
  * marker, and an ATX heading plants a semantic section the section
  * parsers read back. The read-time payload neutralizer
  * (`untrusted-source.ts`) and the ingest trust lane defend reads; nothing
@@ -16,9 +16,9 @@
  *
  *   - **Structure only, never vocabulary.** Detection keys on grammar a
  *     parser consumes, one family per consumer grammar, and on no word
- *     list: wikilinks (`wikilink.ts` regex family), `@osb` inline
+ *     list: wikilinks (`wikilink.ts` regex family), `@o2b` inline
  *     markers (the `inline.ts` parser itself, so "would a scanner parse
- *     this" has exactly one answer), ```osb fence lines (the
+ *     this" has exactly one answer), ```o2b fence lines (the
  *     `discoverMarkers` fence walk) and ATX headings (the CommonMark
  *     opening shape, which covers the semantic headings and the log
  *     heading). Task checkboxes, markdown links, reference definitions
@@ -38,13 +38,13 @@
  *     block resolver) know 3-or-more backtick or tilde runs, the search
  *     chunker (`chunker.ts` `readCodeBlock`) closes any fence on the first
  *     line starting with the same three-character mark, and the link
- *     readers share {@link maskCodeRegions}. Masking an `@osb` row with the
+ *     readers share {@link maskCodeRegions}. Masking an `@o2b` row with the
  *     one model and scanning it with the other is how a planted marker
  *     inside a tilde fence would slip through: detection answers
  *     "would MY consumer parse this" for each family separately.
  *   - **Escape-aware detectors.** A sigil preceded by an odd backslash
  *     run is data the caller already escaped, not structure; it is never
- *     re-escaped. (Line-anchored families get this for free: `\@osb` and
+ *     re-escaped. (Line-anchored families get this for free: `\@o2b` and
  *     `\#\#` fail the anchor.)
  *   - **Line breaks normalized first.** The enforce-mode walk folds CRLF
  *     to `\n` and a lone CR, NEL (U+0085), U+2028 and U+2029 to `\n`
@@ -61,7 +61,7 @@
  *     odd run - a backslashed sigil fails the same detection on the next
  *     pass (the odd-run rule, and the line anchors), so no sigil is ever
  *     escaped twice, and escaping cannot CREATE a sigil: a backslash
- *     before a sigil never starts a line the way `@osb`, `#` or ` ``` `
+ *     before a sigil never starts a line the way `@o2b`, `#` or ` ``` `
  *     must. A round can only ever EXPOSE sigils that were already in the
  *     text (a dissolved fence's interior), so the walk visits each sigil
  *     at most once and the bound is a safety net, never reached. The exit
@@ -92,7 +92,7 @@ import {
   precededByOddBackslashRun,
   WIKILINK_TARGET_RE,
 } from "../wikilink.ts";
-import { parseInlineMarker } from "../inline.ts";
+import { isMarkerFenceInfo, parseInlineMarker } from "../inline.ts";
 import { fencedLineMask } from "../source-links.ts";
 import { envOrConfig } from "../../validate.ts";
 import type { FrontmatterMap } from "../../types.ts";
@@ -108,8 +108,8 @@ import { discoverConfig } from "../../config.ts";
  * line-break token never appears in {@link detectMarkdownStructure} output. */
 export const MARKDOWN_STRUCTURE_KIND = Object.freeze({
   wikilink: "wikilink",
-  osbInline: "osb-inline",
-  osbFence: "osb-fence",
+  o2bInline: "o2b-inline",
+  o2bFence: "o2b-fence",
   heading: "atx-heading",
   lineBreak: "line-break",
 } as const);
@@ -128,13 +128,13 @@ export interface MarkdownStructureMatch {
 }
 
 /**
- * The ```osb fence-open shape `discoverMarkers` walks: exactly three backticks,
+ * The ```o2b fence-open shape `discoverMarkers` walks: exactly three backticks,
  * a plain info string, end of line. The marker grammar never learned
  * about longer runs or tilde fences, and this module does not teach it -
- * "would a marker scanner consume this" is the question the osb-fence
+ * "would a marker scanner consume this" is the question the o2b-fence
  * family answers.
  */
-const OSB_FENCE_OPEN_RE = /^```([A-Za-z0-9_-]*)\s*$/;
+const O2B_FENCE_OPEN_RE = /^```([A-Za-z0-9_-]*)\s*$/;
 
 /** The CommonMark ATX opening shape, widened to the union of consumer grammars: any
  * indentation (the section readers and the log reader disagree about how much a
@@ -173,10 +173,10 @@ function backtickRun(s: string): number {
 }
 
 /**
- * The ```osb fence lines plus the body mask, found by the same walk
- * `discoverMarkers` runs: an open fence line per {@link OSB_FENCE_OPEN_RE}
+ * The ```o2b fence lines plus the body mask, found by the same walk
+ * `discoverMarkers` runs: an open fence line per {@link O2B_FENCE_OPEN_RE}
  * consumes lines until a line whose trimmed form starts with three backticks
- * (or the end of text), and an `osb`-info block contributes its open and
+ * (or the end of text), and a marker-info block contributes its open and
  * close fence lines. This is the marker grammar's ENTIRE fence concept -
  * exactly-3-backtick boundaries and nothing else: a tilde fence or a
  * 4-backtick fence fences nothing for the scanner, so the rows inside are
@@ -184,7 +184,7 @@ function backtickRun(s: string): number {
  * consumes the rest of the text and the mask must cover that.
  */
 interface MarkerFenceStructure {
-  /** The osb fence boundary-line sigil spans, in document order. */
+  /** The marker fence boundary-line sigil spans, in document order. */
   readonly spans: MarkdownStructureMatch[];
   /** True for body lines the marker scanner consumes as fenced (not parsed). */
   readonly bodyMasked: boolean[];
@@ -196,25 +196,29 @@ function markerFenceStructure(lines: ReadonlyArray<Line>): MarkerFenceStructure 
   let i = 0;
   while (i < lines.length) {
     const line = lines[i]!;
-    const open = OSB_FENCE_OPEN_RE.exec(line.text.trim());
+    const open = O2B_FENCE_OPEN_RE.exec(line.text.trim());
     if (open === null) {
       i++;
       continue;
     }
-    const isOsb = (open[1] ?? "") === "osb";
-    if (isOsb) {
+    const isMarkerFence = isMarkerFenceInfo(open[1] ?? "");
+    if (isMarkerFence) {
       const indent = line.text.length - line.text.trimStart().length;
-      spans.push({ kind: "osb-fence", start: line.start + indent, end: line.start + indent + 3 });
+      spans.push({
+        kind: MARKDOWN_STRUCTURE_KIND.o2bFence,
+        start: line.start + indent,
+        end: line.start + indent + 3,
+      });
     }
     i++;
     while (i < lines.length) {
       const inner = lines[i]!;
       if (inner.text.trim().startsWith("```")) {
-        if (isOsb) {
+        if (isMarkerFence) {
           const indent = inner.text.length - inner.text.trimStart().length;
           const run = backtickRun(inner.text.trimStart());
           spans.push({
-            kind: "osb-fence",
+            kind: MARKDOWN_STRUCTURE_KIND.o2bFence,
             start: inner.start + indent,
             end: inner.start + indent + run,
           });
@@ -233,7 +237,11 @@ function markerFenceStructure(lines: ReadonlyArray<Line>): MarkerFenceStructure 
 function inlineMarkerMatch(line: Line, lineNo: number): MarkdownStructureMatch | null {
   if (parseInlineMarker(line.text, lineNo + 1) === null) return null;
   const at = line.text.length - line.text.trimStart().length;
-  return { kind: "osb-inline", start: line.start + at, end: line.start + at + 1 };
+  return {
+    kind: MARKDOWN_STRUCTURE_KIND.o2bInline,
+    start: line.start + at,
+    end: line.start + at + 1,
+  };
 }
 
 /**
@@ -277,7 +285,7 @@ function chunkerCodeBlockMask(lines: ReadonlyArray<Line>): boolean[] {
  * masked by the fence model its own readers run, because "is this row
  * inert?" has one answer per consumer grammar and they do not agree:
  *
- *   - the osb-inline and osb-fence families answer to the marker scanner
+ *   - the o2b-inline and o2b-fence families answer to the marker scanner
  *     (`inline.ts`): its exactly-3-backtick boundary walk is the only
  *     fencing that exists there, so a planted marker inside a tilde fence
  *     or a 4-backtick fence is live and gets reported;
@@ -308,7 +316,7 @@ function chunkerCodeBlockMask(lines: ReadonlyArray<Line>): boolean[] {
  *     test left open: the readers still extracted the live target from
  *     their own masked view.
  *
- * Fence lines for the osb family are boundaries rather than masked
+ * Fence lines for the marker family are boundaries rather than masked
  * content. Pure and linear in the length of the text.
  */
 export function detectMarkdownStructure(text: string): ReadonlyArray<MarkdownStructureMatch> {
@@ -359,7 +367,7 @@ export function detectMarkdownStructure(text: string): ReadonlyArray<MarkdownStr
  * detection: `\r\n` folds to `\n`, and a lone CR, NEL (U+0085), LINE
  * SEPARATOR (U+2028) or PARAGRAPH SEPARATOR (U+2029) becomes `\n`. These
  * are the characters CommonMark, Obsidian and every `/m`-regex line reader
- * treat as a line end while the `\n`-splitting detectors - OSB's own line
+ * treat as a line end while the `\n`-splitting detectors - O2B's own line
  * readers included - do not, so a planted row hiding behind one (`x\r#
  * Planted` renders a heading) would otherwise pass detection untouched.
  * One pass, and the output carries none of the separators, so the rewrite
@@ -375,7 +383,7 @@ function normalizeLineBreaks(text: string): { text: string; changed: boolean } {
 /**
  * How many detect-and-escape rounds {@link neutralizeMarkdown} may run
  * before it refuses: two rounds are the deep case (round one escapes an
- * ```osb fence's boundary lines, the escape dissolves the fence for the
+ * ```o2b fence's boundary lines, the escape dissolves the fence for the
  * line-grammar consumers, and round two escapes the interior the dissolve
  * exposed), and no round can create a sigil or escape one twice (see the
  * doctrine block above), so the walk converges and the bound is a safety

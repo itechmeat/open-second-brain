@@ -27,7 +27,7 @@ import { tempDirs } from "../../../helpers/temp-dir.ts";
 const mkTemp = tempDirs();
 
 function fixture(content: string | Uint8Array): string {
-  const dir = mkTemp("osb-read-lines-");
+  const dir = mkTemp("o2b-read-lines-");
   const path = join(dir, "session.jsonl");
   writeFileSync(path, content);
   return path;

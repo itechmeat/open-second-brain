@@ -71,7 +71,7 @@ function attestationRecords(e: StoreEnv, partition: "shared" | "private") {
 
 describe("attestations once switched", () => {
   test("a signed attestation is one shared store record and nothing under the vault", () => {
-    env = makeStoreEnv("osb-wp7a-attest-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-attest-", { dualWrite: false });
     switchDevice(env.storeRoot);
     generateAttestationKeypair(env.vault);
     const keys = attestationKeyPaths(env.vault);
@@ -96,7 +96,7 @@ describe("attestations once switched", () => {
   });
 
   test("the same attestation id is refused a second time", () => {
-    env = makeStoreEnv("osb-wp7a-attest-dup-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-attest-dup-", { dualWrite: false });
     switchDevice(env.storeRoot);
     generateAttestationKeypair(env.vault);
     const record = signed(env.vault, T1);
@@ -106,7 +106,7 @@ describe("attestations once switched", () => {
   });
 
   test("another device's record and a device-local file list together, oldest first", () => {
-    env = makeStoreEnv("osb-wp7a-attest-peer-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-attest-peer-", { dualWrite: false });
     switchDevice(env.storeRoot);
     generateAttestationKeypair(env.vault);
     // A file restored into device-local state from the migration backup.
@@ -131,7 +131,7 @@ describe("attestations once switched", () => {
   });
 
   test("a malformed store record is refused by name when read", () => {
-    env = makeStoreEnv("osb-wp7a-attest-bad-", { dualWrite: false });
+    env = makeStoreEnv("o2b-wp7a-attest-bad-", { dualWrite: false });
     switchDevice(env.storeRoot);
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
@@ -179,7 +179,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
   test.skipIf(process.platform === "win32")(
     "an unreadable events shard lists as one unreadable row, and doctor names the state unmeasured",
     () => {
-      env = makeStoreEnv("osb-attest-unreadable-", { dualWrite: false });
+      env = makeStoreEnv("o2b-attest-unreadable-", { dualWrite: false });
       switchDevice(env.storeRoot);
       generateAttestationKeypair(env.vault);
       const { path } = writeAttestationRecord(env.vault, signed(env.vault, T1));
@@ -217,7 +217,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
   );
 
   test("a corrupt attestation line before a readable one lists as unreadable, and signing refuses", () => {
-    env = makeStoreEnv("osb-attest-corrupt-line-", { dualWrite: false });
+    env = makeStoreEnv("o2b-attest-corrupt-line-", { dualWrite: false });
     switchDevice(env.storeRoot);
     generateAttestationKeypair(env.vault);
     writeAttestationRecord(env.vault, signed(env.vault, T1));
@@ -247,7 +247,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
   });
 
   test("an id a device-local file already holds is refused", () => {
-    env = makeStoreEnv("osb-attest-dup-file-", { dualWrite: false });
+    env = makeStoreEnv("o2b-attest-dup-file-", { dualWrite: false });
     switchDevice(env.storeRoot);
     generateAttestationKeypair(env.vault);
     const record = signed(env.vault, T1);
@@ -259,7 +259,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
   });
 
   test("a newer attestation another device signed is no signature finding here", () => {
-    env = makeStoreEnv("osb-attest-peer-doctor-", { dualWrite: false });
+    env = makeStoreEnv("o2b-attest-peer-doctor-", { dualWrite: false });
     switchDevice(env.storeRoot);
     generateAttestationKeypair(env.vault);
     writeAttestationRecord(env.vault, signed(env.vault, T1));
@@ -274,7 +274,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
   });
 
   test("an attestation of the removed legacy log is unmeasured, not damage", () => {
-    env = makeStoreEnv("osb-attest-log-gone-", { dualWrite: false });
+    env = makeStoreEnv("o2b-attest-log-gone-", { dualWrite: false });
     appendLogEvent(env.vault, {
       timestamp: "2026-11-01T10:00:00Z",
       eventType: "note",
@@ -300,7 +300,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
   });
 
   test("the doctor's explicit machine config decides that the legacy log is gone", () => {
-    env = makeStoreEnv("osb-attest-log-gone-config-", { dualWrite: false });
+    env = makeStoreEnv("o2b-attest-log-gone-config-", { dualWrite: false });
     appendLogEvent(env.vault, {
       timestamp: "2026-11-01T10:00:00Z",
       eventType: "note",
@@ -330,7 +330,7 @@ describe("attestations once switched, what cannot be read or checked", () => {
 
 describe("attestations on an unswitched machine", () => {
   test("stay one file under the vault, with no store record", () => {
-    env = makeStoreEnv("osb-wp7a-attest-legacy-");
+    env = makeStoreEnv("o2b-wp7a-attest-legacy-");
     generateAttestationKeypair(env.vault);
     const record = signed(env.vault, T1);
     const { path } = writeAttestationRecord(env.vault, record);

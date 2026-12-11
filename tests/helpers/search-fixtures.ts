@@ -23,7 +23,7 @@ export function createTempVault(prefix: string): {
   dbPath: string;
   cleanup: () => void;
 } {
-  const vault = mkdtempSync(join(tmpdir(), `osb-${prefix}-`));
+  const vault = mkdtempSync(join(tmpdir(), `o2b-${prefix}-`));
   // A legacy Brain/ tree: the vault of an unswitched machine, whose brain
   // writers (search feedback, demand, telemetry) still write into it. A
   // vault without one is a fresh install, which writes the store only.

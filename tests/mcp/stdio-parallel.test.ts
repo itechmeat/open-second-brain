@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 function tempVault(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-stdio-parallel-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-stdio-parallel-"));
   temps.push(dir);
   return dir;
 }

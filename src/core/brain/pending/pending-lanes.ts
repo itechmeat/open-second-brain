@@ -24,7 +24,7 @@
  *     unreadable entries: a corrupt or mis-named file is named with a
  *     reason instead of breaking the listing or vanishing.
  *   - Reject renders into `Brain/retired/` with the retire-shaped
- *     frontmatter, stamping `osb_pending_lane` at reject time only -
+ *     frontmatter, stamping `o2b_pending_lane` at reject time only -
  *     reject transforms, publish never does.
  *
  * Dispositions resolve at {@link resolveWriteDisposition}, which lives in
@@ -92,6 +92,11 @@ import {
   type StagedEntryReads,
 } from "./staged-reach.ts";
 import { signalRawShape } from "../../store/dual-write-records.ts";
+import { spellingsOf } from "../../short-name.ts";
+
+/** The lane stamp of a rejected entry, and every spelling of it a copy drops (`short-name.ts`). */
+const [PENDING_LANE_KEY] = spellingsOf("pendingLaneKey");
+const PENDING_LANE_KEYS: ReadonlyArray<string> = spellingsOf("pendingLaneKey");
 
 // ----- Typed errors ---------------------------------------------------------
 
@@ -822,7 +827,7 @@ function storeStagedSignals(
  * Reject a staged entry: render it into `Brain/retired/` with
  * retire-shaped frontmatter (`_status: "retired"`, `retired_at`,
  * `retired_reason`), keeping the original fields for the audit trail and
- * stamping `osb_pending_lane` with the lane the entry came from - at
+ * stamping `o2b_pending_lane` with the lane the entry came from - at
  * reject time only; publish never transforms. A missing id is a typed
  * error. `dryRun` runs the same checks and writes nothing, the occupied
  * retire target included: the real run's exclusive create refuses one,
@@ -860,7 +865,7 @@ export function rejectPendingLane(
   const nextMeta: FrontmatterMap = {};
   for (const [k, v] of Object.entries(meta)) {
     if (k === "_status" || k === "retired_at" || k === "retired_reason") continue;
-    if (k === "osb_pending_lane") continue;
+    if (PENDING_LANE_KEYS.includes(k)) continue;
     if (k === "tags") {
       const arr = Array.isArray(v) ? [...v] : [];
       nextMeta["tags"] = arr.map((t) => (t === "brain/signal" ? "brain/retired" : t));
@@ -871,7 +876,7 @@ export function rejectPendingLane(
   nextMeta["_status"] = "retired";
   nextMeta["retired_at"] = now.toISOString();
   nextMeta["retired_reason"] = reason;
-  nextMeta["osb_pending_lane"] = lane;
+  nextMeta[PENDING_LANE_KEY] = lane;
 
   const dest = ensureInsideVault(join(brainDirs(vault).retired, `${id}.md`), vault);
   // The same occupancy refusal the real run's exclusive create raises,
@@ -902,7 +907,7 @@ export function rejectPendingLane(
         _status: "retired",
         retired_at: now.toISOString(),
         retired_reason: reason,
-        osb_pending_lane: lane,
+        [PENDING_LANE_KEY]: lane,
       },
       ...(storeOnly ? {} : { legacyFrontmatter: meta }),
       legacy: move,

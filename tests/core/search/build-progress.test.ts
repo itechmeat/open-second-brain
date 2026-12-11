@@ -30,7 +30,7 @@ import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.t
 let dir: string;
 let dbPath: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "osb-build-progress-"));
+  dir = mkdtempSync(join(tmpdir(), "o2b-build-progress-"));
   dbPath = join(dir, "brain.sqlite");
 });
 afterEach(() => {

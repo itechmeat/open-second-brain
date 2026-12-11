@@ -26,7 +26,7 @@ function stateEnv(state: string): Record<string, string> {
 
 describe("held partitions ledger", () => {
   test("concurrent opens never drop one another's held partition", async () => {
-    const state = mkdtempSync(join(tmpdir(), "osb-held-"));
+    const state = mkdtempSync(join(tmpdir(), "o2b-held-"));
     dirs.push(state);
     const env = stateEnv(state);
     const roots = Array.from({ length: 24 }, (_, i) => join(state, `store-${i}`));
@@ -63,7 +63,7 @@ recordHeldPartitions(process.argv[2], ["private"]);
   }, 30_000);
 
   test("a partition recorded for one store is not lost for another", () => {
-    const state = mkdtempSync(join(tmpdir(), "osb-held-"));
+    const state = mkdtempSync(join(tmpdir(), "o2b-held-"));
     dirs.push(state);
     const env: PlatformDirsEnv = { platform: process.platform, home: state, env: stateEnv(state) };
     recordHeldPartitions(join(state, "a"), ["shared", "private"], env);

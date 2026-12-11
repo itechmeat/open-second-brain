@@ -48,7 +48,7 @@ const NOTE: AppendInput = {
 
 /** Whether this host lets the test create a symlink (Windows needs a privilege). */
 const CAN_SYMLINK = ((): boolean => {
-  const probe = mkdtempSync(join(tmpdir(), "osb-symlink-probe-"));
+  const probe = mkdtempSync(join(tmpdir(), "o2b-symlink-probe-"));
   try {
     symlinkSync(probe, join(probe, "link"), "dir");
     return true;
@@ -62,7 +62,7 @@ const CAN_SYMLINK = ((): boolean => {
 let tmp: TempStore;
 let outside: string;
 beforeEach(() => {
-  tmp = makeTempStore("osb-store-safe-");
+  tmp = makeTempStore("o2b-store-safe-");
   outside = join(tmp.parent, "outside");
   mkdirSync(outside, { recursive: true });
 });

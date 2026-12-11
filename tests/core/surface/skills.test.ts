@@ -13,7 +13,7 @@ import {
 let tmp: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-skills-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-skills-"));
 });
 
 afterEach(() => {

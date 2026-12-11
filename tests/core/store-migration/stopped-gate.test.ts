@@ -72,7 +72,7 @@ beforeEach(() => {
   process.env[AUTO_ENV] = "true";
   // A held gate lock is given up at once instead of after the default wait.
   process.env[LOCK_WAIT_ENV] = "200";
-  bench = makeMigrationBench("osb-stopped-gate-");
+  bench = makeMigrationBench("o2b-stopped-gate-");
   dropUnparseable(bench.vault);
   forgetMachineStateCache();
 });

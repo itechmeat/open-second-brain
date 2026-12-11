@@ -56,7 +56,7 @@ afterEach(() => {
 const SLUG = "zqmaintslug";
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-maint-");
+  lane = makeLaneEnv("store", "o2b-lane-maint-");
   return lane;
 }
 

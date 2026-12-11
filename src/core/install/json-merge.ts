@@ -1,12 +1,12 @@
 /**
- * Safe merge of OSB's two `mcpServers` keys into an existing JSON
+ * Safe merge of O2B's two `mcpServers` keys into an existing JSON
  * config file (Cursor, opencode, kiro, Gemini CLI, Copilot CLI fallback).
  *
  * Invariants:
- *   - User-authored keys (other than the two OSB names) are preserved
+ *   - User-authored keys (other than the two O2B names) are preserved
  *     byte-for-byte at the JSON-value level. Stringification uses the
  *     same indentation detected from the original.
- *   - OSB keys land in insertion order at the end of the chosen
+ *   - O2B keys land in insertion order at the end of the chosen
  *     top-level object (`mcpServers` by default).
  *   - Empty / whitespace-only input yields a minimal valid document.
  *   - Malformed JSON throws `JsonMergeError` with the original parse
@@ -25,8 +25,8 @@ export class JsonMergeError extends Error {
   }
 }
 
-export const OSB_KEY_FULL = "open-second-brain";
-export const OSB_KEY_WRITER = "open-second-brain-writer";
+export const O2B_KEY_FULL = "open-second-brain";
+export const O2B_KEY_WRITER = "open-second-brain-writer";
 const DEFAULT_TOP_KEY = "mcpServers";
 
 export interface MergeOpts {
@@ -58,10 +58,10 @@ export function mergeMcpServers(
 
   // Preserve insertion order: user keys first (without our two), then ours.
   const serialize = opts.serializeEntry ?? serializeEntry;
-  delete block[OSB_KEY_FULL];
-  delete block[OSB_KEY_WRITER];
-  block[OSB_KEY_FULL] = serialize(payload.full);
-  block[OSB_KEY_WRITER] = serialize(payload.writer);
+  delete block[O2B_KEY_FULL];
+  delete block[O2B_KEY_WRITER];
+  block[O2B_KEY_FULL] = serialize(payload.full);
+  block[O2B_KEY_WRITER] = serialize(payload.writer);
 
   root[topKey] = block;
 
@@ -76,8 +76,8 @@ export function removeMcpServers(current: string, opts: MergeOpts = {}): string 
   const existing = root[topKey];
   if (existing && typeof existing === "object" && !Array.isArray(existing)) {
     const block = { ...(existing as Record<string, unknown>) };
-    delete block[OSB_KEY_FULL];
-    delete block[OSB_KEY_WRITER];
+    delete block[O2B_KEY_FULL];
+    delete block[O2B_KEY_WRITER];
     root[topKey] = block;
   }
   const indent = detectIndent(current) ?? 2;

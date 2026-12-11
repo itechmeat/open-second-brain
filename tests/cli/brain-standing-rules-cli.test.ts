@@ -29,7 +29,7 @@ let vault: string;
 let env: Record<string, string>;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-cli-standing-rules-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-cli-standing-rules-"));
   vault = join(parent, "vault");
   mkdirSync(vault, { recursive: true });
   const config = join(parent, "config.yaml");
@@ -65,7 +65,7 @@ test("set, show and clear the standing rules on a switched vault with no Brain/ 
 
   const set = await runCli(["brain", "standing-rules", "set", "--file", file], { env });
   expect(set.returncode).toBe(0);
-  const scoped = await runCli(["brain", "standing-rules", "set", "--project", "osb", "--stdin"], {
+  const scoped = await runCli(["brain", "standing-rules", "set", "--project", "o2b", "--stdin"], {
     env,
     stdin: "Run the census.\n",
   });
@@ -74,7 +74,7 @@ test("set, show and clear the standing rules on a switched vault with no Brain/ 
   const records = laneRecords();
   expect(records.map((r) => [r.body["lane"], r.body["entry"], r.body["authority"]])).toEqual([
     ["standing-rule", "standing-rules", "human"],
-    ["standing-rule", "project/osb", "human"],
+    ["standing-rule", "project/o2b", "human"],
   ]);
 
   const show = await runCli(["brain", "standing-rules", "show", "--json"], { env });
@@ -84,9 +84,9 @@ test("set, show and clear the standing rules on a switched vault with no Brain/ 
   const harness = await runCli(["brain", "standing-rules", "show", "--harness", "nope"], { env });
   expect(harness.returncode).toBe(2);
 
-  const clear = await runCli(["brain", "standing-rules", "clear", "--project", "osb"], { env });
+  const clear = await runCli(["brain", "standing-rules", "clear", "--project", "o2b"], { env });
   expect(clear.returncode).toBe(0);
-  const shown = await runCli(["brain", "standing-rules", "show", "--project", "osb", "--json"], {
+  const shown = await runCli(["brain", "standing-rules", "show", "--project", "o2b", "--json"], {
     env,
   });
   expect(JSON.parse(shown.stdout)).toEqual({ ok: true, present: false, text: "" });

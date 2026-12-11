@@ -33,7 +33,7 @@ import {
 
 let fx: StoreIndexFixture;
 beforeEach(() => {
-  fx = makeStoreIndexFixture("osb-store-location-");
+  fx = makeStoreIndexFixture("o2b-store-location-");
 });
 afterEach(() => fx.cleanup());
 

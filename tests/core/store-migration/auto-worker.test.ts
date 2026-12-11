@@ -143,7 +143,7 @@ function migrationSnapshots(): string[] {
 /** A bench with no store yet: the automatic migration would create it. */
 function benchWithoutStore(): void {
   bench.cleanup();
-  bench = makeMigrationBench("osb-migrate-", { withStore: false });
+  bench = makeMigrationBench("o2b-migrate-", { withStore: false });
   dropUnparseable(bench.vault);
 }
 
@@ -270,7 +270,7 @@ describe("the opt-out and the fresh install", () => {
 
   test("a vault with no legacy data: the worker answers not needed and creates nothing", () => {
     // A fresh install: bootstrapped brain files only, no store on disk yet.
-    const root = mkdtempSync(join(tmpdir(), "osb-auto-fresh-"));
+    const root = mkdtempSync(join(tmpdir(), "o2b-auto-fresh-"));
     const vault = join(root, "vault");
     const storeRoot = join(root, "store");
     const configPath = join(root, "config.yaml");

@@ -33,8 +33,8 @@ let home: string;
 let configPath: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-friction-cli-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-friction-cli-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-friction-cli-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-friction-cli-h-"));
   configPath = join(home, "config.yaml");
   writeFileSync(configPath, `vault: "${vault}"\nagent_name: "claude-vps"\ntimezone: "UTC"\n`);
 });

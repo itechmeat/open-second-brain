@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 test("log event kinds are counted from the store on a vault with no Brain/", () => {
-  env = makeStoreEnv("osb-schema-log-", { legacyTree: false });
+  env = makeStoreEnv("o2b-schema-log-", { legacyTree: false });
   for (const at of ["2026-11-18T10:00:00Z", "2026-11-19T11:00:00Z"]) {
     appendLogEvent(env.vault, {
       timestamp: at,
@@ -37,7 +37,7 @@ test("log event kinds are counted from the store on a vault with no Brain/", () 
 });
 
 test("a caller below local reach is not counted the private partition's log events", () => {
-  env = makeStoreEnv("osb-schema-log-private-", { legacyTree: false });
+  env = makeStoreEnv("o2b-schema-log-private-", { legacyTree: false });
   appendLogEvent(env.vault, {
     timestamp: "2026-11-18T10:00:00Z",
     eventType: "note",

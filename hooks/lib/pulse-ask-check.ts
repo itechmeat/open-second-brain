@@ -13,7 +13,7 @@
  * removed, whose last character, after closing marks (`*`, `_`, quotes,
  * `)`, `]`) and white space are stripped and the token references at its
  * end set aside, is `?` or `？`; or one where a reply-sign reference
- * (`=` with a word: `=osb4`, `=12`, `=invented`) stands anywhere after a
+ * (`=` with a word: `=o2b4`, `=12`, `=invented`) stands anywhere after a
  * question mark. Inline code spans are found per paragraph (the lines
  * between blank lines, fences and quoted lines), as CommonMark finds them:
  * a run of backticks opens a span that the next run of the same length in
@@ -27,14 +27,14 @@
  * markers of the list items that hold it (`- `, `* `, `+ `, `1. `, `1) `),
  * and a backtick fence's info text holds no backtick; it is closed by a
  * line of the same mark at least as long, at any indentation. A token reference at the end after the question mark is a
- * reply-sign reference or a bare word of a token's form (`osb4`), alone or
+ * reply-sign reference or a bare word of a token's form (`o2b4`), alone or
  * in brackets, at most eight of them. A token written after the question
  * mark is that line's token, checked like any other, so
  * `Continue? =invented` and `Continue? Item =invented.` are uncovered
  * question lines: the place of the token is no way around the check. A
  * question line is covered only when the line itself names the token of an
  * open or answered item of the board whose kind is `question`, `approval`
- * or `action`: `=osb4`, or `osb4` as a whole word (no letter, digit or
+ * or `action`: `=o2b4`, or `o2b4` as a whole word (no letter, digit or
  * underscore on either side) in any letter case; a number of an earlier
  * release (`=12`) only with its reply sign, since a bare number is no
  * token. The token of a notice covers no question (change pulse-notices):
@@ -120,7 +120,7 @@ const QUESTION_MARK_RE = /[?？]/u;
 
 /**
  * A reply-sign reference anywhere in what follows a question mark (that
- * mark included, so `Continue?=osb9` counts): `=` and a letter, digit or
+ * mark included, so `Continue?=o2b9` counts): `=` and a letter, digit or
  * underscore, after white space, a bracket, a separator or a question mark.
  */
 const REPLY_REFERENCE_RE = /(?<=[\s([,;–—?？-])=[\p{L}\p{N}_]/u;

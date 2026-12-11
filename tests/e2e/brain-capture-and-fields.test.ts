@@ -3,9 +3,9 @@
  *
  * Exercises the chain across CLI invocations:
  *   1. `o2b init` + `o2b brain init` bootstrap a fresh vault.
- *   2. A Daily note with an `@osb` marker is dropped on disk.
+ *   2. A Daily note with an `@o2b` marker is dropped on disk.
  *   3. `o2b brain scan-inline` captures the marker into Brain/inbox/
- *      and annotates the source note with `@osb✓ [[sig-...]]`.
+ *      and annotates the source note with `@o2b✓ [[sig-...]]`.
  *   4. The session import path picks up the same marker shape from a
  *      transcript fixture (different topic to confirm independence).
  *
@@ -57,7 +57,7 @@ describe("capture + migration end-to-end", () => {
       [
         "# Daily notes",
         "",
-        '@osb feedback negative topic=e2e-inline principle="no e2e shortcuts"',
+        '@o2b feedback negative topic=e2e-inline principle="no e2e shortcuts"',
         "",
       ].join("\n"),
       "utf8",
@@ -69,7 +69,7 @@ describe("capture + migration end-to-end", () => {
     mkdirSync(join(vault, ".obsidian", "plugins", "x"), { recursive: true });
     writeFileSync(
       join(vault, ".obsidian", "plugins", "x", "note.md"),
-      "@osb feedback negative topic=e2e-obsidian-leak principle=p\n",
+      "@o2b feedback negative topic=e2e-obsidian-leak principle=p\n",
       "utf8",
     );
 
@@ -79,7 +79,7 @@ describe("capture + migration end-to-end", () => {
     });
     expect(r.returncode).toBe(0);
     expect(r.stdout).toMatch(/created: 1/);
-    expect(readFileSync(dailyPath, "utf8")).toMatch(/@osb✓ \[\[sig-/);
+    expect(readFileSync(dailyPath, "utf8")).toMatch(/@o2b✓ \[\[sig-/);
 
     const inbox = join(vault, "Brain", "inbox");
     const inlineSigs = readdirSync(inbox).filter((n) => n.startsWith("sig-"));

@@ -57,7 +57,7 @@ const mirrored = (e: StoreEnv, kind: string) =>
 
 describe("a store-only shared namespace on an unswitched machine", () => {
   test("receives the mirror in this machine's store when the origin wrote the legacy layout", () => {
-    env = makeStoreEnv("osb-shared-ns-store-", { dualWrite: false });
+    env = makeStoreEnv("o2b-shared-ns-store-", { dualWrite: false });
     const shared = storeOnlyNamespace(env);
     // The origin write goes to the origin vault's legacy tree only.
     writeSignal(env.vault, SIGNAL);
@@ -75,7 +75,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
   });
 
   test("with dual writes on, the origin record reaches the store once and the mirror adds none", () => {
-    env = makeStoreEnv("osb-shared-ns-dual-", { dualWrite: true });
+    env = makeStoreEnv("o2b-shared-ns-dual-", { dualWrite: true });
     const shared = storeOnlyNamespace(env);
     writeSignal(env.vault, SIGNAL);
     const report = mirrorSignal(shared, env.vault, SIGNAL);
@@ -85,7 +85,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
   });
 
   test("refuses when this machine has no store to write into, and says how to make one", () => {
-    env = makeStoreEnv("osb-shared-ns-nostore-", { dualWrite: false, partitions: [] });
+    env = makeStoreEnv("o2b-shared-ns-nostore-", { dualWrite: false, partitions: [] });
     const shared = storeOnlyNamespace(env);
     const report = mirrorSignal(shared, env.vault, SIGNAL);
     expect(report.outcome).toBe(MIRROR_OUTCOME.misconfigured);
@@ -94,7 +94,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
   });
 
   test("refuses for an origin vault that is store-only too, before any switch", () => {
-    env = makeStoreEnv("osb-shared-ns-origin-unswitched-", {
+    env = makeStoreEnv("o2b-shared-ns-origin-unswitched-", {
       dualWrite: false,
       legacyTree: false,
     });
@@ -106,7 +106,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
   });
 
   test("a private signal on a machine whose store holds only shared fails cleanly", () => {
-    env = makeStoreEnv("osb-shared-ns-private-", { dualWrite: false, partitions: ["shared"] });
+    env = makeStoreEnv("o2b-shared-ns-private-", { dualWrite: false, partitions: ["shared"] });
     const shared = storeOnlyNamespace(env);
     const secret = { ...SIGNAL, principle: "Keep <private>the client</private> out." };
     const report = mirrorSignal(shared, env.vault, secret);
@@ -119,7 +119,7 @@ describe("a store-only shared namespace on an unswitched machine", () => {
 describe("a shared namespace path that is no directory", () => {
   for (const shape of ["missing", "file"] as const) {
     test(`(${shape}) is reported failed, and nothing is mirrored into this machine's store`, () => {
-      env = makeStoreEnv(`osb-shared-ns-${shape}-`, { dualWrite: false });
+      env = makeStoreEnv(`o2b-shared-ns-${shape}-`, { dualWrite: false });
       const shared = join(env.parent, "shared-namespace");
       if (shape === "file") writeFileSync(shared, "not a vault\n");
       writeSignal(env.vault, SIGNAL);
@@ -137,7 +137,7 @@ describe("a shared namespace path that is no directory", () => {
 
 describe("a switched machine", () => {
   test("still refuses the mirror: the origin record is already in the one store every agent reads", () => {
-    env = makeStoreEnv("osb-shared-ns-switched-", { dualWrite: false });
+    env = makeStoreEnv("o2b-shared-ns-switched-", { dualWrite: false });
     const [a, b] = twoMachines(env);
     const shared = storeOnlyNamespace(env);
     use(a);
@@ -157,7 +157,7 @@ describe("a switched machine", () => {
   });
 
   test("refuses for a store-only origin vault too", () => {
-    env = makeStoreEnv("osb-shared-ns-origin-", { dualWrite: false, legacyTree: false });
+    env = makeStoreEnv("o2b-shared-ns-origin-", { dualWrite: false, legacyTree: false });
     switchDevice(env.storeRoot);
     const shared = storeOnlyNamespace(env);
     expect(mirrorSignal(shared, env.vault, SIGNAL).outcome).toBe(MIRROR_OUTCOME.misconfigured);
@@ -166,7 +166,7 @@ describe("a switched machine", () => {
 
 describe("a caller that names its machine config", () => {
   test("is refused by that config's dual-write flag, not by the default config's", () => {
-    env = makeStoreEnv("osb-shared-ns-config-", { dualWrite: false });
+    env = makeStoreEnv("o2b-shared-ns-config-", { dualWrite: false });
     const shared = storeOnlyNamespace(env);
     // The default config has dual writes off; the caller's config turns
     // them on, so the origin record already reached the store there.

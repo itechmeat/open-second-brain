@@ -43,7 +43,7 @@ const ENV_KEYS = [
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-status-store-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-status-store-"));
   vault = join(parent, "vault");
   root = join(parent, "store");
   configPath = join(parent, "config.yaml");

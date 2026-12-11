@@ -190,7 +190,7 @@ function hasRedactedIdentity(node: GraphNodeInput): boolean {
 
 /**
  * Render a deterministic page stub. Single-target relations land in
- * frontmatter (the only form OSB's frontmatter parser round-trips);
+ * frontmatter (the only form O2B's frontmatter parser round-trips);
  * body wikilinks list the links. Multi-target relations are flattened
  * into the body links (type not preserved - a documented limitation of
  * the frontmatter parser).

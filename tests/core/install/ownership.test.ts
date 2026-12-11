@@ -424,7 +424,7 @@ describe("the measurements the statement is composed from", () => {
       saved[key] = process.env[key];
       delete process.env[key];
     }
-    tempVault = mkdtempSync(join(tmpdir(), "osb-own-"));
+    tempVault = mkdtempSync(join(tmpdir(), "o2b-own-"));
     configPath = join(tempVault, "config.yaml");
     writeFileSync(configPath, `vault: "${tempVault}"\n`);
   });

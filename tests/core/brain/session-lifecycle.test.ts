@@ -27,7 +27,7 @@ describe("captureSessionLifecycleEvent", () => {
     const payload = {
       hook_event_name: "UserPromptSubmit",
       session_id: "session-1",
-      prompt: '@osb feedback positive topic=lifecycle principle="capture prompt markers"',
+      prompt: '@o2b feedback positive topic=lifecycle principle="capture prompt markers"',
     };
 
     const first = await captureSessionLifecycleEvent(vault, payload, {
@@ -64,9 +64,9 @@ describe("captureSessionLifecycleEvent", () => {
         hook_event_name: "UserPromptSubmit",
         session_id: "session-kinds",
         prompt: [
-          "@osb feedback positive topic=only-feedback principle=p",
-          "@osb loop follow up on vendor id=vendor",
-          "@osb set note=Roadmap field=completion value=65",
+          "@o2b feedback positive topic=only-feedback principle=p",
+          "@o2b loop follow up on vendor id=vendor",
+          "@o2b set note=Roadmap field=completion value=65",
         ].join("\n"),
       },
       { agent: "tester", now: new Date("2026-05-30T10:20:00Z") },

@@ -62,7 +62,7 @@ export interface TitledLane {
 
 /** A fresh vault every lane can write to. */
 export function makeVault(): string {
-  const vault = mkdtempSync(join(tmpdir(), "osb-title-lookup-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-title-lookup-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE_REL), `${QUOTE} of the migration steps.\n`, "utf8");

@@ -19,7 +19,7 @@ import { switchDevice } from "../brain/store-only/fixtures.ts";
 let env: StoreEnv;
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-log-partition-");
+  env = makeStoreEnv("o2b-log-partition-");
   switchDevice(env.storeRoot);
 });
 
@@ -52,7 +52,7 @@ describe("the partition of a store log event", () => {
   });
 
   test("an unswitched vault reads null", () => {
-    const plain = makeStoreEnv("osb-log-unswitched-");
+    const plain = makeStoreEnv("o2b-log-unswitched-");
     try {
       expect(readStoreLogEventsReport(WHOLE, { vault: plain.vault })).toBeNull();
       expect(readStoreLogEvents(WHOLE, { vault: plain.vault })).toBeNull();

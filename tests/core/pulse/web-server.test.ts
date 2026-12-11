@@ -44,9 +44,9 @@ const SHELL = parsePulseWebShell(
 const SECRET = new Uint8Array(32).fill(7);
 const BODY = webBody([
   webGroup({
-    id: "p-osb",
+    id: "p-o2b",
     name: "open-second-brain",
-    items: [webItem({ id: "i1", token: "osb1" })],
+    items: [webItem({ id: "i1", token: "o2b1" })],
   }),
 ]);
 const TOKEN = pageToken("s3cret");
@@ -561,7 +561,7 @@ describe("the headers, exactly", () => {
   test("the policy names the served script and style by hash", async () => {
     const { get } = serve();
     const html = await (await get("/")).text();
-    const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+    const script = /<script>([\s\S]*?)<\/script>/i.exec(html)?.[1] ?? "";
     const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
     const expected =
       "default-src 'none'; " +
@@ -728,12 +728,12 @@ describe("the event stream and the revision", () => {
   });
 
   test("a board that changes between two fetches is served new, both no-store", async () => {
-    let board = oneProject([webItem({ id: "i1", token: "osb1" })]);
+    let board = oneProject([webItem({ id: "i1", token: "o2b1" })]);
     const { get } = serve({ board: () => board });
     const first = await get("/board.json");
     board = oneProject([
-      webItem({ id: "i1", token: "osb1" }),
-      webItem({ id: "i2", token: "osb2" }),
+      webItem({ id: "i1", token: "o2b1" }),
+      webItem({ id: "i2", token: "o2b2" }),
     ]);
     const second = await get("/board.json");
     expect(first.headers.get("cache-control")).toBe("no-store");

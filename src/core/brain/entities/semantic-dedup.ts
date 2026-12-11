@@ -2,7 +2,7 @@
  * Semantic (embedding cosine) entity dedup
  * (semantic-retrieval-precision, parent t_47fd9523).
  *
- * OSB's entity identity is purely deterministic string-normalization:
+ * O2B's entity identity is purely deterministic string-normalization:
  * `normalizeEntityName` + `entityIdentityKey` in `canonical.ts`. That key
  * silently treats lexical variants of the same real-world entity as
  * distinct records ("Google LLC" vs "Google Inc", "OpenAI" vs "Open AI"),
@@ -16,7 +16,7 @@
  * It NOMINATES pairs only — it never rewrites `entityIdentityKey`, never
  * touches an entity file. Candidates feed the doctor-lint / registry
  * alias-resolution seam, where a human (or an apply plan) owns the merge,
- * preserving OSB's deterministic, audit-friendly core.
+ * preserving O2B's deterministic, audit-friendly core.
  */
 
 import { discoverConfig } from "../../config.ts";

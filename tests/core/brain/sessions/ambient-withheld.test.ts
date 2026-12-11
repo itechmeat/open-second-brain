@@ -76,7 +76,7 @@ describe("importSession - the ambient withheld count", () => {
   test("a consent-off import reports 0 facts written and the withheld count", async () => {
     writeVaultGuardrails("ambient_writeback: false");
     const path = writeSessionFile("consent-off.jsonl", [
-      "pin the staging URL https://osb.example/run",
+      "pin the staging URL https://o2b.example/run",
     ]);
 
     const result = await importSession(vault, path, { agent: "claude", now: NOW });
@@ -90,7 +90,7 @@ describe("importSession - the ambient withheld count", () => {
   test("the count accumulates across every suppressed capture in the file", async () => {
     writeVaultGuardrails("ambient_writeback: false");
     const path = writeSessionFile("two-turns.jsonl", [
-      "pin the staging URL https://osb.example/run",
+      "pin the staging URL https://o2b.example/run",
       "mail the report to qa@example.com or ops@example.com",
     ]);
 
@@ -104,7 +104,7 @@ describe("importSession - the ambient withheld count", () => {
   test("a consent-off dry run forecasts the withheld count too", async () => {
     writeVaultGuardrails("ambient_writeback: false");
     const path = writeSessionFile("rehearsal.jsonl", [
-      "pin the staging URL https://osb.example/run",
+      "pin the staging URL https://o2b.example/run",
     ]);
 
     const result = await importSession(vault, path, { agent: "claude", now: NOW, dryRun: true });
@@ -115,7 +115,7 @@ describe("importSession - the ambient withheld count", () => {
 
   test("with consent on the count is 0 and the facts land", async () => {
     const path = writeSessionFile("consent-on.jsonl", [
-      "pin the staging URL https://osb.example/run",
+      "pin the staging URL https://o2b.example/run",
     ]);
 
     const result = await importSession(vault, path, { agent: "claude", now: NOW });

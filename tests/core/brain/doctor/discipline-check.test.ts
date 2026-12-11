@@ -120,8 +120,8 @@ describe("legacy discipline jobs check", () => {
       await import("../../../../src/core/brain/doctor/discipline-check.ts");
     const jobsFile = join(tmp, "jobs.json");
     writeFileSync(jobsFile, JSON.stringify({ jobs: [{ id: "osb-discipline-report-a1" }] }));
-    const previous = process.env["OSB_HERMES_JOBS"];
-    process.env["OSB_HERMES_JOBS"] = jobsFile;
+    const previous = process.env["O2B_HERMES_JOBS"];
+    process.env["O2B_HERMES_JOBS"] = jobsFile;
     try {
       const run = (withholdsPrivate: boolean) => {
         const findings = { warnings: [], errors: [], uncertain: [] as Array<{ code: string }> };
@@ -140,8 +140,8 @@ describe("legacy discipline jobs check", () => {
       expect(run(false)).toEqual(["discipline-legacy-jobs"]);
       expect(run(true)).toEqual([]);
     } finally {
-      if (previous === undefined) delete process.env["OSB_HERMES_JOBS"];
-      else process.env["OSB_HERMES_JOBS"] = previous;
+      if (previous === undefined) delete process.env["O2B_HERMES_JOBS"];
+      else process.env["O2B_HERMES_JOBS"] = previous;
     }
   });
 });

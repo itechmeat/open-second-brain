@@ -90,7 +90,7 @@ function own(pid: number): void {
 }
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-pulse-dispatch-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-pulse-dispatch-"));
   config = join(parent, "config.yaml");
   out = join(parent, "calls.jsonl");
   releaseFile = join(parent, "release");

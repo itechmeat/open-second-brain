@@ -13,7 +13,7 @@
  *   approve / abandon -> operator-side terminal transitions.
  *
  * Hard rules, enforced here and only here:
- *   - OSB never generates content; every artifact byte comes from the
+ *   - O2B never generates content; every artifact byte comes from the
  *     caller. Fail-closed: nothing lands unless validation is clean.
  *   - `create` intent NEVER overwrites; `overwrite` replaces;
  *     `merge` appends a session-stamped delimited section - existing

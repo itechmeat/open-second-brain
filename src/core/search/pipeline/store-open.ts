@@ -320,7 +320,7 @@ const SELF_HEALABLE_CODES: ReadonlySet<SearchErrorCode> = new Set<SearchErrorCod
  * Open the index for reading, self-healing a stale, absent, or unreadable
  * index. After a plugin upgrade the on-disk index can be a different schema
  * version (`SCHEMA_MISMATCH`), not yet built (`INDEX_MISSING`), or corrupt
- * / truncated / non-OSB at the index path (`INDEX_UNREADABLE`); rather than
+ * / truncated / non-O2B at the index path (`INDEX_UNREADABLE`); rather than
  * forcing the user to run `o2b search reindex` / `o2b search index`, heal
  * once and retry. An older schema is upgraded in place, so the stored
  * embeddings survive; only a state a migration cannot repair is rebuilt

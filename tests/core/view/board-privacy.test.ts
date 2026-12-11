@@ -135,7 +135,7 @@ function machine(prefix: string): Machine {
 
 describe("15.4 the pages never hold a card", () => {
   test("shared projected items only, in their own columns; no card, placement, claim, note or private item on any file, on and off", () => {
-    const m = machine("osb-board-privacy-");
+    const m = machine("o2b-board-privacy-");
     const vault = m.e.vault;
     const p = pledge(vault, "Send the draft", "2026-06-25");
     obligation(vault, "Water plants", "weekly", "2026-06-20");
@@ -203,7 +203,7 @@ describe("15.4 the pages never hold a card", () => {
   });
 
   test("a vault that has not switched: pledges and obligations from their page files, a page with a private region or private frontmatter on no family file", () => {
-    const e = (env = makeStoreEnv("osb-board-privacy-pages-"));
+    const e = (env = makeStoreEnv("o2b-board-privacy-pages-"));
     writeSource(e.vault);
     const store = openStore({ root: e.storeRoot, device: "dev-a" });
     const view = join(e.vault, VIEW_DEFAULT_DIR);
@@ -251,13 +251,13 @@ describe("15.4 the pages never hold a card", () => {
   });
 
   test("cards and no shared item: five empty lanes, the fixed line, no project page, the bytes of a store with no card", () => {
-    const m = machine("osb-board-privacy-empty-");
+    const m = machine("o2b-board-privacy-empty-");
     card(m.e.vault, `${MARKER} app todo`, { project: "app" });
     seedSetting(m.store, m.clock, "board.vault_board", "on");
     m.pass();
     const withCards = m.family();
     expect([...withCards.keys()].toSorted()).toEqual(["board.base", "board.md"]);
-    bed = makeBoardBed("osb-board-privacy-none-");
+    bed = makeBoardBed("o2b-board-privacy-none-");
     bed.setting("board.vault_board", "on");
     bed.pass();
     expect(norm(withCards.get("board.md")!)).toBe(norm(bed.read("board.md")));
@@ -270,7 +270,7 @@ describe("15.4 the pages never hold a card", () => {
   });
 
   test("the same bytes on a writer holding the private partition and on one holding shared only", () => {
-    bed = makeBoardBed("osb-board-privacy-held-", ["dev-a", "dev-b"]);
+    bed = makeBoardBed("o2b-board-privacy-held-", ["dev-a", "dev-b"]);
     bed.setting("board.vault_board", "on");
     bed.pledge("send", { title: "Send the draft", due: "2026-06-25" });
     const t = bed.topic("Shared work", "project:app");
@@ -306,7 +306,7 @@ describe("15.4 the pages never hold a card", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an events shard that cannot be read: the projection is partial and the family writes and retires nothing",
     () => {
-      bed = makeBoardBed("osb-board-privacy-partial-");
+      bed = makeBoardBed("o2b-board-privacy-partial-");
       bed.setting("board.vault_board", "on");
       bed.pledge("send", { title: "Send the draft", due: "2026-06-25" });
       bed.pass();

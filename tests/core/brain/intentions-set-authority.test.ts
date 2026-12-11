@@ -87,8 +87,8 @@ describe("an intention set through an agent tool over an operator's chain", () =
     test(name, async () => {
       env =
         machine === "switched"
-          ? switchedMachine("osb-intention-authority-")
-          : unswitchedMachine("osb-intention-authority-legacy-");
+          ? switchedMachine("o2b-intention-authority-")
+          : unswitchedMachine("o2b-intention-authority-legacy-");
       const ctx = serverContext(env.vault, env.configPath);
       await setThroughCli(env.configPath);
 

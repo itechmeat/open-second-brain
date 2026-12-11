@@ -46,7 +46,7 @@ let store: TestStore | null = null;
 // A run from a child session must not refuse these writes, and must keep its role.
 let savedRole: string | undefined;
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-write-");
+  store = makeTestStore("o2b-pulse-write-");
   savedRole = process.env[SESSION_ROLE_ENV];
   delete process.env[SESSION_ROLE_ENV];
 });
@@ -184,7 +184,7 @@ describe("the store", () => {
     expect(existsSync(join(partitionDir(store!.root, "private"), PULSE_STREAM))).toBe(false);
 
     store!.cleanup();
-    store = makeTestStore("osb-pulse-shared-only-", { partitions: ["shared"] });
+    store = makeTestStore("o2b-pulse-shared-only-", { partitions: ["shared"] });
     raised(notice("shared only"));
     expect(records("shared").map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise"]);
     expect(
@@ -976,7 +976,7 @@ describe("write steps", () => {
   test("a summary holding a private region is refused and nothing is written anywhere", () => {
     for (const partitions of [["shared", "private"], ["shared"]] as const) {
       store!.cleanup();
-      store = makeTestStore("osb-pulse-private-", { partitions });
+      store = makeTestStore("o2b-pulse-private-", { partitions });
       const answer = write({ changes: [notice("redactor left ***PRIVATE*** in the build log")] });
       expect(answer).toMatchObject({
         status: "refused",

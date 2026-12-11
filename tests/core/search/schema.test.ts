@@ -17,7 +17,7 @@ let tmp: string;
 let dbPath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-schema-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-schema-"));
   dbPath = join(tmp, "test.sqlite");
 });
 

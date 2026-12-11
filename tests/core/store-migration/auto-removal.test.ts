@@ -110,7 +110,7 @@ describe("the auto_legacy_removal setting", () => {
   ];
   for (const c of cases) {
     test(`${JSON.stringify(c.config)} ${JSON.stringify(c.env ?? {})} -> ${c.enabled ? "on" : "off"}`, () => {
-      const dir = mkdtempSync(join(tmpdir(), "osb-auto-removal-setting-"));
+      const dir = mkdtempSync(join(tmpdir(), "o2b-auto-removal-setting-"));
       try {
         const path = join(dir, "config.yaml");
         writeFileSync(path, c.config);

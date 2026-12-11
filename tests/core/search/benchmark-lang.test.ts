@@ -357,7 +357,7 @@ describe("o2b search rerank-eval language split", () => {
   let configPath: string;
 
   beforeAll(async () => {
-    tmp = mkdtempSync(join(tmpdir(), "osb-rerank-eval-lang-"));
+    tmp = mkdtempSync(join(tmpdir(), "o2b-rerank-eval-lang-"));
     vault = join(tmp, "vault");
     mkdirSync(vault, { recursive: true });
     configPath = join(tmp, "config.yaml");

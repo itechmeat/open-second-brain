@@ -169,7 +169,7 @@ async function answer(
 /** Seed one store, call every planned call, snapshot around it. */
 async function runStore(mode: RunMode): Promise<Run> {
   const withPrivate = mode === "private";
-  const e = makeLaneEnv("store", `osb-lane-pw-${mode}-`);
+  const e = makeLaneEnv("store", `o2b-lane-pw-${mode}-`);
   const pending: Array<Promise<unknown>> = [];
   try {
     const local = localServer(e);

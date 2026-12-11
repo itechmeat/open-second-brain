@@ -25,8 +25,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-aider-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-aider-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-aider-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-aider-h-"));
 });
 afterEach(() => {
   for (const p of [vault, home]) {
@@ -180,7 +180,7 @@ describe("aider adapter", () => {
   });
 
   test("AIDER_CONFIG env var overrides config path", () => {
-    const custom = mkdtempSync(join(tmpdir(), "osb-aider-custom-"));
+    const custom = mkdtempSync(join(tmpdir(), "o2b-aider-custom-"));
     const customConf = join(custom, "my-aider.yml");
     const e = env(new Date(), { AIDER_CONFIG: customConf });
     aiderAdapter.apply(aiderAdapter.plan(payload, e), payload, e, applyOpts());

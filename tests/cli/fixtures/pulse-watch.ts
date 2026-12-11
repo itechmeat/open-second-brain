@@ -44,7 +44,7 @@ export function cliMachine(
     [STORE_ROOT_ENV]: w.machine.root,
     O2B_DEVICE_ID: w.machine.device,
     OPEN_SECOND_BRAIN_CONFIG: w.config,
-    HOME: mkTemp("osb-pulse-watch-home-"),
+    HOME: mkTemp("o2b-pulse-watch-home-"),
   };
   return { ...w, env, port };
 }

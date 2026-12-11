@@ -92,7 +92,7 @@ const saved = new Map<string, string | undefined>();
 
 beforeEach(() => {
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);
-  parent = mkdtempSync(join(tmpdir(), "osb-doctor-store-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-doctor-store-"));
   vault = join(parent, "vault");
   storeRoot = join(parent, "store");
   for (const d of ["preferences", "retired", "inbox", "processed", "log"]) {

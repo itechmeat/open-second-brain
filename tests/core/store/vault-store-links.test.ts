@@ -62,7 +62,7 @@ interface Store {
 
 /** A store at `<scratch>/<rel>`, created with both partitions, and a folder outside it. */
 function storeAt(rel: string): Store {
-  scratch = mkdtempSync(join(tmpdir(), "osb-vault-store-links-"));
+  scratch = mkdtempSync(join(tmpdir(), "o2b-vault-store-links-"));
   const root = join(scratch, ...rel.split("/"));
   initStore({ root });
   const dirs: PlatformDirsEnv = {

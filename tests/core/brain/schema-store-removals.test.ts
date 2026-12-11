@@ -63,7 +63,7 @@ function rawEntry(m: Machine, key: string, entry: string, present: boolean): str
 
 describe("remove_link_type on a store-only machine", () => {
   test("drops the pairs of other link types that name it, and the pack stays attested", async () => {
-    env = makeStoreEnv("osb-schema-removals-link-");
+    env = makeStoreEnv("o2b-schema-removals-link-");
     const [a] = twoMachines(env);
     await apply(a, [
       { op: "add_type", category: "page_types", token: "paper" },
@@ -83,7 +83,7 @@ describe("remove_link_type on a store-only machine", () => {
 
 describe("a removal that empties the last schema field", () => {
   test("an unattested removal is reported though the pack reads as absent", async () => {
-    env = makeStoreEnv("osb-schema-removals-unattested-");
+    env = makeStoreEnv("o2b-schema-removals-unattested-");
     const [a] = twoMachines(env);
     await apply(a, [{ op: "add_type", category: "page_types", token: "paper" }]);
     const forged = rawEntry(a, "brain.schema.page_types", "paper", false);
@@ -103,7 +103,7 @@ describe("a removal that empties the last schema field", () => {
   });
 
   test("an audited removal leaves the absent pack unverified", async () => {
-    env = makeStoreEnv("osb-schema-removals-audited-");
+    env = makeStoreEnv("o2b-schema-removals-audited-");
     const [a] = twoMachines(env);
     await apply(a, [{ op: "add_type", category: "page_types", token: "paper" }]);
     await apply(a, [{ op: "remove_type", category: "page_types", token: "paper" }]);

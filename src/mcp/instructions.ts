@@ -97,7 +97,7 @@ export function buildInstructions(opts: BuildInstructionsOpts): string {
     ? pendingDreamDigest(opts.vault, opts.configPath ?? undefined, opts.reach)
     : null;
   const announcement = digest
-    ? "A dream digest is available: read osb://digest/latest or call brain_brief with view=digest."
+    ? "A dream digest is available: read o2b://digest/latest or call brain_brief with view=digest."
     : "";
   return [identityLine(opts.agent), renderScopeBody(scope, opts.capabilities), announcement]
     .filter(Boolean)

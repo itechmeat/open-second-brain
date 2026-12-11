@@ -53,7 +53,7 @@ describe("codexAdapter.iterate", () => {
   test("flattens input_text / output_text blocks into `text`", async () => {
     const turns = await collect(FIXTURE);
     const user = turns.find((t) => t.role === "user");
-    expect(user?.text).toContain("@osb feedback negative topic=mocking");
+    expect(user?.text).toContain("@o2b feedback negative topic=mocking");
     const assistant = turns.find((t) => t.role === "assistant" && t.text);
     expect(assistant?.text).toContain("I'll record that as a preference");
   });

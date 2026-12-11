@@ -14,13 +14,13 @@ import { dream } from "../../../src/core/brain/dream.ts";
 const tmpRoots: string[] = [];
 
 function mkVault(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-starter-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-starter-"));
   tmpRoots.push(dir);
   return dir;
 }
 
 function withRegisteredConfig(): { vault: string; config: string } {
-  const tmp = mkdtempSync(join(tmpdir(), "osb-starter-cfg-"));
+  const tmp = mkdtempSync(join(tmpdir(), "o2b-starter-cfg-"));
   tmpRoots.push(tmp);
   const vault = join(tmp, "vault");
   const config = join(tmp, "config.yaml");
@@ -93,7 +93,7 @@ describe("copyStarterBundle", () => {
     for (const sub of ["preferences", "retired", "inbox", "log"]) {
       mkdirSync(join(vault, "Brain", sub), { recursive: true });
     }
-    const custom = mkdtempSync(join(tmpdir(), "osb-starter-src-"));
+    const custom = mkdtempSync(join(tmpdir(), "o2b-starter-src-"));
     tmpRoots.push(custom);
     for (const sub of ["preferences", "retired", "inbox", "log"]) {
       mkdirSync(join(custom, sub), { recursive: true });
@@ -111,7 +111,7 @@ describe("copyStarterBundle", () => {
     for (const sub of ["preferences", "retired", "inbox", "log"]) {
       mkdirSync(join(vault, "Brain", sub), { recursive: true });
     }
-    const custom = mkdtempSync(join(tmpdir(), "osb-starter-src-"));
+    const custom = mkdtempSync(join(tmpdir(), "o2b-starter-src-"));
     tmpRoots.push(custom);
     for (const sub of ["preferences", "retired", "inbox", "log"]) {
       mkdirSync(join(custom, sub), { recursive: true });
@@ -151,7 +151,7 @@ describe("copyStarterBundle", () => {
     for (const sub of ["preferences", "retired", "inbox", "log"]) {
       mkdirSync(join(vault, "Brain", sub), { recursive: true });
     }
-    const custom = mkdtempSync(join(tmpdir(), "osb-starter-src-"));
+    const custom = mkdtempSync(join(tmpdir(), "o2b-starter-src-"));
     tmpRoots.push(custom);
     for (const sub of ["preferences", "retired", "inbox", "log"]) {
       mkdirSync(join(custom, sub), { recursive: true });

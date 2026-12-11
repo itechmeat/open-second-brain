@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 test("a dead evidenced_by of a stored preference is pruned in the store", () => {
-  bench = makeMigrationBench("osb-doctor-repair-");
+  bench = makeMigrationBench("o2b-doctor-repair-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   writePreference(vault, {
@@ -80,7 +80,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
 });
 
 test("a held private preference stays private when its evidence is pruned", () => {
-  bench = makeMigrationBench("osb-doctor-repair-private-");
+  bench = makeMigrationBench("o2b-doctor-repair-private-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   // The preference was first written with a private region, so the store
@@ -114,7 +114,7 @@ test("a held private preference stays private when its evidence is pruned", () =
 });
 
 test("the prune writes nothing while the fold it reads may miss a record", () => {
-  bench = makeMigrationBench("osb-doctor-repair-gap-");
+  bench = makeMigrationBench("o2b-doctor-repair-gap-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   writePreference(vault, {
@@ -156,7 +156,7 @@ const PROSE_RULE = {
 const PROSE_PAGE = "Brain/preferences/pref-epsilon.md";
 
 test("a pruned evidence link leaves the stored prose of the preference too", () => {
-  bench = makeMigrationBench("osb-doctor-repair-prose-");
+  bench = makeMigrationBench("o2b-doctor-repair-prose-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   // Guidance makes the page body prose the fold stores as `text`, with the
@@ -175,7 +175,7 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
 });
 
 test("a rewrite that changes the evidence list re-renders the Origin of the stored prose", () => {
-  bench = makeMigrationBench("osb-pref-prose-origin-");
+  bench = makeMigrationBench("o2b-pref-prose-origin-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   writePreference(vault, { ...PROSE_RULE, evidenced_by: ["[[sig-first]]"] });
@@ -200,7 +200,7 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
 });
 
 test("the pruned evidence list stays the agent's, so a later dream refresh supersedes it", () => {
-  bench = makeMigrationBench("osb-doctor-repair-authority-");
+  bench = makeMigrationBench("o2b-doctor-repair-authority-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   const rule = {
@@ -237,7 +237,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
 });
 
 test("a heading inside a fenced example of the guidance is not the Origin section", () => {
-  bench = makeMigrationBench("osb-pref-prose-fence-");
+  bench = makeMigrationBench("o2b-pref-prose-fence-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   const guidance = [
@@ -288,7 +288,7 @@ function originBullets(body: string): string[] {
 }
 
 test("a retired rule whose prose an earlier release stored with its list shows the pruned list", () => {
-  bench = makeMigrationBench("osb-doctor-repair-retired-");
+  bench = makeMigrationBench("o2b-doctor-repair-retired-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   writePreference(vault, { ...PROSE_RULE, slug: "eta", evidenced_by: ["[[sig-never-existed]]"] });
@@ -332,7 +332,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
 });
 
 test("a rule retired by this release shows its evidence list beside its prose and Retired section", () => {
-  bench = makeMigrationBench("osb-pref-retired-origin-");
+  bench = makeMigrationBench("o2b-pref-retired-origin-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   writePreference(vault, {
@@ -349,7 +349,7 @@ test("a rule retired by this release shows its evidence list beside its prose an
 });
 
 test("a retired rule keeps its list, prose and Retired section through a rollback and a new migration", () => {
-  bench = makeMigrationBench("osb-pref-retired-roundtrip-");
+  bench = makeMigrationBench("o2b-pref-retired-roundtrip-");
   const { vault } = bench;
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   writePreference(vault, { ...PROSE_RULE, slug: "iota", evidenced_by: ["[[sig-a]]"] });

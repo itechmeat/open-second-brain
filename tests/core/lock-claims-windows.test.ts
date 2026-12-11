@@ -31,7 +31,7 @@ import { windowsRefusal } from "../helpers/windows-lock-refusal.ts";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-lock-claims-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-lock-claims-"));
 });
 afterEach(() => {
   mock.restore();

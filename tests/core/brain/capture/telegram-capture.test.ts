@@ -42,7 +42,7 @@ test("Telegram capture keeps MarkdownV2 escaping", () => {
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-telegram-capture-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-telegram-capture-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

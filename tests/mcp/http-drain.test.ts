@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 function tempVault(): string {
-  const dir = mkdtempSync(join(tmpdir(), "osb-mcp-drain-"));
+  const dir = mkdtempSync(join(tmpdir(), "o2b-mcp-drain-"));
   temps.push(dir);
   return dir;
 }

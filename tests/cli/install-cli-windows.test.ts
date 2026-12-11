@@ -53,9 +53,9 @@ afterEach(() => {
 
 describe("launcher format", () => {
   test("the body hands over to the target with CRLF line endings", () => {
-    const body = launcherBody("C:\\osb\\scripts\\o2b.cmd");
+    const body = launcherBody("C:\\o2b\\scripts\\o2b.cmd");
     expect(body).toBe(
-      '@echo off\r\nrem open-second-brain launcher -> C:\\osb\\scripts\\o2b.cmd\r\n"C:\\osb\\scripts\\o2b.cmd" %*\r\n',
+      '@echo off\r\nrem open-second-brain launcher -> C:\\o2b\\scripts\\o2b.cmd\r\n"C:\\o2b\\scripts\\o2b.cmd" %*\r\n',
     );
   });
 
@@ -181,13 +181,13 @@ describe("the launcher of a plugin-cache install, on the marker form", () => {
   test("leaves a stable-directory install, a foreign file, a real file and a missing entry alone", async () => {
     const installed = machine.folder("2.3.1");
     machine.record([{ scope: "user", installPath: installed, version: "2.3.1" }]);
-    const stable = entry("o2b", join(machine.tmp, "srv", "osb", "scripts", "o2b.cmd"));
+    const stable = entry("o2b", join(machine.tmp, "srv", "o2b", "scripts", "o2b.cmd"));
     entry("o2b-hook", join(machine.tmp, "foreign", "x.cmd"));
     const real = join(machine.bin, "vault-log.cmd");
     writeFileSync(real, "@echo off\r\necho somebody else\r\n");
     const res = await sessionStart(installed, "2.3.1");
     expect(res.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped"]);
-    expect(launcherTarget(stable)).toBe(join(machine.tmp, "srv", "osb", "scripts", "o2b.cmd"));
+    expect(launcherTarget(stable)).toBe(join(machine.tmp, "srv", "o2b", "scripts", "o2b.cmd"));
     expect(readFileSync(real, "utf8")).toBe("@echo off\r\necho somebody else\r\n");
   });
 

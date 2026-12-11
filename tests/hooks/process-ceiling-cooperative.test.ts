@@ -24,7 +24,7 @@ import { writeSignal } from "../../src/core/brain/signal.ts";
 
 const NOW = new Date("2026-06-02T10:00:00Z");
 const MARKER_PROMPT =
-  '@osb feedback positive topic=ceiling-check principle="stop the walk before the host does"';
+  '@o2b feedback positive topic=ceiling-check principle="stop the walk before the host does"';
 
 let vault: string;
 

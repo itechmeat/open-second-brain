@@ -96,7 +96,7 @@ let store: TestStore;
 let handle: StoreHandle;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-snapshot-");
+  store = makeTestStore("o2b-pulse-snapshot-");
   stores.push(store);
   handle = openStore({ root: store.root, device: DEVICE });
 });
@@ -152,7 +152,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** A second store where `dev-b` raises `summary`; its shard folder is returned for delivery. */
 function raisedOnDevB(summary: string): string {
-  const other = makeTestStore("osb-pulse-snapshot-b-");
+  const other = makeTestStore("o2b-pulse-snapshot-b-");
   stores.push(other);
   process.env[STORE_ROOT_ENV] = store.root;
   const answer = on(other.root, "dev-b", () =>
@@ -182,7 +182,7 @@ const shardBytes = (): string[] =>
 
 describe("the snapshot file", () => {
   test("after a raise it holds the item under its group, outside the vault and the store", () => {
-    const vault = mkTemp("osb-pulse-snapshot-vault-");
+    const vault = mkTemp("o2b-pulse-snapshot-vault-");
     const savedVault = process.env["VAULT_DIR"];
     process.env["VAULT_DIR"] = vault;
     const before = new Set(filesUnder(store.root));
@@ -1060,7 +1060,7 @@ describe("a hook's refresh stays within its budget", () => {
   });
 
   test("a busy page lock does not delay a refresh; the page follows at the next refresh", () => {
-    const view = mkTemp("osb-pulse-snapshot-view-");
+    const view = mkTemp("o2b-pulse-snapshot-view-");
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     // The first snapshot is a baseline: the page goes with the first change.
@@ -1104,7 +1104,7 @@ function setLanguage(value: string): void {
 
 describe("a change of the settings alone (A9, A11)", () => {
   test("rebuilds the snapshot in the new language, rewrites the page on the writer and appends no board record", () => {
-    const view = mkTemp("osb-pulse-snapshot-view-");
+    const view = mkTemp("o2b-pulse-snapshot-view-");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     raise("First item");
@@ -1185,7 +1185,7 @@ function writeLines(now: string): void {
 
 describe("a budgeted refresh has one deadline", () => {
   test("a rebuild with only line changes waits for a busy page lock once", () => {
-    const view = mkTemp("osb-pulse-snapshot-view-");
+    const view = mkTemp("o2b-pulse-snapshot-view-");
     const page = join(view, VIEW_PULSE_PAGE);
     const board = () => readFileSync(page, "utf8");
     const asWriter = { viewWriter: true as const, viewTarget: view };
@@ -1214,7 +1214,7 @@ describe("a budgeted refresh has one deadline", () => {
   });
 
   test("a pending page waits for the refresh lock and the page lock out of one deadline", () => {
-    const view = mkTemp("osb-pulse-snapshot-view-");
+    const view = mkTemp("o2b-pulse-snapshot-view-");
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     raise("first");
@@ -1251,7 +1251,7 @@ describe("a page left for later", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a settings shard that cannot be read keeps the note; the next refresh writes the page",
     () => {
-      const view = mkTemp("osb-pulse-snapshot-view-");
+      const view = mkTemp("o2b-pulse-snapshot-view-");
       const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
       const asConfigured = { viewTarget: view };
       // The role comes from the settings, as for a hook or the CLI.
@@ -1378,7 +1378,7 @@ describe("the display names of the projects (change pulse-project-names, D6)", (
   });
 
   test("a settings-only shard change rebuilds the snapshot and the page, and writes no board record", () => {
-    const view = mkTemp("osb-pulse-snapshot-names-view-");
+    const view = mkTemp("o2b-pulse-snapshot-names-view-");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     raiseIn("alpha", "of alpha");
     writeLines("a line of work");

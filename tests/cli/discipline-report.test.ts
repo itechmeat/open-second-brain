@@ -2,7 +2,7 @@
  * CLI tests for `o2b discipline report` (Task 2.12).
  *
  * Two cases per plan:
- *   1. Happy path — enabled config → exit 0, stdout contains "OSB discipline"
+ *   1. Happy path — enabled config → exit 0, stdout contains "O2B discipline"
  *   2. Disabled config — enabled: false → exit 0, stderr contains "disabled"
  */
 
@@ -82,7 +82,7 @@ describe("o2b discipline report", () => {
       CURSOR_HOME: join(tmp, "cursor"),
       OPEN_SECOND_BRAIN_CONFIG: join(tmp, "config", "open-second-brain", "config.yaml"),
       OPEN_SECOND_BRAIN_STORE_ROOT: join(tmp, "store"),
-      OSB_HERMES_JOBS: jobsFile,
+      O2B_HERMES_JOBS: jobsFile,
     };
     const init = await runCli(["init", "--vault", vault], {
       env,
@@ -129,7 +129,7 @@ describe("o2b discipline report", () => {
     expect(readFileSync(jobsFile, "utf8")).toBe(contents);
   });
 
-  test("happy path: enabled config → exit 0, stdout contains 'OSB discipline'", async () => {
+  test("happy path: enabled config → exit 0, stdout contains 'O2B discipline'", async () => {
     // Use block-style empty sequences — the custom _brain.yaml parser does not
     // handle inline `[]`; it would fall through to a literal string, causing
     // the validator to silently drop the discipline_report section.

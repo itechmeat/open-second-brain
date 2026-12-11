@@ -51,7 +51,7 @@ afterEach(() => {
  * enforce mode.
  */
 function seeded(alias: string): LaneEnv {
-  const e = makeLaneEnv("store", "osb-lane-owed-intake-alias-");
+  const e = makeLaneEnv("store", "o2b-lane-owed-intake-alias-");
   lanes.push(e);
   savedMode = process.env[MARKDOWN_NEUTRALIZE_MODE_ENV];
   process.env[MARKDOWN_NEUTRALIZE_MODE_ENV] = "enforce";

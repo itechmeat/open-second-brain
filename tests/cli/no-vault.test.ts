@@ -23,7 +23,7 @@ let configPath: string;
 let saved: string | undefined;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-no-vault-cli-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-no-vault-cli-"));
   configPath = join(parent, "config.yaml");
   writeFileSync(configPath, "agent_name: tester\n");
   saved = process.env["OPEN_SECOND_BRAIN_CONFIG"];

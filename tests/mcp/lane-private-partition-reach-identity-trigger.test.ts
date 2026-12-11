@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  const lane = makeLaneEnv("store", "osb-lane-identity-trigger-");
+  const lane = makeLaneEnv("store", "o2b-lane-identity-trigger-");
   lanes.push(lane);
   writeLaneText(
     lane.vault,

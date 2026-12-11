@@ -43,7 +43,7 @@ export interface BoardStore {
 }
 
 /** A fresh test store, configured as the machine's store until `cleanup`. */
-export function boardStore(prefix = "osb-pulse-board-store-"): BoardStore {
+export function boardStore(prefix = "o2b-pulse-board-store-"): BoardStore {
   const store = makeTestStore(prefix);
   const handle = openStore({ root: store.root, device: BOARD_DEVICE });
   return {

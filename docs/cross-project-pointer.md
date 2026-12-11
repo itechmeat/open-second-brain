@@ -144,7 +144,7 @@ on any peer:
 
 - `brain_feedback` from a coding session on the laptop.
 - `o2b brain feedback` from a terminal.
-- `@osb` markers added by hand in Daily notes from the phone (captured
+- `@o2b` markers added by hand in Daily notes from the phone (captured
   later by `o2b brain scan-inline` on any peer).
 
 All of these land in the brain. The dream owner's device picks them up

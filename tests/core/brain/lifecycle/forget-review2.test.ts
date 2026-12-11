@@ -102,7 +102,7 @@ function captureRecordId(e: StoreEnv, id: string): string {
 
 describe("4650588369: retire and expire resolve a store record address to its entity", () => {
   test("signal retire and expire by .brain-store/<partition>/<record id> and store:<partition>/<record id>", () => {
-    const e = switchedNoTree("osb-cr2-addr-");
+    const e = switchedNoTree("o2b-cr2-addr-");
     const a = writeSignal(e.vault, signalInput("addr-retire"));
     const b = writeSignal(e.vault, signalInput("addr-expire"));
     retireSignal(e.vault, `.brain-store/shared/${captureRecordId(e, a.id)}`, {
@@ -119,7 +119,7 @@ describe("4650588369: retire and expire resolve a store record address to its en
 
 describe("4650588445: a path names its own record, never another by its basename", () => {
   test("signal retire of Notes/<id>.md does not retire the inbox signal of that id", () => {
-    const e = makeStoreEnv("osb-cr2-retire-path-", { dualWrite: true });
+    const e = makeStoreEnv("o2b-cr2-retire-path-", { dualWrite: true });
     env = e;
     const sig = writeSignal(e.vault, signalInput("same-name"));
     mkdirSync(join(e.vault, "Notes"), { recursive: true });
@@ -137,7 +137,7 @@ const notPledges = (rel: string): boolean => !rel.startsWith("Brain/pledges/");
 
 describe("4650588385: an ambiguity names only records the caller may read", () => {
   test("a withheld lane entry sharing the name neither blocks nor appears", () => {
-    const e = switchedNoTree("osb-cr2-ambig-");
+    const e = switchedNoTree("o2b-cr2-ambig-");
     for (const lane of ["dead-ends", "pledges"]) {
       writeLanePage(e.vault, join(e.vault, "Brain", lane, "twin.md"), { kind: "x" }, "Body.\n");
     }
@@ -154,7 +154,7 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
   });
 
   test("on an unswitched vault the withheld page is not named either", () => {
-    const e = makeStoreEnv("osb-cr2-ambig-legacy-", { dualWrite: false });
+    const e = makeStoreEnv("o2b-cr2-ambig-legacy-", { dualWrite: false });
     env = e;
     for (const lane of ["dead-ends", "pledges"]) {
       const page = join(e.vault, "Brain", lane, "twin.md");
@@ -168,7 +168,7 @@ describe("4650588385: an ambiguity names only records the caller may read", () =
 
 describe("4650588389: a fenced store address and a ULID-shaped page name", () => {
   test("[[store:shared/<record id>]] resolves on an unswitched vault", () => {
-    const e = makeStoreEnv("osb-cr2-fence-", { dualWrite: true });
+    const e = makeStoreEnv("o2b-cr2-fence-", { dualWrite: true });
     env = e;
     const sig = writeSignal(e.vault, signalInput("fenced"));
     const res = tombstone({
@@ -180,7 +180,7 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
   });
 
   test("a legacy page whose name has the shape of a record id is found by that name", () => {
-    const e = makeStoreEnv("osb-cr2-ulid-name-", { dualWrite: false });
+    const e = makeStoreEnv("o2b-cr2-ulid-name-", { dualWrite: false });
     env = e;
     const name = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     mkdirSync(join(e.vault, "Brain", "dead-ends"), { recursive: true });
@@ -193,7 +193,7 @@ describe("4650588389: a fenced store address and a ULID-shaped page name", () =>
 
 describe("4650588394 and 4650588398: canonical vault root and containment", () => {
   test("a vault reached through a link classifies its page by the vault-relative path", () => {
-    const e = makeStoreEnv("osb-cr2-linked-vault-", { dualWrite: true });
+    const e = makeStoreEnv("o2b-cr2-linked-vault-", { dualWrite: true });
     env = e;
     const sig = writeSignal(e.vault, signalInput("linked-vault"));
     const link = join(e.parent, "vault-link");
@@ -205,9 +205,9 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
   });
 
   test("a bare id whose page links outside the vault is refused and the outside file is untouched", () => {
-    const e = makeStoreEnv("osb-cr2-escape-", { dualWrite: false });
+    const e = makeStoreEnv("o2b-cr2-escape-", { dualWrite: false });
     env = e;
-    const outside = mkdtempSync(join(tmpdir(), "osb-cr2-outside-"));
+    const outside = mkdtempSync(join(tmpdir(), "o2b-cr2-outside-"));
     extra.push(outside);
     const target = join(outside, "secret.md");
     writeFileSync(target, "---\nkind: brain-signal\nid: sig-2026-11-20-escape\n---\nsecret\n");
@@ -225,7 +225,7 @@ describe("4650588394 and 4650588398: canonical vault root and containment", () =
 
 describe("4650588402: a lane entry keeps the partition it lives in", () => {
   test("tombstoning a shared source-archive entry writes its record to shared", () => {
-    const e = switchedNoTree("osb-cr2-located-");
+    const e = switchedNoTree("o2b-cr2-located-");
     appendRecord(openStore({ root: e.storeRoot, device: "dev-a" }), {
       partition: "shared",
       stream: "events",
@@ -247,7 +247,7 @@ describe("4650588402: a lane entry keeps the partition it lives in", () => {
 
 describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
   test("a stored predecessor with a vault-note successor is refused before either is written", () => {
-    const e = switchedNoTree("osb-cr2-mixed-");
+    const e = switchedNoTree("o2b-cr2-mixed-");
     const a = writeSignal(e.vault, signalInput("mixed-pred"));
     mkdirSync(join(e.vault, "Notes"), { recursive: true });
     const note = join(e.vault, "Notes", "fact.md");
@@ -266,7 +266,7 @@ describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
   });
 
   test("an outranked predecessor leaves the successor unchanged", () => {
-    const e = switchedNoTree("osb-cr2-outranked-pair-");
+    const e = switchedNoTree("o2b-cr2-outranked-pair-");
     writePreference(e.vault, prefInput("pred-rule"), { authority: "agent" });
     writePreference(e.vault, prefInput("succ-rule"), { authority: "agent" });
     storeWrite(
@@ -292,7 +292,7 @@ describe("4650588425 and 4650588432: temporal-replace is all or none", () => {
 
 describe("4650588377: correct appends no claim for a retirement that would not apply", () => {
   test("an outranked flatly-wrong correction is refused before the ledger, and a retry appends nothing", () => {
-    const e = switchedNoTree("osb-cr2-correct-ledger-");
+    const e = switchedNoTree("o2b-cr2-correct-ledger-");
     writePreference(e.vault, prefInput("claimed-rule"), { authority: "agent" });
     storeWrite(
       () =>
@@ -328,7 +328,7 @@ describe("4650588377: correct appends no claim for a retirement that would not a
 
 describe("4650588450: tip takes a fenced store address", () => {
   test("[[store:<id>]] resolves the chain like store:<id>", () => {
-    const e = switchedNoTree("osb-cr2-tip-");
+    const e = switchedNoTree("o2b-cr2-tip-");
     const a = writeSignal(e.vault, signalInput("tip-start"));
     expect(resolveChainTipInVault(e.vault, `[[store:${a.id}]]`).resolvedAll).toBe(true);
   });
@@ -336,7 +336,7 @@ describe("4650588450: tip takes a fenced store address", () => {
 
 describe("4650588455: an impossible calendar date is refused", () => {
   test("temporal-replace at 2026-13-01 writes nothing", () => {
-    const e = switchedNoTree("osb-cr2-date-");
+    const e = switchedNoTree("o2b-cr2-date-");
     const a = writeSignal(e.vault, signalInput("date-pred"));
     const b = writeSignal(e.vault, signalInput("date-succ"));
     for (const at of ["2026-13-01", "2026-02-30"]) {

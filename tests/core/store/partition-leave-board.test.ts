@@ -77,7 +77,7 @@ function leaveCli(e: StoreEnv) {
 
 describe("the leave removes the page", () => {
   test("o2b store partition leave private removes the staging folder with a publisher's staging directory in it, then board.html and html-opened.json, under the page's lock, before the held marker goes; the old path then holds nothing", async () => {
-    const { e, store, paths } = withPrivatePage("osb-leave-page-");
+    const { e, store, paths } = withPrivatePage("o2b-leave-page-");
     mkdirSync(paths.stage, { recursive: true });
     const leftBehind = mkdtempSync(join(paths.stage, "p-"));
     writeFileSync(join(leftBehind, "board.html"), "staged");
@@ -118,7 +118,7 @@ describe("the leave removes the page", () => {
   });
 
   test("the order: the staging folder first, then the page, then the stamp; a page that cannot be removed refuses the leave with clear-failed and the partition is still held", () => {
-    const { e, paths } = withPrivatePage("osb-leave-order-");
+    const { e, paths } = withPrivatePage("o2b-leave-order-");
     mkdirSync(paths.stage, { recursive: true });
     mkdtempSync(join(paths.stage, "p-"));
     // The page's path made a folder with a file in it: removing the page fails.
@@ -139,7 +139,7 @@ describe("the leave removes the page", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a staging folder made read-only (POSIX only): the leave is refused with clear-failed, the partition is still held, and no rewrite publishes while the leave holds the lock",
     () => {
-      const { e, store, paths } = withPrivatePage("osb-leave-readonly-");
+      const { e, store, paths } = withPrivatePage("o2b-leave-readonly-");
       mkdirSync(paths.stage, { recursive: true });
       const staged = mkdtempSync(join(paths.stage, "p-"));
       writeFileSync(join(staged, "board.html"), "staged");
@@ -175,7 +175,7 @@ describe("the leave removes the page", () => {
 
 describe("a publisher in flight during the leave", () => {
   test("a rewrite waiting on the lock while the leave runs to success computes nothing until the leave is done, then publishes nothing; a later show writes no page", () => {
-    const { e, store, paths } = withPrivatePage("osb-leave-inflight-");
+    const { e, store, paths } = withPrivatePage("o2b-leave-inflight-");
     dropPrivateIdentity(e.storeRoot);
     const target = paths.lock.slice(0, -".lock".length);
     const holder = acquireDirLock(target, {
@@ -219,7 +219,7 @@ describe("a publisher in flight during the leave", () => {
 
 describe("after the leave (finding 5 of the closure review, design L2)", () => {
   test("a project page with cards: the leave removes the page and the held marker; publishBoardHtml for that project's board then answers needs-private and writes no page", () => {
-    const { e, store, paths } = withPrivatePage("osb-leave-project-");
+    const { e, store, paths } = withPrivatePage("o2b-leave-project-");
     expect(
       "answer" in
         publishBoardHtml(
@@ -258,7 +258,7 @@ describe("a lost private partition, with no store handle", () => {
   test.each(["show", "session-start", "dream"] as const)(
     "store.json removed by hand, no leave: a %s removes board.html and html-opened.json although the store cannot be opened",
     async (entry) => {
-      const { e, paths } = withPrivatePage(`osb-leave-lost-${entry}-`);
+      const { e, paths } = withPrivatePage(`o2b-leave-lost-${entry}-`);
       dropPrivateIdentity(e.storeRoot);
       if (entry === "show") {
         const res = await runCli(["brain", "board", "show"], {
@@ -283,7 +283,7 @@ describe("a lost private partition, with no store handle", () => {
   );
 
   test("purgeLostBoardHtml(root) removes the page and returns true; with the lock held by another process it removes nothing and returns false; with no partition showing the store id it removes nothing", () => {
-    const first = withPrivatePage("osb-leave-purge-");
+    const first = withPrivatePage("o2b-leave-purge-");
     dropPrivateIdentity(first.e.storeRoot);
     const free = holdLockElsewhere(first.store);
     try {
@@ -297,20 +297,20 @@ describe("a lost private partition, with no store handle", () => {
     expect(existsSync(first.paths.stamp)).toBe(false);
     expect(existsSync(first.paths.lock)).toBe(false);
     env?.cleanup();
-    const second = withPrivatePage("osb-leave-purge-noid-");
+    const second = withPrivatePage("o2b-leave-purge-noid-");
     dropPrivateIdentity(second.e.storeRoot);
     rmSync(join(second.e.storeRoot, "shared", "store.json"));
     expect(purgeLostBoardHtml(second.e.storeRoot)).toBe(false);
     expect(existsSync(second.paths.page)).toBe(true);
     // A private partition still held: nothing to purge.
     env?.cleanup();
-    const third = withPrivatePage("osb-leave-purge-held-");
+    const third = withPrivatePage("o2b-leave-purge-held-");
     expect(purgeLostBoardHtml(third.e.storeRoot)).toBe(false);
     expect(existsSync(third.paths.page)).toBe(true);
   });
 
   test("the leave runs the purge first, before its held-marker check: also when it answers { left: false }, and when it refuses for files left; the page's lock only on the clearing path", () => {
-    const { e, paths } = withPrivatePage("osb-leave-first-");
+    const { e, paths } = withPrivatePage("o2b-leave-first-");
     // Refused for files left: the purge had already removed the page.
     rmSync(join(e.storeRoot, "private", "store.json"));
     expect(() => leavePartition({ root: e.storeRoot, partition: "private" })).toThrow(
@@ -351,7 +351,7 @@ describe("a lost private partition, with no store handle", () => {
   });
 
   test("a device state inside the configured vault: the leave through its command takes no lock there and the purge runs without it, creating no lock directory in the vault", async () => {
-    env = makeStoreEnv("osb-leave-in-vault-");
+    env = makeStoreEnv("o2b-leave-in-vault-");
     writeSource(env.vault);
     const state = join(env.vault, "state-here");
     process.env["XDG_STATE_HOME"] = state;
@@ -394,7 +394,7 @@ describe("a lost private partition, with no store handle", () => {
   });
 
   test("a live dream pass on a store-only machine purges the page in the owner gate", () => {
-    const { e, paths } = withPrivatePage("osb-leave-gate-", {
+    const { e, paths } = withPrivatePage("o2b-leave-gate-", {
       configureVault: false,
       legacyTree: false,
     });
@@ -414,7 +414,7 @@ describe("a lost private partition, with no store handle", () => {
 
 describe("the transcript paths are cleared (session-log-profiles D5)", () => {
   test("after leavePartition of private the index file is gone", () => {
-    const { e, store } = withPrivatePage("osb-leave-index-");
+    const { e, store } = withPrivatePage("o2b-leave-index-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     expect(record(e, store)).toBe(true);
     expect(existsSync(indexPath)).toBe(true);
@@ -426,7 +426,7 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
   });
 
   test("a leave whose index a writer still holds is refused: the file stays, the partition is still held, and the next leave clears it", () => {
-    const { e, store } = withPrivatePage("osb-leave-index-busy-");
+    const { e, store } = withPrivatePage("o2b-leave-index-busy-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     expect(record(e, store)).toBe(true);
     dropPrivateIdentity(e.storeRoot);
@@ -465,7 +465,7 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
   });
 
   test("a purge whose index a writer still holds removes the page and answers true, leaves the index, and the next purge removes it", () => {
-    const { e, store, paths } = withPrivatePage("osb-leave-purge-index-busy-");
+    const { e, store, paths } = withPrivatePage("o2b-leave-purge-index-busy-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     expect(record(e, store)).toBe(true);
     expect(existsSync(paths.page)).toBe(true);
@@ -490,7 +490,7 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
   });
 
   test("a removal that fails (a sharing violation) refuses the leave as clear-failed, the partition still held; the purge keeps trying and a later pass removes it", () => {
-    const { e, store } = withPrivatePage("osb-leave-index-ebusy-");
+    const { e, store } = withPrivatePage("o2b-leave-index-ebusy-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     expect(record(e, store)).toBe(true);
     dropPrivateIdentity(e.storeRoot);
@@ -535,7 +535,7 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
   });
 
   test("a hook's write in flight across a leave does not bring the index back: the board is asked again from the disk under the lock", () => {
-    const { e, store } = withPrivatePage("osb-leave-index-inflight-");
+    const { e, store } = withPrivatePage("o2b-leave-index-inflight-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     expect(record(e, store)).toBe(true);
     // The hook made its store handle and passed its check while the board was held...
@@ -566,7 +566,7 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
 
 describe("a leave against a hook's first write of the index (review round 2, finding 13)", () => {
   test("a leave that runs while a hook's first write holds the lock, past its held check and before its rename, waits for it: it refuses while the write holds the lock, and the next leave removes what the write left", () => {
-    const { e, store } = withPrivatePage("osb-leave-index-first-write-");
+    const { e, store } = withPrivatePage("o2b-leave-index-first-write-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");
     // No index yet: this is the hook's first write.
     expect(existsSync(indexPath)).toBe(false);

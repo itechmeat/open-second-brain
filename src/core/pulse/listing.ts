@@ -34,7 +34,7 @@
  * Pure: it reads no store and no clock, and imports types only.
  */
 
-import type { PulseItemKind, PulseState } from "./constants.ts";
+import { PULSE_LETTERS_PATTERN, type PulseItemKind, type PulseState } from "./constants.ts";
 import type { PulseSnapshot, SnapshotReplacedNotice } from "./types.ts";
 
 /** What a listing reads of an item; a snapshot's item holds it. */
@@ -94,7 +94,7 @@ export interface PulseTally {
 }
 
 /** A token: a project's letters (or `q`) and its number. */
-const TOKEN_RE = /^[a-z]{1,4}([1-9][0-9]{0,8})$/;
+const TOKEN_RE = new RegExp(`^(?:q|${PULSE_LETTERS_PATTERN})([1-9][0-9]{0,8})$`);
 /** A 2.2.0 number: `12`, or `2.1` under a later slot. */
 const NUMBER_RE = /^([1-9][0-9]{0,8})(?:\.([1-9][0-9]{0,8}))?$/;
 

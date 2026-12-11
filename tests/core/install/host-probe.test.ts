@@ -36,7 +36,7 @@ import {
   type HostProbeEnvironment,
   type HostProbeRunResult,
 } from "../../../src/core/install/host-probe.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../../../src/core/install/json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../src/core/install/json-merge.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
@@ -74,7 +74,7 @@ describe("the parser is held against real host output", () => {
     expect(lines[1]).toContain("enabled");
   });
 
-  test("it reports the one OSB server this machine had registered", () => {
+  test("it reports the one O2B server this machine had registered", () => {
     setHostProbeRunner({
       available: () => true,
       run: () => ({ exitCode: 0, stdout: realCodexListing(), stderr: "" }),
@@ -82,8 +82,8 @@ describe("the parser is held against real host output", () => {
     const outcome = probeHost("codex", envFor());
     expect(outcome.kind).toBe(HOST_PROBE_RESULT.answered);
     if (outcome.kind !== HOST_PROBE_RESULT.answered) throw new Error("unreachable");
-    expect(outcome.registered).toEqual([OSB_KEY_FULL]);
-    expect(outcome.missing).toEqual([OSB_KEY_WRITER]);
+    expect(outcome.registered).toEqual([O2B_KEY_FULL]);
+    expect(outcome.missing).toEqual([O2B_KEY_WRITER]);
   });
 
   test("the header row cannot become a registered server", () => {
@@ -99,7 +99,7 @@ describe("the parser is held against real host output", () => {
     const outcome = probeHost("codex", envFor());
     if (outcome.kind !== HOST_PROBE_RESULT.answered) throw new Error("unreachable");
     for (const name of [...outcome.registered, ...outcome.missing]) {
-      expect([OSB_KEY_FULL, OSB_KEY_WRITER]).toContain(name);
+      expect([O2B_KEY_FULL, O2B_KEY_WRITER]).toContain(name);
     }
   });
 

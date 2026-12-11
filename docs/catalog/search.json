@@ -324,7 +324,7 @@
       "capabilities": [
         "Imports Claude Code, Codex, Hermes, OpenCode and Grok transcripts on disk, one file or every known root",
         "Claude Code logs are found under `CLAUDE_CONFIG_DIR`, `~/.claude`, `~/.claude-*` and `claude_session_roots`",
-        "Turns `@osb` markers and `brain_feedback` calls in imported transcripts into deduped signals",
+        "Turns `@o2b` markers and `brain_feedback` calls in imported transcripts into deduped signals",
         "With `--recall`, stores turns as continuity rows under two levels of extractive summary nodes, 8 sources each",
         "Moves base64 runs and turns over 32,000 chars into `Brain/.payloads/<sha256>.txt`, paged by `brain payload`",
         "Searches imported turns and summaries by substring within a time window (`session-grep`)",

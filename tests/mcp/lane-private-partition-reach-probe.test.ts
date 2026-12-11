@@ -381,7 +381,7 @@ describe("registry-wide probe of private-partition lane entries", () => {
   // its own limit as the last argument instead of the default 5 s.
   test("no tool hands a caller below local reach a private-partition lane entry", async () => {
     const started = Date.now();
-    lane = makeLaneEnv("store", "osb-lane-probe-");
+    lane = makeLaneEnv("store", "o2b-lane-probe-");
     const vault = lane.vault;
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, PROBE_SOURCE), PROBE_SOURCE_TEXT, "utf8");
@@ -433,7 +433,7 @@ describe("registry-wide probe of private-partition lane entries", () => {
     // ----- The shared-only twin of the count comparison -----
     // The store with private entries goes first (one live store per test).
     lane.cleanup();
-    lane = makeLaneEnv("store", "osb-lane-probe-twin-");
+    lane = makeLaneEnv("store", "o2b-lane-probe-twin-");
     const twinVault = lane.vault;
     mkdirSync(join(twinVault, "Notes"), { recursive: true });
     writeFileSync(join(twinVault, PROBE_SOURCE), PROBE_SOURCE_TEXT, "utf8");

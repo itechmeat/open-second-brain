@@ -64,7 +64,7 @@ describe("scan-inline token resolution", () => {
     mkdirSync(join(vault, "Work"), { recursive: true });
     writeFileSync(
       join(vault, "Work", "note.md"),
-      "@osb feedback negative topic=tokenised-read-path principle=p\n",
+      "@o2b feedback negative topic=tokenised-read-path principle=p\n",
       "utf8",
     );
     const res = await scanInline(vault, { agent: "test", paths: ["{{projects}}"] });

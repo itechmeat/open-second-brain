@@ -53,10 +53,10 @@ function canonical(): string {
 }
 
 beforeEach(() => {
-  configVault = mkdtempSync(join(tmpdir(), "osb-ivr-cfg-"));
-  envVault = mkdtempSync(join(tmpdir(), "osb-ivr-env-"));
-  explicitVault = mkdtempSync(join(tmpdir(), "osb-ivr-arg-"));
-  home = mkdtempSync(join(tmpdir(), "osb-ivr-home-"));
+  configVault = mkdtempSync(join(tmpdir(), "o2b-ivr-cfg-"));
+  envVault = mkdtempSync(join(tmpdir(), "o2b-ivr-env-"));
+  explicitVault = mkdtempSync(join(tmpdir(), "o2b-ivr-arg-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-ivr-home-"));
   configPath = join(home, "config.yaml");
   writeFileSync(configPath, `vault: "${configVault}"\nagent_name: "unit"\ntimezone: "UTC"\n`);
   savedVaultDir = process.env["VAULT_DIR"];

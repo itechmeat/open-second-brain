@@ -92,7 +92,7 @@ const FORGED =
 
 describe("a record that already holds such a character is collapsed wherever it is shown", () => {
   test("the snapshot, the page, the browser document, the session block and the hook's lines", () => {
-    const board = boardStore("osb-pulse-line-breaks-");
+    const board = boardStore("o2b-pulse-line-breaks-");
     setSystemTime(new Date(at(60)));
     try {
       const project = ref(at(0));

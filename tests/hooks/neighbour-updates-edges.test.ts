@@ -27,7 +27,7 @@ import { newUlid } from "../../src/core/store/ulid.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 2);
 
-const h = neighbourHarness("osb-neighbour-edge-");
+const h = neighbourHarness("o2b-neighbour-edge-");
 
 /**
  * A decision configuration whose provider the guard counts as hosted:

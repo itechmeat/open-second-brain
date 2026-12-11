@@ -22,7 +22,7 @@ import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vaul
 
 let fx: LegacyVaultFixture;
 beforeEach(() => {
-  fx = makeLegacyVault("osb-row-records-");
+  fx = makeLegacyVault("o2b-row-records-");
 });
 afterEach(() => fx.cleanup());
 

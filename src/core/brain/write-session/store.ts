@@ -9,7 +9,7 @@
  * TTL is LAZY: expiry is evaluated on read (an expired non-terminal
  * session reads as terminal `failed`/`expired`), and
  * {@link sweepWriteSessions} deletes terminal and expired files. No
- * daemon, no background timer - the same pattern as every other OSB
+ * daemon, no background timer - the same pattern as every other O2B
  * maintenance surface.
  *
  * Tolerant reads: a corrupted session file surfaces as a probe error

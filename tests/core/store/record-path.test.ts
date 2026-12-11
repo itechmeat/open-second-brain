@@ -43,7 +43,7 @@ const HOSTILE = [
 
 let parent = "";
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-record-path-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-record-path-"));
 });
 afterEach(() => {
   rmSync(parent, { recursive: true, force: true });

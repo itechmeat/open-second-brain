@@ -130,7 +130,7 @@ export function watchedMachine(
 ): Watched {
   const [machine] = machines(stores, device) as [Machine];
   const store = openStore({ root: machine.root, device });
-  const dir = mkTemp(`osb-pulse-watch-${device}-`);
+  const dir = mkTemp(`o2b-pulse-watch-${device}-`);
   const view = join(dir, "view");
   mkdirSync(view);
   const config = join(dir, "config.yaml");

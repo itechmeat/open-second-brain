@@ -43,7 +43,7 @@ async function laterConstants(): Promise<void> {
 
 /** A snapshot file of this release's shape at the place 2.3.0 reads, with `schema` and one item of `kind`. */
 function snapshotFile(schema: number, kind: string) {
-  const store = makeTestStore("osb-pulse-frozen-230-");
+  const store = makeTestStore("o2b-pulse-frozen-230-");
   stores.push(store);
   const handle = withDeviceId(DEVICE, () => openStore({ root: store.root, device: DEVICE }));
   const at = "2026-11-30T10:00:00.000Z";

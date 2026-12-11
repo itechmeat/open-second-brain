@@ -80,7 +80,7 @@ function caseName(machine: "switched" | "unswitched", what: string): string {
 describe("an entity rewritten by an agent's process over an operator's page", () => {
   for (const machine of ["switched", "unswitched"] as const) {
     test(caseName(machine, "an upsert with a new alias is answered and read back"), async () => {
-      env = machineFor(machine, "osb-entity-upsert-authority-");
+      env = machineFor(machine, "o2b-entity-upsert-authority-");
       await setThroughCli(env.configPath, "Ada Lovelace");
 
       setOriginChannel(ORIGIN_CHANNEL.mcpTool);
@@ -101,7 +101,7 @@ describe("an entity rewritten by an agent's process over an operator's page", ()
     });
 
     test(caseName(machine, "a relation between two entities reads back"), async () => {
-      env = machineFor(machine, "osb-entity-relate-authority-");
+      env = machineFor(machine, "o2b-entity-relate-authority-");
       const adaPath = await setThroughCli(env.configPath, "Ada Lovelace");
       await setThroughCli(env.configPath, "Charles Babbage");
       const babbage = getEntity(env.vault, { query: "Charles Babbage" })!.id;
@@ -118,7 +118,7 @@ describe("an entity rewritten by an agent's process over an operator's page", ()
     });
 
     test(caseName(machine, "an archive reads back"), async () => {
-      env = machineFor(machine, "osb-entity-archive-authority-");
+      env = machineFor(machine, "o2b-entity-archive-authority-");
       const adaPath = await setThroughCli(env.configPath, "Ada Lovelace");
 
       setOriginChannel(ORIGIN_CHANNEL.mcpTool);

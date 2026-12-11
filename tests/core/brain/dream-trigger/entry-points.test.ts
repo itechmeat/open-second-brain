@@ -38,7 +38,7 @@ let configPath: string;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-trigger-doors-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-trigger-doors-"));
   vault = join(tmp, "vault");
   storeRoot = join(tmp, "store");
   configPath = join(tmp, "config.yaml");

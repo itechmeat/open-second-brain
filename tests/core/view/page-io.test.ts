@@ -21,7 +21,7 @@ import {
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "osb-page-io-"));
+  dir = mkdtempSync(join(tmpdir(), "o2b-page-io-"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

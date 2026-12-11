@@ -39,7 +39,7 @@ let m: Machines;
 let ops: FixtureOperations;
 beforeEach(() => {
   clock = NOW;
-  m = makeMachines(["dev-a", "dev-b"], "osb-dream-queue-moved-");
+  m = makeMachines(["dev-a", "dev-b"], "o2b-dream-queue-moved-");
   ops = registerFixtureOperations();
 });
 afterEach(() => {

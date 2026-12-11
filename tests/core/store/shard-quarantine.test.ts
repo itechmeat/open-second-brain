@@ -156,7 +156,7 @@ function pendingBlob(e: StoreEnv): { path: string; restore: () => void } {
 
 describe("a quarantined corrupt line", () => {
   test("reads as no gap, and the shard's bytes are unchanged", () => {
-    env = makeStoreEnv("osb-quarantine-corrupt-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-corrupt-", { legacyTree: false });
     const path = shardOf(env);
     editLine(path, 1, breakLine);
     expect(gapOf(env, path)).not.toBeNull();
@@ -168,7 +168,7 @@ describe("a quarantined corrupt line", () => {
   });
 
   test("other bytes at the same offset are a gap again", () => {
-    env = makeStoreEnv("osb-quarantine-replaced-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-replaced-", { legacyTree: false });
     const path = shardOf(env);
     editLine(path, 1, breakLine);
     quarantine(env, path, offsetOfLine(path, 1));
@@ -177,7 +177,7 @@ describe("a quarantined corrupt line", () => {
   });
 
   test("a second corrupt line in the same shard is still a gap", () => {
-    env = makeStoreEnv("osb-quarantine-second-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-second-", { legacyTree: false });
     const path = shardOf(env, 4);
     editLine(path, 1, breakLine);
     quarantine(env, path, offsetOfLine(path, 1));
@@ -189,7 +189,7 @@ describe("a quarantined corrupt line", () => {
   });
 
   test("a newer-format line is never marked", () => {
-    env = makeStoreEnv("osb-quarantine-newer-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-newer-", { legacyTree: false });
     const path = shardOf(env);
     editLine(path, 1, (line) => line.replace('"v":1', '"v":99'));
     expect(gapOf(env, path)).toContain("unknown-version");
@@ -198,7 +198,7 @@ describe("a quarantined corrupt line", () => {
   });
 
   test("a release brings the gap back", () => {
-    env = makeStoreEnv("osb-quarantine-release-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-release-", { legacyTree: false });
     const path = shardOf(env);
     editLine(path, 1, breakLine);
     const offset = offsetOfLine(path, 1);
@@ -211,7 +211,7 @@ describe("a quarantined corrupt line", () => {
   });
 
   test("two processes quarantining at once both land", async () => {
-    env = makeStoreEnv("osb-quarantine-race-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-race-", { legacyTree: false });
     const path = shardOf(env, 4);
     editLine(path, 1, breakLine);
     editLine(path, 2, breakLine);
@@ -258,7 +258,7 @@ addQuarantine(root, { partition: "shared", shard, offset: Number(offset),
   }, 30_000);
 
   test("an oversized line is quarantinable up to the hash cap", () => {
-    env = makeStoreEnv("osb-quarantine-oversized-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-oversized-", { legacyTree: false });
     const path = shardOf(env);
     editLine(path, 1, () => "x".repeat(2 * STORE_LINE_CAP_BYTES));
     expect(gapOf(env, path)).toContain("line-size cap");
@@ -269,7 +269,7 @@ addQuarantine(root, { partition: "shared", shard, offset: Number(offset),
 
 describe("lineSha256At", () => {
   test("a shard name that is a symbolic link gives null", () => {
-    env = makeStoreEnv("osb-quarantine-hash-link-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-hash-link-", { legacyTree: false });
     const path = shardOf(env);
     const link = join(dirname(path), "2020-01.jsonl");
     symlinkSync(path, link);
@@ -278,7 +278,7 @@ describe("lineSha256At", () => {
   });
 
   test("a line past the hash cap gives null; one at the cap is hashed", () => {
-    env = makeStoreEnv("osb-quarantine-hash-cap-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-hash-cap-", { legacyTree: false });
     const dir = join(shared(env), "events", "dev-c");
     mkdirSync(dir, { recursive: true });
     const atCap = join(dir, "2026-01.jsonl");
@@ -324,7 +324,7 @@ describe("the ledger write", () => {
     ],
   ] as const) {
     test(`a ledger that ${name} is refused, not rewritten`, () => {
-      env = makeStoreEnv("osb-quarantine-ledger-strict-", { legacyTree: false });
+      env = makeStoreEnv("o2b-quarantine-ledger-strict-", { legacyTree: false });
       const { path, offset } = brokenLine(env);
       mkdirSync(dirname(ledgerOf(env)), { recursive: true });
       writeFileSync(ledgerOf(env), text);
@@ -337,7 +337,7 @@ describe("the ledger write", () => {
   }
 
   test("a ledger that cannot be read is refused with its own detail, not as JSON", () => {
-    env = makeStoreEnv("osb-quarantine-ledger-unreadable-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-ledger-unreadable-", { legacyTree: false });
     const { path, offset } = brokenLine(env);
     // A folder where the file belongs: it exists, and reading it fails.
     mkdirSync(ledgerOf(env), { recursive: true });
@@ -357,7 +357,7 @@ describe("the ledger write", () => {
   });
 
   test("a ledger that does not parse names the parse, not the read", () => {
-    env = makeStoreEnv("osb-quarantine-ledger-parse-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-ledger-parse-", { legacyTree: false });
     const { path, offset } = brokenLine(env);
     mkdirSync(dirname(ledgerOf(env)), { recursive: true });
     writeFileSync(ledgerOf(env), "{not json");
@@ -365,7 +365,7 @@ describe("the ledger write", () => {
   });
 
   test("a no-op leaves the ledger file untouched", () => {
-    env = makeStoreEnv("osb-quarantine-ledger-noop-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-ledger-noop-", { legacyTree: false });
     const { path, offset } = brokenLine(env);
     quarantine(env, path, offset);
     const stamp = (): string => {
@@ -384,7 +384,7 @@ describe("the ledger write", () => {
 describe("the ledger read", () => {
   /** A quarantined corrupt line whose ledger is then rewritten by `rewrite`. */
   function rewritten(rewrite: (ledger: Record<string, unknown>) => unknown): string {
-    env = makeStoreEnv("osb-quarantine-ledger-read-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-ledger-read-", { legacyTree: false });
     const { path, offset } = brokenLine(env);
     quarantine(env, path, offset);
     expect(gapOf(env, path)).toBeNull();
@@ -423,7 +423,7 @@ describe("the ledger read", () => {
 
 describe("a quarantined pending blob", () => {
   test("stops counting, stays out of the read, and reads with its body once it arrives", () => {
-    env = makeStoreEnv("osb-quarantine-blob-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-blob-", { legacyTree: false });
     const { path, restore } = pendingBlob(env);
     expect(gapOf(env, path)).toContain("has not arrived");
     quarantine(env, path, offsetOfLine(path, 1), "blob-pending");
@@ -437,21 +437,21 @@ describe("a quarantined pending blob", () => {
   });
 
   test("an entry with another line hash at the same offset does not mark it", () => {
-    env = makeStoreEnv("osb-quarantine-blob-hash-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-blob-hash-", { legacyTree: false });
     const { path } = pendingBlob(env);
     quarantine(env, path, offsetOfLine(path, 1), "blob-pending", "0".repeat(64));
     expect(gapOf(env, path)).toContain("has not arrived");
   });
 
   test("a corrupt-line entry at the same offset and bytes does not mark it", () => {
-    env = makeStoreEnv("osb-quarantine-blob-kind-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-blob-kind-", { legacyTree: false });
     const { path } = pendingBlob(env);
     quarantine(env, path, offsetOfLine(path, 1), "corrupt-line");
     expect(gapOf(env, path)).toContain("has not arrived");
   });
 
   test("quarantining the same bytes as the other kind replaces the entry and marks the record", () => {
-    env = makeStoreEnv("osb-quarantine-blob-rekind-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-blob-rekind-", { legacyTree: false });
     const { path } = pendingBlob(env);
     const offset = offsetOfLine(path, 1);
     expect(quarantine(env, path, offset, "corrupt-line")).toBe("quarantined");
@@ -463,7 +463,7 @@ describe("a quarantined pending blob", () => {
   });
 
   test("a blob-pending entry over a corrupt line is replaced by a corrupt-line entry", () => {
-    env = makeStoreEnv("osb-quarantine-line-rekind-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-line-rekind-", { legacyTree: false });
     const { path, offset } = brokenLine(env);
     expect(quarantine(env, path, offset, "blob-pending")).toBe("quarantined");
     expect(gapOf(env, path)).not.toBeNull();
@@ -473,7 +473,7 @@ describe("a quarantined pending blob", () => {
   });
 
   test("a blob-pending entry never marks a record of a settings shard", () => {
-    env = makeStoreEnv("osb-quarantine-blob-settings-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-blob-settings-", { legacyTree: false });
     const path = appendRecord(
       openStore({ root: env.storeRoot, device: "dev-b" }),
       {
@@ -491,7 +491,7 @@ describe("a quarantined pending blob", () => {
   });
 
   test("the migration still counts its shard as read only in part", () => {
-    env = makeStoreEnv("osb-quarantine-blob-migration-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-blob-migration-", { legacyTree: false });
     const { path } = pendingBlob(env);
     quarantine(env, path, offsetOfLine(path, 1), "blob-pending");
     const store = inspectStore(env.storeRoot)!;
@@ -501,7 +501,7 @@ describe("a quarantined pending blob", () => {
 
 describe("listQuarantine", () => {
   test("reads each shard once; a read that throws makes only its own entries held", () => {
-    env = makeStoreEnv("osb-quarantine-list-once-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-list-once-", { legacyTree: false });
     const path = shardOf(env, 4);
     editLine(path, 1, breakLine);
     editLine(path, 2, breakLine);
@@ -543,7 +543,7 @@ describe("listQuarantine", () => {
   });
 
   test("reports held, resolved and stale", () => {
-    env = makeStoreEnv("osb-quarantine-list-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-list-", { legacyTree: false });
     const { path: blobShard, restore } = pendingBlob(env);
     quarantine(env, blobShard, offsetOfLine(blobShard, 1), "blob-pending");
     restore();
@@ -580,7 +580,7 @@ describe("listQuarantine", () => {
 
 describe("capture", () => {
   test("a corrupt line in a shared settings shard closes capture; the quarantine opens it", () => {
-    env = makeStoreEnv("osb-quarantine-capture-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-capture-", { legacyTree: false });
     switchDevice(env.storeRoot);
     const store = openStore({ root: env.storeRoot, device: "dev-b" });
     const setting = (value: number): string =>
@@ -608,7 +608,7 @@ describe("capture", () => {
 
 describe("the cached settings read", () => {
   test("a release after a whole read fails closed again; a quarantine after a failed read passes", () => {
-    env = makeStoreEnv("osb-quarantine-settings-cache-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-settings-cache-", { legacyTree: false });
     switchDevice(env.storeRoot);
     const store = openStore({ root: env.storeRoot, device: "dev-b" });
     const setting = (value: number): string =>
@@ -641,7 +641,7 @@ describe("the cached settings read", () => {
 
 describe("the cached lane fold", () => {
   test("a release after a whole fold lists the shard again; a quarantine after a failed fold clears it", () => {
-    env = makeStoreEnv("osb-quarantine-lane-cache-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-lane-cache-", { legacyTree: false });
     switchDevice(env.storeRoot);
     const path = shardOf(env);
     expect(laneStoreFold().unreadable).toEqual([]);
@@ -660,7 +660,7 @@ describe("the cached lane fold", () => {
 
 describe("the cached entity read", () => {
   test("a release after a whole read lists the shard again; a quarantine after a failed read clears it", () => {
-    env = makeStoreEnv("osb-quarantine-entities-cache-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-entities-cache-", { legacyTree: false });
     const path = shardOf(env);
     const unreadable = () => readEntitiesOf(inspectStore(env!.storeRoot)!).unreadable;
     expect(unreadable()).toEqual([]);
@@ -702,7 +702,7 @@ const BIG = "x".repeat(20_000);
 
 describe("a cached read that skipped a quarantined pending record", () => {
   test("the entity read is served from the cache while the blob is absent, and shows the record once it arrives", () => {
-    env = makeStoreEnv("osb-quarantine-entities-blob-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-entities-blob-", { legacyTree: false });
     const deliver = quarantinedPending(env, PINNED_SET_KIND, {
       authority: "human",
       content: BIG,
@@ -740,7 +740,7 @@ describe("a cached read that skipped a quarantined pending record", () => {
   });
 
   test("the lane fold is served from the cache while the blob is absent, and folds the entry once it arrives", () => {
-    env = makeStoreEnv("osb-quarantine-lane-blob-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-lane-blob-", { legacyTree: false });
     switchDevice(env.storeRoot);
     const deliver = quarantinedPending(env, LANE_ENTRY_KIND, {
       authority: "human",
@@ -780,7 +780,7 @@ describe("a cached read that skipped a quarantined pending record", () => {
   });
 
   test("a same-size blob repaired in place with its mtime kept is picked up", () => {
-    env = makeStoreEnv("osb-quarantine-entities-repair-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-entities-repair-", { legacyTree: false });
     const deliver = quarantinedPending(env, PINNED_SET_KIND, {
       authority: "human",
       content: BIG,
@@ -865,7 +865,7 @@ describe("the entity index on a store-only machine", () => {
   }
 
   test("a lane update's pending blob arriving moves the index stamp", () => {
-    env = makeStoreEnv("osb-quarantine-index-blob-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-index-blob-", { legacyTree: false });
     switchDevice(env.storeRoot);
     laneEntry(env, "org/e1", "v1 body");
     __clearEntityIndexCache();
@@ -890,7 +890,7 @@ describe("the entity index on a store-only machine", () => {
   });
 
   test("an unreadable shard leaves a deterministic stamp, so the index memo keeps hitting", () => {
-    env = makeStoreEnv("osb-quarantine-index-incomplete-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-index-incomplete-", { legacyTree: false });
     switchDevice(env.storeRoot);
     const october = laneEntry(env, "org/e1", "v1 body");
     // A second entity whose winning record survives on the November
@@ -951,7 +951,7 @@ describe("the entity index on a store-only machine", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an unreadable shard's stamp moves when the records the fold saw change",
     () => {
-      env = makeStoreEnv("osb-quarantine-stamp-records-", { legacyTree: false });
+      env = makeStoreEnv("o2b-quarantine-stamp-records-", { legacyTree: false });
       switchDevice(env.storeRoot);
       // Three lane entries in ONE shard: the two degraded states below share
       // that shard's stamp, its `unreadable` name and its pending blobs -
@@ -1014,7 +1014,7 @@ describe("the cached ledger on a volume whose clock did not advance", () => {
     // the volume's clock can leave the ledger at the same size and mtime;
     // ctime and the racy window must catch it (`fs-stamp.ts`), or a line
     // released there stays skipped here.
-    env = makeStoreEnv("osb-quarantine-ledger-racy-", { legacyTree: false });
+    env = makeStoreEnv("o2b-quarantine-ledger-racy-", { legacyTree: false });
     const path = ledgerPath(env.storeRoot);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, ledgerAt(1000));

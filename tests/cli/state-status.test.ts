@@ -26,7 +26,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const mkTemp = tempDirs();
 
 function tempVault(): string {
-  const vault = mkTemp("osb-state-cli-");
+  const vault = mkTemp("o2b-state-cli-");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   return vault;
 }

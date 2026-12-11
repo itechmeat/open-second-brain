@@ -143,8 +143,8 @@ function pass(options: Partial<ViewPassOptions> = {}): ReturnType<typeof runView
 
 beforeEach(() => {
   delete process.env[VIEW_TARGET_ENV];
-  store = makeTestStore("osb-pulse-page-");
-  parent = mkTemp("osb-pulse-page-dir-");
+  store = makeTestStore("o2b-pulse-page-");
+  parent = mkTemp("o2b-pulse-page-dir-");
   view = join(parent, "view");
   config = machineConfig("config.yaml", `view_target: ${view}\n`);
   // A board write puts the page only into a view folder that exists; a
@@ -231,7 +231,7 @@ describe("the view writer writes the page", () => {
 
   test("a synced item appears after the next board entry point", () => {
     raise("From this machine");
-    const machineB = mkTemp("osb-pulse-page-machine-b-");
+    const machineB = mkTemp("o2b-pulse-page-machine-b-");
     const saved = { xdg: process.env["XDG_STATE_HOME"], local: process.env["LOCALAPPDATA"] };
     process.env["XDG_STATE_HOME"] = machineB;
     process.env["LOCALAPPDATA"] = machineB;
@@ -257,7 +257,7 @@ describe("the view writer writes the page", () => {
   test("a machine that is not the view writer writes no page", () => {
     // A store no machine renders the view for: this machine is not the writer.
     store.cleanup();
-    store = makeTestStore("osb-pulse-page-other-");
+    store = makeTestStore("o2b-pulse-page-other-");
     handle = openStore({ root: store.root, device: DEVICE });
     raise("First, the baseline");
     raise("Second, a change");
@@ -1292,7 +1292,7 @@ describe("the line of the outdated servers", () => {
  * and a notice the owner ended reads as seen with the date.
  */
 describe("the notices on the page (change pulse-notices, D6)", () => {
-  /** The records of a project `alpha` with the letters `osb` and its raised items. */
+  /** The records of a project `alpha` with the letters `o2b` and its raised items. */
   function alpha(
     plans: ReadonlyArray<{
       readonly n: number;
@@ -1309,7 +1309,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     const project = ref(start);
     const items = plans.map((plan) => ref(start + 1000 + plan.n));
     const records = [
-      projectRec({ at: start, key: "alpha", id: project, letters: "osb" }),
+      projectRec({ at: start, key: "alpha", id: project, letters: "o2b" }),
       ...plans.map((plan, i) =>
         raiseRec({
           at: plan.at ?? at(plan.n),
@@ -1374,17 +1374,17 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       "",
       "## alpha",
       "",
-      "=osb3 open · question · blocked · agent-1 · since 2026-11-02: item 3",
+      "=o2b3 open · question · blocked · agent-1 · since 2026-11-02: item 3",
       "",
-      "=osb6 answered (waits for the agent) · approval · blocked · agent-1 · since 2026-11-02: item 6",
+      "=o2b6 answered (waits for the agent) · approval · blocked · agent-1 · since 2026-11-02: item 6",
       "",
       "News: 3",
       "",
-      "=osb5 notice · agent-1 · since 2026-11-02: item 5",
+      "=o2b5 notice · agent-1 · since 2026-11-02: item 5",
       "",
-      "=osb2 notice · agent-1 · since 2026-11-02: item 2",
+      "=o2b2 notice · agent-1 · since 2026-11-02: item 2",
       "",
-      "=osb1 notice · agent-1 · since 2026-11-02: item 1",
+      "=o2b1 notice · agent-1 · since 2026-11-02: item 1",
       "",
       "## Outside projects",
       "",
@@ -1395,9 +1395,9 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     const { records } = alpha(Array.from({ length: 15 }, (_, i) => ({ n: i + 1, kind: "notice" })));
     const lines = linesOf(records);
     expect(lines).toContain("News: 15");
-    expect(lines.filter((line) => /^=osb\d+ notice · /.test(line))).toHaveLength(15);
-    expect(lines.indexOf("=osb15 notice · agent-1 · since 2026-11-02: item 15")).toBeLessThan(
-      lines.indexOf("=osb1 notice · agent-1 · since 2026-11-02: item 1"),
+    expect(lines.filter((line) => /^=o2b\d+ notice · /.test(line))).toHaveLength(15);
+    expect(lines.indexOf("=o2b15 notice · agent-1 · since 2026-11-02: item 15")).toBeLessThan(
+      lines.indexOf("=o2b1 notice · agent-1 · since 2026-11-02: item 1"),
     );
   });
 
@@ -1415,14 +1415,14 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     ]);
     records.push(transitionRec({ item: items[0]!, op: "closed", at: at(30), text: "Seen." }));
     records.push(transitionRec({ item: items[1]!, op: "withdrawn", at: at(31), text: "Gone." }));
-    expect(linesOf(records).filter((line) => line.startsWith("=osb"))).toEqual([
+    expect(linesOf(records).filter((line) => line.startsWith("=o2b"))).toEqual([
       // The closed tail lists the most recently closed first.
-      "=osb2 withdrawn 2026-11-02 · notice: item 2",
-      "=osb1 seen 2026-11-02 · notice: item 1",
+      "=o2b2 withdrawn 2026-11-02 · notice: item 2",
+      "=o2b1 seen 2026-11-02 · notice: item 1",
     ]);
-    expect(linesOf(records, "ru").filter((line) => line.startsWith("=osb"))).toEqual([
-      "=osb2 снят 2026-11-02 · уведомление: item 2",
-      "=osb1 просмотрено 2026-11-02 · уведомление: item 1",
+    expect(linesOf(records, "ru").filter((line) => line.startsWith("=o2b"))).toEqual([
+      "=o2b2 снят 2026-11-02 · уведомление: item 2",
+      "=o2b1 просмотрено 2026-11-02 · уведомление: item 1",
     ]);
   });
 
@@ -1444,18 +1444,18 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     );
     // One record ends both predecessors at one instant, so the closed
     // tail lists them in number order.
-    expect(linesOf(records).filter((line) => /^(=osb|Replaces)/.test(line))).toEqual([
-      "=osb3 notice · agent-1 · since 2026-11-02: item 3",
-      "Replaces: osb1, osb2",
-      "=osb1 replaced by osb3 2026-11-02 · notice: item 1",
-      "=osb2 replaced by osb3 2026-11-02 · notice: item 2",
+    expect(linesOf(records).filter((line) => /^(=o2b|Replaces)/.test(line))).toEqual([
+      "=o2b3 notice · agent-1 · since 2026-11-02: item 3",
+      "Replaces: o2b1, o2b2",
+      "=o2b1 replaced by o2b3 2026-11-02 · notice: item 1",
+      "=o2b2 replaced by o2b3 2026-11-02 · notice: item 2",
     ]);
-    expect(linesOf(records, "ru").filter((line) => /^(=osb|Заменяет|заменено)/.test(line))).toEqual(
+    expect(linesOf(records, "ru").filter((line) => /^(=o2b|Заменяет|заменено)/.test(line))).toEqual(
       [
-        "=osb3 уведомление · agent-1 · с 2026-11-02: item 3",
-        "Заменяет: osb1, osb2",
-        "=osb1 заменено пунктом osb3 2026-11-02 · уведомление: item 1",
-        "=osb2 заменено пунктом osb3 2026-11-02 · уведомление: item 2",
+        "=o2b3 уведомление · agent-1 · с 2026-11-02: item 3",
+        "Заменяет: o2b1, o2b2",
+        "=o2b1 заменено пунктом o2b3 2026-11-02 · уведомление: item 1",
+        "=o2b2 заменено пунктом o2b3 2026-11-02 · уведомление: item 2",
       ],
     );
   });
@@ -1468,7 +1468,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     const p2 = ref(start + 1002);
     const successor = ref(start + 1003);
     const records: StoreRecord[] = [
-      projectRec({ at: start, key: "alpha", id: alpha, letters: "osb" }),
+      projectRec({ at: start, key: "alpha", id: alpha, letters: "o2b" }),
       projectRec({ at: start, key: "beta", id: beta, letters: "bta" }),
       raiseRec({ at: at(1), item: p1, project_id: alpha, n: 1, kind: "notice" }),
       raiseRec({ at: at(2), item: p2, project_id: alpha, n: 2, kind: "notice" }),
@@ -1493,12 +1493,12 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
     // The token of the moved predecessor is its current one in beta; the
     // line of beta's closed item stands in beta's own section, so only
     // its text is asserted here, not its place beside alpha's lines.
-    const lines = linesOf(records).filter((line) => /^(=osb3|=bta|Replaces)/.test(line));
+    const lines = linesOf(records).filter((line) => /^(=o2b3|=bta|Replaces)/.test(line));
     expect(lines.filter((line) => !line.startsWith("=bta"))).toEqual([
-      "=osb3 notice · agent-1 · since 2026-11-02: item 3",
-      "Replaces: bta1, osb2",
+      "=o2b3 notice · agent-1 · since 2026-11-02: item 3",
+      "Replaces: bta1, o2b2",
     ]);
-    expect(lines).toContain("=bta1 replaced by osb3 2026-11-02 · notice: item 1");
+    expect(lines).toContain("=bta1 replaced by o2b3 2026-11-02 · notice: item 1");
   });
 
   test("a Replaces line names a predecessor that has left the board by its token at the replacement", () => {
@@ -1510,14 +1510,14 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
         items: [
           pageItem("The news", {
             id: "i2",
-            number: "osb3",
+            number: "o2b3",
             kind: "notice",
             state: "open",
             waiting: null,
             replaces: [
               {
                 item: "i1",
-                token_at: "osb1",
+                token_at: "o2b1",
                 summary: "The old",
                 details: null,
                 replaced_at: "2026-11-02T09:30:00.000Z",
@@ -1527,7 +1527,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
         ],
       },
     ]);
-    expect(renderPulsePage(snapshot).split("\n")).toContain("Replaces: osb1");
+    expect(renderPulsePage(snapshot).split("\n")).toContain("Replaces: o2b1");
   });
 
   test("a snapshot of the earlier shape draws as before: no Replaces line and no replaced by", () => {
@@ -1537,14 +1537,14 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
         items: [
           pageItem("The news", {
             id: "i1",
-            number: "osb1",
+            number: "o2b1",
             kind: "notice",
             state: "open",
             waiting: null,
           }),
           pageItem("The old", {
             id: "i2",
-            number: "osb2",
+            number: "o2b2",
             kind: "notice",
             state: "withdrawn",
             waiting: null,
@@ -1554,8 +1554,8 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       },
     ]);
     const lines = renderPulsePage(snapshot).split("\n");
-    expect(lines).toContain("=osb1 notice · agent-1 · since 2026-11-02: The news");
-    expect(lines).toContain("=osb2 withdrawn 2026-11-02 · notice: The old");
+    expect(lines).toContain("=o2b1 notice · agent-1 · since 2026-11-02: The news");
+    expect(lines).toContain("=o2b2 withdrawn 2026-11-02 · notice: The old");
     expect(lines.join("\n")).not.toContain("Replaces:");
     expect(lines.join("\n")).not.toContain("replaced by");
   });
@@ -1567,11 +1567,11 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       { n: 2, agent: "quiet-agent", at: at(-fourDays + 6) },
       { n: 3, agent: "quiet-agent", at: at(-fourDays + 7) },
     ]);
-    expect(linesOf(records).filter((line) => line.startsWith("=osb"))).toEqual([
+    expect(linesOf(records).filter((line) => line.startsWith("=o2b"))).toEqual([
       // The question was raised four days before the render: its agent is stale.
-      "=osb2 open · question · blocked · quiet-agent · since 2026-10-29 · stale: item 2",
-      "=osb3 open · question · blocked · quiet-agent · since 2026-10-29 · stale: item 3",
-      "=osb1 notice · agent-1 · since 2026-10-29: item 1",
+      "=o2b2 open · question · blocked · quiet-agent · since 2026-10-29 · stale: item 2",
+      "=o2b3 open · question · blocked · quiet-agent · since 2026-10-29 · stale: item 3",
+      "=o2b1 notice · agent-1 · since 2026-10-29: item 1",
     ]);
   });
 
@@ -1591,7 +1591,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       .split("\n")
       .slice(1)
       .join("\n")
-      .replaceAll(/agent-\d|alpha|Язык: ru|osb\d+|\bUTC\b/gu, "");
+      .replaceAll(/agent-\d|alpha|Язык: ru|o2b\d+|\bUTC\b/gu, "");
     expect(fixed).not.toMatch(/[A-Za-z]/u);
   });
 });

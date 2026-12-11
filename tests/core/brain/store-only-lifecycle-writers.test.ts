@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-wp1-lifecycle-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-wp1-lifecycle-", { dualWrite: false });
   switchDevice(e.storeRoot);
   return e;
 }
@@ -382,7 +382,7 @@ describe("an edit-history append once switched", () => {
 
 describe("unswitched machines keep the legacy tree", () => {
   test("an approve moves the page and dual-writes its signal-state record", () => {
-    env = makeStoreEnv("osb-wp1-lifecycle-legacy-");
+    env = makeStoreEnv("o2b-wp1-lifecycle-legacy-");
     const { id } = stagePendingSignal(env.vault, signalInput("legacy-approve"));
     applyPending(env.vault, id);
     expect(existsSync(join(env.vault, "Brain", "inbox", `${id}.md`))).toBe(true);
@@ -390,7 +390,7 @@ describe("unswitched machines keep the legacy tree", () => {
   });
 
   test("an expiration of a private preference and its log event stay out of shared", () => {
-    env = makeStoreEnv("osb-wp1-lifecycle-legacy-private-");
+    env = makeStoreEnv("o2b-wp1-lifecycle-legacy-private-");
     writePreference(env.vault, prefInput("secret", { visibility: ["private"] }), {
       authority: "agent",
     });
@@ -403,7 +403,7 @@ describe("unswitched machines keep the legacy tree", () => {
   });
 
   test("an expiration rewrites the page and dual-writes the field", () => {
-    env = makeStoreEnv("osb-wp1-lifecycle-legacy-");
+    env = makeStoreEnv("o2b-wp1-lifecycle-legacy-");
     const { id, path } = writeSignal(env.vault, signalInput("legacy-expire"));
     setExpiration(env.vault, id, "2026-12-31");
     expect(readFileSync(path, "utf8")).toContain("expiration_date: 2026-12-31");

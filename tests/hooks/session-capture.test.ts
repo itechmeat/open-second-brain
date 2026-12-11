@@ -105,7 +105,7 @@ describe("session-capture hook", () => {
     const result = await runHook({
       hook_event_name: "UserPromptSubmit",
       session_id: "hook-session",
-      prompt: "@osb feedback positive topic=hook principle=capture-hook-prompt",
+      prompt: "@o2b feedback positive topic=hook principle=capture-hook-prompt",
     });
 
     expect(result.exit).toBe(0);
@@ -122,7 +122,7 @@ describe("session-capture hook", () => {
       {
         hook_event_name: "UserPromptSubmit",
         session_id: "inline-session",
-        prompt: "@osb feedback positive topic=inline principle=capture-inline",
+        prompt: "@o2b feedback positive topic=inline principle=capture-inline",
       },
       { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" },
     );
@@ -148,7 +148,7 @@ describe("session-capture hook", () => {
           hook_event_name: "UserPromptSubmit",
           session_id: "fact-session",
           prompt:
-            "see https://example.com/some/page\n@osb feedback positive topic=fifo principle=deferred-capture",
+            "see https://example.com/some/page\n@o2b feedback positive topic=fifo principle=deferred-capture",
         },
         {},
         FIFO_KILL_AFTER_MS,
@@ -206,7 +206,7 @@ describe("session-capture hook", () => {
     const payload = {
       hook_event_name: "UserPromptSubmit",
       session_id: "dedup-session",
-      prompt: "@osb feedback positive topic=hook-dedup principle=capture-once",
+      prompt: "@o2b feedback positive topic=hook-dedup principle=capture-once",
     };
 
     // Back to back: the two deferred workers run one at a time, so the

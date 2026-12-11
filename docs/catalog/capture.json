@@ -64,7 +64,7 @@
       "status": "stable",
       "capabilities": [
         "Runs on session start and end, each prompt, brain_feedback calls, Stop, SubagentStop and PostCompact",
-        "Turns @osb feedback markers in prompts and successful brain_feedback inputs into signals, deduped by hash",
+        "Turns @o2b feedback markers in prompts and successful brain_feedback inputs into signals, deduped by hash",
         "Extracts URLs, e-mail addresses and currency or percent amounts from user prompts as facts, no model call",
         "Applies the sessions block first: ignore and stateless session globs, ignore_message_patterns regexes",
         "Defers dedup-heavy events to a detached per-vault worker; OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0 stops it",
@@ -104,14 +104,14 @@
     {
       "slug": "inline-markers",
       "name": "Inline note markers",
-      "summary": "@osb markers and inline citations in notes become captured items, dated events or front matter write-backs.",
+      "summary": "@o2b markers and inline citations in notes become captured items, dated events or front matter write-backs.",
       "status": "stable",
       "capabilities": [
-        "Parses @osb markers as a start-of-line form or an osb fenced YAML block; other code fences are skipped",
-        "scan-inline turns feedback markers into inbox signals, deduped by hash, and marks each @osb✓ [[sig-id]]",
+        "Parses @o2b markers as a start-of-line form or an o2b fenced YAML block; other code fences are skipped",
+        "scan-inline turns feedback markers into inbox signals, deduped by hash, and marks each @o2b✓ [[sig-id]]",
         "Routes fact markers through premise checks to unconfirmed rules and skill markers to pending proposals",
         "Scans notes.read_paths or --path roots only, skips Brain/ and vault.ignore_paths, reports files over 1 MiB",
-        "apply-markers reports @osb set note= field= value= writes; --apply needs guardrails.marker_writeback",
+        "apply-markers reports @o2b set note= field= value= writes; --apply needs guardrails.marker_writeback",
         "Validates each set value against the schema pack, logs an attribute-write event, leaves bad targets live",
         "scan-citations makes [Source: <name>, YYYY-MM-DD] dated source-citation timeline events, deduped by name+date",
         "Previews scan-inline and scan-citations without writing (`--dry-run`)"

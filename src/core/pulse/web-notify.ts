@@ -70,7 +70,7 @@ const runs = (s: string): string[] => s.match(/\d+|\D+/g) ?? [];
 
 /**
  * Natural order of tokens: runs of digits compare by value, other runs by
- * code unit, so `osb9` comes before `osb10`.
+ * code unit, so `o2b9` comes before `o2b10`.
  */
 export function compareTokens(a: string, b: string): number {
   const ra = runs(a);

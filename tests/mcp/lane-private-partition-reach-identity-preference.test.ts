@@ -34,7 +34,7 @@ afterEach(() => {
 
 /** A private rule for `TOPIC` under the slug an older release gave it. Returns that slug. */
 function seed(): { e: LaneEnv; old: string } {
-  const e = makeLaneEnv("store", "osb-lane-identity-preference-");
+  const e = makeLaneEnv("store", "o2b-lane-identity-preference-");
   lanes.push(e);
   const old = slugify(TOPIC);
   writePreference(e.vault, {

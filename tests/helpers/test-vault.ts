@@ -29,7 +29,7 @@ export interface TestVaultOptions {
 
 /** A vault for this test, configured as the machine's vault until `cleanup`. */
 export function makeTestVault(
-  prefix = "osb-test-vault-",
+  prefix = "o2b-test-vault-",
   options: TestVaultOptions = {},
 ): TestVault {
   const root = mkdtempSync(join(tmpdir(), prefix));

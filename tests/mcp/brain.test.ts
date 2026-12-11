@@ -193,7 +193,7 @@ describe("brain_feedback", () => {
       principle: "Expand internal abbreviations on first use.",
       scope: "writing",
       source: ["[[Daily/2026.05.14]]"],
-      raw: "Sergey pointed out OSB appeared without explanation.",
+      raw: "Sergey pointed out O2B appeared without explanation.",
     });
     expect(r.result.isError).toBe(false);
     const s = r.result.structuredContent;
@@ -207,7 +207,7 @@ describe("brain_feedback", () => {
     expect(text).toContain("kind: brain-signal");
     expect(text).toContain("signal: negative");
     expect(text).toContain("topic: no-internal-abbrev");
-    expect(text).toContain("Sergey pointed out OSB appeared");
+    expect(text).toContain("Sergey pointed out O2B appeared");
   });
 
   test("force_confirmed: true creates a preference directly", async () => {
@@ -485,7 +485,7 @@ describe("brain_apply_evidence", () => {
       pref_id: "pref-no-internal-abbrev",
       artifact: "[[Daily/2026.05.14#blog]]",
       result: "applied",
-      note: "Expanded OSB on first use.",
+      note: "Expanded O2B on first use.",
     });
     expect(r.result.isError).toBe(false);
     const s = r.result.structuredContent;
@@ -496,7 +496,7 @@ describe("brain_apply_evidence", () => {
     const text = readFileSync(file, "utf8");
     expect(text).toContain("[[pref-no-internal-abbrev|");
     expect(text).toContain("applied");
-    expect(text).toContain("Expanded OSB on first use.");
+    expect(text).toContain("Expanded O2B on first use.");
   });
 
   test("missing preference returns tool-level error (isError true)", async () => {

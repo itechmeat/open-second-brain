@@ -517,7 +517,7 @@ flags for a narrower per-process full server.
 | `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` (`en`, `ru`, or a regional tag of one) names the language of the human view; it is a store record on every machine, switched or not. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling and the trust and owner-scope toggles of `guardrails`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it. A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
-| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and relays an owner's rename of the project's letters, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification (with an optional `spoken_text`, the same sentence as it is pronounced), and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
+| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and renames the project's letters on its own word or relaying the owner's, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification (with a `spoken_text`, one short sentence for the ear on what changed and what it concerns), and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
 | `brain_entity`              | Read-only lookup in the entity registry: `view: "get"` resolves one entity by name or alias (`query`, required for `get`) to its canonical record, and `view: "list"` enumerates the registry, optionally filtered by `category` (a slug such as `people`) and `status` (`active`, `archived`, `quarantine`). Writes go through `o2b brain entity` and `brain_intake_entities`. | `view` |
 | `brain_board`               | This machine's private task board (see "The task board" below), at local reach only: `show`, `open`, `why`, `export`, `check` read; `capture` records next steps, requests, promises, waits, discovered work and findings; `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack` and `undo` write, with agent authority. Below local reach every call is refused before anything is read; a machine without the private partition has no board. | `action` |
 | `brain_recall_feedback`     | Record explicit up/down recall feedback for one search result; feeds the deterministic learned-weight fold.                                     | `query`, `result_path`, `verdict`              |
@@ -884,9 +884,12 @@ clients that prefer typed results can use it directly.
 
 Session recall import moves oversized turn content into `Brain/.payloads/`
 and leaves `[payload: osb-payload://<sha256> chars=N]` in the recalled turn
-(see `o2b brain payload` in `docs/cli-reference.md`). `brain_session_expand`
-pages the exact stored content when it is called with `payload` instead of
-`id`: `{payload: "osb-payload://<sha256>", payload_chars?: n, cursor?: "<offset>"}`
+(see `o2b brain payload` in `docs/cli-reference.md`). This release still
+writes that scheme, so a machine on an earlier release that shares the
+vault keeps the payload; a ref is read in it and in `o2b-payload://`
+alike. `brain_session_expand` pages the exact stored content when it is
+called with `payload` instead of `id`:
+`{payload: "osb-payload://<sha256>", payload_chars?: n, cursor?: "<offset>"}`
 returns `{payload: {ref, offset, limit, total_chars, content}, next_cursor}`
 (4000 chars per page by default). `payload` cannot be combined with `id` or
 `raw_limit`, and a malformed ref is `INVALID_PARAMS` before any path is built.
@@ -1014,19 +1017,19 @@ The server also exposes a `resources` capability for hosts that prefer
 pull-style access (no tool call, no arguments). Three concrete URIs
 come back from `resources/list`:
 
-- `osb://preferences/active` — body of `Brain/active.md`, the auto-
+- `o2b://preferences/active` — body of `Brain/active.md`, the auto-
   generated digest of confirmed + quarantined preferences plus the
   last three retired entries. Auto-regenerated on first read if the
   file does not exist yet.
-- `osb://lessons` — body of `Brain/lessons.md`, the auto-generated,
+- `o2b://lessons` — body of `Brain/lessons.md`, the auto-generated,
   signed and recency-scored lessons corpus that unifies preferences and
   dead-ends into corroboration-tiered lessons (`preferred` / `tentative`
   / `contested` / `avoid`). Auto-regenerated on first read if the file
   does not exist yet. The SessionStart / PostCompact hook injects it
   alongside `active.md`.
-- `osb://digest/latest` — same body as `brain_brief` `view="digest"`
+- `o2b://digest/latest` — same body as `brain_brief` `view="digest"`
   in its default (24h) Markdown window.
-- `osb://status` — Brain operational snapshot: counts (inbox /
+- `o2b://status` — Brain operational snapshot: counts (inbox /
   preferences by status / retired / log_days / snapshots), last
   `dream` and `apply-evidence` timestamps, and a sanity flag for
   signals awaiting `dream`. Same data the `second_brain_status`
@@ -1034,22 +1037,22 @@ come back from `resources/list`:
 
 Five templated URIs come back from `resources/templates/list`:
 
-- `osb://preference/{id}` — body of `pref-{id}.md`, with fallback to
+- `o2b://preference/{id}` — body of `pref-{id}.md`, with fallback to
   `ret-{id}.md` when the active copy is gone. Accepts the bare slug
   (`my-rule`) or the prefixed form (`pref-my-rule` / `ret-my-rule`).
-- `osb://rule-topic/{slug}` — synthesised markdown of every signal, the
+- `o2b://rule-topic/{slug}` — synthesised markdown of every signal, the
   current preference (or retired), the most recent log entries, and a
   deterministic **Strongest objection** steelman against the current
   preference (a retired/quarantined rule, a recorded negative
   counter-signal, or an unconfirmed-trial caveat) for the rule-topic
-  slug. The old name `osb://topic/{slug}` answers the same for one minor
-  version; a value that is a topic id goes to `osb://topic/{id}`.
-- `osb://topic/{id}` — one topic (see [topics.md](topics.md)) by its id,
+  slug. The old name `o2b://topic/{slug}` answers the same for one minor
+  version; a value that is a topic id goes to `o2b://topic/{id}`.
+- `o2b://topic/{id}` — one topic (see [topics.md](topics.md)) by its id,
   as the page the human view renders for it. Below local reach a private
   topic answers as an absent one.
-- `osb://log/{date}` — body of `Brain/log/<date>.md` (date is
+- `o2b://log/{date}` — body of `Brain/log/<date>.md` (date is
   `YYYY-MM-DD`).
-- `osb://backlinks/{id}` — inbound references to the given Brain
+- `o2b://backlinks/{id}` — inbound references to the given Brain
   artifact id, rendered as a count plus a list grouped by source
   kind. Same data as the `brain_backlinks` tool.
 
@@ -1555,7 +1558,7 @@ one detached worker and the call does not wait for it. A server started
 inside a dream session (`OPEN_SECOND_BRAIN_DREAM_RUN` set) runs no check.
 
 When a dream digest is pending, the `initialize` instructions announce
-it: "A dream digest is available: read osb://digest/latest or call
+it: "A dream digest is available: read o2b://digest/latest or call
 brain_brief with view=digest." This is how a host without a session start
 hook learns of it; hosts with a session start hook also show the digest
 once at session start.
@@ -2029,9 +2032,10 @@ names `en`.
    `lines.change_text`, before the store is touched, and so is a sentence
    that breaks the rule. Lines equal to the session's own block write
    nothing and answer `already_recorded`; a `change_text` given with them
-   is still checked by the rule. An optional `spoken_text` beside it, by
-   the rule of a spoken text ("The change text" below), is refused the
-   same way, naming `lines.spoken_text`. A block is kept by the project and the
+   is still checked by the rule. Every `change_text` of the lines goes with
+   a `spoken_text`, by the rule of a spoken text ("The change text" below):
+   one missing or breaking that rule is refused the same way, naming
+   `lines.spoken_text`. A block is kept by the project and the
    session stamp, never by the machine; it leaves
    the board when the session ends (the `pulse-session-end` hook) or four
    hours after the session's last board write, and comes back with its
@@ -2050,15 +2054,15 @@ names `en`.
 
 | `action` | Required | Optional |
 | --- | --- | --- |
-| `raise` | `kind`, `summary`, `change_text`; `waiting` unless `kind` is `notice`; `meanwhile` when `waiting` is `continuing` | `key`, `details`, `deadline` (not for a `notice`), `replaces`, `spoken_text` |
-| `edit` | `number`, `change_text` and at least one optional field | `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline` (`null` clears `details`, `deadline`, `meanwhile` or `waiting`), `replaces`, `spoken_text` |
-| `close`, `withdraw` | `number`, `change_text` | `answer`, `keep_until`, `checkpoint`, `spoken_text` |
-| `reopen` | `number`, `reason`, `change_text`; `meanwhile` when `waiting` is `continuing` | `waiting`, `meanwhile`, `spoken_text` |
-| `answer` | `item`, `text`, `change_text` | `spoken_text` |
+| `raise` | `kind`, `summary`, `change_text`, `spoken_text`; `waiting` unless `kind` is `notice`; `meanwhile` when `waiting` is `continuing` | `key`, `details`, `deadline` (not for a `notice`), `replaces` |
+| `edit` | `number`, `change_text`, `spoken_text` and at least one optional field | `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline` (`null` clears `details`, `deadline`, `meanwhile` or `waiting`), `replaces` |
+| `close`, `withdraw` | `number`, `change_text`, `spoken_text` | `answer`, `keep_until`, `checkpoint` |
+| `reopen` | `number`, `reason`, `change_text`, `spoken_text`; `meanwhile` when `waiting` is `continuing` | `waiting`, `meanwhile` |
+| `answer` | `item`, `text`, `change_text`, `spoken_text` | none |
 | `rename` | `letters` | `quote` |
 | `checkpoint` | `label` | none |
 
-`number` names the item by any spelling of it: its token (`osb4`), the
+`number` names the item by any spelling of it: its token (`o2b4`), the
 number an item raised by 2.2.0 keeps (`12`, `2.1`), or a spelling it had
 before a rename or a renumber. On a `raise`, `null` for `waiting`,
 `meanwhile`, `details` or `deadline`, and on a `reopen` for `waiting` or
@@ -2073,20 +2077,25 @@ another project's session. It is the one change an agent makes to an item
 of another project; doing the work and closing stay with the item's
 project. An id no item has is refused `unknown-number` naming `item`.
 
-`rename` relays the owner's request for new letters of the caller's
-project: `letters` are the new letters, `quote` the owner's own words that
-ask for them. The server reads the calling session's log (Claude Code
-names it to a local caller; it is looked for in the profile's `projects`
-folder and in the machine's extra roots, `claude_session_roots` or its
-environment twin) and records the rename only when `quote`
-stands in one of the owner's turns there, with the check the task board
-applies to a relayed request, and the letters stand as a word of their
-own in `quote` and in that turn as the owner typed them; otherwise, and
-on a host whose session log
-it cannot read, the rename is refused `invalid` naming `quote`, and only
-the owner's command `o2b brain pulse rename` renames. Letters another
-project holds or held are refused `invalid` naming `letters` and that
-project.
+`rename` gives the caller's own project new letters: `letters` are the
+new letters. Without `quote` the rename is the agent's own and is
+recorded on its authority. With `quote` it relays the owner's request,
+`quote` holding the owner's own words that ask for the letters: the
+server reads the calling session's log (Claude Code names it to a local
+caller; it is looked for in the profile's `projects` folder and in the
+machine's extra roots, `claude_session_roots` or its environment twin)
+and records the rename only when `quote` stands in one of the owner's
+turns there, with the check the task board applies to a relayed request,
+and the letters stand as a word of their own in `quote` and in that turn
+as the owner typed them. A quote that is not found so, or one given on a
+host whose session log it cannot read, is refused `invalid` naming
+`quote`, since an agent must not claim the owner's words; the refusal
+says to send the rename without `quote` to record it as the agent's own.
+Letters another project holds or held are refused `invalid` naming
+`letters` and that project; the project's former letters stay reserved
+to it and its earlier tokens keep naming the same items. A child session
+cannot write the board, and from a shell the rename is the owner's
+command `o2b brain pulse rename`, which renames any project.
 
 #### The change text
 
@@ -2125,7 +2134,7 @@ exception made for a set of initials, which holds for capital letters only.
 | an address of any scheme, a `mailto:` or `tel:` address, a `www.` site or a bare domain | `https://example.com`, `mailto:someone@example.com`, `example.org`, `x.org`, `example.technology` | where it leads, in words |
 | an e-mail address | `someone@example.com` | the person, in words |
 | a file path or a file name | `src/index.ts`, `src/core`, `notes.md`, `Watch.ts` | the file, in words |
-| the token of an item on the board now | `osb4`, `=bc15` | the item, in words |
+| the token of an item on the board now | `o2b4`, `=bc15` | the item, in words |
 | an identifier or a hash: a git hash, a UUID, a long key, a word with an underscore between letters or digits | `a1e7c53`, `01JD3F5Q8Z0000000000000000`, `sess_4f7a` | the thing, in words; for a commit, what it did |
 | code: a call or a command-line flag | `store.write()`, `store.cache.write()`, `--force` | what it does, in words |
 
@@ -2190,14 +2199,24 @@ cannot tell whether a sentence stands by itself, so leave out an
 abbreviation of your own and a reference to earlier messages as well. The
 text is stored on the change's record, trimmed.
 
-An optional `spoken_text` beside a change text (and `lines.spoken_text`
-beside `lines.change_text`) takes the same sentence as it is pronounced.
-It is optional everywhere: an empty one is refused `invalid` saying the
-field is optional ("omit it or give one non-empty sentence"), and every
-refusal of the field, whatever broke, ends with the hint to write numbers
-and names in words as they are pronounced in the board language. Besides
-every refusal of the change text rule it holds no ASCII digit, and no
-Latin letter while the board language is written in another script. The
+Every change text goes with a `spoken_text` (and `lines.change_text`
+with `lines.spoken_text`): one short sentence for the ear, at most 160
+characters, saying that there is an update and what it concerns, written
+by the agent for reading aloud. A write without one, or with an empty
+one, is refused `invalid` naming the field, with what to write ("one
+short sentence for the ear saying what changed and what it concerns"),
+and the batch with it; every refusal of the field, whatever broke, ends
+with the hint to write numbers and names in words as they are pronounced
+in the board language. Besides every refusal of the change text rule (an
+address, an e-mail address, a file path or file name, an item token, an
+identifier, a hash, a call, a flag, a square bracket, a backtick, a line
+break) it holds no ASCII digit, no mark of code (`<`, `>`, `{`, `}`, `|`,
+`=`, `_`, `#`, `*`, `@`), no run of two or more exclamation or question
+marks in any mix, no mark three times in a row (`...`, `---`), and no
+Latin letter while the board language is written in another script. A
+record an earlier server or release wrote without one is still delivered
+with its change text spoken in its place, and one it wrote with up to 200
+characters still reads. The
 script comes from the language tag, never from the table of the
 interface: an explicit script subtag decides (`-Latn` allows Latin
 letters, any other script subtag, `-Cyrl` and its like, refuses them);
@@ -2304,10 +2323,11 @@ the browser, in the session block and in the prompt hook's lines.
 8. `reason`: 1 to 400 characters, one line; `checkpoint` and `label`: 1 to
    60 characters, one line; a work line: 1 to 200 characters, one line;
    `change_text` and `lines.change_text`: 1 to 140 characters, one line,
-   by the rule above; `spoken_text` and `lines.spoken_text`: 1 to 200
-   characters, one line, by the rule of the spoken text above;
-   `letters`: two to four lower-case letters, never `q`; `quote`: 1 to 400
-   characters.
+   by the rule above; `spoken_text` and `lines.spoken_text`: required with
+   a change text, 1 to 160 characters, one line, by the rule of the spoken
+   text above;
+   `letters`: two to four lower-case letters and digits, the last a letter,
+   never `q`; `quote`: 1 to 400 characters.
 
 A successful write answers `{ status: "ok", language, language_note, group, lines:
 "recorded" | "already_recorded" | null, results: [ { index, action, token,
@@ -2445,10 +2465,14 @@ for a missing partition.
 ### Tokens
 
 An item is named by a token: its project's letters followed by a decimal
-number of at most nine digits, `osb4`; "Outside projects" has the single
+number of at most nine digits, `o2b4`; "Outside projects" has the single
 letter `q` (`q3`). The
-letters, two to four lower-case letters, are proposed from the project's
-name at its first write and are unique over the board; `q` is reserved.
+letters, two to four lower-case letters and digits, the last a letter,
+are proposed from the project's name at its first write and are unique
+over the board; `q` is reserved. A token splits at its last letter:
+`o2b12` is the letters `o2b` and the number 12, `2ab4` is `2ab` and 4. A
+number an item raised by 2.2.0 keeps (`12`, `2.1`) holds no letter and is
+read as before.
 The number is a counter per project: a raise takes the largest number
 this machine has folded for the project, archived items included, plus
 one, under the board lock, so a number is never reused. A token does not
@@ -2461,11 +2485,11 @@ record order: the earlier raise holds the token, and the other is shown
 with the token it claimed and the mark "number is changing", and cannot be
 answered by it. The first machine that folds the collision at a board
 write appends a renumber giving it the next number; for seven days the
-renumbered item is marked "was `osb4`", and in that time `osb4` alone
+renumbered item is marked "was `o2b4`", and in that time `o2b4` alone
 names both items, so a reply or a change by it lists both (each with its
 current token, project, summary and raise time) and records nothing; the
 owner's answer to the holder is then recorded by the item's id. After the
-seven days `osb4` names its holder plainly again.
+seven days `o2b4` names its holder plainly again.
 
 Items raised by 2.2.0 keep their number (`12`, `2.1`) as their token and
 answer to it; its displaced form `<number>@<device>` is accepted as input
@@ -2485,9 +2509,9 @@ number before a renumber, a 2.2.0 number) included: a spelling that names
 exactly one item is that item; one that names several lists them all and
 selects none.
 
-A project's letters change only by the owner's word: `o2b brain pulse
-rename <old> <new>`, or a `rename` an agent relays with the owner's
-words. Every item of the project, closed ones too, then shows the new
+A project's letters change by the owner's command `o2b brain pulse
+rename <old> <new>`, for any project, or by a `rename` change of an agent
+of the project, its own or relaying the owner's words. Every item of the project, closed ones too, then shows the new
 letters, the old spelling keeps reaching the same item, and the old
 letters stay reserved to the project. Of two renames of one project made
 on two machines the first in record order holds.
@@ -2592,19 +2616,19 @@ resolved, else the server's agent, and no session.
 ### Replies
 
 A line of the owner's message that starts with `=` and an item token
-(`=osb4`, or the number of an item raised by 2.2.0, `=12`) is a reply to
+(`=o2b4`, or the number of an item raised by 2.2.0, `=12`) is a reply to
 that item. It has one of three forms, and what it asks of the agent
 depends on whether the session is in the item's own project:
 
 | The owner types | In the item's own project | In another project's session |
 | --- | --- | --- |
-| `=osb4 <text>` | the reply: the agent reads the item with `op: "read"` and `tokens`, acts on it, records the answer on the item and closes it | nothing is recorded: the agent tells the owner that the item belongs to its project, and names the two forms below |
-| `=osb4 ?`, or `=osb4` with no words | the item is shown; nothing is recorded | the same |
-| `=osb4 ! <text>` | the same as `=osb4 <text>` | the agent records the owner's words as the answer, with an `answer` change naming the item's immutable id and its `change_text`, and does no work on the item and no close: those stay with the item's project |
+| `=o2b4 <text>` | the reply: the agent reads the item with `op: "read"` and `tokens`, acts on it, records the answer on the item and closes it | nothing is recorded: the agent tells the owner that the item belongs to its project, and names the two forms below |
+| `=o2b4 ?`, or `=o2b4` with no words | the item is shown; nothing is recorded | the same |
+| `=o2b4 ! <text>` | the same as `=o2b4 <text>` | the agent records the owner's words as the answer, with an `answer` change naming the item's immutable id and its `change_text`, and does no work on the item and no close: those stay with the item's project |
 | a token no item has, or one that names several items | the agent is told that no item has it, or given the list of the items; nothing is recorded | the same |
 
 `?` and `!` are marks only when white space or the end of the line
-follows them, so `=osb4 ?why` is a reply whose words are `?why`; a `!`
+follows them, so `=o2b4 ?why` is a reply whose words are `?why`; a `!`
 with no words after it has nothing to record and shows the item. Only a
 `!` the owner typed is insistence: a repetition of a reply, or an agent's
 own inference that the owner would want the answer recorded, never is. A
@@ -2665,7 +2689,7 @@ how many and asks the agent to have the owner send them again.
 The spelling must be one the resolver accepts (a token with a number of
 at most nine digits, a 2.2.0 number, or its displaced form
 `<number>@<device>` as input), followed by the end of the line or white
-space, so `=1.0`, `=osb4x`, `=osb4!do it` and a token with ten digits are
+space, so `=1.0`, `=o2b4x`, `=o2b4!do it` and a token with ten digits are
 no replies. Lines split on line breaks with a trailing carriage return
 removed, so a prompt with CRLF line ends works. The hook appends no record
 and never blocks the prompt.
@@ -2815,7 +2839,7 @@ command to type, with the token and the project filled in.
 | Withdraw an item | `o2b brain pulse withdraw <token>` |
 | Reopen a closed item | `o2b brain pulse reopen <token> --reason <text>` |
 | Declare a project checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key>` |
-| Change a project's token letters | `o2b brain pulse rename <old> <new>` |
+| Change the token letters of a project other than the agent's own | `o2b brain pulse rename <old> <new>` |
 | Set or clear a project's display name | `o2b brain pulse name <project> <name>` / `o2b brain pulse name <project> --clear` |
 | Set or clear project display order | `o2b brain pulse order <project>...` / `o2b brain pulse order --clear` |
 | Adopt an earlier-version group into a project | `o2b brain pulse adopt <key> <project\|q>` |
@@ -2949,7 +2973,7 @@ ordered by what an agent must not miss:
    them." and "An answer is recorded only with the owner's own words."
    They are a paragraph of their own right after the core and end at or
    before character 4096 in every scope.
-3. The tail, the rarer mechanics: `=osb4 ?` and a bare token, a token
+3. The tail, the rarer mechanics: `=o2b4 ?` and a bare token, a token
    that names several items, what a change text may not hold, and the
    owner's language on a write. It ends at or before character 4096 in
    the always-loaded writer scope and follows the task board paragraph in
@@ -3010,8 +3034,8 @@ or answered item whose kind is `question`, `approval` or `action`. The
 token of a notice covers no question: a notice is news and asks the owner
 nothing, so a line that names only a notice, open or answered, is
 uncovered like a line with no token, and a line that names a notice and
-an ask is covered. A token written after the question mark (`Keep it? =osb4`,
-`Continue? Item =osb4.`) is that line's token and is checked like any
+an ask is covered. A token written after the question mark (`Keep it? =o2b4`,
+`Continue? Item =o2b4.`) is that line's token and is checked like any
 other, so an invented or closed one leaves the line uncovered. When a
 question line names no such token, the turn continues once: on Claude
 Code as `additionalContext`, shown in the chat as a "Stop hook says"
@@ -3858,7 +3882,7 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `frozen: null | { frozen_at, by, device_id, reason }`.
 - Since v1.54.0 a withheld page is reported exactly as an absent one. On
   the key-addressed reads - a chunk id, a preference id, the templated
-  `osb://` readers - the message is byte-identical to the one an absent
+  `o2b://` readers - the message is byte-identical to the one an absent
   subject produces, because both key spaces are enumerable and a
   distinguishable refusal would be an existence oracle over exactly the
   population the boundary hides. What the `local` bypass proves is
@@ -4085,14 +4109,14 @@ format characters), when it contains NUL, or when it exceeds the cap.
   reach), and `brain_ingest_source` records a source in
   the content manifest only in the trusted lane.
 - Since v1.68.0 more readers treat a record the caller cannot read at its
-  reach as absent. `brain_context`, the `osb://preferences/active`
+  reach as absent. `brain_context`, the `o2b://preferences/active`
   resource and `brain_pre_compress_pack` hand a remote caller the active
   digest without such a preference or retired record: its line, its
   count and its most-applied entry go, and the pack's top-K walk skips
   it. A remote caller always gets that render, stamped with the file's
   `generated_at`; a local caller with no owner scope still gets the
   file's own bytes. `brain_brief` `view="digest"`, the
-  `osb://digest/latest` resource and the `osb://lessons` resource do the
+  `o2b://digest/latest` resource and the `o2b://lessons` resource do the
   same for the activity and lessons digests: such a record, its rows,
   its counts, the log events naming it and their share of the agent
   summary go, and a remote digest neither takes a report snapshot nor
@@ -4109,7 +4133,7 @@ format characters), when it contains NUL, or when it exceeds the cap.
   pages `Brain/active.md` and `Brain/lessons.md` to a remote caller,
   because those pages compile records that may be reserved; a remote
   client reads the active digest through the three readers above and the
-  lessons digest through `osb://lessons`.
+  lessons digest through `o2b://lessons`.
   `brain_ingest_source` with `pre_extract` reads Terraform
   (`.tf`, `.tfvars`) and redacts credentials in import specifiers
   (see `o2b brain pre-extract` in
@@ -4209,14 +4233,14 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `brain_analytics` `view="timeline"`, `view="belief_evolution"` and
   `view="concept_synthesis"`, `brain_brief` `view="today"`,
   `view="digest"` and `brain_event_trace`, `brain_claims` (current and
-  history), `brain_backlinks` and `osb://backlinks/{id}`,
-  `osb://log/{date}`, `osb://topic/{topic}`, `osb://preference/{id}`,
+  history), `brain_backlinks` and `o2b://backlinks/{id}`,
+  `o2b://log/{date}`, `o2b://topic/{topic}`, `o2b://preference/{id}`,
   `brain_query` with `since`, `topic` or `preference`, `brain_moc_audit`
   and every `brain_doctor` finding answer at the caller's reach: a record
   is judged under each id it answers to (`pref-` and `ret-`), a log
   entry naming such a record is dropped before any limit or total, and a
   dream shared with a readable record is kept with its readable
-  transitions only. `osb://log/{date}` re-renders the day from the kept
+  transitions only. `o2b://log/{date}` re-renders the day from the kept
   entries. A refused preference or hub answers as an absent one, and a
   refused MOC member is neither listed nor sized. The `brain_doctor`
   findings `orphan-evidence` and `malformed-evidence-range` now carry

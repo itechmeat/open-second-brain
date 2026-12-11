@@ -464,24 +464,24 @@ describe("plantedRowsCheck (the counting check)", () => {
   });
 
   test("the marker and fence families scan every readable Brain page; the rest stay lane-keyed", () => {
-    // A planted @osb marker on a page NO Brain writer could have authored
+    // A planted @o2b marker on a page NO Brain writer could have authored
     // it on is reported wherever it sits: the §9 vault scan would harvest
     // a live marker from any page it walks, and no Brain writer ever
-    // emits one (only the consumed @osb✓ sentinel), so provenance gates
+    // emits one (only the consumed @o2b✓ sentinel), so provenance gates
     // nothing for the marker and fence families.
     writePlainPage(
       "Brain/notes/note-x.md",
       "kind: note",
-      "@osb feedback negative topic=t principle=p\n",
+      "@o2b feedback negative topic=t principle=p\n",
     );
-    writePlainPage("Notes/plain.md", "kind: note", "@osb feedback negative topic=t principle=p\n");
+    writePlainPage("Notes/plain.md", "kind: note", "@o2b feedback negative topic=t principle=p\n");
     const plan = planPlantedRows(vault);
     const paths = plan.planted.map((p) => p.path);
     expect(paths).toEqual(["Brain/notes/note-x.md"]);
     expect(paths).not.toContain("Notes/plain.md");
     // Not a third-party lane: the classification rides along as context.
     expect(plan.planted[0]!.thirdParty).toBe(false);
-    expect(plan.planted[0]!.kinds).toEqual(["osb-inline"]);
+    expect(plan.planted[0]!.kinds).toEqual(["o2b-inline"]);
     // The wikilink and heading families stay keyed to the third-party
     // lanes: the Brain's own writers render those by design on pages
     // outside the lanes (the manual's section headings, the log's
@@ -511,7 +511,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("the finding names the population split and counts the third-party lanes", () => {
     writeCaptureNote(vault, { body: "third [[a]]", provenance: prov() });
-    writePlainPage("Brain/notes/note-y.md", "kind: note", "@osb set note=n field=f value=v");
+    writePlainPage("Brain/notes/note-y.md", "kind: note", "@o2b set note=n field=f value=v");
     const warning = plantedWarning(vault)!;
     expect(warning.message).toContain("Brain page(s)");
     // The population split, stated exactly as the planner applies it:
@@ -519,7 +519,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // writers' own sections excluded from both.
     expect(warning.message).toContain("The population splits by family");
     expect(warning.message).toContain(
-      "marker and osb-fence families are scanned on every readable page under Brain/",
+      "marker and o2b-fence families are scanned on every readable page under Brain/",
     );
     expect(warning.message).toContain(
       "wikilink and heading families are scanned only on the third-party provenance lanes",
@@ -559,7 +559,7 @@ describe("plantedRowsCheck (the counting check)", () => {
   );
 
   test("the body scan is fence-masked: inert code hides nothing in, planted fences count", () => {
-    // A wikilink inside a python fence is inert; an osb block's fence
+    // A wikilink inside a python fence is inert; an o2b block's fence
     // lines are live structure the marker scanners consume.
     writeCaptureNote(vault, {
       body: "```python\nx = '[[inert]]'\n```\n\nlive [[live-one]]\n",
@@ -570,13 +570,13 @@ describe("plantedRowsCheck (the counting check)", () => {
     expect(plan.planted[0]!.count).toBe(1);
     expect(plan.planted[0]!.kinds).toEqual(["wikilink"]);
     writeCaptureNote(vault, {
-      body: "```osb\nkind: set\nnote: n\nfield: a\nvalue: b\n```\n",
+      body: "```o2b\nkind: set\nnote: n\nfield: a\nvalue: b\n```\n",
       provenance: prov(),
     });
     const fencePlan = planPlantedRows(vault);
-    const fencePage = fencePlan.planted.find((p) => p.kinds.includes("osb-fence"));
+    const fencePage = fencePlan.planted.find((p) => p.kinds.includes("o2b-fence"));
     expect(fencePage).toBeDefined();
-    expect(fencePage!.kinds).toEqual(["osb-fence"]);
+    expect(fencePage!.kinds).toEqual(["o2b-fence"]);
   });
 
   test("the check never mutates and never throws over a NUL-byte page", () => {

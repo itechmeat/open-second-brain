@@ -13,6 +13,7 @@ import { PULSE_SNAPSHOT_MAX_BYTES, pulseSnapshotPath } from "../../src/core/puls
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
+import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
@@ -524,7 +525,7 @@ describe("the end-of-turn ask check", () => {
           authority: "agent",
         },
       },
-      {
+      withSpokenText({
         changes: [
           {
             action: "raise",
@@ -534,7 +535,7 @@ describe("the end-of-turn ask check", () => {
             change_text: "A question for the owner was raised.",
           },
         ],
-      },
+      }),
     );
     expect(written).toMatchObject({ status: "ok", results: [{ token: "al1" }] });
   });
@@ -620,7 +621,7 @@ describe("the end-of-turn ask check", () => {
           authority: "agent",
         },
       },
-      {
+      withSpokenText({
         changes: [
           {
             action: "raise",
@@ -629,7 +630,7 @@ describe("the end-of-turn ask check", () => {
             change_text: "A release was published.",
           },
         ],
-      },
+      }),
     );
     expect(noticed).toMatchObject({ status: "ok", results: [{ token: "al2" }] });
     const line = "The release is out. Shall I announce it? =al2";

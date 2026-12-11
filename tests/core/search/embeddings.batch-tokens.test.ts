@@ -238,7 +238,7 @@ let configPath: string;
 let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-batch-tokens-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-batch-tokens-"));
   configPath = join(vault, "_brain.yaml");
   savedEnv = {};
   for (const k of CONFIG_ENV_KEYS) {

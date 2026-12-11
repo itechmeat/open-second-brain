@@ -53,7 +53,7 @@ function writeSessionFile(name: string, texts: readonly string[]): string {
   return path;
 }
 
-const MARKER = '@osb feedback positive topic=dry-run-probe principle="Prove the rehearsal"';
+const MARKER = '@o2b feedback positive topic=dry-run-probe principle="Prove the rehearsal"';
 
 function inboxCount(): number {
   return readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md")).length;

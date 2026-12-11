@@ -2,8 +2,8 @@
  * Routing coverage for the two capture marker kinds added by "signals
  * that survive" unit 7.
  *
- * A `@osb fact` marker lands as an UNCONFIRMED preference through the
- * existing derive-fact path; a `@osb skill` marker lands in the PENDING
+ * A `@o2b fact` marker lands as an UNCONFIRMED preference through the
+ * existing derive-fact path; a `@o2b skill` marker lands in the PENDING
  * skill-proposal queue and never in accepted. Both destinations already
  * carry their own review gate, so nothing here asserts new gating - it
  * asserts the marker reaches the gated store, that a failure is named
@@ -87,7 +87,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     seedPremise("gate-green");
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb fact topic="deploy gate" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
+      `@o2b fact topic="deploy gate" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
     );
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
@@ -102,11 +102,11 @@ describe("fact markers route to an unconfirmed preference", () => {
     expect(pref.topic).toBe("deploy gate");
     expect(pref.evidenced_by).toEqual(["[[pref-gate-green]]"]);
 
-    expect(readFileSync(note, "utf8")).toContain("@osb✓ [[pref-deploy-gate]]");
+    expect(readFileSync(note, "utf8")).toContain("@o2b✓ [[pref-deploy-gate]]");
   });
 
   test("an unresolvable premise is an explicit named error and writes nothing", async () => {
-    writeNote("Daily/2026-07-27.md", `@osb fact topic=t principle=p premise=nope level=deduced\n`);
+    writeNote("Daily/2026-07-27.md", `@o2b fact topic=t principle=p premise=nope level=deduced\n`);
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
 
@@ -117,7 +117,7 @@ describe("fact markers route to an unconfirmed preference", () => {
   });
 
   test("a missing required field is reported as an error naming the field", async () => {
-    const note = writeNote("Daily/2026-07-27.md", `@osb fact topic=t principle=p premise=x\n`);
+    const note = writeNote("Daily/2026-07-27.md", `@o2b fact topic=t principle=p premise=x\n`);
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
 
@@ -125,7 +125,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     expect(result.errors.length).toBe(1);
     expect(result.errors[0]!.message).toContain("level");
     // Unconsumed: an operator can fix the marker and rescan.
-    expect(readFileSync(note, "utf8")).not.toContain("@osb✓");
+    expect(readFileSync(note, "utf8")).not.toContain("@o2b✓");
   });
 
   test("a block fact marker routes exactly like the inline shape", async () => {
@@ -133,7 +133,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     writeNote(
       "Daily/2026-07-27.md",
       [
-        "```osb",
+        "```o2b",
         "kind: fact",
         "topic: block fact",
         "principle: derived from the gate rule",
@@ -156,7 +156,7 @@ describe("skill markers route to the pending proposal queue", () => {
   test("a complete skill marker drafts a pending proposal and never an accepted one", async () => {
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb skill name="release check" body="run the suite, then the linter"\n`,
+      `@o2b skill name="release check" body="run the suite, then the linter"\n`,
     );
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
@@ -170,14 +170,14 @@ describe("skill markers route to the pending proposal queue", () => {
     expect(pending[0]!.status).toBe("pending");
     expect(acceptedProposalCount()).toBe(0);
 
-    expect(readFileSync(note, "utf8")).toContain(`@osb✓ [[${pending[0]!.id}]]`);
+    expect(readFileSync(note, "utf8")).toContain(`@o2b✓ [[${pending[0]!.id}]]`);
   });
 
   test("a block skill marker carries its multi-line body into the proposal", async () => {
     writeNote(
       "Daily/2026-07-27.md",
       [
-        "```osb",
+        "```o2b",
         "kind: skill",
         "name: release check",
         "body: |",
@@ -203,7 +203,7 @@ describe("skill markers route to the pending proposal queue", () => {
   });
 
   test("a missing required field is reported as an error naming the field", async () => {
-    writeNote("Daily/2026-07-27.md", `@osb skill name="release check"\n`);
+    writeNote("Daily/2026-07-27.md", `@o2b skill name="release check"\n`);
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
 
@@ -217,8 +217,8 @@ describe("skill markers route to the pending proposal queue", () => {
     const note = writeNote(
       "Daily/2026-07-27.md",
       [
-        `@osb skill name="release check" body="run the suite"`,
-        `@osb skill name="Release Check" body="run the suite, then the linter"`,
+        `@o2b skill name="release check" body="run the suite"`,
+        `@o2b skill name="Release Check" body="run the suite, then the linter"`,
         "",
       ].join("\n"),
     );
@@ -231,7 +231,7 @@ describe("skill markers route to the pending proposal queue", () => {
     const pending = listPendingSkillProposals(vault);
     expect(pending.length).toBe(1);
     const after = readFileSync(note, "utf8");
-    expect(after.split(`@osb✓ [[${pending[0]!.id}]]`).length - 1).toBe(2);
+    expect(after.split(`@o2b✓ [[${pending[0]!.id}]]`).length - 1).toBe(2);
   });
 });
 
@@ -241,7 +241,7 @@ describe("a destination that refuses a marker leaves it live and says why", () =
     seedPremise("deploy-gate");
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced\n`,
+      `@o2b fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced\n`,
     );
     const before = readFileSync(preferencePath(vault, "deploy-gate"), "utf8");
 
@@ -252,7 +252,7 @@ describe("a destination that refuses a marker leaves it live and says why", () =
     expect(result.errors[0]!.message).toContain("fact marker at line 1 was refused");
     // The existing rule is untouched and the marker stays live for a retry.
     expect(readFileSync(preferencePath(vault, "deploy-gate"), "utf8")).toBe(before);
-    expect(readFileSync(note, "utf8")).not.toContain("@osb✓");
+    expect(readFileSync(note, "utf8")).not.toContain("@o2b✓");
   });
 });
 
@@ -262,8 +262,8 @@ describe("re-running the scan is idempotent for the new kinds", () => {
     const note = writeNote(
       "Daily/2026-07-27.md",
       [
-        `@osb fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced`,
-        `@osb skill name="release check" body="run the suite"`,
+        `@o2b fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced`,
+        `@o2b skill name="release check" body="run the suite"`,
         "",
       ].join("\n"),
     );
@@ -289,7 +289,7 @@ describe("a file with no markers of the new kinds is untouched by the new routin
   test("a feedback-only file still produces exactly one signal and nothing else", async () => {
     const note = writeNote(
       "Daily/2026-07-27.md",
-      "@osb feedback negative topic=mocking principle=no-db-mocks\n",
+      "@o2b feedback negative topic=mocking principle=no-db-mocks\n",
     );
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
@@ -299,7 +299,7 @@ describe("a file with no markers of the new kinds is untouched by the new routin
     expect(result.facts).toBe(0);
     expect(result.skills).toBe(0);
     expect(result.errors).toEqual([]);
-    expect(readFileSync(note, "utf8")).toContain("@osb✓ [[sig-");
+    expect(readFileSync(note, "utf8")).toContain("@o2b✓ [[sig-");
     expect(readdirSync(brainDirs(vault).preferences).filter((n) => n.endsWith(".md")).length).toBe(
       0,
     );
@@ -314,8 +314,8 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const note = writeNote(
       "Daily/2026-07-27.md",
       [
-        `@osb fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced`,
-        `@osb skill name="release check" body="run the suite"`,
+        `@o2b fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced`,
+        `@o2b skill name="release check" body="run the suite"`,
         "",
       ].join("\n"),
     );
@@ -342,11 +342,11 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
       "Daily/2026-07-27.md",
       [
         // Unresolvable premise.
-        `@osb fact topic=t1 principle=p premise=nope level=deduced`,
+        `@o2b fact topic=t1 principle=p premise=nope level=deduced`,
         // Derivation level outside the destination's vocabulary.
-        `@osb fact topic=t2 principle=p premise=gate-green level=stated`,
+        `@o2b fact topic=t2 principle=p premise=gate-green level=stated`,
         // The conclusion's slug is already taken by an existing preference.
-        `@osb fact topic="taken topic" principle=p premise=gate-green level=deduced`,
+        `@o2b fact topic="taken topic" principle=p premise=gate-green level=deduced`,
         "",
       ].join("\n"),
     );
@@ -371,7 +371,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
   });
 
   test("a dry run reports a declaration the queue would decline", async () => {
-    writeNote("Daily/2026-07-26.md", `@osb skill name="release check" body="run the suite"\n`);
+    writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     expect((await scanInline(vault, { agent: "tester", now: NOW })).skills).toBe(1);
     rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, {
       note: "not a skill",
@@ -380,7 +380,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
 
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb skill name="release check" body="a completely different, newer body"\n`,
+      `@o2b skill name="release check" body="a completely different, newer body"\n`,
     );
     const before = readFileSync(note, "utf8");
 
@@ -395,7 +395,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
 
 describe("a re-declared skill on a reviewed name is a named outcome, never a silent drop", () => {
   test("a rejected name is reported, counted, and leaves the marker live", async () => {
-    writeNote("Daily/2026-07-26.md", `@osb skill name="release check" body="run the suite"\n`);
+    writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     await scanInline(vault, { agent: "tester", now: NOW });
     rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, {
       note: "not a skill",
@@ -404,7 +404,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
 
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb skill name="release check" body="a completely different, newer body"\n`,
+      `@o2b skill name="release check" body="a completely different, newer body"\n`,
     );
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
@@ -416,19 +416,19 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     expect(result.errors[0]!.message).toContain("rejected");
     // The marker is the only copy of the declared body: it stays live and
     // never points at the rejected file.
-    expect(readFileSync(note, "utf8")).not.toContain("@osb✓");
+    expect(readFileSync(note, "utf8")).not.toContain("@o2b✓");
     expect(readFileSync(note, "utf8")).toContain("a completely different, newer body");
     expect(listPendingSkillProposals(vault).length).toBe(0);
   });
 
   test("an accepted name is reported the same way", async () => {
-    writeNote("Daily/2026-07-26.md", `@osb skill name="release check" body="run the suite"\n`);
+    writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     await scanInline(vault, { agent: "tester", now: NOW });
     acceptSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, { now: NOW });
 
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb skill name="release check" body="a completely different, newer body"\n`,
+      `@o2b skill name="release check" body="a completely different, newer body"\n`,
     );
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
@@ -436,16 +436,16 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     expect(result.suppressed).toBe(1);
     expect(result.errors.length).toBe(1);
     expect(result.errors[0]!.message).toContain("accepted");
-    expect(readFileSync(note, "utf8")).not.toContain("@osb✓");
+    expect(readFileSync(note, "utf8")).not.toContain("@o2b✓");
   });
 
   test("a second declaration of a still-pending name stays benign dedup", async () => {
-    writeNote("Daily/2026-07-26.md", `@osb skill name="release check" body="run the suite"\n`);
+    writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     await scanInline(vault, { agent: "tester", now: NOW });
 
     const note = writeNote(
       "Daily/2026-07-27.md",
-      `@osb skill name="release check" body="run the suite"\n`,
+      `@o2b skill name="release check" body="run the suite"\n`,
     );
 
     const result = await scanInline(vault, { agent: "tester", now: NOW });
@@ -454,7 +454,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     expect(result.errors).toEqual([]);
     expect(result.skills).toBe(0);
     expect(listPendingSkillProposals(vault).length).toBe(1);
-    expect(readFileSync(note, "utf8")).toContain("@osb✓");
+    expect(readFileSync(note, "utf8")).toContain("@o2b✓");
   });
 });
 
@@ -464,8 +464,8 @@ describe("a file whose only markers are routed still appears in the report", () 
     const note = writeNote(
       "Daily/2026-07-27.md",
       [
-        `@osb fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced`,
-        `@osb skill name="release check" body="run the suite"`,
+        `@o2b fact topic="deploy gate" principle="ship only when green" premise=gate-green level=deduced`,
+        `@o2b skill name="release check" body="run the suite"`,
         "",
       ].join("\n"),
     );
@@ -509,7 +509,7 @@ describe("fact markers with a non-Latin topic", () => {
       seedPremise("gate-green");
       writeNote(
         "Daily/2026-07-27.md",
-        `@osb fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
+        `@o2b fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
       );
       const result = await scanInline(vault, { agent: "tester", now: NOW });
       expect(result.errors).toEqual([]);
@@ -530,7 +530,7 @@ describe("fact markers with a non-Latin topic", () => {
       });
       writeNote(
         "Daily/2026-07-27.md",
-        `@osb fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
+        `@o2b fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
       );
       const result = await scanInline(vault, { agent: "tester", now: NOW });
       expect(result.facts).toBe(0);

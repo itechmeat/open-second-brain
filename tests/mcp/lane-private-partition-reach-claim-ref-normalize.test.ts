@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-claim-ref-normalize-");
+  lane = makeLaneEnv("store", "o2b-lane-claim-ref-normalize-");
   return lane;
 }
 

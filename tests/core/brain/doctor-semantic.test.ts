@@ -26,7 +26,7 @@ const NOW = new Date("2026-05-27T00:00:00Z");
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-doctor-semantic-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-doctor-semantic-"));
   const d = brainDirs(vault);
   for (const dir of [d.brain, d.inbox, d.processed, d.preferences, d.retired, d.log]) {
     mkdirSync(dir, { recursive: true });

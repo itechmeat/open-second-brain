@@ -75,7 +75,7 @@ function pageFilesUnder(root: string): string[] {
 
 describe("where the page is written", () => {
   test("atomically under deviceStateDirFor(storeId)/board/board.html, mode 0600 in a folder of mode 0700 on POSIX, the stamp beside it read back by readHtmlStamp, nothing in the vault or the store, no staging or lock left", () => {
-    const e = setup("osb-html-where-");
+    const e = setup("o2b-html-where-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     const paths = pagePaths(store);
@@ -106,7 +106,7 @@ describe("where the page is written", () => {
 
   test("a state directory configured into the vault, or into the store, refuses with html-refused before anything is computed and writes nothing", () => {
     for (const into of ["vault", "store"] as const) {
-      const e = setup(`osb-html-refused-${into}-`);
+      const e = setup(`o2b-html-refused-${into}-`);
       card(e.vault, "Renew the lease");
       const state = join(into === "vault" ? e.vault : e.storeRoot, "state-here");
       process.env["XDG_STATE_HOME"] = state;
@@ -130,7 +130,7 @@ describe("where the page is written", () => {
   test.skipIf(IS_WINDOWS)(
     "a link from the state directory's board folder into the vault (POSIX only) refuses with html-refused and writes nothing there",
     () => {
-      const e = setup("osb-html-refused-link-");
+      const e = setup("o2b-html-refused-link-");
       card(e.vault, "Renew the lease");
       const store = handle(e.storeRoot);
       const inVault = join(e.vault, "linked-board");
@@ -147,7 +147,7 @@ describe("where the page is written", () => {
 
 describe("refusals before anything is read", () => {
   test("inside a caller's scope below local reach the publisher, the rewrite and the renderer read nothing and write nothing (local-only)", () => {
-    const e = setup("osb-html-local-only-");
+    const e = setup("o2b-html-local-only-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
@@ -176,7 +176,7 @@ describe("refusals before anything is read", () => {
   });
 
   test("on a store without the private partition the publisher and the rewrite read nothing and write nothing (needs-private)", () => {
-    const e = setup("osb-html-no-private-", { partitions: ["shared"] });
+    const e = setup("o2b-html-no-private-", { partitions: ["shared"] });
     const store = handle(e.storeRoot);
     const spies = [
       spyOn(storeOpen, "heldPartitionsChecked"),
@@ -198,7 +198,7 @@ describe("refusals before anything is read", () => {
 
 describe("what the page shows", () => {
   test("this device's cards only: a card in another device's board shard, copied in by sync, is never on the page", () => {
-    const e = setup("osb-html-device-");
+    const e = setup("o2b-html-device-");
     card(e.vault, "Mine to do");
     // Another machine writes into the same synced store: its own device id and state.
     const other = join(e.parent, "state-of-dev-b");
@@ -219,7 +219,7 @@ describe("what the page shows", () => {
 
 describe("the lock", () => {
   test("taken once, before buildBoard: the one projection runs while the lock is held (a real acquisition by another holder fails then)", () => {
-    const e = setup("osb-html-lock-once-");
+    const e = setup("o2b-html-lock-once-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     const { lock } = pagePaths(store);
@@ -258,7 +258,7 @@ describe("the lock", () => {
   });
 
   test("a second publisher started while the lock is held waits, computes nothing until the lock is released, then computes and writes", () => {
-    const e = setup("osb-html-lock-wait-");
+    const e = setup("o2b-html-lock-wait-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     const { dir, lock } = pagePaths(store);
@@ -298,7 +298,7 @@ describe("the lock", () => {
   });
 
   test("held by another process past the wait budget: { busy: true }, buildBoard never called, the page unchanged", () => {
-    const e = setup("osb-html-lock-busy-");
+    const e = setup("o2b-html-lock-busy-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
@@ -321,7 +321,7 @@ describe("the lock", () => {
   });
 
   test("the lock directory's modification time advances after each step of a live publisher (each read of the held partitions, the projection, the render)", () => {
-    const e = setup("osb-html-lock-renew-");
+    const e = setup("o2b-html-lock-renew-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     const { lock } = pagePaths(store);
@@ -370,7 +370,7 @@ describe("the lock", () => {
 
 describe("the held partitions, read again under the lock", () => {
   test("a handle opened while the private partition was held, used after the partition was left: needs-private, no page written and none left behind", () => {
-    const e = setup("osb-html-handle-stale-");
+    const e = setup("o2b-html-handle-stale-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     dropPrivateIdentity(e.storeRoot);
@@ -385,7 +385,7 @@ describe("the held partitions, read again under the lock", () => {
   });
 
   test("the private partition's store.json removed by hand before the leave verb (HeldPartitionLostError): the publisher removes board.html and html-opened.json and writes nothing", () => {
-    const e = setup("osb-html-lost-");
+    const e = setup("o2b-html-lost-");
     card(e.vault, "Renew the lease");
     const store = handle(e.storeRoot);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);
@@ -406,7 +406,7 @@ describe("the held partitions, read again under the lock", () => {
 
 describe("the page before the stamp", () => {
   test("a write that fails after the page and before the stamp leaves the old stamp, never a stamp naming a page that was not written", () => {
-    const e = setup("osb-html-stamp-after-");
+    const e = setup("o2b-html-stamp-after-");
     card(e.vault, "First card");
     const store = handle(e.storeRoot);
     expect("answer" in publishBoardHtml(store, e.vault, writeAlways(S1), {})).toBe(true);

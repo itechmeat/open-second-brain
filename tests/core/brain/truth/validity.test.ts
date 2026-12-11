@@ -229,7 +229,7 @@ describe("ingest window defaults (appendClaimEvent)", () => {
   let vault: string;
 
   beforeEach(() => {
-    vault = mkdtempSync(join(tmpdir(), "osb-truth-window-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-truth-window-"));
     // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
     mkdirSync(join(vault, "Brain"), { recursive: true });
   });

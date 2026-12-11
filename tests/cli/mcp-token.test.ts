@@ -44,9 +44,9 @@ function countOccurrences(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
-/** The single osbt-shaped line a mint or rotate prints, trimmed. */
+/** The single o2bt-shaped line a mint or rotate prints, trimmed. */
 function printedMaterial(stdout: string): string {
-  const start = stdout.indexOf("osbt_");
+  const start = stdout.indexOf("o2bt_");
   expect(start).toBeGreaterThanOrEqual(0);
   return stdout.slice(start, stdout.indexOf("\n", start)).trim();
 }
@@ -193,7 +193,7 @@ describe("o2b mcp token list", () => {
     expect(aiderAt).toBeGreaterThanOrEqual(0);
     expect(aiderAt).toBeLessThan(codexAt);
     expect(r.stdout).toContain("active");
-    expect(r.stdout).toContain("osbt_"); // the non-secret prefixes
+    expect(r.stdout).toContain("o2bt_"); // the non-secret prefixes
     expect(r.stdout).not.toContain(codexMaterial);
     expect(r.stdout).not.toContain(aiderMaterial);
   });
@@ -223,7 +223,7 @@ describe("o2b mcp token dispatch", () => {
 
   test("an unresolvable presented material still answers null after all of the above", () => {
     expect(
-      resolveAgentForToken(vault, fakeCredential("osbt_", "absent-material-value")),
+      resolveAgentForToken(vault, fakeCredential("o2bt_", "absent-material-value")),
     ).toBeNull();
   });
 });

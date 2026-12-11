@@ -57,7 +57,7 @@ function errorOf(fn: () => unknown): BrainSettingError {
 
 describe("store-only machine", () => {
   test("set writes one human setting-set record and nothing under Brain/", () => {
-    env = switched("osb-setw-store-");
+    env = switched("o2b-setw-store-");
     const before = brainTreeDigest(env.vault);
     const result = setBrainSetting(
       { vault: env.vault, authority: "human", agent: "tester" },
@@ -85,7 +85,7 @@ describe("store-only machine", () => {
   });
 
   test("works with no vault configured", () => {
-    env = makeStoreEnv("osb-setw-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-setw-novault-", { legacyTree: false, configureVault: false });
     setBrainSetting({ vault: null, authority: "human", agent: "t" }, "primary_agent", "claude");
     expect(loadBrainConfig(null).primary_agent).toBe("claude");
     expect(getBrainSetting({ vault: null }, "primary_agent")).toMatchObject({
@@ -97,7 +97,7 @@ describe("store-only machine", () => {
   });
 
   test("the same value again writes nothing", () => {
-    env = switched("osb-setw-same-");
+    env = switched("o2b-setw-same-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
     setBrainSetting(ctx, "notes.read_paths", ["Projects/"]);
     const again = setBrainSetting(ctx, "notes.read_paths", ["Projects/"]);
@@ -106,7 +106,7 @@ describe("store-only machine", () => {
   });
 
   test("unset writes a tombstone and the default comes back", () => {
-    env = switched("osb-setw-unset-");
+    env = switched("o2b-setw-unset-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
     setBrainSetting(ctx, "dream.candidate_threshold", 9);
     const result = unsetBrainSetting(ctx, "dream.candidate_threshold");
@@ -119,7 +119,7 @@ describe("store-only machine", () => {
   });
 
   test("an agent cannot override or unset a human value; nothing is written", () => {
-    env = switched("osb-setw-auth-");
+    env = switched("o2b-setw-auth-");
     setBrainSetting(
       { vault: env.vault, authority: "human", agent: "u" },
       "dream.heal_enrich_enabled",
@@ -136,7 +136,7 @@ describe("store-only machine", () => {
   });
 
   test("an agent cannot change a setting while the shard of the human value is gone", () => {
-    env = switched("osb-setw-gone-");
+    env = switched("o2b-setw-gone-");
     // The operator's value sits in a peer's settings shard.
     const shard = appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
       partition: "shared",
@@ -158,7 +158,7 @@ describe("store-only machine", () => {
   });
 
   test("an agent cannot change a setting while the switched machine's store cannot be opened", () => {
-    env = switched("osb-setw-nostore-");
+    env = switched("o2b-setw-nostore-");
     setBrainSetting(
       { vault: env.vault, authority: "human", agent: "u" },
       "dream.heal_enrich_enabled",
@@ -176,7 +176,7 @@ describe("store-only machine", () => {
   });
 
   test("an agent value lands with agent authority and a human one replaces it", () => {
-    env = switched("osb-setw-agent-");
+    env = switched("o2b-setw-agent-");
     setBrainSetting(
       { vault: env.vault, authority: "agent", agent: "a" },
       "dream.candidate_threshold",
@@ -192,7 +192,7 @@ describe("store-only machine", () => {
   });
 
   test("list names every shared setting that is set, with its authority", () => {
-    env = switched("osb-setw-list-");
+    env = switched("o2b-setw-list-");
     setBrainSetting(
       { vault: env.vault, authority: "human", agent: "u" },
       "primary_agent",
@@ -214,7 +214,7 @@ describe("store-only machine", () => {
 
 describe("unswitched machine", () => {
   test("set edits _brain.yaml in place and writes no settings record", () => {
-    env = makeStoreEnv("osb-setw-legacy-");
+    env = makeStoreEnv("o2b-setw-legacy-");
     const path = brainConfigPath(env.vault);
     const before = readFileSync(path, "utf8");
     const result = setBrainSetting(
@@ -234,7 +234,7 @@ describe("unswitched machine", () => {
   });
 
   test("a list value and a new field are written in the file's layout", () => {
-    env = makeStoreEnv("osb-setw-legacy-list-");
+    env = makeStoreEnv("o2b-setw-legacy-list-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
     setBrainSetting(ctx, "notes.read_paths", ["Projects/", "Areas/x y"]);
     expect(loadBrainConfig(env.vault).notes?.read_paths).toEqual(["Projects/", "Areas/x y"]);
@@ -248,7 +248,7 @@ describe("unswitched machine", () => {
   });
 
   test("unset removes the field and the default comes back", () => {
-    env = makeStoreEnv("osb-setw-legacy-unset-");
+    env = makeStoreEnv("o2b-setw-legacy-unset-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "t" };
     setBrainSetting(ctx, "primary_agent", "claude");
     expect(loadBrainConfig(env.vault).primary_agent).toBe("claude");
@@ -262,7 +262,7 @@ describe("unswitched machine", () => {
   });
 
   test("an invalid value leaves the file untouched", () => {
-    env = makeStoreEnv("osb-setw-legacy-bad-");
+    env = makeStoreEnv("o2b-setw-legacy-bad-");
     const path = brainConfigPath(env.vault);
     const before = readFileSync(path, "utf8");
     const err = errorOf(() =>
@@ -277,7 +277,7 @@ describe("unswitched machine", () => {
   });
 
   test("a vault without _brain.yaml is told to run brain init", () => {
-    env = makeStoreEnv("osb-setw-legacy-nofile-");
+    env = makeStoreEnv("o2b-setw-legacy-nofile-");
     rmSync(brainConfigPath(env.vault));
     const err = errorOf(() =>
       setBrainSetting({ vault: env!.vault, authority: "human", agent: "t" }, "primary_agent", "x"),
@@ -289,7 +289,7 @@ describe("unswitched machine", () => {
 describe("key classification and value validation (both modes)", () => {
   for (const mode of ["store", "legacy"] as const) {
     const make = (): StoreEnv =>
-      mode === "store" ? switched(`osb-setw-cls-${mode}-`) : makeStoreEnv(`osb-setw-cls-${mode}-`);
+      mode === "store" ? switched(`o2b-setw-cls-${mode}-`) : makeStoreEnv(`o2b-setw-cls-${mode}-`);
 
     test(`${mode}: a device key answers with the machine-config key to set`, () => {
       env = make();
@@ -338,7 +338,7 @@ describe("key classification and value validation (both modes)", () => {
   }
 
   test("the brain. prefix is accepted and dropped", () => {
-    env = switched("osb-setw-prefix-");
+    env = switched("o2b-setw-prefix-");
     const r = setBrainSetting(
       { vault: env.vault, authority: "human", agent: "t" },
       "brain.dream.candidate_threshold",

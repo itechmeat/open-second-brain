@@ -18,7 +18,11 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_RENAME_KIND, PULSE_RENUMBER_KIND } from "../../../src/core/pulse/constants.ts";
+import {
+  PULSE_RENAME_KIND,
+  PULSE_RENUMBER_KIND,
+  SESSION_ROLE_ENV,
+} from "../../../src/core/pulse/constants.ts";
 import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { readCallerTranscript } from "../../../src/core/pulse/rename.ts";
 import { buildSpellingIndex, resolveSpelling } from "../../../src/core/pulse/resolver.ts";
@@ -72,7 +76,7 @@ afterEach(() => {
 });
 
 const GF = repoProject("Golden Fish");
-const OSB = repoProject("open-second-brain");
+const SNB = repoProject("sample-notes-box");
 const agentIn = (
   project: PulseCaller["project"],
   transcript?: PulseCaller["transcript"],
@@ -87,9 +91,9 @@ const agentIn = (
 const owner: PulseCaller = { project: null, session: null, authority: "human" };
 
 const o2b = (m: Machine, args: ReadonlyArray<string>) =>
-  o2bOn(m, args, mkTemp("osb-pulse-rename-run-"));
+  o2bOn(m, args, mkTemp("o2b-pulse-rename-run-"));
 
-/** Four items of project gf (the second closed) and one of osb, on `m`. */
+/** Four items of project gf (the second closed) and one of snb, on `m`. */
 function board(m: Machine): void {
   for (const summary of ["fish one", "fish two", "fish three", "fish four"]) {
     raiseOn(m, agentIn(GF), summary);
@@ -97,7 +101,7 @@ function board(m: Machine): void {
   }
   expect(writeOn(m, owner, { changes: [{ action: "close", number: "gf2" }] }).status).toBe("ok");
   tick();
-  expect(raiseOn(m, agentIn(OSB), "brain one")).toBe("osb1");
+  expect(raiseOn(m, agentIn(SNB), "brain one")).toBe("snb1");
   tick();
 }
 
@@ -122,7 +126,7 @@ function claudeSession(turns: ReadonlyArray<readonly ["user" | "assistant", stri
   readonly home: string;
 } {
   const id = "0b5e8c2a-1f00-4c3e-9a7d-5e6f7a8b9c0d";
-  const profile = mkTemp("osb-pulse-rename-claude-");
+  const profile = mkTemp("o2b-pulse-rename-claude-");
   const folder = join(profile, "projects", "-work-golden-fish");
   mkdirSync(folder, { recursive: true });
   const lines = turns.map(([role, text], n) =>
@@ -144,7 +148,7 @@ function claudeSession(turns: ReadonlyArray<readonly ["user" | "assistant", stri
   writeFileSync(join(folder, `${id}.jsonl`), `${lines.join("\n")}\n`);
   return {
     env: { CLAUDE_CODE_SESSION_ID: id, CLAUDE_CONFIG_DIR: profile },
-    home: mkTemp("osb-pulse-rename-home-"),
+    home: mkTemp("o2b-pulse-rename-home-"),
   };
 }
 
@@ -157,7 +161,7 @@ describe("a rename by the owner's command", () => {
     const result = await o2b(a, ["rename", "gf", "fx"]);
     expect({ code: result.returncode, stderr: result.stderr }).toEqual({ code: 0, stderr: "" });
     expect(result.stdout).toContain("fx");
-    expect(tokensOf(a)).toEqual(["fx1", "fx2", "fx3", "fx4", "osb1"]);
+    expect(tokensOf(a)).toEqual(["fx1", "fx2", "fx3", "fx4", "snb1"]);
     expect(itemOf(foldOn(a), "fish two").state).toBe("done");
     expect(recordsOfKind(a, PULSE_RENAME_KIND).map((r) => r.body)).toEqual([
       expect.objectContaining({ letters: "fx", was: "gf", quote: null, authority: "human" }),
@@ -191,10 +195,10 @@ describe("a rename by the owner's command", () => {
     const [a] = machines(stores, "dev-a") as [Machine];
     board(a);
     const before = recordsOn(a).length;
-    const refused = await o2b(a, ["rename", "gf", "osb"]);
+    const refused = await o2b(a, ["rename", "gf", "snb"]);
     expect(refused.returncode).toBe(1);
     expect(refused.stderr).toContain("invalid (<new>)");
-    expect(refused.stderr).toContain("open-second-brain");
+    expect(refused.stderr).toContain("sample-notes-box");
     expect(recordsOn(a).length).toBe(before);
   });
 
@@ -203,7 +207,7 @@ describe("a rename by the owner's command", () => {
     board(a);
     expect((await o2b(a, ["rename", "gf", "fx"])).returncode).toBe(0);
     tick();
-    const refused = await o2b(a, ["rename", "osb", "gf"]);
+    const refused = await o2b(a, ["rename", "snb", "gf"]);
     expect(refused.returncode).toBe(1);
     expect(refused.stderr).toContain("golden-fish");
     // A new project whose first proposal is gf takes other letters.
@@ -213,8 +217,24 @@ describe("a rename by the owner's command", () => {
     expect(tokensOf(a).filter((t) => t.startsWith("g"))).toContain("gf4");
   });
 
+  test("letters with digits that end with a letter are taken, and every earlier spelling still resolves", async () => {
+    const [a] = machines(stores, "dev-a") as [Machine];
+    board(a);
+    expect((await o2b(a, ["rename", "gf", "o2b"])).returncode).toBe(0);
+    expect(tokensOf(a)).toContain("o2b4");
+    expect(resolveOn(a, "o2b4")).toEqual(["fish four"]);
+    expect((await o2b(a, ["rename", "o2b", "2ab"])).returncode).toBe(0);
+    expect(tokensOf(a)).toContain("2ab4");
+    for (const spelling of ["2ab4", "o2b4", "gf4"]) {
+      expect(resolveOn(a, spelling)).toEqual(["fish four"]);
+    }
+  });
+
   test.each([
-    ["osb5", "<new>"],
+    ["snb5", "<new>"],
+    ["o2", "<new>"],
+    ["ab1", "<new>"],
+    ["abcde", "<new>"],
     ["q", "<new>"],
   ])("letters %s are refused invalid naming %s", async (letters, flag) => {
     const [a] = machines(stores, "dev-a") as [Machine];
@@ -268,7 +288,7 @@ describe("a rename relayed by an agent", () => {
   test.each([
     ["a quote the owner never wrote", "change the golden fish letters to fy", "fx"],
     ["a quote of the agent's own turn", "rename the project's letters", "fx"],
-    ["no quote", undefined, "fx"],
+    ["an empty quote", "", "fx"],
     // The letters as the owner typed them, in the quote and in the turn it
     // stands in (second review of the project names, finding 2, swept).
     [
@@ -370,6 +390,87 @@ describe("a rename relayed by an agent", () => {
   });
 });
 
+describe("an agent's own rename, without a quote", () => {
+  const AB = repoProject("Alpha Beta");
+
+  test("is recorded on the agent's authority, and the old tokens still resolve", () => {
+    const [a] = machines(stores, "dev-a") as [Machine];
+    for (const summary of ["alpha one", "alpha two"]) {
+      expect(raiseOn(a, agentIn(AB), summary)).toMatch(/^ab[12]$/);
+      tick();
+    }
+    const answer = writeOn(a, agentIn(AB), { changes: [{ action: "rename", letters: "o2b" }] });
+    expect(answer).toMatchObject({
+      status: "ok",
+      results: [{ action: "rename", letters: "o2b", outcome: "recorded" }],
+    });
+    expect(recordsOfKind(a, PULSE_RENAME_KIND).map((r) => r.body)).toEqual([
+      expect.objectContaining({ letters: "o2b", was: "ab", quote: null, authority: "agent" }),
+    ]);
+    expect(tokensOf(a)).toEqual(["o2b1", "o2b2"]);
+    expect(resolveOn(a, "ab1")).toEqual(["alpha one"]);
+    expect(resolveOn(a, "o2b2")).toEqual(["alpha two"]);
+    // The former letters stay reserved to the project.
+    expect(raiseOn(a, agentIn(repoProject("Another Board")), "board one")).not.toMatch(/^ab/);
+  });
+
+  test("with a quote that does not stand in the owner's turns is refused, and says how to record it as its own", async () => {
+    const [a] = machines(stores, "dev-a") as [Machine];
+    board(a);
+    const session = claudeSession([["user", OWNER_WORDS]]);
+    const transcript = await readCallerTranscript({
+      env: session.env,
+      harness: "claude-code",
+      home: session.home,
+    });
+    const answer = writeOn(a, agentIn(GF, transcript), {
+      changes: [{ action: "rename", letters: "fy", quote: "change the golden fish letters to fy" }],
+    });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ field: "quote" }],
+    });
+    const refusal = (answer as unknown as { refusals: Array<{ message: string }> }).refusals[0]!;
+    expect(refusal.message).toContain("send the rename without quote to record it as your own");
+    expect(recordsOfKind(a, PULSE_RENAME_KIND)).toEqual([]);
+  });
+
+  test("names only the caller's own project: letters another project holds are refused", () => {
+    const [a] = machines(stores, "dev-a") as [Machine];
+    board(a);
+    const before = recordsOn(a).length;
+    const answer = writeOn(a, agentIn(GF), { changes: [{ action: "rename", letters: "snb" }] });
+    expect(answer).toMatchObject({
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ field: "letters" }],
+    });
+    expect(recordsOn(a).length).toBe(before);
+    // The rename names no project: the caller's own is renamed, the other keeps its letters.
+    expect(writeOn(a, agentIn(GF), { changes: [{ action: "rename", letters: "fx" }] }).status).toBe(
+      "ok",
+    );
+    expect(tokensOf(a)).toEqual(expect.arrayContaining(["fx4", "snb1"]));
+  });
+
+  test("from a child session is refused, and nothing is written", () => {
+    const [a] = machines(stores, "dev-a") as [Machine];
+    board(a);
+    const before = recordsOn(a).length;
+    const saved = process.env[SESSION_ROLE_ENV];
+    process.env[SESSION_ROLE_ENV] = "child";
+    try {
+      const answer = writeOn(a, agentIn(GF), { changes: [{ action: "rename", letters: "fx" }] });
+      expect(answer).toMatchObject({ status: "refused", reason: "child-session" });
+    } finally {
+      if (saved === undefined) delete process.env[SESSION_ROLE_ENV];
+      else process.env[SESSION_ROLE_ENV] = saved;
+    }
+    expect(recordsOn(a).length).toBe(before);
+  });
+});
+
 describe("renames on two machines", () => {
   test.each(["a first", "b first"])(
     "the first in record order holds and the other is named as not applied (%s)",
@@ -389,7 +490,7 @@ describe("renames on two machines", () => {
         deliver(a, b);
       }
       for (const m of [a, b]) {
-        expect(tokensOf(m)).toEqual(["fx1", "fx2", "fx3", "fx4", "osb1"]);
+        expect(tokensOf(m)).toEqual(["fx1", "fx2", "fx3", "fx4", "snb1"]);
         const losing = recordsOfKind(b, PULSE_RENAME_KIND).find((r) => r.device === b.device)!;
         expect(foldOn(m).rejected).toEqual([expect.objectContaining({ id: losing.id })]);
       }
@@ -430,9 +531,9 @@ describe("renames on two machines", () => {
       // No other project takes zz: neither by its first proposal nor by a rename.
       expect(raiseOn(a, agentIn(repoProject("Zebra Zone")), "zebra one")).not.toMatch(/^zz/);
       tick();
-      expect(raiseOn(a, agentIn(OSB), "brain one")).toBe("osb1");
+      expect(raiseOn(a, agentIn(SNB), "brain one")).toBe("snb1");
       tick();
-      const refused = renameOn(a, "osb", "zz");
+      const refused = renameOn(a, "snb", "zz");
       expect(refused).toMatchObject({
         status: "refused",
         refusals: [{ field: "letters", message: expect.stringContaining("golden-fish") }],
@@ -517,7 +618,7 @@ describe("renames on two machines", () => {
       }
       for (const m of [a, b]) {
         expect(itemOf(foldOn(m), "fish five").number).toBe("fx5");
-        expect(tokensOf(m)).toEqual(["fx1", "fx2", "fx3", "fx4", "fx5", "osb1"]);
+        expect(tokensOf(m)).toEqual(["fx1", "fx2", "fx3", "fx4", "fx5", "snb1"]);
       }
       const shown = on(b.root, b.device, () =>
         pulseWrite(

@@ -82,7 +82,7 @@ test("ignored paths and admission-lane paths are not counted", async () => {
 });
 
 test("a missing index is not measured, not zero", async () => {
-  const bare = mkdtempSync(join(tmpdir(), "osb-behind-bare-"));
+  const bare = mkdtempSync(join(tmpdir(), "o2b-behind-bare-"));
   try {
     const bareConfig = makeConfig({
       vault: bare,

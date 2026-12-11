@@ -73,7 +73,7 @@ afterEach(() => {
   for (const s of stores.splice(0).toReversed()) s.cleanup();
 });
 
-const OSB = repoProject("open-second-brain");
+const SNB = repoProject("sample-notes-box");
 const GF = repoProject("Golden Fish");
 const agentIn = (project: PulseCaller["project"]): PulseCaller => ({
   project,
@@ -82,7 +82,7 @@ const agentIn = (project: PulseCaller["project"]): PulseCaller => ({
   session: "collision-session",
   authority: "agent",
 });
-const caller = agentIn(OSB);
+const caller = agentIn(SNB);
 const owner: PulseCaller = { project: null, session: null, authority: "human" };
 
 /** A write that adds no item: the work lines of the project, with the fixture's sentence. */
@@ -126,9 +126,9 @@ describe("two machines raise the same number (A4)", () => {
   ])("arrival %s, the next board write on %s", (order, writer) => {
     const [a, b] = machines(stores, "dev-a", "dev-b") as [Machine, Machine];
     history(a, [b]);
-    expect(raiseOn(a, caller, "on a")).toBe("osb4");
+    expect(raiseOn(a, caller, "on a")).toBe("snb4");
     tick();
-    expect(raiseOn(b, caller, "on b")).toBe("osb4");
+    expect(raiseOn(b, caller, "on b")).toBe("snb4");
     tick();
     if (order === "a first") {
       deliver(a, b);
@@ -142,10 +142,10 @@ describe("two machines raise the same number (A4)", () => {
     // and shown with the token it claimed and the mark.
     for (const m of [a, b]) {
       const fold = foldOn(m);
-      expect(itemOf(fold, "on a")).toMatchObject({ number: "osb4", displaced: false, was: null });
-      expect(itemOf(fold, "on b")).toMatchObject({ number: "osb4", displaced: true, was: null });
+      expect(itemOf(fold, "on a")).toMatchObject({ number: "snb4", displaced: false, was: null });
+      expect(itemOf(fold, "on b")).toMatchObject({ number: "snb4", displaced: true, was: null });
       const page = pageOn(m);
-      expect(lineOf(page, "on b")).toContain("=osb4 ");
+      expect(lineOf(page, "on b")).toContain("=snb4 ");
       expect(lineOf(page, "on b")).toContain("number is changing");
       expect(lineOf(page, "on a")).not.toContain("number is changing");
       expect(page).not.toMatch(/dev-[ab]/);
@@ -171,12 +171,12 @@ describe("two machines raise the same number (A4)", () => {
     deliver(w, other);
     for (const m of [a, b]) {
       const fold = foldOn(m);
-      expect(itemOf(fold, "on a")).toMatchObject({ number: "osb4", displaced: false, was: null });
-      expect(itemOf(fold, "on b")).toMatchObject({ number: "osb5", displaced: false, was: "osb4" });
+      expect(itemOf(fold, "on a")).toMatchObject({ number: "snb4", displaced: false, was: null });
+      expect(itemOf(fold, "on b")).toMatchObject({ number: "snb5", displaced: false, was: "snb4" });
       expect(fold.tokenMax.get(itemOf(fold, "on b").projectId!)).toBe(5);
       const page = pageOn(m);
-      expect(lineOf(page, "on b")).toContain("=osb5 ");
-      expect(lineOf(page, "on b")).toContain("was osb4");
+      expect(lineOf(page, "on b")).toContain("=snb5 ");
+      expect(lineOf(page, "on b")).toContain("was snb4");
       expect(lineOf(page, "on b")).not.toContain("number is changing");
       expect(page).not.toMatch(/dev-[ab]/);
     }
@@ -192,11 +192,11 @@ describe("two machines raise the same number (A4)", () => {
     tick();
     deliver(a, b);
     deliver(b, a);
-    expect(raiseOn(b, caller, "after")).toBe("osb5");
+    expect(raiseOn(b, caller, "after")).toBe("snb5");
     tick();
     const fold = foldOn(b);
-    expect(itemOf(fold, "on b")).toMatchObject({ number: "osb6", was: "osb4" });
-    expect(itemOf(fold, "after")).toMatchObject({ number: "osb5", displaced: false });
+    expect(itemOf(fold, "on b")).toMatchObject({ number: "snb6", was: "snb4" });
+    expect(itemOf(fold, "after")).toMatchObject({ number: "snb5", displaced: false });
   });
 
   test("the owner's answer by the token names the holder, and the write renumbers the other", () => {
@@ -209,13 +209,13 @@ describe("two machines raise the same number (A4)", () => {
     deliver(a, b);
     deliver(b, a);
     const answer = writeOn(b, owner, {
-      changes: [{ action: "answer", number: "osb4", text: "use the first" }],
+      changes: [{ action: "answer", number: "snb4", text: "use the first" }],
     });
-    expect(answer).toMatchObject({ status: "ok", results: [{ token: "osb4" }] });
+    expect(answer).toMatchObject({ status: "ok", results: [{ token: "snb4" }] });
     tick();
     const fold = foldOn(b);
     expect(itemOf(fold, "on a").state).toBe("answered");
-    expect(itemOf(fold, "on b")).toMatchObject({ number: "osb5", state: "open", was: "osb4" });
+    expect(itemOf(fold, "on b")).toMatchObject({ number: "snb5", state: "open", was: "snb4" });
   });
 
   test("a write in another project renumbers nothing of this one", () => {
@@ -230,7 +230,7 @@ describe("two machines raise the same number (A4)", () => {
     expect(raiseOn(b, agentIn(GF), "fish")).toBe("gf1");
     tick();
     expect(recordsOfKind(b, PULSE_RENUMBER_KIND)).toEqual([]);
-    expect(itemOf(foldOn(b), "on b")).toMatchObject({ number: "osb4", displaced: true });
+    expect(itemOf(foldOn(b), "on b")).toMatchObject({ number: "snb4", displaced: true });
   });
 
   test.each(["a first", "b first"])(
@@ -261,7 +261,7 @@ describe("two machines raise the same number (A4)", () => {
       }
       for (const m of [a, b]) {
         const fold = foldOn(m);
-        expect(itemOf(fold, "on b")).toMatchObject({ number: "osb5", was: "osb4" });
+        expect(itemOf(fold, "on b")).toMatchObject({ number: "snb5", was: "snb4" });
         // The later one is listed as rejected: the second renumber of one displacement.
         expect(fold.rejected.filter((r) => r.kind === PULSE_RENUMBER_KIND)).toEqual([
           expect.objectContaining({ id: second[0]!.id }),
@@ -280,11 +280,11 @@ describe("three machines raise the same number", () => {
     const all = machines(stores, "dev-a", "dev-b", "dev-c") as [Machine, Machine, Machine];
     const [a, b, c] = all;
     history(a, [b, c]);
-    expect(raiseOn(a, caller, "x")).toBe("osb4");
+    expect(raiseOn(a, caller, "x")).toBe("snb4");
     tick();
-    expect(raiseOn(b, caller, "y")).toBe("osb4");
+    expect(raiseOn(b, caller, "y")).toBe("snb4");
     tick();
-    expect(raiseOn(c, caller, "z")).toBe("osb4");
+    expect(raiseOn(c, caller, "z")).toBe("snb4");
     tick();
     // B holds X and Y, C holds X and Z: each renumbers its own displaced item to 5.
     deliver(a, b);
@@ -298,9 +298,9 @@ describe("three machines raise the same number", () => {
     // Y's renumber is first in record order and holds 5; Z's is ignored, Z displaced again.
     for (const m of all) {
       const fold = foldOn(m);
-      expect(itemOf(fold, "x")).toMatchObject({ number: "osb4", displaced: false });
-      expect(itemOf(fold, "y")).toMatchObject({ number: "osb5", displaced: false, was: "osb4" });
-      expect(itemOf(fold, "z")).toMatchObject({ number: "osb4", displaced: true, was: null });
+      expect(itemOf(fold, "x")).toMatchObject({ number: "snb4", displaced: false });
+      expect(itemOf(fold, "y")).toMatchObject({ number: "snb5", displaced: false, was: "snb4" });
+      expect(itemOf(fold, "z")).toMatchObject({ number: "snb4", displaced: true, was: null });
       expect(lineOf(pageOn(m), "z")).toContain("number is changing");
     }
     // The next write on a machine that holds both renumbers ends it.
@@ -309,9 +309,9 @@ describe("three machines raise the same number", () => {
     syncAll(order);
     for (const m of all) {
       const fold = foldOn(m);
-      expect(itemOf(fold, "x")).toMatchObject({ number: "osb4", displaced: false });
-      expect(itemOf(fold, "y")).toMatchObject({ number: "osb5", displaced: false });
-      expect(itemOf(fold, "z")).toMatchObject({ number: "osb6", displaced: false, was: "osb4" });
+      expect(itemOf(fold, "x")).toMatchObject({ number: "snb4", displaced: false });
+      expect(itemOf(fold, "y")).toMatchObject({ number: "snb5", displaced: false });
+      expect(itemOf(fold, "z")).toMatchObject({ number: "snb6", displaced: false, was: "snb4" });
       const claims = recordsOfKind(m, PULSE_RENUMBER_KIND).map(
         (r) => (r.body["claim"] as { n: number }).n,
       );
@@ -336,21 +336,21 @@ describe("the seven-day mark of a renumber", () => {
     const at = tick();
     writeOn(b, caller, lines("board work"));
     const renumbered = itemOf(foldOn(b, at), "on b");
-    expect(renumbered).toMatchObject({ number: "osb5", was: "osb4", wasUntil: at + 7 * DAY });
+    expect(renumbered).toMatchObject({ number: "snb5", was: "snb4", wasUntil: at + 7 * DAY });
 
     // Past the stale marks, the mark's end is the next time-driven change.
     expect(foldOn(b, at + 4 * DAY).nextChangeAt).toBe(at + 7 * DAY);
     const before = at + 7 * DAY - MINUTE;
-    expect(itemOf(foldOn(b, before), "on b").was).toBe("osb4");
-    expect(lineOf(pageOn(b, before), "on b")).toContain("was osb4");
+    expect(itemOf(foldOn(b, before), "on b").was).toBe("snb4");
+    expect(lineOf(pageOn(b, before), "on b")).toContain("was snb4");
 
     const after = at + 7 * DAY + MINUTE;
     expect(itemOf(foldOn(b, after), "on b")).toMatchObject({
-      number: "osb5",
+      number: "snb5",
       was: null,
       wasUntil: null,
     });
-    expect(lineOf(pageOn(b, after), "on b")).not.toContain("was osb4");
+    expect(lineOf(pageOn(b, after), "on b")).not.toContain("was snb4");
   });
 
   test("the view writer's page drops the mark when it ends, with no record written", () => {
@@ -364,16 +364,16 @@ describe("the seven-day mark of a renumber", () => {
     deliver(b, a);
     const at = tick();
     writeOn(b, caller, lines("board work"));
-    const view = mkTemp("osb-pulse-collision-view-");
+    const view = mkTemp("o2b-pulse-collision-view-");
     const store = openStore({ root: b.root, device: b.device });
     const page = (now: number): string => {
       refreshPulse(store, { now: () => now, viewWriter: true, viewTarget: view });
       return readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
     };
     // A change the page shows (here, the stale marks three days on) writes it with the mark.
-    expect(lineOf(page(at + 4 * DAY), "on b")).toContain("was osb4");
+    expect(lineOf(page(at + 4 * DAY), "on b")).toContain("was snb4");
     const before = recordsOn(b).length;
-    expect(lineOf(page(at + 7 * DAY + MINUTE), "on b")).not.toContain("was osb4");
+    expect(lineOf(page(at + 7 * DAY + MINUTE), "on b")).not.toContain("was snb4");
     expect(recordsOn(b).length).toBe(before);
   });
 });
@@ -430,13 +430,13 @@ const namedBy = (m: Machine, tokens: string[]): unknown[] => {
 describe("a 2.2.0 item that lost its number (design D2, D5)", () => {
   test("a board write of its adopted project gives it the project's next token by one pulse-renumber, and no 2.2.0 record", () => {
     const [a] = machines(stores, "dev-a") as [Machine];
-    const c = legacyCollision("open-second-brain");
+    const c = legacyCollision("sample-notes-box");
     putRecords(a, c.records);
     tick(10 * MINUTE);
     expect(itemOf(foldOn(a, clock), "Lost one")).toMatchObject({ number: "1", displaced: true });
     writeOn(a, caller, lines("first write after the update"));
     const renumbers = recordsOfKind(a, PULSE_RENUMBER_KIND);
-    const project = foldOn(a, clock).projects.get("open-second-brain")!;
+    const project = foldOn(a, clock).projects.get("sample-notes-box")!;
     expect(renumbers.map((r) => r.body)).toEqual([
       expect.objectContaining({
         item: c.item,
@@ -446,7 +446,7 @@ describe("a 2.2.0 item that lost its number (design D2, D5)", () => {
       }),
     ]);
     expect(itemOf(foldOn(a, clock), "Lost one")).toMatchObject({
-      number: "osb1",
+      number: "snb1",
       displaced: false,
       was: "1",
     });

@@ -16,7 +16,9 @@ if "%O2B_HOOK%"=="" (
 )
 set "O2B_ROOT=%~dp0.."
 if defined CLAUDE_PLUGIN_ROOT if exist "%CLAUDE_PLUGIN_ROOT%\hooks\%O2B_HOOK%.ts" set "O2B_ROOT=%CLAUDE_PLUGIN_ROOT%"
-if not exist "%O2B_ROOT%\hooks\%O2B_HOOK%.ts" if defined OSB_PLUGIN_ROOT set "O2B_ROOT=%OSB_PLUGIN_ROOT%"
+if not exist "%O2B_ROOT%\hooks\%O2B_HOOK%.ts" if defined O2B_PLUGIN_ROOT set "O2B_ROOT=%O2B_PLUGIN_ROOT%"
+rem OSB_PLUGIN_ROOT: the name a released version read, when the current one is unset.
+if not defined O2B_PLUGIN_ROOT if not exist "%O2B_ROOT%\hooks\%O2B_HOOK%.ts" if defined OSB_PLUGIN_ROOT set "O2B_ROOT=%OSB_PLUGIN_ROOT%"
 if not exist "%O2B_ROOT%\hooks\%O2B_HOOK%.ts" (
   >&2 echo o2b-hook: could not locate hooks\%O2B_HOOK%.ts ^(plugin root unresolved^); skipping
   exit /b 0

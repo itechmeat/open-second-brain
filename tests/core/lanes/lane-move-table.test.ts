@@ -199,7 +199,7 @@ function expected(cell: Cell): Expected {
 
 /** Whether this host lets the test create a symlink (Windows needs a privilege). */
 const CAN_SYMLINK = ((): boolean => {
-  const probe = mkdtempSync(join(tmpdir(), "osb-lane-table-symlink-probe-"));
+  const probe = mkdtempSync(join(tmpdir(), "o2b-lane-table-symlink-probe-"));
   try {
     symlinkSync(probe, join(probe, "link"), "dir");
     return true;
@@ -466,7 +466,7 @@ describe("a lane move over its state space", () => {
   for (const cell of CELLS) {
     const name = `${cell.mode} ${cell.shape}: source ${cell.source}, ${cell.disk} on disk, destination ${cell.destination}, fold ${cell.fold}`;
     test.skipIf(cell.disk === "link" && !CAN_SYMLINK)(name, () => {
-      lane = makeLaneEnv(cell.mode, "osb-lane-table-");
+      lane = makeLaneEnv(cell.mode, "o2b-lane-table-");
       arrange(lane, cell);
       makeIncomplete(lane, cell);
       const before = lane.laneRecords().length;
@@ -584,7 +584,7 @@ describe("a lane folder move over the overlap of its folders", () => {
   for (const mode of ["legacy", "store"] as const)
     for (const overlap of ["disjoint", "below", "ancestor", "same"] as const) {
       test(`${mode}: destination ${overlap}`, () => {
-        lane = makeLaneEnv(mode, "osb-lane-overlap-");
+        lane = makeLaneEnv(mode, "o2b-lane-overlap-");
         const brain = join(lane.vault, "Brain");
         const at = (rel: string): string => join(brain, ...rel.split("/"));
         for (const [key, { text, partition }] of Object.entries(OVERLAP_BEFORE)) {
@@ -622,7 +622,7 @@ describe("a lane folder move over the overlap of its folders", () => {
 
 describe("a store-only machine that holds only shared, with a quarantined pending blob in shared", () => {
   test("still writes a lane page to shared", () => {
-    lane = makeLaneEnv("store", "osb-lane-shared-only-", { partitions: ["shared"] });
+    lane = makeLaneEnv("store", "o2b-lane-shared-only-", { partitions: ["shared"] });
     // A record of another kind, unrelated to the page, whose blob was lost.
     appendPendingQuarantined(lane, "shared", {
       kind: "note",

@@ -146,7 +146,7 @@ test("the env variable resolves the deadline over the default", () => {
 });
 
 test("the yaml config key resolves the deadline", () => {
-  const tmp = mkdtempSync(join(tmpdir(), "osb-hybrid-deadline-cfg-"));
+  const tmp = mkdtempSync(join(tmpdir(), "o2b-hybrid-deadline-cfg-"));
   const configPath = join(tmp, "config.yaml");
   writeFileSync(configPath, `vault: ${tmp}\nsearch_hybrid_deadline_ms: 12000\n`);
   try {

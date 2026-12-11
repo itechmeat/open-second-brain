@@ -29,7 +29,7 @@ const RECEIPT = {
 
 describe("decision receipts under an explicit config", () => {
   test("a replay reads the store the append wrote to", () => {
-    env = makeStoreEnv("osb-receipts-config-", { dualWrite: false });
+    env = makeStoreEnv("o2b-receipts-config-", { dualWrite: false });
     switchDevice(env.storeRoot);
     // Only the explicit config names this machine's device: the default
     // one reads as an unswitched machine.

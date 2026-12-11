@@ -68,7 +68,7 @@ describe("operator-only settings", () => {
   });
 
   test("an agent cannot set or unset one on a store-only machine; the operator can", () => {
-    env = makeStoreEnv("osb-setop-store-");
+    env = makeStoreEnv("o2b-setop-store-");
     switchDevice(env.storeRoot);
     for (const name of OPERATOR_ONLY_SETTINGS) {
       const set = codeOf(() => setBrainSetting(agent(env!.vault), name, VALUES[name]));
@@ -89,7 +89,7 @@ describe("operator-only settings", () => {
   });
 
   test("an agent cannot edit one in the settings file of an unswitched machine", () => {
-    env = makeStoreEnv("osb-setop-legacy-");
+    env = makeStoreEnv("o2b-setop-legacy-");
     const path = brainConfigPath(env.vault);
     const before = readFileSync(path, "utf8");
     expect(
@@ -105,7 +105,7 @@ describe("operator-only settings", () => {
   });
 
   test("on an unswitched machine an agent cannot override a value the operator set", () => {
-    env = makeStoreEnv("osb-setop-legacy-human-");
+    env = makeStoreEnv("o2b-setop-legacy-human-");
     const path = brainConfigPath(env.vault);
     // A key still at its shipped default stays the agent's to change.
     expect(setBrainSetting(agent(env.vault), "dream.candidate_threshold", 7).changed).toBe(true);
@@ -121,7 +121,7 @@ describe("operator-only settings", () => {
   });
 
   test("an agent still sets a setting that holds no boundary", () => {
-    env = makeStoreEnv("osb-setop-free-");
+    env = makeStoreEnv("o2b-setop-free-");
     switchDevice(env.storeRoot);
     expect(
       setBrainSetting(agent(env.vault), "guardrails.derived_fact_synthesis", true).changed,

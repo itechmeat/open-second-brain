@@ -40,13 +40,13 @@ const CONSTITUTION =
 const PROJECT_RULE = "---\nscope: coding\nrevision: '7'\nnote:\n---\n\nRun the census.\n";
 const HARNESS_RULE = "Prefer the CLI over the MCP tool when both exist.\n";
 
-const IDENTITY = { project: "osb", harness: "claude-code", host: null } as const;
+const IDENTITY = { project: "o2b", harness: "claude-code", host: null } as const;
 
 function migratedBench(): MigrationBench {
-  const made = makeMigrationBench("osb-standing-store-");
+  const made = makeMigrationBench("o2b-standing-store-");
   const brain = join(made.vault, "Brain");
   writeFileSync(join(brain, "standing-rules.md"), CONSTITUTION);
-  writeFileSync(join(brain, "standing-rules", "project", "osb.md"), PROJECT_RULE);
+  writeFileSync(join(brain, "standing-rules", "project", "o2b.md"), PROJECT_RULE);
   mkdirSync(join(brain, "standing-rules", "harness"), { recursive: true });
   writeFileSync(join(brain, "standing-rules", "harness", "claude-code.md"), HARNESS_RULE);
   return made;
@@ -58,7 +58,7 @@ test("standing and scoped rules read back whole from the store after the legacy 
   const before = readStandingRules(vault);
   const scopedBefore = readScopedRules(vault, IDENTITY);
   expect(before?.text).toBe(CONSTITUTION.trim());
-  expect(scopedBefore.files.map((f) => f.key)).toEqual(["osb", "claude-code"]);
+  expect(scopedBefore.files.map((f) => f.key)).toEqual(["o2b", "claude-code"]);
 
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
@@ -89,5 +89,5 @@ test("on a switched machine whose legacy tree is still there, the store is the t
   writeFileSync(join(vault, "Brain", "standing-rules.md"), "Stale text after the switch.\n");
   rmSync(join(vault, "Brain", "standing-rules", "harness"), { recursive: true });
   expect(readStandingRules(vault)?.text).toBe(CONSTITUTION.trim());
-  expect(readScopedRules(vault, IDENTITY).files.map((f) => f.key)).toEqual(["osb", "claude-code"]);
+  expect(readScopedRules(vault, IDENTITY).files.map((f) => f.key)).toEqual(["o2b", "claude-code"]);
 });

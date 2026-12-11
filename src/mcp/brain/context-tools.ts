@@ -78,7 +78,7 @@ const BRAIN_CONTEXT_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> =
     // not be read. See `computeMaintenanceOverdueFlag`'s docblock
     // (`src/core/brain/status.ts`) for exactly what it measures and its
     // cost bound; it is NOT the precise `maintenance_debt` figure that
-    // `second_brain_status` / `osb://status` report.
+    // `second_brain_status` / `o2b://status` report.
     maintenance_overdue: {},
     // The pulse block of the server's group (design D11): the text the
     // session start hook injects, "" when there is none. Optional.

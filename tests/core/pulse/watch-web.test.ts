@@ -153,7 +153,7 @@ describe("the page of the real board (A16)", () => {
 
 describe("the place of the Markdown page (D13.8)", () => {
   test("a view folder inside the vault is named by its place in the vault, never by a path of the machine", () => {
-    const dir = mkTemp("osb-pulse-watch-vault-");
+    const dir = mkTemp("o2b-pulse-watch-vault-");
     const vault = join(dir, "vault");
     mkdirSync(join(vault, "o2b-memory"), { recursive: true });
     const config = join(dir, "config.yaml");

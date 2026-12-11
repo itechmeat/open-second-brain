@@ -121,15 +121,15 @@ describe("renderDigest and its readers (12.3)", () => {
     }
   });
 
-  test("brain_brief view=digest and osb://digest/latest over a remote transport hold neither, also after a local read through the same kind of server", async () => {
+  test("brain_brief view=digest and o2b://digest/latest over a remote transport hold neither, also after a local read through the same kind of server", async () => {
     const { d, ids } = quietBoard("o2b-digest-board-remote-", 2);
     const local = await serverAt(d, TRANSPORT_REACH.local);
     expect(String((await local.brief({ view: "digest" }))["content"])).toContain(ids[0]!);
-    expect(await local.resource("osb://digest/latest")).toContain(ids[0]!);
+    expect(await local.resource("o2b://digest/latest")).toContain(ids[0]!);
     const remote = await serverAt(d, TRANSPORT_REACH.remote);
     const whole = JSON.stringify(await remote.brief({ view: "digest" }));
     expect(holdsBoard(whole, ids)).toEqual([]);
-    expect(holdsBoard(await remote.resource("osb://digest/latest"), ids)).toEqual([]);
+    expect(holdsBoard(await remote.resource("o2b://digest/latest"), ids)).toEqual([]);
   });
 });
 

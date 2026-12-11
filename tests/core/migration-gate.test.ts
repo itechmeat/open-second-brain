@@ -23,7 +23,7 @@ let vault: string;
 let other: string;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-migration-gate-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-migration-gate-"));
   vault = join(parent, "vault");
   other = join(parent, "other");
   mkdirSync(vault);

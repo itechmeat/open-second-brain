@@ -30,7 +30,7 @@ afterEach(() => {
 
 /** Two shared continuity records and a later private one. */
 function seeded(prefix: string): LaneEnv {
-  const e = makeLaneEnv("store", `osb-lane-round8-learn-${prefix}-`);
+  const e = makeLaneEnv("store", `o2b-lane-round8-learn-${prefix}-`);
   lanes.push(e);
   for (const [createdAt, action] of [
     [SHARED_EARLY, "zqround8shared-early"],

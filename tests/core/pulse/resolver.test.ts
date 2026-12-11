@@ -78,17 +78,40 @@ describe("parseSpelling", () => {
     expect(parseSpelling("12")).toMatchObject({ form: "number", text: "12" });
     expect(parseSpelling("2.4")).toMatchObject({ form: "number", text: "2.4" });
     expect(parseSpelling("1@dev-b")).toMatchObject({ form: "number", text: "1@dev-b" });
-    expect(parseSpelling("osb4")).toEqual({ form: "token", text: "osb4" });
+    expect(parseSpelling("o2b4")).toEqual({ form: "token", text: "o2b4" });
     expect(parseSpelling("gf12")).toEqual({ form: "token", text: "gf12" });
     expect(parseSpelling("q3")).toEqual({ form: "token", text: "q3" });
   });
 
-  test.each(["01", "0", "1.0", "1.2.3", "1@", "=12", "osb012", "osb", "o1", "osb1234x", "", " 1"])(
-    "refuses %j",
-    (text) => {
-      expect(parseSpelling(text)).toBeNull();
-    },
-  );
+  test("letters may hold digits and end with a letter; a token splits at its last letter", () => {
+    expect(parseSpelling("o2b12")).toEqual({ form: "token", text: "o2b12" });
+    expect(parseSpelling("2ab4")).toEqual({ form: "token", text: "2ab4" });
+    expect(parseSpelling("a2b9")).toEqual({ form: "token", text: "a2b9" });
+    // A dotted 2.2.0 number holds no letter and stays a number.
+    expect(parseSpelling("2.1")).toMatchObject({ form: "number", text: "2.1" });
+    expect(parseSpelling("21")).toMatchObject({ form: "number", text: "21" });
+  });
+
+  test.each([
+    "01",
+    "0",
+    "1.0",
+    "1.2.3",
+    "1@",
+    "=12",
+    "o2b012",
+    "o2b",
+    "o1",
+    "o2b1234x",
+    "",
+    " 1",
+    // Letters that end with a digit, letters alone, five letters.
+    "o24",
+    "2ab",
+    "abcde1",
+  ])("refuses %j", (text) => {
+    expect(parseSpelling(text)).toBeNull();
+  });
 });
 
 describe("the index built from the fold", () => {
@@ -179,7 +202,7 @@ describe("resolveSpelling", () => {
     const d = displaced();
     const index = buildSpellingIndex(fold(d.records));
     expect(resolveSpelling("40", index)).toEqual({ kind: "unknown", items: [] });
-    expect(resolveSpelling("osb4", index)).toEqual({ kind: "unknown", items: [] });
+    expect(resolveSpelling("o2b4", index)).toEqual({ kind: "unknown", items: [] });
   });
 
   test("a spelling of the wrong form is unknown", () => {
@@ -254,14 +277,14 @@ describe("resolveSpelling", () => {
 
   test("a token resolves from an index a later step builds, whatever its project", () => {
     const item = ref(at(1));
-    const meta = { number: "osb4", project: "beta", summary: "Pick B", raised_at: iso(1) };
+    const meta = { number: "o2b4", project: "beta", summary: "Pick B", raised_at: iso(1) };
     // The same item under a token and under the letters it held before a rename.
     const index: SpellingIndex = {
       items: { [item]: meta },
-      spellings: { osb4: [item], gf4: [item] },
+      spellings: { o2b4: [item], gf4: [item] },
     };
     const entry: SpellingEntry = { item, ...meta };
-    expect(resolveSpelling("osb4", index)).toEqual({ kind: "one", items: [entry] });
+    expect(resolveSpelling("o2b4", index)).toEqual({ kind: "one", items: [entry] });
     expect(resolveSpelling("gf4", index)).toEqual({ kind: "one", items: [entry] });
   });
 
@@ -270,13 +293,13 @@ describe("resolveSpelling", () => {
     const b = ref(at(2));
     const index: SpellingIndex = {
       items: {
-        [a]: { number: "osb4", project: "alpha", summary: "Kept", raised_at: iso(1) },
-        [b]: { number: "osb5", project: "alpha", summary: "Renumbered", raised_at: iso(2) },
+        [a]: { number: "o2b4", project: "alpha", summary: "Kept", raised_at: iso(1) },
+        [b]: { number: "o2b5", project: "alpha", summary: "Renumbered", raised_at: iso(2) },
       },
-      spellings: { osb4: [a, b] },
+      spellings: { o2b4: [a, b] },
     };
-    const found = resolveSpelling("osb4", index);
+    const found = resolveSpelling("o2b4", index);
     expect(found.kind).toBe("several");
-    expect(found.items.map((e) => e.number)).toEqual(["osb4", "osb5"]);
+    expect(found.items.map((e) => e.number)).toEqual(["o2b4", "o2b5"]);
   });
 });

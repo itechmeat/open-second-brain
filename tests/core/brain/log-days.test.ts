@@ -30,7 +30,7 @@ afterEach(() => {
 const SLUGS = ["one", "two", "three", "four"];
 
 function switchedWithEvidence(): StoreEnv {
-  const e = makeStoreEnv("osb-wp2b-logdays-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-wp2b-logdays-", { dualWrite: false });
   switchDevice(e);
   for (const slug of SLUGS) {
     writePreference(

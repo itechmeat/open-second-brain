@@ -72,7 +72,7 @@ describe("the resync recipe renders", () => {
   test("the interval as cron, the recipe name, the scheduler and the indexer", () => {
     const body = renderCodegraphResyncTemplate("/srv/projects/demo", "6h");
     expect(body).toContain("# interval: 6 hours");
-    expect(body).toContain("0 */6 * * *    ~/.local/bin/osb-codegraph-resync.sh");
+    expect(body).toContain("0 */6 * * *    ~/.local/bin/o2b-codegraph-resync.sh");
     expect(body).not.toContain("hermes cron create");
     expect(body).not.toContain(".hermes");
     expect(body).toContain("OPEN_SECOND_BRAIN_ENV_FILE");
@@ -156,7 +156,7 @@ describe("the resync recipe renders", () => {
   );
 
   test("a project path with a line break is refused by name", () => {
-    for (const path of ["/srv/a\nOSBEOF", "/srv/a\rb"]) {
+    for (const path of ["/srv/a\nO2BEOF", "/srv/a\rb"]) {
       expect(() => renderCodegraphResyncTemplate(path, "6h")).toThrow(CronTemplateError);
       expect(() => renderCodegraphResyncTemplate(path, "6h", { format: "systemd" })).toThrow(
         /project path must not contain a line break/,
@@ -167,8 +167,8 @@ describe("the resync recipe renders", () => {
   test("two repositories get two stamp files", () => {
     const a = renderCodegraphResyncTemplate("/srv/projects/alpha", "6h");
     const b = renderCodegraphResyncTemplate("/srv/projects/beta", "6h");
-    expect(a).toContain("osb-codegraph-resync-srv-projects-alpha.stamp");
-    expect(b).toContain("osb-codegraph-resync-srv-projects-beta.stamp");
+    expect(a).toContain("o2b-codegraph-resync-srv-projects-alpha.stamp");
+    expect(b).toContain("o2b-codegraph-resync-srv-projects-beta.stamp");
   });
 });
 
@@ -178,7 +178,7 @@ describe("o2b partner codegraph resync (CLI)", () => {
     const before = listTree(tmp);
     const res = await runCli(["partner", "codegraph", "resync", "--cron-template"], { cwd: repo });
     expect(res.returncode).toBe(0);
-    expect(res.stdout).toContain("cat >~/.local/bin/osb-codegraph-resync.sh");
+    expect(res.stdout).toContain("cat >~/.local/bin/o2b-codegraph-resync.sh");
     expect(res.stdout).toContain(`project='${realpathSync(repo)}'`);
     expect(listTree(tmp)).toEqual(before);
   });
@@ -222,7 +222,7 @@ describe("o2b partner codegraph resync (CLI)", () => {
       cwd: repo,
     });
     expect(res.returncode).toBe(0);
-    expect(res.stdout).toContain("0 */6 * * *    ~/.local/bin/osb-codegraph-resync.sh");
+    expect(res.stdout).toContain("0 */6 * * *    ~/.local/bin/o2b-codegraph-resync.sh");
     expect(res.stdout).not.toContain("hermes cron create");
     expect(res.stdout).not.toContain("OnUnitActiveSec=");
   });
@@ -235,8 +235,8 @@ describe("o2b partner codegraph resync (CLI)", () => {
       { cwd: repo },
     );
     expect(res.returncode).toBe(0);
-    expect(res.stdout).toContain("~/.config/systemd/user/osb-codegraph-resync.service");
-    expect(res.stdout).toContain("~/.config/systemd/user/osb-codegraph-resync.timer");
+    expect(res.stdout).toContain("~/.config/systemd/user/o2b-codegraph-resync.service");
+    expect(res.stdout).toContain("~/.config/systemd/user/o2b-codegraph-resync.timer");
     expect(res.stdout).toContain("OnUnitActiveSec=6h");
     expect(res.stdout).toContain(`project='${realpathSync(repo)}'`);
     expect(res.stdout).not.toContain("hermes cron create");

@@ -473,6 +473,8 @@ describe("the module stays a leaf that reads nothing", () => {
     expect([...source.matchAll(/from\s+"(\.[^"]+)"/g)].map((m) => m[1]!)).toEqual([
       "../brain/sessions/types.ts",
       "../platform-dirs.ts",
+      // A leaf of its own: the table of released spellings imports nothing.
+      "../short-name.ts",
     ]);
   });
 });

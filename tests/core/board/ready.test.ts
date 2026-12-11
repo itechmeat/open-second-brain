@@ -67,7 +67,7 @@ function move(
 
 describe("ready", () => {
   test("ready is To do, not deferred, no waiting_for and no open child", () => {
-    env = makeStoreEnv("osb-ready-ready-");
+    env = makeStoreEnv("o2b-ready-ready-");
     const todo = created(env.vault, "Plain card");
     const doing = doingCard(env.vault, "Busy card");
     const parent = created(env.vault, "Parent card");
@@ -187,7 +187,7 @@ describe("ready", () => {
   });
 
   test("the board lists each column in the ready order", () => {
-    env = makeStoreEnv("osb-ready-board-order-");
+    env = makeStoreEnv("o2b-ready-board-order-");
     const later = created(env.vault, "Later", { due: "2026-06-30" });
     const overdue = created(env.vault, "Overdue", { due: "2026-06-10" });
     const undated = created(env.vault, "Undated");
@@ -204,7 +204,7 @@ describe("ready", () => {
 
 describe("deferral", () => {
   test("a card deferred until a date is back in the column it had on that date, with no record written", () => {
-    env = makeStoreEnv("osb-ready-defer-date-");
+    env = makeStoreEnv("o2b-ready-defer-date-");
     const card = doingCard(env.vault, "Doing card");
     writeBoard(env.vault, [
       {
@@ -222,7 +222,7 @@ describe("deferral", () => {
   });
 
   test("a card deferred until a condition stays deferred", () => {
-    env = makeStoreEnv("osb-ready-defer-condition-");
+    env = makeStoreEnv("o2b-ready-defer-condition-");
     const card = created(env.vault, "Some day card");
     writeBoard(env.vault, [
       {
@@ -238,7 +238,7 @@ describe("deferral", () => {
 
 describe("collisions", () => {
   test("two accepted visible items of one debtor due the same day name each other", () => {
-    env = makeStoreEnv("osb-ready-collide-");
+    env = makeStoreEnv("o2b-ready-collide-");
     writeSource(env.vault);
     const p = pledge(env.vault, "Send the draft", "2026-06-25");
     const card = created(env.vault, "Renew the house policy", { due: "2026-06-25" });
@@ -254,7 +254,7 @@ describe("collisions", () => {
   });
 
   test("different debtors, undated items and Inbox candidates never collide", () => {
-    env = makeStoreEnv("osb-ready-no-collide-");
+    env = makeStoreEnv("o2b-ready-no-collide-");
     const mine = created(env.vault, "Mine", { due: "2026-06-25" });
     const theirs = created(env.vault, "Theirs", { due: "2026-06-25", debtor: "agent:helper" });
     const candidate = created(env.vault, "Candidate", { due: "2026-06-25", column: "inbox" });
@@ -269,7 +269,7 @@ describe("collisions", () => {
 
 describe("waiting", () => {
   test("a Waiting move without a condition is refused", () => {
-    env = makeStoreEnv("osb-ready-waiting-refused-");
+    env = makeStoreEnv("o2b-ready-waiting-refused-");
     const card = created(env.vault, "Card");
     const answer = writeBoardRecords(env.vault, [move(card.id, "waiting", card.record.id)], {
       channel: "cli",
@@ -278,7 +278,7 @@ describe("waiting", () => {
   });
 
   test("a move from Waiting back to To do clears the condition", () => {
-    env = makeStoreEnv("osb-ready-waiting-clear-");
+    env = makeStoreEnv("o2b-ready-waiting-clear-");
     const card = created(env.vault, "Card");
     const [waited] = writeBoard(env.vault, [
       move(card.id, "waiting", card.record.id, { waiting_for: "the invoice", waiting_on: "other" }),
@@ -296,7 +296,7 @@ describe("waiting", () => {
   });
 
   test("an agent's move to Waiting for a missing credential with waiting_on user is in waitingOn", () => {
-    env = makeStoreEnv("osb-ready-waiting-user-");
+    env = makeStoreEnv("o2b-ready-waiting-user-");
     const card = created(env.vault, "Deploy the site");
     writeBoard(
       env.vault,
@@ -312,7 +312,7 @@ describe("waiting", () => {
   });
 
   test("a placement of a pledge in Waiting carries the condition and waiting_on, no title, on this device", () => {
-    env = makeStoreEnv("osb-ready-waiting-pledge-");
+    env = makeStoreEnv("o2b-ready-waiting-pledge-");
     writeSource(env.vault);
     const p = pledge(env.vault, "Send the draft", "2026-06-25");
     writeBoard(env.vault, [

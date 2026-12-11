@@ -17,10 +17,10 @@
  * therefore a property of the hook's code, not of the machine it runs on.
  *
  * The environment it reads:
- *   - `OSB_TEST_CLOCK_JUMP_AT`: the read (counted from one) that jumps;
- *   - `OSB_TEST_CLOCK_JUMP_BY`: how far past the clock jumps, in
+ *   - `O2B_TEST_CLOCK_JUMP_AT`: the read (counted from one) that jumps;
+ *   - `O2B_TEST_CLOCK_JUMP_BY`: how far past the clock jumps, in
  *     milliseconds (default 60000, far beyond any budget a test sets);
- *   - `OSB_TEST_CLOCK_MARKER`: the file name the stack must name for a
+ *   - `O2B_TEST_CLOCK_MARKER`: the file name the stack must name for a
  *     read to count (default the quote-check hook).
  *
  * Nothing here reaches production code: the hook reads `Date.now()` as it
@@ -29,9 +29,9 @@
 
 const realNow = Date.now;
 
-const jumpAt = Number(process.env["OSB_TEST_CLOCK_JUMP_AT"] ?? "0");
-const jumpBy = Number(process.env["OSB_TEST_CLOCK_JUMP_BY"] ?? "60000");
-const marker = process.env["OSB_TEST_CLOCK_MARKER"] ?? "answer-quote-check.ts";
+const jumpAt = Number(process.env["O2B_TEST_CLOCK_JUMP_AT"] ?? "0");
+const jumpBy = Number(process.env["O2B_TEST_CLOCK_JUMP_BY"] ?? "60000");
+const marker = process.env["O2B_TEST_CLOCK_MARKER"] ?? "answer-quote-check.ts";
 
 let reads = 0;
 

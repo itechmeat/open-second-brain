@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 const caller: PulseCaller = {
-  project: repoProject("open-second-brain"),
+  project: repoProject("sample-notes-box"),
   agent: "agent-one",
   session: "watch-loop-session",
   authority: "agent",
@@ -336,18 +336,18 @@ describe("a collision that arrives by sync (D2.2, A4)", () => {
   test("the check appends one renumber for the displaced item, and no other record", async () => {
     const a = writerMachine();
     const b = other();
-    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("osb1");
-    expect(raiseOn(b, caller, "Raised on b")).toBe("osb1");
+    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("snb1");
+    expect(raiseOn(b, caller, "Raised on b")).toBe("snb1");
     deliver(b, a.machine);
     const before = new Set(recordsOn(a.machine).map((r) => r.id));
     await start(a, new TestClock());
-    expect(await until(() => (a.page() ?? "").includes("=osb2"))).toBe(true);
+    expect(await until(() => (a.page() ?? "").includes("=snb2"))).toBe(true);
     const added = recordsOn(a.machine).filter((r) => !before.has(r.id));
     expect(added.map((r) => [r.kind, r.device])).toEqual([[PULSE_RENUMBER_KIND, a.machine.device]]);
     expect(added[0]!.body).toMatchObject({ claim: { n: 2 }, authority: "agent" });
     const line = (a.page() ?? "").split("\n").find((l) => l.includes("Raised on b"))!;
-    expect(line).toContain("=osb2");
-    expect(line).toContain(pulseLanguage("en").strings.was("osb1"));
+    expect(line).toContain("=snb2");
+    expect(line).toContain(pulseLanguage("en").strings.was("snb1"));
     expect(a.log().some((l) => l.includes("renumbered 1 item(s)"))).toBe(true);
   });
 });
@@ -356,8 +356,8 @@ describe("a check that cannot read the board whole after its renumber (D2.2)", (
   test("the refresh after the renumber decides the check: incomplete, with its list", () => {
     const a = writerMachine();
     const b = other();
-    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("osb1");
-    expect(raiseOn(b, caller, "Raised on b")).toBe("osb1");
+    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("snb1");
+    expect(raiseOn(b, caller, "Raised on b")).toBe("snb1");
     deliver(b, a.machine);
     leave.push(enterMachine(a));
     const shard = listShards(partitionDir(a.machine.root, "shared"), {

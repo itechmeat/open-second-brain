@@ -120,7 +120,7 @@ test("every named profile is defined with a description", () => {
 let tmp: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-profile-cfg-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-profile-cfg-"));
 });
 
 afterEach(() => {

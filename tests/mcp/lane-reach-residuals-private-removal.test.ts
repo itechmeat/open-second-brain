@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-private-removal-");
+  lane = makeLaneEnv("store", "o2b-lane-private-removal-");
   return lane;
 }
 

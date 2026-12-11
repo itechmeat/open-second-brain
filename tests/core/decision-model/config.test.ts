@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 function vaultWithBrainYaml(yaml: string): string {
-  const vault = mkdtempSync(join(tmpdir(), "osb-dm-config-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-dm-config-"));
   dirs.push(vault);
   mkdirSync(join(vault, "Brain"), { recursive: true });
   writeFileSync(join(vault, "Brain", "_brain.yaml"), yaml);
@@ -281,7 +281,7 @@ describe("decision-model key through the custody store", () => {
   const NOW = new Date("2026-06-05T10:00:00Z");
 
   function tempCustodyVault(): string {
-    const vault = mkdtempSync(join(tmpdir(), "osb-dm-custody-"));
+    const vault = mkdtempSync(join(tmpdir(), "o2b-dm-custody-"));
     dirs.push(vault);
     mkdirSync(join(vault, "Brain"), { recursive: true });
     return vault;
@@ -336,7 +336,7 @@ describe("decision-model key through the custody store", () => {
 // `$secret:NAME` literal - the doctor could probe an endpoint with it.
 
 function diagnosticsCustodyVault(): string {
-  const vault = mkdtempSync(join(tmpdir(), "osb-dm-check-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-dm-check-"));
   dirs.push(vault);
   mkdirSync(join(vault, "Brain"), { recursive: true });
   return vault;
@@ -443,7 +443,7 @@ describe("decision-model check (diagnostics) through the custody store", () => {
 // adapter would actually send.
 
 function factoryCustodyVault(): string {
-  const vault = mkdtempSync(join(tmpdir(), "osb-dm-factory-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-dm-factory-"));
   dirs.push(vault);
   mkdirSync(join(vault, "Brain"), { recursive: true });
   return vault;

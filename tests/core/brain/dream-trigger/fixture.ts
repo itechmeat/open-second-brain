@@ -59,7 +59,7 @@ export interface TriggerFixture {
 export function makeTriggerFixture(
   options: { readonly owner?: string | null; readonly layout?: "env" | "vault" } = {},
 ): TriggerFixture {
-  const tmp = mkdtempSync(join(tmpdir(), "osb-trigger-"));
+  const tmp = mkdtempSync(join(tmpdir(), "o2b-trigger-"));
   const vault = options.layout === "vault" ? join(tmp, "vault") : null;
   const storeRoot = vault !== null ? join(vault, STORE_VAULT_DIR) : join(tmp, "store");
   const configPath = join(tmp, "config.yaml");

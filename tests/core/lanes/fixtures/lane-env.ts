@@ -47,7 +47,7 @@ export interface LaneEnv {
 
 export function makeLaneEnv(
   mode: LaneMode,
-  prefix = "osb-lane-",
+  prefix = "o2b-lane-",
   options: { readonly partitions?: ReadonlyArray<"shared" | "private"> } = {},
 ): LaneEnv {
   const env = makeStoreEnv(prefix, {

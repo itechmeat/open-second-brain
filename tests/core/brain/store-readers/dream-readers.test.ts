@@ -25,7 +25,7 @@ import {
 
 let twins: MemoryTwins;
 beforeAll(() => {
-  twins = makeMemoryTwins("osb-wp2a-dream-");
+  twins = makeMemoryTwins("o2b-wp2a-dream-");
 });
 afterAll(() => twins.cleanup());
 
@@ -81,7 +81,7 @@ describe("a dream pass", () => {
   // The pass writes the store (and its digest caches), so it gets twins of
   // its own: the shared twins the parity tests read stay as built.
   test("a real pass on the switched twin writes no byte under Brain/", () => {
-    const own = makeMemoryTwins("osb-wp2a-dream-pass-");
+    const own = makeMemoryTwins("o2b-wp2a-dream-pass-");
     try {
       useEnv(own.switched);
       const brain = join(own.switched.vault, "Brain");

@@ -5,7 +5,7 @@
  * list names only `index.md` and `log.md`), and it carries no
  * `visibility:` of its own, yet it compiles the principles of preferences
  * that may reserve themselves against remote reads. `brain_context`, the
- * `osb://preferences/active` resource and `brain_pre_compress_pack` render
+ * `o2b://preferences/active` resource and `brain_pre_compress_pack` render
  * the digest per reader; every generic page reader (search, read,
  * backlinks and the rest) asks the shared reach predicate instead, which
  * withholds the compiled digest pages at remote reach.

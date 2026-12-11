@@ -1,7 +1,7 @@
 /**
  * Partner integration with codegraph (https://github.com/colbymchenry/codegraph).
  *
- * OSB never installs, initializes, or writes data for codegraph. This
+ * O2B never installs, initializes, or writes data for codegraph. This
  * module only detects presence and reports back through the standard
  * doctor `CheckResult` shape so agents (and humans) know whether the
  * partner tool is available, indexed, or missing in the current scope.
@@ -29,7 +29,7 @@ const DEFAULT_LIMIT = 50;
 /**
  * The partner CLI's own vocabulary, in one place.
  *
- * These four tokens are the entire surface OSB knows about codegraph, and
+ * These four tokens are the entire surface O2B knows about codegraph, and
  * they were previously written out five times across two modules - the
  * spawn arguments here, and the remediation sentence `run: codegraph init
  * <path>` in two separately worded messages. A partner that renames a
@@ -37,10 +37,10 @@ const DEFAULT_LIMIT = 50;
  * copies of the remediation could drift into saying different things about
  * the same repair.
  *
- * The invariant this constant serves is unchanged and absolute: OSB never
+ * The invariant this constant serves is unchanged and absolute: O2B never
  * installs, initializes, or writes data for codegraph. `initSubcommand`
- * exists so OSB can *quote* the command an operator (or their crontab) runs
- * themselves, never so OSB can run it.
+ * exists so O2B can *quote* the command an operator (or their crontab) runs
+ * themselves, never so O2B can run it.
  */
 export const CODEGRAPH_CLI = Object.freeze({
   /** Executable name looked up on PATH. */
@@ -376,7 +376,7 @@ export function defaultRunStatusJson(
 /**
  * Doctor-grade check for codegraph partnership. Returns `null` (skip, no
  * doctor output) when the current scope is not a code project or when the
- * codegraph CLI is not installed — codegraph is an optional partner OSB
+ * codegraph CLI is not installed — codegraph is an optional partner O2B
  * never installs, so its absence must not fail doctor.
  *
  * Non-null results carry a single `code_graph` `CheckResult` describing
@@ -405,7 +405,7 @@ export function checkCodegraph(
   const cliPath = whichFn();
 
   if (!cliPath) {
-    // codegraph is an optional partner OSB never installs. If the CLI is not
+    // codegraph is an optional partner O2B never installs. If the CLI is not
     // on PATH there is nothing to check — skip silently rather than failing
     // doctor, so `o2b doctor` stays green for users (and CI) without codegraph.
     return null;
@@ -585,7 +585,7 @@ function evaluateProjectStatus(project: string, deps?: CodegraphCheckDeps): Eval
   const base = `code project at ${project}: indexed (${nodes} nodes, ${files} files)`;
 
   // Read-only graph-health gate. Runs after the partner has indexed the graph
-  // and before OSB surfaces trust it. Findings are non-blocking: the graph is
+  // and before O2B surfaces trust it. Findings are non-blocking: the graph is
   // present and usable, so `ok` stays true (a cache-root mismatch, common in
   // worktree checkouts, must not fail `o2b doctor`) - but the summary is
   // appended so an operator sees the warning and can drill in via

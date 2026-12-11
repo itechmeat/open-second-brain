@@ -105,7 +105,7 @@ const SCAN = { operation: "scan" };
 
 describe("a scan that meets a private open trigger for its key", () => {
   test("a remote scan that meets a private trigger for its key adds nothing", async () => {
-    const e = makeLaneEnv("store", "osb-lane-prove-trigger-scan-");
+    const e = makeLaneEnv("store", "o2b-lane-prove-trigger-scan-");
     lanes.push(e);
     const id = seed(e);
     const path = `Brain/triggers/${id}.md`;
@@ -144,7 +144,7 @@ describe("a scan that meets a private open trigger for its key", () => {
   });
 
   test("a local scan records the sighting on the private trigger", async () => {
-    const e = makeLaneEnv("store", "osb-lane-prove-trigger-scan-local-");
+    const e = makeLaneEnv("store", "o2b-lane-prove-trigger-scan-local-");
     lanes.push(e);
     const id = seed(e);
     const before = records(e);

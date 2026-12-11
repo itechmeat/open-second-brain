@@ -1,7 +1,7 @@
 /**
  * Client-supplied idempotency-key ledger (C1 / t_213f356b).
  *
- * OSB is multi-runtime (Hermes, Claude Code, Codex, opencode) and the
+ * O2B is multi-runtime (Hermes, Claude Code, Codex, opencode) and the
  * feedback / signal write path is a file-append operation. A retried or
  * double-delivered tool call can therefore append a duplicate record,
  * and the implicit slug-based dedupe silently MERGES genuinely-different

@@ -89,7 +89,7 @@ function setSessionsPolicy(lines: string[]): void {
 describe("importSession - session entity mining", () => {
   test("an admitted turn mints one mention per (family, key, session)", async () => {
     const path = writeUserSession("mining-basic.jsonl", [
-      "wire `SessionStore` to https://osb.example/run today",
+      "wire `SessionStore` to https://o2b.example/run today",
     ]);
 
     const result = await importSession(vault, path, { agent: "tester", now: NOW });
@@ -99,7 +99,7 @@ describe("importSession - session entity mining", () => {
     const records = ledgerMentions();
     expect(records.length).toBe(2);
     const keys = records.map((r) => `${r.payload["family"]}:${r.payload["key"]}`).toSorted();
-    expect(keys).toEqual(["symbol:SessionStore", "url:https://osb.example/run"]);
+    expect(keys).toEqual(["symbol:SessionStore", "url:https://o2b.example/run"]);
     // Provenance keys on the portable session identity, never a host path.
     for (const record of records) {
       expect(record.payload["session_ref"]).toBe("mining-basic.jsonl");
@@ -135,7 +135,7 @@ describe("importSession - session entity mining", () => {
   test("secret-shaped tokens are refused and counted, never written", async () => {
     const tok = fakeCredential("tok", "en-9f8e7d6c5b");
     const path = writeUserSession("mining-secrets.jsonl", [
-      `key \`${FAKE_VENDOR_KEY}\` and https://osb.example/pull?token=${tok}`,
+      `key \`${FAKE_VENDOR_KEY}\` and https://o2b.example/pull?token=${tok}`,
     ]);
 
     const result = await importSession(vault, path, { agent: "tester", now: NOW });

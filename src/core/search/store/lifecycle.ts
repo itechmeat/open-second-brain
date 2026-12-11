@@ -334,7 +334,7 @@ export function restoreFromBakIfMissing(dbPath: string): void {
 }
 
 /**
- * The read open's schema gate. A corrupt or non-OSB sqlite file at the
+ * The read open's schema gate. A corrupt or non-O2B sqlite file at the
  * index path can make readSchemaVersion throw raw SQLITE errors (e.g.
  * "no such table: index_state"). Surface those as a typed
  * INDEX_UNREADABLE so callers see a code, not a stray Error.
@@ -639,7 +639,7 @@ export function openReadDatabase(
     // at all only raises on the FIRST statement, which is `applyPragmas`.
     // Untyped, that error escaped the self-heal path this module's callers
     // rely on, so the very case the read path documents itself as healing -
-    // a non-OSB file at the index path - was the one it did not heal.
+    // a non-O2B file at the index path - was the one it did not heal.
     const msg = e instanceof Error ? e.message : String(e);
     throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`);
   }

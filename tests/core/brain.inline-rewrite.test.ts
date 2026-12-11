@@ -1,7 +1,7 @@
 /**
  * Tests for `inline-rewrite.ts` — atomic in-place annotation of
- * `@osb` markers with `@osb✓ [[sig-...]]` (inline form) and info-string
- * flip from `osb` → `osb-checked` (block form).
+ * `@o2b` markers with `@o2b✓ [[sig-...]]` (inline form) and info-string
+ * flip from `o2b` → `o2b-checked` (block form).
  */
 
 import { afterEach, beforeEach, expect, describe, test } from "bun:test";
@@ -29,10 +29,10 @@ function writeTmp(name: string, content: string): string {
 }
 
 describe("rewriteMarkers (inline form)", () => {
-  test("rewrites '@osb ' to '@osb✓ [[sig-...]] '", async () => {
+  test("rewrites '@o2b ' to '@o2b✓ [[sig-...]] '", async () => {
     const path = writeTmp(
       "note.md",
-      "Some text\n@osb feedback negative topic=t principle=p\nMore text\n",
+      "Some text\n@o2b feedback negative topic=t principle=p\nMore text\n",
     );
     const markers = discoverMarkers(readFileSync(path, "utf8"));
     expect(markers.length).toBe(1);
@@ -41,14 +41,14 @@ describe("rewriteMarkers (inline form)", () => {
 
     const after = readFileSync(path, "utf8");
     expect(after).toMatch(
-      /^@osb✓ \[\[sig-2026-05-16-t\]\] feedback negative topic=t principle=p$/m,
+      /^@o2b✓ \[\[sig-2026-05-16-t\]\] feedback negative topic=t principle=p$/m,
     );
     expect(after).toMatch(/^Some text$/m);
     expect(after).toMatch(/^More text$/m);
   });
 
   test("re-running discoverMarkers after rewrite returns zero matches", async () => {
-    const path = writeTmp("note.md", "@osb feedback negative topic=t principle=p\n");
+    const path = writeTmp("note.md", "@o2b feedback negative topic=t principle=p\n");
     const first = discoverMarkers(readFileSync(path, "utf8"));
     await rewriteMarkers(path, [{ marker: first[0]!, signalId: "sig-x" }]);
     const second = discoverMarkers(readFileSync(path, "utf8"));
@@ -57,12 +57,12 @@ describe("rewriteMarkers (inline form)", () => {
 });
 
 describe("rewriteMarkers (block form)", () => {
-  test("flips info-string osb → osb-checked and prepends '<!-- @osb✓ [[id]] -->'", async () => {
+  test("flips info-string o2b → o2b-checked and prepends '<!-- @o2b✓ [[id]] -->'", async () => {
     const path = writeTmp(
       "note.md",
       [
         "Before",
-        "```osb",
+        "```o2b",
         "kind: feedback",
         "signal: positive",
         "topic: t",
@@ -78,8 +78,8 @@ describe("rewriteMarkers (block form)", () => {
     await rewriteMarkers(path, [{ marker: markers[0]!, signalId: "sig-2026-05-16-t" }]);
 
     const after = readFileSync(path, "utf8");
-    expect(after).toMatch(/^```osb-checked$/m);
-    expect(after).toMatch(/^<!-- @osb✓ \[\[sig-2026-05-16-t\]\] -->$/m);
+    expect(after).toMatch(/^```o2b-checked$/m);
+    expect(after).toMatch(/^<!-- @o2b✓ \[\[sig-2026-05-16-t\]\] -->$/m);
     // Body preserved.
     expect(after).toMatch(/^kind: feedback$/m);
     expect(after).toMatch(/^principle: p$/m);
@@ -90,7 +90,7 @@ describe("rewriteMarkers (block form)", () => {
   test("block rewrite is idempotent (re-run yields no new markers)", async () => {
     const path = writeTmp(
       "note.md",
-      ["```osb", "kind: feedback", "signal: positive", "topic: t", "principle: p", "```", ""].join(
+      ["```o2b", "kind: feedback", "signal: positive", "topic: t", "principle: p", "```", ""].join(
         "\n",
       ),
     );
@@ -106,9 +106,9 @@ describe("rewriteMarkers — mixed and multiple", () => {
     const path = writeTmp(
       "note.md",
       [
-        "@osb feedback negative topic=a principle=pa",
+        "@o2b feedback negative topic=a principle=pa",
         "...",
-        "@osb feedback positive topic=b principle=pb",
+        "@o2b feedback positive topic=b principle=pb",
         "",
       ].join("\n"),
     );
@@ -119,17 +119,17 @@ describe("rewriteMarkers — mixed and multiple", () => {
       { marker: markers[1]!, signalId: "sig-bbb" },
     ]);
     const after = readFileSync(path, "utf8");
-    expect(after).toMatch(/@osb✓ \[\[sig-aaa\]\] feedback negative topic=a/);
-    expect(after).toMatch(/@osb✓ \[\[sig-bbb\]\] feedback positive topic=b/);
+    expect(after).toMatch(/@o2b✓ \[\[sig-aaa\]\] feedback negative topic=a/);
+    expect(after).toMatch(/@o2b✓ \[\[sig-bbb\]\] feedback positive topic=b/);
   });
 
   test("handles mixed inline + block markers", async () => {
     const path = writeTmp(
       "note.md",
       [
-        "@osb feedback negative topic=a principle=pa",
+        "@o2b feedback negative topic=a principle=pa",
         "",
-        "```osb",
+        "```o2b",
         "kind: feedback",
         "signal: positive",
         "topic: b",
@@ -145,8 +145,8 @@ describe("rewriteMarkers — mixed and multiple", () => {
       { marker: markers[1]!, signalId: "sig-bbb" },
     ]);
     const after = readFileSync(path, "utf8");
-    expect(after).toMatch(/^@osb✓ \[\[sig-aaa\]\] feedback negative/m);
-    expect(after).toMatch(/^```osb-checked$/m);
-    expect(after).toMatch(/^<!-- @osb✓ \[\[sig-bbb\]\] -->$/m);
+    expect(after).toMatch(/^@o2b✓ \[\[sig-aaa\]\] feedback negative/m);
+    expect(after).toMatch(/^```o2b-checked$/m);
+    expect(after).toMatch(/^<!-- @o2b✓ \[\[sig-bbb\]\] -->$/m);
   });
 });

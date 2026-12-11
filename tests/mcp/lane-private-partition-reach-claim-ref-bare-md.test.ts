@@ -38,7 +38,7 @@ function remoteView(e: LaneEnv) {
 
 describe("a bare reference ending in .md that names a private lane entry by id", () => {
   test("a remote reference view hides the id the write-side judge holds", () => {
-    const e = makeLaneEnv("store", "osb-lane-claim-ref-bare-md-");
+    const e = makeLaneEnv("store", "o2b-lane-claim-ref-bare-md-");
     lane = e;
     writeLanePage(
       e.vault,

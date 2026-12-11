@@ -138,7 +138,7 @@ describe("the census search on a small tree", () => {
 
   /** A repository holding only `files` (paths relative to it), for the search. */
   function tree(files: Record<string, string>): { repo: string; src: string } {
-    const repo = mkdtempSync(join(tmpdir(), "osb-census-"));
+    const repo = mkdtempSync(join(tmpdir(), "o2b-census-"));
     roots.push(repo);
     for (const [rel, body] of Object.entries(files)) {
       const path = join(repo, rel);

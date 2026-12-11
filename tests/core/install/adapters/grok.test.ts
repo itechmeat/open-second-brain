@@ -27,8 +27,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-grok-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-grok-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-grok-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-grok-h-"));
 });
 afterEach(() => {
   for (const d of [vault, home]) {
@@ -85,7 +85,7 @@ describe("grok adapter - config path", () => {
     expect(grokAdapter.detect(env()).configPath).toBe(configPath());
   });
   test("GROK_HOME override is honoured", () => {
-    const gh = mkdtempSync(join(tmpdir(), "osb-grokhome-"));
+    const gh = mkdtempSync(join(tmpdir(), "o2b-grokhome-"));
     expect(grokAdapter.detect(env({ GROK_HOME: gh })).configPath).toBe(configPath(gh));
     try {
       rmSync(gh, { recursive: true, force: true });

@@ -120,7 +120,7 @@ function storeRecords(e: StoreEnv, kind: string) {
 
 describe("switched machine", () => {
   test("machine state lands in the device-local state and the vault does not change", () => {
-    env = makeStoreEnv("osb-device-state-");
+    env = makeStoreEnv("o2b-device-state-");
     switchDevice(env);
     const before = vaultOutsideLog(env.vault);
 
@@ -136,7 +136,7 @@ describe("switched machine", () => {
   });
 
   test("the freeze marker is device-local and still holds the content lane", () => {
-    env = makeStoreEnv("osb-device-state-");
+    env = makeStoreEnv("o2b-device-state-");
     switchDevice(env);
     const before = vaultOutsideLog(env.vault);
 
@@ -150,7 +150,7 @@ describe("switched machine", () => {
   });
 
   test("exact state is lane entries in the store, read back from the fold", () => {
-    env = makeStoreEnv("osb-device-state-");
+    env = makeStoreEnv("o2b-device-state-");
     switchDevice(env);
     const before = vaultOutsideLog(env.vault);
 
@@ -175,7 +175,7 @@ describe("switched machine", () => {
 
 describe("an exact-state aspect private by its partition", () => {
   test("an overwrite keeps the aspect out of shared", () => {
-    env = makeStoreEnv("osb-device-state-private-");
+    env = makeStoreEnv("o2b-device-state-private-");
     switchDevice(env);
     withOperationPrivacy(true, () =>
       writeExactState(env!.vault, "deploy-target", "secret host", NOW.getTime()),
@@ -189,7 +189,7 @@ describe("an exact-state aspect private by its partition", () => {
 
 describe("an exact-state aspect whose private shard is gone since this machine read it", () => {
   test("an overwrite stays out of shared (fail closed)", () => {
-    env = makeStoreEnv("osb-device-state-private-gone-");
+    env = makeStoreEnv("o2b-device-state-private-gone-");
     switchDevice(env);
     withOperationPrivacy(true, () =>
       writeExactState(env!.vault, "deploy-target", "secret host", NOW.getTime()),
@@ -209,7 +209,7 @@ describe("an exact-state aspect whose private shard is gone since this machine r
 
 describe("a shared exact-state aspect overwritten with a private value", () => {
   test("leaves no value for a machine that holds only shared", () => {
-    env = makeStoreEnv("osb-device-state-raise-");
+    env = makeStoreEnv("o2b-device-state-raise-");
     switchDevice(env);
     writeExactState(env.vault, "deploy-target", "public host", NOW.getTime());
     withOperationPrivacy(true, () =>
@@ -226,7 +226,7 @@ describe("a shared exact-state aspect overwritten with a private value", () => {
 
 describe("exact state clears and the dual write", () => {
   test("an unswitched clear dual-writes the tombstone, so the store forgets the aspect", () => {
-    env = makeStoreEnv("osb-device-state-clear-");
+    env = makeStoreEnv("o2b-device-state-clear-");
     writeExactState(env.vault, "branch", "main");
     expect(clearExactState(env.vault, "branch")).toBe(true);
     expect(storeRecords(env, LANE_ENTRY_REMOVE_KIND).map((r) => r.body["entry"])).toEqual([
@@ -237,7 +237,7 @@ describe("exact state clears and the dual write", () => {
   });
 
   test("an aspect with a shared and a private record is cleared in shared", () => {
-    env = makeStoreEnv("osb-device-state-mixed-", { dualWrite: false });
+    env = makeStoreEnv("o2b-device-state-mixed-", { dualWrite: false });
     switchDeviceAt(env.storeRoot);
     writeExactState(env.vault, "branch", "main");
     writeExactState(env.vault, "branch", "see <private>the secret branch</private>");
@@ -253,7 +253,7 @@ describe("exact state clears and the dual write", () => {
 
 describe("unswitched machine", () => {
   test("the same writers keep today's vault paths", () => {
-    env = makeStoreEnv("osb-device-state-");
+    env = makeStoreEnv("o2b-device-state-");
     const written = writeMachineState(env.vault);
     for (const [what, path] of Object.entries(written)) {
       expect({ what, inVault: path.startsWith(env.vault) }).toEqual({ what, inVault: true });
@@ -262,13 +262,13 @@ describe("unswitched machine", () => {
   });
 
   test("exact state keeps its lane files; the lane entry is only the phase 1 dual write", () => {
-    env = makeStoreEnv("osb-device-state-", { dualWrite: false });
+    env = makeStoreEnv("o2b-device-state-", { dualWrite: false });
     writeExactState(env.vault, "deploy-target", "staging");
     expect(readdirSync(join(env.vault, "Brain", "state"))).toEqual(["deploy-target.md"]);
     expect(storeRecords(env, LANE_ENTRY_KIND)).toEqual([]);
     env.cleanup();
 
-    env = makeStoreEnv("osb-device-state-");
+    env = makeStoreEnv("o2b-device-state-");
     writeExactState(env.vault, "deploy-target", "staging");
     expect(readdirSync(join(env.vault, "Brain", "state"))).toEqual(["deploy-target.md"]);
     expect(storeRecords(env, LANE_ENTRY_KIND).map((r) => r.body["entry"])).toEqual([

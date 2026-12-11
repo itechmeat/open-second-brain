@@ -1,6 +1,6 @@
 /**
  * MCP integration test for `brain_ingest_source` (Knowledge Provenance suite).
- * The agent supplies the extraction + summary; OSB writes entity pages and a
+ * The agent supplies the extraction + summary; O2B writes entity pages and a
  * per-source summary page. Handler exercised directly with a minimal context.
  */
 

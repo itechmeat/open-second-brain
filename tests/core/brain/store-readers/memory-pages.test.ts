@@ -20,7 +20,7 @@ import { makeMemoryTwins, normalized, useEnv, type MemoryTwins } from "../fixtur
 
 let twins: MemoryTwins;
 beforeAll(() => {
-  twins = makeMemoryTwins("osb-wp2a-pages-");
+  twins = makeMemoryTwins("o2b-wp2a-pages-");
 });
 afterAll(() => twins.cleanup());
 

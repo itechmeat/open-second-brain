@@ -6,7 +6,7 @@ import {
 } from "../../../src/core/install/json-merge.ts";
 import type { McpPayload } from "../../../src/core/install/types.ts";
 
-const OSB_PAYLOAD: McpPayload = {
+const O2B_PAYLOAD: McpPayload = {
   full: {
     command: "o2b",
     args: ["mcp", "--vault", "/home/u/vault"],
@@ -21,7 +21,7 @@ const OSB_PAYLOAD: McpPayload = {
 
 describe("mergeMcpServers", () => {
   test("creates file from scratch when input is empty", () => {
-    const out = mergeMcpServers("", OSB_PAYLOAD);
+    const out = mergeMcpServers("", O2B_PAYLOAD);
     const parsed = JSON.parse(out);
     expect(Object.keys(parsed.mcpServers)).toEqual([
       "open-second-brain",
@@ -31,19 +31,19 @@ describe("mergeMcpServers", () => {
   });
 
   test("creates file from null/undefined-ish empty whitespace", () => {
-    const out = mergeMcpServers("   \n  ", OSB_PAYLOAD);
+    const out = mergeMcpServers("   \n  ", O2B_PAYLOAD);
     const parsed = JSON.parse(out);
     expect(parsed.mcpServers["open-second-brain"]).toBeDefined();
   });
 
-  test("preserves unrelated mcpServers keys, OSB keys appended", () => {
+  test("preserves unrelated mcpServers keys, O2B keys appended", () => {
     const before = `{
   "mcpServers": {
     "other": { "command": "x", "args": [] }
   }
 }
 `;
-    const out = mergeMcpServers(before, OSB_PAYLOAD);
+    const out = mergeMcpServers(before, O2B_PAYLOAD);
     const parsed = JSON.parse(out);
     expect(Object.keys(parsed.mcpServers)).toEqual([
       "other",
@@ -59,19 +59,19 @@ describe("mergeMcpServers", () => {
   "mcpServers": {}
 }
 `;
-    const out = mergeMcpServers(before, OSB_PAYLOAD);
+    const out = mergeMcpServers(before, O2B_PAYLOAD);
     const parsed = JSON.parse(out);
     expect(parsed.theme).toBe("dark");
   });
 
-  test("overwrites old OSB keys with current canonical payload", () => {
+  test("overwrites old O2B keys with current canonical payload", () => {
     const before = `{
   "mcpServers": {
     "open-second-brain": { "command": "o2b", "args": ["mcp", "--vault", "/OLD"] }
   }
 }
 `;
-    const out = mergeMcpServers(before, OSB_PAYLOAD);
+    const out = mergeMcpServers(before, O2B_PAYLOAD);
     const parsed = JSON.parse(out);
     expect(parsed.mcpServers["open-second-brain"].args).toEqual([
       "mcp",
@@ -87,7 +87,7 @@ describe("mergeMcpServers", () => {
   }
 }
 `;
-    const out = mergeMcpServers(before, OSB_PAYLOAD, { topLevelKey: "mcp_servers" });
+    const out = mergeMcpServers(before, O2B_PAYLOAD, { topLevelKey: "mcp_servers" });
     const parsed = JSON.parse(out);
     expect(parsed.mcp_servers["open-second-brain"]).toBeDefined();
     expect(parsed.mcp_servers.other.command).toBe("x");
@@ -100,18 +100,18 @@ describe("mergeMcpServers", () => {
     }
 }
 `;
-    const out = mergeMcpServers(before, OSB_PAYLOAD);
+    const out = mergeMcpServers(before, O2B_PAYLOAD);
     // 4-space indent detection: at least one line starts with exactly 4 spaces followed by a quote
     expect(out.split("\n").some((l) => /^ {4}"/.test(l))).toBe(true);
   });
 
   test("rejects malformed JSON with file context", () => {
-    expect(() => mergeMcpServers('{ "mcpServers":', OSB_PAYLOAD)).toThrow(JsonMergeError);
+    expect(() => mergeMcpServers('{ "mcpServers":', O2B_PAYLOAD)).toThrow(JsonMergeError);
   });
 });
 
 describe("removeMcpServers", () => {
-  test("removes both OSB keys, preserves others", () => {
+  test("removes both O2B keys, preserves others", () => {
     const before = mergeMcpServers(
       `{
   "mcpServers": {
@@ -119,7 +119,7 @@ describe("removeMcpServers", () => {
   }
 }
 `,
-      OSB_PAYLOAD,
+      O2B_PAYLOAD,
     );
     const after = removeMcpServers(before);
     const parsed = JSON.parse(after);
@@ -128,7 +128,7 @@ describe("removeMcpServers", () => {
     expect(parsed.mcpServers.other).toEqual({ command: "x" });
   });
 
-  test("noop when OSB keys not present", () => {
+  test("noop when O2B keys not present", () => {
     const before = `{
   "mcpServers": { "other": { "command": "x" } }
 }
@@ -171,7 +171,7 @@ const opencodeShape = (e: {
 
 describe("mergeMcpServers serializeEntry injection", () => {
   test("custom serializeEntry controls the on-disk entry shape", () => {
-    const out = mergeMcpServers("", OSB_PAYLOAD, {
+    const out = mergeMcpServers("", O2B_PAYLOAD, {
       topLevelKey: "mcp",
       serializeEntry: opencodeShape,
     });
@@ -194,7 +194,7 @@ describe("mergeMcpServers serializeEntry injection", () => {
   "theme": "dark"
 }
 `;
-    const out = mergeMcpServers(before, OSB_PAYLOAD, {
+    const out = mergeMcpServers(before, O2B_PAYLOAD, {
       topLevelKey: "mcp",
       serializeEntry: opencodeShape,
     });
@@ -211,8 +211,8 @@ describe("mergeMcpServers serializeEntry injection", () => {
   });
 
   test("omitting serializeEntry keeps the default shape byte-identical", () => {
-    const explicit = mergeMcpServers("", OSB_PAYLOAD, { serializeEntry: undefined });
-    const implicit = mergeMcpServers("", OSB_PAYLOAD);
+    const explicit = mergeMcpServers("", O2B_PAYLOAD, { serializeEntry: undefined });
+    const implicit = mergeMcpServers("", O2B_PAYLOAD);
     expect(explicit).toBe(implicit);
     const parsed = JSON.parse(implicit);
     expect(parsed.mcpServers["open-second-brain"]).toEqual({

@@ -38,7 +38,7 @@ const FEEDBACK = [
 
 describe("o2b brain feedback output", () => {
   test("store-only: text and JSON name store records", async () => {
-    env = makeStoreEnv("osb-cliout-fb-store-");
+    env = makeStoreEnv("o2b-cliout-fb-store-");
     switchDevice(env.storeRoot);
     const before = brainTreeDigest(env.vault);
     const text = await cli(FEEDBACK);
@@ -55,7 +55,7 @@ describe("o2b brain feedback output", () => {
   });
 
   test("unswitched: the vault-relative files, as before", async () => {
-    env = makeStoreEnv("osb-cliout-fb-legacy-");
+    env = makeStoreEnv("o2b-cliout-fb-legacy-");
     const text = await cli(FEEDBACK);
     expect(text.stdout).toMatch(/^signal: Brain\/inbox\/sig-/m);
     expect(text.stdout).toMatch(/^preference: Brain\/preferences\/pref-/m);
@@ -64,7 +64,7 @@ describe("o2b brain feedback output", () => {
 
 describe("o2b brain export --format llms-txt header", () => {
   test("store-only: points at the brain store, not Brain/preferences/", async () => {
-    env = makeStoreEnv("osb-cliout-export-store-");
+    env = makeStoreEnv("o2b-cliout-export-store-");
     switchDevice(env.storeRoot);
     const res = await cli(["brain", "export", "--format", "llms-txt"]);
     expect(res.returncode).toBe(0);
@@ -73,7 +73,7 @@ describe("o2b brain export --format llms-txt header", () => {
   });
 
   test("unswitched: the header names the files, as before", async () => {
-    env = makeStoreEnv("osb-cliout-export-legacy-");
+    env = makeStoreEnv("o2b-cliout-export-legacy-");
     const res = await cli(["brain", "export", "--format", "llms-txt"]);
     expect(res.stdout).toContain("live under `<vault>/Brain/preferences/`");
   });
@@ -81,7 +81,7 @@ describe("o2b brain export --format llms-txt header", () => {
 
 describe("help texts", () => {
   test("note and scan-inline describe the brain log and inbox, not only their files", async () => {
-    env = makeStoreEnv("osb-cliout-help-");
+    env = makeStoreEnv("o2b-cliout-help-");
     const note = await cli(["brain", "note", "--help"]);
     expect(note.stdout).toContain("brain log");
     expect(note.stdout).not.toMatch(/line to Brain\/log/);
@@ -92,7 +92,7 @@ describe("help texts", () => {
 
 describe("no vault configured on a store-only machine", () => {
   test("brain note works and names the store shard", async () => {
-    env = makeStoreEnv("osb-cliout-novault-note-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-cliout-novault-note-", { legacyTree: false, configureVault: false });
     const res = await cli(["brain", "note", "milestone without a vault", "--json"]);
     expect(res.returncode).toBe(0);
     const parsed = JSON.parse(res.stdout) as Record<string, string>;
@@ -101,7 +101,7 @@ describe("no vault configured on a store-only machine", () => {
   });
 
   test("the memory-contract verbs no longer refuse for lack of a vault", async () => {
-    env = makeStoreEnv("osb-cliout-novault-refuse-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-cliout-novault-refuse-", { legacyTree: false, configureVault: false });
     for (const [verb, args] of [
       ["feedback", ["--topic", "t", "--signal", "positive", "--principle", "p"]],
       ["status", []],

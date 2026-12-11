@@ -61,7 +61,7 @@ const basePath = (b: BoardBed) => join(b.view(), "board.base");
 
 describe("16.2 board.base", () => {
   test("exactly the YAML of design D18: the view comment, All, then a view per project, this store's id", () => {
-    const b = withProjects("osb-board-base-shape-", ["web", "app"]);
+    const b = withProjects("o2b-board-base-shape-", ["web", "app"]);
     expect(b.read("board.base")).toBe(
       [
         `# ${viewStrings(null).boardAbout}`,
@@ -80,7 +80,7 @@ describe("16.2 board.base", () => {
   });
 
   test("the view language's line comes first", () => {
-    const b = (bed = makeBoardBed("osb-board-base-language-"));
+    const b = (bed = makeBoardBed("o2b-board-base-language-"));
     b.setting("view.language", "ru");
     b.setting("board.vault_board", "on");
     b.pledge("loose", { title: "Loose pledge", due: "2026-06-25" });
@@ -89,7 +89,7 @@ describe("16.2 board.base", () => {
   });
 
   test("a second render with nothing changed writes nothing; a new project adds its view", () => {
-    const b = withProjects("osb-board-base-idle-", ["app"]);
+    const b = withProjects("o2b-board-base-idle-", ["app"]);
     const old = new Date(BOARD_T0 - 10 * DAY_MS);
     utimesSync(basePath(b), old, old);
     const before = [b.read("board.base"), statSync(basePath(b)).mtimeMs];
@@ -102,7 +102,7 @@ describe("16.2 board.base", () => {
   });
 
   test("a base the user edited is written again, the user's bytes recoverable", () => {
-    const b = withProjects("osb-board-base-edited-", ["app"]);
+    const b = withProjects("o2b-board-base-edited-", ["app"]);
     const original = b.read("board.base");
     const edited = `${original}${view("mine", "mine").join("\n")}\n`;
     writeFileSync(basePath(b), edited);
@@ -112,7 +112,7 @@ describe("16.2 board.base", () => {
   });
 
   test("a deleted base is written again with the views of the current projects; another .base file beside it keeps its bytes", () => {
-    const b = withProjects("osb-board-base-copy-", ["app"]);
+    const b = withProjects("o2b-board-base-copy-", ["app"]);
     const copy = join(b.view(), "my-board.base");
     writeFileSync(copy, b.read("board.base"));
     const original = b.read("board.base");

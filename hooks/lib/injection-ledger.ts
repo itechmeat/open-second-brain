@@ -31,12 +31,12 @@
 
 import { parseHookStamp, readHookStamp, updateHookState } from "./session-state.ts";
 
-export const LEDGER_KEY_RECALL = "osb.recall_inject.injected";
-export const LEDGER_KEY_ACTIVE = "osb.active_inject.emitted";
-export const LEDGER_KEY_REGROUND = "osb.reground.queue";
-export const LEDGER_KEY_SUBAGENT_INJECT = "osb.subagent_inject.delivered";
-export const LEDGER_KEY_COUNTERPARTY_BRIEF = "osb.counterparty_brief.delivered";
-export const LEDGER_KEY_OUTDATED_SESSION = "osb.outdated_session.noticed";
+export const LEDGER_KEY_RECALL = "o2b.recall_inject.injected";
+export const LEDGER_KEY_ACTIVE = "o2b.active_inject.emitted";
+export const LEDGER_KEY_REGROUND = "o2b.reground.queue";
+export const LEDGER_KEY_SUBAGENT_INJECT = "o2b.subagent_inject.delivered";
+export const LEDGER_KEY_COUNTERPARTY_BRIEF = "o2b.counterparty_brief.delivered";
+export const LEDGER_KEY_OUTDATED_SESSION = "o2b.outdated_session.noticed";
 
 /** Lifetime of every ledger entry (24 h), refreshed on every write. */
 export const LEDGER_TTL_MS = 86_400_000;

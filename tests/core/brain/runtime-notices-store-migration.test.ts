@@ -48,7 +48,7 @@ let vault: string;
 let configPath: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "osb-notices-migration-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-notices-migration-"));
   vault = join(root, "vault");
   configPath = join(root, "config.yaml");
   writeFileSync(configPath, `vault: ${vault}\n`);

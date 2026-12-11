@@ -16,7 +16,7 @@ const LATER = new Date("2026-06-03T13:30:00Z");
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-intentions-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-intentions-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

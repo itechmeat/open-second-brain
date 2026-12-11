@@ -72,7 +72,7 @@ function blockOn(root: string, device: string, name: string): string {
 describe("a 2.2.0 collision: the holder answered, the displaced item open", () => {
   let board: BoardStore;
   beforeEach(() => {
-    board = boardStore("osb-pulse-displaced-");
+    board = boardStore("o2b-pulse-displaced-");
     const claimA = ref(at(0));
     const claimB = ref(at(1));
     const held = ref(at(2));
@@ -152,7 +152,7 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
   });
 
   test("the command's listing and show carry the mark and the page's order", async () => {
-    const parent = mkTemp("osb-pulse-displaced-cli-");
+    const parent = mkTemp("o2b-pulse-displaced-cli-");
     const m: Machine = { root: board.root, device: "dev-a" };
     const list = await o2bOn(m, ["list"], parent);
     expect(list.returncode).toBe(0);
@@ -205,7 +205,7 @@ describe("a token collision before and after its renumber", () => {
     tick();
     deliver(a, b);
     deliver(b, a);
-    const parent = mkTemp("osb-pulse-token-cli-");
+    const parent = mkTemp("o2b-pulse-token-cli-");
 
     expect(lineOf(blockOn(a.root, a.device, "alpha"), "on b")).toBe(
       "=al1 (number is changing) notice: on b",

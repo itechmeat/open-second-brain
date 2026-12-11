@@ -34,7 +34,7 @@ let board: BoardStore;
 // A run from a child session must not refuse these writes, and must keep its role.
 let savedRole: string | undefined;
 beforeEach(() => {
-  board = boardStore("osb-pulse-notice-write-");
+  board = boardStore("o2b-pulse-notice-write-");
   savedRole = process.env[SESSION_ROLE_ENV];
   delete process.env[SESSION_ROLE_ENV];
 });

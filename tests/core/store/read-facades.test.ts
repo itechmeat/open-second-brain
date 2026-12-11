@@ -53,7 +53,7 @@ function writePref(slug: string, extra: Record<string, unknown> = {}): string {
 }
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-read-facades-");
+  env = makeStoreEnv("o2b-read-facades-");
   writePref("alpha");
   writePref("beta");
   const gamma = writePref("gamma");
@@ -166,7 +166,7 @@ describe("each facade returns the same data from the store as from the legacy fi
 describe("a store-only machine with no store reads as empty", () => {
   test("every facade", () => {
     env.cleanup();
-    env = makeStoreEnv("osb-read-facades-empty-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-read-facades-empty-", { legacyTree: false, partitions: [] });
     const ctx: ReadContext = { vault: null };
     expect(readPreferences(ctx)).toEqual([]);
     expect(readSignals(ctx)).toEqual([]);

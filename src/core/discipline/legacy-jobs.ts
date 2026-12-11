@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const LEGACY_PREFIXES = ["osb-discipline-report-", "osb-weekly-brain-digest-"];
+import { envValue, RELEASED_HERMES_JOB_PREFIXES } from "../short-name.ts";
 
 export interface LegacyDisciplineJobs {
   readonly file: string;
@@ -12,7 +12,7 @@ export interface LegacyDisciplineJobs {
 /** Find old Open Second Brain jobs without changing Hermes state. */
 export function findLegacyDisciplineJobs(): LegacyDisciplineJobs | null {
   const home = process.env["HERMES_HOME"] || join(homedir(), ".hermes");
-  const file = process.env["OSB_HERMES_JOBS"] || join(home, "cron", "jobs.json");
+  const file = envValue(process.env, "O2B_HERMES_JOBS") ?? join(home, "cron", "jobs.json");
   if (!existsSync(file)) return null;
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -26,7 +26,8 @@ export function findLegacyDisciplineJobs(): LegacyDisciplineJobs | null {
     const ids = jobs.flatMap((job) => {
       if (typeof job !== "object" || job === null) return [];
       const id = (job as { id?: unknown }).id;
-      return typeof id === "string" && LEGACY_PREFIXES.some((prefix) => id.startsWith(prefix))
+      return typeof id === "string" &&
+        RELEASED_HERMES_JOB_PREFIXES.some((prefix) => id.startsWith(prefix))
         ? [id]
         : [];
     });

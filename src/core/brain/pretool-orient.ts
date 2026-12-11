@@ -85,9 +85,9 @@ export interface OrientInput {
   readonly toolInput: unknown;
   /** Absolute configured vault root; a read resolving inside it is "raw". */
   readonly vaultRoot: string;
-  /** True when the `osb.oriented.recent` stamp is live. */
+  /** True when the `o2b.oriented.recent` stamp is live. */
   readonly isOriented: boolean;
-  /** True when the `osb.oriented.blocked` stamp is live (block already fired). */
+  /** True when the `o2b.oriented.blocked` stamp is live (block already fired). */
   readonly alreadyBlocked: boolean;
 }
 

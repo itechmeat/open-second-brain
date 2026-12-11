@@ -1,5 +1,5 @@
 /**
- * The `osb://preferences/active` resource decides on the reader, not on
+ * The `o2b://preferences/active` resource decides on the reader, not on
  * what the vault withholds.
  *
  * `Brain/active.md` is generated, then a shared preference lands without
@@ -38,7 +38,7 @@ const MARKER = "zzwithheldprinciplezz";
 const PRIVATE_SLUG = "withheld";
 const PRIVATE_PATH = `Brain/preferences/pref-${PRIVATE_SLUG}.md`;
 const LATE_PRINCIPLE = "Name the late rule.";
-const ACTIVE_URI = "osb://preferences/active";
+const ACTIVE_URI = "o2b://preferences/active";
 const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
 /**
  * One stamp for every fixture event, taken once so the two vaults log the

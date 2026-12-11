@@ -62,7 +62,7 @@ function blockOf(
     names?: Readonly<Record<string, string>>;
   } = {},
 ): string {
-  const board = boardStore("osb-pulse-session-block-");
+  const board = boardStore("o2b-pulse-session-block-");
   setSystemTime(new Date(options.now ?? at(60)));
   try {
     if (options.language !== undefined) board.setting("pulse.language", options.language);
@@ -270,7 +270,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
 
 describe("pulseSessionBlock on a board stream that cannot be read whole", () => {
   test("the hooks answer from the snapshot on disk, brain_context from the fold made in memory", () => {
-    const store = makeTestStore("osb-pulse-session-block-");
+    const store = makeTestStore("o2b-pulse-session-block-");
     try {
       withDeviceId("dev-a", () => {
         const caller = {
@@ -322,7 +322,7 @@ describe("pulseSessionBlock on a board stream that cannot be read whole", () => 
 
 describe("pulseSessionBlock past its budget with no snapshot on disk (review of step S5)", () => {
   test("a hook gets no block and folds nothing; brain_context still folds in memory", () => {
-    const store = makeTestStore("osb-pulse-session-block-");
+    const store = makeTestStore("o2b-pulse-session-block-");
     try {
       withDeviceId("dev-a", () => {
         const caller = {
@@ -580,7 +580,7 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
       FOOTER_EN,
     ]);
     // The setting `pulse.turn_reminder` off takes the block away again.
-    const off = boardStore("osb-pulse-session-block-off-");
+    const off = boardStore("o2b-pulse-session-block-off-");
     setSystemTime(new Date(at(60)));
     try {
       off.setting("pulse.turn_reminder", false);

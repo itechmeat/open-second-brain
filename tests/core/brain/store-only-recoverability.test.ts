@@ -42,7 +42,7 @@ function seed(vault: string): void {
 }
 
 test("a switched machine's recovery point does not claim the store records it lacks", () => {
-  bench = makeMigrationBench("osb-recoverability-store-");
+  bench = makeMigrationBench("o2b-recoverability-store-");
   const { vault } = bench;
   seed(vault);
   expect(runMigration(vault, { settleMs: 0 }).ok).toBe(true);
@@ -58,7 +58,7 @@ test("a switched machine's recovery point does not claim the store records it la
 });
 
 test("an unswitched machine's recovery point still covers the Brain tree", () => {
-  bench = makeMigrationBench("osb-recoverability-legacy-");
+  bench = makeMigrationBench("o2b-recoverability-legacy-");
   const { vault } = bench;
   seed(vault);
   const done = deleteBySource(vault, SOURCE, { confirm: true, now: NOW });

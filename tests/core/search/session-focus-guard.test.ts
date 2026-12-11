@@ -29,7 +29,7 @@ let outside: string;
 
 beforeEach(() => {
   temp = createTempVault("session-focus-guard");
-  outside = mkdtempSync(join(tmpdir(), "osb-focus-guard-outside-"));
+  outside = mkdtempSync(join(tmpdir(), "o2b-focus-guard-outside-"));
 });
 
 afterEach(() => {

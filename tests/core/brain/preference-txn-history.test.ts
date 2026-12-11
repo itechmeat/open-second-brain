@@ -20,7 +20,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-pref-txn-hist-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-pref-txn-hist-"));
   mkdirSync(brainDirs(vault).preferences, { recursive: true });
 });
 

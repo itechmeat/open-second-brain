@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 function env(): LaneEnv {
-  lane = makeLaneEnv("store", "osb-lane-registers-");
+  lane = makeLaneEnv("store", "o2b-lane-registers-");
   return lane;
 }
 

@@ -37,7 +37,7 @@ const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
   for (const k of ENV_KEYS) saved[k] = process.env[k];
-  fx = makeStoreIndexFixture("osb-mcp-changes-");
+  fx = makeStoreIndexFixture("o2b-mcp-changes-");
   fx.open(LOCAL_DEVICE);
   const state = fx.dirs(LOCAL_DEVICE).env;
   process.env[STORE_ROOT_ENV] = fx.root;

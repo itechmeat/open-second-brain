@@ -73,8 +73,8 @@ let vault: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-ceiling-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-ceiling-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-ceiling-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-ceiling-h-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 

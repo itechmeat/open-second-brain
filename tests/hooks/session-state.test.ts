@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("hook session state", () => {
-  const KEY = "osb.nav_tier.last_injected";
+  const KEY = "o2b.nav_tier.last_injected";
 
   test("missing state reads as absent (null), never throws", () => {
     expect(readHookStamp(vault, "sess-1", KEY)).toBeNull();
@@ -133,16 +133,16 @@ describe("hook session state", () => {
 
   test("writing one key preserves other keys in the same session file", () => {
     const now = 5_000_000;
-    writeHookStamp(vault, "sess-1", "osb.nav_tier.last_injected", { expiresAt: now + 1000 });
-    writeHookStamp(vault, "sess-1", "osb.oriented.recent", { expiresAt: now + 2000 });
-    expect(readHookStamp(vault, "sess-1", "osb.nav_tier.last_injected", now)).not.toBeNull();
-    expect(readHookStamp(vault, "sess-1", "osb.oriented.recent", now)).not.toBeNull();
+    writeHookStamp(vault, "sess-1", "o2b.nav_tier.last_injected", { expiresAt: now + 1000 });
+    writeHookStamp(vault, "sess-1", "o2b.oriented.recent", { expiresAt: now + 2000 });
+    expect(readHookStamp(vault, "sess-1", "o2b.nav_tier.last_injected", now)).not.toBeNull();
+    expect(readHookStamp(vault, "sess-1", "o2b.oriented.recent", now)).not.toBeNull();
   });
 
   test("a contended scope lock fails the write open without clobbering existing stamps", () => {
     const now = 6_000_000;
-    const KEY_A = "osb.nav_tier.last_injected";
-    const KEY_B = "osb.oriented.recent";
+    const KEY_A = "o2b.nav_tier.last_injected";
+    const KEY_B = "o2b.oriented.recent";
     // First stamp lands normally.
     expect(writeHookStamp(vault, "sess-1", KEY_A, { expiresAt: now + 1000 })).toBe(true);
 
@@ -181,8 +181,8 @@ function dir(): string {
 }
 
 describe("updateHookState", () => {
-  const KEY_A = "osb.test.a";
-  const KEY_B = "osb.test.b";
+  const KEY_A = "o2b.test.a";
+  const KEY_B = "o2b.test.b";
 
   test("applies a mutator under the scope lock and preserves other keys", () => {
     const now = 7_000_000;
@@ -408,7 +408,7 @@ function plantOutside(link: "hook-state" | ".open-second-brain"): string {
 }
 
 describe("symlinked hook-state directories", () => {
-  const KEY = "osb.nav_tier.last_injected";
+  const KEY = "o2b.nav_tier.last_injected";
   // Far-future expiry: a stamp that expired mid-run would read as null for
   // that reason alone and pass the "reads as empty" cases vacuously.
   const LIVE = { expiresAt: Number.MAX_SAFE_INTEGER, data: { from: "outside" } };

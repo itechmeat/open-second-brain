@@ -54,7 +54,7 @@ function front(text: string): string[] {
 
 describe("16.1a the note's shape and names", () => {
   test("a note per item in the default view folder with the D18 properties, values JSON-quoted and dates bare", () => {
-    const b = on("osb-board-notes-shape-");
+    const b = on("o2b-board-notes-shape-");
     expect(b.view().endsWith(VIEW_DEFAULT_DIR)).toBe(true);
     const quote = ["first line", "# heading", "third [x](y) line"].join("\n");
     const pledge = b.pledge("send", {
@@ -90,7 +90,7 @@ describe("16.1a the note's shape and names", () => {
   });
 
   test("a done item's note holds its own completion", () => {
-    const b = on("osb-board-notes-done-");
+    const b = on("o2b-board-notes-done-");
     const done = b.pledge("old", { title: "Old call", due: "2026-06-10", fulfilled: "2026-06-18" });
     b.pass();
     const text = b.read(notePath(done));
@@ -99,7 +99,7 @@ describe("16.1a the note's shape and names", () => {
   });
 
   test("a hostile title in another script gives a note named by its key alone, and a retitle keeps the name", () => {
-    const b = on("osb-board-notes-names-");
+    const b = on("o2b-board-notes-names-");
     // `con: a/b <draft>?` spelled in Cyrillic letters, built from code points.
     const cyrillic = String.fromCodePoint(0x43a, 0x43e, 0x43d);
     const title = `${cyrillic}: a/b <draft>?`;
@@ -123,7 +123,7 @@ describe("16.1a the note's shape and names", () => {
 
   // Its own budget: 500 records and a pass writing 300 notes take about 6 s on a CI runner.
   test("500 shared items under the default cap: 300 notes, board.md, the project page and board.base", () => {
-    const b = on("osb-board-notes-cap-");
+    const b = on("o2b-board-notes-cap-");
     const topic = b.topic("Busy", "project:app");
     for (let i = 0; i < 500; i++) b.milestone(topic, `m${i}`, `Step ${i}`);
     b.pass();
@@ -135,7 +135,7 @@ describe("16.1a the note's shape and names", () => {
   }, 30_000);
 
   test("private items get no note", () => {
-    const b = on("osb-board-notes-private-");
+    const b = on("o2b-board-notes-private-");
     const hidden = b.topic("Hidden", "project:app", "private");
     const step = b.milestone(hidden, "m1", "Hidden step", "private");
     const shared = b.topic("Shared", "project:app");
@@ -156,7 +156,7 @@ function lineOf(text: string, title: string): string {
 
 describe("16.1b links, retirement, notes made by Bases", () => {
   test("board.md and a project page link each item's note relative to themselves", () => {
-    const b = on("osb-board-notes-links-");
+    const b = on("o2b-board-notes-links-");
     const topic = b.topic("App work", "project:app");
     const step = b.milestone(topic, "m1", "App step");
     b.pass();
@@ -168,7 +168,7 @@ describe("16.1b links, retirement, notes made by Bases", () => {
   });
 
   test("under the prefixed names the links lead to the prefixed folder", () => {
-    const b = on("osb-board-notes-prefixed-");
+    const b = on("o2b-board-notes-prefixed-");
     const root = b.vault();
     writeFileSync(join(root, "board.md"), "mine\n", { flag: "w" });
     const topic = b.topic("App work", "project:app");
@@ -185,7 +185,7 @@ describe("16.1b links, retirement, notes made by Bases", () => {
   });
 
   test("a note leaving the done window is retired; an edited one keeps its edited bytes recoverable", () => {
-    const b = on("osb-board-notes-retire-");
+    const b = on("o2b-board-notes-retire-");
     const quiet = b.pledge("quiet", {
       title: "Quiet call",
       due: "2026-06-10",
@@ -210,7 +210,7 @@ describe("16.1b links, retirement, notes made by Bases", () => {
   });
 
   test("a note dragged in Bases is written again, no record derived; a note made by the plus button stays", () => {
-    const b = on("osb-board-notes-drag-");
+    const b = on("o2b-board-notes-drag-");
     const pledge = b.pledge("send", { title: "Send the draft", due: "2026-06-25" });
     b.pass();
     const path = join(b.view(), notePath(pledge));
@@ -227,7 +227,7 @@ describe("16.1b links, retirement, notes made by Bases", () => {
   });
 
   test("the generic retirement leaves every live note in place", () => {
-    const b = on("osb-board-notes-generic-");
+    const b = on("o2b-board-notes-generic-");
     const pledge = b.pledge("send", { title: "Send the draft", due: "2026-06-25" });
     b.pass();
     const before = b.read(notePath(pledge));
@@ -239,7 +239,7 @@ describe("16.1b links, retirement, notes made by Bases", () => {
   });
 
   test("board.vault_notes off writes no note or base; switched off later it retires the notes and board.base, edited bytes kept, and no family file names a note", () => {
-    const b = (bed = makeBoardBed("osb-board-notes-off-"));
+    const b = (bed = makeBoardBed("o2b-board-notes-off-"));
     b.setting("board.vault_board", "on");
     b.setting("board.vault_notes", "off");
     const pledge = b.pledge("send", { title: "Send the draft", due: "2026-06-25" });
@@ -280,7 +280,7 @@ function readdirNames(dir: string): string[] {
 
 describe("16.1b vault readers and the link retargeting over card notes", () => {
   test("a note rewritten by a note rename's link retargeting is written again; readers derive nothing", () => {
-    const e = (env = makeStoreEnv("osb-board-notes-vault-"));
+    const e = (env = makeStoreEnv("o2b-board-notes-vault-"));
     const store = openStore({ root: e.storeRoot, device: "dev-a" });
     let clock = Date.UTC(2026, 5, 18, 12);
     const now = () => (clock += 1000);
@@ -338,7 +338,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
   });
 
   test("a title holding two colons in a row reads back unchanged from the written note", () => {
-    const b = on("osb-board-notes-colons-");
+    const b = on("o2b-board-notes-colons-");
     const title = "Fix std::move (due:: 2099-12-31)";
     const identity = b.pledge("colons", { title, due: "2026-06-25" });
     b.pass();

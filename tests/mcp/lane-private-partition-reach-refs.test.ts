@@ -52,7 +52,7 @@ afterEach(() => {
 const NOW = new Date("2026-11-20T10:00:00Z");
 
 function env(mode: LaneMode = "store"): LaneEnv {
-  lane = makeLaneEnv(mode, "osb-lane-refs-");
+  lane = makeLaneEnv(mode, "o2b-lane-refs-");
   return lane;
 }
 

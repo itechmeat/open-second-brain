@@ -19,7 +19,7 @@ let configPath: string;
 let ctx: ServerContext;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-attach-tool-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-attach-tool-"));
   const vault = join(tmp, "vault");
   // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
   mkdirSync(join(vault, "Brain"), { recursive: true });

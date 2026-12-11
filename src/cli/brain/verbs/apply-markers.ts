@@ -1,5 +1,5 @@
 /**
- * `o2b brain apply-markers` - `@osb set` marker write-back verb
+ * `o2b brain apply-markers` - `@o2b set` marker write-back verb
  * (today-operator-surface, t_d7be2a0c).
  *
  * Default is report mode (no writes): it lists every pending `set` marker

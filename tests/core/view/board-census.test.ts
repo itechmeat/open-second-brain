@@ -161,7 +161,7 @@ function expectGenerated(e: StoreEnv, note: string): void {
 
 describe("end to end over what the renderer wrote", () => {
   test("into the default view folder: every written path is a family path, and an intake citing it is refused", () => {
-    const { e, written } = rendered("osb-board-census-default-", false);
+    const { e, written } = rendered("o2b-board-census-default-", false);
     // board.md, the project page, the milestone's note and board.base (WP16).
     expect(written.length).toBe(4);
     for (const page of written) {
@@ -172,7 +172,7 @@ describe("end to end over what the renderer wrote", () => {
   });
 
   test("into the vault root, under the prefixed names: every written path is a family path, and refused", () => {
-    const { e, written } = rendered("osb-board-census-root-", true);
+    const { e, written } = rendered("o2b-board-census-root-", true);
     // board.md, the project page, the milestone's note and board.base (WP16).
     expect(written.length).toBe(4);
     for (const page of written) {

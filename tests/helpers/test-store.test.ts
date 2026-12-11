@@ -21,7 +21,7 @@ describe("makeTestStore", () => {
 
   test("a bare vault's write lands in the test's store, and cleanup takes it back", () => {
     const before = process.env[STORE_ROOT_ENV];
-    const vault = mkdtempSync(join(tmpdir(), "osb-test-store-vault-"));
+    const vault = mkdtempSync(join(tmpdir(), "o2b-test-store-vault-"));
     const store = makeTestStore();
     try {
       try {

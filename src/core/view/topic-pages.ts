@@ -103,7 +103,7 @@ function createdDay(topic: TopicState): string {
 export interface TopicPageOptions {
   /**
    * Show private topics and items too: for a local caller's read of one
-   * topic (the topic tool, `osb://topic/{id}`), never for the view.
+   * topic (the topic tool, `o2b://topic/{id}`), never for the view.
    */
   readonly includePrivate?: boolean;
   /**

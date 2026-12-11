@@ -58,7 +58,7 @@ describe("the setting in the shared settings fold", () => {
 
 describe("the setting through the settings writer", () => {
   test("the operator sets it on a switched machine; every reader sees the store value", () => {
-    env = makeStoreEnv("osb-silent-days-");
+    env = makeStoreEnv("o2b-silent-days-");
     switchDevice(env.storeRoot);
     const result = setBrainSetting(
       { vault: env.vault, authority: "human", agent: "t" },
@@ -79,7 +79,7 @@ describe("the setting through the settings writer", () => {
   });
 
   test("an agent may not set it: it decides when the legacy tree may leave the vault", () => {
-    env = makeStoreEnv("osb-silent-days-agent-");
+    env = makeStoreEnv("o2b-silent-days-agent-");
     switchDevice(env.storeRoot);
     let error: unknown = null;
     try {
@@ -96,7 +96,7 @@ describe("the setting through the settings writer", () => {
   });
 
   test("an out-of-range value is refused before anything is written", () => {
-    env = makeStoreEnv("osb-silent-days-range-");
+    env = makeStoreEnv("o2b-silent-days-range-");
     switchDevice(env.storeRoot);
     let error: unknown = null;
     try {

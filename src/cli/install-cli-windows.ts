@@ -98,8 +98,8 @@ function samePath(a: string, b: string): boolean {
   return resolve(a).toLowerCase() === resolve(b).toLowerCase();
 }
 
-/** `<anything>\scripts\<name>.cmd` - a launcher target from some OSB checkout. */
-function looksLikeOsbLauncherTarget(target: string, name: string): boolean {
+/** `<anything>\scripts\<name>.cmd` - a launcher target from some O2B checkout. */
+function looksLikeO2bLauncherTarget(target: string, name: string): boolean {
   const parts = resolve(target).split(sep);
   return (
     parts[parts.length - 1]?.toLowerCase() === launcherFileName(name).toLowerCase() &&
@@ -159,7 +159,7 @@ export function installCliWindows(
         ]);
       } else if (
         current !== null &&
-        (!existsSync(current) || looksLikeOsbLauncherTarget(current, name))
+        (!existsSync(current) || looksLikeO2bLauncherTarget(current, name))
       ) {
         write(file, source);
         outcomes.push([name, `repointed: ${file} → ${source}`]);

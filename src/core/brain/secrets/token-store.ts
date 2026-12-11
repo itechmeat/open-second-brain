@@ -116,7 +116,7 @@ export const TOKEN_PREFIX_LENGTH = 12;
 export const ROTATION_GRACE_MS = 10 * 60 * 1000;
 
 /** The material prefix: short, recognisable in a config, not a secret. */
-const MATERIAL_PREFIX = "osbt_";
+const MATERIAL_PREFIX = "o2bt_";
 
 /**
  * `mcp_token_<slug>` - underscores only, lowercase, so the name is a

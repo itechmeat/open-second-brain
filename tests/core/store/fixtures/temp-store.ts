@@ -33,7 +33,7 @@ export interface TempStore {
   cleanup(): void;
 }
 
-export function makeTempStore(prefix = "osb-store-"): TempStore {
+export function makeTempStore(prefix = "o2b-store-"): TempStore {
   const parent = mkdtempSync(join(tmpdir(), prefix));
   const root = join(parent, "store");
   const dirs = (machine: string): PlatformDirsEnv => ({

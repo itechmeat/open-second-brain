@@ -85,7 +85,7 @@ export type {
  * The `text` of the record a change of an item writes (design D15): an
  * agent's `change_text`, trimmed and checked by the rule, against the
  * tokens of the items on the board the change is planned against (change
- * pulse-spoken-text); with it the optional `spoken_text` (change
+ * pulse-spoken-text); with it the required `spoken_text` (change
  * pulse-spoken-ear), under the rule of a spoken text; for the owner's
  * command, which takes no text, the fixed sentence of `op` in the board
  * language, and no spoken one.
@@ -180,7 +180,7 @@ function resolveItem(
   if (text === null || parseSpelling(text) === null)
     return refuse(
       "invalid",
-      "number must be an item token such as osb4, or a number such as 12, 2.1 or 1@dev-b",
+      "number must be an item token such as o2b4, or a number such as 12, 2.1 or 1@dev-b",
       "number",
     );
   const chosen = change["item"];
@@ -638,14 +638,18 @@ export function planLines(
     boardTokens(ctx.view),
     "lines.change_text",
   );
-  if (text !== null && !(same && sentence === undefined))
-    return linesRefusal(text.message, text.field);
-  const spoken = spokenTextProblem(
-    lines["spoken_text"],
-    ctx.language,
-    boardTokens(ctx.view),
-    "lines.spoken_text",
-  );
+  const needsText = !(same && sentence === undefined);
+  if (text !== null && needsText) return linesRefusal(text.message, text.field);
+  // The spoken text goes with the change text: required with it, checked whenever given.
+  const spoken =
+    needsText || lines["spoken_text"] !== undefined
+      ? spokenTextProblem(
+          lines["spoken_text"],
+          ctx.language,
+          boardTokens(ctx.view),
+          "lines.spoken_text",
+        )
+      : null;
   if (spoken !== null) return linesRefusal(spoken.message, spoken.field);
   if (same) return { refusal: null, outcome: "already_recorded", records: [] };
   return {

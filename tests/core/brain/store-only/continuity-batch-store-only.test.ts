@@ -29,7 +29,7 @@ const row = (n: number, createdAt: string, extra: { private?: boolean } = {}) =>
 
 describe("a continuity batch once switched", () => {
   test("a batch with one private record lands whole in private", () => {
-    env = makeStoreEnv("osb-continuity-batch-", { dualWrite: false });
+    env = makeStoreEnv("o2b-continuity-batch-", { dualWrite: false });
     switchDevice(env.storeRoot);
     appendContinuityRecords(env.vault, [
       row(1, "2026-06-01T10:00:00.000Z"),
@@ -40,7 +40,7 @@ describe("a continuity batch once switched", () => {
   });
 
   test("a machine without private refuses the batch before appending any row", () => {
-    env = makeStoreEnv("osb-continuity-batch-shared-", {
+    env = makeStoreEnv("o2b-continuity-batch-shared-", {
       dualWrite: false,
       partitions: ["shared"],
     });
@@ -57,7 +57,7 @@ describe("a continuity batch once switched", () => {
   });
 
   test("with no vault the batch is appended and read back in its window", () => {
-    env = makeStoreEnv("osb-continuity-batch-novault-", {
+    env = makeStoreEnv("o2b-continuity-batch-novault-", {
       dualWrite: false,
       legacyTree: false,
       configureVault: false,

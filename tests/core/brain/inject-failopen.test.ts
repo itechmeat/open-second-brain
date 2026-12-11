@@ -11,7 +11,7 @@ import {
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-failopen-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-failopen-"));
   // A legacy vault: it keeps its machine state. A vault with no `Brain/`
   // is store-only and keeps that state device-local instead.
   mkdirSync(join(vault, "Brain"), { recursive: true });

@@ -38,7 +38,7 @@ import { capturesDir, capturesProcessedDir } from "../../../../src/core/brain/pa
 let vault: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-capture-note-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-capture-note-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 
@@ -316,7 +316,7 @@ describe("writeCaptureNote — declared page_types vocabulary (t_151a564c)", () 
   test("absent config fails open with byte-identical output", () => {
     writeConfig(null);
     const open = writeCaptureNote(vault, { body: "capture a thought", provenance: prov() });
-    const declaredVault = mkdtempSync(join(tmpdir(), "osb-capture-note-declared-"));
+    const declaredVault = mkdtempSync(join(tmpdir(), "o2b-capture-note-declared-"));
     try {
       mkdirSync(join(declaredVault, "Brain"), { recursive: true });
       writeFileSync(
@@ -409,7 +409,7 @@ const MARKER_BODY = [
   "",
   "see [[pref-target]] and [[pref-other|The Other]]",
   "",
-  "@osb set note=[[x]] field=a value=b",
+  "@o2b set note=[[x]] field=a value=b",
 ].join("\n");
 
 test("gate off: a body full of live markers persists byte-identical to the legacy shape", () => {
@@ -464,9 +464,9 @@ test("gate enforce: planted markers are inert on disk and the kinds are recorded
     expect(raw).toContain("\\[\\[pref-target\\]\\]");
     expect(raw).toContain("\\[\\[pref-other|The Other\\]\\]");
     expect(raw).toContain("\\#\\# Quoted");
-    expect(raw).toContain("\\@osb set note=");
+    expect(raw).toContain("\\@o2b set note=");
     // The conditional provenance key names the neutralized kinds, sorted.
-    expect(raw).toContain("neutralized_markers: [atx-heading, osb-inline, wikilink]");
+    expect(raw).toContain("neutralized_markers: [atx-heading, o2b-inline, wikilink]");
     // The reader hands back what was persisted, rendered as literal text.
     const read = readCaptureNote(vault, note.id)!;
     expect(read.body).toContain("\\[\\[pref-target\\]\\]");
@@ -506,21 +506,21 @@ test("gate enforce: a fence split across the body-guidance boundary cannot plant
     // scanner while both halves scanned clean on their own.
     const note = writeCaptureNote(vault, {
       body: "x\n```",
-      guidance: "```\n@osb feedback negative topic=t principle=p",
+      guidance: "```\n@o2b feedback negative topic=t principle=p",
       provenance: prov(),
     });
     const raw = readFileSync(join(vault, note.path), "utf8");
     // The rendered page bytes carry no live marker ...
     expect(discoverMarkers(raw)).toHaveLength(0);
-    expect(raw).toContain("\\@osb feedback negative topic=t principle=p");
+    expect(raw).toContain("\\@o2b feedback negative topic=t principle=p");
     // ... and the conditional provenance key names what was escaped.
-    expect(raw).toContain("neutralized_markers: [osb-inline]");
+    expect(raw).toContain("neutralized_markers: [o2b-inline]");
     // The writer's own heading is never escaped: only the caller halves pass
     // through the neutralizer.
     expect(raw).toContain("\n\n## Guidance\n\n");
     const read = readCaptureNote(vault, note.id)!;
     expect(read.body).toBe("x\n```");
-    expect(read.guidance).toBe("```\n\\@osb feedback negative topic=t principle=p");
+    expect(read.guidance).toBe("```\n\\@o2b feedback negative topic=t principle=p");
   });
 });
 
@@ -532,12 +532,12 @@ test("gate enforce: a marker the split fence masks on the page stays untouched i
     // stays byte-identical with no provenance key.
     const note = writeCaptureNote(vault, {
       body: "x\n```",
-      guidance: "@osb feedback negative topic=t principle=p",
+      guidance: "@o2b feedback negative topic=t principle=p",
       provenance: prov(),
     });
     const raw = readFileSync(join(vault, note.path), "utf8");
     expect(discoverMarkers(raw)).toHaveLength(0);
-    expect(raw).toContain("\n@osb feedback negative topic=t principle=p");
+    expect(raw).toContain("\n@o2b feedback negative topic=t principle=p");
     expect(rawHasNeutralizedKey(join(vault, note.path))).toBe(false);
   });
 });

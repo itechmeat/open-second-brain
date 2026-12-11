@@ -1,6 +1,6 @@
 /**
  * Tests for `open-loops.ts` - the read-only live scan that derives the
- * open-loop set from `@osb loop` markers across the configured note
+ * open-loop set from `@o2b loop` markers across the configured note
  * paths. Mirrors the tmp-vault + config fixture pattern used by
  * `tests/core/brain.inline-scan.test.ts`.
  */
@@ -53,7 +53,7 @@ function derivedId(text: string): string {
 
 describe("scanOpenLoops - discovery forms", () => {
   test("discovers an open loop in inline form", () => {
-    writeMd("Daily/2026-07-17.md", "@osb loop review the security posture\n");
+    writeMd("Daily/2026-07-17.md", "@o2b loop review the security posture\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]).toEqual({
@@ -69,7 +69,7 @@ describe("scanOpenLoops - discovery forms", () => {
   test("discovers an open loop in fenced block form", () => {
     writeMd(
       "Daily/block.md",
-      ["```osb", "kind: loop", "text: ship the release", "```", ""].join("\n"),
+      ["```o2b", "kind: loop", "text: ship the release", "```", ""].join("\n"),
     );
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(1);
@@ -80,14 +80,14 @@ describe("scanOpenLoops - discovery forms", () => {
 
 describe("scanOpenLoops - id derivation", () => {
   test("explicit id= wins over the derived hash", () => {
-    writeMd("Daily/a.md", "@osb loop follow up on the vendor id=vendor-42\n");
+    writeMd("Daily/a.md", "@o2b loop follow up on the vendor id=vendor-42\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops[0]?.id).toBe("vendor-42");
   });
 
   test("derived id is the first 8 hex chars of sha256(normalized text)", () => {
     // Pinned known value - guards the id derivation against drift.
-    writeMd("Daily/a.md", "@osb loop review    the   security posture\n");
+    writeMd("Daily/a.md", "@o2b loop review    the   security posture\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops[0]?.id).toBe("8496c464");
     expect(scan.openLoops[0]?.id).toBe(derivedId("review the security posture"));
@@ -98,7 +98,7 @@ describe("scanOpenLoops - open-set computation", () => {
   test("a close token removes the loop from the open set", () => {
     writeMd(
       "Daily/a.md",
-      ["@osb loop follow up on the vendor id=vendor", "@osb loop close id=vendor", ""].join("\n"),
+      ["@o2b loop follow up on the vendor id=vendor", "@o2b loop close id=vendor", ""].join("\n"),
     );
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(0);
@@ -109,15 +109,15 @@ describe("scanOpenLoops - open-set computation", () => {
 
   test("a close token in a different file still closes the loop", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n    - Journal\n");
-    writeMd("Daily/a.md", "@osb loop follow up on the vendor id=vendor\n");
-    writeMd("Journal/b.md", "@osb loop close id=vendor\n");
+    writeMd("Daily/a.md", "@o2b loop follow up on the vendor id=vendor\n");
+    writeMd("Journal/b.md", "@o2b loop close id=vendor\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts.closedCount).toBe(1);
   });
 
   test("a close token with no matching open marker is reported as an orphan", () => {
-    writeMd("Daily/a.md", "@osb loop close id=ghost\n");
+    writeMd("Daily/a.md", "@o2b loop close id=ghost\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts.closedCount).toBe(0);
@@ -127,7 +127,7 @@ describe("scanOpenLoops - open-set computation", () => {
   test("duplicate ids collapse to the first occurrence and list the extras", () => {
     writeMd(
       "Daily/a.md",
-      ["@osb loop chase the invoice id=inv", "@osb loop chase the invoice again id=inv", ""].join(
+      ["@o2b loop chase the invoice id=inv", "@o2b loop chase the invoice again id=inv", ""].join(
         "\n",
       ),
     );
@@ -146,9 +146,9 @@ describe("scanOpenLoops - inertness and scope", () => {
     const notePath = writeMd(
       "Daily/a.md",
       [
-        "@osb feedback negative topic=mocking principle=p",
-        "@osb loop keep this open",
-        "@osb set note=Roadmap field=completion value=65",
+        "@o2b feedback negative topic=mocking principle=p",
+        "@o2b loop keep this open",
+        "@o2b set note=Roadmap field=completion value=65",
         "",
       ].join("\n"),
     );
@@ -160,13 +160,13 @@ describe("scanOpenLoops - inertness and scope", () => {
     expect(readFileSync(notePath, "utf8")).toBe(before);
   });
 
-  test("markers inside a non-osb fenced code block are skipped", () => {
+  test("markers inside a non-o2b fenced code block are skipped", () => {
     writeMd(
       "Daily/a.md",
       [
-        "@osb loop real live loop",
+        "@o2b loop real live loop",
         "```ts",
-        "// @osb loop this is documentation not a marker",
+        "// @o2b loop this is documentation not a marker",
         "```",
         "",
       ].join("\n"),
@@ -181,8 +181,8 @@ describe("scanOpenLoops - inertness and scope", () => {
       join(brainDirs(vault).brain, "_brain.yaml"),
       "schema_version: 1\nnotes:\n  read_paths:\n    - Daily\nvault:\n  ignore_paths:\n    - Daily/Archive\n",
     );
-    writeMd("Daily/live.md", "@osb loop live one\n");
-    writeMd("Daily/Archive/old.md", "@osb loop archived one\n");
+    writeMd("Daily/live.md", "@o2b loop live one\n");
+    writeMd("Daily/Archive/old.md", "@o2b loop archived one\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("live one");
@@ -191,10 +191,10 @@ describe("scanOpenLoops - inertness and scope", () => {
   test("loops planted inside Brain/ are never scanned", () => {
     writeFileSync(
       join(brainDirs(vault).brain, "stray.md"),
-      "@osb loop should be invisible\n",
+      "@o2b loop should be invisible\n",
       "utf8",
     );
-    writeMd("Daily/keep.md", "@osb loop visible one\n");
+    writeMd("Daily/keep.md", "@o2b loop visible one\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(1);
     expect(scan.openLoops[0]?.text).toBe("visible one");
@@ -203,9 +203,9 @@ describe("scanOpenLoops - inertness and scope", () => {
 
 describe("scanOpenLoops - determinism", () => {
   test("two runs over the same vault produce identical envelopes", () => {
-    writeMd("Daily/a.md", "@osb loop alpha loop id=one\n");
-    writeMd("Daily/b.md", "@osb loop beta loop id=two\n");
-    writeMd("Daily/c.md", "@osb loop gamma loop id=three\n");
+    writeMd("Daily/a.md", "@o2b loop alpha loop id=one\n");
+    writeMd("Daily/b.md", "@o2b loop beta loop id=two\n");
+    writeMd("Daily/c.md", "@o2b loop gamma loop id=three\n");
     const first = scanOpenLoops(vault);
     const second = scanOpenLoops(vault);
     expect(second).toEqual(first);
@@ -214,7 +214,7 @@ describe("scanOpenLoops - determinism", () => {
   });
 
   test("the returned envelope is frozen", () => {
-    writeMd("Daily/a.md", "@osb loop frozen check\n");
+    writeMd("Daily/a.md", "@o2b loop frozen check\n");
     const scan = scanOpenLoops(vault);
     expect(Object.isFrozen(scan)).toBe(true);
     expect(Object.isFrozen(scan.openLoops)).toBe(true);
@@ -225,7 +225,7 @@ describe("scanOpenLoops - determinism", () => {
 describe("scanOpenLoops - empty configuration", () => {
   test("no configured read paths yields a well-formed empty scan", () => {
     writeConfig("");
-    writeMd("Daily/a.md", "@osb loop orphaned by config\n");
+    writeMd("Daily/a.md", "@o2b loop orphaned by config\n");
     const scan = scanOpenLoops(vault);
     expect(scan.openLoops).toHaveLength(0);
     expect(scan.counts).toEqual({ openCount: 0, closedCount: 0, scannedFiles: 0 });

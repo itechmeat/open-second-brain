@@ -8,7 +8,7 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing brain_feedback lifecycle event"
+            "statusMessage": "O2B: capturing brain_feedback lifecycle event"
           }
         ]
       },
@@ -19,13 +19,13 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" post-write-reminder; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook post-write-reminder; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: reminding to log signals/evidence"
+            "statusMessage": "O2B: reminding to log signals/evidence"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" subagent-inject; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook subagent-inject; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: delivering context to a subagent"
+            "statusMessage": "O2B: delivering context to a subagent"
           }
         ]
       },
@@ -48,37 +48,37 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" active-inject; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook active-inject; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting active preferences"
+            "statusMessage": "O2B: injecting active preferences"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" gap-agenda; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook gap-agenda; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting open recall-gap agenda (opt-in)"
+            "statusMessage": "O2B: injecting open recall-gap agenda (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" backlog-nudge; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook backlog-nudge; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting undistilled backlog count (opt-in)"
+            "statusMessage": "O2B: injecting undistilled backlog count (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" log-catchup; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook log-catchup; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting cross-agent log catch-up (opt-in)"
+            "statusMessage": "O2B: injecting cross-agent log catch-up (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" view-render; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook view-render; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: rendering the human view (view writer only)"
+            "statusMessage": "O2B: rendering the human view (view writer only)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing session start"
+            "statusMessage": "O2B: capturing session start"
           }
         ]
       }
@@ -91,43 +91,43 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing prompt markers"
+            "statusMessage": "O2B: capturing prompt markers"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" recall-inject; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook recall-inject; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: recalling bounded prompt context (opt-in)"
+            "statusMessage": "O2B: recalling bounded prompt context (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" nav-inject; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook nav-inject; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting structural navmap tier (opt-in)"
+            "statusMessage": "O2B: injecting structural navmap tier (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" neighbour-updates; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook neighbour-updates; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting neighbour updates"
+            "statusMessage": "O2B: injecting neighbour updates"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" counterparty-brief; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook counterparty-brief; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: injecting counterparty brief (opt-in)"
+            "statusMessage": "O2B: injecting counterparty brief (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" pulse-reply; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-reply; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: naming the pulse items the prompt replies to"
+            "statusMessage": "O2B: naming the pulse items the prompt replies to"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" reground-deliver; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook reground-deliver; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: delivering queued re-grounding context (opt-in)"
+            "statusMessage": "O2B: delivering queued re-grounding context (opt-in)"
           }
         ]
       }
@@ -140,7 +140,7 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" pretool-orient; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pretool-orient; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: strict read-block orientation gate (opt-in)"
+            "statusMessage": "O2B: strict read-block orientation gate (opt-in)"
           }
         ]
       },
@@ -151,7 +151,7 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" pretool-host-backup; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pretool-host-backup; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: backing up host settings before writes (opt-in)"
+            "statusMessage": "O2B: backing up host settings before writes (opt-in)"
           }
         ]
       },
@@ -174,32 +174,32 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing session stop"
+            "statusMessage": "O2B: capturing session stop"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" stop-log-guardrail; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook stop-log-guardrail; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: checking stop log guardrail"
+            "statusMessage": "O2B: checking stop log guardrail"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" answer-quote-check; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook answer-quote-check; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: verifying quoted spans against this turn's notes"
+            "statusMessage": "O2B: verifying quoted spans against this turn's notes"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" hygiene-digest; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook hygiene-digest; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: surfacing pending hygiene findings (opt-in)"
+            "statusMessage": "O2B: surfacing pending hygiene findings (opt-in)"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" stop-advisory-deliver; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook stop-advisory-deliver; exit 0",
             "timeout": 10,
             "async": true,
-            "statusMessage": "OSB: delivering end-of-turn advisories"
+            "statusMessage": "O2B: delivering end-of-turn advisories"
           }
         ]
       }
@@ -212,7 +212,7 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" subagent-inject; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook subagent-inject; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: delivering context to a subagent"
+            "statusMessage": "O2B: delivering context to a subagent"
           }
         ]
       }
@@ -225,7 +225,7 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing delegated sub-agent stop"
+            "statusMessage": "O2B: capturing delegated sub-agent stop"
           }
         ]
       }
@@ -238,19 +238,19 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing session end"
+            "statusMessage": "O2B: capturing session end"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" pulse-session-end; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-session-end; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: ending this session's pulse work lines"
+            "statusMessage": "O2B: ending this session's pulse work lines"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" gap-promote; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook gap-promote; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: promoting recurring recall gaps (opt-in)"
+            "statusMessage": "O2B: promoting recurring recall gaps (opt-in)"
           }
         ]
       }
@@ -263,13 +263,13 @@
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" active-inject; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook active-inject; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: re-injecting active preferences after compact"
+            "statusMessage": "O2B: re-injecting active preferences after compact"
           },
           {
             "type": "command",
             "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-capture; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-capture; exit 0",
             "timeout": 10,
-            "statusMessage": "OSB: capturing post-compact lifecycle event"
+            "statusMessage": "O2B: capturing post-compact lifecycle event"
           }
         ]
       }

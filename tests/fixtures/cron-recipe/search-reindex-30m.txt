@@ -4,15 +4,18 @@
 #
 # Pick ONE of the two paths below. The watchdog script is the
 # common piece; both crontab and systemd rely on it.
+# Earlier releases named this job osb-reindex. If it is installed,
+# remove its crontab line or disable its timer, and delete
+# ~/.local/bin/osb-reindex.sh, so the two never run together.
 # ----------------------------------------------------------------------
 
 
-## 1. Watchdog script - save to ~/.local/bin/osb-reindex.sh
+## 1. Watchdog script - save to ~/.local/bin/o2b-reindex.sh
 ##    (then chmod +x). Set embedding credentials in the optional
 ##    Open Second Brain env file named below.
 ##    Sources the optional Open Second Brain env file when readable.
 
-cat >~/.local/bin/osb-reindex.sh <<'OSBEOF'
+cat >~/.local/bin/o2b-reindex.sh <<'O2BEOF'
 #!/usr/bin/env bash
 set -euo pipefail
 env_file="${OPEN_SECOND_BRAIN_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/open-second-brain/env}"
@@ -34,13 +37,13 @@ else
     printf "%s\n" "$out"
   fi
 fi
-OSBEOF
-chmod +x ~/.local/bin/osb-reindex.sh
+O2BEOF
+chmod +x ~/.local/bin/o2b-reindex.sh
 
 
 ## 2. Native crontab - open 'crontab -e' and append:
 
-*/30 * * * *    ~/.local/bin/osb-reindex.sh
+*/30 * * * *    ~/.local/bin/o2b-reindex.sh
 
 
 # ----------------------------------------------------------------------

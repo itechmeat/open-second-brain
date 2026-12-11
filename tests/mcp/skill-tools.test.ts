@@ -20,7 +20,7 @@ function writeSkill(repoRoot: string, dir: string, description: string, body: st
 }
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-skill-tools-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-skill-tools-"));
   const vault = join(tmp, "vault");
   mkdirSync(vault, { recursive: true });
   writeSkill(tmp, "demo-skill", "Demonstration skill.", "# Demo\n\nUse wisely.");

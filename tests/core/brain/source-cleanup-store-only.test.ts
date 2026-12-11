@@ -32,7 +32,7 @@ afterEach(() => {
 const NOW = new Date("2026-11-07T12:00:00Z");
 
 function switchedEnv(): StoreEnv {
-  const e = makeStoreEnv("osb-cleanup-store-", { dualWrite: false });
+  const e = makeStoreEnv("o2b-cleanup-store-", { dualWrite: false });
   appendRecord(openStore({ root: e.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "settings",

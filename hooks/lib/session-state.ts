@@ -4,7 +4,7 @@
  * orientation, D2).
  *
  * Binding convention (design plan, D1/D2): stamps live under namespaced keys
- * (`osb.nav_tier.*`, `osb.oriented.*`); each stamp carries an explicit
+ * (`o2b.nav_tier.*`, `o2b.oriented.*`); each stamp carries an explicit
  * epoch-ms expiry written by its producer; readers treat a missing, malformed,
  * or expired stamp identically (absent) and NEVER throw. This is not a new
  * general store - it is one JSON file per session scope beside the existing
@@ -42,9 +42,9 @@ import {
 import { machineStateRoot } from "../../src/core/state/machine-state.ts";
 
 /** The vault's hook-surface directory. */
-const OSB_DIR = ".open-second-brain";
+const O2B_DIR = ".open-second-brain";
 
-/** Directory (under {@link OSB_DIR}) holding per-scope state. */
+/** Directory (under {@link O2B_DIR}) holding per-scope state. */
 const HOOK_STATE_DIR = "hook-state";
 
 /** A scope state file name: a scope slug plus `.json`, nothing else. */
@@ -121,7 +121,7 @@ export function hookStateFilePath(vault: string, sessionId: string | null | unde
  * check, the read and the write of one operation all name the same tree.
  */
 function stateFileAt(root: string, sessionId: string | null | undefined): string {
-  return join(root, OSB_DIR, HOOK_STATE_DIR, `${scopeSlug(sessionId)}.json`);
+  return join(root, O2B_DIR, HOOK_STATE_DIR, `${scopeSlug(sessionId)}.json`);
 }
 
 /**
@@ -131,7 +131,7 @@ function stateFileAt(root: string, sessionId: string | null | undefined): string
  * answer empty, writes fail, the sweep removes nothing.
  */
 function hookStateDirIsSymlinked(root: string): boolean {
-  return derivedDirIsSymlinked(root, OSB_DIR, HOOK_STATE_DIR);
+  return derivedDirIsSymlinked(root, O2B_DIR, HOOK_STATE_DIR);
 }
 
 /**
@@ -399,7 +399,7 @@ export function pruneHookStateFiles(
   const nowMs = opts.nowMs ?? Date.now();
   const root = machineStateRoot(vault);
   if (hookStateDirIsSymlinked(root) || migrationGateRefuses(vault)) return 0;
-  const dir = join(root, OSB_DIR, HOOK_STATE_DIR);
+  const dir = join(root, O2B_DIR, HOOK_STATE_DIR);
   let names: string[];
   try {
     names = readdirSync(dir);

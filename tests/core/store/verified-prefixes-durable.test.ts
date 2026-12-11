@@ -128,7 +128,7 @@ async function reported(
 
 describe("verified prefixes across builds", () => {
   test("a release with the same envelope rules trusts what the previous release verified", async () => {
-    env = makeStoreEnv("osb-verified-release-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-release-", { legacyTree: false });
     append(env, 0, 12);
     const before = await reported(env, { productVersion: "9.0.0" });
     expect(before).toMatchObject({ version: "9.0.0", records: 12, verifiedLines: 12 });
@@ -142,7 +142,7 @@ describe("verified prefixes across builds", () => {
   });
 
   test("a build with other envelope rules checks every line again", async () => {
-    env = makeStoreEnv("osb-verified-rules-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-rules-", { legacyTree: false });
     append(env, 0, 9);
     expect(await reported(env, { productVersion: "9.0.0" })).toMatchObject({ verifiedLines: 9 });
     const other = await reported(env, { productVersion: "9.0.0", rulesVersion: 2 });
@@ -159,7 +159,7 @@ describe("verified prefixes across builds", () => {
   });
 
   test("a memory a release-keyed build wrote (2.0.9, 2.0.10) is not trusted, and is replaced", () => {
-    env = makeStoreEnv("osb-verified-old-key-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-old-key-", { legacyTree: false });
     append(env, 0, 7);
     trustingRead(env);
     const [file] = memoryFiles(env);
@@ -179,7 +179,7 @@ describe("verified prefixes across builds", () => {
 
 describe("verified prefixes written before the process exits", () => {
   test("a hook killed right after its read pass keeps what the pass verified", async () => {
-    env = makeStoreEnv("osb-verified-killed-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-killed-", { legacyTree: false });
     append(env, 0, 15);
     const killed = await hook(env, "kill");
     expect(killed.run).toBeNull();
@@ -189,7 +189,7 @@ describe("verified prefixes written before the process exits", () => {
   });
 
   test("reads that checked many lines, across shards, write the memory at once; a few lines wait", () => {
-    env = makeStoreEnv("osb-verified-eager-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-eager-", { legacyTree: false });
     append(env, 0, 3);
     trustVerifiedPrefixes();
     readStreamRecords(env.storeRoot, "shared", { stream: "log" });

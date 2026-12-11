@@ -81,7 +81,7 @@ export interface PulseWebLastChange {
 /** One item of the board, as the page shows it. */
 export interface PulseWebItem {
   readonly id: string;
-  /** The reply token without its `=`, for example `osb4`. */
+  /** The reply token without its `=`, for example `o2b4`. */
   readonly token: string;
   /** The token the item had before a renumber, while the "was" mark stands. */
   readonly former_token: string | null;

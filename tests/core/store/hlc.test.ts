@@ -92,7 +92,7 @@ describe("hlc receive rule", () => {
 describe("persisted device clock", () => {
   let root: string;
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "osb-store-clock-"));
+    root = mkdtempSync(join(tmpdir(), "o2b-store-clock-"));
   });
   afterEach(() => {
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

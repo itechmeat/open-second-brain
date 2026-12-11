@@ -45,7 +45,7 @@ function store(prefix: string, withPage: boolean) {
 
 describe("the session start", () => {
   test("a session start (not throttled) after a new card neither computes, locks nor rewrites the page; the dream pass after it does", () => {
-    const { e, paths } = store("osb-html-start-none-", true);
+    const { e, paths } = store("o2b-html-start-none-", true);
     card(e.vault, "Added after the page");
     const before = `${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`;
     const spies = [
@@ -67,7 +67,7 @@ describe("the session start", () => {
   });
 
   test("the page says what rewrites it, and names no session start", () => {
-    const { paths } = store("osb-html-start-text-", true);
+    const { paths } = store("o2b-html-start-text-", true);
     const text = readFileSync(paths.page, "utf8");
     expect(text).toContain("rewritten by a board command on this machine");
     expect(text).toContain("at the end of a dream pass");
@@ -79,7 +79,7 @@ describe("the view pass loads the publisher only when it rewrites", () => {
   test("auto-render.ts names html-state.ts in no static import; in a fresh process a session start with a page and a dream pass without one leave it unloaded, a dream pass with a page loads it", async () => {
     const source = readFileSync(join(REPO, "src", "core", "view", "auto-render.ts"), "utf8");
     expect(source).not.toMatch(/^import[^;]*from "\.\.\/board\/html-state\.ts";/mu);
-    const { e } = store("osb-html-start-lazy-", false);
+    const { e } = store("o2b-html-start-lazy-", false);
     const loaded = async (trigger: "session-start" | "dream"): Promise<string> => {
       const script = [
         `const { runAutoViewPass } = await import(${JSON.stringify(

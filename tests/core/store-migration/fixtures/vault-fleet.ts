@@ -128,7 +128,7 @@ export function makeVaultFleet(
 ): VaultFleet {
   const saved = new Map<string, string | undefined>();
   for (const key of ENV_KEYS) saved.set(key, process.env[key]);
-  const base = makeLegacyVault("osb-vault-fleet-");
+  const base = makeLegacyVault("o2b-vault-fleet-");
   for (const rel of UNMAPPED) rmSync(join(base.vault, ...rel.split("/")), { force: true });
   dropUnparseable(base.vault);
   // A 1.x vault carries its identity marker when `o2b brain init` ran.

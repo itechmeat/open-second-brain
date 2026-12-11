@@ -154,7 +154,7 @@ const EMPTY_ENV: NodeJS.ProcessEnv = Object.freeze({});
 const EMPTY_CONFIG: Readonly<Record<string, string>> = Object.freeze({});
 
 function tempVault(): string {
-  const vault = mkTemp("osb-state-surfaces-");
+  const vault = mkTemp("o2b-state-surfaces-");
   // A legacy Brain/ tree: an unswitched machine, whose writers still put
   // bytes in the vault (a vault without one is store-only).
   mkdirSync(join(vault, "Brain"), { recursive: true });

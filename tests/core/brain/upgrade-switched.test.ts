@@ -39,7 +39,7 @@ function switchDevice(e: StoreEnv): void {
 
 describe("upgrade on a switched machine", () => {
   test("brain upgrade refuses and writes nothing", () => {
-    env = makeStoreEnv("osb-upgrade-switched-");
+    env = makeStoreEnv("o2b-upgrade-switched-");
     writeFileSync(brainManualPath(env.vault), "hand edited\n");
     switchDevice(env);
     const before = digestVaultTree(join(env.vault, "Brain"));
@@ -50,7 +50,7 @@ describe("upgrade on a switched machine", () => {
   });
 
   test("brain upgrade --json: the answer's ok and the exit code agree", async () => {
-    env = makeStoreEnv("osb-upgrade-switched-json-");
+    env = makeStoreEnv("o2b-upgrade-switched-json-");
     switchDevice(env);
     const look = await runCli(["brain", "upgrade", "--json", "--vault", env.vault]);
     expect(look.returncode).toBe(0);
@@ -61,7 +61,7 @@ describe("upgrade on a switched machine", () => {
   });
 
   test("brain upgrade --dry-run on a switched machine carries the store migration's state", async () => {
-    env = makeStoreEnv("osb-upgrade-switched-report-");
+    env = makeStoreEnv("o2b-upgrade-switched-report-");
     // Legacy data the switch did not import: the report has a state to name.
     writeSignal(env.vault, {
       topic: "legacy",
@@ -82,19 +82,19 @@ describe("upgrade on a switched machine", () => {
   });
 
   test("a vault with no legacy tree is refused and gets no Brain/ tree", () => {
-    env = makeStoreEnv("osb-upgrade-notree-", { legacyTree: false });
+    env = makeStoreEnv("o2b-upgrade-notree-", { legacyTree: false });
     expect(() => applyUpgrade(env!.vault)).toThrow(BrainUpgradeStoreOnlyError);
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
   });
 
   test("an unswitched machine still upgrades", () => {
-    env = makeStoreEnv("osb-upgrade-legacy-");
+    env = makeStoreEnv("o2b-upgrade-legacy-");
     writeFileSync(brainManualPath(env.vault), "hand edited\n");
     expect(applyUpgrade(env.vault).files_updated.length).toBeGreaterThan(0);
   });
 
   test("session-start maintenance skips the managed-file upgrade", async () => {
-    env = makeStoreEnv("osb-ensure-switched-");
+    env = makeStoreEnv("o2b-ensure-switched-");
     writeFileSync(brainManualPath(env.vault), "hand edited\n");
     switchDevice(env);
     const managed = () => [
@@ -115,7 +115,7 @@ describe("upgrade on a switched machine", () => {
   });
 
   test("a self-heal attempt on a switched machine records no failure and writes nothing", () => {
-    env = makeStoreEnv("osb-selfheal-switched-");
+    env = makeStoreEnv("o2b-selfheal-switched-");
     writeFileSync(brainManualPath(env.vault), "hand edited\n");
     switchDevice(env);
     const before = digestVaultTree(join(env.vault, "Brain"));
@@ -125,7 +125,7 @@ describe("upgrade on a switched machine", () => {
   });
 
   test("a switched machine whose store is unreadable for a moment still runs the index steps", async () => {
-    env = makeStoreEnv("osb-ensure-switched-gone-");
+    env = makeStoreEnv("o2b-ensure-switched-gone-");
     switchDevice(env);
     // Seen switched once (the sticky marker), then sync takes the store away.
     expect(storeOnlyMode({ vault: env.vault, configPath: env.configPath }).storeOnly).toBe(true);
@@ -138,7 +138,7 @@ describe("upgrade on a switched machine", () => {
   });
 
   test("session-start maintenance of a vault with no legacy tree still runs the index steps", async () => {
-    env = makeStoreEnv("osb-ensure-notree-", { legacyTree: false });
+    env = makeStoreEnv("o2b-ensure-notree-", { legacyTree: false });
     const result = await ensureVaultCurrent(env.vault, {
       configPath: env.configPath,
       background: false,

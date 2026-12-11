@@ -43,13 +43,13 @@ function besides(root: string): string {
 
 describe("readableAtContextReach once switched", () => {
   test("a public page beside the vault is not readable at remote reach", () => {
-    env = makeStoreEnv("osb-reach-store-only-", { dualWrite: false });
+    env = makeStoreEnv("o2b-reach-store-only-", { dualWrite: false });
     switchDevice(env);
     expect(readableAtContextReach(remote(env.vault))(besides(env.vault))).toBe(false);
   });
 
   test("a private vault note outside Brain/ is still withheld at remote reach", () => {
-    env = makeStoreEnv("osb-reach-store-only-", { dualWrite: false });
+    env = makeStoreEnv("o2b-reach-store-only-", { dualWrite: false });
     switchDevice(env);
     mkdirSync(join(env.vault, "Notes"), { recursive: true });
     writeFileSync(join(env.vault, "Notes", "secret.md"), "---\nvisibility: private\n---\nbody\n");
@@ -62,7 +62,7 @@ describe("readableAtContextReach once switched", () => {
 
 describe("readableAtContextReach with no vault", () => {
   test("a path that leaves the no-vault root is not readable at remote reach", () => {
-    env = makeStoreEnv("osb-reach-no-vault-", { dualWrite: false, configureVault: false });
+    env = makeStoreEnv("o2b-reach-no-vault-", { dualWrite: false, configureVault: false });
     const root = noVaultRoot();
     mkdirSync(root, { recursive: true });
     const rel = besides(root);

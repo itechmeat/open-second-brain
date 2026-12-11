@@ -1,7 +1,7 @@
 /**
  * Parameterized research pipeline (Knowledge Provenance suite). N sources plus
  * an agent synthesis become one dated, cited report page; each finding cites
- * the source that flagged it. OSB runs no model and rejects any uncited claim.
+ * the source that flagged it. O2B runs no model and rejects any uncited claim.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";

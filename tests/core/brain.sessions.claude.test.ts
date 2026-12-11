@@ -65,7 +65,7 @@ describe("claudeAdapter.iterate", () => {
     const turns = await collect(FIXTURE);
     const userOne = turns.find((t) => t.turnId === "turn-user-1");
     expect(userOne).toBeDefined();
-    expect(userOne!.text).toContain("@osb feedback negative topic=mocking");
+    expect(userOne!.text).toContain("@o2b feedback negative topic=mocking");
   });
 
   test("flattens block-content assistant messages into `text` + extracts toolCalls", async () => {

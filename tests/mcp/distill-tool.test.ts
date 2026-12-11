@@ -1,6 +1,6 @@
 /**
  * MCP integration test for `brain_distill_source` (t_2e2e959f). The agent
- * supplies atomic claims with optional block ids; OSB writes an idempotent
+ * supplies atomic claims with optional block ids; O2B writes an idempotent
  * distillation page. Handler exercised directly with a minimal context.
  */
 

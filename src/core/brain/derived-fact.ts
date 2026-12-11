@@ -2,9 +2,9 @@
  * Derived-fact synthesis with premise provenance (Knowledge Provenance suite).
  *
  * A derived fact is a second-order conclusion ("because A and B, therefore C")
- * the calling agent reasons out from existing premise preferences. OSB is
+ * the calling agent reasons out from existing premise preferences. O2B is
  * provider-agnostic and runs no model: the agent supplies the conclusion and
- * names its premises; OSB owns the deterministic half - it validates that each
+ * names its premises; O2B owns the deterministic half - it validates that each
  * premise preference exists, then commits the derived fact as an unconfirmed
  * preference carrying a `deduced`/`inferred` provenance level and premise
  * wikilinks in `evidenced_by`.

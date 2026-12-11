@@ -163,7 +163,7 @@ function resolveResyncProject(
  * Render the resync cron recipe. `--cron-template` is required and has no
  * default-on twin: without it there is nothing this verb could honestly do.
  * Doing nothing quietly would be the silence this surface exists to end, and
- * running the partner's indexer would break the module invariant that OSB
+ * running the partner's indexer would break the module invariant that O2B
  * never writes into the external tool's store. So it is a usage error.
  */
 function codegraphResyncVerb(argv: ReadonlyArray<string>): number {

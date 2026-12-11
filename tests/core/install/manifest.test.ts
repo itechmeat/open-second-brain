@@ -14,7 +14,7 @@ import { tempDirs } from "../../helpers/temp-dir.ts";
 let vault: string;
 const mkTemp = tempDirs();
 beforeEach(() => {
-  vault = mkTemp("osb-manifest-");
+  vault = mkTemp("o2b-manifest-");
   // A legacy vault: it keeps its machine state. A vault with no `Brain/`
   // is store-only and keeps that state device-local instead.
   mkdirSync(join(vault, "Brain"), { recursive: true });

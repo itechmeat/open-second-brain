@@ -172,7 +172,7 @@ export interface PulseClose {
 
 /**
  * How an item is numbered: by a 2.2.0 number (`12`, `2.4`), or by a
- * token of its project's letters and a counter per project (`osb4`).
+ * token of its project's letters and a counter per project (`o2b4`).
  */
 export type ItemForm = "number" | "token";
 
@@ -199,7 +199,7 @@ export interface FoldedItem {
   readonly session: string | null;
   readonly key: string | null;
   /**
-   * The number every surface prints: a token (`osb4`), or a 2.2.0 number
+   * The number every surface prints: a token (`o2b4`), or a 2.2.0 number
    * (`n`, `s.n`); while displaced, the number it claimed, which the mark
    * "number is changing" goes with. No device id is ever part of it.
    */
@@ -217,7 +217,7 @@ export interface FoldedItem {
   readonly displaced: boolean;
   /**
    * The token it claimed before its renumber, for seven days after the
-   * renumber's clock (the mark "was `osb4`", design D2); `null` otherwise.
+   * renumber's clock (the mark "was `o2b4`", design D2); `null` otherwise.
    */
   readonly was: string | null;
   /** When the mark "was" ends, epoch milliseconds; `null` without the mark. */

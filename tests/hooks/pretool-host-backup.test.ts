@@ -42,11 +42,11 @@ let configHome: string;
 let home: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-hook-hb-vault-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-hook-hb-vault-"));
   // An unswitched vault: its Brain/ tree is the legacy layout under test.
   mkdirSync(join(vault, "Brain"), { recursive: true });
-  configHome = mkdtempSync(join(tmpdir(), "osb-hook-hb-cfg-"));
-  home = mkdtempSync(join(tmpdir(), "osb-hook-hb-home-"));
+  configHome = mkdtempSync(join(tmpdir(), "o2b-hook-hb-cfg-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-hook-hb-home-"));
   mkdirSync(join(home, ".claude"), { recursive: true });
   writeFileSync(join(home, ".claude", "settings.json"), '{"theme":"dark"}\n');
 });
@@ -196,7 +196,7 @@ describe("pretool-host-backup hook", () => {
   });
 
   test("flag on: a '#' inside a quoted config value does not truncate the receipt vault", async () => {
-    const configVault = mkdtempSync(join(tmpdir(), "osb-hook-hb-cfgvault-"));
+    const configVault = mkdtempSync(join(tmpdir(), "o2b-hook-hb-cfgvault-"));
     // An unswitched vault: its Brain/ tree is the legacy layout under test.
     mkdirSync(join(configVault, "brain#main", "Brain"), { recursive: true });
     writeFileSync(

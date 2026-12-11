@@ -41,7 +41,7 @@ function config(extra: Record<string, string> = {}): Record<string, string> {
 
 let tmp: string;
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-egress-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-egress-"));
 });
 afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });

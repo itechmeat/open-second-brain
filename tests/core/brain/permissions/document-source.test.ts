@@ -73,7 +73,7 @@ function refusal(fn: () => unknown): string {
 
 describe("permissions.document setting", () => {
   test("an agent cannot set it on either kind of machine; the operator can", () => {
-    env = makeStoreEnv("osb-perm-src-op-");
+    env = makeStoreEnv("o2b-perm-src-op-");
     const unswitched = (() => {
       try {
         setBrainSetting(agent(env!.vault), PERMISSIONS_DOCUMENT_SETTING, ALLOW_ALL);
@@ -96,7 +96,7 @@ describe("permissions.document setting", () => {
   });
 
   test("a value that is not a valid document is refused", () => {
-    env = makeStoreEnv("osb-perm-src-invalid-");
+    env = makeStoreEnv("o2b-perm-src-invalid-");
     let code = "written";
     try {
       setBrainSetting(human(env.vault), PERMISSIONS_DOCUMENT_SETTING, "version: 2\n");
@@ -107,7 +107,7 @@ describe("permissions.document setting", () => {
   });
 
   test("a switched machine enforces the setting and ignores the legacy file", () => {
-    env = makeStoreEnv("osb-perm-src-switched-");
+    env = makeStoreEnv("o2b-perm-src-switched-");
     writeLegacy(env.vault, ALLOW_ALL);
     switchDevice(env.storeRoot);
     expect(loadPermissionsDocumentFor(env.vault).document).toBeNull();
@@ -120,7 +120,7 @@ describe("permissions.document setting", () => {
   });
 
   test("a lost private partition stays out of the write gate's refusal text", () => {
-    env = makeStoreEnv("osb-perm-src-lost-private-");
+    env = makeStoreEnv("o2b-perm-src-lost-private-");
     switchDevice(env.storeRoot);
     // A read on the switched machine records the partitions it holds.
     expect(loadPermissionsDocumentFor(env.vault).document).toBeNull();
@@ -141,7 +141,7 @@ describe("permissions.document setting", () => {
   });
 
   test("with no vault the deny still holds", () => {
-    env = makeStoreEnv("osb-perm-src-novault-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-perm-src-novault-", { legacyTree: false, configureVault: false });
     expect(refusal(() => resolveWriteDisposition(null, "signals"))).toBe("none");
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
@@ -154,7 +154,7 @@ describe("permissions.document setting", () => {
   });
 
   test("an unswitched machine reads the legacy file until the setting is set", () => {
-    env = makeStoreEnv("osb-perm-src-legacy-");
+    env = makeStoreEnv("o2b-perm-src-legacy-");
     writeLegacy(env.vault, DENY_ALL);
     const fromFile = loadPermissionsDocumentFor(env.vault);
     expect(fromFile.path).toBe(join(env.vault, "Brain", "_permissions.yaml"));
@@ -165,7 +165,7 @@ describe("permissions.document setting", () => {
   });
 
   test("a value won by agent authority is not a policy", () => {
-    env = makeStoreEnv("osb-perm-src-agent-record-");
+    env = makeStoreEnv("o2b-perm-src-agent-record-");
     switchDevice(env.storeRoot);
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
@@ -178,7 +178,7 @@ describe("permissions.document setting", () => {
   });
 
   test("an operator value that does not parse fails closed", () => {
-    env = makeStoreEnv("osb-perm-src-broken-");
+    env = makeStoreEnv("o2b-perm-src-broken-");
     switchDevice(env.storeRoot);
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
@@ -198,7 +198,7 @@ describe("permissions.document setting", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a settings stream that cannot be read fails closed, not open",
     () => {
-      env = makeStoreEnv("osb-perm-src-unreadable-");
+      env = makeStoreEnv("o2b-perm-src-unreadable-");
       switchDevice(env.storeRoot);
       setBrainSetting(human(env.vault), PERMISSIONS_DOCUMENT_SETTING, DENY_ALL);
       expect(refusal(() => resolveWriteDisposition(env!.vault, "notes"))).toBe("WriteRefusedError");
@@ -218,7 +218,7 @@ describe("permissions.document setting", () => {
   );
 
   test("the shard of the operator's deny gone since this machine read it: still refused", () => {
-    env = makeStoreEnv("osb-perm-src-gone-");
+    env = makeStoreEnv("o2b-perm-src-gone-");
     switchDevice(env.storeRoot);
     // The sole permissions.document record sits in a peer's settings shard.
     const shard = appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
@@ -273,7 +273,7 @@ describe("a switched machine whose store cannot be opened", () => {
 
   for (const [name, breakStore] of cases) {
     test(`${name}: the operator's deny still refuses a note write`, () => {
-      env = switchedWithDeny("osb-perm-src-nostore-");
+      env = switchedWithDeny("o2b-perm-src-nostore-");
       breakStore(env);
       expect(() => loadPermissionsDocumentFor(env!.vault)).toThrow(PermissionsDocumentError);
       expect(() => resolveWriteDisposition(env!.vault, "notes")).toThrow();
@@ -284,7 +284,7 @@ describe("a switched machine whose store cannot be opened", () => {
   }
 
   test("an unswitched machine with no store still reads its legacy file", () => {
-    env = makeStoreEnv("osb-perm-src-nostore-legacy-");
+    env = makeStoreEnv("o2b-perm-src-nostore-legacy-");
     writeLegacy(env.vault, DENY_ALL);
     rmSync(identity(env, "shared"));
     rmSync(identity(env, "private"));
@@ -314,7 +314,7 @@ function legacyOnlyFindings(e: StoreEnv): string[] {
 
 describe("doctor: deny rules only in a legacy permissions file", () => {
   test("a switched machine with the deny rules not in the setting warns", () => {
-    env = makeStoreEnv("osb-perm-src-doc-warn-");
+    env = makeStoreEnv("o2b-perm-src-doc-warn-");
     writeLegacy(env.vault, DENY_ALL);
     switchDevice(env.storeRoot);
     expect(legacyOnlyFindings(env)).toEqual([PERMISSIONS_LEGACY_ONLY_CODE]);
@@ -323,7 +323,7 @@ describe("doctor: deny rules only in a legacy permissions file", () => {
   });
 
   test("silent once the setting holds the same rules, whatever the layout", () => {
-    env = makeStoreEnv("osb-perm-src-doc-same-");
+    env = makeStoreEnv("o2b-perm-src-doc-same-");
     writeLegacy(env.vault, DENY_ALL);
     switchDevice(env.storeRoot);
     // What `$(cat file)` hands the CLI: the trailing newline is gone.
@@ -332,7 +332,7 @@ describe("doctor: deny rules only in a legacy permissions file", () => {
   });
 
   test("silent where the gates read the file, and for a file with no deny", () => {
-    env = makeStoreEnv("osb-perm-src-doc-silent-");
+    env = makeStoreEnv("o2b-perm-src-doc-silent-");
     writeLegacy(env.vault, DENY_ALL);
     expect(legacyOnlyFindings(env)).toEqual([]);
     writeLegacy(env.vault, ALLOW_ALL);

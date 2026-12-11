@@ -78,7 +78,7 @@ function routeMetricsRow(): unknown {
 
 describe("the store-only predicate", () => {
   test("an unswitched machine with a legacy tree is not store-only", () => {
-    env = makeStoreEnv("osb-store-only-");
+    env = makeStoreEnv("o2b-store-only-");
     expect(storeOnlyMode({ vault: env.vault })).toMatchObject({
       storeOnly: false,
       reason: "legacy",
@@ -86,7 +86,7 @@ describe("the store-only predicate", () => {
   });
 
   test("this device's own switch record makes it store-only; another device's does not", () => {
-    env = makeStoreEnv("osb-store-only-");
+    env = makeStoreEnv("o2b-store-only-");
     switchDevice(env.storeRoot, "dev-b");
     expect(isStoreOnly({ vault: env.vault })).toBe(false);
     switchDevice(env.storeRoot, "dev-a");
@@ -97,7 +97,7 @@ describe("the store-only predicate", () => {
   });
 
   test("a fresh install with no legacy tree, or no vault at all, is store-only", () => {
-    env = makeStoreEnv("osb-store-only-", { legacyTree: false });
+    env = makeStoreEnv("o2b-store-only-", { legacyTree: false });
     expect(storeOnlyMode({ vault: env.vault })).toMatchObject({
       storeOnly: true,
       reason: "no-legacy-tree",
@@ -111,7 +111,7 @@ describe("the store-only predicate", () => {
     // write cost as much as the store: every continuity row verified, per
     // call. The ledger rows below must not be read; the switch record is
     // still found.
-    env = makeStoreEnv("osb-store-only-");
+    env = makeStoreEnv("o2b-store-only-");
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
     for (const ledger of ["continuity", "metrics"]) {
       for (let n = 0; n < 3; n++) {
@@ -150,7 +150,7 @@ describe("the store-only predicate", () => {
   });
 
   test("a machine seen switched stays switched while its store cannot be read", () => {
-    env = makeStoreEnv("osb-store-only-");
+    env = makeStoreEnv("o2b-store-only-");
     switchDevice(env.storeRoot, "dev-a");
     expect(isStoreOnly({ vault: env.vault })).toBe(true);
     writeFileSync(join(env.storeRoot, "shared", "store.json"), "{ torn");
@@ -165,7 +165,7 @@ describe("the store-only predicate", () => {
 
 describe("routeWrite on a store-only machine", () => {
   test("the record lands in the store and no byte is written under Brain/", () => {
-    env = makeStoreEnv("osb-store-write-");
+    env = makeStoreEnv("o2b-store-write-");
     switchDevice(env.storeRoot, "dev-a");
     const before = digestVaultTree(join(env.vault, "Brain"));
     const routed = routeWrite({
@@ -179,7 +179,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("the store write needs no dual-write flag", () => {
-    env = makeStoreEnv("osb-store-write-", { dualWrite: false, legacyTree: false });
+    env = makeStoreEnv("o2b-store-write-", { dualWrite: false, legacyTree: false });
     routeWrite({
       legacy: () => {
         throw new Error("legacy must not run");
@@ -191,7 +191,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("the operation scope still places every record of a private operation in private", () => {
-    env = makeStoreEnv("osb-store-write-", { legacyTree: false });
+    env = makeStoreEnv("o2b-store-write-", { legacyTree: false });
     withOperationPrivacy(true, () =>
       routeWrite({
         legacy: () => null,
@@ -209,7 +209,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("no store fails the operation with the init remedy", () => {
-    env = makeStoreEnv("osb-store-write-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-store-write-", { legacyTree: false, partitions: [] });
     expect(routeMetricsRow).toThrow(StoreWriteError);
     try {
       routeMetricsRow();
@@ -220,7 +220,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("no device id fails the operation with the device remedy", () => {
-    env = makeStoreEnv("osb-store-write-", { legacyTree: false });
+    env = makeStoreEnv("o2b-store-write-", { legacyTree: false });
     process.env["O2B_DEVICE_ID"] = "";
     try {
       storeWrite(() => ledgerRowRecord("metrics", { n: 1 }, "shared"), { vault: null });
@@ -233,7 +233,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("a store root inside the vault fails the operation with the store_root remedy", () => {
-    env = makeStoreEnv("osb-store-write-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-store-write-", { legacyTree: false, partitions: [] });
     const inside = join(env.vault, "store");
     mkdirSync(inside, { recursive: true });
     process.env[STORE_ROOT_ENV] = inside;
@@ -249,7 +249,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("a private record on a machine without the private partition fails the operation", () => {
-    env = makeStoreEnv("osb-store-write-", { legacyTree: false, partitions: ["shared"] });
+    env = makeStoreEnv("o2b-store-write-", { legacyTree: false, partitions: ["shared"] });
     try {
       storeWrite(() => ledgerRowRecord("metrics", { n: 1 }, "private"), { vault: null });
       throw new Error("expected a refusal");
@@ -264,7 +264,7 @@ describe("routeWrite on a store-only machine", () => {
   });
 
   test("a fail-open caller logs the failure and continues", () => {
-    env = makeStoreEnv("osb-store-write-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-store-write-", { legacyTree: false, partitions: [] });
     const seen: string[] = [];
     const routed = routeWrite({
       legacy: () => null,
@@ -282,7 +282,7 @@ describe("routeWrite on a store-only machine", () => {
 
 describe("routeWrite on an unswitched machine", () => {
   test("the legacy write runs and the dual write follows the flag", () => {
-    env = makeStoreEnv("osb-store-write-");
+    env = makeStoreEnv("o2b-store-write-");
     const routed = routeWrite({
       legacy: legacyWrite(env.vault),
       store: () => ledgerRowRecord("metrics", { n: 4 }, "shared"),
@@ -293,7 +293,7 @@ describe("routeWrite on an unswitched machine", () => {
   });
 
   test("with the flag off the store is never touched", () => {
-    env = makeStoreEnv("osb-store-write-", { dualWrite: false });
+    env = makeStoreEnv("o2b-store-write-", { dualWrite: false });
     let built = false;
     routeWrite({
       legacy: legacyWrite(env.vault),
@@ -308,7 +308,7 @@ describe("routeWrite on an unswitched machine", () => {
   });
 
   test("a store failure is swallowed and counted, the legacy write wins", () => {
-    env = makeStoreEnv("osb-store-write-", { partitions: [] });
+    env = makeStoreEnv("o2b-store-write-", { partitions: [] });
     const routed = routeWrite({
       legacy: legacyWrite(env.vault),
       store: () => ledgerRowRecord("metrics", { n: 6 }, "shared"),
@@ -321,7 +321,7 @@ describe("routeWrite on an unswitched machine", () => {
 
 describe("the device a store-only write is made as", () => {
   test("comes from the machine config the write names, not the default one", () => {
-    env = makeStoreEnv("osb-store-write-device-", { legacyTree: false });
+    env = makeStoreEnv("o2b-store-write-device-", { legacyTree: false });
     delete process.env["O2B_DEVICE_ID"];
     const configPath = join(env.parent, "other-config.yaml");
     writeFileSync(configPath, "device_id: dev-other\n");
@@ -333,7 +333,7 @@ describe("the device a store-only write is made as", () => {
   });
 
   test("an unreadable machine config is that cause, not a missing device id", () => {
-    env = makeStoreEnv("osb-store-write-device-", { legacyTree: false });
+    env = makeStoreEnv("o2b-store-write-device-", { legacyTree: false });
     delete process.env["O2B_DEVICE_ID"];
     const configPath = join(env.parent, "config-dir.yaml");
     mkdirSync(configPath);
@@ -349,7 +349,7 @@ describe("the device a store-only write is made as", () => {
 
 describe("the fail-open status file", () => {
   test("a last reason that is no failure kind reads as none", () => {
-    env = makeStoreEnv("osb-store-write-status-", { legacyTree: false });
+    env = makeStoreEnv("o2b-store-write-status-", { legacyTree: false });
     const path = join(env.parent, "status.json");
     writeFileSync(path, JSON.stringify({ failures: 1, last_reason: "toString" }));
     expect(readStoreWriteStatus(path).last_reason).toBeNull();

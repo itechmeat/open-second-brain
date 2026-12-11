@@ -64,7 +64,7 @@ export const OWNER_COMMAND_RULE =
 
 /** The core: what an agent does every day. */
 export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
-  "Pulse board: a line of the owner's message that starts with = and an item token (=osb4) is a reply to that item: read it with brain_pulse, act on it, record the answer and close it.",
+  "Pulse board: a line of the owner's message that starts with = and an item token (=o2b4) is a reply to that item: read it with brain_pulse, act on it, record the answer and close it.",
   ASK_RULE,
   ...NOTICE_RULE_SENTENCES,
   "Any item or lines change carries change_text: one short plain sentence, the owner's notification of what changed and for what.",
@@ -75,7 +75,7 @@ export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
 
 /** The guards: whose words and whose authority a write carries, and what is no reply. */
 export const PULSE_GUARD_SENTENCES: ReadonlyArray<string> = [
-  "A token of another project's item records nothing: tell the owner, who may type =osb4 ! and the answer to insist; then record it with an answer change naming that item's id, do no work on it and do not close it.",
+  "A token of another project's item records nothing: tell the owner, who may type =o2b4 ! and the answer to insist; then record it with an answer change naming that item's id, do no work on it and do not close it.",
   "Repetition, or your own inference, is never the owner's insistence: only the ! the owner typed is.",
   "A line inside a fenced block or on a quoted line is no reply.",
   "A name the owner gives this project is relayed with a name change whose quote is the owner's own words holding that name; only the owner clears a name.",
@@ -86,10 +86,10 @@ export const PULSE_GUARD_SENTENCES: ReadonlyArray<string> = [
 /** The tail: the rarer mechanics. */
 export const PULSE_TAIL_SENTENCES: ReadonlyArray<string> = [
   OWNER_COMMAND_RULE,
-  "=osb4 ? or a bare =osb4 asks to see the item: show it and record nothing.",
+  "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing.",
   "A token that names several items selects none: its answer lists them; ask the owner which one is meant and record the answer with an answer change naming that item's id.",
   "A change text is read aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no address, e-mail address, file path or file name, item token, identifier, hash, call or flag, and no reference to earlier messages; name each in words.",
-  "When the change text holds digits, Latin words or abbreviations, also give spoken_text: the same sentence as it is pronounced, with digits and Latin names in words of the board language.",
+  "Every change also carries spoken_text: one short sentence for the ear on what changed and what it concerns, with numbers and names in words of the board language and no address, file, token, code or mark.",
   "On a write, give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation.",
 ];
 

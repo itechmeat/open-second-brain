@@ -21,7 +21,7 @@ import { switchDevice } from "./store-only/fixtures.ts";
 let env: StoreEnv;
 
 beforeEach(() => {
-  env = makeStoreEnv("osb-storage-switched-");
+  env = makeStoreEnv("o2b-storage-switched-");
   switchDevice(env.storeRoot);
 });
 
@@ -52,7 +52,7 @@ test("a protect manifest write on a switched machine leaves no folder in the vau
 });
 
 test("secrets a vault kept before its tree left are read from the moved state", () => {
-  const fresh = makeStoreEnv("osb-secrets-moved-");
+  const fresh = makeStoreEnv("o2b-secrets-moved-");
   try {
     setSecret(fresh.vault, {
       name: "api",

@@ -57,6 +57,8 @@ import {
 import * as renameModule from "../../src/core/pulse/rename.ts";
 import * as projectNamesModule from "../../src/core/pulse/project-names.ts";
 import { writePulseProjectName } from "../../src/core/pulse/project-names.ts";
+import type { PulseWriteInput } from "../../src/core/pulse/handler.ts";
+import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 
 const mkTemp = tempDirs();
 let env: StoreEnv;
@@ -84,13 +86,16 @@ function server(reach: TransportReach = TRANSPORT_REACH.local, dir: string = alp
   );
 }
 
+/** `args` with the sentence for the ear every change text carries, where it names none. */
+const spoken = (args: Answer): Answer => withSpokenText(args as PulseWriteInput) as Answer;
+
 async function call(args: Answer, s: MCPServer = server()): Promise<Answer> {
-  return (await s.callTool("brain_pulse", args))["structuredContent"] as Answer;
+  return (await s.callTool("brain_pulse", spoken(args)))["structuredContent"] as Answer;
 }
 
 async function refusal(args: Answer, s: MCPServer = server()): Promise<MCPError> {
   try {
-    await s.callTool("brain_pulse", args);
+    await s.callTool("brain_pulse", spoken(args));
   } catch (err) {
     if (err instanceof MCPError) return err;
     throw err;
@@ -230,7 +235,7 @@ describe("the server stamps the caller", () => {
     try {
       const answer = (await PULSE_TOOLS[0]!.handler(
         tokenContext(alpha),
-        raise("from a token"),
+        spoken(raise("from a token")),
       )) as Answer;
       expect(answer).toMatchObject({ status: "ok", group: "alpha" });
     } finally {
@@ -880,7 +885,7 @@ describe("the tool's place", () => {
   test("the descriptions name the changes that carry change_text, and a rename and a name take their value and quote only (review of step S5)", () => {
     const tool = PULSE_TOOLS[0]!;
     expect(tool.description).toContain(
-      "raise, edit, close, withdraw, reopen, answer carry change_text; rename: letters, quote; name: name, quote",
+      "item changes carry change_text, spoken_text; rename: letters, quote; name: name, quote",
     );
     expect(tool.description).not.toContain("each with change_text");
     const change = (
@@ -895,12 +900,14 @@ describe("the tool's place", () => {
     // The list's own description names the same changes and nothing looser.
     const changes = (tool.inputSchema as { properties: Record<string, { description: string }> })
       .properties["changes"]!;
-    for (const words of ["raise, edit, close, withdraw, reopen, answer need change_text"])
+    for (const words of [
+      "raise, edit, close, withdraw, reopen, answer need change_text, spoken_text",
+    ])
       expect(changes.description, words).toContain(words);
     expect(changes.description).not.toMatch(/[Ee]ach change/);
   });
 
-  test("the spoken text is described beside the change text, on a change and in lines (change pulse-spoken-ear)", () => {
+  test("the spoken text is described as required beside the change text, on a change and in lines", () => {
     const tool = PULSE_TOOLS[0]!;
     const schema = tool.inputSchema as {
       properties: Record<
@@ -917,10 +924,11 @@ describe("the tool's place", () => {
       ["spoken_text", spoken],
       ["lines.spoken_text", linesSpoken],
     ] as const) {
-      expect(property.description, name).toContain("the same sentence");
-      expect(property.description, name).toContain("as pronounced");
-      expect(property.description, name).toContain("in words of the board language");
-      expect(property.description, name).toContain("digits, Latin words or abbreviations");
+      expect(property.description, name).toStartWith("Required with change_text:");
+      expect(property.description, name).toContain("a short sentence for the ear");
+      expect(property.description, name).toContain("max 160");
+      expect(property.description, name).toContain("numbers, names as words");
+      expect(property.description, name).toContain("no address, file, token, code or mark");
       expect(property.description.length, name).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
     }
   });

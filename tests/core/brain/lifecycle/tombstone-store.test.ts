@@ -69,7 +69,7 @@ function records(e: StoreEnv, kind?: string): StoreRecord[] {
 
 /** A machine that switched with its frozen legacy tree still on disk. */
 function switchedWithTree(): StoreEnv {
-  const e = makeStoreEnv("osb-forget-tree-", { dualWrite: true });
+  const e = makeStoreEnv("o2b-forget-tree-", { dualWrite: true });
   return e;
 }
 
@@ -134,7 +134,7 @@ describe("a switched machine with the legacy tree still on disk", () => {
 });
 
 function switchedNoTree(): StoreEnv {
-  return makeStoreEnv("osb-forget-notree-", { dualWrite: true });
+  return makeStoreEnv("o2b-forget-notree-", { dualWrite: true });
 }
 
 describe("a switched machine whose legacy tree left the vault", () => {
@@ -283,7 +283,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
 
 describe("an unswitched machine", () => {
   test("tombstone writes the page and dual-writes the store record; the bare id resolves too", () => {
-    env = makeStoreEnv("osb-forget-legacy-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-legacy-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("legacy-forget"));
     const res = tombstone({ vault: env.vault, path: sig.id, reason: "wrong" });
     expect(res.path).toBe(`Brain/inbox/${sig.id}.md`);

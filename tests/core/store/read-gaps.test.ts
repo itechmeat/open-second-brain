@@ -57,7 +57,7 @@ function shardWithMiddle(e: StoreEnv, edit: (line: string) => string): string {
 
 describe("a shard read only in part", () => {
   test("a bad line in the middle: both readers name the shard and keep its other records", () => {
-    env = makeStoreEnv("osb-gap-corrupt-", { legacyTree: false });
+    env = makeStoreEnv("o2b-gap-corrupt-", { legacyTree: false });
     shardWithMiddle(env, (line) => line.replace('"n":2', '"n":20'));
     const read = events(env);
     expect(read.unreadable).toEqual(["events/dev-b/2026-11.jsonl"]);
@@ -69,7 +69,7 @@ describe("a shard read only in part", () => {
   });
 
   test("a record whose body blob has not arrived: named until the blob is there", () => {
-    env = makeStoreEnv("osb-gap-pending-", { legacyTree: false });
+    env = makeStoreEnv("o2b-gap-pending-", { legacyTree: false });
     note(env, { n: 1 });
     note(env, { n: 2, text: "x".repeat(20_000) });
     const blobs = join(partitionDir(env.storeRoot, "shared"), "blobs");
@@ -87,7 +87,7 @@ describe("a shard read only in part", () => {
   });
 
   test("a line torn by a crash and closed by the next append is no gap", () => {
-    env = makeStoreEnv("osb-gap-torn-", { legacyTree: false });
+    env = makeStoreEnv("o2b-gap-torn-", { legacyTree: false });
     shardWithMiddle(env, (line) => line.slice(0, Math.floor(line.length / 2)));
     const read = events(env);
     expect(read.unreadable).toEqual([]);
@@ -96,7 +96,7 @@ describe("a shard read only in part", () => {
   });
 
   test("a last line still arriving is held back, not a gap", () => {
-    env = makeStoreEnv("osb-gap-tail-", { legacyTree: false });
+    env = makeStoreEnv("o2b-gap-tail-", { legacyTree: false });
     const path = note(env, { n: 1 });
     writeFileSync(path, `${readFileSync(path, "utf8")}{"v":1,"id":"01J`, { flag: "w" });
     const read = readShard(path, { partitionRoot: partitionDir(env.storeRoot, "shared") });

@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function makeBench(): MigrationBench {
-  const made = makeMigrationBench("osb-spilled-");
+  const made = makeMigrationBench("o2b-spilled-");
   benches.push(made);
   return made;
 }

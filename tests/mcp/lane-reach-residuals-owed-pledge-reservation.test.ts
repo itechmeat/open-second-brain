@@ -68,7 +68,7 @@ const slugOf = (answer: Record<string, unknown>): unknown =>
  * `private` when `held`.
  */
 async function seeded(held: boolean): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", "osb-lane-owed-pledge-reservation-");
+  const e = makeLaneEnv("store", "o2b-lane-owed-pledge-reservation-");
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, SOURCE), "# Source\n\nWe will ship the report.\n", "utf8");

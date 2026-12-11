@@ -1,5 +1,5 @@
 /**
- * Tests for the `@osb set` marker write-back engine (today-operator-
+ * Tests for the `@o2b set` marker write-back engine (today-operator-
  * surface, Task 6). Covers the report/apply mode contract, the
  * guardrail gate, schema-validated mutation, the `attribute-write`
  * audit event, per-marker isolation on ambiguous/invalid targets,
@@ -113,7 +113,7 @@ describe("report mode", () => {
   test("lists pending mutations, resolves the target, and writes nothing", async () => {
     writeConfig({ markerWriteback: true });
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     const report = await applyMarkerWritebacks(vault, {
       files: ["Notes/journal.md"],
@@ -135,14 +135,14 @@ describe("report mode", () => {
     // Nothing written: target frontmatter untouched, source unconsumed,
     // no log file.
     expect(attrsOf("Notes/paper.md")).toEqual({});
-    expect(readSource("Notes/journal.md")).not.toContain("@osb✓");
+    expect(readSource("Notes/journal.md")).not.toContain("@o2b✓");
     expect(parseLogDay(vault, LOG_DATE).entries).toHaveLength(0);
   });
 
   test("report mode works even with the guardrail off", async () => {
     writeConfig({ markerWriteback: false });
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     const report = await applyMarkerWritebacks(vault, {
       files: ["Notes/journal.md"],
@@ -159,7 +159,7 @@ describe("guardrail gate", () => {
   test("apply mode with the guardrail off throws a typed error naming the flag", async () => {
     writeConfig({ markerWriteback: false });
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     let caught: unknown;
     try {
@@ -178,7 +178,7 @@ describe("guardrail gate", () => {
 
     // Fail-closed: nothing written.
     expect(attrsOf("Notes/paper.md")).toEqual({});
-    expect(readSource("Notes/journal.md")).not.toContain("@osb✓");
+    expect(readSource("Notes/journal.md")).not.toContain("@o2b✓");
   });
 });
 
@@ -186,7 +186,7 @@ describe("apply mode - happy path", () => {
   test("writes the attribute, appends one audit event, consumes the marker", async () => {
     writeConfig({ markerWriteback: true });
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     const report = await applyMarkerWritebacks(vault, {
       files: ["Notes/journal.md"],
@@ -216,13 +216,13 @@ describe("apply mode - happy path", () => {
     expect(body["agent"]).toBe("claude-dev-agent");
 
     // Marker consumed (sentinel present).
-    expect(readSource("Notes/journal.md")).toContain("@osb✓");
+    expect(readSource("Notes/journal.md")).toContain("@o2b✓");
   });
 
   test("re-running over the same files applies nothing (idempotent)", async () => {
     writeConfig({ markerWriteback: true });
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=status value=queued");
 
     await applyMarkerWritebacks(vault, {
       files: ["Notes/journal.md"],
@@ -247,8 +247,8 @@ describe("apply mode - happy path", () => {
   test("prior value is captured on overwrite", async () => {
     writeConfig({ markerWriteback: true });
     writePaper("Notes/paper.md");
-    writeSource("Notes/first.md", "@osb set note=paper field=status value=queued");
-    writeSource("Notes/second.md", "@osb set note=paper field=status value=finished");
+    writeSource("Notes/first.md", "@o2b set note=paper field=status value=queued");
+    writeSource("Notes/second.md", "@o2b set note=paper field=status value=finished");
 
     await applyMarkerWritebacks(vault, {
       files: ["Notes/first.md"],
@@ -277,8 +277,8 @@ describe("apply mode - log redaction", () => {
   test("writes the verbatim value to frontmatter but redacts secret-shaped values in the log event", async () => {
     writeConfig({ markerWriteback: true });
     writePaper("Notes/paper.md");
-    writeSource("Notes/first.md", "@osb set note=paper field=status value=api_key=oldsecret1");
-    writeSource("Notes/second.md", "@osb set note=paper field=status value=api_key=abcd1234");
+    writeSource("Notes/first.md", "@o2b set note=paper field=status value=api_key=oldsecret1");
+    writeSource("Notes/second.md", "@o2b set note=paper field=status value=api_key=abcd1234");
 
     await applyMarkerWritebacks(vault, {
       files: ["Notes/first.md"],
@@ -336,12 +336,12 @@ describe("apply mode - cross-file line shift", () => {
         "",
         "# A Paper",
         "",
-        "@osb set note=Notes/c.md field=status value=queued",
+        "@o2b set note=Notes/c.md field=status value=queued",
         "",
       ].join("\n"),
       "utf8",
     );
-    writeSource("Notes/b.md", "@osb set note=Notes/a.md field=year value=2026");
+    writeSource("Notes/b.md", "@o2b set note=Notes/a.md field=year value=2026");
 
     const report = await applyMarkerWritebacks(vault, {
       files: ["Notes/a.md", "Notes/b.md"],
@@ -358,13 +358,13 @@ describe("apply mode - cross-file line shift", () => {
     // Both markers consumed at the correct lines: A's body marker (which
     // B's frontmatter write shifted down) still carries the sentinel and
     // still references C, and B's marker carries the sentinel referencing
-    // A. No unconsumed `@osb set` survives in either file.
+    // A. No unconsumed `@o2b set` survives in either file.
     const aSrc = readSource("Notes/a.md");
-    expect(aSrc).toContain("@osb✓ [[Notes/c.md]] set note=Notes/c.md field=status value=queued");
-    expect(aSrc).not.toContain("\n@osb set");
+    expect(aSrc).toContain("@o2b✓ [[Notes/c.md]] set note=Notes/c.md field=status value=queued");
+    expect(aSrc).not.toContain("\n@o2b set");
     const bSrc = readSource("Notes/b.md");
-    expect(bSrc).toContain("@osb✓ [[Notes/a.md]] set note=Notes/a.md field=year value=2026");
-    expect(bSrc).not.toContain("\n@osb set");
+    expect(bSrc).toContain("@o2b✓ [[Notes/a.md]] set note=Notes/a.md field=year value=2026");
+    expect(bSrc).not.toContain("\n@o2b set");
 
     // Exactly one attribute-write event per mutation.
     const events = attributeWriteEvents();
@@ -394,8 +394,8 @@ describe("apply mode - per-marker isolation", () => {
     writePaper("Notes/report.md");
     writeSource(
       "Notes/journal.md",
-      "@osb set note=paper field=status value=queued",
-      "@osb set note=Notes/report.md field=year value=2026",
+      "@o2b set note=paper field=status value=queued",
+      "@o2b set note=Notes/report.md field=year value=2026",
     );
 
     const report = await applyMarkerWritebacks(vault, {
@@ -417,15 +417,15 @@ describe("apply mode - per-marker isolation", () => {
     // left unconsumed for a later retry.
     expect(attrsOf("Notes/report.md")).toEqual({ year: "2026" });
     const src = readSource("Notes/journal.md");
-    expect(src).toContain("@osb✓ [[Notes/report.md]] set note=Notes/report.md");
-    expect(src).toContain("@osb set note=paper field=status value=queued");
+    expect(src).toContain("@o2b✓ [[Notes/report.md]] set note=Notes/report.md");
+    expect(src).toContain("@o2b set note=paper field=status value=queued");
     expect(attrsOf("Notes/paper.md")).toEqual({});
   });
 
   test("an undeclared field fails closed via the vocabulary error, unconsumed", async () => {
     writeConfig({ markerWriteback: true });
     writePaper("Notes/paper.md");
-    writeSource("Notes/journal.md", "@osb set note=paper field=rating value=5");
+    writeSource("Notes/journal.md", "@o2b set note=paper field=rating value=5");
 
     const report = await applyMarkerWritebacks(vault, {
       files: ["Notes/journal.md"],
@@ -441,7 +441,7 @@ describe("apply mode - per-marker isolation", () => {
 
     // Nothing written or consumed.
     expect(attrsOf("Notes/paper.md")).toEqual({});
-    expect(readSource("Notes/journal.md")).not.toContain("@osb✓");
+    expect(readSource("Notes/journal.md")).not.toContain("@o2b✓");
     expect(attributeWriteEvents()).toHaveLength(0);
   });
 
@@ -451,7 +451,7 @@ describe("apply mode - per-marker isolation", () => {
     const path = join(vault, "Notes", "untyped.md");
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, "# Untyped\n\nbody\n", "utf8");
-    writeSource("Notes/journal.md", "@osb set note=untyped field=status value=queued");
+    writeSource("Notes/journal.md", "@o2b set note=untyped field=status value=queued");
 
     const report = await applyMarkerWritebacks(vault, {
       files: ["Notes/journal.md"],
@@ -462,7 +462,7 @@ describe("apply mode - per-marker isolation", () => {
 
     expect(report.entries[0]!.status).toBe("invalid-field");
     expect(report.entries[0]!.error).toContain("declares no type");
-    expect(readSource("Notes/journal.md")).not.toContain("@osb✓");
+    expect(readSource("Notes/journal.md")).not.toContain("@o2b✓");
   });
 });
 
@@ -485,9 +485,9 @@ describe("governance refusals are per-marker verdicts", () => {
     writePaper("Brain/preferences/pref-x.md");
     writeSource(
       "Projects/journal.md",
-      "@osb set note=Notes/outside.md field=status value=queued",
-      "@osb set note=Brain/preferences/pref-x.md field=status value=queued",
-      "@osb set note=Projects/inside.md field=status value=queued",
+      "@o2b set note=Notes/outside.md field=status value=queued",
+      "@o2b set note=Brain/preferences/pref-x.md field=status value=queued",
+      "@o2b set note=Projects/inside.md field=status value=queued",
     );
   }
 
@@ -528,9 +528,9 @@ describe("governance refusals are per-marker verdicts", () => {
     expect(attrsOf("Projects/inside.md")).toEqual({ status: "queued" });
     // Refused markers stay live for the operator; the applied one is consumed.
     const src = readSource("Projects/journal.md");
-    expect(src).toContain("@osb set note=Notes/outside.md");
-    expect(src).toContain("@osb set note=Brain/preferences/pref-x.md");
-    expect(src).toContain("@osb✓ [[Projects/inside.md]]");
+    expect(src).toContain("@o2b set note=Notes/outside.md");
+    expect(src).toContain("@o2b set note=Brain/preferences/pref-x.md");
+    expect(src).toContain("@o2b✓ [[Projects/inside.md]]");
     expect(attributeWriteEvents()).toHaveLength(1);
   });
 });
@@ -550,7 +550,7 @@ describe("apply mode - consumption failure surfaces applied-unconsumed", () => {
       writePaper("Notes/paper.md");
       // Source lives in its own directory so it can be made read-only without
       // touching the target note (Notes) or the log (Brain).
-      writeSource("Locked/journal.md", "@osb set note=paper field=status value=queued");
+      writeSource("Locked/journal.md", "@o2b set note=paper field=status value=queued");
       const lockedDir = join(vault, "Locked");
       chmodSync(lockedDir, 0o555);
 
@@ -575,8 +575,8 @@ describe("apply mode - consumption failure surfaces applied-unconsumed", () => {
         expect(attributeWriteEvents()).toHaveLength(1);
 
         // The marker is still live (unconsumed) for the operator to reconcile.
-        expect(readSource("Locked/journal.md")).not.toContain("@osb✓");
-        expect(readSource("Locked/journal.md")).toContain("@osb set note=paper");
+        expect(readSource("Locked/journal.md")).not.toContain("@o2b✓");
+        expect(readSource("Locked/journal.md")).toContain("@o2b set note=paper");
       } finally {
         // Restore write access so afterEach can clean the tmp vault.
         chmodSync(lockedDir, 0o755);

@@ -431,24 +431,24 @@ describe("secret refusals and help accuracy", () => {
         "secret",
         "unlock",
         "--passphrase-from-env",
-        "OSB_TEST_MISSING_PW",
+        "O2B_TEST_MISSING_PW",
         "--vault",
         vault,
       ],
       { stdin: "" },
     );
     expect(r.returncode).toBe(2);
-    expect(r.stderr).toContain("env var OSB_TEST_MISSING_PW is unset, empty, or blank");
+    expect(r.stderr).toContain("env var O2B_TEST_MISSING_PW is unset, empty, or blank");
     expect(r.stderr).toContain("set it to a passphrase, or pipe the passphrase via stdin");
   });
 
   test("an unset --from-env var on set names both ingestion routes", async () => {
     const r = await runCli(
-      ["brain", "secret", "set", "env-one", "--from-env", "OSB_TEST_MISSING_PW", "--vault", vault],
+      ["brain", "secret", "set", "env-one", "--from-env", "O2B_TEST_MISSING_PW", "--vault", vault],
       { stdin: "" },
     );
     expect(r.returncode).toBe(2);
-    expect(r.stderr).toContain("env var OSB_TEST_MISSING_PW is unset or empty");
+    expect(r.stderr).toContain("env var O2B_TEST_MISSING_PW is unset or empty");
     expect(r.stderr).toContain("set it to a value, or pipe the value via stdin");
   });
 
@@ -530,7 +530,7 @@ describe("secret refusals and help accuracy", () => {
       "secret",
       "lock",
       "--passphrase-from-env",
-      "OSB_TEST_MISSING_PW",
+      "O2B_TEST_MISSING_PW",
       "--vault",
       vault,
     ]);

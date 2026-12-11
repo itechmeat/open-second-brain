@@ -4,7 +4,7 @@
  *
  * The panel rides the session kernel instead of owning a second state
  * machine: persona steps and the synthesis step reuse the kernel's
- * correction loop, retry cap, TTL, review gate, commit, and audit. OSB
+ * correction loop, retry cap, TTL, review gate, commit, and audit. O2B
  * sequences the lenses and validates the texts; the calling agent
  * supplies every generated word - the no-LLM-in-core rule holds.
  *

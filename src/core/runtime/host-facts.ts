@@ -44,6 +44,7 @@ import {
   windowsRoamingAppData,
   type PlatformDirsEnv,
 } from "../platform-dirs.ts";
+import { envValue } from "../short-name.ts";
 
 // ---------- The target vocabulary ----------
 
@@ -518,11 +519,8 @@ const OPENCODE_SESSION_ROOTS: ReadonlyArray<SessionRootSpec> = Object.freeze([
   Object.freeze({
     id: "opencode-session-spool",
     resolve: (ctx: HostContext) =>
-      envOr(
-        ctx,
-        "OSB_OPENCODE_SPOOL_DIR",
-        join(dataBaseDir(dirsEnv(ctx)), APP_DIR_NAME, "opencode"),
-      ),
+      envValue(ctx.env, "O2B_OPENCODE_SPOOL_DIR") ??
+      join(dataBaseDir(dirsEnv(ctx)), APP_DIR_NAME, "opencode"),
     glob: "*.jsonl",
     adapter: SESSION_ADAPTER_ID.opencode,
     format: "open-second-brain-opencode-spool-jsonl",

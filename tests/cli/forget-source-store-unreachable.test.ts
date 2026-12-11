@@ -37,7 +37,7 @@ afterEach(() => {
 
 /** A switched vault with a signal and a source page derived from SOURCE, its shards unreadable. */
 function lockedSwitchedVault(): MigrationBench {
-  const made = makeMigrationBench("osb-forget-unreach-");
+  const made = makeMigrationBench("o2b-forget-unreach-");
   const { vault } = made;
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, SOURCE), "# Leaked\n\nA secret the owner wants gone.\n");

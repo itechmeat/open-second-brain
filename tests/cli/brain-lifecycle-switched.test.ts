@@ -88,7 +88,7 @@ async function mcpServer(e: StoreEnv): Promise<MCPServer> {
 
 describe("a switched vault with the legacy tree still on disk", () => {
   test("the CLI tombstone writes the store record, not the legacy page", async () => {
-    env = makeStoreEnv("osb-forget-cli-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-cli-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("cli-forget"));
     switchDevice(env.storeRoot);
     const page = readFileSync(sig.path, "utf8");
@@ -111,7 +111,7 @@ describe("a switched vault with the legacy tree still on disk", () => {
   });
 
   test("the MCP tombstone takes the bare id and writes the store record", async () => {
-    env = makeStoreEnv("osb-forget-mcp-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-mcp-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("mcp-forget"));
     switchDevice(env.storeRoot);
     const page = readFileSync(sig.path, "utf8");
@@ -126,7 +126,7 @@ describe("a switched vault with the legacy tree still on disk", () => {
 
 describe("a switched vault whose legacy tree left", () => {
   test("the CLI takes store:<id> and refuses an id the store does not hold", async () => {
-    env = makeStoreEnv("osb-forget-cli-gone-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-cli-gone-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("cli-gone"));
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -146,7 +146,7 @@ describe("a switched vault whose legacy tree left", () => {
   });
 
   test("the MCP tool refuses a path the store does not hold, by name", async () => {
-    env = makeStoreEnv("osb-forget-mcp-gone-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-mcp-gone-", { dualWrite: true });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const server = await mcpServer(env);
@@ -163,7 +163,7 @@ describe("a switched vault whose legacy tree left", () => {
   });
 
   test("signal retire says the signal stays searchable and names the verb that forgets it", async () => {
-    env = makeStoreEnv("osb-forget-retire-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-retire-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("retire-note"));
     switchDevice(env.storeRoot);
     const out = await runCli(["brain", "signal", "retire", sig.id, "--reason", "old"], {
@@ -175,7 +175,7 @@ describe("a switched vault whose legacy tree left", () => {
   });
 
   test("4650588373: the retire note keeps the vault the retire was told to use", async () => {
-    env = makeStoreEnv("osb-forget-retire-vault-", { dualWrite: true });
+    env = makeStoreEnv("o2b-forget-retire-vault-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("retire-vault"));
     switchDevice(env.storeRoot);
     const out = await runCli(

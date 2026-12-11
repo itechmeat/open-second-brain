@@ -49,7 +49,7 @@ import {
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "osb-fs-lock-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-fs-lock-"));
 });
 afterEach(() => {
   mock.restore();

@@ -26,7 +26,7 @@ import { UnsupportedPlatformError } from "../../config.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
 import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
-import { OSB_KEY_FULL, OSB_KEY_WRITER } from "../json-merge.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { readManifest, recordEntry, removeEntry } from "../manifest.ts";
 import { payloadForHost } from "../payload-host.ts";
 import { expectedPayloadFromEnv } from "../payload-equals.ts";
@@ -49,7 +49,7 @@ import { sessionPathsFor } from "../session-paths.ts";
 const TARGET: InstallTargetId = "grok";
 const LABEL = "Grok Build";
 const FIX_HINT = "o2b install --target grok --apply";
-const SERVER_NAMES = [OSB_KEY_FULL, OSB_KEY_WRITER] as const;
+const SERVER_NAMES = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 
 function grokHome(env: InstallEnv): string {
   const override = env.env["GROK_HOME"];

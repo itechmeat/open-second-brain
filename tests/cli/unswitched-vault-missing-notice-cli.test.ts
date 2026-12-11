@@ -50,7 +50,7 @@ function run(argv: string[], stdin?: string): { code: number; out: string; err: 
 for (const shape of STORE_SHAPES) {
   test(`the command line names the missing folder before the verb's own error (${shape.label})`, () => {
     env = unswitchedVaultGone(
-      `osb-cli-gone-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-cli-gone-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const res = run([
@@ -85,7 +85,7 @@ for (const shape of STORE_SHAPES) {
 
   test(`o2b brain doctor reports the missing folder first (${shape.label})`, () => {
     env = unswitchedVaultGone(
-      `osb-cli-gone-doctor-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-cli-gone-doctor-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const res = run([CLI, "brain", "doctor"]);
@@ -105,7 +105,7 @@ for (const shape of STORE_SHAPES) {
 
   test(`the SessionStart hook carries the notice in its runtime notices (${shape.label})`, () => {
     env = unswitchedVaultGone(
-      `osb-hook-gone-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-hook-gone-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const res = run(
@@ -131,7 +131,7 @@ for (const shape of STORE_SHAPES) {
 for (const shape of STORE_SHAPES) {
   test(`a machine with no vault configured keeps today's guidance (${shape.label})`, () => {
     env = noVaultConfigured(
-      `osb-cli-novault-${shape.withStore ? "store" : "nostore"}-`,
+      `o2b-cli-novault-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
     );
     const res = run([

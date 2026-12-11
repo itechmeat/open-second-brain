@@ -311,7 +311,7 @@ function storeIdOf(machine: Machine, partition: Partition): string {
 }
 
 function newParent(): string {
-  parent = mkdtempSync(join(tmpdir(), "osb-doc-brain-store-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-doc-brain-store-"));
   return parent;
 }
 
@@ -387,7 +387,7 @@ describe("docs/brain-store.md", () => {
 
   test("migration: first machine, later machine, transition, rollback and removal", () => {
     const root = newParent();
-    legacy = makeLegacyVault("osb-doc-brain-store-vault-");
+    legacy = makeLegacyVault("o2b-doc-brain-store-vault-");
     // A clean legacy install: drop the fixture's entries no mapping covers.
     for (const rel of [
       "Brain/log/stray.sync-conflict-20261101-120000-ABC.txt",

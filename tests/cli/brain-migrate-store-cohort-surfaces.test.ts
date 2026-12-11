@@ -28,7 +28,7 @@ let fx: LegacyVaultFixture;
 let env: Record<string, string>;
 
 beforeEach(() => {
-  fx = makeLegacyVault("osb-cli-cohort-surfaces-");
+  fx = makeLegacyVault("o2b-cli-cohort-surfaces-");
   const configPath = join(fx.parent, "config.yaml");
   writeFileSync(configPath, `vault: ${fx.vault}\n`);
   env = {

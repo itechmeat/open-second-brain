@@ -276,7 +276,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       toolPayload("Bash", { command: "o2b brain pulse move 2.11 fx" }),
       toolPayload("exec_command", { cmd: "o2b brain pulse move 2.11 fx" }),
       toolPayload("exec_command", { cmd: ["o2b", "brain", "pulse", "move", "2.11", "fx"] }),
-      toolPayload("shell", { command: "o2b brain pulse move osb4 q" }),
+      toolPayload("shell", { command: "o2b brain pulse move o2b4 q" }),
       toolPayload("shell", { command: ["bash", "-lc", "o2b brain pulse move 2.11 fx"] }),
       toolPayload("shell", { command: ["cmd", "/c", "o2b brain pulse move 2.11 fx"] }),
       toolPayload("shell", { command: ["powershell", "-Command", "o2b brain pulse move 2.11 fx"] }),
@@ -323,7 +323,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       `bash <<'EOF'\n${VERB}\nEOF`,
       `cat <<'EOF' | bash\n${VERB}\nEOF`,
       `cat > s.sh <<'EOF'\n${VERB}\nEOF\nbash s.sh`,
-      `cat > f <<EOF\n$(o2b brain pulse done osb1)\nEOF`,
+      `cat > f <<EOF\n$(o2b brain pulse done o2b1)\nEOF`,
       `cat > f <<'EOF'\nhello\nEOF\n${VERB}`,
       `cat > f <<'EOF'\n${VERB}`,
       `python3 - <<'EOF'\n${VERB}\nEOF`,
@@ -537,7 +537,7 @@ describe("pulse-gate: the shell bridge of brain_pulse", () => {
     "o2b tool-call brain_pulse --tool-arg 'op=\"write\"'",
     "o2b tool-call brain_pulse --tool-arg op=read --tool-arg op=write",
     "o2b tool-call --vault /tmp/v brain_pulse --json --tool-arg op=write",
-    "/opt/osb/2.3.2/scripts/o2b tool-call brain_pulse --tool-arg op=write",
+    "/opt/o2b/2.3.2/scripts/o2b tool-call brain_pulse --tool-arg op=write",
   ];
   const spellings = (command: string): string[] => [
     command,
@@ -564,7 +564,7 @@ describe("pulse-gate: the shell bridge of brain_pulse", () => {
   test.each([
     "o2b tool-call brain_pulse --tool-arg op=read",
     "o2b tool-call brain_pulse --tool-arg op=write --tool-arg op=read",
-    "o2b tool-call brain_pulse --tool-arg 'op=\"read\"' --tool-arg tokens='[\"osb4\"]'",
+    "o2b tool-call brain_pulse --tool-arg 'op=\"read\"' --tool-arg tokens='[\"o2b4\"]'",
     "o2b tool-call brain_note --tool-arg op=write --tool-arg text=x",
     "o2b tool-call brain_pulse -- --tool-arg op=write",
     "echo o2b tool-call brain_pulse --tool-arg op=write",
@@ -581,7 +581,7 @@ describe("pulse-gate: the shell bridge of brain_pulse", () => {
   // a Windows shell, and the product's entry file run through bun.
   test.each([
     "pwsh -Command 'o2b tool-call --tool-arg op=write brain_pulse --tool-arg changes=[]'",
-    "bun run /opt/osb/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write",
+    "bun run /opt/o2b/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write",
   ])("a subagent's %s is denied, a main session's passes", async (command) => {
     const sub = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
     expect(denyReason(sub)).toBe(SUBAGENT_REASON);

@@ -26,7 +26,7 @@ import { makeMachines, type Machines } from "../../view/fixtures/machines.ts";
 const ITEMS = 12;
 let m: Machines;
 beforeEach(() => {
-  m = makeMachines(["dev-a"], "osb-dream-queue-two-");
+  m = makeMachines(["dev-a"], "o2b-dream-queue-two-");
 });
 afterEach(() => m.cleanup());
 

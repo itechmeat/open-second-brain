@@ -94,7 +94,7 @@ function importedStore(prefix: string): StoreEnv {
 
 describe("the store's schema pack read once", () => {
   test("returns the pack and the records deciding it from one fold", () => {
-    env = importedStore("osb-schema-snapshot-read-");
+    env = importedStore("o2b-schema-snapshot-read-");
     const snapshot = readStoreSchemaPack();
     expect(snapshot.source.present).toBe(true);
     expect(snapshot.source.pack).toEqual(loadSchemaPack(env.vault));
@@ -108,7 +108,7 @@ describe("the store's schema pack read once", () => {
 
 describe("an entry another device adds while an apply runs", () => {
   test("is never removed as a repair, and the apply's row does not attest it", async () => {
-    env = importedStore("osb-schema-snapshot-repair-");
+    env = importedStore("o2b-schema-snapshot-repair-");
     const e = env;
     let peer = "";
     await applySchemaMutationsToStore(e.vault, [addType("person")], {
@@ -152,7 +152,7 @@ describe("an entry another device adds while an apply runs", () => {
 
 describe("a record under a schema list key that holds no list", () => {
   test("is rejected by the fold and cannot hide the stored list, imported or merged per entry", async () => {
-    env = importedStore("osb-schema-scalar-");
+    env = importedStore("o2b-schema-scalar-");
     const scalar = peerRecord(env, SETTING_SET_KIND, {
       authority: "human",
       key: "brain.schema.page_types",
@@ -190,12 +190,12 @@ describe("a record under a schema list key that holds no list", () => {
   });
 
   test("is refused by the settings writer, on a store-only and on an unswitched machine", () => {
-    env = importedStore("osb-schema-scalar-write-");
+    env = importedStore("o2b-schema-scalar-write-");
     const ctx = { vault: env.vault, authority: "human" as const, agent: "ann" };
     expect(() => setBrainSetting(ctx, "schema.page_types", "oops")).toThrow(BrainSettingError);
     expect(loadSchemaPack(env.vault).declarations.page_types).toEqual(["paper", "memo"]);
     env.cleanup();
-    env = makeStoreEnv("osb-schema-scalar-write-legacy-", { dualWrite: false });
+    env = makeStoreEnv("o2b-schema-scalar-write-legacy-", { dualWrite: false });
     const config = "schema_version: 1\nschema:\n  page_types:\n    - paper\n";
     writeFileSync(brainConfigPath(env.vault), config);
     expect(() =>
@@ -207,7 +207,7 @@ describe("a record under a schema list key that holds no list", () => {
 
 describe("an empty batch with --adopt-unattested on an unswitched machine", () => {
   test("is refused when the batch is given as an empty list too, and _brain.yaml is left as it is", async () => {
-    env = makeStoreEnv("osb-schema-adopt-empty-list-", { dualWrite: false });
+    env = makeStoreEnv("o2b-schema-adopt-empty-list-", { dualWrite: false });
     const config = "schema_version: 1\nschema:\n  page_types: [ Paper ]\n";
     writeFileSync(brainConfigPath(env.vault), config);
     const opts = { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: env.configPath } };
@@ -221,7 +221,7 @@ describe("an empty batch with --adopt-unattested on an unswitched machine", () =
   });
 
   test("is refused by the lane itself, whoever calls it", async () => {
-    env = makeStoreEnv("osb-schema-adopt-empty-lane-", { dualWrite: false });
+    env = makeStoreEnv("o2b-schema-adopt-empty-lane-", { dualWrite: false });
     const config = "schema_version: 1\nschema:\n  page_types: [ Paper ]\n";
     writeFileSync(brainConfigPath(env.vault), config);
     await expect(
@@ -239,7 +239,7 @@ describe("an empty batch with --adopt-unattested on an unswitched machine", () =
 
 describe("a record no apply wrote that leaves the pack as it was", () => {
   test("makes the integrity read report the pack as modified, as the next apply refuses it", async () => {
-    env = importedStore("osb-schema-unattested-same-pack-");
+    env = importedStore("o2b-schema-unattested-same-pack-");
     await applySchemaAdminMutations(env.vault, [addType("person")], {
       actor: "operator-ann",
       now: tick(),
@@ -280,7 +280,7 @@ function danglingPrefix(e: StoreEnv): string {
 
 describe("a repair of a dangling keyed entry", () => {
   test("never removes a newer replacement of the same slot that arrived while the apply ran", async () => {
-    env = importedStore("osb-schema-repair-replaced-");
+    env = importedStore("o2b-schema-repair-replaced-");
     const e = env;
     danglingPrefix(e);
     expect(loadSchemaPack(e.vault).prefixes).toEqual({});
@@ -309,7 +309,7 @@ describe("a repair of a dangling keyed entry", () => {
   });
 
   test("never removes a replacement written before the repair but delivered after it", async () => {
-    env = importedStore("osb-schema-repair-late-replacement-");
+    env = importedStore("o2b-schema-repair-late-replacement-");
     const e = env;
     const ghost = danglingPrefix(e);
     const ghostMs = Number(
@@ -354,7 +354,7 @@ describe("a repair of a dangling keyed entry", () => {
 
 describe("an imported compound attribute key with spaces around its dot", () => {
   test("is no dangling reference: an unrelated apply keeps it", async () => {
-    const e = makeStoreEnv("osb-schema-compound-spaced-");
+    const e = makeStoreEnv("o2b-schema-compound-spaced-");
     env = e;
     writeFileSync(
       brainConfigPath(e.vault),
@@ -379,7 +379,7 @@ describe("an imported compound attribute key with spaces around its dot", () => 
 
 describe("an adoption-only apply on a store-only machine", () => {
   test("writes no entry record, a dangling one's repair included", async () => {
-    env = importedStore("osb-schema-adopt-only-no-entries-");
+    env = importedStore("o2b-schema-adopt-only-no-entries-");
     const dangling = danglingPrefix(env);
     const entries = schemaEntries(env.storeRoot).length;
     await applySchemaMutationsToStore(env.vault, [], {

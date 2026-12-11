@@ -29,7 +29,7 @@ let parent: string;
 let root: string;
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-store-init-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-store-init-"));
   root = join(parent, "store");
 });
 afterEach(() => rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));

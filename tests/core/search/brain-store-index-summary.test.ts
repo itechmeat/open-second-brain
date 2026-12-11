@@ -20,7 +20,7 @@ import {
 
 let fx: StoreIndexFixture;
 beforeEach(() => {
-  fx = makeStoreIndexFixture("osb-store-index-summary-");
+  fx = makeStoreIndexFixture("o2b-store-index-summary-");
 });
 afterEach(() => fx.cleanup());
 

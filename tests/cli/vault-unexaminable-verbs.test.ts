@@ -30,7 +30,7 @@ afterEach(() => {
 
 /** An unswitched vault with a store, its Brain/ at mode 000. */
 function lockedBrain(): StoreEnv {
-  env = makeStoreEnv("osb-cli-brain-000-");
+  env = makeStoreEnv("o2b-cli-brain-000-");
   chmodSync(join(env.vault, "Brain"), 0o000);
   return env;
 }

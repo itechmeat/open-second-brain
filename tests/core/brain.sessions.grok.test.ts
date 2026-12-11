@@ -7,7 +7,7 @@
  * `{timestamp, method:"session/update", params:{sessionId, update:{sessionUpdate, ...}}}`.
  * The adapter normalizes the relevant update kinds into `SessionTurn`s -
  * `user_message_chunk` / `agent_message_chunk` (coalescing consecutive
- * same-role chunks so a streamed message, and any `@osb` marker in it, stays
+ * same-role chunks so a streamed message, and any `@o2b` marker in it, stays
  * intact) and `tool_call` (the `title` is the tool name, `rawInput` the input).
  * Noise kinds (`available_commands_update`, `agent_thought_chunk`,
  * `tool_call_update`) are skipped. Shapes captured from live grok 0.2.45.

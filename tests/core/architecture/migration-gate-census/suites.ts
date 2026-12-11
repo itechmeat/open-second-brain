@@ -70,7 +70,7 @@ function withTemplate(prefix: string, inProcess: boolean): () => CensusTemplate 
  * gate, refused and byte-identical under this vault's.
  */
 export function cliWriterSuite(shard: number, shards: number): void {
-  const template = withTemplate("osb-gate-census-cliw-", false);
+  const template = withTemplate("o2b-gate-census-cliw-", false);
   const rows = shardOf(
     Object.entries(CLI_CENSUS).flatMap(([name, row]) =>
       row.kind === "writer" && "argv" in row ? [{ name, row }] : [],
@@ -140,7 +140,7 @@ const DRIVEN_OUTSIDE: ReadonlySet<string> = new Set([
 
 /** The CLI rows driven with their default argv: never a change under the gate. */
 export function cliRestSuite(shard: number, shards: number): void {
-  const template = withTemplate("osb-gate-census-clir-", false);
+  const template = withTemplate("o2b-gate-census-clir-", false);
   const rows = shardOf(
     Object.entries(CLI_CENSUS).filter(
       ([, row]) =>
@@ -254,7 +254,7 @@ const ARTIFACT_RE = /^Brain\/\.artifacts(\/|$)/;
  * structured refusal under this vault's gate and changes it under another's.
  */
 export function mcpSuite(shard: number, shards: number): void {
-  const template = withTemplate("osb-gate-census-mcp-", true);
+  const template = withTemplate("o2b-gate-census-mcp-", true);
   const tools = new Map(buildToolTable("full").map((tool) => [tool.name, tool]));
   // Sharded by tool, so every recipe of a tool runs in one file and the
   // positive control below sees them all.
@@ -399,7 +399,7 @@ const HOOKS_DIR = join(import.meta.dir, "..", "..", "..", "..", "hooks");
  * another vault's.
  */
 export function hookSuite(shard: number, shards: number): void {
-  const template = withTemplate("osb-gate-census-hook-", false);
+  const template = withTemplate("o2b-gate-census-hook-", false);
   for (const [key, row] of shardOf(Object.entries(HOOK_CENSUS), shard, shards)) {
     const [event, hook] = key.split(":") as [string, string];
     test(`hook ${row.kind}: ${key}`, async () => {
@@ -446,7 +446,7 @@ function destined(argv: ReadonlyArray<string>, run: CensusRun, dest: string) {
 }
 
 export function destinationSuite(): void {
-  const template = withTemplate("osb-gate-census-dest-", false);
+  const template = withTemplate("o2b-gate-census-dest-", false);
   for (const [name, argv] of Object.entries(DESTINATION_ARGV)) {
     test(`destination: ${name}`, async () => {
       // A child process, as an operator runs it: the refusal has to come back

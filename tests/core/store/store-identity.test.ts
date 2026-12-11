@@ -87,7 +87,7 @@ function reasonOf(fn: () => unknown): string | null {
 
 describe("store identity check", () => {
   test("the first store write binds the store and the device", () => {
-    env = makeStoreEnv("osb-store-identity-bind-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-store-identity-bind-", { legacyTree: false, configureVault: false });
     expect(write(env)).toHaveLength(1);
     const bindings = readStoreBindings(storeIdentityPath());
     expect(bindings).toHaveLength(1);
@@ -96,7 +96,7 @@ describe("store identity check", () => {
   });
 
   test("another store at the same root is refused, in this process and the next", () => {
-    env = makeStoreEnv("osb-store-identity-swap-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-store-identity-swap-", { legacyTree: false, configureVault: false });
     write(env);
     remakeStore(env);
     expect(reasonOf(() => write(env!))).toBe("store-identity");
@@ -106,14 +106,14 @@ describe("store identity check", () => {
   });
 
   test("another device id over the same device-local state is refused", () => {
-    env = makeStoreEnv("osb-store-identity-device-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-store-identity-device-", { legacyTree: false, configureVault: false });
     write(env);
     process.env["O2B_DEVICE_ID"] = "dev-b";
     expect(reasonOf(() => write(env!))).toBe("store-identity");
   });
 
   test("init binds the machine again, and writes go through", () => {
-    env = makeStoreEnv("osb-store-identity-rebind-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-store-identity-rebind-", { legacyTree: false, configureVault: false });
     write(env);
     remakeStore(env);
     expect(reasonOf(() => write(env!))).toBe("store-identity");
@@ -122,7 +122,7 @@ describe("store identity check", () => {
   });
 
   test("a corrupt binding file refuses the write and keeps its content", () => {
-    env = makeStoreEnv("osb-store-identity-corrupt-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-store-identity-corrupt-", { legacyTree: false, configureVault: false });
     write(env);
     remakeStore(env);
     writeFileSync(storeIdentityPath(), "{ not json");

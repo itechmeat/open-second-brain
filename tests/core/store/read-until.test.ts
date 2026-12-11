@@ -66,7 +66,7 @@ const context = (e: StoreEnv) => ({ vault: e.vault, storeOnly: { readSwitched: (
 
 describe("a read with until", () => {
   test("readStreamRecords returns nothing beyond the limit", () => {
-    env = makeStoreEnv("osb-until-stream-", { legacyTree: false });
+    env = makeStoreEnv("o2b-until-stream-", { legacyTree: false });
     preference(env, "pref-a");
     const positions = boundary(env, "events");
     preference(env, "pref-b");
@@ -80,7 +80,7 @@ describe("a read with until", () => {
   });
 
   test("readStoreEntities with and without until do not share a cache entry", () => {
-    env = makeStoreEnv("osb-until-entities-", { legacyTree: false });
+    env = makeStoreEnv("o2b-until-entities-", { legacyTree: false });
     preference(env, "pref-a");
     const until = untilOf(boundary(env, "events"));
     preference(env, "pref-b");
@@ -97,7 +97,7 @@ describe("a read with until", () => {
   });
 
   test("readStoreLogEvents passes the limit through", () => {
-    env = makeStoreEnv("osb-until-log-", { legacyTree: false });
+    env = makeStoreEnv("o2b-until-log-", { legacyTree: false });
     logEvent(env, 1);
     const until = untilOf(boundary(env, "log"));
     logEvent(env, 2);

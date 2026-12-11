@@ -8,7 +8,7 @@
  * material already in the brain.
  *
  * Provider-agnostic: the calling agent extracts the entities/relations and
- * writes the prose summary; this pipeline never runs a model. OSB owns the
+ * writes the prose summary; this pipeline never runs a model. O2B owns the
  * deterministic half - routing the extraction through the shared intake
  * primitive, stamping provenance, and committing the summary page idempotently
  * (one source path maps to one summary page, rewritten in place on re-ingest,

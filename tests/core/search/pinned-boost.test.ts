@@ -142,7 +142,7 @@ let tmp: string;
 let dbPath: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-pinned-boost-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-pinned-boost-"));
   dbPath = join(tmp, "test.sqlite");
 });
 

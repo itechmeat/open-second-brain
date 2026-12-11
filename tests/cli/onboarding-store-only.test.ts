@@ -22,17 +22,17 @@ const step = (vault: string | null, id: string, configPath: string) =>
 
 describe("onboarding on a store-only machine", () => {
   test("a fresh vault with a store is scaffolded; without one it is pointed at o2b init --vault", () => {
-    env = makeStoreEnv("osb-onboard-fresh-", { legacyTree: false });
+    env = makeStoreEnv("o2b-onboard-fresh-", { legacyTree: false });
     expect(step(env.vault, "scaffold_brain", env.configPath)).toMatchObject({ done: true });
     env.cleanup();
-    env = makeStoreEnv("osb-onboard-fresh-nostore-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-onboard-fresh-nostore-", { legacyTree: false, partitions: [] });
     const scaffold = step(env.vault, "scaffold_brain", env.configPath);
     expect(scaffold?.done).toBe(false);
     expect(scaffold?.command).toBe(`o2b init --vault "${env.vault}"`);
   });
 
   test("an unreadable store points to the doctor", () => {
-    env = makeStoreEnv("osb-onboard-broken-", { legacyTree: false, configureVault: false });
+    env = makeStoreEnv("o2b-onboard-broken-", { legacyTree: false, configureVault: false });
     writeFileSync(join(env.storeRoot, "shared", "store.json"), "{");
     const created = step(null, "store_initialized", env.configPath);
     expect(created?.done).toBe(false);
@@ -40,7 +40,7 @@ describe("onboarding on a store-only machine", () => {
   });
 
   test("a fresh vault whose store cannot be read points to the doctor too", () => {
-    env = makeStoreEnv("osb-onboard-fresh-broken-", { legacyTree: false });
+    env = makeStoreEnv("o2b-onboard-fresh-broken-", { legacyTree: false });
     writeFileSync(join(env.storeRoot, "shared", "store.json"), "{");
     const scaffold = step(env.vault, "scaffold_brain", env.configPath);
     expect(scaffold?.done).toBe(false);
@@ -51,7 +51,7 @@ describe("onboarding on a store-only machine", () => {
   test.skipIf(process.platform === "win32")(
     "a vault path a shell would expand is quoted so the command runs as shown",
     () => {
-      env = makeStoreEnv("osb-onboard-quote-", { legacyTree: false, partitions: [] });
+      env = makeStoreEnv("o2b-onboard-quote-", { legacyTree: false, partitions: [] });
       const odd = join(env.parent, "it's $HOME");
       const scaffold = step(odd, "scaffold_brain", env.configPath);
       expect(scaffold?.command).toBe(`o2b init --vault '${odd.replaceAll("'", "'\\''")}'`);

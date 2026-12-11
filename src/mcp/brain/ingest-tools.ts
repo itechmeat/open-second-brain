@@ -2,7 +2,7 @@
  * Source-ingest tool (Knowledge Provenance suite).
  *
  * The calling agent reads a text-bearing source, extracts its entities and
- * relations, and writes a summary; it submits all of that here. OSB runs no
+ * relations, and writes a summary; it submits all of that here. O2B runs no
  * model - it routes the extraction through the shared intake primitive and
  * writes a per-source summary page that backlinks the source, lists the
  * entities it introduced, and lists its connections to pre-existing material.
@@ -31,7 +31,7 @@ export const INGEST_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Ingest one text-bearing source into the brain. Supply `source_path` (vault path or URL), a `summary`, the extracted `entities`, and optional `relations`. OSB creates/updates entity pages and a per-source summary page that backlinks the source and lists its connections. Idempotent; no model, no OCR.",
+      "Ingest one text-bearing source into the brain. Supply `source_path` (vault path or URL), a `summary`, the extracted `entities`, and optional `relations`. O2B creates/updates entity pages and a per-source summary page that backlinks the source and lists its connections. Idempotent; no model, no OCR.",
     inputSchema: {
       type: "object",
       properties: {

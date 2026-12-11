@@ -47,7 +47,7 @@ const REPO = join(import.meta.dir, "..", "..", "..");
 
 let vault: string;
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-store-dir-census-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-store-dir-census-"));
   writeFileSync(join(vault, "visible.md"), "---\ntitle: Visible\n---\nA note.\n");
   const inside = join(vault, STORE_VAULT_DIR, "shared");
   mkdirSync(inside, { recursive: true });

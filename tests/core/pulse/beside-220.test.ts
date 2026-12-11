@@ -325,7 +325,7 @@ describe("what a 2.2.0 machine writes after the update", () => {
   test("the notice ends at the very instant the snapshot schedules as its next change", () => {
     // A project record of an updated machine, then a 2.2.0 checkpoint of
     // dev-b: nothing else of the board changes in time.
-    const board = boardStore("osb-pulse-notice-end-");
+    const board = boardStore("o2b-pulse-notice-end-");
     try {
       const last = T0 + 2 * MINUTE;
       board.put([
@@ -344,7 +344,7 @@ describe("what a 2.2.0 machine writes after the update", () => {
   });
 
   test("a rejected record of a device changes no compatibility notice", () => {
-    const board = boardStore("osb-pulse-notice-reject-");
+    const board = boardStore("o2b-pulse-notice-reject-");
     const foldOfBoard = (now: number) => foldPulse(readPulseRecords(board.handle).records, { now });
     try {
       board.put([
@@ -377,7 +377,7 @@ describe("what a 2.2.0 machine writes after the update", () => {
       ]);
       // The same for a 2.2.0 record a 2.3.0 machine's device wrote and the
       // fold refused: on a board with no 2.2.0 writer it makes no notice.
-      const clean = boardStore("osb-pulse-notice-reject-clean-");
+      const clean = boardStore("o2b-pulse-notice-reject-clean-");
       try {
         clean.put([
           projectRec({ key: "alpha", id: ref(T0 + MINUTE), letters: "al", at: T0 + MINUTE }),

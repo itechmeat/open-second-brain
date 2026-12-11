@@ -83,7 +83,7 @@ const LOCAL_OPTIONS = {
 
 describe("audience local: the refusals come before any read", () => {
   test("below local reach the answer is local-only and the store is not read", () => {
-    env = makeStoreEnv("osb-visibility-remote-");
+    env = makeStoreEnv("o2b-visibility-remote-");
     writeSource(env.vault);
     card(env.vault, "Renew the house policy");
     const spy = spyOn(streamRead, "readStreamRecords");
@@ -97,7 +97,7 @@ describe("audience local: the refusals come before any read", () => {
   });
 
   test("a store opened with shared only answers needs-private, reading no pledge, obligation or topic", () => {
-    env = makeStoreEnv("osb-visibility-shared-only-", { partitions: ["shared"] });
+    env = makeStoreEnv("o2b-visibility-shared-only-", { partitions: ["shared"] });
     writeSource(env.vault);
     pledge(env.vault, "Send the draft", "2026-06-25");
     const reads = [
@@ -114,7 +114,7 @@ describe("audience local: the refusals come before any read", () => {
   });
 
   test("a machine with no store answers needs-private", () => {
-    env = makeStoreEnv("osb-visibility-no-store-", { partitions: [] });
+    env = makeStoreEnv("o2b-visibility-no-store-", { partitions: [] });
     const spy = spyOn(pledgesModule, "listPledges");
     try {
       expect(buildBoard(env.vault, LOCAL_OPTIONS)).toEqual({ refused: "needs-private" });
@@ -127,7 +127,7 @@ describe("audience local: the refusals come before any read", () => {
 
 describe("audience local: this device's board only", () => {
   test("a board shard of another device changes nothing in the answer", () => {
-    env = makeStoreEnv("osb-visibility-device-");
+    env = makeStoreEnv("o2b-visibility-device-");
     writeSource(env.vault);
     const write = cardCreate("Renew the house policy", { due: "2026-06-25" });
     writeBoard(env.vault, [write]);
@@ -179,7 +179,7 @@ describe("audience local: this device's board only", () => {
   });
 
   test("a local caller's predicate that refuses one obligation's path leaves it out", () => {
-    env = makeStoreEnv("osb-visibility-predicate-");
+    env = makeStoreEnv("o2b-visibility-predicate-");
     const kept = obligation(env.vault, "Water plants", "weekly", "2026-06-20");
     const hidden = obligation(env.vault, "Pay rent", "weekly", "2026-06-20");
     const answer = localBoard(
@@ -203,7 +203,7 @@ function switchedMachine(prefix: string): StoreEnv {
 
 describe("audience vault: the shared projected items only", () => {
   test("on a switched machine: no board record, shared items in their own columns, private ones absent", () => {
-    env = switchedMachine("osb-visibility-vault-switched-");
+    env = switchedMachine("o2b-visibility-vault-switched-");
     const p = pledge(env.vault, "Send the draft", "2026-06-25");
     const o = obligation(env.vault, "Water plants", "weekly", "2026-06-20");
     withOperationPrivacy(true, () =>
@@ -232,7 +232,7 @@ describe("audience vault: the shared projected items only", () => {
   });
 
   test("on a machine that has not switched: the same items from the page files, a private page left out", () => {
-    env = makeStoreEnv("osb-visibility-vault-files-");
+    env = makeStoreEnv("o2b-visibility-vault-files-");
     writeSource(env.vault);
     const p = pledge(env.vault, "Send the draft", "2026-06-25");
     const o = obligation(env.vault, "Water plants", "weekly", "2026-06-20");
@@ -246,7 +246,7 @@ describe("audience vault: the shared projected items only", () => {
   });
 
   test("on the handle in use: its shared items only, no read of private or of the configured store", () => {
-    env = switchedMachine("osb-visibility-vault-handle-");
+    env = switchedMachine("o2b-visibility-vault-handle-");
     pledge(env.vault, "Configured pledge", "2026-06-25");
     const root = join(env.parent, "other-store");
     initStore({ root, partitions: ["shared", "private"] });

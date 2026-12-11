@@ -1,6 +1,6 @@
 /**
  * Machine maintenance a remote call triggers (prove-lessons): a
- * `resources/read` of `osb://lessons` below local reach with a private
+ * `resources/read` of `o2b://lessons` below local reach with a private
  * dead end and a cold digest cache (claim 13).
  *
  * The test seeds a private dead end and a shared one, removes the cached
@@ -28,7 +28,7 @@ import {
 const PRIVATE_ID = "de-2099-01-01-zqprove-held";
 const HELD_APPROACH = "zqprove held approach";
 const SHARED_APPROACH = "zqprove shared approach";
-const URI = "osb://lessons";
+const URI = "o2b://lessons";
 
 const lanes: LaneEnv[] = [];
 afterEach(() => {
@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 async function seeded(prefix: string): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", `osb-lane-prove-lessons-${prefix}-`);
+  const e = makeLaneEnv("store", `o2b-lane-prove-lessons-${prefix}-`);
   lanes.push(e);
   writeLaneText(
     e.vault,

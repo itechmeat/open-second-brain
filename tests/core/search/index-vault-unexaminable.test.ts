@@ -38,9 +38,9 @@ afterEach(() => {
 test.skipIf(CHMOD_CANNOT_DENY)(
   "a switched machine's build names a vault it cannot examine, not a missing one",
   async () => {
-    bench = makeMigrationBench("osb-index-unexaminable-");
+    bench = makeMigrationBench("o2b-index-unexaminable-");
     expect(runMigration(bench.vault, { settleMs: 0 }).ok).toBe(true);
-    locked = mkdtempSync(join(tmpdir(), "osb-index-locked-"));
+    locked = mkdtempSync(join(tmpdir(), "o2b-index-locked-"));
     const vault = join(locked, "vault");
     mkdirSync(vault);
     const config = resolveSearchConfig({

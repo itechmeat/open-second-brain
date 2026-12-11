@@ -22,7 +22,7 @@ import { makeTestStore } from "../helpers/test-store.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
-pinHome("osb-cli-test-home-");
+pinHome("o2b-cli-test-home-");
 
 const GITHUB_REF = "$secret:GITHUB_TOKEN";
 

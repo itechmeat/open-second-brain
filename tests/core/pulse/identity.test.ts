@@ -102,7 +102,7 @@ describe("pulseProjectOf", () => {
 
   test("a plain folder is outside projects, whatever its name", () => {
     const { root, vault } = setup("o2b-project-plain-");
-    for (const name of ["My Notes", "osb", "--- !!"]) {
+    for (const name of ["My Notes", "o2b", "--- !!"]) {
       const folder = join(root, name);
       mkdirSync(folder, { recursive: true });
       expect(pulseProjectOf(folder, vault)).toBe("outside");

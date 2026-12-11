@@ -33,7 +33,7 @@ describe("the create paths of a batch of entity upserts", () => {
     ["two identities of one slug", SAME_SLUG],
   ] as const) {
     test(`below local reach they are the paths the batch's writes take (${label})`, () => {
-      const e = makeLaneEnv("store", "osb-lane-round5-intake-");
+      const e = makeLaneEnv("store", "o2b-lane-round5-intake-");
       lanes.push(e);
       const predicted = withPrivateWithheld(true, () =>
         assertUpsertsAtReach(e.vault, names.map(input)),

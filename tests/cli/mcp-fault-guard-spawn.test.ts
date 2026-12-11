@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 function sandbox(): { vault: string; env: Record<string, string> } {
-  const root = mkdtempSync(join(tmpdir(), "osb-mcp-fault-guard-"));
+  const root = mkdtempSync(join(tmpdir(), "o2b-mcp-fault-guard-"));
   temps.push(root);
   const vault = join(root, "vault");
   const home = join(root, "home");

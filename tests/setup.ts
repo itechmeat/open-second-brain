@@ -193,7 +193,7 @@ if (process.env["OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO"] === undefined) {
 process.env["OPEN_SECOND_BRAIN_BOARD_OPEN_COMMAND"] = "none";
 
 {
-  const root = mkdtempSync(join(tmpdir(), "osb-test-default-"));
+  const root = mkdtempSync(join(tmpdir(), "o2b-test-default-"));
   realHomeGuard.attributeTo([root]);
   // A preload's afterAll runs once, after the last file: the throwaway
   // default must not outlive the run that minted it.
@@ -230,7 +230,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 // suite always points the root at a directory that does not exist: no
 // store is in use unless a test creates one and sets the variable itself.
 {
-  const storeParent = mkdtempSync(join(tmpdir(), "osb-test-store-root-"));
+  const storeParent = mkdtempSync(join(tmpdir(), "o2b-test-store-root-"));
   realHomeGuard.attributeTo([storeParent]);
   afterAll(() => rmSync(storeParent, REMOVE_TREE));
   process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = join(storeParent, "store");
@@ -252,7 +252,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 // Always replaced, never kept from the run's environment (an exported
 // value names the developer's real state).
 {
-  const stateRoot = mkdtempSync(join(tmpdir(), "osb-test-state-"));
+  const stateRoot = mkdtempSync(join(tmpdir(), "o2b-test-state-"));
   realHomeGuard.attributeTo([stateRoot]);
   afterAll(() => rmSync(stateRoot, REMOVE_TREE));
   process.env["XDG_STATE_HOME"] = stateRoot;
@@ -273,7 +273,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 // and wants the base under it sets the variable itself (the CLI harness
 // does that for a caller that passes HOME, `tests/helpers/run-cli.ts`).
 {
-  const configRoot = mkdtempSync(join(tmpdir(), "osb-test-config-"));
+  const configRoot = mkdtempSync(join(tmpdir(), "o2b-test-config-"));
   realHomeGuard.attributeTo([configRoot]);
   afterAll(() => rmSync(configRoot, REMOVE_TREE));
   process.env["XDG_CONFIG_HOME"] = configRoot;
@@ -288,7 +288,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 //
 // Always replaced, like the state root above.
 {
-  const dataRoot = mkdtempSync(join(tmpdir(), "osb-test-data-"));
+  const dataRoot = mkdtempSync(join(tmpdir(), "o2b-test-data-"));
   realHomeGuard.attributeTo([dataRoot]);
   afterAll(() => rmSync(dataRoot, REMOVE_TREE));
   process.env["XDG_DATA_HOME"] = dataRoot;
@@ -310,7 +310,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 // children spawned with an explicit `env: { ...process.env }`: Bun hands a
 // child without one the environment the process started with.
 if (process.platform === "win32") {
-  const appRoot = mkdtempSync(join(tmpdir(), "osb-test-appdata-"));
+  const appRoot = mkdtempSync(join(tmpdir(), "o2b-test-appdata-"));
   realHomeGuard.attributeTo([appRoot]);
   afterAll(() => rmSync(appRoot, REMOVE_TREE));
   for (const name of ["LOCALAPPDATA", "APPDATA"] as const) {
@@ -326,7 +326,7 @@ if (process.platform === "win32") {
 // real cache, so the suite points it at a root of its own.
 // Always replaced, like the state root above.
 {
-  const cacheRoot = mkdtempSync(join(tmpdir(), "osb-test-dedup-cache-"));
+  const cacheRoot = mkdtempSync(join(tmpdir(), "o2b-test-dedup-cache-"));
   realHomeGuard.attributeTo([cacheRoot]);
   afterAll(() => rmSync(cacheRoot, REMOVE_TREE));
   process.env["OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR"] = cacheRoot;
@@ -344,7 +344,7 @@ if (process.platform === "win32") {
 // the leftover guard does not look, and the guard itself stays as strict as
 // it was - every other leftover still fails the run.
 if (process.env["NODE_COMPILE_CACHE"] === undefined) {
-  const nodeCacheRoot = mkdtempSync(join(tmpdir(), "osb-test-node-compile-cache-"));
+  const nodeCacheRoot = mkdtempSync(join(tmpdir(), "o2b-test-node-compile-cache-"));
   realHomeGuard.attributeTo([nodeCacheRoot]);
   afterAll(() => rmSync(nodeCacheRoot, REMOVE_TREE));
   process.env["NODE_COMPILE_CACHE"] = nodeCacheRoot;
@@ -391,7 +391,7 @@ if (
 // still holds a file, which says nothing about the test's cleanup, and the
 // POSIX jobs already enforce the rule for the shared suite.
 {
-  const runRoot = mkdtempSync(join(tmpdir(), "osb-run-"));
+  const runRoot = mkdtempSync(join(tmpdir(), "o2b-run-"));
   realHomeGuard.attributeTo([runRoot]);
   for (const name of ["TMPDIR", "TMP", "TEMP"] as const) process.env[name] = runRoot;
   afterAll(() => {

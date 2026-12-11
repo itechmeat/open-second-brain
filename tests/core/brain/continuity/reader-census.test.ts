@@ -274,7 +274,7 @@ describe("continuity reader census", () => {
     // `readFileSync(file, "utf8")` call used below, and a NUL-carrying file
     // read that way keeps its bytes - which is the exact point where a
     // grep-based sweep would have dropped the file instead.
-    const dir = mkdtempSync(join(tmpdir(), "osb-nul-"));
+    const dir = mkdtempSync(join(tmpdir(), "o2b-nul-"));
     try {
       const probe = join(dir, "nul-reader.ts");
       writeFileSync(probe, rogue.text);

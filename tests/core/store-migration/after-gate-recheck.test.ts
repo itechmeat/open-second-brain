@@ -39,9 +39,9 @@ let bench: MigrationBench;
 let b: LegacyVaultFixture;
 
 beforeEach(() => {
-  bench = makeMigrationBench("osb-recheck-a-");
+  bench = makeMigrationBench("o2b-recheck-a-");
   dropUnparseable(bench.vault);
-  b = makeLegacyVault("osb-recheck-b-");
+  b = makeLegacyVault("o2b-recheck-b-");
   for (const rel of UNMAPPED_LEGACY_ENTRIES)
     rmSync(join(b.vault, ...rel.split("/")), { force: true });
   dropUnparseable(b.vault);

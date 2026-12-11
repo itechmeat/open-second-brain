@@ -43,7 +43,7 @@ const SLUG = "zqmarkerslug";
 
 /** An accept marker that does not parse; its path. */
 function unreadableMarker(): { e: LaneEnv; path: string } {
-  const e = makeLaneEnv("store", "osb-lane-accept-markers-");
+  const e = makeLaneEnv("store", "o2b-lane-accept-markers-");
   lane = e;
   const path = skillAcceptJournalPath(e.vault, SLUG);
   mkdirSync(dirname(path), { recursive: true });
@@ -58,7 +58,7 @@ const HELD_SLUG = "zqmarkerheld";
  * in `private`; the marker's path.
  */
 function readableMarkerOfPrivateProposal(): { e: LaneEnv; path: string } {
-  const e = makeLaneEnv("store", "osb-lane-accept-markers-");
+  const e = makeLaneEnv("store", "o2b-lane-accept-markers-");
   lane = e;
   const pending = skillProposalPendingPath(e.vault, HELD_SLUG);
   writeLaneText(

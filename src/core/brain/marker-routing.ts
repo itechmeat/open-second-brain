@@ -1,5 +1,5 @@
 /**
- * Destinations for the two `@osb` marker kinds that materialise a Brain
+ * Destinations for the two `@o2b` marker kinds that materialise a Brain
  * artifact directly: `fact` and `skill` (signals-that-survive, unit 7).
  *
  * Both destinations already carry a review gate, so this module adds

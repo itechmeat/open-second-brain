@@ -24,7 +24,7 @@ import { makeLaneEnv, type LaneEnv } from "../../lanes/fixtures/lane-env.ts";
 let lane: LaneEnv;
 
 beforeEach(() => {
-  lane = makeLaneEnv("store", "osb-archive-store-only-");
+  lane = makeLaneEnv("store", "o2b-archive-store-only-");
 });
 
 afterEach(() => lane.cleanup());

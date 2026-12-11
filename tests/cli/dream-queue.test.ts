@@ -71,7 +71,7 @@ const spec = (subject: string, operation = FIXTURE_CLOSED): ProduceSpec => ({
 });
 
 beforeEach(() => {
-  parent = mkdtempSync(join(tmpdir(), "osb-dream-queue-cli-"));
+  parent = mkdtempSync(join(tmpdir(), "o2b-dream-queue-cli-"));
   for (const key of [
     "HOME",
     "USERPROFILE",

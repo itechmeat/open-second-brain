@@ -35,7 +35,7 @@ function writeSkill(root: string, dir: string, name: string, description: string
 }
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-skill-offer-tools-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-skill-offer-tools-"));
   vault = join(tmp, "vault");
   mkdirSync(vault, { recursive: true });
   configPath = join(tmp, "config.yaml");

@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 async function seeded(): Promise<LaneEnv> {
-  const e = makeLaneEnv("store", "osb-lane-identity-dead-ends-");
+  const e = makeLaneEnv("store", "o2b-lane-identity-dead-ends-");
   lanes.push(e);
   writeLaneText(
     e.vault,

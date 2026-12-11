@@ -164,7 +164,7 @@ describe("checkCodegraph", () => {
   });
 
   test("code project + no CLI -> skipped (codegraph is optional)", () => {
-    // OSB never installs codegraph; its absence is normal, not a doctor
+    // O2B never installs codegraph; its absence is normal, not a doctor
     // failure. When the CLI is not on PATH the check is skipped entirely so
     // `o2b doctor` stays green for the many users without codegraph.
     const repo = makeRepo(join(tmp, "repo"));

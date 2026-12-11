@@ -200,7 +200,7 @@ const HUMAN_TOMBSTONE = { kind: LANE_ENTRY_REMOVE_KIND, authority: "human", acte
 
 describe("a lane write keeps the standing of the entry it replaces", () => {
   test("(a) a writeLaneText rewrite at mcp-tool of a cli entry reads back at human, acted by agent", () => {
-    env = switchedMachine("osb-lane-standing-a-");
+    env = switchedMachine("o2b-lane-standing-a-");
     const rel = "Brain/decisions/zq-standing-a.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
@@ -212,7 +212,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(b) a writeLanePage overwrite at mcp-tool of a cli entry reads back at human, acted by agent", () => {
-    env = switchedMachine("osb-lane-standing-b-");
+    env = switchedMachine("o2b-lane-standing-b-");
     const rel = "Brain/decisions/zq-standing-b.md";
     asOperator();
     writeLanePage(env.vault, at(env, rel), { kind: "note" }, "Operator text.\n", {
@@ -227,7 +227,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(c) a cli rewrite of an agent entry is stored at human with no acted_by", () => {
-    env = switchedMachine("osb-lane-standing-c-");
+    env = switchedMachine("o2b-lane-standing-c-");
     const rel = "Brain/decisions/zq-standing-c.md";
     asAgent();
     writeLaneText(env.vault, at(env, rel), note("Agent text."));
@@ -242,7 +242,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(d) a removeLanePage at mcp-tool of a cli entry leaves a human tombstone, acted by agent", () => {
-    env = switchedMachine("osb-lane-standing-d-");
+    env = switchedMachine("o2b-lane-standing-d-");
     const rel = "Brain/decisions/zq-standing-d.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
@@ -255,7 +255,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(e) a moveLanePage at mcp-tool of a cli entry is gone at the source and present at the destination", () => {
-    env = switchedMachine("osb-lane-standing-e-");
+    env = switchedMachine("o2b-lane-standing-e-");
     const from = "Brain/decisions/zq-standing-e.md";
     const to = "Brain/decisions/zq-standing-e-moved.md";
     asOperator();
@@ -276,7 +276,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(f) a moveLaneTree at mcp-tool of a folder holding a cli entry keeps its standing", () => {
-    env = switchedMachine("osb-lane-standing-f-move-");
+    env = switchedMachine("o2b-lane-standing-f-move-");
     const from = "Brain/decisions/zq-tree-f";
     const to = "Brain/decisions/zq-tree-f-moved";
     asOperator();
@@ -297,7 +297,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(f) a removeLaneTree at mcp-tool of a folder holding a cli entry keeps its standing", () => {
-    env = switchedMachine("osb-lane-standing-f-remove-");
+    env = switchedMachine("o2b-lane-standing-f-remove-");
     const dir = "Brain/decisions/zq-tree-f-gone";
     asOperator();
     writeLaneText(env.vault, at(env, `${dir}/member.md`), note("Operator text."));
@@ -322,7 +322,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(n) a create over a cli removal keeps the removal's standing", () => {
-    env = switchedMachine("osb-lane-standing-n-");
+    env = switchedMachine("o2b-lane-standing-n-");
     const rel = "Brain/decisions/zq-standing-n.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
@@ -344,7 +344,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(o) a move at mcp-tool onto a path a cli entry holds keeps that entry's standing", () => {
-    env = switchedMachine("osb-lane-standing-o-");
+    env = switchedMachine("o2b-lane-standing-o-");
     const from = "Brain/decisions/zq-standing-o.md";
     const to = "Brain/decisions/zq-standing-o-held.md";
     asAgent();
@@ -361,7 +361,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
   });
 
   test("(p) a raise to private at mcp-tool over a cli shared entry writes its shared tombstone at human", () => {
-    env = switchedMachine("osb-lane-standing-p-");
+    env = switchedMachine("o2b-lane-standing-p-");
     const rel = "Brain/decisions/zq-standing-p.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
@@ -382,7 +382,7 @@ describe("a lane write keeps the standing of the entry it replaces", () => {
 
 describe("versions written apart on two devices are arbitrated by authority, then clock", () => {
   test("(r) another device's human version stamped between the two writes loses to the kept rewrite", () => {
-    env = switchedMachine("osb-lane-standing-r-");
+    env = switchedMachine("o2b-lane-standing-r-");
     const rel = "Brain/decisions/zq-standing-r.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
@@ -398,7 +398,7 @@ describe("versions written apart on two devices are arbitrated by authority, the
   });
 
   test("(s) another device's human version stamped after the rewrite wins", () => {
-    env = switchedMachine("osb-lane-standing-s-");
+    env = switchedMachine("o2b-lane-standing-s-");
     const rel = "Brain/decisions/zq-standing-s.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("Operator text."));
@@ -450,7 +450,7 @@ function laneRecordIds(e: StoreEnv): string {
 
 describe("a read-modify-write is refused visibly when the entry changed since its base", () => {
   test("(h) a version written after the base is refused as changed, and the entry keeps it", () => {
-    env = switchedMachine("osb-lane-standing-h-");
+    env = switchedMachine("o2b-lane-standing-h-");
     const rel = "Brain/decisions/zq-standing-h.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("First text."));
@@ -478,7 +478,7 @@ describe("a read-modify-write is refused visibly when the entry changed since it
   });
 
   test("(i) a base read while the fold may miss a record is refused as incomplete, nothing written", () => {
-    env = switchedMachine("osb-lane-standing-i-");
+    env = switchedMachine("o2b-lane-standing-i-");
     const rel = "Brain/decisions/zq-standing-i.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("First text."));
@@ -499,7 +499,7 @@ describe("a read-modify-write is refused visibly when the entry changed since it
   });
 
   test("(i2) a gap that opens after a whole base is refused as incomplete, not changed", () => {
-    env = switchedMachine("osb-lane-standing-i2-");
+    env = switchedMachine("o2b-lane-standing-i2-");
     const rel = "Brain/decisions/zq-standing-i2.md";
     asOperator();
     writeLaneText(env.vault, at(env, rel), note("First text."));
@@ -522,7 +522,7 @@ describe("a read-modify-write is refused visibly when the entry changed since it
   });
 
   test("(j) a null base on a switched machine changes nothing", () => {
-    env = switchedMachine("osb-lane-standing-j-");
+    env = switchedMachine("o2b-lane-standing-j-");
     const rel = "Brain/decisions/zq-standing-j.md";
     asAgent();
     expect(readLaneBase(env.vault, at(env, rel))).toBeNull();
@@ -531,7 +531,7 @@ describe("a read-modify-write is refused visibly when the entry changed since it
   });
 
   test("(j) on a machine that has not switched there is no base and the file is written", () => {
-    env = makeStoreEnv("osb-lane-standing-j-legacy-");
+    env = makeStoreEnv("o2b-lane-standing-j-legacy-");
     expect(storeOnlyMode({ vault: env.vault })).toMatchObject({ storeOnly: false });
     const rel = "Brain/decisions/zq-standing-j-legacy.md";
     asOperator();
@@ -579,7 +579,7 @@ function notApplied(fn: () => unknown): Record<string, unknown> {
 
 describe("a write the store does not apply fails visibly", () => {
   test("(k) a rewrite under a human version stamped far ahead names that version", () => {
-    env = switchedMachine("osb-lane-standing-k-");
+    env = switchedMachine("o2b-lane-standing-k-");
     const rel = "Brain/decisions/zq-standing-k.md";
     otherDeviceVersion(env, rel, farAhead(), "Ahead text.\n");
     asAgent();
@@ -590,7 +590,7 @@ describe("a write the store does not apply fails visibly", () => {
   });
 
   test("(l) a removal under a human version stamped far ahead names that version", () => {
-    env = switchedMachine("osb-lane-standing-l-");
+    env = switchedMachine("o2b-lane-standing-l-");
     const rel = "Brain/decisions/zq-standing-l.md";
     otherDeviceVersion(env, rel, farAhead(), "Ahead text.\n");
     asAgent();
@@ -601,7 +601,7 @@ describe("a write the store does not apply fails visibly", () => {
   });
 
   test("(n2) a create under a human removal stamped far ahead names the removal", () => {
-    env = switchedMachine("osb-lane-standing-n2-");
+    env = switchedMachine("o2b-lane-standing-n2-");
     const rel = "Brain/decisions/zq-standing-n2.md";
     otherDeviceRemoval(env, rel, farAhead());
     asAgent();
@@ -614,7 +614,7 @@ describe("a write the store does not apply fails visibly", () => {
   });
 
   test("(m) on a machine that has not switched no read-back runs", () => {
-    env = makeStoreEnv("osb-lane-standing-m-");
+    env = makeStoreEnv("o2b-lane-standing-m-");
     expect(storeOnlyMode({ vault: env.vault })).toMatchObject({ storeOnly: false });
     const rel = "Brain/decisions/zq-standing-m.md";
     otherDeviceVersion(env, rel, farAhead(), "Ahead text.\n");

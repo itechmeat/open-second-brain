@@ -4,7 +4,7 @@
  *
  * Upstream installers finish by writing a "use the brain" instruction
  * block into the harness's own rules file; without one, a host that never
- * loads an OSB hook never learns the brain exists, and the audited
+ * loads an O2B hook never learns the brain exists, and the audited
  * write-gate block is graded `missing-block` forever. This module is the
  * narrow missing half: an install step that writes the canonical
  * write-gate block (t_ba41a78a K2, {@link CANONICAL_WRITEBACK_BLOCK_BODY})

@@ -32,14 +32,17 @@ import { DERIVED_STORE_DIR } from "./path-constants.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy, type LockHandle } from "./sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
+import { envValue, type ShortNameEnv } from "../short-name.ts";
 
 /**
  * Env var that, when truthy, disables checkpoint reads and writes in EVERY
  * lane. One spelling on purpose: an operator who has turned resumability off
  * for a deterministic run means it for the whole process, and a second var
- * would be a second thing to remember and a second thing to forget.
+ * would be a second thing to remember and a second thing to forget. The
+ * name a released version read is still read when this one is unset
+ * (`short-name.ts`).
  */
-export const NO_CHECKPOINT_ENV = "OSB_INGEST_NO_CHECKPOINT";
+export const NO_CHECKPOINT_ENV = "O2B_INGEST_NO_CHECKPOINT" satisfies ShortNameEnv;
 
 /** Shape of a checkpoint id: a lowercase hex digest prefix. */
 const CHECKPOINT_ID_RE = /^[0-9a-f]{6,64}$/;
@@ -51,7 +54,7 @@ const CHECKPOINT_ID_RE = /^[0-9a-f]{6,64}$/;
  * resumability.
  */
 export function checkpointingEnabled(): boolean {
-  const raw = process.env[NO_CHECKPOINT_ENV];
+  const raw = envValue(process.env, NO_CHECKPOINT_ENV);
   if (raw === undefined) return true;
   const v = raw.trim().toLowerCase();
   return v === "" || v === "0" || v === "false";

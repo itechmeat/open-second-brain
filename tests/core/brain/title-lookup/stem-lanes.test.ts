@@ -50,7 +50,7 @@ let tmp: string;
 let vault: string;
 
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-title-stems-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-title-stems-"));
   vault = join(tmp, "vault");
   mkdirSync(vault, { recursive: true });
   const configPath = join(tmp, "config.yaml");

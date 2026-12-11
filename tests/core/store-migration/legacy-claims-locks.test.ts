@@ -18,7 +18,7 @@ import { makeLegacyVault, UNMAPPED_LEGACY_ENTRIES } from "./fixtures/legacy-vaul
 let fx: ReturnType<typeof makeLegacyVault>;
 
 beforeEach(() => {
-  fx = makeLegacyVault("osb-claims-locks-");
+  fx = makeLegacyVault("o2b-claims-locks-");
   for (const rel of UNMAPPED_LEGACY_ENTRIES) {
     rmSync(join(fx.vault, ...rel.split("/")), { force: true });
   }

@@ -238,7 +238,7 @@ describe("HTTP token authentication", () => {
     revokeAgentToken(vault, "mcp_token_edge");
     const revoked = await post(rpc("ping", 1), { key: minted.tokenMaterial });
     const unknown = await post(rpc("ping", 2), {
-      key: fakeCredential("osbt_", "never-minted"),
+      key: fakeCredential("o2bt_", "never-minted"),
     });
     expect(revoked.status).toBe(401);
     expect(await revoked.text()).toBe("Unauthorized\n");
@@ -249,7 +249,7 @@ describe("HTTP token authentication", () => {
     const { tokenMaterial } = mintAgentToken(vault, "mcp_token_edge", "edge-agent");
     await start({ tokensRequired: true });
     const missing = await post(rpc("ping", 1));
-    const invalid = await post(rpc("ping", 2), { key: fakeCredential("osbt_", "garbage") });
+    const invalid = await post(rpc("ping", 2), { key: fakeCredential("o2bt_", "garbage") });
     const valid = await post(rpc("ping", 3), { key: tokenMaterial });
     expect(missing.status).toBe(401);
     expect(await missing.text()).toBe("Unauthorized\n");

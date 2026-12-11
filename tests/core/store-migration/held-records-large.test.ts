@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 test("a shard above 200,000 records reads whole", () => {
-  scratch = makeTestStore("osb-held-large-");
+  scratch = makeTestStore("o2b-held-large-");
   const store = openStore({ root: scratch.root, device: "dev-a" });
   const n = 210_000;
   const now = Date.UTC(2026, 10, 6);

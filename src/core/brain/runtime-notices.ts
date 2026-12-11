@@ -11,7 +11,7 @@
  * round-trip.
  *
  * Notices only exist while a real condition holds, so a healthy vault yields
- * none and the injected context stays byte-identical. Scope is OSB's own
+ * none and the injected context stays byte-identical. Scope is O2B's own
  * subsystems (embeddings/index availability, read-only mode); it is not a
  * third-party plugin notice bus and does not classify quota errors.
  *

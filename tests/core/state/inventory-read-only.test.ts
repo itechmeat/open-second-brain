@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe("the state inventory", () => {
   test("writes nothing to the device-local state of a bare vault", () => {
-    env = makeStoreEnv("osb-inventory-ro-", { legacyTree: false });
+    env = makeStoreEnv("o2b-inventory-ro-", { legacyTree: false });
     const kept = join(env.vault, ".open-second-brain", "secrets", "secrets.json");
     mkdirSync(join(kept, ".."), { recursive: true });
     writeFileSync(kept, "{}");
@@ -46,7 +46,7 @@ describe("the state inventory", () => {
 
 describe("the state migration plan of a switched machine", () => {
   test("names no device-local surface as placed outside the vault by an override", () => {
-    env = makeStoreEnv("osb-plan-switched-", { dualWrite: false });
+    env = makeStoreEnv("o2b-plan-switched-", { dualWrite: false });
     switchDevice(env);
     forgetMachineStateCache();
     // A device-local surface that exists, in the device-local state.

@@ -56,7 +56,7 @@ function lock(path: string): void {
 beforeEach(() => {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
-  bench = makeMigrationBench("osb-gatherer-reads-");
+  bench = makeMigrationBench("o2b-gatherer-reads-");
   dropUnparseable(bench.vault);
   forgetMachineStateCache();
 });

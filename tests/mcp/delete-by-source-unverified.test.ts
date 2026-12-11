@@ -47,7 +47,7 @@ afterEach(() => {
 
 /** A store-only machine holding one ingested source whose derivations are all shared. */
 async function seeded(): Promise<{ e: LaneEnv; derived: string[] }> {
-  const e = makeLaneEnv("store", "osb-dbs-unverified-");
+  const e = makeLaneEnv("store", "o2b-dbs-unverified-");
   lanes.push(e);
   mkdirSync(join(e.vault, "Notes"), { recursive: true });
   writeFileSync(join(e.vault, SOURCE), "# Source\n\nWe will ship the report.\n", "utf8");

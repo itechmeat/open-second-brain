@@ -111,7 +111,7 @@ function changeByte(path: string, find: string, replace: string): void {
 
 describe("verified prefixes", () => {
   test("a second process trusts the lines the first verified and checks none again", () => {
-    env = makeStoreEnv("osb-verified-hit-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-hit-", { legacyTree: false });
     append(env, 0, 20);
     const first = trustingRead(env);
     expect(first.stats).toMatchObject({ trustedLines: 0, verifiedLines: 20, remembered: 1 });
@@ -123,7 +123,7 @@ describe("verified prefixes", () => {
   });
 
   test("a settled stamp vouches for the shard without hashing it", () => {
-    env = makeStoreEnv("osb-verified-stamp-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-stamp-", { legacyTree: false });
     append(env, 0, 5);
     setSystemTime(new Date(Date.now() + RACY_WINDOW_MS + 1_000));
     trustingRead(env);
@@ -132,7 +132,7 @@ describe("verified prefixes", () => {
   });
 
   test("an append verifies only the new tail", () => {
-    env = makeStoreEnv("osb-verified-append-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-append-", { legacyTree: false });
     append(env, 0, 20);
     trustingRead(env);
     append(env, 20, 3);
@@ -149,7 +149,7 @@ describe("verified prefixes", () => {
   });
 
   test("a truncated shard is read whole and verified", () => {
-    env = makeStoreEnv("osb-verified-truncate-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-truncate-", { legacyTree: false });
     const path = append(env, 0, 10);
     trustingRead(env);
     const lines = readFileSync(path, "utf8").split("\n");
@@ -160,7 +160,7 @@ describe("verified prefixes", () => {
   });
 
   test("a changed byte in the verified prefix is verified again and found", () => {
-    env = makeStoreEnv("osb-verified-byte-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-byte-", { legacyTree: false });
     const path = append(env, 0, 10);
     trustingRead(env);
     changeByte(path, "event 3", "event X");
@@ -174,7 +174,7 @@ describe("verified prefixes", () => {
   });
 
   test("a process that does not opt in checks every line, whatever the memory says", () => {
-    env = makeStoreEnv("osb-verified-doctor-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-doctor-", { legacyTree: false });
     const path = append(env, 0, 6);
     trustingRead(env);
     trustingRead(env);
@@ -207,7 +207,7 @@ describe("verified prefixes", () => {
   });
 
   test("an unreadable memory costs a full read and is written anew", () => {
-    env = makeStoreEnv("osb-verified-corrupt-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-corrupt-", { legacyTree: false });
     append(env, 0, 8);
     trustingRead(env);
     trustingRead(env);
@@ -219,7 +219,7 @@ describe("verified prefixes", () => {
   });
 
   test("two processes reading and writing the memory at once leave one that reads", async () => {
-    env = makeStoreEnv("osb-verified-race-", { legacyTree: false });
+    env = makeStoreEnv("o2b-verified-race-", { legacyTree: false });
     append(env, 0, 30);
     const run = () =>
       Bun.spawn(["bun", READER, env!.storeRoot, "40"], {
@@ -266,7 +266,7 @@ describe("verified prefixes", () => {
 });
 
 test("an append to the end of the shard is not taken for a change of its prefix", () => {
-  env = makeStoreEnv("osb-verified-raw-append-", { legacyTree: false });
+  env = makeStoreEnv("o2b-verified-raw-append-", { legacyTree: false });
   const path = append(env, 0, 4);
   trustingRead(env);
   // A blank line after the verified bytes: no record, the prefix stands.

@@ -242,11 +242,26 @@ describe("the check on a small catalog", () => {
 
   test("a tracker id anywhere in the folder is refused", () => {
     // Built at run time, so this file carries no tracker id of its own.
-    const id = ["osb", "a1b2c3"].join("-");
+    const id = ["o2b", "a1b2c3"].join("-");
     const files = [...catalogFiles(validGroups()), { file: "README.md", text: `See ${id}.` }];
     expect(checkCatalog(files, FACTS, ENV)).toEqual([
       `docs/catalog/README.md: carries a tracker id (${id})`,
     ]);
+  });
+
+  test("the product's own names of the board prefix are no tracker ids", () => {
+    const text =
+      "`o2b-hook` and `o2b-memory/`, the nearest `.o2b-vault.json` pointer, " +
+      "docs/cli-reference.md#o2b-doctor-exit-codes and o2b-knowledge-pack";
+    const files = [...catalogFiles(validGroups()), { file: "README.md", text }];
+    expect(checkCatalog(files, FACTS, ENV)).toEqual([]);
+    const id = ["o2b", "x9k2"].join("-");
+    for (const at of [`(${id})`, `${id},`, `\`${id}\``]) {
+      const withId = [...catalogFiles(validGroups()), { file: "README.md", text: `${text} ${at}` }];
+      expect(checkCatalog(withId, FACTS, ENV)).toEqual([
+        `docs/catalog/README.md: carries a tracker id (${id})`,
+      ]);
+    }
   });
 
   test("a schema violation names the file, the slug and the field", () => {

@@ -1824,7 +1824,7 @@ export function resolveAnswerQuoteCheckRecall(configPath?: string): AnswerQuoteC
 /**
  * Mode of `quote_check.active`: the same check over the notes the
  * SessionStart active digest emitted. The hook gates this phase on a live
- * active-injection ledger (`osb.active_inject.emitted`).
+ * active-injection ledger (`o2b.active_inject.emitted`).
  */
 export function resolveAnswerQuoteCheckActive(configPath?: string): AnswerQuoteCheckMode {
   return resolveAnswerQuoteCheckPhase("active", configPath ?? defaultAnswerQuoteCheckConfigPath());

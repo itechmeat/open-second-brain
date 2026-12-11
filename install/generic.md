@@ -73,10 +73,10 @@ A successful check prints:
 ```text
 o2b install --check
 --------------------
-  generic       ok                generic: payload written to $HOME/osb-mcp.json (runtime wiring is operator-managed)
+  generic       ok                generic: payload written to $HOME/o2b-mcp.json (runtime wiring is operator-managed)
 ```
 
-`$HOME/osb-mcp.json` is whatever path `--out` was given. This block
+`$HOME/o2b-mcp.json` is whatever path `--out` was given. This block
 is asserted against the adapter's real `verify()` output by
 `tests/docs/install-verify-conformance.test.ts`, so it cannot drift
 from the code.

@@ -34,7 +34,7 @@ function switchRecords(e: StoreEnv): string[] {
 
 describe("recordFreshInstallSwitch", () => {
   test("records the switch once; a Brain/ created later leaves the machine store-only", () => {
-    env = makeStoreEnv("osb-fresh-switch-", { legacyTree: false });
+    env = makeStoreEnv("o2b-fresh-switch-", { legacyTree: false });
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("recorded");
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("already-switched");
     expect(switchRecords(env)).toEqual(["dev-a"]);
@@ -51,7 +51,7 @@ describe("recordFreshInstallSwitch", () => {
   });
 
   test("a switched machine whose store partitions are gone stays store-only", () => {
-    env = makeStoreEnv("osb-fresh-switch-", { legacyTree: false });
+    env = makeStoreEnv("o2b-fresh-switch-", { legacyTree: false });
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("recorded");
     mkdirSync(join(env.vault, "Brain"), { recursive: true });
     expect(storeOnlyMode({ vault: env.vault }).storeOnly).toBe(true);
@@ -62,7 +62,7 @@ describe("recordFreshInstallSwitch", () => {
   });
 
   test("a machine with a legacy tree switches through the migration, not here", () => {
-    env = makeStoreEnv("osb-fresh-switch-");
+    env = makeStoreEnv("o2b-fresh-switch-");
     mkdirSync(join(env.vault, "Brain", "inbox"), { recursive: true });
     writeFileSync(join(env.vault, "Brain", "inbox", "2026-11-01-a.md"), "---\nid: sig-a\n---\n");
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("legacy-tree");
@@ -71,13 +71,13 @@ describe("recordFreshInstallSwitch", () => {
 
   test("a Brain/ of only what bootstrap writes is a fresh install and switches here", () => {
     // The default fixture tree is exactly a bootstrap's.
-    env = makeStoreEnv("osb-fresh-switch-");
+    env = makeStoreEnv("o2b-fresh-switch-");
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("recorded");
     expect(switchRecords(env)).toEqual(["dev-a"]);
   });
 
   test("no store or no device id records nothing", () => {
-    env = makeStoreEnv("osb-fresh-switch-", { legacyTree: false, partitions: [] });
+    env = makeStoreEnv("o2b-fresh-switch-", { legacyTree: false, partitions: [] });
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("no-store");
     process.env["O2B_DEVICE_ID"] = "";
     expect(recordFreshInstallSwitch({ vault: env.vault })).toBe("no-device");
@@ -86,7 +86,7 @@ describe("recordFreshInstallSwitch", () => {
 
 describe("the switch reader", () => {
   test("a migration-done of this device alone does not switch it", () => {
-    env = makeStoreEnv("osb-fresh-switch-");
+    env = makeStoreEnv("o2b-fresh-switch-");
     appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
       partition: "shared",
       stream: "settings",

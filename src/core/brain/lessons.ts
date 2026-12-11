@@ -2,7 +2,7 @@
  * `Brain/lessons.md` — the unified, signed, recency-scored lessons
  * digest (Outcome-tagged lessons loop, t_62363378).
  *
- * OSB already owns the two halves of a lessons corpus as separate
+ * O2B already owns the two halves of a lessons corpus as separate
  * registries:
  *
  *   - NEGATIVE knowledge — `Brain/dead-ends/` ("avoid X"), and the
@@ -140,7 +140,7 @@ const EPSILON = 1e-9;
  * Single-event recency weight from the shared continuity decay curve.
  * Modelled as a record with zero access count and no last-access, so
  * `decayWeight` reduces to the pure `0.5^(age/halfLife)` exponential
- * (floored at its `minWeight`) — the same half-life OSB uses for
+ * (floored at its `minWeight`) — the same half-life O2B uses for
  * working-memory continuity.
  */
 function eventWeight(eventMs: number, nowMs: number, halfLifeDays: number): number {

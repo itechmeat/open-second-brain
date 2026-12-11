@@ -76,9 +76,9 @@ const shardBytes = (root: string, device: string): string[] =>
 
 describe("two machines that raised offline in one project", () => {
   test.each(["a first", "b first"])("fold the same board whatever arrives first (%s)", (order) => {
-    const a = makeTestStore("osb-pulse-conv-a-");
+    const a = makeTestStore("o2b-pulse-conv-a-");
     stores.push(a);
-    const b = makeTestStore("osb-pulse-conv-b-");
+    const b = makeTestStore("o2b-pulse-conv-b-");
     stores.push(b);
     const fromA = [raise(a.root, "dev-a", "a one"), raise(a.root, "dev-a", "a two")];
     const fromB = [raise(b.root, "dev-b", "b one"), raise(b.root, "dev-b", "b two")];

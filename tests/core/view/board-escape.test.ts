@@ -91,7 +91,7 @@ const FIELDS_AND_URLS = [
 ];
 
 const HOSTILE = [
-  ["@osb", "task do it twice"].join(" "),
+  ["@o2b", "task do it twice"].join(" "),
   "# heading",
   "[open](javascript:x)",
   "<b>x</b>",
@@ -216,7 +216,7 @@ function itemLines(text: string): string[] {
 
 describe("the written files", () => {
   test("every hostile title and topic name is literal text on board.md, the project page and the note", () => {
-    const b = (bed = makeBoardBed("osb-board-escape-files-"));
+    const b = (bed = makeBoardBed("o2b-board-escape-files-"));
     b.setting("board.vault_board", "on");
     const topicName = `Plan · draft (k:: v) ${url("https", "//example.invalid/t")}`;
     const topic = b.topic(topicName, "project:app");
@@ -252,7 +252,7 @@ describe("the written files", () => {
   });
 
   test("two colons in a row reach no line of any written file, frontmatter included, and every value reads back", () => {
-    const b = (bed = makeBoardBed("osb-board-escape-colons-"));
+    const b = (bed = makeBoardBed("o2b-board-escape-colons-"));
     b.setting("board.vault_board", "on");
     const titles = [
       "due:: 2099-12-31",

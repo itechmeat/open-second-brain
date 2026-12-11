@@ -26,14 +26,14 @@ const kinds = (root: string, partition: "shared" | "private"): number[] =>
 
 describe("appendStoreRecords", () => {
   test("a private record takes its siblings into private", () => {
-    store = makeTestStore("osb-batch-partition-");
+    store = makeTestStore("o2b-batch-partition-");
     appendStoreRecords(openStore({ root: store.root, device: "dev-a" }), [open, secret], {});
     expect(kinds(store.root, "shared")).toEqual([]);
     expect(kinds(store.root, "private").toSorted()).toEqual([1, 2]);
   });
 
   test("without the private partition nothing of the operation is written", () => {
-    store = makeTestStore("osb-batch-partition-", { partitions: ["shared"] });
+    store = makeTestStore("o2b-batch-partition-", { partitions: ["shared"] });
     expect(() =>
       appendStoreRecords(openStore({ root: store!.root, device: "dev-a" }), [open, secret], {}),
     ).toThrow(PartitionUnavailableError);

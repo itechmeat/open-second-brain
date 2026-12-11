@@ -20,7 +20,7 @@ _EXIT_UNREADABLE_CONFIG = 2
 
 def register_cli(subparser: Any) -> None:
     """Build the ``status`` / ``config`` argparse subtree."""
-    subs = subparser.add_subparsers(dest="osb_command")
+    subs = subparser.add_subparsers(dest="o2b_command")
     subs.add_parser("status", help="Show the Open Second Brain memory provider status.")
     subs.add_parser("config", help="Show the effective Open Second Brain configuration.")
     subparser.set_defaults(func=run)
@@ -28,7 +28,7 @@ def register_cli(subparser: Any) -> None:
 
 def run(args: Any) -> int:
     """Dispatch the selected subcommand. Returns a process exit code."""
-    command = getattr(args, "osb_command", None)
+    command = getattr(args, "o2b_command", None)
     if command == "status":
         return _status()
     if command == "config":

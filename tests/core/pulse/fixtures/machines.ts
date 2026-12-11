@@ -29,7 +29,7 @@ import { parseHlc } from "../../../../src/core/store/hlc.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../../helpers/test-store.ts";
-import { withChangeText } from "./change-text.ts";
+import { withChangeText, withSpokenText } from "./change-text.ts";
 import { on, streamDir } from "./store-on.ts";
 
 /** One machine: a store and the device that writes it. */
@@ -41,7 +41,7 @@ export interface Machine {
 /** One machine per device, each a store of its own pushed onto `stores` for cleanup. */
 export function machines(stores: TestStore[], ...devices: string[]): Machine[] {
   return devices.map((device) => {
-    const store = makeTestStore(`osb-pulse-${device}-`);
+    const store = makeTestStore(`o2b-pulse-${device}-`);
     stores.push(store);
     return { root: store.root, device };
   });
@@ -81,6 +81,17 @@ export function putRecords(m: Machine, records: ReadonlyArray<StoreRecord>): voi
 
 /** A write on machine `m`. */
 export function writeOn(m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer {
+  // Every agent's change text goes with a sentence for the ear; a test
+  // that names its own keeps it, and a test of that sentence writes bare.
+  return writeOnBare(m, caller, caller.authority === "agent" ? withSpokenText(input) : input);
+}
+
+/** A write on `m` exactly as given: a test of the sentence for the ear itself. */
+export function writeOnBare(
+  m: Machine,
+  caller: PulseCaller,
+  input: PulseWriteInput,
+): PulseWriteAnswer {
   return on(m.root, m.device, () => pulseWrite({ caller }, input));
 }
 

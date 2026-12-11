@@ -22,7 +22,7 @@ import { importSession } from "../../../src/core/brain/sessions/import.ts";
 const CLAUDE = resolve("tests/fixtures/sessions/claude-minimal.jsonl");
 
 // Provider-credential variable names that must never be touched by a
-// deterministic import. OSB resolves its own embedding key from
+// deterministic import. O2B resolves its own embedding key from
 // `OPEN_SECOND_BRAIN_EMBEDDING_KEY`; the others are the generic provider
 // keys the upstream task brief called out.
 const CREDENTIAL_KEYS = [

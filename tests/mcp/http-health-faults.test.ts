@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 async function serve(faultCounts?: () => McpFaultCounts): Promise<HttpServerHandle> {
-  const vault = mkdtempSync(join(tmpdir(), "osb-mcp-health-faults-"));
+  const vault = mkdtempSync(join(tmpdir(), "o2b-mcp-health-faults-"));
   temps.push(vault);
   const handle = await startHttp(
     { vault },

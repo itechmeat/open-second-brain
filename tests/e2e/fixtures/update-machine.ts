@@ -164,7 +164,7 @@ const V198_DEVICE = "04181d83";
 
 /** One machine on a fresh scratch parent, its vault the one 1.98.0 wrote. */
 export function v198Machine(extraConfig = ""): { parent: string; machine: Machine } {
-  const parent = scratch("osb-update-1x-");
+  const parent = scratch("o2b-update-1x-");
   return { parent, machine: machine(parent, "a", V198_VAULT, V198_DEVICE, extraConfig) };
 }
 

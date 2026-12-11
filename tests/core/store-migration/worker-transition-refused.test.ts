@@ -41,9 +41,9 @@ let savedAuto: string | undefined;
 beforeEach(() => {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
-  bench = makeMigrationBench("osb-transition-a-");
+  bench = makeMigrationBench("o2b-transition-a-");
   dropUnparseable(bench.vault);
-  b = makeLegacyVault("osb-transition-b-");
+  b = makeLegacyVault("o2b-transition-b-");
   for (const rel of UNMAPPED_LEGACY_ENTRIES)
     rmSync(join(b.vault, ...rel.split("/")), { force: true });
   dropUnparseable(b.vault);

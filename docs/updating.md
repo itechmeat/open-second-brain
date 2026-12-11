@@ -972,7 +972,7 @@ served by the generic page readers (`brain_search` and every tool that
 reads a page by path). `brain_analytics` `view="timeline"`,
 `view="belief_evolution"` and `view="concept_synthesis"`, the today,
 digest and `brain_event_trace` views, `brain_claims`, `brain_backlinks`,
-the `osb://backlinks`, `osb://log`, `osb://topic` and `osb://preference`
+the `o2b://backlinks`, `o2b://log`, `o2b://topic` and `o2b://preference`
 resources, `brain_query` with `since`, `topic` or `preference`,
 `brain_moc_audit` and every `brain_doctor` finding answer at the
 caller's reach. `brain_search_by_source` and `brain_delete_by_source`
@@ -1048,14 +1048,14 @@ CLI keep the receipt.
 **More tools treat a record the caller cannot read at its reach as
 absent.** A remote client now gets, for such a record, exactly the
 answer an absent one gets from `brain_context`, the
-`osb://preferences/active` resource, `brain_pre_compress_pack`,
+`o2b://preferences/active` resource, `brain_pre_compress_pack`,
 `brain_brief` `view="digest"` and `view="morning"`, the
-`osb://digest/latest` and `osb://lessons` resources, `brain_health` and
+`o2b://digest/latest` and `o2b://lessons` resources, `brain_health` and
 the `brain_doctor` repair plan and apply. The first three now always
 hand a remote client a render stamped with the file's `generated_at`
 instead of the file's bytes. A remote `view="digest"` takes no report
 snapshot and shows no delta, and a remote `view="morning"` shows no
-pending-triggers section and marks no trigger delivered. The `osb://preferences/active`
+pending-triggers section and marks no trigger delivered. The `o2b://preferences/active`
 resource also follows the owner gate under
 `integrity.owner_scope_delivery: fail`, as `brain_context` does. A local
 caller and the CLI see no change.
@@ -1065,7 +1065,7 @@ caller and the CLI see no change.
 that may reserve themselves against remote reads, so `brain_search` and the
 other generic page readers withhold both pages from a remote client. The
 active digest stays available remotely through `brain_context`, the
-`osb://preferences/active` resource and `brain_pre_compress_pack`, each
+`o2b://preferences/active` resource and `brain_pre_compress_pack`, each
 rendered without the records that client cannot read. Local search is
 unchanged. See the 1.68.0 entry in [`CHANGELOG.md`](../CHANGELOG.md).
 
@@ -1184,7 +1184,7 @@ line keeps working as it is.
 user.** The default moved from a fixed path under the root user's home to
 `~/.hermes/cron/jobs.json`. On a host where Hermes runs as root the path is
 the same; on any other host the install used to fail and now works.
-`OSB_HERMES_JOBS` still overrides it.
+`O2B_HERMES_JOBS` still overrides it.
 
 **A served `o2b mcp` exits 70 on an uncaught exception** and survives an
 unhandled promise rejection, naming it on stderr. A supervisor that treated
@@ -1619,7 +1619,7 @@ version — never assume a clean prior state.**
    version in every new host process; a reconnect, a resume, a clear or a
    compaction inside one process keeps it, so a correct command shape here
    repairs an already-broken install at the first new host process after the
-   next update), then the script's own realpath, then `$OSB_PLUGIN_ROOT`.
+   next update), then the script's own realpath, then `$O2B_PLUGIN_ROOT`.
    Never hard-code a version, a cache path, or a stored absolute path that a
    future update will orphan; the launcher's `pointer` is the one stored root,
    and only the installed version writes it (item 3).

@@ -2,7 +2,7 @@
  * MCP integration tests for `brain_intake_entities` (model-based NER intake,
  * Knowledge Provenance suite). The calling agent owns the recognition; the
  * tool validates the typed payload and commits it through the shared
- * extraction-intake primitive. OSB never runs a model here.
+ * extraction-intake primitive. O2B never runs a model here.
  *
  * The handler is exercised directly with a minimal ServerContext - the arg
  * validation and the INVALID_PARAMS translation are the surface under test.

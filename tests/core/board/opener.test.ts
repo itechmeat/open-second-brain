@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 function temp(): string {
-  const root = mkdtempSync(join(tmpdir(), "osb-opener-"));
+  const root = mkdtempSync(join(tmpdir(), "o2b-opener-"));
   roots.push(root);
   return root;
 }

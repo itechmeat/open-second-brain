@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 test("rollback and a live diff refuse on a switched vault; the listing still works", async () => {
-  bench = makeMigrationBench("osb-snapshot-store-only-");
+  bench = makeMigrationBench("o2b-snapshot-store-only-");
   const { vault } = bench;
   mkdirSync(join(vault, "notes"), { recursive: true });
   writeFileSync(join(vault, "notes", "x.md"), "# X\n");
@@ -64,7 +64,7 @@ test("rollback and a live diff refuse on a switched vault; the listing still wor
 });
 
 test("a machine that never switched and has no Brain/ is not refused", async () => {
-  const parent = mkdtempSync(join(tmpdir(), "osb-snapshot-unswitched-"));
+  const parent = mkdtempSync(join(tmpdir(), "o2b-snapshot-unswitched-"));
   try {
     const vault = join(parent, "vault");
     mkdirSync(vault, { recursive: true });

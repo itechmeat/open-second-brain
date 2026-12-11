@@ -60,7 +60,7 @@ let out: string;
 let notes: string;
 
 beforeEach(() => {
-  store = makeTestStore("osb-pulse-first-hour-");
+  store = makeTestStore("o2b-pulse-first-hour-");
   stores.push(store);
   handle = openStore({ root: store.root, device: DEVICE });
   config = join(dirname(store.root), "config.yaml");

@@ -5,7 +5,7 @@
  *
  * A spelling is what the owner, the tool or the verb names an item by: a
  * 2.2.0 number (`12`, `2.1`, and the displaced form `1@dev-b` as an input
- * spelling only), or a token (`osb4`: the project's letters and a
+ * spelling only), or a token (`o2b4`: the project's letters and a
  * number). {@link resolveSpelling}
  * maps a spelling to zero, one or several items of an index, and nothing
  * else: the caller's project is compared with the item's only after that,
@@ -35,7 +35,7 @@
  * summary is kept there cut to {@link PULSE_INDEX_SUMMARY} code points.
  */
 
-import { PULSE_INDEX_SUMMARY, pulseOneLine } from "./constants.ts";
+import { PULSE_INDEX_SUMMARY, PULSE_LETTERS_PATTERN, pulseOneLine } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
 import { cutText, isoOf } from "./format.ts";
 import { pulseLanguage } from "./i18n.ts";
@@ -61,14 +61,17 @@ export interface SpellingResolution {
 export const EMPTY_INDEX: SpellingIndex = Object.freeze({ items: {}, spellings: {} });
 
 /**
- * A token: two to four lower-case letters, or the single letter `q` of
- * "Outside projects", and a decimal number without a leading zero, of at
- * most nine digits like a 2.2.0 number (a longer run names no item and is
- * no reply line). The reply grammar of the prompt hook is this module's
+ * A token: a project's letters (two to four lower-case letters and digits,
+ * the last a letter), or the single letter `q` of "Outside projects", and a
+ * decimal number without a leading zero, of at most nine digits like a
+ * 2.2.0 number (a longer run names no item and is no reply line). A token
+ * splits at its last letter: `o2b12` is `o2b` and 12, `2ab4` is `2ab` and 4;
+ * a 2.2.0 number (`12`, `2.1`) holds no letter and is never a token. The
+ * reply grammar of the prompt hook is this module's
  * {@link parseSpelling}, so the two never disagree on what a token is
  * (design D6).
  */
-export const TOKEN_PATTERN = "(?:q|[a-z]{2,4})[1-9][0-9]{0,8}";
+export const TOKEN_PATTERN = `(?:q|${PULSE_LETTERS_PATTERN})[1-9][0-9]{0,8}`;
 const TOKEN_RE = new RegExp(`^${TOKEN_PATTERN}$`);
 
 /** A spelling of the right form. */

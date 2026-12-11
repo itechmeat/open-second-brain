@@ -43,7 +43,7 @@ const PROFILES: Record<string, Record<string, string>> = {
 let tmp: string;
 let vault: string;
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-profiles-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-profiles-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });

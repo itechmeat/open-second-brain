@@ -4,7 +4,7 @@
  *
  * The token-impact ledger ({@link ./token-impact.ts}) measures the
  * prompt-token cost of the memory layer, but nothing closed the loop on
- * *recall quality*: whether the context OSB assembled actually led to a
+ * *recall quality*: whether the context O2B assembled actually led to a
  * first-pass success or forced a repair/retry. This surface is that loop.
  *
  * The agent carries the latest recall/context-pack quality-sample id (a

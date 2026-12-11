@@ -63,7 +63,7 @@ const pref = (slug: string, over: Partial<WritePreferenceInput> = {}): WritePref
 });
 
 test("page dedup finds duplicate preferences held in the store", () => {
-  env = switchedEnv("osb-page-dedup-store-");
+  env = switchedEnv("o2b-page-dedup-store-");
   writePreference(env.vault, pref("first", { principle: "Same rule" }));
   writePreference(env.vault, pref("second", { principle: "Same rule" }));
   writePreference(env.vault, pref("other", { principle: "Another rule" }));
@@ -77,7 +77,7 @@ test("page dedup finds duplicate preferences held in the store", () => {
 });
 
 test("the semantics backfill plan reads retired and active rules from the store", () => {
-  env = switchedEnv("osb-semantics-store-");
+  env = switchedEnv("o2b-semantics-store-");
   const written = writePreference(env.vault, pref("old"));
   moveToRetired(env.vault, written.path, BRAIN_RETIRED_REASON.rebutted, {
     now: new Date("2026-11-03T00:00:00Z"),
@@ -93,7 +93,7 @@ test("the semantics backfill plan reads retired and active rules from the store"
 });
 
 test("the sources dashboard counts the store's signals", () => {
-  env = switchedEnv("osb-sources-store-");
+  env = switchedEnv("o2b-sources-store-");
   for (const slug of ["alpha", "beta"]) {
     writeSignal(env.vault, {
       topic: slug,
@@ -151,7 +151,7 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
 }
 
 test("knowledge packs: owner block, list, conflicts and uninstall read the store", () => {
-  env = switchedEnv("osb-kpack-store-");
+  env = switchedEnv("o2b-kpack-store-");
   const { vault } = env;
 
   // An owner-scoped rule of the switched vault is never packed.
@@ -186,7 +186,7 @@ test("knowledge packs: owner block, list, conflicts and uninstall read the store
 });
 
 test("a knowledge pack uninstall removes no rule while the fold it judged may miss a record", () => {
-  env = switchedEnv("osb-kpack-store-gap-");
+  env = switchedEnv("o2b-kpack-store-gap-");
   const { vault } = env;
   installTeamPack(env, vault);
 

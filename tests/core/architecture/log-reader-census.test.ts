@@ -202,7 +202,7 @@ const LOG_READERS: Readonly<Record<string, LogReaderRow>> = Object.freeze(
     ...rows(
       ["mcp/resources-record-readers.ts"],
       "at-reach",
-      "`osb://log` filters (D3 of `lane-pages-split`); the log reader moved out of `resources.ts` in the 700-line split (task 3.19)",
+      "`o2b://log` filters (D3 of `lane-pages-split`); the log reader moved out of `resources.ts` in the 700-line split (task 3.19)",
     ),
     ...rows(
       [

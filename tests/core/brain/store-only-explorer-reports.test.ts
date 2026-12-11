@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 test("report snapshot surfaces are listed from the store on a vault with no Brain/", () => {
-  env = makeStoreEnv("osb-explorer-reports-", { legacyTree: false });
+  env = makeStoreEnv("o2b-explorer-reports-", { legacyTree: false });
   process.env[ENV_KEY] = "1";
   writeReportSnapshot(env.vault, "digest", "2026-11-18", { counts: { events: 1 } });
   writeReportSnapshot(env.vault, "morning-brief", "2026-11-19", { items: [] });

@@ -74,7 +74,7 @@ function writeMalformedLogDay(vault: string, date: string, body: string): void {
 describe("computeMostApplied", () => {
   let vault: string;
   beforeEach(() => {
-    vault = mkdtempSync(join(tmpdir(), "osb-most-applied-"));
+    vault = mkdtempSync(join(tmpdir(), "o2b-most-applied-"));
     // `_brain.yaml` is required by some downstream readers; create
     // the directory shell so `brainDirs(vault)` resolves cleanly.
     mkdirSync(join(vault, "Brain"), { recursive: true });

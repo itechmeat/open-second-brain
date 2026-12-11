@@ -51,7 +51,7 @@ afterAll(async () => {
   await server.close();
 });
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "osb-dm-eval-cli-"));
+  tmp = mkdtempSync(join(tmpdir(), "o2b-dm-eval-cli-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   configPath = join(tmp, "config.yaml");

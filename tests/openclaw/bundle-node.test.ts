@@ -47,7 +47,7 @@ process.stdout.write(out.content[0].text);
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "osb-openclaw-node-"));
+  root = mkdtempSync(join(tmpdir(), "o2b-openclaw-node-"));
 });
 
 afterEach(() => {

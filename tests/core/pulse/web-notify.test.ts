@@ -41,7 +41,7 @@ describe("pulseNotifications", () => {
       {
         change: "rec-raise-2",
         item: "i2",
-        token: "osb2",
+        token: "o2b2",
         title: "Pulse: open-second-brain needs you",
         body: "Need your choice between the two schemas",
         tag: "rec-raise-2",
@@ -56,7 +56,7 @@ describe("pulseNotifications", () => {
         {
           change: "rec-edit-2",
           item: "i1",
-          token: "osb1",
+          token: "o2b1",
           title: "Pulse: open-second-brain: edited",
           body: "Deadline moved to Friday so the review fits",
           tag: "rec-edit-2",
@@ -71,7 +71,7 @@ describe("pulseNotifications", () => {
       {
         change: "rec-block",
         item: "i1",
-        token: "osb1",
+        token: "o2b1",
         title: "Pulse: open-second-brain needs you",
         body: "Stopped until the schema is chosen",
         tag: "rec-block",
@@ -102,7 +102,7 @@ describe("pulseNotifications", () => {
   test("several changes in one revision come in token order, one per change id", () => {
     const c = byName("several changes");
     const raised = pulseNotifications(c.previous, c.next);
-    expect(raised.map((n) => n.token)).toEqual(["ab3", "osb2", "osb9", "osb10"]);
+    expect(raised.map((n) => n.token)).toEqual(["ab3", "o2b2", "o2b9", "o2b10"]);
     expect(new Set(raised.map((n) => n.change)).size).toBe(raised.length);
   });
 
@@ -166,7 +166,7 @@ describe("a notice in the rule (change pulse-notices, design D6)", () => {
       {
         change: "rec-notice-raise",
         item: "n7",
-        token: "osb7",
+        token: "o2b7",
         title: "Pulse: open-second-brain: news",
         body: "The import fix is merged",
         tag: "rec-notice-raise",
@@ -228,8 +228,8 @@ describe("a notice in the rule (change pulse-notices, design D6)", () => {
     const c = byName("a notice and an ask raised in one revision");
     const raised = pulseNotifications(c.previous, c.next);
     expect(raised.map((n) => [n.token, n.title])).toEqual([
-      ["osb7", "Pulse: open-second-brain: news"],
-      ["osb8", "Pulse: open-second-brain needs you"],
+      ["o2b7", "Pulse: open-second-brain: news"],
+      ["o2b8", "Pulse: open-second-brain needs you"],
     ]);
     expect(new Set(raised.map((n) => n.change)).size).toBe(raised.length);
   });
@@ -251,17 +251,17 @@ describe("a notice that replaces notices (change pulse-notices, design D9.2 poin
       return pulseNotifications(c.previous, c.next).map((n) => [n.token, n.title]);
     };
     expect(titles("a notice replaced by a new notice")).toEqual([
-      ["osb9", "Pulse: open-second-brain: news"],
+      ["o2b9", "Pulse: open-second-brain: news"],
     ]);
     expect(titles("a notice replaced by an ask")).toEqual([
-      ["osb9", "Pulse: open-second-brain needs you"],
+      ["o2b9", "Pulse: open-second-brain needs you"],
     ]);
   });
 
   test("an edit of an open notice that replaces is titled edited, with no cooldown rule", () => {
     const c = byName("an open notice edited into the successor of another");
     expect(pulseNotifications(c.previous, c.next).map((n) => [n.token, n.title])).toEqual([
-      ["osb9", "Pulse: open-second-brain: edited"],
+      ["o2b9", "Pulse: open-second-brain: edited"],
     ]);
   });
 });

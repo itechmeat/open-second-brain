@@ -2,7 +2,7 @@
 /**
  * Hardcoded home / absolute path hygiene report.
  *
- * Scans OSB's shipped source, docs, generated examples, and plugin
+ * Scans O2B's shipped source, docs, generated examples, and plugin
  * config templates for concrete home paths (`/home/<user>`,
  * `/Users/<user>`, `X:\Users\<user>`) that would leak a private host
  * layout or hand a reader a copy-paste command that only works on the

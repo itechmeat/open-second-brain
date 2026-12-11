@@ -86,8 +86,8 @@ describe("an entity upsert builds on the entity it locked", () => {
     test(name, async () => {
       env =
         machine === "switched"
-          ? switchedMachine("osb-entity-upsert-lock-")
-          : unswitchedMachine("osb-entity-upsert-lock-legacy-");
+          ? switchedMachine("o2b-entity-upsert-lock-")
+          : unswitchedMachine("o2b-entity-upsert-lock-legacy-");
       await setThroughCli(env.configPath, FIRST_ALIAS);
       // The index the agent's upsert resolves its target from.
       const before = real.buildEntityIndex(env.vault);

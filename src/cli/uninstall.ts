@@ -169,15 +169,9 @@ export function renderPlan(plan: UninstallPlan): string {
 
   if (plan.applyLocal) {
     lines.push("Apply-local results:");
-    if (plan.removedPaths.length > 0) {
-      for (const p of plan.removedPaths) lines.push(`  removed: ${p}`);
-    }
-    if (plan.skippedPaths.length > 0) {
-      for (const [p, reason] of plan.skippedPaths) lines.push(`  skipped: ${p} - ${reason}`);
-    }
-    if (plan.errors.length > 0) {
-      for (const [p, reason] of plan.errors) lines.push(`  error:   ${p} - ${reason}`);
-    }
+    for (const p of plan.removedPaths) lines.push(`  removed: ${p}`);
+    for (const [p, reason] of plan.skippedPaths) lines.push(`  skipped: ${p} - ${reason}`);
+    for (const [p, reason] of plan.errors) lines.push(`  error:   ${p} - ${reason}`);
     if (
       plan.removedPaths.length === 0 &&
       plan.skippedPaths.length === 0 &&

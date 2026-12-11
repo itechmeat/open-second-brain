@@ -3,7 +3,7 @@
  * trust-and-responsiveness-hardening, t_c2ac4fc8).
  *
  * The write-time neutralizer (`text/neutralize-markdown.ts`) keeps
- * caller text from planting wikilinks, `@osb` markers, ```osb fences and
+ * caller text from planting wikilinks, `@o2b` markers, ```o2b fences and
  * ATX headings - under enforce mode, on the two seams it guards. It says
  * nothing about the vault's history or about the seams it does not
  * guard: every page captured or ingested before the gate existed, while
@@ -14,9 +14,9 @@
  * when there are none, read-only by contract.
  *
  * The population and the scan are the planner's
- * ({@link planPlantedRows}): the marker and osb-fence families scan
+ * ({@link planPlantedRows}): the marker and o2b-fence families scan
  * every readable page under `Brain/` (no Brain writer emits a live
- * marker line or osb fence, so one anywhere is planted), while the
+ * marker line or o2b fence, so one anywhere is planted), while the
  * wikilink and heading families stay keyed to the third-party
  * provenance lanes, whose structure the Brain's own writers render by
  * design elsewhere. On both populations the sections those writers
@@ -111,10 +111,10 @@ export const plantedRowsCheck: DoctorCheck = {
       path: ctx.vault,
       message:
         `${rows} live structure row(s) across ${readable.length} Brain page(s) ` +
-        "(planted wikilinks, @osb markers, osb fences, ATX headings): " +
+        "(planted wikilinks, @o2b markers, o2b fences, ATX headings): " +
         `${named.join(", ")}${remainder}. The population splits by family: the marker and ` +
-        "osb-fence families are scanned on every readable page under Brain/ - no Brain " +
-        "writer emits a live marker line or an osb fence, so one anywhere in the derived " +
+        "o2b-fence families are scanned on every readable page under Brain/ - no Brain " +
+        "writer emits a live marker line or an o2b fence, so one anywhere in the derived " +
         "layer is planted - while the wikilink and heading families are scanned only on " +
         "the third-party provenance lanes, where caller text lands. On both populations " +
         "the sections the Brain writers themselves render are excluded, not reported: a " +

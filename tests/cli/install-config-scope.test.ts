@@ -41,8 +41,8 @@ let machineConfig: string;
 let namedConfig: string;
 
 beforeEach(() => {
-  vault = mkdtempSync(join(tmpdir(), "osb-cfgscope-v-"));
-  home = mkdtempSync(join(tmpdir(), "osb-cfgscope-h-"));
+  vault = mkdtempSync(join(tmpdir(), "o2b-cfgscope-v-"));
+  home = mkdtempSync(join(tmpdir(), "o2b-cfgscope-h-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(join(home, ".config", "open-second-brain"), { recursive: true });
   machineConfig = join(home, ".config", "open-second-brain", "config.yaml");
