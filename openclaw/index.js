@@ -5013,8 +5013,10 @@ function releaseReporting(lockTarget, release) {
     if (releaseReported)
       return;
     releaseReported = true;
+    const code = err.code ?? String(err);
+    const after = code === "ENOTEMPTY" ? "a file inside it keeps it from being taken over too, so writes under it are " + "refused until that directory is removed by hand" : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` + "if it can remove it then";
     try {
-      process.stderr.write(`Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` + `work was done (${err.code ?? String(err)}); the work ` + `stands, and the lock is taken over once it is ${STORE_LOCK_STALE_MS / 1000} s old.
+      process.stderr.write(`Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` + `work was done (${code}); the work stands, and ${after}.
 `);
     } catch {}
   }
@@ -14682,7 +14684,7 @@ init_platform_dirs();
 // package.json
 var package_default = {
   name: "open-second-brain",
-  version: "2.6.3",
+  version: "2.6.2",
   private: false,
   description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   keywords: [
