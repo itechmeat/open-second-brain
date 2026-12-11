@@ -202,7 +202,7 @@ function fileFailure(page: string, err: unknown): BoardFamilyReport {
 function keep(ctx: BoardFamilyContext, page: string, text: string, reason: ReplacedReason): void {
   const sum = bytesSum(text);
   if (replacedVersions(ctx.read, page).some((v) => v.record.body["sum"] === sum)) return;
-  ingestVersion(ctx.store, page, text, reason, [], ctx.options);
+  ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
 }
 

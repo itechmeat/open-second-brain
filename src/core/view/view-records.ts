@@ -108,38 +108,24 @@ export function ownSums(read: ViewCatchUp, page: string): Set<string> {
   return new Set(located(read, VIEW_RENDER_KIND, page).map((p) => p.record.body["sum"] as string));
 }
 
-/** A version of a page already ingested: where it went, and why it was refused when it was. */
-export interface IngestedVersion {
-  readonly partition: StorePartition;
-  /** The reason the edit was not applied, as its record holds it; `null` for an applied one. */
-  readonly refused: string | null;
-}
-
-/** Versions of `page` already ingested since its last render, by checksum. */
+/** Versions of `page` already ingested since its last render: checksum to the partition they went to. */
 export function ingestedSinceLastRender(
   read: ViewCatchUp,
   page: string,
-): Map<string, IngestedVersion> {
+): Map<string, StorePartition> {
   const last = lastRender(read, page);
   return new Map(
     located(read, VIEW_REPLACED_KIND, page)
       .filter((v) => last === null || compareRecords(v.record, last.record) > 0)
-      .map((v) => {
-        const refused = v.record.body["refused"];
-        return [
-          v.record.body["sum"] as string,
-          { partition: v.partition, refused: typeof refused === "string" ? refused : null },
-        ] as const;
-      }),
+      .map((v) => [v.record.body["sum"] as string, v.partition] as const),
   );
 }
 
 /**
- * The versions of `page` kept for recovery only (`recovery_only`: an edit
- * refused, an edit of a page an earlier version rendered, bytes found
- * where no render stood), whenever they were stored, by checksum, with
- * the reason a refusal gave: such bytes are never read as an edit again,
- * whatever render came since.
+ * The versions of `page` kept for recovery only (`recovery_only`, which
+ * {@link ingestVersion} writes on every version not read into records),
+ * whenever they were stored, by checksum, with the reason a refusal gave:
+ * such bytes are never read as an edit again, whatever render came since.
  */
 export function recoveryOnlyVersions(
   read: ViewCatchUp,
@@ -212,18 +198,24 @@ export function editIsPrivate(text: string, vault: string | null): boolean {
  * verdict. Throws {@link PartitionUnavailableError} for a private edit on a
  * machine without the private partition, before anything is written.
  */
+/**
+ * What became of a version a pass stores: read into the human records
+ * `read` (an applied edit, even one that changed nothing), or kept for
+ * recovery only (`kept`), with the reason a refusal gave when it was one.
+ */
+export type VersionOutcome =
+  | { readonly read: ReadonlyArray<EditRecord> }
+  | { readonly kept: true; readonly refused?: string };
+
 export function ingestVersion(
   store: StoreHandle,
   page: string,
   text: string,
   reason: ReplacedReason,
-  edits: ReadonlyArray<EditRecord>,
+  outcome: VersionOutcome,
   options: RecordOptions,
-  kept: { readonly refused: string | null; readonly recoveryOnly: boolean } = {
-    refused: null,
-    recoveryOnly: false,
-  },
 ): { readonly partition: StorePartition; readonly records: number } {
+  const edits = "read" in outcome ? outcome.read : [];
   const isPrivate = editIsPrivate(text, options.vault);
   const partition: StorePartition = isPrivate ? "private" : "shared";
   if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
@@ -247,11 +239,14 @@ export function ingestVersion(
           blob: blob.sha,
           bytes: Buffer.byteLength(text),
           reason,
-          // Bytes kept for recovery only are marked so, and a refused edit
-          // says why: the same bytes met again (a replacement that failed,
-          // a conflict copy, a sync after later renders) stay kept.
-          ...(kept.recoveryOnly ? { recovery_only: true } : {}),
-          ...(kept.refused !== null ? { refused: kept.refused } : {}),
+          // Every version not read into records is kept for recovery only,
+          // whoever stores it and why, and a refusal says why: the same
+          // bytes met again (a replacement that failed, a conflict copy, a
+          // sync after later renders) are never read as an edit.
+          ...("kept" in outcome ? { recovery_only: true } : {}),
+          ...("kept" in outcome && outcome.refused !== undefined
+            ? { refused: outcome.refused }
+            : {}),
         },
       },
       now,

@@ -93,6 +93,7 @@ import {
   type RecordOptions,
   type RenderBase,
   type ReplacedReason,
+  type VersionOutcome,
 } from "./view-records.ts";
 import { claimSettled, releaseIfRequested, renderLockTarget } from "./writer.ts";
 import {
@@ -265,37 +266,33 @@ function ingest(
     };
   }
   const seen = ingestedSinceLastRender(ctx.read, page).get(sum);
-  if (seen !== undefined) {
-    return {
-      records: 0,
-      isPrivate: seen.partition === "private",
-      refused: seen.refused !== null,
-      ...(seen.refused !== null ? { detail: seen.refused } : {}),
-    };
-  }
+  if (seen !== undefined) return { records: 0, isPrivate: seen === "private", refused: false };
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
   // as bytes only (`view-replaced`, recoverable), never as human records;
   // the render report says why. An edit of a page whose render is not
   // proven this release's (no `fixed_words` stamp) is never read at all.
+  // Bytes no render stood under (a page or a copy met before the page's
+  // first render) are never read either: kept for recovery only.
   const reviewed =
     base === null || reason === "foreign"
-      ? { records: [], refusal: null }
+      ? null
       : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
           earlierVersion: base.ownFixedWords !== true,
         });
-  const detail = "detail" in reviewed && reviewed.detail !== undefined ? reviewed.detail : null;
-  // Kept for recovery only: refused, or bytes no render stood under.
-  const recoveryOnly = reviewed.refusal !== null || reason === "foreign";
-  const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options, {
-    refused: detail,
-    recoveryOnly,
-  });
+  const detail = reviewed?.detail ?? null;
+  const outcome: VersionOutcome =
+    reviewed === null
+      ? { kept: true }
+      : reviewed.refusal !== null
+        ? { kept: true, ...(detail !== null ? { refused: detail } : {}) }
+        : { read: reviewed.records };
+  const done = ingestVersion(ctx.store, page, text, reason, outcome, ctx.options);
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
   delete ctx.models;
   return {
     records: done.records,
     isPrivate: done.partition === "private",
-    refused: reviewed.refusal !== null,
+    refused: reviewed !== null && reviewed.refusal !== null,
     ...(detail !== null ? { detail } : {}),
   };
 }
