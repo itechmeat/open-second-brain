@@ -180,6 +180,11 @@ export interface StaleServerGuardOptions {
    * for the short-lived server of `o2b tool-call` (default `false`).
    */
   readonly keepsMark?: boolean;
+  /**
+   * The home folder, which the mark names in words and never by its name
+   * (default `homedir()`).
+   */
+  readonly home?: string;
 }
 
 /** What a refusal for a version names: the installed version and its folder. */
@@ -245,6 +250,7 @@ export class StaleServerGuard {
   readonly #keepsMark: boolean;
   readonly #vault: string | null;
   readonly #workspaceDir: string | null;
+  readonly #home: string | undefined;
   /** The name the server's client gave in its handshake, for the mark; `null` before one. */
   #client: string | null = null;
   #lastLook = Number.NEGATIVE_INFINITY;
@@ -259,6 +265,7 @@ export class StaleServerGuard {
     this.#keepsMark = options.keepsMark === true;
     this.#vault = vault;
     this.#workspaceDir = options.workspaceDir ?? null;
+    this.#home = options.home;
     this.#running = options.running ?? OPEN_SECOND_BRAIN_VERSION;
     const install: ServerInstall = {
       root: options.root ?? ownRoot(),
@@ -322,8 +329,8 @@ export class StaleServerGuard {
         // What the pulse page names of this server, so the owner can tell
         // which session to restart (`outdated-facts.ts`): no path, only names.
         client: this.#client,
-        project: serverProjectName(this.#workspaceDir, this.#vault),
-        folder: serverFolderName(this.#workspaceDir),
+        project: serverProjectName(this.#workspaceDir, this.#vault, this.#home),
+        folder: serverFolderName(this.#workspaceDir, this.#home),
         server_started: ownStartInstant(),
       });
     } catch {

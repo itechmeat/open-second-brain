@@ -126,14 +126,20 @@ same. The browser computes none of them itself:
    (at most 50, then `and N more not listed`) so you can tell which
    session to restart: the project of its working folder as the board
    names it, the folder's last part when it differs (the home folder reads
-   `home folder`), the host that runs it, its process id, the version it
+   `home folder`; no field carries your user name, so a repository at the
+   home folder names no project and a folder or host named as you is
+   unknown), the host that runs it, its process id, the version it
    runs and the installed one, and since when its process runs (or, when
    that is unknown, since when it was first refused) (board JSON
    `outdated_server_list`). The host is the name the server's client gave
    in its handshake ("Claude Code", "Codex"); for a server of 2.6.2 or
    earlier, whose mark holds none of these facts, they are read from the
    process table on Linux (the parent program's name, the working folder
-   and the start time) and are unknown elsewhere. No path, command line,
+   and the start time), only of a process proven to be that server: its
+   start is the one its mark recorded, before and after the reads, and it
+   belongs to the same user. A mark that recorded no start cannot prove it
+   and still counts, with only what it holds named. Elsewhere the facts
+   are unknown. No path, command line,
    environment or session id is read for the page or shown on it. The
    open state stays through the page's live refreshes.
    This line and the page's other notices (a lost connection, an order

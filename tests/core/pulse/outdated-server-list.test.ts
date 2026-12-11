@@ -83,6 +83,13 @@ function newMark(pid: number, over: Partial<OutdatedServerMark> = {}): OutdatedS
   });
 }
 
+/** A home folder of a user named `alice`, in a temporary folder. */
+function fakeHome(): string {
+  const home = join(mkTemp("o2b-outdated-home-"), "alice");
+  mkdirSync(home);
+  return home;
+}
+
 /** Process facts that must not be asked. */
 const never = (): OutdatedServerFacts => {
   throw new Error("the process table was asked for a mark that holds the facts");
@@ -116,11 +123,11 @@ describe("the servers a check names", () => {
     ]);
   });
 
-  test("a mark of an earlier release takes the facts from the process table", () => {
+  test("a mark of an earlier release takes the facts from the process table, once its start is proven", () => {
     const store = storeState();
     const pid = liveChild();
     writeOutdatedServerMark(store, oldMark(pid));
-    const asked: number[] = [];
+    const asked: Array<[number, string]> = [];
     const facts: OutdatedServerFacts = {
       host: "Codex",
       project: null,
@@ -128,12 +135,13 @@ describe("the servers a check names", () => {
       started: "2026-12-01T08:00:00.000Z",
     };
     const result = countOutdatedServers(store, NOW, {
-      processFacts: (p) => {
-        asked.push(p);
+      processFacts: (p, identity) => {
+        asked.push([p, identity]);
         return facts;
       },
     });
-    expect(asked).toEqual([pid]);
+    // The fallback is handed the identity the mark recorded, to prove again.
+    expect(asked).toEqual([[pid, processStartIdentity(pid)!]]);
     expect(result.servers).toEqual([
       {
         pid,
@@ -143,6 +151,27 @@ describe("the servers a check names", () => {
         refused_at: "2026-12-01T11:00:00.000Z",
       },
     ]);
+  });
+
+  test("an old mark that cannot prove its server keeps its count and asks the process table nothing", () => {
+    const store = storeState();
+    const unrecorded = liveChild();
+    const unreadable = liveChild();
+    // No start recorded: nothing proves the live process is the server that wrote the mark.
+    writeOutdatedServerMark(store, oldMark(unrecorded, { started: null }));
+    // A start recorded, but none readable now: no proof either.
+    writeOutdatedServerMark(store, oldMark(unreadable));
+    const result = countOutdatedServers(store, NOW, {
+      identity: () => null,
+      processFacts: never,
+    });
+    expect(result.count).toBe(2);
+    expect(result.servers.map((row) => row.pid).toSorted((a, b) => a - b)).toEqual(
+      [unrecorded, unreadable].toSorted((a, b) => a - b),
+    );
+    for (const row of result.servers) {
+      expect(row).toMatchObject({ ...NO_SERVER_FACTS, running: "2.6.1", installed: "2.6.2" });
+    }
   });
 
   test("facts a mark holds in a wrong shape are unknown, and the mark still counts", () => {
@@ -236,14 +265,107 @@ describe("names, never paths", () => {
       mkdirSync(folder);
       const before = Date.now();
       const pid = liveChild(folder);
-      const facts = processServerFacts(pid);
+      const facts = processServerFacts(pid, processStartIdentity(pid)!);
       expect(facts.folder).toBe("work-folder");
       expect(facts.project).toBeNull();
       // The child's parent is this test process: its program name, not its arguments.
       expect(facts.host).toBe(serverHostName(basename(process.argv0)));
       const started = Date.parse(facts.started ?? "");
       expect(Math.abs(started - before)).toBeLessThan(5_000);
-      expect(processServerFacts(pid, "darwin")).toEqual(NO_SERVER_FACTS);
+      expect(processServerFacts(pid, processStartIdentity(pid)!, { platform: "darwin" })).toEqual(
+        NO_SERVER_FACTS,
+      );
+    },
+  );
+});
+
+describe.skipIf(process.platform !== "linux")(
+  "the process table describes only the proven server",
+  () => {
+    test("a process of another start than the mark recorded (a reused pid) is not described", () => {
+      const folder = join(mkTemp("o2b-outdated-reused-"), "reused");
+      mkdirSync(folder);
+      const pid = liveChild(folder);
+      expect(processServerFacts(pid, "linux:another-boot:1")).toEqual(NO_SERVER_FACTS);
+      // The same process under the start it has is described.
+      expect(processServerFacts(pid, processStartIdentity(pid)!).folder).toBe("reused");
+    });
+
+    test("a process of another user is not described, its folder never read", () => {
+      const folder = join(mkTemp("o2b-outdated-foreign-"), "foreign");
+      mkdirSync(folder);
+      const pid = liveChild(folder);
+      const own = process.getuid?.() ?? 0;
+      expect(processServerFacts(pid, processStartIdentity(pid)!, { uid: own + 1 })).toEqual(
+        NO_SERVER_FACTS,
+      );
+      expect(processServerFacts(pid, processStartIdentity(pid)!, { uid: own }).folder).toBe(
+        "foreign",
+      );
+    });
+
+    test("a process whose start changes while it is read (the pid reused meanwhile) is not described", () => {
+      const pid = liveChild(mkTemp("o2b-outdated-race-"));
+      const proven = processStartIdentity(pid)!;
+      const seen: number[] = [];
+      // Proven when the reads begin, another process when they end.
+      const identity = (p: number): string | null => {
+        seen.push(p);
+        return seen.length === 1 ? proven : "linux:another-boot:2";
+      };
+      expect(processServerFacts(pid, proven, { identity })).toEqual(NO_SERVER_FACTS);
+      expect(seen).toEqual([pid, pid]);
+    });
+  },
+);
+
+describe("the user's name is never shown for the home folder", () => {
+  test("a repository at the home folder names no project; one named so elsewhere stays", () => {
+    const home = fakeHome();
+    mkdirSync(join(home, ".git"));
+    mkdirSync(join(home, "notes"));
+    expect(serverProjectName(home, null, home)).toBeNull();
+    expect(serverProjectName(join(home, "notes"), null, home)).toBeNull();
+    // A repository the user named after themself, away from the home folder: their choice.
+    const elsewhere = join(home, "code", "alice");
+    mkdirSync(join(elsewhere, ".git"), { recursive: true });
+    expect(serverProjectName(elsewhere, null, home)).toBe("alice");
+  });
+
+  test("a worktree of a repository at the home folder names no project", () => {
+    const home = fakeHome();
+    const gitdir = join(home, ".git", "worktrees", "wt");
+    mkdirSync(gitdir, { recursive: true });
+    writeFileSync(join(gitdir, "commondir"), "../..\n");
+    const worktree = join(mkTemp("o2b-outdated-wt-"), "wt");
+    mkdirSync(worktree);
+    writeFileSync(join(worktree, ".git"), `gitdir: ${gitdir}\n`);
+    expect(serverProjectName(worktree, null, home)).toBeNull();
+  });
+
+  test("a folder named as the user is not named; the home folder is ~", () => {
+    const home = fakeHome();
+    expect(serverFolderName(home, home)).toBe("~");
+    expect(serverFolderName(join(mkTemp("o2b-outdated-copy-"), "alice"), home)).toBeNull();
+    expect(serverFolderName(join(mkTemp("o2b-outdated-copy-"), "ALICE"), home)).toBeNull();
+    expect(serverFolderName(join(home, "alice-notes"), home)).toBe("alice-notes");
+  });
+
+  test("a host named as the user is not named", () => {
+    const home = fakeHome();
+    expect(serverHostName("alice", home)).toBeNull();
+    expect(serverHostName("claude-code", home)).toBe("Claude Code");
+    expect(serverHostName("my-agent", home)).toBe("my-agent");
+  });
+
+  test.skipIf(process.platform !== "linux")(
+    "a server working in a home folder that is a repository is shown as the home folder",
+    () => {
+      const home = fakeHome();
+      mkdirSync(join(home, ".git"));
+      const pid = liveChild(home);
+      const facts = processServerFacts(pid, processStartIdentity(pid)!, { home });
+      expect(facts).toMatchObject({ project: null, folder: "~" });
     },
   );
 });

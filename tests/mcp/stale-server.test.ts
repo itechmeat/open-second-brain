@@ -578,6 +578,27 @@ describe("the way out of a refusal, and the mark", () => {
       expect(JSON.parse(readFileSync(markFile(), "utf8"))["client"]).toBe("codex-mcp-client");
     });
 
+    test("a server working in a home folder that is a repository records no project name", () => {
+      // The home folder's last part is the user's name: neither field may carry it.
+      const home = join(tmp, "alice");
+      mkdirSync(join(home, ".git"), { recursive: true });
+      const cache = makeInstalledCache(join(tmp, "machine"));
+      const old = cache.install("2.3.1");
+      cache.record([userEntry(cache.install("2.3.2"))]);
+      const guard = new StaleServerGuard({
+        root: old,
+        running: "2.3.1",
+        workspaceDir: home,
+        home,
+        keepsMark: true,
+        now: () => Date.parse("2026-12-01T10:00:00.000Z"),
+      });
+      refusalOf(guard);
+      const text = readFileSync(markFile(), "utf8");
+      expect(JSON.parse(text)).toMatchObject({ project: null, folder: "~" });
+      expect(text).not.toContain("alice");
+    });
+
     test("a first write that failed is made at the next refused call", () => {
       const { guard } = refusedGuard(true);
       const dir = outdatedServersDir(handle());
