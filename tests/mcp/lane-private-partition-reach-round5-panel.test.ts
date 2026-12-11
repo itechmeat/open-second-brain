@@ -20,7 +20,7 @@ import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pag
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
-const TOPIC = "Тема zqpanel";
+const TOPIC = "נושא zqpanel";
 const NOW = "2026-11-20T10:00:00.000Z";
 const HELD = "Brain/decisions/panels/panel-2026-11-20-zqpanel.md";
 

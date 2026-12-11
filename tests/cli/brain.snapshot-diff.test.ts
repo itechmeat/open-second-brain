@@ -305,16 +305,16 @@ describe("brain rollback --dry-run outside the preference folders", () => {
     // Files outside preferences/ and retired/, names in several scripts and
     // one in a nested folder: a real rollback restores every one of them.
     const probe = join(vault, "Brain", "probe-names");
-    const nested = join(probe, "папка-文件夹");
+    const nested = join(probe, "საქაღალდე-文件夹");
     mkdirSync(nested, { recursive: true });
     const names = [
-      "кириллица.md",
+      "קובץ.md",
       "中文.md",
-      `${"й".repeat(100)}.md`,
+      `${"ω".repeat(100)}.md`,
       "café.md",
       "cafe\u0301-nfd.md",
-      "\u0439\u043e\u0434-nfc.md",
-      "\u0438\u0306\u043e\u0434-nfd.md",
+      "\u304c\u304e-nfc.md",
+      "\u304b\u3099\u304d\u3099-nfd.md",
       "한국어.md",
     ];
     for (const name of names) writeFileSync(join(probe, name), `${name}\n`);
@@ -335,7 +335,7 @@ describe("brain rollback --dry-run outside the preference folders", () => {
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain(`Brain/probe-names/${names[0]}`);
     expect(r.stdout).toContain(`Brain/probe-names/${names[1]}`);
-    expect(r.stdout).toContain("Brain/probe-names/папка-文件夹/🦦.md");
+    expect(r.stdout).toContain("Brain/probe-names/საქაღალდე-文件夹/🦦.md");
     expect(r.stdout).toContain(`Brain/probe-names/${names[2]}`);
     expect(r.stdout).toContain("Brain/probe-names/new-after.md");
     expect(r.stdout).toContain(`Brain/probe-names/${names[4]}`);

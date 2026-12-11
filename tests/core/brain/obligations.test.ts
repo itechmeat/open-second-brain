@@ -237,7 +237,7 @@ function storeUnderOldSlug(slug: string, oldSlug: string): void {
 }
 
 test("an obligation stored under its old Latin-only slug is found by its title", () => {
-  const title = "Проверка release checklist";
+  const title = "Ստուգում release checklist";
   const page = addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW });
   storeUnderOldSlug(page.slug, "release-checklist");
   expect(showObligation(vault, title)?.slug).toBe("release-checklist");
@@ -245,7 +245,7 @@ test("an obligation stored under its old Latin-only slug is found by its title",
   expect(done.lastDone).toBe("2026-06-19");
   expect(done.path).toBe(join(vault, "Brain", "obligations", "release-checklist.md"));
   // A different title that shared the old slug does not reach it.
-  expect(showObligation(vault, "Тема release checklist")).toBeNull();
+  expect(showObligation(vault, "Թեմա release checklist")).toBeNull();
   const removed = removeObligation(vault, title);
   expect(removed.archivePath).toBe(
     join(vault, "Brain", "obligations", "archive", "release-checklist.md"),
@@ -253,7 +253,7 @@ test("an obligation stored under its old Latin-only slug is found by its title",
 });
 
 test("a resolved target names one page: a page that appears under the new slug later is not taken instead", () => {
-  const title = "Проверка release checklist";
+  const title = "Ստուգում release checklist";
   const page = addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW });
   storeUnderOldSlug(page.slug, "release-checklist");
   const target = resolveObligationTarget(vault, title);
@@ -261,7 +261,7 @@ test("a resolved target names one page: a page that appears under the new slug l
   // Another writer puts a page under the new slug after the target was resolved.
   const dir = join(vault, "Brain", "obligations");
   writeFileSync(
-    join(dir, "проверка-release-checklist.md"),
+    join(dir, "ստուգում-release-checklist.md"),
     readFileSync(join(dir, "release-checklist.md"), "utf8").replace(
       "cadence: weekly",
       "cadence: daily",
@@ -303,19 +303,19 @@ test.skipIf(IS_WINDOWS)("adding the title of an old device-name page again is re
 });
 
 test("adding the title of an obligation stored under its old Latin-only slug is refused, another title is not", () => {
-  const title = "Проверка release checklist";
+  const title = "Ստուգում release checklist";
   const page = addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW });
   storeUnderOldSlug(page.slug, "release-checklist");
   expect(() => addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW })).toThrow(
     /obligation already exists: release-checklist /,
   );
   const other = addObligation(vault, {
-    title: "Тема release checklist",
+    title: "Թեմա release checklist",
     cadence: "weekly",
     agent: "t",
     now: NOW,
   });
-  expect(other.slug).toBe("тема-release-checklist");
+  expect(other.slug).toBe("թեմա-release-checklist");
 });
 
 // ---------------------------------------------------------------------------

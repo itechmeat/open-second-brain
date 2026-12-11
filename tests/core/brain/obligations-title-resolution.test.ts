@@ -75,11 +75,11 @@ describe("a title that only keys like a stored one reaches nothing", () => {
     expect(showObligation(vault, "water-the-plants")?.title).toBe("Water the plants");
   });
 
-  test("Cyrillic: a page under its old slug and a title in other case", () => {
-    storeUnderOldSlug("Проверка release checklist", "release-checklist");
-    expect(reaches("проверка release checklist")).toBe(false);
-    expect(reaches("Проверка release checklist")).toBe(true);
-    expect(showObligation(vault, "release-checklist")?.title).toBe("Проверка release checklist");
+  test("a cased non-Latin script: a page under its old slug and a title in other case", () => {
+    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
+    expect(reaches("έλεγχος release checklist")).toBe(false);
+    expect(reaches("Έλεγχος release checklist")).toBe(true);
+    expect(showObligation(vault, "release-checklist")?.title).toBe("Έλεγχος release checklist");
   });
 
   test("CJK: a page under its new slug and a title with other punctuation", () => {
@@ -97,10 +97,10 @@ describe("a title that only keys like a stored one reaches nothing", () => {
 });
 
 describe("adding next to a page that only keys alike", () => {
-  test("a Cyrillic title in other case is its own obligation", () => {
-    storeUnderOldSlug("Проверка release checklist", "release-checklist");
-    expect(existingObligationSlug(vault, "проверка release checklist")).toBeNull();
-    expect(add("проверка release checklist").slug).toBe("проверка-release-checklist");
+  test("a title of a cased non-Latin script in other case is its own obligation", () => {
+    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
+    expect(existingObligationSlug(vault, "έλεγχος release checklist")).toBeNull();
+    expect(add("έλεγχος release checklist").slug).toBe("έλεγχος-release-checklist");
     expect(listObligations(vault, { now: NOW })).toHaveLength(2);
   });
 
@@ -118,15 +118,15 @@ function withheld(rel: string): boolean {
 
 describe("reach is asked before any page is read", () => {
   test("a withheld old page resolves like an absent one", () => {
-    storeUnderOldSlug("Проверка release checklist", "release-checklist");
-    const target = resolveObligationTarget(vault, "Проверка release checklist", withheld);
-    expect(target.stem).toBe("проверка-release-checklist");
+    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
+    const target = resolveObligationTarget(vault, "Έλεγχος release checklist", withheld);
+    expect(target.stem).toBe("έλεγχος-release-checklist");
   });
 
   test("adding a title whose only page is withheld writes a new page, as over an absent one", () => {
-    storeUnderOldSlug("Проверка release checklist", "release-checklist");
-    expect(add("Проверка release checklist", { readable: withheld }).slug).toBe(
-      "проверка-release-checklist",
+    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
+    expect(add("Έλεγχος release checklist", { readable: withheld }).slug).toBe(
+      "έλεγχος-release-checklist",
     );
   });
 });
@@ -173,17 +173,17 @@ function obligationPathFor(slug: string): string {
 
 describe("review suffixes honor exact-title reservations", () => {
   test("the planner and create guard skip a suffix reserved under its legacy slug", () => {
-    add("Отчёт!");
-    const first = obligationSlotPlan(vault, "Отчёт")!;
+    add("報告!");
+    const first = obligationSlotPlan(vault, "報告")!;
     const reservation = add(first.slug);
     const oldSlug = slugify(first.slug);
     renameSync(reservation.path, join(vault, "Brain", "obligations", `${oldSlug}.md`));
 
-    const next = obligationSlotPlan(vault, "Отчёт")!;
+    const next = obligationSlotPlan(vault, "報告")!;
     expect(next.slug).not.toBe(first.slug);
     expect(() =>
       addObligation(vault, {
-        title: "Отчёт",
+        title: "報告",
         cadence: "weekly",
         agent: "t",
         now: NOW,
@@ -196,7 +196,7 @@ describe("review suffixes honor exact-title reservations", () => {
 describe("a page whose cadence cannot be read", () => {
   test("is left out of show and done, and still archived by its slug or its title", () => {
     const dir = join(vault, "Brain", "obligations");
-    for (const title of ["Feed the cat", "Кормить кота"]) {
+    for (const title of ["Feed the cat", "Կերակրել կատվին"]) {
       const page = add(title);
       writeFileSync(
         page.path,
@@ -208,6 +208,6 @@ describe("a page whose cadence cannot be read", () => {
     expect(removeObligation(vault, "feed-the-cat").archivePath).toBe(
       join(dir, "archive", "feed-the-cat.md"),
     );
-    expect(removeObligation(vault, "Кормить кота").slug).toBe("кормить-кота");
+    expect(removeObligation(vault, "Կերակրել կատվին").slug).toBe("կերակրել-կատվին");
   });
 });

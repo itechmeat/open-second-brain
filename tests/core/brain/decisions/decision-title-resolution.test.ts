@@ -112,12 +112,12 @@ describe("a title that only keys like a stored one reaches nothing", () => {
     expect(showDecision(vault, "ship-the-parser-to-ada")?.title).toBe("Ship the parser to Ada");
   });
 
-  test("Cyrillic: a page under its old slug and a title in other case", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
-    expect(reaches("проект release checklist format")).toBe(false);
-    expect(reaches("Проект release checklist format")).toBe(true);
+  test("a cased non-Latin script: a page under its old slug and a title in other case", () => {
+    storeUnderOldSlug("Նախագիծ release checklist format", "release-checklist-format");
+    expect(reaches("նախագիծ release checklist format")).toBe(false);
+    expect(reaches("Նախագիծ release checklist format")).toBe(true);
     expect(showDecision(vault, "release-checklist-format")?.title).toBe(
-      "Проект release checklist format",
+      "Նախագիծ release checklist format",
     );
   });
 
@@ -131,37 +131,39 @@ describe("a title that only keys like a stored one reaches nothing", () => {
   });
 
   test("a refusal names the value's own slug, never the page it missed", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
+    storeUnderOldSlug("Նախագիծ release checklist format", "release-checklist-format");
     expect(() =>
       backfillOutcome(vault, {
-        slug: "проект release checklist format",
+        slug: "նախագիծ release checklist format",
         outcome: "x",
         agent: "tester",
       }),
-    ).toThrow("no decision: проект-release-checklist-format");
+    ).toThrow("no decision: նախագիծ-release-checklist-format");
   });
 
   test("a whitespace run and a decomposed form are the same title", () => {
-    record("Выбор й формата");
-    expect(showDecision(vault, "Выбор  й формата")?.title).toBe("Выбор й формата");
+    record("형식 선택 확인");
+    expect(showDecision(vault, "형식  \u1109\u1165\u11ab\u1110\u1162\u11a8 확인")?.title).toBe(
+      "형식 선택 확인",
+    );
   });
 });
 
 describe("recording next to a page that only keys alike", () => {
-  test("a Cyrillic title in other case gets its own page beside the old one", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
-    const res = record("проект release checklist format");
-    expect(res.record.slug).toBe("проект-release-checklist-format");
+  test("a title of a cased non-Latin script in other case gets its own page beside the old one", () => {
+    storeUnderOldSlug("Նախագիծ release checklist format", "release-checklist-format");
+    const res = record("նախագիծ release checklist format");
+    expect(res.record.slug).toBe("նախագիծ-release-checklist-format");
     expect(listDecisions(vault)).toHaveLength(2);
   });
 
   test("its review obligation is its own, not the old page's", () => {
-    const title = "Проект release checklist format";
+    const title = "Նախագիծ release checklist format";
     storeUnderOldSlug(title, "release-checklist-format");
     const [review] = listObligations(vault);
     const dir = join(vault, "Brain", "obligations");
     renameSync(join(dir, `${review!.slug}.md`), join(dir, `${slugify(review!.title)}.md`));
-    const res = record("проект release checklist format");
+    const res = record("նախագիծ release checklist format");
     expect(res.obligationCreated).toBe(true);
     expect(listObligations(vault)).toHaveLength(2);
   });
@@ -194,13 +196,13 @@ describe("an old slug that is a reserved device name", () => {
 
 describe("reach is asked before any page is read", () => {
   test("a withheld old page answers like an absent one and is never read", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
+    storeUnderOldSlug("Նախագիծ release checklist format", "release-checklist-format");
     const asked: string[] = [];
     const readable = (rel: string): boolean => {
       asked.push(rel);
       return !rel.endsWith("decision-release-checklist-format.md");
     };
-    const title = "Проект release checklist format";
+    const title = "Նախագիծ release checklist format";
     expect(showDecision(vault, title, { readable })).toBeNull();
     expect(asked).toContain("Brain/decisions/decision-release-checklist-format.md");
     expect(() =>
@@ -209,7 +211,7 @@ describe("reach is asked before any page is read", () => {
   });
 
   test("recording a title whose only page is withheld writes a new page, as over an absent one", () => {
-    const title = "Проект release checklist format";
+    const title = "Նախագիծ release checklist format";
     storeUnderOldSlug(title, "release-checklist-format");
     const [review] = listObligations(vault);
     const dir = join(vault, "Brain", "obligations");
@@ -236,16 +238,16 @@ describe("reach is asked before any page is read", () => {
 
 describe("resolving a parked question mints its own page", () => {
   test("an old page whose title only keys alike does not push the mint to a derived title", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
+    storeUnderOldSlug("Նախագիծ release checklist format", "release-checklist-format");
     const open = openDecision(vault, {
-      title: "проект release checklist format",
+      title: "նախագիծ release checklist format",
       question: "Which format?",
       options: ["one page", "two pages"],
       agent: "t",
       now: NOW,
     });
     const res = resolveOpenDecision(vault, open.id, { choice: "one page", now: NOW });
-    expect(res.decision).toBe("decision-проект-release-checklist-format");
+    expect(res.decision).toBe("decision-նախագիծ-release-checklist-format");
   });
 
   test("a question titled CON resolves", () => {

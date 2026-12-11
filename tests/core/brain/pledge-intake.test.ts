@@ -250,7 +250,7 @@ test("a withheld pledge page reads as absent and the create arm refuses the take
 });
 
 test("a readable legacy duplicate wins over an earlier withheld current slot", () => {
-  const posted = item({ title: "Отправить Аде migration recap" });
+  const posted = item({ title: "أرسل إلى آدا migration recap" });
   intake([posted]);
   const title = posted.title;
   const fresh = showPledge(vault, { slug: title })!;
@@ -272,7 +272,7 @@ test("a readable legacy duplicate wins over an earlier withheld current slot", (
 });
 
 test("a mixed-normalization legacy suffix is found by pledge intake", () => {
-  const original = "Отчёт Cafe\u0301";
+  const original = "דוח Cafe\u0301";
   const posted = item({ title: original });
   intake([posted]);
   const fresh = showPledge(vault, { slug: original })!;
@@ -283,7 +283,7 @@ test("a mixed-normalization legacy suffix is found by pledge intake", () => {
   const legacy = `cafe-${digest}`;
   renameSync(fresh.path, join(vault, pledgeRel(legacy)));
 
-  const result = intake([item({ title: "Отчёт Café" })]);
+  const result = intake([item({ title: "דוח Café" })]);
   expect(result.duplicates).toEqual([legacy]);
   expect(result.created).toEqual([]);
 });

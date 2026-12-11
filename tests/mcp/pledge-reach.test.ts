@@ -271,7 +271,7 @@ describe("brain_pledge answers at the caller's reach", () => {
     // Vault A holds the promise under the Latin-only slug an older release
     // gave it, withheld; vault B never had it. Every refusal must name the
     // same slug in both, so the error cannot map which titles exist.
-    const title = "Отправить Аде release notes";
+    const title = "Ուղարկիր Ադային release notes";
     const a = fixture(false);
     const b = fixture(false);
     const page = addPledge(a.vault, {
@@ -293,7 +293,7 @@ describe("brain_pledge answers at the caller's reach", () => {
       expect(withheld).toBe(absent);
       expect(withheld).not.toContain("no pledge: release-notes");
       if (operation !== "show")
-        expect(withheld).toContain("no pledge: отправить-аде-release-notes");
+        expect(withheld).toContain("no pledge: ուղարկիր-ադային-release-notes");
     }
     expect(readFileSync(old, "utf8")).toBe(before);
     // The operator's own shell still finds it by its title.

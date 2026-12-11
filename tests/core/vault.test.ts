@@ -365,7 +365,7 @@ describe("writeFrontmatter", () => {
     // parse -> format cycle doubled the backslashes, which is how the
     // live vault accumulated \\\\\\" chains in preference frontmatter.
     const path = join(tmp, "note.md");
-    const value = 'phrasing like "давай так:" or "пусть так"';
+    const value = 'phrasing like "こうしよう:" or "それでいい"';
     writeFrontmatter(path, { principle: value }, "Body.");
     const [meta] = parseFrontmatter(path);
     expect(meta["principle"]).toBe(value);
@@ -451,15 +451,15 @@ describe("titleSlug", () => {
   });
 
   test("letters and digits of any script stay", () => {
-    expect(titleSlug("Тема-три release checklist")).toBe("тема-три-release-checklist");
+    expect(titleSlug("Θέμα-τρία release checklist")).toBe("θέμα-τρία-release-checklist");
     expect(titleSlug("Café crème brûlée")).toBe("café-crème-brûlée");
     expect(titleSlug("नमस्ते दुनिया")).toBe("नमस्ते-दुनिया");
     expect(titleSlug("会议 记录 ٣")).toBe("会议-记录-٣");
   });
 
   test("composed and decomposed forms give one NFC slug", () => {
-    const composed = titleSlug("Йод é");
-    expect(titleSlug("\u0418\u0306од e\u0301")).toBe(composed);
+    const composed = titleSlug("Άλφα é");
+    expect(titleSlug("\u0391\u0301λφα e\u0301")).toBe(composed);
     expect(composed).toBe(composed.normalize("NFC"));
   });
 
@@ -501,11 +501,11 @@ describe("titleSlug", () => {
   });
 
   test("it caps at 64 code units without splitting a surrogate pair and is idempotent", () => {
-    const long = titleSlug("я".repeat(200));
-    expect(long).toBe("я".repeat(64));
+    const long = titleSlug("ա".repeat(200));
+    expect(long).toBe("ա".repeat(64));
     const astral = titleSlug(`${"a".repeat(63)}𝐀𝐀`);
     expect(astral).toBe("a".repeat(63));
-    for (const title of ["Тема-три release", "Café", "★", "x".repeat(90)]) {
+    for (const title of ["Թեմա-երեք release", "Café", "★", "x".repeat(90)]) {
       const once = titleSlug(title);
       expect(titleSlug(once)).toBe(once);
     }

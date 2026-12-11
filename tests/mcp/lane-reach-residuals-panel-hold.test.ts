@@ -24,7 +24,7 @@ import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
-const TOPIC = "Тема zqhold";
+const TOPIC = "주제 zqhold";
 const DAY = "2026-11-20";
 const NOW = `${DAY}T10:00:00.000Z`;
 const LATER = `${DAY}T10:05:00.000Z`;

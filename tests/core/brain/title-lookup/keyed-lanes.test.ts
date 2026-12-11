@@ -23,7 +23,7 @@ import { resolveTitleSlug, slugify } from "../../../../src/core/vault.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
 
-const TOPIC = "Проект release";
+const TOPIC = "Նախագիծ release";
 const FIXED = "远程办公提高长期效率";
 const KEYED = `${FIXED}!`;
 
@@ -101,7 +101,7 @@ for (const [where, setup, vaultless] of SETUPS) {
       env = setup();
       rule(vaultFor(vaultless), "release", TOPIC);
       expect(resolveIn(vaultless, TOPIC, only(retiredPathOf(null, "release")))).toBe(
-        "проект-release",
+        "նախագիծ-release",
       );
     });
 

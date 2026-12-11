@@ -20,7 +20,7 @@ import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pag
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
-const TOPIC = "Тема zqrelease";
+const TOPIC = "თემა zqrelease";
 const NOW = new Date("2026-11-20T10:00:00Z");
 
 const lanes: LaneEnv[] = [];

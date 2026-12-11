@@ -2,8 +2,8 @@
  * `brain_feedback` slugs keep letters of any script, and a topic whose rule
  * an older release filed under the Latin-only slug keeps meeting that rule.
  *
- * Before, the slug was `slugify(topic)`: "без восклицаний" was
- * `unnamed-<hash>` and "Проект release" was `release`. The new slug is
+ * Before, the slug was `slugify(topic)`: "בלי סימני קריאה" was
+ * `unnamed-<hash>` and "Έργο release" was `release`. The new slug is
  * `titleSlug(topic)`. A force-confirmed re-record of a topic whose rule
  * already sits under the old slug must meet that rule (the writer refuses
  * a second rule beside it), and a plain re-record must reinforce it on the
@@ -78,8 +78,8 @@ async function storeUnderOldSlug(topic: string): Promise<string> {
 
 describe("brain_feedback slugs of non-Latin topics", () => {
   for (const [topic, slug] of [
-    ["без восклицаний", "без-восклицаний"],
-    ["Проект release", "проект-release"],
+    ["בלי סימני קריאה", "בלי-סימני-קריאה"],
+    ["Έργο release", "έργο-release"],
     ["不要感叹号", "不要感叹号"],
   ] as const) {
     test(`the signal, the rule and the topic tag keep the words (${topic})`, async () => {
@@ -98,7 +98,7 @@ describe("brain_feedback slugs of non-Latin topics", () => {
 });
 
 describe("a rule an older release filed under the Latin-only slug", () => {
-  for (const topic of ["без восклицаний", "不要感叹号"]) {
+  for (const topic of ["בלי סימני קריאה", "不要感叹号"]) {
     test(`a force-confirmed re-record meets it instead of minting a second rule (${topic})`, async () => {
       const old = await storeUnderOldSlug(topic);
       await expect(record(topic, true)).rejects.toThrow(
@@ -116,9 +116,9 @@ describe("a rule an older release filed under the Latin-only slug", () => {
   }
 
   test("a different topic that shared the old slug gets its own rule", async () => {
-    const old = await storeUnderOldSlug("Проект release");
+    const old = await storeUnderOldSlug("Έργο release");
     expect(old).toBe("release");
-    const res = (await record("Тема release", true)) as { preference_id: string };
-    expect(res.preference_id).toBe("pref-тема-release");
+    const res = (await record("Θέμα release", true)) as { preference_id: string };
+    expect(res.preference_id).toBe("pref-θέμα-release");
   });
 });

@@ -39,7 +39,7 @@ describe("titleKeySlug", () => {
   });
 
   test("letters of any script stay, as in titleSlug", () => {
-    expect(titleKeySlug("Проект release")).toBe(titleSlug("Проект release"));
+    expect(titleKeySlug("פרויקט release")).toBe(titleSlug("פרויקט release"));
     expect(titleKeySlug("远程办公 CON")).toBe("远程办公-con");
   });
 });
@@ -47,7 +47,7 @@ describe("titleKeySlug", () => {
 describe("hasTitleWords", () => {
   test("is asked of the value, so a literal fallback-shaped title has words", () => {
     expect(hasTitleWords("unnamed-deadbeef")).toBe(true);
-    expect(hasTitleWords("Перейти на Postgres")).toBe(true);
+    expect(hasTitleWords("ย้ายไป Postgres")).toBe(true);
     expect(hasTitleWords("!!! ---")).toBe(false);
     expect(hasTitleWords("❤️")).toBe(false);
   });
@@ -81,8 +81,8 @@ describe("resolveSuffixedTitleSlug", () => {
   });
 
   for (const [how, stored, typed] of [
-    ["NFD then, NFC now", "Статьи/Cafe\u0301.md", "Статьи/Café.md"],
-    ["NFC then, NFD now", "Статьи/Café.md", "Статьи/Cafe\u0301.md"],
+    ["NFD then, NFC now", "記事/Cafe\u0301.md", "記事/Café.md"],
+    ["NFC then, NFD now", "記事/Café.md", "記事/Cafe\u0301.md"],
   ] as const) {
     test(`the page under the old slug of another Unicode form is the record (${how})`, () => {
       const old = `${slugify(stored)}-abc123`;
@@ -154,7 +154,7 @@ describe("locateTitledPage reads", () => {
 
 describe("locateTitledPage by the slug a title keys to", () => {
   test("reads only the old slugs: the Latin-only one and the hashed ones", () => {
-    const title = "Формат заметок релиза";
+    const title = "გამოშვების შენიშვნების ფორმატი";
     const pages = {
       [slugify(title)]: title,
       "ship-the-parser": "Ship the parser",
@@ -204,16 +204,16 @@ describe("claimedTitleSlot", () => {
 
 describe("locateSuffixedTitleStem", () => {
   test("the selected page withheld, under either slug, answers the new stem as withheld", () => {
-    const fresh = `${titleKeySlug("Проект")}-abc`;
-    const legacy = `${slugify("Проект")}-abc`;
+    const fresh = `${titleKeySlug("프로젝트")}-abc`;
+    const legacy = `${slugify("프로젝트")}-abc`;
     for (const present of [[fresh], [legacy]]) {
       const exists = (stem: string): boolean => present.includes(stem);
-      expect(locateSuffixedTitleStem("Проект", "abc", exists, withheld)).toEqual({
+      expect(locateSuffixedTitleStem("프로젝트", "abc", exists, withheld)).toEqual({
         stem: fresh,
         withheld: true,
       });
     }
-    expect(locateSuffixedTitleStem("Проект", "abc", (s) => s === legacy)).toEqual({
+    expect(locateSuffixedTitleStem("프로젝트", "abc", (s) => s === legacy)).toEqual({
       stem: legacy,
       withheld: false,
     });

@@ -18,7 +18,7 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 
-const TOPIC = "Проект release";
+const TOPIC = "Σχέδιο release";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -74,7 +74,7 @@ for (const [where, setup, vaultless] of SETUPS) {
       env = setup();
       const written = storeOldRule(vaultFor(vaultless));
       expect(resolveIn(vaultless, TOPIC)).toBe("release");
-      expect(resolveIn(vaultless, "проект   release")).toBe("release");
+      expect(resolveIn(vaultless, "σχέδιο   release")).toBe("release");
       moveToRetired(vaultFor(vaultless), written.path, "stale-no-evidence", {
         now: new Date("2026-11-07T12:00:00Z"),
         retired_by: "@t",
@@ -85,21 +85,21 @@ for (const [where, setup, vaultless] of SETUPS) {
     test("a topic that only keys alike does not reach the rule", () => {
       env = setup();
       storeOldRule(vaultFor(vaultless));
-      expect(resolveIn(vaultless, "Проект: release")).toBe("проект-release");
-      expect(resolveIn(vaultless, "Тема release")).toBe("тема-release");
+      expect(resolveIn(vaultless, "Σχέδιο: release")).toBe("σχέδιο-release");
+      expect(resolveIn(vaultless, "Θέμα release")).toBe("θέμα-release");
     });
 
     test("a rule the caller may not read answers as an absent one", () => {
       env = setup();
       storeOldRule(vaultFor(vaultless));
       expect(resolveIn(vaultless, TOPIC, (rel) => !rel.endsWith("pref-release.md"))).toBe(
-        "проект-release",
+        "σχέδιο-release",
       );
     });
 
     test("an old slug no rule can hold counts as absent", () => {
       env = setup();
-      expect(resolveIn(vaultless, "Проект CON")).toBe("проект-con");
+      expect(resolveIn(vaultless, "Σχέδιο CON")).toBe("σχέδιο-con");
     });
   });
 }

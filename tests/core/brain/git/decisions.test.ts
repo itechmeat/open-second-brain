@@ -132,15 +132,16 @@ test("candidate paths are stable, 12-hex-prefixed, and slugged from the subject"
 });
 
 test("a non-Latin subject keeps its words in the candidate path", () => {
-  // The Latin-only slug dropped every non-Latin letter: a Cyrillic subject
-  // kept only its Latin words, a CJK one became `decision`.
+  // The Latin-only slug dropped every non-Latin letter: a subject in a
+  // cased non-Latin script kept only its Latin words, a CJK one became
+  // `decision`.
   appendGitRecords(vault, KEY, [
-    commit("e".repeat(40), "feat!: Перейти на Postgres"),
+    commit("e".repeat(40), "feat!: Μετάβαση σε Postgres"),
     commit("f".repeat(40), "feat!: 切换到新的存储格式"),
   ]);
   const res = mineCommitDecisions(vault, KEY);
   expect(res.notes.map((n) => n.slice(n.lastIndexOf("adr-")))).toEqual([
-    `adr-${"e".repeat(12)}-feat-перейти-на-postgres.md`,
+    `adr-${"e".repeat(12)}-feat-μετάβαση-σε-postgres.md`,
     `adr-${"f".repeat(12)}-feat-切换到新的存储格式.md`,
   ]);
 });
@@ -151,18 +152,18 @@ test("a candidate stored under its old Latin-only slug is matched by its sha pre
   // a second candidate for the same commit under the new slug.
   const dir = join(vault, "Brain", "decisions", "candidates");
   mkdirSync(dir, { recursive: true });
-  const ru = join(dir, `adr-${"e".repeat(12)}-feat-postgres.md`);
+  const mixed = join(dir, `adr-${"e".repeat(12)}-feat-postgres.md`);
   const cjk = join(dir, `adr-${"f".repeat(12)}-feat.md`);
-  writeFileSync(ru, "curated\n", "utf8");
+  writeFileSync(mixed, "curated\n", "utf8");
   writeFileSync(cjk, "curated\n", "utf8");
   appendGitRecords(vault, KEY, [
-    commit("e".repeat(40), "feat!: Перейти на Postgres"),
+    commit("e".repeat(40), "feat!: Μετάβαση σε Postgres"),
     commit("f".repeat(40), "feat!: 切换到新的存储格式"),
   ]);
   const res = mineCommitDecisions(vault, KEY);
   expect(res.created).toBe(0);
   expect(res.skippedExisting).toBe(2);
-  expect(res.notes).toEqual([ru, cjk]);
+  expect(res.notes).toEqual([mixed, cjk]);
   expect(readdirSync(dir).toSorted()).toEqual(
     [`adr-${"e".repeat(12)}-feat-postgres.md`, `adr-${"f".repeat(12)}-feat.md`].toSorted(),
   );

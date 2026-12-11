@@ -47,7 +47,7 @@ afterEach(() => {
 const TITLE_FORMS: ReadonlyArray<readonly [string, string]> = [
   ["ASCII", "Ship the parser to Ada"],
   ["ASCII at the cap", "a".repeat(80)],
-  ["Cyrillic at the cap (64 code units)", "я".repeat(64)],
+  ["a cased two-byte script at the cap (64 code units)", "ω".repeat(64)],
   ["CJK at the cap (64 code units)", "远".repeat(64)],
   ["astral CJK cut at a pair boundary", "𠀀".repeat(40)],
   ["a Windows device name (suffixed slug)", "CON"],
@@ -57,7 +57,7 @@ const TITLE_FORMS: ReadonlyArray<readonly [string, string]> = [
 /** A stored title and a value that keys like it but is another title. */
 const KEYING_ALIKE: ReadonlyArray<readonly [string, string, string]> = [
   ["other punctuation", "Ship the parser to Ada", "Ship the parser, to Ada"],
-  ["other case", "Проект release", "Проект Release"],
+  ["other case", "Έργο release", "Έργο Release"],
   ["trailing punctuation", "远程办公提高长期效率", "远程办公提高长期效率!"],
 ];
 
@@ -104,19 +104,19 @@ for (const lane of TITLED_LANES) {
 
   describe(`${lane.name}: a record under its old Latin-only slug`, () => {
     test("is reached by its title and by the old slug", () => {
-      const old = storeOld(lane, "Проект release");
+      const old = storeOld(lane, "Նախագիծ release");
       expect(old).toBe("release");
-      expect(lane.show(vault, "Проект release")).toBe("Проект release");
-      expect(lane.show(vault, "release")).toBe("Проект release");
-      expect(lane.act(vault, "Проект release")).toBe("release");
+      expect(lane.show(vault, "Նախագիծ release")).toBe("Նախագիծ release");
+      expect(lane.show(vault, "release")).toBe("Նախագիծ release");
+      expect(lane.act(vault, "Նախագիծ release")).toBe("release");
     });
 
     test("a record under both its new and its old slug is met under the new one", () => {
-      const slug = lane.create(vault, "Проект release");
-      copyFileSync(join(vault, lane.rel(slug)), join(vault, lane.rel(slugify("Проект release"))));
-      expect(slug).toBe(titleSlug("Проект release"));
-      expect(lane.show(vault, "Проект release")).toBe("Проект release");
-      expect(lane.act(vault, "Проект release")).toBe(slug);
+      const slug = lane.create(vault, "Նախագիծ release");
+      copyFileSync(join(vault, lane.rel(slug)), join(vault, lane.rel(slugify("Նախագիծ release"))));
+      expect(slug).toBe(titleSlug("Նախագիծ release"));
+      expect(lane.show(vault, "Նախագիծ release")).toBe("Նախագիծ release");
+      expect(lane.act(vault, "Նախագիծ release")).toBe(slug);
     });
 
     test("a statement that is its own slug meets its record under the old hashed slug", () => {
@@ -156,7 +156,7 @@ for (const lane of TITLED_LANES) {
   });
 
   describe(`${lane.name}: the slug a title keys to, typed with no page at it`, () => {
-    const HASHED = "Формат заметок релиза";
+    const HASHED = "रिलीज नोट्स का प्रारूप";
     const NEW = titleSlug(HASHED);
 
     test("reaches the one record an older release filed under its hashed slug", () => {
@@ -168,7 +168,7 @@ for (const lane of TITLED_LANES) {
     });
 
     test("reaches a record whose old slug kept the Latin words", () => {
-      const title = "Тема-четыре release format t4";
+      const title = "თემა-ოთხი release format t4";
       const old = storeOld(lane, title);
       expect(old).toBe("release-format-t4");
       expect(lane.show(vault, titleSlug(title))).toBe(title);
@@ -176,7 +176,7 @@ for (const lane of TITLED_LANES) {
     });
 
     test("never reaches a record whose title keys to another slug", () => {
-      storeOld(lane, "Формат заметок");
+      storeOld(lane, "रिलीज नोट्स");
       expect(lane.show(vault, NEW)).toBeNull();
       expect(() => lane.act(vault, NEW)).toThrow(NEW);
     });
@@ -277,9 +277,9 @@ for (const lane of TITLED_LANES) {
     describe(`${lane.name}: remove`, () => {
       test("by a listed slug and by a title removes that record only", () => {
         const a = lane.create(vault, "Ship the parser to Ada");
-        const b = lane.create(vault, "Проект release");
+        const b = lane.create(vault, "Նախագիծ release");
         expect(lane.remove!(vault, a)).toBe(a);
-        expect(lane.remove!(vault, "Проект release")).toBe(b);
+        expect(lane.remove!(vault, "Նախագիծ release")).toBe(b);
         expect(lane.show(vault, a)).toBeNull();
         expect(lane.show(vault, b)).toBeNull();
       });
@@ -289,17 +289,17 @@ for (const lane of TITLED_LANES) {
   if (lane.reach) {
     describe(`${lane.name}: reach`, () => {
       test("a withheld old-slug page answers as an absent one", () => {
-        const old = storeOld(lane, "Проект release");
+        const old = storeOld(lane, "Նախագիծ release");
         const readable = denyPage(lane, old);
-        expect(lane.show(vault, "Проект release", readable)).toBeNull();
+        expect(lane.show(vault, "Նախագիծ release", readable)).toBeNull();
         expect(lane.show(vault, old, readable)).toBeNull();
         let message = "";
         try {
-          lane.act(vault, "Проект release", readable);
+          lane.act(vault, "Նախագիծ release", readable);
         } catch (err) {
           message = (err as Error).message;
         }
-        expect(message).toContain(titleSlug("Проект release"));
+        expect(message).toContain(titleSlug("Նախագիծ release"));
         expect(message).not.toContain(`: ${old}`);
       });
 
@@ -345,7 +345,7 @@ describe("pledges: a title whose page is an identity-suffixed stem", () => {
   });
 
   test("an ordinary unnamed- base keeps its suffixed old stems reachable by the new slug", () => {
-    const title = "Проект unnamed release";
+    const title = "פרויקט unnamed release";
     expect(slugify(title)).toBe("unnamed-release");
     lane().create(vault, title, 0);
     const suffixed = lane().create(vault, title, 1);
@@ -357,7 +357,7 @@ describe("pledges: a title whose page is an identity-suffixed stem", () => {
 });
 
 describe("pledges: an identity-suffixed slug at the cap", () => {
-  const LONG = "я".repeat(64);
+  const LONG = "ա".repeat(64);
 
   test("is reached by show, fulfill and remove", () => {
     const lane = TITLED_LANES.find((l) => l.name === "pledges")!;

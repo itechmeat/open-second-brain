@@ -191,13 +191,13 @@ describe("brain_decision answers at the caller's reach", () => {
   });
 });
 
-// An older release wrote "Проект nightingale vendor" as
+// An older release wrote "Σχέδιο nightingale vendor" as
 // decision-nightingale-vendor.md (its non-Latin word dropped) and its
 // review obligation as review-decision-nightingale-vendor.md. Both are
 // withheld from a remote caller, who must get the answers a vault without
 // them gives: the refusals name the title's own slug, and recording the
 // title writes a new page instead of refusing it as a duplicate.
-const OLD_TITLE = "Проект nightingale vendor";
+const OLD_TITLE = "Σχέδιο nightingale vendor";
 const OLD_SLUG = "nightingale-vendor";
 
 function legacyFixture(withPrivate: boolean): Fixture {
@@ -273,7 +273,7 @@ describe("brain_decision: a title whose withheld page sits under an older slug",
   test("remote reach: resolving a question with the title mints the page an absent one gets", async () => {
     const withheld = await resolveOld(legacyFixture(true));
     expect(withheld).toBe(await resolveOld(legacyFixture(false)));
-    expect(withheld).toContain("decision-проект-nightingale-vendor");
+    expect(withheld).toContain("decision-σχέδιο-nightingale-vendor");
   });
 
   test("local control: the operator's own shell reaches the old page by its title", async () => {

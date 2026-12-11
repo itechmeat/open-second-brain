@@ -219,9 +219,9 @@ describe("pledges: intake of a promise stored under its old slug", () => {
 
 describe("pledges: an identity-suffixed slot that is another pledge's exact title", () => {
   test("is not written", () => {
-    const title = "Проект release!";
+    const title = "โครงการ release!";
     const due = "2026-08-12";
-    pledge("Проект release", "2026-08-10");
+    pledge("โครงการ release", "2026-08-10");
     const suffixed = pledgeSlugCandidates(title, due, SOURCE)[1]!;
     const older = pledge(suffixed, "2026-08-11");
     movePledge(older, slugify(suffixed));

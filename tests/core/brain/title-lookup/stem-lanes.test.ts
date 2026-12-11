@@ -43,8 +43,8 @@ import { slugify, titleKeySlug } from "../../../../src/core/vault.ts";
 
 const NOW = new Date("2026-07-10T08:00:00Z");
 const LATER = new Date("2026-07-11T09:00:00Z");
-const SOURCE = "Статьи/Проект release.md";
-const WORDS = "статьи-проект-release-md";
+const SOURCE = "Άρθρα/Έργο release.md";
+const WORDS = "άρθρα-έργο-release-md";
 
 let tmp: string;
 let vault: string;
@@ -56,7 +56,7 @@ beforeEach(() => {
   const configPath = join(tmp, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  mkdirSync(join(vault, "Статьи"), { recursive: true });
+  mkdirSync(join(vault, "Άρθρα"), { recursive: true });
   writeFileSync(join(vault, SOURCE), "# Title\n\nBody text.\n", "utf8");
 });
 
@@ -158,7 +158,7 @@ function finishPanel(sessionId: string) {
 
 describe("panels: two sessions of one topic and day across an upgrade", () => {
   test("the second is refused at publication when the first published under the old name", () => {
-    const topic = "Проект release";
+    const topic = "โครงการ release";
     const legacy = `Brain/decisions/panels/panel-${DAY}-${slugify(topic)}.md`;
     // A session an older release opened, aimed at the old name.
     const first = openPanelSession(vault, {
@@ -238,7 +238,7 @@ const EXCLUSIVE_LANES: readonly ExclusiveLane[] = [
 
 for (const lane of EXCLUSIVE_LANES) {
   describe(`${lane.name}: one note per topic and day`, () => {
-    const TOPIC = "Проект release";
+    const TOPIC = "პროექტი release";
 
     test("a same-topic note of the day under the old slug holds the name", () => {
       lane.seed(TOPIC, slugify(TOPIC));
@@ -273,7 +273,7 @@ for (const lane of EXCLUSIVE_LANES) {
     }
 
     test("another topic that once shared the old slug does not hold the name", () => {
-      lane.seed("Тема release", slugify(TOPIC));
+      lane.seed("თემა release", slugify(TOPIC));
       expect(lane.write(TOPIC)).toBe(lane.rel(TOPIC, titleKeySlug(TOPIC)));
     });
 

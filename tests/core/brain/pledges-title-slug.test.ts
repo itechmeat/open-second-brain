@@ -2,7 +2,7 @@
  * Pledge slugs keep letters of any script, and a pledge an older release
  * stored under its Latin-only slug stays the same record.
  *
- * Before, `slugify` dropped every non-Latin letter: "Отправить Аде release
+ * Before, `slugify` dropped every non-Latin letter: "Ուղարկիր Ադային release
  * notes" was `release-notes`, and a title with no Latin letter was
  * `unnamed-<hash>`. New pages take `titleSlug`; a page already stored
  * under the old slug is found again by its title on show, fulfill and
@@ -28,7 +28,7 @@ import { slugify } from "../../../src/core/vault.ts";
 const NOW = new Date("2026-06-19T12:00:00Z");
 const SOURCE_REL = "notes/meeting.md";
 const QUOTE = "Ada asked for a written recap";
-const CYRILLIC = "Отправить Аде release notes";
+const MIXED = "Ուղարկիր Ադային release notes";
 const CJK = "给艾达发送迁移总结";
 
 let vault: string;
@@ -76,19 +76,19 @@ function intakeOne(title: string) {
 }
 
 describe("pledge slugs of non-Latin titles", () => {
-  test("a Cyrillic or CJK title keeps its words", () => {
-    expect(add(CYRILLIC).slug).toBe("отправить-аде-release-notes");
+  test("a title of a cased non-Latin script or of CJK keeps its words", () => {
+    expect(add(MIXED).slug).toBe("ուղարկիր-ադային-release-notes");
     expect(add(CJK).slug).toBe("给艾达发送迁移总结");
   });
 
-  test("two titles that differ only in Cyrillic words take two plain slugs", () => {
-    expect(add("Отправить Аде release notes").slug).toBe("отправить-аде-release-notes");
-    expect(add("Показать Грейс release notes").slug).toBe("показать-грейс-release-notes");
+  test("two titles that differ only in their non-Latin words take two plain slugs", () => {
+    expect(add("Ուղարկիր Ադային release notes").slug).toBe("ուղարկիր-ադային-release-notes");
+    expect(add("Ցույց տուր Գրեյսին release notes").slug).toBe("ցույց-տուր-գրեյսին-release-notes");
   });
 });
 
 describe("a pledge stored under its old Latin-only slug", () => {
-  for (const title of [CYRILLIC, CJK]) {
+  for (const title of [MIXED, CJK]) {
     test(`its title finds it on show, fulfill and remove (${title})`, () => {
       const old = storeUnderOldSlug(title);
       expect(showPledge(vault, { slug: title })?.slug).toBe(old);
@@ -114,20 +114,20 @@ describe("a pledge stored under its old Latin-only slug", () => {
   }
 
   test("another title that shared the old slug does not reach the page", () => {
-    storeUnderOldSlug(CYRILLIC);
-    expect(showPledge(vault, { slug: "Показать Грейс release notes" })).toBeNull();
-    expect(() => fulfillPledge(vault, { slug: "Показать Грейс release notes" })).toThrow(
+    storeUnderOldSlug(MIXED);
+    expect(showPledge(vault, { slug: "Ցույց տուր Գրեյսին release notes" })).toBeNull();
+    expect(() => fulfillPledge(vault, { slug: "Ցույց տուր Գրեյսին release notes" })).toThrow(
       PledgeError,
     );
-    expect(add("Показать Грейс release notes").slug).toBe("показать-грейс-release-notes");
+    expect(add("Ցույց տուր Գրեյսին release notes").slug).toBe("ցույց-տուր-գրեյսին-release-notes");
   });
 
   test("the same title with another due date is a new promise under the new slug", () => {
-    const old = storeUnderOldSlug(CYRILLIC);
-    const second = add(CYRILLIC, "2026-07-01");
-    expect(second.slug).toBe("отправить-аде-release-notes");
+    const old = storeUnderOldSlug(MIXED);
+    const second = add(MIXED, "2026-07-01");
+    expect(second.slug).toBe("ուղարկիր-ադային-release-notes");
     expect(readdirSync(pledgeDir()).toSorted()).toEqual(
-      [`${old}.md`, "отправить-аде-release-notes.md"].toSorted(),
+      [`${old}.md`, "ուղարկիր-ադային-release-notes.md"].toSorted(),
     );
   });
 });

@@ -130,8 +130,8 @@ const report = (title: string, statement: string) => ({
 });
 
 describe("a research report whose two pages other titles hold, one in private (finding 6)", () => {
-  const TITLE_A = "Отчёт zqrel";
-  const TITLE_B = "Обзор zqrel";
+  const TITLE_A = "報告 zqrel";
+  const TITLE_B = "概要 zqrel";
   const digest = createHash("sha256").update(TITLE_B, "utf8").digest("hex").slice(0, 8);
 
   async function seeded(): Promise<LaneEnv> {

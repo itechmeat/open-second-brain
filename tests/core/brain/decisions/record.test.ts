@@ -134,13 +134,13 @@ describe("a cheap decision record", () => {
 
 describe("a decision title in any script", () => {
   test("the non-Latin words of a title stay in its slug, so two projects' titles do not collide", () => {
-    const first = recordDecision(vault, baseInput({ title: "Проект release checklist format s1" }));
+    const first = recordDecision(vault, baseInput({ title: "Έργο release checklist format s1" }));
     const second = recordDecision(
       vault,
-      baseInput({ title: "Тема-три release checklist format s1" }),
+      baseInput({ title: "Θέμα-τρία release checklist format s1" }),
     );
-    expect(first.record.slug).toBe("проект-release-checklist-format-s1");
-    expect(second.record.slug).toBe("тема-три-release-checklist-format-s1");
+    expect(first.record.slug).toBe("έργο-release-checklist-format-s1");
+    expect(second.record.slug).toBe("θέμα-τρία-release-checklist-format-s1");
     // Each decision opens its own review obligation: the obligation's slug
     // comes from the same title, so it must not collide either.
     expect(second.obligationCreated).toBe(true);
@@ -148,10 +148,10 @@ describe("a decision title in any script", () => {
   });
 
   test("a title with no Latin character keys whole and reads back by its slug", () => {
-    const res = recordDecision(vault, baseInput({ title: "Формат страницы релиза" }));
-    expect(res.record.slug).toBe("формат-страницы-релиза");
-    expect(showDecision(vault, res.record.slug)?.title).toBe("Формат страницы релиза");
-    expect(listDecisions(vault).map((d) => d.slug)).toEqual(["формат-страницы-релиза"]);
+    const res = recordDecision(vault, baseInput({ title: "Թողարկման էջի կաղապար" }));
+    expect(res.record.slug).toBe("թողարկման-էջի-կաղապար");
+    expect(showDecision(vault, res.record.slug)?.title).toBe("Թողարկման էջի կաղապար");
+    expect(listDecisions(vault).map((d) => d.slug)).toEqual(["թողարկման-էջի-կաղապար"]);
     const updated = backfillOutcome(vault, {
       slug: res.record.slug,
       outcome: "kept",
@@ -161,8 +161,8 @@ describe("a decision title in any script", () => {
   });
 
   test("a decomposed title (as a macOS file system hands it over) keys like the composed one", () => {
-    recordDecision(vault, baseInput({ title: "Выбор й" }));
-    expect(() => recordDecision(vault, baseInput({ title: "Выбор \u0438\u0306" }))).toThrow(
+    recordDecision(vault, baseInput({ title: "選択 が" }));
+    expect(() => recordDecision(vault, baseInput({ title: "選択 \u304b\u3099" }))).toThrow(
       DecisionError,
     );
   });
@@ -181,13 +181,13 @@ function storeUnderOldSlug(title: string, oldSlug: string): void {
 }
 
 describe("a decision stored under its old Latin-only slug", () => {
-  // Before titles kept letters of any script, "Проект release checklist
+  // Before titles kept letters of any script, "Έργο release checklist
   // format" was written as decision-release-checklist-format.md and a
   // title with no Latin letter as decision-unnamed-<hash>.md. Such pages
   // stay where they are; the lookup must still find them by their title.
   test("its title finds it for show, compare, backfill and rating", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
-    const title = "Проект release checklist format";
+    storeUnderOldSlug("Έργο release checklist format", "release-checklist-format");
+    const title = "Έργο release checklist format";
     expect(showDecision(vault, title)?.slug).toBe("release-checklist-format");
     expect(compareDecisions(vault, [title]).map((d) => d.slug)).toEqual([
       "release-checklist-format",
@@ -204,18 +204,18 @@ describe("a decision stored under its old Latin-only slug", () => {
   });
 
   test("a title with no Latin letter finds the page its hashed fallback named", () => {
-    const title = "Формат страницы релиза";
+    const title = "Թողարկման էջի կաղապար";
     storeUnderOldSlug(title, slugify(title));
     expect(slugify(title)).toMatch(/^unnamed-[0-9a-f]{8}$/u);
     expect(showDecision(vault, title)?.title).toBe(title);
   });
 
   test("another title that shared the old slug does not reach the page", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
-    expect(showDecision(vault, "Тема-три release checklist format")).toBeNull();
+    storeUnderOldSlug("Έργο release checklist format", "release-checklist-format");
+    expect(showDecision(vault, "Θέμα-τρία release checklist format")).toBeNull();
     expect(() =>
       backfillOutcome(vault, {
-        slug: "Тема-три release checklist format",
+        slug: "Θέμα-τρία release checklist format",
         outcome: "x",
         agent: "tester",
       }),
@@ -223,15 +223,15 @@ describe("a decision stored under its old Latin-only slug", () => {
   });
 
   test("recording the same title again is refused, as it was before the slug changed", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
+    storeUnderOldSlug("Έργο release checklist format", "release-checklist-format");
     expect(() =>
-      recordDecision(vault, baseInput({ title: "Проект release checklist format" })),
+      recordDecision(vault, baseInput({ title: "Έργο release checklist format" })),
     ).toThrow(/decision already exists: release-checklist-format/);
     expect(listDecisions(vault)).toHaveLength(1);
   });
 
   test("a review obligation an older release stored under its old slug is not opened twice", () => {
-    const title = "Проект release checklist format";
+    const title = "Έργο release checklist format";
     storeUnderOldSlug(title, "release-checklist-format");
     const [review] = listObligations(vault);
     const dir = join(vault, "Brain", "obligations");
@@ -245,9 +245,9 @@ describe("a decision stored under its old Latin-only slug", () => {
   });
 
   test("a new decision keeps the new slug next to an old page", () => {
-    storeUnderOldSlug("Проект release checklist format", "release-checklist-format");
-    const res = recordDecision(vault, baseInput({ title: "Тема-три release checklist format" }));
-    expect(res.record.slug).toBe("тема-три-release-checklist-format");
+    storeUnderOldSlug("Έργο release checklist format", "release-checklist-format");
+    const res = recordDecision(vault, baseInput({ title: "Θέμα-τρία release checklist format" }));
+    expect(res.record.slug).toBe("θέμα-τρία-release-checklist-format");
   });
 });
 

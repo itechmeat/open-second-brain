@@ -23,7 +23,7 @@ import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pag
 import { makeLaneEnv, type LaneEnv, type LaneMode } from "../core/lanes/fixtures/lane-env.ts";
 import { rawRecords } from "./lane-reach-residuals-owed-fixture.ts";
 
-const TOPIC = "Тема zqdesign";
+const TOPIC = "หัวข้อ zqdesign";
 const NOW = new Date("2026-11-20T10:00:00Z");
 const HELD = "design-2026-11-20-zqdesign";
 

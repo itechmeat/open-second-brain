@@ -205,16 +205,16 @@ describe("openDecision", () => {
   });
 
   test("a title with no Latin character keeps its words in the filename and the minted decision", () => {
-    const rec = openDecision(vault, baseInput({ title: "Ритм выпусков" }));
-    expect(rec.id).toBe("open-ритм-выпусков");
-    expect(existsSync(join(decisionsDir(vault), "open-ритм-выпусков.md"))).toBe(true);
+    const rec = openDecision(vault, baseInput({ title: "Ρυθμός εκδόσεων" }));
+    expect(rec.id).toBe("open-ρυθμός-εκδόσεων");
+    expect(existsSync(join(decisionsDir(vault), "open-ρυθμός-εκδόσεων.md"))).toBe(true);
     const res = resolveOpenDecision(vault, rec.id, {
       choice: "undici",
       actor: "tester",
       now: T1,
     });
-    expect(res.decision).toBe("decision-ритм-выпусков");
-    expect(showDecision(vault, "ритм-выпусков")?.chosen).toBe("undici");
+    expect(res.decision).toBe("decision-ρυθμός-εκδόσεων");
+    expect(showDecision(vault, "ρυθμός-εκδόσεων")?.chosen).toBe("undici");
   });
 
   test("an empty question, empty title or zero options refuses with a typed error", () => {
@@ -591,7 +591,7 @@ describe("resolveOpenDecision", () => {
   });
 
   test("a crashed resolve whose page an older release minted under the Latin-only slug converges", () => {
-    const rec = openDecision(vault, baseInput({ title: "Проект which HTTP client" }));
+    const rec = openDecision(vault, baseInput({ title: "โครงการ which HTTP client" }));
     const first = resolveOpenDecision(vault, rec.id, {
       choice: "bun's fetch",
       actor: "tester",
@@ -622,7 +622,7 @@ describe("resolveOpenDecision", () => {
 
   test("a resolve whose title another decision holds under the old Latin-only slug mints a page of its own", () => {
     // An older release recorded a decision of this title by hand, under its Latin words.
-    const title = "Проект which HTTP client";
+    const title = "โครงการ which HTTP client";
     const other = recordDecision(vault, {
       title,
       chosen: "undici",
@@ -648,7 +648,7 @@ describe("resolveOpenDecision", () => {
   });
 
   test("a crashed resolve whose page an older release minted under the old slug of a derived title converges", () => {
-    const title = "Проект which HTTP client";
+    const title = "โครงการ which HTTP client";
     // The bare title is taken by an unrelated decision, so the resolve mints under a derived title.
     recordDecision(vault, {
       title,
