@@ -38,6 +38,7 @@ import { readBriefDelivered } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CODEX_HOOK_TIMEOUT_FLOOR_SEC } from "../../scripts/sync-plugin-mirrors.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -547,7 +548,9 @@ describe("counterparty-brief hook (UserPromptSubmit)", () => {
     expect(mirrorEntries).toHaveLength(1);
     const mirrorEntry = mirrorEntries[0]!;
     expect(mirrorEntry.command).toBe(entry.command);
-    expect(mirrorEntry.timeout).toBe(entry.timeout);
+    // The Codex mirror raises a hook's timeout to its floor (a cold start
+    // on Windows needs the room); it never lowers one.
+    expect(mirrorEntry.timeout).toBe(Math.max(entry.timeout ?? 0, CODEX_HOOK_TIMEOUT_FLOOR_SEC));
     expect(mirrorEntry.statusMessage).toBe(entry.statusMessage);
   });
 });

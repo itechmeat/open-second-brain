@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.2] - 2026-12-11
+
+Two fixes reported from outside: an agent connected over HTTP with its own token is told its own name when it connects, and the Open Second Brain hooks run again in Codex on Windows.
+
+### Fixed
+
+- **An agent connected over HTTP with its own token is told its own name.** With the HTTP transport and per-agent tokens (`o2b mcp token`), the instructions an MCP client receives when it connects (`initialize`) told it to log under the agent name of the server's config, while every tool call made with the token is recorded under the token's agent. A client connecting with a token is now told the token's agent, the same name its writes carry. A client connecting with the shared key or without a credential, and every stdio client, receives the same instructions as before, byte for byte. (#403)
+
+- **The Open Second Brain hooks run in Codex on Windows again, with room for a slow first start.** codex-cli 0.172.0 runs a hook's Windows command through PowerShell, and the Codex plugin's Windows command was written for `cmd.exe`, so PowerShell refused it and every hook was reported as failed: no digest reached the session and nothing was recorded. The Windows command is now PowerShell syntax. On the Windows CI runner it ran in Windows PowerShell 5.1 and PowerShell 7, with and without `-InputFormat None`, and passed the hook's input and output through unchanged; a Codex desktop process started without a console is not verified. It runs the first `o2b-hook` program on PATH, says nothing when there is none, and never fails or blocks the session. It never looks in the project folder Codex opened because that folder is the current directory; a folder you put on PATH is searched like any other, so a project folder on PATH is no exception. One line cannot serve both shells, so a Codex release that still runs hooks through `cmd.exe` (codex-cli 0.169.0 did) reports the hooks as failed without running anything or blocking the session; update Codex to 0.172.0 or later. Every Codex hook but the session end ones now has a 30 s timeout instead of 10 s, since a first `o2b-hook` start took 5 to 12 s on a Windows machine; Codex holds session end hooks to 3 s, and the Claude Code hooks keep 10 s. `install/windows.md` and `install/codex.md` describe what Codex does now. This changes every hook of the Codex plugin (its Windows command and most timeouts), and Codex skips a new or changed hook until it is trusted again: after the update, review and trust the Open Second Brain hooks again (`/hooks` in the Codex CLI, **Review hooks** in the desktop app), since `codex exec` skips an untrusted hook without a word. (#406)
+
 ## [2.6.1] - 2026-12-11
 
 Faster starts and a faster status, with the same answers: the MCP server answers `initialize` without waiting for its background vault refresh, `o2b brain status` and the brain doctor check each store record once per run instead of up to four times, every `o2b` command loads only its own code, and an ordinary prompt no longer waits for the anticipatory context cache.
@@ -9476,6 +9486,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
 [2.5.2]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...v2.5.2

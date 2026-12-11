@@ -188,6 +188,20 @@ describe("spawnWithLimit", () => {
     );
     expect(r).toEqual({ stdout: "out\n", stderr: "err\n", returncode: 3 });
   });
+
+  test("asked for them, it also returns stdout's raw bytes, which the text cannot show", async () => {
+    const r = await spawnWithLimit(
+      [process.execPath, "-e", "process.stdout.write(Buffer.from([0x61, 0xff, 0x0d, 0x0a]))"],
+      {
+        env: { ...process.env } as Record<string, string>,
+        limitMs: LIMIT_MS,
+        stdin: "",
+        stdoutBytes: true,
+      },
+    );
+    expect(r.stdout).toBe("a�\r\n");
+    expect(r.stdoutBytes).toEqual(Buffer.from([0x61, 0xff, 0x0d, 0x0a]));
+  });
 });
 
 /** One `install --apply` call measured on the Windows runner. */

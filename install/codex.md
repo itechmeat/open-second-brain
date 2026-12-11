@@ -174,6 +174,22 @@ write), `PostToolUse` (the write reminders and re-grounding), `Stop`,
 capture, subagent context and the digest after a compaction). Each runs
 `o2b-hook` from PATH, which step 2 above wires.
 
+On native Windows Codex runs each hook's `commandWindows` instead, and
+codex-cli 0.172.0 runs it through PowerShell (codex-cli 0.169.0 used
+`cmd.exe`). The plugin's `commandWindows` is PowerShell syntax: it runs the
+first `o2b-hook` program on PATH and skips a missing one without output. It
+never looks in the project folder because that folder is the current
+directory; a folder you put on PATH is searched like any other, the project
+folder included. On the Windows CI runner it ran in Windows PowerShell 5.1
+and PowerShell 7 with the hook's input and output passed through
+unchanged; a Codex desktop process started without a console is not
+verified. A Codex release that still runs hooks
+through `cmd.exe` reports every Open Second Brain hook as failed without
+blocking the session; update Codex to 0.172.0 or later. In the Codex plugin
+every hook but `SessionEnd` has a 30 s timeout, because a cold `o2b-hook`
+start took 5 to 12 s on a Windows machine; Codex caps `SessionEnd` hooks at
+3 s. [`windows.md`](windows.md) has the rest of the Windows setup.
+
 Codex runs a hook only after you have trusted it. Its hooks documentation
 says that non-managed hooks (the plugin's, and a `hooks.json` in
 `CODEX_HOME` or a project's `.codex`) must be reviewed and trusted before

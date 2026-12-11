@@ -24,6 +24,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  CODEX_HOOK_TIMEOUT_FLOOR_SEC,
   CODEX_SESSION_END_TIMEOUT_CAP_SEC,
   CODEX_SKIPPED_HOOKS,
   codexHooksJson,
@@ -41,7 +42,9 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-type HookGroups = Array<{ hooks: Array<{ command: string; commandWindows?: string }> }>;
+type HookGroups = Array<{
+  hooks: Array<{ command: string; commandWindows?: string; timeout?: number }>;
+}>;
 
 /** A POSIX hook command in the shape the sync accepts. */
 function CMD(name: string): string {
@@ -88,7 +91,7 @@ describe("the repository", () => {
 });
 
 describe("the Codex hooks.json", () => {
-  test("caps SessionEnd timeouts at the Codex limit and leaves everything else alone", () => {
+  test("caps SessionEnd timeouts at the Codex limit, raises the others to the Codex floor, and leaves everything else alone", () => {
     const source = readFileSync(join(REPO_ROOT, "hooks/hooks.json"), "utf8");
     const src = JSON.parse(source);
     const out = JSON.parse(codexHooksJson(source));
@@ -98,12 +101,32 @@ describe("the Codex hooks.json", () => {
     for (const hook of sessionEnd) {
       expect(hook.timeout).toBeLessThanOrEqual(CODEX_SESSION_END_TIMEOUT_CAP_SEC);
     }
+    // A cold `o2b-hook` on Windows takes 5 to 12 s (issue 406), past the
+    // shared 10 s; every other Codex hook gets the floor's headroom.
+    let others = 0;
+    for (const [event, groups] of Object.entries(out.hooks) as [string, HookGroups][]) {
+      if (event === "SessionEnd") continue;
+      for (const group of groups) {
+        for (const hook of group.hooks) {
+          expect(hook.timeout).toBeGreaterThanOrEqual(CODEX_HOOK_TIMEOUT_FLOOR_SEC);
+          others++;
+        }
+      }
+    }
+    expect(others).toBeGreaterThan(0);
+    expect(CODEX_HOOK_TIMEOUT_FLOOR_SEC).toBe(30);
 
     // Apart from those timeouts, the added Windows commands and the
     // skipped hooks, the Codex copy is the shared file.
-    for (const group of src.hooks.SessionEnd) {
-      for (const hook of group.hooks)
-        hook.timeout = Math.min(hook.timeout, CODEX_SESSION_END_TIMEOUT_CAP_SEC);
+    for (const [event, groups] of Object.entries(src.hooks) as [string, HookGroups][]) {
+      for (const group of groups) {
+        for (const hook of group.hooks) {
+          hook.timeout =
+            event === "SessionEnd"
+              ? Math.min(hook.timeout!, CODEX_SESSION_END_TIMEOUT_CAP_SEC)
+              : Math.max(hook.timeout!, CODEX_HOOK_TIMEOUT_FLOOR_SEC);
+        }
+      }
     }
     for (const groups of Object.values(src.hooks) as HookGroups[]) {
       for (const group of groups) {
@@ -154,9 +177,9 @@ describe("the Codex hooks.json", () => {
     ]);
   });
 
-  test("gives every hook a cmd.exe form that runs the same o2b-hook", () => {
-    // On Windows Codex runs `%COMSPEC% /C "<command>"`, which cannot parse
-    // the POSIX command, unless the hook carries `commandWindows`.
+  test("gives every hook a PowerShell form that runs the same o2b-hook", () => {
+    // On Windows Codex runs a hook's `commandWindows` (through PowerShell
+    // as of codex-cli 0.172.0, issue 406), never the POSIX command.
     const source = readFileSync(join(REPO_ROOT, "hooks/hooks.json"), "utf8");
     const out = JSON.parse(codexHooksJson(source));
     let count = 0;
@@ -175,17 +198,59 @@ describe("the Codex hooks.json", () => {
     expect(count).toBeGreaterThan(0);
   });
 
-  test("the cmd.exe form never looks in the current directory and never blocks", () => {
+  test("the PowerShell form runs only an application found on PATH and never blocks", () => {
     const cmd = codexWindowsHookCommand("session-capture");
-    // Set before the first bare command name, so neither `where` nor
-    // `o2b-hook` resolves from the project Codex opened.
-    expect(cmd.startsWith("set NoDefaultCurrentDirectoryInExePath=1&")).toBe(true);
-    // A bare `where` searches the current directory; `$PATH:` does not.
-    expect(cmd).toContain("where /q $PATH:o2b-hook && o2b-hook session-capture");
-    expect(cmd.endsWith("& exit /b 0")).toBe(true);
-    // Codex wraps the line in one pair of quotes, which cmd.exe strips
-    // cleanly only while the line holds no other quote; a `%` would expand.
-    expect(cmd).not.toMatch(/["%]/);
+    expect(cmd).toBe(
+      "$env:NoDefaultCurrentDirectoryInExePath='1'; " +
+        "foreach ($o2b in Get-Command o2b-hook -CommandType Application -ErrorAction SilentlyContinue) " +
+        "{ . $o2b session-capture; break }; exit 0",
+    );
+    // The lookup and the call are one: the first application Get-Command
+    // found on PATH is the one that runs, never an `o2b-hook.ps1` PowerShell
+    // would prefer by name, and a missing one is skipped without a word.
+    expect(cmd).toContain("-CommandType Application -ErrorAction SilentlyContinue");
+    expect(cmd).toContain("{ . $o2b session-capture; break }");
+    expect(cmd.endsWith("; exit 0")).toBe(true);
+    // Windows PowerShell 5.1 refuses the pipeline chain operators at parse
+    // time, which is what made every hook fail. No double quote, so a host
+    // that wraps the line in quotes passes it through whole; no `%`, `"` or
+    // backtick for any layer to expand or escape.
+    expect(cmd).not.toMatch(/&&|\|\||["%`]/);
+    // An older Codex runs the line through cmd.exe. Without `&`, `|`, `<`,
+    // `>` or `^` it is one command there, named by its first word, which
+    // holds a colon no file in the project folder can have: nothing runs.
+    expect(cmd).not.toMatch(/[&|<>^]/);
+    expect(cmd.split(/[\s=;,]/)[0]).toBe("$env:NoDefaultCurrentDirectoryInExePath");
+  });
+
+  test("refuses a hook name the PowerShell form could not pass as one plain word", () => {
+    for (const name of ["", "Session", "a b", "a;exit 1", "$(calc)", "-x", "a'b"]) {
+      expect(() => codexWindowsHookCommand(name)).toThrow(/hook name/);
+    }
+  });
+
+  test("raises a short timeout to the floor, keeps a longer one and adds none", () => {
+    const source = JSON.stringify({
+      hooks: {
+        Stop: [
+          {
+            hooks: [
+              { type: "command", command: CMD("stop-log-guardrail"), timeout: 10 },
+              { type: "command", command: CMD("stop-pin-reminder"), timeout: 45 },
+              { type: "command", command: CMD("stop-pin-check") },
+            ],
+          },
+        ],
+        SessionEnd: [{ hooks: [{ type: "command", command: CMD("session-capture"), timeout: 2 }] }],
+      },
+    });
+    const out = JSON.parse(codexHooksJson(source));
+    expect(out.hooks.Stop[0].hooks.map((h: { timeout?: number }) => h.timeout)).toEqual([
+      CODEX_HOOK_TIMEOUT_FLOOR_SEC,
+      45,
+      undefined,
+    ]);
+    expect(out.hooks.SessionEnd[0].hooks[0].timeout).toBe(2);
   });
 
   test("refuses a hook command whose Windows form it cannot derive", () => {
@@ -196,13 +261,17 @@ describe("the Codex hooks.json", () => {
   });
 
   test("keeps the source's formatting, so the mirror passes fmt:check", () => {
-    // With the timeouts already within the cap, everything but the added
-    // commandWindows lines is the source, byte for byte.
+    // With every timeout at the floor, only the SessionEnd ones change (to
+    // the cap); put back, everything but the added commandWindows lines is
+    // the source, byte for byte.
     // The skipped deliver entry is cut from the source the same way.
+    const floor = `"timeout": ${CODEX_HOOK_TIMEOUT_FLOOR_SEC}`;
     const source = readFileSync(join(REPO_ROOT, "hooks/hooks.json"), "utf8")
-      .replace(/"timeout": 10/g, '"timeout": 2')
+      .replace(/"timeout": 10/g, floor)
       .replace(/,\n *\{\n[^{}]*o2b-hook stop-advisory-deliver[^{}]*\}/, "");
+    const capped = new RegExp(`"timeout": ${CODEX_SESSION_END_TIMEOUT_CAP_SEC}(?!\\d)`, "g");
     const out = codexHooksJson(source)
+      .replace(capped, floor)
       .split("\n")
       .filter((line) => !line.trimStart().startsWith('"commandWindows": '))
       .join("\n");

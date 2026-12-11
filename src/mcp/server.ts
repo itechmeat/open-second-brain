@@ -652,7 +652,7 @@ export class MCPServer {
     try {
       let result: unknown;
       if (method === "initialize") {
-        result = this.handleInitialize(params);
+        result = this.handleInitialize(params, identity);
       } else if (method === "notifications/initialized") {
         // No internal state to flip — protocol parity only.
         return null;
@@ -705,7 +705,10 @@ export class MCPServer {
     }
   }
 
-  private handleInitialize(params: Record<string, unknown>): Record<string, unknown> {
+  private handleInitialize(
+    params: Record<string, unknown>,
+    requestIdentity?: RequestIdentity,
+  ): Record<string, unknown> {
     const clientVersion = params["protocolVersion"];
     const negotiated = typeof clientVersion === "string" ? clientVersion : PROTOCOL_VERSION;
     // The handshake is the third site that read the config before any
@@ -715,7 +718,22 @@ export class MCPServer {
     // not become a guess either - `buildInstructions` renders the reason
     // in place of the identity line, so the agent is told there is no
     // identity to log under rather than handed one.
-    const identity = resolveIdentityOrReason(this.configPath ?? undefined);
+    //
+    // A per-agent token names the agent its tool calls are attributed to
+    // (issue 403), so the handshake names that agent too: telling a token
+    // client to log under the config identity sent it one name while its
+    // writes landed under another. The shared key and an anonymous or
+    // stdio request keep the config identity, as the writers do
+    // (`requestIdentity.via === "token"` is the rule they share). The
+    // token's agent is named as minted, also a placeholder such as
+    // `codex`, because that is what the request context and the writers
+    // that take it from there record (`brain_feedback`,
+    // `brain_apply_evidence`, `brain_expire`); `brain_note` alone passes it
+    // through the placeholder filter and records the config identity.
+    const identity =
+      requestIdentity?.via === "token"
+        ? requestIdentity.agent
+        : resolveIdentityOrReason(this.configPath ?? undefined);
     // The dream day check at the session's start (change
     // `dream-session-trigger`): hosts with no session start hook reach the
     // product here. Its note names device and agent names, so it is shown
@@ -944,8 +962,9 @@ function routeMetricsGate(configPath: string | undefined): boolean {
 }
 
 /**
- * The agent identity for the handshake instructions, or the error saying
- * why there is none. Never a substitute name: see
+ * The config agent identity for the handshake instructions of a request
+ * no token answers for, or the error saying why there is none. Never a
+ * substitute name: see
  * {@link MCPServer.context} for why `resolveAgentName`'s refusal is kept
  * rather than defaulted, and `buildInstructions` for what the caller is
  * told in its place.

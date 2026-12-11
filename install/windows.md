@@ -92,11 +92,27 @@ carries the host.
   `.cmd` launchers set the same variable for their `bun` lookup. The
   install refuses a vault path containing `& | < > ^ % " !`, which cmd
   would split, expand or execute.
-- **Codex** runs plugin hooks through `cmd.exe`, so every hook in the Codex
-  plugin carries a `commandWindows` form that calls the `o2b-hook.cmd`
-  launcher `o2b install-cli` puts on PATH, never one from the current
-  directory. Git for Windows is not needed for them. Codex marks plugin
-  hooks untrusted until you approve them in `/hooks`.
+- **Codex** runs a plugin hook's `commandWindows` on Windows, and
+  codex-cli 0.172.0 runs it through PowerShell (reported on Windows
+  PowerShell 5.1); codex-cli 0.169.0 ran it through `cmd.exe`. Every hook
+  in the Codex plugin carries a PowerShell `commandWindows` that runs the
+  first `o2b-hook` program on PATH (the `o2b-hook.exe` that
+  `bun add -g open-second-brain` puts there, or the `o2b-hook.cmd` launcher
+  `o2b install-cli` writes), never one from the current directory, skips
+  a missing one without output and always exits 0. The project folder is
+  left out only as the current directory: a folder you put on PATH is
+  searched like any other, the project folder included. On the
+  Windows CI runner the line ran in Windows PowerShell 5.1 and
+  PowerShell 7 with the hook's input and output passed through unchanged;
+  a Codex desktop process started without a console is not verified. It
+  is PowerShell syntax only: a Codex release that still runs hooks through `cmd.exe` reports
+  every Open Second Brain hook as failed, without blocking the session,
+  and the MCP tools still work, so update Codex to 0.172.0 or later. Which
+  release changed the shell is not known. The Codex hooks have a 30 s
+  timeout (`SessionEnd`: Codex's 3 s cap), since a cold `o2b-hook` start
+  takes several seconds on Windows. Git for Windows is not needed for
+  them. Codex marks plugin hooks untrusted until you approve them in
+  `/hooks`.
 - **Grok Build** gets absolute `bun.exe run <repo>\src\cli\main.ts` MCP
   entries and hook commands. Unverified on Windows: xAI does not document
   which shell runs hook commands there (reports say PowerShell), and the
