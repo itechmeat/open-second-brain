@@ -26,15 +26,29 @@
  * folder is the home folder (a repository or an association there) is no
  * project, and a folder or host named as the user is unknown; a project
  * the user named after themself elsewhere is their own choice and stays.
- * No command line, no environment and no session id is read or shown; the
- * only argument read is the program name the parent was started as. A
- * host is a short display name.
+ * The working folder's path is read to name it and its project, and is
+ * never kept. No environment and no session id is read; of the parent's
+ * command line only its first argument is read, up to its NUL, for the
+ * program name. A host is a short display name.
+ *
+ * Which vault a server of an earlier release serves is not in the process
+ * table, so its project is the repository's, and none inside a folder
+ * associated with a vault (whose project depends on the vault).
  */
 
-import { readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import {
+  closeSync,
+  openSync,
+  readFileSync,
+  readlinkSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { homedir, userInfo } from "node:os";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
+import { findVaultPointer } from "../brain/portability/pointer.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
 import { pulseProjectAt } from "./identity.ts";
 
@@ -117,8 +131,9 @@ function userNames(home: string): ReadonlySet<string> {
 export function serverHostName(raw: unknown, home: string = homedir()): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
-  const known = HOST_NAMES[name.toLowerCase()];
-  if (known !== undefined) return known;
+  // Only the table's own names: `constructor` or `__proto__` is no host.
+  const key = name.toLowerCase();
+  if (Object.hasOwn(HOST_NAMES, key)) return HOST_NAMES[key] ?? null;
   if (name.length > HOST_MAX || !/^[A-Za-z][A-Za-z0-9 ._-]*$/.test(name)) return null;
   if (userNames(home).has(name.toLowerCase())) return null;
   return name;
@@ -160,6 +175,33 @@ export function serverProjectName(
   }
 }
 
+/**
+ * Whether real folder `dir` lies in a folder associated with a vault (a
+ * `.o2b-vault.json` that names one, up the tree). The project such a
+ * folder belongs to depends on the vault its server serves, which the
+ * process table does not tell.
+ */
+function inAssociatedFolder(dir: string): boolean {
+  let probe = findVaultPointer(dir);
+  while (probe !== null) {
+    if (probe.pointer !== null) return true;
+    const parent = dirname(probe.dir);
+    if (parent === probe.dir) return false;
+    probe = findVaultPointer(parent);
+  }
+  return false;
+}
+
+/**
+ * The project of server folder `dir` when the vault the server serves is
+ * unknown: the repository's, and none inside an associated folder, which
+ * names its project only for the vault it is associated with.
+ */
+function projectWithoutVault(dir: string | null, home: string): string | null {
+  if (dir === null || attempt(() => inAssociatedFolder(realFolder(dir))) !== false) return null;
+  return serverProjectName(dir, null, home);
+}
+
 /** The start of this process, an ISO instant. */
 export function ownStartInstant(now: number = Date.now()): string {
   return new Date(now - Math.round(process.uptime() * 1000)).toISOString();
@@ -181,10 +223,34 @@ function bootSeconds(): number | null {
   return line === null ? null : Number(line[1]);
 }
 
+/** The longest first argument read: a path is no longer on Linux. */
+const FIRST_ARGUMENT_MAX = 4096;
+
+/**
+ * The first argument in NUL-separated argument file `file` (a
+ * `/proc/<pid>/cmdline`), read a byte at a time up to its NUL, so no byte
+ * of a later argument (which may carry a secret) is ever read; `null` when
+ * it is longer than a path can be. Throws when the file cannot be read.
+ */
+export function firstArgument(file: string): string | null {
+  const fd = openSync(file, "r");
+  try {
+    const bytes = Buffer.alloc(FIRST_ARGUMENT_MAX);
+    for (let at = 0; at < FIRST_ARGUMENT_MAX; at += 1) {
+      if (readSync(fd, bytes, at, 1, null) === 0 || bytes[at] === 0) {
+        return bytes.subarray(0, at).toString("utf8");
+      }
+    }
+    return null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** The program name process `pid` was started as: the last part of its first argument, else its command name. */
 function programName(pid: number): string | null {
   try {
-    const first = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0] ?? "";
+    const first = firstArgument(`/proc/${pid}/cmdline`) ?? "";
     const name = basename(first);
     if (name !== "") return name;
   } catch {
@@ -276,7 +342,7 @@ export function processServerFacts(
       : null;
   const facts: OutdatedServerFacts = {
     host,
-    project: serverProjectName(cwd, null, home),
+    project: projectWithoutVault(cwd, home),
     folder: serverFolderName(cwd, home),
     started,
   };

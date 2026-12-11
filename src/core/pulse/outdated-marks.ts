@@ -280,8 +280,12 @@ const instantOr = (value: unknown): string | null =>
     ? new Date(Date.parse(value)).toISOString()
     : null;
 
-/** The longest project or folder name a row keeps. */
-const NAME_MAX = 200;
+/**
+ * The longest project or folder name a row keeps: the longest folder name
+ * of every system the product runs on (255 bytes on Linux, 255 UTF-16
+ * units on macOS and Windows), so a real name is never dropped.
+ */
+const NAME_MAX = 255;
 
 /**
  * The row of counted `mark`: the facts it holds, and when it holds none

@@ -31,6 +31,7 @@
  * process id, versions and start, never by a path.
  */
 
+import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { PULSE_OUTSIDE_GROUP, PULSE_OUTSIDE_ID, PULSE_OUTSIDE_LETTERS } from "./constants.ts";
 import { orderPulseGroups } from "./group-order.ts";
 import {
@@ -76,11 +77,20 @@ export interface BrowserBoardOptions {
 }
 
 /** The fields of a named server the page shows, and nothing else of what the caller passed. */
-function outdatedServerOf(row: PulseWebOutdatedServer): PulseWebOutdatedServer {
+/**
+ * The row of an outdated server, its project named as the board names it:
+ * by the display name the owner gave the project of the same key in
+ * `shownNames`, else by its own name.
+ */
+function outdatedServerOf(
+  row: PulseWebOutdatedServer,
+  shownNames: ReadonlyMap<string, string>,
+): PulseWebOutdatedServer {
+  const key = row.project === null ? null : scopedRuleKey(row.project);
   return {
     pid: row.pid,
     host: row.host,
-    project: row.project,
+    project: (key === null ? undefined : shownNames.get(key)) ?? row.project,
     folder: row.folder,
     running: row.running,
     installed: row.installed,
@@ -215,6 +225,12 @@ export function boardForBrowser(
   );
   // Counted from the items, so a snapshot an earlier release built counts the same.
   const tally = pulseTally(snapshot);
+  // The display names the owner gave projects, by project key.
+  const shownNames = new Map<string, string>();
+  for (const group of snapshot.groups) {
+    const shown = group.kind === "project" ? pulseShownName(group.display_name) : null;
+    if (shown !== null) shownNames.set(group.project, shown);
+  }
   return {
     schema: PULSE_WEB_SCHEMA,
     language: snapshot.language,
@@ -224,7 +240,9 @@ export function boardForBrowser(
     notice: snapshot.notice,
     outdated_servers: Math.max(0, Math.floor(options.outdatedServers ?? 0)),
     outdated_servers_at_least: options.outdatedServersAtLeast === true,
-    outdated_server_list: (options.outdatedServerList ?? []).map(outdatedServerOf),
+    outdated_server_list: (options.outdatedServerList ?? []).map((row) =>
+      outdatedServerOf(row, shownNames),
+    ),
     counts: {
       waiting_for_owner: tally.waiting,
       news: tally.news,

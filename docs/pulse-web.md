@@ -123,12 +123,16 @@ same. The browser computes none of them itself:
    and the line counts it while that process lives.
    When the check named the servers, the line opens: it is a disclosure
    (`details`), closed by default, and opened it lists one row per server
-   (at most 50, then `and N more not listed`) so you can tell which
+   (at most 50, then `and N more not listed`, or `and at least N more
+   not listed` when the count was not exact) so you can tell which
    session to restart: the project of its working folder as the board
-   names it, the folder's last part when it differs (the home folder reads
-   `home folder`; no field carries your user name, so a repository at the
-   home folder names no project and a folder or host named as you is
-   unknown), the host that runs it, its process id, the version it
+   names it (the display name you gave that project, else the repository's
+   or the associated folder's name), the folder's last part when it
+   differs (the home folder reads `home folder`; a project at the home
+   folder is not named, and a folder or host whose name is your account
+   name or your home folder's name is unknown; a repository elsewhere that
+   you named after yourself keeps its name), the host that runs it, its
+   process id, the version it
    runs and the installed one, and since when its process runs (or, when
    that is unknown, since when it was first refused) (board JSON
    `outdated_server_list`). The host is the name the server's client gave
@@ -137,11 +141,16 @@ same. The browser computes none of them itself:
    process table on Linux (the parent program's name, the working folder
    and the start time), only of a process proven to be that server: its
    start is the one its mark recorded, before and after the reads, and it
-   belongs to the same user. A mark that recorded no start cannot prove it
-   and still counts, with only what it holds named. Elsewhere the facts
-   are unknown. No path, command line,
-   environment or session id is read for the page or shown on it. The
-   open state stays through the page's live refreshes.
+   belongs to the same user. To name them, the check reads the server's
+   working folder path and the first argument of its parent's command
+   line (read up to its end, never the arguments after it), and keeps
+   only the folder's last part, its project and the parent program's
+   name; such a server inside an associated folder names no project,
+   since which vault it serves is unknown. A mark that recorded no start
+   cannot prove it and still counts, with only what it holds named.
+   Elsewhere the facts are unknown. No path, command line, environment or
+   session id reaches the page, and no environment or session id is read.
+   The open state stays through the page's live refreshes.
    This line and the page's other notices (a lost connection, an order
    that could not be saved, the limit of movable projects, a machine still
    on 2.2.0) share one look: square, a flat wash with an ink edge for what

@@ -8,7 +8,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -193,6 +193,21 @@ describe("the servers a check names", () => {
     expect(result.servers[0]).toMatchObject({ pid, ...NO_SERVER_FACTS });
   });
 
+  test("a project or folder name as long as a folder name can be is kept; a longer one is unknown", () => {
+    const store = storeState();
+    const pid = liveChild();
+    const longest = "f".repeat(255);
+    writeOutdatedServerMark(store, newMark(pid, { project: "p".repeat(201), folder: longest }));
+    const kept = countOutdatedServers(store, NOW, { processFacts: never }).servers[0];
+    expect(kept).toMatchObject({ project: "p".repeat(201), folder: longest });
+    writeOutdatedServerMark(
+      store,
+      newMark(pid, { project: "p".repeat(256), folder: `${longest}f` }),
+    );
+    const refused = countOutdatedServers(store, NOW, { processFacts: never }).servers[0];
+    expect(refused).toMatchObject({ project: null, folder: null });
+  });
+
   test("many are named by project, folder and process id, whatever order the folder gives", () => {
     const store = storeState();
     const pids = [liveChild(), liveChild(), liveChild(), liveChild()];
@@ -247,6 +262,13 @@ describe("names, never paths", () => {
     expect(serverHostName(undefined)).toBeNull();
   });
 
+  test("a name of the object's own machinery is a plain word, never that machinery", () => {
+    expect(serverHostName("constructor")).toBe("constructor");
+    expect(serverHostName("toString")).toBe("toString");
+    expect(serverHostName("hasOwnProperty")).toBe("hasOwnProperty");
+    expect(serverHostName("__proto__")).toBeNull();
+  });
+
   test("a project is the board's name of the folder's repository, none outside projects", () => {
     const root = mkTemp("o2b-outdated-project-");
     const repo = join(root, "repo-name");
@@ -278,6 +300,67 @@ describe("names, never paths", () => {
     },
   );
 });
+
+describe.skipIf(process.platform !== "linux")(
+  "the process table, read no further than the server's own facts need",
+  () => {
+    test.skipIf(Bun.which("mkfifo") === null)(
+      "of a parent's arguments only the first is read; the rest stays unread",
+      async () => {
+        // A pipe tells what was read: the bytes after the first argument must
+        // still be in it. The reader runs in a child, which a read to the end
+        // (the pipe never ends while this test holds its writing side) would hang.
+        const dir = mkTemp("o2b-outdated-cmdline-");
+        const pipe = join(dir, "cmdline");
+        expect(Bun.spawnSync(["mkfifo", pipe]).exitCode).toBe(0);
+        const probe = join(dir, "probe.ts");
+        const facts = join(import.meta.dir, "../../../src/core/pulse/outdated-facts.ts");
+        writeFileSync(
+          probe,
+          `import { firstArgument } from ${JSON.stringify(facts)};\n` +
+            "process.stdout.write(String(firstArgument(process.argv[2])));\n",
+        );
+        const fd = openSync(pipe, "r+");
+        try {
+          writeSync(fd, "claude\0--token=SECRET\0");
+          const reader = Bun.spawn([process.execPath, probe, pipe], { stdout: "pipe" });
+          const deadline = setTimeout(() => reader.kill(9), 5_000);
+          const said = await new Response(reader.stdout).text();
+          await reader.exited;
+          clearTimeout(deadline);
+          expect(said).toBe("claude");
+          const rest = Buffer.alloc(64);
+          expect(rest.subarray(0, readSync(fd, rest)).toString()).toBe("--token=SECRET\0");
+        } finally {
+          closeSync(fd);
+        }
+      },
+      15_000,
+    );
+
+    test("a server inside an associated folder names no project: which vault it serves is unknown", () => {
+      const root = mkTemp("o2b-outdated-assoc-");
+      const outer = join(root, "outer");
+      const sub = join(outer, "associated", "sub");
+      mkdirSync(join(outer, ".git"), { recursive: true });
+      mkdirSync(sub, { recursive: true });
+      const plain = liveChild(sub);
+      expect(processServerFacts(plain, processStartIdentity(plain)!)).toMatchObject({
+        project: "outer",
+        folder: "sub",
+      });
+      writeFileSync(
+        join(outer, "associated", ".o2b-vault.json"),
+        JSON.stringify({ vault: join(root, "some-vault") }),
+      );
+      const associated = liveChild(sub);
+      expect(processServerFacts(associated, processStartIdentity(associated)!)).toMatchObject({
+        project: null,
+        folder: "sub",
+      });
+    });
+  },
+);
 
 describe.skipIf(process.platform !== "linux")(
   "the process table describes only the proven server",
