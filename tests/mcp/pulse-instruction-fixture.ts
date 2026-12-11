@@ -46,13 +46,21 @@ export const NOTICE_RULE_SENTENCES: ReadonlyArray<string> = [
   "An outcome that also needs the owner's decision is one ask led by the result, not a notice.",
 ];
 
-/** The rule to raise every ask and name its token (spec `pulse-owner-asks`). */
+/** The ask rule in both halves (spec `pulse-owner-asks`; `src/core/pulse/ask-rule.ts`). */
 export const ASK_RULE =
-  "Raise every question, approval or action you need from the owner as an item with brain_pulse before your turn ends, and name its token on the chat line that asks it.";
+  "Raise every question, approval or action you need from the owner as an item with brain_pulse before your turn ends, and name its token on the chat line that asks it. The owner reacts only to the board: a chat-only ask does not exist, so never end a turn waiting for the owner's word without that item. Decide, do and report what is reversible and inside the ordered work.";
 
-/** The rule for child sessions and subagents. */
+/** What an item is for, the boundary of the ask rule, in the tail. */
+export const ASK_BOUNDARY_RULE =
+  "An item is for what is the owner's: an irreversible or outward step, new scope, a real ambiguity. Raise one holding up part of the work as continuing, with your assumption; blocked only when no safe work remains.";
+
+/** The rule for child sessions and subagents, closed by the parent's duty. */
 export const CHILD_RULE =
-  "A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report.";
+  "A child session or a subagent never writes the board: it reads it and puts its questions for the owner into its report, which its parent raises or decides.";
+
+/** The sentence that every change carries a change text, in the tail. */
+export const CHANGE_TEXT_RULE =
+  "Any item or lines change carries change_text: one short plain sentence telling the owner what changed and for what.";
 
 /** The shell rule: the owner's terminal commands, the two settings and the page. */
 export const SHELL_RULE =
@@ -67,8 +75,7 @@ export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
   "Pulse board: a line of the owner's message that starts with = and an item token (=o2b4) is a reply to that item: read it with brain_pulse, act on it, record the answer and close it.",
   ASK_RULE,
   ...NOTICE_RULE_SENTENCES,
-  "Any item or lines change carries change_text: one short plain sentence, the owner's notification of what changed and for what.",
-  "Write every text the owner reads on the board in the board language each brain_pulse answer names.",
+  "Write every text the owner reads on the board in the language each brain_pulse answer names.",
   CHILD_RULE,
   SHELL_RULE,
 ];
@@ -86,8 +93,10 @@ export const PULSE_GUARD_SENTENCES: ReadonlyArray<string> = [
 /** The tail: the rarer mechanics. */
 export const PULSE_TAIL_SENTENCES: ReadonlyArray<string> = [
   OWNER_COMMAND_RULE,
+  ASK_BOUNDARY_RULE,
   "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing.",
   "A token that names several items selects none: its answer lists them; ask the owner which one is meant and record the answer with an answer change naming that item's id.",
+  CHANGE_TEXT_RULE,
   "A change text is read aloud to the owner: on a raise it is the item's gist in one sentence, and it holds no address, e-mail address, file path or file name, item token, identifier, hash, call or flag, and no reference to earlier messages; name each in words.",
   "Every change also carries spoken_text: one short sentence for the ear on what changed and what it concerns, with numbers and names in words of the board language and no address, file, token, code or mark.",
   "On a write, give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation.",

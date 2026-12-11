@@ -246,3 +246,96 @@ describe("parseTranscript — Bash commands", () => {
     expect(sig.bashCommands).toEqual(["o2b append-event x"]);
   });
 });
+
+describe("parseTranscript — the owner's last message (the pulse ask rule)", () => {
+  test("Claude: the text of the message that started the turn, system reminders removed", () => {
+    const sig = parseTranscript(
+      [
+        ccUser("Earlier question"),
+        ccAssistantText("Earlier answer"),
+        ccUser("Merge the fix when it is green.<system-reminder>vault text</system-reminder>"),
+        ccAssistantToolUse("Bash", { command: "bun test" }),
+        ccToolResult("toolu_Bash"),
+        ccAssistantText("Waiting for your word."),
+      ].join("\n"),
+    );
+    expect(sig.userPrompt).toBe("Merge the fix when it is green. ");
+  });
+
+  test("Claude: a turn the person did not start has no owner message", () => {
+    const meta = JSON.stringify({
+      type: "user",
+      isMeta: true,
+      message: { role: "user", content: [{ type: "text", text: "Base directory for this skill" }] },
+    });
+    const notification = ccUser("<task-notification>\n<task-id>b1</task-id>\n</task-notification>");
+    const compact = JSON.stringify({
+      type: "user",
+      isCompactSummary: true,
+      message: { role: "user", content: "This session is being continued" },
+    });
+    for (const start of [meta, notification, compact])
+      expect(parseTranscript([start, ccAssistantText("Done.")].join("\n")).userPrompt).toBeNull();
+  });
+
+  test("Codex: the text of the user message after the last envelope", () => {
+    const sig = parseTranscript(
+      [cxUserEnvelope(), cxUser("Ship the fix to staging."), cxFunctionCall("shell")].join("\n"),
+    );
+    expect(sig.userPrompt).toBe("Ship the fix to staging.");
+  });
+});
+
+describe("parseTranscript — the results of the turn's calls", () => {
+  test("Claude: each call carries its result, an error marked, and null when none came", () => {
+    const sig = parseTranscript(
+      [
+        ccUser("Raise it."),
+        JSON.stringify({
+          type: "assistant",
+          message: {
+            role: "assistant",
+            content: [
+              { type: "tool_use", id: "t1", name: "brain_pulse", input: { op: "write" } },
+              { type: "tool_use", id: "t2", name: "Bash", input: { command: "o2b tool-call x" } },
+              { type: "tool_use", id: "t3", name: "brain_pulse", input: { op: "read" } },
+            ],
+          },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: {
+            role: "user",
+            content: [
+              { type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "A" }] },
+              { type: "tool_result", tool_use_id: "t2", content: "B", is_error: true },
+            ],
+          },
+        }),
+      ].join("\n"),
+    );
+    expect(sig.toolCalls.map((c) => [c.name, c.command ?? null, c.result ?? null])).toEqual([
+      ["brain_pulse", null, { text: "A", isError: false }],
+      ["Bash", "o2b tool-call x", { text: "B", isError: true }],
+      ["brain_pulse", null, null],
+    ]);
+  });
+
+  test("Codex: each call carries the output of its call id", () => {
+    const sig = parseTranscript(
+      [
+        cxUser("Raise it."),
+        cxFunctionCall("brain_pulse"),
+        JSON.stringify({
+          type: "response_item",
+          payload: { type: "function_call_output", call_id: "call_brain_pulse", output: "OUT" },
+        }),
+        cxCustomToolCall("apply_patch"),
+      ].join("\n"),
+    );
+    expect(sig.toolCalls.map((c) => [c.name, c.result ?? null])).toEqual([
+      ["brain_pulse", { text: "OUT", isError: false }],
+      ["apply_patch", null],
+    ]);
+  });
+});

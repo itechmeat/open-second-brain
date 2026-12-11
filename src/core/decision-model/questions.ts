@@ -14,6 +14,7 @@
 
 import {
   DECISION_MODEL_USES,
+  FIXED_THRESHOLD_USES,
   type DecisionChoiceQuestion,
   type DecisionModelUse,
   type DecisionNoulQuestion,
@@ -34,6 +35,46 @@ import { SKILLS_FINAL_MIN, SKILLS_NEEDS_ANY_MIN } from "./questions-skills.ts";
 
 /** Default per-candidate clip for any use that does not set its own. */
 export const DEFAULT_CANDIDATE_CLIP_CHARS = 900;
+
+// ----- pulse_ask --------------------------------------------------------------
+
+/**
+ * An answer of the `pulse_ask` use counts as waiting for the owner from
+ * this p(yes) on (the pulse ask rule). A conservative starting point,
+ * since a false hit continues a finished turn: the question-mark rule
+ * stays the floor and this use only adds what it sees.
+ */
+export const PULSE_ASK_WAIT_MIN = 0.6;
+
+/** The clip of the owner's last message and of the answer's closing prose a request carries. */
+export const PULSE_ASK_LIMITS = Object.freeze({
+  promptClipChars: 400,
+  answerClipChars: 600,
+});
+
+/** The one question of the `pulse_ask` use, over the state `prompt` and `answer`. */
+export const PULSE_ASK_QUESTIONS = Object.freeze({
+  waitId: "waits",
+  wait(): DecisionNoulQuestion {
+    return {
+      type: "noul",
+      instructions:
+        "Does `answer` end in a way that withholds a step until the owner's word, or asks the " +
+        "owner to choose or approve? Judge the closing lines of `answer` against `prompt`, the " +
+        "owner's last message. A line that names an open pulse item's token (such as `=o2b4`) " +
+        "carries its ask and does not count.",
+      criteria: {
+        true:
+          "The answer waits for the owner: it says it waits for a go, asks which option to take " +
+          "or for an approval, or offers to act only if the owner says so.",
+        false:
+          "The answer is complete: it reports an outcome, answers the owner's own question in " +
+          "`prompt`, asks a rhetorical question it answers itself, quotes a question, or says " +
+          "that work continues.",
+      },
+    };
+  },
+});
 
 // ----- rerank (search_rerank_kind: decision-model) ---------------------------
 
@@ -131,7 +172,12 @@ export interface DecisionThresholdProfile {
  * to `shadow` and names them (`shadowOnlyUses`).
  */
 export const BASELINE_TUNED_USES: ReadonlyArray<DecisionModelUse> = Object.freeze(
-  DECISION_MODEL_USES.filter((use) => !(TOPIC_USES as ReadonlyArray<string>).includes(use)),
+  DECISION_MODEL_USES.filter(
+    (use) =>
+      !(TOPIC_USES as ReadonlyArray<string>).includes(use) &&
+      // Later than the baseline, with a threshold of its own.
+      !(FIXED_THRESHOLD_USES as ReadonlyArray<string>).includes(use),
+  ),
 );
 
 export const DECISION_THRESHOLD_PROFILES: Readonly<Record<string, DecisionThresholdProfile>> =
@@ -396,6 +442,7 @@ export const BUILTIN_USE_THRESHOLDS: Readonly<
   milestone_done: Object.freeze({ done_min: MILESTONE_DONE_MIN }),
   head_select: Object.freeze({ drop_below: HEAD_SELECT_DROP_BELOW }),
   neighbour_relevant: Object.freeze({ inject_min: NEIGHBOUR_INJECT_MIN }),
+  pulse_ask: Object.freeze({ wait_min: PULSE_ASK_WAIT_MIN }),
 });
 
 /** The one value a threshold `fit` derives for a use: the action threshold. */
@@ -417,4 +464,5 @@ export const PRIMARY_THRESHOLD_NAME: Readonly<Record<DecisionModelUse, string>> 
   milestone_done: "done_min",
   head_select: "drop_below",
   neighbour_relevant: "inject_min",
+  pulse_ask: "wait_min",
 });

@@ -142,6 +142,13 @@ export interface SnapshotItem {
   readonly raised_at: string;
   readonly updated_at: string;
   readonly updated_device: string;
+  /**
+   * The session stamp of the session that raised the item; `null` when its
+   * record names none. Absent in a snapshot of an earlier release, which a
+   * reader takes as `null` (the pulse ask rule: the end-of-turn check
+   * skips a session that already holds an open ask of its own).
+   */
+  readonly session?: string | null;
   /** Effective-change instant that orders open notices (finding 6); absent in 2.3.1 snapshots. */
   readonly notice_changed_at?: string | null;
   readonly stale: boolean;
@@ -573,4 +580,14 @@ export interface PulseResult {
   readonly outcome: PulseOutcome;
   /** A rename's new letters (design D3); absent for every other change. */
   readonly letters?: string;
+  /**
+   * The item's kind and state after the change, as the board holds it
+   * (the pulse ask rule: the end-of-turn ask check tells an ask from a
+   * notice and a live item from a closed one by them, whether or not the
+   * compact board lists the item). Present on a change of an item the
+   * board holds; absent on a checkpoint, a rename, a name and an answer of
+   * an earlier release.
+   */
+  readonly kind?: PulseItemKind;
+  readonly state?: PulseState;
 }

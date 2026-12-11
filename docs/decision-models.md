@@ -139,7 +139,7 @@ All keys live in the machine config file outside the vault. Each has an
 | `decision_model_timeout_ms` | per-request timeout for MCP and CLI paths, shared by the whole provider chain | `3000` |
 | `decision_model_hook_budget_ms` | sub-budget for the `recall_inject` hook use: the request gets `min(this, remaining retrieval budget)` and never extends the hook's 2,500 ms total (see [the recall-inject hook filter](decision-models/recall-inject.md)) | `700` |
 | `decision_model_max_state_tokens` | client-side state cap, clamped to the preset maximum | preset, at most `32000` |
-| `decision_model_uses` | `use:mode` comma list, mode `off`, `shadow` or `enforce` | every use `off` |
+| `decision_model_uses` | `use:mode` comma list, mode `off`, `shadow` or `enforce` | every use `off`, but `pulse_ask` `enforce` where an enabled decision model may enforce (a calibrated provider, or an uncalibrated one with `decision_model_allow_uncalibrated`) |
 | `decision_model_cost_gate_usd` | stop sending once today's (UTC) spend reaches this; `0` turns the gate off. Named like `embedding_cost_gate_usd` | `0.50` |
 | `decision_model_input_price_usd_per_mtok` | price for routes that do not report cost | from preset |
 | `decision_model_output_price_usd_per_mtok` | output price, read only for the chat-shaped routes (`llm-emulation`, `converse`), whose cost is `unknown` unless both prices are set | none |
@@ -150,9 +150,15 @@ All keys live in the machine config file outside the vault. Each has an
 Uses: `rerank`, `answerable`, `skills`, `extract_prefilter`, `dedup`,
 `tension`, `labels`, `recall_inject`, `topic_route`, `event_kind`,
 `human_readable`, `topic_new`, `topic_same`, `question_resolved`,
-`milestone_done`, `head_select`, `neighbour_relevant`. Every use is
-implemented; each one is `off` until you set it, and each has its own page
-(see "Uses" below).
+`milestone_done`, `head_select`, `neighbour_relevant`, `pulse_ask`. Every
+use is implemented and has its own page (see "Uses" below). Each one is
+`off` until you set it, except `pulse_ask`: it is `enforce` where an
+enabled decision model may enforce and the setting leaves it out (a
+calibrated provider; an uncalibrated one such as `llm-emulation` or
+`converse` only with `decision_model_allow_uncalibrated`, else it stays
+`off`), and it never enables a model by itself. `pulse_ask:off` turns off
+the model path of the end-of-turn ask check alone; `pulse_ask_check_enabled:
+"false"` turns off the whole check.
 
 Modes:
 
@@ -376,6 +382,7 @@ store records are covered in "Decisions never write to the vault" above.
 | `milestone_done` | the dream work queue, applied by topic planning | advisory | proposes a milestone-done record ("looks done, confirm") | no proposal; the item waits | [topics and agent context](decision-models/topics-and-agent-context.md) |
 | `head_select` | the SessionStart digest | context | reorders the topic heads by relevance and leaves the ones below the threshold out | recency and scope order | [topics and agent context](decision-models/topics-and-agent-context.md) |
 | `neighbour_relevant` | the neighbour-updates hook before a turn | context | injects the neighbour records the model marks relevant, at most five lines | the deterministic gate | [topics and agent context](decision-models/topics-and-agent-context.md) |
+| `pulse_ask` | the Stop hook's end-of-turn ask check of the pulse board | guard | continues the turn once with a reminder when the closing prose waits for the owner's word and names no item (`pulse_ask_check_enabled`) | the question-mark rule alone | [the pulse board](mcp.md) |
 
 In `shadow` every use sends and records its request and returns today's
 result; for `labels` the suggestions are null and for `dedup` and `tension`

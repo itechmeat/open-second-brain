@@ -23,6 +23,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
+import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { PULSE_TOOLS } from "../../src/mcp/brain/pulse-tools.ts";
 import {
   evaluateToolCapabilities,
@@ -125,6 +126,65 @@ const raise = (summary: string) => ({
 });
 
 describe("brain_pulse round trips", () => {
+  test("each accepted change of an item carries the item's kind and state after it (the pulse ask rule)", async () => {
+    const raised = await call({
+      op: "write",
+      changes: [
+        {
+          action: "raise",
+          kind: "approval",
+          summary: "Ship it?",
+          waiting: "blocked",
+          change_text: CHANGE,
+        },
+        { action: "raise", kind: "notice", summary: "The build is green.", change_text: CHANGE },
+      ],
+    });
+    expect(raised["results"]).toEqual([
+      {
+        index: 0,
+        action: "raise",
+        token: "al1",
+        outcome: "recorded",
+        kind: "approval",
+        state: "open",
+      },
+      {
+        index: 1,
+        action: "raise",
+        token: "al2",
+        outcome: "recorded",
+        kind: "notice",
+        state: "open",
+      },
+    ]);
+    const changed = await call({
+      op: "write",
+      changes: [
+        { action: "edit", number: "al1", summary: "Ship it now?", change_text: CHANGE },
+        { action: "close", number: "al1", change_text: CHANGE },
+      ],
+    });
+    expect(changed["results"]).toEqual([
+      {
+        index: 0,
+        action: "edit",
+        token: "al1",
+        outcome: "recorded",
+        kind: "approval",
+        state: "open",
+      },
+      {
+        index: 1,
+        action: "close",
+        token: "al1",
+        outcome: "recorded",
+        kind: "approval",
+        state: "done",
+      },
+    ]);
+  });
+
   test("a write raises, a read shows the board and the item by number", async () => {
     const written = await call(raise("Which database?"));
     expect(written).toMatchObject({
@@ -704,9 +764,13 @@ describe("the board language (design D9)", () => {
     expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
     expect(empty["language_note"]).toContain("Board language: en.");
     expect(empty["language_note"]).toContain("in en");
+    // A read answer ends with the ask rule, in English whatever the board
+    // language (the pulse ask rule); a write answer does not carry it.
+    expect(empty["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
     const written = await call({ ...raise("Какую базу взять?"), owner_language: "ru" });
     expect(written).toMatchObject({ status: "ok", language: "ru" });
     expect(written["language_note"]).toContain("Язык доски: ru.");
+    expect(written["language_note"]).not.toContain(PULSE_ASK_RULE.readNote);
     for (const args of [
       { op: "read" },
       { op: "read", scope: "all" },
@@ -716,6 +780,7 @@ describe("the board language (design D9)", () => {
       const answer = await call(args);
       expect(answer).toMatchObject({ status: "ok", language: "ru" });
       expect(answer["language_note"]).toContain("ru");
+      expect(answer["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
     }
   });
 
@@ -853,7 +918,7 @@ describe("the tool's place", () => {
   test("the description opens with outcomes and requests, and no longer spends words on the read (change pulse-notices, D4)", () => {
     const tool = PULSE_TOOLS[0]!;
     expect(tool.description).toStartWith(
-      "Pulse board: outcomes the owner should know (notice) and requests to the owner. write: lines, changes (",
+      `Pulse board: outcomes the owner should know (notice) and requests to the owner; ${PULSE_ASK_RULE.toolAsk}. write: lines, changes (`,
     );
     expect(tool.description).not.toContain("read: board or items by token.");
     expect(tool.description).not.toContain("what agents need from the owner");
@@ -885,7 +950,7 @@ describe("the tool's place", () => {
   test("the descriptions name the changes that carry change_text, and a rename and a name take their value and quote only (review of step S5)", () => {
     const tool = PULSE_TOOLS[0]!;
     expect(tool.description).toContain(
-      "item changes carry change_text, spoken_text; rename: letters, quote; name: name, quote",
+      "change_text, spoken_text; rename: letters, quote; name: name, quote",
     );
     expect(tool.description).not.toContain("each with change_text");
     const change = (
@@ -978,7 +1043,7 @@ describe("the instructions", () => {
     ["the minimal profile", TOOL_SCOPE.full, TOOL_SURFACE_PROFILES["minimal"]!.window],
   ] as const)("%s carries the pulse rule in its three parts", (_name, scope, window) => {
     const text = render(scope, window);
-    expect(RULES.length).toBe(22);
+    expect(RULES.length).toBe(23);
     for (const rule of RULES) expect(text).toContain(rule);
     // Each part is a paragraph of its own, the guards right after the core.
     expect(text).toContain(`${PULSE_CORE}\n\n${PULSE_GUARDS}\n\n`);

@@ -617,7 +617,7 @@ A call of the right shape SHALL be refused as a whole, in this order, for `child
 
 ### Requirement: A write answers with the group's compact board
 
-A successful write SHALL answer `status` `ok`, the board language, the group, `lines` (`recorded`, `already_recorded`, or `null` without `lines`), one result per change (`index`, `action`, `number` as shown or `null` for `checkpoint`, `outcome`), the group's work lines, its open and answered items in compact form (summaries cut to 120 characters; at most 15, with a count of the rest), the replies not yet picked up (owner answers cut to 400 characters) and the open items per agent.
+A successful write SHALL answer `status` `ok`, the board language, the group, `lines` (`recorded`, `already_recorded`, or `null` without `lines`), one result per change (`index`, `action`, `number` as shown or `null` for `checkpoint`, `outcome`, and for a change of an item the board holds the item's `kind` and `state` after the change), the group's work lines, its open and answered items in compact form (summaries cut to 120 characters; at most 15, with a count of the rest), the replies not yet picked up (owner answers cut to 400 characters) and the open items per agent.
 
 #### Scenario: Replies reach the agent in the next response
 - **WHEN** the owner answered item `5` through the verb and the agent of its project then writes anything

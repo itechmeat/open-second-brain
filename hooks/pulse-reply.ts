@@ -64,6 +64,7 @@
  *     snapshot's own items, as 2.2.0 did.
  */
 
+import { PULSE_ASK_RULE } from "../src/core/pulse/ask-rule.ts";
 import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse/constants.ts";
 import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
 import { openPulseStore } from "../src/core/pulse/handler.ts";
@@ -144,8 +145,10 @@ interface ReplyRoom {
  */
 function turnReminderLine(store: StoreHandle): string | null {
   if (!pulseTurnReminderOn(store)) return null;
+  // The ask rule's sentence is a fixed English text, whatever the board
+  // language (the pulse ask rule).
   return fenceUntrustedContent(
-    pulseLanguage(pulseBoardLanguage(store)).strings.turnReminder,
+    `${pulseLanguage(pulseBoardLanguage(store)).strings.turnReminder} ${PULSE_ASK_RULE.turnReminder}`,
     PULSE_BLOCK_ORIGIN,
   );
 }
