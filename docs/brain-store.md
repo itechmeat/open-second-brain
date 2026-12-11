@@ -379,21 +379,11 @@ Each page starts with one HTML comment line that names the store and the
 page; there is no frontmatter and there are no Obsidian-only links, so any
 Markdown viewer shows them. Raw signals, log events, ledgers and caches
 never appear in the view. The number of files grows with weeks, not with
-signals, and a render with nothing new changes no file. Generated headings
-and introductions follow the shared `view.language` setting (English when
-it is unset; English and Russian ship); rules and quotes stay in the
-language they were written in. Set it once, on any machine, and every
-machine's view follows after sync:
-
-<!-- doc-test: scenario=setup machine=laptop exit=0 expect="view.language: null ->" -->
-```sh
-o2b brain settings set view.language ru
-o2b brain settings unset view.language
-```
-
-A language the view has no strings for is refused and the command names
-the ones it has; a regional tag of one (`ru-RU`) is accepted.
-`o2b brain settings unset view.language` goes back to English.
+signals, and a render with nothing new changes no file. Generated headings,
+introductions and labels are English; rules, notes and quotes stay in the
+language they were written in, any language. The setting `view.language`
+of earlier releases is retired: a value it stored is read and changes
+nothing, and `o2b brain settings` answers the name as no setting.
 
 With no `view_target`, a machine whose machine config names a vault
 (`vault`) writes the view into that vault's `o2b-memory/` folder, so the
@@ -718,8 +708,8 @@ and times the snapshot recorded, and fold the stream again only when a
 shard changed, appeared or went, or a retention end or a stale mark fell
 due; a shard from another device is trusted once it has not changed for
 two seconds. A change of the board language alone is such a change: the
-snapshot is rebuilt with the new language and the view writer's page is
-rewritten in it, with no board record written. The snapshot names the
+snapshot is rebuilt naming the new language and the view writer's page is
+rewritten with it in its header, with no board record written. The snapshot names the
 board language and whether it was seeded from an agent's `owner_language`;
 when the `settings` stream cannot be read whole, the rebuild keeps the
 language of the snapshot before it and the next board call reads the
@@ -733,7 +723,10 @@ the shared settings the build applied (`pulse.language`,
 lacks one a release applies (one an older release wrote) is rebuilt once at
 the next entry point whatever its stamps, and the stamps decide again after
 that. A release before 2.3.1 reads such a snapshot as before, ignoring the
-fields it does not know. The snapshot is
+fields it does not know. The snapshot's `fixed_words` is `en`: every fixed
+sentence it holds is English. A snapshot without it was built by a release
+whose fixed sentences followed the board language, and is rebuilt once the
+same way, with no change replayed. The snapshot is
 never synced and holds nothing the store does not: delete it and the next
 board call rebuilds it from the records.
 
@@ -798,8 +791,10 @@ newest last, each `{ id, at, op, text, spoken_text, fixed, authority, via, answe
 made it; `answer` is the answer text the record holds (a close's `answer`, or the text of an owner answer) and
 `reason` the reason a reopen record holds, both `null` where the record holds none, and both absent in a
 snapshot of an earlier release, which a reader takes as `null`; a renumber, a rename of letters, an adoption of a 2.2.0 group
-and a record of 2.2.0 carry no sentence and add the fixed sentence of
-their op in the board language the snapshot is built in. The list is
+and a record of 2.2.0 carry no sentence and add the English fixed sentence
+of their op, and a record whose sentence is marked as the product's
+(`fixed`) shows the English sentence of its op, or of the owner's mark of a
+notice seen, whatever language an earlier release stored it in. The list is
 derived from the records, the same on every machine, and nothing else of
 it is kept: no feed, no cursor. No page shows it. When a shard of the stream cannot
 be read whole, no snapshot is written, a board write is refused
@@ -896,8 +891,8 @@ and `agent` for everything else, an agent's `brain_pulse` write. A queue
 2.3.0 left has no `project_name`, `project_spoken_name` or `actor`: each
 of its changes gets them when the dispatcher delivers it — the display
 name the snapshot then shows for the project (`null` when it has none or
-is no longer on the board), the label that snapshot shows for the group
-in the board language, and the actor from the record's entry in the
+is no longer on the board), the label that snapshot shows for the group,
+and the actor from the record's entry in the
 snapshot when the entry is reachable by its id, the simple fallback
 (`product` when no record made the change, `agent` when one did) where it
 is not. The same restoration fills what the sentence came from and what a
@@ -915,7 +910,7 @@ of a change text carries since the spoken text became required, `null`
 when a record an earlier release wrote holds none, and `spoken`, the sentence a voice says: `spoken_text` when it
 was given, else `text` (so `null` on a line change of a block a release
 before wrote), and, when the sentence is the product's or the owner's
-authority's own (a fixed sentence of the board language: a stale mark,
+authority's own (an English fixed sentence: a stale mark,
 the mark of a notice seen, a fixed archive sentence, and the fixed
 sentences of a renumber, a rename and an adoption), the fixed sentence
 followed by the first sentence of the item's summary when that sentence
@@ -1062,7 +1057,20 @@ line to retire it. Before the view writer rewrites a page it compares the
 file with what it rendered last; a difference is your edit, which it stores
 as a **human record** (human records win over anything an agent or a model
 recorded) and then keeps in the new render. The render report says
-`1 edit(s) stored` for that page.
+`1 edit(s) stored` for that page. An edit it cannot apply (a page too
+different to read line by line, one that deletes most of the page, a
+topic status the view does not name) records nothing: the report says
+why after the page's status, the edit is kept for `o2b view recover`, and
+the page is rendered again whole. An edit made on a page an earlier
+version rendered (its render record carries no `fixed_words` stamp,
+which every render of this release carries) is never read into the
+store: it is kept whole for `o2b view recover`, the page is rendered
+fresh in English, and the render report says so in one line. A page an
+earlier version rendered that this release renders to the same bytes is
+stamped at this release's first render, without being rewritten, and is
+read as its own from then on; bytes once kept for recovery (refused,
+edited on such a page, or found where no render stood) stay so, whatever
+renders come after.
 
 An edit that lands while a render is in progress is never silently lost.
 The writer keeps the bytes it replaces for 30 days, and when those bytes

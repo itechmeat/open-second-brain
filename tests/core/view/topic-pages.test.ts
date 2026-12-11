@@ -156,44 +156,20 @@ describe("topic pages", () => {
     );
   });
 
-  test("Russian snapshot: generated prose in Russian, quoted lines as written", () => {
+  test("a view.language an earlier release stored changes nothing: generated prose stays English", () => {
     seedSetting(a, T0, "view.language", "ru");
     seedFull();
     render();
-    const text = page(`${topicDir}/topic.md`);
-    expect(text.split("\n").slice(6)).toEqual([
-      "Статус: Активна",
-      "",
-      "## Цель",
-      "",
-      "Move machine data out of the vault",
-      "",
-      "## Вехи",
-      "",
-      "- [ ] Migration (похоже, готово, подтвердите)",
-      "- [ ] Topics",
-      "- [x] Store core (готово 2026-11-02)",
-      "",
-      "## Решения",
-      "",
-      "- Monthly shards per device (служит: Store core)",
-      "",
-      "## Открытые вопросы",
-      "",
-      "- Where do phones get the view?",
-      "- Цель, предложенная planner: Ship it all",
-      "",
-      "## Журнал",
-      "",
-      "- 2026-11-02, отвергнутый подход: One file per writer, потому что devices churn",
-      "- 2026-11-02, блокер: Sync conflicts on pinned.md",
-      "",
-      "## Связанное",
-      "",
-      "- Проект: o2b",
-      "- [Docs](../2026-11-02-docs/topic.md)",
-      "",
-    ]);
+    const lines = page(`${topicDir}/topic.md`).split("\n");
+    for (const line of [
+      "Status: Active",
+      "## Goal",
+      "## Milestones",
+      "- [x] Store core (done 2026-11-02)",
+      "- 2026-11-02, rejected approach: One file per writer, because devices churn",
+      "## Related",
+    ])
+      expect(lines).toContain(line);
   });
 
   test("budget overflow: the oldest done milestones and log entries move to archive.md", () => {
@@ -295,6 +271,36 @@ describe("topic pages", () => {
     expect(page(`${topicDir}/topic.md`)).toContain(
       "## Decisions\n\n- Mirror nothing to phones\n- Use SQLite\n",
     );
+  });
+
+  test("a status the view does not name is refused in the render report, stored nowhere, and the page shows the topic's status", () => {
+    createTopic();
+    render();
+    const path = view(`${topicDir}/topic.md`);
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace("Status: Active", "Status: someday (resolved 2026-12-11)"),
+    );
+    clock += 1000;
+    const report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    expect(report.status).toBe("rendered");
+    const own =
+      report.status === "rendered"
+        ? report.pages.find((p) => p.page.endsWith("/topic.md"))
+        : undefined;
+    expect(own).toMatchObject({ status: "written", ingested: 0 });
+    expect(own?.detail).toBe(
+      "an edit was not applied and is kept for o2b view recover: the status line names no " +
+        "status; write Status: followed by one of Active, Waiting, Blocked, On hold, Done, Closed",
+    );
+    const records = readPartition(join(m.root("dev-a"), "shared")).flatMap((s) => s.records);
+    expect(
+      records.filter((r) => r.kind === "view-correction" || r.kind === "topic-status"),
+    ).toEqual([]);
+    expect(foldTopics(records).topics.get(topic)!.status).toBe("active");
+    render(1);
+    expect(page(`${topicDir}/topic.md`)).toContain("\nStatus: Active\n");
+    expect(page(`${topicDir}/topic.md`)).not.toContain("someday");
   });
 
   test("a milestone unticked on the page is open again on the next render", () => {

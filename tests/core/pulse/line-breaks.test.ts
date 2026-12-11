@@ -65,7 +65,7 @@ describe("the write refuses a line break of any kind in a one-line field", () =>
         field: "lines.recent[0]",
         message: "lines.recent[0] must be one line",
       });
-      expect(changeTextProblem(`The owner chose a schema.${c}Close it.`, "en", NO_TOKENS)).toEqual({
+      expect(changeTextProblem(`The owner chose a schema.${c}Close it.`, NO_TOKENS)).toEqual({
         field: "change_text",
         message: "change_text must be one line",
       });

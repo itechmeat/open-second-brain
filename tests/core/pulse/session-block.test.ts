@@ -110,9 +110,8 @@ function items(specs: ReadonlyArray<Partial<ItemSpec>>): { records: StoreRecord[
 const FOOTER_EN =
   "Each turn: merge, release, verdict, failure, published task, changed " +
   `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer}`;
-const FOOTER_RU =
-  "Итог этого хода (слияние, релиз, вердикт, сбой, задача, решение) на доску: " +
-  `поднимите через brain_pulse. ${PULSE_ASK_RULE.footer}`;
+/** The line under the header of a ru board's block, naming its language for the agent's texts. */
+const RU_LINE = "Board language: ru. Write every text the owner reads in ru.";
 
 describe("the block of a group (pulseSessionBlock)", () => {
   test("one open item renders the header, its line and the closing line", () => {
@@ -188,7 +187,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
     );
   });
 
-  test("in ru every fixed word is Russian and the block stays within 400 characters", () => {
+  test("on a ru board every fixed word is English, the language is named, and the block stays within the budget", () => {
     const { records, ids } = items([
       { summary: "Продолжаем работу", waiting: "continuing", meanwhile: "пишем тесты" },
       { summary: "Стоит до указания", waiting: "blocked" },
@@ -197,28 +196,17 @@ describe("the block of a group (pulseSessionBlock)", () => {
     const answered = [...records, answerRec({ item: ids[2]!, text: "да", at: at(10) })];
     const block = blockOf(answered, "alpha", { now: at(0) + 4 * DAY, language: "ru" });
     const lines = block.split("\n");
-    expect(lines[0]).toBe(
-      "Пульс (ru), проект alpha: открыто: 2, отвечено: 1, уведомлений: 0, давно ждут: 3.",
-    );
-    expect(lines.slice(1, 4)).toEqual([
-      "=1 вопрос работа идёт давно ждёт: Продолжаем работу",
-      "=2 вопрос работа стоит давно ждёт: Стоит до указания",
-      "=3 вопрос работа стоит давно ждёт: Отвеченный пункт",
+    expect(lines.slice(0, 2)).toEqual([
+      "Pulse board (ru), project alpha: 2 open, 1 answered, 0 notices, 3 stale.",
+      RU_LINE,
     ]);
-    expect(lines[4]).toBe(`Ответы ждут: =3. ${FOOTER_RU}`);
-    for (const word of [
-      "open",
-      "answered",
-      "stale",
-      "question",
-      "blocked",
-      "continuing",
-      "Pulse board",
-      "Replies waiting",
-      "more",
-    ]) {
-      expect(new RegExp(`\\b${word}\\b`, "u").test(block), word).toBe(false);
-    }
+    expect(lines.slice(2, 5)).toEqual([
+      "=1 question continuing stale: Продолжаем работу",
+      "=2 question blocked stale: Стоит до указания",
+      "=3 question blocked stale: Отвеченный пункт",
+    ]);
+    expect(lines[5]).toBe(`Replies waiting: =3. ${FOOTER_EN}`);
+    expect(block.length).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
   });
 
   test("2.2.0 numbers first, then tokens; a plain folder's block is outside projects, by q", () => {
@@ -262,11 +250,12 @@ describe("the block of a group (pulseSessionBlock)", () => {
     expect(block).toContain("=2.");
   });
 
-  test("a language with no table is named with the table it used", () => {
+  test("any board language is named as it is, the fixed words English", () => {
     const { records } = items([{ summary: "x" }]);
-    expect(blockOf(records, "alpha", { language: "de" })).toStartWith(
-      "Pulse board (de; en), project alpha: 1 open",
-    );
+    expect(blockOf(records, "alpha", { language: "de" }).split("\n").slice(0, 2)).toEqual([
+      "Pulse board (de), project alpha: 1 open, 0 answered, 0 notices, 0 stale.",
+      "Board language: de. Write every text the owner reads in de.",
+    ]);
   });
 });
 
@@ -420,7 +409,7 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
     }
   });
 
-  test("in ru a name of 64 emoji too long for the block is cut with the ellipsis, and the block stays within 400 bytes", () => {
+  test("on a ru board a name of 64 emoji too long for the block is cut with the ellipsis, and the block stays within the budget in bytes", () => {
     const long = "😀".repeat(64);
     const named = (measure: (text: string) => number) =>
       blockOf(namedBoardRecords(), "my-app", {
@@ -428,15 +417,16 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
         language: "ru",
         measure,
       });
-    // In bytes the least block with the whole name takes 415: the name is cut.
+    // In bytes the least block with the whole name and the language line does not fit: the name is cut.
     const bytes = named(utf8Bytes);
     expect(utf8Bytes(bytes)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
-    expect(bytes.split("\n")[0]).toMatch(/^Пульс \(ru\), проект (😀)+\.\.\.: открыто: 1, /u);
+    expect(bytes.split("\n")[0]).toMatch(/^Pulse board \(ru\), project (😀)+\.\.\.: 1 open, /u);
+    expect(bytes.split("\n")[1]).toBe(RU_LINE);
     expect(bytes).not.toContain(long);
     // In UTF-16 code units it fits whole.
     const units = named(utf16Length);
     expect(utf16Length(units)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
-    expect(units.split("\n")[0]).toContain(`проект ${long}:`);
+    expect(units.split("\n")[0]).toContain(`project ${long}:`);
   });
 });
 
@@ -505,25 +495,12 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
     expect(lines).toHaveLength(8);
   });
 
-  test("a Russian board counts the notices under уведомлений and holds no English fixed word", () => {
+  test("a ru board counts the notices in English and names its language", () => {
     const block = blockOf(asksAndNotices().records, "alpha", { language: "ru" });
-    const lines = block.split("\n");
-    expect(lines[0]).toBe(
-      "Пульс (ru), проект alpha: открыто: 2, отвечено: 1, уведомлений: 3, давно ждут: 0.",
-    );
-    for (const word of [
-      "open",
-      "answered",
-      "stale",
-      "blocked",
-      "continuing",
-      "Pulse board",
-      "Replies waiting",
-      "notices",
-      "more",
-    ]) {
-      expect(new RegExp(`\\b${word}\\b`, "u").test(block), word).toBe(false);
-    }
+    expect(block.split("\n").slice(0, 2)).toEqual([
+      "Pulse board (ru), project alpha: 2 open, 1 answered, 3 notices, 0 stale.",
+      RU_LINE,
+    ]);
   });
 
   test("a burst of notices raised before the questions still lists the questions first", () => {
@@ -564,10 +541,10 @@ describe("the notices in the block (change pulse-notices, D6)", () => {
     expect(lines[2]).toBe("=2 notice: A result to read");
   });
 
-  test("the footer ends with the rule's sentence, in en and ru", () => {
+  test("the footer ends with the rule's sentence, on every board", () => {
     const { records } = items([{ summary: "Which database?" }]);
     expect(blockOf(records, "alpha").split("\n").at(-1)).toBe(FOOTER_EN);
-    expect(blockOf(records, "alpha", { language: "ru" }).split("\n").at(-1)).toBe(FOOTER_RU);
+    expect(blockOf(records, "alpha", { language: "ru" }).split("\n").at(-1)).toBe(FOOTER_EN);
   });
 
   test("a project with nothing live gives the reminder block and nothing else of the board", () => {

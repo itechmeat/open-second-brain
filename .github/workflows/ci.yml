@@ -25,16 +25,34 @@ concurrency:
 # request that proved it, not on a random day in the rollout window.
 
 jobs:
-  # Decides whether the Windows shards are worth their runners. Only a pull
-  # request that touches nothing but prose skips them; the Linux suite in
-  # `validate` always runs, because tests under `tests/docs/` (and the
-  # egress census) read `docs/cli-reference.md` and CHANGELOG.md.
+  # Decides which heavy jobs are worth their runners (`.github/scripts/ci-scope.sh`).
+  # `code`: only a pull request that touches nothing but prose skips the
+  # Windows shards. `delta`: a follow-up push whose previous head already
+  # passed this workflow over the same base, and that changes nothing but
+  # prose and version lines, is `light` and skips the Windows shards and the
+  # macOS package job. `validate` (its static job and its test shards)
+  # never reads `delta` and runs its whole suite on every head: which tests a prose or version line reaches cannot
+  # be listed from the tree, because the product reads the version through
+  # most of its code and reads Markdown from folders chosen at run time,
+  # the repository root included (the CLI test helper's default working
+  # folder), so no light test set could be shown complete. A light run is a
+  # successful run for its head, so light pushes chain; that holds because
+  # a chain of light deltas is itself light and `validate` runs everything
+  # on every head (see the script). Only the Windows shards and the macOS
+  # package job skip on `delta`, and the `windows` check reads it only to
+  # accept their skip (`tests/scripts/ci-scope.test.ts`). Any doubt,
+  # a fork whose token cannot read the API included, is `full`. A push to
+  # main never reads `delta`.
   changes:
     name: changes
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       code: ${{ steps.scope.outputs.code }}
+      delta: ${{ steps.scope.outputs.delta }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,17 +62,28 @@ jobs:
 
       - name: Classify the changed paths
         id: scope
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_BEFORE: ${{ github.event.before }}
+          PR_AFTER: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: .github/scripts/ci-scope.sh
 
-  validate:
-    name: validate
+  # `validate` is the Linux gate, in three jobs. The static checks, the
+  # Python tests and the anti-drift assertion run once, in `validate-static`.
+  # The TypeScript suite runs in the `validate-tests` shards: it was 12 to 17
+  # of the 13 to 18 minutes of the single job this replaces (main, December
+  # 2026), next to a quarter of a minute of setup and half a minute of
+  # static checks. `validate` is the one check name over both, the name a
+  # ruleset requires and `release.yml` reads. None of the three reads
+  # `delta`: every test runs on every head.
+  validate-static:
+    name: validate (static)
     runs-on: ubuntu-26.04
-    env:
-      O2B_REQUIRE_REGISTRY_INSTALL: "1"
-    # The full suite outgrew twenty minutes on a slow runner, then thirty
-    # once the pledges wave added its thousand; the bound is there so a hung
-    # run cannot hold a runner for GitHub's six-hour default.
-    timeout-minutes: 45
+    # About a minute on a healthy runner; the bound is there so a hung run
+    # cannot hold a runner for GitHub's six-hour default.
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,17 +109,6 @@ jobs:
       - name: Install JS dependencies
         run: bun install --frozen-lockfile
 
-      # Per-file durations from the last run on main. `--parallel` starts the
-      # slowest files first with them. A miss only costs the ordering. The
-      # Windows shards do not use these: see `windows-test-timings.json`.
-      - name: Restore test timings
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .bun-timings.json
-          key: bun-timings-${{ github.run_id }}
-          restore-keys: bun-timings-
-          enableCrossOsArchive: true
-
       # The anti-drift test compares the vendored Hermes schemas against a
       # LIVE `tools/list`, and skips itself when `o2b` is not on PATH. It has
       # been skipping here since it was written - `OK (skipped=1)` - so the
@@ -101,6 +119,13 @@ jobs:
       # background step is only visible after its `wait`.
       - name: Publish o2b on PATH (the anti-drift test needs the live server)
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
+
+      # The Python tests take seconds and share nothing with the static
+      # checks, so they run in the background while those do.
+      - name: Python plugin tests
+        id: python-tests
+        background: true
+        run: python -m unittest discover -s tests/python -v
 
       # The static checks below read the tree and write nothing in it, so
       # they run side by side; the group takes as long as the slowest one
@@ -152,31 +177,6 @@ jobs:
           - name: Typecheck
             run: bun run typecheck
 
-      # The Python tests take seconds and share nothing with the Bun suite,
-      # so they run in the background while it does.
-      - name: Python plugin tests
-        id: python-tests
-        background: true
-        run: python -m unittest discover -s tests/python -v
-
-      # One worker per core (each file in a fresh global, `--parallel`
-      # implies `--isolate`): serially the suite was five to seven minutes,
-      # the whole length of this job. The run rewrites the timings file the
-      # next runs on main and on pull requests start from.
-      #
-      # The watchdog bounds the suite at 25 minutes (a healthy run is about
-      # 8) and, past it, prints which test file and test every worker was
-      # still running before it stops the run: a test that blocks its worker
-      # synchronously is out of reach of bun's per-test timeout, and four
-      # runs on Bun 1.4.0 sat silent until the 45-minute job timeout that
-      # way (a `spawnSync` that spun forever under `--isolate`, fixed in Bun
-      # 1.4.3). The step bound is the backstop if the wrapper itself sticks.
-      - name: TypeScript test suite
-        timeout-minutes: 30
-        run: >-
-          .github/scripts/test-watchdog.sh 1500
-          bun test --parallel --timings=.bun-timings.json --update-timings
-
       - name: Wait for the Python plugin tests
         wait: python-tests
 
@@ -204,15 +204,161 @@ jobs:
       - name: Python package compiles
         run: python -m compileall -q plugins/hermes
 
-      # Only main writes the timings; a pull request reads main's copy and
-      # never replaces it with its own branch's numbers.
-      - name: Save test timings
-        if: github.event_name == 'push'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+  # The TypeScript suite in four shards, one runner each. A healthy runner
+  # ran the whole suite in 12 to 17 minutes, so a shard is about 3 to 4.5
+  # minutes plus a quarter of a minute of setup. Four and not more: one
+  # runner in a run is often much slower than the rest, so past four the
+  # slowest shard and the fixed setup set the wall-clock more than the
+  # split does, and four keeps a whole run (with the ten Windows shards and
+  # the jobs beside them) inside twenty concurrent jobs.
+  #
+  # `--shard` cuts the file list into shards of equal total time by
+  # `.github/linux-test-timings.json`, and `--parallel` starts the slowest
+  # files of a shard first by it. The file is committed, not restored from
+  # a cache, so every shard of a run reads the same bytes and cuts the list
+  # the same way: two shards reading two cache entries (a run on main saving
+  # one in between) could leave a file out of every shard. A test file the
+  # file does not list still runs; it only weighs the median. Each green
+  # shard uploads what it measured as `linux-timings-<shard>`;
+  # `.github/scripts/linux-timings.sh <run-id>` folds a run's uploads back
+  # into the committed file.
+  validate-tests:
+    name: validate (${{ matrix.shard }}/4)
+    runs-on: ubuntu-26.04
+    env:
+      O2B_REQUIRE_REGISTRY_INSTALL: "1"
+    # A shard takes about 4 minutes, twice that on a slow runner. The bound
+    # is there so a hung run cannot hold a runner for GitHub's six-hour
+    # default; the watchdog below fires first and names what was running.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: .bun-timings.json
-          key: bun-timings-${{ github.run_id }}
-          enableCrossOsArchive: true
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Pin npm for package manifests
+        run: |
+          npm_prefix="$RUNNER_TEMP/npm-global"
+          npm install --global --prefix "$npm_prefix" "npm@$NPM_VERSION"
+          echo "$npm_prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Python (Hermes plugin tests)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      # A copy, so `--update-timings` can write this shard's measurements
+      # without touching the checkout.
+      - name: Stage the Linux test timings
+        run: |
+          mkdir -p "$RUNNER_TEMP/timings"
+          cp .github/linux-test-timings.json "$RUNNER_TEMP/timings/linux-timings.json"
+
+      # The suite ran with `o2b` on PATH in the single job this replaces;
+      # the shards keep that environment.
+      - name: Publish o2b on PATH
+        run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
+
+      # One worker per core (each file in a fresh global, `--parallel`
+      # implies `--isolate`): serially the suite was five to seven minutes
+      # on its own. `--update-timings` writes only this shard's files.
+      #
+      # The watchdog bounds a shard at 15 minutes (a healthy one is about 4)
+      # and, past it, prints which test file and test every worker was
+      # still running before it stops the run: a test that blocks its worker
+      # synchronously is out of reach of bun's per-test timeout, and four
+      # runs on Bun 1.4.0 sat silent until the job timeout that way (a
+      # `spawnSync` that spun forever under `--isolate`, fixed in Bun
+      # 1.4.3). The step bound is the backstop if the wrapper itself sticks.
+      # The last line names the shard's file count and wall-clock, so a
+      # shard that ran too few files or ran long shows in the summary.
+      - name: TypeScript test suite (shard ${{ matrix.shard }}/4)
+        timeout-minutes: 20
+        run: |
+          start=$SECONDS
+          status=0
+          timings="$RUNNER_TEMP/timings/linux-timings.json"
+          .github/scripts/test-watchdog.sh 900 \
+            bun test --shard=${{ matrix.shard }}/4 --parallel \
+            --timings="$timings" --update-timings || status=$?
+          if cmp -s .github/linux-test-timings.json "$timings"; then
+            files="unknown (no timings written)"
+          else
+            files="$(jq '.files | length' "$timings") test files"
+          fi
+          echo "::notice title=validate (${{ matrix.shard }}/4)::$files in $((SECONDS - start)) s, exit $status"
+          exit "$status"
+
+      # What this shard ran and measured: `validate` checks from these that
+      # every test file ran, and `linux-timings.sh` folds them into the
+      # committed file. Only a green shard uploads.
+      - name: Upload test timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-timings-${{ matrix.shard }}
+          path: ${{ runner.temp }}/timings/linux-timings.json
+          retention-days: 30
+          if-no-files-found: error
+
+  # One stable check name over the static job and the four shards, so a
+  # ruleset can require `validate` without listing shard names, and
+  # `release.yml` reads it by that name. It runs even when the run is
+  # cancelled (`always()`): a cancelled shard then fails this check instead
+  # of skipping it, because a skipped check reads as passed to a ruleset;
+  # its verdict step runs under `always()` too, and a cancelled run fails
+  # its own step whatever the results say.
+  # None of the jobs it waits for is ever skipped on purpose, so only
+  # `success` passes. A run whose shards all passed then proves from their
+  # uploads that every test file ran in exactly one shard.
+  validate:
+    name: validate
+    needs: [validate-static, validate-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: The static checks and every test shard passed
+        if: ${{ always() }}
+        env:
+          STATIC: ${{ needs.validate-static.result }}
+          SHARDS: ${{ needs.validate-tests.result }}
+        run: |
+          echo "validate (static): $STATIC"
+          echo "validate test shards: $SHARDS"
+          [ "$STATIC" = "success" ] && [ "$SHARDS" = "success" ]
+
+      - name: The run was not cancelled
+        if: ${{ cancelled() }}
+        run: |
+          echo "the run was cancelled, so the suite is not proven"
+          exit 1
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download what each shard ran
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-timings-*
+          path: ${{ runner.temp }}/shard-timings
+
+      - name: Every test file ran in exactly one shard
+        run: .github/scripts/shard-coverage.sh "$RUNNER_TEMP/shard-timings"
 
   # `hermes plugins install itechmeat/open-second-brain` runs Hermes' own
   # scanner over the whole clone and refuses a "dangerous" verdict with no
@@ -245,28 +391,12 @@ jobs:
           PYTHON: python
           GITHUB_TOKEN: ${{ github.token }}
 
-  # Native Windows. The validate job above is the full gate (format, lint,
-  # manifests, link ratchet); this one proves the code paths that differ on
-  # Windows - config under %LOCALAPPDATA%, `.cmd` launchers, SQLite handles
-  # that must be closed before a rename, in-process gzip snapshots - on the
-  # platform they exist for. Checks that are platform-independent are not
-  # repeated here.
-  #
-  # The suite is bound by the disk and Defender here, not by the CPU: run
-  # with `--parallel` on one runner it took as long as serially (21 minutes,
-  # every test about 3.5x slower). So it is split across ten runners, each
-  # with its own disk: about 32 minutes of tests in all, about 3.5 minutes
-  # a shard. Ten and not fewer because one runner in a run is often 2 to
-  # 2.5x slower than the rest across every file it runs, and that shard
-  # sets the wall-clock.
-  #
-  # `--shard` cuts the sorted file list into runs of equal total time from a
-  # timings file. The Linux timings `validate` records are the wrong scale for
-  # that: on Windows the hook and CLI tests that spawn `bun` slow down far more
-  # than the rest, so with them three shards came out at 5, 10 and 16 minutes.
-  # The shards balance by `.github/windows-test-timings.json` instead, measured
   package-macos:
     name: package (macOS)
+    needs: changes
+    # Skipped for a light follow-up push (prose and version lines over a
+    # head that passed); a failed or empty filter runs it.
+    if: ${{ !cancelled() && needs.changes.outputs.delta != 'light' }}
     runs-on: macos-15
     timeout-minutes: 20
     env:
@@ -297,6 +427,27 @@ jobs:
       - name: Test package installed from tarball
         run: bun test tests/scripts/registry-install.test.ts --timeout 30000
 
+  # Native Windows. The validate jobs above are the full gate (format, lint,
+  # manifests, link ratchet); this one proves the code paths that differ on
+  # Windows - config under %LOCALAPPDATA%, `.cmd` launchers, SQLite handles
+  # that must be closed before a rename, in-process gzip snapshots - on the
+  # platform they exist for. Checks that are platform-independent are not
+  # repeated here.
+  #
+  # The suite is bound by the disk and Defender here, not by the CPU: run
+  # with `--parallel` on one runner it took as long as serially (21 minutes,
+  # every test about 3.5x slower). So it is split across ten runners, each
+  # with its own disk: about 32 minutes of tests in all, about 3.5 minutes
+  # a shard. Ten and not fewer because one runner in a run is often 2 to
+  # 2.5x slower than the rest across every file it runs, and that shard
+  # sets the wall-clock.
+  #
+  # `--shard` cuts the sorted file list into runs of equal total time from a
+  # timings file. The Linux timings the `validate` shards cut by
+  # (`.github/linux-test-timings.json`) are the wrong scale for that: on
+  # Windows the hook and CLI tests that spawn `bun` slow down far more than
+  # the rest, so with them three shards came out at 5, 10 and 16 minutes.
+  # The shards balance by `.github/windows-test-timings.json` instead, measured
   # on Windows, and each uploads what it measured as `windows-timings-<shard>`;
   # `.github/scripts/windows-timings.sh` folds a run's uploads back into the
   # committed file. A test file the file does not list yet still runs, it just
@@ -311,9 +462,10 @@ jobs:
     needs: changes
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
-    # Runs unless the filter positively said "prose only": a failed or
-    # empty filter falls back to running the shards, never to skipping them.
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    # Runs unless the filter positively said "prose only" or "a light
+    # follow-up push": a failed or empty filter falls back to running the
+    # shards, never to skipping them.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.delta != 'light' }}
     runs-on: windows-latest
     # A shard takes about 4 minutes, twice that on a slow runner. The bound
     # is there so a hung test cannot hold a runner for GitHub's six-hour
@@ -379,7 +531,7 @@ jobs:
         shell: bash
         run: echo "$GITHUB_WORKSPACE/scripts" >> "$GITHUB_PATH"
 
-      # The one validate-job check repeated here, because it is about the
+      # The one `validate (static)` check repeated here, because it is about the
       # checkout: the mirrors must come out of a Windows clone as the same
       # bytes (LF, per .gitattributes) and as real files, not as symlinks
       # materialised as text.
@@ -511,7 +663,7 @@ jobs:
       - name: Stop the hang watchdog
         cancel: watchdog
 
-      # Same assertion as in the validate job: on Windows the anti-drift test
+      # Same assertion as in `validate (static)`: on Windows the anti-drift test
       # reaches the server through `o2b.cmd`, a path of its own, and a skip
       # would read as a pass here just as it did there.
       - name: The anti-drift test actually ran
@@ -556,18 +708,39 @@ jobs:
           if-no-files-found: ignore
 
   # One stable check name over the ten shards, so a ruleset can require
-  # `windows` without listing shard names. Shards skipped for a prose-only
-  # pull request count as passed.
+  # `windows` without listing shard names. It runs even when the run is
+  # cancelled (`always()`), and then fails: with `!cancelled()` it was
+  # skipped on a cancelled run, and a skipped check reads as passed to a
+  # ruleset. Skipped shards pass only when the scope skipped them on
+  # purpose: the `changes` job succeeded and said "prose only" or "a light
+  # follow-up push", the complement of the shards' own condition. Any other
+  # skip (a cancelled run, a failed scope) fails.
   windows:
     name: windows
-    needs: windows-tests
-    if: ${{ !cancelled() }}
+    needs: [changes, windows-tests]
+    if: ${{ always() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
-      - name: Every Windows shard passed or was skipped
+      - name: Every Windows shard passed, or the scope skipped them on purpose
+        if: ${{ always() }}
         env:
-          RESULT: ${{ needs.windows-tests.result }}
+          SHARDS: ${{ needs.windows-tests.result }}
+          SCOPE: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          DELTA: ${{ needs.changes.outputs.delta }}
         run: |
-          echo "windows shards: $RESULT"
-          [ "$RESULT" = "success" ] || [ "$RESULT" = "skipped" ]
+          echo "windows shards: $SHARDS (scope: $SCOPE, code=$CODE, delta=$DELTA)"
+          case "$SHARDS" in
+            success) ;;
+            skipped)
+              [ "$SCOPE" = "success" ] && { [ "$CODE" = "false" ] || [ "$DELTA" = "light" ]; }
+              ;;
+            *) exit 1 ;;
+          esac
+
+      - name: The run was not cancelled
+        if: ${{ cancelled() }}
+        run: |
+          echo "the run was cancelled, so the Windows shards are not proven"
+          exit 1

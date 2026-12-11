@@ -154,14 +154,14 @@ describe("the board language is seeded from the owner's language", () => {
 });
 
 describe("the refusal of a child session", () => {
-  test("is in the board language", () => {
+  test("is English on a board of another language, and names that language", () => {
     write("seeded", { owner_language: "ru" });
     process.env[SESSION_ROLE_ENV] = "child";
     try {
       const answer = write("from a child");
-      expect(answer).toMatchObject({ status: "refused", reason: "child-session" });
+      expect(answer).toMatchObject({ status: "refused", reason: "child-session", language: "ru" });
       expect(answer.status === "refused" && answer.message).toStartWith(
-        "Этот сеанс запущен как дочерний",
+        "This session runs as a child session",
       );
     } finally {
       delete process.env[SESSION_ROLE_ENV];

@@ -47,7 +47,7 @@ import {
   resolveSpelling,
 } from "./resolver.ts";
 import { isUlid } from "../store/ulid.ts";
-import { pulseLanguage } from "./i18n.ts";
+import { PULSE_STRINGS } from "./i18n.ts";
 import { itemRuleProblem } from "./records.ts";
 import {
   noticeDeadlineProblem,
@@ -105,8 +105,8 @@ function changeTextOf(
   // pulse-spoken-ear): the owner's command takes the fixed sentence of
   // the op, an agent's write takes its own.
   const fixed = ctx.authority !== "agent";
-  if (fixed) return { text: fixedSentence(ctx.language, op), spoken: null, fixed };
-  const problem = changeTextProblem(change["change_text"], ctx.language, boardTokens(ctx.view));
+  if (fixed) return { text: fixedSentence(op), spoken: null, fixed };
+  const problem = changeTextProblem(change["change_text"], boardTokens(ctx.view));
   if (problem !== null) return invalid(refuse, problem);
   const spoken = spokenTextProblem(
     change["spoken_text"],
@@ -143,9 +143,8 @@ const ITEM_CHANGE_OPS: Readonly<Record<string, PulseDiffOp>> = {
   answer: "answered",
 };
 
-/** The fixed sentence of `op` in the board language `language` (design D15). */
-const fixedSentence = (language: string, op: PulseDiffOp): string =>
-  pulseLanguage(language).strings.changeSentence[op];
+/** The fixed sentence of `op` (design D15). */
+const fixedSentence = (op: PulseDiffOp): string => PULSE_STRINGS.changeSentence[op];
 
 type Refuse = (
   reason: PulseRefusalReason,
@@ -632,12 +631,7 @@ export function planLines(
     JSON.stringify(current.recent) === JSON.stringify(next.recent) &&
     JSON.stringify(current.next) === JSON.stringify(next.next);
   const sentence = lines["change_text"];
-  const text = changeTextProblem(
-    sentence,
-    ctx.language,
-    boardTokens(ctx.view),
-    "lines.change_text",
-  );
+  const text = changeTextProblem(sentence, boardTokens(ctx.view), "lines.change_text");
   const needsText = !(same && sentence === undefined);
   if (text !== null && needsText) return linesRefusal(text.message, text.field);
   // The spoken text goes with the change text: required with it, checked whenever given.

@@ -229,8 +229,8 @@ const REPORT_TITLE_SUFFIX_HEX = 8;
  * The page a report of `title` on `date` is written to: the date and the
  * title's slug, the page of the same title when it is there (a re-run
  * rewrites its own report). The slug keeps only Latin letters and digits,
- * so two titles can share it ("Отчёт release" and "Обзор release" are both
- * `release`); a report of another title already at the slug path keeps
+ * so two titles can share it (two different Cyrillic words, each beside
+ * the Latin word "release", are both `release`); a report of another title already at the slug path keeps
  * its page, and this one takes the slug with a digest of its title. A
  * path held by yet another title is refused rather than overwritten.
  */

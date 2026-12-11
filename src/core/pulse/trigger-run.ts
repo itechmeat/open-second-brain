@@ -52,7 +52,7 @@ import {
   PULSE_TRIGGER_SCHEMA,
   PULSE_TRIGGER_TEST_BUFFER,
 } from "./constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, pulseGroupLabel, pulseLanguage } from "./i18n.ts";
+import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { pulseSnapshotIndex, pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
 import {
   appendPulseTriggerLog,
@@ -802,9 +802,9 @@ export async function testPulseCommand(
   const now = isoOf(Date.now());
   const snapshot = store === null ? null : readPulseSnapshot(store);
   const language = snapshot?.language ?? PULSE_DEFAULT_LANGUAGE;
-  // The sample change, in the board language (change pulse-spoken-name):
-  // the fields every change of the document carries.
-  const strings = pulseLanguage(language).strings;
+  // The sample change (change pulse-spoken-name): the fields every change
+  // of the document carries.
+  const strings = PULSE_STRINGS;
   const sample = strings.sampleSentence;
   const payload = pulsePayload({
     event: "pulse-test",

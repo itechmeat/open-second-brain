@@ -20,7 +20,7 @@ import { parseFrontmatterText } from "../../../src/core/vault.ts";
 import { boardItemKey } from "../../../src/core/view/board-names.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
-import { viewStrings } from "../../../src/core/view/i18n.ts";
+import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
@@ -67,7 +67,7 @@ describe("16.1a the note's shape and names", () => {
     b.pass();
     const text = b.read(notePath(pledge));
     expect(front(text)).toEqual([
-      `o2b_about: ${JSON.stringify(viewStrings(null).boardAbout)}`,
+      `o2b_about: ${JSON.stringify(VIEW_STRINGS.boardAbout)}`,
       'o2b_view: "board-card"',
       `o2b_store: ${JSON.stringify(b.a.storeId)}`,
       `board_id: ${JSON.stringify(pledge)}`,

@@ -769,7 +769,7 @@ describe("the board language (design D9)", () => {
     expect(empty["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
     const written = await call({ ...raise("Какую базу взять?"), owner_language: "ru" });
     expect(written).toMatchObject({ status: "ok", language: "ru" });
-    expect(written["language_note"]).toContain("Язык доски: ru.");
+    expect(written["language_note"]).toContain("Board language: ru.");
     expect(written["language_note"]).not.toContain(PULSE_ASK_RULE.readNote);
     for (const args of [
       { op: "read" },

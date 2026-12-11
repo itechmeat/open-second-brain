@@ -96,8 +96,7 @@ import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigge
 const TOKENS: ReadonlySet<string> = new Set(["o2b4", "bc15"]);
 
 /** What the ear rule refuses in `text`, as its message; `null` when the text passes. */
-const refusalOf = (text: string): string | null =>
-  changeTextProblem(text, "ru", TOKENS)?.message ?? null;
+const refusalOf = (text: string): string | null => changeTextProblem(text, TOKENS)?.message ?? null;
 
 /** One row of the refusal table: the text, what the refusal names, the fragment it quotes. */
 type RefusedRow = readonly [text: string, names: string, fragment: string];
@@ -171,7 +170,7 @@ describe("a change text is written for the ear: what is refused", () => {
   test.each(REFUSED.map((row) => [row[0], row] as const))(
     "%s",
     (_text, [text, names, fragment]) => {
-      const problem = changeTextProblem(text, "ru", TOKENS);
+      const problem = changeTextProblem(text, TOKENS);
       expect(problem).not.toBeNull();
       expect(problem!.field).toBe("change_text");
       expect(problem!.message).toContain(`change_text ${names}`);
@@ -184,7 +183,7 @@ describe("a change text is written for the ear: what is refused", () => {
 
 describe("a change text is written for the ear: what passes", () => {
   test.each(ACCEPTED)("%s", (text) => {
-    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem(text, TOKENS)).toBeNull();
   });
 });
 
@@ -233,7 +232,7 @@ describe("the rows of the rework", () => {
   test.each(REWORK_REFUSED.map((row) => [row[0], row] as const))(
     "refused: %s",
     (_text, [text, names, fragment]) => {
-      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      const problem = changeTextProblem(text, TOKENS)!;
       expect(problem.field).toBe("change_text");
       expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
       expect(problem.message).toMatch(/ in words$/);
@@ -241,7 +240,7 @@ describe("the rows of the rework", () => {
   );
 
   test.each(REWORK_ACCEPTED)("passes: %s", (text) => {
-    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem(text, TOKENS)).toBeNull();
   });
 });
 
@@ -290,7 +289,7 @@ describe("the rows of the second review", () => {
   test.each(SECOND_REVIEW_REFUSED.map((row) => [row[0], row] as const))(
     "refused: %s",
     (_text, [text, names, fragment]) => {
-      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      const problem = changeTextProblem(text, TOKENS)!;
       expect(problem.field).toBe("change_text");
       expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
       expect(problem.message).toMatch(/ in words$/);
@@ -298,7 +297,7 @@ describe("the rows of the second review", () => {
   );
 
   test.each(SECOND_REVIEW_ACCEPTED)("passes: %s", (text) => {
-    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem(text, TOKENS)).toBeNull();
   });
 });
 
@@ -307,19 +306,19 @@ describe("what the second review changed in the rule", () => {
   test("a hyphen makes a path in a name after the first only: in the first name it is a word", () => {
     // The first name is often a product.
     for (const text of ["Доска слышна через Wi-Fi/Bluetooth.", "Сравнили GPT-5.4/Claude."])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // After the first name a hyphen is a path, while the first name is not all capitals.
     expect(refusalOf("Ветка releases/pulse-notices готова")).toBe(
       "change_text holds a file path (releases/pulse-notices): name the file in words",
     );
-    expect(changeTextProblem("A TCP/IP-based fix.", "en", TOKENS)).toBeNull();
+    expect(changeTextProblem("A TCP/IP-based fix.", TOKENS)).toBeNull();
     // An underscore in the first name still makes a path.
     expect(refusalOf("Обновлён my_module/lib")).toContain("holds a file path (my_module/lib)");
   });
 
   test("no clause counts the names: a path is known by how it opens, a backslash, a directory or an extension", () => {
     for (const text of ["png/jpg/webp", "a/b/c", "client/server", "ios/android/web"])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Three names are a path by their first one, two by the extension of the last.
     expect(refusalOf("Ошибка в src/core/pulse")).toBe(
       "change_text holds a file path (src/core/pulse): name the file in words",
@@ -334,7 +333,7 @@ describe("what the second review changed in the rule", () => {
   test("a bare domain needs a last label of two letters or more: no top-level domain has one letter", () => {
     // One letter passes, bare and in a sentence, whatever its case.
     for (const text of ["x.o", "U.S.A.", "P.S. готово", "The build ships to the U.S. market."])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Two letters are a domain, whatever stands before them.
     expect(refusalOf("Сайт x.org обновлён")).toBe(
       "change_text holds a domain (x.org): name the site in words",
@@ -348,7 +347,7 @@ describe("what the second review changed in the rule", () => {
 
   test("digits before the last label make a version, never a domain; a letter among them makes a name", () => {
     for (const text of ["Собран 12.rc.", "Вышла 2.5.0.BETA."])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     expect(refusalOf("1password.com")).toBe(
       "change_text holds a domain (1password.com): name the site in words",
     );
@@ -357,10 +356,10 @@ describe("what the second review changed in the rule", () => {
   test("no list of abbreviations stands: etc. and vs. never make a dotted name, and a one-letter label passes by the rule", () => {
     // `etc.` and `vs.` close with their only dot, and a dotted name has a label after a dot.
     for (const text of ["etc.", "Тесты, сборка, etc.", "vs.", "Node.js vs. Deno.js", "A vs. B."])
-      expect(changeTextProblem(text, "en", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // `e.g.`, `i.e.`, `a.m.` and `p.m.` end in a label of one letter.
     for (const text of ["e.g.", "E.g.", "i.e.", "I.e.", "9 a.m.", "5 p.m.", "10 A.M."])
-      expect(changeTextProblem(text, "en", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
   });
 });
 
@@ -395,7 +394,7 @@ describe("the rows of the third review", () => {
   test.each(THIRD_REVIEW_REFUSED.map((row) => [row[0], row] as const))(
     "refused: %s",
     (_text, [text, names, fragment]) => {
-      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      const problem = changeTextProblem(text, TOKENS)!;
       expect(problem.field).toBe("change_text");
       expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
       expect(problem.message).toMatch(/ in words$/);
@@ -403,7 +402,7 @@ describe("the rows of the third review", () => {
   );
 
   test.each(THIRD_REVIEW_ACCEPTED)("passes: %s", (text) => {
-    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem(text, TOKENS)).toBeNull();
   });
 });
 
@@ -421,7 +420,7 @@ describe("what the third review changed in the rule", () => {
       "Согласовано с J.C./M.H.",
       "Файлы utils/J.C. проверены",
     ])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Without the closing dot, in lower case, or with a longer name it is a file.
     for (const [text, name] of [
       // The same names without the dot are files, as before: in a run too, each name for its own.
@@ -490,7 +489,7 @@ describe("what the third review changed in the rule", () => {
       ...FOURTH_REVIEW_ACCEPTED,
     ];
     for (const text of accepted)
-      if (!text.endsWith(".")) expect(changeTextProblem(`${text}.`, "ru", TOKENS), text).toBeNull();
+      if (!text.endsWith(".")) expect(changeTextProblem(`${text}.`, TOKENS), text).toBeNull();
   });
 });
 
@@ -526,7 +525,7 @@ describe("the rows of the fourth review", () => {
   test.each(FOURTH_REVIEW_REFUSED.map((row) => [row[0], row] as const))(
     "refused: %s",
     (_text, [text, names, fragment]) => {
-      const problem = changeTextProblem(text, "ru", TOKENS)!;
+      const problem = changeTextProblem(text, TOKENS)!;
       expect(problem.field).toBe("change_text");
       expect(problem.message).toContain(`change_text ${names} (${fragment}): `);
       expect(problem.message).toMatch(/ in words$/);
@@ -534,7 +533,7 @@ describe("the rows of the fourth review", () => {
   );
 
   test.each(FOURTH_REVIEW_ACCEPTED)("passes: %s", (text) => {
-    expect(changeTextProblem(text, "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem(text, TOKENS)).toBeNull();
   });
 });
 
@@ -547,7 +546,7 @@ describe("what the fourth review changed in the rule", () => {
       "Сервер на ASP.NET/Socket.IO.",
       "Wi-Fi/Node.js проверены.",
     ])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Every other sign of a path stands: a directory, an opening slash, an underscore.
     for (const [text, path] of [
       ["Обновлён src/Node.js", "src/Node.js"],
@@ -608,7 +607,7 @@ describe("what the third review found in the documents", () => {
     );
     // The exceptions stand where the last label is no extension.
     for (const text of ["Файл main.x добавлен.", "Скрипт 1.2.3 собран."])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
   });
 
   test("an underscore makes a path while the first name is not all capitals, as a hyphen after the first does", () => {
@@ -616,7 +615,7 @@ describe("what the third review found in the documents", () => {
     expect(refusalOf("Сборка TCP/IP_based готова.")).toBe(
       "change_text holds an identifier (IP_based): name the thing in words",
     );
-    expect(changeTextProblem("A TCP/IP_based fix.", "en", TOKENS)?.message).toBe(
+    expect(changeTextProblem("A TCP/IP_based fix.", TOKENS)?.message).toBe(
       "change_text holds an identifier (IP_based): name the thing in words",
     );
     expect(refusalOf("Обновлён my_module/lib")).toBe(
@@ -631,14 +630,14 @@ describe("what the third review found in the documents", () => {
     expect(refusalOf("Каталог src/Core обновлён")).toBe(
       "change_text holds a file path (src/Core): name the file in words",
     );
-    expect(changeTextProblem("Каталог Src/core обновлён", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("Каталог Src/core обновлён", TOKENS)).toBeNull();
     // Whatever stands after it is not compared at all: the list holds the first name only.
-    expect(changeTextProblem("Каталог x/src обновлён", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("Каталог x/src обновлён", TOKENS)).toBeNull();
   });
 
   test("the exception of a set of initials is compared as written too: lower-case initials are a file name", () => {
-    expect(changeTextProblem("Release approved by J.C. Smith.", "en", TOKENS)).toBeNull();
-    expect(changeTextProblem("Release approved by j.c. Smith.", "en", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Release approved by J.C. Smith.", TOKENS)).toBeNull();
+    expect(changeTextProblem("Release approved by j.c. Smith.", TOKENS)?.message).toBe(
       "change_text holds a file name (j.c): name the file in words",
     );
   });
@@ -699,14 +698,14 @@ describe("what the review found in the rule", () => {
       "Работа проверена на macOS/Windows.",
       "Итого 12/13, скорость выросла на 3/4.",
     ])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // A run made only of digits is never a path, with or without a leading slash.
-    expect(changeTextProblem("Пункт /05/12/2026 согласован.", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("Пункт /05/12/2026 согласован.", TOKENS)).toBeNull();
   });
 
   test("names round a slash: a common directory or a backslash make a path, and three lower-case names are words", () => {
     // No clause counts the names since the second review.
-    expect(changeTextProblem("Сборка ios/android/web упала", "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem("Сборка ios/android/web упала", TOKENS)).toBeNull();
     expect(refusalOf("Каталог src/core исправлен")).toBe(
       "change_text holds a file path (src/core): name the file in words",
     );
@@ -739,17 +738,17 @@ describe("what the review found in the rule", () => {
       "holds a file path (C:\\Users\\name)",
     );
     // One name behind a slash is a path after white space or at the start only, as before.
-    expect(changeTextProblem('Режим "strict"/off включён.', "ru", TOKENS)).toBeNull();
+    expect(changeTextProblem('Режим "strict"/off включён.', TOKENS)).toBeNull();
     // A hyphen in a name after the first is a path while the first name is not all capitals.
     expect(refusalOf("Ветка feat/pulse-notices готова")).toContain(
       "holds a file path (feat/pulse-notices)",
     );
-    expect(changeTextProblem("A TCP/IP-based fix; CI/CD-like steps.", "en", TOKENS)).toBeNull();
+    expect(changeTextProblem("A TCP/IP-based fix; CI/CD-like steps.", TOKENS)).toBeNull();
   });
 
   test("a file name is known by its extension, whatever the case of either", () => {
     for (const name of ["Watch.ts", "WATCH.TS", "Config.YAML", "readme.Md"]) {
-      expect(changeTextProblem(`Файл ${name} исправлен.`, "ru", TOKENS)?.message, name).toBe(
+      expect(changeTextProblem(`Файл ${name} исправлен.`, TOKENS)?.message, name).toBe(
         `change_text holds a file name (${name}): name the file in words`,
       );
     }
@@ -758,13 +757,13 @@ describe("what the review found in the rule", () => {
   test("a product is neither a file name nor a domain: a whole dotted word, whatever its case", () => {
     for (const product of PRODUCTS)
       for (const spelling of [product, product.toLowerCase(), product.toUpperCase()])
-        expect(changeTextProblem(`Сборка ${spelling} прошла.`, "ru", TOKENS), spelling).toBeNull();
+        expect(changeTextProblem(`Сборка ${spelling} прошла.`, TOKENS), spelling).toBeNull();
     // As part of a longer chain it is a domain, and the chain is named whole.
-    expect(changeTextProblem("Смотрите Socket.IO.example.com", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Смотрите Socket.IO.example.com", TOKENS)?.message).toBe(
       "change_text holds a domain (Socket.IO.example.com): name the site in words",
     );
     // A file of a product is a file.
-    expect(changeTextProblem("Файл three.min.js обновлён", "ru", TOKENS)?.message).toContain(
+    expect(changeTextProblem("Файл three.min.js обновлён", TOKENS)?.message).toContain(
       "holds a file name (three.min.js)",
     );
   });
@@ -775,7 +774,7 @@ describe("what the review found in the rule", () => {
       ["Сайт x.org обновлён.", "x.org"],
       ["Сайт example.technology обновлён.", "example.technology"],
     ] as const)
-      expect(changeTextProblem(text, "ru", TOKENS)?.message, text).toBe(
+      expect(changeTextProblem(text, TOKENS)?.message, text).toBe(
         `change_text holds a domain (${domain}): name the site in words`,
       );
   });
@@ -790,18 +789,18 @@ describe("what the review found in the rule", () => {
       "Версия 2.5.0.1 вышла.",
       "Собрано 1.2.3.4 и v2.4.0.",
     ])
-      expect(changeTextProblem(text, "ru", TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, TOKENS), text).toBeNull();
   });
 
   test("a dotted chain a call ends is the call's: none of its names is a domain or a file name", () => {
-    expect(changeTextProblem("Вызов store.cache.write() падает.", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Вызов store.cache.write() падает.", TOKENS)?.message).toBe(
       "change_text holds a call (store.cache.write()): say what it does in words",
     );
-    expect(changeTextProblem("Вызов settings.json.load() падает.", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Вызов settings.json.load() падает.", TOKENS)?.message).toBe(
       "change_text holds a call (settings.json.load()): say what it does in words",
     );
     // Without the parentheses a chain is a dotted name, as `store.write` is: a domain.
-    expect(changeTextProblem("Вызов store.write падает.", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Вызов store.write падает.", TOKENS)?.message).toBe(
       "change_text holds a domain (store.write): name the site in words",
     );
   });
@@ -809,7 +808,7 @@ describe("what the review found in the rule", () => {
 
 describe("what a refusal of the ear rule says", () => {
   test("the example of the change, word for word", () => {
-    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS)).toEqual({
+    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", NO_TOKENS)).toEqual({
       field: "change_text",
       message: "change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
     });
@@ -817,7 +816,7 @@ describe("what a refusal of the ear rule says", () => {
 
   test("it names the field it is given, so the sentence of the work lines is told apart", () => {
     expect(
-      changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS, "lines.change_text"),
+      changeTextProblem("Ошибка в src/core/pulse/watch.ts", NO_TOKENS, "lines.change_text"),
     ).toEqual({
       field: "lines.change_text",
       message:
@@ -848,7 +847,7 @@ describe("what a refusal of the ear rule says", () => {
   ] as const)(
     "%s: one message, quoting the fragment, saying what to put in words",
     (category, text, fragment, words) => {
-      const { message } = changeTextProblem(text, "ru", TOKENS)!;
+      const { message } = changeTextProblem(text, TOKENS)!;
       expect(message).toBe(`change_text holds ${category} (${fragment}): ${words}`);
     },
   );
@@ -856,7 +855,6 @@ describe("what a refusal of the ear rule says", () => {
   test("one category is named: a text that breaks several rules is refused by the first of a fixed order", () => {
     const { message } = changeTextProblem(
       "Ошибка в src/core/pulse/watch.ts, коммит 3f9a2c1d, пункт o2b4",
-      "ru",
       TOKENS,
     )!;
     expect(message).toBe(
@@ -864,40 +862,39 @@ describe("what a refusal of the ear rule says", () => {
     );
     // An address comes first, an e-mail address before the path it holds, a path before a domain.
     expect(
-      changeTextProblem("Ответ на www.example.org, ошибка в src/x.ts", "ru", TOKENS)!.message,
+      changeTextProblem("Ответ на www.example.org, ошибка в src/x.ts", TOKENS)!.message,
     ).toContain("holds an address");
     expect(
-      changeTextProblem("Ответ ушёл на owner@example.org, ошибка в src/x.ts", "ru", TOKENS)!
-        .message,
+      changeTextProblem("Ответ ушёл на owner@example.org, ошибка в src/x.ts", TOKENS)!.message,
     ).toContain("holds an e-mail address");
     expect(
-      changeTextProblem("Сайт example.dev обновлён, ошибка в src/x.ts", "ru", TOKENS)!.message,
+      changeTextProblem("Сайт example.dev обновлён, ошибка в src/x.ts", TOKENS)!.message,
     ).toContain("holds a file path (src/x.ts)");
-    expect(
-      changeTextProblem("Сайт example.dev, вызов foo() падает", "ru", TOKENS)!.message,
-    ).toContain("holds a domain");
+    expect(changeTextProblem("Сайт example.dev, вызов foo() падает", TOKENS)!.message).toContain(
+      "holds a domain",
+    );
     // A call is named by itself too: a bare one, and one reached through names.
-    expect(changeTextProblem("Вызов foo() падает", "ru", TOKENS)!.message).toBe(
+    expect(changeTextProblem("Вызов foo() падает", TOKENS)!.message).toBe(
       "change_text holds a call (foo()): say what it does in words",
     );
-    expect(changeTextProblem("Вызов Foo.bar.baz() падает", "ru", TOKENS)!.message).toBe(
+    expect(changeTextProblem("Вызов Foo.bar.baz() падает", TOKENS)!.message).toBe(
       "change_text holds a call (Foo.bar.baz()): say what it does in words",
     );
   });
 
   test("a token is refused as a whole word, whatever its case, also behind the reply sign", () => {
-    expect(changeTextProblem("пункт o2b45 закрыт", "ru", TOKENS)).toBeNull();
-    expect(changeTextProblem("no2b4 закрыт", "ru", TOKENS)).toBeNull();
-    expect(changeTextProblem("пункт Oo2B4 закрыт", "ru", TOKENS)).toBeNull();
-    expect(changeTextProblem("пункт BC15 закрыт", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem("пункт o2b45 закрыт", TOKENS)).toBeNull();
+    expect(changeTextProblem("no2b4 закрыт", TOKENS)).toBeNull();
+    expect(changeTextProblem("пункт Oo2B4 закрыт", TOKENS)).toBeNull();
+    expect(changeTextProblem("пункт BC15 закрыт", TOKENS)?.message).toBe(
       "change_text holds an item token (BC15): name the item in words",
     );
-    expect(changeTextProblem("(o2b4)", "ru", TOKENS)?.message).toContain("(o2b4)");
+    expect(changeTextProblem("(o2b4)", TOKENS)?.message).toContain("(o2b4)");
   });
 
   test("with no token on the board the token rule refuses nothing, and the rest of the rule stands", () => {
-    expect(changeTextProblem("Пункт o2b4 закрыт", "ru", NO_TOKENS)).toBeNull();
-    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", "ru", NO_TOKENS)).not.toBeNull();
+    expect(changeTextProblem("Пункт o2b4 закрыт", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", NO_TOKENS)).not.toBeNull();
   });
 
   test("what reads well is not refused: product names, versions, times, fractions and words round a slash", () => {
@@ -907,63 +904,59 @@ describe("what a refusal of the ear rule says", () => {
       "Next.js, Dockerfile and README-like notes are fine words.",
       "Итого 12/13, работа идёт 3/4 дня, путь клиент/сервер.",
     ])
-      expect(changeTextProblem(text, "en", NO_TOKENS), text).toBeNull();
+      expect(changeTextProblem(text, NO_TOKENS), text).toBeNull();
     // A file the board names in capitals is still a file.
-    expect(changeTextProblem("Запись добавлена в README.md", "ru", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("Запись добавлена в README.md", NO_TOKENS)?.message).toContain(
       "holds a file name (README.md)",
     );
-    expect(
-      changeTextProblem("Настройки в config.yaml обновлены", "ru", NO_TOKENS)?.message,
-    ).toContain("holds a file name (config.yaml)");
-    expect(changeTextProblem("Файл /etc/hosts правится", "ru", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("Настройки в config.yaml обновлены", NO_TOKENS)?.message).toContain(
+      "holds a file name (config.yaml)",
+    );
+    expect(changeTextProblem("Файл /etc/hosts правится", NO_TOKENS)?.message).toContain(
       "holds a file path (/etc/hosts)",
     );
-    expect(
-      changeTextProblem("Папка C:\\Users\\name прочитана", "ru", NO_TOKENS)?.message,
-    ).toContain("holds a file path (C:\\Users\\name)");
-    expect(changeTextProblem("Каталог __pycache__ удалён", "ru", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("Папка C:\\Users\\name прочитана", NO_TOKENS)?.message).toContain(
+      "holds a file path (C:\\Users\\name)",
+    );
+    expect(changeTextProblem("Каталог __pycache__ удалён", NO_TOKENS)?.message).toContain(
       "holds an identifier (__pycache__)",
     );
   });
 
   test("today's checks stay, in their order, with their messages", () => {
-    expect(changeTextProblem(undefined, "ru", TOKENS)?.message).toContain(
-      "change_text is required",
-    );
-    expect(changeTextProblem("   ", "ru", TOKENS)?.message).toContain("change_text is required");
-    expect(changeTextProblem(" moved\nagain ", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem(undefined, TOKENS)?.message).toContain("change_text is required");
+    expect(changeTextProblem("   ", TOKENS)?.message).toContain("change_text is required");
+    expect(changeTextProblem(" moved\nagain ", TOKENS)?.message).toBe(
       "change_text must be one line",
     );
-    expect(changeTextProblem("[note] moved", "ru", TOKENS)?.message).toContain("no square bracket");
+    expect(changeTextProblem("[note] moved", TOKENS)?.message).toContain("no square bracket");
     // The line break is named before the bracket: one break, one refusal.
-    expect(changeTextProblem("[note]\nmoved", "ru", TOKENS)?.message).toBe(
+    expect(changeTextProblem("[note]\nmoved", TOKENS)?.message).toBe(
       "change_text must be one line",
     );
-    expect(changeTextProblem("moved `src` to the verb", "ru", TOKENS)?.message).toContain(
-      "no backtick",
-    );
-    expect(changeTextProblem("Moved As Before", "en", TOKENS)?.message).toContain(
+    expect(changeTextProblem("moved `src` to the verb", TOKENS)?.message).toContain("no backtick");
+    expect(changeTextProblem("Moved As Before", TOKENS)?.message).toContain(
       "refers to an earlier reading",
     );
-    expect(changeTextProblem("перенесено как раньше", "ru", TOKENS)?.message).toContain(
-      "refers to an earlier reading",
-    );
+    // The phrase list is English alone: a text in another language is not
+    // read for such a phrase.
+    expect(changeTextProblem("перенесено как раньше", TOKENS)).toBeNull();
   });
 });
 
 describe("the limit of both sentences", () => {
   test("is 140 code points on a new write: 140 pass, 141 are refused naming the limit", () => {
     expect(PULSE_CHANGE_TEXT_MAX).toBe(140);
-    expect(changeTextProblem("ы".repeat(140), "ru", NO_TOKENS)).toBeNull();
-    expect(changeTextProblem("ы".repeat(141), "ru", NO_TOKENS)).toEqual({
+    expect(changeTextProblem("ы".repeat(140), NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("ы".repeat(141), NO_TOKENS)).toEqual({
       field: "change_text",
       message: "change_text must hold at most 140 characters (it holds 141)",
     });
   });
 
   test("counts code points, not units of the encoding: a letter beyond the basic plane counts as one", () => {
-    expect(changeTextProblem("𠀀".repeat(140), "ru", NO_TOKENS)).toBeNull();
-    expect(changeTextProblem("𠀀".repeat(141), "ru", NO_TOKENS)).toEqual({
+    expect(changeTextProblem("𠀀".repeat(140), NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("𠀀".repeat(141), NO_TOKENS)).toEqual({
       field: "change_text",
       message: "change_text must hold at most 140 characters (it holds 141)",
     });
@@ -980,19 +973,19 @@ describe("a change text that carries a private region is refused", () => {
     "***PRIVATE*** ключ отозван",
     "Секрет <private>x</private> в тексте",
   ])("%s", (text) => {
-    expect(changeTextProblem(text, "ru", NO_TOKENS)).toEqual({
+    expect(changeTextProblem(text, NO_TOKENS)).toEqual({
       field: "change_text",
       message: MESSAGE,
     });
     // The caller's field is named, so the sentence of the work lines is told apart.
-    expect(changeTextProblem(text, "ru", NO_TOKENS, "lines.change_text")).toEqual({
+    expect(changeTextProblem(text, NO_TOKENS, "lines.change_text")).toEqual({
       field: "lines.change_text",
       message: MESSAGE.replace("change_text", "lines.change_text"),
     });
   });
 
   test("an ordinary sentence is still accepted", () => {
-    expect(changeTextProblem("Правка внесена, проверки зелёные", "ru", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("Правка внесена, проверки зелёные", NO_TOKENS)).toBeNull();
   });
 });
 

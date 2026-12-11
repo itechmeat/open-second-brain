@@ -69,7 +69,7 @@ import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse
 import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
 import { openPulseStore } from "../src/core/pulse/handler.ts";
 import type { StoreHandle } from "../src/core/store/store-open.ts";
-import { pulseLanguage } from "../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS, pulseOwnerLanguageLine } from "../src/core/pulse/i18n.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "../src/core/pulse/identity.ts";
 import { renderReplyBusy, renderReplyContext, replyLines } from "../src/core/pulse/reply.ts";
 import {
@@ -136,8 +136,10 @@ interface ReplyRoom {
 }
 
 /**
- * The turn reminder (change pulse-notices, design D11), one fenced line
- * in the board language, wrapped as the hook's other output is: the
+ * The turn reminder (change pulse-notices, design D11), one fenced line,
+ * English like every fixed word, ending with the sentence that names the
+ * board language for the agent's texts when that is not English; wrapped
+ * as the hook's other output is: the
  * server instructions are read once at the start, so a later turn is
  * given the duty to raise a notice again. Printed on every prompt that
  * holds no item token, never beside one (the reply lines then carry the
@@ -145,10 +147,13 @@ interface ReplyRoom {
  */
 function turnReminderLine(store: StoreHandle): string | null {
   if (!pulseTurnReminderOn(store)) return null;
-  // The ask rule's sentence is a fixed English text, whatever the board
-  // language (the pulse ask rule).
+  const language = pulseOwnerLanguageLine(pulseBoardLanguage(store));
+  // The ask rule's sentence is a fixed English text like every fixed word
+  // (the pulse ask rule); the owner's language line, on a board whose
+  // language is not English, ends the reminder.
+  const reminder = `${PULSE_STRINGS.turnReminder} ${PULSE_ASK_RULE.turnReminder}`;
   return fenceUntrustedContent(
-    `${pulseLanguage(pulseBoardLanguage(store)).strings.turnReminder} ${PULSE_ASK_RULE.turnReminder}`,
+    language === null ? reminder : `${reminder} ${language}`,
     PULSE_BLOCK_ORIGIN,
   );
 }
@@ -199,6 +204,8 @@ function boardReply(
       typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
     // The session's group, and the key 2.2.0 gave its folder: a 2.2.0
     // group of that key no write adopted yet is the session's own.
+    // The board language now, from the settings (the snapshot's when they
+    // cannot be read whole): a snapshot from disk may name an older one.
     const text = renderReplyContext(
       snapshot,
       index,
@@ -206,12 +213,12 @@ function boardReply(
       replies,
       { measure: room.measure, ceiling: room.ceiling },
       pulseFolderKeyOf(cwd, vault),
+      refreshed.incomplete.length > 0 ? pulseBoardLanguage(opened.store) : snapshot.language,
     );
-    // The last guard, as every hook applies it; its notice in the board language.
+    // The last guard, as every hook applies it.
     // The context is built within the same ceiling, so the guard cuts nothing.
-    const { strings } = pulseLanguage(snapshot.language);
     return fitHostContext(text, "", room.ceiling, room.measure, (kept, total) =>
-      strings.contextCut(kept, total),
+      PULSE_STRINGS.contextCut(kept, total),
     );
   } catch (err) {
     audit(vault, "pulse_reply", {

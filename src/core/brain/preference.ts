@@ -1475,8 +1475,8 @@ export function preferencePresence(
  * `brain_feedback` force-confirmed rule, a fact marker's derived rule):
  * `titleSlug`, which keeps letters of any script, unless an older
  * release already filed this topic's rule under the Latin-only
- * `slugify` (`pref-unnamed-<hash>` for "без восклицаний", `pref-release`
- * for "Проект release"). That rule, live or retired, IS this topic's rule
+ * `slugify` (`pref-unnamed-<hash>` for a topic of Cyrillic words alone,
+ * `pref-release` for a Cyrillic word beside the Latin word "release"). That rule, live or retired, IS this topic's rule
  * when it carries the same topic under {@link topicKey}, the identity the
  * dream pass groups topics by, so its slug is answered and a re-recorded
  * topic meets it (the writer refuses a second rule beside it) instead of

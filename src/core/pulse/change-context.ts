@@ -75,7 +75,7 @@ export interface PlanContext {
   readonly session: string | null;
   /** A fresh `ref` for a close. */
   readonly mint: () => string;
-  /** The board language: the row of phrases a change text is checked against, and its fixed sentences. */
+  /** The board language: the script a spoken text is held to. */
   readonly language: string;
   /** The board as the write read it, where a `replaces` is judged; absent: the working copy. */
   readonly board?: PulseFold;

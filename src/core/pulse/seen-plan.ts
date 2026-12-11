@@ -17,15 +17,14 @@
  * done, withdrawn or archived is `ended`: the mark succeeds and writes
  * nothing); the id of its newest change (another one than the mark names
  * is `changed`). A mark that passes plans one record: the close the
- * owner's terminal `done` writes, with the fixed sentence of the board
- * language as its text.
+ * owner's terminal `done` writes, with its fixed sentence as its text.
  *
  * Pure: it reads no store and no clock. A module of its own, so that the
  * handler imports the plan and `seen.ts` the handler with no cycle.
  */
 
 import { isUlid } from "../store/ulid.ts";
-import { pulseLanguage } from "./i18n.ts";
+import { PULSE_STRINGS } from "./i18n.ts";
 import { transition, type PlanContext, type PlannedRecord } from "./outcomes.ts";
 
 /** The owner's mark: the item, and the newest change the page showed for it (`null`: none). */
@@ -74,7 +73,7 @@ export function planSeen(ctx: PlanContext, mark: PulseSeenMark): SeenPlan {
     records: [
       // The shape of the owner's terminal close: kept seven days, judged by no `sees`.
       transition(ctx, item.id, "closed", {
-        text: pulseLanguage(ctx.language).strings.seenSentence,
+        text: PULSE_STRINGS.seenSentence,
         // The semantic marker that a voice stays silent for, read by the
         // fold and never judged from the sentence (change pulse-silence).
         via: "seen",

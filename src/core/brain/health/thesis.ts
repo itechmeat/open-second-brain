@@ -55,6 +55,7 @@ import { readCommitmentTier, validateCommitmentTier } from "../commitment.ts";
 import {
   DEFAULT_NEGATION_MARKERS,
   deriveNoteStance,
+  stanceJudgeable,
   extractSpan,
   type NoteForContradiction,
 } from "./contradiction.ts";
@@ -479,7 +480,9 @@ function coverage(needle: ReadonlySet<string>, haystack: ReadonlySet<string>): n
  * Evaluate every note against every ACTIVE thesis, returning support /
  * contradiction / falsification findings. Deterministic and
  * language-agnostic (stance derived structurally from an injected marker
- * set). Never auto-resolves - all findings carry `action: "ask_user"`.
+ * set); a statement or a note span whose stance the markers cannot judge
+ * (`stanceJudgeable`) gives no support and no contradiction. Never
+ * auto-resolves - all findings carry `action: "ask_user"`.
  */
 export function monitorNotesAgainstTheses(
   theses: ReadonlyArray<ThesisForMonitor>,
@@ -499,6 +502,9 @@ export function monitorNotesAgainstTheses(
     const stmtTokens = tokenise(statement);
     if (stmtTokens.size === 0) continue;
     const thesisStance = deriveNoteStance(stmtTokens, markers);
+    // A statement whose stance the markers cannot judge supports nothing
+    // and is contradicted by nothing (`stanceJudgeable`).
+    const thesisJudged = stanceJudgeable(statement, markers);
 
     // Distinctive falsification tokens: those NOT already in the statement,
     // so the failure-scenario match cannot be triggered by generic subject
@@ -534,6 +540,8 @@ export function monitorNotesAgainstTheses(
       const spanTokens = tokenise(span);
       const subj = jaccard(stmtTokens, spanTokens);
       if (subj < subjectJaccard) continue;
+      // Either stance unknown: no support and no contradiction, never a positive read.
+      if (!thesisJudged || !stanceJudgeable(span, markers)) continue;
       const noteStance = deriveNoteStance(spanTokens, markers);
       const base = {
         thesisSlug: thesis.slug,

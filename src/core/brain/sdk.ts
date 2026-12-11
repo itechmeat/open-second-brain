@@ -1,7 +1,7 @@
 /**
  * In-process SDK (Brain Portability & Interop suite, Unit C).
  *
- * `createBrain(vault)` returns a thin façade over the existing core
+ * `createBrain(vault)` returns a thin facade over the existing core
  * functions, so other tools, scripts, and agents can manage brain
  * content programmatically without the CLI or MCP layer. Every method is
  * a one-line delegation; the SDK adds no behaviour of its own and forks
@@ -110,7 +110,7 @@ export interface BrainSdk {
 }
 
 /**
- * Build an in-process Brain façade bound to one vault. Each method
+ * Build an in-process Brain facade bound to one vault. Each method
  * delegates to the corresponding core function.
  */
 export function createBrain(vault: string): BrainSdk {

@@ -5,6 +5,7 @@
  * it is printed (neutralised inside the untrusted fence):
  *
  *     Pulse board (<language>), project <p>: <o> open, <a> answered, <s> stale.
+ *     [Board language: <language>. Write every text the owner reads in <language>.]
  *     =<n>[ (<marks>)] <kind>[ <blocked|continuing>][ stale]: <summary cut to fit>
  *     ...
  *     Replies waiting: =<n>, =<n>. Read and write with brain_pulse.
@@ -17,8 +18,9 @@
  *
  * Items in the page's order (open items by number, then the answered
  * ones); a group with no open or answered item, and a session with no
- * group, get no block at all. Every fixed word comes from the language
- * table of the board language (`i18n.ts`, design D9). The session start
+ * group, get no block at all. Every fixed word is English (`i18n.ts`,
+ * design D9); the line under the header, on a board whose language is
+ * not English, names that language for the agent's texts. The session start
  * hook and `brain_context` deliver the same text, fenced as untrusted:
  * the agents wrote the summaries.
  */
@@ -29,9 +31,9 @@ import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "./identity.ts";
 import {
-  PULSE_DEFAULT_LANGUAGE,
+  PULSE_STRINGS,
   pulseGroupLabel,
-  pulseLanguage,
+  pulseOwnerLanguageLine,
   pulseTokenMarks,
   type PulseStrings,
 } from "./i18n.ts";
@@ -122,18 +124,20 @@ function renderPulseBlock(
   // every tag-like `<` of a summary or a name is printed as `&lt;`.
   const measure = (printed: string): number => host(neutralizeUntrustedText(printed));
   const max = options.maxChars ?? PULSE_BLOCK_CHARS;
-  const { tag, strings, fallback } = pulseLanguage(snapshot.language);
+  const strings = PULSE_STRINGS;
+  const tag = snapshot.language;
   const sections = groups.flatMap((g) => pulseSections(g.items));
   const answered = sections.flatMap((s) => s.answered);
-  // A language with no table: the header names the tag and the table it
-  // used (`de; en`), so the agent knows the fixed words are English.
+  // The fixed words are English; on a board whose language is not, the
+  // line under the header names it for the agent's texts.
+  const named = pulseOwnerLanguageLine(tag);
   const headerOf = (label: string): string =>
-    strings.blockHeader(fallback ? `${tag}; ${PULSE_DEFAULT_LANGUAGE}` : tag, label, {
+    strings.blockHeader(tag, label, {
       open: live.length - answered.length - sections.reduce((n, s) => n + s.news.length, 0),
       answered: answered.length,
       news: sections.reduce((n, s) => n + s.news.length, 0),
       stale: live.filter((i) => pulseShownStale(i)).length,
-    });
+    }) + (named === null ? "" : `\n${named}`);
   const own = snapshot.groups.find((g) => g.project === group && g.kind === "project");
   const header = headerOf(
     labelThatFits(

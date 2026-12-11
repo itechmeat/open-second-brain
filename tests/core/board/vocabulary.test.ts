@@ -50,21 +50,14 @@ describe("board vocabulary", () => {
     }
   });
 
-  test("the English column labels", () => {
-    expect(BOARD_COLUMNS.map((column) => columnLabel(column, "en"))).toEqual([
+  test("the column labels are English", () => {
+    expect(BOARD_COLUMNS.map((column) => columnLabel(column))).toEqual([
       "Inbox",
       "To do",
       "Doing",
       "Waiting",
       "Done",
     ]);
-  });
-
-  test("a language without board labels and no language give the English labels", () => {
-    expect(BOARD_COLUMNS.map((column) => columnLabel(column, null))).toEqual(
-      BOARD_COLUMNS.map((column) => columnLabel(column, "en")),
-    );
-    expect(columnLabel("todo", "en-GB")).toBe("To do");
   });
 });
 
@@ -101,7 +94,7 @@ function labels(): ReadonlySet<string> {
     ...BOARD_COLUMNS,
     ...BOARD_HISTORY_STATES,
     ...CLOSE_REASONS,
-    ...BOARD_COLUMNS.map((column) => columnLabel(column, "en")),
+    ...BOARD_COLUMNS.map((column) => columnLabel(column)),
   ]);
 }
 

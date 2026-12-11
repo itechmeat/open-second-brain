@@ -20,10 +20,9 @@
 
 import type { AppendResult } from "../store/appender.ts";
 import type { Authority } from "../store/constants.ts";
-import { SETTING_VIEW_LANGUAGE } from "../store/constants.ts";
 import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
-import { viewStrings } from "../view/i18n.ts";
+import { VIEW_STRINGS } from "../view/i18n.ts";
 import { topicPages } from "../view/topic-pages.ts";
 import {
   TOPIC_ASSIGN_KIND,
@@ -431,9 +430,8 @@ function visibleTopic(read: TopicRead, id: string): TopicState {
   return topic;
 }
 
-function shownMarkdown(read: TopicRead, topic: TopicState, configPath?: string): string {
-  const lang = sharedSetting(SETTING_VIEW_LANGUAGE, configPath);
-  const strings = viewStrings(typeof lang === "string" ? lang : null);
+function shownMarkdown(read: TopicRead, topic: TopicState): string {
+  const strings = VIEW_STRINGS;
   // A local caller sees its private topics too; below local reach the
   // fold already holds none.
   const pages = topicPages(read.storeId ?? "", read.fold, strings, {
@@ -456,7 +454,8 @@ function quietDays(configPath?: string): number {
 
 function listJson(fold: TopicFold, scope: string | undefined): Record<string, unknown>[] {
   // The fold keys every scope (`canonicalTopicScope`); the filter is keyed
-  // the same way, so `project:Café` lists the topics of `café`.
+  // the same way, so `project:<Name>` lists the topics of `<name>`, an
+  // accented name included.
   const wanted = scope === undefined ? undefined : canonicalTopicScope(scope.trim());
   return [...fold.topics.values()]
     .filter((t) => t.mergedInto === null && (wanted === undefined || t.scope === wanted))
@@ -618,7 +617,7 @@ export function runTopicAction(
         ...(derived.incomplete ? { decisions_incomplete: true } : {}),
         topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held),
         ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
-        page: shownMarkdown(shown, topic, context.configPath),
+        page: shownMarkdown(shown, topic),
       };
     }
     case "review": {

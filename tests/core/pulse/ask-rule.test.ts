@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { pulseAskText, verdictSourceText } from "../../../hooks/lib/pulse-ask-check.ts";
 import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
+import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import { PULSE_NOTICE_RULE } from "../../../src/core/pulse/notice-rule.ts";
 import { PULSE_TOOLS } from "../../../src/mcp/brain/pulse-tools.ts";
 import {
@@ -159,16 +160,13 @@ describe("the server instructions", () => {
 });
 
 describe("the reminders of each turn", () => {
-  test("the block's footer and the turn reminder carry the ask rule's English sentence in every board language", async () => {
-    const { pulseLanguage } = await import("../../../src/core/pulse/i18n.ts");
-    for (const tag of ["en", "ru"] as const) {
-      const { strings } = pulseLanguage(tag);
-      // The per-language tables hold the notice rule alone.
-      expect(strings.blockFooter).toBe(PULSE_NOTICE_RULE.footer[tag]);
-      expect(strings.turnReminder).toBe(PULSE_NOTICE_RULE.turnReminder[tag]);
-      expect(strings.blockFooter).not.toContain(PULSE_ASK_RULE.footer);
-      expect(strings.turnReminder).not.toContain(PULSE_ASK_RULE.turnReminder);
-    }
+  test("the block's footer and the turn reminder carry the ask rule's English sentence on every board", () => {
+    // The one English table holds the notice rule alone; the ask rule's
+    // sentence is added where the footer and the reminder are printed.
+    expect(PULSE_STRINGS.blockFooter).toBe(PULSE_NOTICE_RULE.footer);
+    expect(PULSE_STRINGS.turnReminder).toBe(PULSE_NOTICE_RULE.turnReminder);
+    expect(PULSE_STRINGS.blockFooter).not.toContain(PULSE_ASK_RULE.footer);
+    expect(PULSE_STRINGS.turnReminder).not.toContain(PULSE_ASK_RULE.turnReminder);
   });
 });
 

@@ -104,6 +104,11 @@ Windows) folds its own CI run into the file with
 Prefer several files of one table, sharing a fixture module, over one
 file that runs for minutes.
 
+The Linux suite runs the same way in four shards (`validate-tests`), cut
+by `.github/linux-test-timings.json`; `validate` is the one check over
+them and the static job. When the shards' summary lines in a run drift
+apart, fold that run in with `.github/scripts/linux-timings.sh <run-id>`.
+
 ## Git hooks
 
 Run `bun run hooks:install` once in a new checkout to enable the local pre-commit hook.

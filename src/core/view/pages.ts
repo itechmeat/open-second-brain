@@ -11,9 +11,9 @@
  *  - the first line is one HTML comment with the store id and the page;
  *  - no frontmatter, and no Obsidian-only links: a `[[target|alias]]` in
  *    quoted text is written as its plain text;
- *  - headings, introductions and labels are generated prose in the
- *    `view.language` language (`i18n.ts`); quoted source text (a rule's
- *    principle, a note, a decision's choice) is kept as written.
+ *  - headings, introductions and labels are fixed English words
+ *    (`i18n.ts`); quoted source text (a rule's principle, a note, a
+ *    decision's choice) is kept as written, in any language.
  *
  * What a page shows:
  *

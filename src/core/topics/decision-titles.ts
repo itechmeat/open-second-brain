@@ -11,8 +11,8 @@
  * page it belongs to (`decision: [[decision-<slug>]]`) and, since decision
  * events carry one, the decision's `title`. An event a release wrote
  * before that names only the page and the option chosen, so a surface
- * that read the event alone showed "одна страница" where `decision show`
- * has "Тема-четыре release format t4: одна страница". The page itself
+ * that read the event alone showed the chosen option alone where
+ * `decision show` has the title, a colon and the option. The page itself
  * holds the title: on a store-only machine as a `lane-entry` record of the
  * `decisions` lane (imported by the store migration, or written there),
  * on an unswitched one as the same record the dual write keeps beside the

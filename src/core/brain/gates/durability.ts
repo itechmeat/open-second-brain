@@ -129,7 +129,7 @@ export function hasRunIdShape(text: string): boolean {
  * natural-language words.
  */
 const MEASUREMENT_TOKEN_RE =
-  /^\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h|d|B|KB|MB|GB|TB|PB|KiB|MiB|GiB|TiB|bps|kbps|Mbps|Gbps|Hz|kHz|MHz|GHz|fps|rpm|px|em|rem)$/i;
+  /^\d+(?:\.\d+)?(?:ns|us|\u00b5s|ms|s|m|h|d|B|KB|MB|GB|TB|PB|KiB|MiB|GiB|TiB|bps|kbps|Mbps|Gbps|Hz|kHz|MHz|GHz|fps|rpm|px|em|rem)$/i;
 
 /** Minimum share of measurement tokens for the "dominant class" verdict. */
 export const MEASUREMENT_DOMINANCE_MIN_SHARE = 0.5;

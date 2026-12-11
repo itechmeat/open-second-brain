@@ -659,8 +659,9 @@ export function slugify(value: string): string {
  * digits of ANY script stay, through the same key rule the project keys use
  * ({@link scopedRuleKey}: NFC, lowercase, NFC again, every other run one
  * `-`, at most {@link SLUG_MAX_LEN} code units, never half of a surrogate
- * pair). `slugify` keeps only `a-z0-9`, so "Тема-три release" and
- * "Проект release" both became `release` and the second record was refused
+ * pair). `slugify` keeps only `a-z0-9`, so two titles of different
+ * Cyrillic words, each beside the Latin word "release", both became
+ * `release` and the second record was refused
  * as a duplicate, and a title with no Latin letter had no words at all.
  *
  * For an ASCII title the result is byte-identical to {@link slugify}, so
@@ -720,8 +721,8 @@ export function titleIdentity(value: string): string {
 /**
  * The slug of the page a lookup by `value` names, for a lane whose pages
  * were once written under {@link slugify} and are never renamed: an older
- * release dropped a title's non-Latin words ("Проект release" was
- * `release`), gave a title with no Latin letter `unnamed-<hash>`, and kept
+ * release dropped a title's non-Latin words (a Cyrillic word beside
+ * "release" was `release`), gave a title with no Latin letter `unnamed-<hash>`, and kept
  * a bare Windows device name (`nul`). The {@link titleSlug} page is taken
  * when it is this record: one of its stored titles matches `value` under
  * `sameRecord` (by default, keys like it). Otherwise an old-slug page is
@@ -729,7 +730,8 @@ export function titleIdentity(value: string): string {
  * itself, a listed slug passed back, or a stored title matches): the
  * value's own old slug, or the old slug of its new slug, where a record
  * whose new slug `value` takes was filed. So a different title that once
- * shared the old slug ("Тема release") does not reach the page, and a page
+ * shared the old slug (another Cyrillic word beside "release") does not
+ * reach the page, and a page
  * at the new slug that holds another record does not hide this one. When
  * nothing matches the answer is the `titleSlug`, which a new record is
  * written under (and which a writer refuses while a page holds it).
@@ -753,9 +755,9 @@ export function resolveTitleSlug(
   if (atSlug !== null && atSlug.some((t) => sameRecord(t, value))) return slug;
   // The old slug of the value, then the old slug of the value's new slug:
   // a record an older release filed under `slugify(S)` whose own new slug
-  // is `S` ("远程办公" at `unnamed-<hash of 远程办公>`) is the record a
-  // keying-alike "远程办公!" meets, though the old hash of that value
-  // differs.
+  // is `S` (a Han title at `unnamed-<hash of that title>`) is the record
+  // a keying-alike value meets (the same title and an exclamation mark),
+  // though the old hash of that value differs.
   for (const candidate of new Set([...legacies, slugify(slug)])) {
     if (candidate === slug) continue;
     const titles = storedTitles(candidate);
@@ -965,8 +967,8 @@ function locate<T>(
     if (listed === null && legacies.length === 0 && lookup.more === undefined) return miss;
   }
   // The old slug of every Unicode form of the value: a title stored as
-  // "Café plan" was filed at `caf-plan`, and the same title typed with a
-  // decomposed "é" gives `cafe-plan`.
+  // "Caf\u00e9 plan" was filed at `caf-plan`, and the same title typed
+  // with a decomposed accented letter gives `cafe-plan`.
   // The new slug in NFD too: a record whose file a macOS restore renamed
   // to NFD (and a vault synced from that Mac carries) sits there on a
   // filesystem that keeps the two forms apart.
@@ -984,7 +986,8 @@ function locate<T>(
   }
   // A title with no Latin letter was filed at `unnamed-<hash>` of its exact
   // spelling, spaces included, so the same title typed with other runs of
-  // spaces ("远程 办公", "远程   办公") derives another hash: the lane's
+  // spaces (one space or three between two Han words) derives another
+  // hash: the lane's
   // hashed old stems are read for the page that stores it. Only such a
   // title pays for the listing.
   if (lookup.stems !== undefined) {
@@ -1049,8 +1052,9 @@ function recordsKeyedTo<T>(
 /**
  * Every Latin-only {@link slugify} slug an older release may have filed
  * `value` under, in a fixed order, without repeats: one per Unicode form
- * the value can have been typed in (as given, NFC, NFD; "Café" typed with
- * a precomposed "é" was `caf`, typed with a combining mark `cafe`), and
+ * the value can have been typed in (as given, NFC, NFD; "Caf\u00e9" typed
+ * with a precomposed accented letter was `caf`, typed with a combining
+ * mark `cafe`), and
  * the same for its whitespace-canonical spelling ({@link titleIdentity}):
  * a title with no Latin letter was `unnamed-<hash>` of its exact spaces,
  * and a title is the same record whatever runs of spaces it is typed

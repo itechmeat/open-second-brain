@@ -3,7 +3,7 @@
  * page"; task 3.2): one folder per topic, `topics/<YYYY-MM-DD>-<slug>/`,
  * holding `topic.md` and, when the page budget overflows or questions are
  * resolved, the companion `archive.md`. Pure: the pages are a function of
- * the topic fold (`../topics/fold.ts`) and the view language.
+ * the topic fold (`../topics/fold.ts`) and the view's fixed words.
  *
  * `topic.md`, in a fixed section order: the title, the one-line
  * description, the status line, the goal, milestones, decisions, open

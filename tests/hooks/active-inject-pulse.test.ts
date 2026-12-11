@@ -311,7 +311,7 @@ describe("the pulse block at session start", () => {
     // D11) and nothing else of the board.
     const empty = injected(await runHook(start()));
     expect(empty).toContain('origin="pulse-board"');
-    expect(empty).toContain(PULSE_NOTICE_RULE.footer.en);
+    expect(empty).toContain(PULSE_NOTICE_RULE.footer);
     expect(empty).not.toContain("=1 ");
     // Items of another group: the session's board stays empty, the same block.
     seedItems(2, "beta");
@@ -321,7 +321,7 @@ describe("the pulse block at session start", () => {
     const noGroup = start({ cwd: parse(parent).root });
     const outside = injected(await runHook(noGroup));
     expect(outside).toContain("project Outside projects");
-    expect(outside).toContain(PULSE_NOTICE_RULE.footer.en);
+    expect(outside).toContain(PULSE_NOTICE_RULE.footer);
     expect(injected(await runHook(noGroup, absent))).not.toContain('origin="pulse-board"');
   });
 });

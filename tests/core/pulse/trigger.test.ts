@@ -1676,7 +1676,7 @@ describe("the time limit", () => {
 });
 
 describe("the sample change of `trigger test` (change pulse-spoken-name)", () => {
-  test("carries the spoken name and the actor, its sentence in the board language", async () => {
+  test("carries the spoken name and the actor, its English sentence whatever the board language", async () => {
     withCommand();
     holdDispatcher();
     raise("Which database?");
@@ -1699,11 +1699,11 @@ describe("the sample change of `trigger test` (change pulse-spoken-name)", () =>
     expect(sample).toMatchObject({
       project_spoken_name: "Example",
       actor: "agent",
-      summary: "Пробное изменение для проверки команды изменений",
-      text: "Пробное изменение для проверки команды изменений",
+      summary: "A sample change to test the change command",
+      text: "A sample change to test the change command",
       // The sample carries both (change pulse-spoken-ear).
       spoken_text: null,
-      spoken: "Пробное изменение для проверки команды изменений",
+      spoken: "A sample change to test the change command",
     });
   });
 });

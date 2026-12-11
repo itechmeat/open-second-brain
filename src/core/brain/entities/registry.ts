@@ -687,7 +687,8 @@ const IDENTITY_RULES: EntityIdentityRules = { resolveWriteTarget, allocateEntity
 /**
  * Allocate an unused `ent-<category>-<slug>` id (suffix -2, -3, ... on
  * collision). The slug keeps letters of any script (`titleKeySlug`): an
- * older release minted "Иван Петров" as `ent-people-unnamed-<hash>`. Only
+ * older release minted a person named in Cyrillic as
+ * `ent-people-unnamed-<hash>`. Only
  * a NEW entity reaches this: a write resolves an existing record by its
  * name key and aliases first, and an id once minted is never re-derived,
  * so an entity minted under the old slug keeps its id and every link to it.

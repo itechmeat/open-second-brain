@@ -20,7 +20,11 @@
 
 import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
 import type { ContinuityRecord } from "./continuity/types.ts";
-import { DEFAULT_NEGATION_MARKERS, deriveNoteStance } from "./health/contradiction.ts";
+import {
+  DEFAULT_NEGATION_MARKERS,
+  deriveNoteStance,
+  stanceJudgeable,
+} from "./health/contradiction.ts";
 
 export const OBSERVED_USE_VERDICTS = ["USED", "IGNORED", "CONTRADICTED"] as const;
 export type ObservedUseVerdict = (typeof OBSERVED_USE_VERDICTS)[number];
@@ -69,37 +73,61 @@ function sharedCount(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return n;
 }
 
+/** What {@link classifyObservedUse} takes besides the memories and the turns. */
+export interface ClassifyObservedUseOptions {
+  /** The negation markers stance is read with; {@link DEFAULT_NEGATION_MARKERS} by default. */
+  readonly negationMarkers?: ReadonlySet<string>;
+}
+
 /**
  * Deterministically classify each injected memory against the session
  * transcript turns. A memory is USED when a later turn echoes at least
  * {@link MIN_SHARED_TOKENS} of its distinctive tokens; CONTRADICTED when
  * such an overlapping turn takes the opposite structural stance (a
- * `deriveNoteStance` sign flip); IGNORED otherwise. No model, no
- * per-language vocabulary beyond the shared structural negation markers.
+ * `deriveNoteStance` sign flip); IGNORED when no turn echoes it. A turn
+ * whose stance, or a memory whose stance, the markers cannot judge
+ * (`stanceJudgeable`) gives no verdict: a memory only such turns echo
+ * gets no entry at all, never USED by default. No model, no per-language
+ * vocabulary beyond the shared structural negation markers.
  */
 export function classifyObservedUse(
   injected: ReadonlyArray<InjectedMemory>,
   transcriptTurns: ReadonlyArray<string>,
+  options: ClassifyObservedUseOptions = {},
 ): ObservedUseEntry[] {
-  const turns = transcriptTurns.map((t) => tokenSet(t));
-  return injected.map((mem) => {
+  const markers = options.negationMarkers ?? DEFAULT_NEGATION_MARKERS;
+  const turns = transcriptTurns.map((t) => ({
+    tokens: tokenSet(t),
+    judged: stanceJudgeable(t, markers),
+  }));
+  return injected.flatMap((mem): ObservedUseEntry[] => {
     const memTokens = tokenSet(mem.content);
-    const memStance = deriveNoteStance(memTokens, DEFAULT_NEGATION_MARKERS);
+    const memJudged = stanceJudgeable(mem.content, markers);
+    const memStance = deriveNoteStance(memTokens, markers);
     let verdict: ObservedUseVerdict = "IGNORED";
+    let unjudged = false;
     for (const turn of turns) {
-      if (sharedCount(memTokens, turn) < MIN_SHARED_TOKENS) continue;
-      const turnStance = deriveNoteStance(turn, DEFAULT_NEGATION_MARKERS);
+      if (sharedCount(memTokens, turn.tokens) < MIN_SHARED_TOKENS) continue;
+      if (!memJudged || !turn.judged) {
+        unjudged = true;
+        continue;
+      }
+      const turnStance = deriveNoteStance(turn.tokens, markers);
       if (turnStance !== memStance) {
         verdict = "CONTRADICTED";
         break; // a contradiction outranks a plain reuse.
       }
       verdict = "USED";
     }
-    return {
-      id: mem.id,
-      ...(mem.path ? { path: mem.path } : {}),
-      verdict,
-    };
+    // Echoed only where no stance could be judged: no verdict either way.
+    if (verdict === "IGNORED" && unjudged) return [];
+    return [
+      {
+        id: mem.id,
+        ...(mem.path ? { path: mem.path } : {}),
+        verdict,
+      },
+    ];
   });
 }
 

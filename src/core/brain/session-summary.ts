@@ -116,10 +116,11 @@ function normalizeProject(raw: string | undefined): string | undefined {
 
 /**
  * The slug an earlier release stored for `raw` (the ASCII-only session-scope
- * rule: `Café` was stored as `caf`) when it differs from the key this
+ * rule: `Caf\u00e9`, the word with an accented final letter, was stored
+ * as `caf`) when it differs from the key this
  * release stores, else `undefined`. It is derived from the raw name of a
  * query or a write, never aliased from a stored key: a record stored under
- * `caf` answers `Café` (and any other name the old rule also turned into
+ * `caf` answers `Caf\u00e9` (and any other name the old rule also turned into
  * `caf`, which that rule could not tell apart), never `cafe`. A name with
  * no ASCII letter or digit was refused before, so it has none.
  */

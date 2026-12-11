@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { PULSE_RENUMBER_KIND, PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { pulseLanguage } from "../../../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import {
   pulseWatchFiles,
@@ -116,7 +116,7 @@ describe("the loop keeps the page current with no session (A11)", () => {
     const b = other();
     const clock = new TestClock();
     await start(a, clock);
-    expect(a.page()).toContain(pulseLanguage("en").strings.title);
+    expect(a.page()).toContain(PULSE_STRINGS.title);
 
     raiseOn(b, caller, "Written on the other machine");
     deliver(b, a.machine);
@@ -143,7 +143,7 @@ describe("the loop keeps the page current with no session (A11)", () => {
     const a = writerMachine();
     raiseOn(a.machine, caller, "One item");
     await start(a, new TestClock());
-    expect(a.page()).toContain(pulseLanguage("en").strings.title);
+    expect(a.page()).toContain(PULSE_STRINGS.title);
     appendRecord(a.store, {
       partition: "shared",
       stream: "settings",
@@ -151,9 +151,7 @@ describe("the loop keeps the page current with no session (A11)", () => {
       agent: "owner",
       body: { key: "pulse.language", value: "ru", authority: "human" },
     });
-    expect(await until(() => (a.page() ?? "").includes(pulseLanguage("ru").strings.title))).toBe(
-      true,
-    );
+    expect(await until(() => (a.page() ?? "").includes("Language: ru."))).toBe(true);
   });
 
   test("a deleted page is written again at the next check", async () => {
@@ -216,14 +214,12 @@ describe("the loop checks at the interval and at every boundary", () => {
     );
     const clock = new TestClock(boundary - 32_500);
     await start(a, clock);
-    expect(a.page()).not.toContain(pulseLanguage("en").strings.stale);
+    expect(a.page()).not.toContain(PULSE_STRINGS.stale);
     expect(
       await until(() =>
         (a.page() ?? "")
           .split("\n")
-          .some(
-            (l) => l.includes("Waits for days") && l.includes(pulseLanguage("en").strings.stale),
-          ),
+          .some((l) => l.includes("Waits for days") && l.includes(PULSE_STRINGS.stale)),
       ),
     ).toBe(true);
     // The first wait ended at the boundary, 32.5 seconds on, not at the minute.
@@ -347,7 +343,7 @@ describe("a collision that arrives by sync (D2.2, A4)", () => {
     expect(added[0]!.body).toMatchObject({ claim: { n: 2 }, authority: "agent" });
     const line = (a.page() ?? "").split("\n").find((l) => l.includes("Raised on b"))!;
     expect(line).toContain("=snb2");
-    expect(line).toContain(pulseLanguage("en").strings.was("snb1"));
+    expect(line).toContain(PULSE_STRINGS.was("snb1"));
     expect(a.log().some((l) => l.includes("renumbered 1 item(s)"))).toBe(true);
   });
 });

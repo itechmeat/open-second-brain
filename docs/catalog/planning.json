@@ -345,7 +345,7 @@
         "Session start and `brain_context` carry the project's items, the turn reminder on an empty board included",
         "A child session or a subagent may read the board, not write it; a pre-tool hook denies an agent's shell writes",
         "A Stop check continues a turn once when an ask names no item, or a closing line waits for the owner's word",
-        "Answers, page and hook lines use `pulse.language`, seeded by an agent's first `owner_language`"
+        "Fixed words are English; `pulse.language` (seeded by `owner_language`) is the language of agents' texts"
       ],
       "limits": [
         "Needs the brain store; records live in `shared` only, and a text holding a private region is refused",

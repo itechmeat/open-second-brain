@@ -225,7 +225,7 @@ export const PULSE_LINE_MAX = 200;
 export const PULSE_LINES_MAX = 3;
 /** Most changes of one write and most numbers of one read. */
 export const PULSE_BATCH_MAX = 20;
-/** A language tag such as `en`, `ru` or `pt-BR` (the shape `owner_language` and `pulse.language` take). */
+/** A language tag such as `en` or `en-GB` (the shape `owner_language` and `pulse.language` take). */
 export const LANGUAGE_TAG_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
 /** An item key: lower-case letters, digits and hyphens, at most 64. */
@@ -258,8 +258,8 @@ export const PULSE_STALE_MS = 3 * 24 * 60 * 60 * 1000;
 /**
  * Most characters of the session start block, in the host's measure
  * (design D11). 400 until the footer gained the ask rule's clause (the
- * pulse ask rule); 470 keeps the room the items had, in `ru` too, where
- * the footer is the longer by bytes.
+ * pulse ask rule); 470 keeps the room the items had, the line that names
+ * a non-English board's language included.
  */
 export const PULSE_BLOCK_CHARS = 470;
 /** The fence origin of the text the board hands an agent: the session block and the reply lines. */

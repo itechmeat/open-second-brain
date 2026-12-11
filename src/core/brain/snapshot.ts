@@ -2431,7 +2431,7 @@ function keepLeasesFreshInProcess<T>(fn: () => T): T {
  * Refuse, before anything is written, an archive with two members that
  * would land on one path of the extraction folder `dir`. APFS looks names
  * up without regard to normalization, so an NFC name and its NFD twin
- * ("café" typed on two machines) are one file there; APFS and NTFS look
+ * (one accented word typed on two machines) are one file there; APFS and NTFS look
  * names up without regard to case, so `Note.md` and `note.md` are too.
  * The second member would replace the first and a restore would lose the
  * other record; refused instead, naming both.

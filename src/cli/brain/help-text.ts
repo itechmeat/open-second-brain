@@ -949,9 +949,7 @@ export const VERB_HELP: Record<string, string> = {
     "A setting of one machine (snapshots, storage, embeddings, decision-model endpoints)\n" +
     "is refused with the machine-config key to set instead. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
-    "authority, which an agent cannot override; before that it edits the settings file.\n" +
-    "view.language (en, ru) sets the language of the human view's generated text; it is\n" +
-    "a store setting on every machine, so it needs the brain store.\n",
+    "authority, which an agent cannot override; before that it edits the settings file.\n",
   "migrate-store":
     "usage: o2b brain migrate-store [--wait <seconds>] [--vault <path>] [--json]\n" +
     "       o2b brain migrate-store --dry-run [--vault <path>] [--json]\n" +
@@ -1376,8 +1374,9 @@ export const VERB_HELP: Record<string, string> = {
     "The change command is the machine config key pulse_command, with\n" +
     "pulse_command_timeout_ms (100 to 600000, default 30000) and\n" +
     "pulse_command_window_ms (0 to 60000, default 2000); none has an environment twin.\n" +
-    "Everything printed is in the board language (pulse.language, else en); the verb never\n" +
-    "sets it: an agent's write naming the owner's language seeds it.\n" +
+    "Fixed words are printed in English, record texts as written; the first line names the\n" +
+    "board language (pulse.language, else en). The verb never sets it: an agent's write\n" +
+    "naming the owner's language seeds it.\n" +
     "Each subcommand takes only the flags shown with it; any other is a usage error.\n" +
     `--text-file holds at most ${PULSE_TEXT_FILE_MAX_BYTES} bytes; a file that cannot be read is a usage error.\n` +
     "Exit 0 on success, 1 on a refusal (child-session, not-on-store, invalid, unknown-number,\n" +

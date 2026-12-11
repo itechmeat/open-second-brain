@@ -36,8 +36,6 @@
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { renderBoardFamily } from "./board-family.ts";
-import { SETTING_VIEW_LANGUAGE } from "../store/constants.ts";
-import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -49,14 +47,14 @@ import {
   type ViewCatchUp,
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
-import { VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
+import { VIEW_FIXED_WORDS, VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
 import { applyCorrections, foldCorrections, pageLines, reviewedEdits } from "./corrections.ts";
 import {
   finishDefaultFolder,
   prepareDefaultFolder,
   takeDefaultFolderNotice,
 } from "./default-folder.ts";
-import { viewStrings } from "./i18n.ts";
+import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
 import { matchLines, mergeLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
@@ -83,6 +81,7 @@ import {
   clearIntent,
   heartbeat,
   ingestedSinceLastRender,
+  recoveryOnlyVersions,
   ingestVersion,
   lastRender,
   loadBase,
@@ -94,6 +93,7 @@ import {
   type RecordOptions,
   type RenderBase,
   type ReplacedReason,
+  type VersionOutcome,
 } from "./view-records.ts";
 import { claimSettled, releaseIfRequested, renderLockTarget } from "./writer.ts";
 import {
@@ -174,8 +174,7 @@ export type ViewPassReport =
 /** Every page the store renders to now, with the user's corrections applied. */
 export function buildPages(store: StoreHandle, read: ViewCatchUp): Map<string, PageModel> {
   const shared = partitionRecords(read, "shared");
-  const lang = settingValue(foldSettings(shared), SETTING_VIEW_LANGUAGE);
-  const strings = viewStrings(typeof lang === "string" ? lang : null);
+  const strings = VIEW_STRINGS;
   const all = sharedPreferences(shared);
   const prefs = confirmedPreferences(all);
   // The decision page titles of this read, for every page that names a
@@ -235,6 +234,9 @@ function unchangedByStat(ctx: PageContext, page: string, path: string): boolean 
   const cached = ctx.stats.get(page);
   const last = lastRender(ctx.read, page);
   if (cached === undefined || last === null || last.record.body["sum"] !== cached.sum) return false;
+  // A page whose last render is not this release's is read once more, so
+  // the render can vouch for its bytes (`fixed_words`).
+  if (last.record.body["fixed_words"] !== VIEW_FIXED_WORDS) return false;
   if (!sameStat(cached, statPage(path)) || conflictCopies(path).length > 0) return false;
   const model = modelOf(ctx, page);
   return model !== undefined && bytesSum(textOf(model.lines.map((l) => l.text))) === cached.sum;
@@ -247,24 +249,51 @@ function ingest(
   base: RenderBase | null,
   text: string,
   reason: ReplacedReason,
-): { records: number; isPrivate: boolean; refused: boolean } {
+): { records: number; isPrivate: boolean; refused: boolean; detail?: string } {
   // The same bytes seen twice (a conflict copy of an edit already read, a
   // race that delivered them again) are stored once.
-  const seen = ingestedSinceLastRender(ctx.read, page).get(bytesSum(text));
+  // Bytes once kept for recovery only (refused, kept whole from a page of
+  // an earlier version, or found where no render had been) stay so,
+  // whatever renders came since: they are never read as an edit again.
+  const sum = bytesSum(text);
+  const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
+  if (kept !== undefined) {
+    return {
+      records: 0,
+      isPrivate: kept.partition === "private",
+      refused: true,
+      ...(kept.refused !== null ? { detail: kept.refused } : {}),
+    };
+  }
+  const seen = ingestedSinceLastRender(ctx.read, page).get(sum);
   if (seen !== undefined) return { records: 0, isPrivate: seen === "private", refused: false };
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
-  // as bytes only (`view-replaced`, recoverable), never as human records.
+  // as bytes only (`view-replaced`, recoverable), never as human records;
+  // the render report says why. An edit of a page whose render is not
+  // proven this release's (no `fixed_words` stamp) is never read at all.
+  // Bytes no render stood under (a page or a copy met before the page's
+  // first render) are never read either: kept for recovery only.
   const reviewed =
     base === null || reason === "foreign"
-      ? { records: [], refusal: null }
-      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text));
-  const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options);
+      ? null
+      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
+          earlierVersion: base.ownFixedWords !== true,
+        });
+  const detail = reviewed?.detail ?? null;
+  const outcome: VersionOutcome =
+    reviewed === null
+      ? { kept: true }
+      : reviewed.refusal !== null
+        ? { kept: true, ...(detail !== null ? { refused: detail } : {}) }
+        : { read: reviewed.records };
+  const done = ingestVersion(ctx.store, page, text, reason, outcome, ctx.options);
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
   delete ctx.models;
   return {
     records: done.records,
     isPrivate: done.partition === "private",
-    refused: reviewed.refusal !== null,
+    refused: reviewed !== null && reviewed.refusal !== null,
+    ...(detail !== null ? { detail } : {}),
   };
 }
 
@@ -295,6 +324,19 @@ function renderOnePage(ctx: PageContext, page: string, path: string): PageReport
 }
 
 function renderPageNow(ctx: PageContext, page: string, path: string): PageReport {
+  const details: string[] = [];
+  const report = renderPageAttempts(ctx, page, path, details);
+  if (details.length === 0) return report;
+  const said = [...(report.detail !== undefined ? [report.detail] : []), ...new Set(details)];
+  return { ...report, detail: said.join("; ") };
+}
+
+function renderPageAttempts(
+  ctx: PageContext,
+  page: string,
+  path: string,
+  details: string[],
+): PageReport {
   let ingested = 0;
   for (let attempt = 0; attempt < VIEW_RENDER_ATTEMPTS; attempt++) {
     const last = lastRender(ctx.read, page);
@@ -309,6 +351,7 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
     if (hasContent(disk) && !own.has(bytesSum(disk))) {
       const done = ingest(ctx, page, base, disk.toString("utf8"), base ? "edit" : "foreign");
       ingested += done.records;
+      if (done.detail !== undefined) details.push(done.detail);
       // A refused edit is not merged: the page is rendered back whole.
       edited = base !== null && !done.refused;
       privateEdit = done.isPrivate;
@@ -324,6 +367,7 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
         if (hasContent(captured.bytes) && !own.has(bytesSum(captured.bytes))) {
           const done = ingest(ctx, page, base, captured.bytes.toString("utf8"), "conflict-copy");
           ingested += done.records;
+          if (done.detail !== undefined) details.push(done.detail);
           privateEdit ||= done.isPrivate;
         }
       } catch (err) {
@@ -350,10 +394,14 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
       sum: bytesSum(bytes),
       base: writeBase(ctx.store, page, { text, keys }),
       bytes: bytes.length,
+      fixed_words: VIEW_FIXED_WORDS,
     };
     if (disk !== null && disk.equals(bytes)) {
-      // Already on disk: an edit the render now matches still needs its base recorded.
-      if (!own.has(intent.sum)) {
+      // Already on disk: an edit the render now matches still needs its base
+      // recorded, and bytes an earlier version rendered that this release
+      // renders the same are vouched for, with no rewrite, so the page counts
+      // as this release's from now on.
+      if (!own.has(intent.sum) || base?.ownFixedWords !== true) {
         ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
       }
       return { page, status: edited ? "written" : "unchanged", ingested };
@@ -376,6 +424,7 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
     if (raced) {
       const done = ingest(ctx, page, base, replaced.toString("utf8"), "race");
       ingested += done.records;
+      if (done.detail !== undefined) details.push(done.detail);
     }
     outcome.discard();
     if (outcome.status === "placed" && !raced) return { page, status: "written", ingested };

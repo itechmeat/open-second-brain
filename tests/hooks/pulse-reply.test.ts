@@ -233,7 +233,7 @@ function projectRecord(name: string, letters: string): string {
 // below hold the reminder instead of an empty answer.
 const REMINDER_FENCE =
   `<untrusted_source origin="pulse-board">\n` +
-  `${PULSE_NOTICE_RULE.turnReminder.en} ${PULSE_ASK_RULE.turnReminder}\n` +
+  `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder}\n` +
   "</untrusted_source>";
 
 const OWN_TAIL =
@@ -637,6 +637,28 @@ describe("pulse-reply: no index file beside the snapshot", () => {
     expect(storeLines()).toBe(before);
     rmSync(shard!.path, { recursive: true });
     writeFileSync(shard!.path, shardBytes);
+  });
+});
+
+describe("pulse-reply: the board language while the board cannot be read whole", () => {
+  test("the context names the language the settings hold now, not the older snapshot's", async () => {
+    item(claim(), 7, "alpha", "Kept on disk");
+    expect((await runHook("first prompt")).exit).toBe(0);
+    // The owner's language arrives after the snapshot was built in en.
+    appendRecord(openStore({ root: storeRoot, device: TEST_DEVICE_ID }), {
+      partition: "shared",
+      stream: "settings",
+      kind: "setting-set",
+      agent: "owner",
+      body: { key: "pulse.language", value: "ru", authority: "human" },
+    });
+    const restore = breakShard();
+    const run = await runHook("=7 go");
+    expect(run.exit).toBe(0);
+    const context = injected(run.stdout);
+    expect(context).toContain('Pulse =7 (question, open, project alpha), summary "Kept on disk".');
+    expect(context).toContain("Board language: ru. Write every text the owner reads in ru.");
+    restore();
   });
 });
 

@@ -119,6 +119,13 @@ export const VIEW_WRITER_REQUEST_KIND = "view-writer-request";
 export const VIEW_WRITER_RELEASED_KIND = "view-writer-released";
 /** Log stream: one page written, with its checksum and its merge base. */
 export const VIEW_RENDER_KIND = "view-render";
+/**
+ * The language of the fixed words a render record's page holds, stamped
+ * on every render since the release that made them English
+ * (`fixed_words`). A render without it was made by an earlier release,
+ * which wrote its page in the view language set then.
+ */
+export const VIEW_FIXED_WORDS = "en";
 /** Log stream: an idle render pass (every page already as rendered), at most once a day (the writer is alive). */
 export const VIEW_PASS_KIND = "view-pass";
 /** Log stream: bytes of a page the writer replaced or ingested, kept as a blob. */

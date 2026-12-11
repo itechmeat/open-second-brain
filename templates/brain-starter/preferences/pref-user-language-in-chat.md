@@ -1,13 +1,13 @@
 ---
 kind: brain-preference
-id: pref-russian-in-chat
+id: pref-user-language-in-chat
 created_at: "2026-04-20T14:00:00Z"
 _confirmed_at: "2026-05-02T10:00:00Z"
 unconfirmed_until: "2026-05-04T14:00:00Z"
-tags: [brain, brain/preference, brain/topic/russian-in-chat, brain/scope/writing]
-topic: russian-in-chat
+tags: [brain, brain/preference, brain/topic/user-language-in-chat, brain/scope/writing]
+topic: user-language-in-chat
 _status: confirmed
-principle: "Reply in Russian when the user speaks Russian; repo artifacts stay English."
+principle: "Reply in the language the user speaks; repo artifacts stay English."
 _evidenced_by: []
 _applied_count: 3
 _violated_count: 0

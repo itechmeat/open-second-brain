@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics, routeKey, topicOfRecord } from "../../../src/core/topics/fold.ts";
+import type { EditRecord } from "../../../src/core/view/edit-record.ts";
 import { topicCorrection } from "../../../src/core/view/topic-edits.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 
@@ -213,7 +214,7 @@ describe("topic fold", () => {
       `t:${TOPIC}:d:d1`,
       "- Keep JSONL shards (serves: Store core released)",
       "- Keep one JSONL shard per month (serves: Store core released)",
-    )!;
+    ) as EditRecord[];
     expect(edit[0]!.body["serves"]).toBeUndefined();
     const reworded = topicRec(edit[0]!.kind, edit[0]!.body);
     const decision = (extra: StoreRecord[]) =>

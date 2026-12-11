@@ -324,8 +324,8 @@ export function pulseV2BodyRejection(kind: string, body: Body): string | null {
     case PULSE_TRANSITION_KIND:
       return transitionRejection(body, authority);
     case PULSE_RENUMBER_KIND:
-      // A renumber carries no sentence: its fixed one is rendered in the
-      // board language (design D15); a `text` an earlier build wrote is
+      // A renumber carries no sentence: its fixed one is rendered where it
+      // is shown (design D15); a `text` an earlier build wrote is
       // a field the check does not name. A renumber of an item 2.2.0
       // numbered names the project whose tokens it claims from (design D2,
       // D5): its group's project, or outside projects.

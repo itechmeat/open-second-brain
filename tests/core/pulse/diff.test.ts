@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 
 import { PULSE_DIFF_MAX } from "../../../src/core/pulse/constants.ts";
 import { recordMs } from "../../../src/core/pulse/fold.ts";
-import { pulseLanguage } from "../../../src/core/pulse/i18n.ts";
+import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
@@ -312,18 +312,8 @@ describe("an item's recent changes", () => {
     expect(entries.map((e) => e.id)).toEqual(records.slice(1).map((r) => r.id));
     expect(entries.some((e) => e.text.includes("terminal"))).toBe(false);
     expect(
-      Object.values(pulseLanguage("en").strings.earlierChangeSentence).some((t) =>
-        t.includes("owner"),
-      ),
+      Object.values(PULSE_STRINGS.earlierChangeSentence).some((t) => t.includes("owner")),
     ).toBe(false);
-    expect(pulseLanguage("ru").strings.earlierChangeSentence).toEqual({
-      raised: "Создано предыдущей версией.",
-      edited: "Изменено предыдущей версией.",
-      closed: "Закрыто предыдущей версией.",
-      withdrawn: "Отозвано предыдущей версией.",
-      reopened: "Открыто снова предыдущей версией.",
-      answered: "Отвечено предыдущей версией.",
-    });
   });
 
   test("after a sync the other machine's snapshot holds the same entries with the same ids", () => {

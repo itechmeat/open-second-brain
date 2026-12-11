@@ -37,8 +37,9 @@
  * to the rule; its message is its own.
  *
  * Every text here is a fixed text of the product, so it is English
- * whatever the board language: it stands in no per-language table, and a
- * surface appends it to the text of the board's language.
+ * whatever the board language, like every fixed word: it stands apart
+ * from the board's fixed words (`PULSE_STRINGS`), and a surface appends
+ * it to them.
  *
  * A leaf: this module imports nothing. `tests/core/pulse/ask-rule.test.ts`
  * holds every surface to it.

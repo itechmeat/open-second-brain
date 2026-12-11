@@ -26,7 +26,6 @@ import {
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,
   SETTING_SILENT_DEVICE_DAYS,
-  SETTING_VIEW_LANGUAGE,
   type SettingKey,
 } from "../../store/constants.ts";
 import {
@@ -34,7 +33,6 @@ import {
   PERMISSIONS_DOCUMENT_SETTING,
 } from "../permissions/document.ts";
 import { invalidVaultMapValue, VAULT_MAP_SETTING } from "../portability/vault-map-document.ts";
-import { DEFAULT_VIEW_LANGUAGE, isViewLanguage, VIEW_LANGUAGES } from "../../view/i18n.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { brainConfigKey, brainKeyHome, brainSettingKey } from "./settings-keys.ts";
 import type { YamlSettingValue } from "./settings-yaml-edit.ts";
@@ -113,14 +111,6 @@ function boardSettings(): Record<string, StoreNativeSetting> {
 /** The store-native settings, by name (which is also the store key). */
 export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>> = Object.freeze({
   ...boardSettings(),
-  [SETTING_VIEW_LANGUAGE]: {
-    invalid: (value: unknown) =>
-      SETTING_RULES[SETTING_VIEW_LANGUAGE].valid(value) && isViewLanguage(value as string)
-        ? null
-        : `${SETTING_VIEW_LANGUAGE} must be a language the human view has strings for: ` +
-          `${VIEW_LANGUAGES.join(", ")} (a regional tag such as ru-RU is accepted)`,
-    default: DEFAULT_VIEW_LANGUAGE,
-  },
   // The permissions document of a store-only machine (`_permissions.yaml`
   // once switched): its whole text, validated by the document's own
   // parser. Operator-only: it is the write gate an agent passes through.
@@ -175,12 +165,12 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
     default: SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].fallback,
     operatorOnly: true,
   },
-  // The language of the pulse board's text (change pulse-board,
-  // design D14; change pulse-repair, design D9). Only the shape of the tag
-  // is checked: the fixed words come from the board's own tables, the
-  // record texts are written by people and agents. Not set, the board is
-  // en (view.language is no fallback) until an agent's write that names
-  // the owner's language seeds it, marked seeded; a set by hand clears the
+  // The board language of the pulse board (change pulse-board, design
+  // D14; change pulse-repair, design D9): the owner's language, which
+  // agents write their texts in. Only the shape of the tag is checked: the
+  // fixed words are English, the record texts are written by people and
+  // agents. Not set, the board is en until an agent's write that names the
+  // owner's language seeds it, marked seeded; a set by hand clears the
   // mark.
   [SETTING_PULSE_LANGUAGE]: {
     invalid: (value: unknown) =>

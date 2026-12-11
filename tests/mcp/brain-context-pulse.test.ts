@@ -118,7 +118,7 @@ describe("brain_context's pulse field", () => {
     // the turn reminder.
     const empty = (await context())["pulse"] as string;
     expect(empty).toContain("Pulse board (en), project alpha: 0 open, 0 answered");
-    expect(empty).toContain(PULSE_NOTICE_RULE.footer.en);
+    expect(empty).toContain(PULSE_NOTICE_RULE.footer);
     expect(empty).not.toContain("=al");
     raise("Which database?");
     // No group at all still gives nothing.

@@ -54,6 +54,7 @@ import {
   VIEW_INTENT_DIR,
   VIEW_PASS_INTERVAL_MS,
   VIEW_PASS_KIND,
+  VIEW_FIXED_WORDS,
   VIEW_RENDER_KIND,
   VIEW_REPLACED_KIND,
   VIEW_STATE_DIR,
@@ -65,6 +66,13 @@ import { allRecords, type ViewCatchUp } from "./catch-up.ts";
 export interface RenderBase {
   readonly text: string;
   readonly keys: ReadonlyArray<string | null>;
+  /**
+   * Whether the render was stamped with this release's fixed words
+   * (`fixed_words`, {@link VIEW_FIXED_WORDS}); `false` for a render an
+   * earlier release made, whose page may hold the words of another
+   * language. Absent where the base is not loaded from a render record.
+   */
+  readonly ownFixedWords?: boolean;
 }
 
 /** Why a page version was kept. */
@@ -113,6 +121,32 @@ export function ingestedSinceLastRender(
   );
 }
 
+/**
+ * The versions of `page` kept for recovery only (`recovery_only`, which
+ * {@link ingestVersion} writes on every version not read into records),
+ * whenever they were stored, by checksum, with the reason a refusal gave:
+ * such bytes are never read as an edit again, whatever render came since.
+ */
+export function recoveryOnlyVersions(
+  read: ViewCatchUp,
+  page: string,
+): Map<string, { readonly partition: StorePartition; readonly refused: string | null }> {
+  const out = new Map<
+    string,
+    { readonly partition: StorePartition; readonly refused: string | null }
+  >();
+  for (const v of located(read, VIEW_REPLACED_KIND, page)) {
+    const refused = v.record.body["refused"];
+    if (v.record.body["recovery_only"] === true || typeof refused === "string") {
+      out.set(v.record.body["sum"] as string, {
+        partition: v.partition,
+        refused: typeof refused === "string" ? refused : null,
+      });
+    }
+  }
+  return out;
+}
+
 /** The replaced versions of `page`, oldest first. */
 export function replacedVersions(read: ViewCatchUp, page: string): PlacedRecord[] {
   return located(read, VIEW_REPLACED_KIND, page);
@@ -126,7 +160,11 @@ export function loadBase(store: StoreHandle, render: PlacedRecord): RenderBase |
   if (read.status !== "ok") return null;
   const { text, keys } = read.body;
   if (typeof text !== "string" || !Array.isArray(keys)) return null;
-  return { text, keys: keys.map((k) => (typeof k === "string" ? k : null)) };
+  return {
+    text,
+    keys: keys.map((k) => (typeof k === "string" ? k : null)),
+    ownFixedWords: render.record.body["fixed_words"] === VIEW_FIXED_WORDS,
+  };
 }
 
 /** The text of a replaced version; `null` while its blob has not arrived. */
@@ -160,14 +198,24 @@ export function editIsPrivate(text: string, vault: string | null): boolean {
  * verdict. Throws {@link PartitionUnavailableError} for a private edit on a
  * machine without the private partition, before anything is written.
  */
+/**
+ * What became of a version a pass stores: read into the human records
+ * `read` (an applied edit, even one that changed nothing), or kept for
+ * recovery only (`kept`), with the reason a refusal gave when it was one.
+ */
+export type VersionOutcome =
+  | { readonly read: ReadonlyArray<EditRecord> }
+  | { readonly kept: true; readonly refused?: string };
+
 export function ingestVersion(
   store: StoreHandle,
   page: string,
   text: string,
   reason: ReplacedReason,
-  edits: ReadonlyArray<EditRecord>,
+  outcome: VersionOutcome,
   options: RecordOptions,
 ): { readonly partition: StorePartition; readonly records: number } {
+  const edits = "read" in outcome ? outcome.read : [];
   const isPrivate = editIsPrivate(text, options.vault);
   const partition: StorePartition = isPrivate ? "private" : "shared";
   if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
@@ -185,7 +233,21 @@ export function ingestVersion(
         stream: "log",
         kind: VIEW_REPLACED_KIND,
         agent: options.agent,
-        body: { page, sum: bytesSum(text), blob: blob.sha, bytes: Buffer.byteLength(text), reason },
+        body: {
+          page,
+          sum: bytesSum(text),
+          blob: blob.sha,
+          bytes: Buffer.byteLength(text),
+          reason,
+          // Every version not read into records is kept for recovery only,
+          // whoever stores it and why, and a refusal says why: the same
+          // bytes met again (a replacement that failed, a conflict copy, a
+          // sync after later renders) are never read as an edit.
+          ...("kept" in outcome ? { recovery_only: true } : {}),
+          ...("kept" in outcome && outcome.refused !== undefined
+            ? { refused: outcome.refused }
+            : {}),
+        },
       },
       now,
     );
@@ -235,6 +297,10 @@ export function writeRender(
         sum: intent.sum,
         base: intent.base,
         bytes: intent.bytes,
+        // Only a page this release rendered says its fixed words are
+        // English: an intent an earlier release left, recovered now, does
+        // not, and its page stays one of an earlier version.
+        ...(intent.fixed_words === VIEW_FIXED_WORDS ? { fixed_words: VIEW_FIXED_WORDS } : {}),
       },
     },
     options.now !== undefined ? { now: options.now } : {},
@@ -272,6 +338,8 @@ export interface RenderIntent {
   readonly sum: string;
   readonly base: string;
   readonly bytes: number;
+  /** {@link VIEW_FIXED_WORDS} on an intent of this release; absent on one an earlier release left. */
+  readonly fixed_words?: string;
 }
 
 function intentDir(store: StoreHandle): string {

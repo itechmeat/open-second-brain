@@ -1,0 +1,144 @@
+/**
+ * An edit of a page an earlier version rendered (its render record
+ * carries no `fixed_words` stamp), such as a topic page release 2.6.x
+ * wrote with `view.language` set to `ru`: its words may be another
+ * language's, so no line of it is read. The whole edit is kept for
+ * `o2b view recover`, nothing reaches the store, and the render report
+ * says so in one line. An edit of a page this release rendered is read
+ * by this release's English words, a status the view does not name
+ * refused.
+ */
+import { describe, expect, test } from "bun:test";
+
+import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { foldTopics } from "../../../src/core/topics/fold.ts";
+import { reviewedEdits } from "../../../src/core/view/corrections.ts";
+import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
+import type { PageLine } from "../../../src/core/view/pages.ts";
+import { topicPages } from "../../../src/core/view/topic-pages.ts";
+import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
+import { page26ru } from "./fixtures/topic-page-2-6.ts";
+
+const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
+const ids = seededRandom(7);
+const TOPIC = seededUlid(ids, T0);
+const PAGE = "topics/x/topic.md";
+const PARKED =
+  "an edit made on a page an earlier version rendered was kept for recovery and not applied; " +
+  `o2b view recover ${PAGE} shows it`;
+
+let clock = T0;
+function topicRec(
+  kind: string,
+  body: Record<string, unknown>,
+  authority: "agent" | "human" = "agent",
+): StoreRecord {
+  clock += 60_000;
+  return rec({ physical: clock, kind, topic: TOPIC, body: { authority, ...body } });
+}
+
+/** A topic with decorated lines; the user's own texts are in Russian. */
+const RECORDS: ReadonlyArray<StoreRecord> = [
+  topicRec("topic-create", { title: "Brain store", scope: "project:o2b" }, "human"),
+  topicRec("milestone", { item: "m1", text: "Миграция" }),
+  topicRec("log-entry", {
+    item: "l1",
+    text: "Один файл",
+    class: "rejected",
+    reason: "смена устройств",
+  }),
+];
+
+/** The topic page this release renders. */
+function english(): ReadonlyArray<PageLine> {
+  const pages = topicPages("store", foldTopics(RECORDS), VIEW_STRINGS);
+  return pages.find((p) => p.page.endsWith("/topic.md"))!.lines;
+}
+
+/** The page's lines and keys: as this release renders it, or as 2.6.x wrote it in `ru`. */
+function page(lines: ReadonlyArray<PageLine>) {
+  const texts = lines.map((l) => l.text);
+  const keys = lines.map((l) => l.key);
+  const lineOf = (suffix: string): number => keys.findIndex((k) => k?.endsWith(suffix) === true);
+  return { texts, keys, lineOf };
+}
+
+/** The lines with line `i` replaced by `text`, as the user saved them. */
+function edit(texts: ReadonlyArray<string>, i: number, text: string): string[] {
+  return texts.map((t, j) => (j === i ? text : t));
+}
+
+describe("an edit of a page an earlier version rendered", () => {
+  test("in other words: kept whole for recovery, nothing for the store, one report line", () => {
+    const { texts, keys, lineOf } = page(page26ru(english()));
+    const i = lineOf(":l:rejected:l1");
+    expect(texts[i]).toBe(
+      "- 2026-11-02, отвергнутый подход: Один файл, потому что смена устройств",
+    );
+    const out = reviewedEdits(
+      PAGE,
+      texts,
+      keys,
+      edit(texts, i, texts[i]!.replace("Один файл", "Один файл на машину")),
+      { earlierVersion: true },
+    );
+    expect(out).toEqual({ records: [], refusal: "earlier-version", detail: PARKED });
+  });
+
+  test("in other words, a status line edited: kept the same way", () => {
+    const { texts, keys, lineOf } = page(page26ru(english()));
+    const status = lineOf(":status");
+    const out = reviewedEdits(PAGE, texts, keys, edit(texts, status, "Status: Done"), {
+      earlierVersion: true,
+    });
+    expect(out).toEqual({ records: [], refusal: "earlier-version", detail: PARKED });
+  });
+
+  test("in English words: kept the same way, since nothing proves its words", () => {
+    const { texts, keys, lineOf } = page(english());
+    const m1 = lineOf(":m:m1");
+    const out = reviewedEdits(PAGE, texts, keys, edit(texts, m1, "- [ ] Миграция данных"), {
+      earlierVersion: true,
+    });
+    expect(out).toEqual({ records: [], refusal: "earlier-version", detail: PARKED });
+  });
+});
+
+describe("an edit of a page this release rendered", () => {
+  test("is read by this release's English words", () => {
+    const { texts, keys, lineOf } = page(english());
+    const i = lineOf(":l:rejected:l1");
+    const out = reviewedEdits(
+      PAGE,
+      texts,
+      keys,
+      edit(
+        texts,
+        i,
+        "- 2026-11-02, rejected approach: Один файл на машину, because смена устройств",
+      ),
+    );
+    expect(out.refusal).toBeNull();
+    expect(out.records.map((r) => [r.kind, r.body])).toEqual([
+      [
+        "log-entry",
+        {
+          authority: "human",
+          item: "l1",
+          text: "Один файл на машину",
+          class: "rejected",
+          reason: "смена устройств",
+        },
+      ],
+    ]);
+  });
+
+  test("a status the view does not name is refused, naming the statuses", () => {
+    const { texts, keys, lineOf } = page(english());
+    const out = reviewedEdits(PAGE, texts, keys, edit(texts, lineOf(":status"), "Status: someday"));
+    expect(out).toMatchObject({ records: [], refusal: "refused-line" });
+    expect(out.detail).toContain(
+      "Status: followed by one of Active, Waiting, Blocked, On hold, Done, Closed",
+    );
+  });
+});

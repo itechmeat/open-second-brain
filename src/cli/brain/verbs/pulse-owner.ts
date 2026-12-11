@@ -32,7 +32,7 @@ import { isChildSession, openPulseStore } from "../../../core/pulse/handler.ts";
 import { adoptPulseGroup } from "../../../core/pulse/adopt.ts";
 import { movePulseItem } from "../../../core/pulse/move.ts";
 import { listSpellingItems } from "../../../core/pulse/resolver.ts";
-import { childSessionMessage, pulseGroupLabel, pulseLanguage } from "../../../core/pulse/i18n.ts";
+import { PULSE_STRINGS, pulseGroupLabel } from "../../../core/pulse/i18n.ts";
 import { pulseProjectNamesOf } from "../../../core/pulse/project-name-read.ts";
 import {
   clearPulseProjectName,
@@ -177,9 +177,9 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
   const by = owner("order", json);
   if (typeof by === "number") return by;
   const { store, language, ctx, refused } = by;
-  const { strings: w } = pulseLanguage(language);
+  const w = PULSE_STRINGS;
   // The owner's own word, as every write of the verb: a child session writes nothing.
-  if (isChildSession()) return refused("child-session", childSessionMessage(language));
+  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   if (clear) {
     if (clearPulseProjectOrder(store, ctx).kind === "other-store") {
       return refused("other-store", w.orderOtherStore);
@@ -236,8 +236,8 @@ export function cmdPulseName(argv: ReadonlyArray<string>): number {
   const by = owner("name", json);
   if (typeof by === "number") return by;
   const { store, language, ctx, refused } = by;
-  const { strings: w } = pulseLanguage(language);
-  if (isChildSession()) return refused("child-session", childSessionMessage(language));
+  const w = PULSE_STRINGS;
+  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [arg, raw] = positional as [string, string | undefined];
   // The name's own rule first: it needs no board.
   const name = raw === undefined ? null : pulseTrimName(raw);
@@ -287,15 +287,14 @@ const ADOPT_USAGE = "usage: o2b brain pulse adopt <key> <project|q> [--json]";
 
 /**
  * A target of `adopt` as the listing names it: a project's display name
- * or key, "Outside projects" in the board language (design D10).
+ * or key, "Outside projects" for outside projects (design D10).
  */
 function targetLabel(
   fold: PulseFold,
   id: string,
   store: StoreHandle,
-  language: string,
 ): { readonly key: string; readonly label: string } {
-  const { strings } = pulseLanguage(language);
+  const strings = PULSE_STRINGS;
   if (id === PULSE_OUTSIDE_ID) {
     return { key: PULSE_OUTSIDE_ID, label: pulseGroupLabel(PULSE_OUTSIDE_GROUP, strings) };
   }
@@ -330,8 +329,8 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   const by = owner("adopt", json);
   if (typeof by === "number") return by;
   const { store, language, ctx, refused } = by;
-  const { strings: w } = pulseLanguage(language);
-  if (isChildSession()) return refused("child-session", childSessionMessage(language));
+  const w = PULSE_STRINGS;
+  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [rawKey, rawTarget] = positional as [string, string];
   const key = rawKey.toLowerCase();
   // A partial view cannot tell an unknown key or project from one in a shard not read.
@@ -342,10 +341,7 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   if (!fold.legacyKeys.has(key)) return refused("unknown-group", w.adoptUnknownGroup(rawKey));
   const held = fold.adoptions.get(key);
   if (held !== undefined) {
-    return refused(
-      "already-adopted",
-      w.adoptAlready(key, targetLabel(fold, held, store, language).label),
-    );
+    return refused("already-adopted", w.adoptAlready(key, targetLabel(fold, held, store).label));
   }
   const target = orderedProject(fold, rawTarget);
   if (target === null || target.kind === "old") {
@@ -354,7 +350,7 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   const done = adoptPulseGroup(store, key, target.id, ctx);
   switch (done.kind) {
     case "adopted": {
-      const shown = targetLabel(fold, done.target, store, language);
+      const shown = targetLabel(fold, done.target, store);
       if (json) okJson({ status: "ok", key, target: shown.key, items: done.items, language });
       else ok(w.adoptDone(key, shown.label, done.items));
       return 0;
@@ -364,7 +360,7 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
     case "already-adopted":
       return refused(
         "already-adopted",
-        w.adoptAlready(key, targetLabel(fold, done.target, store, language).label),
+        w.adoptAlready(key, targetLabel(fold, done.target, store).label),
       );
     case "unknown-project":
       return refused("unknown-project", w.orderUnknown(rawTarget));
@@ -400,8 +396,8 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
   const by = owner("move", json);
   if (typeof by === "number") return by;
   const { store, language, ctx, refused } = by;
-  const { strings: w } = pulseLanguage(language);
-  if (isChildSession()) return refused("child-session", childSessionMessage(language));
+  const w = PULSE_STRINGS;
+  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [rawToken, rawTarget] = positional as [string, string];
   const done = movePulseItem(store, rawToken, rawTarget, ctx);
   switch (done.kind) {

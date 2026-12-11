@@ -57,24 +57,23 @@ export interface DetectContradictionsOptions {
 }
 
 /**
- * A starter, deliberately multilingual negation lexicon.
+ * The default negation lexicon: English, the system language.
  *
  * The confirmed-preference detector reads polarity from a structured
  * `signal` field and never inspects text, so it needs no lexicon. Note
  * prose carries no such field, so the stance sign must be derived from
- * the prose itself - and the only language-agnostic structural marker of
- * a reversed stance is a negation particle inserted into an otherwise
- * shared claim.
+ * the prose itself - and the only structural marker of a reversed stance
+ * is a negation particle inserted into an otherwise shared claim.
  *
- * This set is a documented DEFAULT, not a baked-in assumption: callers
- * pass `opts.negationMarkers` to override or extend it for their own
- * languages (mirroring `similarity.ts`, which keeps its stopword set
- * empty rather than bias toward English). It spans several space-
- * delimited scripts; single-glyph CJK negations are out of reach of the
- * whitespace tokeniser and left to a caller-supplied lexicon.
+ * Open Second Brain holds no word of another language: a caller passes
+ * `opts.negationMarkers` to override or extend this set for the languages
+ * its notes are written in (mirroring `similarity.ts`, which keeps its
+ * stopword set empty); no setting does. Prose mostly in a script the set
+ * is not written in has no stance the set can judge, and every consumer
+ * abstains on it ({@link stanceJudgeable}). Prose in another language of
+ * the same script is read with these words.
  */
 export const DEFAULT_NEGATION_MARKERS: ReadonlySet<string> = new Set([
-  // English
   "not",
   "no",
   "never",
@@ -83,28 +82,107 @@ export const DEFAULT_NEGATION_MARKERS: ReadonlySet<string> = new Set([
   "nor",
   "cannot",
   "without",
-  // Romance (es / fr / pt / it)
-  "non",
-  "ne",
-  "pas",
-  "nunca",
-  "sin",
-  "sem",
-  "senza",
-  "sans",
-  "não",
-  "nao",
-  // German
-  "nicht",
-  "kein",
-  "keine",
-  "nie",
-  "ohne",
-  // Russian
-  "не",
-  "нет",
-  "ни",
 ]);
+
+/**
+ * The writing systems a marker set's script is told by, as Unicode
+ * script property names: scripts, not languages. A letter of a script not
+ * named here is covered by no marker set, so text in it is never judged.
+ */
+const STANCE_SCRIPTS: ReadonlyArray<string> = [
+  "Latin",
+  "Cyrillic",
+  "Greek",
+  "Armenian",
+  "Georgian",
+  "Hebrew",
+  "Arabic",
+  "Syriac",
+  "Thaana",
+  "Nko",
+  "Devanagari",
+  "Bengali",
+  "Gurmukhi",
+  "Gujarati",
+  "Oriya",
+  "Tamil",
+  "Telugu",
+  "Kannada",
+  "Malayalam",
+  "Sinhala",
+  "Thai",
+  "Lao",
+  "Tibetan",
+  "Myanmar",
+  "Khmer",
+  "Mongolian",
+  "Ethiopic",
+  "Cherokee",
+  "Canadian_Aboriginal",
+  "Tifinagh",
+  "Hangul",
+  "Hiragana",
+  "Katakana",
+  "Bopomofo",
+  "Han",
+  "Yi",
+];
+
+const LETTER_RE = /\p{L}/gu;
+
+/**
+ * The scripts of a marker set's letters, as one class, by the set's
+ * contents (a caller may add markers to the set it passed before): `null`
+ * when none is named.
+ */
+const coveredLetters = new Map<string, RegExp | null>();
+
+/** How many marker sets' coverage is kept at once. */
+const COVERAGE_CACHE_MAX = 64;
+
+function coverageOf(negationMarkers: ReadonlySet<string>): RegExp | null {
+  const contents = [...negationMarkers].toSorted().join("\u0000");
+  const known = coveredLetters.get(contents);
+  if (known !== undefined) return known;
+  const scripts = new Set<string>();
+  for (const marker of negationMarkers) {
+    for (const letter of marker.match(LETTER_RE) ?? []) {
+      const script = STANCE_SCRIPTS.find((name) =>
+        new RegExp(`\\p{Script=${name}}`, "u").test(letter),
+      );
+      if (script !== undefined) scripts.add(script);
+    }
+  }
+  const covered =
+    scripts.size === 0
+      ? null
+      : new RegExp(`[${[...scripts].map((name) => `\\p{Script=${name}}`).join("")}]`, "u");
+  // A few marker sets live for a process; a bound keeps a caller that
+  // builds a new set per call from growing the table without end.
+  if (coveredLetters.size >= COVERAGE_CACHE_MAX) coveredLetters.clear();
+  coveredLetters.set(contents, covered);
+  return covered;
+}
+
+/**
+ * Whether the stance of `text` can be judged with `negationMarkers`: more
+ * than half of its letters are in a script the markers are written in.
+ * Text mostly in another script has no stance this marker set can read
+ * (a negation there would be a word the set does not hold), so every
+ * consumer abstains on it instead of reading it as positive: a missed
+ * contradiction, never a claimed agreement. Decided by the scripts of the
+ * letters, never by a language's words.
+ */
+export function stanceJudgeable(text: string, negationMarkers: ReadonlySet<string>): boolean {
+  const covered = coverageOf(negationMarkers);
+  if (covered === null) return false;
+  // Both counts are of letters: a number or a symbol of a covered script
+  // (a Roman numeral is Latin) is no letter.
+  const letters = text.match(LETTER_RE) ?? [];
+  if (letters.length === 0) return false;
+  const inScript = letters.filter((letter) => covered.test(letter)).length;
+  return inScript * 2 > letters.length;
+}
 
 /**
  * Narrow projection of a permanent note the detector needs. The caller
@@ -198,7 +276,8 @@ export function extractSpan(text: string, subjectTokens: ReadonlySet<string>): s
  * Notes are bucketed by `subject` (single bucket when absent), paired by
  * prose token similarity at or above `jaccard`, and kept only when the
  * two stance signs - derived structurally from each note's prose -
- * disagree. Each finding quotes the subject-bearing span from both notes
+ * disagree; a pair with a note whose stance cannot be judged
+ * ({@link stanceJudgeable}) is not one. Each finding quotes the subject-bearing span from both notes
  * and carries `action: "ask_user"`: the pair is surfaced for the
  * operator to clarify, never auto-resolved.
  */
@@ -208,10 +287,12 @@ export function detectNoteContradictions(
 ): NoteContradictionFinding[] {
   const negationMarkers = opts.negationMarkers ?? DEFAULT_NEGATION_MARKERS;
   const signById = new Map<string, BrainSignalSign>();
+  const judged = new Set<string>();
   const entries = [];
   for (const n of notes) {
     const tokens = tokenise(n.text);
     signById.set(n.id, deriveNoteStance(tokens, negationMarkers));
+    if (stanceJudgeable(n.text, negationMarkers)) judged.add(n.id);
     entries.push({
       id: n.id,
       bucketKey: n.subject ?? "",
@@ -223,6 +304,7 @@ export function detectNoteContradictions(
   const pairs = findSimilarPairs(entries, { threshold: opts.jaccard });
   const out: NoteContradictionFinding[] = [];
   for (const pair of pairs) {
+    if (!judged.has(pair.a.id) || !judged.has(pair.b.id)) continue;
     const aSign = signById.get(pair.a.id)!;
     const bSign = signById.get(pair.b.id)!;
     if (aSign === bSign) continue;

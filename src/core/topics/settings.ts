@@ -1,6 +1,5 @@
 /**
- * The shared settings topics read (`view.language`, the thresholds of
- * planning), from the `settings` stream of the configured store's
+ * The shared settings topics read (the thresholds of planning), from the `settings` stream of the configured store's
  * `shared` partition: one reader, so the topic tool, the digest's topic
  * section and the page render of `show` cannot disagree on a value.
  */

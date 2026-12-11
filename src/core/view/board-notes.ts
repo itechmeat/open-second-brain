@@ -24,7 +24,7 @@ import { boardYamlString, escapeBoardText } from "./board-escape.ts";
 
 export interface CardNoteOptions {
   readonly storeId: string;
-  /** The view line (design D13.1), in the view language. */
+  /** The view line (design D13.1). */
   readonly about: string;
   readonly columnLabel: (column: BoardColumn) => string;
   /** The name of the item's topic, or `null`. */

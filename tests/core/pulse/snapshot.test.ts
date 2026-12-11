@@ -1103,7 +1103,7 @@ function setLanguage(value: string): void {
 }
 
 describe("a change of the settings alone (A9, A11)", () => {
-  test("rebuilds the snapshot in the new language, rewrites the page on the writer and appends no board record", () => {
+  test("rebuilds the snapshot naming the new language, rewrites the page on the writer and appends no board record", () => {
     const view = mkTemp("o2b-pulse-snapshot-view-");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
@@ -1121,8 +1121,8 @@ describe("a change of the settings alone (A9, A11)", () => {
     expect(result.rebuilt).toBe(true);
     expect(result.changes).toEqual({ changes: [], line_changes: [] });
     expect(onDisk()).toMatchObject({ language: "ru", language_seeded: false });
-    expect(board()).toContain("# Пульс");
-    expect(board()).not.toContain("# Pulse board");
+    expect(board()).toContain("# Pulse board");
+    expect(board()).toContain("Language: ru.");
     expect(shardBytes()).toEqual(pulseShards);
     expect(listShards(partitionDir(store.root, "shared"), { stream: PULSE_STREAM }).length).toBe(
       pulseShards.length,
@@ -1542,7 +1542,7 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     );
   });
 
-  test("outside projects is spoken in the board language", () => {
+  test("outside projects is spoken by its English name, whatever the board language", () => {
     put([
       raiseRec({ at: at(1), item: ref(at(1)), project_id: "outside", n: 1, summary: "of nobody" }),
     ]);
@@ -1560,7 +1560,7 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     const [change] = refresh(at(4)).changes.changes;
     expect(change).toMatchObject({
       project: PULSE_OUTSIDE_GROUP,
-      project_spoken_name: "Вне проектов",
+      project_spoken_name: "Outside projects",
     });
   });
 

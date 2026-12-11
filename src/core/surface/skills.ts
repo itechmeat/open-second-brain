@@ -111,8 +111,10 @@ export function skillRoots(opts: SkillRootsOptions): string[] {
  * shapes a SKILL.md author can write - a scalar string or an inline
  * array - so those are the cases handled:
  *
- *   triggers: "research lookup 调研"        → "research lookup 调研"
- *   triggers: [research, lookup, 调研]      → "research lookup 调研"
+ *   triggers: "research lookup <word>"      → "research lookup <word>"
+ *   triggers: [research, lookup, <word>]    → "research lookup <word>"
+ *
+ * where `<word>` is a keyword in any script, kept as written.
  *
  * A non-string scalar (number/boolean) is not a meaningful keyword
  * source and flattens to the empty string.

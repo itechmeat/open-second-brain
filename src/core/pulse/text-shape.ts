@@ -32,7 +32,7 @@
 
 import { escapeRegex } from "../strings.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
-import { pulseChangePhrases, pulseLatinScript } from "./i18n.ts";
+import { PULSE_CHANGE_PHRASES, pulseLatinScript } from "./i18n.ts";
 import {
   PULSE_ANSWER_MAX,
   PULSE_CHANGE_TEXT_MAX,
@@ -118,7 +118,7 @@ export function isCalendarDate(value: unknown): value is string {
   );
 }
 
-/** Whether `value` is a language tag (`en`, `ru`, `pt-BR`): the shape `owner_language` takes (design D9). */
+/** Whether `value` is a language tag (`en`, `en-GB`): the shape `owner_language` takes (design D9). */
 export function isLanguageTag(value: unknown): value is string {
   return typeof value === "string" && LANGUAGE_TAG_RE.test(value);
 }
@@ -177,7 +177,7 @@ export function textProblem(
   return null;
 }
 
-/** What, in a change text, refers to an earlier reading: the phrases of the board language's row, as a substring, whatever their case. */
+/** What a change text holds that names something by its mark instead of in words: a square bracket, a backtick, an address. */
 const EARLIER_READING_RE = /\[|\]|`|:\/\//;
 
 /** A word as the rules of the ear take it: letters, digits and underscore, of any script. */
@@ -622,16 +622,15 @@ export const NO_TOKENS: ReadonlySet<string> = new Set();
  * change text is written for the ear"), naming `field`, or `null` when it
  * is accepted. After both ends are trimmed: empty; more than
  * {@link PULSE_CHANGE_TEXT_MAX} code points; a line break; a square
- * bracket; a backtick; an address (`://`); a phrase of the board language
- * `language` that refers to an earlier reading, case-insensitively and as
- * a substring (a language with no row uses `en`); then what the ear rule
+ * bracket; a backtick; an address (`://`); a phrase of
+ * {@link PULSE_CHANGE_PHRASES} that refers to an earlier reading,
+ * case-insensitively and as a substring; then what the ear rule
  * refuses, `tokens` being the tokens of the items on the board ({@link
  * boardTokens} of `tokens.ts`): a whole word of that set, whatever its
  * case, is the token of an item. The text is stored as trimmed.
  */
 export function changeTextProblem(
   value: unknown,
-  language: string,
   tokens: ReadonlySet<string>,
   field: string = "change_text",
   max: number = PULSE_CHANGE_TEXT_MAX,
@@ -664,7 +663,7 @@ export function changeTextProblem(
       message: `${field} holds no square bracket, no backtick and no address: name the thing in words`,
     };
   const lower = text.toLowerCase();
-  const phrase = pulseChangePhrases(language).find((p) => lower.includes(p.toLowerCase()));
+  const phrase = PULSE_CHANGE_PHRASES.find((p) => lower.includes(p.toLowerCase()));
   if (phrase !== undefined)
     return {
       field,
@@ -742,7 +741,7 @@ export function spokenTextProblem(
       `${field} holds a private region (<private> or ***PRIVATE***); the pulse board is ` +
         "shared, so keep private text out of it",
     );
-  const problem = changeTextProblem(text, language, tokens, field, PULSE_SPOKEN_TEXT_MAX);
+  const problem = changeTextProblem(text, tokens, field, PULSE_SPOKEN_TEXT_MAX);
   if (problem !== null) return spokenRefusal(field, problem.message);
   const digit = /[0-9]/.exec(text);
   if (digit !== null)
