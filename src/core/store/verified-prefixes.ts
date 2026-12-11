@@ -6,20 +6,42 @@
  * as long as those bytes are unchanged.
  *
  * What is remembered, per shard: the length of a prefix whose every line
- * verified (a read with no diagnostic), the sha256 of those bytes, and the
- * file's stamp (device, inode, size, times) when they were read. A later
- * read trusts the prefix when
+ * verified (a read with no diagnostic), the sha256 of each 1 MiB block of
+ * those bytes ({@link VERIFIED_PREFIXES_BLOCK_BYTES}, the last one partial),
+ * and the file's stamp (device, inode, size, times) when they were read.
  *
- *  - the stamp still vouches for the file (same inode, size and times,
- *    observed outside the racy window, `fs-stamp.ts`), or
- *  - the file is at least as long and its first bytes hash to the
- *    remembered sha256 (an append: only the new tail is verified).
+ * The proof covers the very bytes that are parsed. The reader feeds the
+ * trust object each chunk of the shard right after its `readSync` and
+ * before any line of it is parsed ({@link PrefixTrust.feed}), and a line
+ * skips the envelope check only when its end is at or before the confirmed
+ * end: the end of the longest run of bytes from 0 proven, BY THE BUFFERS
+ * THAT ARE PARSED, to be the bytes that verified before. That run grows
+ * under one of two rules, chosen before the read:
  *
- * Anything else (a shorter file, a changed byte in the prefix, a build
- * that checks lines by other rules) reads the shard whole and verifies
- * every line, as without the memory. A trusted line is still parsed, its
- * device still checked against the shard's, and a blob body still read
- * and checked: only the envelope check of unchanged bytes is skipped.
+ *  - stamp mode (same size, and the stamp still vouches: same inode, size
+ *    and times, observed outside the racy window, `fs-stamp.ts`): after
+ *    each chunk is in the buffer, one `fstat` must still equal the stamp
+ *    that vouched. A write between the two moves the times (ctime cannot
+ *    be set by a user), and the stamp was vouched only when its times are
+ *    at least the racy window older than its read, so a changed file never
+ *    matches. No hashing.
+ *  - hash mode (the file grew, or the stamp does not vouch): each block
+ *    of the remembered prefix is hashed from the bytes fed and compared
+ *    with the remembered one; a match confirms the block, the first
+ *    mismatch ends the run for good.
+ *
+ * Bytes that arrive out of order, with a gap, or past a mismatch end the
+ * run for good: trust is contiguous from 0 only, so a line that spans
+ * chunks or a changed block is verified whole. A line whose end is past
+ * the confirmed end is verified, as without the memory: a changed line is
+ * reported, never handed out clean.
+ *
+ * Anything else (no entry, a shorter file) trusts nothing and reads the
+ * shard whole, verifying every line, as without the memory; the blocks of
+ * what it verifies are hashed along the way, to remember. A trusted line
+ * is still parsed, its device still checked against the shard's, and a
+ * blob body still read and checked: only the envelope check of unchanged
+ * bytes is skipped.
  *
  * Only the hooks opt in ({@link trustVerifiedPrefixes}): they must answer
  * inside the host's time limit on a large store (today the session start
@@ -53,7 +75,8 @@
  * middle of a write leaves the old file whole, and a file cut short does
  * not parse, so it is never trusted. Every entry vouches only for the
  * bytes it hashed, so an old entry a writer puts back after another
- * dropped it trusts nothing that changed since.
+ * dropped it trusts nothing that changed since: its blocks are compared
+ * with the bytes the reader holds, never with a separate read.
  *
  * It is written as soon as what it holds is worth keeping, not only when
  * the process exits: once the reads have checked many lines since the
@@ -76,7 +99,7 @@
  */
 
 import { createHash, type Hash } from "node:crypto";
-import { type BigIntStats, fstatSync, mkdirSync, readFileSync, readSync } from "node:fs";
+import { type BigIntStats, fstatSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
 import { atomicWriteText } from "../fs-atomic.ts";
@@ -97,7 +120,15 @@ const MEMORY_FILE = "verified-prefixes";
  * pins the code that writes and reads an entry and fails until this is
  * raised with any change to it.
  */
-export const VERIFIED_PREFIXES_LAYOUT = 1;
+export const VERIFIED_PREFIXES_LAYOUT = 2;
+
+/**
+ * The block the prefix is hashed by. The reader reads a shard from byte 0
+ * in chunks of this size, so each chunk it feeds completes whole blocks;
+ * `tests/core/store/verified-prefixes-mid-read.test.ts` holds the two
+ * equal.
+ */
+export const VERIFIED_PREFIXES_BLOCK_BYTES = 1 << 20;
 
 /**
  * What the remembered checks were made under: the rules a line is checked
@@ -117,13 +148,16 @@ export const VERIFIED_PREFIXES_VERIFIER = `envelope-rules-${ENVELOPE_RULES_VERSI
  */
 export const VERIFIED_PREFIXES_EAGER_LINES = 4096;
 
-const HASH_CHUNK_BYTES = 1 << 20;
-
 interface PrefixEntry {
   /** Bytes from the shard's start whose every line verified. */
   readonly size: number;
-  /** sha256 of those bytes. */
-  readonly sha256: string;
+  /**
+   * sha256 of each {@link VERIFIED_PREFIXES_BLOCK_BYTES} block of those
+   * bytes from byte 0, the last one partial (ending at `size`):
+   * `Math.ceil(size / VERIFIED_PREFIXES_BLOCK_BYTES)` of them, none for
+   * an empty prefix.
+   */
+  readonly blocks: readonly string[];
   readonly dev: bigint;
   readonly ino: bigint;
   readonly mtimeNs: bigint;
@@ -153,10 +187,19 @@ const stats = { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 
 /** Lines the reads of this process checked since the memory was last written. */
 let checkedSinceWrite = 0;
 
+/** Whether `raw` is an entry's block list: one hex sha256 per block of a prefix of `size` bytes, no other. */
+function isBlockList(raw: unknown, size: number): raw is readonly string[] {
+  if (!Array.isArray(raw) || raw.length !== Math.ceil(size / VERIFIED_PREFIXES_BLOCK_BYTES)) {
+    return false;
+  }
+  return raw.every((sum) => typeof sum === "string" && /^[0-9a-f]{64}$/.test(sum));
+}
+
 /**
  * Counters since the process started: lines whose envelope check was
- * skipped, lines checked in a trusting read, prefix hashes taken to prove
- * an unchanged prefix, entries remembered.
+ * skipped, lines checked in a trusting read, blocks of a remembered prefix
+ * whose hash was compared with the bytes read (hash mode), entries
+ * remembered.
  */
 export function verifiedPrefixStats(): {
   readonly trustedLines: number;
@@ -324,8 +367,7 @@ function parseEntries(text: string): Map<string, PrefixEntry> {
       typeof e["size"] !== "number" ||
       !Number.isSafeInteger(e["size"]) ||
       e["size"] < 0 ||
-      typeof e["sha256"] !== "string" ||
-      !/^[0-9a-f]{64}$/.test(e["sha256"]) ||
+      !isBlockList(e["blocks"], e["size"]) ||
       typeof e["readAtMs"] !== "number"
     ) {
       continue;
@@ -333,7 +375,7 @@ function parseEntries(text: string): Map<string, PrefixEntry> {
     try {
       out.set(key, {
         size: e["size"],
-        sha256: e["sha256"],
+        blocks: [...e["blocks"]],
         dev: BigInt(e["dev"] as string),
         ino: BigInt(e["ino"] as string),
         mtimeNs: BigInt(e["mtimeNs"] as string),
@@ -370,7 +412,7 @@ function serialise(entries: ReadonlyMap<string, PrefixEntry>): string {
     const e = entries.get(key)!;
     shards[key] = {
       size: e.size,
-      sha256: e.sha256,
+      blocks: e.blocks,
       dev: String(e.dev),
       ino: String(e.ino),
       mtimeNs: String(e.mtimeNs),
@@ -421,36 +463,49 @@ export function resetVerifiedPrefixesForTests(): void {
   scopeEntries = null;
 }
 
-function hashOfPrefix(fd: number, size: number): string | null {
-  const hash = createHash("sha256");
-  const chunk = Buffer.alloc(Math.min(HASH_CHUNK_BYTES, Math.max(size, 1)));
-  let position = 0;
-  while (position < size) {
-    const n = readSync(fd, chunk, 0, Math.min(chunk.length, size - position), position);
-    if (n === 0) return null;
-    hash.update(chunk.subarray(0, n));
-    position += n;
-  }
-  return hash.digest("hex");
+/** Whether `stat` is still the file the entry's stamp vouched for (every field equal). */
+function stampEqual(entry: PrefixEntry, stat: BigIntStats): boolean {
+  return (
+    entry.dev === stat.dev &&
+    entry.ino === stat.ino &&
+    BigInt(entry.size) === stat.size &&
+    entry.mtimeNs === stat.mtimeNs &&
+    entry.ctimeNs === stat.ctimeNs
+  );
 }
 
-/** A trusting read of one shard: what it may skip and what it must hash to remember. */
+/**
+ * A trusting read of one shard: what it may skip, proven by the bytes it
+ * is fed as it reads them.
+ */
 export interface PrefixTrust {
-  /** A line that ends at or before this byte skips the envelope check. */
-  readonly trustedUntil: number;
   /**
-   * The hash the read feeds every byte it reads, from the start, to
-   * remember the shard's new prefix; `null` when the remembered entry
-   * still stands as it is.
+   * The end of the longest run of bytes from 0 proven so far to be the
+   * verified bytes BY THE BUFFERS THAT WERE PARSED. A line that ends at or
+   * before it skips the envelope check. The end never moves back.
    */
-  readonly hash: Hash | null;
+  confirmedUntil(): number;
+  /**
+   * The bytes of one chunk the read just got from `readSync` at `base`,
+   * called before any line of it is parsed. Feeds must be contiguous from
+   * byte 0. In stamp mode one `fstat` after the bytes are in the buffer
+   * extends the confirmed run over the chunk (capped at the remembered
+   * size) while the stamp that vouched still holds; in hash mode every
+   * remembered block whose bytes are now complete is compared, a match
+   * extends the run to the block's end. A mismatch, a stamp that moved,
+   * bytes out of order or a gap ends the trust for good. Never throws.
+   */
+  feed(base: number, bytes: Buffer): void;
   /** Counts one line: skipped (trusted) or checked. */
   count(trusted: boolean): void;
   /**
    * After the read: remember the shard as verified up to `nextOffset`
-   * when the read was clean (no diagnostic, nothing held back) and the
-   * file did not change while it was read; forget it when the read was
-   * not clean.
+   * when the read was clean (no diagnostic, nothing held back), every byte
+   * of the file was fed and the file did not change while it was read;
+   * forget the entry when the read was not clean. The entry stores the
+   * block hashes of the bytes this read parsed. A read under a stamp that
+   * vouched to the end keeps the entry as it is (nothing new to remember);
+   * one whose stamp stopped vouching mid-read remembers nothing.
    */
   finish(read: {
     readonly clean: boolean;
@@ -489,8 +544,10 @@ export function prefixTrustFor(
   const entries = memory === null ? scopedMemory(located.file) : memory.entries;
   const entry = entries.get(key);
   const size = Number(before.size);
-  let trustedUntil = 0;
-  let stands = false;
+  // Stamp mode: the entry stands and each chunk is proven by one `fstat`.
+  // Hash mode: the remembered blocks are compared with the bytes fed.
+  let stamp = false;
+  let compared = false;
   if (entry !== undefined && size >= entry.size) {
     if (
       size === entry.size &&
@@ -506,23 +563,82 @@ export function prefixTrustFor(
         before,
       )
     ) {
-      trustedUntil = entry.size;
-      stands = true;
+      stamp = true;
     } else {
-      stats.prefixHashes += 1;
-      let sum: string | null = null;
-      try {
-        sum = hashOfPrefix(fd, entry.size);
-      } catch {
-        sum = null;
-      }
-      if (sum === entry.sha256) trustedUntil = entry.size;
+      compared = true;
     }
   }
-  const hash = stands ? null : createHash("sha256");
+  /** The confirmed end of the verified bytes (a run from 0). */
+  let confirmed = 0;
+  /** The trust ended for good: nothing past `confirmed` is trusted. */
+  let stopped = !stamp && !compared;
+  /** The feeds stopped being contiguous from 0: nothing more is proven or remembered. */
+  let broken = false;
+  /** The first byte not yet fed. */
+  let fed = 0;
+  // Hash mode: the remembered block being confirmed, and its running hash
+  // from the block's start (`null` once every block is confirmed).
+  let block = 0;
+  let blockHash: Hash | null = compared ? createHash("sha256") : null;
+  // The new entry: the blocks of the whole read, hashed as fed. None in
+  // stamp mode (no hashing there: the entry stands).
+  const blocks: string[] = [];
+  let newHash: Hash | null = stamp ? null : createHash("sha256");
+
   return {
-    trustedUntil,
-    hash,
+    confirmedUntil: () => confirmed,
+    feed(base, bytes) {
+      if (base !== fed || broken) {
+        stopped = true;
+        broken = true;
+        return;
+      }
+      const end = base + bytes.length;
+      fed = end;
+      // The new entry's blocks: the running hash is cut at each block boundary.
+      for (let cursor = 0; newHash !== null && cursor < bytes.length;) {
+        const boundary = (blocks.length + 1) * VERIFIED_PREFIXES_BLOCK_BYTES;
+        const take = Math.min(bytes.length - cursor, boundary - (base + cursor));
+        newHash.update(bytes.subarray(cursor, cursor + take));
+        cursor += take;
+        if (base + cursor === boundary) {
+          blocks.push(newHash.digest("hex"));
+          newHash = createHash("sha256");
+        }
+      }
+      if (stopped) return;
+      if (stamp) {
+        // The bytes are in the buffer: the stamp that vouched must still hold.
+        try {
+          if (stampEqual(entry!, fstatSync(fd, { bigint: true })))
+            confirmed = Math.min(entry!.size, end);
+          else stopped = true;
+        } catch {
+          stopped = true;
+        }
+        return;
+      }
+      // Hash mode: the bytes of the remembered prefix feed the block being confirmed.
+      const inPrefix = Math.min(end, entry!.size) - base;
+      if (inPrefix > 0 && blockHash !== null) blockHash.update(bytes.subarray(0, inPrefix));
+      // Every remembered block whose bytes are complete is compared; the
+      // first mismatch ends the trust for good.
+      while (
+        block < entry!.blocks.length &&
+        fed >= Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry!.size)
+      ) {
+        const sum = blockHash!.digest("hex");
+        stats.prefixHashes += 1;
+        if (sum !== entry!.blocks[block]) {
+          stopped = true;
+          blockHash = null;
+          return;
+        }
+        confirmed = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry!.size);
+        block += 1;
+        blockHash = block < entry!.blocks.length ? createHash("sha256") : null;
+      }
+    },
     count(trusted) {
       if (trusted) stats.trustedLines += 1;
       else {
@@ -538,7 +654,10 @@ export function prefixTrustFor(
         }
         return;
       }
-      if (hash === null || read.nextOffset !== read.size) return;
+      // Under a stamp that vouched to the end of the read the entry stands
+      // as it is; one that stopped vouching has nothing to remember.
+      if (stamp) return;
+      if (broken || read.nextOffset !== read.size || fed !== read.size || newHash === null) return;
       let after: BigIntStats;
       try {
         after = fstatSync(fd, { bigint: true });
@@ -554,9 +673,11 @@ export function prefixTrustFor(
       ) {
         return;
       }
+      // The last block is partial unless the size is a whole number of blocks.
+      if (fed % VERIFIED_PREFIXES_BLOCK_BYTES !== 0) blocks.push(newHash.digest("hex"));
       entries.set(key, {
         size: read.size,
-        sha256: hash.digest("hex"),
+        blocks,
         dev: after.dev,
         ino: after.ino,
         mtimeNs: after.mtimeNs,

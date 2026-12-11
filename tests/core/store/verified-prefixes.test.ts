@@ -37,6 +37,9 @@ import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore, readStoreId } from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor, partitionDir } from "../../../src/core/store/store-paths.ts";
 import {
+  VERIFIED_PREFIXES_BLOCK_BYTES,
+  VERIFIED_PREFIXES_LAYOUT,
+  VERIFIED_PREFIXES_VERIFIER,
   flushVerifiedPrefixes,
   resetVerifiedPrefixesForTests,
   trustVerifiedPrefixes,
@@ -134,6 +137,24 @@ function memoryFiles(e: StoreEnv): string[] {
     : [];
 }
 
+/** The block hashes of a prefix, as an entry holds them: one per 1 MiB block from byte 0, the last partial. */
+function blockHashesOf(bytes: Buffer): string[] {
+  const blocks: string[] = [];
+  for (
+    let at = 0;
+    at < bytes.length || (at === 0 && bytes.length === 0);
+    at += VERIFIED_PREFIXES_BLOCK_BYTES
+  ) {
+    blocks.push(
+      createHash("sha256")
+        .update(bytes.subarray(at, at + VERIFIED_PREFIXES_BLOCK_BYTES))
+        .digest("hex"),
+    );
+    if (bytes.length === 0) break;
+  }
+  return blocks;
+}
+
 /** One byte of the shard turned into another, same length. */
 function changeByte(path: string, find: string, replace: string): void {
   const text = readFileSync(path, "utf8");
@@ -211,17 +232,19 @@ describe("verified prefixes", () => {
     trustingRead(env);
     trustingRead(env);
     // A memory entry that vouches for changed bytes, as a planted or a
-    // mistaken file could: the stamp and the hash of the shard as it is now.
+    // mistaken file could: the stamp and the block hashes of the shard as
+    // it is now.
     changeByte(path, "event 2", "event X");
     const [file] = memoryFiles(env);
     const memory = JSON.parse(readFileSync(file!, "utf8")) as {
       shards: Record<string, Record<string, unknown>>;
     };
     const stat = statSync(path, { bigint: true });
+    const bytes = readFileSync(path);
     memory.shards[`shared/${SHARD}`] = {
       ...memory.shards[`shared/${SHARD}`],
       size: Number(stat.size),
-      sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
+      blocks: blockHashesOf(bytes),
       dev: String(stat.dev),
       ino: String(stat.ino),
       mtimeNs: String(stat.mtimeNs),
@@ -248,6 +271,71 @@ describe("verified prefixes", () => {
     const after = trustingRead(env);
     expect(after.stats).toMatchObject({ trustedLines: 0, verifiedLines: 8, remembered: 1 });
     expect(trustingRead(env).stats).toMatchObject({ trustedLines: 8, verifiedLines: 0 });
+  });
+
+  test("a memory of layout 1 (a whole-prefix sha256, no blocks) is read as empty and written as layout 2", () => {
+    env = makeStoreEnv("o2b-verified-layout-", { legacyTree: false });
+    const path = append(env, 0, 6);
+    trustingRead(env);
+    const [file] = memoryFiles(env);
+    const memory = JSON.parse(readFileSync(file!, "utf8")) as {
+      version: number;
+      verifier: string;
+      shards: Record<string, Record<string, unknown>>;
+    };
+    expect(memory.version).toBe(VERIFIED_PREFIXES_LAYOUT);
+    const entry = memory.shards[`shared/${SHARD}`]!;
+    expect(entry["blocks"]).toEqual(blockHashesOf(readFileSync(path)));
+    // What a layout-1 file held: the same entry with the whole prefix's
+    // sha256 and no blocks.
+    const layout1 = {
+      ...memory,
+      version: 1,
+      shards: {
+        [`shared/${SHARD}`]: {
+          size: entry["size"],
+          sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
+          dev: entry["dev"],
+          ino: entry["ino"],
+          mtimeNs: entry["mtimeNs"],
+          ctimeNs: entry["ctimeNs"],
+          readAtMs: entry["readAtMs"],
+        },
+      },
+    };
+    writeFileSync(file!, JSON.stringify(layout1));
+    // Read as empty: every line is verified once more ...
+    const after = trustingRead(env);
+    expect(after.stats).toMatchObject({ trustedLines: 0, verifiedLines: 6, remembered: 1 });
+    // ... and remembered under the new layout.
+    const written = JSON.parse(readFileSync(file!, "utf8")) as {
+      version: number;
+      verifier: string;
+      shards: Record<string, unknown>;
+    };
+    expect(written).toEqual({
+      version: 2,
+      verifier: VERIFIED_PREFIXES_VERIFIER,
+      shards: expect.any(Object),
+    });
+    expect(trustingRead(env).stats).toMatchObject({ trustedLines: 6, verifiedLines: 0 });
+    // An entry whose block count does not match its size is not trusted.
+    const mismatch = JSON.parse(readFileSync(file!, "utf8")) as {
+      shards: Record<string, Record<string, unknown>>;
+    };
+    mismatch.shards[`shared/${SHARD}`]!["blocks"] = [];
+    writeFileSync(file!, JSON.stringify(mismatch));
+    expect(trustingRead(env).stats).toMatchObject({ trustedLines: 0, verifiedLines: 6 });
+  });
+
+  test("the reader's chunk is the block the prefix is hashed by", () => {
+    // The reader feeds each chunk whole, so a chunk completes blocks; pinned by the module's text.
+    const reader = readFileSync(
+      resolve(HERE, "..", "..", "..", "src", "core", "store", "reader.ts"),
+      "utf8",
+    );
+    expect(reader).toContain("const READ_CHUNK_BYTES = VERIFIED_PREFIXES_BLOCK_BYTES;");
+    expect(VERIFIED_PREFIXES_BLOCK_BYTES).toBe(1024 * 1024);
   });
 
   test("two processes reading and writing the memory at once leave one that reads", async () => {
@@ -373,8 +461,9 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       return { first, second, afterFirst, stats: verifiedPrefixStats() };
     });
     expect(result.afterFirst).toMatchObject({ trustedLines: 0, verifiedLines: 20, remembered: 1 });
-    // The second read hashed the prefix once (the stamp is inside the racy
-    // window), trusted all 20 lines and remembered the shard anew.
+    // The second read compared the prefix's one block by hash (the stamp
+    // is inside the racy window), trusted all 20 lines and remembered the
+    // shard anew.
     expect(result.stats).toMatchObject({
       trustedLines: 20,
       verifiedLines: 20,
