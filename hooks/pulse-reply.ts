@@ -198,6 +198,8 @@ function boardReply(
       typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
     // The session's group, and the key 2.2.0 gave its folder: a 2.2.0
     // group of that key no write adopted yet is the session's own.
+    // The board language now, from the settings (the snapshot's when they
+    // cannot be read whole): a snapshot from disk may name an older one.
     const text = renderReplyContext(
       snapshot,
       index,
@@ -205,6 +207,7 @@ function boardReply(
       replies,
       { measure: room.measure, ceiling: room.ceiling },
       pulseFolderKeyOf(cwd, vault),
+      refreshed.incomplete.length > 0 ? pulseBoardLanguage(opened.store) : snapshot.language,
     );
     // The last guard, as every hook applies it.
     // The context is built within the same ceiling, so the guard cuts nothing.

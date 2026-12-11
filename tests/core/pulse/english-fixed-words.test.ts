@@ -32,7 +32,7 @@ import {
 } from "../../../src/core/pulse/text-shape.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { boardStore } from "./fixtures/board-store.ts";
-import { at, claimAndItem } from "./fixtures/records.ts";
+import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 
 /** Sample texts an owner or an agent writes, in three scripts. */
 const RU_SUMMARY = "Какую базу выбрать?";
@@ -134,12 +134,60 @@ describe("a board whose language is ru", () => {
   });
 });
 
+describe("the fixed sentences a snapshot holds", () => {
+  test("a template an earlier release stored in another language is shown in English; a writer's own sentence as written", () => {
+    const board = boardStore("o2b-pulse-english-fixed-");
+    try {
+      const project = ref(at(0));
+      const closed = ref(at(1));
+      const seen = ref(at(2));
+      board.put([
+        projectRec({ key: "alpha", id: project, letters: "al", at: at(0) }),
+        raiseRec({ item: closed, project_id: project, n: 1, at: at(1), text: RU_SUMMARY }),
+        raiseRec({ item: seen, project_id: project, n: 2, at: at(2), kind: "notice" }),
+        transitionRec({
+          item: closed,
+          op: "closed",
+          at: at(3),
+          authority: "human",
+          fixed: true,
+          text: "\u0417\u0430\u043a\u0440\u044b\u0442\u043e.",
+        }),
+        transitionRec({
+          item: seen,
+          op: "closed",
+          at: at(4),
+          authority: "human",
+          fixed: true,
+          via: "seen",
+          text: "\u041f\u0440\u043e\u0441\u043c\u043e\u0442\u0440\u0435\u043d\u043e.",
+        }),
+      ]);
+      const { snapshot } = board.refresh(at(10));
+      expect(snapshot.fixed_words).toBe("en");
+      const diff = (id: string) =>
+        snapshot.groups.flatMap((g) => g.items).find((i) => i.id === id)!.diff;
+      expect(diff(closed).map((e) => [e.op, e.text, e.fixed])).toEqual([
+        ["raised", RU_SUMMARY, false],
+        ["closed", "Closed by the owner from a terminal.", true],
+      ]);
+      expect(diff(seen).at(-1)!.text).toBe("Marked as seen by the owner on the page.");
+    } finally {
+      board.cleanup();
+    }
+  });
+});
+
 describe("the script of the board language comes from the platform's data, not a list", () => {
   test("a non-Latin script refuses Latin letters in a spoken text, a Latin or unknown one allows them", () => {
     for (const tag of ["ru", "uk", "sr", "ja", "zh-Hant", "ko", "ar", "he", "hi", "ka", "am", "tt"])
       expect(pulseLatinScript(tag), tag).toBe(false);
     for (const tag of ["en", "en-GB", "de", "pt-BR", "sr-Latn", "be-Latn", "uz", "xx", "x"])
       expect(pulseLatinScript(tag), tag).toBe(true);
+    // A tag the platform refuses whole keeps the script subtag it names.
+    for (const tag of ["ru-Cyrl-RU-RU", "en-Cyrl-US-US", "yue-Hant-HK-HK"])
+      expect(pulseLatinScript(tag), tag).toBe(false);
+    for (const tag of ["sr-Latn-RS-RS", "xx-YY-ZZ"]) expect(pulseLatinScript(tag), tag).toBe(true);
   });
 
   test("a spoken text in the board's own script passes, a Latin word in it is refused", () => {

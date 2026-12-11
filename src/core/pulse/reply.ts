@@ -545,9 +545,11 @@ export interface ReplyBudget {
  * read, and the last line then says how many reply lines were not read
  * and asks the agent to have the owner send them again. The lines come
  * in prompt order, then, on a board whose language is not English, the
- * sentence that names it for the agent's texts (its room is kept first).
- * The session is in `group`, and its folder had the key `folderKey` under
- * 2.2.0 (`null` when unknown).
+ * sentence that names it for the agent's texts (its room is kept first):
+ * `language`, the board language now, which a caller that reads the
+ * settings passes; the snapshot's own by default, which may be older
+ * when the snapshot comes from disk. The session is in `group`, and its
+ * folder had the key `folderKey` under 2.2.0 (`null` when unknown).
  */
 export function renderReplyContext(
   snapshot: PulseSnapshot,
@@ -556,18 +558,19 @@ export function renderReplyContext(
   replies: ReadonlyArray<ReplyLine>,
   budget: ReplyBudget,
   folderKey: string | null = null,
+  language: string = snapshot.language,
 ): string {
   // The fence escapes tag-like text in the body, line by line, so a line
   // is measured as the fence writes it.
   const measure = (line: string): number => budget.measure(neutralizeUntrustedText(line));
   const fence = budget.measure(fenceUntrustedContent("", PULSE_BLOCK_ORIGIN));
-  const language = pulseOwnerLanguageLine(snapshot.language);
+  const named = pulseOwnerLanguageLine(language);
   const lines = contextLines(snapshot, index, group, replies, folderKey, {
     measure,
-    room: budget.ceiling - fence - (language === null ? 0 : measure(language) + 1),
+    room: budget.ceiling - fence - (named === null ? 0 : measure(named) + 1),
   });
   return fenceUntrustedContent(
-    [...lines, ...(language === null ? [] : [language])].join("\n"),
+    [...lines, ...(named === null ? [] : [named])].join("\n"),
     PULSE_BLOCK_ORIGIN,
   );
 }

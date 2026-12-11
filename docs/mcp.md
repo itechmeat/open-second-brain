@@ -3094,9 +3094,10 @@ board entry point and rewrites the page with the new language in its
 header, with no board record written. Every fixed word of the page, the
 session start block, the prompt hook's lines, the refusals, the fixed
 change sentences and the verb is English, whatever the board language
-(until this release a Russian table followed `ru`). Record texts are
-shown as written, in any language and script, and every limit counts
-them in code points.
+(until this release a Russian table followed `ru`); a change sentence
+an earlier release stored as the product's own in another language is
+shown in English. Record texts are shown as written, in any language and
+script, and the board's limits count them in code points.
 
 The session start hook adds the group's block to the session context,
 charged before the topic heads and the pinned context: its counts, in

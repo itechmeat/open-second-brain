@@ -473,21 +473,30 @@ export function pulseSnapshotIndex(
 
 /**
  * An item's recent changes as the snapshot holds them (design D15): the
- * record's sentence, or the fixed sentence of its op where the record
- * carries none (a 2.2.0 record, a
- * renumber, a rename, an adoption), so every machine shows the same
- * list. A raise or a change of an item with no sentence was made by a
- * record of 2.2.0 (every such record of this release carries one), which
- * an agent or the owner may have written: its sentence names neither.
+ * writer's own sentence as it was written; the product's sentence, where
+ * the record marks its sentence as the product's template, as this
+ * release writes it (the template of its op, or of the owner's mark of a
+ * notice seen), whatever language an earlier release stored it in; or the
+ * fixed sentence of its op where the record carries none (a 2.2.0 record,
+ * a renumber, a rename, an adoption), so every machine shows the same
+ * list and every fixed sentence is English. A raise or a change of an
+ * item with no sentence was made by a record of 2.2.0 (every such record
+ * of this release carries one), which an agent or the owner may have
+ * written: its sentence names neither.
  */
 function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
-  const { changeSentence, earlierChangeSentence } = PULSE_STRINGS;
+  const { changeSentence, earlierChangeSentence, seenSentence } = PULSE_STRINGS;
   const earlier: Readonly<Partial<Record<PulseDiffOp, string>>> = earlierChangeSentence;
+  const textOf = (entry: FoldedDiffEntry): string => {
+    if (entry.text === null) return earlier[entry.op] ?? changeSentence[entry.op];
+    if (!entry.fixed) return entry.text;
+    return entry.via === "seen" ? seenSentence : changeSentence[entry.op];
+  };
   return diff.map((entry) => ({
     id: entry.id,
     at: isoOf(entry.at),
     op: entry.op,
-    text: pulseOneLine(entry.text ?? earlier[entry.op] ?? changeSentence[entry.op]),
+    text: pulseOneLine(textOf(entry)),
     spoken_text: oneLineOrNull(entry.spoken_text),
     // Where the sentence came from, decided where the record's sentence
     // was read (change pulse-spoken-ear): the product's template when the

@@ -568,8 +568,9 @@ const en: PulseStrings = {
  * (change pulse-spoken-ear), from the language tag and never from a
  * language list of this product: the platform's likely-subtag data
  * (`Intl.Locale.maximize`, CLDR) names the tag's script, an explicit
- * script subtag included (`sr-Latn` is Latin, `sr` is not). A tag whose
- * script is unknown allows Latin letters.
+ * script subtag included (`sr-Latn` is Latin, `sr` is not); a tag the
+ * platform refuses keeps the script subtag it names. A tag whose script
+ * is unknown allows Latin letters.
  */
 export function pulseLatinScript(language: string): boolean {
   if (!LANGUAGE_TAG_RE.test(language)) return true;
@@ -577,9 +578,24 @@ export function pulseLatinScript(language: string): boolean {
   try {
     script = new Intl.Locale(language).maximize().script;
   } catch {
-    return true;
+    // A tag the platform refuses whole (a region twice, say) keeps the
+    // script it names itself, read by the tag's grammar.
+    script = scriptSubtag(language);
   }
-  return script === undefined || script === "Latn";
+  return script === undefined || script.toLowerCase() === "latn";
+}
+
+/**
+ * The script subtag a language tag names by its grammar (BCP 47): four
+ * letters right after the primary language and its extended language
+ * subtags (up to three of three letters); `undefined` when it names none.
+ */
+function scriptSubtag(tag: string): string | undefined {
+  const subtags = tag.split("-");
+  let at = 1;
+  while (at < subtags.length && at <= 3 && /^[A-Za-z]{3}$/.test(subtags[at]!)) at += 1;
+  const candidate = subtags[at];
+  return candidate !== undefined && /^[A-Za-z]{4}$/.test(candidate) ? candidate : undefined;
 }
 
 /** The fixed words of the board: English, whatever the board language. */
