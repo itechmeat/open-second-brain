@@ -13,7 +13,9 @@
  *   2. An opener is closed by the next line of its mark, as long or longer, alone, at its
  *      column; inside, any other fence-like line, a line left of that column, or the end is doubt.
  *   3. Outside fences, a fence-like run behind a list or quote marker, a tab or four columns is
- *      doubt; quoted lines and lines indented four columns are dropped; the rest is prose.
+ *      doubt; quoted lines, the lines after one up to a blank line or a fence (they may continue
+ *      it lazily), and lines indented four columns (one column of the white space after a
+ *      marker is the marker's, a tab's included) are dropped; the rest is prose.
  *   4. Private markers alternate open and close outside fences, hold no backtick between them,
  *      and leave no fence-like run on their lines once their text is removed.
  *   5. In a paragraph every backtick run is closed by a later run of its length, no backslash
@@ -23,11 +25,12 @@
  * question-mark rule alone decides, as on a machine with no model. For a
  * text in the grammar the prose is its paragraphs with private regions and
  * inline code removed (an item token alone in a span is kept, so the model
- * sees that a line names an item), then secret-shaped tokens redacted by
- * the product's redactor over the whole text, each line as it stands (a
- * label that ends a line joined with its value on the next), and only then
- * each paragraph made one line and the whole cut (invariant 6: a cut only
- * ever shortens text that is already sanitised).
+ * sees that a line names an item), each paragraph made one line, then
+ * secret-shaped tokens redacted by the product's redactor over the whole
+ * text in exactly the form that is sent (a label and its value parted by
+ * a line break are read as the model reads them, on one line), and only
+ * then the whole cut (invariant 6: a cut only ever shortens text that is
+ * already sanitised).
  *
  * Every step is a linear scan of characters or lines: no regular
  * expression with a nested or an overlapping repetition handles the
@@ -37,12 +40,7 @@
  */
 
 import { EGRESS_REDACTION_OPTIONS } from "../egress/guard.ts";
-import {
-  PRIVATE_CLOSE_TAG_RE,
-  PRIVATE_OPEN_TAG_RE,
-  redactRawOutput,
-  wasScanTruncated,
-} from "../redactor.ts";
+import { PRIVATE_CLOSE_TAG_RE, PRIVATE_OPEN_TAG_RE, scanRawOutput } from "../redactor.ts";
 import { TOKEN_PATTERN } from "./resolver.ts";
 
 /** The longest text read at all, in UTF-16 code units; a longer one sends nothing. */
@@ -108,10 +106,15 @@ function linePrefix(line: string): LinePrefix {
     if (code === QUOTE) {
       j += 1;
       c += 1;
-      if (j < line.length && isBlank(line.charCodeAt(j))) c = advance(c, line.charCodeAt(j++));
+      // The one space that belongs to the marker is one column, of a tab
+      // too: the tab's other columns indent the content.
+      base = c;
+      if (j < line.length && isBlank(line.charCodeAt(j))) {
+        base = c + 1;
+        c = advance(c, line.charCodeAt(j++));
+      }
       i = j;
       col = c;
-      base = c;
       quotes += 1;
       continue;
     }
@@ -132,10 +135,15 @@ function linePrefix(line: string): LinePrefix {
     if (end !== -1 && (end === line.length || isBlank(line.charCodeAt(end)))) {
       c += end - j;
       j = end;
-      if (j < line.length) c = advance(c, line.charCodeAt(j++));
+      // As for a quote: one column of the white space after the marker is
+      // the marker's, so five columns after it are four of indentation.
+      base = c;
+      if (j < line.length) {
+        base = c + 1;
+        c = advance(c, line.charCodeAt(j++));
+      }
       i = j;
       col = c;
-      base = c;
       listed = true;
       continue;
     }
@@ -326,6 +334,11 @@ function outsideKind(prefix: LinePrefix): "dropped" | "prose" {
 function layoutLines(lines: ReadonlyArray<string>): LineKind[] | AskProseRefusal {
   const kinds: LineKind[] = [];
   let open: { readonly mark: number; readonly length: number; readonly col: number } | null = null;
+  // Whether the lines since the last blank line or fence stand in a quote
+  // or may continue one lazily: a line with no marker right after a quoted
+  // line may be the quote's own text (CommonMark's lazy continuation), and
+  // only a blank line or a fence settles that it is not.
+  let inQuote = false;
   for (const line of lines) {
     const blank = blankLine(line);
     const prefix = linePrefix(line);
@@ -354,13 +367,16 @@ function layoutLines(lines: ReadonlyArray<string>): LineKind[] | AskProseRefusal
       continue;
     }
     if (blank) {
+      inQuote = false;
       kinds.push("blank");
       continue;
     }
     if (run === 0) {
-      kinds.push(outsideKind(prefix));
+      if (prefix.quoted) inQuote = true;
+      kinds.push(inQuote ? "dropped" : outsideKind(prefix));
       continue;
     }
+    inQuote = false;
     if (prefix.quotes > 0 || prefix.listed) return "fence_in_container";
     if (prefix.lead > 3 || tabBefore(line, prefix.first)) return "indented_fence";
     const mark = line.charCodeAt(prefix.first);
@@ -534,9 +550,8 @@ function vouchedParagraphs(text: string): string[] | AskProseRefusal {
   let paragraph: string[] = [];
   const flush = (): AskProseRefusal | null => {
     if (paragraph.length === 0) return null;
-    // Its lines stay lines until the redactor has read them: a label and
-    // its value stand on one line, and a rule that reads to a line's end
-    // must not run on into the next line's text.
+    // An inline code span may run over the paragraph's lines: they are
+    // read together, and made one line only after the span is removed.
     const code = withoutInlineCode(paragraph.join("\n"));
     paragraph = [];
     if ("refusal" in code) return code.refusal;
@@ -559,7 +574,12 @@ function vouchedParagraphs(text: string): string[] | AskProseRefusal {
 
 /** Whether `code` is white space a line is made one line over. */
 const isWhite = (code: number): boolean =>
-  code === SPACE || code === TAB || code === 0x0a || code === 0x0d || code === 0x0c;
+  code === SPACE ||
+  code === TAB ||
+  code === 0x0a ||
+  code === 0x0b ||
+  code === 0x0c ||
+  code === 0x0d;
 
 /**
  * `text` with every run of white space made one space, and no end white
@@ -579,97 +599,35 @@ function oneLine(text: string): string {
 }
 
 /**
- * `paragraph`'s lines, a line that ends in a separator (`:` or `=`, a label
- * waiting for its value) joined with the next one, so the redactor reads a
- * label and its value on one line. No other lines are joined: a line the
- * redactor reads to its end must not run on into unrelated text. Linear.
- */
-function labelLines(paragraph: string): string {
-  const lines = paragraph.split("\n");
-  // The last character other than white space emitted so far, kept as
-  // lines are appended: each line is read once, from its own end, and
-  // nothing emitted is read again (a line of white space alone keeps it).
-  let last = lastOther(lines[0]!, -1);
-  const out: string[] = [lines[0]!];
-  for (let k = 1; k < lines.length; k += 1) {
-    out.push(last === 0x3a || last === 0x3d ? " " : "\n", lines[k]!);
-    last = lastOther(lines[k]!, last);
-  }
-  return out.join("");
-}
-
-/**
- * `text` with every run of spaces and tabs inside a line made one space,
- * each line's leading white space kept (at most three columns: a line
- * indented more is not prose), in one pass. The redactor's rule for a
- * `key: value` line takes time that grows with the square of a run of
- * white space after the colon; the redaction itself reads no run's
- * length, so the runs are made one space before it reads the text.
- */
-function squeezeRuns(text: string): string {
-  const out: string[] = [];
-  let k = 0;
-  let lineStart = true;
-  while (k < text.length) {
-    const code = text.charCodeAt(k);
-    if (code === 0x0a) {
-      out.push("\n");
-      lineStart = true;
-      k += 1;
-      continue;
-    }
-    if (isBlank(code)) {
-      const start = k;
-      while (k < text.length && isBlank(text.charCodeAt(k))) k += 1;
-      out.push(lineStart ? text.slice(start, k) : " ");
-      continue;
-    }
-    const start = k;
-    while (k < text.length && text.charCodeAt(k) !== 0x0a && !isBlank(text.charCodeAt(k))) k += 1;
-    out.push(text.slice(start, k));
-    lineStart = false;
-  }
-  return out.join("");
-}
-
-/** The last character of `line` that is not white space, else `fallback`. */
-function lastOther(line: string, fallback: number): number {
-  for (let k = line.length - 1; k >= 0; k -= 1) {
-    const code = line.charCodeAt(k);
-    if (!isBlank(code)) return code;
-  }
-  return fallback;
-}
-
-/**
  * The prose of `text` a model may read, whole, every sanitising step done
  * before any cut (invariant 6), or nothing to send and why: the grammar
  * of the module docblock first, on the original lines; then inline code
- * and private regions removed from every paragraph, a label that ends a
- * line joined with its value on the next, the redactor run once over the
- * whole text, each line as it stands; only then is each paragraph made
- * one line. A cut afterwards may only shorten text that is already
- * sanitised. Nothing to send also when nothing remains, the text is too
- * long to read or the redactor could not scan it whole. Pure, never
- * throws.
+ * and private regions removed from every paragraph, and each paragraph
+ * made one line, as it is sent; only then the redactor, run once over the
+ * whole text in exactly the form that leaves the machine, so no step after
+ * it can join a label and a value it read apart (a model reads a label
+ * and a value parted by a line break as one line). A cut afterwards may
+ * only shorten text that is already sanitised. Nothing to send also when
+ * nothing remains, the text is too long to read or the redactor could not
+ * scan it whole. Pure, never throws.
  */
 export function prepareAskProse(text: string): PreparedAskProse {
   try {
     if (text.length > ASK_TEXT_MAX_CHARS) return { kind: "nothing", reason: "too_long" };
     const vouched = vouchedParagraphs(text);
     if (!Array.isArray(vouched)) return { kind: "nothing", reason: vouched };
-    if (vouched.length === 0) return { kind: "nothing", reason: "empty" };
-    const redacted = redactRawOutput(
-      squeezeRuns(vouched.map(labelLines).join("\n\n")),
-      EGRESS_REDACTION_OPTIONS,
-    );
-    if (wasScanTruncated(redacted)) return { kind: "nothing", reason: "unscanned" };
-    const prose = redacted
-      .split("\n\n")
-      .map(oneLine)
-      .filter((line) => line !== "")
-      .join("\n");
-    return prose === "" ? { kind: "nothing", reason: "empty" } : { kind: "prose", text: prose };
+    // Every run of white space one space: the form that is sent, and the
+    // redactor's colon rule reads no long run (its time grows with the
+    // square of one after a label).
+    const lines = vouched.map(oneLine).filter((line) => line !== "");
+    if (lines.length === 0) return { kind: "nothing", reason: "empty" };
+    // The truncation flag of this scan, not a marker searched for in the
+    // result: the text itself may name the marker.
+    const scanned = scanRawOutput(lines.join("\n"), EGRESS_REDACTION_OPTIONS);
+    if (scanned.truncated) return { kind: "nothing", reason: "unscanned" };
+    return scanned.text === ""
+      ? { kind: "nothing", reason: "empty" }
+      : { kind: "prose", text: scanned.text };
   } catch {
     return { kind: "nothing", reason: "unscanned" };
   }

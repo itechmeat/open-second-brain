@@ -136,6 +136,7 @@ import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constan
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
 import { detectHookRuntime, runsPulseToolWrite } from "./detect.ts";
 import { automatedRun } from "./automated-run.ts";
+import { resolveHookModelVault } from "./hook-vault.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
 import type { ToolResult, TurnSignal } from "./transcript.ts";
@@ -335,8 +336,13 @@ function namesToken(line: string, token: string): boolean {
  * of the board's open and answered questions, approvals and actions. Pure.
  */
 export function uncoveredQuestionLines(message: string, tokens: Iterable<string>): string[] {
+  return uncoveredOf(questionLines(message), tokens);
+}
+
+/** The lines of `questions` that name none of `tokens`. Pure. */
+function uncoveredOf(questions: ReadonlyArray<string>, tokens: Iterable<string>): string[] {
   const known = [...tokens].filter((t) => t.length > 0);
-  return questionLines(message).filter((line) => !known.some((t) => namesToken(line, t)));
+  return questions.filter((line) => !known.some((t) => namesToken(line, t)));
 }
 
 /** Where a hit came from: the question-mark rule or the decision model. */
@@ -605,7 +611,12 @@ export interface PulseAskCheckOptions {
    * applies and the model sees no prompt.
    */
   readonly turn?: TurnSignal;
-  /** The vault of the config, for the decision model's vault opt-out; absent, none. */
+  /**
+   * The vault of the config, for the decision model's vault opt-out (null:
+   * none is configured); absent, with `vaultUnexaminable` absent too, it is
+   * resolved from the config the check reads (`resolveHookModelVault`), so
+   * a caller that names no vault never skips a vault's opt-out.
+   */
   readonly vault?: string | null;
   /**
    * A vault is configured and cannot be examined, so its opt-out cannot be
@@ -654,10 +665,11 @@ export async function pulseAskVerdict(
     // Whether a model judges at all is read before the board: with the use
     // off and no question line, the snapshot is not read. A configured
     // vault that cannot be examined keeps its opt-out: no model.
-    const config =
-      options.vaultUnexaminable === true
-        ? null
-        : askVerdictConfig(configPath, options.vault ?? null, options.env);
+    const { vault, examinable } =
+      options.vault === undefined && options.vaultUnexaminable === undefined
+        ? resolveHookModelVault(configPath)
+        : { vault: options.vault ?? null, examinable: options.vaultUnexaminable !== true };
+    const config = examinable ? askVerdictConfig(configPath, vault, options.env) : null;
     const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
     if (questions.length === 0 && !modelOn) return null;
     const [{ openPulseStore }, { readPulseSnapshot }] = await Promise.all([
@@ -690,7 +702,8 @@ export async function pulseAskVerdict(
         )
         .map((item) => item.number),
     );
-    const uncovered = uncoveredQuestionLines(message, tokens);
+    // The question lines read once, above: the message is not scanned again.
+    const uncovered = uncoveredOf(questions, tokens);
     if (uncovered.length > 0)
       return { text: pulseAskText(uncovered, "question_mark"), source: "question_mark" };
     // The question-mark rule found nothing uncovered: a decision model may

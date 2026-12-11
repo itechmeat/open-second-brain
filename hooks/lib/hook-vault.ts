@@ -40,9 +40,9 @@ export function resolveHookVault(): string | null {
  * dream day check reads it (`null` when it cannot be read; the vault is
  * then resolved as before, without it).
  */
-function loadHookConfig(): ConfigDiscovery | null {
+function loadHookConfig(configPath?: string): ConfigDiscovery | null {
   try {
-    return discoverConfig();
+    return discoverConfig(configPath);
   } catch {
     return null;
   }
@@ -149,9 +149,12 @@ export interface HookModelVault {
   readonly examinable: boolean;
 }
 
-/** The vault a hook's model egress answers to ({@link HookModelVault}). Never throws. */
-export function resolveHookModelVault(): HookModelVault {
-  const config = loadHookConfig();
+/**
+ * The vault a hook's model egress answers to ({@link HookModelVault}), by
+ * the machine config, or by the one at `configPath`. Never throws.
+ */
+export function resolveHookModelVault(configPath?: string): HookModelVault {
+  const config = loadHookConfig(configPath);
   if (config === null) return { vault: null, examinable: false };
   let vault: string | null;
   try {

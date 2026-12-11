@@ -3130,10 +3130,13 @@ marker or four columns in, an escaped or unmatched backtick, a private
 marker without its pair, markup) sends nothing: no request is made, and the
 question-mark rule alone decides, as with no decision model. For a text in
 the grammar, `<private>` regions, fenced code, every line indented four
-columns or more and quoted lines are removed; every paragraph loses its
-inline code (an item token alone in a span kept), a label that ends a line
-is joined with its value on the next, and the redactor reads the whole
-text, line by line, before each paragraph is made one line. Every
+columns or more (one column of the white space after a list or quote
+marker, a tab's included, belongs to the marker), quoted lines and the
+lines after a quoted line up to a blank line or a fence (they may continue
+the quote) are removed; every paragraph loses its inline code (an item
+token alone in a span kept) and is made one line, and only then does the
+redactor read the whole text, in exactly the form that is sent, so a label
+and its value parted by a line break are read together. Every
 sanitising step runs on the whole text before any cut; the cut only
 shortens text already sanitised. The token check reads the closing line
 whole, before the cut. A text with nothing left sends nothing. A

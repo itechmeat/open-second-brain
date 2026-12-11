@@ -141,6 +141,19 @@ describe("invariant 6: a cut only shortens text already sanitised", () => {
   test("a label that ends a line is read with its value on the next line", () => {
     expect(closingProse("The new one:\npassword:\nhunter2 is set.", ALL)).not.toContain("hunter2");
   });
+
+  test("a label and its value parted by a line break are redacted as the model reads them, on one line", () => {
+    for (const text of [
+      "The key\napi_key\n: hunter2 is set.",
+      "Run it with --password\nhunter2 then.",
+      "api_key:\f\nhunter2 later.",
+      "token\n\u000b: hunter2 later.",
+    ])
+      for (const cut of [ALL, 600, 37]) {
+        expect(closingProse(text, cut), JSON.stringify(text)).not.toContain("hunter2");
+        expect(openingProse(text, cut) ?? "", JSON.stringify(text)).not.toContain("hunter2");
+      }
+  });
 });
 
 describe("inline code", () => {
@@ -201,6 +214,13 @@ describe("crafted messages cost linear time", () => {
       "a label and a long run of spaces",
       `password:${" ".repeat(ASK_TEXT_MAX_CHARS - "password:ordinary prose".length)}ordinary prose`,
     ],
+    // A paragraph is made one line before the redactor reads it: many short
+    // lines of labels, separators and flags become one long line.
+    ["labels and separators on their own lines", atCap("api_key\n: x\n")],
+    ["flags on their own lines", atCap("--password\n")],
+    ["labels that end their lines", atCap("password:\n")],
+    ["a scheme that ends its lines", atCap("Authorization: Bearer\n")],
+    ["labels and open quotes", atCap('password: "\n')],
   ])("at the read limit, %s, the whole preparation is linear", (_name, text) => {
     expect(text.length).toBe(ASK_TEXT_MAX_CHARS);
     const started = performance.now();
@@ -386,6 +406,23 @@ describe("over generated documents with credentials, no value survives any cut",
     (v) => `access_token=${v}`,
     (v) => `apiKey: ${v}`,
   ];
+  /**
+   * A label and its value parted by a line break, which the model reads
+   * as one line: the separator ends the label's line or opens the value's,
+   * white space a line is made one line over stands around the break.
+   */
+  const SPLIT: ReadonlyArray<(value: string) => string> = [
+    (v) => `password:\n${v}`,
+    (v) => `api_key\n: ${v}`,
+    (v) => `password\n= ${v}`,
+    (v) => `--password\n${v}`,
+    (v) => `--token\n${v}`,
+    (v) => `api_key:\f\n${v}`,
+    (v) => `secret:\u000b\n${v}`,
+    (v) => `token\n\u000b: ${v}`,
+    (v) => `Authorization: Bearer\n${v}`,
+    (v) => `client_secret\r\n:\t${v}`,
+  ];
   const WORDS = ["alpha", "beta", "gamma", "delta", "omega"];
 
   function document(next: () => number, case_: number): string {
@@ -396,8 +433,8 @@ describe("over generated documents with credentials, no value survives any cut",
       const value = `cv-${case_}-${k}-zz`;
       const lead = next() < 0.5 ? `${words(1 + Math.floor(next() * 4))} ` : "";
       const credential =
-        next() < 0.2
-          ? `${lead}password:\n${value} ${words(2)}`
+        next() < 0.3
+          ? `${lead}${pick(SPLIT)(value)} ${words(2)}`
           : `${lead}${pick(LABELS)(value)}${next() < 0.5 ? ` ${words(2)}` : ""}`;
       paragraphs.push(words(1 + Math.floor(next() * 12)), credential);
     }

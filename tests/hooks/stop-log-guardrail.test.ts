@@ -796,6 +796,35 @@ describe("the end-of-turn ask check", () => {
     }
   });
 
+  // A model that never answers holds the hook no longer than its budget:
+  // the turn ends as if no model were there, and the process exits.
+  test("a decision model that never answers holds the hook only for its budget, and the hook process ends", async () => {
+    const server = await startFakeSystemOne();
+    try {
+      server.setReply(() => ({ hang: true }));
+      const config = join(tmp, "config-ask-hang.yaml");
+      writeFileSync(
+        config,
+        `decision_model_enabled: "true"\ndecision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n`,
+      );
+      const env = { ...PERSON, OPEN_SECOND_BRAIN_CONFIG: config };
+      const started = performance.now();
+      const run = await runHook(
+        claudeStop("The patch is ready. Waiting for your word."),
+        env,
+        HOOK,
+        30_000,
+      );
+      const took = performance.now() - started;
+      expect(server.requests).toHaveLength(1);
+      expect(run).toEqual({ stdout: "", exit: 0 });
+      // The budget is under two seconds; the process start adds a little.
+      expect(took).toBeLessThan(8_000);
+    } finally {
+      await server.close();
+    }
+  }, 40_000);
+
   test("a turn whose ask the board took is left alone; a refused attempt is not", async () => {
     // The raise the board took, and the snapshot it refreshed.
     const raise = pulseWrite(

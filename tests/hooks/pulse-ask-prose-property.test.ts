@@ -55,6 +55,39 @@ describe("the review's notes, as fixed examples", () => {
     const message = ["<private>x</private>~~~", "internal planning note", "~~~", "", "Done."];
     for (const out of outputs(message.join("\n"))) expect(out).not.toContain("planning");
   });
+
+  test("a tab after a list marker gives the marker one column: code indented past it stays out", () => {
+    // Five columns of white space after a marker: one belongs to the
+    // marker, four indent code inside the item (CommonMark, tabs).
+    for (const line of [
+      "-\t  internal planning note",
+      "-\t   internal planning note",
+      "- \t  internal planning note",
+      "1.\t   internal planning note",
+      "1)\t\tinternal planning note",
+      ">\t  - internal planning note",
+    ])
+      for (const out of outputs(`Intro.\n\n${line}\n\nDone.`))
+        expect(out, JSON.stringify(line)).not.toContain("planning");
+    // Four columns or fewer after the marker are the item's text.
+    expect(closingProse("-\tfirst step\n\nDone.", ALL)).toBe("- first step\nDone.");
+    expect(closingProse("1.\tfirst step", ALL)).toBe("1. first step");
+  });
+
+  test("a line that may continue a quote lazily is not sent", () => {
+    const message = "> quoted line\ninternal planning note\nmore of it\n\nShould I proceed?";
+    for (const out of outputs(message)) expect(out).not.toContain("planning");
+    for (const out of outputs(message)) expect(out).not.toContain("more of it");
+    expect(closingProse(message, ALL)).toBe("Should I proceed?");
+    // A blank line ends the quote: the next paragraph is prose again.
+    expect(closingProse("> quoted line\n\nThe plan holds.", ALL)).toBe("The plan holds.");
+  });
+
+  test("a quoted mention of the truncation marker is prose, not an unscanned text", () => {
+    expect(closingProse("The log ends in ***SCAN_TRUNCATED*** here. Done.", ALL)).toBe(
+      "The log ends in ***SCAN_TRUNCATED*** here. Done.",
+    );
+  });
 });
 
 /** A small seeded generator, so a failing case can be replayed. */
@@ -112,11 +145,16 @@ class Text {
   words(): string {
     return Array.from({ length: this.int(2, 5) }, () => this.pick(WORDS)).join(" ");
   }
-  /** A paragraph of one or two lines, its secrets in inline code or private regions. */
-  prose(): string[] {
+  /** A word of its own that must survive, noted as kept. */
+  keep(): string {
     this.names += 1;
     const keep = `keepword${String.fromCharCode(97 + (this.names % 26))}${this.names}`;
     this.kept.push(keep);
+    return keep;
+  }
+  /** A paragraph of one or two lines, its secrets in inline code or private regions. */
+  prose(): string[] {
+    const keep = this.keep();
     const parts = [this.words(), keep];
     for (let k = this.int(0, 2); k > 0; k -= 1) {
       const roll = this.next();
@@ -169,9 +207,25 @@ class Text {
       : `${pad}${mark.repeat(length + this.int(0, 1))}`;
     return [`${pad}${run}${info}`, ...body, closing];
   }
-  /** An indented code block: after a blank line, every line four columns in. */
+  /** An indented code block: after a blank line, every line four columns in, by spaces or tabs. */
   indented(): string[] {
-    return ["", `    ${this.secret()} ${this.pick(WORDS)}`, `    ${this.pick(WORDS)}`];
+    const pad = (): string => (this.decoy() ? this.pick(["\t", " \t", "   \t", "  \t "]) : "    ");
+    return ["", `${pad()}${this.secret()} ${this.pick(WORDS)}`, `${pad()}${this.pick(WORDS)}`];
+  }
+  /**
+   * A list item whose marker a tab follows, and code indented past the
+   * marker's one column: five columns of white space or more after it. The
+   * tab reaches at least one column wherever the item stands, so four
+   * spaces after it always make five; at the left margin fewer do.
+   */
+  tabbedItem(atMargin: boolean): string[] {
+    const marker = this.pick(["-", "*", "+", "1.", "2)", "10."]);
+    const before = this.pick(["\t", " \t"]);
+    // At the left margin: the columns the separator reaches past the marker.
+    const reach = before === "\t" ? 4 - marker.length : 4 - ((marker.length + 1) % 4) + 1;
+    const spaces =
+      atMargin && this.chance(0.7) ? Math.max(0, 5 - reach) + this.int(0, 2) : 4 + this.int(0, 2);
+    return [`${marker}${before}${" ".repeat(spaces)}${this.secret()} ${this.pick(WORDS)}`];
   }
   /** A private block over several lines, anything inside it. */
   privateBlock(): string[] {
@@ -190,6 +244,7 @@ class Text {
     if (!this.decoys && depth > 0 && this.quoting) return this.prose();
     if (roll < 0.55) return this.fence();
     if (roll < 0.62) return this.indented();
+    if (this.decoys && roll < 0.66) return this.tabbedItem(depth === 0);
     if (roll < 0.7) return this.privateBlock();
     return this.prose();
   }
@@ -201,7 +256,11 @@ class Text {
     }
     return out;
   }
-  /** A quote: every line carries its marker, a blank one too; its prose is not kept. */
+  /**
+   * A quote: every line carries its marker, a blank one too; its prose is
+   * not kept. With decoys, lines with no marker may follow it at once: a
+   * lazy continuation of its last paragraph.
+   */
   quote(depth: number): string[] {
     const before = this.kept.length;
     this.quoting = true;
@@ -210,23 +269,34 @@ class Text {
     );
     this.quoting = false;
     this.kept.length = before;
+    if (this.decoy())
+      for (let k = this.int(1, 2); k > 0; k -= 1) lines.push(`${this.secret()} ${this.words()}`);
     return lines;
   }
-  /** A list item: a line of its own text, then its blocks at its content column. */
+  /**
+   * A list item: a line of its own text (kept, with no decoys), then its
+   * blocks at its content column. The marker is followed by spaces or a
+   * tab (which reaches the next multiple of four columns); with decoys,
+   * code indented four columns past the content column may follow.
+   */
   item(depth: number): string[] {
     const marker = this.pick(["-", "*", "1.", "2)"]);
+    const tab = this.chance(0.3);
     const spaces = this.decoy() ? this.int(1, 3) : 1;
-    const width = marker.length + spaces;
+    const width = tab ? 4 : marker.length + spaces;
     const before = this.kept.length;
+    const text = this.decoys ? this.words() : `${this.words()} ${this.keep()}`;
+    // With no decoys, an item a tab opens holds its text alone: blocks four
+    // columns in would hold a fence the grammar cannot vouch for.
+    const nested = tab && !this.decoys ? [] : this.blocks(depth, this.int(1, 2));
     const lines = [
-      `${marker}${" ".repeat(spaces)}${this.words()}`,
-      "",
-      ...this.blocks(depth, this.int(1, 2)).map((line) =>
-        line === "" ? "" : `${" ".repeat(width)}${line}`,
-      ),
+      `${marker}${tab ? "\t" : " ".repeat(spaces)}${text}`,
+      ...(nested.length > 0 ? [""] : []),
+      ...nested.map((line) => (line === "" ? "" : `${" ".repeat(width)}${line}`)),
     ];
+    if (this.decoy()) lines.push("", `${" ".repeat(width + 4)}${this.secret()} ${this.words()}`);
     // Prose nested four columns or more is dropped as code: not kept.
-    if (width >= 4 || depth > 1) this.kept.length = before;
+    if (width >= 4 || depth > 1) this.kept.length = before + (this.decoys ? 0 : 1);
     return lines;
   }
   document(): string {
