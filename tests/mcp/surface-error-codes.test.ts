@@ -556,7 +556,7 @@ describe("every operation-dispatching tool answers unknown_operation", () => {
     [
       "brain_rules",
       { action: BOGUS },
-      "brain_rules: 'action' must be one of unclassified, classify, check",
+      "brain_rules: 'action' must be one of unclassified, batch, classify, check",
     ],
   ];
 

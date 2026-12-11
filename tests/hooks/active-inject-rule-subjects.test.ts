@@ -73,7 +73,7 @@ test("the count of rules to classify and this agent's strikes ride the session s
   });
   const context = await sessionStart();
   expect(context).toContain(
-    "282 confirmed rule(s) await classification: say whom each is about with brain_rules action classify",
+    "282 confirmed rule(s) await classification. At a pause in the user's work, never in the middle of a task, take one batch with brain_rules action batch",
   );
   expect(context).toContain(
     "Your rules about the person were refused or held back 3 time(s) in 30 days; until that ages out, a rule about the person from you needs the owner's own sentence in raw.",

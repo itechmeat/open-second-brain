@@ -43,6 +43,7 @@
 
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet } from "../store/fold.ts";
+import { PRODUCT_AUTHORITY, withoutVoidedRepairs } from "../repairs/records.ts";
 import { DAY_MS } from "../store/constants.ts";
 
 /** Events stream: whom a rule is about. */
@@ -168,13 +169,23 @@ function textOf(value: unknown): string | null {
  * The subjects among `input`, by preference id: one register per rule
  * (authority, then the later clock), and the quarantine that names the
  * winning record, if any.
+ *
+ * A subject the product's repair wrote (`repairs/rules/rules-without-subject.ts`,
+ * authority `product`) is the weakest: any agent's or the owner's
+ * classification beats it. A repair record the owner's undo voids is read
+ * as never written (`repairs/records.ts`).
  */
 export function foldRuleSubjects(input: Iterable<StoreRecord>): Map<string, RuleSubject> {
-  const { records } = prepareRecords(input);
+  const { records } = prepareRecords(withoutVoidedRepairs([...input]));
   const registers = new RegisterSet<StoreRecord>();
   const quarantined = new Map<string, string>();
   for (const record of records) {
-    const authority = recordAuthority(record);
+    // The product ranks below every authority of the format; `model` is
+    // the weakest the register knows, and no model writes subjects.
+    const authority =
+      record.body["authority"] === PRODUCT_AUTHORITY && record.kind === RULE_SUBJECT_KIND
+        ? "model"
+        : recordAuthority(record);
     if (authority === null) continue;
     if (record.kind === RULE_SUBJECT_KIND) {
       const preference = textOf(record.body["preference"]);

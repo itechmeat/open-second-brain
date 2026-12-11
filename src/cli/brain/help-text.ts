@@ -74,6 +74,7 @@ Brain verbs (observing memory):
   standing-rules   The operator's standing rules: show, set, clear (--project|--harness|--host)
   set-primary      Declare or clear primary_agent in the brain settings (--clear)
   settings         Shared brain settings: get, set, unset, list (<block>.<field>)
+  repair           Content repairs: status, run (--dry-run), undo (--run|--rule) as the owner
   migrate-store    Move the legacy brain into the brain store
                    (--dry-run | --resume | --rollback | --remove-legacy [--force]
                    | --force-release-gate)
@@ -312,6 +313,16 @@ export const VERB_HELP: Record<string, string> = {
     "holds back from About me the person rules an agent classified that name a project the\n" +
     "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
     "pass runs it too).\n",
+  repair:
+    "usage: o2b brain repair status [--json]\n" +
+    "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
+    "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]\n" +
+    "The content repairs: rules that bring an existing brain in line when a release changes\n" +
+    "what correct content is. A session start runs them by itself in a detached worker. status\n" +
+    "lists the rules, the kill switch and the last runs; run runs them now, and --dry-run\n" +
+    "writes nothing and names every target a run would change; undo is the owner's: what the\n" +
+    "named repairs wrote no longer counts and their targets are exempt from then on (the pulse\n" +
+    "gate denies it to an agent). A repair never deletes. Off: repairs.off or O2B_REPAIRS_OFF.\n",
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +

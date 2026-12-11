@@ -68,6 +68,7 @@ import {
 } from "./page-io.ts";
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import { aboutMePage, rulesPage } from "./rule-pages.ts";
+import { withoutQuarantined } from "../repairs/records.ts";
 import { foldRuleSubjects } from "../brain/rule-subject.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
@@ -184,7 +185,9 @@ export function buildPages(
   read: ViewCatchUp,
   now: number = Date.now(),
 ): Map<string, PageModel> {
-  const shared = partitionRecords(read, "shared");
+  // What a content repair holds in quarantine (a test run's samples)
+  // leaves every page (`repairs/records.ts`); nothing is deleted.
+  const shared = withoutQuarantined(partitionRecords(read, "shared"));
   const strings = VIEW_STRINGS;
   const all = sharedPreferences(shared);
   const prefs = confirmedPreferences(all);

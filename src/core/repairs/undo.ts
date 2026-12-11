@@ -1,0 +1,126 @@
+/**
+ * The owner's undo of content repairs: one run, one rule, or one target.
+ *
+ * For every target the chosen repairs touched, one `repair-undo` record
+ * with the owner's authority, in the target's partition, naming the
+ * repair records it voids. A voided record is read as never written, so
+ * every fold returns to what it held before the repair (the record the
+ * repair superseded wins again), and the target is exempt from the rule
+ * from then on: a later run does not apply it there again. An undo voids
+ * only records that carry repair provenance, so the owner's own later
+ * edit of a repaired target stands.
+ *
+ * The undo reads the store, not the journal: the records carry their
+ * provenance, so an undo works on any machine, for repairs another
+ * machine made.
+ */
+
+import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import type { StorePartition } from "../store/constants.ts";
+import type { DualWriteRecord } from "../store/dual-write.ts";
+import { readStreamRecords } from "../store/read/stream-read.ts";
+import type { StoreHandle } from "../store/store-open.ts";
+import { storeWrite } from "../store/store-write.ts";
+import { foldRepairUndos, repairOf, REPAIR_UNDO_KIND } from "./records.ts";
+
+export interface UndoSelection {
+  readonly run?: string;
+  readonly rule?: string;
+  readonly target?: string;
+}
+
+export interface UndoneTarget {
+  readonly rule: string;
+  readonly target: string;
+  readonly partition: StorePartition;
+  readonly voids: ReadonlyArray<string>;
+}
+
+export interface UndoReport {
+  readonly targets: ReadonlyArray<UndoneTarget>;
+  readonly wrote: number;
+  readonly dry: boolean;
+}
+
+export class UndoSelectionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UndoSelectionError";
+  }
+}
+
+/** A record the undo reads: an undo, or a record with repair provenance. */
+function keep(r: StoreRecord): boolean {
+  return r.kind === REPAIR_UNDO_KIND || repairOf(r) !== null;
+}
+
+function targetOf(record: StoreRecord): string | null {
+  const raw = record.body["repair"];
+  if (typeof raw !== "object" || raw === null) return null;
+  const target = (raw as Record<string, unknown>)["target"];
+  return typeof target === "string" && target !== "" ? target : null;
+}
+
+/** Undo the repairs `selection` names; nothing is written with `dryRun`. */
+export function undoRepairs(
+  store: StoreHandle,
+  selection: UndoSelection,
+  options: { readonly dryRun?: boolean; readonly agent: string; readonly configPath?: string },
+): UndoReport {
+  if (selection.run === undefined && selection.rule === undefined) {
+    throw new UndoSelectionError("name the run (--run) or the rule (--rule) to undo");
+  }
+  const records: StoreRecord[] = [];
+  const partitionOf = new Map<string, StorePartition>();
+  for (const partition of [...store.partitions].toSorted()) {
+    for (const stream of ["events", "settings"] as const) {
+      for (const r of readStreamRecords(store.root, partition, { stream }, { keep }).records) {
+        records.push(r);
+        partitionOf.set(r.id, partition);
+      }
+    }
+  }
+  records.sort(compareRecords);
+  const undos = foldRepairUndos(records);
+  const groups = new Map<string, UndoneTarget>();
+  for (const record of records) {
+    const repair = repairOf(record);
+    const target = targetOf(record);
+    if (repair === null || target === null || undos.voided.has(record.id)) continue;
+    if (selection.run !== undefined && repair.run !== selection.run) continue;
+    if (selection.rule !== undefined && repair.rule !== selection.rule) continue;
+    if (selection.target !== undefined && target !== selection.target) continue;
+    const key = `${repair.rule}\u0000${target}`;
+    const held = groups.get(key);
+    groups.set(key, {
+      rule: repair.rule,
+      target,
+      partition: held?.partition ?? partitionOf.get(record.id) ?? "shared",
+      voids: [...(held?.voids ?? []), record.id],
+    });
+  }
+  const targets = [...groups.values()];
+  if (options.dryRun === true || targets.length === 0) {
+    return { targets, wrote: 0, dry: options.dryRun === true };
+  }
+  storeWrite(
+    () =>
+      targets.map((t): DualWriteRecord => ({
+        stream: "events",
+        kind: REPAIR_UNDO_KIND,
+        agent: options.agent,
+        body: {
+          authority: "human",
+          rule: t.rule,
+          target: t.target,
+          voids: [...t.voids],
+          ...(selection.run !== undefined ? { run: selection.run } : {}),
+        },
+        ...(t.partition === "private"
+          ? { private: true }
+          : { located: { partition: "shared" as StorePartition, content: true } }),
+      })),
+    { store, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
+  );
+  return { targets, wrote: targets.length, dry: false };
+}

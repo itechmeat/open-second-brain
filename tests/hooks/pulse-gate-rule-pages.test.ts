@@ -2,7 +2,8 @@
  * The owner's verbs of the rule pages are kept from an agent's shell as
  * the board's owner verbs are (`hooks/lib/detect.ts`): applying a large
  * edit of a view page (`o2b view accept`) and classifying rules as the
- * owner (`o2b brain rules classify`). Reading what awaits classification
+ * owner (`o2b brain rules classify`), and the owner's undo of content
+ * repairs (`o2b brain repair undo`). Reading what awaits classification
  * and the agent's own check pass.
  */
 import { describe, expect, test } from "bun:test";
@@ -19,6 +20,8 @@ describe("the owner's verbs of the rule pages", () => {
     `bash -lc '${O2B} view accept about-me.md'`,
     `${O2B} brain rules classify pref-a --about person --facet tone`,
     `bun src/cli/main.ts brain rules classify pref-a --about project --project alpha`,
+    `${O2B} brain repair undo --rule leaked-test-samples`,
+    `bash -lc '${O2B} brain repair undo --run 01ABC'`,
   ])("denied: %s", (command) => {
     expect(runsPulseWrite(command)).toBe(true);
   });
@@ -29,6 +32,8 @@ describe("the owner's verbs of the rule pages", () => {
     `${O2B} brain rules unclassified`,
     `${O2B} brain rules check --dry-run`,
     `echo view accept`,
+    `${O2B} brain repair status`,
+    `${O2B} brain repair run --dry-run`,
   ])("passes: %s", (command) => {
     expect(runsPulseWrite(command)).toBe(false);
   });

@@ -50,6 +50,11 @@ import {
   type LaneEntryValue,
 } from "./lane-records.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
+import {
+  CONTENT_QUARANTINE_KIND,
+  quarantinedTargets,
+  REPAIR_UNDO_KIND,
+} from "../repairs/records.ts";
 import { quarantineStamp } from "./shard-quarantine.ts";
 import { protectionStore, StoreUnavailableError } from "./read/protection-store.ts";
 import { listShards } from "./shard-list.ts";
@@ -94,6 +99,13 @@ export interface LaneFolded {
    * stat each, instead of rescanning the shards).
    */
   readonly pendingBlobs: ReadonlyArray<string>;
+  /**
+   * The lane targets (`lane:<lane>/<entry>`) a content repair holds in
+   * quarantine (`repairs/records.ts`). The entries stay in the fold, so a
+   * write still sees them; a reader that honours the quarantine (the task
+   * board's projection) leaves them out.
+   */
+  readonly quarantined?: ReadonlySet<string>;
 }
 
 /**
@@ -134,6 +146,15 @@ const cache = new Map<string, LaneFolded>();
 /** The records a lane fold reads: lane entries and their tombstones. */
 function isLaneRecord(record: StoreRecord): boolean {
   return record.kind === LANE_ENTRY_KIND || record.kind === LANE_ENTRY_REMOVE_KIND;
+}
+
+/** A lane record, or a record of the quarantine of content repairs. */
+function isLaneOrQuarantineRecord(record: StoreRecord): boolean {
+  return (
+    isLaneRecord(record) ||
+    record.kind === CONTENT_QUARANTINE_KIND ||
+    record.kind === REPAIR_UNDO_KIND
+  );
 }
 
 /**
@@ -297,6 +318,7 @@ function foldOf(
   const fingerprint = cachedLines === null ? null : `${prefix}${shardStamp}\n${cachedLines}`;
   if (cached !== undefined && cached.fingerprint === fingerprint) return cached;
   const records: StoreRecord[] = [];
+  const repairRecords: StoreRecord[] = [];
   const inPrivate = new Set<string>();
   const unreadable: string[] = [];
   const pendingBlobs: string[] = [];
@@ -311,11 +333,15 @@ function foldOf(
       store.root,
       partition,
       { stream: "events" },
-      { keep: isLaneRecord },
+      { keep: isLaneOrQuarantineRecord },
     );
     for (const rel of read.unreadable) unreadable.push(`${partition}/${rel}`);
     for (const sha of read.pendingBlobs) pendingBlobs.push(`${partition}/${sha}`);
     for (const record of read.records) {
+      if (record.kind === CONTENT_QUARANTINE_KIND || record.kind === REPAIR_UNDO_KIND) {
+        repairRecords.push(record);
+        continue;
+      }
       if (record.kind !== LANE_ENTRY_KIND && record.kind !== LANE_ENTRY_REMOVE_KIND) continue;
       records.push(record);
       if (partition === "private") inPrivate.add(record.id);
@@ -365,6 +391,7 @@ function foldOf(
     authorities,
     unreadable,
     pendingBlobs,
+    quarantined: quarantinedTargets(repairRecords),
   };
   if (!remember) return folded;
   if (unreadable.length === 0 && blobLines !== null) cache.set(cacheKey, folded);

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8295993 bytes
-# Maximum unpacked size: 28167066 bytes
+# Maximum packed size: 8344130 bytes
+# Maximum unpacked size: 28326983 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -248,6 +248,7 @@ src/cli/brain/verbs/recurrence.ts
 src/cli/brain/verbs/refresh.ts
 src/cli/brain/verbs/reject.ts
 src/cli/brain/verbs/repair-lane.ts
+src/cli/brain/verbs/repair.ts
 src/cli/brain/verbs/retention.ts
 src/cli/brain/verbs/rollback.ts
 src/cli/brain/verbs/rules.ts
@@ -612,6 +613,7 @@ src/core/brain/doctor/record-checks.ts
 src/core/brain/doctor/records.ts
 src/core/brain/doctor/recovery-point-liveness.ts
 src/core/brain/doctor/removed-tool-checks.ts
+src/core/brain/doctor/repairs-check.ts
 src/core/brain/doctor/report.ts
 src/core/brain/doctor/rerank-health-check.ts
 src/core/brain/doctor/review-obligation-check.ts
@@ -1492,6 +1494,22 @@ src/core/reliability/command-bridge.ts
 src/core/reliability/lock.ts
 src/core/reliability/probe.ts
 src/core/removed-surfaces.ts
+src/core/repairs/batches.ts
+src/core/repairs/fingerprint.ts
+src/core/repairs/kill-switch.ts
+src/core/repairs/local-state.ts
+src/core/repairs/records.ts
+src/core/repairs/registry.ts
+src/core/repairs/requirement-gate.ts
+src/core/repairs/requirements.ts
+src/core/repairs/rules/leaked-test-samples.ts
+src/core/repairs/rules/obsolete-local-files.ts
+src/core/repairs/rules/rules-without-subject.ts
+src/core/repairs/runner.ts
+src/core/repairs/start.ts
+src/core/repairs/summary.ts
+src/core/repairs/types.ts
+src/core/repairs/undo.ts
 src/core/route-scope.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/host-facts.ts

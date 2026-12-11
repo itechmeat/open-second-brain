@@ -100,9 +100,10 @@ export function ruleSessionLines(summary: RuleSummary | null, agent: string): st
   const lines: string[] = [];
   if (summary.unclassified > 0) {
     lines.push(
-      `${summary.unclassified} confirmed rule(s) await classification: say whom each is about ` +
-        "with brain_rules action classify (person with a facet, project with its name, or " +
-        "environment); list them with action unclassified.",
+      `${summary.unclassified} confirmed rule(s) await classification. At a pause in the user's ` +
+        "work, never in the middle of a task, take one batch with brain_rules action batch and " +
+        "answer it with action classify and its batch id (person with a facet, project with its " +
+        "name, environment, or uncertain).",
     );
   }
   const strikes = summary.strikes[agent] ?? 0;

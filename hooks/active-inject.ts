@@ -70,6 +70,7 @@ import {
 } from "../src/core/config.ts";
 import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
+import { repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/brain/digest-brief.ts";
 import { sessionBoardSource } from "../src/core/board/session-block.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
@@ -147,6 +148,7 @@ import {
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/brain/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
+import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
 import { resolveAgentName } from "../src/core/config.ts";
 
 /** The session notices of the rule subjects; none on any failure. */
@@ -157,7 +159,17 @@ function ruleSubjectNotices(
     const store = configuredStore(configPath);
     if (store === null) return [];
     const lines = ruleSessionLines(readRuleSummary(store.storeId), resolveAgentName(configPath));
-    return lines.map((message) => ({ code: "rule-subjects", severity: "info" as const, message }));
+    // Content repairs: what a release changed on the pages, and a device on
+    // an older version, each said once, from the worker's summary file.
+    const repairs = repairSessionLines(deviceStateDirFor(store.storeId));
+    return [
+      ...lines.map((message) => ({ code: "rule-subjects", severity: "info" as const, message })),
+      ...repairs.map((message) => ({
+        code: "content-repairs",
+        severity: "info" as const,
+        message,
+      })),
+    ];
   } catch {
     return [];
   }

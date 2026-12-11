@@ -744,6 +744,31 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "of the rule's words; rules.md lists each one with its reason",
   },
   {
+    code: "content-repairs",
+    reason:
+      "an informational line about the last pass of the content repairs; nothing is wrong and " +
+      "nothing is owed, so there is no remedy to run",
+  },
+  {
+    code: "content-repairs-failing",
+    reason:
+      "a content repair rule that failed retries by itself after its back-off; the error names " +
+      "what failed, and the remedy is a fixed release or turning the rule off with repairs.off, " +
+      "which only a person decides",
+  },
+  {
+    code: "store-requirement-update",
+    reason:
+      "a newer version of Open Second Brain reserved a record kind; the only remedy is updating " +
+      "the product on this machine, which no command here can do for the person",
+  },
+  {
+    code: "device-older-version",
+    reason:
+      "another device runs an older version of Open Second Brain; the remedy is updating it on " +
+      "that device, and nothing run here reaches it",
+  },
+  {
     code: "rules-strikes",
     reason:
       "an agent's strikes age out after thirty days by themselves; nothing undoes them, and the " +

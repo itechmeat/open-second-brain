@@ -101,6 +101,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 
 - `brain-store` — Append-only shared and private record partitions that several machines can sync, with device, partition and shard care. | kw: local-first sync, append-only log, event sourcing, hybrid logical clock, crdt
 - `store-migration` — Moves a legacy brain into the store, upgrades release-owned files and relocates vault state, with dry runs. | kw: data migration, schema migration, dry run, rollback, automatic upgrade
+- `content-repairs` — Rules that bring existing brains in line when a release changes correct content; derived, idempotent, undoable. | kw: data migration, reconciler, backfill, quarantine, self-healing
 - `shared-settings` — Settings every machine of a brain agrees on, read and changed by name, with operator values protected from agents. | kw: shared configuration, config sync, last-writer-wins register, settings management, access policy
 - `storage-report` — Per-surface storage census with a growth forecast against a cap, and compaction of expired receipt records. | kw: disk usage, capacity planning, storage quota, log compaction, growth forecast
 - `maintenance-lane` — A lease-guarded quiet-window lane that runs dream, reindex, links and custom tasks, or prints a cron recipe. | kw: background jobs, scheduled maintenance, job scheduler, cron, distributed lease

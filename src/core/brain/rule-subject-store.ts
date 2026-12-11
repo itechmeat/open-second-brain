@@ -22,6 +22,7 @@ import { configuredStore } from "../store/read/store-entities.ts";
 import type { StoreInspection } from "../store/store-open.ts";
 import { routeWrite } from "../store/store-write.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
+import { REPAIR_UNDO_KIND } from "../repairs/records.ts";
 import {
   foldRuleSubjects,
   knownProjects,
@@ -44,6 +45,8 @@ const EVENT_KINDS: ReadonlySet<string> = new Set([
   RULE_STRIKE_KIND,
   PREFERENCE_SET_KIND,
   PREFERENCE_EVIDENCE_KIND,
+  // The owner's undo of a repair voids a subject the product wrote.
+  REPAIR_UNDO_KIND,
 ]);
 
 /** What one read of the store holds for the subject rules. */

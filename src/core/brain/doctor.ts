@@ -113,6 +113,7 @@ import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { viewWriterCheck } from "./doctor/view-writer-check.ts";
 import { ruleSubjectsCheck } from "./doctor/rule-subjects-check.ts";
+import { repairsCheck } from "./doctor/repairs-check.ts";
 import { dreamOwnerCheck } from "./doctor/dream-owner-check.ts";
 import { dreamQueueCheck } from "./doctor/dream-queue-check.ts";
 import { dreamTriggerCheck } from "./doctor/dream-trigger-check.ts";
@@ -293,6 +294,8 @@ const DOCTOR_CHECKS: ReadonlyArray<DoctorCheck> = Object.freeze([
   viewWriterCheck,
   // Whom the rules are about (change about-me): silent without a store.
   ruleSubjectsCheck,
+  // The content repairs: silent without a store or a pass.
+  repairsCheck,
   // The dream owner (agent-neutral dream): silent unless the role is enforced.
   dreamOwnerCheck,
   // The dream work queue: silent unless the brain is served from the store.

@@ -44,6 +44,10 @@ import {
   type RuleSubjectWrite,
 } from "./rule-subject-store.ts";
 import { strikeLimitOf } from "./rule-subject-write.ts";
+import { foldRepairUndos, isExempt, repairKey } from "../repairs/records.ts";
+
+/** The repair rule whose pending work the unclassified rules are (`repairs/rules/rules-without-subject.ts`). */
+const SUBJECT_REPAIR_RULE = "rules-without-subject";
 
 /** At most this many rules per classification call. */
 export const CLASSIFY_BATCH_MAX = 100;
@@ -69,13 +73,26 @@ function visible(read: RuleSubjectRead, preference: string): boolean {
   return !privateWithheld() || rulePartition(read, preference) !== "private";
 }
 
+/** Every confirmed rule id with no subject the caller may see, oldest id first. */
+export function unclassifiedIds(read: RuleSubjectRead): string[] {
+  const undos = foldRepairUndos(read.records);
+  return [...read.prefs.values()]
+    .filter((s) => isConfirmed(s) && !read.subjects.has(s.id) && visible(read, s.id))
+    .filter((s) => !isExempt(undos, SUBJECT_REPAIR_RULE, `pref:${s.id}`))
+    .map((s) => s.id)
+    .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
 /** The confirmed rules with no subject, by id, and how many there are in all. */
 export function listUnclassified(
   read: RuleSubjectRead,
   options: { readonly limit?: number; readonly after?: string } = {},
 ): { readonly total: number; readonly rules: ReadonlyArray<UnclassifiedRule> } {
+  // A rule the owner exempted from the subject repair (an undo) is not offered again.
+  const undos = foldRepairUndos(read.records);
   const all = [...read.prefs.values()]
     .filter((s) => isConfirmed(s) && !read.subjects.has(s.id) && visible(read, s.id))
+    .filter((s) => !isExempt(undos, SUBJECT_REPAIR_RULE, `pref:${s.id}`))
     .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const from = options.after === undefined ? all : all.filter((s) => s.id > options.after!);
   const limit = Math.max(1, Math.min(options.limit ?? 50, CLASSIFY_BATCH_MAX));
@@ -115,6 +132,12 @@ export interface ClassifyContext {
   readonly now: Date;
   /** The owner's own sentence a gated agent quotes, if any. */
   readonly raw?: string | null;
+  /**
+   * The repair provenance the written subjects carry: a batch of the
+   * subject repair (`repairs/batches.ts`), so the owner's undo of the
+   * repair takes them back.
+   */
+  readonly repair?: { readonly rule: string; readonly version: string; readonly run: string };
   readonly vault?: string | null;
   readonly configPath?: string;
 }
@@ -215,10 +238,22 @@ export function classifyRules(
         continue;
       }
     }
+    const target = `pref:${item.preference}`;
     writes.push({
       kind: RULE_SUBJECT_KIND,
       agent: context.agent,
-      body: ruleSubjectBody(item.preference, item, context.authority),
+      body: {
+        ...ruleSubjectBody(item.preference, item, context.authority),
+        ...(context.repair !== undefined
+          ? {
+              repair: {
+                ...context.repair,
+                key: repairKey(context.repair.rule, target),
+                target,
+              },
+            }
+          : {}),
+      },
       partition,
       private: isPrivate,
     });

@@ -320,6 +320,12 @@ export const SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit";
  * (`src/core/brain/rule-subject.ts`).
  */
 export const SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit";
+/**
+ * The kill switch of the content repairs (`src/core/repairs/kill-switch.ts`):
+ * `all`, or the ids of the repair rules that must not run, separated by
+ * commas or spaces. Operator-only. Default `none`.
+ */
+export const SETTING_REPAIRS_OFF = "repairs.off";
 export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]),
 );
@@ -346,6 +352,7 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_VIEW_ABOUT_ME_LIMIT,
   SETTING_RULES_STRIKE_LIMIT,
+  SETTING_REPAIRS_OFF,
 ] as const);
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

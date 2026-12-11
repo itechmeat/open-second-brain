@@ -1519,6 +1519,17 @@ o2b view recover about-me.md
 It lists the replaced versions of the last 30 days with an id each;
 `o2b view recover about-me.md --print <id>` prints one.
 
+### Content repairs and the quarantine
+
+A release that changes what correct content is repairs existing stores by
+itself (`docs/updating.md`, "Content repairs"). A repair never deletes: to
+take something off the pages it writes a `content-quarantine` record for
+the target (one record, or one lane entry such as a review obligation).
+The human view and the task board leave a quarantined target out; it stays
+in the store, and `o2b brain repair undo` brings it back. Rules with no
+subject are filed by shape where that is certain, and offered to agents in
+small checked batches (`brain_rules` action `batch`) where it is not.
+
 ## Moving an existing install
 
 An install from before the brain store keeps its machine data in the

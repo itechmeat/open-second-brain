@@ -763,6 +763,30 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
           ],
         ),
         command(
+          "repair",
+          "Content repairs of the brain: list the rules, run them now or as a dry run, or undo what they did",
+          [flag("config", "string"), flag("json", "boolean")],
+          [
+            command("status", "List the repair rules, the kill switch and the last runs"),
+            command(
+              "run",
+              "Run the repair rules now; --dry-run names what a run would do and writes nothing",
+              [flag("dry-run", "boolean"), flag("rule", "string"), flag("worker", "boolean")],
+            ),
+            command(
+              "undo",
+              "Undo the repairs of a run or a rule, as the owner: what they wrote no longer counts",
+              [
+                flag("run", "string"),
+                flag("rule", "string"),
+                flag("target", "string"),
+                flag("dry-run", "boolean"),
+                flag("agent", "string"),
+              ],
+            ),
+          ],
+        ),
+        command(
           "note-lifecycle",
           "Note FILES or whole FOLDERS: rename, move, archive or delete a file, move-folder or rename-folder a folder, rewriting inbound wikilinks",
           [

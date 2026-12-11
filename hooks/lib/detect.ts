@@ -572,7 +572,7 @@ const WINDOWS_BINARY_PATTERN =
  */
 const WINDOWS_VERB_RE = new RegExp(
   `${WINDOWS_BINARY_PATTERN}\\s+(?:view\\s+accept\\b|brain\\s+` +
-    `(?:rules\\s+classify\\b|pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
+    `(?:rules\\s+classify\\b|repair\\s+undo\\b|pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
     `settings\\s+(?:${[...SETTINGS_WRITE_SUBCOMMANDS].join("|")})\\s+(?:\\S+\\s+)*?` +
     `(?:${[...PULSE_OWNER_SETTINGS].map((key) => `(?:brain\\.)?${key.replaceAll(".", "\\.")}`).join("|")})\\b))`,
   "i",
@@ -1671,6 +1671,8 @@ function verbAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso)
     // large edit of a view page and classifying rules as the owner.
     slotsFrom(words, at, [binarySlot(binary), wordSlot("view"), wordSlot("accept")], () => true) ||
     slotsFrom(words, at, [...lead, wordSlot("rules"), wordSlot("classify")], () => true) ||
+    // The owner's undo of content repairs (`src/core/repairs/undo.ts`).
+    slotsFrom(words, at, [...lead, wordSlot("repair"), wordSlot("undo")], () => true) ||
     slotsFrom(
       words,
       at,
@@ -2213,8 +2215,8 @@ function fieldReadings(segment: ReadonlyArray<ShellWord>): ReadonlyArray<ShellWo
  * True when `command` runs `o2b brain pulse answer`, `done`,
  * `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order` or `adopt`,
  * the settings verb's `set` or `unset` of `pulse.project_names` or
- * `pulse.project_order`, `o2b view accept` or `o2b brain rules classify`,
- * in any of its segments, by the
+ * `pulse.project_order`, `o2b view accept`, `o2b brain rules classify` or
+ * `o2b brain repair undo`, in any of its segments, by the
  * grammar above. What it does not see is listed there as accepted misses;
  * the server instructions carry the rule for those.
  */

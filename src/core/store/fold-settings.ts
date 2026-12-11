@@ -43,6 +43,7 @@ import {
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_VIEW_ABOUT_ME_LIMIT,
   SETTING_RULES_STRIKE_LIMIT,
+  SETTING_REPAIRS_OFF,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_BOARD_CAPTURE,
   SETTING_BOARD_DONE_WINDOW_DAYS,
@@ -156,6 +157,18 @@ function projectOrder(value: unknown): boolean {
   );
 }
 
+/** A repair rule id: lowercase letters, digits and hyphens. */
+const REPAIR_RULE_ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
+
+/** The kill switch's value: `none`, `all`, or repair rule ids separated by commas or spaces. */
+function repairsOffValue(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const words = value.split(/[\s,]+/u).filter((w) => w !== "");
+  if (words.length === 0) return false;
+  if (words.length === 1 && (words[0] === "none" || words[0] === "all")) return true;
+  return words.every((w) => REPAIR_RULE_ID_RE.test(w) && w !== "none" && w !== "all");
+}
+
 /** The keys this version knows: what a valid value is, and the default. */
 export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.freeze({
   [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
@@ -217,6 +230,11 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
     valid: intRange(1, 500),
     expected: "an integer from 1 to 500",
     fallback: 40,
+  },
+  [SETTING_REPAIRS_OFF]: {
+    valid: repairsOffValue,
+    expected: "none, all, or repair rule ids separated by commas or spaces",
+    fallback: "none",
   },
   [SETTING_RULES_STRIKE_LIMIT]: {
     valid: intRange(1, 100),
