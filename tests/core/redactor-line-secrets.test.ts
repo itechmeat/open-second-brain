@@ -1,0 +1,118 @@
+import { describe, expect, test } from "bun:test";
+
+import { REDACTION_PLACEHOLDER, redactRawOutput } from "../../src/core/redactor.ts";
+import { REVIEW_EXAMPLES } from "../helpers/redactor-review-examples.ts";
+
+/**
+ * Several secrets on one line, and the shapes a review of that fix found.
+ * Each pass of the redactor owns one shape and the passes run one after
+ * another over the same text, so a later pass meets what an earlier one
+ * left. A labelled value is hidden to its end, whatever else the line
+ * holds, and a second run over the output changes nothing.
+ */
+
+const PH = REDACTION_PLACEHOLDER;
+const Q = JSON.stringify(PH);
+
+describe("every hand-written example hides its secrets", () => {
+  for (const example of REVIEW_EXAMPLES) {
+    test(example.name, () => {
+      const out = redactRawOutput(example.text, example.opts);
+      for (const secret of example.secrets) expect(out).not.toContain(secret);
+      expect(redactRawOutput(out, example.opts)).toBe(out);
+    });
+  }
+});
+
+describe("what each shape comes out as", () => {
+  const CASES: ReadonlyArray<readonly [string, string, Parameters<typeof redactRawOutput>[1]?]> = [
+    // A labelled value runs to the end of its line, whatever stands in it.
+    ["password: hunter2 and api_key=k9z", `password: ${Q}`],
+    ["password: hunter2 token: abc123", `password: ${Q}`],
+    ["password: first sk-fictional last", `password: ${Q}`, { redactTokens: true }],
+    // A token-shaped label: the value is read before the token pass runs.
+    ["tenant-12345678-password: invented-short", `${PH}: ${Q}`, { redactTokens: true }],
+    // A header keeps its scheme word; a label after it is read on.
+    [
+      "Authorization: Bearer abc123def password: hunter2",
+      `Authorization: Bearer ${PH} password: ${Q}`,
+    ],
+    // Quoted values to their real closing quote; a line break stays a line break.
+    ['PASSWORD="first \\"second third" next', `PASSWORD=${PH} next`],
+    ['PASSWORD="first\nlast" next', `PASSWORD=${PH}\n next`],
+    ["token='correct horse' next", `token=${PH} next`],
+    ['password: "first \\"second third" after', `password: ${Q} after`],
+    ["password: 'it''s here' after", `password: '${PH}' after`],
+    ["authorization=Bearer abc123def", `authorization=${PH}`],
+    ["bearer = abc123def", `bearer ${PH}`],
+    // Blocks across blank lines.
+    ["- password: |\n    first\n\n    last\n- other: kept", `- password: ${Q}\n- other: kept`],
+    ["password: |\n  first\n\n  last\nother: kept", `password: ${Q}\nother: kept`],
+    ["password: |\n  first\n\nother: kept", `password: ${Q}\n\nother: kept`],
+    // Labels with identifier parts, a suffix, single quotes; flags.
+    ["DB_PASSWORD: invented1", `DB_PASSWORD: ${Q}`],
+    ["app.token: invented1", `app.token: ${Q}`],
+    ["SECRET_KEY=invented2 next", `SECRET_KEY=${PH} next`],
+    ["AWS_SECRET_ACCESS_KEY=invented2", `AWS_SECRET_ACCESS_KEY=${PH}`],
+    ['{"db_password": "invented3", "mode": "fast"}', `{"db_password": ${Q}, "mode": "fast"}`],
+    ["{'password': 'invented4', 'mode': 'fast'}", `{'password': '${PH}', 'mode': 'fast'}`],
+    ["tool --password invented5 --verbose", `tool --password ${PH} --verbose`],
+    ["curl --oauth2-bearer -invented6 x", `curl --oauth2-bearer ${PH} x`],
+  ];
+  for (const [input, expected, opts] of CASES) {
+    test(JSON.stringify(input), () => {
+      const out = redactRawOutput(input, opts);
+      expect(out).toBe(expected);
+      expect(redactRawOutput(out, opts)).toBe(out);
+    });
+  }
+});
+
+describe("the order of the secrets on a line does not matter", () => {
+  const PARTS: ReadonlyArray<readonly [string, string]> = [
+    ["password: hunter2", "hunter2"],
+    ["api_key=k9z", "k9z"],
+    ['"token": "abc123"', "abc123"],
+    ["Bearer qwe456", "qwe456"],
+    ["--secret s3cv4l", "s3cv4l"],
+  ];
+  for (const [a, aSecret] of PARTS) {
+    for (const [b, bSecret] of PARTS) {
+      if (a === b) continue;
+      test(`${a} then ${b}`, () => {
+        const out = redactRawOutput(`${a} ${b}`);
+        expect(out).not.toContain(aSecret);
+        expect(out).not.toContain(bSecret);
+      });
+    }
+  }
+});
+
+describe("ordinary text the wider labels leave alone", () => {
+  // A label has to END in the credential word (or its key suffix), so a
+  // name that only mentions one keeps its value.
+  const UNTOUCHED = [
+    "claude --max-tokens 4096 --token-file /run/t --password-stdin",
+    "serve --no-password --verbose",
+    "max_tokens: 4096",
+    "password_hint: the usual one",
+    "token_count: 5",
+    '{"token_type": "refresh", "max_tokens": 4096}',
+    "TOKENS_PER_MINUTE=90000",
+    `already ${PH} and api_key=${PH}`,
+    `curl -H "Authorization: Bearer ${PH}" -H "X-Trace: on"`,
+  ];
+  for (const text of UNTOUCHED) {
+    test(text, () => {
+      expect(redactRawOutput(text)).toBe(text);
+    });
+  }
+
+  test("what the wider labels do hide that is not a credential", () => {
+    // Recorded, not endorsed: a word after a credential flag in prose, and
+    // the value of a name that ends in a credential word.
+    expect(redactRawOutput("pass --token to the tool")).toBe(`pass --token ${PH} the tool`);
+    expect(redactRawOutput("reset_password: /account/reset")).toBe(`reset_password: ${Q}`);
+    expect(redactRawOutput('{"next_page_token": "p2"}')).toBe(`{"next_page_token": ${Q}}`);
+  });
+});

@@ -132,6 +132,39 @@ describe("a redacted frontmatter block is still valid YAML", () => {
     expect(parsed["api_key"]).toBe(REDACTION_PLACEHOLDER);
   });
 
+  test("a quoted value with more text after it is one quoted placeholder", () => {
+    // In YAML the rest of the line is one scalar, and a quoted scalar with
+    // text after it does not parse: the redactor reads a quoted value to its
+    // closing quote, and a secret after it is replaced on its own.
+    const page =
+      '---\ntitle: Simple\npassword: "a b" api_key=k9z\nlogins:\n  - token: abc1 Bearer qwe456\n' +
+      `secret: "${REDACTION_PLACEHOLDER}" # rotated\n---\n\nbody password: "a b" api_key=k9z\n`;
+    const out = redactRawOutput(page, TOKENS);
+    for (const secret of ["k9z", "abc1", "qwe456"]) expect(out).not.toContain(secret);
+    const parsed = parseStrictYaml(frontmatterOf(out)) as Record<string, unknown>;
+    expect(parsed["password"]).toBe(REDACTION_PLACEHOLDER);
+    expect(parsed["logins"]).toEqual([{ token: REDACTION_PLACEHOLDER }]);
+    expect(parsed["secret"]).toBe(REDACTION_PLACEHOLDER);
+    expect(out).toContain("# rotated\n");
+    expect(out).toContain(
+      `body password: "${REDACTION_PLACEHOLDER}" api_key=${REDACTION_PLACEHOLDER}`,
+    );
+    expect(redactRawOutput(out, TOKENS)).toBe(out);
+  });
+
+  test("a list-item key with a block value is replaced whole and still parses", () => {
+    const page =
+      "---\nlogins:\n  - user: alice\n    password: |\n      hunter2\n  - password: |\n      more1\n    user: bob\n---\n\nbody\n";
+    const out = redactRawOutput(page, TOKENS);
+    expect(out).not.toContain("hunter2");
+    expect(out).not.toContain("more1");
+    const parsed = parseStrictYaml(frontmatterOf(out)) as Record<string, unknown>;
+    expect(parsed["logins"]).toEqual([
+      { user: "alice", password: REDACTION_PLACEHOLDER },
+      { password: REDACTION_PLACEHOLDER, user: "bob" },
+    ]);
+  });
+
   test("a page with nothing to redact is byte-identical", () => {
     const page = "---\ntitle: Clean\naliases:\n  - one\n---\n\nlinks to [[Other]].\n";
     expect(redactRawOutput(page, TOKENS)).toBe(page);

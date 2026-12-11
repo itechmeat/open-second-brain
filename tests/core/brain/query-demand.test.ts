@@ -59,6 +59,24 @@ describe("normalizeQueryTerms", () => {
     expect(terms.some((t) => t.includes("REDACTED"))).toBe(false);
   });
 
+  test("a labelled value is dropped with its label still in the query, not term by term", () => {
+    // Split into terms first, the value stood alone and carried no shape
+    // the redactor could see; the label that made it a secret was in the
+    // term before it.
+    for (const query of [
+      "rotate api_key=k9zq7v now",
+      "password: hunter2x after rotation",
+      "find token: abc1 and password: def2",
+    ]) {
+      const terms = normalizeQueryTerms(query);
+      for (const value of ["k9zq7v", "hunter2x", "abc1", "def2"]) {
+        expect(terms).not.toContain(value);
+      }
+      expect(terms.some((t) => t.includes("redacted"))).toBe(false);
+    }
+    expect(normalizeQueryTerms("rotate api_key=k9zq7v now")).toEqual(["api_key", "now", "rotate"]);
+  });
+
   test("empty only when the query carries no word characters at all", () => {
     // Short tokens are terms now. The three-character floor that dropped
     // them was an English-shaped stopword rule: it also erased every

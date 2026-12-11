@@ -34,7 +34,7 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { clamp01 } from "../math.ts";
-import { redactRawOutput } from "../redactor.ts";
+import { REDACTION_PLACEHOLDER, redactRawOutput } from "../redactor.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import { BRAIN_LOG_REL } from "./path-constants.ts";
 import { jsonlLedgerGrammar, readShardedLines } from "./ledger-shards.ts";
@@ -190,7 +190,13 @@ export const DEMAND_SECRET_TOKEN_MIN_LEN = 20;
  * filters below applied. Capped at {@link DEMAND_MAX_TERMS_PER_RECORD}.
  */
 export function normalizeQueryTerms(query: string): string[] {
-  return sanitizeTerms(significantTerms(query));
+  // The whole query goes through the redactor before it is split: a
+  // labelled value carries its label in the term before it, so a value
+  // checked on its own carried no shape the redactor could see.
+  const scrubbed = redactRawOutput(query, { maxInput: Number.POSITIVE_INFINITY })
+    .split(REDACTION_PLACEHOLDER)
+    .join(" ");
+  return sanitizeTerms(significantTerms(scrubbed));
 }
 
 function sanitizeTerms(terms: ReadonlyArray<string>): string[] {
