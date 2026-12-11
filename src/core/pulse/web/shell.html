@@ -2227,6 +2227,8 @@ const state = {
   /* The notices of the strip whose details are open, by notice; and the outdated servers' line last said. */
   openNotices: new Set(),
   outdatedSaid: "",
+  /* The kept disclosures of the newest render, each with its set and id (see keepShownOpen). */
+  shownOpen: [],
   /*
    * The owner's marks: the id of the change each mark named, so a board
    * that still lists the notice live with that change is shown with the
@@ -2900,11 +2902,7 @@ function renderItem(item) {
     if (more) body.appendChild(more);
     if (item.meanwhile) body.appendChild(labelled("meanwhile", "Meanwhile: ", item.meanwhile));
     details.appendChild(body);
-    if (state.openItems.has(id)) details.open = true;
-    details.addEventListener("toggle", () => {
-      if (details.open) state.openItems.add(id);
-      else state.openItems.delete(id);
-    });
+    keptOpen(details, state.openItems, id);
     main.appendChild(details);
   } else {
     const plain = el("p", "item-summary");
@@ -3134,6 +3132,22 @@ function keptOpen(details, kept, id) {
     if (details.open) kept.add(id);
     else kept.delete(id);
   });
+  state.shownOpen.push({ details, kept, id });
+}
+
+/*
+ * The open state of every kept disclosure on screen, read from the
+ * disclosure itself before a refresh rebuilds it: its toggle event comes
+ * a task after the click that opened or closed it, so a refresh in between
+ * would otherwise rebuild it from a set that does not know the click yet.
+ */
+function keepShownOpen() {
+  state.shownOpen.forEach(({ details, kept, id }) => {
+    if (!details.isConnected) return;
+    if (details.open) kept.add(id);
+    else kept.delete(id);
+  });
+  state.shownOpen = [];
 }
 
 function renderGroup(group, items, index) {
@@ -3360,7 +3374,9 @@ function renderOutdated(doc) {
   servers.forEach((server) => rows.appendChild(outdatedRow(server)));
   body.appendChild(rows);
   const more = outdated - servers.length;
-  if (more > 0) body.appendChild(fixed("p", "notice-tail", "and " + more + " more not listed"));
+  // A count that is only a lower bound leaves a remainder that is one too.
+  const atLeast = doc.outdated_servers_at_least === true ? "at least " : "";
+  if (more > 0) body.appendChild(fixed("p", "notice-tail", "and " + atLeast + more + " more not listed"));
   box.appendChild(body);
   keptOpen(box, state.openNotices, "outdated");
   strip.replaceChildren(box);
@@ -3398,6 +3414,7 @@ function renderHeader(doc) {
 
 function renderBoard(doc) {
   const items = new Map();
+  keepShownOpen();
   renderHeader(doc);
   const board = document.getElementById("board");
   const valid = list(doc.groups).filter((group) => group && typeof group === "object");

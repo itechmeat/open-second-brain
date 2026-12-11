@@ -173,6 +173,15 @@ describe("a notice with details is a disclosure", () => {
       "and 10 more not listed",
     );
   });
+
+  test("a count that is only a lower bound says the rest is at least that many", async () => {
+    const list = Array.from({ length: 50 }, (_, i) => server(i));
+    const b = await open({ ...withServers(list, 60), outdated_servers_at_least: true });
+    const strip = byId(b, "outdated");
+    expect((withClass(strip, "notice-tail")[0] as FakeElement).textContent).toBe(
+      "and at least 10 more not listed",
+    );
+  });
 });
 
 describe("a notice without details is one line, not a disclosure", () => {
@@ -228,6 +237,27 @@ describe("the open state across the page's live refreshes", () => {
     fire(third, "toggle");
     await update(b, withServers(FOUR), 4);
     expect((tagged(byId(b, "outdated"), "details")[0] as FakeElement).open).toBe(false);
+  });
+
+  test("a refresh between a click and its toggle event keeps what the owner did", async () => {
+    // A toggle event comes a task after the click that opened the
+    // disclosure: a refresh in between must read the disclosure itself.
+    const b = await open(withServers(FOUR));
+    const first = tagged(byId(b, "outdated"), "details")[0] as FakeElement;
+    const item = withClass(byId(b, "board"), "item-more")[0] as FakeElement;
+    first.open = true;
+    item.open = true;
+    await update(b, withServers(FOUR), 2);
+    const second = tagged(byId(b, "outdated"), "details")[0] as FakeElement;
+    const itemAgain = withClass(byId(b, "board"), "item-more")[0] as FakeElement;
+    expect([second.open, itemAgain.open]).toEqual([true, true]);
+    second.open = false;
+    itemAgain.open = false;
+    await update(b, withServers(FOUR), 3);
+    expect([
+      (tagged(byId(b, "outdated"), "details")[0] as FakeElement).open,
+      (withClass(byId(b, "board"), "item-more")[0] as FakeElement).open,
+    ]).toEqual([false, false]);
   });
 
   test("the keyboard focus on the strip's line stays on it through a refresh", async () => {
