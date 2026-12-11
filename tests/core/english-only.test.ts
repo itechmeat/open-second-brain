@@ -145,16 +145,16 @@ describe("the shipped source holds no language but English", () => {
 
 describe("the rules themselves", () => {
   test("a literal letter of any script is found; punctuation, symbols and accents-as-escapes are not", () => {
-    expect(literalLetters('const a = "\u0434\u0430";')).toEqual(["1: U+0434", "1: U+0430"]);
+    expect(literalLetters('const a = "\u03bd\u03b1";')).toEqual(["1: U+03BD", "1: U+03B1"]);
     expect(literalLetters("// caf\u00e9")).toEqual(["1: U+00E9"]);
     expect(literalLetters("a \u2014 b \u00ab\u00bb \u2192 \u3002 \u061f")).toEqual([]);
     expect(literalLetters(String.raw`const e = "caf\u00e9";`)).toEqual([]);
   });
 
   test("an escaped word of a non-Latin script is found; a script range and a Latin escape are not", () => {
-    expect(scriptEscapes(String.raw`const no = "\u043d\u0435";`)).toEqual([
-      String.raw`1: \u043d`,
-      String.raw`1: \u0435`,
+    expect(scriptEscapes(String.raw`const no = "\u03bc\u03b7";`)).toEqual([
+      String.raw`1: \u03bc`,
+      String.raw`1: \u03b7`,
     ]);
     expect(scriptEscapes(String.raw`const han = /[\u4e00-\u9fff]+/u;`)).toEqual([]);
     expect(scriptEscapes(String.raw`const e = "\u00e9\u0301";`)).toEqual([]);
