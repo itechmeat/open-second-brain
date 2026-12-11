@@ -24,7 +24,7 @@ describe("an entry is split at its first ASCII space", () => {
   const cases: ReadonlyArray<readonly [string, string, string]> = [
     ["my-app My App", "my-app", "My App"],
     ["my-app My App 2", "my-app", "My App 2"],
-    ["проект-1 Главный проект 2", "проект-1", "Главный проект 2"],
+    ["έργο-1 Κύριο έργο 2", "έργο-1", "Κύριο έργο 2"],
     ["हिन्दी-1 Main site", "हिन्दी-1", "Main site"],
   ];
   for (const [entry, key, name] of cases) {
@@ -90,7 +90,7 @@ describe("the rule of a name", () => {
     ["ma", "another project's letters"],
     ["my-app", "another project's key"],
     ["My App", "another project's name"],
-    ["Главный проект", "a name in another script"],
+    ["Κύριο έργο", "a name in another script"],
   ];
   for (const [name, why] of passes) {
     test(`${why} passes`, () => {

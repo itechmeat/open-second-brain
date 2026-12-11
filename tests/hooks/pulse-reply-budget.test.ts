@@ -134,8 +134,8 @@ describe("several reply lines share the budget", () => {
     ["UTF-8 bytes", utf8Bytes],
     ["UTF-16 units", utf16Length],
   ] as const) {
-    test(`five lines of 21 items, 64-code-point CJK projects, on a ru board: every line keeps its instruction (${name})`, () => {
-      const board = crowded(5, { project: longProject, language: "ru" });
+    test(`five lines of 21 items, 64-code-point CJK projects, on a ka board: every line keeps its instruction (${name})`, () => {
+      const board = crowded(5, { project: longProject, language: "ka" });
       const text = renderReplyContext(board.snapshot, board.index, "alpha", replies(SPELLINGS), {
         measure,
         ceiling: HOST_CONTEXT_CEILING_CHARS,
@@ -156,7 +156,7 @@ describe("several reply lines share the budget", () => {
   }
 
   test("the reviewer's input in UTF-8 bytes lists fewer candidates per line than one line alone does", () => {
-    const board = crowded(5, { project: longProject, language: "ru" });
+    const board = crowded(5, { project: longProject, language: "ka" });
     const budget = { measure: utf8Bytes, ceiling: HOST_CONTEXT_CEILING_CHARS };
     const alone = renderReplyContext(board.snapshot, board.index, "alpha", replies(["1"]), budget);
     const shared = renderReplyContext(
@@ -182,7 +182,7 @@ describe("several reply lines share the budget", () => {
         ),
       ],
       at(60),
-      "ru",
+      "ka",
     );
     const text = renderReplyContext(
       board.snapshot,
@@ -203,8 +203,8 @@ describe("several reply lines share the budget", () => {
     }
   });
 
-  test("a cut the last guard must still make ends with the English notice on a ru board", () => {
-    const board = crowded(5, { project: longProject, language: "ru" });
+  test("a cut the last guard must still make ends with the English notice on a ka board", () => {
+    const board = crowded(5, { project: longProject, language: "ka" });
     const text = renderReplyContext(board.snapshot, board.index, "alpha", replies(SPELLINGS), {
       measure: utf8Bytes,
       ceiling: HOST_CONTEXT_CEILING_CHARS,

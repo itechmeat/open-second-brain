@@ -139,7 +139,7 @@ describe("the owner's mark ends one notice with human authority", () => {
   });
 
   test("the sentence is English whatever language an earlier release stored, stored with the record", () => {
-    board.setting("pulse.language", "ru");
+    board.setting("pulse.language", "ar");
     const token = raised(notice("Merged: the import fix"));
     expect(markShown(token)).toEqual({ kind: "seen" });
     expect(closes()[0]!.body["text"]).toBe(SEEN_EN);

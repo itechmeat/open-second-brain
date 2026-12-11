@@ -61,8 +61,8 @@ afterEach(async () => {
 });
 
 const ENGLISH = "keep the wording plain and the claims sourced ";
-/** The same rule in Russian: two UTF-8 bytes a letter, as in the field vault. */
-const RUSSIAN = "пиши просто и подтверждай каждое утверждение ";
+/** The same rule in a script of two UTF-8 bytes a letter, as in the field vault. */
+const TWO_BYTE = "כתוב בפשטות ואמת כל טענה מול המקור שלה ";
 
 function rules(prefix: string, count: number, phrase: string): string[] {
   return Array.from(
@@ -202,7 +202,7 @@ describe("the session start digest ends in one truncation note", () => {
   });
 
   test("relocated Codex sessions use the byte-counted ceiling", async () => {
-    writeFieldVault(RUSSIAN);
+    writeFieldVault(TWO_BYTE);
     const context = await runHook(
       {
         ...codexPayload(),
@@ -214,18 +214,18 @@ describe("the session start digest ends in one truncation note", () => {
     expectUnderCodexLimit(context);
   });
 
-  test("a Codex SessionStart on a Russian vault stays under Codex's byte-counted limit", async () => {
+  test("a Codex SessionStart on a vault of two-byte letters stays under Codex's byte-counted limit", async () => {
     // Codex spills a hook's context to a file once ceil(UTF-8 bytes / 4)
-    // passes 2,500 tokens. A Russian rule costs two bytes a letter, so a
+    // passes 2,500 tokens. A rule in such a script costs two bytes a letter, so a
     // payload sized to 9,000 characters is about 16,000 bytes there.
-    writeFieldVault(RUSSIAN);
+    writeFieldVault(TWO_BYTE);
     const context = await runHook(codexPayload());
     expectOneHonestNote(context);
     expectUnderCodexLimit(context);
   });
 
-  test("Claude Code keeps its character measure on the same Russian vault", async () => {
-    writeFieldVault(RUSSIAN);
+  test("Claude Code keeps its character measure on the same vault of two-byte letters", async () => {
+    writeFieldVault(TWO_BYTE);
     const context = await runHook({
       hook_event_name: "SessionStart",
       source: "startup",

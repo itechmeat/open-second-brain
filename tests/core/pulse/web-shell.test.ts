@@ -327,7 +327,7 @@ describe("the line of the outdated servers", () => {
     "1 outdated Open Second Brain server on this machine cannot write the board: restart its session.";
 
   test("the English line from the number, as text, before the chips and the cards", async () => {
-    const board = { ...sampleBoard(), language: "ru", outdated_servers: 2 };
+    const board = { ...sampleBoard(), language: "el", outdated_servers: 2 };
     const b = await open(board);
     const line = byId(b, "outdated");
     expect(line.hidden).toBe(false);
@@ -380,37 +380,37 @@ describe("the line of the outdated servers", () => {
 });
 
 describe("words, layout and connection", () => {
-  test("fixed words are English with board language ru, and summaries are as stored", async () => {
+  test("fixed words are English with board language ar, and summaries are as stored", async () => {
     const items = [
-      webItem({ id: "i1", token: "o2b1", summary: "Какую схему оставить?", agent: "агент" }),
+      webItem({ id: "i1", token: "o2b1", summary: "أي مخطط نبقي؟", agent: "وكيل" }),
       webItem({
         id: "i2",
         token: "o2b2",
         section: "closed",
         state: "done",
         needs_owner: false,
-        summary: "Закрытый вопрос",
-        answer: "Вторую",
+        summary: "سؤال مغلق",
+        answer: "الثاني",
       }),
     ];
     const board = webBoard(
       [
         webGroup({
           id: "p-o2b",
-          name: "проект",
+          name: "مشروع",
           items,
           sessions: [
             {
-              label: "агент",
+              label: "وكيل",
               tag: null,
-              lines: { now: "Пишу тесты", recent: ["Спека"], next: [] },
+              lines: { now: "أكتب الاختبارات", recent: ["المواصفة"], next: [] },
             },
           ],
         }),
-        webGroup({ id: "outside", name: "Вне проектов", kind: "outside", letters: "q" }),
+        webGroup({ id: "outside", name: "خارج المشاريع", kind: "outside", letters: "q" }),
       ],
       {
-        language: "ru",
+        language: "ar",
         counts: { waiting_for_owner: 1, news: 0, blocking_work: 0, closed_recently: 1 },
       },
     );
@@ -418,11 +418,14 @@ describe("words, layout and connection", () => {
     const stored = new Set(recordStrings(board));
     for (const { text } of textsOf(b.document.body)) {
       if (stored.has(text)) continue;
-      expect({ text, cyrillic: /[Ѐ-ӿ]/.test(text) }).toEqual({ text, cyrillic: false });
+      expect({ text, boardScript: /\p{Script=Arabic}/u.test(text) }).toEqual({
+        text,
+        boardScript: false,
+      });
     }
-    expect(pageText(b)).toContain("Какую схему оставить?");
+    expect(pageText(b)).toContain("أي مخطط نبقي؟");
     expect(pageText(b)).toContain("Outside projects");
-    expect(pageText(b)).not.toContain("Вне проектов");
+    expect(pageText(b)).not.toContain("خارج المشاريع");
   });
 
   test("per project: what needs the owner, the answered, now recent and next, then the closed tail", async () => {

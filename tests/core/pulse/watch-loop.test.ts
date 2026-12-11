@@ -172,7 +172,7 @@ describe("the loop keeps the page current with no session (A11)", () => {
       stream: "settings",
       kind: "setting-set",
       agent: "owner",
-      body: { key: "pulse.language", value: "ru", authority: "human" },
+      body: { key: "pulse.language", value: "pt-BR", authority: "human" },
     });
     const before = a.page();
     // The next check reads the settings shard and finds nothing to show.

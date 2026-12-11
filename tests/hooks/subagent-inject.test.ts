@@ -408,13 +408,13 @@ describe("subagent-inject hook", () => {
 
   test("a Codex sub-agent gets the payload under Codex's byte-counted limit, with one note", async () => {
     // Codex counts a hook's context in UTF-8 bytes (ceil(bytes / 4) tokens
-    // against 2,500); a Russian digest sized to the character ceiling is
+    // against 2,500); a digest of two-byte letters sized to the character ceiling is
     // far past that, so the carrier sizes it in bytes for Codex.
     writeActive(
       "---\nkind: brain-active\ngenerated_at: 2026-05-15T10:00:00Z\n---\n\n## Confirmed (400)\n\n" +
         Array.from(
           { length: 400 },
-          (_, i) => `- \`pref-r${i}\` — пиши просто и подтверждай каждое утверждение ${i}`,
+          (_, i) => `- \`pref-r${i}\` — γράφε απλά και τεκμηρίωνε κάθε ισχυρισμό ${i}`,
         ).join("\n") +
         "\n",
     );

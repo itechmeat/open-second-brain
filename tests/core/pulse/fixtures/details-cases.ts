@@ -35,27 +35,27 @@ export const ul = (...items: ReadonlyArray<readonly [string, ...string[]]>): Pul
  * The shape of the text the owner could not read: an intro, seven options
  * written inline as "1) ... 2) ...", and a closing sentence, on one line.
  */
-export const OWNER_SHAPE_RU =
-  "Какой вид выбрать для отчёта: 1) оставить как есть 2) сократить до одной страницы " +
-  "3) разбить на два файла 4) перенести в таблицу 5) добавить графики " +
-  "6) отложить до пятницы 7) убрать совсем. Напишите номер, и я продолжу.";
+export const OWNER_SHAPE =
+  "Welche Form soll der Bericht bekommen: 1) so lassen 2) auf eine Seite kürzen " +
+  "3) in zwei Dateien aufteilen 4) in eine Tabelle übertragen 5) Diagramme hinzufügen " +
+  "6) auf Freitag verschieben 7) ganz streichen. Schreiben Sie die Nummer, dann mache ich weiter.";
 
 const OWNER_BLOCKS: ReadonlyArray<PulseDetailsBlock> = [
-  p("Какой вид выбрать для отчёта:"),
+  p("Welche Form soll der Bericht bekommen:"),
   ol(
-    ["1)", "оставить как есть"],
-    ["2)", "сократить до одной страницы"],
-    ["3)", "разбить на два файла"],
-    ["4)", "перенести в таблицу"],
-    ["5)", "добавить графики"],
-    ["6)", "отложить до пятницы"],
-    ["7)", "убрать совсем. Напишите номер, и я продолжу."],
+    ["1)", "so lassen"],
+    ["2)", "auf eine Seite kürzen"],
+    ["3)", "in zwei Dateien aufteilen"],
+    ["4)", "in eine Tabelle übertragen"],
+    ["5)", "Diagramme hinzufügen"],
+    ["6)", "auf Freitag verschieben"],
+    ["7)", "ganz streichen. Schreiben Sie die Nummer, dann mache ich weiter."],
   ),
 ];
 
 /** Texts that are drawn as more than one plain paragraph. */
 export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
-  { name: "the owner's text shape on one line", text: OWNER_SHAPE_RU, blocks: OWNER_BLOCKS },
+  { name: "the owner's text shape on one line", text: OWNER_SHAPE, blocks: OWNER_BLOCKS },
   {
     name: "an inline enumeration of three markers with no intro",
     text: "1) keep the file 2) rename the file 3) drop the file",
@@ -241,9 +241,9 @@ export const DETAILS_KEPT: ReadonlyArray<DetailsCase> = [
   kept("a marker glued to its text", "-dash 1.dot *star"),
   kept("markup", "<b>x</b> and [a](http://x) and **bold** and `code` and # heading"),
   kept("a reference to markers", "See 1) above and 2) below"),
-  kept("a Russian reference to markers", "Между 1) и 2) нет разницы"),
+  kept("a reference to markers in another script", "ระหว่าง 1) กับ 2) ไม่มีความแตกต่าง"),
   kept("a sentence that names two items", "Items 1. and 2. are missing"),
-  kept("a Russian sentence that names two items", "Пункты 1. и 2. выполнены"),
+  kept("a sentence in another script that names two items", "البندان 1. و 2. منجزان"),
   kept("a sentence about steps", "Steps 1. and 2. take an hour"),
   kept("a list of measurements", "1. 5 and 2. 10"),
   kept("a sentence about space", "I have 1. 5 GB free, need 2. 3 GB"),
@@ -316,7 +316,7 @@ export function joinDetailsBlocks(blocks: ReadonlyArray<PulseDetailsBlock>): str
 export function generatedDetails(count: number, seed = 11): string[] {
   const atoms = [
     "word",
-    "слово",
+    "λέξη",
     "מילה",
     "1)",
     "2)",

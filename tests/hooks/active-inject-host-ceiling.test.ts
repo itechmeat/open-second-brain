@@ -368,29 +368,30 @@ describe("the ceiling in each host's measure", () => {
   // Codex spills a hook's context once ceil(UTF-8 bytes / 4) passes 2,500
   // tokens, so its ceiling counts bytes; every other host counts UTF-16
   // code units.
-  const russian = Array.from({ length: 600 }, (_, i) => `- правило ${i}: пиши просто`).join("\n");
+  // A script of two UTF-8 bytes a letter.
+  const twoByte = Array.from({ length: 600 }, (_, i) => `- կանոն ${i}: գրիր պարզ`).join("\n");
 
   test("Codex is measured in UTF-8 bytes, every other host in UTF-16 code units", () => {
     expect(hostMeasureFor("codex")).toBe(utf8Bytes);
     expect(hostMeasureFor("claudecode")).toBe(utf16Length);
     expect(hostMeasureFor("unknown")).toBe(utf16Length);
-    expect(utf8Bytes("правило")).toBe(14);
+    expect(utf8Bytes("կանոն")).toBe(10);
   });
 
   test("the guard cuts a non-ASCII payload to the byte ceiling at a line, with the notice", () => {
-    expect(russian.length).toBeLessThan(HOST_CONTEXT_CEILING_CHARS * 2);
-    expect(utf8Bytes(russian)).toBeGreaterThan(HOST_CONTEXT_CEILING_CHARS);
-    const cut = fitHostContextCut(russian, "", HOST_CONTEXT_CEILING_CHARS, utf8Bytes);
+    expect(twoByte.length).toBeLessThan(HOST_CONTEXT_CEILING_CHARS * 2);
+    expect(utf8Bytes(twoByte)).toBeGreaterThan(HOST_CONTEXT_CEILING_CHARS);
+    const cut = fitHostContextCut(twoByte, "", HOST_CONTEXT_CEILING_CHARS, utf8Bytes);
     expect(utf8Bytes(cut.text)).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
     expect(utf8Bytes(cut.text)).toBeGreaterThan(HOST_CONTEXT_CEILING_CHARS - 400);
-    expect(cut.text.startsWith(russian.slice(0, cut.kept))).toBe(true);
-    expect(russian[cut.kept]).toBe("\n");
+    expect(cut.text.startsWith(twoByte.slice(0, cut.kept))).toBe(true);
+    expect(twoByte[cut.kept]).toBe("\n");
     expect(cut.text).toContain("to fit the host's context limit");
   });
 
   test("the re-delivery splitter sizes every part in the host's measure", () => {
     const split = splitRegroundParts(
-      [russian, russian],
+      [twoByte, twoByte],
       4000,
       (b) => b.join("\n\n"),
       "\n\n",

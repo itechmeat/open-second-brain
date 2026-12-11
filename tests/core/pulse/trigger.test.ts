@@ -1762,7 +1762,7 @@ describe("the sample change of `trigger test` (change pulse-spoken-name)", () =>
       stream: "settings",
       kind: "setting-set",
       agent: "owner",
-      body: { key: "pulse.language", value: "ru", authority: "human" },
+      body: { key: "pulse.language", value: "he", authority: "human" },
     });
     holdDispatcher();
     raise("Another question");

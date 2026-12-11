@@ -600,9 +600,9 @@ describe("no language on the command line (change pulse-writing-language)", () =
     expect((await o2b([])).stdout.split("\n")[0]).toBe("Pulse board");
     // An agent's write stating a language tag sets nothing.
     const seeded = agentWrite("alpha", {
-      owner_language: "ru",
+      owner_language: "he",
       changes: [
-        { action: "raise", kind: "question", summary: "Какую базу взять?", waiting: "blocked" },
+        { action: "raise", kind: "question", summary: "איזה מסד נתונים לקחת?", waiting: "blocked" },
       ],
     });
     expect(seeded).toMatchObject({ status: "ok" });
@@ -610,19 +610,21 @@ describe("no language on the command line (change pulse-writing-language)", () =
     const listed = await o2b([]);
     expect(listed.returncode).toBe(0);
     expect(listed.stdout.split("\n")[0]).toBe("Pulse board");
-    expect(listed.stdout).toContain("  =al2 question open blocked: Какую базу взять? [agent-1]");
-    const answered = await o2b(["answer", "al2", "Берите вторую"]);
+    expect(listed.stdout).toContain(
+      "  =al2 question open blocked: איזה מסד נתונים לקחת? [agent-1]",
+    );
+    const answered = await o2b(["answer", "al2", "קחו את השני"]);
     expect(answered.stdout).toBe("=al2 answer: recorded\n");
     const shown = await o2b(["show", "al2"]);
     expect(shown.stdout).toContain("=al2 question, answered (round 1), project alpha");
-    expect(shown.stdout).toContain("  summary: Какую базу взять?");
+    expect(shown.stdout).toContain("  summary: איזה מסד נתונים לקחת?");
     expect(shown.stdout).toContain("  waiting: blocked");
-    expect(shown.stdout).toMatch(/  answer, round 1, human, \S+: Берите вторую/u);
-    // The record texts are the only Cyrillic printed.
+    expect(shown.stdout).toMatch(/  answer, round 1, human, \S+: קחו את השני/u);
+    // The record texts are the only Hebrew letters printed.
     const printed = [listed.stdout, shown.stdout, answered.stdout]
       .join("\n")
-      .replaceAll(/Какую базу взять\?|Берите вторую/gu, "");
-    expect(printed).not.toMatch(/\p{Script=Cyrillic}/u);
+      .replaceAll(/איזה מסד נתונים לקחת\?|קחו את השני/gu, "");
+    expect(printed).not.toMatch(/\p{Script=Hebrew}/u);
     const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
     expect(json).toMatchObject({ status: "ok" });
     expect(JSON.stringify(json)).not.toMatch(/"language"|language_note|Board language/u);

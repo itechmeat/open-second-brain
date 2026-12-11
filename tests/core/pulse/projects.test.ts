@@ -41,7 +41,7 @@ describe("proposeLetters", () => {
     // One letter in all: padded with x.
     ["Q", "qx"],
     // No ASCII letter at all: the letters of "project".
-    ["Проект", "pr"],
+    ["プロジェクト", "pr"],
   ])("%s proposes %s", (name, letters) => {
     expect(proposeLetters(name, [])).toBe(letters);
   });

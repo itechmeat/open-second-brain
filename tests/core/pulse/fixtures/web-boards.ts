@@ -179,7 +179,7 @@ export function hostileBoard(): PulseWebBoard {
       }),
     ],
     {
-      language: "ru",
+      language: "ar",
       generated_at: hostile("generated_at", 0),
       last_change_at: hostile("last_change_at", 1),
       markdown_page: hostile("markdown_page", 2),

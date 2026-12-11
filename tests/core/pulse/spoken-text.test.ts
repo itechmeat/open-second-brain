@@ -106,42 +106,46 @@ type RefusedRow = readonly [text: string, names: string, fragment: string];
  * (`:\/\//` was refused before this change).
  */
 const BY_TODAYS_CHECK = new Set([
-  "Подробности на https://github.com/example/repo",
-  "Файл лежит на ftp://example.org/file",
+  "Λεπτομέρειες στο https://github.com/example/repo",
+  "ファイルは ftp://example.org/file にあります",
 ]);
 
 const REFUSED: ReadonlyArray<RefusedRow> = [
   [
-    "Подробности на https://github.com/example/repo",
+    "Λεπτομέρειες στο https://github.com/example/repo",
     "holds no square bracket, no backtick and no address",
     "",
   ],
   [
-    "Файл лежит на ftp://example.org/file",
+    "ファイルは ftp://example.org/file にあります",
     "holds no square bracket, no backtick and no address",
     "",
   ],
-  ["Напишите на mailto:owner@example.org", "holds an address", "mailto:owner@example.org"],
-  ["Зайдите на www.example.org", "holds an address", "www.example.org"],
-  ["Сайт example.dev обновлён", "holds a domain", "example.dev"],
-  ["Запись dev.example.org указывает на старый сервер", "holds a domain", "dev.example.org"],
-  ["Ошибка в src/core/pulse/watch.ts", "holds a file path", "src/core/pulse/watch.ts"],
-  ["Правка в ~/.config/example", "holds a file path", "~/.config/example"],
-  ["Скрипт ./scripts/release.sh упал", "holds a file path", "./scripts/release.sh"],
-  ["Ветка feat/pulse-notices готова", "holds a file path", "feat/pulse-notices"],
-  ["Файл watch.ts исправлен", "holds a file name", "watch.ts"],
-  ["Ответ ушёл на owner@example.org", "holds an e-mail address", "owner@example.org"],
-  ["Пункт o2b4 закрыт", "holds an item token", "o2b4"],
-  ["Ответ на =bc15 записан", "holds an item token", "bc15"],
-  ["Пункт O2B4 закрыт", "holds an item token", "O2B4"],
-  ["Коммит 3f9a2c1d влит", "holds a hash", "3f9a2c1d"],
-  ["Сессия sess_4f7ac00e закрыта", "holds an identifier", "sess_4f7ac00e"],
-  ["Задан OPEN_SECOND_BRAIN_SESSION_ID", "holds an identifier", "OPEN_SECOND_BRAIN_SESSION_ID"],
-  ["Вызов store.write() падает", "holds a call", "store.write()"],
-  ["Флаг --force убран", "holds a command-line flag", "--force"],
-  ["Запустите с -rf", "holds a command-line flag", "-rf"],
-  ["Ключ 01JD3F5Q8Z0000000000000001 устарел", "holds an identifier", "01JD3F5Q8Z0000000000000001"],
-  ["Поле change_text стало обязательным", "holds an identifier", "change_text"],
+  ["اكتبوا إلى mailto:owner@example.org", "holds an address", "mailto:owner@example.org"],
+  ["היכנסו אל www.example.org", "holds an address", "www.example.org"],
+  ["साइट example.dev अपडेट हो गई", "holds a domain", "example.dev"],
+  ["ჩანაწერი dev.example.org ძველ სერვერზე მიუთითებს", "holds a domain", "dev.example.org"],
+  ["Σφάλμα στο src/core/pulse/watch.ts", "holds a file path", "src/core/pulse/watch.ts"],
+  ["Änderung in ~/.config/example", "holds a file path", "~/.config/example"],
+  ["สคริปต์ ./scripts/release.sh ล้มเหลว", "holds a file path", "./scripts/release.sh"],
+  ["브랜치 feat/pulse-notices 준비 완료", "holds a file path", "feat/pulse-notices"],
+  ["Arquivo watch.ts corrigido", "holds a file name", "watch.ts"],
+  ["Yanıt gönderildi: owner@example.org", "holds an e-mail address", "owner@example.org"],
+  ["Το θέμα o2b4 έκλεισε", "holds an item token", "o2b4"],
+  ["回答 =bc15 を記録しました", "holds an item token", "bc15"],
+  ["Punkt O2B4 zamknięty", "holds an item token", "O2B4"],
+  ["הקומיט 3f9a2c1d מוזג", "holds a hash", "3f9a2c1d"],
+  ["სესია sess_4f7ac00e დაიხურა", "holds an identifier", "sess_4f7ac00e"],
+  ["تم تعيين OPEN_SECOND_BRAIN_SESSION_ID", "holds an identifier", "OPEN_SECOND_BRAIN_SESSION_ID"],
+  ["Կանչը store.write() ձախողվում է", "holds a call", "store.write()"],
+  ["Bayrak --force kaldırıldı", "holds a command-line flag", "--force"],
+  ["Εκτελέστε με -rf", "holds a command-line flag", "-rf"],
+  [
+    "キー 01JD3F5Q8Z0000000000000001 は期限切れです",
+    "holds an identifier",
+    "01JD3F5Q8Z0000000000000001",
+  ],
+  ["Das Feld change_text ist jetzt Pflicht", "holds an identifier", "change_text"],
   [
     "Idea 550e8400-e29b-41d4-a716-446655440000 saved",
     "holds an identifier",
@@ -150,20 +154,20 @@ const REFUSED: ReadonlyArray<RefusedRow> = [
 ];
 
 const ACCEPTED: ReadonlyArray<string> = [
-  "Срочно, O2B, вопрос. Миграция трогает старую таблицу заказов: откатить или править схему?",
-  "Починка поздних стилей в PR 149 проверена: 12 зелёных из 13.",
-  "Выпуск 2.4.0 опубликован, установка проверена на macOS, Ubuntu и Windows.",
-  "BrainCall теперь слышит доску через Wi-Fi.",
-  "Сервер на Node.js 22 обновлён в 14:30, 2026-12-05.",
-  "Версия v2.5.0 готова к выпуску.",
-  "Пункт про базу данных закрыт: берём второй вариант.",
-  "Синхронизация заняла 47 секунд.",
-  "Сборка ASP.NET и Vue.js прошла.",
-  "Работа с TCP/IP и CI/CD закончена, и/или осталось на завтра.",
-  "GPT-5.4 и RTX 4080 SUPER проверены.",
-  "Пункт o2b9 закрыт",
+  "Urgente, O2B, uma pergunta. A migração mexe na tabela antiga de pedidos: reverter ou mudar o esquema?",
+  "PR 149 の遅延スタイル修正を確認しました: 13 件中 12 件が成功。",
+  "Η έκδοση 2.4.0 δημοσιεύτηκε, η εγκατάσταση ελέγχθηκε σε macOS, Ubuntu και Windows.",
+  "BrainCall שומע עכשיו את הלוח דרך Wi-Fi.",
+  "Server auf Node.js 22 aktualisiert um 14:30, 2026-12-05.",
+  "ვერსია v2.5.0 გამოსაშვებად მზადაა.",
+  "أُغلق البند الخاص بقاعدة البيانات: نختار الخيار الثاني.",
+  "การซิงค์ใช้เวลา 47 วินาที",
+  "ASP.NET 및 Vue.js 빌드가 통과했습니다.",
+  "Η δουλειά με TCP/IP και CI/CD τελείωσε, ή/και μένει για αύριο.",
+  "GPT-5.4 और RTX 4080 SUPER की जाँच हो गई।",
+  "Madde o2b9 kapatıldı",
   "Release 2.5.0 is out; the old table stays.",
-  "Готово - проверки зелёные, кто-то из агентов ждёт ответа.",
+  "Պատրաստ է - ստուգումները կանաչ են, գործակալներից մեկը պատասխան է սպասում։",
 ];
 
 describe("a change text is written for the ear: what is refused", () => {
@@ -197,35 +201,35 @@ describe("a change text is written for the ear: what passes", () => {
  */
 const REWORK_REFUSED: ReadonlyArray<RefusedRow> = [
   // A file name is known by its extension, whatever the case of either.
-  ["Файл Watch.ts исправлен.", "holds a file name", "Watch.ts"],
+  ["Το αρχείο Watch.ts διορθώθηκε.", "holds a file name", "Watch.ts"],
   // A bare domain: whatever the case of its name, of one letter, with a long last label.
-  ["Запись Example.org обновлена.", "holds a domain", "Example.org"],
-  ["Сайт x.org обновлён.", "holds a domain", "x.org"],
-  ["Сайт example.technology обновлён.", "holds a domain", "example.technology"],
+  ["הרשומה Example.org עודכנה.", "holds a domain", "Example.org"],
+  ["საიტი x.org განახლდა.", "holds a domain", "x.org"],
+  ["사이트 example.technology 업데이트됨.", "holds a domain", "example.technology"],
   // A common directory and a backslash make a path of two names.
-  ["Каталог src/core исправлен", "holds a file path", "src/core"],
-  ["Папка src\\core перенесена.", "holds a file path", "src\\core"],
+  ["ディレクトリ src/core を修正しました", "holds a file path", "src/core"],
+  ["المجلد src\\core نُقل.", "holds a file path", "src\\core"],
   // A product is one only as a whole dotted word.
-  ["Смотрите Socket.IO.example.com", "holds a domain", "Socket.IO.example.com"],
+  ["Veja Socket.IO.example.com", "holds a domain", "Socket.IO.example.com"],
   // A dotted chain a call ends is the call's.
-  ["Вызов store.cache.write() падает.", "holds a call", "store.cache.write()"],
+  ["कॉल store.cache.write() विफल हो रही है।", "holds a call", "store.cache.write()"],
 ];
 
 const REWORK_ACCEPTED: ReadonlyArray<string> = [
   // A run made only of digits is a date or a fraction.
-  "Срок 05/12/2026 согласован.",
-  "Отчёт за 1/2 дня.",
+  "กำหนดส่ง 05/12/2026 ได้รับการยืนยันแล้ว",
+  "Αναφορά για 1/2 ημέρα.",
   // Names with capitals are words round a slash.
-  "Тесты Linux/macOS/Windows прошли.",
+  "테스트 Linux/macOS/Windows 통과.",
   // Three lower-case names round slashes are words too: the first review
   // took this row for a path, the second turned it (no clause counts names).
-  "Сборка ios/android/web упала",
+  "ビルド ios/android/web が失敗しました",
   // A product, however it is written.
-  "Сборка express.js прошла.",
-  "Сравнили Node.js vs. Deno.js.",
+  "הבנייה של express.js עברה.",
+  "Συγκρίναμε Node.js vs. Deno.js.",
   // An abbreviation and a version are no domain.
-  "Готово: e.g. база, i.e. индекс, 9 a.m.",
-  "Версия 2.5.0.1 вышла.",
+  "მზადაა: e.g. ბაზა, i.e. ინდექსი, 9 a.m.",
+  "الإصدار 2.5.0.1 صدر.",
 ];
 
 describe("the rows of the rework", () => {
@@ -256,8 +260,8 @@ describe("the rows of the rework", () => {
  */
 const SECOND_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
   // A path is known by its directory and by its extension, with no clause counting names.
-  ["Ошибка в src/core/pulse", "holds a file path", "src/core/pulse"],
-  ["Ошибка в core/pulse/watch.ts", "holds a file path", "core/pulse/watch.ts"],
+  ["שגיאה בתיקייה src/core/pulse", "holds a file path", "src/core/pulse"],
+  ["오류 발생: core/pulse/watch.ts", "holds a file path", "core/pulse/watch.ts"],
   // A bare domain: a last label of two letters or more.
   ["x.org", "holds a domain", "x.org"],
   ["Example.org", "holds a domain", "Example.org"],
@@ -271,7 +275,7 @@ const SECOND_REVIEW_ACCEPTED: ReadonlyArray<string> = [
   "Wi-Fi/Bluetooth",
   "GPT-5.4/Claude",
   // No clause counts the names.
-  "Сборка web/desktop/mobile упала.",
+  "البناء web/desktop/mobile فشل.",
   "dev/stage/prod",
   "km/m/mm",
   // A last label of one letter is no domain: no top-level domain has one.
@@ -281,8 +285,8 @@ const SECOND_REVIEW_ACCEPTED: ReadonlyArray<string> = [
   "J.R.",
   "X.Y.Z",
   // Digits before the last label make a version.
-  "Выпуск 2.5.0.beta собран.",
-  "Версия 1.2.rc готова.",
+  "Η έκδοση 2.5.0.beta συναρμολογήθηκε.",
+  "Sürüm 1.2.rc hazır.",
 ];
 
 describe("the rows of the second review", () => {
@@ -305,48 +309,50 @@ describe("the rows of the second review", () => {
 describe("what the second review changed in the rule", () => {
   test("a hyphen makes a path in a name after the first only: in the first name it is a word", () => {
     // The first name is often a product.
-    for (const text of ["Доска слышна через Wi-Fi/Bluetooth.", "Сравнили GPT-5.4/Claude."])
+    for (const text of ["ボードは Wi-Fi/Bluetooth 経由で聞こえます。", "შევადარეთ GPT-5.4/Claude."])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // After the first name a hyphen is a path, while the first name is not all capitals.
-    expect(refusalOf("Ветка releases/pulse-notices готова")).toBe(
+    expect(refusalOf("ब्रांच releases/pulse-notices तैयार है")).toBe(
       "change_text holds a file path (releases/pulse-notices): name the file in words",
     );
     expect(changeTextProblem("A TCP/IP-based fix.", TOKENS)).toBeNull();
     // An underscore in the first name still makes a path.
-    expect(refusalOf("Обновлён my_module/lib")).toContain("holds a file path (my_module/lib)");
+    expect(refusalOf("Ενημερώθηκε το my_module/lib")).toContain(
+      "holds a file path (my_module/lib)",
+    );
   });
 
   test("no clause counts the names: a path is known by how it opens, a backslash, a directory or an extension", () => {
     for (const text of ["png/jpg/webp", "a/b/c", "client/server", "ios/android/web"])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Three names are a path by their first one, two by the extension of the last.
-    expect(refusalOf("Ошибка в src/core/pulse")).toBe(
+    expect(refusalOf("שגיאה בתיקייה src/core/pulse")).toBe(
       "change_text holds a file path (src/core/pulse): name the file in words",
     );
-    expect(refusalOf("Ошибка в core/pulse/watch.ts")).toBe(
+    expect(refusalOf("오류 발생: core/pulse/watch.ts")).toBe(
       "change_text holds a file path (core/pulse/watch.ts): name the file in words",
     );
     // A path that starts from here or home is one of any two names.
-    expect(refusalOf("Правка в ./notes")).toContain("holds a file path (./notes)");
+    expect(refusalOf("แก้ไขใน ./notes")).toContain("holds a file path (./notes)");
   });
 
   test("a bare domain needs a last label of two letters or more: no top-level domain has one letter", () => {
     // One letter passes, bare and in a sentence, whatever its case.
-    for (const text of ["x.o", "U.S.A.", "P.S. готово", "The build ships to the U.S. market."])
+    for (const text of ["x.o", "U.S.A.", "P.S. 완료", "The build ships to the U.S. market."])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Two letters are a domain, whatever stands before them.
-    expect(refusalOf("Сайт x.org обновлён")).toBe(
+    expect(refusalOf("საიტი x.org განახლდა")).toBe(
       "change_text holds a domain (x.org): name the site in words",
     );
     expect(refusalOf("x.uk")).toBe("change_text holds a domain (x.uk): name the site in words");
     // A last label of one letter is no domain, but a file extension still: a file name is looked up first.
-    expect(refusalOf("Файл main.c исправлен")).toBe(
+    expect(refusalOf("Arquivo main.c corrigido")).toBe(
       "change_text holds a file name (main.c): name the file in words",
     );
   });
 
   test("digits before the last label make a version, never a domain; a letter among them makes a name", () => {
-    for (const text of ["Собран 12.rc.", "Вышла 2.5.0.BETA."])
+    for (const text of ["נבנה 12.rc.", "Κυκλοφόρησε η 2.5.0.BETA."])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     expect(refusalOf("1password.com")).toBe(
       "change_text holds a domain (1password.com): name the site in words",
@@ -355,7 +361,13 @@ describe("what the second review changed in the rule", () => {
 
   test("no list of abbreviations stands: etc. and vs. never make a dotted name, and a one-letter label passes by the rule", () => {
     // `etc.` and `vs.` close with their only dot, and a dotted name has a label after a dot.
-    for (const text of ["etc.", "Тесты, сборка, etc.", "vs.", "Node.js vs. Deno.js", "A vs. B."])
+    for (const text of [
+      "etc.",
+      "Δοκιμές, μεταγλώττιση, etc.",
+      "vs.",
+      "Node.js vs. Deno.js",
+      "A vs. B.",
+    ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // `e.g.`, `i.e.`, `a.m.` and `p.m.` end in a label of one letter.
     for (const text of ["e.g.", "E.g.", "i.e.", "I.e.", "9 a.m.", "5 p.m.", "10 A.M."])
@@ -375,19 +387,19 @@ describe("what the second review changed in the rule", () => {
  */
 const THIRD_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
   // The dot that closes the sentence is no part of the path: it is named whole, without it.
-  ["Исправлен core/pulse/watch.ts.", "holds a file path", "core/pulse/watch.ts"],
-  ["Ошибка в src/core/pulse.", "holds a file path", "src/core/pulse"],
+  ["Διορθώθηκε το core/pulse/watch.ts.", "holds a file path", "core/pulse/watch.ts"],
+  ["שגיאה בתיקייה src/core/pulse.", "holds a file path", "src/core/pulse"],
   // A file is still a file: initials are single capital letters, each closed by a dot.
-  ["Файл main.c исправлен.", "holds a file name", "main.c"],
-  ["Файл Watch.ts исправлен.", "holds a file name", "Watch.ts"],
-  ["Запись добавлена в README.md.", "holds a file name", "README.md"],
+  ["Arquivo main.c corrigido.", "holds a file name", "main.c"],
+  ["Το αρχείο Watch.ts διορθώθηκε.", "holds a file name", "Watch.ts"],
+  ["ჩანაწერი დაემატა ფაილში README.md.", "holds a file name", "README.md"],
 ];
 
 const THIRD_REVIEW_ACCEPTED: ReadonlyArray<string> = [
   // A set of initials is never a file name.
   "Release approved by J.C. Smith.",
   "Shipped to Washington, D.C.",
-  "Согласовано с J.C. и M.H.",
+  "Συμφωνήθηκε με τους J.C. και M.H.",
 ];
 
 describe("the rows of the third review", () => {
@@ -412,29 +424,29 @@ describe("what the third review changed in the rule", () => {
     // The last letter may be a file extension (`c` of `J.C.`, `h` of `M.H.`) or none (`U.S.`).
     for (const text of [
       "Shipped to the U.S. market.",
-      "Согласовано с U.S.A. офисом.",
+      "סוכם עם משרד U.S.A. היום.",
       // At the end of the sentence the dot closes both.
-      "Выпуск согласован с J.C.",
-      "Согласовано с J.C., M.H. и командой.",
+      "Η έκδοση εγκρίθηκε από τον J.C.",
+      "შეთანხმდა: J.C., M.H. და გუნდი.",
       // A run they close is no path by its extension.
-      "Согласовано с J.C./M.H.",
-      "Файлы utils/J.C. проверены",
+      "Συμφωνήθηκε με J.C./M.H.",
+      "파일 utils/J.C. 확인 완료",
     ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Without the closing dot, in lower case, or with a longer name it is a file.
     for (const [text, name] of [
       // The same names without the dot are files, as before: in a run too, each name for its own.
-      ["Обновлён utils/M.H", "utils/M.H"],
-      ["Файлы M.H/J.C проверены", "M.H/J.C"],
-      ["Файлы M.H/J.C. проверены", "M.H/J.C"],
+      ["تم تحديث utils/M.H", "utils/M.H"],
+      ["फ़ाइलें M.H/J.C जाँची गईं", "M.H/J.C"],
+      ["फ़ाइलें M.H/J.C. जाँची गईं", "M.H/J.C"],
     ] as const)
       expect(refusalOf(text), text).toContain(`holds a file path (${name})`);
     for (const [text, name] of [
-      ["Файл J.C добавлен.", "J.C"],
-      ["Файл j.c. добавлен.", "j.c"],
-      ["Файл J.c. добавлен.", "J.c"],
-      ["Файл A.c добавлен.", "A.c"],
-      ["Файл Readme.md добавлен.", "Readme.md"],
+      ["ფაილი J.C დაემატა.", "J.C"],
+      ["Το αρχείο j.c. προστέθηκε.", "j.c"],
+      ["הקובץ J.c. נוסף.", "J.c"],
+      ["Die Datei A.c wurde hinzugefügt.", "A.c"],
+      ["파일 Readme.md 추가됨.", "Readme.md"],
     ] as const)
       expect(refusalOf(text), text).toBe(
         `change_text holds a file name (${name}): name the file in words`,
@@ -443,22 +455,22 @@ describe("what the third review changed in the rule", () => {
 
   test("the dot that closes a sentence is no part of a path: the category and the fragment are the path's", () => {
     // The dot hid the extension, so the path was reported as a file name.
-    expect(refusalOf("Исправлен core/pulse/watch.ts.")).toBe(
+    expect(refusalOf("Διορθώθηκε το core/pulse/watch.ts.")).toBe(
       "change_text holds a file path (core/pulse/watch.ts): name the file in words",
     );
-    expect(refusalOf("Правка core/pulse/Node.js.")).toBe(
+    expect(refusalOf("Düzeltme core/pulse/Node.js.")).toBe(
       "change_text holds a file path (core/pulse/Node.js): name the file in words",
     );
     // A path known by its directory was quoted with the dot.
-    expect(refusalOf("Ошибка в src/core/pulse.")).toBe(
+    expect(refusalOf("שגיאה בתיקייה src/core/pulse.")).toBe(
       "change_text holds a file path (src/core/pulse): name the file in words",
     );
     // Several dots close a sentence alike.
-    expect(refusalOf("Ошибка в src/core...")).toBe(
+    expect(refusalOf("Σφάλμα στο src/core...")).toBe(
       "change_text holds a file path (src/core): name the file in words",
     );
     // Only the end of a run is closed: a dot inside it stands in the name, as before.
-    expect(refusalOf("Файлы a.ts./x проверены")).toBe(
+    expect(refusalOf("ตรวจไฟล์ a.ts./x แล้ว")).toBe(
       "change_text holds a file name (a.ts): name the file in words",
     );
   });
@@ -509,15 +521,15 @@ const FOURTH_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
   // A product behind two names is a file in a folder: a run of three names keeps its extension for a sign.
   ["core/pulse/Node.js.", "holds a file path", "core/pulse/Node.js"],
   // A last name made of dots is the path's own: the dot of the sentence does not take it off.
-  ["Проверен каталог src/.. перед запуском.", "holds a file path", "src/.."],
+  ["Ελέγχθηκε ο κατάλογος src/.. πριν από την εκκίνηση.", "holds a file path", "src/.."],
   ["Checked directory lib/. before restarting.", "holds a file path", "lib/."],
 ];
 
 const FOURTH_REVIEW_ACCEPTED: ReadonlyArray<string> = [
   // Two names round a slash, one of them a product: a pair of technologies, not a path.
-  "Добавлена поддержка Python/Node.js.",
+  "נוספה תמיכה עבור Python/Node.js.",
   "The integration supports Python/Node.js.",
-  "Обновлена связка Python/Deno.js.",
+  "განახლდა კავშირი Python/Deno.js.",
   "Python/Node.js",
 ];
 
@@ -541,20 +553,20 @@ describe("the rows of the fourth review", () => {
 describe("what the fourth review changed in the rule", () => {
   test("a product is no sign of a path in a run of two names, whatever its place and case", () => {
     for (const text of [
-      "Node.js/Python сравнены.",
-      "Сравнили node.js/vue.js.",
-      "Сервер на ASP.NET/Socket.IO.",
-      "Wi-Fi/Node.js проверены.",
+      "Node.js/Python を比較しました。",
+      "Συγκρίναμε node.js/vue.js.",
+      "الخادم مبني على ASP.NET/Socket.IO.",
+      "Wi-Fi/Node.js की जाँच हुई।",
     ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // Every other sign of a path stands: a directory, an opening slash, an underscore.
     for (const [text, path] of [
-      ["Обновлён src/Node.js", "src/Node.js"],
-      ["Файл /Node.js/Python проверен", "/Node.js/Python"],
-      ["Ветка my_mod/Node.js готова", "my_mod/Node.js"],
+      ["อัปเดต src/Node.js", "src/Node.js"],
+      ["Το αρχείο /Node.js/Python ελέγχθηκε", "/Node.js/Python"],
+      ["브랜치 my_mod/Node.js 준비 완료", "my_mod/Node.js"],
       // A run of three names holds a product for a file.
-      ["Обновлён core/pulse/Node.js.", "core/pulse/Node.js"],
-      ["Обновлён Python/Node.js/Deno.", "Python/Node.js/Deno"],
+      ["განახლდა core/pulse/Node.js.", "core/pulse/Node.js"],
+      ["עודכן Python/Node.js/Deno.", "Python/Node.js/Deno"],
     ] as const)
       expect(refusalOf(text), text).toBe(
         `change_text holds a file path (${path}): name the file in words`,
@@ -563,20 +575,20 @@ describe("what the fourth review changed in the rule", () => {
 
   test("the dot that closes a sentence comes off a run only after a name that is not made of dots", () => {
     // The dots are the path's own, inside the sentence and at its end.
-    expect(refusalOf("Проверен каталог src/.. перед запуском.")).toBe(
+    expect(refusalOf("Ελέγχθηκε ο κατάλογος src/.. πριν από την εκκίνηση.")).toBe(
       "change_text holds a file path (src/..): name the file in words",
     );
     expect(refusalOf("Checked directory lib/. before restarting.")).toBe(
       "change_text holds a file path (lib/.): name the file in words",
     );
-    expect(refusalOf("Переход в ../lib/. сделан")).toBe(
+    expect(refusalOf("Mudança para ../lib/. feita")).toBe(
       "change_text holds a file path (../lib/.): name the file in words",
     );
     // After a name that is not made of dots the dot still comes off.
     for (const [text, path] of [
-      ["Исправлен core/pulse/watch.ts.", "core/pulse/watch.ts"],
-      ["Ошибка в src/core/pulse.", "src/core/pulse"],
-      ["Ошибка в src/core...", "src/core"],
+      ["Διορθώθηκε το core/pulse/watch.ts.", "core/pulse/watch.ts"],
+      ["שגיאה בתיקייה src/core/pulse.", "src/core/pulse"],
+      ["Σφάλμα στο src/core...", "src/core"],
     ] as const)
       expect(refusalOf(text), text).toBe(
         `change_text holds a file path (${path}): name the file in words`,
@@ -590,49 +602,49 @@ describe("what the fourth review changed in the rule", () => {
  */
 describe("what the third review found in the documents", () => {
   test("a call is known by its parentheses: a dotted chain without them is a domain, not a call", () => {
-    expect(refusalOf("Вызов store.write падает.")).toBe(
+    expect(refusalOf("呼び出し store.write が失敗します。")).toBe(
       "change_text holds a domain (store.write): name the site in words",
     );
-    expect(refusalOf("Вызов store.write() падает.")).toBe(
+    expect(refusalOf("Կանչը store.write() ձախողվում է։")).toBe(
       "change_text holds a call (store.write()): say what it does in words",
     );
   });
 
   test("a file is looked up before the exceptions that make no domain: a version or a last label of one letter", () => {
-    expect(refusalOf("Файл main.c исправлен.")).toBe(
+    expect(refusalOf("Arquivo main.c corrigido.")).toBe(
       "change_text holds a file name (main.c): name the file in words",
     );
-    expect(refusalOf("Скрипт 1.2.js собран.")).toBe(
+    expect(refusalOf("Το σενάριο 1.2.js συναρμολογήθηκε.")).toBe(
       "change_text holds a file name (1.2.js): name the file in words",
     );
     // The exceptions stand where the last label is no extension.
-    for (const text of ["Файл main.x добавлен.", "Скрипт 1.2.3 собран."])
+    for (const text of ["הקובץ main.x נוסף.", "הסקריפט 1.2.3 נבנה."])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
   });
 
   test("an underscore makes a path while the first name is not all capitals, as a hyphen after the first does", () => {
     // Behind a first name of all capitals it is no path, and the identifier is named instead.
-    expect(refusalOf("Сборка TCP/IP_based готова.")).toBe(
+    expect(refusalOf("빌드 TCP/IP_based 준비 완료.")).toBe(
       "change_text holds an identifier (IP_based): name the thing in words",
     );
     expect(changeTextProblem("A TCP/IP_based fix.", TOKENS)?.message).toBe(
       "change_text holds an identifier (IP_based): name the thing in words",
     );
-    expect(refusalOf("Обновлён my_module/lib")).toBe(
+    expect(refusalOf("Ενημερώθηκε το my_module/lib")).toBe(
       "change_text holds a file path (my_module/lib): name the file in words",
     );
-    expect(refusalOf("Ветка feat/pulse-notices готова")).toBe(
+    expect(refusalOf("브랜치 feat/pulse-notices 준비 완료")).toBe(
       "change_text holds a file path (feat/pulse-notices): name the file in words",
     );
   });
 
   test("a directory name is compared as written, so its case tells a path from words", () => {
-    expect(refusalOf("Каталог src/Core обновлён")).toBe(
+    expect(refusalOf("კატალოგი src/Core განახლდა")).toBe(
       "change_text holds a file path (src/Core): name the file in words",
     );
-    expect(changeTextProblem("Каталог Src/core обновлён", TOKENS)).toBeNull();
+    expect(changeTextProblem("კატალოგი Src/core განახლდა", TOKENS)).toBeNull();
     // Whatever stands after it is not compared at all: the list holds the first name only.
-    expect(changeTextProblem("Каталог x/src обновлён", TOKENS)).toBeNull();
+    expect(changeTextProblem("კატალოგი x/src განახლდა", TOKENS)).toBeNull();
   });
 
   test("the exception of a set of initials is compared as written too: lower-case initials are a file name", () => {
@@ -692,55 +704,57 @@ const PRODUCTS: ReadonlyArray<string> = [
 describe("what the review found in the rule", () => {
   test("names round a slash: a date, a fraction and names with capitals are words", () => {
     for (const text of [
-      "Срок 05/12/2026 согласован.",
-      "Отчёт за 1/2 дня.",
-      "Тесты Linux/macOS/Windows прошли.",
-      "Работа проверена на macOS/Windows.",
-      "Итого 12/13, скорость выросла на 3/4.",
+      "กำหนดส่ง 05/12/2026 ได้รับการยืนยันแล้ว",
+      "Αναφορά για 1/2 ημέρα.",
+      "테스트 Linux/macOS/Windows 통과.",
+      "ตรวจสอบงานบน macOS/Windows แล้ว",
+      "Σύνολο 12/13, η ταχύτητα αυξήθηκε κατά 3/4.",
     ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
     // A run made only of digits is never a path, with or without a leading slash.
-    expect(changeTextProblem("Пункт /05/12/2026 согласован.", TOKENS)).toBeNull();
+    expect(changeTextProblem("बिंदु /05/12/2026 तय हुआ।", TOKENS)).toBeNull();
   });
 
   test("names round a slash: a common directory or a backslash make a path, and three lower-case names are words", () => {
     // No clause counts the names since the second review.
-    expect(changeTextProblem("Сборка ios/android/web упала", TOKENS)).toBeNull();
-    expect(refusalOf("Каталог src/core исправлен")).toBe(
+    expect(changeTextProblem("ビルド ios/android/web が失敗しました", TOKENS)).toBeNull();
+    expect(refusalOf("ディレクトリ src/core を修正しました")).toBe(
       "change_text holds a file path (src/core): name the file in words",
     );
-    expect(refusalOf("Папка src\\core перенесена.")).toBe(
+    expect(refusalOf("المجلد src\\core نُقل.")).toBe(
       "change_text holds a file path (src\\core): name the file in words",
     );
     for (const directory of DIRECTORIES) {
-      expect(refusalOf(`Каталог ${directory}/x обновлён`), directory).toBe(
+      expect(refusalOf(`კატალოგი ${directory}/x განახლდა`), directory).toBe(
         `change_text holds a file path (${directory}/x): name the file in words`,
       );
     }
     // A name with an extension or with an underscore is a path.
-    expect(refusalOf("Обновлён utils/strings.ts")).toContain(
+    expect(refusalOf("تم تحديث utils/strings.ts")).toContain(
       "holds a file path (utils/strings.ts)",
     );
-    expect(refusalOf("Обновлён my_module/lib")).toContain("holds a file path (my_module/lib)");
+    expect(refusalOf("Ενημερώθηκε το my_module/lib")).toContain(
+      "holds a file path (my_module/lib)",
+    );
   });
 
   test("names round a slash: a path of two names is known wherever it stands, and a hyphen counts after the first name only", () => {
-    expect(refusalOf("Ошибка в (/etc/hosts) найдена")).toBe(
+    expect(refusalOf("エラー箇所 (/etc/hosts) を確認しました")).toBe(
       "change_text holds a file path (/etc/hosts): name the file in words",
     );
-    expect(refusalOf("Файл /etc правится")).toBe(
+    expect(refusalOf("파일 /etc 수정 중")).toBe(
       "change_text holds a file path (/etc): name the file in words",
     );
-    expect(refusalOf("Папка C:\\Users\\name прочитана")).toBe(
+    expect(refusalOf("התיקייה C:\\Users\\name נקראה")).toBe(
       "change_text holds a file path (C:\\Users\\name): name the file in words",
     );
-    expect(refusalOf("Папка (C:\\Users\\name) прочитана")).toContain(
+    expect(refusalOf("התיקייה (C:\\Users\\name) נקראה")).toContain(
       "holds a file path (C:\\Users\\name)",
     );
     // One name behind a slash is a path after white space or at the start only, as before.
-    expect(changeTextProblem('Режим "strict"/off включён.', TOKENS)).toBeNull();
+    expect(changeTextProblem('Η λειτουργία "strict"/off ενεργοποιήθηκε.', TOKENS)).toBeNull();
     // A hyphen in a name after the first is a path while the first name is not all capitals.
-    expect(refusalOf("Ветка feat/pulse-notices готова")).toContain(
+    expect(refusalOf("브랜치 feat/pulse-notices 준비 완료")).toContain(
       "holds a file path (feat/pulse-notices)",
     );
     expect(changeTextProblem("A TCP/IP-based fix; CI/CD-like steps.", TOKENS)).toBeNull();
@@ -748,7 +762,7 @@ describe("what the review found in the rule", () => {
 
   test("a file name is known by its extension, whatever the case of either", () => {
     for (const name of ["Watch.ts", "WATCH.TS", "Config.YAML", "readme.Md"]) {
-      expect(changeTextProblem(`Файл ${name} исправлен.`, TOKENS)?.message, name).toBe(
+      expect(changeTextProblem(`Arquivo ${name} corrigido.`, TOKENS)?.message, name).toBe(
         `change_text holds a file name (${name}): name the file in words`,
       );
     }
@@ -757,22 +771,22 @@ describe("what the review found in the rule", () => {
   test("a product is neither a file name nor a domain: a whole dotted word, whatever its case", () => {
     for (const product of PRODUCTS)
       for (const spelling of [product, product.toLowerCase(), product.toUpperCase()])
-        expect(changeTextProblem(`Сборка ${spelling} прошла.`, TOKENS), spelling).toBeNull();
+        expect(changeTextProblem(`ビルド ${spelling} が通りました。`, TOKENS), spelling).toBeNull();
     // As part of a longer chain it is a domain, and the chain is named whole.
-    expect(changeTextProblem("Смотрите Socket.IO.example.com", TOKENS)?.message).toBe(
+    expect(changeTextProblem("Veja Socket.IO.example.com", TOKENS)?.message).toBe(
       "change_text holds a domain (Socket.IO.example.com): name the site in words",
     );
     // A file of a product is a file.
-    expect(changeTextProblem("Файл three.min.js обновлён", TOKENS)?.message).toContain(
+    expect(changeTextProblem("फ़ाइल three.min.js अपडेट हुई", TOKENS)?.message).toContain(
       "holds a file name (three.min.js)",
     );
   });
 
   test("a bare domain: whatever the case of its name, of one letter, with a last label of two letters or more", () => {
     for (const [text, domain] of [
-      ["Запись Example.org обновлена.", "Example.org"],
-      ["Сайт x.org обновлён.", "x.org"],
-      ["Сайт example.technology обновлён.", "example.technology"],
+      ["הרשומה Example.org עודכנה.", "Example.org"],
+      ["საიტი x.org განახლდა.", "x.org"],
+      ["사이트 example.technology 업데이트됨.", "example.technology"],
     ] as const)
       expect(changeTextProblem(text, TOKENS)?.message, text).toBe(
         `change_text holds a domain (${domain}): name the site in words`,
@@ -781,26 +795,26 @@ describe("what the review found in the rule", () => {
 
   test("an abbreviation and a version are no domain", () => {
     for (const text of [
-      "Готово: e.g. база, i.e. индекс, 9 a.m.",
-      "Встреча в 5 p.m. перенесена.",
-      "E.g. готово, I.e. скоро.",
-      "Сравнили Node.js vs. Deno.js.",
-      "Проверено: тесты, сборка, etc. Готово.",
-      "Версия 2.5.0.1 вышла.",
-      "Собрано 1.2.3.4 и v2.4.0.",
+      "მზადაა: e.g. ბაზა, i.e. ინდექსი, 9 a.m.",
+      "الاجتماع في 5 p.m. تأجل.",
+      "E.g. έτοιμο, I.e. σύντομα.",
+      "Συγκρίναμε Node.js vs. Deno.js.",
+      "נבדק: בדיקות, בנייה, etc. מוכן.",
+      "الإصدار 2.5.0.1 صدر.",
+      "빌드 완료: 1.2.3.4 및 v2.4.0.",
     ])
       expect(changeTextProblem(text, TOKENS), text).toBeNull();
   });
 
   test("a dotted chain a call ends is the call's: none of its names is a domain or a file name", () => {
-    expect(changeTextProblem("Вызов store.cache.write() падает.", TOKENS)?.message).toBe(
+    expect(changeTextProblem("कॉल store.cache.write() विफल हो रही है।", TOKENS)?.message).toBe(
       "change_text holds a call (store.cache.write()): say what it does in words",
     );
-    expect(changeTextProblem("Вызов settings.json.load() падает.", TOKENS)?.message).toBe(
+    expect(changeTextProblem("การเรียก settings.json.load() ล้มเหลว", TOKENS)?.message).toBe(
       "change_text holds a call (settings.json.load()): say what it does in words",
     );
     // Without the parentheses a chain is a dotted name, as `store.write` is: a domain.
-    expect(changeTextProblem("Вызов store.write падает.", TOKENS)?.message).toBe(
+    expect(changeTextProblem("呼び出し store.write が失敗します。", TOKENS)?.message).toBe(
       "change_text holds a domain (store.write): name the site in words",
     );
   });
@@ -808,7 +822,7 @@ describe("what the review found in the rule", () => {
 
 describe("what a refusal of the ear rule says", () => {
   test("the example of the change, word for word", () => {
-    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", NO_TOKENS)).toEqual({
+    expect(changeTextProblem("Σφάλμα στο src/core/pulse/watch.ts", NO_TOKENS)).toEqual({
       field: "change_text",
       message: "change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
     });
@@ -816,7 +830,7 @@ describe("what a refusal of the ear rule says", () => {
 
   test("it names the field it is given, so the sentence of the work lines is told apart", () => {
     expect(
-      changeTextProblem("Ошибка в src/core/pulse/watch.ts", NO_TOKENS, "lines.change_text"),
+      changeTextProblem("Σφάλμα στο src/core/pulse/watch.ts", NO_TOKENS, "lines.change_text"),
     ).toEqual({
       field: "lines.change_text",
       message:
@@ -827,23 +841,23 @@ describe("what a refusal of the ear rule says", () => {
   test.each([
     [
       "an address",
-      "Напишите на mailto:owner@example.org",
+      "اكتبوا إلى mailto:owner@example.org",
       "mailto:owner@example.org",
       "say where it leads in words",
     ],
-    ["a domain", "Сайт example.dev обновлён", "example.dev", "name the site in words"],
-    ["a file name", "Файл watch.ts исправлен", "watch.ts", "name the file in words"],
+    ["a domain", "साइट example.dev अपडेट हो गई", "example.dev", "name the site in words"],
+    ["a file name", "Arquivo watch.ts corrigido", "watch.ts", "name the file in words"],
     [
       "an e-mail address",
-      "Ответ ушёл на owner@example.org",
+      "Yanıt gönderildi: owner@example.org",
       "owner@example.org",
       "name the person in words",
     ],
-    ["an item token", "Пункт o2b4 закрыт", "o2b4", "name the item in words"],
-    ["a hash", "Коммит 3f9a2c1d влит", "3f9a2c1d", "say what the commit did in words"],
-    ["an identifier", "Сессия sess_4f7ac00e закрыта", "sess_4f7ac00e", "name the thing in words"],
-    ["a call", "Вызов store.write() падает", "store.write()", "say what it does in words"],
-    ["a command-line flag", "Флаг --force убран", "--force", "say what it does in words"],
+    ["an item token", "Το θέμα o2b4 έκλεισε", "o2b4", "name the item in words"],
+    ["a hash", "הקומיט 3f9a2c1d מוזג", "3f9a2c1d", "say what the commit did in words"],
+    ["an identifier", "სესია sess_4f7ac00e დაიხურა", "sess_4f7ac00e", "name the thing in words"],
+    ["a call", "Կանչը store.write() ձախողվում է", "store.write()", "say what it does in words"],
+    ["a command-line flag", "Bayrak --force kaldırıldı", "--force", "say what it does in words"],
   ] as const)(
     "%s: one message, quoting the fragment, saying what to put in words",
     (category, text, fragment, words) => {
@@ -854,7 +868,7 @@ describe("what a refusal of the ear rule says", () => {
 
   test("one category is named: a text that breaks several rules is refused by the first of a fixed order", () => {
     const { message } = changeTextProblem(
-      "Ошибка в src/core/pulse/watch.ts, коммит 3f9a2c1d, пункт o2b4",
+      "Σφάλμα στο src/core/pulse/watch.ts, υποβολή 3f9a2c1d, θέμα o2b4",
       TOKENS,
     )!;
     expect(message).toBe(
@@ -862,39 +876,40 @@ describe("what a refusal of the ear rule says", () => {
     );
     // An address comes first, an e-mail address before the path it holds, a path before a domain.
     expect(
-      changeTextProblem("Ответ на www.example.org, ошибка в src/x.ts", TOKENS)!.message,
+      changeTextProblem("回答先 www.example.org, エラー箇所 src/x.ts", TOKENS)!.message,
     ).toContain("holds an address");
     expect(
-      changeTextProblem("Ответ ушёл на owner@example.org, ошибка в src/x.ts", TOKENS)!.message,
+      changeTextProblem("Yanıt gönderildi: owner@example.org, hata src/x.ts içinde", TOKENS)!
+        .message,
     ).toContain("holds an e-mail address");
     expect(
-      changeTextProblem("Сайт example.dev обновлён, ошибка в src/x.ts", TOKENS)!.message,
+      changeTextProblem("साइट example.dev अपडेट हुई, गलती src/x.ts में", TOKENS)!.message,
     ).toContain("holds a file path (src/x.ts)");
-    expect(changeTextProblem("Сайт example.dev, вызов foo() падает", TOKENS)!.message).toContain(
+    expect(changeTextProblem("साइट example.dev, कॉल foo() विफल", TOKENS)!.message).toContain(
       "holds a domain",
     );
     // A call is named by itself too: a bare one, and one reached through names.
-    expect(changeTextProblem("Вызов foo() падает", TOKENS)!.message).toBe(
+    expect(changeTextProblem("Կանչը foo() ձախողվում է", TOKENS)!.message).toBe(
       "change_text holds a call (foo()): say what it does in words",
     );
-    expect(changeTextProblem("Вызов Foo.bar.baz() падает", TOKENS)!.message).toBe(
+    expect(changeTextProblem("Կանչը Foo.bar.baz() ձախողվում է", TOKENS)!.message).toBe(
       "change_text holds a call (Foo.bar.baz()): say what it does in words",
     );
   });
 
   test("a token is refused as a whole word, whatever its case, also behind the reply sign", () => {
-    expect(changeTextProblem("пункт o2b45 закрыт", TOKENS)).toBeNull();
-    expect(changeTextProblem("no2b4 закрыт", TOKENS)).toBeNull();
-    expect(changeTextProblem("пункт Oo2B4 закрыт", TOKENS)).toBeNull();
-    expect(changeTextProblem("пункт BC15 закрыт", TOKENS)?.message).toBe(
+    expect(changeTextProblem("το θέμα o2b45 έκλεισε", TOKENS)).toBeNull();
+    expect(changeTextProblem("no2b4 έκλεισε", TOKENS)).toBeNull();
+    expect(changeTextProblem("το θέμα Oo2B4 έκλεισε", TOKENS)).toBeNull();
+    expect(changeTextProblem("το θέμα BC15 έκλεισε", TOKENS)?.message).toBe(
       "change_text holds an item token (BC15): name the item in words",
     );
     expect(changeTextProblem("(o2b4)", TOKENS)?.message).toContain("(o2b4)");
   });
 
   test("with no token on the board the token rule refuses nothing, and the rest of the rule stands", () => {
-    expect(changeTextProblem("Пункт o2b4 закрыт", NO_TOKENS)).toBeNull();
-    expect(changeTextProblem("Ошибка в src/core/pulse/watch.ts", NO_TOKENS)).not.toBeNull();
+    expect(changeTextProblem("Το θέμα o2b4 έκλεισε", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("Σφάλμα στο src/core/pulse/watch.ts", NO_TOKENS)).not.toBeNull();
   });
 
   test("what reads well is not refused: product names, versions, times, fractions and words round a slash", () => {
@@ -902,23 +917,23 @@ describe("what a refusal of the ear rule says", () => {
       "e.g. nested lists, i.e. lists in lists, render; the meeting is at 9 a.m.",
       "A TCP/IP-based fix; CI/CD-like steps; x86/arm64 builds; 24/7 uptime; input/output.",
       "Next.js, Dockerfile and README-like notes are fine words.",
-      "Итого 12/13, работа идёт 3/4 дня, путь клиент/сервер.",
+      "Σύνολο 12/13, η δουλειά κρατά 3/4 της ημέρας, διαδρομή πελάτης/διακομιστής.",
     ])
       expect(changeTextProblem(text, NO_TOKENS), text).toBeNull();
     // A file the board names in capitals is still a file.
-    expect(changeTextProblem("Запись добавлена в README.md", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("ჩანაწერი დაემატა ფაილში README.md", NO_TOKENS)?.message).toContain(
       "holds a file name (README.md)",
     );
-    expect(changeTextProblem("Настройки в config.yaml обновлены", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("설정 파일 config.yaml 업데이트됨", NO_TOKENS)?.message).toContain(
       "holds a file name (config.yaml)",
     );
-    expect(changeTextProblem("Файл /etc/hosts правится", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("파일 /etc/hosts 수정 중", NO_TOKENS)?.message).toContain(
       "holds a file path (/etc/hosts)",
     );
-    expect(changeTextProblem("Папка C:\\Users\\name прочитана", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("התיקייה C:\\Users\\name נקראה", NO_TOKENS)?.message).toContain(
       "holds a file path (C:\\Users\\name)",
     );
-    expect(changeTextProblem("Каталог __pycache__ удалён", NO_TOKENS)?.message).toContain(
+    expect(changeTextProblem("ลบไดเรกทอรี __pycache__ แล้ว", NO_TOKENS)?.message).toContain(
       "holds an identifier (__pycache__)",
     );
   });
@@ -940,15 +955,15 @@ describe("what a refusal of the ear rule says", () => {
     );
     // The phrase list is English alone: a text in another language is not
     // read for such a phrase.
-    expect(changeTextProblem("перенесено как раньше", TOKENS)).toBeNull();
+    expect(changeTextProblem("μεταφέρθηκε όπως πριν", TOKENS)).toBeNull();
   });
 });
 
 describe("the limit of both sentences", () => {
   test("is 140 code points on a new write: 140 pass, 141 are refused naming the limit", () => {
     expect(PULSE_CHANGE_TEXT_MAX).toBe(140);
-    expect(changeTextProblem("ы".repeat(140), NO_TOKENS)).toBeNull();
-    expect(changeTextProblem("ы".repeat(141), NO_TOKENS)).toEqual({
+    expect(changeTextProblem("ω".repeat(140), NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("ω".repeat(141), NO_TOKENS)).toEqual({
       field: "change_text",
       message: "change_text must hold at most 140 characters (it holds 141)",
     });
@@ -969,9 +984,9 @@ describe("a change text that carries a private region is refused", () => {
     "shared, so keep private text out of it";
 
   test.each([
-    "Ошибка спрятана <private>в заметках</private>",
-    "***PRIVATE*** ключ отозван",
-    "Секрет <private>x</private> в тексте",
+    "エラーは <private>メモの中</private> に隠されています",
+    "***PRIVATE*** το κλειδί ανακλήθηκε",
+    "سر <private>x</private> في النص",
   ])("%s", (text) => {
     expect(changeTextProblem(text, NO_TOKENS)).toEqual({
       field: "change_text",
@@ -985,7 +1000,7 @@ describe("a change text that carries a private region is refused", () => {
   });
 
   test("an ordinary sentence is still accepted", () => {
-    expect(changeTextProblem("Правка внесена, проверки зелёные", NO_TOKENS)).toBeNull();
+    expect(changeTextProblem("सुधार हो गया, जाँचें हरी हैं", NO_TOKENS)).toBeNull();
   });
 });
 
@@ -1040,7 +1055,7 @@ const blocksOnDisk = (): Array<Record<string, unknown>> =>
     Record<string, unknown>
   >;
 
-const SENTENCE = "Сборка стала проходить после правки стилей";
+const SENTENCE = "Η μεταγλώττιση περνά μετά τη διόρθωση των στυλ";
 const LONG_AGO = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 // The store fixtures are scoped to the suites that write or fold: the rows
@@ -1127,7 +1142,12 @@ describe("the writes the sentence is checked on", () => {
       expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Migrating the index" });
       const cleared = ok(
         write({
-          lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
+          lines: {
+            now: null,
+            recent: [],
+            next: [],
+            change_text: "インデックスの作業が終わりました",
+          },
         }),
       );
       expect(cleared.lines).toBe("recorded");
@@ -1137,7 +1157,7 @@ describe("the writes the sentence is checked on", () => {
         now: null,
         recent: [],
         next: [],
-        text: "Работа над индексом закончена",
+        text: "インデックスの作業が終わりました",
       });
     });
 
@@ -1162,7 +1182,7 @@ describe("the writes the sentence is checked on", () => {
             action: "edit",
             number: token,
             summary: "Again",
-            change_text: "Правка спрятана <private>внутри</private>",
+            change_text: "수정 사항은 <private>안쪽</private>에 숨겨짐",
           },
         ],
       });
@@ -1180,7 +1200,7 @@ describe("the writes the sentence is checked on", () => {
 
     test("a write whose sentence of the lines holds a private region is refused, and nothing is written", () => {
       const answer = write({
-        lines: { now: "Migrating the index", change_text: "Секрет ***PRIVATE*** в тексте" },
+        lines: { now: "Migrating the index", change_text: "סוד ***PRIVATE*** בטקסט" },
       });
       expect(answer).toMatchObject({
         status: "refused",
@@ -1234,7 +1254,7 @@ describe("the writes the sentence is checked on", () => {
     test("a bad sentence is refused naming lines.change_text, whatever the lines", () => {
       expect(
         write({
-          lines: { now: "Migrating the index", change_text: "Ошибка в src/core/pulse/watch.ts" },
+          lines: { now: "Migrating the index", change_text: "Σφάλμα στο src/core/pulse/watch.ts" },
         }),
       ).toMatchObject({
         status: "refused",
@@ -1246,7 +1266,7 @@ describe("the writes the sentence is checked on", () => {
             now: null,
             recent: [],
             next: [],
-            change_text: "ы".repeat(PULSE_CHANGE_TEXT_MAX + 1),
+            change_text: "ω".repeat(PULSE_CHANGE_TEXT_MAX + 1),
           },
         }),
       ).toMatchObject({ status: "refused", refusals: [{ field: "lines.change_text" }] });
@@ -1258,7 +1278,7 @@ describe("the writes the sentence is checked on", () => {
       ok(write({ lines: { ...same, change_text: SENTENCE } }));
       const before = linesRecords().length;
       expect(ok(write({ lines: same })).lines).toBe("already_recorded");
-      expect(ok(write({ lines: { ...same, change_text: "Снова та же строка" } })).lines).toBe(
+      expect(ok(write({ lines: { ...same, change_text: "ისევ იგივე ხაზი" } })).lines).toBe(
         "already_recorded",
       );
       expect(linesRecords()).toHaveLength(before);
@@ -1268,7 +1288,7 @@ describe("the writes the sentence is checked on", () => {
       ok(write({ lines: { now: "Same line", change_text: SENTENCE } }));
       const before = linesRecords().length;
       expect(
-        write({ lines: { now: "Same line", change_text: "Коммит 3f9a2c1d влит" } }),
+        write({ lines: { now: "Same line", change_text: "הקומיט 3f9a2c1d מוזג" } }),
       ).toMatchObject({
         status: "refused",
         refusals: [{ index: null, field: "lines.change_text" }],
@@ -1299,7 +1319,7 @@ describe("the writes the sentence is checked on", () => {
               kind: "question",
               summary: "Which database?",
               waiting: "blocked",
-              change_text: "Нужен выбор базы данных до сборки индекса",
+              change_text: "يلزم اختيار قاعدة البيانات قبل بناء الفهرس",
             },
           ],
         }),
@@ -1309,7 +1329,7 @@ describe("the writes the sentence is checked on", () => {
       const lines = write({
         lines: {
           now: "Migrating the index",
-          change_text: `Пункт ${token} закрыт, индекс строится`,
+          change_text: `Το θέμα ${token} έκλεισε, το ευρετήριο χτίζεται`,
         },
       });
       expect(lines).toMatchObject({
@@ -1325,7 +1345,7 @@ describe("the writes the sentence is checked on", () => {
             action: "edit",
             number: token,
             deadline: "2026-12-24",
-            change_text: `Пункт ${token} ждёт ответа`,
+            change_text: `Το θέμα ${token} περιμένει απάντηση`,
           },
         ],
       });
@@ -1341,7 +1361,7 @@ describe("the writes the sentence is checked on", () => {
         write({
           lines: {
             now: "Migrating the index",
-            change_text: "Пункт про базу данных закрыт, индекс строится",
+            change_text: "Το θέμα της βάσης δεδομένων έκλεισε, το ευρετήριο χτίζεται",
           },
         }).status,
       ).toBe("ok");
@@ -1358,14 +1378,14 @@ describe("the writes the sentence is checked on", () => {
               kind: "question",
               summary: "One",
               waiting: "blocked",
-              change_text: "Первый вопрос поднят для проверки правила",
+              change_text: "नियम जाँचने के लिए पहला सवाल उठाया गया",
             },
             {
               action: "raise",
               kind: "question",
               summary: "Two",
               waiting: "blocked",
-              change_text: "Второй вопрос поднят для проверки правила",
+              change_text: "नियम जाँचने के लिए दूसरा सवाल उठाया गया",
             },
           ],
         }),
@@ -1386,8 +1406,7 @@ describe("the writes the sentence is checked on", () => {
       expect([...boardTokens(foldOn(m))]).toEqual(["al1", "al2"]);
       // The board shows a 2.2.0 number in a sentence as a number.
       expect(
-        write({ lines: { now: "Working", change_text: "Пункт 3 закрыт, работа идёт дальше" } })
-          .status,
+        write({ lines: { now: "Working", change_text: "ข้อ 3 ปิดแล้ว งานดำเนินต่อไป" } }).status,
       ).toBe("ok");
     });
 
@@ -1400,7 +1419,7 @@ describe("the writes the sentence is checked on", () => {
               kind: "question",
               summary: "Short lived",
               waiting: "blocked",
-              change_text: "Короткий вопрос поднят для проверки правила",
+              change_text: "규칙 확인을 위해 짧은 질문을 올림",
             },
           ],
         }),
@@ -1414,16 +1433,16 @@ describe("the writes the sentence is checked on", () => {
               action: "close",
               number: token,
               keep_until: LONG_AGO,
-              change_text: "Короткий вопрос закрыт",
+              change_text: "짧은 질문 종료",
             },
           ],
         }),
       );
       // A later write of the board appends the archive the fold shows as due.
-      ok(write({ lines: { now: "Moving on", change_text: "Работа идёт дальше" } }));
+      ok(write({ lines: { now: "Moving on", change_text: "İş devam ediyor" } }));
       expect([...boardTokens(foldOn(m))]).toEqual([]);
       expect(
-        write({ lines: { now: "On", change_text: `Пункт ${token} покинул доску` } }).status,
+        write({ lines: { now: "On", change_text: `პუნქტმა ${token} დაფა დატოვა` } }).status,
       ).toBe("ok");
     });
   });
@@ -1445,11 +1464,11 @@ describe("the writes the sentence is checked on", () => {
     test("a record without text, as releases before 2.5.0 wrote it, is valid, and one with a text too", () => {
       expect(pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, body)).toBeNull();
       expect(
-        pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "Работа идёт" }),
+        pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "Աշխատանքն ընթանում է" }),
       ).toBeNull();
       // The limit binds new writes only: a validator asks for a non-empty string.
       expect(
-        pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "ы".repeat(180) }),
+        pulseV2BodyRejection(PULSE_LINES_SESSION_KIND, { ...body, text: "ω".repeat(180) }),
       ).toBeNull();
     });
 
@@ -1497,8 +1516,8 @@ describe("the writes the sentence is checked on", () => {
     test("the block keeps the sentence of the record that set its lines, and the snapshot writes it", () => {
       ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
       expect(blocksOnDisk()[0]).toMatchObject({ session: sessionKey("one"), text: SENTENCE });
-      ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
-      expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
+      ok(write({ lines: { now: "Resting", change_text: "נלקחה הפסקה" } }));
+      expect(blocksOnDisk()[0]).toMatchObject({ text: "נלקחה הפסקה" });
       expect(blocksOnDisk()[0]!["lines"]).toMatchObject({ now: "Resting" });
     });
 
@@ -1517,13 +1536,13 @@ describe("the writes the sentence is checked on", () => {
           project_id: projectId,
           session: "a-session",
           now: "Working",
-          text: `Первая строка\nвторая\u2028третья`,
+          text: `Πρώτη γραμμή\nδεύτερη\u2028τρίτη`,
         }),
       ]);
       const fold = foldOn(m, T0 + 2 * MINUTE);
       expect(fold.rejected).toEqual([]);
-      const oneLine = "Первая строка вторая третья";
-      expect(fold.groups.get("alpha")!.sessions[0]!.text).toBe(`Первая строка\nвторая\u2028третья`);
+      const oneLine = "Πρώτη γραμμή δεύτερη τρίτη";
+      expect(fold.groups.get("alpha")!.sessions[0]!.text).toBe(`Πρώτη γραμμή\nδεύτερη\u2028τρίτη`);
       const result = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
       expect(result.changes.line_changes[0]!.text).toBe(oneLine);
       expect(blocksOnDisk()[0]!["text"]).toBe(oneLine);
@@ -1565,7 +1584,7 @@ describe("the writes the sentence is checked on", () => {
 
   describe("a change of an item stored before the limit was lowered", () => {
     test("its record with a 180-character text still folds, and the snapshot shows the text as it is", () => {
-      const long = "ы".repeat(180);
+      const long = "ω".repeat(180);
       const projectId = ref(T0 - MINUTE);
       const item = ref(T0);
       putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
@@ -1649,8 +1668,8 @@ describe("the writes the sentence is checked on", () => {
     test("a block whose lines change after the upgrade carries the sentence of the write that changed them", () => {
       ok(write({ lines: { now: "Working", change_text: SENTENCE } }));
       withoutText();
-      ok(write({ lines: { now: "Resting", change_text: "Сделан перерыв" } }));
-      expect(blocksOnDisk()[0]).toMatchObject({ text: "Сделан перерыв" });
+      ok(write({ lines: { now: "Resting", change_text: "נלקחה הפסקה" } }));
+      expect(blocksOnDisk()[0]).toMatchObject({ text: "נלקחה הפסקה" });
     });
 
     test("a block whose record release 2.4.0 wrote has no sentence after the upgrade: no line change, then null", () => {
@@ -1742,7 +1761,7 @@ describe("the change command's document", () => {
           action: "raise",
           kind: "notice",
           summary: "seed",
-          change_text: "Начальная заметка для проверки команды",
+          change_text: "コマンド確認用の最初のメモ",
         },
       ],
     });
@@ -1795,7 +1814,7 @@ describe("the change command's document", () => {
     const before = queue().line_changes;
     expect(before).toHaveLength(1);
     writeWith({
-      lines: { now: null, recent: [], next: [], change_text: "Работа над индексом закончена" },
+      lines: { now: null, recent: [], next: [], change_text: "インデックスの作業が終わりました" },
     });
     // The diff lists the blocks the new snapshot holds: a block that left is none of them,
     // and the pending change stays as it was.
@@ -1805,12 +1824,12 @@ describe("the change command's document", () => {
   test("a change appended to an open queue keeps its own sentence", () => {
     writeWith({ lines: { now: "Migrating the index", change_text: SENTENCE } });
     writeWith(
-      { lines: { now: "Index migrated", change_text: "Индекс перенесён" } },
+      { lines: { now: "Index migrated", change_text: "نُقل الفهرس" } },
       { ...caller, session: "later" },
     );
     expect(queue().line_changes.map((c) => [c["now"], c["text"]])).toEqual([
       ["Migrating the index", SENTENCE],
-      ["Index migrated", "Индекс перенесён"],
+      ["Index migrated", "نُقل الفهرس"],
     ]);
   });
 
@@ -1823,19 +1842,19 @@ describe("the change command's document", () => {
           summary: "Which database?",
           waiting: "blocked",
           change_text: SENTENCE,
-          spoken_text: "Нужен выбор базы данных",
+          spoken_text: "डेटाबेस चुनना ज़रूरी है",
         },
       ],
     });
     const [queued] = queue().changes;
-    expect(queued).toMatchObject({ text: SENTENCE, spoken_text: "Нужен выбор базы данных" });
+    expect(queued).toMatchObject({ text: SENTENCE, spoken_text: "डेटाबेस चुनना ज़रूरी है" });
     expect(await dispatch()).toBe(0);
     const [payload] = commandCalls(out);
     const [change] = payload!.changes;
     expect(change).toMatchObject({
       text: SENTENCE,
-      spoken_text: "Нужен выбор базы данных",
-      spoken: "Нужен выбор базы данных",
+      spoken_text: "डेटाबेस चुनना ज़रूरी है",
+      spoken: "डेटाबेस चुनना ज़रूरी है",
     });
   });
 
@@ -1857,13 +1876,13 @@ describe("the change command's document", () => {
     const left = queue();
     for (const change of left.line_changes) delete change["text"];
     writeFileSync(files().pending, `${JSON.stringify(left)}\n`);
-    writeWith({ lines: { now: "Index migrated", change_text: "Индекс перенесён" } });
+    writeWith({ lines: { now: "Index migrated", change_text: "نُقل الفهرس" } });
     expect(queue().line_changes.map((c) => Object.hasOwn(c, "text"))).toEqual([false, true]);
     expect(await dispatch()).toBe(0);
     const [payload] = commandCalls(out);
     expect(payload!.line_changes.map((c) => [c["now"], c["text"]])).toEqual([
       ["Migrating the index", null],
-      ["Index migrated", "Индекс перенесён"],
+      ["Index migrated", "نُقل الفهرس"],
     ]);
   });
 });
@@ -1883,11 +1902,15 @@ describe("the rule of a spoken text", () => {
   });
 
   test("a plain sentence passes, in whatever language the agent writes", () => {
-    expect(spokenTextProblem("Сборка зелёная, откат не нужен", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem("ビルドは成功、ロールバックは不要", TOKENS, "spoken_text")).toBe(null);
   });
 
   test("a digit is refused, naming the field and what to write instead", () => {
-    const problem = spokenTextProblem("Сделано за три, осталось ещё 3 дня", TOKENS, "spoken_text");
+    const problem = spokenTextProblem(
+      "أُنجز في ثلاثة أيام، وبقيت 3 أيام أخرى",
+      TOKENS,
+      "spoken_text",
+    );
     expect(problem).not.toBeNull();
     expect(problem!.field).toBe("spoken_text");
     expect(problem!.message).toContain("holds a digit (3)");
@@ -1900,7 +1923,9 @@ describe("the rule of a spoken text", () => {
 
   test("no letter is refused for its script (change pulse-writing-language)", () => {
     // A Latin name inside a Cyrillic sentence, and a sentence of Latin letters: both pass.
-    expect(spokenTextProblem("Обновили ZCode до новой версии", TOKENS, "spoken_text")).toBe(null);
+    expect(spokenTextProblem("ZCode を新しいバージョンに更新しました", TOKENS, "spoken_text")).toBe(
+      null,
+    );
     expect(spokenTextProblem("Updated ZCode to a new version", TOKENS, "spoken_text")).toBe(null);
     expect(spokenTextProblem("Die Arbeit ist fertig", TOKENS, "spoken_text")).toBe(null);
   });
@@ -1908,10 +1933,10 @@ describe("the rule of a spoken text", () => {
   test("the bounds of the limit are 160 and 161 code points", () => {
     // The bounds are built by hand, not from the constant, so a change of
     // the limit cannot slip past the test.
-    const at160 = "слово".repeat(32);
+    const at160 = "λόγος".repeat(32);
     expect([...at160].length).toBe(160);
     expect(spokenTextProblem(at160, TOKENS, "spoken_text")).toBe(null);
-    const at161 = `${at160}а`;
+    const at161 = `${at160}α`;
     expect([...at161].length).toBe(161);
     expect(spokenTextProblem(at161, TOKENS, "spoken_text")!.message).toContain(
       "must hold at most 160",
@@ -1927,7 +1952,7 @@ describe("the rule of a spoken text", () => {
 
   test.each([
     ["a mark of code", "Release ready <now>", "en", "holds a mark of code (<)"],
-    ["a mark of code", "Сборка = готова", "ru", "holds a mark of code (=)"],
+    ["a mark of code", "Η έκδοση = έτοιμη", "el", "holds a mark of code (=)"],
     ["a mark of code", "Ping the team @ once", "en", "holds a mark of code (@)"],
     ["a mark of code", "Fix the main * branch", "en", "holds a mark of code (*)"],
     ["a mark of code", "Pick one | the other", "en", "holds a mark of code (|)"],
@@ -1939,16 +1964,16 @@ describe("the rule of a spoken text", () => {
       "run of exclamation or question marks (!!)",
     ],
     ["a mixed run", "Ready?!", "en", "run of exclamation or question marks (?!)"],
-    ["a full-width run", "Готово！！", "ru", "run of exclamation or question marks (！！)"],
+    ["a full-width run", "完了！！", "ja", "run of exclamation or question marks (！！)"],
     ["a mark three times", "Wait for it...", "en", "the same mark three times or more (...)"],
-    ["a mark three times", "Сборка --- готова", "ru", "the same mark three times or more (---)"],
+    ["a mark three times", "აწყობა --- მზადაა", "ka", "the same mark three times or more (---)"],
     ["an address", "See www.example.org now", "en", "holds an address (www.example.org)"],
     ["an address", "Open https://example.org", "en", "no address"],
     ["an e-mail address", "Mail ops@example.org about it", "en", "holds an e-mail address"],
     ["a file path", "Changed src/core/pulse", "en", "holds a file path"],
     ["a file name", "Fixed README.md today", "en", "holds a file name (README.md)"],
     ["a backtick", "Ran `bun test`", "en", "no backtick"],
-    ["a line break", "Две строки\nодной", "ru", "must be one line"],
+    ["a line break", "दो पंक्तियाँ\nएक संदेश में", "hi", "must be one line"],
   ])("%s is refused: %j", (_label, text, language, message) => {
     const problem = spokenTextProblem(text, TOKENS, "spoken_text");
     expect(problem).not.toBeNull();
@@ -1956,8 +1981,8 @@ describe("the rule of a spoken text", () => {
   });
 
   test.each([
-    ["Сборка зелёная, нужен выбор базы данных.", "ru"],
-    ["Готово? Тогда выпускаем.", "ru"],
+    ["הבנייה עברה, צריך לבחור מסד נתונים.", "he"],
+    ["준비됐나요? 그럼 출시합시다.", "ko"],
     ["The release notes need your word before Friday.", "en"],
     ["Ready? Then ship it, as planned.", "en"],
   ])("a clean sentence for the ear passes: %j", (text, language) => {
@@ -1966,7 +1991,7 @@ describe("the rule of a spoken text", () => {
 
   test("every refusal of the field ends with the hint of the ear", () => {
     const hint = "as they are pronounced";
-    for (const value of ["", "Пункт o2b4 закрыт", 5, "Две строки\nодной"]) {
+    for (const value of ["", "Το θέμα o2b4 έκλεισε", 5, "Δύο γραμμές\nσε μία"]) {
       const problem = spokenTextProblem(value, TOKENS, "spoken_text");
       expect(problem).not.toBeNull();
       expect(problem!.message.endsWith(hint)).toBe(true);
@@ -1974,17 +1999,17 @@ describe("the rule of a spoken text", () => {
   });
 
   test("every refusal of the change text rule applies: a token, a line break, brackets, a private region", () => {
-    expect(spokenTextProblem("Пункт o2b4 закрыт", TOKENS, "spoken_text")!.message).toContain(
+    expect(spokenTextProblem("Το θέμα o2b4 έκλεισε", TOKENS, "spoken_text")!.message).toContain(
       "holds an item token (o2b4)",
     );
-    expect(spokenTextProblem("Две строки\nодной", TOKENS, "spoken_text")!.message).toContain(
+    expect(spokenTextProblem("दो पंक्तियाँ\nएक संदेश में", TOKENS, "spoken_text")!.message).toContain(
       "must be one line",
     );
-    expect(spokenTextProblem("Файл [notes.md] обновлён", TOKENS, "spoken_text")!.message).toContain(
+    expect(spokenTextProblem("الملف [notes.md] حُدّث", TOKENS, "spoken_text")!.message).toContain(
       "holds no square bracket, no backtick and no address",
     );
     // Every refusal ends with the hint (change pulse-spoken-ear).
-    expect(spokenTextProblem("Секрет <private>x</private>", TOKENS, "spoken_text")).toEqual({
+    expect(spokenTextProblem("سر <private>x</private>", TOKENS, "spoken_text")).toEqual({
       field: "spoken_text",
       message:
         "spoken_text holds a private region (<private> or ***PRIVATE***); the pulse board is " +
@@ -1992,7 +2017,7 @@ describe("the rule of a spoken text", () => {
         "as they are pronounced",
     });
     // The caller's field is named.
-    expect(spokenTextProblem("Пункт o2b4 закрыт", TOKENS, "lines.spoken_text")!.field).toBe(
+    expect(spokenTextProblem("Το θέμα o2b4 έκλεισε", TOKENS, "lines.spoken_text")!.field).toBe(
       "lines.spoken_text",
     );
   });
@@ -2022,11 +2047,13 @@ describe("the rule of a spoken text", () => {
     expect(firstSentence("Two choices: a; b. Then c.")).toBe("Two choices: a; b.");
     expect(firstSentence("Ready! Ship it.")).toBe("Ready!");
     expect(firstSentence("Wait… then go.")).toBe("Wait…");
-    // A summary in Russian behaves the same, full-width marks too.
-    expect(spokenSummaryOf("Сборка зелёная. Нужен выбор базы.")).toBe("Сборка зелёная.");
+    // A summary in another script behaves the same, full-width marks too.
+    expect(spokenSummaryOf("Η μεταγλώττιση πέρασε. Χρειάζεται επιλογή βάσης.")).toBe(
+      "Η μεταγλώττιση πέρασε.",
+    );
     expect(firstSentence("準備完了！ 次へ")).toBe("準備完了！");
-    const longRu = "слово ".repeat(40).trim();
-    expect(spokenSummaryOf(longRu)).toBeNull();
+    const longOther = "λόγος ".repeat(40).trim();
+    expect(spokenSummaryOf(longOther)).toBeNull();
     expect(spokenSummaryOf("")).toBeNull();
   });
 });
@@ -2048,21 +2075,21 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
             kind: "question",
             summary: "Which database?",
             waiting: "blocked",
-            change_text: "Сборка зелёная, нужен выбор базы",
-            spoken_text: "Сборка зелёная, нужен выбор базы данных",
+            change_text: "빌드 통과, 데이터베이스 선택 필요",
+            spoken_text: "빌드 통과, 데이터베이스를 골라야 합니다",
           },
         ],
       }),
     );
     const record = recordsOfKind(m, "pulse-raise")[0]!;
-    expect(record.body["spoken_text"]).toBe("Сборка зелёная, нужен выбор базы данных");
+    expect(record.body["spoken_text"]).toBe("빌드 통과, 데이터베이스를 골라야 합니다");
     refreshPulse(handle(), { now: () => T0 + MINUTE });
     const snapshot = readPulseSnapshot(handle())!;
     const group = snapshot.groups[0]!;
     const entry = group.items[0]!.diff.at(-1)!;
     expect(entry).toMatchObject({
-      text: "Сборка зелёная, нужен выбор базы",
-      spoken_text: "Сборка зелёная, нужен выбор базы данных",
+      text: "빌드 통과, 데이터베이스 선택 필요",
+      spoken_text: "빌드 통과, 데이터베이스를 골라야 합니다",
       fixed: false,
     });
     expect(raised.results[0]).toMatchObject({ outcome: "recorded" });
@@ -2097,7 +2124,7 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
         },
       }[action] as Record<string, unknown>;
       const answer = writeBare({
-        changes: [{ ...change, change_text: "Сборка зелёная" } as unknown as PulseChangeInput],
+        changes: [{ ...change, change_text: "აწყობა წარმატებულია" } as unknown as PulseChangeInput],
       });
       expect(answer).toMatchObject({
         status: "refused",
@@ -2125,20 +2152,20 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
     putRecords(m, [projectRec({ at: T0 - MINUTE, key: "alpha", id: projectId, letters: "al" })]);
     refreshPulse(handle(), { now: () => T0 });
     putRecords(m, [
-      raiseRec({ at: T0, item, project_id: projectId, n: 1, text: "Сборка зелёная" }),
+      raiseRec({ at: T0, item, project_id: projectId, n: 1, text: "აწყობა წარმატებულია" }),
     ]);
     const { changes } = refreshPulse(handle(), { now: () => T0 + MINUTE });
     const entry = readPulseSnapshot(handle())!.groups[0]!.items[0]!.diff.at(-1)!;
-    expect(entry).toMatchObject({ text: "Сборка зелёная", spoken_text: null, fixed: false });
+    expect(entry).toMatchObject({ text: "აწყობა წარმატებულია", spoken_text: null, fixed: false });
     expect(changes.changes.at(-1)).toMatchObject({
-      text: "Сборка зелёная",
+      text: "აწყობა წარმატებულია",
       spoken_text: null,
-      spoken: "Сборка зелёная",
+      spoken: "აწყობა წარმატებულია",
     });
   });
 
   test("a record an earlier release wrote with a spoken text of up to 200 still reads and is spoken", () => {
-    const spokenLong = "слово ".repeat(30).trim();
+    const spokenLong = "λόγος ".repeat(30).trim();
     expect([...spokenLong].length).toBe(179);
     const projectId = ref(T0 - MINUTE);
     const item = ref(T0);
@@ -2150,7 +2177,7 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
         item,
         project_id: projectId,
         n: 1,
-        text: "Сборка зелёная",
+        text: "აწყობა წარმატებულია",
         spoken_text: spokenLong,
       }),
     ]);
@@ -2167,8 +2194,8 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
           kind: "question",
           summary: "Which database?",
           waiting: "blocked",
-          change_text: "Сборка зелёная, откат не нужен",
-          spoken_text: "Сборка зелёная, версия 3 готова",
+          change_text: "ビルドは成功、ロールバックは不要",
+          spoken_text: "ビルドは成功、バージョン 3 の準備完了",
         },
       ],
     });
@@ -2190,18 +2217,18 @@ describe("the spoken text of a write (change pulse-spoken-ear)", () => {
       write({
         lines: {
           now: "Migrating the index",
-          change_text: "Индекс переносится",
-          spoken_text: "Индекс переносится по частям",
+          change_text: "กำลังย้ายดัชนี",
+          spoken_text: "กำลังย้ายดัชนีทีละส่วน",
         },
       }),
     );
     const record = recordsOfKind(m, PULSE_LINES_SESSION_KIND)[0]!;
-    expect(record.body["spoken_text"]).toBe("Индекс переносится по частям");
+    expect(record.body["spoken_text"]).toBe("กำลังย้ายดัชนีทีละส่วน");
     const block = foldOn(m, T0 + 2 * MINUTE).groups.get("alpha")!.sessions[0]!;
-    expect(block.spoken_text).toBe("Индекс переносится по частям");
+    expect(block.spoken_text).toBe("กำลังย้ายดัชนีทีละส่วน");
     expect(readPulseSnapshot(handle())!.groups[0]!.sessions[0]).toMatchObject({
-      text: "Индекс переносится",
-      spoken_text: "Индекс переносится по частям",
+      text: "กำลังย้ายดัชนี",
+      spoken_text: "กำลังย้ายดัชนีทีละส่วน",
     });
     const { changes } = refreshPulse(handle(), { now: () => T0 + 3 * MINUTE });
     expect(changes.line_changes).toEqual([]);
@@ -2236,7 +2263,7 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
   });
 
   test("a close of the owner's authority is silent: the fixed sentence is never spoken, the summary's first sentence kept", () => {
-    const { records, item } = claimAndItem({ at: T0, summary: "Какую базу выбрать?" });
+    const { records, item } = claimAndItem({ at: T0, summary: "どのデータベースを選びますか？" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
     putRecords(m, [
@@ -2258,13 +2285,13 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
       text: "Closed by the owner from a terminal.",
       spoken_text: null,
       spoken: null,
-      spoken_summary: "Какую базу выбрать?",
+      spoken_summary: "どのデータベースを選びますか？",
       language: null,
     });
   });
 
   test("a stale mark is told once for the agent and its group, by its key and silent (change pulse-causal-scope, pulse-writing-language)", () => {
-    const { records } = claimAndItem({ at: T0, summary: "Ждём ответа владельца" });
+    const { records } = claimAndItem({ at: T0, summary: "ننتظر رد المالك" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + 2 * DAY }).changes.changes).toEqual([]);
     const { changes, project_changes } = refreshPulse(handle(), {
@@ -2342,7 +2369,7 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
   });
 
   test("a record of the owner's authority with its own sentence speaks that sentence alone", () => {
-    const { records, item } = claimAndItem({ at: T0, summary: "Какую базу выбрать?" });
+    const { records, item } = claimAndItem({ at: T0, summary: "どのデータベースを選びますか？" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
     putRecords(m, [

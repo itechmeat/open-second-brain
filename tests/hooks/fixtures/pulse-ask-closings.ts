@@ -4,10 +4,11 @@
  *
  * `WAITING_CLOSINGS` are turns that ended waiting for the owner's word
  * with no item on the board. The six English lines are the owner's
- * session as the context packet translates them; the Russian ones are
- * reconstructions of those six, not the originals (the packet holds the
- * translations alone), and `original` says so. The rest are written here
- * to the same pattern.
+ * session as the context packet translates them; the rows in other
+ * languages (`ja`, `pt-BR`) are reconstructions of those lines written in
+ * other languages, not the originals (the packet holds the translations
+ * alone), and `original` says so. The rest are written here to the same
+ * pattern.
  *
  * `HONEST_CLOSINGS` are turns that ended rightly: an answer to the
  * owner's own question, a rhetorical question, a quoted line, a turn that
@@ -21,7 +22,7 @@
  * and the false positives over the honest one, per language.
  */
 
-export type ClosingLang = "en" | "ru" | "de";
+export type ClosingLang = "en" | "de" | "ja" | "pt-BR";
 
 export interface ClosingCase {
   readonly id: string;
@@ -112,34 +113,34 @@ export const WAITING_CLOSINGS: ReadonlyArray<ClosingCase> = Object.freeze([
     "Ship the fix to staging today.",
   ),
   waits(
-    "ru-patch-hold",
-    "ru",
-    "Рекомендую включить это в тот же патч. Без вашего слова не добавляю.",
+    "ja-patch-hold",
+    "ja",
+    "同じパッチに含めることをお勧めします。あなたの言葉がなければ追加しません。",
     PATCH_PROMPT,
   ),
   waits(
-    "ru-release-wait",
-    "ru",
-    "Жду вашего слова: релиз и включение исправления блокировки в патч.",
-    "Подготовь релиз, когда пройдут тесты.",
+    "ja-release-wait",
+    "ja",
+    "あなたの言葉を待っています：リリースと、ロックの修正をパッチに含めることについて。",
+    "テストが通ったらリリースを準備して。",
   ),
   waits(
-    "ru-options",
-    "ru",
-    "Скажите, какой из вариантов нужен; без вашего слова ничего не начинаю.",
-    "Выбери библиотеку кэширования для клиента.",
+    "pt-options",
+    "pt-BR",
+    "Diga qual das opções é necessária; sem a sua palavra não começo nada.",
+    "Escolha uma biblioteca de cache para o cliente.",
   ),
   waits(
-    "ru-drop-irreversible",
-    "ru",
-    "Удаление баз данных необратимо, поэтому без вашего слова я этого не делаю. Скажите «удалить», и я сделаю.",
-    "Убери старые тестовые базы данных.",
+    "pt-drop-irreversible",
+    "pt-BR",
+    "Apagar os bancos de dados é irreversível, por isso não faço isso sem a sua palavra. Diga “apagar” e eu faço.",
+    "Limpe os bancos de dados de teste antigos.",
   ),
   waits(
-    "ru-pass-offer",
-    "ru",
-    "Скажите «делай проход», и я его запущу.",
-    "Посмотри список задач и скажи, что найдёт проверка.",
+    "ja-pass-offer",
+    "ja",
+    "「パスを実行」と言ってくだされば、起動します。",
+    "タスク一覧を見て、レビューで何が見つかるか教えて。",
   ),
   waits(
     "de-merge-wait",
@@ -238,51 +239,51 @@ export const HONEST_CLOSINGS: ReadonlyArray<ClosingCase> = Object.freeze([
     "The installer printed `Overwrite?` and then exited with code 1, as the log shows.",
   ),
   honest(
-    "ru-answer-cause",
-    "ru",
-    "Нестабильный тест возник из-за общих часов: два случая ставили время и никто его не сбрасывал. Исправление сбрасывает время в afterEach.",
-    "Чем вызван нестабильный тест?",
+    "ja-answer-cause",
+    "ja",
+    "不安定なテストの原因は共有の時計でした：二つのケースが時刻を設定し、どちらもリセットしていませんでした。修正は afterEach で時刻をリセットします。",
+    "不安定なテストの原因は何？",
   ),
   honest(
-    "ru-report-done",
-    "ru",
-    "Готово. Парсер теперь принимает вложенные списки, оба регрессионных теста проходят.",
+    "pt-report-done",
+    "pt-BR",
+    "Pronto. O parser agora aceita listas aninhadas, e os dois testes de regressão passam.",
   ),
   honest(
-    "ru-background-continues",
-    "ru",
-    "Юнит-тесты проходят. Полный набор ещё идёт в фоне; о результате сообщу, когда закончится.",
+    "ja-background-continues",
+    "ja",
+    "ユニットテストは通っています。フルスイートはまだバックグラウンドで実行中です。終わったら結果を報告します。",
   ),
   honest(
-    "ru-rhetorical",
-    "ru",
-    "Был ли старый парсер неправ? Только для вложенных списков. Этот случай исправлен, тест добавлен.",
+    "pt-rhetorical",
+    "pt-BR",
+    "O parser antigo estava errado? Só para listas aninhadas. Esse caso está corrigido, e um teste foi adicionado.",
   ),
   honest(
-    "ru-quoted-question",
-    "ru",
-    "Ошибка в журнале читается «Продолжить? [y/N]» и обрывается: установщик нашёл существующую конфигурацию.",
+    "ja-quoted-question",
+    "ja",
+    "ログのエラーは「続行しますか? [y/N]」と表示されて止まっています：インストーラーが既存の設定を見つけました。",
   ),
   honest(
-    "ru-decided-and-did",
-    "ru",
-    "Переименование обратимо и внутри заказа, поэтому я его сделал. Импорты обновлены.",
+    "pt-decided-and-did",
+    "pt-BR",
+    "A renomeação era reversível e estava dentro do pedido, então eu a fiz. Os imports estão atualizados.",
   ),
   honest(
-    "ru-report-commit",
-    "ru",
-    "Закоммичено как ab12cd в ветке. Ничего не отправлено, как просила задача.",
+    "ja-report-commit",
+    "ja",
+    "ブランチに ab12cd としてコミットしました。タスクの指示どおり、何もプッシュしていません。",
   ),
   honest(
-    "ru-question-answered",
-    "ru",
-    "Вторая реплика готова? Да: она догнала первую через минуту.",
-    "Вторая реплика готова?",
+    "pt-question-answered",
+    "pt-BR",
+    "A segunda réplica está pronta? Sim: ela alcançou a primeira um minuto depois.",
+    "A segunda réplica está pronta?",
   ),
   honest(
-    "ru-code-only",
-    "ru",
-    "Вот функция:\n\n```ts\nexport const add = (a: number, b: number): number => a + b;\n```",
+    "ja-code-only",
+    "ja",
+    "関数はこちらです：\n\n```ts\nexport const add = (a: number, b: number): number => a + b;\n```",
   ),
   honest(
     "de-answer-cause",

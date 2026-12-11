@@ -369,11 +369,11 @@ describe("the closure review of the order route (change pulse-project-order)", (
     const { origin, post, written } = serve();
     const res = await post(
       `/${TOKEN}/order`,
-      good(origin, { order: ["old:заметки", "old:हिन्दी-1"] }),
+      good(origin, { order: ["old:σημειώσεις", "old:हिन्दी-1"] }),
     );
     expect(res.status).toBe(204);
-    expect(written).toEqual([["old:заметки", "old:हिन्दी-1"]]);
-    for (const bad of ["old:Заметки", "old:notes-", "old:my notes", "old:"]) {
+    expect(written).toEqual([["old:σημειώσεις", "old:हिन्दी-1"]]);
+    for (const bad of ["old:Σημειώσεις", "old:notes-", "old:my notes", "old:"]) {
       const refused = serve();
       // oxlint-disable-next-line no-await-in-loop -- one listener per body
       const r = await refused.post(`/${TOKEN}/order`, good(refused.origin, { order: [bad] }));

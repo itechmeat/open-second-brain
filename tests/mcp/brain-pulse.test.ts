@@ -401,7 +401,7 @@ describe("the shape of the arguments", () => {
         ] as const,
     ),
     ["a scope outside its list", { op: "read", scope: "mine" }],
-    ["owner_language on a read", { op: "read", owner_language: "ru" }],
+    ["owner_language on a read", { op: "read", owner_language: "el" }],
   ] as const)("%s fails as invalid parameters", async (_name, args) => {
     const err = await refusal(args as unknown as Answer);
     expect(err.code).toBe(INVALID_PARAMS);
@@ -764,7 +764,10 @@ describe("no board language (change pulse-writing-language)", () => {
     expect(empty).toMatchObject({ status: "ok", groups: [], note: PULSE_ASK_RULE.readNote });
     expect(empty).not.toHaveProperty("language");
     expect(empty).not.toHaveProperty("language_note");
-    const written = await call({ ...raise("Какую базу взять?"), owner_language: "ru" });
+    const written = await call({
+      ...raise("どのデータベースを使いますか？"),
+      owner_language: "ja",
+    });
     expect(written).toMatchObject({ status: "ok" });
     expect(JSON.stringify(written)).not.toMatch(/"language"|language_note|seed_warning/u);
     for (const args of [
@@ -840,7 +843,7 @@ const writeLines = (lines: Answer): Promise<Answer> =>
 
 describe("the sentence of a write that changes the work lines (change pulse-spoken-text)", () => {
   const LINES = { now: "Migrating the index" };
-  const SENTENCE = "Индекс переносится на новую схему";
+  const SENTENCE = "इंडेक्स नए स्कीमा पर जा रहा है";
 
   test("the descriptions tell that lines need change_text and what it is", () => {
     const tool = PULSE_TOOLS[0]!;
@@ -889,7 +892,7 @@ describe("the sentence of a write that changes the work lines (change pulse-spok
   });
 
   test("a sentence the ear rule refuses is refused through the tool, naming lines.change_text", async () => {
-    const answer = await writeLines({ ...LINES, change_text: "Ошибка в src/core/pulse/watch.ts" });
+    const answer = await writeLines({ ...LINES, change_text: "Błąd w src/core/pulse/watch.ts" });
     expect(answer).toMatchObject({
       status: "refused",
       refusals: [{ index: null, field: "lines.change_text" }],

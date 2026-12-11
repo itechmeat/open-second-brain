@@ -39,11 +39,7 @@ import {
   type RenderCase,
 } from "../../fixtures/pulse-render-cases.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
-import {
-  DETAILS_CASES,
-  OWNER_SHAPE_RU,
-  generatedDetails,
-} from "../pulse/fixtures/details-cases.ts";
+import { DETAILS_CASES, OWNER_SHAPE, generatedDetails } from "../pulse/fixtures/details-cases.ts";
 
 /** Each case as its own row, so a tuple case arrives as one argument. */
 const rows = (cases: ReadonlyArray<RenderCase>): ReadonlyArray<readonly [RenderCase]> =>
@@ -224,16 +220,16 @@ const shownAs = (text: string): string[] => renderPulseText(text, "details").spl
 
 describe("details as blocks inside the quote (change pulse-notices, D6)", () => {
   test("the owner's text shape: the intro, an empty quote line, then each option behind its number", () => {
-    expect(shownAs(OWNER_SHAPE_RU)).toEqual([
-      "> Какой вид выбрать для отчёта:",
+    expect(shownAs(OWNER_SHAPE)).toEqual([
+      "> Welche Form soll der Bericht bekommen:",
       ">",
-      "> 1. оставить как есть",
-      "> 2. сократить до одной страницы",
-      "> 3. разбить на два файла",
-      "> 4. перенести в таблицу",
-      "> 5. добавить графики",
-      "> 6. отложить до пятницы",
-      "> 7. убрать совсем. Напишите номер, и я продолжу.",
+      "> 1. so lassen",
+      "> 2. auf eine Seite kürzen",
+      "> 3. in zwei Dateien aufteilen",
+      "> 4. in eine Tabelle übertragen",
+      "> 5. Diagramme hinzufügen",
+      "> 6. auf Freitag verschieben",
+      "> 7. ganz streichen. Schreiben Sie die Nummer, dann mache ich weiter.",
     ]);
   });
 

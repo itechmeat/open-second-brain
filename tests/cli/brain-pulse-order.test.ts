@@ -233,16 +233,16 @@ describe("the closure review of the order command (change pulse-project-order)",
 
   test("a group of a key in another script is ordered by its key and by old:<key> (finding 3)", async () => {
     await board();
-    legacyGroup("заметки");
-    const result = await o2b(["order", "old:заметки", "q"]);
+    legacyGroup("նշումներ");
+    const result = await o2b(["order", "old:նշումներ", "q"]);
     expect({ code: result.returncode, stderr: result.stderr }).toEqual({ code: 0, stderr: "" });
-    expect(orderRecords()[0]?.body["value"]).toEqual(["old:заметки", "outside"]);
+    expect(orderRecords()[0]?.body["value"]).toEqual(["old:նշումներ", "outside"]);
     expect((await listed()).map((g) => g.project).slice(0, 2)).toEqual([
-      "заметки",
+      "նշումներ",
       "outside projects",
     ]);
-    expect((await o2b(["order", "заметки"])).returncode).toBe(0);
-    expect(orderRecords().at(-1)?.body["value"]).toEqual(["old:заметки"]);
+    expect((await o2b(["order", "նշումներ"])).returncode).toBe(0);
+    expect(orderRecords().at(-1)?.body["value"]).toEqual(["old:նշումներ"]);
   });
 
   test("an explicit old:<key> names the old group before a project whose folder bears that name (finding 5)", async () => {

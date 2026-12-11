@@ -79,7 +79,7 @@ describe("question lines", () => {
       "Is =12_b still open?",
     ]);
     // A letter of any script continues the word.
-    expect(uncoveredQuestionLines("Keep o2b4ы?", ["o2b4"])).toEqual(["Keep o2b4ы?"]);
+    expect(uncoveredQuestionLines("Keep o2b4ა?", ["o2b4"])).toEqual(["Keep o2b4ა?"]);
     expect(uncoveredQuestionLines("Keep éo2b4?", ["o2b4"])).toEqual(["Keep éo2b4?"]);
   });
 

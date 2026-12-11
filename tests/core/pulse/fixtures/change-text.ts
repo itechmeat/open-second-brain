@@ -15,14 +15,17 @@ export const LINES_CHANGE_TEXT = "The work lines changed for this test.";
 
 /**
  * The sentence for the ear a test gives a change of an item when it is not
- * its subject. In Cyrillic, so it passes on every board: a board whose
- * language is not written in the Latin script refuses a Latin letter in a
- * sentence for the ear, and no board refuses a Cyrillic one.
+ * its subject. In a non-Latin script, so it passes on every board: a board
+ * whose language is not written in the Latin script refuses a Latin letter
+ * in a sentence for the ear, and no board refuses a letter of another script.
  */
-export const SPOKEN_TEXT = "Пункт изменён для теста.";
+export const SPOKEN_TEXT = "Το στοιχείο άλλαξε για τη δοκιμή.";
 
-/** The sentence for the ear a test gives a write of the work lines when it is not its subject. */
-export const LINES_SPOKEN_TEXT = "Строки работы изменены для теста.";
+/**
+ * The sentence for the ear a test gives a write of the work lines when it
+ * is not its subject; in a non-Latin script too, for the same reason.
+ */
+export const LINES_SPOKEN_TEXT = "作業の行はテストのために変わりました。";
 
 /** The actions of a write that change an item, and so carry a change text. */
 const ITEM_ACTIONS: ReadonlySet<string> = new Set([

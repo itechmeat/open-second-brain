@@ -651,7 +651,7 @@ describe("pulse-reply: a pulse.language an earlier release stored, while the boa
       stream: "settings",
       kind: "setting-set",
       agent: "owner",
-      body: { key: "pulse.language", value: "ru", authority: "human" },
+      body: { key: "pulse.language", value: "ja", authority: "human" },
     });
     const restore = breakShard();
     const run = await runHook("=7 go");

@@ -102,14 +102,14 @@ const records = (): StoreRecord[] => [
   ...readStreamRecords(a.root, "shared", { stream: PULSE_STREAM }).records,
 ];
 
-/** The board language `ru`, set as the owner sets it. */
-function boardLanguageRussian(): void {
+/** The board language `pt-BR`, a language other than English, set as the owner sets it. */
+function boardLanguageNonEnglish(): void {
   appendRecord(openStore({ root: a.root, device: a.device }), {
     partition: "shared",
     stream: "settings",
     kind: "setting-set",
     agent: "owner",
-    body: { key: "pulse.language", value: "ru", authority: "human" },
+    body: { key: "pulse.language", value: "pt-BR", authority: "human" },
   });
 }
 
@@ -294,9 +294,9 @@ describe("the refusal rule (design D15)", () => {
     expect(recordsOfKind(a, "pulse-transition")).toHaveLength(0);
   });
 
-  test("on a board whose language is ru the English list applies and a Russian sentence is accepted as written", () => {
-    boardLanguageRussian();
-    const token = raise("Какую схему?");
+  test("on a board whose language is pt-BR the English list applies and a sentence in the board language is accepted as written", () => {
+    boardLanguageNonEnglish();
+    const token = raise("Qual esquema usar?");
     const edit = (change_text: string) =>
       write(
         { changes: [{ action: "edit", number: token, deadline: "2026-12-04", change_text }] },
@@ -307,7 +307,9 @@ describe("the refusal rule (design D15)", () => {
       status: "refused",
       refusals: [{ field: "change_text" }],
     });
-    expect(edit("перенесено на пятницу, чтобы успеть на обзор")).toMatchObject({ status: "ok" });
+    expect(edit("adiado para sexta-feira, para chegar a tempo da revisão")).toMatchObject({
+      status: "ok",
+    });
   });
 });
 
@@ -330,7 +332,7 @@ describe("the fixed sentences (design D15)", () => {
   });
 
   test("the owner's commands store the English fixed sentence, whatever the board language", () => {
-    boardLanguageRussian();
+    boardLanguageNonEnglish();
     const token = raise();
     ok(write({ changes: [{ action: "answer", number: token, text: "use B" }] }, owner));
     ok(write({ changes: [{ action: "close", number: token, answer: "use B" }] }, owner));
@@ -489,7 +491,7 @@ describe("the fixed sentences (design D15)", () => {
       sentence_key: "item.renumbered",
       sentence_values: {},
     });
-    boardLanguageRussian();
+    boardLanguageNonEnglish();
     expect(entry()).toEqual({
       id: renumber.id,
       at: atOf(renumber),
