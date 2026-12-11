@@ -18,10 +18,11 @@ import { createHash } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
-  readdirSync,
   readFileSync,
+  readdirSync,
   statSync,
   truncateSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -570,7 +571,11 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       // A rewrite at the same size, on a clock coarse enough to need it:
       // a different modification and change time than the first write.
       Bun.sleepSync(50);
+      const firstWrite = statSync(path);
       changeByte(path, "event 3", "event X");
+      // Never rest on the file system's timestamp grain: the rewrite
+      // carries a modification time the first write did not have.
+      utimesSync(path, firstWrite.atime, new Date(firstWrite.mtimeMs + 5_000));
       const before = verifiedPrefixStats();
       third = readLog(env!);
       const after = verifiedPrefixStats();

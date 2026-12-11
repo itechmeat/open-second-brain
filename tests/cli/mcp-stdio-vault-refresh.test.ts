@@ -95,7 +95,6 @@ describe("o2b mcp on stdio: the vault refresh of a server that ends before eithe
       });
       const stderrText = new Response(proc.stderr).text();
       const stdoutText = new Response(proc.stdout).text();
-      const started = Date.now();
       proc.stdin.write(
         `${JSON.stringify({
           jsonrpc: "2.0",
@@ -116,8 +115,10 @@ describe("o2b mcp on stdio: the vault refresh of a server that ends before eithe
       expect(stdout.trim().split("\n")).toHaveLength(1);
       expect(JSON.parse(stdout.trim())).toMatchObject({ id: 1, result: expect.any(Object) });
       expect(code).toBe(0);
-      // Long before the fallback timer: neither trigger ran.
-      expect(Date.now() - started).toBeLessThan(10_000);
+      // No elapsed-time assertion: a slow start of the command line may
+      // take longer than the fallback timer's ten seconds, and the timer
+      // only starts once the server serves. The end of input cancels it,
+      // so a worker recorded below was started by the end of input.
 
       // The refresh ran before the process exited: the hand-off to the
       // self-heal upgrade worker was made.
