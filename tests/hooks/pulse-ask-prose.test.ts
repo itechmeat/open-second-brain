@@ -95,6 +95,22 @@ describe("the scanner's invariants", () => {
   });
 });
 
+describe("invariant 6: a cut only shortens text already sanitised", () => {
+  test("a cut that would part a label from its value leaves no value: the redactor reads the whole text first", () => {
+    // Laid out so a cut 2400 characters from the end lands right after the label.
+    const text = `password: plain-value token:${" w".repeat(1189)} ab`;
+    expect(text.length - "password:".length).toBe(2400);
+    for (const cut of [600, 37, ALL]) {
+      expect(closingProse(text, cut), String(cut)).not.toContain("plain-value");
+      expect(openingProse(text, cut) ?? "", String(cut)).not.toContain("plain-value");
+    }
+  });
+
+  test("a label that ends a line is read with its value on the next line", () => {
+    expect(closingProse("The new one:\npassword:\nhunter2 is set.", ALL)).not.toContain("hunter2");
+  });
+});
+
 describe("inline code", () => {
   test("two opening backticks with one closing one open no span: the rest of the paragraph goes", () => {
     const message = 'Run ``customerAccount = "Acme-42";` and then\n\nDone.';
@@ -273,5 +289,61 @@ describe("over generated documents, no secret part ever reaches the output", () 
     expect(performance.now() - started).toBeLessThan(4000);
     // The prose around the secrets does reach the output.
     expect(prose).toBeGreaterThan(1000);
+  });
+});
+
+describe("over generated documents with credentials, no value survives any cut", () => {
+  /**
+   * Invariant 6: every sanitising step runs on the whole prepared text
+   * before any cut, so a cut that lands between a credential's label and
+   * its value never leaves the value without the label the redactor reads.
+   * Each document holds labelled credentials (label spellings the redactor
+   * knows, the value on the label's line or, after a label that ends a
+   * line, on the next line of the paragraph) among prose, and is read under
+   * every cut from one to 160 characters, at both ends.
+   */
+  const LABELS: ReadonlyArray<(value: string) => string> = [
+    (v) => `password: ${v}`,
+    (v) => `Password = ${v}`,
+    (v) => `passwd: ${v}`,
+    (v) => `pwd=${v}`,
+    (v) => `secret: ${v}`,
+    (v) => `token: ${v}`,
+    (v) => `api_key=${v}`,
+    (v) => `client_secret: ${v}`,
+    (v) => `Authorization: Bearer ${v}`,
+    (v) => `access_token=${v}`,
+    (v) => `apiKey: ${v}`,
+  ];
+  const WORDS = ["alpha", "beta", "gamma", "delta", "omega"];
+
+  function document(next: () => number, case_: number): string {
+    const pick = <T>(xs: ReadonlyArray<T>): T => xs[Math.floor(next() * xs.length)]!;
+    const words = (n: number): string => Array.from({ length: n }, () => pick(WORDS)).join(" ");
+    const paragraphs: string[] = [];
+    for (let k = 0; k < 1 + Math.floor(next() * 3); k += 1) {
+      const value = `cv-${case_}-${k}-zz`;
+      const lead = next() < 0.5 ? `${words(1 + Math.floor(next() * 4))} ` : "";
+      const credential =
+        next() < 0.2
+          ? `${lead}password:\n${value} ${words(2)}`
+          : `${lead}${pick(LABELS)(value)}${next() < 0.5 ? ` ${words(2)}` : ""}`;
+      paragraphs.push(words(1 + Math.floor(next() * 12)), credential);
+    }
+    paragraphs.push(words(Math.floor(next() * 40)));
+    return paragraphs.filter((p) => p !== "").join(pick(["\n\n", "\n"]));
+  }
+
+  test("for 150 documents under every cut from 1 to 160, at both ends", () => {
+    const next = random(4_0_9_4);
+    const started = performance.now();
+    for (let n = 0; n < 150; n += 1) {
+      const text = document(next, n);
+      for (let cut = 1; cut <= 160; cut += 1)
+        for (const out of [closingProse(text, cut), openingProse(text, cut) ?? ""])
+          if (out.includes("cv-"))
+            throw new Error(`case ${n}, cut ${cut} leaked:\n${text}\n---\n${out}`);
+    }
+    expect(performance.now() - started).toBeLessThan(8000);
   });
 });

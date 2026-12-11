@@ -73,14 +73,15 @@
  * word" or "Say do the pass and I will" has no question mark, so:
  *
  * 1. Structural gates first, no prose read. The check stays silent when
- *    this turn's write left a live ask on the board, as the board's answer
- *    in the transcript proves it (a `brain_pulse` call, or a write through
- *    the shell bridge `o2b tool-call brain_pulse` whose printed MCP
- *    envelope is unwrapped to its `structuredContent`, with an `ok` answer
- *    holding an accepted raise or edit whose result's `kind` is a
- *    question, an approval or an action and whose `state` is open or
- *    answered; a refusal, an error, a missing result, a notice and a
- *    closed item count for nothing), when the session already holds an open
+ *    this turn's writes left a live ask on the board, as the board's
+ *    answers in the transcript prove it (the turn's `brain_pulse` calls
+ *    and writes through the shell bridge `o2b tool-call brain_pulse`, the
+ *    bridge's printed MCP envelope unwrapped to its `structuredContent`,
+ *    read in order: an item the turn raised or edited counts when, after
+ *    the turn's last accepted change to it, its `kind` is a question, an
+ *    approval or an action and its `state` is open or answered; a refusal,
+ *    an error, a missing result, a notice and an item the turn closed or
+ *    withdrew last count for nothing), when the session already holds an open
  *    ask of its own (the snapshot item's `session`, the stamp of the
  *    session that raised it, equal to this session's stamp), or when the
  *    payload says background work is still running (`background_tasks`
@@ -118,6 +119,7 @@ import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
 import {
   askVerdictConfig,
   askVerdictInput,
+  closingLine,
   fencedLineMask,
   runAskVerdict,
   type AskVerdictFn,
@@ -363,6 +365,7 @@ const ACCEPTED_OUTCOMES: ReadonlySet<string> = new Set(["recorded", "updated", "
 /** One result of a write's answer, as the gate reads it. */
 interface AnswerResult {
   readonly action?: unknown;
+  readonly token?: unknown;
   readonly outcome?: unknown;
   readonly kind?: unknown;
   readonly state?: unknown;
@@ -413,41 +416,57 @@ function writeAnswerOf(text: string): WriteAnswer | null {
 }
 
 /**
- * Whether a call's result proves that this turn left a live ask on the
- * board: a result that is no error, a write answer `ok`, and a result of a
- * raise or an edit with an outcome of an accepted change whose item is,
- * after the change, a question, an approval or an action that is open or
- * answered (the `kind` and `state` every accepted change of an item
- * carries). A refusal, an error, a missing result, a notice, a closed or
- * withdrawn item, and an answer that carries no kind or state (an earlier
- * release) prove nothing.
+ * The accepted results of a call's write answer, in the order the board
+ * took them: a result that is no error and an answer `ok`; none for a
+ * refusal, an error, a missing result or a read.
  */
-function confirmsAsk(result: ToolResult | null | undefined): boolean {
-  if (result === null || result === undefined || result.isError) return false;
+function acceptedResults(result: ToolResult | null | undefined): ReadonlyArray<AnswerResult> {
+  if (result === null || result === undefined || result.isError) return [];
   const answer = writeAnswerOf(result.text);
-  if (answer === null || answer.status !== "ok" || !Array.isArray(answer.results)) return false;
-  return (answer.results as ReadonlyArray<AnswerResult | null>).some(
-    (r) =>
-      r !== null &&
-      typeof r === "object" &&
-      ASK_ACTIONS.has(String(r.action)) &&
-      ACCEPTED_OUTCOMES.has(String(r.outcome)) &&
-      ASK_KINDS.has(String(r.kind)) &&
-      LIVE_STATES.has(String(r.state)),
+  if (answer === null || answer.status !== "ok" || !Array.isArray(answer.results)) return [];
+  return (answer.results as ReadonlyArray<AnswerResult | null>).filter(
+    (r): r is AnswerResult =>
+      r !== null && typeof r === "object" && ACCEPTED_OUTCOMES.has(String(r.outcome)),
   );
 }
 
 /**
  * Whether the turn left a live ask on the board, by what the board
- * answered: a `brain_pulse` call, or a write through the shell bridge
- * `o2b tool-call brain_pulse`, whose result proves it (`confirmsAsk`).
+ * answered: the turn's `brain_pulse` calls and writes through the shell
+ * bridge `o2b tool-call brain_pulse`, read in their order, follow each
+ * item by its token to the state after the turn's last accepted change to
+ * it. The turn is exempt when an item it raised or edited is, after that
+ * last change, a question, an approval or an action that is open or
+ * answered (the `kind` and `state` every accepted change of an item
+ * carries). An item the turn itself closed or withdrew last, a notice, and
+ * an item whose last change carries no kind or state (an earlier release)
+ * prove nothing.
  */
 function turnRaisedAsk(turn: TurnSignal | null): boolean {
   if (turn === null) return false;
-  return turn.toolCalls.some((call) =>
-    PULSE_TOOL_NAME_RE.test(call.name)
-      ? confirmsAsk(call.result)
-      : call.command !== undefined && runsPulseToolWrite(call.command) && confirmsAsk(call.result),
+  const items = new Map<string, { asked: boolean; kind: string | null; state: string | null }>();
+  for (const call of turn.toolCalls) {
+    const write =
+      PULSE_TOOL_NAME_RE.test(call.name) ||
+      (call.command !== undefined && runsPulseToolWrite(call.command));
+    if (!write) continue;
+    for (const r of acceptedResults(call.result)) {
+      if (typeof r.token !== "string") continue;
+      const token = r.token.toLowerCase();
+      const item = items.get(token) ?? { asked: false, kind: null, state: null };
+      item.asked ||= ASK_ACTIONS.has(String(r.action));
+      item.kind = typeof r.kind === "string" ? r.kind : null;
+      item.state = typeof r.state === "string" ? r.state : null;
+      items.set(token, item);
+    }
+  }
+  return [...items.values()].some(
+    (item) =>
+      item.asked &&
+      item.kind !== null &&
+      ASK_KINDS.has(item.kind) &&
+      item.state !== null &&
+      LIVE_STATES.has(item.state),
   );
 }
 
@@ -481,11 +500,6 @@ function cut(line: string): string {
   return chars.length <= PULSE_ASK_QUOTE_CHARS
     ? line
     : `${chars.slice(0, PULSE_ASK_QUOTE_CHARS - 1).join("")}…`;
-}
-
-/** The last line of a closing prose (`askVerdictInput`), whole; "" when there is none. */
-function lastProseLine(closing: string): string {
-  return closing.split("\n").findLast((line) => line.trim() !== "") ?? "";
 }
 
 /**
@@ -642,8 +656,8 @@ export async function pulseAskVerdict(
     const input = askVerdictInput(message, turn?.userPrompt ?? null);
     if (input.closing === "") return null;
     // A closing line that names an ask's token carries that ask: no prose
-    // is sent for it.
-    const last = lastProseLine(input.closing);
+    // is sent for it. The line is read whole, before the request's cut.
+    const last = closingLine(message);
     if (tokens.some((token) => namesToken(last, token))) return null;
     const verdict =
       options.verdict ??

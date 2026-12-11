@@ -501,6 +501,28 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     expect(await run([viaMcp(edited)])).toEqual(SILENT);
   });
 
+  test("the state after the turn's last change to each item decides: an ask the turn edited and then closed is no exemption", async () => {
+    const raised = await write([ask("question", "Which schema?")]);
+    const token = (raised.answer as { readonly results: Array<{ readonly token: string }> })
+      .results[0]!.token;
+    // In one write: an edit, then a close.
+    const both = await write([
+      { action: "edit", number: token, summary: "Which schema now?", change_text: CHANGE },
+      { action: "close", number: token, change_text: CHANGE },
+    ]);
+    expect(await run([viaMcp(both)])).toEqual(ASKED);
+    expect(await run([viaBridge(both)])).toEqual(ASKED);
+    // Across two calls of the turn: the raise, then its close.
+    const other = await write([ask("approval", "May it ship?")]);
+    const otherToken = (other.answer as { readonly results: Array<{ readonly token: string }> })
+      .results[0]!.token;
+    const closed = await write([{ action: "close", number: otherToken, change_text: CHANGE }]);
+    expect(await run([viaMcp(other), viaBridge(closed)])).toEqual(ASKED);
+    // A second ask the turn raised and left open still counts.
+    const third = await write([ask("action", "Rotate the key?")]);
+    expect(await run([viaMcp(other), viaMcp(third), viaMcp(closed)])).toEqual(SILENT);
+  });
+
   test("no live ask, no exemption: a notice raised or edited, through the tool or the bridge, a closed ask, a refusal, an error, no result", async () => {
     const notice = await write([ask("notice", "The release is out.")]);
     expect(await run([viaMcp(notice)])).toEqual(ASKED);
@@ -592,6 +614,15 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     expect((await check("The release is ready.\n\nWaiting for your word.", "waiting")).source).toBe(
       "model",
     );
+  });
+
+  test("the token check reads the closing line whole: a long line that names an ask at its start sends nothing", async () => {
+    raiseAsk({ ...agent, session: sessionKey("another-host-session") }, "Which channel?");
+    const line = `=al1 ${"and the details of the choice ".repeat(25)}wait for the word there.`;
+    expect(line.length).toBeGreaterThan(700);
+    const { text, asked } = await check(`Report.\n\n${line}`, "waiting");
+    expect(text).toBeNull();
+    expect(asked).toBeNull();
   });
 
   test("a payload that says background work still runs is left alone", async () => {

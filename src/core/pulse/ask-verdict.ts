@@ -34,7 +34,7 @@ import { runDecision } from "../decision-model/run.ts";
 import { appliedThreshold } from "../decision-model/use-thresholds.ts";
 import { closingProse as preparedClosing, openingProse as preparedOpening } from "./ask-prose.ts";
 
-export { fencedLineMask } from "./ask-prose.ts";
+export { closingLine, fencedLineMask } from "./ask-prose.ts";
 
 export type AskVerdict = "waiting" | "complete";
 

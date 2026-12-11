@@ -17,17 +17,17 @@
  *      lines and every line indented four columns or more (indented code,
  *      or code inside a list item; nested list text goes with it), and
  *      gathers the rest into paragraphs;
- *   3. only the paragraphs the cut can reach are kept, with a generous
- *      margin (the closing ones of an answer, the opening ones of a
- *      message);
- *   4. inline code is removed by whole, equal-length backtick runs (an
+ *   3. inline code is removed by whole, equal-length backtick runs (an
  *      item token alone in a span is kept, so the model sees that a line
  *      names an item); a run with no equal closing run removes the rest of
  *      its paragraph;
- *   5. the prose is cut to the margin with the word the cut lands in
- *      dropped whole, so the redactor never sees a fragment of a secret,
- *      and secret-shaped tokens are redacted by the product's redactor;
- *   6. the exact cut.
+ *   4. secret-shaped tokens are redacted by the product's redactor over
+ *      the whole text, each line as it stands (a label that ends a line
+ *      joined with its value on the next), and only then is each
+ *      paragraph made one line;
+ *   5. only then the cut (invariant 6: every sanitising step runs on the
+ *      whole prepared text before any cut, and a cut only ever shortens
+ *      text that is already sanitised).
  *
  * When the structure is in doubt, the text is code and stays out. Pure.
  */
@@ -43,9 +43,6 @@ import { TOKEN_PATTERN } from "./resolver.ts";
 
 /** The longest text read at all, in UTF-16 code units; a longer one sends nothing. */
 export const ASK_TEXT_MAX_CHARS = 256 * 1024;
-
-/** How many times the cut's length the kept paragraphs may hold before the costlier steps. */
-const MARGIN = 4;
 
 /** The longest inline code span tested for an item token. */
 const TOKEN_SPAN_MAX = 32;
@@ -289,7 +286,10 @@ function paragraphs(text: string): string[] {
   const out: string[] = [];
   let paragraph: string[] = [];
   const flush = (): void => {
-    if (paragraph.length > 0) out.push(paragraph.join(" "));
+    // Its lines stay lines until the redactor has read them: a label and
+    // its value stand on one line, and a rule that reads to a line's end
+    // must not run on into the next line's text.
+    if (paragraph.length > 0) out.push(paragraph.join("\n"));
     paragraph = [];
   };
   for (let i = 0; i < lines.length; i += 1) {
@@ -369,55 +369,53 @@ function oneLine(text: string): string {
 }
 
 /**
- * The prose of `text` a model may read, as lines, keeping the closing
- * (`end`) or the opening (`start`) paragraphs that reach `maxChars` with
- * the margin, then without inline code and with secrets redacted; "" when
- * nothing remains, the text is too long to read or the redactor could not
- * scan it whole.
+ * `paragraph`'s lines, a line that ends in a separator (`:` or `=`, a label
+ * waiting for its value) joined with the next one, so the redactor reads a
+ * label and its value on one line. No other lines are joined: a line the
+ * redactor reads to its end must not run on into unrelated text. Linear.
  */
-function preparedProse(text: string, keep: "start" | "end", maxChars: number): string {
-  if (text.length > ASK_TEXT_MAX_CHARS) return "";
-  const all = paragraphs(text);
-  const budget = maxChars * MARGIN;
-  const kept: string[] = [];
-  let length = 0;
-  for (let n = 0; n < all.length && length < budget; n += 1) {
-    const paragraph = all[keep === "end" ? all.length - 1 - n : n]!;
-    kept.push(paragraph);
-    length += paragraph.length + 1;
+function labelLines(paragraph: string): string {
+  const lines = paragraph.split("\n");
+  let out = lines[0]!;
+  for (let k = 1; k < lines.length; k += 1) {
+    let end = out.length - 1;
+    while (end >= 0 && isBlank(out.charCodeAt(end))) end -= 1;
+    const last = end >= 0 ? out.charCodeAt(end) : -1;
+    out += last === 0x3a || last === 0x3d ? ` ${lines[k]!}` : `\n${lines[k]!}`;
   }
-  if (keep === "end") kept.reverse();
-  const prose = kept
-    .map((paragraph) => oneLine(withoutInlineCode(paragraph)))
-    .filter((line) => line !== "")
-    .join("\n");
-  const window = marginCut(prose, keep, budget);
-  if (window === "") return "";
-  const redacted = redactRawOutput(window, EGRESS_REDACTION_OPTIONS);
-  return wasScanTruncated(redacted) ? "" : redacted;
+  return out;
 }
 
-/** A space or a line break: where a word of the joined prose ends. */
-const isSpace = (code: number): boolean => code === SPACE || code === 0x0a;
+/**
+ * The prose of `text` a model may read, whole, every sanitising step done
+ * before any cut (invariant 6): inline code removed from every paragraph,
+ * a label that ends a line joined with its value on the next, then the
+ * redactor run once over the whole text, each line as it stands; only
+ * then is each paragraph made one line. A cut afterwards may only shorten
+ * text that is already sanitised. "" when nothing remains, the text is too
+ * long to read or the redactor could not scan it whole.
+ */
+function preparedProse(text: string): string {
+  if (text.length > ASK_TEXT_MAX_CHARS) return "";
+  const structured = paragraphs(text).map((paragraph) => labelLines(withoutInlineCode(paragraph)));
+  if (structured.length === 0) return "";
+  const redacted = redactRawOutput(structured.join("\n\n"), EGRESS_REDACTION_OPTIONS);
+  if (wasScanTruncated(redacted)) return "";
+  return redacted
+    .split("\n\n")
+    .map(oneLine)
+    .filter((line) => line !== "")
+    .join("\n");
+}
 
 /**
- * `prose` cut to `budget` code units at its closing or opening end, the
- * word the cut lands in dropped whole, so no fragment of a secret-shaped
- * token is left for the redactor to miss; "" when the window holds no
- * white space at all (one token, in doubt).
+ * The last line of the prose a model may read of a last answer, whole,
+ * before any cut: what the end-of-turn check tests for an item's token,
+ * so a cut never hides a token the line names. "" when none.
  */
-function marginCut(prose: string, keep: "start" | "end", budget: number): string {
-  if (prose.length <= budget) return prose;
-  if (keep === "end") {
-    const window = prose.slice(-budget);
-    for (let k = 0; k < window.length; k += 1)
-      if (isSpace(window.charCodeAt(k))) return window.slice(k + 1);
-    return "";
-  }
-  const window = prose.slice(0, budget);
-  for (let k = window.length - 1; k >= 0; k -= 1)
-    if (isSpace(window.charCodeAt(k))) return window.slice(0, k);
-  return "";
+export function closingLine(message: string): string {
+  const prose = preparedProse(message);
+  return prose.slice(prose.lastIndexOf("\n") + 1);
 }
 
 /**
@@ -426,7 +424,7 @@ function marginCut(prose: string, keep: "start" | "end", budget: number): string
  * answer). Pure, never throws.
  */
 export function closingProse(message: string, maxChars: number): string {
-  const points = [...preparedProse(message, "end", maxChars)];
+  const points = [...preparedProse(message)];
   return points.length <= maxChars ? points.join("") : points.slice(-maxChars).join("");
 }
 
@@ -436,7 +434,7 @@ export function closingProse(message: string, maxChars: number): string {
  */
 export function openingProse(message: string | null, maxChars: number): string | null {
   if (message === null) return null;
-  const points = [...preparedProse(message, "start", maxChars)];
+  const points = [...preparedProse(message)];
   if (points.length === 0) return null;
   return points.length <= maxChars ? points.join("") : points.slice(0, maxChars).join("");
 }

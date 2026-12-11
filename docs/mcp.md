@@ -3085,14 +3085,14 @@ half, no item on the board means nothing is asked, and a line such as
 "Waiting for your word" or "Say do the pass and I will" has no question
 mark. The check therefore gates itself first on facts that read no prose,
 and stays silent when: this turn raised or edited an ask, as the board's
-answer in the transcript confirms it (a `brain_pulse` write, or one
+answer in the transcript confirms it (the turn's `brain_pulse` writes, and its writes
 through the shell bridge `o2b tool-call brain_pulse`, whose printed MCP
-envelope is unwrapped to its `structuredContent`, with an `ok` answer
-holding an accepted raise or edit whose result's `kind` is a question,
-an approval or an action and whose `state` is open or answered; a
-refused write, a result marked an error, a call with no result, a notice,
-a closed or withdrawn item and an answer with no kind or state count for
-nothing); the session
+envelope is unwrapped to its `structuredContent`, read in order: an item
+the turn raised or edited counts when, after the turn's last accepted
+change to it, its result's `kind` is a question, an approval or an action
+and its `state` is open or answered; a refused write, a result marked an
+error, a call with no result, a notice, an item the turn closed or
+withdrew last and an answer with no kind or state count for nothing); the session
 already holds an open ask of its own (the snapshot names the session that
 raised each item); or the payload lists background work still running
 (`background_tasks`, which Claude Code and Grok Build send). Then, where
@@ -3114,13 +3114,15 @@ unclosed one takes everything after its opening tag), then, in one pass
 over the lines, fenced code (inside list items and quotes too, tilde
 fences included; a fence closes only at a column every reading of its
 container allows, and one that never closes runs to the end), every line
-indented four columns or more and quoted lines; then only the paragraphs
-the cut can reach, with a margin, lose their inline code (by whole,
-equal-length backtick runs; an item token alone in a span kept, a run
-with no equal closing run taking the rest of its paragraph), are cut to
-the margin with the word the cut lands in dropped whole, and have every
-secret-shaped token redacted by the product's redactor; only then the
-exact cut. A text with nothing left sends nothing. When the structure is
+indented four columns or more and quoted lines; then every paragraph
+loses its inline code (by whole, equal-length backtick runs; an item
+token alone in a span kept, a run with no equal closing run taking the
+rest of its paragraph), a label that ends a line is joined with its value
+on the next, and the redactor reads the whole text, line by line, before
+each paragraph is made one line. Every sanitising step runs on the whole
+text before any cut; the cut only shortens text already sanitised. The
+token check reads the closing line whole, before the cut. A text with
+nothing left sends nothing. When the structure is
 in doubt, the text counts as code and stays out. It answers one
 question: does the answer withhold a step until the owner's word, or ask
 the owner to choose or approve? At or over its threshold (`wait_min`,
@@ -3150,7 +3152,7 @@ neither guarantees anything about what the agent then does. Its cost is one more
 model step, with the whole context, each time it fires, and the "Stop hook
 says" line. A message with no question line costs a scan of its text, the
 machine config and, where a decision model is enabled, one bounded request;
-with no question line and no decision model the board's snapshot is not read; the board's snapshot is read only as a regular file under
+with no question line and no decision model the board's snapshot is not read, nor when a structural gate (background work, a live ask this turn's writes left) already ended the check; the board's snapshot is read only as a regular file under
 a size cap, and the pointer files of the hook's own working folder and its
 parents and the machine config's profiles are read only as bounded regular
 files opened without waiting, so a FIFO there holds nothing. Switch it off with `pulse_ask_check_enabled: "false"` in the
