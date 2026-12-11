@@ -242,3 +242,41 @@ describe("on Windows, a rename refused while another process holds the file", ()
     expect(performance.now() - started).toBeLessThan(LOCK_WAIT_RESERVE_MS + 500);
   });
 });
+
+describe("the sweep after a holder record", () => {
+  test("stops between entries once the publication's deadline has passed", () => {
+    const dir = join(mkTemp("o2b-lock-sweep-deadline-"), "locks");
+    mkdirSync(dir, { recursive: true });
+    const target = join(dir, "dev-a.json");
+    const long = new Date(Date.now() - 60 * 60_000);
+    const temps = [1, 2, 3].map((n) => join(dir, `.dev-a.json.${n}.1.ab${n}.tmp`));
+    for (const path of temps) {
+      fs.writeFileSync(path, "{}\n");
+      fs.utimesSync(path, long, long);
+    }
+    let t = 1_000_000;
+    const realStat = fs.statSync;
+    // Each look at a temporary file is slow: the deadline passes during the first.
+    const stat = spyOn(fs, "statSync").mockImplementation(((
+      path: fs.PathLike,
+      ...rest: unknown[]
+    ) => {
+      if (String(path).endsWith(".tmp")) t += 200;
+      return (realStat as (...a: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.statSync);
+    try {
+      acquireDirLock(target, {
+        staleMs: STORE_LOCK_STALE_MS,
+        budgetMs: 0,
+        deadline: t + 100,
+        label: "store lock",
+        remedy: "-",
+        now: () => t,
+        sweepWriteTemps: true,
+      })();
+    } finally {
+      stat.mockRestore();
+    }
+    expect(temps.filter((path) => existsSync(path))).toHaveLength(2);
+  });
+});

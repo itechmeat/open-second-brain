@@ -141,6 +141,8 @@ async function main(): Promise<void> {
       // the operator's only signal that gap tasks are being turned away.
       pruned: promotion.pruned.length,
       capped: promotion.capped,
+      // Tasks a busy lock refused this run: not minted, tried again later.
+      ...(promotion.refused > 0 ? { refused: promotion.refused } : {}),
       closed: closure.closed.length,
       kept: closure.kept.length,
       // Why a recall narrowed (a gated query embed, a missing semantic

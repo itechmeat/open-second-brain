@@ -189,6 +189,21 @@ export function isLockBusy(err: unknown): err is LockBusyError {
 }
 
 /**
+ * Whether `err`, or an error it was made from (its `cause`, as a store
+ * write wraps the lock's refusal), is a lock that stayed busy past its
+ * wait (`ELOCKED`): a store lock, a vault file lock or a process lock. For
+ * a caller that skips that one write and goes on.
+ */
+export function refusedByBusyLock(err: unknown): boolean {
+  let at: unknown = err;
+  for (let depth = 0; depth < 8 && at !== null && typeof at === "object"; depth++) {
+    if ((at as NodeJS.ErrnoException).code === "ELOCKED") return true;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
  * Suffix of the record a holder writes beside its lock directory: who
  * holds the lock and since when, read by a waiter that gives up. Beside
  * the directory, not inside it, so the library's removal of an abandoned
@@ -283,7 +298,7 @@ function recordHolder(
       throw err;
     }
     if (bound === undefined || bound.now() < bound.at) {
-      sweepAbandonedTemps(lockTarget, sweepWriteTemps);
+      sweepAbandonedTemps(lockTarget, sweepWriteTemps, bound);
     }
     return text;
   } catch {
@@ -318,8 +333,15 @@ function isWriteTempOf(name: string, file: string): boolean {
  *    {@link ABANDONED_WRITE_TEMP_MS}. Every such write runs under this
  *    lock, and a writer that held it that long ago has lost it to the age
  *    rule long since; a young file is never removed, whoever wrote it.
+ *
+ * With `bound` (the publication's deadline) the sweep stops between two
+ * entries once it has passed.
  */
-function sweepAbandonedTemps(lockTarget: string, writeTemps: boolean): void {
+function sweepAbandonedTemps(
+  lockTarget: string,
+  writeTemps: boolean,
+  bound?: HolderDeadline,
+): void {
   const path = holderPath(lockTarget);
   if (sweptTemps.has(path)) return;
   sweptTemps.add(path);
@@ -333,6 +355,9 @@ function sweepAbandonedTemps(lockTarget: string, writeTemps: boolean): void {
     return;
   }
   for (const name of names) {
+    // The publication's deadline ends the sweep between two entries; the
+    // rest waits for the first take of the lock in another process.
+    if (bound !== undefined && bound.now() >= bound.at) return;
     const entry = join(dir, name);
     if (name.startsWith(prefix) && name.endsWith(".tmp")) {
       const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
@@ -595,9 +620,45 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
       "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
     sweepWriteTemps: true,
   });
+  let value: T;
   try {
-    return fn();
-  } finally {
+    value = fn();
+  } catch (err) {
+    // The work's own error is the answer; a release that fails as well is
+    // reported apart.
+    releaseReporting(lockTarget, release);
+    throw err;
+  }
+  // The work under the lock is done (a store append is written and
+  // flushed by now): a lock directory that cannot be removed is reported
+  // and left to the age rule, and the work stands.
+  releaseReporting(lockTarget, release);
+  return value;
+}
+
+/** Whether this process has reported a lock it could not release. */
+let releaseReported = false;
+
+/**
+ * Release a lock whose work has ended; a release that fails (its
+ * directory refused on Windows, or holding a file something else put
+ * there) is written to stderr once per process and leaves the lock to the
+ * age rule. Never throws.
+ */
+function releaseReporting(lockTarget: string, release: () => void): void {
+  try {
     release();
+  } catch (err) {
+    if (releaseReported) return;
+    releaseReported = true;
+    try {
+      process.stderr.write(
+        `Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` +
+          `work was done (${(err as NodeJS.ErrnoException).code ?? String(err)}); the work ` +
+          `stands, and the lock is taken over once it is ${STORE_LOCK_STALE_MS / 1000} s old.\n`,
+      );
+    } catch {
+      // stderr closed: nothing left to tell
+    }
   }
 }

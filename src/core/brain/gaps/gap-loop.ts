@@ -37,6 +37,7 @@ import { renderActivityTimeline, type ActivityItem } from "../render/activity-li
 import type { RecallResultSet } from "../recall-inject.ts";
 import type { RetrievalDegradationCode } from "../../search/retrieval-trail.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
+import { refusedByBusyLock } from "../../store/local-lock.ts";
 import { parseFrontmatterText } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import {
@@ -221,6 +222,12 @@ export interface GapPromotionResult {
    * a full backlog is an operator condition, not a no-op.
    */
   readonly capped: number;
+  /**
+   * Gap tasks whose write was refused because a lock stayed busy (the
+   * session-end hook's shared lock wait budget spent, another writer
+   * holding it): not minted, counted, and tried again by a later run.
+   */
+  readonly refused: number;
 }
 
 /**
@@ -249,6 +256,7 @@ export function promoteGapsToTasks(
   const pruned = pruneExpiredGapTasks(vault, opts.now);
   let noteCount = listGapTasks(vault).length;
   let capped = 0;
+  let refused = 0;
   for (const gap of detectRecurringGaps(vault, { threshold: opts.threshold })) {
     if (created.length >= GAP_LOOP_MAX_PROMOTIONS_PER_RUN) break;
     const key = gapTaskKey(gap.topic, gap.source);
@@ -287,6 +295,11 @@ export function promoteGapsToTasks(
         skipped.push(key);
         continue;
       }
+      // A busy lock refuses this task only: the next gaps are still tried.
+      if (refusedByBusyLock(exc)) {
+        refused++;
+        continue;
+      }
       throw exc;
     }
   }
@@ -295,6 +308,7 @@ export function promoteGapsToTasks(
     skipped: Object.freeze(skipped),
     pruned,
     capped,
+    refused,
   });
 }
 
