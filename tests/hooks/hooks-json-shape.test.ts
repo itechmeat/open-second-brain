@@ -8,11 +8,11 @@
  * across plugin updates.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { runShellCase } from "../helpers/shell-case.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -98,7 +98,7 @@ describe("hooks.json command shape", () => {
   // Windows has neither, so the fixture cannot be built there.
   test.skipIf(process.platform === "win32")(
     "a command never blocks when nothing resolves (exit 0)",
-    () => {
+    async () => {
       const cmd = cmds[0]!;
       const env = { ...process.env } as Record<string, string | undefined>;
       delete env["CLAUDE_PLUGIN_ROOT"];
@@ -106,7 +106,10 @@ describe("hooks.json command shape", () => {
       // Minimal PATH: sh + coreutils resolve, but the `o2b-hook` fallback
       // (installed under ~/.local/bin) does not.
       env["PATH"] = "/usr/bin:/bin";
-      const r = spawnSync("sh", ["-c", cmd], { env, encoding: "utf8" });
+      // The command is data from hooks.json: run in a group of its own under
+      // a deadline inside the test's budget (tests/helpers/shell-case.ts).
+      const r = await runShellCase(cmd, { env, timeoutMs: CLI_SPAWN_BUDGET_MS / 2 });
+      expect(r.timedOut).toBe(false);
       expect(r.status).toBe(0);
     },
   );

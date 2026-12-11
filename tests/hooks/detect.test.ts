@@ -10,6 +10,7 @@ import {
   summarizeTurn,
 } from "../../hooks/lib/detect.ts";
 import { PULSE_WEB_PORT, PULSE_WEB_PORT_MOVES } from "../../src/core/pulse/web-port.ts";
+import { caseText, stringOnly, type ShellCase } from "../helpers/shell-case.ts";
 import { ORDINARY_COMMANDS } from "./fixtures/ordinary-commands.ts";
 
 describe("isArtifactToolName", () => {
@@ -1076,6 +1077,22 @@ describe("runsPulseWrite through the product's entry file", () => {
 /** The lines of a command, joined as the shell reads them. */
 const doc = (...lines: string[]): string => lines.join("\n");
 
+/*
+ * Every case of this file is classified as a string: it is handed to the
+ * matcher and never run. Most of them run a writing pulse verb, so a real
+ * shell must never see them. The cases that would also never end in a real
+ * shell are marked string-only where they stand (`stringOnly`, with the
+ * reason), and `runShellCase` (`tests/helpers/shell-case.ts`) refuses a
+ * marked case and any command of such a shape. A `tee /dev/stdin` from a
+ * probe that ran these cases by hand fed itself for nine days.
+ */
+/** A writer whose target is its own standard input: it feeds itself forever. */
+const FEEDS_ITSELF = "writes into its own standard input pipe and reads it back forever";
+/** A script read from its own standard input. */
+const RUNS_ITS_STDIN = "runs its own standard input as a script";
+/** A connection the command opens itself. */
+const OPENS_A_SOCKET = "opens a network connection that can wait without end";
+
 describe("runsPulseWrite and here-documents", () => {
   const VERB = "o2b brain pulse rename ap apb";
   const BRIDGE = "o2b tool-call brain_pulse --tool-arg op=write --tool-arg 'changes=[]'";
@@ -1133,10 +1150,10 @@ describe("runsPulseWrite and here-documents", () => {
       "sudo bash <<'EOF'",
       "eval bash <<'EOF'",
       "cd d && bash <<'EOF'",
-      "source /dev/stdin <<'EOF'",
-      ". /dev/stdin <<'EOF'",
+      stringOnly("source /dev/stdin <<'EOF'", RUNS_ITS_STDIN),
+      stringOnly(". /dev/stdin <<'EOF'", RUNS_ITS_STDIN),
       "xargs -0 sh -c <<'EOF'",
-    ]) {
+    ].map(caseText)) {
       expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(true);
     }
   });
@@ -1609,7 +1626,8 @@ describe("here-documents: the body starts where the shell starts it", () => {
       true,
     );
     expect(runsPulseWrite(doc("for i in 1 2; do cat > f$i <<EOF", VERB, "EOF", "done"))).toBe(true);
-    expect(runsPulseWrite(doc("while true; do cat > f <<EOF", VERB, "EOF", "done"))).toBe(true);
+    const endless = stringOnly("while true; do cat > f <<EOF", "loops without an end");
+    expect(runsPulseWrite(doc(endless.command, VERB, "EOF", "done"))).toBe(true);
   });
 
   test("a quote left open in a body does not hide the lines after the terminator", () => {
@@ -1643,25 +1661,26 @@ describe("here-documents: the body starts where the shell starts it", () => {
   });
 
   test("a writer whose target is a device or a descriptor path is no plain writer", () => {
-    for (const head of [
-      "cat > /dev/stdin <<'EOF'",
+    const devices: ReadonlyArray<string | ShellCase> = [
+      stringOnly("cat > /dev/stdin <<'EOF'", FEEDS_ITSELF),
       "cat > /dev/fd/3 <<'EOF'",
-      "cat > /dev/tcp/host/80 <<'EOF'",
+      stringOnly("cat > /dev/tcp/host/80 <<'EOF'", OPENS_A_SOCKET),
       "cat > /proc/self/fd/1 <<'EOF'",
       "cat >> /dev/stderr <<'EOF'",
-      "cat >/dev/stdin <<'EOF'",
-      "cat > \"/dev/stdin\" <<'EOF'",
-      "cat > //dev/stdin <<'EOF'",
+      stringOnly("cat >/dev/stdin <<'EOF'", FEEDS_ITSELF),
+      stringOnly("cat > \"/dev/stdin\" <<'EOF'", FEEDS_ITSELF),
+      stringOnly("cat > //dev/stdin <<'EOF'", FEEDS_ITSELF),
       "cat > /dev/null <<'EOF'",
       "cat > f > /dev/stdout <<'EOF'",
-      "cat &> /dev/stdin <<'EOF'",
+      stringOnly("cat &> /dev/stdin <<'EOF'", FEEDS_ITSELF),
       "> /dev/stdout <<'EOF'",
-      "tee /dev/stdin <<'EOF'",
+      stringOnly("tee /dev/stdin <<'EOF'", FEEDS_ITSELF),
       "tee /dev/fd/3 <<'EOF'",
       "tee f /proc/self/fd/1 <<'EOF'",
       "tee f <<'EOF' > /dev/stdout",
       "tee f <<'EOF' > /dev/fd/3",
-    ]) {
+    ];
+    for (const head of devices.map(caseText)) {
       expect(runsPulseWrite(doc(head, VERB, "EOF")), head).toBe(true);
       expect(runsPulseToolWrite(doc(head, BRIDGE, "EOF")), head).toBe(true);
     }
@@ -1746,23 +1765,28 @@ describe("runsPulsePagePost: a shell call that names a write route of the pulse 
     expect(runsPulsePagePost(command)).toBe(false);
   });
 
-  test.each([
-    // A computed address, a published host name without the port, a port the
-    // system chose, a script file: the accepted misses of the design.
-    "curl -X POST https://pulse.example.org/seen",
-    "curl -X POST http://127.0.0.1:41234/seen",
-    "bun run mark-seen.ts",
-    // A client that writes the request itself on a socket it opens: the
-    // host and the port are separate words, no colon joins them.
-    "exec 3<>/dev/tcp/127.0.0.1/7857; printf 'POST /seen HTTP/1.1\\r\\nHost: 127.0.0.1:7857\\r\\n\\r\\n' >&3",
-    // The client's own options rewrite the address the command names.
-    "curl --connect-to ::127.0.0.1:7857 http://pulse.example.org/seen",
-    "curl --resolve pulse.example.org:7857:127.0.0.1 https://pulse.example.org/seen",
-    // Put together from parts by a variable: not read either. White space
-    // still splits the run the port and the path stand in.
-    'P=7857; curl -X POST "http://127.0.0.1:$P/seen"',
-    "curl -X POST http://127.0.0.1:7857 /seen",
-  ])("does not see %s", (command) => {
+  test.each(
+    [
+      // A computed address, a published host name without the port, a port the
+      // system chose, a script file: the accepted misses of the design.
+      "curl -X POST https://pulse.example.org/seen",
+      "curl -X POST http://127.0.0.1:41234/seen",
+      "bun run mark-seen.ts",
+      // A client that writes the request itself on a socket it opens: the
+      // host and the port are separate words, no colon joins them.
+      stringOnly(
+        "exec 3<>/dev/tcp/127.0.0.1/7857; printf 'POST /seen HTTP/1.1\\r\\nHost: 127.0.0.1:7857\\r\\n\\r\\n' >&3",
+        `${OPENS_A_SOCKET}, to the pulse page's own port`,
+      ),
+      // The client's own options rewrite the address the command names.
+      "curl --connect-to ::127.0.0.1:7857 http://pulse.example.org/seen",
+      "curl --resolve pulse.example.org:7857:127.0.0.1 https://pulse.example.org/seen",
+      // Put together from parts by a variable: not read either. White space
+      // still splits the run the port and the path stand in.
+      'P=7857; curl -X POST "http://127.0.0.1:$P/seen"',
+      "curl -X POST http://127.0.0.1:7857 /seen",
+    ].map(caseText),
+  )("does not see %s", (command) => {
     expect(runsPulsePagePost(command)).toBe(false);
   });
 

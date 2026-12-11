@@ -31,6 +31,7 @@ import { CronTemplateError } from "../../src/cli/cron-recipe.ts";
 import { renderCodegraphResyncTemplate } from "../../src/cli/partner-codegraph-cron.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { runShellCase } from "../helpers/shell-case.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -137,7 +138,7 @@ describe("the resync recipe renders", () => {
 
   test.skipIf(IS_WINDOWS)(
     "a project path with shell syntax reaches the script as a literal value",
-    () => {
+    async () => {
       // The first path is valid inside double quotes too, so only quoting
       // that disables substitution keeps the marker from being created;
       // the second adds the quote characters themselves.
@@ -147,10 +148,15 @@ describe("the resync recipe renders", () => {
         expect(line).toBeDefined();
         // Evaluate exactly the line the script carries: nothing inside the
         // value may run, and it must come back byte for byte.
-        const run = Bun.spawnSync(["bash", "-c", `${line}\nprintf %s "$project"`], { cwd: tmp });
+        // The line is rendered product output: run in a group of its own
+        // under a deadline (tests/helpers/shell-case.ts).
+        const run = await runShellCase(`${line}\nprintf %s "$project"`, {
+          shell: "bash",
+          cwd: tmp,
+        });
         expect(`marker created: ${existsSync(join(tmp, "marker"))}`).toBe("marker created: false");
-        expect(run.exitCode).toBe(0);
-        expect(run.stdout.toString()).toBe(path);
+        expect(run.status).toBe(0);
+        expect(run.stdout).toBe(path);
       }
     },
   );
