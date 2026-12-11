@@ -130,11 +130,19 @@ const STANCE_SCRIPTS: ReadonlyArray<string> = [
 
 const LETTER_RE = /\p{L}/gu;
 
-/** The letters of a marker set's scripts, as one class, by marker set; `null` when none is named. */
-const coveredLetters = new WeakMap<ReadonlySet<string>, RegExp | null>();
+/**
+ * The scripts of a marker set's letters, as one class, by the set's
+ * contents (a caller may add markers to the set it passed before): `null`
+ * when none is named.
+ */
+const coveredLetters = new Map<string, RegExp | null>();
+
+/** How many marker sets' coverage is kept at once. */
+const COVERAGE_CACHE_MAX = 64;
 
 function coverageOf(negationMarkers: ReadonlySet<string>): RegExp | null {
-  const known = coveredLetters.get(negationMarkers);
+  const contents = [...negationMarkers].toSorted().join("\u0000");
+  const known = coveredLetters.get(contents);
   if (known !== undefined) return known;
   const scripts = new Set<string>();
   for (const marker of negationMarkers) {
@@ -148,8 +156,11 @@ function coverageOf(negationMarkers: ReadonlySet<string>): RegExp | null {
   const covered =
     scripts.size === 0
       ? null
-      : new RegExp(`[${[...scripts].map((name) => `\\p{Script=${name}}`).join("")}]`, "gu");
-  coveredLetters.set(negationMarkers, covered);
+      : new RegExp(`[${[...scripts].map((name) => `\\p{Script=${name}}`).join("")}]`, "u");
+  // A few marker sets live for a process; a bound keeps a caller that
+  // builds a new set per call from growing the table without end.
+  if (coveredLetters.size >= COVERAGE_CACHE_MAX) coveredLetters.clear();
+  coveredLetters.set(contents, covered);
   return covered;
 }
 
@@ -165,10 +176,12 @@ function coverageOf(negationMarkers: ReadonlySet<string>): RegExp | null {
 export function stanceJudgeable(text: string, negationMarkers: ReadonlySet<string>): boolean {
   const covered = coverageOf(negationMarkers);
   if (covered === null) return false;
-  const letters = text.match(LETTER_RE)?.length ?? 0;
-  if (letters === 0) return false;
-  const inScript = text.match(covered)?.length ?? 0;
-  return inScript * 2 > letters;
+  // Both counts are of letters: a number or a symbol of a covered script
+  // (a Roman numeral is Latin) is no letter.
+  const letters = text.match(LETTER_RE) ?? [];
+  if (letters.length === 0) return false;
+  const inScript = letters.filter((letter) => covered.test(letter)).length;
+  return inScript * 2 > letters.length;
 }
 
 /**

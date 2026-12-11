@@ -35,6 +35,33 @@ describe("whether a text's stance can be judged", () => {
   });
 });
 
+describe("what the share counts", () => {
+  test("a marker set extended after a first call judges by its contents now", () => {
+    const markers = new Set(["not"]);
+    expect(stanceJudgeable("Do not use global variables.", markers)).toBe(true);
+    expect(stanceJudgeable(RULE, markers)).toBe(false);
+    markers.add("не");
+    expect(stanceJudgeable(RULE, markers)).toBe(true);
+    expect(
+      detectNoteContradictions(
+        [
+          { id: "a", text: RULE },
+          { id: "b", text: LATER },
+        ],
+        { jaccard: 0.5, negationMarkers: markers },
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("only letters count: numerals of a covered script make no text judgeable", () => {
+    const padded = `${RULE} ${"\u2160".repeat(22)}`;
+    expect(stanceJudgeable(padded, DEFAULT_NEGATION_MARKERS)).toBe(false);
+    expect(
+      classifyObservedUse([{ id: "rule", content: padded }], [`${LATER} ${"\u2160".repeat(22)}`]),
+    ).toEqual([]);
+  });
+});
+
 describe("observed use", () => {
   test("a memory echoed only where no stance can be judged gets no verdict, never USED", () => {
     expect(classifyObservedUse([{ id: "rule", content: RULE }], [LATER])).toEqual([]);

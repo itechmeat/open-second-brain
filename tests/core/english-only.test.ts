@@ -62,19 +62,62 @@ function literalLetters(text: string): string[] {
   return out;
 }
 
-/** The escapes in `text` that spell a letter of a script other than Latin, outside a range. */
+/** Whether the escape at `at` stands inside a character class (`[...]`) of `line`. */
+function inCharacterClass(line: string, at: number): boolean {
+  let open = false;
+  for (let i = 0; i < at; i++) {
+    const ch = line[i];
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === "[") open = true;
+    else if (ch === "]") open = false;
+  }
+  return open;
+}
+
+/**
+ * The escapes in `text` that spell a letter of a script other than Latin
+ * (an escaped surrogate pair read as the one code point it spells),
+ * except as an endpoint of a range inside a character class.
+ */
 function scriptEscapes(text: string): string[] {
   const out: string[] = [];
   text.split("\n").forEach((line, i) => {
-    for (const match of line.matchAll(ESCAPE)) {
-      const cp = Number.parseInt(match[1] ?? match[2] ?? match[3]!, 16);
+    const escapes = [...line.matchAll(ESCAPE)].map((match) => ({
+      at: match.index,
+      end: match.index + match[0].length,
+      text: match[0],
+      cp: Number.parseInt(match[1] ?? match[2] ?? match[3]!, 16),
+    }));
+    for (let k = 0; k < escapes.length; k++) {
+      const escape = escapes[k]!;
+      let { cp, end } = escape;
+      let spelled = escape.text;
+      const next = escapes[k + 1];
+      // A high surrogate escape followed at once by a low one spells one code point.
+      if (
+        cp >= 0xd800 &&
+        cp <= 0xdbff &&
+        next !== undefined &&
+        next.at === end &&
+        next.cp >= 0xdc00 &&
+        next.cp <= 0xdfff
+      ) {
+        cp = 0x10000 + (cp - 0xd800) * 0x400 + (next.cp - 0xdc00);
+        end = next.end;
+        spelled += next.text;
+        k++;
+      }
       if (cp > 0x10ffff) continue;
       const ch = String.fromCodePoint(cp);
       if (!NON_ASCII_LETTER.test(ch) || NEUTRAL_SCRIPT.test(ch)) continue;
-      const at = match.index;
-      const after = line.slice(at + match[0].length);
-      const inRange = line[at - 1] === "-" || /^-\\[ux]/.test(after);
-      if (!inRange) out.push(`${i + 1}: ${match[0]}`);
+      const after = line.slice(end);
+      // An endpoint: a hyphen before or after it, the escape's backslash
+      // doubled where the pattern is written inside a string.
+      const endpoint = /-\\?$/.test(line.slice(0, escape.at)) || /^-\\{1,2}[ux]/.test(after);
+      if (!(endpoint && inCharacterClass(line, escape.at))) out.push(`${i + 1}: ${spelled}`);
     }
   });
   return out;
@@ -116,5 +159,27 @@ describe("the rules themselves", () => {
     expect(scriptEscapes(String.raw`const han = /[\u4e00-\u9fff]+/u;`)).toEqual([]);
     expect(scriptEscapes(String.raw`const e = "\u00e9\u0301";`)).toEqual([]);
     expect(scriptEscapes(String.raw`const vs = "\uFE0F";`)).toEqual([]);
+  });
+
+  test("an escaped surrogate pair is read as the letter it spells", () => {
+    expect(scriptEscapes(String.raw`const label = "\uD840\uDC00";`)).toEqual([
+      String.raw`1: \uD840\uDC00`,
+    ]);
+    expect(scriptEscapes(String.raw`const label = "\u{20000}";`)).toEqual([
+      String.raw`1: \u{20000}`,
+    ]);
+    // A pair that spells a symbol (an emoji) is no letter.
+    expect(scriptEscapes(String.raw`const smile = "\uD83D\uDE00";`)).toEqual([]);
+  });
+
+  test("a range is excused only inside a character class", () => {
+    expect(scriptEscapes(String.raw`const label = "\u4e00-\u4e8c";`)).toEqual([
+      String.raw`1: \u4e00`,
+      String.raw`1: \u4e8c`,
+    ]);
+    expect(scriptEscapes(String.raw`const han = /[\u4e00-\u4e8c]/u;`)).toEqual([]);
+    expect(scriptEscapes(String.raw`const han = new RegExp("[\\u4e00-\\u4e8c]", "u");`)).toEqual(
+      [],
+    );
   });
 });
