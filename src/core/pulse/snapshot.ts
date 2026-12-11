@@ -753,58 +753,102 @@ const PROJECT_OPS: ReadonlySet<string> = new Set(["renamed", "adopted"]);
 
 /**
  * The ops a first sight of an item does not report (change
- * pulse-causal-scope): a record of a project, and a renumber, the board's
- * own repair of a collision. An item new to this machine is reported by
- * its newest own change of another op.
+ * pulse-causal-scope): a record of a project, a renumber, the board's own
+ * repair of a collision, and a move, where the owner put an item this
+ * machine never showed. An item new to this machine is reported by its
+ * newest own change of another op: its own words, never its placement.
  */
-const NOT_FIRST_SIGHT: ReadonlySet<string> = new Set([...PROJECT_OPS, "renumbered"]);
+const NOT_FIRST_SIGHT: ReadonlySet<string> = new Set([...PROJECT_OPS, "renumbered", "moved"]);
 
 const isOver = (item: { readonly state: string }): boolean =>
   item.state === "done" || item.state === "withdrawn";
 
-/** What {@link itemOp} answers: the op of the change, or none and why. */
-interface ItemOp {
-  readonly op: PulseChangeOp | null;
+/**
+ * What {@link itemOps} answers: the ops that hold for an item in one
+ * step, in the order of precedence, or none and why.
+ */
+interface ItemOps {
+  readonly ops: ReadonlyArray<PulseChangeOp>;
+  /** Whether the step ended the item: its end is told, whatever else holds. */
+  readonly ended: boolean;
   readonly leftOut: LeftOutReason | null;
 }
 
-const opOf = (op: PulseChangeOp): ItemOp => ({ op, leftOut: null });
-const noOp = (leftOut: LeftOutReason | null): ItemOp => ({ op: null, leftOut });
+const noOps = (leftOut: LeftOutReason | null): ItemOps => ({ ops: [], ended: false, leftOut });
 
 /**
- * The first op that holds for an item the previous snapshot held too, or
- * `null` for no change, with the reason a change it would have made by
- * another's cause was left out (change pulse-causal-scope):
+ * The ops that hold for an item the previous snapshot held too, in the
+ * order of precedence, with the reason a change it would have made by
+ * another's cause was left out (change pulse-causal-scope). An item makes
+ * at most one change in a step; when two records of it land in one step
+ * (a sync, or a write and the renumber the board owes after it), the
+ * change is chosen from this table by {@link itemChanges}:
  *
- *  - a close the item's successor made (a notice replaced) is the
- *    successor's change, not the item's;
- *  - a token whose number changed is a renumber, a change of the item only
- *    while it is live; one whose letters alone changed is a rename of its
- *    project, and an adoption is its project's: neither is a change of
- *    the item, and an edit made in the same step is still reported;
- *  - a stale mark is its agent's silence in the group, told once for the
- *    group ({@link projectChanges}), never per item.
+ * | Rank | Op | Holds when | Voice |
+ * |---|---|---|---|
+ * | 1 | `closed`, `withdrawn` | the item is over and the step ended it (its state, or its round, changed) | the writer's: an agent's spoken, the owner's and a mark seen silent |
+ * | 2 | `reopened` | its round rose | an agent's spoken, the owner's silent |
+ * | 3 | `answered` | its round holds an owner answer the previous one did not show | a relayed answer spoken, the owner's silent |
+ * | 4 | `edited` | an editable field differs | always spoken (an agent's words; a 2.2.0 edit its summary) |
+ * | 5 | `moved` | a move entry is new | always silent (the owner's placement) |
+ * | 6 | `renumbered` | its number changed while it is live | always silent (the board's repair) |
+ *
+ * Rank 1 wins outright: no ask stands on an item that is over, so an
+ * agent's words in the same step are not told after its end. Below it,
+ * the first op of the table whose record is spoken wins; when none is,
+ * the first op of the table. So a silent op (a renumber, a move, the
+ * owner's own reopen or answer, which the owner needs no voice to know)
+ * never hides an agent's words that landed in the same step: the change
+ * carries the spoken record's op, id, text and spoken text, and the
+ * token the item holds now with the token it held before.
+ *
+ * Not ops of the item, never told for it: a close its successor made (a
+ * notice replaced: the successor's change), a renumber of an item that is
+ * over, a stale mark (its agent's silence in the group, told once for the
+ * group by {@link projectChanges}), a rename of its project's letters and
+ * an adoption of its 2.2.0 group (each its project's one change).
  */
-function itemOp(was: SnapshotItem, item: SnapshotItem): ItemOp {
-  if (item.round > was.round) return opOf("reopened");
-  if (isOver(item) && item.state !== was.state) {
+function itemOps(was: SnapshotItem, item: SnapshotItem): ItemOps {
+  if (isOver(item) && (item.state !== was.state || item.round > was.round)) {
     // A notice its successor ended: the successor's record names it, not this item.
     if (item.state === "withdrawn" && (item.replaced_by ?? null) !== null)
-      return noOp("replacement");
-    return opOf(item.state === "done" ? "closed" : "withdrawn");
+      return noOps("replacement");
+    return { ops: [item.state === "done" ? "closed" : "withdrawn"], ended: true, leftOut: null };
   }
-  if (newOwnerAnswer(was, item)) return opOf("answered");
+  const ops: PulseChangeOp[] = [];
+  if (item.round > was.round) ops.push("reopened");
+  if (newOwnerAnswer(was, item)) ops.push("answered");
+  if (EDITABLE.some((field) => item[field] !== was[field])) ops.push("edited");
   const moved = newestDiffEntry(item.diff, "moved");
-  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) return opOf("moved");
-  if (numberOf(item.number) !== numberOf(was.number))
-    return isOver(item) ? noOp("ended-renumber") : opOf("renumbered");
-  if (EDITABLE.some((field) => item[field] !== was[field])) return opOf("edited");
-  if (item.stale && !was.stale) return noOp("stale");
-  if (item.number !== was.number) return noOp("letters");
+  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) ops.push("moved");
+  const renumbered = numberOf(item.number) !== numberOf(was.number);
+  if (renumbered && !isOver(item)) ops.push("renumbered");
+  if (ops.length > 0) return { ops, ended: false, leftOut: null };
+  if (renumbered) return noOps("ended-renumber");
+  if (item.stale && !was.stale) return noOps("stale");
+  if (item.number !== was.number) return noOps("letters");
   const adopted = newestDiffEntry(item.diff, "adopted");
   if (adopted !== null && !was.diff.some((entry) => entry.id === adopted.id))
-    return noOp("adoption");
-  return noOp(null);
+    return noOps("adoption");
+  return noOps(null);
+}
+
+/** Whether a voice says the change an entry of an item's recent changes makes. */
+function entrySpoken(entry: SnapshotDiffEntry, summary: string): boolean {
+  // A renumber is the board's own repair: never spoken (change pulse-causal-scope).
+  if (entry.op === "renumbered") return false;
+  return (
+    spokenOfChange(
+      {
+        text: entry.text,
+        spoken_text: entry.spoken_text ?? null,
+        fixed: entry.fixed ?? false,
+        via: entry.via ?? null,
+        actor: entry.authority === "human" ? "owner" : "agent",
+      },
+      summary,
+    ).spoken !== null
+  );
 }
 
 /** One change of an item: its op, its tokens, and the record that made it (design D15). */
@@ -843,13 +887,16 @@ interface ItemChange {
  * reason a change was left out, when one was:
  *
  *  - an item the previous snapshot did not hold (new to this machine, or
- *    back after its retention) is one change, its newest own entry with
- *    that entry's op (`raised` when the raise is the newest), unless the
- *    item is already closed or withdrawn: then it makes none;
- *  - an item it held is one change of the first op {@link itemOp} names,
- *    with the newest entry of that op; when that entry left the ten, the
- *    newest entry of an op of the item's own stands for the change with
- *    its own op.
+ *    back after its retention) is one change, its newest own entry that
+ *    is no placement (no move, no renumber) with that entry's op
+ *    (`raised` when the raise is the newest), unless the item is already
+ *    closed or withdrawn: then it makes none;
+ *  - an item it held is one change, chosen from the ops {@link itemOps}
+ *    names by its table: an end of the item outright, else the first op
+ *    whose record of this step is spoken, else the first op; with that
+ *    record's entry. When no entry of this step is left in the ten, the
+ *    newest entry of the first op, else of an op of the item's own,
+ *    stands for the change with its own op.
  */
 function itemChanges(
   was: SnapshotItem | undefined,
@@ -893,10 +940,24 @@ function itemChanges(
     const first = item.diff.findLast((entry) => !NOT_FIRST_SIGHT.has(entry.op)) ?? newestOwn;
     return { changes: first === undefined ? [] : [whole(first, null)], leftOut: null };
   }
-  const { op, leftOut } = itemOp(was, item);
-  if (op === null) return { changes: [], leftOut };
+  const { ops, ended, leftOut } = itemOps(was, item);
+  if (ops.length === 0) return { changes: [], leftOut };
   const previousToken = was.number === item.number ? null : was.number;
-  const entry = newestDiffEntry(item.diff, op) ?? newestOwn;
+  // The newest entry of each op that the previous snapshot did not hold:
+  // the record of this step that made it. An op that holds with no such
+  // entry (a field a reopen set, an entry that left the ten) has no record
+  // of its own here to choose.
+  const shown = new Set(was.diff.map((entry) => entry.id));
+  const candidates = ops.flatMap((op) => {
+    const entry = item.diff.findLast((e) => e.op === op && !shown.has(e.id));
+    return entry === undefined ? [] : [entry];
+  });
+  const chosen = ended
+    ? candidates[0]
+    : (candidates.find((entry) => entrySpoken(entry, item.summary)) ?? candidates[0]);
+  // No entry of this step stands for any op (all left the ten): the
+  // newest entry of the first op, else the item's newest own entry.
+  const entry = chosen ?? newestDiffEntry(item.diff, ops[0]!) ?? newestOwn;
   return { changes: entry === undefined ? [] : [whole(entry, previousToken)], leftOut: null };
 }
 

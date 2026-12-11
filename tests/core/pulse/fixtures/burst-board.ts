@@ -286,3 +286,103 @@ export const renameAlpha = (
 /** The adoption of the 2.2.0 group `notes` into `alpha` by the owner's verb. */
 export const adoptNotes = (board: BurstBoard, ms: number = NEXT_AT): StoreRecord =>
   adoptRec({ at: ms, old_key: "notes", project_id: board.ids.alpha, authority: "human" });
+
+/** Four days: one more than an agent's silence takes to make its open items stale. */
+const FOUR_DAYS = 4 * 24 * 60 * MINUTE;
+
+/** The board of {@link richBoard}: the burst board, and what it holds already stale. */
+export interface RichBoard extends BurstBoard {
+  /** The project `delta` (letters `de`), whose open items are stale. */
+  readonly delta: string;
+  /** The 2.2.0 group `attic`, nobody adopted yet, one stale item of each of three agents. */
+  readonly attic: ReadonlyArray<BoardItem & { readonly agent: string }>;
+  /** The open items of `delta`, stale, with the agent that raised each. */
+  readonly staleItems: ReadonlyArray<BoardItem & { readonly agent: string }>;
+}
+
+/**
+ * The burst board with a past (change pulse-causal-scope): besides
+ * everything {@link burstBoard} holds (displaced tokens, closed, withdrawn
+ * and archived items), what an old board holds at its baseline:
+ *
+ *  - project `delta` (letters `de`): four open questions `agent-4` and
+ *    `agent-5` raised four days before {@link BOARD_T0}, stale since;
+ *  - the 2.2.0 group `attic`, nobody adopted yet: three open items, one
+ *    of each of `agent-4`, `agent-5` and `agent-6`, as old, stale;
+ *  - the 2.2.0 group `kept`, adopted into `beta` before the baseline: two
+ *    open items of `agent-6`, as old, stale in `beta`.
+ *
+ * A record measured on it finds a board where boundaries already passed.
+ */
+export function richBoard(): RichBoard {
+  const base = burstBoard();
+  const records: StoreRecord[] = [...base.records];
+  const old = BOARD_T0 - FOUR_DAYS;
+  const delta = ulid(old);
+  records.push(projectRec({ at: old, key: "delta", id: delta, letters: "de", agent: "agent-4" }));
+  const staleItems: Array<BoardItem & { readonly agent: string }> = [];
+  ["agent-4", "agent-4", "agent-5", "agent-5"].forEach((agent, i) => {
+    const at = old + (i + 1) * SECOND;
+    const id = ulid(at);
+    records.push(
+      raiseRec({
+        at,
+        item: id,
+        project_id: delta,
+        n: i + 1,
+        summary: `delta item ${i + 1}`,
+        agent,
+      }),
+    );
+    staleItems.push({
+      id,
+      project: "delta",
+      state: "open",
+      kind: "question",
+      displaced: false,
+      closeRef: null,
+      agent,
+    });
+  });
+  const attic: Array<BoardItem & { readonly agent: string }> = [];
+  ["agent-4", "agent-5", "agent-6"].forEach((agent, i) => {
+    const made = claimAndItem({
+      at: old + (10 + i) * MINUTE,
+      project: "attic",
+      n: i + 1,
+      summary: `attic item ${i + 1}`,
+      device: "dev-c",
+      agent,
+    });
+    records.push(...made.records);
+    attic.push({
+      id: made.item,
+      project: "attic",
+      state: "open",
+      kind: "question",
+      displaced: false,
+      closeRef: null,
+      agent,
+    });
+  });
+  for (let i = 1; i <= 2; i++) {
+    const made = claimAndItem({
+      at: old + (20 + i) * MINUTE,
+      project: "kept",
+      n: i,
+      summary: `kept item ${i}`,
+      device: "dev-d",
+      agent: "agent-6",
+    });
+    records.push(...made.records);
+  }
+  records.push(
+    adoptRec({
+      at: BOARD_T0 + 50 * MINUTE,
+      old_key: "kept",
+      project_id: base.ids.beta,
+      authority: "human",
+    }),
+  );
+  return { ...base, records, delta, attic, staleItems };
+}

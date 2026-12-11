@@ -11,7 +11,7 @@ One rename of a project's letters (`osb` to `o2b`) made one change of the change
 3. What is over makes no change by another's cause: an item first seen already closed or withdrawn, a renumber of a closed or withdrawn item, the notices a successor's `replaces` ended, and the archives a reached checkpoint made.
 4. Nothing a voice says for what needs no action: a `letters_changed` and a `group_adopted` carry `spoken` `null` whoever made them, and so does every `archived` and every `renumbered` change.
 5. The document gains `project_changes`, always present. The schema stays 2: the field and its three ops are additive.
-6. A queue is compacted to its causes before it is sent: a queue an earlier release left with one `renamed` change per item is sent as one `letters_changed`, and an item raised and ended before sending is sent as nothing. Every change left out or made is named in one line of the trigger log.
+6. A queue is compacted to its causes before it is sent: a queue an earlier release left with one `renamed` change per item is sent as one `letters_changed`, and an item raised in the queue and ended at its end is sent as nothing (a later reopen keeps it). Every change left out or made is named in one line of the trigger log.
 7. No cap, no digest and no budget: no rule counts or collapses a step by its size.
 
 ## Capabilities

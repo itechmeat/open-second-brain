@@ -20,7 +20,7 @@ An item first seen closed or withdrawn makes no change. A renumber of a closed o
 
 ### D5. Time boundaries
 
-Every open item an agent raised in a group turns stale at one instant, three days after the agent's last board record there. The cause is the agent's silence in the group, and it is told once: one `agent_stale` per agent and group that has stale items in the new snapshot and had none in the previous, spoken, with `at` the earliest stale instant. A retention end stays one silent `archived` change of its item: each item's retention is its own.
+Every open item an agent raised in a group turns stale at one instant, three days after the agent's last board record there. The cause is the agent's silence in the group, and it is told once: one `agent_stale` per agent and group in which at least one open item, matched by its immutable id, was not stale in the previous snapshot and its boundary passed after that snapshot was built, silent, with `at` the earliest stale instant. A boundary is a time boundary: items already stale that only changed group (an adoption, a move) make none, and an item a record made stale at once (a reopen, a move into a group its agent went silent in, an old raise a sync brings) is told by that record's change alone. Matching by group and agent, as first built, counted an adoption of a group with three silent agents as three new silences (found in review). A retention end stays one silent `archived` change of its item: each item's retention is its own.
 
 ### D6. Silence
 
@@ -32,7 +32,7 @@ Every open item an agent raised in a group turns stale at one instant, three day
 
 ### D8. Compaction of a queue before it is sent
 
-The dispatcher compacts the queue it takes by the same rules: an earlier release's `renamed`, `adopted` and `stale` changes become one project change per record (or per agent's silence); a `withdrawn` change that shares its record with another item's change and a `renumbered` change of an item over are left out; an `archived` and a `renumbered` change lose their spoken sentence; an item with a `raised` change and a later ending change is over before sending and none of its changes goes. A queue left with nothing sends nothing.
+The dispatcher compacts the queue it takes by the same rules: an earlier release's `renamed`, `adopted` and `stale` changes become one project change per record (or per agent's silence); a `withdrawn` change that shares its record with another item's change and a `renumbered` change of an item over are left out; an `archived` and a `renumbered` change lose their spoken sentence; an item with a `raised` change whose last change in the queue leaves it closed, withdrawn or archived is over before sending and none of its changes goes; it goes by the item's last state, so an item a later reopen brought back keeps every change, the reopen that carries the ask included (the first build dropped it once any close followed the raise; found in review). A queue left with nothing sends nothing.
 
 ### D9. Every suppression is logged
 
@@ -41,3 +41,5 @@ A rebuild that left a change out writes one line in `pulse/trigger.log` with the
 ### D10. No limiter
 
 No cap, digest or budget is built. Where many genuine item records arrive together (a sync of two machines' logs), each keeps its change; the only rules that apply there are D4 and the compaction of an item raised and ended before sending.
+
+One item, two records in one step (a sync, or a write and the renumber the board owes after it) still make one change of the item. It is chosen by rank: an end of the item in the step wins outright (no ask stands on an item that is over); otherwise the first of `reopened`, `answered`, `edited`, `moved`, `renumbered` whose record of this step is spoken, else the first that holds. A silent op (a renumber, the owner's move, the owner's own reopen or answer) so never hides an agent's words; the change carries the spoken record's op, id and words with the token the item holds now and the one it held before. The first build ranked the renumber and the move above the edit, so a renumber in the same step silenced an edit (found in review). An item first seen is told by its own words, never by a move. The table is in `snapshot.ts` (`itemOps`) and `docs/brain-store.md`.

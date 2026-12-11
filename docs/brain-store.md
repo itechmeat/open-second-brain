@@ -1020,19 +1020,37 @@ line change per session block; a batch holds the changes of every
 rebuild since its first change. An item the previous snapshot did not
 hold (new to this machine, or back on the board after its retention
 ended) and that is open or answered is one change: its newest entry among
-the item's recent changes other than a renumber, a rename of letters and
-an adoption, with that entry's `op`, so it is `raised` only when that
-entry is the raise. For an item the previous snapshot held, `op` is the
-first of these that holds: `archived` (it left the board), `reopened` (a
-new round), `closed` or `withdrawn` (not when a successor ended it),
-`answered` (an owner answer of the current round the previous snapshot
-did not show), `moved` (one item moved to another project with `o2b
-brain pulse move`, `previous_token` holding the old token), `renumbered`
-(its number changed while it is open or answered, `previous_token`
-holding the token before; a voice never says it) and `edited` (its kind,
-summary, details, waiting, meanwhile or deadline). An item whose letters
-alone changed, or which an adoption carried, makes no change: an edit
-made in the same step is still reported. `renamed`, `adopted` and `stale`
+the item's recent changes other than a placement (a renumber, a move) and
+a record of its project (a rename of letters, an adoption), with that
+entry's `op`, so it is `raised` only when that entry is the raise: an
+item first seen is told by its own words, never by where the owner put
+it. An item the previous snapshot held and that left the board is one
+`archived` change. For an item the previous snapshot held and still on
+the board, these ops can hold in one step (two records of the item can
+land between two rebuilds: a sync, or a write and the renumber the board
+owes after it), in this order:
+
+| Rank | `op` | Holds when | Voice |
+|---|---|---|---|
+| 1 | `closed`, `withdrawn` | the item is over and the step ended it (its state changed, or it was reopened and ended again); not when a successor ended it | the writer's: an agent's spoken, the owner's and a mark seen silent |
+| 2 | `reopened` | a new round | an agent's spoken, the owner's silent |
+| 3 | `answered` | an owner answer of the current round the previous snapshot did not show | an answer an agent relayed spoken, the owner's silent |
+| 4 | `edited` | its kind, summary, details, waiting, meanwhile or deadline changed | spoken (an agent's words; a 2.2.0 edit its summary) |
+| 5 | `moved` | one item moved to another project with `o2b brain pulse move` | silent |
+| 6 | `renumbered` | its number changed while it is open or answered | silent |
+
+The item makes one change. Rank 1 wins outright: no ask stands on an
+item that is over, so an agent's words that landed in the same step are
+not told after its end. Otherwise the change is the first op of the
+table whose record of this step is spoken, and, when none is, the first
+op of the table: a silent op (a renumber, a move, the owner's own reopen
+or answer, which the owner needs no voice to know) never hides an
+agent's words that landed in the same step. The change carries the
+chosen record's `op`, `id`, `text` and `spoken_text`, with `token` the
+token the item holds now and `previous_token` the token it held before
+the step (`null` when it did not change). An item whose letters alone
+changed, or which an adoption carried, makes no change: an edit made in
+the same step is still reported. `renamed`, `adopted` and `stale`
 are no longer made as item changes; they stay in the list of ops because a
 queue an earlier release left may hold them, and such a queue is compacted
 before it is sent (below). An item that stops being stale, an older
@@ -1053,8 +1071,9 @@ change, and its sentence is kept on the record alone.
 
 `id`, `at` and `text` are those of one entry among the item's recent
 changes in the snapshot (for an item the previous snapshot held, the
-newest entry of the change's `op`; when that entry is no longer among the
-ten, the newest entry, whose `op` the change then takes): `id` is the
+newest entry of the change's `op` that the previous snapshot did not
+show; when no such entry is left among the ten, the newest entry of that
+`op`, else the newest entry, whose `op` the change then takes): `id` is the
 identifier of the record that made the change, the same on every machine,
 and `text` the sentence that record carries for the owner (the agent's
 change text, or the product's fixed sentence). A handler that keeps no
@@ -1148,6 +1167,14 @@ agent whose open items in a project turn stale (three days after its
 last board record there) is one `agent_stale` for the agent and the
 project ("agent-1 has given no news for three days on its open items in
 alpha.", silent like every fixed sentence), and no `stale` item change.
+The silence is a time boundary, told when it passes: an `agent_stale` is
+made only when at least one open item of the agent, by its immutable id,
+was not stale in the previous snapshot and its boundary passed after that
+snapshot was built. So items already stale that only changed project (an
+adoption of their 2.2.0 group, a move) make none, and an item a record
+made stale at once (a reopen, a move into a project its agent went
+silent in, an old raise a sync brings) is told by that record's own
+change alone.
 
 Before the dispatcher sends a queue, it compacts it by the same rules,
 with one line in `pulse/trigger.log`: a queue an earlier release left
@@ -1159,9 +1186,12 @@ with another item's change (a notice its successor ended) and a
 `renumbered` change of a closed or withdrawn item are left out; a
 `renumbered` and an `archived` change go without a spoken sentence, and
 so does every project change. And
-for any queue: an item with a `raised` change and a later `closed`,
-`withdrawn` or `archived` change is over before it was sent, and none of
-its changes goes. A queue left with nothing to send runs no command.
+for any queue: an item with a `raised` change whose last change in the
+queue leaves it closed, withdrawn or archived is over before it was
+sent, and none of its changes goes. It goes by the item's last state in
+the queue: an item a later reopen brought back is live, and every one of
+its changes goes, the reopen that carries the ask included. A queue left
+with nothing to send runs no command.
 
 #### The sentence key
 

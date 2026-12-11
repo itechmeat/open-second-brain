@@ -27,7 +27,8 @@
  * The same rules compact a queue before it is sent: a queue an earlier
  * release left (one `renamed` change per item of a rename, say) is sent
  * as the changes this release makes for the same causes, and an item
- * raised and ended before the queue is sent is sent as nothing.
+ * raised inside the queue and ended at its end is sent as nothing (a
+ * later reopen keeps it live, and its changes go).
  */
 
 import {
@@ -264,10 +265,20 @@ const staleKey = (project: string, agent: string): string => `${project}\u0000${
 
 /**
  * The `agent_stale` changes (change pulse-causal-scope): one for each
- * agent and group whose open items `next` shows stale and `previous` did
- * not. Every open item an agent raised in a group turns stale at the same
- * instant, three days after the agent's last board record there, so the
- * cause is the agent's silence in the group, and it is told once.
+ * agent and group in which at least one open item of the agent became
+ * stale between `previous` and `next`. Every open item an agent raised in
+ * a group turns stale at the same instant, three days after the agent's
+ * last board record there, so the cause is the agent's silence in the
+ * group, and it is told once.
+ *
+ * An item becomes stale in the step when, by its immutable id, `previous`
+ * did not show it stale and its stale boundary passed after `previous`
+ * was built: the boundary is a time boundary, and only time passing makes
+ * it. So an item that was stale already and only changed group (an
+ * adoption of its 2.2.0 group, a move) makes none, and neither does an
+ * item a record made stale at once (a reopen, a move into a group its
+ * agent went silent in, an item first seen by a sync): that record's own
+ * change tells of it.
  */
 function staleChanges(
   previous: PulseSnapshot,
@@ -276,15 +287,19 @@ function staleChanges(
   context: ProjectChangeContext,
 ): PulseProjectChange[] {
   const was = new Set<string>();
-  for (const g of previous.groups)
-    for (const i of g.items) if (i.stale) was.add(staleKey(g.project, i.agent));
+  for (const g of previous.groups) for (const i of g.items) if (i.stale) was.add(i.id);
+  // A snapshot with no readable clock bounds nothing: every boundary not
+  // shown stale before counts as passed in the step.
+  const parsed = Date.parse(previous.built_at);
+  const builtAt = Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
   const found = new Map<string, { project: string; agent: string; at: number }>();
   for (const g of next.groups) {
     for (const i of g.items) {
-      if (!i.stale) continue;
+      if (!i.stale || was.has(i.id)) continue;
+      const staleAt = fold.items.get(i.id)?.staleAt ?? null;
+      if (staleAt === null || !(staleAt > builtAt)) continue;
       const key = staleKey(g.project, i.agent);
-      if (was.has(key)) continue;
-      const at = Math.min(fold.items.get(i.id)?.staleAt ?? context.now, context.now);
+      const at = Math.min(staleAt, context.now);
       const held = found.get(key);
       if (held === undefined) found.set(key, { project: g.project, agent: i.agent, at });
       else if (at < held.at) held.at = at;
@@ -353,10 +368,13 @@ const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
  *    `agent_stale` (no fixed sentence is spoken, change
  *    pulse-writing-language).
  *
- * And for any queue: an item with a `raised` change and a later `closed`,
- * `withdrawn` or `archived` change in it is over before it was sent, and
- * none of its changes is sent. A project change of the queue is sent as
- * it is. Every change left out or made is named in one log line.
+ * And for any queue: an item with a `raised` change in it whose last
+ * change in it leaves it closed, withdrawn or archived is over before it
+ * was sent, and none of its changes is sent. It goes by the item's last
+ * state: an item a later reopen brought back is live, and every change of
+ * it is sent, the reopen that carries the ask included. A project change
+ * of the queue is sent as it is. Every change left out or made is named
+ * in one log line.
  */
 export function compactQueue(
   queued: PulseChanges,
@@ -371,17 +389,21 @@ export function compactQueue(
   };
   const project = [...queued.project_changes];
   const knownIds = new Set(project.flatMap((c) => (c.id === null ? [] : [c.id])));
-  // The items raised and ended before sending: none of their changes goes.
-  const raisedAt = new Map<string, number>();
+  // The items raised inside the queue and ended at its end: none of their
+  // changes goes. It goes by the item's last change in the queue, which
+  // carries the state the item was left in: a close a later reopen undid
+  // ends nothing, and the reopen, which carries the ask, goes with the
+  // item's other changes.
+  const raised = new Set<string>();
+  const last = new Map<string, PulseItemChange>();
+  for (const c of queued.changes) {
+    if (c.op === "raised") raised.add(c.item);
+    last.set(c.item, c);
+  }
   const over = new Set<string>();
-  queued.changes.forEach((c, i) => {
-    if (c.op === "raised" && !raisedAt.has(c.item)) raisedAt.set(c.item, i);
-    if (
-      (c.op === "closed" || c.op === "withdrawn" || c.op === "archived") &&
-      (raisedAt.get(c.item) ?? Number.POSITIVE_INFINITY) < i
-    )
-      over.add(c.item);
-  });
+  for (const [item, c] of last) {
+    if (raised.has(item) && (c.op === "archived" || ENDED_STATES.has(c.state))) over.add(item);
+  }
   // Record ids that more than one item's change carries.
   const itemsOfId = new Map<string, Set<string>>();
   for (const c of queued.changes) {

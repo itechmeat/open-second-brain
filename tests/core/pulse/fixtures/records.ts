@@ -365,7 +365,7 @@ export function sessionLinesRec(
 export function transitionRec(
   o: Common & {
     readonly item: string;
-    readonly op: "edited" | "closed" | "withdrawn" | "answered";
+    readonly op: "edited" | "closed" | "withdrawn" | "answered" | "reopened";
     /** The sentence the owner reads for the change (design D15); a plain one unless given. */
     readonly text?: string;
     readonly ref?: string;
@@ -379,6 +379,8 @@ export function transitionRec(
     readonly fixed?: boolean;
     /** The semantic marker of the record (change pulse-silence). */
     readonly via?: "seen" | null;
+    /** A reopen: the close it undoes. */
+    readonly closes?: string;
   },
 ): StoreRecord {
   const text = o.text ?? `Changed for the test: ${o.op}`;
@@ -398,7 +400,25 @@ export function transitionRec(
     });
   }
   if (o.op === "answered") {
-    return make(PULSE_TRANSITION_KIND, o, { item: o.item, op: o.op, answer: o.answer ?? "", text });
+    return make(PULSE_TRANSITION_KIND, o, {
+      item: o.item,
+      op: o.op,
+      answer: o.answer ?? "",
+      text,
+      ...marked,
+    });
+  }
+  if (o.op === "reopened") {
+    return make(PULSE_TRANSITION_KIND, o, {
+      item: o.item,
+      op: o.op,
+      text,
+      ...marked,
+      closes: o.closes ?? ref(o.at),
+      reason: "Another case came up.",
+      waiting: null,
+      meanwhile: null,
+    });
   }
   return make(PULSE_TRANSITION_KIND, o, {
     item: o.item,
