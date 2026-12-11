@@ -840,6 +840,7 @@ board changes with one JSON document on standard input:
       "reason": null
     }
   ],
+  "project_changes": [],
   "line_changes": [
     {
       "project": "alpha",
@@ -927,10 +928,11 @@ when its `spoken` is not `null` and stays silent when it is: `spoken` is
 `null` for the close the owner's mark of a notice seen on the page makes
 (known to every machine by the semantic marker the mark's plan wrote on
 its record, carried through the fold and the snapshot, never judged from
-the sentence) and for an archive no record made whose origin is `time` —
-a retention that passed or a reached checkpoint. `spoken_text` and `text`
-stand unchanged on both; the stale mark keeps its sentence, spoken with
-the summary after it. Since this change every item change also carries
+the sentence), for every archive (since change pulse-causal-scope: an
+archive takes off an item already closed or withdrawn, whether a record
+made it on this machine or on another), and for every renumber (the
+board's own repair of a collision: the page and a text feed show the new
+token). `spoken_text` and `text` stand unchanged. Since this change every item change also carries
 four fields that carry the item whole (change pulse-whole-item):
 `details`, the item's details exactly as the snapshot item holds them
 (`null` when it holds none); `changed`, the names of the editable item
@@ -984,26 +986,49 @@ its former number names another item, no entry is left for it, a field is
 missing) is dropped, with one line in `pulse/trigger.log` that says how
 many.
 
-One rebuild of the snapshot gives one change per item, two for an item
-both renumbered and renamed, and one line change per session block; a
-batch holds the changes of every rebuild since its first change. An item
-the previous snapshot did not hold (new to this machine, or back on the
-board after its retention ended) is one change: its newest entry among
-the item's recent changes, with that entry's `op`, so it is `raised` only
-when its newest entry is the raise. For an item the previous snapshot
-held, `op` is the first of these that holds: `archived` (it left the
-board), `reopened` (a new round), `closed` or `withdrawn`, `answered` (an
-owner answer of the current round the previous snapshot did not show),
-`moved` (one item moved to another project with `o2b brain pulse move`,
-`previous_token` holding the old token),
-`renumbered` (its number changed, `previous_token` holding the old token),
-`renamed` (the letters of its token changed, `previous_token` holding the
-old token), `adopted` (an item of a 2.2.0 group moved to its project; its
-2.2.0 number stays), `edited` (its kind, summary, details, waiting,
-meanwhile or deadline) and `stale`. An item renumbered and renamed between
-two rebuilds is two changes, `renumbered` then `renamed`, each with its
-own record and its own pair of tokens (`al1` to `al2`, then `al2` to
-`ax2`). An item that stops being stale, an older round's answer and a
+Every change has one cause and is made at the scope of that cause, once
+(change pulse-causal-scope). A record that names an item (a raise, a
+change of it, a move, a renumber, an archive record) makes at most one
+change, of that item. A record of a project or of the board makes at
+most one change of the project, in `project_changes` (below), and no
+change per item: what it did to the items (a token rewritten by a rename
+of letters, an item carried into a project by an adoption, a close a
+reached checkpoint archived) stays in each item's recent changes and on
+the page. A new project, a declared checkpoint, a display name and the
+order of the projects make no change at all. A time boundary makes at
+most one change of its own scope: an item's retention end one silent
+`archived` change of that item, an agent's three days of silence in a
+project one `agent_stale` project change. An item that is over makes no
+change by another's cause: an item first seen already closed or withdrawn
+(new to this machine by a sync, or back from its retention closed), a
+renumber of a closed or withdrawn item, and the notices a successor's
+`replaces` ended make none. Nothing caps, counts or collapses a batch by
+its size; each rule says what a cause makes, whatever the number of items
+it touched, and every change a rule left out is named with its count and
+its reason in one line of `pulse/trigger.log`.
+
+One rebuild of the snapshot gives at most one change per item and one
+line change per session block; a batch holds the changes of every
+rebuild since its first change. An item the previous snapshot did not
+hold (new to this machine, or back on the board after its retention
+ended) and that is open or answered is one change: its newest entry among
+the item's recent changes other than a renumber, a rename of letters and
+an adoption, with that entry's `op`, so it is `raised` only when that
+entry is the raise. For an item the previous snapshot held, `op` is the
+first of these that holds: `archived` (it left the board), `reopened` (a
+new round), `closed` or `withdrawn` (not when a successor ended it),
+`answered` (an owner answer of the current round the previous snapshot
+did not show), `moved` (one item moved to another project with `o2b
+brain pulse move`, `previous_token` holding the old token), `renumbered`
+(its number changed while it is open or answered, `previous_token`
+holding the token before; a voice never says it) and `edited` (its kind,
+summary, details, waiting, meanwhile or deadline). An item whose letters
+alone changed, or which an adoption carried, makes no change: an edit
+made in the same step is still reported. `renamed`, `adopted` and `stale`
+are no longer made as item changes; they stay in the list of ops because a
+queue an earlier release left may hold them, and such a queue is compacted
+before it is sent (below). An item that stops being stale, an older
+round's answer and a
 newer update time alone are no change. `token` is the item's token as the
 page shows it (`al14`, `q3`, or the number an item raised by 2.2.0 keeps)
 and `item` its immutable id. A line change carries the block's `project`
@@ -1029,17 +1054,16 @@ state of its own can show the owner `text` with its `at` from the
 document alone, and tells two changes apart by `id`; the product keeps no
 record of what a handler has seen. A change queued before the board
 language changed keeps the sentence of the language it was built in,
-whatever `language` the document names. A `stale` change has no record:
-its `id` is `null` and its `text` the fixed sentence of the stale mark.
-An archive that retention or a checkpoint made with no archive record yet
-has `id` `null` and the fixed sentence of an archive; once an archive
-record took the item off, the change carries that record's `id`, time
-and device.
+whatever `language` the document names. An archive that retention made
+with no archive record yet has `id` `null` and the fixed sentence of an
+archive; once an archive record took the item off, the change carries
+that record's `id`, time and device. Every `archived` change has `spoken`
+`null`: it takes off an item already closed or withdrawn.
 
 `at` is the clock of the record that made the change, or, for a change no
 record made, the instant it took effect: a retention end for an archive,
-the author's last board record in the project plus three days for a stale
-mark. `origin` is `local` when that record is this device's, `sync` when
+the author's last board record in the project plus three days for an
+`agent_stale` change. `origin` is `local` when that record is this device's, `sync` when
 it is another device's and `time` for a change no record made.
 `previous_change_at` is the time of the latest change the machine had
 sent or seen before the batch, `null` when there is none, and
@@ -1048,6 +1072,83 @@ seconds from it to the batch's earliest `at`, never below 0 (a record from
 a device whose clock runs behind), `null` with no previous change.
 `o2b brain pulse trigger test` sends the same document with `event`
 `pulse-test` and one sample change.
+
+#### Project changes
+
+`project_changes` (always present, empty when there are none) holds the
+changes whose cause is a record or a time boundary of a whole project,
+one per cause, taken from the project state the two snapshots hold
+(`projects` of `pulse/board.json`: every project the board knows, empty
+ones included, with its letters and the 2.2.0 groups bound to it), never
+from the items. A project with no item still has its one change, and an
+item whose recent changes rotated changes nothing. The schema stays 2:
+`project_changes` is a field added to the document and to the queue, as
+`project_name` was in 2.3.1, so a command that reads named fields needs
+no change, and one that validates the document strictly accepts the new
+field and its three ops. Each project change carries:
+
+| Field | Type | When set |
+|---|---|---|
+| `op` | `"letters_changed"`, `"group_adopted"` or `"agent_stale"` | always |
+| `project` | string | the group's key, as on an item change |
+| `project_name` | string or `null` | the display name in force, as on an item change |
+| `project_spoken_name` | string | the label a voice says for the group, as on an item change |
+| `letters` | string or `null` | the project's letters after the change; `q` for outside projects, `null` for a 2.2.0 group |
+| `previous_letters` | string or `null` | `letters_changed`: the letters before; `null` on every other op |
+| `group` | string or `null` | `group_adopted`: the 2.2.0 group key the project took; `null` on every other op, and on a change rebuilt from a queue an earlier release left when the group is not known |
+| `agent` | string or `null` | `agent_stale`: the agent that owes news; `null` on every other op, and where not known |
+| `actor` | `"owner"`, `"agent"` or `"product"` | the record's own authority; `product` for `agent_stale` |
+| `origin` | `"local"`, `"sync"` or `"time"` | as on an item change; `time` for `agent_stale` |
+| `at` | ISO 8601 string | the record's clock, or the instant the agent's items turned stale |
+| `id` | string or `null` | the record that made it; `null` for `agent_stale` |
+| `text` | string | the product's fixed English sentence |
+| `spoken_text` | `null` | always `null` |
+| `spoken` | string or `null` | `null` on `letters_changed` and `group_adopted`, whoever made them; the sentence of `text` on `agent_stale` |
+
+A rename of a project's letters is one `letters_changed`, whether the
+owner's command or the agent's tool wrote it, and nothing a voice says:
+the page and a text feed show it. A queue that would have carried one
+`renamed` change per item carries none. For example, the owner's rename
+of `ma` to `mx` sends:
+
+```json
+{
+  "op": "letters_changed",
+  "project": "my-app",
+  "project_name": null,
+  "project_spoken_name": "my-app",
+  "letters": "mx",
+  "previous_letters": "ma",
+  "group": null,
+  "agent": null,
+  "actor": "owner",
+  "origin": "local",
+  "at": "2026-12-11T10:05:30.000Z",
+  "id": "01JD3F5Q8Z0000000000000009",
+  "text": "The project's letters changed from ma to mx.",
+  "spoken_text": null,
+  "spoken": null
+}
+```
+
+An adoption of a 2.2.0 group is one `group_adopted`, silent too. An
+agent whose open items in a project turn stale (three days after its
+last board record there) is one `agent_stale` for the agent and the
+project, spoken ("agent-1 has given no news for three days on its open
+items in alpha."), and no `stale` item change.
+
+Before the dispatcher sends a queue, it compacts it by the same rules,
+with one line in `pulse/trigger.log`: a queue an earlier release left
+with one `renamed` change per item of one rename is sent as one
+`letters_changed` (its letters read from the tokens), `adopted` changes
+of one adoption as one `group_adopted`, `stale` changes of one agent's
+silence as one `agent_stale`; a `withdrawn` change sharing its record
+with another item's change (a notice its successor ended) and a
+`renumbered` change of a closed or withdrawn item are left out; a
+`renumbered` and an `archived` change go without a spoken sentence. And
+for any queue: an item with a `raised` change and a later `closed`,
+`withdrawn` or `archived` change is over before it was sent, and none of
+its changes goes. A queue left with nothing to send runs no command.
 
 ### Editing pages on a phone
 

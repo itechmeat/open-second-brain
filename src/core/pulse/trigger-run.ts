@@ -66,9 +66,11 @@ import {
   readTriggerState,
   writeTriggerState,
 } from "./trigger.ts";
+import { compactQueue } from "./causal-scope.ts";
 import type {
   PulseItemChange,
   PulseLineChange,
+  PulseProjectChange,
   PulseTriggerCommand,
   PulseTriggerPayload,
   PulseTriggerQueue,
@@ -89,6 +91,7 @@ interface PayloadInput {
   readonly previousChangeAt: string | null;
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly lineChanges: ReadonlyArray<PulseLineChange>;
+  readonly projectChanges: ReadonlyArray<PulseProjectChange>;
 }
 
 /**
@@ -99,7 +102,7 @@ interface PayloadInput {
  */
 function pulsePayload(input: PayloadInput): PulseTriggerPayload {
   let earliest: number | null = null;
-  for (const change of [...input.changes, ...input.lineChanges]) {
+  for (const change of [...input.changes, ...input.lineChanges, ...input.projectChanges]) {
     const ms = Date.parse(change.at);
     if (Number.isFinite(ms) && (earliest === null || ms < earliest)) earliest = ms;
   }
@@ -113,6 +116,7 @@ function pulsePayload(input: PayloadInput): PulseTriggerPayload {
     language: input.language,
     changes: input.changes,
     line_changes: input.lineChanges,
+    project_changes: input.projectChanges,
     previous_change_at: input.previousChangeAt,
     seconds_since_previous:
       earliest === null || !Number.isFinite(previous)
@@ -683,7 +687,9 @@ export async function runPulseDispatcher(
         if (
           read === null ||
           read === "corrupt" ||
-          (read.changes.length === 0 && read.line_changes.length === 0)
+          (read.changes.length === 0 &&
+            read.line_changes.length === 0 &&
+            read.project_changes.length === 0)
         ) {
           removeQuietly(files.pending);
           removeQuietly(files.state);
@@ -734,7 +740,22 @@ export async function runPulseDispatcher(
       }
       const snapshot = readPulseSnapshot(store);
       // A queue an earlier release wrote names no display name: it gets one here.
-      const named = namedQueueChanges(step.queue, snapshot);
+      // Then the queue is compacted to its causes (change pulse-causal-scope):
+      // a queue an earlier release left with one change per item of a
+      // project's record is sent as the one project change, and an item
+      // raised and ended before sending is sent as nothing; the log names
+      // what was left out or made.
+      const compacted = compactQueue(namedQueueChanges(step.queue, snapshot), snapshot, {
+        spokenOf: (project) => pulseGroupLabel(project, PULSE_STRINGS),
+      });
+      if (compacted.line !== null) logLocked(store, files, compacted.line);
+      const named = compacted.changes;
+      if (
+        named.changes.length === 0 &&
+        named.line_changes.length === 0 &&
+        named.project_changes.length === 0
+      )
+        continue;
       const payload = pulsePayload({
         event: "pulse-changed",
         storeId: store.storeId,
@@ -745,6 +766,7 @@ export async function runPulseDispatcher(
         previousChangeAt: step.queue.previous_change_at,
         changes: named.changes,
         lineChanges: named.line_changes,
+        projectChanges: named.project_changes,
       });
       // oxlint-disable-next-line no-await-in-loop -- one call at a time, by design
       const run = await runPulseCommandOnce(
@@ -841,6 +863,7 @@ export async function testPulseCommand(
       },
     ],
     lineChanges: [],
+    projectChanges: [],
   });
   return {
     kind: "ran",

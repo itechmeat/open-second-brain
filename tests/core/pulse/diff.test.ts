@@ -402,7 +402,7 @@ describe("the change a rebuild reports for an item (design D15)", () => {
     ]);
   });
 
-  test("a renumber and a rename between two rebuilds are two changes, renumbered then renamed, with an unbroken chain of tokens", () => {
+  test("a renumber and a rename between two rebuilds are the renumber's change of its item and the rename's one project change (change pulse-causal-scope)", () => {
     const [a, b] = machines(stores, "dev-a", "dev-b") as [Machine, Machine];
     raise(a, "on a");
     tick();
@@ -422,20 +422,15 @@ describe("the change a rebuild reports for an item (design D15)", () => {
     deliver(a, b);
     const [renumber] = recordsOfKind(a, "pulse-renumber");
     const [rename] = recordsOfKind(a, "pulse-rename");
-    const changes = changesOn(b).changes;
-    expect(
-      changes
-        .filter((c) => c.summary === "on b")
-        .map((c) => [c.op, c.token, c.previous_token, c.id]),
-    ).toEqual([
-      ["renumbered", "al2", "al1", renumber!.id],
-      ["renamed", "ax2", "al2", rename!.id],
+    const made = changesOn(b);
+    // The renumber is a change of its own item, from its token before both
+    // records to the one the page shows now; the rename is its project's.
+    expect(made.changes.map((c) => [c.summary, c.op, c.token, c.previous_token, c.id])).toEqual([
+      ["on b", "renumbered", "ax2", "al1", renumber!.id],
     ]);
-    expect(
-      changes
-        .filter((c) => c.summary === "on a")
-        .map((c) => [c.op, c.token, c.previous_token, c.id]),
-    ).toEqual([["renamed", "ax1", "al1", rename!.id]]);
+    expect(made.project_changes.map((c) => [c.op, c.previous_letters, c.letters, c.id])).toEqual([
+      ["letters_changed", "al", "ax", rename!.id],
+    ]);
   });
 
   test("a change's origin is the device of the record whose id it carries", () => {

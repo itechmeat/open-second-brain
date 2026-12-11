@@ -1,0 +1,516 @@
+/**
+ * The causal scope of a change of the change command (change
+ * pulse-causal-scope): every change has one cause, and is made at the
+ * scope of that cause, once.
+ *
+ *  - A record that names an item (a raise, a change of it, a move, a
+ *    renumber, an archive) makes at most one change, of that item.
+ *  - A record of a project or of the board (a rename of letters, an
+ *    adoption, a declared checkpoint, a new project, a display name, the
+ *    order of the projects) makes at most one project change, taken from
+ *    the project state of the two snapshots and never from the items, or
+ *    none: what it did to the items (a token rewritten, an item carried
+ *    into the project, a close archived) stays in each item's recent
+ *    changes and on the page, and is no change of its own.
+ *  - A time boundary makes at most one change of its own scope: an item's
+ *    retention end one silent archive of that item, an agent's three days
+ *    of silence in a project one `agent_stale` project change.
+ *  - What is over makes no change from another's cause: an item first
+ *    seen already closed or withdrawn, a renumber of a closed item, the
+ *    notices a successor's record ended. An archive, of an item over by
+ *    definition, is never spoken.
+ *
+ * Nothing here caps, counts or collapses a step by its size: each rule
+ * says what a cause makes, whatever the number of items it touched. What
+ * a rule leaves out is counted by reason, and the trigger log names it.
+ *
+ * The same rules compact a queue before it is sent: a queue an earlier
+ * release left (one `renamed` change per item of a rename, say) is sent
+ * as the changes this release makes for the same causes, and an item
+ * raised and ended before the queue is sent is sent as nothing.
+ */
+
+import {
+  PULSE_OUTSIDE_GROUP,
+  PULSE_OUTSIDE_LETTERS,
+  type PulseAuthority,
+  type PulseChangeActor,
+} from "./constants.ts";
+import type { FoldedRecordRef, PulseFold } from "./fold.ts";
+import { PULSE_STRINGS } from "./i18n.ts";
+import type {
+  PulseChanges,
+  PulseItemChange,
+  PulseProjectChange,
+  PulseSnapshot,
+  SnapshotProject,
+} from "./types.ts";
+
+/** Why a change of an item was left out of a rebuild or of a queue (change pulse-causal-scope). */
+export type LeftOutReason =
+  | "letters"
+  | "adoption"
+  | "replacement"
+  | "checkpoint"
+  | "first-seen-ended"
+  | "ended-renumber"
+  | "stale"
+  | "raised-and-ended";
+
+/** What each reason says in the trigger log, after the count of item changes. */
+const LEFT_OUT_WORDS: Readonly<Record<LeftOutReason, string>> = {
+  letters: "of a letters rename",
+  adoption: "of an adoption of a 2.2.0 group",
+  replacement: "of notices their successor ended",
+  checkpoint: "of archives a reached checkpoint made",
+  "first-seen-ended": "of items first seen already closed or withdrawn",
+  "ended-renumber": "of renumbers of closed or withdrawn items",
+  stale: "of stale marks, told once per agent and project",
+  "raised-and-ended": "of items raised and ended before sending",
+};
+
+/** The item changes left out, by reason; a reason with none is absent. */
+export type LeftOut = Partial<Record<LeftOutReason, number>>;
+
+/** Count one more change left out for `reason`. */
+export function leaveOut(left: LeftOut, reason: LeftOutReason, count = 1): void {
+  if (count > 0) left[reason] = (left[reason] ?? 0) + count;
+}
+
+/**
+ * The trigger log's line for what a rebuild left out, or `null` when it
+ * left out nothing: every suppression is named, with its count, so a
+ * change that should have been made and was not can be found.
+ */
+export function leftOutLine(left: LeftOut): string | null {
+  const parts = (Object.keys(LEFT_OUT_WORDS) as LeftOutReason[])
+    .filter((reason) => (left[reason] ?? 0) > 0)
+    .map((reason) => `${left[reason]} ${LEFT_OUT_WORDS[reason]}`);
+  if (parts.length === 0) return null;
+  return `left out item changes made by another cause or of items already over: ${parts.join("; ")}`;
+}
+
+/** The project state of a snapshot: letters by project key, and the 2.2.0 groups each took. */
+interface ProjectState {
+  readonly letters: ReadonlyMap<string, string>;
+  /** Each adopted 2.2.0 group key, with the key of the project it joined. */
+  readonly adopted: ReadonlyMap<string, string>;
+}
+
+/**
+ * The project state of a fold, as the snapshot writes it (change
+ * pulse-causal-scope): every project, empty ones included, with its
+ * letters and the 2.2.0 groups bound to it; outside projects only when a
+ * 2.2.0 group was bound to them.
+ */
+export function snapshotProjects(fold: PulseFold): SnapshotProject[] {
+  const keyOfId = new Map<string, string>();
+  for (const project of fold.projects.values()) keyOfId.set(project.id, project.key);
+  const adoptedBy = new Map<string, string[]>();
+  for (const [group, target] of fold.adoptions) {
+    const key = keyOfId.get(target) ?? (target === "outside" ? PULSE_OUTSIDE_GROUP : null);
+    if (key === null) continue;
+    adoptedBy.set(key, [...(adoptedBy.get(key) ?? []), group]);
+  }
+  const out: SnapshotProject[] = [...fold.projects.values()].map((p) => ({
+    project: p.key,
+    letters: p.letters,
+    adopted: (adoptedBy.get(p.key) ?? []).toSorted(),
+  }));
+  const outside = adoptedBy.get(PULSE_OUTSIDE_GROUP);
+  if (outside !== undefined) {
+    out.push({
+      project: PULSE_OUTSIDE_GROUP,
+      letters: PULSE_OUTSIDE_LETTERS,
+      adopted: outside.toSorted(),
+    });
+  }
+  return out;
+}
+
+/** The project state `snapshot` holds, and whether it holds it whole. */
+function projectState(snapshot: PulseSnapshot): ProjectState & { readonly whole: boolean } {
+  if (snapshot.projects !== undefined) {
+    const adopted = new Map<string, string>();
+    for (const p of snapshot.projects) for (const g of p.adopted) adopted.set(g, p.project);
+    return {
+      letters: new Map(snapshot.projects.map((p) => [p.project, p.letters])),
+      adopted,
+      whole: true,
+    };
+  }
+  // A snapshot of an earlier release holds no project state: its project
+  // groups name their letters, and a 2.2.0 group still shown under its old
+  // label is one no adoption took yet. A project with no group is not known.
+  return {
+    letters: new Map(
+      snapshot.groups.flatMap((g) =>
+        g.kind === "project" && g.letters !== null ? [[g.project, g.letters] as const] : [],
+      ),
+    ),
+    adopted: new Map(),
+    whole: false,
+  };
+}
+
+const iso = (ms: number): string => new Date(ms).toISOString();
+
+/** The actor of a change a record made, by the record's own authority. */
+const actorOf = (authority: PulseAuthority): PulseChangeActor =>
+  authority === "human" ? "owner" : "agent";
+
+/** What {@link projectChanges} takes beside the two snapshots. */
+export interface ProjectChangeContext {
+  readonly device: string;
+  readonly now: number;
+  /** The display name in force of a group, `null` for none. */
+  readonly nameOf: (project: string) => string | null;
+  /** What a voice says for a group: the label the page shows for it. */
+  readonly spokenOf: (project: string) => string;
+}
+
+/**
+ * The project changes from `previous` to `next` (change
+ * pulse-causal-scope): a `letters_changed` for each project whose letters
+ * differ, a `group_adopted` for each 2.2.0 group a project took, each
+ * with the record the fold names for it, and an `agent_stale` for each
+ * agent and project whose open items turned stale. A project that `previous`
+ * does not know (new to the board) makes none: its first item tells of it.
+ */
+export function projectChanges(
+  previous: PulseSnapshot,
+  next: PulseSnapshot,
+  fold: PulseFold,
+  context: ProjectChangeContext,
+): PulseProjectChange[] {
+  const before = projectState(previous);
+  const after = projectState(next);
+  const out: PulseProjectChange[] = [];
+  const recorded = (
+    by: FoldedRecordRef | undefined,
+  ): Pick<PulseProjectChange, "actor" | "origin" | "at" | "id"> =>
+    by === undefined
+      ? { actor: "product", origin: "time", at: iso(context.now), id: null }
+      : {
+          actor: actorOf(by.authority),
+          origin: by.device === context.device ? "local" : "sync",
+          at: iso(by.at),
+          id: by.id,
+        };
+  const common = (project: string) => ({
+    project,
+    project_name: context.nameOf(project),
+    project_spoken_name: context.spokenOf(project),
+  });
+  for (const [project, letters] of after.letters) {
+    const was = before.letters.get(project);
+    if (was === undefined || was === letters) continue;
+    out.push({
+      op: "letters_changed",
+      ...common(project),
+      letters,
+      previous_letters: was,
+      group: null,
+      agent: null,
+      ...recorded(fold.lettersSetBy.get(project)),
+      text: PULSE_STRINGS.lettersChangedSentence(was, letters),
+      spoken_text: null,
+      // The plain fact, for the page and a text feed: no voice says it,
+      // whoever renamed (the owner's decision on this change).
+      spoken: null,
+    });
+  }
+  // A snapshot of an earlier release names no adoption: a 2.2.0 group it
+  // still showed under its old label is the one a new adoption took.
+  const oldGroups = new Set(previous.groups.filter((g) => g.kind === "old").map((g) => g.project));
+  for (const [group, project] of after.adopted) {
+    if (before.whole ? before.adopted.has(group) : !oldGroups.has(group)) continue;
+    out.push({
+      op: "group_adopted",
+      ...common(project),
+      letters: after.letters.get(project) ?? null,
+      previous_letters: null,
+      group,
+      agent: null,
+      ...recorded(fold.adoptedBy.get(group)),
+      text: PULSE_STRINGS.groupAdoptedSentence(group),
+      spoken_text: null,
+      spoken: null,
+    });
+  }
+  out.push(...staleChanges(previous, next, fold, context));
+  return out;
+}
+
+/** `project\0agent` of a stale item of a group. */
+const staleKey = (project: string, agent: string): string => `${project}\u0000${agent}`;
+
+/**
+ * The `agent_stale` changes (change pulse-causal-scope): one for each
+ * agent and group whose open items `next` shows stale and `previous` did
+ * not. Every open item an agent raised in a group turns stale at the same
+ * instant, three days after the agent's last board record there, so the
+ * cause is the agent's silence in the group, and it is told once.
+ */
+function staleChanges(
+  previous: PulseSnapshot,
+  next: PulseSnapshot,
+  fold: PulseFold,
+  context: ProjectChangeContext,
+): PulseProjectChange[] {
+  const was = new Set<string>();
+  for (const g of previous.groups)
+    for (const i of g.items) if (i.stale) was.add(staleKey(g.project, i.agent));
+  const found = new Map<string, { project: string; agent: string; at: number }>();
+  for (const g of next.groups) {
+    for (const i of g.items) {
+      if (!i.stale) continue;
+      const key = staleKey(g.project, i.agent);
+      if (was.has(key)) continue;
+      const at = Math.min(fold.items.get(i.id)?.staleAt ?? context.now, context.now);
+      const held = found.get(key);
+      if (held === undefined) found.set(key, { project: g.project, agent: i.agent, at });
+      else if (at < held.at) held.at = at;
+    }
+  }
+  return [...found.values()].map(({ project, agent, at }) => {
+    const spokenName = context.spokenOf(project);
+    const sentence = PULSE_STRINGS.agentStaleSentence(agent, spokenName);
+    return {
+      op: "agent_stale",
+      project,
+      project_name: context.nameOf(project),
+      project_spoken_name: spokenName,
+      letters: next.groups.find((g) => g.project === project)?.letters ?? null,
+      previous_letters: null,
+      group: null,
+      agent,
+      actor: "product",
+      origin: "time",
+      at: new Date(at).toISOString(),
+      id: null,
+      text: sentence,
+      spoken_text: null,
+      spoken: sentence,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The queue, compacted to its causes before it is sent
+// ---------------------------------------------------------------------------
+
+/** The letters of a token as the page shows it; "" for a 2.2.0 number. */
+export const lettersOfToken = (token: string): string =>
+  /^([a-z0-9]*[a-z])[1-9][0-9]*$/.exec(token)?.[1] ?? "";
+
+/** What {@link compactQueue} answers: the changes to send, and what it left out or made. */
+export interface CompactedQueue {
+  readonly changes: PulseChanges;
+  /** The trigger log's line, `null` when the queue was sent as it was. */
+  readonly line: string | null;
+}
+
+/** The states of an item that is over. */
+const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
+
+/**
+ * The changes of a queue as the dispatcher sends them (change
+ * pulse-causal-scope). A queue this release wrote holds no change by
+ * another's cause; one an earlier release left may, and each is sent as
+ * this release makes it for the same cause:
+ *
+ *  - the `renamed` changes of one rename record, one per item, as one
+ *    `letters_changed` (its letters read from the tokens);
+ *  - the `adopted` changes of one adoption record as one `group_adopted`
+ *    (the group named where `snapshot` knows it, else `null`);
+ *  - the `stale` changes of one agent's silence in a group (its items, its
+ *    instant) as one `agent_stale`;
+ *  - a `withdrawn` change that shares its record with a change of another
+ *    item (a notice its successor ended) is left out, and so is a
+ *    `renumbered` change of a closed or withdrawn item;
+ *  - a `renumbered` and an `archived` change is never spoken.
+ *
+ * And for any queue: an item with a `raised` change and a later `closed`,
+ * `withdrawn` or `archived` change in it is over before it was sent, and
+ * none of its changes is sent. A project change of the queue is sent as
+ * it is. Every change left out or made is named in one log line.
+ */
+export function compactQueue(
+  queued: PulseChanges,
+  snapshot: PulseSnapshot | null,
+  context: { readonly spokenOf: (project: string) => string },
+): CompactedQueue {
+  const left: LeftOut = {};
+  const made: Record<"letters" | "adoption" | "stale", number> = {
+    letters: 0,
+    adoption: 0,
+    stale: 0,
+  };
+  const project = [...queued.project_changes];
+  const knownIds = new Set(project.flatMap((c) => (c.id === null ? [] : [c.id])));
+  // The items raised and ended before sending: none of their changes goes.
+  const raisedAt = new Map<string, number>();
+  const over = new Set<string>();
+  queued.changes.forEach((c, i) => {
+    if (c.op === "raised" && !raisedAt.has(c.item)) raisedAt.set(c.item, i);
+    if (
+      (c.op === "closed" || c.op === "withdrawn" || c.op === "archived") &&
+      (raisedAt.get(c.item) ?? Number.POSITIVE_INFINITY) < i
+    )
+      over.add(c.item);
+  });
+  // Record ids that more than one item's change carries.
+  const itemsOfId = new Map<string, Set<string>>();
+  for (const c of queued.changes) {
+    if (c.id === null) continue;
+    itemsOfId.set(c.id, (itemsOfId.get(c.id) ?? new Set()).add(c.item));
+  }
+  const agentOf = new Map(
+    (snapshot?.groups ?? []).flatMap((g) => g.items.map((i) => [i.id, i.agent] as const)),
+  );
+  const groupOfAdoption = new Map(
+    (snapshot?.projects ?? []).flatMap((p) => p.adopted.map((g) => [g, p.project] as const)),
+  );
+  const staleDone = new Set<string>();
+  const kept: PulseItemChange[] = [];
+  let silenced = 0;
+  for (const c of queued.changes) {
+    if (over.has(c.item)) {
+      leaveOut(left, "raised-and-ended");
+      continue;
+    }
+    if (c.op === "renamed") {
+      leaveOut(left, "letters");
+      const key = c.id ?? `${c.project}\u0000${c.at}`;
+      if (knownIds.has(key)) continue;
+      knownIds.add(key);
+      made.letters += 1;
+      const letters = lettersOfToken(c.token);
+      project.push({
+        op: "letters_changed",
+        project: c.project,
+        project_name: c.project_name ?? null,
+        project_spoken_name: c.project_spoken_name ?? context.spokenOf(c.project),
+        letters: letters === "" ? null : letters,
+        previous_letters:
+          c.previous_token === null ? null : lettersOfToken(c.previous_token) || null,
+        group: null,
+        agent: null,
+        actor: c.actor ?? (c.id === null ? "product" : "agent"),
+        origin: c.origin,
+        at: c.at,
+        id: c.id,
+        text: PULSE_STRINGS.lettersChangedSentence(
+          c.previous_token === null ? "" : lettersOfToken(c.previous_token),
+          letters,
+        ),
+        spoken_text: null,
+        spoken: null,
+      });
+      continue;
+    }
+    if (c.op === "adopted") {
+      leaveOut(left, "adoption");
+      const key = c.id ?? `${c.project}\u0000${c.at}`;
+      if (knownIds.has(key)) continue;
+      knownIds.add(key);
+      made.adoption += 1;
+      // The group is named only where the snapshot shows the project took
+      // exactly one: a positional guess could name another group.
+      const groups = [...groupOfAdoption.entries()].filter(([, p]) => p === c.project);
+      const group = groups.length === 1 ? groups[0]![0] : null;
+      project.push({
+        op: "group_adopted",
+        project: c.project,
+        project_name: c.project_name ?? null,
+        project_spoken_name: c.project_spoken_name ?? context.spokenOf(c.project),
+        letters: lettersOfToken(c.token) || null,
+        previous_letters: null,
+        group,
+        agent: null,
+        actor: c.actor ?? (c.id === null ? "product" : "agent"),
+        origin: c.origin,
+        at: c.at,
+        id: c.id,
+        text: PULSE_STRINGS.groupAdoptedSentence(group),
+        spoken_text: null,
+        spoken: null,
+      });
+      continue;
+    }
+    if (c.op === "stale") {
+      leaveOut(left, "stale");
+      const agent = agentOf.get(c.item) ?? null;
+      const key = `${c.project}\u0000${agent ?? ""}\u0000${c.at}`;
+      if (staleDone.has(key)) continue;
+      staleDone.add(key);
+      made.stale += 1;
+      const spokenName = c.project_spoken_name ?? context.spokenOf(c.project);
+      const sentence = PULSE_STRINGS.agentStaleSentence(agent ?? "An agent", spokenName);
+      project.push({
+        op: "agent_stale",
+        project: c.project,
+        project_name: c.project_name ?? null,
+        project_spoken_name: spokenName,
+        letters: lettersOfToken(c.token) || null,
+        previous_letters: null,
+        group: null,
+        agent,
+        actor: "product",
+        origin: "time",
+        at: c.at,
+        id: null,
+        text: sentence,
+        spoken_text: null,
+        spoken: sentence,
+      });
+      continue;
+    }
+    if (c.op === "withdrawn" && c.id !== null && (itemsOfId.get(c.id)?.size ?? 0) > 1) {
+      leaveOut(left, "replacement");
+      continue;
+    }
+    if (c.op === "renumbered" && ENDED_STATES.has(c.state)) {
+      leaveOut(left, "ended-renumber");
+      continue;
+    }
+    if ((c.op === "renumbered" || c.op === "archived") && c.spoken !== null) {
+      silenced += 1;
+      kept.push({ ...c, spoken: null });
+      continue;
+    }
+    kept.push(c);
+  }
+  const parts: string[] = [];
+  const byCause = (left.letters ?? 0) + (left.adoption ?? 0) + (left.stale ?? 0);
+  if (byCause > 0) {
+    const causes: string[] = [];
+    if (made.letters > 0) causes.push(`${made.letters} letters rename`);
+    if (made.adoption > 0) causes.push(`${made.adoption} adoption`);
+    if (made.stale > 0) causes.push(`${made.stale} agent's silence`);
+    const sent = made.letters + made.adoption + made.stale;
+    parts.push(
+      `${byCause} item changes of ${causes.length > 0 ? causes.join(", ") : "causes already queued"} ` +
+        `sent as ${sent} project change${sent === 1 ? "" : "s"}`,
+    );
+  }
+  for (const reason of ["replacement", "ended-renumber"] as const) {
+    if ((left[reason] ?? 0) > 0) parts.push(`${left[reason]} ${LEFT_OUT_WORDS[reason]} left out`);
+  }
+  if ((left["raised-and-ended"] ?? 0) > 0) {
+    parts.push(
+      `${left["raised-and-ended"]} item changes of ${over.size} item${over.size === 1 ? "" : "s"} ` +
+        "raised and ended before sending left out",
+    );
+  }
+  if (silenced > 0) parts.push(`${silenced} renumbers and archives sent without a spoken sentence`);
+  return {
+    changes: {
+      changes: kept,
+      line_changes: queued.line_changes,
+      project_changes: project,
+    },
+    line: parts.length === 0 ? null : `compacted the queue before sending it: ${parts.join("; ")}`,
+  };
+}

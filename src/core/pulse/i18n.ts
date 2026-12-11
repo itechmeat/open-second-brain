@@ -343,6 +343,15 @@ export interface PulseStrings {
    */
   readonly staleSentence: string;
   /**
+   * The sentences of the project changes of the change command (change
+   * pulse-causal-scope): a rename of a project's letters, a 2.2.0 group a
+   * project took, and an agent that owes news on its open items of a
+   * project. They name no token, no machine and no path.
+   */
+  readonly lettersChangedSentence: (was: string, letters: string) => string;
+  readonly groupAdoptedSentence: (group: string | null) => string;
+  readonly agentStaleSentence: (agent: string, project: string) => string;
+  /**
    * The change text of the close the owner's mark of a notice writes on
    * the web page (change pulse-notices, design D5), stored with the record.
    */
@@ -559,6 +568,14 @@ const en: PulseStrings = {
     answered: "Answered by an earlier version.",
   },
   staleSentence: "No news from the agent for three days.",
+  lettersChangedSentence: (was, letters) =>
+    `The project's letters changed from ${was} to ${letters}.`,
+  groupAdoptedSentence: (group) =>
+    group === null
+      ? "A 2.2.0 group joined the project."
+      : `The 2.2.0 group ${group} joined the project.`,
+  agentStaleSentence: (agent, project) =>
+    `${agent} has given no news for three days on its open items in ${project}.`,
   seenSentence: "Marked as seen by the owner on the page.",
   sampleSentence: "A sample change to test the change command",
 };

@@ -1,0 +1,547 @@
+/**
+ * One record, one cause, one change at the cause's own scope (change
+ * pulse-causal-scope; spec `pulse-trigger` "A change is made at the scope
+ * of its cause").
+ *
+ * On a board of one hundred items in several projects, open, answered,
+ * closed, withdrawn and archived (`fixtures/burst-board.ts`), every record
+ * the board folds is appended alone, and the rebuild after it is read: no
+ * record of any kind makes more than one change. The kinds come from the
+ * product's own lists, so a kind added later fails here until it is
+ * classified. A project-level record makes its one project change, taken
+ * from the project state of the two snapshots, and none per item; an item
+ * that is over makes none from it.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import {
+  PULSE_OUTSIDE_ID,
+  PULSE_RECORD_KINDS,
+  PULSE_STALE_MS,
+  PULSE_V2_RECORD_KINDS,
+} from "../../../src/core/pulse/constants.ts";
+import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
+import type { PulseChanges } from "../../../src/core/pulse/types.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import {
+  AFTER_AT,
+  BASELINE_AT,
+  BOARD_T0,
+  NEXT_AT,
+  adoptNotes,
+  archive2Rec,
+  burstBoard,
+  checkpointDeclaredRec,
+  itemsIn,
+  moveRec,
+  renameAlpha,
+  type BurstBoard,
+} from "./fixtures/burst-board.ts";
+import { putRecords, type Machine } from "./fixtures/machines.ts";
+import {
+  answerRec,
+  archiveRec,
+  checkpointRec,
+  claimAndItem,
+  closeRec,
+  editRec,
+  linesRec,
+  numberRec,
+  projectRec,
+  raiseRec,
+  ref,
+  renameRec,
+  renumberRec,
+  reopenRec,
+  sessionEndRec,
+  sessionLinesRec,
+  slotRec,
+  transitionRec,
+} from "./fixtures/records.ts";
+
+const DEVICE = "dev-a";
+const stores: TestStore[] = [];
+afterEach(() => {
+  for (const s of stores.splice(0).toReversed()) s.cleanup();
+});
+
+/** A machine holding `records`, its baseline snapshot taken at `at`. */
+function boardOn(records: ReadonlyArray<StoreRecord>, at: number = BASELINE_AT) {
+  const store = makeTestStore("o2b-causal-");
+  stores.push(store);
+  const m: Machine = { root: store.root, device: DEVICE };
+  const handle = openStore({ root: store.root, device: DEVICE });
+  // A machine config that names no command: nothing is queued, nothing runs.
+  const config = join(dirname(store.root), "config.yaml");
+  writeFileSync(config, "agent_name: owner-agent\n");
+  const refresh = (now: number): PulseChanges =>
+    refreshPulse(handle, { now: () => now, configPath: config }).changes;
+  putRecords(m, records);
+  refresh(at);
+  return { m, handle, refresh };
+}
+
+/** Every change of a rebuild, of the three lists, as `[list, op]`. */
+const events = (changes: PulseChanges): Array<[string, string]> => [
+  ...changes.changes.map((c): [string, string] => ["item", c.op]),
+  ...changes.line_changes.map((): [string, string] => ["lines", "lines"]),
+  ...(changes.project_changes ?? []).map((c): [string, string] => ["project", c.op]),
+];
+
+/** One case of the property: records appended and rebuilt first, then the one record measured. */
+interface Case {
+  readonly label: string;
+  readonly before?: (board: BurstBoard) => ReadonlyArray<StoreRecord>;
+  readonly record: (board: BurstBoard, handle: StoreHandle) => StoreRecord | "setting";
+}
+
+const SETTINGS_NAMES = "pulse.project_names";
+const SETTINGS_ORDER = "pulse.project_order";
+
+const one = (board: BurstBoard, project: string, state: Parameters<typeof itemsIn>[2]) =>
+  itemsIn(board, project, state)[0]!;
+
+/**
+ * Every record kind the board folds, by the product's lists, and the
+ * shared settings the board applies: each with the cases that append one
+ * record of it. A kind missing here fails the test that checks the list.
+ */
+const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
+  "pulse-project": [
+    {
+      label: "a new project",
+      record: () => projectRec({ at: NEXT_AT, key: "delta", id: ref(NEXT_AT), letters: "de" }),
+    },
+  ],
+  "pulse-adopt": [{ label: "the owner adopts a 2.2.0 group", record: (b) => adoptNotes(b) }],
+  "pulse-move": [
+    {
+      label: "the owner moves an open item",
+      record: (b) => moveRec(one(b, "alpha", "open").id, b.ids.beta, 41, NEXT_AT),
+    },
+    {
+      label: "the owner moves a closed item",
+      record: (b) => moveRec(one(b, "alpha", "done").id, PULSE_OUTSIDE_ID, 7, NEXT_AT),
+    },
+  ],
+  "pulse-rename": [
+    { label: "the owner renames letters", record: (b) => renameAlpha(b, "human") },
+    { label: "the agent's tool renames letters", record: (b) => renameAlpha(b, "agent") },
+    {
+      label: "the owner renames a project with no item",
+      record: (b) =>
+        renameRec({
+          at: NEXT_AT,
+          project_id: b.ids.gamma,
+          letters: "gx",
+          was: "ga",
+          authority: "human",
+        }),
+    },
+  ],
+  "pulse-raise": [
+    {
+      label: "an agent raises a question",
+      record: (b) => raiseRec({ at: NEXT_AT, item: ref(NEXT_AT), project_id: b.ids.alpha, n: 60 }),
+    },
+    {
+      label: "an agent raises a notice that replaces three",
+      record: (b) =>
+        raiseRec({
+          at: NEXT_AT,
+          item: ref(NEXT_AT),
+          project_id: b.ids.alpha,
+          n: 61,
+          kind: "notice",
+          replaces: itemsIn(b, "alpha", "open")
+            .filter((i) => i.kind === "notice")
+            .map((i) => i.id),
+        }),
+    },
+  ],
+  "pulse-transition": [
+    {
+      label: "an agent closes an open item",
+      record: (b) => transitionRec({ at: NEXT_AT, item: one(b, "alpha", "open").id, op: "closed" }),
+    },
+    {
+      label: "an edit of a notice that replaces the two others",
+      record: (b) => {
+        const [first, ...rest] = itemsIn(b, "alpha", "open").filter((i) => i.kind === "notice");
+        return transitionRec({
+          at: NEXT_AT,
+          item: first!.id,
+          op: "edited",
+          fields: { summary: "the merged notice" },
+          replaces: rest.map((i) => i.id),
+        });
+      },
+    },
+  ],
+  "pulse-renumber": [
+    {
+      label: "a renumber of a displaced open item",
+      record: (b) =>
+        renumberRec({ at: NEXT_AT, item: itemsIn(b, "alpha", "open", true)[0]!.id, n: 70 }),
+    },
+    {
+      label: "a renumber of a displaced closed item",
+      record: (b) =>
+        renumberRec({ at: NEXT_AT, item: itemsIn(b, "alpha", "done", true)[0]!.id, n: 71 }),
+    },
+  ],
+  "pulse-checkpoint-declared": [
+    {
+      label: "a checkpoint that archives five closes",
+      record: (b) => checkpointDeclaredRec(b.ids.alpha, "v1", NEXT_AT),
+    },
+  ],
+  "pulse-archive-2": [
+    {
+      label: "an archive record of a closed item",
+      record: (b) => {
+        const done = one(b, "alpha", "done");
+        return archive2Rec(done.id, NEXT_AT, "retention", done.closeRef);
+      },
+    },
+  ],
+  "pulse-lines-session": [
+    {
+      label: "a session writes its lines",
+      record: (b) =>
+        sessionLinesRec({
+          at: NEXT_AT,
+          project_id: b.ids.alpha,
+          session: b.session,
+          now: "Measuring the index",
+        }),
+    },
+  ],
+  "pulse-session-end": [
+    {
+      label: "a session ends",
+      record: (b) => sessionEndRec({ at: NEXT_AT, project_id: b.ids.alpha, session: b.session }),
+    },
+  ],
+  // The kinds 2.2.0 wrote, which a machine still on it may sync in.
+  "pulse-slot": [
+    { label: "a 2.2.0 claim", record: () => slotRec({ at: NEXT_AT, ref: ref(NEXT_AT), slot: 2 }) },
+  ],
+  "pulse-item": [
+    {
+      label: "a 2.2.0 item",
+      before: () => [],
+      record: () => claimAndItem({ at: NEXT_AT, project: "notes", n: 9 }).records[1]!,
+    },
+  ],
+  "pulse-number": [
+    {
+      label: "a 2.2.0 number",
+      record: (b) =>
+        numberRec({ at: NEXT_AT, item: one(b, "notes", "open").id, claim: ref(NEXT_AT), n: 9 }),
+    },
+  ],
+  "pulse-edit": [
+    {
+      label: "a 2.2.0 edit",
+      record: (b) =>
+        editRec({ at: NEXT_AT, item: one(b, "notes", "open").id, fields: { summary: "edited" } }),
+    },
+  ],
+  "pulse-state": [
+    {
+      label: "a 2.2.0 close",
+      record: (b) => closeRec({ at: NEXT_AT, item: one(b, "notes", "open").id, ref: ref(NEXT_AT) }),
+    },
+  ],
+  "pulse-answer": [
+    {
+      label: "a 2.2.0 answer",
+      record: (b) => answerRec({ at: NEXT_AT, item: one(b, "notes", "open").id, text: "Yes" }),
+    },
+  ],
+  "pulse-reopen": [
+    {
+      label: "a 2.2.0 reopen",
+      before: (b) => [
+        closeRec({ at: NEXT_AT - 30_000, item: one(b, "notes", "open").id, ref: CLOSE_REF }),
+      ],
+      record: (b) =>
+        reopenRec({ at: NEXT_AT, item: one(b, "notes", "open").id, closes: CLOSE_REF }),
+    },
+  ],
+  "pulse-lines": [
+    {
+      label: "2.2.0 work lines",
+      record: () => linesRec({ at: NEXT_AT, project: "notes", now: "old lines" }),
+    },
+  ],
+  "pulse-checkpoint": [
+    {
+      label: "a 2.2.0 checkpoint that archives five closes",
+      record: () => checkpointRec({ at: NEXT_AT, project: "alpha", label: "v1" }),
+    },
+  ],
+  "pulse-archive": [
+    {
+      label: "a 2.2.0 archive record of a closed item",
+      record: (b) => archiveRec({ at: NEXT_AT, item: one(b, "beta", "done").id }),
+    },
+  ],
+  [SETTINGS_NAMES]: [{ label: "the owner names a project", record: () => "setting" }],
+  [SETTINGS_ORDER]: [{ label: "the owner orders the projects", record: () => "setting" }],
+};
+
+const CLOSE_REF = ref(NEXT_AT - 30_000);
+
+/** The settings record of `key` the owner's verb appends. */
+function appendSetting(handle: StoreHandle, key: string, board: BurstBoard): void {
+  appendRecord(handle, {
+    partition: "shared",
+    stream: "settings",
+    kind: key === SETTINGS_NAMES ? "setting-entry" : "setting-set",
+    agent: "owner",
+    body:
+      key === SETTINGS_NAMES
+        ? { key, entry: "alpha Alpha Site", present: true, authority: "human" }
+        : { key, value: [board.ids.beta, board.ids.alpha], authority: "human" },
+  });
+}
+
+/** The changes of the rebuild after the one record `record` makes on the board. */
+function after(record: (b: BurstBoard, h: StoreHandle) => StoreRecord | "setting", key = "") {
+  const board = burstBoard();
+  const { m, handle, refresh } = boardOn(board.records);
+  const made = record(board, handle);
+  if (made === "setting") appendSetting(handle, key, board);
+  else putRecords(m, [made]);
+  return { board, made, changes: refresh(AFTER_AT) };
+}
+
+/** A board of project `solo` (letters `so`) with `count` items in every state, and its id. */
+function soloProject(count: number): { readonly records: StoreRecord[]; readonly id: string } {
+  const id = ref(BOARD_T0);
+  const records: StoreRecord[] = [projectRec({ at: BOARD_T0, key: "solo", id, letters: "so" })];
+  const states = ["open", "done", "withdrawn", "archived"] as const;
+  for (let n = 1; n <= count; n++) {
+    const at = BOARD_T0 + n * 1000;
+    const item = ref(at);
+    records.push(raiseRec({ at, item, project_id: id, n }));
+    const state = states[n % states.length]!;
+    if (state === "open") continue;
+    const close = ref(at + 100);
+    records.push(
+      transitionRec({
+        at: at + 100,
+        item,
+        op: state === "withdrawn" ? "withdrawn" : "closed",
+        ref: close,
+      }),
+    );
+    if (state === "archived") records.push(archive2Rec(item, at + 200, "retention", close));
+  }
+  return { records, id };
+}
+
+describe("no single record makes more than one change (change pulse-causal-scope)", () => {
+  test("every record kind the board folds and every shared setting it applies has its cases here", () => {
+    const kinds = [...PULSE_V2_RECORD_KINDS, ...PULSE_RECORD_KINDS, SETTINGS_NAMES, SETTINGS_ORDER];
+    expect(Object.keys(CASES).toSorted()).toEqual([...kinds].toSorted());
+  });
+
+  const all = Object.entries(CASES).flatMap(([kind, cases]) =>
+    cases.map((c) => [kind, c.label, c] as const),
+  );
+  test.each(all)("%s: %s makes at most one change", (kind, _label, c) => {
+    const board = burstBoard();
+    const { m, handle, refresh } = boardOn(board.records);
+    if (c.before !== undefined) {
+      putRecords(m, c.before(board));
+      refresh(NEXT_AT - 10_000);
+    }
+    const record = c.record(board, handle);
+    if (record === "setting") appendSetting(handle, kind, board);
+    else putRecords(m, [record]);
+    const changes = refresh(AFTER_AT);
+    expect(events(changes).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the project-level records make their one project change and none per item", () => {
+  test("an adoption is one group_adopted change, silent, and no adopted item change", () => {
+    const { made, changes } = after((b) => adoptNotes(b));
+    expect(changes.changes).toEqual([]);
+    expect(changes.line_changes).toEqual([]);
+    expect(changes.project_changes).toEqual([
+      {
+        op: "group_adopted",
+        project: "alpha",
+        project_name: null,
+        project_spoken_name: "alpha",
+        letters: "al",
+        previous_letters: null,
+        group: "notes",
+        agent: null,
+        actor: "owner",
+        origin: "local",
+        at: new Date(NEXT_AT).toISOString(),
+        id: (made as StoreRecord).id,
+        text: "The 2.2.0 group notes joined the project.",
+        spoken_text: null,
+        spoken: null,
+      },
+    ]);
+  });
+
+  test("a display name and an order of the projects make no change at all", () => {
+    for (const key of [SETTINGS_NAMES, SETTINGS_ORDER]) {
+      const { changes } = after(() => "setting", key);
+      expect(events(changes)).toEqual([]);
+    }
+  });
+
+  test("a new project and a declared checkpoint make no change, the checkpoint's archives included", () => {
+    expect(
+      events(
+        after(() => projectRec({ at: NEXT_AT, key: "delta", id: ref(NEXT_AT), letters: "de" }))
+          .changes,
+      ),
+    ).toEqual([]);
+    expect(events(after((b) => checkpointDeclaredRec(b.ids.alpha, "v1", NEXT_AT)).changes)).toEqual(
+      [],
+    );
+  });
+
+  test("a renumber is a change of its own item only while the item is live, and never spoken", () => {
+    const live = after((b) =>
+      renumberRec({ at: NEXT_AT, item: itemsIn(b, "alpha", "open", true)[0]!.id, n: 70 }),
+    );
+    expect(live.changes.changes).toEqual([
+      expect.objectContaining({
+        op: "renumbered",
+        token: "al70",
+        previous_token: "al1",
+        id: (live.made as StoreRecord).id,
+        spoken: null,
+      }),
+    ]);
+    expect(live.changes.project_changes).toEqual([]);
+    const ended = after((b) =>
+      renumberRec({ at: NEXT_AT, item: itemsIn(b, "alpha", "done", true)[0]!.id, n: 71 }),
+    );
+    expect(events(ended.changes)).toEqual([]);
+  });
+
+  test("a raise that replaces notices is the raise's change alone: the notices it ends make none", () => {
+    const { made, changes } = after((b) =>
+      raiseRec({
+        at: NEXT_AT,
+        item: ref(NEXT_AT),
+        project_id: b.ids.alpha,
+        n: 61,
+        kind: "notice",
+        replaces: itemsIn(b, "alpha", "open")
+          .filter((i) => i.kind === "notice")
+          .map((i) => i.id),
+      }),
+    );
+    expect(changes.changes.map((c) => [c.op, c.id])).toEqual([
+      ["raised", (made as StoreRecord).id],
+    ]);
+  });
+
+  test("a stale tick is one agent_stale change per agent and project, in board order, and no stale item change", () => {
+    const board = burstBoard();
+    const { refresh } = boardOn(board.records);
+    // Three days after the newest record of each agent, and an hour more:
+    // no retention end falls before it (a close is kept seven days).
+    const changes = refresh(BOARD_T0 + PULSE_STALE_MS + 2 * 60 * 60 * 1000);
+    expect(changes.changes).toEqual([]);
+    expect(
+      changes.project_changes.map((c) => [c.op, c.project, c.agent, c.actor, c.origin, c.id]),
+    ).toEqual([
+      ["agent_stale", "alpha", "agent-1", "product", "time", null],
+      ["agent_stale", "beta", "agent-2", "product", "time", null],
+      ["agent_stale", "notes", "agent-1", "product", "time", null],
+      ["agent_stale", "outside projects", "agent-3", "product", "time", null],
+    ]);
+    // A voice says each one, once.
+    expect(changes.project_changes.map((c) => c.spoken)).toEqual([
+      "agent-1 has given no news for three days on its open items in alpha.",
+      "agent-2 has given no news for three days on its open items in beta.",
+      "agent-1 has given no news for three days on its open items in notes.",
+      "agent-3 has given no news for three days on its open items in Outside projects.",
+    ]);
+  });
+});
+
+describe("a letters rename is one silent project change whoever made it (change pulse-causal-scope)", () => {
+  test.each([
+    [0, "human", "owner"],
+    [1, "human", "owner"],
+    [100, "human", "owner"],
+    [0, "agent", "agent"],
+    [1, "agent", "agent"],
+    [100, "agent", "agent"],
+  ] as const)(
+    "a project of %i items renamed with the %s authority: one letters_changed, no item change",
+    (count, authority, actor) => {
+      const board = soloProject(count);
+      const { m, refresh } = boardOn(board.records);
+      const rename = renameRec({
+        at: NEXT_AT,
+        project_id: board.id,
+        letters: "sx",
+        was: "so",
+        authority,
+        ...(authority === "agent" ? { quote: "rename it to sx" } : {}),
+      });
+      putRecords(m, [rename]);
+      const changes = refresh(AFTER_AT);
+      expect(changes.changes).toEqual([]);
+      expect(changes.line_changes).toEqual([]);
+      expect(changes.project_changes).toEqual([
+        {
+          op: "letters_changed",
+          project: "solo",
+          project_name: null,
+          project_spoken_name: "solo",
+          letters: "sx",
+          previous_letters: "so",
+          group: null,
+          agent: null,
+          actor,
+          origin: "local",
+          at: new Date(NEXT_AT).toISOString(),
+          id: rename.id,
+          text: "The project's letters changed from so to sx.",
+          spoken_text: null,
+          spoken: null,
+        },
+      ]);
+    },
+  );
+
+  test("a rename over a board of only closed, withdrawn and archived items makes no item change", () => {
+    const board = burstBoard();
+    const ended = board.records.filter((r) => {
+      const item = r.body["item"];
+      if (typeof item !== "string") return true;
+      const found = board.items.find((i) => i.id === item);
+      return found === undefined || !["open", "answered"].includes(found.state);
+    });
+    const { m, refresh } = boardOn(ended);
+    putRecords(m, [
+      renameAlpha(board, "human"),
+      checkpointDeclaredRec(board.ids.alpha, "v1", NEXT_AT + 1),
+    ]);
+    const changes = refresh(AFTER_AT);
+    expect(changes.changes).toEqual([]);
+    expect(changes.project_changes.map((c) => c.op)).toEqual(["letters_changed"]);
+  });
+});

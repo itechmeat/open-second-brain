@@ -58,6 +58,7 @@ import {
 } from "./constants.ts";
 import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
+import { leftOutLine, type LeftOut } from "./causal-scope.ts";
 import { spokenFixedSentence, spokenOfChange } from "./text-shape.ts";
 import {
   PULSE_CHANGE_OPS,
@@ -213,7 +214,8 @@ export function readTriggerQueue(
     typeof parsed["first_queued_at"] !== "string" ||
     (parsed["previous_change_at"] !== null && typeof parsed["previous_change_at"] !== "string") ||
     !Array.isArray(parsed["changes"]) ||
-    !Array.isArray(parsed["line_changes"])
+    !Array.isArray(parsed["line_changes"]) ||
+    (parsed["project_changes"] !== undefined && !Array.isArray(parsed["project_changes"]))
   ) {
     return "corrupt";
   }
@@ -221,6 +223,8 @@ export function readTriggerQueue(
     const context = earlier();
     return context === null ? { waiting: true } : carryOver(parsed, context);
   }
+  // A queue an earlier release left holds no project changes (change pulse-causal-scope).
+  if (parsed["project_changes"] === undefined) parsed["project_changes"] = [];
   return parsed as unknown as PulseTriggerQueue;
 }
 
@@ -497,6 +501,7 @@ export function namedQueueChanges(
       .map(wholeOf)
       .map((c) => voicedItemChange(c, entryOf)),
     line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
+    project_changes: queue.project_changes ?? [],
   };
 }
 
@@ -731,6 +736,7 @@ function carryOver(
       first_queued_at: parsed["first_queued_at"] as string,
       changes: kept,
       line_changes: keptLines,
+      project_changes: [],
     },
     dropped: changes.length - kept.length + lines.length - keptLines.length,
   };
@@ -922,6 +928,12 @@ export interface QueueChangesInput {
   /** The `last_change_at` of the snapshot this rebuild replaced. */
   readonly previousChangeAt: string | null;
   readonly changes: PulseChanges;
+  /**
+   * The item changes the rebuild left out, by reason (change
+   * pulse-causal-scope): named in one line of the trigger log; absent or
+   * empty when it left out none.
+   */
+  readonly leftOut?: LeftOut;
   readonly now: number;
   readonly configPath?: string;
   /** What carries a queue of the previous build over: the rebuild's index and snapshot. */
@@ -947,6 +959,18 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
   const configured = configuredPulseCommand(input.configPath);
   if (configured.kind === "none") return;
   const files = pulseTriggerFiles(store);
+  // Every change a rule left out is named, with its count and its reason,
+  // so a change that should have been made and was not can be found
+  // (change pulse-causal-scope).
+  const left = input.leftOut === undefined ? null : leftOutLine(input.leftOut);
+  if (left !== null) appendPulseTriggerLog(store, left, input.now);
+  const fresh = input.changes;
+  if (
+    fresh.changes.length === 0 &&
+    fresh.line_changes.length === 0 &&
+    fresh.project_changes.length === 0
+  )
+    return;
   try {
     let read = readTriggerQueue(files.pending, () => input.earlier);
     // The rebuild that queues wrote the snapshot and its index: never waiting here.
@@ -974,7 +998,9 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
     const open =
       read === null ||
       read === "corrupt" ||
-      (read.changes.length === 0 && read.line_changes.length === 0)
+      (read.changes.length === 0 &&
+        read.line_changes.length === 0 &&
+        read.project_changes.length === 0)
         ? null
         : read;
     const queue: PulseTriggerQueue =
@@ -985,11 +1011,13 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
             first_queued_at: isoOf(input.now),
             changes: input.changes.changes,
             line_changes: input.changes.line_changes,
+            project_changes: input.changes.project_changes,
           }
         : {
             ...open,
             changes: [...open.changes, ...input.changes.changes],
             line_changes: [...open.line_changes, ...input.changes.line_changes],
+            project_changes: [...open.project_changes, ...input.changes.project_changes],
           };
     mkdirSync(files.dir, { recursive: true });
     atomicWriteText(files.pending, `${JSON.stringify(queue)}\n`);

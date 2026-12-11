@@ -318,7 +318,24 @@ export interface PulseSnapshot {
    * is rebuilt once, whatever its stamps.
    */
   readonly fixed_words?: string;
+  /**
+   * The state of every project the board knows, empty ones included
+   * (change pulse-causal-scope): the change command takes its project
+   * changes from this state, never from the items. Absent in a snapshot of
+   * an earlier release, whose project groups then stand for it.
+   */
+  readonly projects?: ReadonlyArray<SnapshotProject>;
   readonly groups: ReadonlyArray<SnapshotGroup>;
+}
+
+/** One project of the board as the snapshot holds its state (change pulse-causal-scope). */
+export interface SnapshotProject {
+  /** The project's key; the fixed key of outside projects for them. */
+  readonly project: string;
+  /** Its letters; `q` for outside projects. */
+  readonly letters: string;
+  /** The keys of the 2.2.0 groups bound to it, in key order. */
+  readonly adopted: ReadonlyArray<string>;
 }
 
 /** An item's metadata in the index of spellings, as every listing of a spelling shows it. */
@@ -505,10 +522,75 @@ export interface PulseLineChange {
   readonly at: string;
 }
 
+/**
+ * The ops of a project change (change pulse-causal-scope): a change whose
+ * cause is a record or a time boundary of a whole project, never of one
+ * item, and so one change for the cause whatever the number of items it
+ * touched. `letters_changed`: a rename of the project's letters;
+ * `group_adopted`: a 2.2.0 group bound to the project; `agent_stale`: an
+ * agent that raised open items in the project gave no news on them for
+ * three days.
+ */
+export const PULSE_PROJECT_CHANGE_OPS = Object.freeze([
+  "letters_changed",
+  "group_adopted",
+  "agent_stale",
+] as const);
+export type PulseProjectChangeOp = (typeof PULSE_PROJECT_CHANGE_OPS)[number];
+
+/**
+ * One project change between two snapshots (change pulse-causal-scope),
+ * taken from the project state the two snapshots hold, never from the
+ * items: a project with no item still has its one change, and an item
+ * whose recent changes rotated changes nothing. What the cause did to the
+ * items (a token rewritten, an item carried into the project) stays in
+ * the items' recent changes and on the page, and is no change of its own.
+ */
+export interface PulseProjectChange {
+  readonly op: PulseProjectChangeOp;
+  /** The group's key, as `project` of an item change. */
+  readonly project: string;
+  /** The display name of `project` in force, as in {@link PulseItemChange}. */
+  readonly project_name: string | null;
+  /** What a voice says for the group, as in {@link PulseItemChange}. */
+  readonly project_spoken_name: string;
+  /** The project's letters after the change: `q` for outside projects, `null` for a 2.2.0 group. */
+  readonly letters: string | null;
+  /** `letters_changed`: the letters before the change; `null` on every other op. */
+  readonly previous_letters: string | null;
+  /**
+   * `group_adopted`: the key of the 2.2.0 group the project took; `null`
+   * on every other op and where it is not known (a queue an earlier
+   * release left).
+   */
+  readonly group: string | null;
+  /** `agent_stale`: the agent that owes news; `null` on every other op and where it is not known. */
+  readonly agent: string | null;
+  /** Who made the change: the record's own authority, `product` for a time boundary. */
+  readonly actor: PulseChangeActor;
+  readonly origin: PulseChangeOrigin;
+  /** The clock of the record that made the change, or the instant a time boundary took effect. */
+  readonly at: string;
+  /** The identifier of the record that made the change; `null` for `agent_stale`. */
+  readonly id: string | null;
+  /** The product's fixed sentence of the change, in English. */
+  readonly text: string;
+  /** Always `null`: no writer gives a project change a sentence for the ear. */
+  readonly spoken_text: null;
+  /**
+   * The sentence a voice says, or `null` for silence. `null` on
+   * `letters_changed` and `group_adopted`, whoever made them: the page
+   * and a text feed show them, no voice says them.
+   */
+  readonly spoken: string | null;
+}
+
 /** The changes of one rebuild. */
 export interface PulseChanges {
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly line_changes: ReadonlyArray<PulseLineChange>;
+  /** The project changes (change pulse-causal-scope); empty when there are none. */
+  readonly project_changes: ReadonlyArray<PulseProjectChange>;
 }
 
 /** The change command's queue, `trigger-pending.json` (design D7). */
@@ -519,6 +601,11 @@ export interface PulseTriggerQueue {
   readonly first_queued_at: string;
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly line_changes: ReadonlyArray<PulseLineChange>;
+  /**
+   * The project changes (change pulse-causal-scope). A queue an earlier
+   * release left holds none: the reader gives it an empty list.
+   */
+  readonly project_changes: ReadonlyArray<PulseProjectChange>;
 }
 
 /** Which dispatcher runs, `trigger-state.json` (design D7). */
@@ -571,6 +658,8 @@ export interface PulseTriggerPayload {
   readonly language: string;
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly line_changes: ReadonlyArray<PulseLineChange>;
+  /** The project changes (change pulse-causal-scope); always present, empty when there are none. */
+  readonly project_changes: ReadonlyArray<PulseProjectChange>;
   readonly previous_change_at: string | null;
   readonly seconds_since_previous: number | null;
   /** The absolute path of the snapshot. */

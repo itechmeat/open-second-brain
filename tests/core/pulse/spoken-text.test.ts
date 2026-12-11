@@ -1465,6 +1465,7 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       const at = T0 + MINUTE;
       putRecords(m, [
@@ -1506,6 +1507,7 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       const at = T0 + MINUTE;
       putRecords(m, [
@@ -1532,6 +1534,7 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       // The session writes its lines, then raises an item; both reach the next rebuild.
       const written = T0 + MINUTE;
@@ -1637,7 +1640,7 @@ describe("the writes the sentence is checked on", () => {
       touchShard();
       const result = refreshPulse(handle(), { now: () => Date.now() });
       expect(result.rebuilt).toBe(true);
-      expect(result.changes).toEqual({ changes: [], line_changes: [] });
+      expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       // The block keeps the sentence of the record that set its lines.
       expect(blocksOnDisk()[0]).toMatchObject({ text: SENTENCE, lines: { now: "Working" } });
     });
@@ -1659,13 +1662,14 @@ describe("the writes the sentence is checked on", () => {
       expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes).toEqual({
         changes: [],
         line_changes: [],
+        project_changes: [],
       });
       expect(blocksOnDisk()[0]!["text"]).toBeNull();
       withoutText();
       touchShard();
       const same = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
       expect(same.rebuilt).toBe(true);
-      expect(same.changes).toEqual({ changes: [], line_changes: [] });
+      expect(same.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(blocksOnDisk()[0]!["text"]).toBeNull();
       // A lines record 2.4.0 wrote changes the lines: the line change carries null.
       const at = T0 + 3 * MINUTE;
@@ -2290,17 +2294,22 @@ describe("what a voice says for a fixed sentence (change pulse-spoken-ear)", () 
     });
   });
 
-  test("a stale mark speaks the stale sentence with the summary after it", () => {
+  test("a stale mark is told once for the agent and its group, with its own sentence (change pulse-causal-scope)", () => {
     const { records } = claimAndItem({ at: T0, summary: "Ждём ответа владельца" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + 2 * DAY }).changes.changes).toEqual([]);
-    const [stale] = refreshPulse(handle(), { now: () => T0 + 4 * DAY }).changes.changes;
-    expect(stale).toMatchObject({
-      op: "stale",
-      actor: "product",
-      spoken_text: null,
-      spoken: "No news from the agent for three days. Ждём ответа владельца",
-    });
+    const { changes, project_changes } = refreshPulse(handle(), {
+      now: () => T0 + 4 * DAY,
+    }).changes;
+    expect(changes).toEqual([]);
+    expect(project_changes).toEqual([
+      expect.objectContaining({
+        op: "agent_stale",
+        actor: "product",
+        spoken_text: null,
+        spoken: "agent-1 has given no news for three days on its open items in alpha.",
+      }),
+    ]);
   });
 });
 
@@ -2332,9 +2341,15 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         authority: "agent",
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
-    // The record carries the agent's authority, and the actor follows it.
-    expect(change).toMatchObject({ op: "renamed", actor: "agent" });
+    const { changes, project_changes } = refreshPulse(handle(), {
+      now: () => T0 + 2 * MINUTE,
+    }).changes;
+    // The record carries the agent's authority, and the actor of its one
+    // project change follows it (change pulse-causal-scope).
+    expect(changes).toEqual([]);
+    expect(project_changes).toEqual([
+      expect.objectContaining({ op: "letters_changed", actor: "agent", spoken: null }),
+    ]);
   });
 
   test("an automatic renumber of an agent's write keeps the agent's authority, as its actor", () => {

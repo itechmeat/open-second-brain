@@ -122,6 +122,13 @@ import {
   type SpellingIndex,
 } from "./resolver.ts";
 import { checkPulseQueue, queuePulseChanges } from "./trigger.ts";
+import {
+  leaveOut,
+  projectChanges,
+  snapshotProjects,
+  type LeftOut,
+  type LeftOutReason,
+} from "./causal-scope.ts";
 import type {
   PulseChangeOp,
   PulseChangeOrigin,
@@ -188,7 +195,11 @@ export interface RefreshResult {
   readonly fold?: PulseFold;
 }
 
-const NO_CHANGES: PulseChanges = Object.freeze({ changes: [], line_changes: [] });
+const NO_CHANGES: PulseChanges = Object.freeze({
+  changes: [],
+  line_changes: [],
+  project_changes: [],
+});
 
 /**
  * The largest snapshot a reader opens (change stale-session-after-update,
@@ -342,6 +353,14 @@ const isSnapshotCounts = (counts: unknown): boolean =>
 
 const SNAPSHOT_GROUP_KINDS: ReadonlyArray<SnapshotGroupKind> = ["project", "old", "outside"];
 
+/** The project state of a snapshot (change pulse-causal-scope): key, letters, adopted groups. */
+const isSnapshotProjects = (projects: unknown): boolean =>
+  Array.isArray(projects) &&
+  projects.every(
+    (p) =>
+      isRecord(p) && isString(p["project"]) && isString(p["letters"]) && isStringList(p["adopted"]),
+  );
+
 /**
  * Give every block of work lines of `snapshot` its `text`: a snapshot of
  * 2.4.0 holds none on it, and it reads `null` (change pulse-spoken-text),
@@ -412,7 +431,8 @@ export function readPulseSnapshot(store: StoreHandle): PulseSnapshot | null {
     !isNullableString(parsed["generation"]) ||
     !(parsed["project_order"] === undefined || isStringList(parsed["project_order"])) ||
     !(parsed["settings_applied"] === undefined || isStringList(parsed["settings_applied"])) ||
-    !(parsed["fixed_words"] === undefined || isString(parsed["fixed_words"]))
+    !(parsed["fixed_words"] === undefined || isString(parsed["fixed_words"])) ||
+    !(parsed["projects"] === undefined || isSnapshotProjects(parsed["projects"]))
   ) {
     return null;
   }
@@ -653,6 +673,9 @@ function buildSnapshot(
     ...(order.length > 0 ? { project_order: order } : {}),
     settings_applied: meta.settingsApplied,
     fixed_words: PULSE_DEFAULT_LANGUAGE,
+    // The project state the change command's project changes are taken
+    // from (change pulse-causal-scope), empty projects included.
+    projects: snapshotProjects(fold),
     groups: orderPulseGroups(groups, order),
   };
 }
@@ -692,25 +715,67 @@ const newestDiffEntry = <E extends { readonly op: string }>(
 ): E | null => diff.findLast((entry) => entry.op === op) ?? null;
 
 /**
- * The first op that holds for an item the previous snapshot held too, or
- * `null` for no change. A token that changed is a rename of letters when
- * its letters changed, else a renumber; an adoption is the item's newest
- * `adopted` entry that the previous snapshot did not hold.
+ * The ops of an item's recent changes that a record of a project makes in
+ * every item it touches (change pulse-causal-scope): a rename of letters,
+ * an adoption. Such an entry stays in the item's recent changes and on the
+ * page, and is never a change of the item.
  */
-function itemOp(was: SnapshotItem, item: SnapshotItem): PulseChangeOp | null {
-  if (item.round > was.round) return "reopened";
-  if ((item.state === "done" || item.state === "withdrawn") && item.state !== was.state)
-    return item.state === "done" ? "closed" : "withdrawn";
-  if (newOwnerAnswer(was, item)) return "answered";
+const PROJECT_OPS: ReadonlySet<string> = new Set(["renamed", "adopted"]);
+
+/**
+ * The ops a first sight of an item does not report (change
+ * pulse-causal-scope): a record of a project, and a renumber, the board's
+ * own repair of a collision. An item new to this machine is reported by
+ * its newest own change of another op.
+ */
+const NOT_FIRST_SIGHT: ReadonlySet<string> = new Set([...PROJECT_OPS, "renumbered"]);
+
+const isOver = (item: { readonly state: string }): boolean =>
+  item.state === "done" || item.state === "withdrawn";
+
+/** What {@link itemOp} answers: the op of the change, or none and why. */
+interface ItemOp {
+  readonly op: PulseChangeOp | null;
+  readonly leftOut: LeftOutReason | null;
+}
+
+const opOf = (op: PulseChangeOp): ItemOp => ({ op, leftOut: null });
+const noOp = (leftOut: LeftOutReason | null): ItemOp => ({ op: null, leftOut });
+
+/**
+ * The first op that holds for an item the previous snapshot held too, or
+ * `null` for no change, with the reason a change it would have made by
+ * another's cause was left out (change pulse-causal-scope):
+ *
+ *  - a close the item's successor made (a notice replaced) is the
+ *    successor's change, not the item's;
+ *  - a token whose number changed is a renumber, a change of the item only
+ *    while it is live; one whose letters alone changed is a rename of its
+ *    project, and an adoption is its project's: neither is a change of
+ *    the item, and an edit made in the same step is still reported;
+ *  - a stale mark is its agent's silence in the group, told once for the
+ *    group ({@link projectChanges}), never per item.
+ */
+function itemOp(was: SnapshotItem, item: SnapshotItem): ItemOp {
+  if (item.round > was.round) return opOf("reopened");
+  if (isOver(item) && item.state !== was.state) {
+    // A notice its successor ended: the successor's record names it, not this item.
+    if (item.state === "withdrawn" && (item.replaced_by ?? null) !== null)
+      return noOp("replacement");
+    return opOf(item.state === "done" ? "closed" : "withdrawn");
+  }
+  if (newOwnerAnswer(was, item)) return opOf("answered");
   const moved = newestDiffEntry(item.diff, "moved");
-  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) return "moved";
-  if (item.number !== was.number)
-    return lettersOf(item.number) !== lettersOf(was.number) ? "renamed" : "renumbered";
+  if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) return opOf("moved");
+  if (numberOf(item.number) !== numberOf(was.number))
+    return isOver(item) ? noOp("ended-renumber") : opOf("renumbered");
+  if (EDITABLE.some((field) => item[field] !== was[field])) return opOf("edited");
+  if (item.stale && !was.stale) return noOp("stale");
+  if (item.number !== was.number) return noOp("letters");
   const adopted = newestDiffEntry(item.diff, "adopted");
-  if (adopted !== null && !was.diff.some((entry) => entry.id === adopted.id)) return "adopted";
-  if (EDITABLE.some((field) => item[field] !== was[field])) return "edited";
-  if (item.stale && !was.stale) return "stale";
-  return null;
+  if (adopted !== null && !was.diff.some((entry) => entry.id === adopted.id))
+    return noOp("adoption");
+  return noOp(null);
 }
 
 /** One change of an item: its op, its tokens, and the record that made it (design D15). */
@@ -718,7 +783,7 @@ interface ItemChange {
   readonly op: PulseChangeOp;
   readonly token: string;
   readonly previousToken: string | null;
-  /** The record's id, `null` for a change no record made (a stale mark). */
+  /** The record's id. */
   readonly id: string | null;
   readonly at: string;
   readonly text: string;
@@ -737,29 +802,27 @@ interface ItemChange {
 }
 
 /**
- * The changes of an item on the new board (design D7, D15), each with the
- * id, time and text of one entry of the item's recent changes as the
- * board's JSON holds it, so no change pairs a record with the time or the
- * sentence of another:
+ * The change of an item on the new board (design D7, D15; change
+ * pulse-causal-scope), at most one, with the id, time and text of one
+ * entry of the item's recent changes as the board's JSON holds it, so no
+ * change pairs a record with the time or the sentence of another; and the
+ * reason a change was left out, when one was:
  *
  *  - an item the previous snapshot did not hold (new to this machine, or
- *    back after its retention) is one change, its newest entry with that
- *    entry's op: `raised` only when the newest entry is the raise;
- *  - an item it held is one change of the first op that holds, with the
- *    newest entry of that op; when that entry left the ten, the newest
- *    entry stands for the change with its own op;
- *  - a token whose number and letters both changed is two changes,
- *    `renumbered` then `renamed`, each with its own record and its own
- *    pair of tokens, the chain unbroken;
- *  - a `stale` change has no record: no id, the boundary instant `staleAt`
- *    and the fixed sentence of the stale mark.
+ *    back after its retention) is one change, its newest own entry with
+ *    that entry's op (`raised` when the raise is the newest), unless the
+ *    item is already closed or withdrawn: then it makes none;
+ *  - an item it held is one change of the first op {@link itemOp} names,
+ *    with the newest entry of that op; when that entry left the ten, the
+ *    newest entry of an op of the item's own stands for the change with
+ *    its own op.
  */
 function itemChanges(
   was: SnapshotItem | undefined,
   item: SnapshotItem,
-  staleAt: string,
-): ItemChange[] {
-  const newest = item.diff.at(-1);
+): { readonly changes: ItemChange[]; readonly leftOut: LeftOutReason | null } {
+  // The newest entry of the item's own, never one a project's record wrote.
+  const newestOwn = item.diff.findLast((entry) => !PROJECT_OPS.has(entry.op));
   // The editable fields the edit changed, in the editable set's order
   // (change pulse-whole-item): an `edited` change of an item the previous
   // snapshot did not hold has no previous values, and reports `null`.
@@ -786,42 +849,17 @@ function itemChanges(
     answer: entry.answer ?? null,
     reason: entry.reason ?? null,
   });
-  // Every item holds its raise or ten newer entries: its list is never empty.
-  if (was === undefined) return newest === undefined ? [] : [whole(newest, null)];
-  const op = itemOp(was, item);
-  if (op === null) return [];
+  if (was === undefined) {
+    // First seen already over: arrived by sync, or back from retention, closed.
+    if (isOver(item)) return { changes: [], leftOut: "first-seen-ended" };
+    const first = item.diff.findLast((entry) => !NOT_FIRST_SIGHT.has(entry.op)) ?? newestOwn;
+    return { changes: first === undefined ? [] : [whole(first, null)], leftOut: null };
+  }
+  const { op, leftOut } = itemOp(was, item);
+  if (op === null) return { changes: [], leftOut };
   const previousToken = was.number === item.number ? null : was.number;
-  if (op === "stale") {
-    const text = PULSE_STRINGS.staleSentence;
-    return [
-      {
-        op,
-        token: item.number,
-        previousToken,
-        id: null,
-        at: staleAt,
-        text,
-        spoken_text: null,
-        fixed: true,
-        via: null,
-        details: item.details,
-        changed: null,
-        answer: null,
-        reason: null,
-      },
-    ];
-  }
-  if (op === "renamed" && numberOf(item.number) !== numberOf(was.number)) {
-    const renumber = newestDiffEntry(item.diff, "renumbered");
-    const rename = newestDiffEntry(item.diff, "renamed");
-    if (renumber !== null && rename !== null) {
-      // The token between the two: the former letters with the new number.
-      const between = `${lettersOf(was.number)}${numberOf(item.number)}`;
-      return [{ ...whole(renumber, was.number), token: between }, whole(rename, between)];
-    }
-  }
-  const entry = newestDiffEntry(item.diff, op) ?? newest;
-  return entry === undefined ? [] : [whole(entry, previousToken)];
+  const entry = newestDiffEntry(item.diff, op) ?? newestOwn;
+  return { changes: entry === undefined ? [] : [whole(entry, previousToken)], leftOut: null };
 }
 
 const sameLines = (a: SnapshotLines, b: SnapshotLines): boolean =>
@@ -837,10 +875,13 @@ const blockKey = (project: string, session: string | null): string =>
 
 /**
  * The changes from `previous` to `next`, the snapshot of `fold`: per item
- * those of {@link itemChanges} (design D7, D15), and one per group whose
- * work lines differ. `at` is the clock of the record that made the
- * change, or, for a change no record made (a passed retention, a stale
- * mark), the instant it took effect, never later than `now`.
+ * the one of {@link itemChanges} (design D7, D15), one per group whose
+ * work lines differ, and the project changes of {@link projectChanges}
+ * (change pulse-causal-scope); with the item changes it left out because
+ * another cause made them or the item was over, by reason. `at` is the
+ * clock of the record that made the change, or, for a change no record
+ * made (a passed retention, a stale mark), the instant it took effect,
+ * never later than `now`.
  */
 function diffPulse(
   previous: PulseSnapshot,
@@ -852,7 +893,8 @@ function diffPulse(
     /** The display names in force in this rebuild, by project key (change pulse-project-names). */
     readonly names: ReadonlyMap<string, string>;
   },
-): PulseChanges {
+): { readonly changes: PulseChanges; readonly leftOut: LeftOut } {
+  const leftOut: LeftOut = {};
   // A project's display name; a 2.2.0 group and outside projects have none.
   const nameOf = (project: string): string | null =>
     fold.projects.has(project) ? (context.names.get(project) ?? null) : null;
@@ -893,7 +935,6 @@ function diffPulse(
       onBoard.add(item.id);
       const was = before.get(item.id)?.item;
       const folded = fold.items.get(item.id);
-      const staleAt = isoOf(Math.min(folded?.staleAt ?? context.now, context.now));
       // The device of the record a change carries is its origin; a stale mark has no record.
       const originOf = (id: string | null): PulseChangeOrigin =>
         id === null
@@ -908,11 +949,18 @@ function diffPulse(
       // the writer's sentence, the fixed sentence with the summary after
       // it for a template, silence for the close the owner's mark of a
       // notice seen made.
+      // A renumber is the board's own repair of a collision: the page and
+      // a text feed show the new token, no voice says it (change
+      // pulse-causal-scope).
       const voiceOf = (
         change: ItemChange,
-      ): { readonly spoken_text: string | null; readonly spoken: string | null } =>
-        spokenOfChange(change, item.summary);
-      for (const change of itemChanges(was, item, staleAt)) {
+      ): { readonly spoken_text: string | null; readonly spoken: string | null } => {
+        const voice = spokenOfChange(change, item.summary);
+        return change.op === "renumbered" ? { ...voice, spoken: null } : voice;
+      };
+      const made = itemChanges(was, item);
+      if (made.leftOut !== null) leaveOut(leftOut, made.leftOut);
+      for (const change of made.changes) {
         changes.push({
           op: change.op,
           ...voiceOf(change),
@@ -943,6 +991,12 @@ function diffPulse(
   for (const [id, { item, project }] of before) {
     if (onBoard.has(id)) continue;
     const folded = fold.items.get(id);
+    // Archived by a reached checkpoint: a record of the project, not of the
+    // item, so no change of the item (change pulse-causal-scope).
+    if (folded?.archivedByCheckpoint === true) {
+      leaveOut(leftOut, "checkpoint");
+      continue;
+    }
     // The archive record that took the item off, when one did (design
     // D15): the change carries its id, its time, its device and its
     // sentence together. A retention that passed or a checkpoint reached
@@ -951,29 +1005,19 @@ function diffPulse(
     const record = folded?.archiveRecord ?? null;
     let source: { readonly id: string | null; readonly at: string; readonly device: string | null };
     let text = archivedSentence;
-    let spokenText: string | null = null;
-    let fixed = true;
-    let via: "seen" | null = null;
     if (record !== null) {
       source = { id: record.id, at: isoOf(record.at), device: record.device };
       // The entry left the ten only when ten later changes followed: the fixed sentence then.
-      const entry = folded!.diff.find((e) => e.id === record.id);
-      text = entry?.text ?? archivedSentence;
-      spokenText = entry?.spoken_text ?? null;
-      fixed = entry === undefined || entry.fixed;
-      via = entry?.via ?? null;
+      text = folded!.diff.find((e) => e.id === record.id)?.text ?? archivedSentence;
     } else {
       const device =
         folded !== undefined && folded.archivedAt !== null ? folded.archivedDevice : null;
       const ms = folded?.archivedAt ?? context.now;
       source = { id: null, at: isoOf(device === null ? Math.min(ms, context.now) : ms), device };
     }
-    const voice = spokenOfChange({ text, spoken_text: spokenText, fixed, via }, item.summary);
-    // An archive no record made whose origin is time — a retention that
-    // passed or a reached checkpoint (change pulse-silence) — is silent: a
-    // voice says nothing for an item the board forgot by its rule. An
-    // archive carried in from another device keeps its sentence.
-    const silent = source.id === null && source.device === null;
+    // Every archive is silent: it takes off an item already closed or
+    // withdrawn, by its retention, on this machine or on another (change
+    // pulse-silence, change pulse-causal-scope). Its sentence stands.
     changes.push({
       op: "archived",
       token: item.number,
@@ -1000,8 +1044,8 @@ function diffPulse(
       at: source.at,
       id: source.id,
       text,
-      spoken_text: silent ? null : voice.spoken_text,
-      spoken: silent ? null : voice.spoken,
+      spoken_text: null,
+      spoken: null,
       // The item's details as the previous snapshot holds them (change
       // pulse-whole-item); an archive holds no answer, no reason and no
       // list of edited fields.
@@ -1045,13 +1089,22 @@ function diffPulse(
       });
     }
   }
-  return { changes, line_changes: lineChanges };
+  const projects = projectChanges(previous, next, fold, {
+    device: context.device,
+    now: context.now,
+    nameOf,
+    spokenOf,
+  });
+  return {
+    changes: { changes, line_changes: lineChanges, project_changes: projects },
+    leftOut,
+  };
 }
 
 /** `last_change_at` of a rebuild with changes: the later of the previous value and theirs. */
 function latestChangeAt(previous: string | null, changes: PulseChanges): string | null {
   let latest = previous === null ? null : Date.parse(previous);
-  for (const change of [...changes.changes, ...changes.line_changes]) {
+  for (const change of [...changes.changes, ...changes.line_changes, ...changes.project_changes]) {
     const ms = Date.parse(change.at);
     if (latest === null || ms > latest) latest = ms;
   }
@@ -1380,6 +1433,7 @@ function queueChanges(
   store: StoreHandle,
   previous: PulseSnapshot,
   changes: PulseChanges,
+  leftOut: LeftOut,
   now: number,
   options: RefreshOptions,
   earlier: { readonly index: SpellingIndex; readonly snapshot: PulseSnapshot },
@@ -1387,6 +1441,7 @@ function queueChanges(
   queuePulseChanges(store, {
     previousChangeAt: previous.last_change_at,
     changes,
+    leftOut,
     now,
     earlier,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
@@ -1570,16 +1625,21 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
     // snapshot on disk did; its settings shards are not settled anyway.
     settingsApplied: settings.whole ? PULSE_SETTINGS_APPLIED : (disk?.settings_applied ?? []),
   });
-  const changes =
+  const diffed =
     disk === null
-      ? NO_CHANGES
+      ? { changes: NO_CHANGES, leftOut: {} }
       : diffPulse(disk, built, fold, {
           device: store.device,
           now,
           names: settings.whole ? settings.names : namesOnDisk(disk),
         });
+  const changes = diffed.changes;
+  const changed =
+    changes.changes.length > 0 ||
+    changes.line_changes.length > 0 ||
+    changes.project_changes.length > 0;
   const snapshot: PulseSnapshot =
-    disk !== null && (changes.changes.length > 0 || changes.line_changes.length > 0)
+    disk !== null && changed
       ? { ...built, last_change_at: latestChangeAt(disk.last_change_at, changes) }
       : built;
   // The index first and the snapshot after it: the snapshot's stamps are
@@ -1607,9 +1667,13 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
     noteWriteFailure(store, PULSE_SNAPSHOT_FILE, path, err);
     return { snapshot, rebuilt: true, changes: NO_CHANGES, incomplete: [], fold };
   }
-  const changed = changes.changes.length > 0 || changes.line_changes.length > 0;
-  if (disk !== null && changed)
-    queueChanges(store, disk, changes, now, options, { index: spellings, snapshot });
+  // A rebuild that left a change out logs it even when it queues none
+  // (change pulse-causal-scope): a checkpoint's archives, say.
+  if (disk !== null && (changed || Object.keys(diffed.leftOut).length > 0))
+    queueChanges(store, disk, changes, diffed.leftOut, now, options, {
+      index: spellings,
+      snapshot,
+    });
   // A change of the board, or of anything else the page shows (design
   // D10): its language alone (a settings shard, design D9.2), the marks
   // "was" (a renumber's mark ended, design D2), the notice of a 2.2.0

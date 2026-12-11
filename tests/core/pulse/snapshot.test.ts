@@ -217,7 +217,7 @@ describe("the snapshot file", () => {
     const kept = fileState();
     const again = refresh();
     expect(again.rebuilt).toBe(false);
-    expect(again.changes).toEqual({ changes: [], line_changes: [] });
+    expect(again.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(again.snapshot).toEqual(onDisk());
     expect(fileState()).toEqual(kept);
   });
@@ -326,7 +326,7 @@ describe("the snapshot file", () => {
     expect(readPulseRecords(handle).records.length).toBeGreaterThan(0);
     const failed = refresh();
     expect(failed.rebuilt).toBe(true);
-    expect(failed.changes).toEqual({ changes: [], line_changes: [] });
+    expect(failed.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(failed.snapshot.groups[0]!.items.map((i) => i.number)).toEqual(["al1", "al2"]);
     expect(statSync(path).isDirectory()).toBe(true);
     const audit = join(handle.deviceStateDir, DEVICE_HOOK_AUDIT_DIR);
@@ -361,12 +361,12 @@ describe("the snapshot file", () => {
     try {
       const hook = refreshPulse(handle, { now: Date.now, budgetMs: 0 });
       expect(hook.rebuilt).toBe(false);
-      expect(hook.changes).toEqual({ changes: [], line_changes: [] });
+      expect(hook.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(hook.snapshot).toEqual(onDisk());
       process.env[LOCK_WAIT_BUDGET_ENV] = "50";
       const tool = refresh();
       expect(tool.rebuilt).toBe(false);
-      expect(tool.changes).toEqual({ changes: [], line_changes: [] });
+      expect(tool.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
       expect(tool.snapshot.groups[0]!.items.map((i) => i.summary)).toEqual(["first", "from dev-b"]);
     } finally {
       if (savedWait === undefined) delete process.env[LOCK_WAIT_BUDGET_ENV];
@@ -398,7 +398,7 @@ describe("a shard from another device", () => {
     // Three seconds after it: folded once more, with no change, and then trusted.
     const second = refresh(stamp + 3 * SECOND);
     expect(second.rebuilt).toBe(true);
-    expect(second.changes).toEqual({ changes: [], line_changes: [] });
+    expect(second.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     const kept = fileState();
     const third = refresh(stamp + 3 * SECOND);
     expect(third.rebuilt).toBe(false);
@@ -486,7 +486,7 @@ describe("a baseline", () => {
     });
     const base = refresh();
     expect(base.rebuilt).toBe(true);
-    expect(base.changes).toEqual({ changes: [], line_changes: [] });
+    expect(base.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(base.snapshot.last_change_at).toBe(newestClock());
     expect(onDisk()).toMatchObject({ schema: 2, store_id: handle.storeId, device: DEVICE });
     expect(onDisk().last_change_at).toBe(newestClock());
@@ -609,7 +609,7 @@ describe("an unreadable board shard", () => {
     const result = refresh();
     expect(result.rebuilt).toBe(false);
     expect(result.incomplete).toEqual([shard!.rel]);
-    expect(result.changes).toEqual({ changes: [], line_changes: [] });
+    expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(fileState()).toEqual(kept);
   });
 });
@@ -687,21 +687,17 @@ describe("changes between two snapshots", () => {
         },
       ],
       line_changes: [],
+      project_changes: [],
     });
   });
 
-  test("an item raised and closed between two rebuilds is one change, its newest entry with its state", () => {
+  test("an item raised and closed between two rebuilds makes no change: it is first seen already over (change pulse-causal-scope)", () => {
     const base = claimAndItem({ at: at(0) });
     const close = closeRec({ item: base.item, ref: ref(at(5)), at: at(5) });
-    expect(between([], [...base.records, close]).changes).toEqual([
-      // An item the previous snapshot did not hold: its newest entry, whole (design D15).
-      expect.objectContaining({
-        op: "closed",
-        state: "done",
-        at: iso(at(5)),
-        id: close.id,
-        text: "Closed by an earlier version.",
-      }),
+    expect(between([], [...base.records, close]).changes).toEqual([]);
+    // One raised and still open is its newest entry, whole (design D15).
+    expect(between([], base.records).changes).toEqual([
+      expect.objectContaining({ op: "raised", state: "open", id: base.records[1]!.id }),
     ]);
   });
 
@@ -770,16 +766,18 @@ describe("changes between two snapshots", () => {
     ]);
   });
 
-  test("a checkpoint archive takes the checkpoint record's clock and device", () => {
+  test("a checkpoint archive is the checkpoint's, a record of the project: no change of the item (change pulse-causal-scope)", () => {
     const base = claimAndItem({ at: at(0) });
     const closed = [
       ...base.records,
       closeRec({ item: base.item, ref: ref(at(5)), at: at(5), checkpoint: "release 3" }),
     ];
     const reached = checkpointRec({ label: "release 3", at: at(20), device: "dev-b" });
-    expect(between(closed, [...closed, reached]).changes).toEqual([
-      expect.objectContaining({ op: "archived", origin: "sync", at: iso(at(20)) }),
-    ]);
+    expect(between(closed, [...closed, reached])).toEqual({
+      changes: [],
+      line_changes: [],
+      project_changes: [],
+    });
   });
 
   test("a reopen is reopened, and so is an archived item brought back", () => {
@@ -865,11 +863,21 @@ describe("changes between two snapshots", () => {
     ]);
   });
 
-  test("a stale mark takes the author's last record plus three days and origin time", () => {
+  test("a stale mark is one agent_stale change at the author's last record plus three days, origin time", () => {
     const base = claimAndItem({ at: at(0) });
     const turns = at(0) + 3 * DAY;
-    expect(between(base.records, base.records, turns - MINUTE, turns + MINUTE).changes).toEqual([
-      expect.objectContaining({ op: "stale", state: "open", origin: "time", at: iso(turns) }),
+    const changes = between(base.records, base.records, turns - MINUTE, turns + MINUTE);
+    // The agent's silence, told once for its group (change pulse-causal-scope).
+    expect(changes.changes).toEqual([]);
+    expect(changes.project_changes).toEqual([
+      expect.objectContaining({
+        op: "agent_stale",
+        project: "alpha",
+        agent: "agent-1",
+        origin: "time",
+        actor: "product",
+        at: iso(turns),
+      }),
     ]);
   });
 
@@ -878,8 +886,10 @@ describe("changes between two snapshots", () => {
     const question = itemRec({ ref: ref(at(0) + 1), claim: base.claim, n: 2, at: at(0) });
     const records = [...base.records, question];
     const turns = at(0) + 3 * DAY;
-    expect(between(records, records, turns - MINUTE, turns + MINUTE).changes).toEqual([
-      expect.objectContaining({ op: "stale", kind: "question", token: "2", at: iso(turns) }),
+    const changes = between(records, records, turns - MINUTE, turns + MINUTE);
+    expect(changes.changes).toEqual([]);
+    expect(changes.project_changes).toEqual([
+      expect.objectContaining({ op: "agent_stale", agent: "agent-1", at: iso(turns) }),
     ]);
     const late = snapshotOfRecords(records, at(0) + 4 * DAY);
     expect(late.groups[0]!.items.map((i) => [i.number, i.kind, i.state, i.stale])).toEqual([
@@ -1008,6 +1018,7 @@ describe("changes between two snapshots", () => {
           at: iso(at(3)),
         },
       ],
+      project_changes: [],
     });
     expect(between([lines], [lines]).line_changes).toEqual([]);
   });
@@ -1119,7 +1130,7 @@ describe("a change of the settings alone (A9, A11)", () => {
     setLanguage("ru");
     const result = refresh(Date.now() + 5 * SECOND, handle, asWriter);
     expect(result.rebuilt).toBe(true);
-    expect(result.changes).toEqual({ changes: [], line_changes: [] });
+    expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(onDisk()).toMatchObject({ language: "ru", language_seeded: false });
     expect(board()).toContain("# Pulse board");
     expect(board()).toContain("Language: ru.");
@@ -1602,7 +1613,10 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     const base = claimAndItem({ at: at(1) });
     put(base.records);
     expect(refresh(at(2)).changes.changes).toEqual([]);
-    const [stale] = refresh(at(1) + 4 * DAY).changes.changes;
-    expect(stale).toMatchObject({ op: "stale", id: null, actor: "product" });
+    const { changes, project_changes } = refresh(at(1) + 4 * DAY).changes;
+    expect(changes).toEqual([]);
+    expect(project_changes).toEqual([
+      expect.objectContaining({ op: "agent_stale", id: null, actor: "product" }),
+    ]);
   });
 });

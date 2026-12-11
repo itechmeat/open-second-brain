@@ -266,6 +266,13 @@ export interface FoldedItem {
     /** The authority the record's own body names, as in {@link FoldedDiffEntry}. */
     readonly authority: PulseAuthority;
   } | null;
+  /**
+   * Whether what took it off the board first is a reached checkpoint
+   * (change pulse-causal-scope): the declaration itself, or the archive
+   * record written for it. A record of a project, never of the item, so
+   * the change command makes no change of the item for it.
+   */
+  readonly archivedByCheckpoint: boolean;
   /** Whether its agent owes news on it; never `true` for a notice (change pulse-notices). */
   readonly stale: boolean;
   /** When an open or answered item turns (or turned) stale; `null` for a notice. */
@@ -462,6 +469,14 @@ export interface DueArchive {
   readonly closes: string;
 }
 
+/** A record that made a change of a project (change pulse-causal-scope): its id, clock, device and authority. */
+export interface FoldedRecordRef {
+  readonly id: string;
+  readonly at: number;
+  readonly device: string;
+  readonly authority: PulseAuthority;
+}
+
 /** The folded board. */
 export interface PulseFold {
   /** Every item, archived ones included, by `ref`. */
@@ -497,6 +512,13 @@ export interface PulseFold {
    * canonical id of what it was bound to, a project's or `outside`.
    */
   readonly adoptions: ReadonlyMap<string, string>;
+  /**
+   * The rename record that set each project's letters, by project key
+   * (change pulse-causal-scope); a project no rename applied to is absent.
+   */
+  readonly lettersSetBy: ReadonlyMap<string, FoldedRecordRef>;
+  /** The record of each adoption that holds, by the 2.2.0 group key (change pulse-causal-scope). */
+  readonly adoptedBy: ReadonlyMap<string, FoldedRecordRef>;
   /**
    * Whether a machine still on 2.2.0 writes the board (design D12.3),
    * decided per device: some device's newest board record is of a 2.2.0
@@ -616,6 +638,8 @@ interface RoundAcc {
     readonly authority: PulseAuthority;
     readonly seq: number;
     readonly closes: string | null;
+    /** Why the record archives the round: a reached checkpoint, or a retention that ran out. */
+    readonly cause: "checkpoint" | "retention";
   }>;
 }
 
@@ -1739,6 +1763,23 @@ export class PulseFolder {
     };
   }
 
+  /**
+   * The newest of `held` for each key `keyOf` gives its target (change
+   * pulse-causal-scope): the record that last made the change of a project.
+   */
+  #recordsBy(
+    held: ReadonlyArray<ExtraAcc>,
+    keyOf: (target: string) => string | undefined,
+  ): ReadonlyMap<string, FoldedRecordRef> {
+    const out = new Map<string, FoldedRecordRef>();
+    for (const e of held) {
+      const key = keyOf(e.target);
+      if (key === undefined) continue;
+      out.set(key, { id: e.id, at: e.at, device: e.device, authority: e.authority });
+    }
+    return out;
+  }
+
   /** The letters of a project id and the ones it held before: its project's, `q` for outside projects. */
   #lettersOf(projectId: string): {
     readonly letters: string;
@@ -1978,6 +2019,10 @@ export class PulseFolder {
       tokenMax: tokens.max,
       legacyKeys: new Set(this.#legacyKeys),
       adoptions: new Map(this.#adoptions),
+      lettersSetBy: this.#recordsBy(this.#renames, (target) =>
+        target === PULSE_OUTSIDE_ID ? undefined : this.#projectRecords.byId(target)?.key,
+      ),
+      adoptedBy: this.#recordsBy(this.#adoptionsHeld, (target) => target),
       notice,
     };
   }
@@ -2251,6 +2296,9 @@ function applyItemRecord(
         authority: recordAuthority(body),
         seq,
         closes,
+        // A record written for a reached checkpoint archives by a project's
+        // record, not by the item's own clock (change pulse-causal-scope).
+        cause: body["reason"] === "checkpoint" ? "checkpoint" : "retention",
       });
       return applied(true);
     }
@@ -2326,14 +2374,21 @@ function finishItem(
   const firstRecord = effective[0] ?? null;
   const archiveRecorded = firstRecord !== null;
   const archived = archiveRecorded || byTime || reached !== null;
-  const candidates: Array<{ at: number; device: string | null }> = [];
-  if (byTime) candidates.push({ at: timeEnd!, device: null });
-  if (reached !== null) candidates.push({ at: reached.at, device: reached.device });
-  if (firstRecord !== null) candidates.push({ at: firstRecord.at, device: firstRecord.device });
-  const first = candidates.reduce<{ at: number; device: string | null } | null>(
-    (best, c) => (best === null || c.at < best.at ? c : best),
-    null,
-  );
+  const candidates: Array<{ at: number; device: string | null; checkpoint: boolean }> = [];
+  if (byTime) candidates.push({ at: timeEnd!, device: null, checkpoint: false });
+  if (reached !== null)
+    candidates.push({ at: reached.at, device: reached.device, checkpoint: true });
+  if (firstRecord !== null)
+    candidates.push({
+      at: firstRecord.at,
+      device: firstRecord.device,
+      checkpoint: firstRecord.cause === "checkpoint",
+    });
+  const first = candidates.reduce<{
+    at: number;
+    device: string | null;
+    checkpoint: boolean;
+  } | null>((best, c) => (best === null || c.at < best.at ? c : best), null);
   let due: DueArchive | null = null;
   if (!archiveRecorded && (byTime || reached !== null)) {
     const byCheckpoint = reached !== null && (!byTime || reached.at <= timeEnd!);
@@ -2418,6 +2473,7 @@ function finishItem(
             device: firstRecord.device,
             authority: firstRecord.authority,
           },
+    archivedByCheckpoint: archived && first!.checkpoint,
     stale: staleAt !== null && now >= staleAt,
     staleAt,
     raisedAt: acc.raisedAt,

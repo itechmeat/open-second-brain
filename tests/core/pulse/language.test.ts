@@ -81,7 +81,7 @@ describe("the board language", () => {
     rmSync(join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_SNAPSHOT_FILE));
     const baseline = refreshPulse(handle, { now: Date.now });
     expect(baseline.rebuilt).toBe(true);
-    expect(baseline.changes).toEqual({ changes: [], line_changes: [] });
+    expect(baseline.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(baseline.snapshot.language).toBe("ru");
   });
 

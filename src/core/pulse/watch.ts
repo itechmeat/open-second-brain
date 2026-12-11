@@ -195,7 +195,11 @@ function mtimeOf(path: string | null): number | null {
 /** The clock of the newest change a refresh took, `null` for none. */
 function newestChange(result: RefreshResult): number | null {
   let newest: number | null = null;
-  for (const change of [...result.changes.changes, ...result.changes.line_changes]) {
+  for (const change of [
+    ...result.changes.changes,
+    ...result.changes.line_changes,
+    ...result.changes.project_changes,
+  ]) {
     const ms = Date.parse(change.at);
     if (Number.isFinite(ms) && (newest === null || ms > newest)) newest = ms;
   }
