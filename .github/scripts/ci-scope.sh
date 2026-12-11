@@ -30,15 +30,26 @@
 #   - every file the push changed is prose, or a modified version carrier
 #     whose every changed line is its version line.
 # Any API error, unreadable answer or doubt is full. A light delta skips
-# the Windows shards and the macOS package job; `validate` always runs in
-# full (some tests read docs/ and CHANGELOG.md).
+# the Windows shards and the macOS package job and nothing else.
+# `validate` runs its whole suite on every head, light or not: which tests
+# a prose or version line reaches cannot be listed from the tree. The
+# version flows through most of the product (the CLI, the MCP handshake,
+# the update and stale-server checks), and the product reads Markdown from
+# folders chosen at run time (agent instruction files, notes) where the
+# CLI test helper's default working folder is the repository root, so no
+# static list of the tests that read those files can be shown complete.
 #
 # A light run is itself a successful run for its head, and a later light
 # push builds on it. That is sound because light deltas compose: every
 # head of such a chain differs from the last fully verified head only in
-# prose and version lines, none of which the skipped jobs can see
-# differently from `validate`, which runs on every head. A push to main
-# and the release workflow never read this output.
+# prose and version lines, and `validate` runs every Linux test on every
+# head. What the skipped jobs add are the Windows-only and macOS-only
+# paths: the Windows-only tests that read a version compare the version
+# the launcher prints with `package.json`, which one version line moves
+# together, and none of them names a prose file; the macOS job installs
+# the packed package, which `validate` also does on Linux. Only those two
+# jobs read this output (`tests/scripts/ci-scope.test.ts` holds it). A
+# push to main and the release workflow never read it.
 #
 # The API is read with the job token (`actions: read`, `contents: read`);
 # CI_SCOPE_API names a command that takes an API path and prints the JSON

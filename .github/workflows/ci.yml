@@ -30,13 +30,18 @@ jobs:
   # Windows shards. `delta`: a follow-up push whose previous head already
   # passed this workflow over the same base, and that changes nothing but
   # prose and version lines, is `light` and skips the Windows shards and the
-  # macOS package job. The Linux suite in `validate` always runs, because
-  # tests under `tests/docs/` (and the egress census) read
-  # `docs/cli-reference.md` and CHANGELOG.md, and tests read the versions.
-  # A light run is a successful run for its head, so light pushes chain;
-  # that holds because a chain of light deltas is itself light (see the
-  # script). Any doubt, a fork whose token cannot read the API included, is
-  # `full`. A push to main never reads `delta`.
+  # macOS package job. `validate` never reads `delta` and runs its whole
+  # suite on every head: which tests a prose or version line reaches cannot
+  # be listed from the tree, because the product reads the version through
+  # most of its code and reads Markdown from folders chosen at run time,
+  # the repository root included (the CLI test helper's default working
+  # folder), so no light test set could be shown complete. A light run is a
+  # successful run for its head, so light pushes chain; that holds because
+  # a chain of light deltas is itself light and `validate` runs everything
+  # on every head (see the script). Only the Windows shards and the macOS
+  # package job read `delta` (`tests/scripts/ci-scope.test.ts`). Any doubt,
+  # a fork whose token cannot read the API included, is `full`. A push to
+  # main never reads `delta`.
   changes:
     name: changes
     runs-on: ubuntu-26.04
@@ -263,26 +268,6 @@ jobs:
           PYTHON: python
           GITHUB_TOKEN: ${{ github.token }}
 
-  # Native Windows. The validate job above is the full gate (format, lint,
-  # manifests, link ratchet); this one proves the code paths that differ on
-  # Windows - config under %LOCALAPPDATA%, `.cmd` launchers, SQLite handles
-  # that must be closed before a rename, in-process gzip snapshots - on the
-  # platform they exist for. Checks that are platform-independent are not
-  # repeated here.
-  #
-  # The suite is bound by the disk and Defender here, not by the CPU: run
-  # with `--parallel` on one runner it took as long as serially (21 minutes,
-  # every test about 3.5x slower). So it is split across ten runners, each
-  # with its own disk: about 32 minutes of tests in all, about 3.5 minutes
-  # a shard. Ten and not fewer because one runner in a run is often 2 to
-  # 2.5x slower than the rest across every file it runs, and that shard
-  # sets the wall-clock.
-  #
-  # `--shard` cuts the sorted file list into runs of equal total time from a
-  # timings file. The Linux timings `validate` records are the wrong scale for
-  # that: on Windows the hook and CLI tests that spawn `bun` slow down far more
-  # than the rest, so with them three shards came out at 5, 10 and 16 minutes.
-  # The shards balance by `.github/windows-test-timings.json` instead, measured
   package-macos:
     name: package (macOS)
     needs: changes
@@ -319,6 +304,26 @@ jobs:
       - name: Test package installed from tarball
         run: bun test tests/scripts/registry-install.test.ts --timeout 30000
 
+  # Native Windows. The validate job above is the full gate (format, lint,
+  # manifests, link ratchet); this one proves the code paths that differ on
+  # Windows - config under %LOCALAPPDATA%, `.cmd` launchers, SQLite handles
+  # that must be closed before a rename, in-process gzip snapshots - on the
+  # platform they exist for. Checks that are platform-independent are not
+  # repeated here.
+  #
+  # The suite is bound by the disk and Defender here, not by the CPU: run
+  # with `--parallel` on one runner it took as long as serially (21 minutes,
+  # every test about 3.5x slower). So it is split across ten runners, each
+  # with its own disk: about 32 minutes of tests in all, about 3.5 minutes
+  # a shard. Ten and not fewer because one runner in a run is often 2 to
+  # 2.5x slower than the rest across every file it runs, and that shard
+  # sets the wall-clock.
+  #
+  # `--shard` cuts the sorted file list into runs of equal total time from a
+  # timings file. The Linux timings `validate` records are the wrong scale for
+  # that: on Windows the hook and CLI tests that spawn `bun` slow down far more
+  # than the rest, so with them three shards came out at 5, 10 and 16 minutes.
+  # The shards balance by `.github/windows-test-timings.json` instead, measured
   # on Windows, and each uploads what it measured as `windows-timings-<shard>`;
   # `.github/scripts/windows-timings.sh` folds a run's uploads back into the
   # committed file. A test file the file does not list yet still runs, it just

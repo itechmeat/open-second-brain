@@ -267,3 +267,42 @@ describe.skipIf(process.platform === "win32")("ci-scope.sh: the code output", ()
     expect(scope({ compare: ahead(PROSE), runs: passed() }).code).toBe("true");
   });
 });
+
+/**
+ * A light run counts as a success for its head only because `validate`
+ * runs every Linux test on every head; the jobs that skip on `delta` add
+ * nothing a light delta can change that `validate` does not also run. So
+ * the set of jobs reading `delta` is pinned: a job or step that starts
+ * reading it (a light path for `validate`, say) fails here until the
+ * argument in `ci-scope.sh` is made again for it.
+ */
+describe("ci.yml: the jobs that read the delta", () => {
+  const WORKFLOW = resolve(import.meta.dir, "../../.github/workflows/ci.yml");
+  const jobs = (
+    Bun.YAML.parse(readFileSync(WORKFLOW, "utf8")) as {
+      jobs: Record<string, { needs?: string | string[]; if?: string }>;
+    }
+  ).jobs;
+  const readers = Object.entries(jobs)
+    .filter(([, job]) => JSON.stringify(job).includes("needs.changes.outputs.delta"))
+    .map(([id]) => id)
+    .toSorted();
+
+  test("only the Windows shards and the macOS package job read it", () => {
+    expect(readers).toEqual(["package-macos", "windows-tests"]);
+  });
+
+  test("each skips only on a positive light, so a missing output runs it", () => {
+    for (const id of readers) {
+      const condition = jobs[id]!.if ?? "";
+      expect(condition).toContain("needs.changes.outputs.delta != 'light'");
+      expect(condition.match(/outputs\.delta/g)).toHaveLength(1);
+    }
+  });
+
+  test("validate does not wait for the scope job", () => {
+    expect(jobs["validate"]).toBeDefined();
+    expect([jobs["validate"]!.needs ?? []].flat()).not.toContain("changes");
+    expect(jobs["validate"]!.if).toBeUndefined();
+  });
+});
