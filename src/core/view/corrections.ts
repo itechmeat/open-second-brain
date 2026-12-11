@@ -17,7 +17,8 @@
  *  - a line of a topic page (keyed `t:<topic id>:...`): the topic record
  *    that says the same thing (`topic-edits.ts`), so the edit lands on
  *    the topic and follows it through a rename; a topic line that module
- *    does not map takes the generic correction above.
+ *    does not map takes the generic correction above, and a line it
+ *    refuses refuses the whole edit (see {@link reviewedEdits}).
  *
  * The id comment line and blank layout lines are never mapped. The next
  * render folds the corrections back in (see {@link applyCorrections}), so
@@ -32,7 +33,13 @@ import { VIEW_ABOUT_ME_PAGE, VIEW_ADDITION_KIND, VIEW_CORRECTION_KIND } from "./
 import type { EditRecord } from "./edit-record.ts";
 import { alignable, diffLines } from "./line-diff.ts";
 import { ID_LINE_KEY, type PageLine, type PageModel } from "./pages.ts";
-import { topicAddition, topicCorrection } from "./topic-edits.ts";
+import {
+  isTopicEditRefusal,
+  ownFixedLine,
+  topicAddition,
+  topicCorrection,
+  type TopicLineContext,
+} from "./topic-edits.ts";
 
 export type { EditRecord } from "./edit-record.ts";
 
@@ -191,14 +198,49 @@ function addition(page: string, after: string | null, text: string): EditRecord 
   };
 }
 
-/** The records of one changed keyed line: a topic record when it maps, else a correction. */
+/** What the edit of a page turned into: its records, and why lines were refused. */
+interface EditOutcome {
+  readonly records: EditRecord[];
+  readonly refusals: string[];
+}
+
+/** A key of a topic page line, split into the topic and what the line is. */
+const TOPIC_KEY_RE = /^t:[^:]+:(.+)$/;
+
+/**
+ * Whether the saved base of a page was written with fixed words other
+ * than this release's: a line that holds fixed words alone (a section
+ * heading, the archive's introduction or link back) reads in the base
+ * otherwise than this release renders it under the same key, or, on a
+ * page this release no longer renders, than this release writes such a
+ * line. What the product stored decides, never a word list.
+ */
+function foreignFixedWords(
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  current: ReadonlyMap<string, string>,
+): boolean {
+  return baseKeys.some((key, i) => {
+    const what = key === null ? undefined : TOPIC_KEY_RE.exec(key)?.[1];
+    const own = what === undefined ? undefined : ownFixedLine(what);
+    if (own === undefined) return false;
+    return base[i] !== (current.get(key!) ?? own);
+  });
+}
+
+/** Push the records of one changed keyed line: a topic record when it maps, else a correction. */
 function correctionRecords(
+  out: EditOutcome,
   page: string,
   key: string,
   before: string,
   text: string | null,
-): EditRecord[] {
-  return topicCorrection(key, before, text) ?? [correction(page, key, text)];
+  context: TopicLineContext,
+): void {
+  const edit = topicCorrection(key, before, text, context);
+  if (edit === null) out.records.push(correction(page, key, text));
+  else if (isTopicEditRefusal(edit)) out.refusals.push(edit.refused);
+  else out.records.push(...edit);
 }
 
 /** The records of one added line: a topic item when its anchor is in one, else an addition. */
@@ -219,15 +261,33 @@ function anchorAt(keys: ReadonlyArray<string | null>, index: number): string | n
  * The human records that turn `base` (with its line keys) into `edited`.
  * Line endings and a byte order mark are normalised first, so a phone app
  * that rewrites the whole file in its own style yields only the lines it
- * really changed.
+ * really changed. `current` is the page as this release renders it now,
+ * by line key; a line refused (see {@link reviewedEdits}) gives no record.
  */
 export function editRecords(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
+  current: ReadonlyMap<string, string> = new Map(),
 ): EditRecord[] {
-  const out: EditRecord[] = [];
+  return editOutcome(page, base, baseKeys, edited, current).records;
+}
+
+function editOutcome(
+  page: string,
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+  current: ReadonlyMap<string, string>,
+): EditOutcome {
+  const result: EditOutcome = { records: [], refusals: [] };
+  const out = result.records;
+  const foreignBase = foreignFixedWords(base, baseKeys, current);
+  const contextOf = (key: string): TopicLineContext => {
+    const now = current.get(key);
+    return { foreignBase, ...(now !== undefined ? { current: now } : {}) };
+  };
   for (const hunk of diffLines(base, edited)) {
     let anchor = anchorAt(baseKeys, hunk.baseStart - 1);
     const baseLen = hunk.baseEnd - hunk.baseStart;
@@ -251,13 +311,13 @@ export function editRecords(
       // A line cleared down to its list marker is emptied too.
       const emptied = text.replace(BARE_LIST_MARKER_RE, "").trim() === "";
       const before = base[hunk.baseStart + p]!;
-      out.push(...correctionRecords(page, key, before, emptied ? null : text));
+      correctionRecords(result, page, key, before, emptied ? null : text, contextOf(key));
       anchor = key;
     }
     for (let p = paired; p < baseLen; p++) {
       const key = baseKeys[hunk.baseStart + p] ?? null;
       if (key !== null && key !== ID_LINE_KEY) {
-        out.push(...correctionRecords(page, key, base[hunk.baseStart + p]!, null));
+        correctionRecords(result, page, key, base[hunk.baseStart + p]!, null, contextOf(key));
       }
     }
     for (let p = paired; p < otherLen; p++) {
@@ -265,30 +325,57 @@ export function editRecords(
       if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
     }
   }
-  return out;
+  return result;
 }
 
 /** Why an edit was stored as bytes only, not turned into records. */
-export type EditRefusal = "unalignable" | "mass-deletion";
+export type EditRefusal = "unalignable" | "mass-deletion" | "refused-line";
+
+/** What the render report says of each refusal; a refused line says its own reason. */
+const REFUSAL_DETAIL: Readonly<Record<Exclude<EditRefusal, "refused-line">, string>> = {
+  unalignable: "the page changed too much to be read line by line",
+  "mass-deletion": "it deletes most of the page's lines",
+};
+
+/** What a refused edit gets: no record, the reason, and the sentence the render report shows. */
+function refused(
+  refusal: EditRefusal,
+  why: string,
+): { readonly records: EditRecord[]; readonly refusal: EditRefusal; readonly detail: string } {
+  return {
+    records: [],
+    refusal,
+    detail: `an edit was not applied and is kept for o2b view recover: ${why}`,
+  };
+}
 
 /**
- * {@link editRecords}, refused (no record, `refusal` set) when the edit
- * cannot be trusted line by line: the pages differ too much to align
- * (lines would pair by position and land on the wrong keys), or the edit
- * deletes most of the page's keyed lines (a truncated file).
+ * {@link editRecords}, refused (no record, `refusal` and `detail` set)
+ * when the edit cannot be trusted line by line: the pages differ too much
+ * to align (lines would pair by position and land on the wrong keys), the
+ * edit deletes most of the page's keyed lines (a truncated file), or a
+ * line of it is refused (a topic status the view does not name, a line an
+ * earlier release wrote in other fixed words whose text cannot be told
+ * apart from them). `current` is the page as this release renders it now.
  */
 export function reviewedEdits(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-): { readonly records: EditRecord[]; readonly refusal: EditRefusal | null } {
-  if (!alignable(base, edited)) return { records: [], refusal: "unalignable" };
-  const records = editRecords(page, base, baseKeys, edited);
+  current: ReadonlyMap<string, string> = new Map(),
+): {
+  readonly records: EditRecord[];
+  readonly refusal: EditRefusal | null;
+  readonly detail?: string;
+} {
+  if (!alignable(base, edited)) return refused("unalignable", REFUSAL_DETAIL.unalignable);
+  const { records, refusals } = editOutcome(page, base, baseKeys, edited, current);
+  if (refusals.length > 0) return refused("refused-line", [...new Set(refusals)].join("; "));
   const keyed = baseKeys.filter((k) => k !== null && k !== ID_LINE_KEY).length;
   const deleted = records.filter(isDeletion).length;
   if (deleted >= MASS_DELETION_MIN && deleted > keyed * MASS_DELETION_SHARE) {
-    return { records: [], refusal: "mass-deletion" };
+    return refused("mass-deletion", REFUSAL_DETAIL["mass-deletion"]);
   }
   return { records, refusal: null };
 }

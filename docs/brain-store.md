@@ -1055,7 +1055,13 @@ line to retire it. Before the view writer rewrites a page it compares the
 file with what it rendered last; a difference is your edit, which it stores
 as a **human record** (human records win over anything an agent or a model
 recorded) and then keeps in the new render. The render report says
-`1 edit(s) stored` for that page.
+`1 edit(s) stored` for that page. An edit it cannot apply (a page too
+different to read line by line, one that deletes most of the page, a
+topic status the view does not name, or a line of a topic page an
+earlier release wrote in another language whose text cannot be told
+apart from the words around it) records nothing: the report says why
+after the page's status, the edit is kept for `o2b view recover`, and the
+page is rendered again whole.
 
 An edit that lands while a render is in progress is never silently lost.
 The writer keeps the bytes it replaces for 30 days, and when those bytes

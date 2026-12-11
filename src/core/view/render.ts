@@ -244,17 +244,22 @@ function ingest(
   base: RenderBase | null,
   text: string,
   reason: ReplacedReason,
-): { records: number; isPrivate: boolean; refused: boolean } {
+): { records: number; isPrivate: boolean; refused: boolean; detail?: string } {
   // The same bytes seen twice (a conflict copy of an edit already read, a
   // race that delivered them again) are stored once.
   const seen = ingestedSinceLastRender(ctx.read, page).get(bytesSum(text));
   if (seen !== undefined) return { records: 0, isPrivate: seen === "private", refused: false };
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
-  // as bytes only (`view-replaced`, recoverable), never as human records.
+  // as bytes only (`view-replaced`, recoverable), never as human records;
+  // the render report says why. The page as this release renders it now
+  // tells a base an earlier release wrote in other fixed words.
+  const current = new Map(
+    (modelOf(ctx, page)?.lines ?? []).flatMap((l) => (l.key === null ? [] : [[l.key, l.text]])),
+  );
   const reviewed =
     base === null || reason === "foreign"
       ? { records: [], refusal: null }
-      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text));
+      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), current);
   const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options);
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
   delete ctx.models;
@@ -262,6 +267,7 @@ function ingest(
     records: done.records,
     isPrivate: done.partition === "private",
     refused: reviewed.refusal !== null,
+    ...("detail" in reviewed && reviewed.detail !== undefined ? { detail: reviewed.detail } : {}),
   };
 }
 
@@ -292,6 +298,19 @@ function renderOnePage(ctx: PageContext, page: string, path: string): PageReport
 }
 
 function renderPageNow(ctx: PageContext, page: string, path: string): PageReport {
+  const details: string[] = [];
+  const report = renderPageAttempts(ctx, page, path, details);
+  if (details.length === 0) return report;
+  const said = [...(report.detail !== undefined ? [report.detail] : []), ...new Set(details)];
+  return { ...report, detail: said.join("; ") };
+}
+
+function renderPageAttempts(
+  ctx: PageContext,
+  page: string,
+  path: string,
+  details: string[],
+): PageReport {
   let ingested = 0;
   for (let attempt = 0; attempt < VIEW_RENDER_ATTEMPTS; attempt++) {
     const last = lastRender(ctx.read, page);
@@ -306,6 +325,7 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
     if (hasContent(disk) && !own.has(bytesSum(disk))) {
       const done = ingest(ctx, page, base, disk.toString("utf8"), base ? "edit" : "foreign");
       ingested += done.records;
+      if (done.detail !== undefined) details.push(done.detail);
       // A refused edit is not merged: the page is rendered back whole.
       edited = base !== null && !done.refused;
       privateEdit = done.isPrivate;
@@ -321,6 +341,7 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
         if (hasContent(captured.bytes) && !own.has(bytesSum(captured.bytes))) {
           const done = ingest(ctx, page, base, captured.bytes.toString("utf8"), "conflict-copy");
           ingested += done.records;
+          if (done.detail !== undefined) details.push(done.detail);
           privateEdit ||= done.isPrivate;
         }
       } catch (err) {
@@ -373,6 +394,7 @@ function renderPageNow(ctx: PageContext, page: string, path: string): PageReport
     if (raced) {
       const done = ingest(ctx, page, base, replaced.toString("utf8"), "race");
       ingested += done.records;
+      if (done.detail !== undefined) details.push(done.detail);
     }
     outcome.discard();
     if (outcome.status === "placed" && !raced) return { page, status: "written", ingested };

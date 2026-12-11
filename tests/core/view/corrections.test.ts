@@ -57,7 +57,12 @@ describe("reviewedEdits", () => {
   test("a page truncated to its heading yields no record", () => {
     const truncated = BASE.slice(0, 3);
     const out = reviewedEdits("about-me.md", BASE, KEYS, truncated);
-    expect(out).toEqual({ records: [], refusal: "mass-deletion" });
+    expect(out).toEqual({
+      records: [],
+      refusal: "mass-deletion",
+      detail:
+        "an edit was not applied and is kept for o2b view recover: it deletes most of the page's lines",
+    });
   });
 
   test("one deleted rule is an ordinary edit", () => {

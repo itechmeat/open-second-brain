@@ -7,16 +7,26 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { topicAddition, topicCorrection } from "../../../src/core/view/topic-edits.ts";
+import {
+  isTopicEditRefusal,
+  topicAddition,
+  topicCorrection,
+} from "../../../src/core/view/topic-edits.ts";
 
 const ID = "01KA0000000000000000000000";
 const key = (rest: string) => `t:${ID}:${rest}`;
 
-const bodies = (records: ReturnType<typeof topicCorrection>) =>
-  records?.map((r) => [r.kind, r.topic, r.body]);
+const bodies = (edit: ReturnType<typeof topicCorrection>) =>
+  edit === null || isTopicEditRefusal(edit) ? edit : edit.map((r) => [r.kind, r.topic, r.body]);
+
+const STATUS_REFUSED = {
+  refused:
+    "the status line names no status; write Status: followed by one of Active, Waiting, " +
+    "Blocked, On hold, Done, Closed",
+};
 
 describe("topicCorrection", () => {
-  test("a status line becomes topic-status, a done day kept; a label in another language names no status", () => {
+  test("a status line becomes topic-status, a done day kept; a status the view does not name is refused", () => {
     expect(
       bodies(
         topicCorrection(key("status"), "Status: Active", "Status: Done (resolved 2026-11-10)"),
@@ -24,14 +34,16 @@ describe("topicCorrection", () => {
     ).toEqual([
       ["topic-status", ID, { authority: "human", status: "done", resolved: "2026-11-10" }],
     ]);
-    // Status words exist in English alone: such a line goes to the generic correction.
+    // Status words exist in English alone: a line in other words names no status.
     expect(
       topicCorrection(key("status"), "Status: Active", "Статус: Готова (решена 2026-11-10)"),
-    ).toBeNull();
+    ).toEqual(STATUS_REFUSED);
     expect(bodies(topicCorrection(key("status"), "Status: Active", "Status: on hold"))).toEqual([
       ["topic-status", ID, { authority: "human", status: "on-hold" }],
     ]);
-    expect(topicCorrection(key("status"), "Status: Active", "Status: someday")).toBeNull();
+    expect(topicCorrection(key("status"), "Status: Active", "Status: someday")).toEqual(
+      STATUS_REFUSED,
+    );
   });
 
   test("a ticked milestone is marked done; its markers never reach the text", () => {
@@ -109,7 +121,7 @@ describe("topicCorrection", () => {
 });
 
 const strip = (records: ReturnType<typeof topicAddition>) =>
-  bodies(records)?.map(([kind, topic, body]) => {
+  records?.map(({ kind, topic, body }) => {
     const { item: _item, ...rest } = body as Record<string, unknown>;
     return [kind, topic, rest];
   });
