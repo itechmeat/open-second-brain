@@ -42,6 +42,7 @@ import {
 } from "../../core/pulse/handler.ts";
 import { pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } from "../../core/pulse/identity.ts";
 import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
+import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
@@ -234,12 +235,10 @@ function writeInput(args: Record<string, unknown>): {
     changes?: PulseChangeInput[];
     owner_language?: string;
   } = {};
-  // Its shape as a tag is the handler's to judge (refused `invalid`).
-  if (args["owner_language"] !== undefined) {
-    if (typeof args["owner_language"] !== "string")
-      throw shapeError("owner_language must be a string");
-    out.owner_language = args["owner_language"];
-  }
+  // Optional and never refused (change pulse-writing-language): the
+  // handler records it as the tag of the write's changes when it is a
+  // tag; any other value is accepted and tags nothing.
+  if (typeof args["owner_language"] === "string") out.owner_language = args["owner_language"];
   if (args["lines"] !== undefined) out.lines = linesInput(args["lines"]);
   if (args["changes"] !== undefined) {
     const changes = args["changes"];
@@ -325,7 +324,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     kind: "write",
     // The head is the notice rule's wording for the tool (design D1 of
     // change pulse-notices); op, scope and tokens describe every read.
-    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}; ${PULSE_ASK_RULE.toolAsk}. write: lines, changes (change_text, spoken_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.`,
+    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}; ${PULSE_ASK_RULE.toolAsk}. write: lines, changes (change_text, spoken_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -351,24 +350,24 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           properties: {
             now: {
               ...nullableString,
-              description: "What the agents work on now (one line), in the board language.",
+              description: "What the agents work on now (one line).",
             },
             recent: {
               type: "array",
               items: { type: "string" },
               maxItems: PULSE_LINES_MAX,
-              description: "Up to three lines done recently, in the board language.",
+              description: "Up to three lines done recently.",
             },
             next: {
               type: "array",
               items: { type: "string" },
               maxItems: PULSE_LINES_MAX,
-              description: "Up to three lines planned next, in the board language.",
+              description: "Up to three lines planned next.",
             },
             change_text: {
               type: "string",
               description:
-                "One sentence in the board language on what changed in the session's work, under change_text's rule; required whenever lines change the session's block, or clear it.",
+                "One sentence on what changed in the session's work, under change_text's rule; required whenever lines change the session's block, or clear it.",
             },
             spoken_text: {
               type: "string",
@@ -379,8 +378,10 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         },
         owner_language: {
           type: "string",
-          description:
-            "write: the language the owner writes to you in (a tag such as en or en-GB); leave it out when no owner is in the conversation. It seeds an unset board language.",
+          // The one instruction on the language of the board's texts (change
+          // pulse-writing-language), told where the language is named: the
+          // tool's own description is held to 300 characters.
+          description: `${PULSE_LANGUAGE_RULE} write, optional: its tag, such as en or pt-BR; sets nothing.`,
         },
         changes: {
           type: "array",
@@ -407,7 +408,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               change_text: {
                 type: "string",
                 description:
-                  "All but rename, name, checkpoint: read aloud: a raise's gist, else what changed and for what; board language, one line, max 140; no addresses, files, tokens, ids, code.",
+                  "All but rename, name, checkpoint: read aloud: a raise's gist, else what changed and for what; one line, max 140; no addresses, files, tokens, ids, code.",
               },
               spoken_text: {
                 type: "string",
@@ -447,12 +448,12 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               summary: {
                 type: "string",
                 description:
-                  "raise, edit: one line, at most 400, in the board language; a notice leads with the result, then what it concerns.",
+                  "raise, edit: one line, at most 400; a notice leads with the result, then what it concerns.",
               },
               details: {
                 ...nullableString,
                 description:
-                  "raise, edit: plain text, at most 1500, in the board language; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears).",
+                  "raise, edit: plain text, at most 1500; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears).",
               },
               waiting: {
                 type: ["string", "null"],
@@ -482,7 +483,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               },
               answer: {
                 type: "string",
-                description: "close, withdraw: the answer it ends with, in the board language.",
+                description: "close, withdraw: the answer it ends with.",
               },
               keep_until: {
                 type: "string",
@@ -494,7 +495,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               },
               reason: {
                 type: "string",
-                description: "reopen: why the item is open again, in the board language.",
+                description: "reopen: why the item is open again.",
               },
               label: { type: "string", description: "checkpoint: the label reached." },
             },

@@ -433,6 +433,7 @@ const change = (at: string): PulseItemChange => ({
   sentence_key: null,
   sentence_values: null,
   spoken_summary: null,
+  language: null,
   details: null,
   changed: null,
   answer: null,
@@ -600,6 +601,8 @@ describe("the payload", () => {
         sentence_key: null,
         sentence_values: null,
         spoken_summary: null,
+        // The write stated no tag (change pulse-writing-language).
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -691,7 +694,9 @@ describe("the changes of schema 2 (design D15)", () => {
         id: null,
         at: new Date(raisedAt + 3 * 24 * 60 * 60 * 1000).toISOString(),
         text: "agent-1 has given no news for three days on its open items in alpha.",
-        spoken: "agent-1 has given no news for three days on its open items in alpha.",
+        // A fixed sentence is never spoken (change pulse-writing-language).
+        spoken: null,
+        language: null,
       }),
     ]);
   });
@@ -1146,12 +1151,14 @@ describe("a queue the previous build left (schema 1)", () => {
         id: raised.id,
         text: "Raised by an earlier version.",
         spoken_text: null,
-        // The record carries no sentence: the fixed one is spoken with the
-        // summary after it (change pulse-spoken-ear).
-        spoken: "Raised by an earlier version. Old question",
+        // The record carries no sentence: an agent made it, so the
+        // summary's first sentence is spoken, never the fixed one
+        // (change pulse-writing-language).
+        spoken: "Old question",
         sentence_key: "item.raised_by_earlier_version",
         sentence_values: {},
         spoken_summary: "Old question",
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -1171,6 +1178,7 @@ describe("a queue the previous build left (schema 1)", () => {
         text: null,
         spoken_text: null,
         spoken: null,
+        language: null,
         origin: "sync",
         at: raisedAt,
       },
@@ -1456,12 +1464,14 @@ describe("a queue the previous build left (schema 1)", () => {
         id: raised.id,
         text: "Raised by an earlier version.",
         spoken_text: null,
-        // The record carries no sentence: the fixed one is spoken with the
-        // summary after it (change pulse-spoken-ear).
-        spoken: "Raised by an earlier version. Old question",
+        // The record carries no sentence: an agent made it, so the
+        // summary's first sentence is spoken, never the fixed one
+        // (change pulse-writing-language).
+        spoken: "Old question",
         sentence_key: "item.raised_by_earlier_version",
         sentence_values: {},
         spoken_summary: "Old question",
+        language: null,
         details: null,
         changed: null,
         answer: null,
@@ -1517,6 +1527,7 @@ describe("a queue the previous build left (schema 1)", () => {
         text: null,
         spoken_text: null,
         spoken: null,
+        language: null,
         origin: "sync",
         at: pending.first_queued_at,
       },
@@ -1742,7 +1753,7 @@ describe("the time limit", () => {
 });
 
 describe("the sample change of `trigger test` (change pulse-spoken-name)", () => {
-  test("carries the spoken name and the actor, its English sentence whatever the board language", async () => {
+  test("carries the spoken name and the actor, its English sentence, silent, whatever language an earlier release stored", async () => {
     withCommand();
     holdDispatcher();
     raise("Which database?");
@@ -1760,16 +1771,19 @@ describe("the sample change of `trigger test` (change pulse-spoken-name)", () =>
     expect(tested.kind).toBe("ran");
     const [payload] = commandCalls(out);
     expect(payload!.event).toBe("pulse-test");
-    expect(payload!.language).toBe("ru");
+    // The compatibility value: the sample carries no tag.
+    expect(payload!.language).toBe("en");
     const [sample] = payload!.changes;
     expect(sample).toMatchObject({
       project_spoken_name: "Example",
       actor: "agent",
       summary: "A sample change to test the change command",
       text: "A sample change to test the change command",
-      // The sample carries both (change pulse-spoken-ear).
+      // A fixed sentence is never spoken (change pulse-writing-language).
       spoken_text: null,
-      spoken: "A sample change to test the change command",
+      spoken: null,
+      sentence_key: "test.sample",
+      language: null,
     });
   });
 });
@@ -1821,6 +1835,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "id",
     "item",
     "kind",
+    "language",
     "op",
     "origin",
     "previous_token",
@@ -2131,13 +2146,16 @@ describe("an entry of a queue an earlier release wrote (change pulse-spoken-name
       } as PulseTriggerQueue,
       snapshot,
     );
-    // The owner's close keeps the owner's actor and speaks the fixed
-    // sentence with the summary after it.
+    // The owner's close keeps the owner's actor and the fixed
+    // sentence's key; it is silent, its summary's first sentence kept
+    // (change pulse-writing-language).
     expect(changes[0]).toMatchObject({
       actor: "owner",
       project_spoken_name: "My App",
       spoken_text: null,
-      spoken: "Closed by the owner from a terminal. Which database?",
+      spoken: null,
+      spoken_summary: "Which database?",
+      language: null,
     });
     // The agent's close keeps the agent's actor and speaks its own
     // sentence, the pronounced one first.
@@ -2561,7 +2579,7 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
     expect(delivered).toMatchObject({ actor: "agent" });
   });
 
-  test("an archive no record made whose origin is time stays silent; a sync or local one speaks; a stale mark keeps its sentence spoken", () => {
+  test("an archive no record made and a stale mark an earlier release queued are silent: the product's fixed sentence is never spoken", () => {
     const snapshot = snapshotOf(
       item("gone", {
         id: "record-three",
@@ -2574,9 +2592,9 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
         authority: "human",
       }),
     );
-    // The silence is the retention's alone: an archive a sync or a local
-    // write made and an earlier release queued keeps the sentence, as the
-    // fresh path delivers it.
+    // Whatever its origin, a change the product made is silent now (change
+    // pulse-writing-language); a sync or local one keeps the summary's first
+    // sentence for a consumer, a retention's keeps none (change pulse-silence).
     const archive = (origin: string) =>
       queued({
         op: "archived",
@@ -2615,7 +2633,8 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
       actor: "product",
       text: "Archived by an earlier version.",
       spoken_text: null,
-      spoken: "Archived by an earlier version. summary of gone",
+      spoken: null,
+      spoken_summary: "summary of gone",
     });
     expect(changes[2]).toMatchObject({
       op: "archived",
@@ -2623,12 +2642,14 @@ describe("a schema-2 queue an earlier release wrote, delivered now", () => {
       actor: "product",
       text: "Archived by an earlier version.",
       spoken_text: null,
-      spoken: "Archived by an earlier version. summary of gone",
+      spoken: null,
+      spoken_summary: "summary of gone",
     });
     expect(changes[3]).toMatchObject({
       op: "stale",
       actor: "product",
-      spoken: "Has not moved for three days. summary of gone",
+      spoken: null,
+      spoken_summary: "summary of gone",
     });
   });
 });

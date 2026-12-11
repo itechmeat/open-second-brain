@@ -68,6 +68,7 @@ export const ALLOWED_ATTRIBUTES: ReadonlySet<string> = new Set([
   "datetime",
   "dir",
   "href",
+  "lang",
   "id",
   "readonly",
   "tabindex",
@@ -355,6 +356,19 @@ export function textsOf(root: FakeElement): Array<{ text: string; parent: FakeEl
 }
 
 /** The nearest `dir` attribute of an element or its ancestors. */
+/**
+ * The language an element's text is marked with: its own `lang`, else the
+ * nearest ancestor's (`null` when none names one, as the shell's root
+ * `lang="en"` is not a fake element).
+ */
+export function langOf(el: FakeElement | null): string | null {
+  for (let e = el; e !== null; e = e.fakeParent) {
+    const lang = e.fakeAttributes.get("lang");
+    if (lang !== undefined) return lang;
+  }
+  return null;
+}
+
 export function dirOf(el: FakeElement | null): string | null {
   for (let e = el; e !== null; e = e.fakeParent) {
     const dir = e.fakeAttributes.get("dir");

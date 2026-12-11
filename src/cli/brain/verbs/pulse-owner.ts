@@ -45,7 +45,7 @@ import {
   clearPulseProjectOrder,
   writePulseProjectOrder,
 } from "../../../core/pulse/project-order.ts";
-import { pulseBoardLanguage, readSettingsRecords } from "../../../core/pulse/snapshot.ts";
+import { readSettingsRecords } from "../../../core/pulse/snapshot.ts";
 import type { StoreHandle } from "../../../core/store/store-open.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -132,10 +132,9 @@ function parsed(
   }
 }
 
-/** The store, the board language and the owner's write context of a subcommand. */
+/** The store and the owner's write context of a subcommand. */
 interface Owner {
   readonly store: StoreHandle;
-  readonly language: string;
   readonly ctx: {
     readonly vault: string | null;
     readonly configPath: string;
@@ -151,14 +150,12 @@ function owner(sub: string, json: boolean): Owner | number {
   const opened = openPulseStore(configPath);
   if (opened.store === null) return fail(`pulse ${sub}: ${opened.cause}`);
   const store = opened.store;
-  const language = pulseBoardLanguage(store);
   const refused = (reason: string, message: string): number =>
     json
-      ? (okJson({ status: "refused", reason, message, language }), 1)
+      ? (okJson({ status: "refused", reason, message }), 1)
       : fail(`pulse ${sub} refused: ${reason}: ${message}`);
   return {
     store,
-    language,
     ctx: { vault: resolveVault(configPath), configPath, agent: resolveAgentName(configPath) },
     refused,
   };
@@ -176,7 +173,7 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
   if (clear === positional.length > 0) return usageError(ORDER_USAGE);
   const by = owner("order", json);
   if (typeof by === "number") return by;
-  const { store, language, ctx, refused } = by;
+  const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
   // The owner's own word, as every write of the verb: a child session writes nothing.
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
@@ -184,7 +181,7 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
     if (clearPulseProjectOrder(store, ctx).kind === "other-store") {
       return refused("other-store", w.orderOtherStore);
     }
-    if (json) okJson({ status: "ok", order: [], language });
+    if (json) okJson({ status: "ok", order: [] });
     else ok(w.orderCleared);
     return 0;
   }
@@ -211,7 +208,7 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
   if (done.kind === "incomplete") return refused("incomplete-read", w.orderIncomplete(done.shards));
   if (done.kind === "other-store") return refused("other-store", w.orderOtherStore);
   const order = named.map((p) => ({ id: p.id, letters: p.letters, name: p.name }));
-  if (json) okJson({ status: "ok", order, language });
+  if (json) okJson({ status: "ok", order });
   else ok(w.orderSet(named.map((p) => p.letters ?? p.name)));
   return 0;
 }
@@ -235,7 +232,7 @@ export function cmdPulseName(argv: ReadonlyArray<string>): number {
   if (positional.length !== (clear ? 1 : 2)) return usageError(NAME_USAGE);
   const by = owner("name", json);
   if (typeof by === "number") return by;
-  const { store, language, ctx, refused } = by;
+  const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [arg, raw] = positional as [string, string | undefined];
@@ -276,7 +273,7 @@ export function cmdPulseName(argv: ReadonlyArray<string>): number {
     default: {
       const shown =
         done.kind === "saved" ? done.name : done.kind === "unchanged" ? done.name : null;
-      if (json) okJson({ status: "ok", key, letters, name: shown, language });
+      if (json) okJson({ status: "ok", key, letters, name: shown });
       else ok(shown === null ? w.nameCleared(letters) : w.nameSet(letters, shown));
       return 0;
     }
@@ -328,7 +325,7 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   if (positional.length !== 2) return usageError(ADOPT_USAGE);
   const by = owner("adopt", json);
   if (typeof by === "number") return by;
-  const { store, language, ctx, refused } = by;
+  const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [rawKey, rawTarget] = positional as [string, string];
@@ -351,7 +348,7 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   switch (done.kind) {
     case "adopted": {
       const shown = targetLabel(fold, done.target, store);
-      if (json) okJson({ status: "ok", key, target: shown.key, items: done.items, language });
+      if (json) okJson({ status: "ok", key, target: shown.key, items: done.items });
       else ok(w.adoptDone(key, shown.label, done.items));
       return 0;
     }
@@ -395,7 +392,7 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
   if (positional.length !== 2) return usageError(MOVE_USAGE);
   const by = owner("move", json);
   if (typeof by === "number") return by;
-  const { store, language, ctx, refused } = by;
+  const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   const [rawToken, rawTarget] = positional as [string, string];
@@ -410,7 +407,6 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
           previous_token: done.previousToken,
           token: done.token,
           target: done.target.key ?? PULSE_OUTSIDE_ID,
-          language,
           ...(done.boardError !== undefined ? { board_error: done.boardError } : {}),
         });
       } else {
@@ -431,7 +427,6 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
           token: done.token,
           target: done.target.key ?? PULSE_OUTSIDE_ID,
           message: line,
-          language,
         });
       } else {
         ok(`=${done.token} move: ${line}`);
@@ -450,7 +445,6 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
           reason: "invalid",
           message,
           candidates: done.items.map((e) => e.item),
-          language,
         });
         return 1;
       }

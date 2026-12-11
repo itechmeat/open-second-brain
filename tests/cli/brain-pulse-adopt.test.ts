@@ -209,8 +209,8 @@ describe("o2b brain pulse adopt", () => {
       key: "zz",
       target: "outside",
       items: 1,
-      language: "en",
     });
+    expect(JSON.parse(result.stdout)).not.toHaveProperty("language");
     expect(adoptions()[0]?.body).toMatchObject({
       old_key: "zz",
       outside: true,

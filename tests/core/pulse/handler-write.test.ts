@@ -635,7 +635,6 @@ describe("the answer", () => {
     );
     expect(answer).toMatchObject({
       status: "ok",
-      language: "en",
       group: "alpha",
       lines: "recorded",
     });

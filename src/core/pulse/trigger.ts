@@ -59,7 +59,7 @@ import {
 import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
 import { leftOutLine, type LeftOut } from "./causal-scope.ts";
-import { spokenFixedParts, spokenOfChange } from "./text-shape.ts";
+import { spokenOfChange, spokenSummaryOf } from "./text-shape.ts";
 import {
   PULSE_SENTENCES,
   pulseOpSentenceKeys,
@@ -349,14 +349,18 @@ function resolvedChange(change: unknown, context: EarlierQueueContext): Resolved
       // carryOver.
       ...noRecordSentence,
       spoken_text: null,
-      // A change no record made speaks the fixed sentence with the item's
-      // summary after it; a change with a record has both filled in
-      // carryOver (change pulse-spoken-ear). An archive whose origin is
-      // time — a retention or a reached checkpoint — stays silent (change
-      // pulse-silence); a stale mark keeps its sentence.
-      ...(op !== "stale" && change["origin"] === "time"
-        ? { spoken: null, spoken_summary: null }
-        : spokenFixedParts(noRecordSentence.text, pulseOneLine(change["summary"]))),
+      // A change no record made is the product's: its fixed sentence is
+      // never spoken (change pulse-writing-language); a change with a
+      // record has both filled in carryOver (change pulse-spoken-ear). An
+      // archive whose origin is time — a retention or a reached checkpoint
+      // — keeps no summary either (change pulse-silence).
+      spoken: null,
+      spoken_summary:
+        op !== "stale" && change["origin"] === "time"
+          ? null
+          : spokenSummaryOf(pulseOneLine(change["summary"])),
+      // No agent's tag is known for a change of a queue 2.2.0 wrote.
+      language: null,
       // The item's details, filled in carryOver from the snapshot where
       // the item is reachable there; a schema 2 queue an earlier release
       // wrote gets the same at delivery (change pulse-whole-item).
@@ -508,9 +512,21 @@ export function namedQueueChanges(
       .map(itemChange)
       .map(wholeOf)
       .map((c) => voicedItemChange(c, entryOf))
-      .map((c) => sentencedItemChange(c, entryOf)),
-    line_changes: queue.line_changes.map(named).map(spoken).map(lineChange).map(voicedLineChange),
-    project_changes: queue.project_changes ?? [],
+      .map((c) => sentencedItemChange(c, entryOf))
+      .map((c) => taggedItemChange(c, entryOf)),
+    line_changes: queue.line_changes
+      .map(named)
+      .map(spoken)
+      .map(lineChange)
+      .map(voicedLineChange)
+      .map((c) => (Object.hasOwn(c, "language") ? c : { ...c, language: null })),
+    // A project change carries a fixed sentence alone: never spoken
+    // (change pulse-writing-language), whatever an earlier build queued.
+    project_changes: (queue.project_changes ?? []).map((c) => ({
+      ...c,
+      spoken: null,
+      language: Object.hasOwn(c, "language") ? c.language : null,
+    })),
   };
 }
 
@@ -554,6 +570,7 @@ function voicedItemChange(
         text: withSpoken.text,
         spoken_text: withSpoken.spoken_text,
         fixed: withSpoken.actor === "product",
+        actor: withSpoken.actor,
       },
       withSpoken.summary,
     );
@@ -572,6 +589,7 @@ function voicedItemChange(
       spoken_text: pronounced,
       fixed: found.fixed ?? false,
       via: found.via ?? null,
+      actor: withSpoken.actor,
     },
     withSpoken.summary,
   );
@@ -662,6 +680,30 @@ function sentencedItemChange(
   };
 }
 
+/**
+ * The language tag of a change and the voice of its fixed sentence
+ * (change pulse-writing-language), for a change of any queue: a queue a
+ * release before this change wrote holds no `language`, which is
+ * restored from the record's entry in the snapshot where it is reachable,
+ * else `null`; and an earlier release spoke a fixed sentence, which no
+ * change says now: a change with a key speaks only `spoken_summary`, the
+ * summary's first sentence, and only when an agent made it (as
+ * {@link spokenOfChange} decides for a fresh change). `text` stands.
+ */
+function taggedItemChange(
+  change: PulseItemChange,
+  entryOf: (change: {
+    readonly id: string | null;
+    readonly item: string;
+  }) => SnapshotDiffEntry | undefined,
+): PulseItemChange {
+  const tagged: PulseItemChange = Object.hasOwn(change, "language")
+    ? change
+    : { ...change, language: entryOf(change)?.language ?? null };
+  if (tagged.sentence_key === null) return tagged;
+  return { ...tagged, spoken: tagged.actor === "agent" ? tagged.spoken_summary : null };
+}
+
 /** The same for a line change (change pulse-spoken-ear): `spoken` is the spoken sentence, else the text. */
 function voicedLineChange(change: PulseLineChange): PulseLineChange {
   const withSpoken: PulseLineChange = Object.hasOwn(change, "spoken_text")
@@ -701,6 +743,7 @@ function carriedLineChange(change: unknown, strings: PulseStrings): PulseLineCha
     text: null,
     spoken_text: null,
     spoken: null,
+    language: null,
     origin: change["origin"],
     at: change["at"],
   };
@@ -821,9 +864,12 @@ function carryOver(
           spoken_text: entry.spoken_text ?? null,
           fixed: entry.fixed ?? false,
           via: entry.via ?? null,
+          actor: entry.authority === "human" ? "owner" : "agent",
         },
         change.summary,
       ),
+      // The tag the writing agent stated, as the entry holds it.
+      language: entry.language ?? null,
     };
   });
   const lines = (parsed["line_changes"] as unknown[]).map((raw) => carriedLineChange(raw, strings));

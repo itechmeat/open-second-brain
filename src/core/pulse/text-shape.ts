@@ -32,7 +32,7 @@
 
 import { escapeRegex } from "../strings.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
-import { PULSE_CHANGE_PHRASES, pulseLatinScript } from "./i18n.ts";
+import { PULSE_CHANGE_PHRASES } from "./i18n.ts";
 import {
   PULSE_ANSWER_MAX,
   PULSE_CHANGE_TEXT_MAX,
@@ -693,8 +693,7 @@ export interface LinesInput {
  * The hint every refusal of a `spoken_text` ends with: the field is for
  * the ear, so whatever is refused is written out in words.
  */
-const PRONUNCIATION_HINT =
-  "write numbers and names in words as they are pronounced in the board language";
+const PRONUNCIATION_HINT = "write numbers and names in words as they are pronounced";
 
 /** A refusal of a `spoken_text`: the field named, the hint appended (the one place of the rule). */
 const spokenRefusal = (field: string, message: string): ShapeProblem => ({
@@ -720,14 +719,14 @@ const SPOKEN_MARK_RUN_RE = /([\p{P}\p{S}])\1{2,}/u;
  * spoken in its place). Every refusal of {@link changeTextProblem}
  * applies, with its limit {@link PULSE_SPOKEN_TEXT_MAX}; besides them, no
  * ASCII digit, no mark of code or markup, no run of two or more
- * exclamation or question marks, no mark three times in a row, and no
- * Latin letter when the board language's script is not Latin. Every
- * refusal names the field and ends with the hint to write numbers and
- * names in words.
+ * exclamation or question marks, and no mark three times in a row. No
+ * text is refused for its language or its script (change
+ * pulse-writing-language): it is written in the language the agent
+ * speaks with the user. Every refusal names the field and ends with the
+ * hint to write numbers and names in words.
  */
 export function spokenTextProblem(
   value: unknown,
-  language: string,
   tokens: ReadonlySet<string>,
   field: string,
 ): ShapeProblem | null {
@@ -761,13 +760,6 @@ export function spokenTextProblem(
       field,
       `${field} holds the same mark three times or more (${run[0]}): write one mark or words`,
     );
-  // Compatible forms count as the letter they render: NFKC first, then
-  // the whole Unicode Latin script, not ASCII letters alone.
-  const normalized = text.normalize("NFKC");
-  if (!pulseLatinScript(language)) {
-    const latin = /\p{Script=Latin}/u.exec(normalized);
-    if (latin !== null) return spokenRefusal(field, `${field} holds a Latin letter (${latin[0]})`);
-  }
   return null;
 }
 
@@ -790,50 +782,36 @@ export function firstSentence(summary: string): string {
 }
 
 /**
- * What a voice says for a change whose sentence the product wrote (change
- * pulse-spoken-ear): short, so the ear learns that there is an update and
- * what it is about. The fixed sentence, then the first sentence of the
- * item's summary when it holds at most {@link PULSE_SPOKEN_SUMMARY_MAX}
- * code points; a longer first sentence is never cut, the fixed sentence is
- * spoken alone. Only what a voice says is short: every field of the item
+ * The first sentence of an item's summary as the product cuts it for the
+ * ear (change pulse-spoken-ear, change pulse-sentence-key): `null` when
+ * it holds more than {@link PULSE_SPOKEN_SUMMARY_MAX} code points, which
+ * is never cut. Only what a voice says is short: every field of the item
  * stays whole (change pulse-whole-item).
  */
-export function spokenFixedSentence(sentence: string, summary: string): string {
-  return spokenFixedParts(sentence, summary).spoken;
-}
-
-/**
- * {@link spokenFixedSentence} with its parts (change pulse-sentence-key):
- * `spoken`, and `spoken_summary`, what `spoken` carries after the fixed
- * sentence and one space, `null` when the fixed sentence is spoken alone.
- */
-export function spokenFixedParts(
-  sentence: string,
-  summary: string,
-): { readonly spoken: string; readonly spoken_summary: string | null } {
+export function spokenSummaryOf(summary: string): string | null {
   const first = firstSentence(summary);
-  return first !== "" && codePoints(first) <= PULSE_SPOKEN_SUMMARY_MAX
-    ? { spoken: `${sentence} ${first}`, spoken_summary: first }
-    : { spoken: sentence, spoken_summary: null };
+  return first !== "" && codePoints(first) <= PULSE_SPOKEN_SUMMARY_MAX ? first : null;
 }
 
 /**
  * The one rule of what a voice says for a change (change
- * pulse-spoken-ear), shared by the fresh diff and every queue an earlier
- * release wrote, so the two never drift. Takes the sentence as the fold
- * or the snapshot entry holds it, and the item's summary:
+ * pulse-spoken-ear, change pulse-writing-language), shared by the fresh
+ * diff and every queue an earlier release wrote, so the two never drift.
+ * Takes the sentence as the fold or the snapshot entry holds it, who made
+ * the change, and the item's summary:
  *
  *  - a change the owner's mark of a notice seen made (`via: "seen"`) is
- *    silent: `spoken` is `null`, whatever the sentence says, while
- *    `spoken_text` and `text` stand unchanged;
+ *    silent: `spoken` and `spoken_summary` are `null`, while `spoken_text`
+ *    and `text` stand unchanged;
  *  - a fixed sentence (the product's template, marked where the text was
- *    chosen) is spoken with the summary's short first sentence after it
- *    ({@link spokenFixedSentence});
- *  - any other sentence is spoken as it stands, `spoken_text` first.
- *
- * `spoken_summary` is what `spoken` carries after the fixed sentence and
- * one space (change pulse-sentence-key), `null` when it carries nothing
- * after it or the sentence is the writer's.
+ *    chosen) is never spoken: the product's English is no text the owner
+ *    reads aloud. `spoken_summary` is the summary's short first sentence
+ *    ({@link spokenSummaryOf}), the writer's own words; a change an agent
+ *    made speaks it (a record of 2.2.0, say), and one the owner or the
+ *    product made is silent (`spoken` `null`), its `spoken_summary` kept
+ *    for a consumer that says its own sentence for the key;
+ *  - any other sentence is the writer's: spoken as it stands,
+ *    `spoken_text` first, and `spoken_summary` is `null`.
  */
 export function spokenOfChange(
   change: {
@@ -841,6 +819,7 @@ export function spokenOfChange(
     readonly spoken_text: string | null;
     readonly fixed: boolean;
     readonly via?: "seen" | null;
+    readonly actor: "agent" | "owner" | "product";
   },
   summary: string,
 ): {
@@ -850,13 +829,19 @@ export function spokenOfChange(
 } {
   if (change.via === "seen")
     return { spoken_text: change.spoken_text, spoken: null, spoken_summary: null };
-  return change.fixed
-    ? { spoken_text: null, ...spokenFixedParts(change.text, summary) }
-    : {
-        spoken_text: change.spoken_text,
-        spoken: change.spoken_text ?? change.text,
-        spoken_summary: null,
-      };
+  if (change.fixed) {
+    const first = spokenSummaryOf(summary);
+    return {
+      spoken_text: null,
+      spoken: change.actor === "agent" ? first : null,
+      spoken_summary: first,
+    };
+  }
+  return {
+    spoken_text: change.spoken_text,
+    spoken: change.spoken_text ?? change.text,
+    spoken_summary: null,
+  };
 }
 
 /**

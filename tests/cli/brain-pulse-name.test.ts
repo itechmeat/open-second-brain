@@ -135,7 +135,7 @@ describe("o2b brain pulse name", () => {
     expect((await groups()).find((g) => g.project === "my-app")?.project_name).toBe("My App");
   });
 
-  test("--json answers status, key, letters, name and language; --clear removes it", async () => {
+  test("--json answers status, key, letters and name, no language; --clear removes it", async () => {
     const letters = await board();
     const set = await o2b(["name", "my-app", "My App", "--json"]);
     expect(JSON.parse(set.stdout)).toEqual({
@@ -144,7 +144,6 @@ describe("o2b brain pulse name", () => {
       key: "my-app",
       letters: letters["my-app"],
       name: "My App",
-      language: "en",
     });
     const cleared = await o2b(["name", "my-app", "--clear", "--json"]);
     expect(cleared.returncode).toBe(0);
@@ -154,7 +153,6 @@ describe("o2b brain pulse name", () => {
       key: "my-app",
       letters: letters["my-app"],
       name: null,
-      language: "en",
     });
     expect(nameRecords().at(-1)?.body).toMatchObject({ entry: "my-app", present: false });
     expect((await groups()).find((g) => g.project === "my-app")?.project_name).toBeNull();

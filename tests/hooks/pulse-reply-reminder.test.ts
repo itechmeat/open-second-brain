@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
 import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
+import { PULSE_LANGUAGE_RULE } from "../../src/core/pulse/language-rule.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -128,21 +129,21 @@ function raiseItem(): void {
 }
 
 describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
-  test("a plain prompt prints the reminder as one fenced line", async () => {
+  test("a plain prompt prints the reminder as one fenced line, ending with the one instruction", async () => {
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +
-        `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder}\n` +
+        `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder} ${PULSE_LANGUAGE_RULE}\n` +
         "</untrusted_source>",
     );
   });
 
-  test("on a board whose language is not English the reminder stays English and names that language", async () => {
+  test("a pulse.language an earlier release stored changes nothing: the reminder names no language", async () => {
     appendSetting("pulse.language", "ru");
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +
-        `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder} Board language: ru. Write every text the owner reads in ru.\n` +
+        `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder} ${PULSE_LANGUAGE_RULE}\n` +
         "</untrusted_source>",
     );
   });

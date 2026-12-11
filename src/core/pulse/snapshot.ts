@@ -15,7 +15,7 @@
  *     read whole (an unreadable shard: nothing written, a fold made in
  *     memory answered with `incomplete`), the fold, the diff against the
  *     snapshot on disk, and the `settings` stream of `shared` read once
- *     for the board language and the view writer role, without the
+ *     for the view writer role and the project order and names, without the
  *     device clock (the refresh appends nothing, so it never waits for
  *     the clock lock);
  *  3. the new snapshot written atomically; a failed write is noted in the
@@ -67,12 +67,11 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/digest.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import {
-  SETTING_PULSE_LANGUAGE,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_TURN_REMINDER,
 } from "../store/constants.ts";
-import { foldSettings, settingSeeded, settingValue } from "../store/fold-settings.ts";
+import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { prepareRecords } from "../store/fold.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
@@ -82,7 +81,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { partitionDir } from "../store/store-paths.ts";
 import { refreshPulsePage, renderPulsePage } from "../view/pulse-page.ts";
 import { DEVICE_HOOK_AUDIT_DIR } from "../view/constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
+import { PULSE_FIXED_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { foldViewWriter } from "../view/writer-fold.ts";
 import {
   PULSE_AUTHORITIES,
@@ -304,6 +303,8 @@ const isSnapshotSession = (b: unknown): boolean =>
   (b["text"] === undefined || isNullableString(b["text"])) &&
   // Absent in a snapshot of an earlier release, which a reader takes as `null`.
   (b["spoken_text"] === undefined || isNullableString(b["spoken_text"])) &&
+  // Absent in a snapshot of an earlier release, which a reader takes as `null`.
+  (b["language"] === undefined || isNullableString(b["language"])) &&
   isDate(b["at"]) &&
   isString(b["device"]);
 
@@ -378,10 +379,13 @@ function withBlockText(snapshot: Record<string, unknown>): void {
       if (block["text"] === undefined) block["text"] = null;
       // A snapshot of an earlier release holds none (change pulse-spoken-ear).
       if (block["spoken_text"] === undefined) block["spoken_text"] = null;
+      // A snapshot of an earlier release holds none (change pulse-writing-language).
+      if (block["language"] === undefined) block["language"] = null;
     }
     for (const item of group["items"] as Array<Record<string, unknown>>) {
       for (const entry of (item["diff"] ?? []) as Array<Record<string, unknown>>) {
         if (entry["spoken_text"] === undefined) entry["spoken_text"] = null;
+        if (entry["language"] === undefined) entry["language"] = null;
         if (entry["fixed"] === undefined) entry["fixed"] = false;
         if (entry["via"] === undefined) entry["via"] = null;
         // The authority is left as it is when absent: a snapshot an
@@ -518,6 +522,8 @@ function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
     op: entry.op,
     ...entrySentence(entry),
     spoken_text: oneLineOrNull(entry.spoken_text),
+    // The tag the writing agent stated (change pulse-writing-language).
+    language: entry.language,
     // Where the sentence came from, decided where the record's sentence
     // was read (change pulse-spoken-ear): the product's template when the
     // record carried none or marked it so, its writer's own otherwise.
@@ -624,8 +630,6 @@ function buildSnapshot(
     readonly device: string;
     readonly generation: string | null;
     readonly now: number;
-    readonly language: string;
-    readonly languageSeeded: boolean;
     readonly lastChangeAt: string | null;
     readonly source: Readonly<Record<string, SnapshotSource>>;
     /** The owner's order of the projects, `null` when none is set (change pulse-project-order). */
@@ -665,6 +669,7 @@ function buildSnapshot(
         lines: oneLineLines(b.lines),
         text: oneLineOrNull(b.text),
         spoken_text: oneLineOrNull(b.spoken_text),
+        language: b.language,
         at: isoOf(b.at),
         device: b.device,
       })),
@@ -684,8 +689,11 @@ function buildSnapshot(
     device: meta.device,
     built_at: isoOf(meta.now),
     generation: meta.generation,
-    language: meta.language,
-    language_seeded: meta.languageSeeded,
+    // Constants kept for a reader of an earlier release, which refuses a
+    // snapshot without them (change pulse-writing-language): the board
+    // has no language, and nothing seeds one.
+    language: PULSE_FIXED_LANGUAGE,
+    language_seeded: false,
     notice: fold.notice,
     last_change_at: meta.lastChangeAt,
     next_change_at: fold.nextChangeAt === null ? null : isoOf(fold.nextChangeAt),
@@ -693,7 +701,7 @@ function buildSnapshot(
     counts,
     ...(order.length > 0 ? { project_order: order } : {}),
     settings_applied: meta.settingsApplied,
-    fixed_words: PULSE_DEFAULT_LANGUAGE,
+    fixed_words: PULSE_FIXED_LANGUAGE,
     // The project state the change command's project changes are taken
     // from (change pulse-causal-scope), empty projects included.
     projects: snapshotProjects(fold),
@@ -812,6 +820,8 @@ interface ItemChange {
   readonly sentenceKey: string | null;
   readonly sentenceValues: PulseSentenceValues | null;
   readonly spoken_text: string | null;
+  /** The tag the writing agent stated (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
   readonly fixed: boolean;
   /** The semantic marker of the record (change pulse-silence), when its entry holds one. */
   readonly via: "seen" | null;
@@ -869,6 +879,7 @@ function itemChanges(
     sentenceKey: entry.sentence_key ?? null,
     sentenceValues: entry.sentence_values ?? null,
     spoken_text: entry.spoken_text ?? null,
+    language: entry.language ?? null,
     fixed: entry.fixed ?? false,
     via: entry.via ?? null,
     details: item.details,
@@ -971,16 +982,17 @@ function diffPulse(
       // stale mark has no record, and so is the product's.
       const actorChangeOf = (id: string | null): PulseChangeActor =>
         id === null ? "product" : actorOf(folded?.diff.find((entry) => entry.id === id)?.authority);
-      // What a voice says (change pulse-spoken-ear), by the one rule the
-      // queues an earlier release wrote take too ({@link spokenOfChange}):
-      // the writer's sentence, the fixed sentence with the summary after
-      // it for a template, silence for the close the owner's mark of a
-      // notice seen made.
+      // What a voice says (change pulse-spoken-ear, change
+      // pulse-writing-language), by the one rule the queues an earlier
+      // release wrote take too ({@link spokenOfChange}): the writer's
+      // sentence; for a fixed sentence never the sentence, only the
+      // summary's first sentence of a change an agent made; silence for
+      // the close the owner's mark of a notice seen made.
       // A renumber is the board's own repair of a collision: the page and
       // a text feed show the new token, no voice says it (change
       // pulse-causal-scope).
       const voiceOf = (change: ItemChange): ReturnType<typeof spokenOfChange> => {
-        const voice = spokenOfChange(change, item.summary);
+        const voice = spokenOfChange({ ...change, actor: actorChangeOf(change.id) }, item.summary);
         return change.op === "renumbered"
           ? { ...voice, spoken: null, spoken_summary: null }
           : voice;
@@ -1008,6 +1020,7 @@ function diffPulse(
           text: change.text,
           sentence_key: change.sentenceKey,
           sentence_values: change.sentenceValues,
+          language: change.language,
           details: change.details,
           changed: change.changed,
           answer: change.answer,
@@ -1080,6 +1093,8 @@ function diffPulse(
       spoken_text: null,
       spoken: null,
       spoken_summary: null,
+      // An archive carries its fixed sentence alone (change pulse-writing-language).
+      language: null,
       // The item's details as the previous snapshot holds them (change
       // pulse-whole-item); an archive holds no answer, no reason and no
       // list of edited fields.
@@ -1118,6 +1133,8 @@ function diffPulse(
         text: block.text ?? null,
         spoken_text: block.spoken_text ?? null,
         spoken: block.spoken_text ?? block.text ?? null,
+        // The tag the agent stated with the write that set the lines.
+        language: block.language ?? null,
         origin: origin(block.device),
         at: block.at,
       });
@@ -1149,13 +1166,13 @@ function latestChangeAt(previous: string | null, changes: PulseChanges): string 
 // The refresh (design D5)
 // ---------------------------------------------------------------------------
 
-/** The stream of the shared settings: the board language and the view writer role. */
+/** The stream of the shared settings: the view writer role, the project order and names. */
 const SETTINGS_STREAM = "settings";
 
 /**
  * The shards the cheap check watches (design D10.3): the `pulse` shards
  * of `shared`, and the `settings` shards beside them, which carry the
- * board language and the view writer role; `null` when they cannot be
+ * view writer role and the project order and names; `null` when they cannot be
  * listed.
  */
 function boardShards(store: StoreHandle): ShardEntry[] | null {
@@ -1179,7 +1196,11 @@ const sourceKey = (shard: ShardEntry): string => `shared/${shard.rel}`;
  * it, and is rebuilt once whatever its stamps.
  */
 export const PULSE_SETTINGS_APPLIED: ReadonlyArray<string> = Object.freeze([
-  SETTING_PULSE_LANGUAGE,
+  // The key of the board language an earlier release applied (change
+  // pulse-writing-language): no setting now, it stays in the list so a
+  // snapshot this release builds is not rebuilt by an earlier release
+  // still running on the machine, and the reverse.
+  "pulse.language",
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_PROJECT_NAMES,
 ]);
@@ -1192,9 +1213,9 @@ const appliesAll = (disk: PulseSnapshot): boolean =>
 function unchanged(store: StoreHandle, disk: PulseSnapshot, now: number): boolean {
   if (!appliesAll(disk)) return false;
   // A snapshot an earlier release built holds its fixed sentences in the
-  // board language, and its page shows them: it is rebuilt once, with the
-  // old snapshot as the diff baseline, so no change replays.
-  if (disk.fixed_words !== PULSE_DEFAULT_LANGUAGE) return false;
+  // language of its time, and its page shows them: it is rebuilt once,
+  // with the old snapshot as the diff baseline, so no change replays.
+  if (disk.fixed_words !== PULSE_FIXED_LANGUAGE) return false;
   // A diff entry without its authority was written by a release before
   // the actor change: the metadata is rebuilt once, with the old
   // snapshot as the diff baseline, so no change replays and the entries
@@ -1287,9 +1308,6 @@ export function pulseViewWriterRole(store: StoreHandle): boolean | null {
 }
 
 interface BoardSettings {
-  readonly language: string | null;
-  /** Whether `pulse.language` in force was seeded from a write's `owner_language`. */
-  readonly seeded: boolean;
   readonly viewWriter: boolean;
   /** Whether the `settings` stream was read whole: the role is known, not a caller's guess. */
   readonly whole: boolean;
@@ -1299,23 +1317,18 @@ interface BoardSettings {
   readonly names: ReadonlyMap<string, string>;
 }
 
-/** The board language and the view writer role, from the `settings` stream of `shared`. */
+/** The view writer role, the project order and names, from the `settings` stream of `shared`. */
 function readSettings(store: StoreHandle, options: RefreshOptions): BoardSettings {
   const records = readSettingsRecords(store);
   // A caller that knows its role keeps it when the settings cannot be read whole.
   if (records === null)
     return {
-      language: null,
-      seeded: false,
       viewWriter: options.viewWriter ?? false,
       whole: false,
       order: null,
       names: new Map(),
     };
-  const { language, seeded } = boardLanguage(records);
   return {
-    language,
-    seeded,
     viewWriter: options.viewWriter ?? foldViewWriter(records).writer === store.device,
     whole: true,
     order: pulseProjectOrderOf(records),
@@ -1324,40 +1337,9 @@ function readSettings(store: StoreHandle, options: RefreshOptions): BoardSetting
 }
 
 /**
- * The board language and whether it was seeded (design D9): the setting
- * `pulse.language` when a record sets it, else `null` for the default
- * `en`, which stays unset so the first real seed still applies.
- */
-function boardLanguage(records: ReadonlyArray<StoreRecord>): {
-  readonly language: string | null;
-  readonly seeded: boolean;
-} {
-  const settings = foldSettings(records);
-  const value = settingValue(settings, SETTING_PULSE_LANGUAGE);
-  if (typeof value !== "string") return { language: null, seeded: false };
-  return { language: value, seeded: settingSeeded(settings, SETTING_PULSE_LANGUAGE) };
-}
-
-/**
- * The board language now (design D9), for an answer that folds no board,
- * a refusal: `pulse.language` from the `settings` stream read whole, else
- * the default; when that stream cannot be read whole, the language of the
- * snapshot on disk, else the default. Never throws.
- */
-export function pulseBoardLanguage(store: StoreHandle): string {
-  try {
-    const records = readSettingsRecords(store);
-    if (records !== null) return boardLanguage(records).language ?? PULSE_DEFAULT_LANGUAGE;
-  } catch {
-    // a stream that cannot be listed: the snapshot on disk names the language
-  }
-  return readPulseSnapshot(store)?.language ?? PULSE_DEFAULT_LANGUAGE;
-}
-
-/**
  * Whether the turn reminder is on (the setting `pulse.turn_reminder`,
  * change pulse-notices, design D11): from the `settings` stream of
- * `shared` read whole, as the language is. On, the default, when the
+ * `shared` read whole. On, the default, when the
  * stream cannot be read whole or listed. Never throws.
  */
 export function pulseTurnReminderOn(store: StoreHandle): boolean {
@@ -1385,8 +1367,6 @@ function inMemory(
     // Never written, so no index file was written with it.
     generation: null,
     now,
-    language: disk?.language ?? PULSE_DEFAULT_LANGUAGE,
-    languageSeeded: disk?.language_seeded ?? false,
     lastChangeAt: disk?.last_change_at ?? newestAt(fold),
     source: {},
     ...settingsInForce(store, disk),
@@ -1639,18 +1619,14 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
   // one rebuild wrote both.
   const spellings = buildSpellingIndex(fold);
   const generation = sha256Hex(JSON.stringify(spellings));
-  // Settings that cannot be read whole keep the language of the snapshot
-  // on disk, and their shards are stamped as not settled, so the next
+  // Settings that cannot be read whole keep the order and names of the
+  // snapshot on disk, and their shards are stamped as not settled, so the next
   // entry point reads them again instead of trusting this build.
   const built = buildSnapshot(fold, {
     storeId: store.storeId,
     device: store.device,
     generation,
     now,
-    language: settings.whole
-      ? (settings.language ?? PULSE_DEFAULT_LANGUAGE)
-      : (disk?.language ?? PULSE_DEFAULT_LANGUAGE),
-    languageSeeded: settings.whole ? settings.seeded : (disk?.language_seeded ?? false),
     lastChangeAt: disk === null ? newestAt(fold) : disk.last_change_at,
     source: settings.whole ? source : unsettledSettings(source),
     order: settings.whole ? settings.order : (disk?.project_order ?? null),
@@ -1709,7 +1685,7 @@ function rebuild(store: StoreHandle, options: RefreshOptions, deadline: Deadline
       snapshot,
     });
   // A change of the board, or of anything else the page shows (design
-  // D10): its language alone (a settings shard, design D9.2), the marks
+  // D10): a project's order or name alone (a settings shard), the marks
   // "was" (a renumber's mark ended, design D2), the notice of a 2.2.0
   // writer (design D12.3), a block of work lines that ended or went silent
   // and the count of the blocks not shown (design D11), an item moved

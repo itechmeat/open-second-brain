@@ -52,7 +52,7 @@ import {
   PULSE_TRIGGER_SCHEMA,
   PULSE_TRIGGER_TEST_BUFFER,
 } from "./constants.ts";
-import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
+import { PULSE_FIXED_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { pulseSnapshotIndex, pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
 import {
   appendPulseTriggerLog,
@@ -86,7 +86,6 @@ interface PayloadInput {
   readonly event: PulseTriggerPayload["event"];
   readonly storeId: string | null;
   readonly device: string | null;
-  readonly language: string;
   readonly snapshotPath: string | null;
   readonly counts: SnapshotCounts | null;
   readonly previousChangeAt: string | null;
@@ -103,9 +102,16 @@ interface PayloadInput {
  */
 function pulsePayload(input: PayloadInput): PulseTriggerPayload {
   let earliest: number | null = null;
+  // The top-level `language`, kept for compatibility (change
+  // pulse-writing-language): the tag of the newest change that carries
+  // one, the later in the document on a tie, else the fixed words' `en`.
+  let newest: { readonly ms: number; readonly tag: string } | null = null;
   for (const change of [...input.changes, ...input.lineChanges, ...input.projectChanges]) {
     const ms = Date.parse(change.at);
     if (Number.isFinite(ms) && (earliest === null || ms < earliest)) earliest = ms;
+    const tag = change.language ?? null;
+    if (tag !== null && Number.isFinite(ms) && (newest === null || ms >= newest.ms))
+      newest = { ms, tag };
   }
   const previous =
     input.previousChangeAt === null ? Number.NaN : Date.parse(input.previousChangeAt);
@@ -114,7 +120,7 @@ function pulsePayload(input: PayloadInput): PulseTriggerPayload {
     event: input.event,
     store_id: input.storeId,
     device: input.device,
-    language: input.language,
+    language: newest?.tag ?? PULSE_FIXED_LANGUAGE,
     changes: input.changes,
     line_changes: input.lineChanges,
     project_changes: input.projectChanges,
@@ -761,7 +767,6 @@ export async function runPulseDispatcher(
         event: "pulse-changed",
         storeId: store.storeId,
         device: store.device,
-        language: snapshot?.language ?? PULSE_DEFAULT_LANGUAGE,
         snapshotPath: resolve(pulseSnapshotPath(store)),
         counts: snapshot?.counts ?? null,
         previousChangeAt: step.queue.previous_change_at,
@@ -824,7 +829,6 @@ export async function testPulseCommand(
       : limits(store, configPath, new Set()).timeoutMs;
   const now = isoOf(Date.now());
   const snapshot = store === null ? null : readPulseSnapshot(store);
-  const language = snapshot?.language ?? PULSE_DEFAULT_LANGUAGE;
   // The sample change (change pulse-spoken-name): the fields every change
   // of the document carries.
   const strings = PULSE_STRINGS;
@@ -833,7 +837,6 @@ export async function testPulseCommand(
     event: "pulse-test",
     storeId: store?.storeId ?? null,
     device: store?.device ?? null,
-    language,
     snapshotPath: store === null ? null : resolve(pulseSnapshotPath(store)),
     counts: snapshot?.counts ?? null,
     previousChangeAt: null,
@@ -857,8 +860,10 @@ export async function testPulseCommand(
         // The sample's own fixed sentence, by its key (change pulse-sentence-key).
         ...pulseSentenced("test.sample"),
         spoken_text: null,
-        spoken: sample,
+        // A fixed sentence is never spoken (change pulse-writing-language).
+        spoken: null,
         spoken_summary: null,
+        language: null,
         details: null,
         changed: null,
         answer: null,

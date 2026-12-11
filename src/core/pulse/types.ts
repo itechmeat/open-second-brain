@@ -74,6 +74,13 @@ export interface SnapshotDiffEntry {
    */
   readonly spoken_text: string | null;
   /**
+   * The language tag the writing agent stated with the write that made
+   * the change (change pulse-writing-language); `null` when none was
+   * stated or no agent wrote it. Absent in a snapshot of an earlier
+   * release, which a reader takes as `null`.
+   */
+  readonly language?: string | null;
+  /**
    * Whether `text` is the fixed sentence of the op,
    * written by the product or the owner's authority, and not by a writer
    * (change pulse-spoken-ear). Absent in a snapshot of an earlier
@@ -227,6 +234,12 @@ export interface SnapshotSession {
    * release, which a reader takes as `null`.
    */
   readonly spoken_text?: string | null;
+  /**
+   * The language tag the agent stated with the write that set the lines
+   * (change pulse-writing-language); `null` when none. Absent in a
+   * snapshot of an earlier release, which a reader takes as `null`.
+   */
+  readonly language?: string | null;
   /** ISO 8601 instant of the block's last board write. */
   readonly at: string;
   /** The device of its newest lines (for the change command's origin; never shown). */
@@ -302,8 +315,14 @@ export interface PulseSnapshot {
    * never written, and for one of a build before the stamp.
    */
   readonly generation: string | null;
+  /**
+   * Kept for a reader of an earlier release, which refuses a snapshot
+   * without it: always `en` (change pulse-writing-language). The board
+   * has no language; a snapshot an earlier release wrote may hold
+   * another tag, which nothing reads.
+   */
   readonly language: string;
-  /** Whether the board language was seeded from a write's `owner_language` (design D9). */
+  /** Kept for a reader of an earlier release, as `language`: always `false`. */
   readonly language_seeded: boolean;
   /**
    * Whether the page carries the notice that a machine still on 2.2.0
@@ -326,8 +345,9 @@ export interface PulseSnapshot {
   readonly project_order?: ReadonlyArray<string>;
   /**
    * The shared setting keys whose values the build applied (change
-   * pulse-project-names, design D6 "Upgrade"): `pulse.language`,
-   * `pulse.project_order` and `pulse.project_names` in this release.
+   * pulse-project-names, design D6 "Upgrade"): `pulse.project_order` and
+   * `pulse.project_names` in this release, and `pulse.language`, kept so
+   * an earlier release does not rebuild the snapshot (no setting now).
    * Absent in a snapshot of 2.3.0; a snapshot that lacks a key the running
    * release applies is rebuilt once, whatever its stamps.
    */
@@ -335,7 +355,7 @@ export interface PulseSnapshot {
   /**
    * The language of the fixed sentences the snapshot holds: `en` from the
    * release that made every fixed word English. Absent in a snapshot of an
-   * earlier release, whose fixed sentences followed the board language: it
+   * earlier release, whose fixed sentences followed the language of its time: it
    * is rebuilt once, whatever its stamps.
    */
   readonly fixed_words?: string;
@@ -496,6 +516,15 @@ export interface PulseItemChange {
    */
   readonly spoken_summary: string | null;
   /**
+   * The language tag the writing agent stated with the write that made
+   * the change (change pulse-writing-language), a BCP 47 style tag such
+   * as `pt-BR`, as the agent gave it (`owner_language` of its write);
+   * `null` when none was stated or no agent wrote the change (the
+   * owner's commands, the product's acts). A change of a queue a release
+   * before this change wrote is delivered with `null`.
+   */
+  readonly language: string | null;
+  /**
    * The item's details exactly as the snapshot item holds them (change
    * pulse-spoken-ear, the whole item): `null` when it holds none, and on
    * a change of a queue a release before this change wrote whose item is
@@ -556,6 +585,12 @@ export interface PulseLineChange {
   readonly spoken_text: string | null;
   /** The sentence a voice says (change pulse-spoken-ear): `spoken_text` when it was given, else `text`. */
   readonly spoken: string | null;
+  /**
+   * The language tag the agent stated with the write that set the lines
+   * (change pulse-writing-language), as in {@link PulseItemChange};
+   * `null` when none.
+   */
+  readonly language: string | null;
   readonly origin: PulseChangeOrigin;
   readonly at: string;
 }
@@ -628,6 +663,13 @@ export interface PulseProjectChange {
   readonly sentence_key: PulseSentenceKeyName;
   /** The values the sentence of `sentence_key` takes, by name. */
   readonly sentence_values: PulseSentenceValueMap;
+  /**
+   * The language tag the writing agent stated (change
+   * pulse-writing-language): on `letters_changed` made by a rename
+   * through the agent's tool, the tag of that write; `null` on every
+   * other change and where none was stated.
+   */
+  readonly language: string | null;
 }
 
 /** The changes of one rebuild. */
@@ -700,6 +742,13 @@ export interface PulseTriggerPayload {
   readonly event: "pulse-changed" | "pulse-test";
   readonly store_id: string | null;
   readonly device: string | null;
+  /**
+   * Kept for compatibility, always a string (change
+   * pulse-writing-language): the board has no language. The tag of the
+   * newest change of the document an agent wrote that carries one (by
+   * `at`, the later in the document on a tie), else `en`. Each change
+   * carries its own `language`, which a consumer reads instead.
+   */
   readonly language: string;
   readonly changes: ReadonlyArray<PulseItemChange>;
   readonly line_changes: ReadonlyArray<PulseLineChange>;

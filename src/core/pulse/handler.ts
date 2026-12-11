@@ -19,8 +19,8 @@
  *     holds the effects of the earlier accepted ones (`outcomes.ts`; a
  *     rename by `rename.ts`); any refusal refuses the whole call;
  *  4. append the records to the store the board was read from
- *     (never to one the configuration names by then; the seed and the
- *     name of step 5 too): the adoption, the lines, each change's
+ *     (never to one the configuration names by then; the name of step 5
+ *     too): the adoption, the lines, each change's
  *     records (a raise as `pulse-raise` with its token; a project's record
  *     before the first record that names its id; a change that carries
  *     `replaces` carries the predecessors' ids on its own record, design
@@ -29,19 +29,18 @@
  *     projects (design D2), then the `pulse-archive-2` records. A close
  *     that names an answer of the same call is appended after it, in an
  *     append of its own (`append-order.ts`); a partial write reports what to resend.
- *     Records use kinds beside 2.2.0; references name stored or minted ids;
- *  5. after them, still under the lock, the seed of the board language
- *     (design D9) when the write names the owner's language and nothing
- *     holds `pulse.language`: a settings record of its own, appended
- *     apart, so the board records are the write and a seed that cannot be
- *     appended is a warning of the answer (`seed_warning`), never a
- *     refusal and never a write half done;
+ *     Records use kinds beside 2.2.0; references name stored or minted ids.
+ *     An agent's raise, change, work lines and rename carry the language
+ *     tag the write stated (`owner_language`, change
+ *     pulse-writing-language), when it is a tag;
+ *  5. after them, still under the lock, the relayed display names;
  *  6. the lock is released, the snapshot refreshed, the watch service's
  *     wake channel given one byte (design D13; nothing waits for it, and
  *     with no service it writes nothing), and the answer built from it.
  *
- * Every answer, a refusal too, names the board language and carries the
- * instruction to write owner-facing text in it (design D9.3).
+ * No answer names a language: the board has none (change
+ * pulse-writing-language). `owner_language` seeds nothing; a value that is
+ * no tag is accepted and tags nothing.
  *
  * The owner's mark of a notice as seen (change pulse-notices, design D5)
  * is this write too: `writeBoard`, exported for `seen.ts`, takes the mark
@@ -67,20 +66,21 @@ import { inspectStore, openStore, type StoreHandle } from "../store/store-open.t
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { newUlid } from "../store/ulid.ts";
-import { SETTING_PULSE_LANGUAGE, SETTING_SET_KIND } from "../store/constants.ts";
-import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import {
   PULSE_ADOPT_KIND,
   PULSE_ARCHIVE_2_KIND,
   PULSE_CHILD_ROLE,
   PULSE_HOOK_LOCK_BUDGET_MS,
+  PULSE_LINES_SESSION_KIND,
   PULSE_OUTSIDE_ID,
   PULSE_PROJECT_KIND,
   PULSE_RAISE_KIND,
+  PULSE_RENAME_KIND,
   PULSE_RENUMBER_KIND,
   PULSE_SESSION_END_KIND,
   PULSE_STATE_DIR,
   PULSE_STREAM,
+  PULSE_TRANSITION_KIND,
   PULSE_WRITE_LOCK,
   SESSION_ROLE_ENV,
   type PulseAction,
@@ -118,18 +118,13 @@ import { callerProjectLetters, ownerAdoptCommand } from "./owner-command.ts";
 import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
-import {
-  pulseBoardLanguage,
-  readPulseSnapshot,
-  readSettingsRecords,
-  refreshPulse,
-} from "./snapshot.ts";
+import { readPulseSnapshot, readSettingsRecords, refreshPulse } from "./snapshot.ts";
 import { nextToken, projectIdOf, type ProjectTake } from "./tokens.ts";
 import { isLanguageTag } from "./text-shape.ts";
 import type { LinesInput } from "./text-shape.ts";
 import type { PulseSnapshot, PulseResult } from "./types.ts";
 import { pokePulseWake } from "./web-wake.ts";
-import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseLanguageNote } from "./i18n.ts";
+import { PULSE_STRINGS } from "./i18n.ts";
 import { PULSE_ASK_RULE } from "./ask-rule.ts";
 
 /** Who calls, as the tool or the verb resolved it; never named by the caller. */
@@ -178,10 +173,11 @@ export interface PulseWriteInput {
   readonly lines?: LinesInput;
   readonly changes?: ReadonlyArray<PulseChangeInput>;
   /**
-   * The language the owner writes to the agent in (design D9), to be
-   * left out when no owner is in the conversation. On a store with no
-   * `pulse.language`, the first write of an agent that carries it seeds
-   * the setting, marked seeded; the command line never seeds.
+   * The tag of the language the write's texts are in (change
+   * pulse-writing-language), optional: an agent's records carry it, and
+   * the change command reports it as the `language` of the changes the
+   * write makes. Never refused: a value that is no tag such as `en` or
+   * `pt-BR` is not recorded. It sets nothing else.
    */
   readonly owner_language?: string;
 }
@@ -207,15 +203,11 @@ export interface PulseRefusal {
    * read, when its lock stayed busy or when it could not be read whole.
    */
   readonly board?: CompactBoard;
-  /** The board language: every answer names it, a refusal too (design D9.3). */
-  readonly language: string;
-  /** The instruction to write owner-facing text in the board language (design D9.3). */
-  readonly language_note: string;
 }
 
-/** A refusal before the board language is named: {@link inLanguage} names it. */
-export type PulseBoardRefusal = Omit<PulseRefusal, "language" | "language_note">;
-type Refused = PulseBoardRefusal;
+/** A refusal of the board; the name an earlier release gave the shape before the language left it. */
+export type PulseBoardRefusal = PulseRefusal;
+type Refused = PulseRefusal;
 
 /** A rename of the caller's project the fold did not apply: another rename held first (design D3). */
 export interface PulseRenameNotApplied {
@@ -227,9 +219,6 @@ export type PulseWriteAnswer =
   | PulseRefusal
   | {
       readonly status: "ok";
-      readonly language: string;
-      /** The instruction to write owner-facing text in the board language (design D9.3). */
-      readonly language_note: string;
       readonly group: string | null;
       /**
        * The display name of `group` (change pulse-project-names, design
@@ -248,13 +237,6 @@ export type PulseWriteAnswer =
        * when there are none.
        */
       readonly renames_not_applied?: ReadonlyArray<PulseRenameNotApplied>;
-      /**
-       * Present when the write named the owner's language to seed an
-       * unset board language (design D9) and the seed could not be
-       * appended: the board records stand, the board language stays as it
-       * was, and a later write that names the language seeds it.
-       */
-      readonly seed_warning?: string;
       /**
        * Present when the records were appended but the board could not be
        * folded again after them: the write stands (a retry writes nothing
@@ -290,8 +272,8 @@ export type PulseReadAnswer =
   | PulseRefusal
   | {
       readonly status: "ok";
-      readonly language: string;
-      readonly language_note: string;
+      /** The ask rule in one line, for a host without hooks (the pulse ask rule). */
+      readonly note: string;
       readonly group: string | null;
       readonly scope: "project" | "all";
       readonly groups: ReadonlyArray<PulseReadGroup>;
@@ -302,8 +284,8 @@ export type PulseReadAnswer =
     }
   | {
       readonly status: "ok";
-      readonly language: string;
-      readonly language_note: string;
+      /** The ask rule in one line, as on the read of the board. */
+      readonly note: string;
       readonly items: ReadonlyArray<FullItem>;
       readonly unknown: ReadonlyArray<string>;
       readonly several: ItemsBySpellings["several"];
@@ -326,17 +308,6 @@ const refused = (
     ...(ownerCommand !== undefined ? { owner_command: ownerCommand } : {}),
   };
 };
-
-/** `refusal` naming the board language `language` and the instruction to write in it. */
-const inLanguage = (refusal: Refused, language: string): PulseRefusal => ({
-  ...refusal,
-  language,
-  language_note: pulseLanguageNote(language),
-});
-
-/** The board language of `store` now, the default off the store. */
-const languageOf = (store: StoreHandle | null): string =>
-  store === null ? PULSE_DEFAULT_LANGUAGE : pulseBoardLanguage(store);
 
 /** The store of this machine, or why the board is not here (design D15). */
 export function openPulseStore(
@@ -385,6 +356,20 @@ function incompleteMessage(shards: ReadonlyArray<string>): string {
   );
 }
 
+/**
+ * The kinds of record an agent's own words make (change
+ * pulse-writing-language): a raise, a transition (an edit, a close, a
+ * withdrawal, a reopen, a relayed answer), a session's work lines and a
+ * rename through the tool. They carry the tag the write stated; what a
+ * write owes (an adoption, a project, a renumber, an archive) carries none.
+ */
+const STATED_KINDS: ReadonlySet<string> = new Set([
+  PULSE_RAISE_KIND,
+  PULSE_TRANSITION_KIND,
+  PULSE_LINES_SESSION_KIND,
+  PULSE_RENAME_KIND,
+]);
+
 /** Whether this process runs as a child session (design D12). */
 export function isChildSession(): boolean {
   return process.env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
@@ -395,8 +380,6 @@ interface WriteDone {
   readonly lines: PulseOutcome | null;
   readonly results: ReadonlyArray<PulseResult>;
   readonly notApplied: ReadonlyArray<PulseRenameNotApplied>;
-  /** Why the seed of the board language could not be appended; `null` when it was, or none was due. */
-  readonly seedWarning: string | null;
   /** Why a relayed display name could not be set after the board records; `null` when it was, or none was due. */
   readonly nameWarning: string | null;
   /** What the owner's mark did; `null` for a write that carried none. */
@@ -405,33 +388,28 @@ interface WriteDone {
   readonly hint: ReplacesHintResult | null;
 }
 
-/** Write to the board (design D8). Every answer names the board language, a refusal too. */
+/** Write to the board (design D8). No answer names a language. */
 export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteAnswer {
   const opened = openPulseStore(call.configPath);
   const store = opened.store;
-  if (isChildSession()) {
-    const language = languageOf(store);
-    return inLanguage(refused("child-session", PULSE_STRINGS.childSession), language);
-  }
-  if (store === null) return inLanguage(notOnStore(opened.cause), PULSE_DEFAULT_LANGUAGE);
+  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (store === null) return notOnStore(opened.cause);
   // No mark: the tool and the verb never carry the owner's mark of a notice.
-  const { answer } = writeBoard(call, input, store);
-  return answer.status === "refused" ? inLanguage(answer, languageOf(store)) : answer;
+  return writeBoard(call, input, store).answer;
 }
 
 type PulseWriteDone = Extract<PulseWriteAnswer, { readonly status: "ok" }>;
 
 /** What {@link writeBoard} did. */
 export interface PulseBoardWrite {
-  /** The answer of the write, its refusal not yet naming the board language. */
+  /** The answer of the write. */
   readonly answer: PulseWriteDone | PulseBoardRefusal;
   /** What the owner's mark did; `null` for a write that carried none, and for a refused one. */
   readonly seen: PulseSeenOutcome | null;
 }
 
 /**
- * A write on the store `store`, its refusals not yet in the board
- * language. `mark` is the owner's mark of a notice as seen (change
+ * A write on the store `store`. `mark` is the owner's mark of a notice as seen (change
  * pulse-notices, design D5): only `pulseMarkSeen` (`seen.ts`) gives one,
  * with human authority; it is planned under the board lock.
  */
@@ -446,21 +424,6 @@ export function writeBoard(
   const refusedWith = (answer: Refused): PulseBoardWrite => ({ answer, seen: null });
   if (caller.authority === "agent" && callerGroup === null)
     return refusedWith(refused("no-group", NO_GROUP_MESSAGE));
-  if (input.owner_language !== undefined && !isLanguageTag(input.owner_language)) {
-    const message = `owner_language must be a language tag such as en or en-GB, not ${JSON.stringify(input.owner_language)}`;
-    return refusedWith(
-      refused("invalid", message, [
-        {
-          index: null,
-          action: null,
-          number: null,
-          reason: "invalid",
-          field: "owner_language",
-          message,
-        },
-      ]),
-    );
-  }
   const agent = caller.agent ?? resolveAgentName(call.configPath);
   let done: WriteDone | Refused;
   try {
@@ -492,12 +455,8 @@ export function writeBoard(
     snapshot === null || callerGroup === null
       ? undefined
       : snapshot.groups.find((g) => g.project === callerGroup);
-  const language =
-    snapshot?.language ?? readPulseSnapshot(store)?.language ?? PULSE_DEFAULT_LANGUAGE;
   const answer: PulseWriteDone = {
     status: "ok",
-    language,
-    language_note: pulseLanguageNote(language),
     group: callerGroup,
     project_name:
       caller.project === null || caller.project === "outside"
@@ -511,7 +470,6 @@ export function writeBoard(
     open_by_agent: group?.open_by_agent ?? {},
     ...(done.hint !== null ? { hint: done.hint.text, hint_tokens: done.hint.tokens } : {}),
     ...(done.notApplied.length > 0 ? { renames_not_applied: done.notApplied } : {}),
-    ...(done.seedWarning !== null ? { seed_warning: done.seedWarning } : {}),
     ...(boardError !== null ? { board_error: boardError } : {}),
     ...(done.nameWarning !== null ? { name_warning: done.nameWarning } : {}),
   };
@@ -534,6 +492,13 @@ function writeLocked(
   for (const record of prepared.records) folder.add(record);
   for (const record of prepared.pending) folder.observe(record);
   const now = Date.now();
+  // The tag of the language the agent stated for its texts (change
+  // pulse-writing-language): recorded only when it is a tag, so a record
+  // an earlier release checks is never refused for it.
+  const stated =
+    call.caller.authority === "agent" && isLanguageTag(input.owner_language)
+      ? input.owner_language
+      : null;
   let view = folder.finish(now);
   if (view.newest !== null)
     observeClock(store.deviceStateDir, store.device, parseHlc(view.newest.hlc)!);
@@ -582,15 +547,12 @@ function writeLocked(
 
   const refusals: ChangeRefusal[] = [];
   const project = call.caller.project;
-  // The board language (design D9): a spoken text is held to its script.
-  const language = pulseBoardLanguage(store);
   const ctx = () => ({
     view,
     group: groupOf(call.caller),
     authority,
     session: call.caller.session,
     mint,
-    language,
     board,
     replaced,
   });
@@ -710,10 +672,6 @@ function writeLocked(
                   project_id: next.projectId,
                   claim: { n: next.n },
                   ...r.body,
-                  // The language the owner writes to the agent in, when the write named it (design D1).
-                  ...(input.owner_language === undefined
-                    ? {}
-                    : { owner_language: input.owner_language }),
                 },
               }
             : r,
@@ -772,7 +730,6 @@ function writeLocked(
         lines: null,
         results: [],
         notApplied: [],
-        seedWarning: null,
         nameWarning: null,
         seen,
         hint: null,
@@ -807,26 +764,6 @@ function writeLocked(
       },
     })),
   );
-  // The seed of the board language (design D9): an agent's write that names
-  // the owner's language, on a store where nothing holds `pulse.language`
-  // (no explicit value, no holding seed), sets it after the board records,
-  // marked seeded. A human write never seeds.
-  const seed: DualWriteRecord | null =
-    input.owner_language !== undefined && authority === "agent" && !languageIsSet(store)
-      ? {
-          stream: "settings",
-          kind: SETTING_SET_KIND,
-          agent,
-          scope: null,
-          topic: null,
-          body: {
-            authority: "agent",
-            key: SETTING_PULSE_LANGUAGE,
-            value: input.owner_language,
-            seeded: true,
-          },
-        }
-      : null;
   const all = [...adoption, ...linesRecords, ...changeRecords, ...tail];
   changeStarts.push(all.length - tail.length);
   const callerGroup = groupOf(call.caller);
@@ -847,15 +784,19 @@ function writeLocked(
             agent,
             scope: null,
             topic: null,
-            body: { ...r.body, authority },
+            body: {
+              ...r.body,
+              authority,
+              // The tag of the language the agent stated for its texts
+              // (change pulse-writing-language), on the records its own
+              // words make; never on what is due.
+              ...(stated !== null && STATED_KINDS.has(r.kind) ? { owner_language: stated } : {}),
+            },
           })),
         storeOf(store, call.configPath),
       ).map((result) => result.record.id),
   );
   if (committed < all.length) return partialWrite(results, changeStarts, committed, linesOutcome);
-  // The board records are the write; the seed is appended after them, on
-  // its own, so it can neither fail them nor be half of them.
-  const seedWarning = seed === null ? null : appendLanguageSeed(store, seed, call.configPath);
   // The relayed display names the same way, under the board's write lock held here.
   const named =
     nameKey === null
@@ -876,7 +817,6 @@ function writeLocked(
     lines: linesOutcome,
     results: settled,
     notApplied,
-    seedWarning,
     nameWarning: named.warning,
     seen,
     hint: replacesHintDue(board, view, groupOf(call.caller), firstNewNotice, carriedReplaces),
@@ -923,29 +863,6 @@ const storeOf = (
   store,
   ...(configPath !== undefined ? { configPath } : {}),
 });
-
-/**
- * Append the seed of the board language (design D9) after a write's board
- * records, to the store `store` the write read and checked: `null` when
- * it is appended, else the warning the answer carries. The write stands
- * either way; the board language stays unset, so a later write that names
- * the owner's language seeds it.
- */
-function appendLanguageSeed(
-  store: StoreHandle,
-  seed: DualWriteRecord,
-  configPath: string | undefined,
-): string | null {
-  try {
-    storeWrite(() => [seed], storeOf(store, configPath));
-    return null;
-  } catch (err) {
-    return (
-      "the write is recorded, but the board language could not be set from owner_language " +
-      `(${err instanceof Error ? err.message : String(err)}); a later write that names it sets it`
-    );
-  }
-}
 
 /**
  * The adoption a write owes (design D4.3): an agent's write from a folder
@@ -1160,17 +1077,6 @@ function folderKeyOf(caller: PulseCaller): string | null {
   return caller.project === null || caller.project === "outside" ? null : caller.project.key;
 }
 
-/**
- * Whether `pulse.language` holds a value (design D9): an explicit value or
- * a holding seed, as the settings fold resolves seeds. Then no write seeds
- * it. A settings stream that cannot be read whole counts as set.
- */
-function languageIsSet(store: StoreHandle): boolean {
-  const records = readSettingsRecords(store);
-  if (records === null) return true;
-  return typeof settingValue(foldSettings(records), SETTING_PULSE_LANGUAGE) === "string";
-}
-
 /** What the end of a session did (design D11.2): one end record appended, or nothing. */
 export type PulseSessionEndOutcome = "recorded" | "nothing";
 
@@ -1279,40 +1185,30 @@ function namesInForce(
   return names;
 }
 
-/** Read the board (design D8). Every answer names the board language, a refusal too. */
 /**
- * The note a read answer carries: the board language note, then the ask
- * rule in one line, a fixed English text whatever the board language (a
- * host without hooks gets the rule from no hook, so the tool's answer
- * repeats it; the pulse ask rule). A write answer keeps the language note
- * alone.
+ * Read the board (design D8). No answer names a language. A read answer
+ * carries `note`, the ask rule in one line, a fixed English text (a host
+ * without hooks gets the rule from no hook, so the tool's answer repeats
+ * it; the pulse ask rule).
  */
-function pulseReadNote(language: string): string {
-  return `${pulseLanguageNote(language)} ${PULSE_ASK_RULE.readNote}`;
-}
-
 export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnswer {
   const opened = openPulseStore(call.configPath);
-  if (opened.store === null) return inLanguage(notOnStore(opened.cause), PULSE_DEFAULT_LANGUAGE);
+  if (opened.store === null) return notOnStore(opened.cause);
   const store = opened.store;
   if (input.tokens !== undefined) {
     const bad = input.tokens.findIndex((text) => parseSpelling(text) === null);
     if (bad >= 0) {
       const number = input.tokens[bad]!;
       const message = `tokens[${bad}] (${number}) is not an item token such as o2b4, or a number of an earlier version such as 12 or 2.1`;
-      return inLanguage(
-        refused("invalid", message, [
-          { index: bad, action: null, number, reason: "invalid", field: "tokens", message },
-        ]),
-        languageOf(store),
-      );
+      return refused("invalid", message, [
+        { index: bad, action: null, number, reason: "invalid", field: "tokens", message },
+      ]);
     }
   }
   const refreshed = refreshPulse(store, {
     now: Date.now,
     ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
   });
-  const language = refreshed.snapshot.language;
   if (input.tokens !== undefined) {
     // The refresh's own fold when it folded; else one read, whose
     // unreadable shards join `incomplete` too.
@@ -1333,8 +1229,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
         : undefined;
     return {
       status: "ok",
-      language,
-      language_note: pulseReadNote(language),
+      note: PULSE_ASK_RULE.readNote,
       ...itemsBySpellings(
         fold,
         input.tokens,
@@ -1356,8 +1251,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
   );
   return {
     status: "ok",
-    language,
-    language_note: pulseReadNote(language),
+    note: PULSE_ASK_RULE.readNote,
     group,
     scope,
     groups: groups.map((g) => ({

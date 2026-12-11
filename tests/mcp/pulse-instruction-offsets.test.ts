@@ -99,12 +99,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.full,
     SHORT_AGENT,
     {
-      core: [304, 1951],
-      guards: [1953, 2599],
-      tail: [4902, 6338],
-      board: [3065, 4900],
-      lastGuardEnd: 3861,
-      total: 6938,
+      core: [304, 1950],
+      guards: [1952, 2598],
+      tail: [4901, 6281],
+      board: [3064, 4899],
+      lastGuardEnd: 3860,
+      total: 6881,
     },
   ],
   [
@@ -112,12 +112,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.writer,
     SHORT_AGENT,
     {
-      core: [304, 1951],
-      guards: [1953, 2599],
-      tail: [2601, 4037],
+      core: [304, 1950],
+      guards: [1952, 2598],
+      tail: [2600, 3980],
       board: null,
-      lastGuardEnd: 2599,
-      total: 5833,
+      lastGuardEnd: 2598,
+      total: 5776,
     },
   ],
   [
@@ -125,12 +125,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.catalog,
     SHORT_AGENT,
     {
-      core: [170, 1817],
-      guards: [1819, 2465],
-      tail: [5075, 6511],
-      board: [3238, 5073],
-      lastGuardEnd: 4034,
-      total: 6511,
+      core: [170, 1816],
+      guards: [1818, 2464],
+      tail: [5074, 6454],
+      board: [3237, 5072],
+      lastGuardEnd: 4033,
+      total: 6454,
     },
   ],
   [
@@ -138,12 +138,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.full,
     LONG_AGENT,
     {
-      core: [359, 2006],
-      guards: [2008, 2654],
-      tail: [4957, 6393],
-      board: [3120, 4955],
-      lastGuardEnd: 3916,
-      total: 6993,
+      core: [359, 2005],
+      guards: [2007, 2653],
+      tail: [4956, 6336],
+      board: [3119, 4954],
+      lastGuardEnd: 3915,
+      total: 6936,
     },
   ],
   [
@@ -151,12 +151,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.writer,
     LONG_AGENT,
     {
-      core: [359, 2006],
-      guards: [2008, 2654],
-      tail: [2656, 4092],
+      core: [359, 2005],
+      guards: [2007, 2653],
+      tail: [2655, 4035],
       board: null,
-      lastGuardEnd: 2654,
-      total: 5888,
+      lastGuardEnd: 2653,
+      total: 5831,
     },
   ],
   [
@@ -164,12 +164,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.catalog,
     LONG_AGENT,
     {
-      core: [225, 1872],
-      guards: [1874, 2520],
-      tail: [5130, 6566],
-      board: [3293, 5128],
-      lastGuardEnd: 4089,
-      total: 6566,
+      core: [225, 1871],
+      guards: [1873, 2519],
+      tail: [5129, 6509],
+      board: [3292, 5127],
+      lastGuardEnd: 4088,
+      total: 6509,
     },
   ],
 ];
@@ -259,7 +259,7 @@ describe("with an agent name of 64 characters no pin is broken", () => {
       "Call check before saying everything is done. When a session leaves work",
     );
     expect(
-      kept.endsWith("When a session leaves work, capture the next steps, every request of t"),
+      kept.endsWith("When a session leaves work, capture the next steps, every request of th"),
     ).toBe(true);
     for (const guard of GUARDING_SENTENCES) expect(cut, guard.text).not.toContain(guard.text);
   });

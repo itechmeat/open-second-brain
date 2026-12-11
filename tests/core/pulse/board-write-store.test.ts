@@ -1,8 +1,8 @@
 /**
  * Every record of a board write goes to the store the board was read from
  * and checked against (review of change pulse-project-names, finding 2):
- * the adoption a first write owes, the work lines and changes, the seed of
- * the board language, and the end record of a session. A switch of the
+ * the adoption a first write owes, the work lines and changes (with the
+ * language tag the write stated), and the end record of a session. A switch of the
  * configuration to another writable store while the write runs is made
  * here through the one module the handler calls between its check and its
  * append: its first answer is the real one, and the configuration names
@@ -97,8 +97,10 @@ describe("a switch of the configuration while a board write runs", () => {
       expect.objectContaining({ old_key: "zz", outside: true }),
     ]);
     expect(ofKind(a.root, "pulse-raise")).toHaveLength(1);
-    // The seed of the board language too goes to the store the write checked.
-    expect(records(a.root, "settings").map((r) => r.body["key"])).toEqual(["pulse.language"]);
+    // The tag the write stated rides on its raise, in the store the write
+    // checked; no setting is written (change pulse-writing-language).
+    expect(ofKind(a.root, "pulse-raise")[0]!.body["owner_language"]).toBe("en");
+    expect(records(a.root, "settings")).toEqual([]);
     // The other store: not one record, its live item still in the old group.
     expect(records(b.root, "pulse")).toHaveLength(before);
     expect(records(b.root, "settings")).toEqual([]);

@@ -26,8 +26,8 @@
  *     (`src/core/pulse/session-block.ts`);
  *   - `turnReminder`: the sentence the per-prompt reminder gains after the
  *     notice rule's (`hooks/pulse-reply.ts`);
- *   - `readNote`: the line a read answer of `brain_pulse` carries after
- *     the board language note, for a host without hooks
+ *   - `readNote`: the line a read answer of `brain_pulse` carries as its
+ *     `note`, for a host without hooks
  *     (`src/core/pulse/handler.ts`);
  *   - `skill` and `aider`: the full wording, every clause, for the
  *     brain-memory skill and the aider context template, the surfaces of
@@ -36,8 +36,8 @@
  * The end-of-turn check (`hooks/lib/pulse-ask-check.ts`) holds an agent
  * to the rule; its message is its own.
  *
- * Every text here is a fixed text of the product, so it is English
- * whatever the board language, like every fixed word: it stands apart
+ * Every text here is a fixed text of the product, so it is English,
+ * like every fixed word: it stands apart
  * from the board's fixed words (`PULSE_STRINGS`), and a surface appends
  * it to them.
  *
@@ -65,7 +65,7 @@ export interface PulseAskRule {
   readonly footer: string;
   /** The sentence the turn reminder gains. */
   readonly turnReminder: string;
-  /** The line a read answer carries after the board language note. */
+  /** The line a read answer carries as its `note`. */
   readonly readNote: string;
   /** The full wording, for the brain-memory skill. */
   readonly skill: string;
@@ -102,7 +102,7 @@ export const PULSE_ASK_RULE: PulseAskRule = Object.freeze({
     "raise (not notice), edit, reopen: blocked only when no safe work remains, else " +
     "continuing with meanwhile.",
   meanwhile:
-    "With continuing: what you do meanwhile and on which assumption, in the board language. " +
+    "With continuing: what you do meanwhile and on which assumption. " +
     "Asks are for irreversible or outward steps, new scope, real ambiguity.",
   footer: "Asks too: no item, nothing asked; decide and go on.",
   turnReminder:

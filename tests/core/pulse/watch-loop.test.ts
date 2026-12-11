@@ -139,7 +139,7 @@ describe("the loop keeps the page current with no session (A11)", () => {
     expect(readdirSync(a.view)).toEqual([VIEW_PULSE_PAGE]);
   });
 
-  test("a change of the board language alone is on the next page", async () => {
+  test("a pulse.language an earlier release stored changes nothing on the page", async () => {
     const a = writerMachine();
     raiseOn(a.machine, caller, "One item");
     await start(a, new TestClock());
@@ -151,7 +151,11 @@ describe("the loop keeps the page current with no session (A11)", () => {
       agent: "owner",
       body: { key: "pulse.language", value: "ru", authority: "human" },
     });
-    expect(await until(() => (a.page() ?? "").includes("Language: ru."))).toBe(true);
+    const before = a.page();
+    // The next check reads the settings shard and finds nothing to show.
+    await until(() => false, 1500);
+    expect(a.page()).toBe(before);
+    expect(a.page()).not.toContain("Language");
   });
 
   test("a deleted page is written again at the next check", async () => {

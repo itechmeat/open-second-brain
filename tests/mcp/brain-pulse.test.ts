@@ -24,6 +24,7 @@ import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
+import { PULSE_LANGUAGE_RULE } from "../../src/core/pulse/language-rule.ts";
 import { PULSE_TOOLS } from "../../src/mcp/brain/pulse-tools.ts";
 import {
   evaluateToolCapabilities,
@@ -401,7 +402,6 @@ describe("the shape of the arguments", () => {
     ),
     ["a scope outside its list", { op: "read", scope: "mine" }],
     ["owner_language on a read", { op: "read", owner_language: "ru" }],
-    ["owner_language: 5", { op: "write", owner_language: 5, changes: [change] }],
   ] as const)("%s fails as invalid parameters", async (_name, args) => {
     const err = await refusal(args as unknown as Answer);
     expect(err.code).toBe(INVALID_PARAMS);
@@ -758,19 +758,15 @@ describe("tokens, renames, answers by item and change texts (design D3, D6, D15)
   });
 });
 
-describe("the board language (design D9)", () => {
-  test("every read and write answer names the board language and the rule to write in it, also for an empty board", async () => {
+describe("no board language (change pulse-writing-language)", () => {
+  test("no read or write answer names a language; a read carries the ask rule as its note", async () => {
     const empty = await call({ op: "read" });
-    expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
-    expect(empty["language_note"]).toContain("Board language: en.");
-    expect(empty["language_note"]).toContain("in en");
-    // A read answer ends with the ask rule, in English whatever the board
-    // language (the pulse ask rule); a write answer does not carry it.
-    expect(empty["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
+    expect(empty).toMatchObject({ status: "ok", groups: [], note: PULSE_ASK_RULE.readNote });
+    expect(empty).not.toHaveProperty("language");
+    expect(empty).not.toHaveProperty("language_note");
     const written = await call({ ...raise("Какую базу взять?"), owner_language: "ru" });
-    expect(written).toMatchObject({ status: "ok", language: "ru" });
-    expect(written["language_note"]).toContain("Board language: ru.");
-    expect(written["language_note"]).not.toContain(PULSE_ASK_RULE.readNote);
+    expect(written).toMatchObject({ status: "ok" });
+    expect(JSON.stringify(written)).not.toMatch(/"language"|language_note|seed_warning/u);
     for (const args of [
       { op: "read" },
       { op: "read", scope: "all" },
@@ -778,25 +774,25 @@ describe("the board language (design D9)", () => {
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one server, one call at a time
       const answer = await call(args);
-      expect(answer).toMatchObject({ status: "ok", language: "ru" });
-      expect(answer["language_note"]).toContain("ru");
-      expect(answer["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
+      expect(answer).toMatchObject({ status: "ok", note: PULSE_ASK_RULE.readNote });
+      expect(JSON.stringify(answer)).not.toMatch(/"language"|language_note|Board language/u);
     }
   });
 
-  test("a write naming a language that is no tag is refused invalid naming owner_language and writes nothing", async () => {
-    const answer = await call({ ...raise("x"), owner_language: "not a tag" });
-    expect(answer).toMatchObject({
-      status: "refused",
-      reason: "invalid",
-      refusals: [{ field: "owner_language", reason: "invalid" }],
-    });
-    expect(records()).toEqual([]);
+  test("an owner_language that is no tag, or no string, is accepted and tags nothing", async () => {
+    for (const value of ["not a tag", 5]) {
+      // oxlint-disable-next-line no-await-in-loop -- one server, one call at a time
+      const answer = await call({ ...raise(`x ${String(value)}`), owner_language: value });
+      expect(answer).toMatchObject({ status: "ok" });
+    }
+    expect(records().every((r) => !("owner_language" in r.body))).toBe(true);
   });
 
-  test("the tool and every owner-facing text field name the board language; details are plain text", () => {
+  test("the tool carries the one instruction once; no field names a board language; details are plain text", () => {
     const tool = PULSE_TOOLS[0]!;
-    expect(tool.description).toContain("board language");
+    // Once, on owner_language: the tool's description is held to 300 characters.
+    expect(JSON.stringify(tool).split(PULSE_LANGUAGE_RULE)).toHaveLength(2);
+    expect(JSON.stringify(tool)).not.toContain("board language");
     const schema = tool.inputSchema as {
       properties: Record<
         string,
@@ -807,28 +803,13 @@ describe("the board language (design D9)", () => {
         }
       >;
     };
-    const lines = schema.properties["lines"]!.properties!;
     const change = schema.properties["changes"]!.items!.properties;
-    const texts = {
-      now: lines["now"]!,
-      recent: lines["recent"]!,
-      next: lines["next"]!,
-      "lines.change_text": lines["change_text"]!,
-      summary: change["summary"]!,
-      details: change["details"]!,
-      meanwhile: change["meanwhile"]!,
-      answer: change["answer"]!,
-      reason: change["reason"]!,
-    };
-    for (const [name, property] of Object.entries(texts)) {
-      expect(property.description, name).toContain("board language");
-    }
     expect(change["details"]!.description).toContain("plain text");
     expect(change["details"]!.description).not.toContain("Markdown");
     // Details are written in lines (change pulse-notices, D6): one option or
     // step per line, numbered for a choice, and what the pages draw of them.
     expect(change["details"]!.description).toBe(
-      "raise, edit: plain text, at most 1500, in the board language; one option or step per " +
+      "raise, edit: plain text, at most 1500; one option or step per " +
         "line, numbered for a choice; lines and lists render, no other markup (null clears).",
     );
     expect(change["details"]!.description.length).toBeLessThanOrEqual(PROPERTY_DESCRIPTION_MAX);
@@ -840,14 +821,16 @@ describe("the board language (design D9)", () => {
       "read aloud",
       "a raise's gist",
       "what changed and for what",
-      "board language",
       "one line",
       "max 140",
       "no addresses, files, tokens, ids, code",
     ])
       expect(changeText, words).toContain(words);
     expect(schema.properties["changes"]!.description).toContain("no reference to earlier messages");
-    expect(schema.properties["owner_language"]!.description).toContain("no owner");
+    const ownerLanguage = schema.properties["owner_language"]!.description;
+    expect(ownerLanguage).toStartWith(PULSE_LANGUAGE_RULE);
+    for (const words of ["optional", "tag", "sets nothing"])
+      expect(ownerLanguage, words).toContain(words);
   });
 });
 
@@ -870,7 +853,7 @@ describe("the sentence of a write that changes the work lines (change pulse-spok
       "a write that changes them needs change_text",
     );
     const sentence = schema.properties["lines"]!.properties["change_text"]!;
-    for (const words of ["board language", "required", "under change_text's rule", "clear it"])
+    for (const words of ["required", "under change_text's rule", "clear it"])
       expect(sentence.description, words).toContain(words);
   });
 
@@ -1032,7 +1015,7 @@ const render = (scope: ToolScope, window?: RuntimeCapabilityWindow): string =>
 describe("the instructions", () => {
   // Every sentence of the core, the guards and the tail (change
   // pulse-notices, design D2): the reply rule with its forms, the rule to
-  // raise every ask, the notice rule, the change text, the board language,
+  // raise every ask, the notice rule, the change text, the language instruction,
   // the rule for child sessions and subagents and the shell rule; whose
   // words and whose authority a write carries; the rarer mechanics.
   const RULES = [...PULSE_CORE_SENTENCES, ...PULSE_GUARD_SENTENCES, ...PULSE_TAIL_SENTENCES];

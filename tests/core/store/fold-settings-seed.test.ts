@@ -1,6 +1,6 @@
 /**
  * Seeded settings in the shared settings fold (change pulse-repair,
- * design D9; `src/core/store/FORMAT.md`, `pulse.language`): a
+ * design D9; `src/core/store/FORMAT.md`, `pulse.language`, a key now retired): a
  * `setting-set` that carries `seeded: true` is a seed. Among seeds the
  * first in record order holds, whatever the arrival order; a later seed
  * never replaces an earlier seed or an explicit value; an explicit set
@@ -9,11 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import {
-  SETTING_PULSE_LANGUAGE,
-  SETTING_SET_KIND,
-  SETTING_UNSET_KIND,
-} from "../../../src/core/store/constants.ts";
+import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import {
   foldSettings,
@@ -22,7 +18,10 @@ import {
 } from "../../../src/core/store/fold-settings.ts";
 import { rec, seededRandom, shuffled } from "./fixtures/fold-records.ts";
 
-const KEY = SETTING_PULSE_LANGUAGE;
+// The one key releases through 2.6.2 seeded (the pulse board's language,
+// retired by change pulse-writing-language); the store's seed rule holds
+// for any key, so a store such a release wrote folds the same way.
+const KEY = "pulse.language";
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 
 /** An agent's seed of `value`, at minute `minute` on `device`. */

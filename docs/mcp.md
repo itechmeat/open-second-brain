@@ -1952,7 +1952,7 @@ same board from a terminal with `o2b brain pulse` (see
 
 1. `scope: "project"` (the default) answers the caller's project, and every
    project when the caller has none; `scope: "all"` answers every project.
-   The answer is `{ status: "ok", language, language_note, group, scope,
+   The answer is `{ status: "ok", note, group, scope,
    groups: [ { project, lines, sessions, more_sessions, items, more,
    open_by_agent } ], replies: [ { token, project, answer, answered_at } ]
    }`. The groups come in the page's order; `sessions` are the project's
@@ -1972,7 +1972,7 @@ same board from a terminal with `o2b brain pulse` (see
    (else `null`); no token ever holds a device id.
 2. `tokens` (1 to 20 spellings of any form: a token, a 2.2.0 number, a
    former spelling) answers the full items they name, archived and
-   displaced ones included: `{ status: "ok", language, language_note,
+   displaced ones included: `{ status: "ok", note,
    items: [ { id, token, former_tokens, displaced, was, project, kind,
    state, round, waiting, meanwhile, deadline, summary, details, key,
    agent, device, session, raised_at, updated_at, stale, archived,
@@ -2016,11 +2016,13 @@ by waiting, deadline, age
 or activity. There is no priority field and no cap on the number of
 items.
 
-Every answer, read or write, a refusal too, names the board language in
-`language` and carries `language_note`, the instruction to write every
-text the owner reads (summaries, details, work lines, answers, change
-texts) in that language, also for an empty board. A refusal off the store
-names `en`.
+No answer, read or write, a refusal included, names a language: the
+board has none (change pulse-writing-language). A read answer carries
+`note`, the ask rule in one line, for a host without hooks. Every text the
+owner reads on the board (summaries, details, work lines, answers, change
+texts, spoken texts) is written in the language the agent speaks with the
+user in its session, or in another one the user asks for; see "Language,
+session start and `brain_context`" below.
 
 ### Writing the board
 
@@ -2050,11 +2052,13 @@ names `en`.
    Build, OpenClaw and opencode without that variable, none.
 2. `changes` is a batch of actions, each an object with `action` and the
    properties that action takes; any other property is a shape error.
-3. `owner_language` (optional): the language the owner writes to the agent
-   in, as a language tag (`en`, `en-GB` and the like), left out when no owner is in
-   the conversation. It seeds the board language (see "Language, session
-   start and `brain_context`" below); a value that is no tag is refused
-   `invalid` naming `owner_language`.
+3. `owner_language` (optional): the tag of the language the write's texts
+   are in (`en`, `pt-BR` and the like). It sets nothing and is never
+   refused: when it is a tag, the agent's records of the write carry it
+   and the change command reports it as the `language` of the changes the
+   write makes; any other value, or none, leaves that `null`. Agents of
+   earlier releases send the language the owner writes to them in, which
+   is the same tag.
 
 | `action` | Required | Optional |
 | --- | --- | --- |
@@ -2106,8 +2110,8 @@ command `o2b brain pulse rename`, which renames any project.
 Every change an agent makes to an item (`raise`, `edit`, `close`,
 `withdraw`, `reopen`, `answer`) carries `change_text`, in the same call as
 the change, and every write that changes the session's block of work lines
-carries `lines.change_text`: one short sentence in the board language that
-the owner gets as a notification, possibly read aloud. It says what
+carries `lines.change_text`: one short sentence, in the language the
+agent speaks with the user, that the owner gets as a notification, possibly read aloud. It says what
 changed and for what and names the thing in words, so it stands by itself
 and is clear to an ear, not only to an eye. On a `raise` it is the item's
 gist in one sentence: what the owner should know or decide, in plain words.
@@ -2120,7 +2124,7 @@ text stays out of it, as the other texts of the board are held to),
 longer than 140 code points (200 until 2.4.0; a longer text an
 earlier release stored is still shown), holds a line break (`\n` or
 `\r`), a square bracket, a backtick or an address (`://`), or holds,
-whatever the case and whatever the board language, an English phrase that
+whatever the case and in a text of any language, an English phrase that
 refers to an earlier reading: `since last time`, `since the last time`,
 `like last time`, `as last time`, `as before`, `same as before`,
 `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`,
@@ -2210,26 +2214,19 @@ by the agent for reading aloud. A write without one, or with an empty
 one, is refused `invalid` naming the field, with what to write ("one
 short sentence for the ear saying what changed and what it concerns"),
 and the batch with it; every refusal of the field, whatever broke, ends
-with the hint to write numbers and names in words as they are pronounced
-in the board language. Besides every refusal of the change text rule (an
+with the hint to write numbers and names in words as they are pronounced.
+Besides every refusal of the change text rule (an
 address, an e-mail address, a file path or file name, an item token, an
 identifier, a hash, a call, a flag, a square bracket, a backtick, a line
 break) it holds no ASCII digit, no mark of code (`<`, `>`, `{`, `}`, `|`,
 `=`, `_`, `#`, `*`, `@`), no run of two or more exclamation or question
-marks in any mix, no mark three times in a row (`...`, `---`), and no
-Latin letter while the board language is written in another script. A
+marks in any mix, and no mark three times in a row (`...`, `---`). No
+text is refused for its language or its script (change
+pulse-writing-language): a sentence in any script, Latin, Greek,
+Japanese or Arabic alike, is accepted. A
 record an earlier server or release wrote without one is still delivered
 with its change text spoken in its place, and one it wrote with up to 200
-characters still reads. The
-script comes from the language tag, never from a language list of the
-product: the platform's likely-subtag data (`Intl.Locale` and its
-`maximize`, from Unicode CLDR) names the script of the tag, an explicit
-script subtag included (`-Latn` allows Latin letters, `-Cyrl` and any
-other script refuses them); a tag whose script is not Latin refuses them,
-and a tag whose script is Latin or unknown allows them. A Latin letter is
-refused in any of its Unicode forms: the sentence is normalized (NFKC)
-first, so `É`, `Ｚ` and the letter-like mathematical forms are refused
-where plain `Z` is. The rule of digits stays ASCII alone: a digit of
+characters still reads. The rule of digits stays ASCII alone: a digit of
 another script is not refused. Where the sentence came from — the
 writer's own, or the product's template — the record marks (`fixed`), so
 the snapshot, the payload and every queue an earlier release left say
@@ -2239,7 +2236,7 @@ work lines is stored on its `pulse-lines-session` record, trimmed, and
 reaches the owner as the `text` of the line change in the change command's
 document ([brain-store.md](brain-store.md#the-change-commands-payload)).
 `rename` and `checkpoint` take none. A change no agent makes gets one English fixed
-sentence, stored the same way, whatever the board language: the owner's commands (`answer`, `done`,
+sentence, stored the same way: the owner's commands (`answer`, `done`,
 `withdraw`, `reopen` of `o2b brain pulse`), a renumber, a rename of
 letters, an adoption of a 2.2.0 group and an archive ("Answered by
 the owner from a terminal.", "Closed by the owner from a terminal.",
@@ -2255,11 +2252,12 @@ version."; any other op of such a record gets the sentence of its op.
 
 Each item of the board's snapshot (the device-local `pulse/board.json`)
 carries `diff`, its ten newest changes in record order, newest last, each
-`{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason, sentence_key, sentence_values }`: the id of the record that made the change (the
+`{ id, at, op, text, spoken_text, language, fixed, authority, via, answer, reason, sentence_key, sentence_values }`: the id of the record that made the change (the
 same on every machine), that record's time, the op (`raised`, `edited`,
 `closed`, `withdrawn`, `reopened`, `answered`, `renumbered`, `renamed`,
 `adopted`, `moved`, `archived`), the sentence, the sentence as it is
-pronounced when the agent gave one (`null` otherwise), whether the
+pronounced when the agent gave one (`null` otherwise), the language tag
+the writing agent stated (`null` when none), whether the
 sentence is the product's template (decided where the record's sentence
 was read: the record carried none, or its write marked the template; a
 sentence the record's writer chose is not), the authority the record's
@@ -2337,7 +2335,7 @@ the browser, in the session block and in the prompt hook's lines.
    `letters`: two to four lower-case letters and digits, the last a letter,
    never `q`; `quote`: 1 to 400 characters.
 
-A successful write answers `{ status: "ok", language, language_note, group, lines:
+A successful write answers `{ status: "ok", group, lines:
 "recorded" | "already_recorded" | null, results: [ { index, action, token,
 outcome, kind, state } ], board: { lines, items, more }, replies: [ { token, answer,
 answered_at } ], open_by_agent }`: one result per change, with the token
@@ -2360,11 +2358,7 @@ notification.
 When the records were appended but the board could not be folded again
 after them, the answer is still `ok` with its results and adds
 `board_error`, the reason, with an empty board, no replies and no counts;
-the write stands. When the write named `owner_language` to seed the board
-language and the seed could not be appended, the answer is still `ok` and
-adds `seed_warning`, the reason: the board records are the write and
-stand, the language stays unset, and a later write that names it seeds
-it. Repeating a call is safe: a raise without `key` matches an open or
+the write stands. Repeating a call is safe: a raise without `key` matches an open or
 answered item of the project with exactly the same summary, a raise with
 `key` matches by key only and restates the item; an edit whose fields all
 hold their values, a reopen of an item whose current round a reopen with
@@ -2682,16 +2676,16 @@ in English ("A significant outcome this turn (a merge, a
 release, a verdict, a failure, a published task, a changed decision)
 goes on the pulse board before the turn ends: raise or update its notice
 with `brain_pulse`, one current notice per subject."), followed by the
-ask rule's sentence, a fixed English text whatever the board language
+ask rule's sentence, a fixed English text like every fixed word
 ("An ask to the owner exists only as an item: never end the turn waiting
 for the owner's word without one; decide, do and report what is
 reversible and inside the ordered work."), so an outcome or an ask of a
 later turn, where the server instructions are no longer in sight, still
 reaches the board; the setting `pulse.turn_reminder` off takes the line
-away. Its lines are English; on a board whose language is not English,
-the reminder and the reply context end with one sentence naming it for
-the agent's texts ("Board language: ru. Write every text the owner reads
-in ru.").
+away. Its lines are English; the reminder ends with the one instruction
+on the language of the board's texts, which names no language ("Write
+every text on the board in the language you speak with the user, or one
+they ask for."). The reply context names no language.
 
 The hook reads at most five reply lines of a prompt and keeps its whole
 context within the host's budget, so the host never cuts it. The lines
@@ -2973,11 +2967,10 @@ the full wording with its examples (deleting data, a merge, a release, a
 deploy, a message to a third party). The rule for child sessions ends with
 the parent's duty: a child or a subagent puts its questions into its
 report, "which its parent raises or decides". A read answer of
-`brain_pulse` repeats the rule in one line after its board language note,
-for a host that runs no hook. These sentences of the ask rule, the
-reminder of each turn, the block's footer clause and the end-of-turn
-message are fixed English texts whatever the board language, like every
-fixed word of the board.
+`brain_pulse` repeats the rule in one line, its `note`, for a host that
+runs no hook. These sentences of the ask rule, the reminder of each turn,
+the block's footer clause and the end-of-turn message are fixed English
+texts, like every fixed word of the board.
 
 **The notice rule.** The next sentences of the instructions say when an
 outcome goes on the board though nobody asked for it:
@@ -3003,7 +2996,7 @@ ordered by what an agent must not miss:
 
 1. The core, what an agent does every day: the reply by token, the rule
    to raise every ask and never to wait without an item, the notice rule,
-   the board language, the rule for child sessions and subagents with the
+   the one instruction on the language of the board's texts, the rule for child sessions and subagents with the
    parent's duty, and the rule that keeps the owner's terminal commands and
    the page's writes the owner's.
    It ends at or before character 2048 in the full, writer and catalog
@@ -3172,52 +3165,56 @@ person's session. `hooks/README.md` has the details.
 
 ### Language, session start and `brain_context`
 
-The board language is the shared setting `pulse.language` (a language
-tag, set with `o2b brain settings set pulse.language <tag>` or
-`brain_settings`), else `en`: the owner's language, which agents write
-every text the owner reads in. It never selects a word of the product:
-every fixed word is English. Every answer names it in `language`, with the
-instruction to write owner-facing text in it in `language_note`. Only the
-shape of the tag is checked.
+The board has no language of its own (change pulse-writing-language).
+Its fixed words are English, system words; every other text on it is what
+an agent wrote, in the language the agent speaks with the user in its
+session, or in another one the user asks for (by default that is the
+user's language; nothing forbids another). One instruction says so,
+fixed English text that names no language: "Write every text on the
+board in the language you speak with the user, or one they ask for." It
+is told once in each place the pulse rules are told: the core of the
+server instructions, the description of `owner_language` of `brain_pulse`
+(the tool's own description is held to 300 characters), the session start
+block, the turn reminder, the brain-memory skill and the aider context
+template. No answer of `brain_pulse` names a language, and no text is
+refused for its language or its script.
 
-The server sees no conversation, so the agent is the one source of the
-owner's language: while `pulse.language` is not set, the first agent write
-that carries `owner_language` sets it through the settings store, marked
-as seeded (`o2b brain settings get pulse.language` shows `seeded`). A write
-without the field never seeds, and the board stays at `en` with the setting
-unset, so the first real seed still applies; the command line never seeds.
-Of the seeds two machines append before they sync, the first in the store's
-record order holds on every machine, and a later seed never replaces it or
-an explicit value; an explicit setting always wins. After
-`o2b brain settings unset pulse.language` the next write that names the
-owner's language seeds it again.
-An explicit `o2b brain settings set pulse.language` always wins, can be
-changed at any time and clears the mark, also when it sets the seeded
-value again.
+`owner_language` on a write is optional and sets nothing: when it is a
+tag, the agent's records of that write carry it, and the change command
+reports it as the `language` of the changes the write makes
+([brain-store.md](brain-store.md#the-sentence-key)). A value that is no
+tag is accepted and tags nothing.
 
-The board's cheap check covers the `settings` shards beside the `pulse`
-ones, so a change of the language alone rebuilds the snapshot at the next
-board entry point and rewrites the page with the new language in its
-header, with no board record written. Every fixed word of the page, the
-session start block, the prompt hook's lines, the refusals, the fixed
-change sentences and the verb is English, whatever the board language
-(until this release a Russian table followed `ru`); a change sentence
-an earlier release stored as the product's own in another language is
-shown in English. Record texts are shown as written, in any language and
-script, and the board's limits count them in code points.
+The setting `pulse.language` of earlier releases is retired: a value it
+stored (set by hand or seeded from `owner_language`) is read and changes
+nothing, `o2b brain settings` and `brain_settings` answer the name as no
+setting, and a store that holds it behaves as one without it. An earlier
+release on another machine of the same store keeps reading its own
+`pulse.language` and naming it in its answers; the records this release
+writes stay readable to it (an agent's raise carries `owner_language`
+only as a tag, the shape it already accepts, and every other kind of
+record carries it as a field it ignores).
+
+Every fixed word of the page, the session start block, the prompt hook's
+lines, the refusals, the fixed change sentences and the verb is English
+(through 2.6.2 a Russian table followed `ru`); a change sentence an earlier
+release stored as the product's own in another language is shown in
+English. Record texts are shown as written, in any language and script,
+and the board's limits count them in code points.
 
 The session start hook adds the group's block to the session context,
 charged before the topic heads and the pinned context: its counts, in
-English, naming the board language (the open asks, the answered items, the open notices
+English (the open asks, the answered items, the open notices
 and the stale items, which no notice is among: "2 open, 1 answered, 3
 notices, 0 stale"), its open and answered items in the page's order, the
 asks before the notices, the replies waiting, a footer that carries the
 notice rule's duty and the ask rule's clause ("Each turn: merge, release,
 verdict, failure, published task, changed decision, on the board with
 `brain_pulse`. Asks too: no item, nothing asked; decide and go on."),
-within 470 characters; on a board whose language is not English a line
-under the header names it for the agent's texts ("Board language: ru.
-Write every text the owner reads in ru."); and last, while a watch service
+within 562 characters (470 for the rest of the block, as before); the line under the header is the one instruction
+on the language of the board's texts ("Write every text on the board in
+the language you speak with the user, or one they ask for."), naming no
+language; and last, while a watch service
 of this machine serves the board's web page and the line fits whole, the
 page's address ("Web page: <address>", never with the access token;
 [pulse-web.md](pulse-web.md)). A project whose board holds nothing open
@@ -3236,7 +3233,7 @@ service in the background where no unit of the installer runs it
 On the machine that holds the view writer role, with a view folder
 configured, the board is also a page of the human view: `pulse.md` at
 the root of the view folder, its fixed words English. Its header line names
-the board language, the time of the board's last change (its UTC day and
+the time of the board's last change (its UTC day and
 time to the minute, `2026-11-02 09:30 UTC`) and four counts:
 what waits for the owner (open questions, approvals and actions), the news
 (open notices), what blocks work (open and answered

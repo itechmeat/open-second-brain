@@ -108,12 +108,7 @@ function changeTextOf(
   if (fixed) return { text: fixedSentence(op), spoken: null, fixed };
   const problem = changeTextProblem(change["change_text"], boardTokens(ctx.view));
   if (problem !== null) return invalid(refuse, problem);
-  const spoken = spokenTextProblem(
-    change["spoken_text"],
-    ctx.language,
-    boardTokens(ctx.view),
-    "spoken_text",
-  );
+  const spoken = spokenTextProblem(change["spoken_text"], boardTokens(ctx.view), "spoken_text");
   if (spoken !== null) return invalid(refuse, spoken);
   return {
     text: (change["change_text"] as string).trim(),
@@ -637,12 +632,7 @@ export function planLines(
   // The spoken text goes with the change text: required with it, checked whenever given.
   const spoken =
     needsText || lines["spoken_text"] !== undefined
-      ? spokenTextProblem(
-          lines["spoken_text"],
-          ctx.language,
-          boardTokens(ctx.view),
-          "lines.spoken_text",
-        )
+      ? spokenTextProblem(lines["spoken_text"], boardTokens(ctx.view), "lines.spoken_text")
       : null;
   if (spoken !== null) return linesRefusal(spoken.message, spoken.field);
   if (same) return { refusal: null, outcome: "already_recorded", records: [] };

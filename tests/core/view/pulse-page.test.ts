@@ -894,7 +894,7 @@ describe("the layout of the page (design D7)", () => {
         "",
         "# Pulse board",
         "",
-        "Language: en. Last change: 2026-11-02 09:45 UTC. 6 waiting for the owner, " +
+        "Last change: 2026-11-02 09:45 UTC. 6 waiting for the owner, " +
           "0 news, 6 blocking work, 5 closed recently.",
         "",
         "## gamma",
@@ -987,10 +987,10 @@ describe("the layout of the page (design D7)", () => {
     const header = (language: string) =>
       renderPulsePage(snapshotOfRecords(records, at(0) + DAY, language)).split("\n")[4];
     // Seconds are dropped, never rounded up.
-    expect(header("en")).toStartWith("Language: en. Last change: 2026-11-02 23:07 UTC. ");
-    expect(header("ru")).toStartWith("Language: ru. Last change: 2026-11-02 23:07 UTC. ");
+    expect(header("en")).toStartWith("Last change: 2026-11-02 23:07 UTC. ");
+    expect(header("ru")).toStartWith("Last change: 2026-11-02 23:07 UTC. ");
     expect(renderPulsePage(snapshotOfRecords([], at(0))).split("\n")[4]).toStartWith(
-      "Language: en. Last change: none. ",
+      "Last change: none. ",
     );
   });
 
@@ -1088,7 +1088,7 @@ describe("the layout of the page (design D7)", () => {
         "",
         "# Pulse board",
         "",
-        "Language: ru. Last change: 2026-11-02 09:30 UTC. 2 waiting for the owner, " +
+        "Last change: 2026-11-02 09:30 UTC. 2 waiting for the owner, " +
           "0 news, 2 blocking work, 2 closed recently.",
         "",
         "## beta",
@@ -1320,11 +1320,11 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
         ),
     );
     expect(linesOf(records)[4]).toBe(
-      "Language: en. Last change: 2026-11-02 09:45 UTC. " +
+      "Last change: 2026-11-02 09:45 UTC. " +
         "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
     );
     expect(linesOf(records, "ru")[4]).toBe(
-      "Language: ru. Last change: 2026-11-02 09:45 UTC. " +
+      "Last change: 2026-11-02 09:45 UTC. " +
         "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
     );
   });

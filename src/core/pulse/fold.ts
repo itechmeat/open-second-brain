@@ -101,6 +101,7 @@ import {
   type PulseWaiting,
 } from "./constants.ts";
 import type { PulseDiffOp } from "./types.ts";
+import { statedLanguage } from "./language-rule.ts";
 import {
   applyMoveRecord,
   expandFormerTokens,
@@ -311,6 +312,13 @@ export interface FoldedDiffEntry {
    * (a release before) folds to `null`.
    */
   readonly spoken_text: string | null;
+  /**
+   * The language tag the writing agent stated with the write that made
+   * the change (change pulse-writing-language): the record's
+   * `owner_language` when an agent's record carries a tag; `null` for a
+   * record of the owner or the product, and for one that carries none.
+   */
+  readonly language: string | null;
   /** The record's device: the origin of the change it reports, never in the snapshot document. */
   readonly device: string;
   /**
@@ -419,6 +427,8 @@ export interface FoldedBlock {
    * `lines.spoken_text`; `null` when the record carries none.
    */
   readonly spoken_text: string | null;
+  /** The language tag the agent stated with the write that set the lines (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
   /** Its last board write, epoch milliseconds: the newest record of its session, or of the 2.2.0 lines. */
   readonly at: number;
 }
@@ -475,6 +485,8 @@ export interface FoldedRecordRef {
   readonly at: number;
   readonly device: string;
   readonly authority: PulseAuthority;
+  /** The language tag the writing agent stated on the record (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
 }
 
 /** The folded board. */
@@ -594,6 +606,8 @@ interface SessionLinesAcc {
   readonly text: string | null;
   /** The sentence as it is pronounced (change pulse-spoken-ear); `null` when none. */
   readonly spoken_text: string | null;
+  /** The language tag the agent stated (change pulse-writing-language); `null` when none. */
+  readonly language: string | null;
 }
 
 /** The token a renumber gave an item 2.2.0 numbered (design D2, D5): its project, number and the renumber's clock. */
@@ -1048,6 +1062,7 @@ export class PulseFolder {
             op: "raised",
             text: null,
             spoken_text: null,
+            language: null,
             device: record.device,
             authority: recordAuthority(body),
             // A record of 2.2.0 carries no sentence: the fixed one stands.
@@ -1142,6 +1157,7 @@ export class PulseFolder {
           op,
           text: changeText,
           spoken_text: spokenText,
+          language: bodyLanguage(body),
           device: record.device,
           // The write's own authority: an answer keeps its writer's (design D12.1).
           authority: recordAuthority(body),
@@ -1234,6 +1250,8 @@ export class PulseFolder {
           op: "renamed",
           text: null,
           spoken_text: null,
+          // The tag the agent stated with a rename through its tool.
+          language: bodyLanguage(body),
           device: record.device,
           // The record's own authority: a rename through the agent's tool
           // keeps the agent's (change pulse-spoken-name).
@@ -1292,6 +1310,7 @@ export class PulseFolder {
           op: "raised",
           text: body["text"] as string,
           spoken_text: bodySpokenText(body),
+          language: bodyLanguage(body),
           device: record.device,
           authority: recordAuthority(body),
           // The writer's own sentence unless the plan marked the template.
@@ -1370,6 +1389,7 @@ export class PulseFolder {
       },
       text: typeof body["text"] === "string" ? body["text"] : null,
       spoken_text: bodySpokenText(body),
+      language: bodyLanguage(body),
     });
     this.#newestSessionLines.set(projectId, seq);
     this.#sessionActive(projectId, session, ms, seq);
@@ -1414,6 +1434,7 @@ export class PulseFolder {
         lines: entry.lines,
         text: entry.text,
         spoken_text: entry.spoken_text,
+        language: entry.language,
         at: last.ms,
         seq: last.seq,
       });
@@ -1455,6 +1476,7 @@ export class PulseFolder {
         // The lines 2.2.0 wrote carry no sentence.
         text: null,
         spoken_text: null,
+        language: null,
         at: newest.ms,
         seq: newest.seq,
       });
@@ -1540,6 +1562,8 @@ export class PulseFolder {
       op: "adopted",
       text: null,
       spoken_text: null,
+      // An adoption carries only its fixed sentence: no agent wrote words.
+      language: null,
       device: record.device,
       // The record's own body authority: the owner's verb (`o2b brain
       // pulse adopt`) writes `human`, the adoption an agent's write owes
@@ -1687,6 +1711,7 @@ export class PulseFolder {
         op: "renumbered",
         text: null,
         spoken_text: null,
+        language: null,
         device: claim.record.device,
         // The record's own authority: an automatic renumber of an agent's
         // write or an adoption keeps the agent's (change pulse-spoken-name).
@@ -1775,7 +1800,13 @@ export class PulseFolder {
     for (const e of held) {
       const key = keyOf(e.target);
       if (key === undefined) continue;
-      out.set(key, { id: e.id, at: e.at, device: e.device, authority: e.authority });
+      out.set(key, {
+        id: e.id,
+        at: e.at,
+        device: e.device,
+        authority: e.authority,
+        language: e.language,
+      });
     }
     return out;
   }
@@ -2045,6 +2076,9 @@ const recordAuthority = (body: StoreRecord["body"]): PulseAuthority =>
  */
 const bodySpokenText = (body: StoreRecord["body"]): string | null =>
   typeof body["spoken_text"] === "string" ? (body["spoken_text"] as string) : null;
+
+/** The tag the writing agent stated on the record (change pulse-writing-language). */
+const bodyLanguage = statedLanguage;
 
 /**
  * The answer text the record of the change holds: the close's `answer`

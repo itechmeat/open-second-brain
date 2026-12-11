@@ -18,13 +18,15 @@
  */
 
 import { PULSE_ASK_RULE } from "../core/pulse/ask-rule.ts";
+import { PULSE_LANGUAGE_RULE } from "../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../core/pulse/notice-rule.ts";
 
 /**
  * The core: what an agent does every day. The reply by token (design D8 of
  * the board), the ask rule in both halves and its instruction to decide
  * instead of waiting (`src/core/pulse/ask-rule.ts`), the notice rule,
- * taken from its one definition, the board language (design D9.3), the
+ * taken from its one definition, the one instruction on the language of
+ * the board's texts (change pulse-writing-language), the
  * rule for child sessions and subagents, closed by the parent's duty, and
  * the rule that keeps the verb's writing subcommands, the two pulse
  * settings and the page's writes the owner's. It ends at or before
@@ -44,8 +46,8 @@ export const PULSE_CORE_TEXT =
   "a reply to that item: read it with brain_pulse, act on it, record the answer and " +
   `close it. ${PULSE_ASK_RULE.instruction} ` +
   `${PULSE_NOTICE_RULE.instruction} ` +
-  "Write every text the owner reads on the board in the language each brain_pulse answer " +
-  "names. A child session or a subagent never writes the board: it reads it and puts " +
+  `${PULSE_LANGUAGE_RULE} ` +
+  "A child session or a subagent never writes the board: it reads it and puts " +
   `its questions for the owner into its report, ${PULSE_ASK_RULE.parent}. ` +
   "From a shell no agent runs o2b brain pulse answer, done, withdraw, reopen, checkpoint, " +
   "rename, name, order, adopt or move, nor o2b brain settings set or unset of pulse.project_names or " +
@@ -97,7 +99,5 @@ export const PULSE_TAIL_TEXT =
   "address, e-mail address, file path or file name, item token, identifier, hash, call or " +
   "flag, and no reference to earlier messages; name each in words. Every change also carries " +
   "spoken_text: one short sentence for the ear on what changed and what it concerns, with " +
-  "numbers and names in words of the board language and no address, file, token, code or " +
-  "mark. On a write, give " +
-  "owner_language, the language the owner writes to you in, and leave it out when no owner is " +
-  "in the conversation.";
+  "numbers and names in words and no address, file, token, code or mark. On a write, " +
+  "owner_language may name the tag of the language you write in, such as en or pt-BR.";

@@ -2300,9 +2300,17 @@ function fixed(tag, cls, text) {
   return node;
 }
 
+/*
+ * A text of the record, as its writer wrote it, in whatever language
+ * (change pulse-writing-language): its direction and its language are
+ * its own. The page is lang="en" for its fixed words; a record text is
+ * marked lang="" (its language is not known), so no reader takes it for
+ * English.
+ */
 function recordText(tag, cls, text) {
   const node = el(tag, cls);
   node.setAttribute("dir", "auto");
+  node.setAttribute("lang", "");
   node.textContent = str(text);
   return node;
 }
@@ -2650,6 +2658,7 @@ function detailsToBlock(block) {
 function lineSpan(line) {
   const span = el("span", "");
   span.setAttribute("dir", "auto");
+  span.setAttribute("lang", "");
   span.appendChild(document.createTextNode(line));
   return span;
 }
@@ -2658,6 +2667,7 @@ function lineSpan(line) {
 function paragraphNode(lines) {
   const node = el("p", "");
   node.setAttribute("dir", "auto");
+  node.setAttribute("lang", "");
   const alone = lines.length === 1;
   lines.forEach((line, i) => {
     if (i > 0) node.appendChild(el("br", ""));
@@ -2677,6 +2687,7 @@ function recordNumber(number) {
 function listItemNode(item, ordered) {
   const li = el("li", "");
   li.setAttribute("dir", "auto");
+  li.setAttribute("lang", "");
   if (ordered) li.appendChild(recordNumber(item.number));
   const text = el("span", "");
   item.lines.forEach((line, i) => {
@@ -2824,6 +2835,7 @@ function seenControl(item) {
   label.appendChild(document.createTextNode(SEEN_PREFIX));
   const name = el("span", "spoken");
   name.setAttribute("dir", "auto");
+  name.setAttribute("lang", "");
   name.appendChild(document.createTextNode(str(item.summary)));
   button.appendChild(label);
   button.appendChild(name);

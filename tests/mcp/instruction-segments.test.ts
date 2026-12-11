@@ -664,10 +664,10 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     ],
   ],
   [
-    "the board language and the owner's",
+    "the language of the board's texts",
     [
-      "Write every text the owner reads on the board in the language each brain_pulse answer names",
-      "give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation",
+      "Write every text on the board in the language you speak with the user, or one they ask for",
+      "owner_language may name the tag of the language you write in, such as en or pt-BR",
     ],
   ],
   // Added by change pulse-notices.

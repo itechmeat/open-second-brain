@@ -56,7 +56,7 @@ const PULSE_DESCRIPTION =
   `${PULSE_ASK_RULE.toolAsk}. ` +
   "write: lines, changes (change_text, spoken_text; rename: " +
   "letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from " +
-  "another project. In board language.";
+  "another project.";
 
 /** The whole description of `brain_note` (D3). */
 const NOTE_DESCRIPTION =
@@ -336,7 +336,7 @@ describe("the tool and its kind (design D4)", () => {
 
   test("summary, deadline and key say what a notice needs", () => {
     expect(changeProperties["summary"]!.description).toBe(
-      "raise, edit: one line, at most 400, in the board language; a notice leads with the " +
+      "raise, edit: one line, at most 400; a notice leads with the " +
         "result, then what it concerns.",
     );
     expect(changeProperties["deadline"]!.description).toBe(

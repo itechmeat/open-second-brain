@@ -24,6 +24,7 @@ import {
 } from "./constants.ts";
 import { isoOf } from "./format.ts";
 import type { PulseDiffOp, SnapshotReplacedNotice } from "./types.ts";
+import { statedLanguage } from "./language-rule.ts";
 
 /** Why a replacement claim on a predecessor did not hold at fold time (design D9.1). */
 export type ReplaceLostReason =
@@ -96,6 +97,7 @@ export interface ReplaceableItemAcc {
     readonly op: PulseDiffOp;
     readonly text: string | null;
     readonly spoken_text: string | null;
+    readonly language: string | null;
     readonly device: string;
     /** The write's own authority: the ending is the agent's (design D9.1, change pulse-spoken-name). */
     readonly authority: PulseAuthority;
@@ -218,6 +220,8 @@ export function applyReplacesClaim(
       op: "withdrawn",
       text: changeText,
       spoken_text: spokenText,
+      // The tag the successor's writer stated, as on its raise.
+      language: statedLanguage(record.body),
       device: record.device,
       authority: "agent",
       // The ending speaks the successor writer's sentence, or the fixed

@@ -674,15 +674,18 @@ describe("changes between two snapshots", () => {
           // A 2.2.0 record: its id and time, and the fixed sentence (design D15).
           id: base.records.find((r) => r.kind === "pulse-item")!.id,
           text: "Raised by an earlier version.",
-          // The record carries no sentence: the fixed one is spoken with
-          // the summary after it (change pulse-spoken-ear).
+          // The record carries no sentence: an agent made it, so the
+          // summary's first sentence is spoken, never the fixed one
+          // (change pulse-writing-language).
           spoken_text: null,
-          spoken: "Raised by an earlier version. Which database?",
+          spoken: "Which database?",
           // The key of the fixed sentence and its values, and what the
           // voice says after it (change pulse-sentence-key).
           sentence_key: "item.raised_by_earlier_version",
           sentence_values: {},
           spoken_summary: "Which database?",
+          // No tag: a record of 2.2.0 states none (change pulse-writing-language).
+          language: null,
           // The item's details (none here), and no edited fields, answer
           // or reason on a raise (change pulse-whole-item).
           details: null,
@@ -1019,6 +1022,7 @@ describe("changes between two snapshots", () => {
           text: null,
           spoken_text: null,
           spoken: null,
+          language: null,
           origin: "sync",
           at: iso(at(3)),
         },
@@ -1107,7 +1111,11 @@ describe("a hook's refresh stays within its budget", () => {
   });
 });
 
-/** The owner sets the board language, as `o2b brain settings set pulse.language` would. */
+/**
+ * A `pulse.language` record as a release through 2.6.2 wrote it: a change
+ * of the settings shards alone, which this release reads and ignores
+ * (change pulse-writing-language).
+ */
 function setLanguage(value: string): void {
   appendRecord(handle, {
     partition: "shared",
@@ -1119,7 +1127,7 @@ function setLanguage(value: string): void {
 }
 
 describe("a change of the settings alone (A9, A11)", () => {
-  test("rebuilds the snapshot naming the new language, rewrites the page on the writer and appends no board record", () => {
+  test("rebuilds the snapshot, names no language, and appends no board record", () => {
     const view = mkTemp("o2b-pulse-snapshot-view-");
     const asWriter = { viewWriter: true as const, viewTarget: view };
     const board = () => readFileSync(join(view, VIEW_PULSE_PAGE), "utf8");
@@ -1136,9 +1144,10 @@ describe("a change of the settings alone (A9, A11)", () => {
     const result = refresh(Date.now() + 5 * SECOND, handle, asWriter);
     expect(result.rebuilt).toBe(true);
     expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
-    expect(onDisk()).toMatchObject({ language: "ru", language_seeded: false });
+    // The compatibility constants, whatever the store holds.
+    expect(onDisk()).toMatchObject({ language: "en", language_seeded: false });
     expect(board()).toContain("# Pulse board");
-    expect(board()).toContain("Language: ru.");
+    expect(board()).not.toContain("Language");
     expect(shardBytes()).toEqual(pulseShards);
     expect(listShards(partitionDir(store.root, "shared"), { stream: PULSE_STREAM }).length).toBe(
       pulseShards.length,
@@ -1150,23 +1159,23 @@ describe("a change of the settings alone (A9, A11)", () => {
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
-    "settings that cannot be read whole keep the language on disk, and are read again at the next entry point",
+    "settings that cannot be read whole are read again at the next entry point",
     () => {
       raise("first");
       setLanguage("ru");
-      expect(refresh(Date.now() + SECOND).snapshot.language).toBe("ru");
+      expect(refresh(Date.now() + SECOND).snapshot.language).toBe("en");
       const [shard] = listShards(partitionDir(store.root, "shared"), { stream: "settings" });
       chmodSync(shard!.path, 0o000);
       try {
         const unreadable = refresh(Date.now() + 2 * SECOND);
         expect(unreadable.rebuilt).toBe(true);
-        expect(onDisk().language).toBe("ru");
+        expect(onDisk().language).toBe("en");
         // Not trusted by its stamp: the next entry point reads it again.
         expect(refresh(Date.now() + 3 * SECOND).rebuilt).toBe(true);
       } finally {
         chmodSync(shard!.path, 0o644);
       }
-      expect(refresh(Date.now() + 4 * SECOND).snapshot.language).toBe("ru");
+      expect(refresh(Date.now() + 4 * SECOND).snapshot.language).toBe("en");
       expect(refresh(Date.now() + 5 * SECOND).rebuilt).toBe(false);
     },
   );
@@ -1177,7 +1186,7 @@ describe("a change of the settings alone (A9, A11)", () => {
     setLanguage("ru");
     const result = refresh(Date.now() + 5 * SECOND);
     expect(result.rebuilt).toBe(true);
-    expect(result.snapshot.language).toBe("ru");
+    expect(result.snapshot.language).toBe("en");
   });
 });
 
@@ -1430,7 +1439,7 @@ describe("the display names of the projects (change pulse-project-names, D6)", (
     },
   );
 
-  test("settings_applied lists the three settings the build applies", () => {
+  test("settings_applied lists the settings the build applies, and pulse.language kept for an earlier release", () => {
     raiseIn("alpha", "of alpha");
     expect(refresh(Date.now() + SECOND).snapshot.settings_applied).toEqual([
       "pulse.language",
@@ -1558,7 +1567,7 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
     );
   });
 
-  test("outside projects is spoken by its English name, whatever the board language", () => {
+  test("outside projects is spoken by its English name, whatever language an earlier release stored", () => {
     put([
       raiseRec({ at: at(1), item: ref(at(1)), project_id: "outside", n: 1, summary: "of nobody" }),
     ]);

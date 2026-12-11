@@ -261,7 +261,7 @@ describe("the details of an open item are drawn as blocks", () => {
       "<i>item</i> **bold**",
     ]);
     for (const el of elementsOf(details)) {
-      for (const name of el.fakeAttributes.keys()) expect(["class", "dir"]).toContain(name);
+      for (const name of el.fakeAttributes.keys()) expect(["class", "dir", "lang"]).toContain(name);
     }
     for (const tag of ["b", "i", "img"]) {
       expect(b.document.fakeCreated.map((el) => el.tagName)).not.toContain(tag);

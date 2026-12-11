@@ -396,6 +396,7 @@ describe("the project-level records make their one project change and none per i
         spoken: null,
         sentence_key: "project.group_adopted",
         sentence_values: { group: "notes" },
+        language: null,
       },
     ]);
   });
@@ -472,12 +473,13 @@ describe("the project-level records make their one project change and none per i
       ["agent_stale", "notes", "agent-1", "product", "time", null],
       ["agent_stale", "outside projects", "agent-3", "product", "time", null],
     ]);
-    // A voice says each one, once.
-    expect(changes.project_changes.map((c) => c.spoken)).toEqual([
-      "agent-1 has given no news for three days on its open items in alpha.",
-      "agent-2 has given no news for three days on its open items in beta.",
-      "agent-1 has given no news for three days on its open items in notes.",
-      "agent-3 has given no news for three days on its open items in Outside projects.",
+    // The English fixed sentence is the text; no voice says it (change
+    // pulse-writing-language): a consumer says its own for the key.
+    expect(changes.project_changes.map((c) => [c.text, c.spoken])).toEqual([
+      ["agent-1 has given no news for three days on its open items in alpha.", null],
+      ["agent-2 has given no news for three days on its open items in beta.", null],
+      ["agent-1 has given no news for three days on its open items in notes.", null],
+      ["agent-3 has given no news for three days on its open items in Outside projects.", null],
     ]);
     // Each names its sentence by key, with the agent and the group's spoken name (change pulse-sentence-key).
     expect(changes.project_changes.map((c) => [c.sentence_key, c.sentence_values])).toEqual([
@@ -533,6 +535,7 @@ describe("a letters rename is one silent project change whoever made it (change 
           spoken: null,
           sentence_key: "project.letters_changed",
           sentence_values: { previous_letters: "so", letters: "sx" },
+          language: null,
         },
       ]);
     },

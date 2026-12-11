@@ -703,29 +703,31 @@ directory, `pulse/board.json`, with its locks beside it
 (`pulse/write` for numbers and appends, `pulse/refresh` for the
 snapshot). A board call, a board write, `brain_context` and the session
 start compare the stream's shards, and the shards of the `settings` stream
-of `shared` (the board language and the view writer role), with the sizes
+of `shared` (the view writer role, the project order and names), with the sizes
 and times the snapshot recorded, and fold the stream again only when a
 shard changed, appeared or went, or a retention end or a stale mark fell
 due; a shard from another device is trusted once it has not changed for
-two seconds. A change of the board language alone is such a change: the
-snapshot is rebuilt naming the new language and the view writer's page is
-rewritten with it in its header, with no board record written. The snapshot names the
-board language and whether it was seeded from an agent's `owner_language`;
-when the `settings` stream cannot be read whole, the rebuild keeps the
-language of the snapshot before it and the next board call reads the
-settings again. The snapshot also carries the owner's order of the
+two seconds. The board has no language (change pulse-writing-language):
+the snapshot keeps `language` (always `en`) and `language_seeded` (always
+`false`) only because a release before refuses a snapshot without them;
+a `pulse.language` record an earlier release wrote in the `settings`
+stream is ignored. When the `settings` stream cannot be read whole, the
+rebuild keeps the order and names of the snapshot before it and the next
+board call reads the settings again. The snapshot carries the owner's order of the
 projects (`project_order`), each group's display name (`display_name`,
 from the shared setting `pulse.project_names`; `null` for a project
 without one, a 2.2.0 group and "Outside projects"; kept from the snapshot
 before it when the settings cannot be read whole), and `settings_applied`,
-the shared settings the build applied (`pulse.language`,
-`pulse.project_order` and `pulse.project_names`): a snapshot whose list
+the shared settings the build applied (`pulse.project_order` and
+`pulse.project_names`, and `pulse.language`, no setting now, kept in the
+list so a release before that still runs on the machine does not rebuild
+the snapshot): a snapshot whose list
 lacks one a release applies (one an older release wrote) is rebuilt once at
 the next entry point whatever its stamps, and the stamps decide again after
 that. A release before 2.3.1 reads such a snapshot as before, ignoring the
 fields it does not know. The snapshot's `fixed_words` is `en`: every fixed
 sentence it holds is English. A snapshot without it was built by a release
-whose fixed sentences followed the board language, and is rebuilt once the
+whose fixed sentences followed the language of its time, and is rebuilt once the
 same way, with no change replayed. The snapshot is
 never synced and holds nothing the store does not: delete it and the next
 board call rebuilds it from the records.
@@ -780,15 +782,19 @@ unread, and the kinds 2.2.0 wrote, which this release still folds and
 never writes again. Each record that changes an item (`pulse-raise`,
 `pulse-transition`, `pulse-archive-2`) carries `text`, the one sentence
 the owner reads for that change: the agent's change text, written in the
-same call as the change, or the product's fixed sentence in the board
-language where no agent acts (the owner's command, an archive). Since
+same call as the change, or the product's fixed English sentence where
+no agent acts (the owner's command, an archive). An agent's record of a
+raise, a transition, a session's work lines or a rename carries
+`owner_language`, the tag of the language its write stated, when the
+write stated a tag (change pulse-writing-language); a release before
+ignores it on every kind but a raise, where it accepts a tag. Since
 2.5.0 a `pulse-lines-session` record carries `text` as well, the sentence
 the agent wrote with its write of the session's work lines; a record a
 release before wrote carries none, and a machine on 2.4.0 ignores the
 field and folds the record as before. Each item
 of the snapshot carries `diff`, its ten newest changes in record order,
-newest last, each `{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason, sentence_key, sentence_values }` with the id of the record that
-made it; `sentence_key` and `sentence_values` name the fixed sentence by its key and values ([The sentence key](#the-sentence-key)), both `null` for a writer's own sentence and both absent in a snapshot of an earlier release; `answer` is the answer text the record holds (a close's `answer`, or the text of an owner answer) and
+newest last, each `{ id, at, op, text, spoken_text, language, fixed, authority, via, answer, reason, sentence_key, sentence_values }` with the id of the record that
+made it; `language` is the tag the writing agent stated (`null` when none; absent in a snapshot of an earlier release); `sentence_key` and `sentence_values` name the fixed sentence by its key and values ([The sentence key](#the-sentence-key)), both `null` for a writer's own sentence and both absent in a snapshot of an earlier release; `answer` is the answer text the record holds (a close's `answer`, or the text of an owner answer) and
 `reason` the reason a reopen record holds, both `null` where the record holds none, and both absent in a
 snapshot of an earlier release, which a reader takes as `null`; a renumber, a rename of letters, an adoption of a 2.2.0 group
 and a record of 2.2.0 carry no sentence and add the English fixed sentence
@@ -834,6 +840,10 @@ board changes with one JSON document on standard input:
       "text": "Need your choice of database before the index is built.",
       "spoken_text": null,
       "spoken": "Need your choice of database before the index is built.",
+      "sentence_key": null,
+      "sentence_values": null,
+      "spoken_summary": null,
+      "language": "en",
       "details": "The index needs a database that answers point queries.",
       "changed": null,
       "answer": null,
@@ -853,6 +863,7 @@ board changes with one JSON document on standard input:
       "text": "The index build has started, the first speed check comes next.",
       "spoken_text": null,
       "spoken": "The index build has started, the first speed check comes next.",
+      "language": "en",
       "origin": "local",
       "at": "2026-11-29T10:05:31.000Z"
     }
@@ -873,8 +884,7 @@ one, for a 2.2.0 group and for "Outside projects"); every other field is
 as before, so a command that reads named fields needs no change. Since
 this change every change and every line change also carries
 `project_spoken_name`, what a voice says for the entry's group, never
-`null`: the label the page shows for the group on its chip and heading in
-the board language — for a project the display name when one is set, else
+`null`: the label the page shows for the group on its chip and heading — for a project the display name when one is set, else
 the group's own name, and for a 2.2.0 group its key, with the localized
 name of "Outside projects" for outside. Since this change
 every item change also carries `actor`, who made the change it reports:
@@ -910,16 +920,14 @@ as the sentence pronounced (`changes[<i>].spoken_text` or
 of a change text carries since the spoken text became required, `null`
 when a record an earlier release wrote holds none, and `spoken`, the sentence a voice says: `spoken_text` when it
 was given, else `text` (so `null` on a line change of a block a release
-before wrote), and, when the sentence is the product's or the owner's
-authority's own (an English fixed sentence: a stale mark,
-the mark of a notice seen, a fixed archive sentence, and the fixed
-sentences of a renumber, a rename and an adoption), the fixed sentence
-followed by the first sentence of the item's summary when that sentence
-holds at most 140 code points (a sentence ends at `.`, `!`, `?` or `…`,
-or a full-width form, followed by white space or the end; a dot inside a
-word ends none), and the fixed sentence alone when it is longer, so the
-voice says that there is an update and what it is about and never a cut
-sentence; every field of the item stays whole. A change or line change a queue a release before this
+before wrote). A fixed sentence (the product's English) is never spoken
+(change pulse-writing-language): a change with a fixed sentence speaks
+only the first sentence of the item's summary when an agent made it and
+that sentence holds at most 140 code points (a sentence ends at `.`,
+`!`, `?` or `…`, or a full-width form, followed by white space or the
+end; a dot inside a word ends none), and is silent when the owner or the
+product made it; see [The sentence key](#the-sentence-key). Every field
+of the item stays whole. A change or line change a queue a release before this
 change left has neither field: the dispatcher delivers it with
 `spoken_text` and `spoken` by the same rule, restored from the record's
 entry in the snapshot when that entry is reachable by its id, from the
@@ -1052,9 +1060,9 @@ and `text` the sentence that record carries for the owner (the agent's
 change text, or the product's fixed sentence). A handler that keeps no
 state of its own can show the owner `text` with its `at` from the
 document alone, and tells two changes apart by `id`; the product keeps no
-record of what a handler has seen. A change queued before the board
-language changed keeps the sentence of the language it was built in,
-whatever `language` the document names. An archive that retention made
+record of what a handler has seen. A change queued by a release whose
+fixed sentences were not English keeps the sentence it was built with;
+its `sentence_key` names it. An archive that retention made
 with no archive record yet has `id` `null` and the fixed sentence of an
 archive; once an archive record took the item off, the change carries
 that record's `id`, time and device. Every `archived` change has `spoken`
@@ -1103,7 +1111,8 @@ field and its three ops. Each project change carries:
 | `id` | string or `null` | the record that made it; `null` for `agent_stale` |
 | `text` | string | the product's fixed English sentence |
 | `spoken_text` | `null` | always `null` |
-| `spoken` | string or `null` | `null` on `letters_changed` and `group_adopted`, whoever made them; the sentence of `text` on `agent_stale` |
+| `spoken` | `null` | always `null`: a project change carries a fixed sentence alone, and no fixed sentence is spoken (change pulse-writing-language) |
+| `language` | string or `null` | `letters_changed` made by a rename through the agent's tool: the tag its write stated; `null` on every other change and where none was stated |
 
 A rename of a project's letters is one `letters_changed`, whether the
 owner's command or the agent's tool wrote it, and nothing a voice says:
@@ -1127,15 +1136,18 @@ of `ma` to `mx` sends:
   "id": "01JD3F5Q8Z0000000000000009",
   "text": "The project's letters changed from ma to mx.",
   "spoken_text": null,
-  "spoken": null
+  "spoken": null,
+  "sentence_key": "project.letters_changed",
+  "sentence_values": { "previous_letters": "ma", "letters": "mx" },
+  "language": null
 }
 ```
 
 An adoption of a 2.2.0 group is one `group_adopted`, silent too. An
 agent whose open items in a project turn stale (three days after its
 last board record there) is one `agent_stale` for the agent and the
-project, spoken ("agent-1 has given no news for three days on its open
-items in alpha."), and no `stale` item change.
+project ("agent-1 has given no news for three days on its open items in
+alpha.", silent like every fixed sentence), and no `stale` item change.
 
 Before the dispatcher sends a queue, it compacts it by the same rules,
 with one line in `pulse/trigger.log`: a queue an earlier release left
@@ -1145,45 +1157,61 @@ of one adoption as one `group_adopted`, `stale` changes of one agent's
 silence as one `agent_stale`; a `withdrawn` change sharing its record
 with another item's change (a notice its successor ended) and a
 `renumbered` change of a closed or withdrawn item are left out; a
-`renumbered` and an `archived` change go without a spoken sentence. And
+`renumbered` and an `archived` change go without a spoken sentence, and
+so does every project change. And
 for any queue: an item with a `raised` change and a later `closed`,
 `withdrawn` or `archived` change is over before it was sent, and none of
 its changes goes. A queue left with nothing to send runs no command.
 
 #### The sentence key
 
-Every fixed sentence the product puts into a change is English (the
-board language never selects a word of the product). So that a consumer
-can say a change in another language without reading the English, every
-item change and every project change names its fixed sentence by a stable
-key and the values the sentence takes (change pulse-sentence-key). The
-schema stays 2: the fields are added, as `project_name` was in 2.3.1.
+Every fixed sentence the product puts into a change is English, system
+words: the board has no language of its own (change
+pulse-writing-language). So that a consumer can say a change in another
+language without reading the English, every item change and every
+project change names its fixed sentence by a stable key and the values
+the sentence takes (change pulse-sentence-key). The schema stays 2: the
+fields are added, as `project_name` was in 2.3.1.
 
 | Field | On | Type | When set |
 |---|---|---|---|
 | `sentence_key` | item change | string or `null` | the key of the fixed sentence of `text`; `null` exactly when `text` is its writer's own words |
 | `sentence_values` | item change | object of strings, or `null` | the values the sentence takes, by name; `{}` for a sentence that takes none; `null` exactly when `sentence_key` is |
-| `spoken_summary` | item change | string or `null` | what `spoken` carries after the fixed sentence and one space (the first sentence of the item's summary); `null` when `spoken` is `null`, is the fixed sentence alone, or is the writer's own |
+| `spoken_summary` | item change | string or `null` | with a key, the first sentence of the item's summary as the product cut it for the ear (at most 140 code points; a longer one is left out, `null`); `null` for a writer's own sentence, an archive, a renumber and the owner's mark of a notice seen |
 | `sentence_key` | project change | string | the key of the fixed sentence of `text`; a project change always carries one |
 | `sentence_values` | project change | object of strings | the values the sentence takes, by name |
+| `language` | item, line and project change | string or `null` | the language tag the writing agent stated with the write that made the change (`owner_language`, a BCP 47 style tag such as `pt-BR`, as the agent gave it); `null` when none was stated or no agent wrote the change |
 
 A line change carries no fixed sentence (its `text` is the writing
-agent's sentence, or `null`) and none of these fields. Each value is a
-string exactly as the English sentence prints it (letters, an agent's
-name, a group key, the label a voice says for a project). A consumer
-builds the sentence from `sentence_key` and `sentence_values` alone.
+agent's sentence, or `null`) and no key, values or summary. Each value
+is a string exactly as the English sentence prints it (letters, an
+agent's name, a group key, the label a voice says for a project). A
+consumer builds the sentence from `sentence_key` and `sentence_values`
+alone.
 
 The composition, for a change of this release:
 
 1. `sentence_key` not `null`: `text` is the template of the key with each
-   `{name}` replaced by `sentence_values.name`, exactly. `spoken` is
-   `null`, or that sentence, or that sentence, one space and
-   `spoken_summary`; nothing else. The rest of a spoken sentence is the
-   item's own words, found whole in `summary`; `spoken_summary` is its
-   first sentence, as the product cut it.
+   `{name}` replaced by `sentence_values.name`, exactly. No fixed
+   sentence is ever put into `spoken`: `spoken` is `spoken_summary` (the
+   item's own words, found whole in `summary`) on a change an agent
+   made (a record of 2.2.0), and `null` on every change no agent wrote
+   (the owner's commands, the product's acts).
 2. `sentence_key` `null`: `text` and `spoken_text` are the writer's own
    words, `spoken` is `spoken_text`, else `text`, and `spoken_summary` is
    `null`. No sentence is composed of a fixed part and a writer's part.
+
+The `language` of a change is the tag of the write that made it, kept
+on the agent's record: an agent's raise, edit, close, withdrawal, reopen,
+relayed answer, work lines, and a rename of its project's letters
+through its tool. It is never a board language and nothing seeds or
+checks it: a write that states none, or a value that is no tag, leaves
+it `null`, and the write is never refused for it. The owner's commands
+and the product's acts (an archive, a renumber, an adoption, a stale
+mark, an agent's silence) carry `null`. The top-level `language` of the
+document stays a string for compatibility: the tag of the newest change
+of the document that carries one (by `at`, the later in the document on
+a tie), else `en`; it names no board language.
 
 The keys, with the names of their values and their English templates.
 The naming scheme is `<scope>.<event>`: the scope `item` (a change of
@@ -1236,41 +1264,41 @@ the diff, or through the handler, the queue and the delivered document;
 `actor` and `origin` show the case the test makes (the actor follows the
 record's authority and the origin its device, as above: a rename by the
 agent's tool has `actor` `agent`, a record another machine wrote `origin`
-`sync`).
+`sync`). "The writer's tag" is the `owner_language` the agent's write
+stated, `null` when it stated none.
 
-| List | Op | Made by | Actor | Origin | `text` | `spoken` | `sentence_key` |
-|---|---|---|---|---|---|---|---|
-| `changes` | `raised` | an agent's raise | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` |
-| `changes` | `raised` | a raise of 2.2.0 | `agent` | `sync` | fixed | the sentence, then `spoken_summary` | `item.raised_by_earlier_version` |
-| `changes` | `edited` | an agent's edit | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` |
-| `changes` | `edited` | an edit of 2.2.0 | `agent` | `local` | fixed | the sentence, then `spoken_summary` | `item.edited_by_earlier_version` |
-| `changes` | `closed` | an agent's close | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` |
-| `changes` | `closed` | the owner's close from a terminal | `owner` | `local` | fixed | the sentence, then `spoken_summary` | `item.closed_by_owner_terminal` |
-| `changes` | `closed` | the owner's mark of a notice seen on the page | `owner` | `local` | fixed | `null` | `item.seen_by_owner` |
-| `changes` | `closed` | a close of 2.2.0 | `agent` | `local` | fixed | the sentence, then `spoken_summary` | `item.closed_by_earlier_version` |
-| `changes` | `withdrawn` | an agent's withdrawal | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` |
-| `changes` | `withdrawn` | the owner's withdrawal from a terminal | `owner` | `local` | fixed | the sentence, then `spoken_summary` | `item.withdrawn_by_owner_terminal` |
-| `changes` | `withdrawn` | a withdrawal of 2.2.0 | `agent` | `local` | fixed | the sentence, then `spoken_summary` | `item.withdrawn_by_earlier_version` |
-| `changes` | `reopened` | an agent's reopen | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` |
-| `changes` | `reopened` | the owner's reopen from a terminal | `owner` | `local` | fixed | the sentence, then `spoken_summary` | `item.reopened_by_owner_terminal` |
-| `changes` | `reopened` | a reopen of 2.2.0 | `agent` | `local` | fixed | the sentence, then `spoken_summary` | `item.reopened_by_earlier_version` |
-| `changes` | `answered` | an answer an agent relayed | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` |
-| `changes` | `answered` | the owner's answer from a terminal | `owner` | `local` | fixed | the sentence, then `spoken_summary` | `item.answered_by_owner_terminal` |
-| `changes` | `answered` | an answer of 2.2.0 | `owner` | `local` | fixed | the sentence, then `spoken_summary` | `item.answered_by_earlier_version` |
-| `changes` | `moved` | the owner's move | `owner` | `local` | fixed | the sentence, then `spoken_summary` | `item.moved_by_owner` |
-| `changes` | `renumbered` | a renumber of a live item | `agent` | `local` | fixed | `null` | `item.renumbered` |
-| `changes` | `archived` | an archive record | `agent` | `local` | fixed | `null` | `item.archived` |
-| `changes` | `archived` | a retention that ended with no archive record | `product` | `time` | fixed | `null` | `item.archived` |
-| `changes` | `raised` | the sample of `trigger test` | `agent` | `local` | fixed | the sentence | `test.sample` |
-| `project_changes` | `letters_changed` | a rename of letters, by the owner or the agent's tool | `owner` | `local` | fixed | `null` | `project.letters_changed` |
-| `project_changes` | `group_adopted` | an adoption of a 2.2.0 group | `owner` | `local` | fixed | `null` | `project.group_adopted` |
-| `project_changes` | `group_adopted` | an adoption from a queue an earlier release left, the group not known | `owner` | `local` | fixed | `null` | `project.group_adopted_unnamed` |
-| `project_changes` | `agent_stale` | an agent's three days of silence in a project | `product` | `time` | fixed | the sentence | `project.agent_stale` |
-| `project_changes` | `agent_stale` | a silence from a queue an earlier release left, the agent not known | `product` | `time` | fixed | the sentence | `project.agent_stale_unnamed` |
+| List | Op | Made by | Actor | Origin | `text` | `spoken` | `sentence_key` | `language` |
+|---|---|---|---|---|---|---|---|---|
+| `changes` | `raised` | an agent's raise | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` | the writer's tag |
+| `changes` | `raised` | a raise of 2.2.0 | `agent` | `sync` | fixed | `spoken_summary` | `item.raised_by_earlier_version` | `null` |
+| `changes` | `edited` | an agent's edit | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` | the writer's tag |
+| `changes` | `edited` | an edit of 2.2.0 | `agent` | `local` | fixed | `spoken_summary` | `item.edited_by_earlier_version` | `null` |
+| `changes` | `closed` | an agent's close | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` | the writer's tag |
+| `changes` | `closed` | the owner's close from a terminal | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.closed_by_owner_terminal` | `null` |
+| `changes` | `closed` | the owner's mark of a notice seen on the page | `owner` | `local` | fixed | `null` | `item.seen_by_owner` | `null` |
+| `changes` | `closed` | a close of 2.2.0 | `agent` | `local` | fixed | `spoken_summary` | `item.closed_by_earlier_version` | `null` |
+| `changes` | `withdrawn` | an agent's withdrawal | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` | the writer's tag |
+| `changes` | `withdrawn` | the owner's withdrawal from a terminal | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.withdrawn_by_owner_terminal` | `null` |
+| `changes` | `withdrawn` | a withdrawal of 2.2.0 | `agent` | `local` | fixed | `spoken_summary` | `item.withdrawn_by_earlier_version` | `null` |
+| `changes` | `reopened` | an agent's reopen | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` | the writer's tag |
+| `changes` | `reopened` | the owner's reopen from a terminal | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.reopened_by_owner_terminal` | `null` |
+| `changes` | `reopened` | a reopen of 2.2.0 | `agent` | `local` | fixed | `spoken_summary` | `item.reopened_by_earlier_version` | `null` |
+| `changes` | `answered` | an answer an agent relayed | `agent` | `local` | the writer's | `spoken_text`, else `text` | `null` | the writer's tag |
+| `changes` | `answered` | the owner's answer from a terminal | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.answered_by_owner_terminal` | `null` |
+| `changes` | `answered` | an answer of 2.2.0 | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.answered_by_earlier_version` | `null` |
+| `changes` | `moved` | the owner's move | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.moved_by_owner` | `null` |
+| `changes` | `renumbered` | a renumber of a live item | `agent` | `local` | fixed | `null` | `item.renumbered` | `null` |
+| `changes` | `archived` | an archive record | `agent` | `local` | fixed | `null` | `item.archived` | `null` |
+| `changes` | `archived` | a retention that ended with no archive record | `product` | `time` | fixed | `null` | `item.archived` | `null` |
+| `changes` | `raised` | the sample of `trigger test` | `agent` | `local` | fixed | `null` | `test.sample` | `null` |
+| `project_changes` | `letters_changed` | a rename of letters, by the owner or the agent's tool | `owner` | `local` | fixed | `null` | `project.letters_changed` | `null` |
+| `project_changes` | `group_adopted` | an adoption of a 2.2.0 group | `owner` | `local` | fixed | `null` | `project.group_adopted` | `null` |
+| `project_changes` | `group_adopted` | an adoption from a queue an earlier release left, the group not known | `owner` | `local` | fixed | `null` | `project.group_adopted_unnamed` | `null` |
+| `project_changes` | `agent_stale` | an agent's three days of silence in a project | `product` | `time` | fixed | `null` | `project.agent_stale` | `null` |
+| `project_changes` | `agent_stale` | a silence from a queue an earlier release left, the agent not known | `product` | `time` | fixed | `null` | `project.agent_stale_unnamed` | `null` |
 
-"The sentence, then `spoken_summary`" means the sentence alone when
-`spoken_summary` is `null` (a first sentence of the summary longer than
-140 code points is never cut, it is left out).
+A rename of letters through the agent's tool carries the writer's tag
+too, with `actor` `agent`; the row shows the owner's.
 
 For example, the owner's close from a terminal of an item whose summary
 is "Which database should the index use? Both were measured." carries:
@@ -1285,30 +1313,36 @@ is "Which database should the index use? Both were measured." carries:
   "sentence_key": "item.closed_by_owner_terminal",
   "sentence_values": {},
   "spoken_text": null,
-  "spoken": "Closed by the owner from a terminal. Which database should the index use?",
-  "spoken_summary": "Which database should the index use?"
+  "spoken": null,
+  "spoken_summary": "Which database should the index use?",
+  "language": null
 }
 ```
 
-(only the fields that bear on the sentence are shown). A consumer on a
-board whose language is not English says its own sentence for
-`item.closed_by_owner_terminal`, then `spoken_summary`.
+(only the fields that bear on the sentence are shown). A consumer that
+speaks says its own sentence for `item.closed_by_owner_terminal` in the
+language it chooses, and may follow it with `spoken_summary`, the
+agent's own words.
 
-A queue a release before this change wrote holds none of the three
-fields on its item changes. The dispatcher delivers each with them
-filled, and with `text` and `spoken` as that release wrote them (a
-release before the fixed words became English wrote its fixed sentences
-in the board language, so they may not be English): the key of the record's entry in the snapshot
+A queue a release before this change wrote holds none of these fields
+on its item changes. The dispatcher delivers each with them filled, and
+with `text` as that release wrote it (a release before the fixed words
+became English wrote its fixed sentences in another language, so they
+may not be English): the key of the record's entry in the snapshot
 when that entry is reachable by its id; where it is not, `null` for an
 agent's change whose `text` is no English template of its op (its
 writer's own words), and for any other change the key of its op whose
 English template equals `text`, or, when none does, the key of the op's
 sentence that claims neither the owner nor an agent (`item.closed_by_earlier_version`
 for a `closed` change, likewise for `withdrawn`, `reopened` and
-`answered`). `spoken_summary` is then what `spoken` carries after `text`
-and one space, `null` when it carries nothing after it. For such a
-change the key and the values are the source a consumer builds its
-sentence from; `text` is not rebuilt.
+`answered`). `spoken_summary` is then what that release's `spoken`
+carried after `text` and one space, `null` when it carried nothing
+after it; `spoken` follows the rule above (no fixed sentence is spoken);
+`language` is restored from the record's entry where it is reachable,
+else `null`. A project change of such a queue is sent with `spoken`
+`null` and `language` `null` where it holds none. For such a change the
+key and the values are the source a consumer builds its sentence from;
+`text` is not rebuilt.
 
 ### Editing pages on a phone
 

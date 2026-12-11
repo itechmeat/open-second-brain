@@ -25,8 +25,9 @@
  * machine keeps them instead of losing them.
  *
  * A `setting-set` that carries `seeded: true` is a seed (design D9 of
- * change pulse-repair: the pulse board's language, from the owner's
- * language an agent named), not a value set by someone: the register is
+ * change pulse-repair; the one key that was ever seeded, the pulse
+ * board's language, is no setting since change pulse-writing-language,
+ * and its records fold as an unknown key's), not a value set by someone: the register is
  * resolved over the explicit records alone (every set without the mark,
  * every unset), and a seed takes the key only while that register holds
  * no value. Then the first seed in record order that comes after the
@@ -38,7 +39,6 @@
 import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "../pulse/name-rule.ts";
 import {
   PULSE_OWNER_SETTINGS,
-  SETTING_PULSE_LANGUAGE,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
@@ -154,9 +154,6 @@ function projectOrder(value: unknown): boolean {
   );
 }
 
-/** Language tags such as `en` or `en-GB`. */
-const LANGUAGE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
-
 /** The keys this version knows: what a valid value is, and the default. */
 export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.freeze({
   [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
@@ -196,11 +193,6 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
   [SETTING_BOARD_QUIET_DAYS]: boardPositive(30),
   [SETTING_BOARD_DONE_WINDOW_DAYS]: boardPositive(14),
   [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
-  [SETTING_PULSE_LANGUAGE]: {
-    valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
-    expected: "a language tag such as en or en-GB",
-    fallback: null,
-  },
   [SETTING_PULSE_TURN_REMINDER]: {
     valid: (value) => typeof value === "boolean",
     expected: "true or false",
@@ -349,8 +341,7 @@ export function settingValue(fold: SettingsFold, key: string): unknown {
 
 /**
  * Whether the value of `key` in force was seeded (design D9): its
- * winning record carries `seeded: true`, as the pulse board's write
- * does for `pulse.language` from the owner's language. A record written
+ * winning record carries `seeded: true`. A record written
  * by the settings command carries no mark, so an explicit set clears it.
  */
 export function settingSeeded(fold: SettingsFold, key: string): boolean {

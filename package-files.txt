@@ -1423,6 +1423,7 @@ src/core/pulse/group-order.ts
 src/core/pulse/handler.ts
 src/core/pulse/i18n.ts
 src/core/pulse/identity.ts
+src/core/pulse/language-rule.ts
 src/core/pulse/listing.ts
 src/core/pulse/move-fold.ts
 src/core/pulse/move-plan.ts

@@ -114,7 +114,10 @@ describe("the table of fixed sentences", () => {
 
   test("a sentence is printed only with exactly its values", () => {
     expect(
-      pulseSentence("project.letters_changed", { previous_letters: "ma", letters: "mx" }),
+      pulseSentence("project.letters_changed", {
+        previous_letters: "ma",
+        letters: "mx",
+      }),
     ).toBe("The project's letters changed from ma to mx.");
     expect(() => pulseSentence("project.letters_changed", { letters: "mx" })).toThrow();
     expect(() => pulseSentence("item.archived", { letters: "mx" })).toThrow();
@@ -152,17 +155,25 @@ describe("the table of fixed sentences", () => {
     expect(s.seenSentence).toBe(pulseSentence("item.seen_by_owner"));
     expect(s.sampleSentence).toBe(pulseSentence("test.sample"));
     expect(s.lettersChangedSentence("ma", "mx")).toBe(
-      pulseSentence("project.letters_changed", { previous_letters: "ma", letters: "mx" }),
+      pulseSentence("project.letters_changed", {
+        previous_letters: "ma",
+        letters: "mx",
+      }),
     );
     expect(s.groupAdoptedSentence("notes")).toBe(
       pulseSentence("project.group_adopted", { group: "notes" }),
     );
     expect(s.groupAdoptedSentence(null)).toBe(pulseSentence("project.group_adopted_unnamed"));
     expect(s.agentStaleSentence("agent-1", "alpha")).toBe(
-      pulseSentence("project.agent_stale", { agent: "agent-1", project_spoken_name: "alpha" }),
+      pulseSentence("project.agent_stale", {
+        agent: "agent-1",
+        project_spoken_name: "alpha",
+      }),
     );
     expect(s.agentStaleSentence(null, "alpha")).toBe(
-      pulseSentence("project.agent_stale_unnamed", { project_spoken_name: "alpha" }),
+      pulseSentence("project.agent_stale_unnamed", {
+        project_spoken_name: "alpha",
+      }),
     );
   });
 
@@ -188,8 +199,18 @@ describe("the table of fixed sentences", () => {
 
 /** What `text` of a change is: the product's fixed sentence, or its writer's own words. */
 type TextOf = "fixed" | "writer";
-/** What `spoken` of a change is. */
-type SpokenOf = "null" | "sentence" | "sentence and summary" | "writer";
+/**
+ * What `spoken` of a change is (change pulse-writing-language): no fixed
+ * sentence is ever spoken. A change no agent wrote is silent, its
+ * summary's first sentence kept in `spoken_summary` where the product
+ * cut one; a fixed sentence an agent's record of an earlier version
+ * carries speaks only that first sentence, the writer's words.
+ */
+type SpokenOf = "null" | "null, summary kept" | "summary" | "writer";
+/** What `language` of a change is: the tag the writing agent stated, or `null`. */
+type LanguageOf = "stated" | "null";
+/** The tag every agent of the handler's board states (`owner_language`). */
+const STATED = "pt-BR";
 
 /** One row of the per-op table the contract document shows. */
 interface Row {
@@ -202,12 +223,13 @@ interface Row {
   readonly text: TextOf;
   readonly spoken: SpokenOf;
   readonly key: PulseSentenceKey | null;
+  readonly language: LanguageOf;
 }
 
 const SPOKEN_WORDS: Readonly<Record<SpokenOf, string>> = {
   null: "`null`",
-  sentence: "the sentence",
-  "sentence and summary": "the sentence, then `spoken_summary`",
+  "null, summary kept": "`null` (`spoken_summary` kept)",
+  summary: "`spoken_summary`",
   writer: "`spoken_text`, else `text`",
 };
 
@@ -215,7 +237,8 @@ const SPOKEN_WORDS: Readonly<Record<SpokenOf, string>> = {
 const rowLine = (r: Row): string =>
   `| \`${r.list}\` | \`${r.op}\` | ${r.made} | \`${r.actor}\` | \`${r.origin}\` | ` +
   `${r.text === "fixed" ? "fixed" : "the writer's"} | ${SPOKEN_WORDS[r.spoken]} | ` +
-  `${r.key === null ? "`null`" : `\`${r.key}\``} |`;
+  `${r.key === null ? "`null`" : `\`${r.key}\``} | ` +
+  `${r.language === "stated" ? "the writer's tag" : "`null`"} |`;
 
 /**
  * Assert that `change` is what `row` says: its op, actor, origin and key;
@@ -245,18 +268,19 @@ function expectRow(row: Row, change: object | undefined): void {
   }
   const sentence = c["text"] as string;
   const summaryTail = c["spoken_summary"] ?? null;
+  expect(c["language"], row.made).toBe(row.language === "stated" ? STATED : null);
   switch (row.spoken) {
     case "null":
       expect(c["spoken"], row.made).toBeNull();
       expect(summaryTail, row.made).toBeNull();
       break;
-    case "sentence":
-      expect(c["spoken"], row.made).toBe(sentence);
-      expect(summaryTail, row.made).toBeNull();
-      break;
-    case "sentence and summary":
+    case "null, summary kept":
+      expect(c["spoken"], row.made).toBeNull();
       expect(typeof summaryTail, row.made).toBe("string");
-      expect(c["spoken"], row.made).toBe(`${sentence} ${summaryTail as string}`);
+      break;
+    case "summary":
+      expect(typeof summaryTail, row.made).toBe("string");
+      expect(c["spoken"], row.made).toBe(summaryTail);
       break;
     case "writer":
       expect(c["spoken"], row.made).toBe(c["spoken_text"] ?? sentence);
@@ -306,7 +330,10 @@ const ofOp = (changes: PulseChanges, op: string): object | undefined =>
 function handlerBoard() {
   const { handle, config } = machineStore("o2b-sentence-handler-");
   const out = join(dirname(handle.root), "calls.jsonl");
-  writeMachineConfig(config, { pulse_command: commandLine(out), pulse_command_window_ms: "0" });
+  writeMachineConfig(config, {
+    pulse_command: commandLine(out),
+    pulse_command_window_ms: "0",
+  });
   const files = pulseTriggerFiles(handle);
   const agent: PulseCaller = {
     project: repoProject("alpha"),
@@ -314,12 +341,20 @@ function handlerBoard() {
     session: "sentence-session",
     authority: "agent",
   };
-  const owner: PulseCaller = { project: null, session: null, authority: "human" };
+  const owner: PulseCaller = {
+    project: null,
+    session: null,
+    authority: "human",
+  };
   const hold = (): void => {
     mkdirSync(dirname(files.state), { recursive: true });
     writeFileSync(
       files.state,
-      JSON.stringify({ pid: process.pid, started: null, beat_at: new Date().toISOString() }),
+      JSON.stringify({
+        pid: process.pid,
+        started: null,
+        beat_at: new Date().toISOString(),
+      }),
     );
   };
   const write = (caller: PulseCaller, input: PulseWriteInput) => {
@@ -327,7 +362,7 @@ function handlerBoard() {
     const answer = withDeviceId(DEVICE, () =>
       pulseWrite(
         { caller, configPath: config },
-        caller.authority === "agent" ? withChangeText(input) : input,
+        caller.authority === "agent" ? withChangeText({ owner_language: STATED, ...input }) : input,
       ),
     );
     if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
@@ -370,6 +405,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "writer",
     spoken: "writer",
     key: null,
+    language: "stated",
   },
   {
     list: "changes",
@@ -378,8 +414,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "agent",
     origin: "sync",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "summary",
     key: "item.raised_by_earlier_version",
+    language: "null",
   },
   {
     list: "changes",
@@ -390,6 +427,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "writer",
     spoken: "writer",
     key: null,
+    language: "stated",
   },
   {
     list: "changes",
@@ -398,8 +436,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "agent",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "summary",
     key: "item.edited_by_earlier_version",
+    language: "null",
   },
   {
     list: "changes",
@@ -410,6 +449,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "writer",
     spoken: "writer",
     key: null,
+    language: "stated",
   },
   {
     list: "changes",
@@ -418,8 +458,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "owner",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "null, summary kept",
     key: "item.closed_by_owner_terminal",
+    language: "null",
   },
   {
     list: "changes",
@@ -430,6 +471,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "item.seen_by_owner",
+    language: "null",
   },
   {
     list: "changes",
@@ -438,8 +480,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "agent",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "summary",
     key: "item.closed_by_earlier_version",
+    language: "null",
   },
   {
     list: "changes",
@@ -450,6 +493,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "writer",
     spoken: "writer",
     key: null,
+    language: "stated",
   },
   {
     list: "changes",
@@ -458,8 +502,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "owner",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "null, summary kept",
     key: "item.withdrawn_by_owner_terminal",
+    language: "null",
   },
   {
     list: "changes",
@@ -468,8 +513,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "agent",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "summary",
     key: "item.withdrawn_by_earlier_version",
+    language: "null",
   },
   {
     list: "changes",
@@ -480,6 +526,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "writer",
     spoken: "writer",
     key: null,
+    language: "stated",
   },
   {
     list: "changes",
@@ -488,8 +535,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "owner",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "null, summary kept",
     key: "item.reopened_by_owner_terminal",
+    language: "null",
   },
   {
     list: "changes",
@@ -498,8 +546,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "agent",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "summary",
     key: "item.reopened_by_earlier_version",
+    language: "null",
   },
   {
     list: "changes",
@@ -510,6 +559,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "writer",
     spoken: "writer",
     key: null,
+    language: "stated",
   },
   {
     list: "changes",
@@ -518,8 +568,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "owner",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "null, summary kept",
     key: "item.answered_by_owner_terminal",
+    language: "null",
   },
   {
     list: "changes",
@@ -528,8 +579,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "owner",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "null, summary kept",
     key: "item.answered_by_earlier_version",
+    language: "null",
   },
   {
     list: "changes",
@@ -538,8 +590,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "owner",
     origin: "local",
     text: "fixed",
-    spoken: "sentence and summary",
+    spoken: "null, summary kept",
     key: "item.moved_by_owner",
+    language: "null",
   },
   {
     list: "changes",
@@ -550,6 +603,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "item.renumbered",
+    language: "null",
   },
   {
     list: "changes",
@@ -560,6 +614,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "item.archived",
+    language: "null",
   },
   {
     list: "changes",
@@ -570,6 +625,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "item.archived",
+    language: "null",
   },
   {
     list: "changes",
@@ -578,8 +634,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "agent",
     origin: "local",
     text: "fixed",
-    spoken: "sentence",
+    spoken: "null",
     key: "test.sample",
+    language: "null",
   },
   {
     list: "project_changes",
@@ -590,6 +647,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "project.letters_changed",
+    language: "null",
   },
   {
     list: "project_changes",
@@ -600,6 +658,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "project.group_adopted",
+    language: "null",
   },
   {
     list: "project_changes",
@@ -610,6 +669,7 @@ const ROWS: ReadonlyArray<Row> = [
     text: "fixed",
     spoken: "null",
     key: "project.group_adopted_unnamed",
+    language: "null",
   },
   {
     list: "project_changes",
@@ -618,8 +678,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "product",
     origin: "time",
     text: "fixed",
-    spoken: "sentence",
+    spoken: "null",
     key: "project.agent_stale",
+    language: "null",
   },
   {
     list: "project_changes",
@@ -628,8 +689,9 @@ const ROWS: ReadonlyArray<Row> = [
     actor: "product",
     origin: "time",
     text: "fixed",
-    spoken: "sentence",
+    spoken: "null",
     key: "project.agent_stale_unnamed",
+    language: "null",
   },
 ];
 
@@ -655,7 +717,9 @@ describe("every row of the per-op table, on a real change", () => {
   test("the agent's writes carry no key; the owner's verbs carry theirs, through the handler, the queue and the document", async () => {
     const board = handlerBoard();
     // The baseline: the first write's rebuild queues nothing.
-    board.agent({ changes: [{ action: "raise", kind: "notice", summary: "Seed." }] });
+    board.agent({
+      changes: [{ action: "raise", kind: "notice", summary: "Seed." }],
+    });
     const tokens = board.agent({
       changes: ["one", "two", "three", "four", "five", "six", "seven"].map((n) => ({
         action: "raise",
@@ -675,17 +739,23 @@ describe("every row of the per-op table, on a real change", () => {
       string,
       string,
     ];
-    board.agent({ changes: [{ action: "edit", number: t1, summary: "Question one, edited." }] });
+    board.agent({
+      changes: [{ action: "edit", number: t1, summary: "Question one, edited." }],
+    });
     board.agent({ changes: [{ action: "close", number: t2 }] });
     board.agent({ changes: [{ action: "withdraw", number: t3 }] });
     // An agent relays the owner's answer on the item named by its immutable id.
     const id4 = readPulseSnapshot(board.handle)!
       .groups.flatMap((g) => g.items)
       .find((i) => i.number === t4)!.id;
-    board.agent({ changes: [{ action: "answer", item: id4, text: "Use the first option." }] });
+    board.agent({
+      changes: [{ action: "answer", item: id4, text: "Use the first option." }],
+    });
     board.owner({ changes: [{ action: "close", number: t5 }] });
     board.owner({ changes: [{ action: "withdraw", number: t6 }] });
-    board.owner({ changes: [{ action: "answer", number: t7, text: "The second one." }] });
+    board.owner({
+      changes: [{ action: "answer", number: t7, text: "The second one." }],
+    });
     const changed = await board.send();
     expectRow(rowOf("an agent's edit"), ofToken(changed, "edited", t1));
     expectRow(rowOf("an agent's close"), ofToken(changed, "closed", t2));
@@ -695,9 +765,15 @@ describe("every row of the per-op table, on a real change", () => {
     expectRow(rowOf("the owner's withdrawal from a terminal"), ofToken(changed, "withdrawn", t6));
     expectRow(rowOf("the owner's answer from a terminal"), ofToken(changed, "answered", t7));
     // A writer's own words: the agent's sentence and its sentence for the ear, as written.
-    expect(ofToken(changed, "closed", t2)).toMatchObject({ spoken_text: SPOKEN_TEXT });
-    board.agent({ changes: [{ action: "reopen", number: t2, reason: "Another case came up." }] });
-    board.owner({ changes: [{ action: "reopen", number: t5, reason: "Not done after all." }] });
+    expect(ofToken(changed, "closed", t2)).toMatchObject({
+      spoken_text: SPOKEN_TEXT,
+    });
+    board.agent({
+      changes: [{ action: "reopen", number: t2, reason: "Another case came up." }],
+    });
+    board.owner({
+      changes: [{ action: "reopen", number: t5, reason: "Not done after all." }],
+    });
     const reopened = await board.send();
     expectRow(rowOf("an agent's reopen"), ofToken(reopened, "reopened", t2));
     expectRow(rowOf("the owner's reopen from a terminal"), ofToken(reopened, "reopened", t5));
@@ -728,9 +804,18 @@ describe("every row of the per-op table, on a real change", () => {
     });
     const changes = board.after([
       ...synced.records,
-      editRec({ at: NEXT_AT, item: item(1), fields: { summary: "Notes edit, edited." } }),
+      editRec({
+        at: NEXT_AT,
+        item: item(1),
+        fields: { summary: "Notes edit, edited." },
+      }),
       closeRec({ at: NEXT_AT, item: item(2), ref: ref(NEXT_AT) }),
-      closeRec({ at: NEXT_AT, item: item(3), ref: ref(NEXT_AT + 1), state: "withdrawn" }),
+      closeRec({
+        at: NEXT_AT,
+        item: item(3),
+        ref: ref(NEXT_AT + 1),
+        state: "withdrawn",
+      }),
       answerRec({ at: NEXT_AT, item: item(4), text: "Yes" }),
       reopenRec({ at: NEXT_AT, item: item(5), closes: close }),
     ]);
@@ -748,7 +833,13 @@ describe("every row of the per-op table, on a real change", () => {
     const notice = ref(BOARD_T0 + 1000);
     const board = foldBoard([
       projectRec({ at: BOARD_T0, key: "alpha", id: project, letters: "al" }),
-      raiseRec({ at: BOARD_T0 + 1000, item: notice, project_id: project, n: 1, kind: "notice" }),
+      raiseRec({
+        at: BOARD_T0 + 1000,
+        item: notice,
+        project_id: project,
+        n: 1,
+        kind: "notice",
+      }),
     ]);
     const changes = board.after([
       transitionRec({
@@ -816,7 +907,10 @@ describe("every row of the per-op table, on a real change", () => {
   test("a queue an earlier release left: an adoption and a silence it cannot name are named by their sentences", async () => {
     const { handle, config, m, store } = machineStore("o2b-sentence-queue-");
     const out = join(dirname(store.root), "calls.jsonl");
-    writeMachineConfig(config, { pulse_command: commandLine(out), pulse_command_window_ms: "0" });
+    writeMachineConfig(config, {
+      pulse_command: commandLine(out),
+      pulse_command_window_ms: "0",
+    });
     const b = burstBoard();
     putRecords(m, b.records);
     refreshPulse(handle, { now: () => BASELINE_AT, configPath: config });
@@ -865,10 +959,16 @@ describe("every row of the per-op table, on a real change", () => {
     mkdirSync(dirname(files.state), { recursive: true });
     writeFileSync(
       files.state,
-      JSON.stringify({ pid: process.pid, started: null, beat_at: new Date().toISOString() }),
+      JSON.stringify({
+        pid: process.pid,
+        started: null,
+        beat_at: new Date().toISOString(),
+      }),
     );
     expect(await runPulseDispatcher(handle, { configPath: config, now: Date.now })).toBe(0);
-    const document = commandCalls(out)[0]! as unknown as { project_changes: Change[] };
+    const document = commandCalls(out)[0]! as unknown as {
+      project_changes: Change[];
+    };
     const of = (op: string) => document.project_changes.find((c) => c["op"] === op);
     expectRow(
       rowOf("an adoption from a queue an earlier release left, the group not known"),
@@ -960,7 +1060,7 @@ const queueOf = (...changes: ReadonlyArray<Record<string, unknown>>): PulseTrigg
 });
 
 describe("a queue an earlier release wrote", () => {
-  test("its changes get a key filled in; their text and spoken sentence stand as written", () => {
+  test("its changes get a key filled in; their text stands as written, and no fixed sentence is spoken", () => {
     // A sentence 2.6.x stored in another language, for an owner's close the
     // snapshot no longer holds; one in English; and an agent's own words.
     const ru =
@@ -992,13 +1092,29 @@ describe("a queue an earlier release wrote", () => {
       null,
     ).changes;
     expect(
-      changes.map((c) => [c.sentence_key, c.sentence_values, c.text, c.spoken_summary]),
+      changes.map((c) => [
+        c.sentence_key,
+        c.sentence_values,
+        c.text,
+        c.spoken_summary,
+        c.spoken,
+        c.language,
+      ]),
     ).toEqual([
-      // The sentence cannot be told: the one that claims neither the owner nor an agent.
-      ["item.closed_by_earlier_version", {}, ru, "An item."],
-      ["item.closed_by_owner_terminal", {}, "Closed by the owner from a terminal.", "An item."],
-      [null, null, "Done, the index is merged.", null],
-      ["item.archived", {}, pulseSentence("item.archived"), null],
+      // The sentence cannot be told: the one that claims neither the owner
+      // nor an agent. The owner made it: silent, its fixed sentence, in
+      // whatever language it was stored, never spoken.
+      ["item.closed_by_earlier_version", {}, ru, "An item.", null, null],
+      [
+        "item.closed_by_owner_terminal",
+        {},
+        "Closed by the owner from a terminal.",
+        "An item.",
+        null,
+        null,
+      ],
+      [null, null, "Done, the index is merged.", null, "Done, the index is merged.", null],
+      ["item.archived", {}, pulseSentence("item.archived"), null, null, null],
     ]);
   });
 

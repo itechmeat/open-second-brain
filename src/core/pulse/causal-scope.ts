@@ -230,6 +230,9 @@ export function projectChanges(
       // The plain fact, for the page and a text feed: no voice says it,
       // whoever renamed (the owner's decision on this change).
       spoken: null,
+      // The tag an agent stated with a rename through its tool (change
+      // pulse-writing-language); `null` for the owner's.
+      language: fold.lettersSetBy.get(project)?.language ?? null,
     });
   }
   // A snapshot of an earlier release names no adoption: a 2.2.0 group it
@@ -248,6 +251,8 @@ export function projectChanges(
       ...groupAdoptedSentence(group),
       spoken_text: null,
       spoken: null,
+      // An adoption carries its fixed sentence alone: no agent wrote words.
+      language: null,
     });
   }
   out.push(...staleChanges(previous, next, fold, context));
@@ -303,7 +308,10 @@ function staleChanges(
       id: null,
       ...sentence,
       spoken_text: null,
-      spoken: sentence.text,
+      // The product's act: its fixed sentence is never spoken (change
+      // pulse-writing-language); a consumer speaks its own for the key.
+      spoken: null,
+      language: null,
     };
   });
 }
@@ -341,7 +349,9 @@ const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
  *  - a `withdrawn` change that shares its record with a change of another
  *    item (a notice its successor ended) is left out, and so is a
  *    `renumbered` change of a closed or withdrawn item;
- *  - a `renumbered` and an `archived` change is never spoken.
+ *  - a `renumbered` and an `archived` change is never spoken, nor is
+ *    `agent_stale` (no fixed sentence is spoken, change
+ *    pulse-writing-language).
  *
  * And for any queue: an item with a `raised` change and a later `closed`,
  * `withdrawn` or `archived` change in it is over before it was sent, and
@@ -419,6 +429,7 @@ export function compactQueue(
         }),
         spoken_text: null,
         spoken: null,
+        language: c.language ?? null,
       });
       continue;
     }
@@ -448,6 +459,7 @@ export function compactQueue(
         ...groupAdoptedSentence(group),
         spoken_text: null,
         spoken: null,
+        language: null,
       });
       continue;
     }
@@ -475,7 +487,8 @@ export function compactQueue(
         id: null,
         ...sentence,
         spoken_text: null,
-        spoken: sentence.text,
+        spoken: null,
+        language: null,
       });
       continue;
     }

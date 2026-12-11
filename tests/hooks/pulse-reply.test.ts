@@ -33,6 +33,7 @@ import {
   PULSE_STREAM,
 } from "../../src/core/pulse/constants.ts";
 import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
+import { PULSE_LANGUAGE_RULE } from "../../src/core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
@@ -233,7 +234,7 @@ function projectRecord(name: string, letters: string): string {
 // below hold the reminder instead of an empty answer.
 const REMINDER_FENCE =
   `<untrusted_source origin="pulse-board">\n` +
-  `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder}\n` +
+  `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder} ${PULSE_LANGUAGE_RULE}\n` +
   "</untrusted_source>";
 
 const OWN_TAIL =
@@ -640,8 +641,8 @@ describe("pulse-reply: no index file beside the snapshot", () => {
   });
 });
 
-describe("pulse-reply: the board language while the board cannot be read whole", () => {
-  test("the context names the language the settings hold now, not the older snapshot's", async () => {
+describe("pulse-reply: a pulse.language an earlier release stored, while the board cannot be read whole", () => {
+  test("the context names no language", async () => {
     item(claim(), 7, "alpha", "Kept on disk");
     expect((await runHook("first prompt")).exit).toBe(0);
     // The owner's language arrives after the snapshot was built in en.
@@ -657,7 +658,7 @@ describe("pulse-reply: the board language while the board cannot be read whole",
     expect(run.exit).toBe(0);
     const context = injected(run.stdout);
     expect(context).toContain('Pulse =7 (question, open, project alpha), summary "Kept on disk".');
-    expect(context).toContain("Board language: ru. Write every text the owner reads in ru.");
+    expect(context).not.toMatch(/language/i);
     restore();
   });
 });

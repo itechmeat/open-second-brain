@@ -586,28 +586,30 @@ describe("writing with the owner's authority", () => {
   });
 });
 
-describe("the board language on the command line (design D9; A9)", () => {
-  test("every answer names the board language, the command line never seeds it, and on a ru board every fixed word is English", async () => {
+describe("no language on the command line (change pulse-writing-language)", () => {
+  test("no answer names a language, an agent's owner_language seeds nothing, and every fixed word is English", async () => {
     await init();
     const empty = JSON.parse((await o2b(["--json"])).stdout);
-    expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
-    expect(empty.language_note).toContain("Board language: en.");
-    // The owner's own write names no owner language: nothing is seeded.
+    expect(empty).toMatchObject({ status: "ok", groups: [] });
+    expect(empty).not.toHaveProperty("language");
+    expect(empty).not.toHaveProperty("language_note");
     raise("alpha", "First, in English");
     const human = JSON.parse((await o2b(["answer", "al1", "fine", "--json"])).stdout);
-    expect(human).toMatchObject({ status: "ok", language: "en" });
-    expect((await o2b([])).stdout.split("\n")[0]).toBe("Pulse board (en)");
-    // An agent's write naming the owner's language seeds it.
+    expect(human).toMatchObject({ status: "ok" });
+    expect(human).not.toHaveProperty("language");
+    expect((await o2b([])).stdout.split("\n")[0]).toBe("Pulse board");
+    // An agent's write stating a language tag sets nothing.
     const seeded = agentWrite("alpha", {
       owner_language: "ru",
       changes: [
         { action: "raise", kind: "question", summary: "Какую базу взять?", waiting: "blocked" },
       ],
     });
-    expect(seeded).toMatchObject({ status: "ok", language: "ru" });
+    expect(seeded).toMatchObject({ status: "ok" });
+    expect(seeded).not.toHaveProperty("language");
     const listed = await o2b([]);
     expect(listed.returncode).toBe(0);
-    expect(listed.stdout.split("\n")[0]).toBe("Pulse board (ru)");
+    expect(listed.stdout.split("\n")[0]).toBe("Pulse board");
     expect(listed.stdout).toContain("  =al2 question open blocked: Какую базу взять? [agent-1]");
     const answered = await o2b(["answer", "al2", "Берите вторую"]);
     expect(answered.stdout).toBe("=al2 answer: recorded\n");
@@ -622,8 +624,8 @@ describe("the board language on the command line (design D9; A9)", () => {
       .replaceAll(/Какую базу взять\?|Берите вторую/gu, "");
     expect(printed).not.toMatch(/\p{Script=Cyrillic}/u);
     const json = JSON.parse((await o2b(["show", "al2", "--json"])).stdout);
-    expect(json).toMatchObject({ status: "ok", language: "ru" });
-    expect(json.language_note).toContain("Board language: ru.");
+    expect(json).toMatchObject({ status: "ok" });
+    expect(JSON.stringify(json)).not.toMatch(/"language"|language_note|Board language/u);
   });
 });
 

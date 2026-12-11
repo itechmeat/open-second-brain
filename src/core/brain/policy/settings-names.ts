@@ -19,7 +19,6 @@ import { BOARD_SETTINGS } from "../../board/constants.ts";
 import { pulseNamesValueProblem } from "../../pulse/name-rule.ts";
 import { SETTING_RULES } from "../../store/fold-settings.ts";
 import {
-  SETTING_PULSE_LANGUAGE,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
   SETTING_PULSE_PROJECT_ORDER,
@@ -164,20 +163,6 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
         : `${SETTING_SILENT_DEVICE_DAYS} must be ${SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].expected}`,
     default: SETTING_RULES[SETTING_SILENT_DEVICE_DAYS].fallback,
     operatorOnly: true,
-  },
-  // The board language of the pulse board (change pulse-board, design
-  // D14; change pulse-repair, design D9): the owner's language, which
-  // agents write their texts in. Only the shape of the tag is checked: the
-  // fixed words are English, the record texts are written by people and
-  // agents. Not set, the board is en until an agent's write that names the
-  // owner's language seeds it, marked seeded; a set by hand clears the
-  // mark.
-  [SETTING_PULSE_LANGUAGE]: {
-    invalid: (value: unknown) =>
-      SETTING_RULES[SETTING_PULSE_LANGUAGE].valid(value)
-        ? null
-        : `${SETTING_PULSE_LANGUAGE} must be ${SETTING_RULES[SETTING_PULSE_LANGUAGE].expected}`,
-    default: SETTING_RULES[SETTING_PULSE_LANGUAGE].fallback,
   },
   // Whether the pulse board reminds agents of the notice rule in later
   // turns (change pulse-notices, design D11): in the session block beside
