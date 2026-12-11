@@ -32,7 +32,8 @@
  * again at every check) or at the next time-driven change of the snapshot
  * when that comes first, at once on a byte of the wake channel (a local
  * board write), and after the machine slept, which it tells by the wall
- * clock running ahead of the monotonic clock across one wait. One timer
+ * clock running ahead of the monotonic clock, or past the wait where the
+ * monotonic clock runs on in sleep, across one wait. One timer
  * is armed per wait, for the sooner of the two; a wait longer than
  * {@link WATCH_RESUME_BOUND_MS} is cut at that bound only to compare the
  * clocks (the reason is beside the constant). The interval is the poll
@@ -42,7 +43,11 @@
  *
  * An idle service writes nothing: the state file is written only when its
  * content changes, and a check that finds nothing writes no other file
- * (stage 0 of the resident-process work).
+ * (stage 0 of the resident-process work). The state file stays the
+ * heartbeat, written at every check, only where it is the one proof of
+ * the service a reader has: no wake channel could be made or it was lost,
+ * or the service's own start identity cannot be read (a reader of an
+ * older release knows no channel).
  *
  * The web page is served by the same process (`web-server.ts` through the
  * port rule of `web-port.ts`) when `pulse_web` allows it: every machine
@@ -156,6 +161,26 @@ export const WATCH_RESUME_BOUND_MS = 60_000;
 export const WATCH_WAKE_JUMP_MS = 10_000;
 
 const isoOf = (ms: number): string => new Date(ms).toISOString();
+
+/**
+ * How long the loop waits at `now` for the next time-driven change `due`
+ * (epoch milliseconds) of a check that read the board at `checkedAt`: the
+ * time left when it is sooner than `intervalMs`, else the interval. An
+ * instant that passed after the check read the board (while the check
+ * still ran) is waited for by a millisecond, not by the interval; one the
+ * check already read is never waited for again, so no instant spins the
+ * loop.
+ */
+export function watchWaitMs(
+  due: number,
+  intervalMs: number,
+  now: number,
+  checkedAt: number,
+): number {
+  if (!Number.isFinite(due) || due <= checkedAt) return intervalMs;
+  const left = due - now;
+  return left < intervalMs ? Math.max(1, left) : intervalMs;
+}
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -543,6 +568,11 @@ export interface PulseWatchOptions {
   readonly configPath?: string;
   /** The clocks and the wait; the system's when absent. */
   readonly clock?: WatchClock;
+  /**
+   * The start identity the service records; this process's when absent
+   * (a test names `null`, as on a system where it cannot be read).
+   */
+  readonly startIdentity?: string | null;
 }
 
 /** The web page of a service: its listener's state and address as the last check left them. */
@@ -642,7 +672,8 @@ export async function startPulseWatch(
   const clock = options.clock ?? SYSTEM_WATCH_CLOCK;
   const files = pulseWatchFiles(store);
   const instance = randomBytes(9).toString("base64url");
-  const started = processStartIdentity(process.pid);
+  const started =
+    options.startIdentity === undefined ? processStartIdentity(process.pid) : options.startIdentity;
   const logged = new Set<string>();
   // Since when the store root has been absent at every check, `null` while
   // it is there. While it is absent nothing makes its device-local folder
@@ -724,9 +755,12 @@ export async function startPulseWatch(
   // (another start's claim, a removal), so an idle service writes nothing.
   let lastWrite: { readonly text: string; readonly stamp: string } | null = null;
   // Until the wake channel is made the file is kept fresh at every check,
-  // and so it is when no channel could be made: then nothing but a fresh
-  // file proves this service to a reader that cannot read its start
-  // identity (the rule of `pulseWatchServiceRuns`).
+  // and so it is when no channel could be made or the channel is lost:
+  // then nothing but a fresh file proves this service to a reader that
+  // cannot read its start identity (the rule of `pulseWatchServiceRuns`).
+  // So it is too when this service's own start identity cannot be read:
+  // a reader of an older release, which knows no channel, then has
+  // nothing but the file.
   let heartbeat = true;
 
   /** What one write of the state file found. */
@@ -798,10 +832,12 @@ export async function startPulseWatch(
   /**
    * The state file written again at a check, only when its content changed
    * or it is no longer the file this service wrote (read by its stamp, no
-   * write): a failure is named in the log once.
+   * write), and at every check while the file is the heartbeat: a failure
+   * is named in the log once.
    */
   const save = (): void => {
     if (
+      !heartbeat &&
       lastWrite !== null &&
       lastWrite.text === `${JSON.stringify(state)}\n` &&
       stampOf(files.state) === lastWrite.stamp
@@ -841,8 +877,13 @@ export async function startPulseWatch(
   }
   ownsClaim = true;
   markPulseWatchRunningHere(instance);
-  /** The state file is let go, when it still names this service. */
-  const release = (): void => {
+  /**
+   * The state file is let go, when it still names this service, and with
+   * it whatever `alsoOwned` removes (the wake channel): decided under the
+   * start lock, so a service whose place another start took, though it
+   * has not checked since, never removes what that start uses.
+   */
+  const release = (alsoOwned?: () => void): void => {
     unmarkPulseWatchRunningHere(instance);
     // A folder that went with its store is not made again for the lock.
     if (!existsSync(files.dir)) return;
@@ -850,6 +891,7 @@ export async function startPulseWatch(
       withLocalLock(files.lock, () => {
         if (readPulseWatchState(files.state)?.instance === instance) {
           rmSync(files.state, { force: true });
+          alsoOwned?.();
         }
       });
     } catch {
@@ -946,6 +988,8 @@ export async function startPulseWatch(
     }, 0);
 
   let previousWriter: boolean | null | undefined;
+  // When the last check began, before it read the board.
+  let checkedAt = Number.NEGATIVE_INFINITY;
   /**
    * Whether the store root is there at this check. Absent at every check
    * for {@link PULSE_WATCH_STORE_GONE_MS}, the service stops on its
@@ -980,6 +1024,7 @@ export async function startPulseWatch(
    */
   const check = (polled = false): WatchTick | null => {
     const at = clock.now();
+    checkedAt = at;
     // A store that is gone is not checked, and its state is not written.
     if (!storeThere(at)) return null;
     try {
@@ -1050,8 +1095,7 @@ export async function startPulseWatch(
     if (tick === null || tick.incomplete.length > 0 || next === null || next === undefined) {
       return interval;
     }
-    const left = Date.parse(next) - clock.now();
-    return left > 0 && left < interval ? left : interval;
+    return watchWaitMs(Date.parse(next), interval, clock.now(), checkedAt);
   };
 
   /**
@@ -1079,12 +1123,17 @@ export async function startPulseWatch(
         woken = false;
         return "wake";
       }
-      const ahead = clock.now() - wall - (clock.monotonic() - mono);
+      // The machine slept: the wall clock ran ahead of the monotonic clock
+      // (Linux, macOS), or past the wait (where the monotonic clock and the
+      // timers run on in sleep, as on Windows, and the timer ends at the wake).
+      const elapsed = clock.now() - wall;
+      const ahead = Math.max(elapsed - (clock.monotonic() - mono), elapsed - slice);
       if (ahead > WATCH_WAKE_JUMP_MS) {
         log(`wake: the wall clock ran ${Math.round(ahead / 1000)} s ahead while the machine slept`);
         return "jump";
       }
-      left -= slice;
+      // A shorter sleep is counted too, so short sleeps never add up into a late change.
+      left -= Math.max(slice, elapsed);
     }
     return "timer";
   };
@@ -1114,17 +1163,34 @@ export async function startPulseWatch(
   // service of the store, so a start that found another leaves its channel
   // alone. A write made while the listener started, before the channel was
   // there, is caught by one more check now.
-  const wake = listenPulseWake(store.deviceStateDir, () => {
-    woken = true;
-    waiting?.abort();
-  });
+  const wake = listenPulseWake(
+    store.deviceStateDir,
+    () => {
+      woken = true;
+      waiting?.abort();
+    },
+    () => {
+      // The pipe server's listen failed after it was opened, or it stopped
+      // serving (Windows): the file proves the service again, from now on.
+      if (stopping) return;
+      heartbeat = true;
+      log(
+        "the wake channel is lost: local writes wait for the interval, and the state file is " +
+          "written at every check to prove the service",
+      );
+      save();
+    },
+  );
   if (wake === null) {
     log(
       "no wake channel could be made: local writes wait for the interval, and the state file " +
         "is written at every check to prove the service",
     );
   } else {
-    heartbeat = false;
+    // A start identity a reader can read proves the service, else the
+    // channel does for a reader of this release; one of an older release
+    // knows only the file, which stays the heartbeat then.
+    if (started !== null) heartbeat = false;
     tick = check();
   }
 
@@ -1140,8 +1206,8 @@ export async function startPulseWatch(
       written = commit(false);
     } catch (err) {
       await listener?.close().catch(() => undefined);
-      wake?.close();
-      release();
+      wake?.close({ keepChannel: true });
+      release(() => wake?.remove());
       throw stateFileRefusal(err);
     }
     if (written.kind === "taken") yieldTo(written.by);
@@ -1244,10 +1310,13 @@ export async function startPulseWatch(
       }
     } finally {
       await listener?.close().catch(() => undefined);
-      // A service whose place another start took leaves that start's channel.
-      wake?.close({ keepChannel: !ownsClaim });
+      // The channel is removed only while the state file still names this
+      // service (under the lock, in `release`): a service whose place
+      // another start took leaves that start's channel, though it has not
+      // checked since.
+      wake?.close({ keepChannel: true });
       log("stop");
-      release();
+      release(() => wake?.remove());
       // No service serves the page any more: its address leaves the page
       // (not when the store went, whose device-local folder stays gone).
       // (Set by `storeThere` between two awaits.)

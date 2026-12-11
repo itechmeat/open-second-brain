@@ -1017,7 +1017,10 @@ rebuilds the snapshot, rewrites the Markdown page on the machine that
 writes it and feeds the change command. While a shard of the board cannot
 be read whole it keeps the last complete page and tries again at the next
 check. A check that finds nothing writes nothing: an idle service writes
-no file and arms one timer per wait. The same process serves the board as a live web page;
+no file and arms one timer per wait (except where its state file is the
+proof that it runs, as above). The machine's wake is told by the wall
+clock running ahead of the monotonic clock or past the wait, so it is
+seen also where the monotonic clock runs on in sleep. The same process serves the board as a live web page;
 [pulse-web.md](pulse-web.md) describes the page, its exposure rules,
 publishing it under a host name of your own, the access token and the
 browser notifications.
@@ -1099,8 +1102,10 @@ names a running service while its process is alive with the recorded start
 identity, however old the file; where that identity cannot be read, while
 the service holds the board's wake channel open (a proof that costs no
 write), or while the file is written within three intervals (at least
-five minutes: a service of 2.6 and earlier, and one that could make no
-wake channel, write it at every check).
+five minutes: a service of 2.6 and earlier, one that could make no
+wake channel or lost it, and one whose own start identity cannot be read,
+so that a reader of an older release still finds it, write it at every
+check).
 Any other file the next start takes over: it claims the store before it
 binds, passes over a port a former service of the store still answers on,
 and that former service stops at its next check, unless the claim's own

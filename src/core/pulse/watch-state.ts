@@ -19,7 +19,9 @@
  * that costs no write), or while the file is fresh (written within three
  * intervals, at least five minutes: a service of 2.6 and earlier rewrote
  * it at every check, and so does a service that could make no wake
- * channel); a service of this very process, while it is registered here.
+ * channel or lost it, and one whose own start identity cannot be read,
+ * for a reader of an older release that knows no channel); a service of
+ * this very process, while it is registered here.
  */
 
 import { readFileSync, statSync } from "node:fs";

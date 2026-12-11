@@ -85,7 +85,9 @@ process now; where the process start identity cannot be read, also a
 service that holds no wake channel and whose file was not written for
 three intervals and at least five minutes; the next start takes such a
 file over, and a live service keeps its place however old its file: an
-idle service does not write it), `last_check_at` (the last check that had
+idle service does not write it, except one with no wake channel or whose
+own start identity cannot be read, which writes it at every check),
+`last_check_at` (the last check that had
 a cause: the start, a local write's wake, the machine's wake, or a change
 the interval's check found; an idle check writes nothing), `web`
 `listener-failed` (the service runs, the page could
