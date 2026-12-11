@@ -84,6 +84,10 @@ describe("the default mode of pulse_ask", () => {
       env: WITH_KEY,
       config: { ...enabled("pulse_ask:enforce,rerank:enforce"), decision_model_provider: "laya" },
       vault: null,
+      // No tuning state of the machine running the test: no thresholds
+      // file and no measured mark, so `rerank` is untuned here everywhere.
+      thresholdsPath: null,
+      measuredTunedMark: null,
     });
     expect(cfg.status).toBe("active");
     expect(cfg.shadowOnlyUses).toEqual(["rerank"]);

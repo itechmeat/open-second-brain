@@ -11,7 +11,7 @@
  * (the threshold, what leaves the machine, the record). The model itself
  * is measured outside CI (`scripts/pulse-ask-closings.ts`).
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -23,11 +23,17 @@ import {
 } from "../../hooks/lib/pulse-ask-check.ts";
 import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "./fixtures/pulse-ask-closings.ts";
 import type { ToolCall, ToolResult } from "../../hooks/lib/transcript.ts";
+import * as askVerdict from "../../src/core/pulse/ask-verdict.ts";
 import { closingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { setSecret } from "../../src/core/brain/secrets/store.ts";
 import { sessionKey, SESSION_ENV } from "../../src/core/agent-context/session-identity.ts";
 import { PULSE_ASK_WAIT_MIN } from "../../src/core/decision-model/questions.ts";
-import { FAKE_DECISION_KEY, FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";
-import { FakeDecisionProvider } from "../helpers/fake-decision-provider.ts";
+import { FAKE_DECISION_KEY, FAKE_VENDOR_KEY, fakeCredential } from "../helpers/fake-credentials.ts";
+import {
+  FakeDecisionProvider,
+  answerAll,
+  startFakeSystemOne,
+} from "../helpers/fake-decision-provider.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 import { openPulseStore, pulseWrite, type PulseCaller } from "../../src/core/pulse/handler.ts";
@@ -47,12 +53,14 @@ const configWith = (vault: string, model: boolean): string =>
     : "");
 
 /** The board's `ok` answer to a write whose first change was `action`. */
-function ok(action: string): ToolResult {
+function ok(action: string, kind: string | null = "approval"): ToolResult {
   return {
     text: JSON.stringify({
       status: "ok",
       language: "en",
-      results: [{ index: 0, action, number: "al1", outcome: "recorded" }],
+      results: [{ index: 0, action, token: "al1", outcome: "recorded" }],
+      // The board the answer lists: the item's kind, when it is listed.
+      board: { items: kind === null ? [] : [{ token: "al1", kind, state: "open" }] },
     }),
     isError: false,
   };
@@ -331,6 +339,29 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     expect((only.asked as { readonly prompt: string | null }).prompt).toBeNull();
   });
 
+  test("the text is prepared only for a model that will be asked: not with no model, not after a question line", async () => {
+    const prepare = spyOn(askVerdict, "askVerdictInput");
+    try {
+      const dir = mkTemp("o2b-ask-prepare-");
+      const vault = join(dir, "vault");
+      mkdirSync(vault, { recursive: true });
+      const plain = join(dir, "machine-config.yaml");
+      writeFileSync(plain, configWith(vault, false));
+      const noModel = await pulseAskVerdict(
+        { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
+        { env: { [SESSION_ENV]: HOST_SESSION }, configPath: plain },
+      );
+      expect(noModel).toBeNull();
+      expect(prepare).not.toHaveBeenCalled();
+      expect((await check("Which schema should I keep?", "waiting")).source).toBe("question_mark");
+      expect(prepare).not.toHaveBeenCalled();
+      expect((await check("Waiting for your word.", "waiting")).source).toBe("model");
+      expect(prepare).toHaveBeenCalledTimes(1);
+    } finally {
+      prepare.mockRestore();
+    }
+  });
+
   test("a verdict of complete, no verdict at all or a throwing verdict is no hit", async () => {
     const line = "Waiting for your word.";
     expect((await check(line, "complete")).text).toBeNull();
@@ -395,26 +426,29 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
       input: raiseInput,
       result,
     });
-    // Taken by the board: a raise, an edit (Codex's serialized arguments),
-    // and the shell bridge whose printed answer took a raise.
+    const bridge = "o2b tool-call brain_pulse --tool-arg op=write";
+    const viaBridge = (result: ToolResult | null): ToolCall => ({
+      name: "Bash",
+      input: { command: bridge },
+      command: bridge,
+      result: result === null ? null : { text: `Output:\n${result.text}\n`, isError: false },
+    });
+    // Taken by the board, an ask: a raise, an edit with no kind of an item
+    // the answer's board lists as an ask (Codex's serialized arguments),
+    // and the shell bridge whose printed answer took a raise of an ask.
     expect(await run([raise(ok("raise"))])).toEqual({ source: null, asked: false });
     expect(await run([{ name: "brain_pulse", input: editInput, result: ok("edit") }])).toEqual({
       source: null,
       asked: false,
     });
-    const bridge = "o2b tool-call brain_pulse --tool-arg op=write";
-    expect(
-      await run([
-        {
-          name: "Bash",
-          input: { command: bridge },
-          command: bridge,
-          result: { text: `Output:\n${ok("raise").text}\n`, isError: false },
-        },
-      ]),
-    ).toEqual({ source: null, asked: false });
-    // Not taken: a refusal, a result marked an error, no result, a write
-    // the board took for a notice, the bridge with no result.
+    expect(await run([viaBridge(ok("raise", "question"))])).toEqual({
+      source: null,
+      asked: false,
+    });
+    // Not an ask the board took: a refusal, a result marked an error, no
+    // result, a raise of a notice, an accepted edit of a notice, an edit
+    // whose item's kind the answer does not list, a notice raised through
+    // the bridge, the bridge with a kind it cannot know or no result.
     for (const toolCalls of [
       [raise(refused)],
       [raise({ text: ok("raise").text, isError: true })],
@@ -427,10 +461,14 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
             op: "write",
             changes: [{ action: "raise", kind: "notice", summary: "The release is out." }],
           },
-          result: ok("raise"),
+          result: ok("raise", "notice"),
         },
       ],
-      [{ name: "Bash", input: { command: bridge }, command: bridge, result: null }],
+      [{ name: "brain_pulse", input: editInput, result: ok("edit", "notice") }],
+      [{ name: "brain_pulse", input: editInput, result: ok("edit", null) }],
+      [viaBridge(ok("raise", "notice"))],
+      [viaBridge(ok("raise", null))],
+      [viaBridge(null)],
       [],
     ])
       // oxlint-disable-next-line no-await-in-loop -- one turn at a time
@@ -584,5 +622,47 @@ describe("the real verdict function with a fake provider", () => {
     );
     expect(answer).toBeNull();
     expect(provider.requests).toHaveLength(0);
+  });
+});
+
+describe("a stored key", () => {
+  const mkTemp = tempDirs();
+  let store: TestStore;
+  beforeEach(() => {
+    store = makeTestStore("o2b-ask-key-store-");
+  });
+  afterEach(() => store.cleanup());
+  const STORED = fakeCredential("stored-ask-", "key-41bd");
+
+  test("a $secret:NAME key value reaches the model as the stored key, and a plain key as itself", async () => {
+    const server = await startFakeSystemOne();
+    try {
+      server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
+      const dir = mkTemp("o2b-ask-key-");
+      const vault = join(dir, "vault");
+      mkdirSync(join(vault, "Brain"), { recursive: true });
+      setSecret(vault, { name: "ask_key", value: STORED, agent: "tester", now: new Date() });
+      const config = join(dir, "machine-config.yaml");
+      writeFileSync(
+        config,
+        `vault: ${vault}\npulse_ask_check_enabled: "true"\ndecision_model_enabled: "true"\n` +
+          `decision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n` +
+          `decision_model_env_key: ${KEY_VAR}\n`,
+      );
+      const cwd = join(dir, "alpha");
+      mkdirSync(cwd, { recursive: true });
+      refreshPulse(openPulseStore(config).store!, { now: Date.now });
+      const ask = (key: string) =>
+        pulseAskVerdict(
+          { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
+          { env: { [SESSION_ENV]: HOST_SESSION, [KEY_VAR]: key }, configPath: config, vault },
+        );
+      expect((await ask("$secret:ask_key"))?.source).toBe("model");
+      expect(server.requests.at(-1)!.headers["authorization"]).toBe(`Bearer ${STORED}`);
+      expect((await ask(FAKE_DECISION_KEY))?.source).toBe("model");
+      expect(server.requests.at(-1)!.headers["authorization"]).toBe(`Bearer ${FAKE_DECISION_KEY}`);
+    } finally {
+      await server.close();
+    }
   });
 });

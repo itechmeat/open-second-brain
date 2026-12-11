@@ -3082,30 +3082,42 @@ half, no item on the board means nothing is asked, and a line such as
 "Waiting for your word" or "Say do the pass and I will" has no question
 mark. The check therefore gates itself first on facts that read no prose,
 and stays silent when: this turn raised or edited an ask, as the board's
-answer in the transcript confirms it (a `brain_pulse` write whose change
-is a raise or an edit of something but a notice and whose result is an
-`ok` answer that took that change, or a write through the shell bridge
-whose printed answer took a raise or an edit; a refused write, a result
-marked an error or a call with no result counts for nothing); the session
+answer in the transcript confirms it (a `brain_pulse` write, or one
+through the shell bridge, whose result is an `ok` answer that took a
+raise or an edit of a question, an approval or an action: the kind the
+call's change gives, else the kind the answer's board lists for the
+item; a refused write, a result marked an error, a call with no result,
+an accepted change of a notice and a change whose kind cannot be known
+count for nothing); the session
 already holds an open ask of its own (the snapshot names the session that
 raised each item); or the payload lists background work still running
 (`background_tasks`, which Claude Code and Grok Build send). Then, where
 none of that holds, no question line was uncovered and the last line of
 the closing prose names no ask's token, a decision model may judge: with a decision model enabled,
-the `pulse_ask` use (on by default where a decision model is enabled; it
-never enables one; `decision_model_uses: "pulse_ask:off"` turns it off)
+the `pulse_ask` use (on by default where an enabled decision model may
+enforce: a calibrated provider, or an uncalibrated one only with
+`decision_model_allow_uncalibrated`; it never enables one;
+`decision_model_uses: "pulse_ask:off"` turns off this model path alone,
+`pulse_ask_check_enabled: "false"` the whole check)
 receives the closing prose of the answer (its last 600 characters) and
 the head of the owner's last message from the transcript (400
 characters; none when the turn was started by the host, a compaction or a
-background task's notice, and system reminders removed), each prepared
-whole before it is cut: every `<private>` region removed first (an
-unclosed one takes everything after its opening tag), then fenced code
-(inside list items and quotes too, tilde fences included, a fence that
-never closes running to the end), every line indented four columns or
-more, quoted lines and inline code (an item token in a code span kept, a
-backtick run that never closes taking the rest of its paragraph), then
-every secret-shaped token redacted by the product's redactor; a text with
-nothing left sends nothing. It answers one
+background task's notice, and system reminders removed). Both are
+prepared only when the model is to be asked, by linear scans with no
+backtracking, and a text longer than 256 KiB is not read at all (nothing
+is sent): every `<private>` region removed first from the whole text (an
+unclosed one takes everything after its opening tag), then, in one pass
+over the lines, fenced code (inside list items and quotes too, tilde
+fences included; a fence closes only at a column every reading of its
+container allows, and one that never closes runs to the end), every line
+indented four columns or more and quoted lines; then only the paragraphs
+the cut can reach, with a margin, lose their inline code (by whole,
+equal-length backtick runs; an item token alone in a span kept, a run
+with no equal closing run taking the rest of its paragraph), are cut to
+the margin with the word the cut lands in dropped whole, and have every
+secret-shaped token redacted by the product's redactor; only then the
+exact cut. A text with nothing left sends nothing. When the structure is
+in doubt, the text counts as code and stays out. It answers one
 question: does the answer withhold a step until the owner's word, or ask
 the owner to choose or approve? At or over its threshold (`wait_min`,
 0.6) the turn continues once with a text of the same two ways, saying

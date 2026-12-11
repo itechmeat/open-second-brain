@@ -49,7 +49,8 @@ export const DECISION_MODEL_USES = Object.freeze([
   "neighbour_relevant",
   // The end-of-turn ask check of the pulse board (the pulse ask rule):
   // whether an answer withholds a step until the owner's word. The one
-  // use that runs by default where a decision model is enabled.
+  // use that runs by default where an enabled decision model may enforce
+  // (calibrated, or uncalibrated with `decision_model_allow_uncalibrated`).
   "pulse_ask",
 ] as const);
 

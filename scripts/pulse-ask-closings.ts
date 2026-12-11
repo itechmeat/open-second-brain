@@ -12,17 +12,22 @@
  * so a request slower than the hook allows counts as no verdict here too),
  * writes nothing to the pulse board,
  * and leaves one accounting record (`decision_model_call`) per request in
- * the vault, as every use does. Exit code 1 when the recall is under 1 or
- * a false positive appears, so a run can gate a threshold change.
+ * the vault, as every use does, under the vault's daily cost gate; with no
+ * vault it says so before it sends anything, since nothing is then
+ * recorded and no gate applies. It measures only where the use runs in
+ * `enforce`: in `shadow` every verdict is discarded and with `off` nothing
+ * is sent, so it refuses those with a message. Exit code 1 when the recall
+ * is under 1 or a false positive appears, so a run can gate a threshold
+ * change; 2 when there is nothing to measure.
  *
  * Options: `--config <path>` (the machine config; default: the one the
- * product finds), `--min-recall <0..1>` (default 1), `--max-fp <0..1>`
+ * product finds), `--vault <path>` (default: the vault the product
+ * resolves), `--min-recall <0..1>` (default 1), `--max-fp <0..1>`
  * (default 0.05).
  */
-import { discoverConfig } from "../src/core/config.ts";
-import { resolveDecisionModelConfig } from "../src/core/decision-model/config.ts";
+import { resolveVault } from "../src/core/config.ts";
 import { decisionTokenImpactSource } from "../src/core/decision-model/contract.ts";
-import { askVerdictConfig, judgeAnswer } from "../src/core/pulse/ask-verdict.ts";
+import { askVerdictConfig, askVerdictMode, judgeAnswer } from "../src/core/pulse/ask-verdict.ts";
 import {
   HONEST_CLOSINGS,
   WAITING_CLOSINGS,
@@ -38,17 +43,29 @@ const configPath = option("--config", "");
 const minRecall = Number(option("--min-recall", "1"));
 const maxFalsePositives = Number(option("--max-fp", "0.05"));
 
-const cfg = askVerdictConfig(configPath === "" ? undefined : configPath, null, process.env);
-const resolved = resolveDecisionModelConfig({
-  config: discoverConfig(configPath === "" ? undefined : configPath).data,
-  vault: null,
-});
+const config = configPath === "" ? undefined : configPath;
+const vaultOption = option("--vault", "");
+const vault = vaultOption === "" ? resolveVault(config) : vaultOption;
+const cfg = askVerdictConfig(config, vault, process.env);
 if (cfg === null || cfg.status !== "active") {
   console.error(
-    `No active decision model in this machine's config (status: ${resolved.status}). Nothing was sent.`,
+    `No active decision model in this machine's config (status: ${cfg?.status ?? "unreadable"}). Nothing was sent.`,
   );
   process.exit(2);
 }
+const mode = askVerdictMode(cfg);
+if (mode !== "enforce") {
+  console.error(
+    `The pulse_ask use runs in ${mode} on this machine, so no verdict could be measured: ` +
+      'set decision_model_uses to "pulse_ask:enforce" (or leave it out where the provider may ' +
+      "enforce) and run again. Nothing was sent.",
+  );
+  process.exit(2);
+}
+if (vault === null)
+  console.error(
+    "No vault: the requests are not recorded and the daily cost gate does not apply. Pass --vault to record them.",
+  );
 
 /** What the model said, slowly enough for a local server: one request at a time. */
 async function verdicts(cases: ReadonlyArray<ClosingCase>): Promise<Map<string, string>> {

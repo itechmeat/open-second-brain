@@ -32,14 +32,9 @@ import { PULSE_ASK_LIMITS, PULSE_ASK_QUESTIONS } from "../decision-model/questio
 import { mayStartRequest } from "../decision-model/request-floor.ts";
 import { runDecision } from "../decision-model/run.ts";
 import { appliedThreshold } from "../decision-model/use-thresholds.ts";
-import { EGRESS_REDACTION_OPTIONS } from "../egress/guard.ts";
-import {
-  PRIVATE_REGION_PLACEHOLDER,
-  redactRawOutput,
-  stripPrivateRegions,
-  wasScanTruncated,
-} from "../redactor.ts";
-import { TOKEN_PATTERN } from "./resolver.ts";
+import { closingProse as preparedClosing, openingProse as preparedOpening } from "./ask-prose.ts";
+
+export { fencedLineMask } from "./ask-prose.ts";
 
 export type AskVerdict = "waiting" | "complete";
 
@@ -66,175 +61,23 @@ const clip = (text: string, max: number): string => {
   return points.length <= max ? text : points.slice(0, max).join("");
 };
 
-/** An inline code span that holds one item token, with or without its `=`. */
-const INLINE_TOKEN_RE = new RegExp(`^=?${TOKEN_PATTERN}$`, "iu");
-
-/** `text` with every run of white space made one space, and no end white space. */
-const oneLine = (text: string): string => text.replace(/\s+/gu, " ").trim();
-
-/** The width of `text` in columns, a tab reaching the next multiple of four. */
-function columns(text: string): number {
-  let col = 0;
-  for (const ch of text) col = ch === "\t" ? col + 4 - (col % 4) : col + 1;
-  return col;
+/**
+ * The prose a model may read of a last answer, only its closing part
+ * (`src/core/pulse/ask-prose.ts`, where the preparation is described).
+ */
+export function closingProse(
+  message: string,
+  maxChars: number = PULSE_ASK_LIMITS.answerClipChars,
+): string {
+  return preparedClosing(message, maxChars);
 }
 
-/**
- * A fence's opening inside any containers (CommonMark): white space and
- * the markers of the list items and quotes that hold it, then three or
- * more backticks or tildes, then its info text. Group 1 is the containers'
- * markers with their white space, group 2 the white space before the run.
- */
-const FENCE_OPEN_RE =
-  /^((?:[ \t]*(?:(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)|>[ \t]?))*)([ \t]*)(`{3,}|~{3,})(.*)$/;
-
-/** A fence's closing: white space and quote markers, the run alone, white space. */
-const FENCE_CLOSE_RE = /^((?:[ \t]*>[ \t]?)*[ \t]*)(`{3,}|~{3,})[ \t]*$/;
-
-/**
- * Which lines of `lines` are fenced code, fence lines included: the one
- * fence parser of the ask check, for the question-mark rule and for what a
- * decision model may read. A fence opens inside list items and quotes at
- * any indentation; a backtick fence's info text holds no backtick. Only a
- * run of the same mark, at least as long, alone on its line, closes it,
- * and only at a column from the start of its container's content to three
- * past the opening run: a line outside that range cannot close the fence
- * in CommonMark, so it stays code. A fence that never closes runs to the
- * end: when in doubt the text is code. Pure.
- */
-export function fencedLineMask(lines: ReadonlyArray<string>): boolean[] {
-  const mask = lines.map(() => false);
-  let fence: {
-    readonly mark: string;
-    readonly length: number;
-    readonly from: number;
-    readonly to: number;
-  } | null = null;
-  for (const [i, line] of lines.entries()) {
-    if (fence !== null) {
-      mask[i] = true;
-      const close = FENCE_CLOSE_RE.exec(line);
-      if (close !== null) {
-        const col = columns(close[1]!);
-        const run = close[2]!;
-        if (
-          run[0] === fence.mark &&
-          run.length >= fence.length &&
-          col >= fence.from &&
-          col <= fence.to
-        )
-          fence = null;
-      }
-      continue;
-    }
-    const open = FENCE_OPEN_RE.exec(line);
-    if (open === null) continue;
-    const run = open[3]!;
-    // A backtick fence's info text holds no backtick (CommonMark).
-    if (run[0] === "`" && open[4]!.includes("`")) continue;
-    mask[i] = true;
-    const container = columns(open[1]!);
-    fence = {
-      mark: run[0]!,
-      length: run.length,
-      from: container,
-      to: container + columns(open[2]!) + 3,
-    };
-  }
-  return mask;
-}
-
-/** A quoted line: white space and list markers, then `>`. */
-const QUOTED_LINE_RE = /^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*>/;
-
-/**
- * The prose lines of `text` a decision model may read, one per paragraph,
- * before any cut (the pulse ask rule; what leaves the machine):
- *
- *   1. every `<private>` region removed from the whole text first, with
- *      the redactor's own parser (an unclosed one removes all after its
- *      opening tag), so no cut can split a region from its tag;
- *   2. fenced code removed (`fencedLineMask`), and so are quoted lines and
- *      every line indented four columns or more (an indented code block,
- *      or code inside a list item; nested list text goes with it);
- *   3. inline code removed, a span that is one item token alone kept as
- *      text so the model sees that a line names an item; a backtick run
- *      with no closing run removes the rest of its paragraph.
- *
- * When in doubt a line is code and stays out. Pure.
- */
-function proseLines(text: string): string[] {
-  const open = stripPrivateRegions(text).replaceAll(PRIVATE_REGION_PLACEHOLDER, " ");
-  const lines = open.split(/\r\n|\r|\n/);
-  const fenced = fencedLineMask(lines);
-  const out: string[] = [];
-  let paragraph: string[] = [];
-  const flush = (): void => {
-    if (paragraph.length > 0) out.push(paragraph.join(" "));
-    paragraph = [];
-  };
-  for (const [i, line] of lines.entries()) {
-    const lead = /^[ \t]*/u.exec(line)![0];
-    if (
-      fenced[i] === true ||
-      line.trim() === "" ||
-      QUOTED_LINE_RE.test(line) ||
-      columns(lead) >= 4
-    ) {
-      flush();
-      continue;
-    }
-    paragraph.push(line);
-  }
-  flush();
-  return out
-    .map((joined) => {
-      const spans = joined.replace(/(`+)([\s\S]*?)\1/gu, (_span, _run, body: string) =>
-        INLINE_TOKEN_RE.test(body.trim()) ? ` ${body.trim()} ` : " ",
-      );
-      const unclosed = spans.indexOf("`");
-      return oneLine(unclosed < 0 ? spans : spans.slice(0, unclosed));
-    })
-    .filter((line) => line !== "");
-}
-
-/**
- * The prose of `text` a decision model may read, whole: `proseLines`
- * joined, then every secret-shaped token redacted by the product's
- * redactor before any cut, so a cut never leaves a fragment its patterns
- * no longer see. A text the redactor could not scan whole gives "" (no
- * request). Pure.
- */
-function sendableProse(text: string): string {
-  const prose = proseLines(text).join("\n");
-  if (prose === "") return "";
-  const redacted = redactRawOutput(prose, EGRESS_REDACTION_OPTIONS);
-  return wasScanTruncated(redacted) ? "" : redacted;
-}
-
-/**
- * The prose a model may read of a last answer (`sendableProse`), only its
- * closing part, cut from the start so the last lines survive (an ask
- * stands at the end of an answer). Pure, never throws.
- */
-export function closingProse(message: string, maxChars = PULSE_ASK_LIMITS.answerClipChars): string {
-  const points = [...sendableProse(message)];
-  return points.length <= maxChars ? points.join("") : points.slice(-maxChars).join("");
-}
-
-/**
- * The prose a model may read of the owner's last message
- * (`sendableProse`), only its head, cut at the end. Null when nothing
- * remains. Pure, never throws.
- */
+/** The prose a model may read of the owner's last message, only its head; null when none. */
 export function openingProse(
   message: string | null,
-  maxChars = PULSE_ASK_LIMITS.promptClipChars,
+  maxChars: number = PULSE_ASK_LIMITS.promptClipChars,
 ): string | null {
-  if (message === null) return null;
-  const points = [...sendableProse(message)];
-  if (points.length === 0) return null;
-  return points.length <= maxChars ? points.join("") : points.slice(0, maxChars).join("");
+  return preparedOpening(message, maxChars);
 }
 
 /**
@@ -290,6 +133,8 @@ export async function runAskVerdict(
         config: cfg,
         timeoutMs: budgetMs,
         requestFloor: true,
+        // The provider resolves a `$secret:NAME` key through the same vault.
+        secretsVault: cfg.vault,
         ...(input.provider !== undefined ? { provider: input.provider } : {}),
         ...(input.env !== undefined ? { env: input.env } : {}),
         recordDetails: (response) => ({
@@ -365,6 +210,9 @@ export function askVerdictConfig(
     return resolveDecisionModelConfig({
       config: discoverConfig(configPath).data,
       vault,
+      // A `$secret:NAME` key value resolves through the vault's custody
+      // store; a plain key is unchanged.
+      secretsVault: vault,
       ...(env !== undefined ? { env: env as NodeJS.ProcessEnv } : {}),
     });
   } catch {

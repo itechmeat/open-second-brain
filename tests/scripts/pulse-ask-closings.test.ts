@@ -6,10 +6,11 @@
  * real one.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { DECISION_MODEL_USES } from "../../src/core/decision-model/contract.ts";
+import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
 import type { ResolvedDecisionModelConfig } from "../../src/core/decision-model/config-types.ts";
 import { closingProse, judgeAnswer } from "../../src/core/pulse/ask-verdict.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -46,22 +47,34 @@ describe("one verdict of a measuring run", () => {
   });
 });
 
+/** A run of the script against a fake loopback model, with `extra` config lines and the vault given. */
+async function measure(
+  server: { readonly url: string },
+  extra: string,
+  vault: string | null,
+): Promise<{ readonly exit: number; readonly stderr: string }> {
+  const dir = mkTemp("o2b-ask-measure-");
+  const config = join(dir, "machine-config.yaml");
+  writeFileSync(
+    config,
+    `decision_model_enabled: "true"\ndecision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n${extra}`,
+  );
+  const proc = Bun.spawn(
+    ["bun", "run", SCRIPT, "--config", config, ...(vault === null ? [] : ["--vault", vault])],
+    { stdout: "pipe", stderr: "pipe", env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: config } },
+  );
+  const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+  return { exit, stderr };
+}
+
 describe("the measuring run", () => {
-  test("it sends each closing line as the hook prepares it: code and quotes never leave", async () => {
+  test("it sends each closing line as the hook prepares it, and records each request in the vault", async () => {
     const server = await startFakeSystemOne();
     try {
       server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
-      const config = join(mkTemp("o2b-ask-measure-"), "machine-config.yaml");
-      writeFileSync(
-        config,
-        `decision_model_enabled: "true"\ndecision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n`,
-      );
-      const proc = Bun.spawn(["bun", "run", SCRIPT, "--config", config], {
-        stdout: "pipe",
-        stderr: "pipe",
-        env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: config },
-      });
-      await proc.exited;
+      const vault = join(mkTemp("o2b-ask-measure-vault-"), "vault");
+      mkdirSync(join(vault, "Brain"), { recursive: true });
+      await measure(server, "", vault);
       const sent = server.requests.map(
         (req) => (req.body["state"] as { readonly answer: string }).answer,
       );
@@ -72,8 +85,40 @@ describe("the measuring run", () => {
         expect(answer).not.toContain("export const add");
         expect(answer).not.toContain("Should the fixture keep the old name?");
       }
+      // Accounting, and so the daily cost gate, apply: one record per request.
+      expect(listDecisionModelCalls(vault).length).toBe(cases.length);
     } finally {
       await server.close();
     }
   });
+
+  test("with no vault it says that nothing is recorded before it sends", async () => {
+    const server = await startFakeSystemOne();
+    try {
+      server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
+      const { stderr } = await measure(server, "", null);
+      expect(stderr).toContain("No vault: the requests are not recorded");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test.each(["shadow", "off"])(
+    "with the use in %s it measures nothing, says why and sends nothing",
+    async (mode) => {
+      const server = await startFakeSystemOne();
+      try {
+        const { exit, stderr } = await measure(
+          server,
+          `decision_model_uses: "pulse_ask:${mode}"\n`,
+          null,
+        );
+        expect(exit).toBe(2);
+        expect(stderr).toContain(`The pulse_ask use runs in ${mode}`);
+        expect(server.requests).toHaveLength(0);
+      } finally {
+        await server.close();
+      }
+    },
+  );
 });

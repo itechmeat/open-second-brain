@@ -139,7 +139,7 @@ All keys live in the machine config file outside the vault. Each has an
 | `decision_model_timeout_ms` | per-request timeout for MCP and CLI paths, shared by the whole provider chain | `3000` |
 | `decision_model_hook_budget_ms` | sub-budget for the `recall_inject` hook use: the request gets `min(this, remaining retrieval budget)` and never extends the hook's 2,500 ms total (see [the recall-inject hook filter](decision-models/recall-inject.md)) | `700` |
 | `decision_model_max_state_tokens` | client-side state cap, clamped to the preset maximum | preset, at most `32000` |
-| `decision_model_uses` | `use:mode` comma list, mode `off`, `shadow` or `enforce` | every use `off`, but `pulse_ask` `enforce` where a decision model is enabled |
+| `decision_model_uses` | `use:mode` comma list, mode `off`, `shadow` or `enforce` | every use `off`, but `pulse_ask` `enforce` where an enabled decision model may enforce (a calibrated provider, or an uncalibrated one with `decision_model_allow_uncalibrated`) |
 | `decision_model_cost_gate_usd` | stop sending once today's (UTC) spend reaches this; `0` turns the gate off. Named like `embedding_cost_gate_usd` | `0.50` |
 | `decision_model_input_price_usd_per_mtok` | price for routes that do not report cost | from preset |
 | `decision_model_output_price_usd_per_mtok` | output price, read only for the chat-shaped routes (`llm-emulation`, `converse`), whose cost is `unknown` unless both prices are set | none |
@@ -152,9 +152,13 @@ Uses: `rerank`, `answerable`, `skills`, `extract_prefilter`, `dedup`,
 `human_readable`, `topic_new`, `topic_same`, `question_resolved`,
 `milestone_done`, `head_select`, `neighbour_relevant`, `pulse_ask`. Every
 use is implemented and has its own page (see "Uses" below). Each one is
-`off` until you set it, except `pulse_ask`: it is `enforce` wherever a
-decision model is enabled and the setting leaves it out, and it never
-enables a model by itself (`pulse_ask:off` turns it off).
+`off` until you set it, except `pulse_ask`: it is `enforce` where an
+enabled decision model may enforce and the setting leaves it out (a
+calibrated provider; an uncalibrated one such as `llm-emulation` or
+`converse` only with `decision_model_allow_uncalibrated`, else it stays
+`off`), and it never enables a model by itself. `pulse_ask:off` turns off
+the model path of the end-of-turn ask check alone; `pulse_ask_check_enabled:
+"false"` turns off the whole check.
 
 Modes:
 

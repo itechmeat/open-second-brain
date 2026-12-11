@@ -89,7 +89,8 @@
  * 3. Where none fired, the last line of the closing prose names no ask's
  *    token, and a decision model is configured and enabled for
  *    the `pulse_ask` use (`src/core/pulse/ask-verdict.ts`; on by default
- *    where a decision model is enabled, never enabling one): the closing
+ *    where an enabled decision model may enforce, never enabling one;
+ *    prepared only then, `askVerdictInput`): the closing
  *    prose of the message, code and quoted lines removed, and the head of
  *    the owner's last message from the transcript (none when the person
  *    did not start the turn), both cut, go to the
@@ -349,31 +350,35 @@ const PULSE_TOOL_NAME_RE = /(?:^|__)brain_pulse$/u;
 /** The changes of a write that put an ask on the board or edit one. */
 const ASK_ACTIONS: ReadonlySet<string> = new Set(["raise", "edit"]);
 
+/** The kinds of an item that ask the owner something. */
+const ASK_KINDS: ReadonlySet<string> = new Set(["question", "approval", "action"]);
+
+/** One change of a `brain_pulse` write, as the gate reads it. */
+interface CallChange {
+  readonly action?: unknown;
+  readonly kind?: unknown;
+}
+
 /**
- * The indices of the changes of a `brain_pulse` call that raise or edit
- * something but a notice: a write whose change list holds them. The input
- * is an object (Claude Code) or the serialized arguments (Codex); one that
- * cannot be read holds none.
+ * The changes of a `brain_pulse` call that writes, by index; null for a
+ * call that is no write or cannot be read. The input is an object (Claude
+ * Code) or the serialized arguments (Codex).
  */
-function askChangeIndices(input: unknown): ReadonlySet<number> {
+function writeChanges(input: unknown): ReadonlyArray<CallChange | null> | null {
   let args: unknown = input;
   if (typeof args === "string") {
     try {
       args = JSON.parse(args);
     } catch {
-      return new Set();
+      return null;
     }
   }
-  if (args === null || typeof args !== "object") return new Set();
+  if (args === null || typeof args !== "object") return null;
   const write = args as { readonly op?: unknown; readonly changes?: unknown };
-  if (write.op !== "write" || !Array.isArray(write.changes)) return new Set();
-  const indices = new Set<number>();
-  for (const [index, change] of write.changes.entries()) {
-    if (change === null || typeof change !== "object") continue;
-    const { action, kind } = change as { readonly action?: unknown; readonly kind?: unknown };
-    if (ASK_ACTIONS.has(String(action)) && kind !== NOTICE_KIND) indices.add(index);
-  }
-  return indices;
+  if (write.op !== "write" || !Array.isArray(write.changes)) return null;
+  return write.changes.map((change: unknown) =>
+    change !== null && typeof change === "object" ? (change as CallChange) : null,
+  );
 }
 
 /** The outcomes of a change the board took: a refused write has none. */
@@ -383,82 +388,103 @@ const ACCEPTED_OUTCOMES: ReadonlySet<string> = new Set(["recorded", "updated", "
 interface AnswerResult {
   readonly index?: unknown;
   readonly action?: unknown;
+  readonly token?: unknown;
+  readonly number?: unknown;
   readonly outcome?: unknown;
 }
 
+/** A `brain_pulse` write answer, as the gate reads it. */
+interface WriteAnswer {
+  readonly status?: unknown;
+  readonly results?: unknown;
+  readonly board?: { readonly items?: unknown } | null;
+}
+
 /**
- * The status and the results of a `brain_pulse` write answer in a call's
- * result text: the whole text as JSON, else (a host that cut or wrapped
- * the output) the first `status` and `results` fields in it. Null when it
- * holds no status.
+ * The write answer a call's result text holds: the whole text as JSON,
+ * else (a host that wrapped the output, the shell bridge's printed answer
+ * after other lines) the text from its first `{` to its last `}`. Null
+ * when neither reads as an object.
  */
-function writeAnswerOf(
-  text: string,
-): { readonly status: string; readonly results: ReadonlyArray<AnswerResult> } | null {
-  try {
-    const whole = JSON.parse(text.trim()) as {
-      readonly status?: unknown;
-      readonly results?: unknown;
-    };
-    if (whole !== null && typeof whole === "object" && typeof whole.status === "string")
-      return {
-        status: whole.status,
-        results: Array.isArray(whole.results) ? (whole.results as AnswerResult[]) : [],
-      };
-  } catch {
-    // not the whole answer alone: read its fields below
-  }
-  const status = /"status"\s*:\s*"([^"]*)"/u.exec(text)?.[1];
-  if (status === undefined) return null;
-  let results: AnswerResult[] = [];
-  const list = /"results"\s*:\s*(\[[^\]]*\])/u.exec(text)?.[1];
-  if (list !== undefined) {
+function writeAnswerOf(text: string): WriteAnswer | null {
+  const parse = (candidate: string): WriteAnswer | null => {
     try {
-      const parsed = JSON.parse(list) as unknown;
-      if (Array.isArray(parsed)) results = parsed as AnswerResult[];
+      const value = JSON.parse(candidate) as unknown;
+      return value !== null && typeof value === "object" && !Array.isArray(value)
+        ? (value as WriteAnswer)
+        : null;
     } catch {
-      results = [];
+      return null;
     }
-  }
-  return { status, results };
+  };
+  const whole = parse(text.trim());
+  if (whole !== null) return whole;
+  const from = text.indexOf("{");
+  const to = text.lastIndexOf("}");
+  return from === -1 || to <= from ? null : parse(text.slice(from, to + 1));
+}
+
+/** The kind of each item the answer's board lists, by its token in lower case. */
+function boardKinds(answer: WriteAnswer): ReadonlyMap<string, string> {
+  const kinds = new Map<string, string>();
+  const items = answer.board?.items;
+  if (!Array.isArray(items)) return kinds;
+  for (const item of items as ReadonlyArray<{ readonly token?: unknown; readonly kind?: unknown }>)
+    if (typeof item?.token === "string" && typeof item.kind === "string")
+      kinds.set(item.token.toLowerCase(), item.kind);
+  return kinds;
 }
 
 /**
  * Whether a call's result confirms that the board took a raise or an edit
  * of an ask: a result that is no error, a write answer `ok`, and a result
- * of a raise or an edit with an outcome of an accepted change, at one of
- * `indices` when the call's changes are known. A refusal, an error or a
- * missing result confirms nothing.
+ * of a raise or an edit with an outcome of an accepted change whose item
+ * is a question, an approval or an action. The kind is the one the call's
+ * change gives (`changes`, by the result's index), else the one the
+ * answer's board lists for the result's token; a change whose kind cannot
+ * be known counts for nothing, so an accepted edit of a notice and a
+ * notice raised through the shell bridge are no ask. A refusal, an error
+ * or a missing result confirms nothing.
  */
 function confirmsAsk(
   result: ToolResult | null | undefined,
-  indices: ReadonlySet<number> | null,
+  changes: ReadonlyArray<CallChange | null> | null,
 ): boolean {
   if (result === null || result === undefined || result.isError) return false;
   const answer = writeAnswerOf(result.text);
-  if (answer === null || answer.status !== "ok") return false;
-  return answer.results.some(
-    (r) =>
-      ASK_ACTIONS.has(String(r.action)) &&
-      ACCEPTED_OUTCOMES.has(String(r.outcome)) &&
-      (indices === null || (typeof r.index === "number" && indices.has(r.index))),
-  );
+  if (answer === null || answer.status !== "ok" || !Array.isArray(answer.results)) return false;
+  const kinds = boardKinds(answer);
+  return (answer.results as ReadonlyArray<AnswerResult | null>).some((r) => {
+    if (r === null || typeof r !== "object") return false;
+    if (!ASK_ACTIONS.has(String(r.action)) || !ACCEPTED_OUTCOMES.has(String(r.outcome)))
+      return false;
+    const change = changes !== null && typeof r.index === "number" ? changes[r.index] : undefined;
+    if (changes !== null && (change === undefined || change === null)) return false;
+    if (change && !ASK_ACTIONS.has(String(change.action))) return false;
+    const token = typeof r.token === "string" ? r.token : r.number;
+    const kind =
+      change && typeof change.kind === "string"
+        ? change.kind
+        : typeof token === "string"
+          ? kinds.get(token.toLowerCase())
+          : undefined;
+    return kind !== undefined && ASK_KINDS.has(kind);
+  });
 }
 
 /**
  * Whether the turn raised or edited an ask, by what the board answered: a
- * `brain_pulse` call whose changes raise or edit something but a notice
- * and whose result confirms one of them, or a write through the shell
- * bridge `o2b tool-call brain_pulse` whose printed answer confirms a raise
- * or an edit (read coarsely: the kind of a change on the command line is
- * not read). An attempt the board refused counts for nothing.
+ * `brain_pulse` call or a write through the shell bridge
+ * `o2b tool-call brain_pulse` whose result confirms an accepted raise or
+ * edit of a question, an approval or an action (`confirmsAsk`). An attempt
+ * the board refused, or one whose kind cannot be known, counts for nothing.
  */
 function turnRaisedAsk(turn: TurnSignal | null): boolean {
   if (turn === null) return false;
   return turn.toolCalls.some((call) => {
     if (PULSE_TOOL_NAME_RE.test(call.name)) {
-      const indices = askChangeIndices(call.input);
-      return indices.size > 0 && confirmsAsk(call.result, indices);
+      const changes = writeChanges(call.input);
+      return changes !== null && confirmsAsk(call.result, changes);
     }
     return (
       call.command !== undefined &&
@@ -612,10 +638,6 @@ export async function pulseAskVerdict(
     // The message next: one that asks nothing and offers a model no prose
     // touches nothing more on disk.
     const questions = questionLines(message);
-    // The prose a model may read, prepared as the request prepares it
-    // (`askVerdictInput`): nothing of it means no request.
-    const closing = askVerdictInput(message, null).closing;
-    if (questions.length === 0 && closing === "") return null;
     if (!resolvePulseAskCheckEnabled(configPath)) return null;
     // Whether a model judges at all is read before the board: with the use
     // off and no question line, the snapshot is not read.
@@ -656,21 +678,26 @@ export async function pulseAskVerdict(
       return { text: pulseAskText(uncovered, "question_mark"), source: "question_mark" };
     // The question-mark rule found nothing uncovered: a decision model may
     // still see a wait. Fail open on anything but a verdict of waiting.
-    if (!modelOn || config === null || closing === "") return null;
+    if (!modelOn || config === null) return null;
+    // Only now, with the model to be asked, is the text prepared, as the
+    // request prepares it (`askVerdictInput`): nothing of it means no
+    // request.
+    const input = askVerdictInput(message, turn?.userPrompt ?? null);
+    if (input.closing === "") return null;
     // A closing line that names an ask's token carries that ask: no prose
     // is sent for it.
-    const last = lastProseLine(closing);
+    const last = lastProseLine(input.closing);
     if (tokens.some((token) => namesToken(last, token))) return null;
     const verdict =
       options.verdict ??
-      ((input) =>
+      ((request) =>
         runAskVerdict(config, {
-          ...input,
+          ...request,
           ...(options.provider !== undefined ? { provider: options.provider } : {}),
         }));
     // The one preparation and time limit a measuring run uses too.
     const answer = await verdict({
-      ...askVerdictInput(message, turn?.userPrompt ?? null),
+      ...input,
       ...(options.env !== undefined ? { env: options.env } : {}),
     });
     if (answer !== "waiting") return null;
