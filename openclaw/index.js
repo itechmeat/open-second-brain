@@ -8023,10 +8023,13 @@ function prefixTrustFor(fd, path, partitionRoot) {
         }
         return;
       }
-      const inPrefix = Math.min(end, entry.size) - base;
-      if (inPrefix > 0 && blockHash !== null)
-        blockHash.update(bytes.subarray(0, inPrefix));
-      while (block < entry.blocks.length && fed >= Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry.size)) {
+      for (let cursor = 0;blockHash !== null && cursor < bytes.length && base + cursor < entry.size; ) {
+        const blockEnd = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry.size);
+        const take = Math.min(bytes.length - cursor, blockEnd - (base + cursor));
+        blockHash.update(bytes.subarray(cursor, cursor + take));
+        cursor += take;
+        if (base + cursor !== blockEnd)
+          continue;
         const sum = blockHash.digest("hex");
         stats.prefixHashes += 1;
         if (sum !== entry.blocks[block]) {
@@ -8034,7 +8037,7 @@ function prefixTrustFor(fd, path, partitionRoot) {
           blockHash = null;
           return;
         }
-        confirmed = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry.size);
+        confirmed = blockEnd;
         block += 1;
         blockHash = block < entry.blocks.length ? createHash5("sha256") : null;
       }
