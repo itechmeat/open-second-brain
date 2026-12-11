@@ -162,10 +162,17 @@ describe("leaving and coming back", () => {
     const twice = foldPulse(both, { now });
     // Only the item's newest applied record moves (its `updatedAt`) and
     // its list of recent changes gains the archive record's entry (design
-    // D15); the board, the archive and every field a reader shows stay as
-    // they were.
+    // D15), and with it the newest of its changes that is no placement
+    // (change pulse-causal-scope); the board, the archive and every field
+    // a reader shows stay as they were.
     const shown = (f: typeof once) => {
-      const { updatedAt: _at, updatedDevice: _device, diff: _diff, ...rest } = f.items.get(c.item)!;
+      const {
+        updatedAt: _at,
+        updatedDevice: _device,
+        diff: _diff,
+        firstSight: _first,
+        ...rest
+      } = f.items.get(c.item)!;
       return rest;
     };
     expect(shown(twice)).toEqual(shown(once));

@@ -260,8 +260,10 @@ const toBeta = (b: BurstBoard, i: BoardItem, at: number, n = 41) =>
 /**
  * Every pair of a silent op with a spoken one, in both orders where both
  * can happen. Where only one order is listed the other acts on an item
- * that is over (an edit, an answer, a close or a withdrawal of a closed
- * item), which the handler refuses ("reopen it with a reason first").
+ * that is over (an edit or an answer of a closed item, or an agent's close
+ * or withdrawal of one), which the handler refuses ("reopen it with a
+ * reason first"). The owner may end an item an agent ended, the other
+ * way: those pairs are here, told by the owner's end.
  */
 const PAIRS: Readonly<Record<string, Pair>> = {
   // A renumber with each spoken op: the spoken record, with the new token.
@@ -557,6 +559,28 @@ const PAIRS: Readonly<Record<string, Pair>> = {
     item: doneOf,
     records: (_b, i) => [agent.reopen(i, FIRST), owner.withdraw(i.id, SECOND, 2)],
     op: "withdrawn",
+    by: 1,
+    spoken: false,
+  },
+  "an agent's relayed answer and then the owner's withdrawal": {
+    item: openOf,
+    records: (_b, i) => [agent.answer(i.id, FIRST), owner.withdraw(i.id, SECOND)],
+    op: "withdrawn",
+    by: 1,
+    spoken: false,
+  },
+  // An agent's end and then the owner's other end of the same round: the owner's.
+  "an agent's close and then the owner's withdrawal": {
+    item: openOf,
+    records: (_b, i) => [agent.close(i.id, FIRST), owner.withdraw(i.id, SECOND)],
+    op: "withdrawn",
+    by: 1,
+    spoken: false,
+  },
+  "an agent's withdrawal and then the owner's close": {
+    item: openOf,
+    records: (_b, i) => [agent.withdraw(i.id, FIRST), owner.close(i.id, SECOND)],
+    op: "closed",
     by: 1,
     spoken: false,
   },

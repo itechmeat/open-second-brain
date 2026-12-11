@@ -23,7 +23,7 @@ import {
   PULSE_V2_RECORD_KINDS,
 } from "../../../src/core/pulse/constants.ts";
 import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import type { PulseChanges } from "../../../src/core/pulse/types.ts";
+import type { PulseChanges, PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
@@ -111,6 +111,11 @@ interface Case {
     readonly before?: boolean;
     readonly after?: boolean;
   };
+  /**
+   * What the record did to the board, asserted after the measured
+   * rebuild so a record the fold refuses cannot pass the case vacuously.
+   */
+  readonly shows?: (board: RichBoard, snapshot: PulseSnapshot) => void;
 }
 
 const SETTINGS_NAMES = "pulse.project_names";
@@ -337,16 +342,31 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
   ],
   "pulse-item": [
     {
-      label: "a 2.2.0 item",
-      before: () => [],
-      record: () => claimAndItem({ at: NEXT_AT, project: "notes", n: 9 }).records[1]!,
+      label: "a 2.2.0 item under a claim the baseline holds",
+      before: () => [LEGACY_ITEM.records[0]!],
+      record: () => LEGACY_ITEM.records[1]!,
+      shows: (_b, snapshot) =>
+        expect(snapshot.groups.flatMap((g) => g.items).map((i) => i.id)).toContain(
+          LEGACY_ITEM.item,
+        ),
     },
   ],
   "pulse-number": [
     {
-      label: "a 2.2.0 number",
+      label: "a 2.2.0 number under a claim the baseline holds",
+      before: () => [slotRec({ at: NEXT_AT - 60_000, ref: LEGACY_NUMBER_CLAIM, slot: 3 })],
       record: (b) =>
-        numberRec({ at: NEXT_AT, item: one(b, "notes", "open").id, claim: ref(NEXT_AT), n: 9 }),
+        numberRec({
+          at: NEXT_AT,
+          item: one(b, "notes", "open").id,
+          claim: LEGACY_NUMBER_CLAIM,
+          n: 9,
+        }),
+      shows: (b, snapshot) =>
+        expect(
+          snapshot.groups.flatMap((g) => g.items).find((i) => i.id === one(b, "notes", "open").id)
+            ?.number,
+        ).toBe("3.9"),
     },
   ],
   "pulse-edit": [
@@ -401,6 +421,10 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
 };
 
 const CLOSE_REF = ref(NEXT_AT - 30_000);
+/** A 2.2.0 claim and the item under it: the claim lands in the baseline, the item is measured. */
+const LEGACY_ITEM = claimAndItem({ at: NEXT_AT, project: "notes", n: 9 });
+/** A 2.2.0 claim the baseline holds, which the measured number record names. */
+const LEGACY_NUMBER_CLAIM = ref(NEXT_AT - 60_000);
 const STALE_CLOSE_REF = ref(NEXT_AT - 30_000);
 /** A raise four days before the board's first record, an hour after project `delta` began. */
 const OLD_RAISE_AT = BOARD_T0 - 4 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000;
@@ -486,6 +510,7 @@ describe("no single record makes more than one change (change pulse-causal-scope
     else putRecords(m, [record]);
     const changes = refresh(AFTER_AT);
     if (c.stale?.after !== undefined) expect(staleOf()).toBe(c.stale.after);
+    c.shows?.(board, readPulseSnapshot(handle)!);
     expect(events(changes).length).toBeLessThanOrEqual(1);
   });
 
@@ -510,7 +535,9 @@ describe("no single record makes more than one change (change pulse-causal-scope
           if (record === "setting") appendSetting(handle, kind, board);
           else putRecords(m, [record]);
         }
-        return keyed(refresh(late));
+        const made = keyed(refresh(late));
+        if (withRecord) c.shows?.(board, readPulseSnapshot(handle)!);
+        return made;
       };
       const time = run(false);
       // Time alone tells the silences whose boundary passed in the step.

@@ -102,6 +102,7 @@ import {
   type PulseChangeActor,
 } from "./constants.ts";
 import {
+  PULSE_PLACEMENT_OPS,
   foldPulse,
   readPulseRecords,
   recordMs,
@@ -755,10 +756,27 @@ const PROJECT_OPS: ReadonlySet<string> = new Set(["renamed", "adopted"]);
  * machine never showed. An item new to this machine is reported by its
  * newest own change of another op: its own words, never its placement.
  */
-const NOT_FIRST_SIGHT: ReadonlySet<string> = new Set([...PROJECT_OPS, "renumbered", "moved"]);
+const NOT_FIRST_SIGHT: ReadonlySet<string> = PULSE_PLACEMENT_OPS;
 
 const isOver = (item: { readonly state: string }): boolean =>
   item.state === "done" || item.state === "withdrawn";
+
+/**
+ * Whether an edit of this step made the item the successor of a notice
+ * it did not replace before (change pulse-causal-scope): an edit may
+ * replace and set no field, and the predecessor's end is told by the
+ * successor's change, so that edit is the successor's `edited` change.
+ * It takes a new `edited` entry: a replacement that came to hold with no
+ * edit of this step (a claim a sync settled) is no record of this item
+ * here. A snapshot of a release that wrote no `replaces` tells nothing.
+ */
+function replacedByEdit(was: SnapshotItem, item: SnapshotItem): boolean {
+  if (was.replaces === undefined || item.replaces === undefined) return false;
+  const held = new Set(was.replaces.map((r) => r.item));
+  if (!item.replaces.some((r) => !held.has(r.item))) return false;
+  const shown = new Set(was.diff.map((entry) => entry.id));
+  return item.diff.some((entry) => entry.op === "edited" && !shown.has(entry.id));
+}
 
 /**
  * What {@link itemOps} answers: the ops that hold for an item in one
@@ -786,7 +804,7 @@ const noOps = (leftOut: LeftOutReason | null): ItemOps => ({ ops: [], ended: fal
  * | 1 | `closed`, `withdrawn` | the item is over and the step ended it (its state, or its round, changed) | the writer's: an agent's spoken, the owner's and a mark seen silent |
  * | 2 | `reopened` | its round rose | an agent's spoken, the owner's silent |
  * | 3 | `answered` | its round holds an owner answer the previous one did not show | a relayed answer spoken, the owner's silent |
- * | 4 | `edited` | an editable field differs | always spoken (an agent's words; a 2.2.0 edit its summary) |
+ * | 4 | `edited` | an editable field differs, or an edit of the step replaced a notice ({@link replacedByEdit}) | always spoken (an agent's words; a 2.2.0 edit its summary) |
  * | 5 | `moved` | a move entry is new | always silent (the owner's placement) |
  * | 6 | `renumbered` | its number changed while it is live | always silent (the board's repair) |
  *
@@ -817,7 +835,8 @@ function itemOps(was: SnapshotItem, item: SnapshotItem): ItemOps {
   const ops: PulseChangeOp[] = [];
   if (item.round > was.round) ops.push("reopened");
   if (newOwnerAnswer(was, item)) ops.push("answered");
-  if (EDITABLE.some((field) => item[field] !== was[field])) ops.push("edited");
+  if (EDITABLE.some((field) => item[field] !== was[field]) || replacedByEdit(was, item))
+    ops.push("edited");
   const moved = newestDiffEntry(item.diff, "moved");
   if (moved !== null && !was.diff.some((entry) => entry.id === moved.id)) ops.push("moved");
   const renumbered = numberOf(item.number) !== numberOf(was.number);
@@ -888,8 +907,9 @@ interface ItemChange {
  *  - an item the previous snapshot did not hold (new to this machine, or
  *    back after its retention) is one change, its newest own entry that
  *    is no placement (no move, no renumber) with that entry's op
- *    (`raised` when the raise is the newest), unless the item is already
- *    closed or withdrawn: then it makes none;
+ *    (`raised` when the raise is the newest), `firstSight` (the fold's,
+ *    kept apart from the ten) when the ten hold none, unless the item is
+ *    already closed or withdrawn: then it makes none;
  *  - an item it held is one change, chosen from the ops {@link itemOps}
  *    names by its table: an end of the item outright, else the first op
  *    whose record of this step is spoken, else the first op; with that
@@ -900,6 +920,7 @@ interface ItemChange {
 function itemChanges(
   was: SnapshotItem | undefined,
   item: SnapshotItem,
+  firstSight: SnapshotDiffEntry | null = null,
 ): { readonly changes: ItemChange[]; readonly leftOut: LeftOutReason | null } {
   // The newest entry of the item's own, never one a project's record wrote.
   const newestOwn = item.diff.findLast((entry) => !PROJECT_OPS.has(entry.op));
@@ -936,7 +957,10 @@ function itemChanges(
   if (was === undefined) {
     // First seen already over: arrived by sync, or back from retention, closed.
     if (isOver(item)) return { changes: [], leftOut: "first-seen-ended" };
-    const first = item.diff.findLast((entry) => !NOT_FIRST_SIGHT.has(entry.op)) ?? newestOwn;
+    // Its newest change that is no placement, also when more moves than
+    // the ten hold came after it (the fold keeps it apart from the ten).
+    const first =
+      item.diff.findLast((entry) => !NOT_FIRST_SIGHT.has(entry.op)) ?? firstSight ?? newestOwn;
     return { changes: first === undefined ? [] : [whole(first, null)], leftOut: null };
   }
   const { ops, ended, leftOut } = itemOps(was, item);
@@ -1039,15 +1063,18 @@ function diffPulse(
       onBoard.add(item.id);
       const was = before.get(item.id)?.item;
       const folded = fold.items.get(item.id);
+      // The fold's entry of a record a change carries: one of the ten, or
+      // the first sight kept apart from them.
+      const entryOf = (id: string): FoldedDiffEntry | undefined =>
+        folded?.diff.find((entry) => entry.id === id) ??
+        (folded?.firstSight?.id === id ? folded.firstSight : undefined);
       // The device of the record a change carries is its origin; a stale mark has no record.
       const originOf = (id: string | null): PulseChangeOrigin =>
-        id === null
-          ? "time"
-          : origin(folded?.diff.find((entry) => entry.id === id)?.device ?? item.updated_device);
+        id === null ? "time" : origin(entryOf(id)?.device ?? item.updated_device);
       // The authority of the record a change carries, as its actor: a
       // stale mark has no record, and so is the product's.
       const actorChangeOf = (id: string | null): PulseChangeActor =>
-        id === null ? "product" : actorOf(folded?.diff.find((entry) => entry.id === id)?.authority);
+        id === null ? "product" : actorOf(entryOf(id)?.authority);
       // What a voice says (change pulse-spoken-ear, change
       // pulse-writing-language), by the one rule the queues an earlier
       // release wrote take too ({@link spokenOfChange}): the writer's
@@ -1063,7 +1090,9 @@ function diffPulse(
           ? { ...voice, spoken: null, spoken_summary: null }
           : voice;
       };
-      const made = itemChanges(was, item);
+      const firstSight =
+        was === undefined && folded?.firstSight != null ? diffOf([folded.firstSight])[0]! : null;
+      const made = itemChanges(was, item, firstSight);
       if (made.leftOut !== null) leaveOut(leftOut, made.leftOut);
       for (const change of made.changes) {
         changes.push({

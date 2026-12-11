@@ -509,10 +509,15 @@ export interface PulseItemChange {
   /** The values the sentence of `sentence_key` takes, by name; `null` exactly when the key is. */
   readonly sentence_values: PulseSentenceValueMap | null;
   /**
-   * What `spoken` carries after the fixed sentence and one space: the
-   * first sentence of the item's summary (change pulse-spoken-ear);
-   * `null` when `spoken` is `null`, is the fixed sentence alone, or is
-   * the writer's own.
+   * The first sentence of the item's summary as the product cuts it for
+   * the ear (change pulse-spoken-ear, change pulse-writing-language), a
+   * field of its own beside a fixed sentence: a change an agent made
+   * speaks it as `spoken`, and a change the owner or the product made
+   * keeps it while `spoken` is `null`, for a consumer that says its own
+   * sentence for `sentence_key`. `null` when that first sentence is
+   * longer than 140 code points, on a change whose `text` is the
+   * writer's own words, on a renumber and on the owner's mark of a
+   * notice seen.
    */
   readonly spoken_summary: string | null;
   /**

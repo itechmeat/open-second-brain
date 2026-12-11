@@ -67,6 +67,7 @@ import {
   writeTriggerState,
 } from "./trigger.ts";
 import { compactQueue } from "./causal-scope.ts";
+import { foldPulse, readPulseRecords, type PulseFold } from "./fold.ts";
 import { pulseSentenced } from "./sentences.ts";
 import type {
   PulseItemChange,
@@ -80,6 +81,27 @@ import type {
 } from "./types.ts";
 
 const isoOf = (ms: number): string => new Date(ms).toISOString();
+
+/**
+ * The agent that raised an item, from the board's records, archived items
+ * included: the queue a release before left names a silence by an item,
+ * and an item that left the board is in no snapshot. The board is folded
+ * once, on the first item asked for; a board that cannot be read names
+ * none.
+ */
+function agentOfRecords(store: StoreHandle, now: number): (item: string) => string | null {
+  let fold: PulseFold | null | undefined;
+  return (item) => {
+    if (fold === undefined) {
+      try {
+        fold = foldPulse(readPulseRecords(store).records, { now });
+      } catch {
+        fold = null;
+      }
+    }
+    return fold?.items.get(item)?.agent ?? null;
+  };
+}
 
 /** What {@link pulsePayload} takes. */
 interface PayloadInput {
@@ -754,6 +776,7 @@ export async function runPulseDispatcher(
       // what was left out or made.
       const compacted = compactQueue(namedQueueChanges(step.queue, snapshot), snapshot, {
         spokenOf: (project) => pulseGroupLabel(project, PULSE_STRINGS),
+        agentOf: agentOfRecords(store, options.now()),
       });
       if (compacted.line !== null) logLocked(store, files, compacted.line);
       const named = compacted.changes;

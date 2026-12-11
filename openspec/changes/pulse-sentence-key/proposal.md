@@ -7,10 +7,10 @@ Since the fixed words of the pulse board became English, every fixed sentence th
 ## What Changes
 
 1. Every item change and every project change of the document carries `sentence_key`, a stable key of its fixed sentence (`null` exactly when `text` is the writer's own words), and `sentence_values`, the values the sentence takes as strings in the form the English sentence prints them (`null` exactly when the key is). Line changes carry no fixed sentence and none of the fields.
-2. Every item change carries `spoken_summary`, what `spoken` carries after the fixed sentence and one space (the first sentence of the item's summary), so `spoken` is exactly `null`, the sentence, or the sentence, one space and `spoken_summary`.
+2. Every item change carries `spoken_summary`, the first sentence of the item's summary beside a fixed sentence. As change pulse-writing-language settled it, no fixed sentence is spoken: an agent's fixed change speaks only `spoken_summary`, the owner's or the product's has `spoken` `null`, and a writer's own change speaks its words with `spoken_summary` `null`.
 3. One table in the code holds every fixed sentence: its key, the names of its values and its English template. The English sentence the product prints is rendered from it.
 4. The entries of an item's recent changes in `pulse/board.json` carry the key and the values of the sentence they show.
-5. A queue an earlier release wrote is delivered with the fields filled in, its `text` and `spoken` as that release wrote them.
+5. A queue an earlier release wrote is delivered with the fields filled in and its `text` as that release wrote it; its `spoken` follows the rule of item 2, so it is not kept as written.
 6. The contract lists every key with its values and template, and a per-op table of what each change carries; a new key is added to that list in the same change that adds it.
 7. The schema stays 2: every field is additive.
 

@@ -104,6 +104,28 @@ async function start(w: Watched, clock: TestClock): Promise<PulseWatchService> {
   return started.service;
 }
 
+/** A test clock whose sleeps wait until {@link HeldClock.release} is called. */
+class HeldClock extends TestClock {
+  #release: () => void = () => undefined;
+  readonly #held = new Promise<void>((resolve) => {
+    this.#release = resolve;
+  });
+
+  release(): void {
+    this.#release();
+  }
+
+  override async sleep(ms: number, signal: AbortSignal): Promise<void> {
+    await Promise.race([
+      this.#held,
+      new Promise<void>((resolve) =>
+        signal.addEventListener("abort", () => resolve(), { once: true }),
+      ),
+    ]);
+    return super.sleep(ms, signal);
+  }
+}
+
 /** Another machine of the same board. */
 const other = (device = "dev-b"): Machine => machines(stores, device)[0]!;
 
@@ -264,11 +286,17 @@ describe("the loop checks at the interval and at every boundary", () => {
     );
     const before = refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot;
     const boundary = Date.parse(before.next_change_at!);
-    const service = await start(a, new TestClock(boundary - 32_500));
+    // The clock holds until the stream has its first revision, so the
+    // boundary cannot pass before the stream subscribes.
+    const clock = new HeldClock(boundary - 32_500);
+    const service = await start(a, clock);
     expect(a.page()).toContain("Closed and kept");
     const lines = changeLines(a).length;
     const events = await fetch(`${service.web.address}events`);
-    const stream = readStream(events, (text) => revisionsOf(text).includes(1));
+    const stream = readStream(events, (text) => {
+      if (revisionsOf(text).includes(0)) clock.release();
+      return revisionsOf(text).includes(1);
+    });
     // The page and the web document lose the item at the boundary: the
     // Markdown page is written again and the stream announces a revision.
     expect(await until(() => !(a.page() ?? "").includes("Closed and kept"))).toBe(true);

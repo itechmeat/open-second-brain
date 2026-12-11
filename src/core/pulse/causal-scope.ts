@@ -129,7 +129,9 @@ export function snapshotProjects(fold: PulseFold): SnapshotProject[] {
   for (const [group, target] of fold.adoptions) {
     const key = keyOfId.get(target) ?? (target === "outside" ? PULSE_OUTSIDE_GROUP : null);
     if (key === null) continue;
-    adoptedBy.set(key, [...(adoptedBy.get(key) ?? []), group]);
+    const bucket = adoptedBy.get(key);
+    if (bucket === undefined) adoptedBy.set(key, [group]);
+    else bucket.push(group);
   }
   const out: SnapshotProject[] = [...fold.projects.values()].map((p) => ({
     project: p.key,
@@ -191,10 +193,11 @@ export interface ProjectChangeContext {
 /**
  * The project changes from `previous` to `next` (change
  * pulse-causal-scope): a `letters_changed` for each project whose letters
- * differ, a `group_adopted` for each 2.2.0 group a project took, each
- * with the record the fold names for it, and an `agent_stale` for each
- * agent and project whose open items turned stale. A project that `previous`
- * does not know (new to the board) makes none: its first item tells of it.
+ * differ, a `group_adopted` for each 2.2.0 group a project took (or that
+ * a sync bound to another project than `previous` showed), each with the
+ * record the fold names for it, and an `agent_stale` for each agent and
+ * project whose open items turned stale. A project that `previous` does
+ * not know (new to the board) makes none: its first item tells of it.
  */
 export function projectChanges(
   previous: PulseSnapshot,
@@ -221,8 +224,21 @@ export function projectChanges(
     project_name: context.nameOf(project),
     project_spoken_name: context.spokenOf(project),
   });
+  // A snapshot of an earlier release showed a project with no item and no
+  // session no group, so its letters are not in it. When the project was
+  // made before that snapshot was built, the letters it held then are the
+  // ones the first rename applied after it renamed from; with no such
+  // rename it held the ones it holds. A project made after it is new to
+  // the board and makes none.
+  const parsedAt = Date.parse(previous.built_at);
+  const lettersAtPrevious = (project: string): string | undefined => {
+    if (before.whole || Number.isNaN(parsedAt)) return undefined;
+    const history = fold.projectHistory.get(project);
+    if (history === undefined || history.since > parsedAt) return undefined;
+    return history.renames.find((r) => r.at > parsedAt)?.was;
+  };
   for (const [project, letters] of after.letters) {
-    const was = before.letters.get(project);
+    const was = before.letters.get(project) ?? lettersAtPrevious(project);
     if (was === undefined || was === letters) continue;
     out.push({
       op: "letters_changed",
@@ -245,8 +261,11 @@ export function projectChanges(
   // A snapshot of an earlier release names no adoption: a 2.2.0 group it
   // still showed under its old label is the one a new adoption took.
   const oldGroups = new Set(previous.groups.filter((g) => g.kind === "old").map((g) => g.project));
+  // A group the previous snapshot showed bound to the same project makes
+  // none; one a sync bound to another project (an earlier adoption won)
+  // makes the adoption that now holds.
   for (const [group, project] of after.adopted) {
-    if (before.whole ? before.adopted.has(group) : !oldGroups.has(group)) continue;
+    if (before.whole ? before.adopted.get(group) === project : !oldGroups.has(group)) continue;
     out.push({
       op: "group_adopted",
       ...common(project),
@@ -273,6 +292,22 @@ const staleKey = (project: string, agent: string): string => `${project}\u0000${
 const isLive = (state: string): boolean => state === "open" || state === "answered";
 
 /**
+ * Whether an item live at `from` was still live at `at`: no close or
+ * withdrawal of its recent changes after `from` and up to `at` stands
+ * without a reopen after it, by the records' clocks.
+ */
+function liveAt(item: SnapshotItem, from: number, at: number): boolean {
+  let live = true;
+  for (const entry of item.diff) {
+    const when = Date.parse(entry.at);
+    if (!(when > from) || when > at) continue;
+    if (entry.op === "closed" || entry.op === "withdrawn") live = false;
+    else if (entry.op === "reopened") live = true;
+  }
+  return live;
+}
+
+/**
  * The `agent_stale` changes (change pulse-causal-scope): one for each
  * agent and group whose silence boundary time passed over in the step.
  * Every open item an agent raised in a group turns stale at the same
@@ -282,8 +317,9 @@ const isLive = (state: string): boolean => state === "open" || state === "answer
  * The rule, in one sentence: an `agent_stale` for an agent and a project
  * is made only when time passed over the agent's silence boundary in this
  * step for an item the previous snapshot already showed live, not stale
- * and in that project (or in a 2.2.0 group adopted into it), and only
- * when the previous snapshot showed no stale item of that agent there.
+ * and in that project (or in a 2.2.0 group adopted into it), that was
+ * still live when the boundary passed, and only when the previous
+ * snapshot showed no stale item of that agent there.
  *
  * So a record that changes which items exist or where they are makes
  * none, whenever the boundary fell: an owner's reopen of a closed item,
@@ -328,6 +364,10 @@ function staleChanges(
       if (before.group !== g.project && groupNow(before.group) !== g.project) continue;
       const staleAt = fold.items.get(i.id)?.staleAt ?? null;
       if (staleAt === null || !(staleAt > builtAt)) continue;
+      // Live at the boundary too, not only at both rebuilds: an item the
+      // step closed before its boundary and reopened after it was not live
+      // when the boundary passed, and its reopen tells of it.
+      if (!liveAt(i, builtAt, staleAt)) continue;
       const at = Math.min(staleAt, context.now);
       const held = found.get(key);
       if (held === undefined) found.set(key, { project: g.project, agent: i.agent, at });
@@ -389,7 +429,12 @@ const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
  *  - the `adopted` changes of one adoption record as one `group_adopted`
  *    (the group named where `snapshot` knows it, else `null`);
  *  - the `stale` changes of one agent's silence in a group (its items, its
- *    instant) as one `agent_stale`;
+ *    instant) as one `agent_stale`, the agent of an item that left the
+ *    board read from the board's records (`context.agentOf`); a change
+ *    whose agent no record names stays its own `agent_stale`;
+ *  - each of those three whatever became of the item whose change
+ *    carried it: they are taken before an ended item's changes are left
+ *    out;
  *  - a `withdrawn` change that shares its record with a change of another
  *    item (a notice its successor ended) is left out, and so is a
  *    `renumbered` change of a closed or withdrawn item;
@@ -399,8 +444,10 @@ const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
  *    fixed sentence is spoken, change pulse-writing-language).
  *
  * And for any queue: an item with a `raised` change in it whose last
- * change in it leaves it closed, withdrawn or archived is over before it
- * was sent, and none of its changes is sent. It goes by the item's last
+ * change in it leaves it closed, withdrawn or archived, or that
+ * `snapshot` shows withdrawn by a successor's `replaces` (an end that
+ * makes no change of its own), is over before it was sent, and none of
+ * its changes is sent. It goes by the item's last
  * state: an item a later reopen brought back is live, and every change of
  * it is sent, the reopen that carries the ask included. A project change
  * of the queue is sent as it is. Every change left out or made is named
@@ -409,7 +456,14 @@ const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
 export function compactQueue(
   queued: PulseChanges,
   snapshot: PulseSnapshot | null,
-  context: { readonly spokenOf: (project: string) => string },
+  context: {
+    readonly spokenOf: (project: string) => string;
+    /**
+     * The agent that raised an item the snapshot no longer shows (one that
+     * left the board), from the board's records; `null` when none names it.
+     */
+    readonly agentOf?: (item: string) => string | null;
+  },
 ): CompactedQueue {
   const left: LeftOut = {};
   const made: Record<"letters" | "adoption" | "stale", number> = {
@@ -430,9 +484,21 @@ export function compactQueue(
     if (c.op === "raised") raised.add(c.item);
     last.set(c.item, c);
   }
+  // A notice its successor ended makes no change of its own (its end is
+  // the successor's change), so its last queued change still shows it
+  // live: the snapshot the queue is sent against tells that a successor
+  // ended it. A reopen after that end shows it live there, and keeps it.
+  const replacedNow = new Set(
+    (snapshot?.groups ?? []).flatMap((g) =>
+      g.items.flatMap((i) =>
+        i.state === "withdrawn" && (i.replaced_by ?? null) !== null ? [i.id] : [],
+      ),
+    ),
+  );
   const over = new Set<string>();
   for (const [item, c] of last) {
-    if (raised.has(item) && (c.op === "archived" || ENDED_STATES.has(c.state))) over.add(item);
+    if (!raised.has(item)) continue;
+    if (c.op === "archived" || ENDED_STATES.has(c.state) || replacedNow.has(item)) over.add(item);
   }
   // Record ids that more than one item's change carries.
   const itemsOfId = new Map<string, Set<string>>();
@@ -440,20 +506,21 @@ export function compactQueue(
     if (c.id === null) continue;
     itemsOfId.set(c.id, (itemsOfId.get(c.id) ?? new Set()).add(c.item));
   }
-  const agentOf = new Map(
+  const agentOnBoard = new Map(
     (snapshot?.groups ?? []).flatMap((g) => g.items.map((i) => [i.id, i.agent] as const)),
   );
+  const agentOf = (item: string): string | null =>
+    agentOnBoard.get(item) ?? context.agentOf?.(item) ?? null;
   const groupOfAdoption = new Map(
     (snapshot?.projects ?? []).flatMap((p) => p.adopted.map((g) => [g, p.project] as const)),
   );
   const staleDone = new Set<string>();
   const kept: PulseItemChange[] = [];
   let silenced = 0;
+  // A project's record (a rename, an adoption) and an agent's silence are
+  // causes of their own, whatever became of the item whose row carried
+  // them: they are taken before the item's rows are left out.
   for (const c of queued.changes) {
-    if (over.has(c.item)) {
-      leaveOut(left, "raised-and-ended");
-      continue;
-    }
     if (c.op === "renamed") {
       leaveOut(left, "letters");
       const key = c.id ?? `${c.project}\u0000${c.at}`;
@@ -517,8 +584,14 @@ export function compactQueue(
     }
     if (c.op === "stale") {
       leaveOut(left, "stale");
-      const agent = agentOf.get(c.item) ?? null;
-      const key = `${c.project}\u0000${agent ?? ""}\u0000${c.at}`;
+      const agent = agentOf(c.item);
+      // One agent's silence in a project at one instant is one cause. An
+      // item no record names an agent of shows no shared cause: its row
+      // stays its own change.
+      const key =
+        agent === null
+          ? `${c.project}\u0001${c.item}\u0000${c.at}`
+          : `${c.project}\u0000${agent}\u0000${c.at}`;
       if (staleDone.has(key)) continue;
       staleDone.add(key);
       made.stale += 1;
@@ -542,6 +615,10 @@ export function compactQueue(
         spoken: null,
         language: null,
       });
+      continue;
+    }
+    if (over.has(c.item)) {
+      leaveOut(left, "raised-and-ended");
       continue;
     }
     if (c.op === "withdrawn" && c.id !== null && (itemsOfId.get(c.id)?.size ?? 0) > 1) {

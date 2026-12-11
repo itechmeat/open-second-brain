@@ -295,6 +295,14 @@ export interface FoldedItem {
    * `stale` mark has no record and adds no entry.
    */
   readonly diff: ReadonlyArray<FoldedDiffEntry>;
+  /**
+   * The newest of all the item's changes that is no placement and no
+   * project's record (no move, renumber, rename or adoption), whether or
+   * not it is among the ten of `diff`; `null` when it has none (change
+   * pulse-causal-scope). A first sight of the item tells it, however many
+   * moves came after it.
+   */
+  readonly firstSight: FoldedDiffEntry | null;
 }
 
 /** One recent change of an item as the fold holds it (design D15). */
@@ -489,6 +497,26 @@ export interface FoldedRecordRef {
   readonly language: string | null;
 }
 
+/**
+ * The ops of an item's changes that place it or that a project's record
+ * made (change pulse-causal-scope): a move, a renumber, a rename of the
+ * project's letters, an adoption of its 2.2.0 group. A first sight of an
+ * item tells its newest change of another op: its own words, never its
+ * placement.
+ */
+export const PULSE_PLACEMENT_OPS: ReadonlySet<string> = new Set([
+  "renamed",
+  "adopted",
+  "renumbered",
+  "moved",
+]);
+
+/** When a project was made, and the renames applied to it (change pulse-causal-scope). */
+export interface FoldedProjectHistory {
+  readonly since: number;
+  readonly renames: ReadonlyArray<{ readonly at: number; readonly was: string }>;
+}
+
 /** The folded board. */
 export interface PulseFold {
   /** Every item, archived ones included, by `ref`. */
@@ -531,6 +559,14 @@ export interface PulseFold {
   readonly lettersSetBy: ReadonlyMap<string, FoldedRecordRef>;
   /** The record of each adoption that holds, by the 2.2.0 group key (change pulse-causal-scope). */
   readonly adoptedBy: ReadonlyMap<string, FoldedRecordRef>;
+  /**
+   * Per project key (change pulse-causal-scope): the clock of its first
+   * project record, and the renames applied to it in record order, each
+   * with its clock and the letters it renamed from. The project changes
+   * read the letters a project held at an earlier snapshot from it, when
+   * that snapshot (of a release before) showed the project no group.
+   */
+  readonly projectHistory: ReadonlyMap<string, FoldedProjectHistory>;
   /**
    * Whether a machine still on 2.2.0 writes the board (design D12.3),
    * decided per device: some device's newest board record is of a 2.2.0
@@ -885,6 +921,11 @@ export class PulseFolder {
   readonly #newestSessionLines = new Map<string, number>();
   /** The renames that hold, in record order: the canonical project each renamed (design D3, D15). */
   readonly #renames: ExtraAcc[] = [];
+  /** The clock of each project key's first record, and the renames applied to it (change pulse-causal-scope). */
+  readonly #projectHistory = new Map<
+    string,
+    { readonly since: number; readonly renames: Array<{ at: number; was: string }> }
+  >();
   /** The adoptions that hold, in record order: the 2.2.0 group key each bound (design D4.3, D15). */
   readonly #adoptionsHeld: ExtraAcc[] = [];
   /** The place in record order of the first record of a kind beside 2.2.0 (design D12.3). */
@@ -1230,6 +1271,9 @@ export class PulseFolder {
     if (record.kind === PULSE_PROJECT_KIND) {
       const reason = this.#projectRecords.add(body as unknown as ProjectRecordBody);
       if (reason !== null) return this.#reject(record, reason);
+      const key = body["key"] as string;
+      if (!this.#projectHistory.has(key))
+        this.#projectHistory.set(key, { since: recordMs(record), renames: [] });
       return;
     }
     if (record.kind === PULSE_ADOPT_KIND) return this.#addAdopt(record, seq);
@@ -1241,6 +1285,11 @@ export class PulseFolder {
     if (record.kind === PULSE_RENAME_KIND) {
       const reason = this.#projectRecords.rename(body as unknown as RenameRecordBody);
       if (reason !== null) return this.#reject(record, reason);
+      const renamedKey = this.#projectRecords.byId(body["project_id"] as string)?.key;
+      if (renamedKey !== undefined)
+        this.#projectHistory
+          .get(renamedKey)
+          ?.renames.push({ at: recordMs(record), was: body["was"] as string });
       // Every item of the project raised before this record is renamed by it (design D15).
       const renamed = this.#canonicalId(body["project_id"] as string);
       if (renamed !== null)
@@ -2054,6 +2103,12 @@ export class PulseFolder {
         target === PULSE_OUTSIDE_ID ? undefined : this.#projectRecords.byId(target)?.key,
       ),
       adoptedBy: this.#recordsBy(this.#adoptionsHeld, (target) => target),
+      projectHistory: new Map(
+        [...this.#projectHistory].map(([key, h]) => [
+          key,
+          { since: h.since, renames: h.renames.map((r) => ({ ...r })) },
+        ]),
+      ),
       notice,
     };
   }
@@ -2460,6 +2515,10 @@ function finishItem(
     meanwhile: field<string | null>("meanwhile"),
     deadline: field<string | null>("deadline"),
   };
+  // Every change of the item in record order, newest last.
+  const all = [...acc.diff, ...extra]
+    .toSorted((a, b) => a.seq - b.seq)
+    .map(({ seq: _seq, ...entry }) => entry);
   const item: FoldedItem = {
     id: acc.id,
     project: group.key,
@@ -2515,10 +2574,8 @@ function finishItem(
     updatedDevice: acc.updatedDevice,
     noticeChangedAt: acc.noticeChangedAt,
     // The ten newest in record order, newest last: the eleventh change drops the oldest (design D15).
-    diff: [...acc.diff, ...extra]
-      .toSorted((a, b) => a.seq - b.seq)
-      .slice(-PULSE_DIFF_MAX)
-      .map(({ seq: _seq, ...entry }) => entry),
+    diff: all.slice(-PULSE_DIFF_MAX),
+    firstSight: all.findLast((entry) => !PULSE_PLACEMENT_OPS.has(entry.op)) ?? null,
   };
   return { item, due, retentionEnd: close !== null && !archived ? timeEnd : null };
 }

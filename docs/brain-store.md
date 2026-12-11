@@ -1031,7 +1031,8 @@ the item's recent changes other than a placement (a renumber, a move) and
 a record of its project (a rename of letters, an adoption), with that
 entry's `op`, so it is `raised` only when that entry is the raise: an
 item first seen is told by its own words, never by where the owner put
-it. An item the previous snapshot held and that left the board makes no
+it, also when more moves than its ten recent changes hold came after
+its own newest change (the fold keeps that change apart from the ten). An item the previous snapshot held and that left the board makes no
 change (an archive is the board's housekeeping). For an item the previous snapshot held and still on
 the board, these ops can hold in one step (two records of the item can
 land between two rebuilds: a sync, or a write and the renumber the board
@@ -1042,7 +1043,7 @@ owes after it), in this order:
 | 1 | `closed`, `withdrawn` | the item is over and the step ended it (its state changed, or it was reopened and ended again); not when a successor ended it | the writer's: an agent's spoken, the owner's and a mark seen silent |
 | 2 | `reopened` | a new round | an agent's spoken, the owner's silent |
 | 3 | `answered` | an owner answer of the current round the previous snapshot did not show | an answer an agent relayed spoken, the owner's silent |
-| 4 | `edited` | its kind, summary, details, waiting, meanwhile or deadline changed | spoken (an agent's words; a 2.2.0 edit its summary) |
+| 4 | `edited` | its kind, summary, details, waiting, meanwhile or deadline changed, or an edit of the step made it the successor of a notice (`replaces`, `changed` `null` when no field changed) | spoken (an agent's words; a 2.2.0 edit its summary) |
 | 5 | `moved` | one item moved to another project with `o2b brain pulse move` | silent |
 | 6 | `renumbered` | its number changed while it is open or answered | silent |
 
@@ -1144,7 +1145,12 @@ field and its three ops. Each project change carries:
 
 A rename of a project's letters is one `letters_changed`, whether the
 owner's command or the agent's tool wrote it, and nothing a voice says:
-the page and a text feed show it. A queue that would have carried one
+the page and a text feed show it. A snapshot of a release before this
+change showed no group for a project with no item and no session; when
+such a project was made before that snapshot, the letters it held then
+are the ones the first rename after that snapshot renamed from, so its
+first rename after the upgrade is still one `letters_changed` (a project
+made after that snapshot is new to the board and makes none). A queue that would have carried one
 `renamed` change per item carries none. For example, the owner's rename
 of `ma` to `mx` sends:
 
@@ -1171,7 +1177,10 @@ of `ma` to `mx` sends:
 }
 ```
 
-An adoption of a 2.2.0 group is one `group_adopted`, silent too. An
+An adoption of a 2.2.0 group is one `group_adopted`, silent too, and
+one again when a sync brings an earlier adoption of the group into
+another project, which holds: the `group_adopted` of the project that
+now holds the group, with the winning record. An
 agent whose open items in a project turn stale (three days after its
 last board record there) is one `agent_stale` for the agent and the
 project ("agent-1 has given no news for three days on its open items in
@@ -1180,8 +1189,10 @@ The silence is a time boundary, told when time passes over it. The rule:
 an `agent_stale` for an agent and a project is made only when time
 passed over the agent's silence boundary in this step for an item the
 previous snapshot already showed live, not stale and in that project (or
-in a 2.2.0 group adopted into it), and only when the previous snapshot
-showed no stale item of that agent there. So a record that changes which
+in a 2.2.0 group adopted into it), that was still live when the boundary
+passed (not closed in the step before it and reopened after it, by its
+records' clocks), and only when the previous snapshot showed no stale
+item of that agent there. So a record that changes which
 items exist or where they are makes none, wherever its boundary fell
 against the previous snapshot's `built_at`: items already stale that
 only changed project (an adoption of their 2.2.0 group, a move), an
@@ -1196,14 +1207,22 @@ with one line in `pulse/trigger.log`: a queue an earlier release left
 with one `renamed` change per item of one rename is sent as one
 `letters_changed` (its letters read from the tokens), `adopted` changes
 of one adoption as one `group_adopted`, `stale` changes of one agent's
-silence as one `agent_stale`; a `withdrawn` change sharing its record
+silence as one `agent_stale`, each whatever became of the item whose
+row carried it (a rename row of an item raised and closed in the queue
+is still the project's change). Rows of one silence are one change when
+they name the same project, agent and instant; the agent of an item that
+left the board is read from the board's records, and a row whose agent
+no record names stays its own `agent_stale` (agent `null`), since
+nothing shows it shares a cause with another; a `withdrawn` change sharing its record
 with another item's change (a notice its successor ended) and a
 `renumbered` change of a closed or withdrawn item are left out, and so is
 every `archived` change (the board's housekeeping); a `renumbered` change
 goes without a spoken sentence, and so does every project change. And
 for any queue: an item with a `raised` change whose last change in the
-queue leaves it closed, withdrawn or archived is over before it was
-sent, and none of its changes goes. It goes by the item's last state in
+queue leaves it closed, withdrawn or archived, or that the snapshot the
+queue is sent against shows withdrawn by a successor's `replaces` (whose
+end is the successor's change, so no change of its own says it), is
+over before it was sent, and none of its changes goes. It goes by the item's last state in
 the queue: an item a later reopen brought back is live, and every one of
 its changes goes, the reopen that carries the ask included. A queue left
 with nothing to send runs no command.
@@ -1338,14 +1357,14 @@ stated, `null` when it stated none.
 | `changes` | `moved` | the owner's move | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.moved_by_owner` | `null` |
 | `changes` | `renumbered` | a renumber of a live item | `agent` | `local` | fixed | `null` | `item.renumbered` | `null` |
 | `changes` | `raised` | the sample of `trigger test` | `agent` | `local` | fixed | `null` | `test.sample` | `null` |
-| `project_changes` | `letters_changed` | a rename of letters, by the owner or the agent's tool | `owner` | `local` | fixed | `null` | `project.letters_changed` | `null` |
+| `project_changes` | `letters_changed` | the owner's rename of letters | `owner` | `local` | fixed | `null` | `project.letters_changed` | `null` |
 | `project_changes` | `group_adopted` | an adoption of a 2.2.0 group | `owner` | `local` | fixed | `null` | `project.group_adopted` | `null` |
 | `project_changes` | `group_adopted` | an adoption from a queue an earlier release left, the group not known | `owner` | `local` | fixed | `null` | `project.group_adopted_unnamed` | `null` |
 | `project_changes` | `agent_stale` | an agent's three days of silence in a project | `product` | `time` | fixed | `null` | `project.agent_stale` | `null` |
 | `project_changes` | `agent_stale` | a silence from a queue an earlier release left, the agent not known | `product` | `time` | fixed | `null` | `project.agent_stale_unnamed` | `null` |
 
-A rename of letters through the agent's tool carries the writer's tag
-too, with `actor` `agent`; the row shows the owner's. An archive (an
+A rename of letters through the agent's tool is the same change with
+`actor` `agent` and, in `language`, the tag its write stated. An archive (an
 archive record from this machine or another, a retention that ended with
 no archive record, a reached checkpoint) has no row: it makes no change.
 The op `archived` stays valid in a queue an earlier release left, which

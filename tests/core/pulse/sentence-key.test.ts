@@ -619,7 +619,7 @@ const ROWS: ReadonlyArray<Row> = [
   {
     list: "project_changes",
     op: "letters_changed",
-    made: "a rename of letters, by the owner or the agent's tool",
+    made: "the owner's rename of letters",
     actor: "owner",
     origin: "local",
     text: "fixed",
@@ -858,7 +858,7 @@ describe("every row of the per-op table, on a real change", () => {
       [],
     ]);
     expectRow(
-      rowOf("a rename of letters, by the owner or the agent's tool"),
+      rowOf("the owner's rename of letters"),
       ofOp(fold(renameAlpha(b, "human")), "letters_changed"),
     );
     expectRow(rowOf("an adoption of a 2.2.0 group"), ofOp(fold(adoptNotes(b)), "group_adopted"));
