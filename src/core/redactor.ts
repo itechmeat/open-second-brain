@@ -112,8 +112,8 @@ export function wasScanTruncated(text: string): boolean {
  * there, so the bound never narrows what counts as private: the rule
  * fails closed and stays linear.
  */
-const PRIVATE_OPEN_TAG_RE = /<private\b[^<>]*(?:>|(?=<)|$)/gi;
-const PRIVATE_CLOSE_TAG_RE = /<\/private>/gi;
+export const PRIVATE_OPEN_TAG_RE = /<private\b[^<>]*(?:>|(?=<)|$)/gi;
+export const PRIVATE_CLOSE_TAG_RE = /<\/private>/gi;
 
 /**
  * Canonical list of secret-bearing field names. Each entry is the

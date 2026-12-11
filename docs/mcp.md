@@ -3095,7 +3095,10 @@ the turn raised or edited counts when, after the turn's last accepted
 change to it, its result's `kind` is a question, an approval or an action
 and its `state` is open or answered; a refused write, a result marked an
 error, a call with no result, a notice, an item the turn closed or
-withdrew last and an answer with no kind or state count for nothing); the session
+withdrew last and an answer with no kind or state count for nothing) and
+the board's snapshot, which every accepted write refreshes, still shows it
+open or answered (an ask you closed or withdrew from elsewhere before the
+turn ended no longer counts); the session
 already holds an open ask of its own (the snapshot names the session that
 raised each item); or the payload lists background work still running
 (`background_tasks`, which Claude Code and Grok Build send). Then, where
@@ -3112,25 +3115,37 @@ characters; none when the turn was started by the host, a compaction or a
 background task's notice, and system reminders removed). Both are
 prepared only when the model is to be asked, by linear scans with no
 backtracking, and a text longer than 262,144 UTF-16 code units is not read at all (nothing
-is sent): every `<private>` region removed first from the whole text (an
-unclosed one takes everything after its opening tag), then, in one pass
-over the lines, fenced code (inside list items and quotes too, tilde
-fences included; a fence closes only at a column every reading of its
-container allows, and one that never closes runs to the end), every line
-indented four columns or more and quoted lines; then every paragraph
-loses its inline code (by whole, equal-length backtick runs; an item
-token alone in a span kept, a run with no equal closing run taking the
-rest of its paragraph), a label that ends a line is joined with its value
-on the next, and the redactor reads the whole text, line by line, before
-each paragraph is made one line. Every sanitising step runs on the whole
-text before any cut; the cut only shortens text already sanitised. The
-token check reads the closing line whole, before the cut. A text with
-nothing left sends nothing. When the structure is
-in doubt, the text counts as code and stays out. It answers one
+is sent). The preparation fails closed on doubt: it sends only a text in a
+small grammar, read on the original lines before anything is removed, so a
+removal can never create structure. A fence line stands at most three
+spaces in, behind no list or quote marker, with three or more backticks or
+tildes; an opener is closed only by the next line of its mark, as long or
+longer, alone, at its own column. Private markers pair in order outside
+fences, hold no backtick, and leave no fence-like run behind when removed.
+In a paragraph every backtick run is closed by a later run of its length,
+no backslash stands before a backtick, and no `<` opens a tag, a comment or
+a declaration. Anything else (an unclosed or nested fence, a fence-like
+line inside a fence, a line left of its fence's column, a fence behind a
+marker or four columns in, an escaped or unmatched backtick, a private
+marker without its pair, markup) sends nothing: no request is made, and the
+question-mark rule alone decides, as with no decision model. For a text in
+the grammar, `<private>` regions, fenced code, every line indented four
+columns or more and quoted lines are removed; every paragraph loses its
+inline code (an item token alone in a span kept), a label that ends a line
+is joined with its value on the next, and the redactor reads the whole
+text, line by line, before each paragraph is made one line. Every
+sanitising step runs on the whole text before any cut; the cut only
+shortens text already sanitised. The token check reads the closing line
+whole, before the cut. A text with nothing left sends nothing. A
+configured vault that cannot be examined (its folder gone, or the machine
+config unreadable) keeps its decision-model opt-out: nothing is sent for
+it, and the question-mark rule still runs. It answers one
 question: does the answer withhold a step until the owner's word, or ask
 the owner to choose or approve? At or over its threshold (`wait_min`,
-0.6) the turn continues once with a text of the same two ways, saying
-that the answer withholds a step or asks the owner to choose or approve.
+0.6) the turn continues once, where the use runs in `enforce`, with a
+text of the same two ways, saying that the answer withholds a step or asks
+the owner to choose or approve; in `shadow` the verdict is recorded and
+changes nothing.
 A timeout, a failure, a refused egress or a probability under the
 threshold give nothing: the model only adds to the question-mark rule and
 never replaces it. With no decision model nothing guesses from a list of
@@ -3154,8 +3169,10 @@ verdict is a probability and is wrong sometimes in both directions, and
 neither guarantees anything about what the agent then does. Its cost is one more
 model step, with the whole context, each time it fires, and the "Stop hook
 says" line. A message with no question line costs a scan of its text, the
-machine config and, where a decision model is enabled, one bounded request;
-with no question line and no decision model the board's snapshot is not read, nor when a structural gate (background work, a live ask this turn's writes left) already ended the check; the board's snapshot is read only as a regular file under
+machine config and, where a decision model is enabled, one decision under
+the hook's budget, which may fail over to the next configured provider with
+the same prepared prose when the first cannot be reached and time remains;
+with no question line and no decision model the board's snapshot is not read, nor when the payload lists background work; the board's snapshot is read only as a regular file under
 a size cap, and the pointer files of the hook's own working folder and its
 parents and the machine config's profiles are read only as bounded regular
 files opened without waiting, so a FIFO there holds nothing. Switch it off with `pulse_ask_check_enabled: "false"` in the

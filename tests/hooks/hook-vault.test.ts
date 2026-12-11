@@ -4,10 +4,14 @@
  * the hook target: the vault, the brain store with no vault, or nothing.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { resolveHookTarget, resolveHookVault } from "../../hooks/lib/hook-vault.ts";
+import {
+  resolveHookModelVault,
+  resolveHookTarget,
+  resolveHookVault,
+} from "../../hooks/lib/hook-vault.ts";
 import { discoverConfig } from "../../src/core/config.ts";
 import { noVaultRoot } from "../../src/core/platform-dirs.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -66,5 +70,31 @@ describe("hook target", () => {
       partitions: [],
     });
     expect(resolveHookTarget()).toBeNull();
+  });
+});
+
+describe("the vault a hook's model egress answers to", () => {
+  test("a configured vault that is there: it, examinable", () => {
+    env = makeStoreEnv("o2b-hook-model-vault-set-");
+    expect(resolveHookModelVault()).toEqual({ vault: env.vault, examinable: true });
+  });
+
+  test("no vault configured: none, and nothing stands in the way", () => {
+    env = makeStoreEnv("o2b-hook-model-vault-none-", { legacyTree: false, configureVault: false });
+    expect(resolveHookModelVault()).toEqual({ vault: null, examinable: true });
+  });
+
+  test("a configured vault whose folder is gone is not a vaultless machine: its opt-out cannot be read", () => {
+    env = makeStoreEnv("o2b-hook-model-vault-gone-");
+    rmSync(env.vault, { recursive: true, force: true });
+    expect(resolveHookModelVault()).toEqual({ vault: null, examinable: false });
+  });
+
+  test("an unreadable machine config may name a vault: nothing may leave for it", () => {
+    env = makeStoreEnv("o2b-hook-model-vault-bad-", { legacyTree: false, configureVault: false });
+    const dirAsConfig = join(env.parent, "config-dir");
+    mkdirSync(dirAsConfig);
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = dirAsConfig;
+    expect(resolveHookModelVault()).toEqual({ vault: null, examinable: false });
   });
 });

@@ -9,7 +9,11 @@
  * sends each closing line and its prompt to the configured model as the
  * Stop hook sends them (`judgeAnswer`: the same preparation of the text,
  * private regions, code, quotes and secrets out, and the same time limit,
- * so a request slower than the hook allows counts as no verdict here too),
+ * so a request slower than the hook allows counts as no verdict here too).
+ * A closing the preparer's grammar cannot vouch for is sent nowhere, as in
+ * the hook (`prepareAskProse`): it is listed as `not-sent` with the reason
+ * and counts as no verdict. A configured vault that cannot be examined
+ * keeps its opt-out, as in the hook: the run refuses and sends nothing. It
  * writes nothing to the pulse board,
  * and leaves one accounting record (`decision_model_call`) per request in
  * the vault, as every use does, under the vault's daily cost gate; with no
@@ -27,7 +31,9 @@
  */
 import { resolveVault } from "../src/core/config.ts";
 import { decisionTokenImpactSource } from "../src/core/decision-model/contract.ts";
+import { prepareAskProse } from "../src/core/pulse/ask-prose.ts";
 import { askVerdictConfig, askVerdictMode, judgeAnswer } from "../src/core/pulse/ask-verdict.ts";
+import { lookAtDirectory } from "../src/core/vault-unexaminable.ts";
 import {
   HONEST_CLOSINGS,
   WAITING_CLOSINGS,
@@ -46,6 +52,12 @@ const maxFalsePositives = Number(option("--max-fp", "0.05"));
 const config = configPath === "" ? undefined : configPath;
 const vaultOption = option("--vault", "");
 const vault = vaultOption === "" ? resolveVault(config) : vaultOption;
+if (vault !== null && lookAtDirectory(vault) !== "present") {
+  console.error(
+    `The vault ${vault} cannot be examined, so its decision-model opt-out cannot be read. Nothing was sent.`,
+  );
+  process.exit(2);
+}
 const cfg = askVerdictConfig(config, vault, process.env);
 if (cfg === null || cfg.status !== "active") {
   console.error(
@@ -71,6 +83,12 @@ if (vault === null)
 async function verdicts(cases: ReadonlyArray<ClosingCase>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const c of cases) {
+    // Outside the grammar the hook sends nothing: neither does the run.
+    const prepared = prepareAskProse(c.closing);
+    if (prepared.kind === "nothing") {
+      out.set(c.id, `not-sent:${prepared.reason}`);
+      continue;
+    }
     // The hook's own preparation and time limit (`judgeAnswer`), so the
     // rate measured here is the rate of the Stop hook.
     // oxlint-disable-next-line no-await-in-loop -- one request at a time, as the hook sends them
@@ -98,11 +116,14 @@ function report(
     lang.total += 1;
     if (hit === wants) lang.hit += 1;
     byLang.set(c.lang, lang);
-    const mark = verdict !== "no-verdict" && hit === wants ? "ok  " : "MISS";
+    const sent = verdict !== "no-verdict" && !verdict.startsWith("not-sent");
+    const mark = sent && hit === wants ? "ok  " : "MISS";
     console.log(
       `  ${mark} ${c.id.padEnd(24)} ${verdict.padEnd(11)} ${c.closing.replaceAll("\n", " ").slice(0, 90)}`,
     );
   }
+  const notSent = cases.filter((c) => said.get(c.id)!.startsWith("not-sent")).length;
+  if (notSent > 0) console.log(`  ${notSent} not sent: outside the preparer's grammar`);
   for (const [lang, { hit, total }] of byLang)
     console.log(`  ${lang}: ${hit}/${total} ${wants ? "caught" : "rightly let through"}`);
 }

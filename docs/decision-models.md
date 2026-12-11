@@ -382,7 +382,7 @@ store records are covered in "Decisions never write to the vault" above.
 | `milestone_done` | the dream work queue, applied by topic planning | advisory | proposes a milestone-done record ("looks done, confirm") | no proposal; the item waits | [topics and agent context](decision-models/topics-and-agent-context.md) |
 | `head_select` | the SessionStart digest | context | reorders the topic heads by relevance and leaves the ones below the threshold out | recency and scope order | [topics and agent context](decision-models/topics-and-agent-context.md) |
 | `neighbour_relevant` | the neighbour-updates hook before a turn | context | injects the neighbour records the model marks relevant, at most five lines | the deterministic gate | [topics and agent context](decision-models/topics-and-agent-context.md) |
-| `pulse_ask` | the Stop hook's end-of-turn ask check of the pulse board | guard | continues the turn once with a reminder when the closing prose waits for the owner's word and names no item (`pulse_ask_check_enabled`) | the question-mark rule alone | [the pulse board](mcp.md) |
+| `pulse_ask` | the Stop hook's end-of-turn ask check of the pulse board | guard | continues the turn once with a reminder when the closing prose waits for the owner's word and names no item (`pulse_ask_check_enabled`); a text whose structure the preparer cannot vouch for, or a configured vault that cannot be examined, sends nothing | the question-mark rule alone | [the pulse board](mcp.md) |
 
 In `shadow` every use sends and records its request and returns today's
 result; for `labels` the suggestions are null and for `dedup` and `tension`

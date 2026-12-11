@@ -1,9 +1,13 @@
 /**
  * What of a message a decision model may read (`src/core/pulse/ask-prose.ts`,
- * the pulse ask rule): the one fence parser, inline code by whole runs,
- * linear time on crafted messages, and, over many generated messages,
- * nothing that stands between a real fence pair, inside a private region
- * or inside an inline code span ever reaches the output.
+ * the pulse ask rule): the earlier review rounds' cases as fixed examples
+ * (the fence reading of the question-mark rule beside what the model is
+ * sent, which is nothing where the grammar cannot vouch for a text),
+ * inline code by whole runs, linear time on crafted messages, and, over
+ * many generated messages, nothing that stands between a real fence pair,
+ * inside a private region or inside an inline code span ever reaches the
+ * output. The property over the whole class is
+ * `pulse-ask-prose-property.test.ts`.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -14,11 +18,12 @@ import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse
 /** Whole: no cut, so every line that survives is in the output. */
 const ALL = 1_000_000;
 
-describe("the fence parser", () => {
-  test("a run indented six columns past a fence opened at three is doubt: it and all after it stay code", () => {
+describe("the fence reading of the question-mark rule, and what the model is sent", () => {
+  test("a run six columns past a fence opened at three: the model is sent nothing, the question-mark rule reads it as a closing", () => {
     // Read at the top level it is code, read inside a list item whose
-    // content starts at column three it closes the fence: the readings
-    // disagree, so nothing after it is sent.
+    // content starts at column three it closes the fence: outside the
+    // grammar, so nothing is sent. The question-mark rule takes the
+    // likelier reading, the closing, and reads the line after it.
     const message = [
       "   ```",
       "const hidden = 1;",
@@ -29,37 +34,59 @@ describe("the fence parser", () => {
       "Waiting for your word.",
     ].join("\n");
     expect(closingProse(message, ALL)).toBe("");
-    expect(questionLines(message.replace("continuation", "continuation?"))).toEqual([]);
+    expect(questionLines(message.replace("continuation", "continuation?"))).toEqual([
+      "confidential continuation?",
+    ]);
   });
 
-  test("a run past every reading's reach is content, and the real closing still closes", () => {
-    const message = ["   ```", "x", "       ```", "still code", "   ```", "prose"].join("\n");
+  test("a run past every reading's reach is content for the question-mark rule; for the model a nested fence-like line is doubt", () => {
+    const message = ["   ```", "   x", "       ```", "   still code", "   ```", "prose"].join("\n");
     expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, true, true, false]);
-    expect(closingProse(message, ALL)).toBe("prose");
+    expect(closingProse(message, ALL)).toBe("");
+    // Without the fence-like line the grammar holds and the prose is sent.
+    expect(closingProse(message.replace("       ```\n", ""), ALL)).toBe("prose");
   });
 
-  test("a fence opened at no indentation still closes at three", () => {
+  test("a fence opened at no indentation closes at three for the question-mark rule; the model is sent only a closing at its opening's column", () => {
     const message = ["```", "code", "   ```", "visible prose"].join("\n");
     expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, false]);
-    expect(closingProse(message, ALL)).toBe("visible prose");
+    expect(closingProse(message, ALL)).toBe("");
+    expect(closingProse(message.replace("   ```", "```"), ALL)).toBe("visible prose");
   });
 
-  test("a fence in a list item closes at its content column; a line left of it is doubt", () => {
+  test("a closing left of its opening closes the fence for the question-mark rule (review note), and the model is sent nothing", () => {
+    const message = ["  ```", "code", "```", "", "Which schema should I keep?"].join("\n");
+    expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, false, false]);
+    expect(questionLines(message)).toEqual(["Which schema should I keep?"]);
+    expect(closingProse(message, ALL)).toBe("");
+    // A six-column run inside a top-level fence stays code.
+    expect(fencedLineMask(["```", "      ```", "still code", "```", "after"])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  test("a fence in a list item closes at its content column; a line left of it ends the item and the fence", () => {
     expect(fencedLineMask(["- ```", "  code", "  ```", "prose"])).toEqual([
       true,
       true,
       true,
       false,
     ]);
-    // The list item may end there, and a new fence open: all after is code.
+    // The item ends at the line left of it, which opens a fence of its own.
     expect(fencedLineMask(["- ```", "  code", "```", "still code", "  ```", "prose"])).toEqual([
       true,
       true,
       true,
       true,
       true,
-      true,
+      false,
     ]);
+    // A fence behind a list marker is outside the grammar: nothing is sent.
+    expect(closingProse(["- ```", "  code", "  ```", "prose"].join("\n"), ALL)).toBe("");
   });
 });
 
@@ -77,16 +104,18 @@ describe("the scanner's invariants", () => {
       false,
       false,
     ]);
-    expect(closingProse(message, ALL)).toBe("Done.");
+    // For the model a fence-like run behind a marker inside a fence is doubt.
+    expect(closingProse(message, ALL)).toBe("");
   });
 
-  test("a fence opened in a quote closes only in that quote; a line out of the quote is doubt", () => {
+  test("a fence opened in a quote closes only in that quote; a line out of the quote ends it", () => {
     expect(fencedLineMask(["> ```", "> code", "> ```", "after"])).toEqual([
       true,
       true,
       true,
       false,
     ]);
+    // Out of the quote the quote ends, and the line opens a fence of its own.
     expect(fencedLineMask(["> ```", "> code", "```", "after"])).toEqual([true, true, true, true]);
   });
 
@@ -115,9 +144,9 @@ describe("invariant 6: a cut only shortens text already sanitised", () => {
 });
 
 describe("inline code", () => {
-  test("two opening backticks with one closing one open no span: the rest of the paragraph goes", () => {
+  test("two opening backticks with one closing one open no span: nothing is sent", () => {
     const message = 'Run ``customerAccount = "Acme-42";` and then\n\nDone.';
-    expect(closingProse(message, ALL)).toBe("Run\nDone.");
+    expect(closingProse(message, ALL)).toBe("");
   });
 
   test("a span closes only at a run of exactly its length, and a token alone in a span stays", () => {
@@ -328,8 +357,9 @@ describe("over generated documents, no secret part ever reaches the output", () 
       if (WORDS.some((w) => outs[0]!.includes(w))) prose += 1;
     }
     expect(performance.now() - started).toBeLessThan(4000);
-    // The prose around the secrets does reach the output.
-    expect(prose).toBeGreaterThan(1000);
+    // Prose around the secrets still reaches the output where the grammar holds
+    // (the share with no doubtful structure is held in pulse-ask-prose-property.test.ts).
+    expect(prose).toBeGreaterThan(50);
   });
 });
 

@@ -5,6 +5,10 @@
  * turning a model on by itself.
  */
 import { describe, expect, spyOn, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import {
   decisionModelModeFor,
@@ -12,6 +16,7 @@ import {
 } from "../../../src/core/decision-model/config.ts";
 import { DECISION_MODEL_USES } from "../../../src/core/decision-model/contract.ts";
 import * as thresholds from "../../../src/core/decision-model/thresholds.ts";
+import { askVerdictConfig } from "../../../src/core/pulse/ask-verdict.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_DEFAULT_KEY";
@@ -109,4 +114,50 @@ describe("the cost of the default", () => {
       read.mockRestore();
     }
   });
+});
+
+describe("the thresholds store the use reads", () => {
+  test("an explicit config reads the store beside it, not the default one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-ask-thresholds-path-"));
+    try {
+      const config = join(dir, "machine-config.yaml");
+      writeFileSync(
+        config,
+        `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`,
+      );
+      const cfg = askVerdictConfig(config, null, WITH_KEY);
+      expect(cfg?.thresholdsPath).toBe(thresholds.decisionThresholdsPath(config));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // A FIFO at the store's place would hold a synchronous read, and the
+  // hook's budget timer with it: the read runs in a child, killed if it waits.
+  test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
+    "a FIFO at the store's place is not read: the built-in thresholds apply",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "o2b-ask-thresholds-fifo-"));
+      try {
+        mkdirSync(dir, { recursive: true });
+        const fifo = join(dir, "decision-thresholds.json");
+        expect(spawnSync("mkfifo", [fifo]).status).toBe(0);
+        const module = resolve(import.meta.dir, "../../../src/core/decision-model/thresholds.ts");
+        const child = spawnSync(
+          process.execPath,
+          [
+            "-e",
+            `const t = await import(${JSON.stringify(module)}); ` +
+              `console.log(JSON.stringify(t.readThresholdsStore(${JSON.stringify(fifo)})));`,
+          ],
+          { encoding: "utf8", timeout: 15_000 },
+        );
+        expect(child.signal).toBeNull();
+        expect(JSON.parse(child.stdout)).toEqual({ version: 1, models: {}, vaults: {} });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    20_000,
+  );
 });

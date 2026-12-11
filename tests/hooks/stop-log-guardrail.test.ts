@@ -456,6 +456,27 @@ describe("stop-log-guardrail hook", () => {
     expect(r.stdout).toBe("");
   });
 
+  // Review note: a config whose path is a directory cannot give the ask
+  // check's switch; that costs the ask check alone, not the reminder.
+  test("an unreadable config turns off the ask check alone: the guardrail on from the environment still reminds", async () => {
+    const transcript_path = writeTranscript([
+      ccUser("please add a file"),
+      ccAssistantToolUse("Write", { file_path: "/tmp/x.md" }),
+    ]);
+    const dirAsConfig = join(tmp, "config-dir");
+    mkdirSync(dirAsConfig);
+    const r = await runHook(
+      { hook_event_name: "Stop", transcript_path, stop_hook_active: false },
+      {
+        OPEN_SECOND_BRAIN_CONFIG: dirAsConfig,
+        OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "true",
+        OPEN_SECOND_BRAIN_PULSE_ASK_CHECK_ENABLED: "",
+      },
+    );
+    expect(r.exit).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual({ decision: "block", reason: STOP_GUARDRAIL_TEXT });
+  });
+
   test("OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED=0 silences the hook over a config that says on", async () => {
     const transcript_path = writeTranscript([
       ccUser("please add a file"),
@@ -776,6 +797,29 @@ describe("the end-of-turn ask check", () => {
   });
 
   test("a turn whose ask the board took is left alone; a refused attempt is not", async () => {
+    // The raise the board took, and the snapshot it refreshed.
+    const raise = pulseWrite(
+      {
+        caller: {
+          project: repoProject("alpha"),
+          agent: "agent-one",
+          session: null,
+          authority: "agent",
+        },
+      },
+      withSpokenText({
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Which schema?",
+            waiting: "blocked",
+            change_text: "A question for the owner was raised.",
+          },
+        ],
+      }),
+    );
+    expect(raise).toMatchObject({ status: "ok", results: [{ token: "al2" }] });
     // The answer as the board gives it: every accepted change of an item
     // carries the item's kind and state after it.
     const taken = transcriptWith("taken", {
@@ -862,6 +906,108 @@ describe("the end-of-turn ask check", () => {
     expect((await runHook(payload, PERSON)).stdout).toBe("");
     expect((await runHook(payload, PERSON, DELIVER)).stdout).toBe(DEFERRED_STREAM);
   });
+
+  // Review note (major): a configured vault that cannot be examined is no
+  // vaultless machine. Its opt-out cannot be read, so nothing goes to a
+  // model; the question-mark rule still runs.
+  test("a configured vault that cannot be examined sends nothing to a model, and the question-mark rule still runs", async () => {
+    const server = await startFakeSystemOne();
+    try {
+      server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
+      const config = join(tmp, "config-ask-gone-vault.yaml");
+      writeFileSync(
+        config,
+        `vault: ${join(tmp, "vault-not-there")}\ndecision_model_enabled: "true"\n` +
+          `decision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n`,
+      );
+      const env = { ...PERSON, OPEN_SECOND_BRAIN_CONFIG: config };
+      const WAITING = "The patch is ready. Waiting for your word.";
+      expect(await runHook(claudeStop(WAITING), env)).toEqual({ stdout: "", exit: 0 });
+      expect(server.requests).toHaveLength(0);
+      expect(await runHook(claudeStop(MESSAGE), env)).toEqual({ stdout: claudeAsk(ASK), exit: 0 });
+      expect(server.requests).toHaveLength(0);
+    } finally {
+      await server.close();
+    }
+  });
+
+  // Review note: an ask the owner closed from another session before the
+  // Stop no longer covers the turn, though the transcript still holds it.
+  test("an ask the turn raised and the owner withdrew since covers nothing; one still open does", async () => {
+    const raised = pulseWrite(
+      {
+        caller: {
+          project: repoProject("alpha"),
+          agent: "agent-one",
+          session: null,
+          authority: "agent",
+        },
+      },
+      withSpokenText({
+        changes: [
+          {
+            action: "raise",
+            kind: "question",
+            summary: "Keep the old schema?",
+            waiting: "blocked",
+            change_text: "A question for the owner was raised.",
+          },
+        ],
+      }),
+    );
+    expect(raised).toMatchObject({ status: "ok", results: [{ token: "al2" }] });
+    const taken = transcriptWith("taken-live", {
+      status: "ok",
+      results: [
+        {
+          index: 0,
+          action: "raise",
+          token: "al2",
+          outcome: "recorded",
+          kind: "question",
+          state: "open",
+        },
+      ],
+    });
+    // Still open on the board: the turn is covered.
+    expect(await runHook(claudeStop(QUESTION, { transcript_path: taken }), PERSON)).toEqual({
+      stdout: "",
+      exit: 0,
+    });
+    // The owner withdraws it from elsewhere (the page or a terminal).
+    const withdrawn = pulseWrite(
+      { caller: { project: null, session: null, authority: "human" } },
+      withSpokenText({
+        changes: [
+          { action: "withdraw", number: "al2", change_text: "The question was withdrawn." },
+        ],
+      }),
+    );
+    expect(withdrawn).toMatchObject({ status: "ok" });
+    expect(await runHook(claudeStop(QUESTION, { transcript_path: taken }), PERSON)).toEqual({
+      stdout: claudeAsk(ASK),
+      exit: 0,
+    });
+  });
+
+  // Review note: with the guardrail off and the ask check on, the transcript
+  // is read for the ask check alone; a FIFO at its path is not opened.
+  test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
+    "a FIFO at the transcript's path is not read: the hook ends in time",
+    async () => {
+      const fifo = join(tmp, "transcript.fifo");
+      expect(spawnSync("mkfifo", [fifo]).status).toBe(0);
+      const off = { ...PERSON, OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "0" };
+      const run = await runHook(
+        claudeStop("The parser is done.", { transcript_path: fifo }),
+        off,
+        HOOK,
+        FIFO_KILL_AFTER_MS,
+      );
+      expect(run).toEqual({ stdout: "", exit: 0 });
+    },
+    FIFO_KILL_AFTER_MS + 5_000,
+  );
 
   test("with the guardrail switched off, the ask check still runs and nothing is handed over", async () => {
     const off = { ...PERSON, OPEN_SECOND_BRAIN_STOP_GUARDRAIL_ENABLED: "0" };

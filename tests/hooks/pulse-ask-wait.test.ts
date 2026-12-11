@@ -163,9 +163,9 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
       "",
       "- Build it:",
       "",
-      "    ~~~ts",
-      "    const hidden = 'tilde code in a list';",
-      "    ~~~",
+      "  ~~~ts",
+      "  const hidden = 'tilde code in a list';",
+      "  ~~~",
       "",
       "1. Then run:",
       "   ```sh",
@@ -179,9 +179,6 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
       "> quoted line",
       "- > quoted line in a list",
       "",
-      "```",
-      "an unclosed fence runs to the end",
-      "",
       WAIT,
     ].join("\n");
     const prose = closingProse(message);
@@ -191,18 +188,25 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
       "after-a-blank-line",
       "indented code",
       "quoted line",
-      "unclosed fence",
-      WAIT,
     ])
       expect(prose, code).not.toContain(code);
-    expect(prose).toBe("Steps:\n- Build it:\n1. Then run:");
+    expect(prose).toBe(`Steps:\n- Build it:\n1. Then run:\n${WAIT}`);
+    // A fence the grammar cannot vouch for sends nothing at all: one four
+    // columns in (indented code, or a fence in a nested item), one that
+    // never closes.
+    for (const doubt of [
+      message.replace("  ~~~ts", "    ~~~ts"),
+      message.replace(`\n${WAIT}`, `\n\`\`\`\nan unclosed fence\n\n${WAIT}`),
+    ])
+      expect(closingProse(doubt)).toBe("");
   });
 
-  test("one fence parser for both rules: a run indented past three columns closes no fence", () => {
+  test("one fence parser for both rules where the grammar holds; a run indented past three columns sends nothing", () => {
     const message = ["```", "code", "      ```", "Ready to ship?", "```", "", WAIT].join("\n");
-    // Still code: no question line, and nothing of it for the model.
+    // Code for the question-mark rule, and nothing for the model: a
+    // fence-like line inside a fence is outside the grammar.
     expect(questionLines(message)).toEqual([]);
-    expect(closingProse(message)).toBe(WAIT);
+    expect(closingProse(message)).toBe("");
     // A fence in a list item closes at its item's indentation.
     const listed = ["- Build:", "  ```", "  Ready?", "  ```", "", "Shall I merge?"].join("\n");
     expect(questionLines(listed)).toEqual(["Shall I merge?"]);
@@ -220,8 +224,8 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
     expect(whole).toBe(`My key is ***REDACTED*** and ${WAIT}`);
   });
 
-  test("an inline code span opened and never closed takes the rest of its paragraph", () => {
-    expect(closingProse("Run `rm -rf build and then\nmore of it\n\nDone.")).toBe("Run\nDone.");
+  test("an inline code span opened and never closed sends nothing", () => {
+    expect(closingProse("Run `rm -rf build and then\nmore of it\n\nDone.")).toBe("");
   });
 });
 

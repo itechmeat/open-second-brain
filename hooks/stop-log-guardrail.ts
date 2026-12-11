@@ -41,8 +41,11 @@
  * decision model is enabled, from its verdict on the closing prose
  * (`lib/pulse-ask-check.ts`, the pulse ask rule); the turn's signal from
  * the transcript gates it (an ask raised or edited this turn) and gives
- * the model the owner's last message. Each hit is one line in the
- * device-local hook audit naming the source. The same form on every runtime
+ * the model the owner's last message. A configured vault that cannot be
+ * examined keeps its decision-model opt-out: no text goes to a model for
+ * it, and the question-mark rule still runs. A switch of the ask check
+ * that cannot be read turns off the ask check alone. Each hit is one line
+ * in the device-local hook audit naming the source. The same form on every runtime
  * (`additionalContext` on Claude Code, whatever the delivery setting, since
  * a hand-over would reach the model only after the owner answered;
  * `decision: "block"` elsewhere). When both fire in one Stop event the hook
@@ -63,7 +66,7 @@ import { readTranscript, type TurnSignal } from "./lib/transcript.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import { hookAuditDir } from "../src/core/brain/paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { resolveHookModelVault } from "./lib/hook-vault.ts";
 import { detectHookRuntime, summarizeTurn } from "./lib/detect.ts";
 import {
   STOP_GUARDRAIL_DEFERRED_TEXT,
@@ -92,13 +95,16 @@ function guardrailFires(signal: TurnSignal | null): boolean {
   return summary.hadArtifact && !summary.hadBrainEvent;
 }
 
-/** The configured vault, for the decision model's vault opt-out and the audit; null without one. */
-function hookVault(): string | null {
+/**
+ * Whether the ask check runs: its switch, and off when the switch cannot
+ * be read (a config path that is a directory), so a broken config costs
+ * only the ask check and the guardrail still runs.
+ */
+function askCheckEnabled(): boolean {
   try {
-    const target = resolveHookTarget();
-    return target !== null && target.hasVault ? target.vault : null;
+    return resolvePulseAskCheckEnabled();
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -137,14 +143,20 @@ async function main(): Promise<void> {
   let fires = false;
   let ask: string | null = null;
   try {
-    const askCheck = resolvePulseAskCheckEnabled();
+    const askCheck = askCheckEnabled();
     // One read of the transcript serves the guardrail and the ask check,
     // and none is made when both are off.
     const turn = guardrail || askCheck ? turnSignal(payload.transcript_path) : null;
     fires = guardrail && guardrailFires(turn);
     if (askCheck) {
-      const vault = hookVault();
-      const verdict = await pulseAskVerdict(payload, { turn: turn ?? undefined, vault });
+      // A configured vault that cannot be examined keeps its opt-out: no
+      // text goes to a model, and the question-mark rule still runs.
+      const { vault, examinable } = resolveHookModelVault();
+      const verdict = await pulseAskVerdict(payload, {
+        turn: turn ?? undefined,
+        vault,
+        vaultUnexaminable: !examinable,
+      });
       if (verdict !== null) {
         ask = verdict.text;
         auditAskCheck(vault, verdict.source);

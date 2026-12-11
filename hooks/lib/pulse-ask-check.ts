@@ -22,14 +22,16 @@
  * literal, and the search goes on right after it. Each line is then
  * judged by its own text outside the spans, so the text between a span
  * that closes and the next one that opens counts, and a span that never
- * closes leaves the earlier spans as they are. Fences are found by the one
- * fence parser of the ask check (`fencedLineMask` of
- * `src/core/pulse/ask-verdict.ts`): three or more backticks or tildes
+ * closes leaves the earlier spans as they are. Fences are found by the
+ * fence reading of the question-mark rule (`fencedLineMask` of
+ * `src/core/pulse/ask-prose.ts`): three or more backticks or tildes
  * after any indentation and the markers of the list items and quotes that
  * hold it (`- `, `* `, `+ `, `1. `, `1) `, `> `), a backtick fence's info
  * text holding no backtick; it is closed by a line of the same mark at
- * least as long, between its container's content column and three columns
- * past the opening run, and a fence that never closes runs to the end. A
+ * least as long, alone, from its container's least content column to
+ * three columns past the opening run; a line out of the fence's quote, or
+ * left of that column, ends the container and the fence before it; and a
+ * fence that never closes runs to the end. A
  * token reference at the end after the question mark is a
  * reply-sign reference or a bare word of a token's form (`o2b4`), alone or
  * in brackets, at most eight of them. A token written after the question
@@ -72,7 +74,7 @@
  * waiting for the owner's word. A closing line such as "Waiting for your
  * word" or "Say do the pass and I will" has no question mark, so:
  *
- * 1. Structural gates first, no prose read. The check stays silent when
+ * 1. Structural gates, no prose read. The check stays silent when
  *    this turn's writes left a live ask on the board, as the board's
  *    answers in the transcript prove it (the turn's `brain_pulse` calls
  *    and writes through the shell bridge `o2b tool-call brain_pulse`, the
@@ -81,7 +83,10 @@
  *    the turn's last accepted change to it, its `kind` is a question, an
  *    approval or an action and its `state` is open or answered; a refusal,
  *    an error, a missing result, a notice and an item the turn closed or
- *    withdrew last count for nothing), when the session already holds an open
+ *    withdrew last count for nothing) and the board's snapshot, which every
+ *    accepted write refreshes, still shows it open or answered (an ask the
+ *    owner closed or withdrew from another session before this Stop no
+ *    longer counts), when the session already holds an open
  *    ask of its own (the snapshot item's `session`, the stamp of the
  *    session that raised it, equal to this session's stamp), or when the
  *    payload says background work is still running (`background_tasks`
@@ -93,13 +98,17 @@
  *    the `pulse_ask` use (`src/core/pulse/ask-verdict.ts`; on by default
  *    where an enabled decision model may enforce, never enabling one;
  *    prepared only then, `askVerdictRequest`): the closing
- *    prose of the message, code and quoted lines removed, and the head of
- *    the owner's last message from the transcript (none when the person
- *    did not start the turn), both cut, go to the
+ *    prose of the message and the head of the owner's last message from
+ *    the transcript (none when the person did not start the turn), each
+ *    prepared by the grammar of `prepareAskProse` and cut, go to the
  *    model for one binary verdict under the hook's budget, fail open. A
- *    verdict of waiting is a hit with the source `model`. With no decision
- *    model nothing guesses from phrases: an ask without a question mark is
- *    still missed there.
+ *    message the grammar cannot vouch for (an unbalanced or nested fence,
+ *    an escaped or unmatched backtick, a private marker out of place,
+ *    markup) sends nothing, and the question-mark rule alone decides, as
+ *    with no model; so does a configured vault that cannot be examined,
+ *    whose opt-out cannot be read. A verdict of waiting is a hit with the
+ *    source `model`. With no decision model nothing guesses from phrases:
+ *    an ask without a question mark is still missed there.
  *
  * The text of a hit names two ways and no third: raise the item and name
  * its token on that line, or take the decision and do the step now.
@@ -430,19 +439,20 @@ function acceptedResults(result: ToolResult | null | undefined): ReadonlyArray<A
 }
 
 /**
- * Whether the turn left a live ask on the board, by what the board
- * answered: the turn's `brain_pulse` calls and writes through the shell
- * bridge `o2b tool-call brain_pulse`, read in their order, follow each
- * item by its token to the state after the turn's last accepted change to
- * it. The turn is exempt when an item it raised or edited is, after that
- * last change, a question, an approval or an action that is open or
- * answered (the `kind` and `state` every accepted change of an item
- * carries). An item the turn itself closed or withdrew last, a notice, and
- * an item whose last change carries no kind or state (an earlier release)
- * prove nothing.
+ * The tokens of the asks the turn left live on the board, by what the
+ * board answered: the turn's `brain_pulse` calls and writes through the
+ * shell bridge `o2b tool-call brain_pulse`, read in their order, follow
+ * each item by its token to the state after the turn's last accepted
+ * change to it. An item counts when the turn raised or edited it and,
+ * after that last change, it is a question, an approval or an action that
+ * is open or answered (the `kind` and `state` every accepted change of an
+ * item carries). An item the turn itself closed or withdrew last, a
+ * notice, and an item whose last change carries no kind or state (an
+ * earlier release) count for nothing. The board's snapshot has the last
+ * word on each (`stillAsks`).
  */
-function turnRaisedAsk(turn: TurnSignal | null): boolean {
-  if (turn === null) return false;
+function turnRaisedAsks(turn: TurnSignal | null): string[] {
+  if (turn === null) return [];
   const items = new Map<string, { asked: boolean; kind: string | null; state: string | null }>();
   for (const call of turn.toolCalls) {
     const write =
@@ -459,21 +469,46 @@ function turnRaisedAsk(turn: TurnSignal | null): boolean {
       items.set(token, item);
     }
   }
-  return [...items.values()].some(
-    (item) =>
-      item.asked &&
-      item.kind !== null &&
-      ASK_KINDS.has(item.kind) &&
-      item.state !== null &&
-      LIVE_STATES.has(item.state),
-  );
+  return [...items.entries()]
+    .filter(
+      ([, item]) =>
+        item.asked &&
+        item.kind !== null &&
+        ASK_KINDS.has(item.kind) &&
+        item.state !== null &&
+        LIVE_STATES.has(item.state),
+    )
+    .map(([token]) => token);
 }
 
-/** One item of a snapshot, as the two gates below read it. */
+/** One item of a snapshot, as the gates below read it. */
 interface GateItem {
+  readonly number: string;
   readonly state: string;
   readonly kind: string;
   readonly session?: string | null;
+}
+
+/**
+ * Whether an ask the turn raised still asks, by the board's snapshot
+ * (every accepted write refreshes it): one of `raised` that the snapshot
+ * holds as an open or answered question, approval or action. An ask the
+ * owner closed or withdrew from another session before this Stop (a
+ * withdrawn item leaves the snapshot) no longer covers the turn.
+ */
+function stillAsks(
+  snapshot: { readonly groups: ReadonlyArray<{ readonly items: ReadonlyArray<GateItem> }> },
+  raised: ReadonlyArray<string>,
+): boolean {
+  const wanted = new Set(raised);
+  return snapshot.groups.some((group) =>
+    group.items.some(
+      (item) =>
+        wanted.has(item.number.toLowerCase()) &&
+        LIVE_STATES.has(item.state) &&
+        ASK_KINDS.has(item.kind),
+    ),
+  );
 }
 
 /**
@@ -572,6 +607,11 @@ export interface PulseAskCheckOptions {
   readonly turn?: TurnSignal;
   /** The vault of the config, for the decision model's vault opt-out; absent, none. */
   readonly vault?: string | null;
+  /**
+   * A vault is configured and cannot be examined, so its opt-out cannot be
+   * read: no text goes to a model, and the question-mark rule still runs.
+   */
+  readonly vaultUnexaminable?: boolean;
   /** An injected verdict function (tests); the production one calls the decision model. */
   readonly verdict?: AskVerdictFn;
   /** An injected decision provider (tests) for the production verdict function. */
@@ -604,14 +644,20 @@ export async function pulseAskVerdict(
     // The structural gates, which read no prose.
     if (backgroundWorkRunning(payload)) return null;
     const turn = options.turn ?? null;
-    if (turnRaisedAsk(turn)) return null;
+    // The asks the turn raised: they exempt it, once the board's snapshot
+    // shows one of them still asking.
+    const raised = turnRaisedAsks(turn);
     // The message next: one that asks nothing and offers a model no prose
     // touches nothing more on disk.
     const questions = questionLines(message);
     if (!resolvePulseAskCheckEnabled(configPath)) return null;
     // Whether a model judges at all is read before the board: with the use
-    // off and no question line, the snapshot is not read.
-    const config = askVerdictConfig(configPath, options.vault ?? null, options.env);
+    // off and no question line, the snapshot is not read. A configured
+    // vault that cannot be examined keeps its opt-out: no model.
+    const config =
+      options.vaultUnexaminable === true
+        ? null
+        : askVerdictConfig(configPath, options.vault ?? null, options.env);
     const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
     if (questions.length === 0 && !modelOn) return null;
     const [{ openPulseStore }, { readPulseSnapshot }] = await Promise.all([
@@ -622,6 +668,7 @@ export async function pulseAskVerdict(
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;
+    if (raised.length > 0 && stillAsks(snapshot, raised)) return null;
     // The session's stamp by the one rule both sides resolve it by: the
     // launcher's variable, else the host's own session id on Claude Code.
     const runtime = detectHookRuntime(payload, env as Record<string, string | undefined>);
