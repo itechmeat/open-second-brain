@@ -534,8 +534,8 @@ export function commitDesignNote(
 /**
  * True when the design note at `path` exists and was written for `topic`
  * (its stored topic has the same {@link titleIdentity}). A different topic
- * that once shared the old slug ("Тема release" beside "Проект release")
- * is another note and does not hold the name for this one.
+ * that once shared the old slug (two titles of a Cyrillic word and the
+ * Latin word "release") is another note and does not hold the name for this one.
  */
 function sameTopicNote(vault: string, path: string, topic: string): boolean {
   if (!lanePageExists(vault, path)) return false;

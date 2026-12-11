@@ -578,7 +578,7 @@ export function exportPreferencesLlmsTxtDetailed(vault: string): LlmsTxtExport {
 }
 
 /**
- * The stable string signature, kept for the SDK façade and every
+ * The stable string signature, kept for the SDK facade and every
  * existing reader: the detailed variant's text, unchanged in shape and
  * byte-for-byte identical when nothing is denied. The string variant
  * carries no denial report - visibility-reserved rows are left out

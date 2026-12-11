@@ -63,7 +63,7 @@ const DOUBLE_WIDTH_QUOTE_VARIANTS: ReadonlySet<string> = new Set([
  * its own entry - and it is an apostrophe by function, which is why an
  * editor or a paste can substitute it for U+0027 in a label.
  */
-const MODIFIER_LETTER_APOSTROPHE = "ʼ";
+const MODIFIER_LETTER_APOSTROPHE = "\u02bc";
 
 /**
  * Every typographic quote variant, DERIVED from Unicode general
@@ -266,8 +266,9 @@ const MATCH_WORD_CHAR_RE = /[\p{L}\p{N}]/u;
  * The scripts written WITHOUT word spaces - Han, Hiragana, Katakana,
  * Thai, Lao, Khmer, Myanmar. In a run of such text every letter touches
  * a letter, so a LEADING letter is not evidence of a mid-word hit the
- * way it is in a spaced script: `田中太郎` never occurs in
- * `鈴木花子と田中太郎` at a word boundary, and a boundary rule applied
+ * way it is in a spaced script: a Japanese full name never occurs at a
+ * word boundary inside a run of two names joined by a particle, with no
+ * space anywhere, and a boundary rule applied
  * there verbatim would have silenced every CJK mention the pre-rule
  * literal `includes` matching anchored. For a leading neighbour from one
  * of these scripts the boundary requirement is therefore suspended - the
@@ -275,7 +276,8 @@ const MATCH_WORD_CHAR_RE = /[\p{L}\p{N}]/u;
  * (a Latin neighbour blocks even inside otherwise-CJK text). Korean is
  * deliberately NOT on this list: it writes spaces between words, so a
  * leading Hangul letter keeps blocking - Korean attaches no prefixes,
- * and `박철수` must not anchor `철수`.
+ * and a three-syllable Hangul name must not anchor the two-syllable name
+ * it ends with.
  */
 const NO_SPACE_SCRIPT_RE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
@@ -318,9 +320,9 @@ function codePointBefore(s: string, i: number): string | null {
  * before it - UNLESS that neighbour belongs to a script written without
  * word spaces (see {@link NO_SPACE_SCRIPT_RE}), whose adjacency suspends
  * the requirement. The trailing side is unchecked (H1, PR 268 review):
- * every language that attaches endings to a name with no space - Russian
- * `Ивана`, the German genitive `Annas`, a Korean particle run like
- * `김철수는` - lost those mentions under a two-sided rule, and a
+ * every language that attaches endings to a name with no space - a
+ * Cyrillic case ending, the German genitive `Annas`, a Hangul name
+ * followed by its particle - lost those mentions under a two-sided rule, and a
  * trailing character is an inflection until proven otherwise. The
  * leading-side rule is what keeps the separator fold from planting
  * mid-word hits nothing anchored before (`canada` never anchors `ada`:
@@ -573,7 +575,7 @@ function stripSurroundingEmphasis(s: string): string {
  * Examples: `**Foo**` -> `Foo`, `# Heading` -> `Heading`, `_bar_` -> `bar`,
  * `(baz)` -> `baz`, `Foo.` -> `Foo`. Internal punctuation is preserved, so
  * `Node.js`, `e.g`, and `C++` survive. NFC-normalises and trims first so a
- * clean label (`Ada`, `Open Second Brain`, `café`, `Ада`) is returned
+ * clean label (`Ada`, `Open Second Brain`, an accented or a Cyrillic word) is returned
  * byte-identical to `raw.trim()` - the backward-compatibility guarantee for
  * every currently-clean label.
  */

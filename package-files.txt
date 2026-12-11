@@ -2042,8 +2042,8 @@ templates/brain-starter/preferences/pref-imperative-commit-messages.md
 templates/brain-starter/preferences/pref-no-unexplained-abbreviations.md
 templates/brain-starter/preferences/pref-prefer-bun-over-npx.md
 templates/brain-starter/preferences/pref-prefer-typed-errors.md
-templates/brain-starter/preferences/pref-russian-in-chat.md
 templates/brain-starter/preferences/pref-test-before-refactor.md
+templates/brain-starter/preferences/pref-user-language-in-chat.md
 templates/brain-starter/retired/ret-no-emojis-in-code.md
 templates/brain-starter/retired/ret-prefer-curl-over-wget.md
 templates/brain-starter/retired/ret-tabs-over-spaces.md

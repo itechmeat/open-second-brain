@@ -52,8 +52,9 @@ export function requireObsidianTagValue(value: string, field: string): string {
 
 /**
  * The `brain/topic/<value>` segment of a topic: its {@link titleKeySlug}
- * (letters of any script stay, so "без восклицаний" tags as
- * `без-восклицаний` instead of `unnamed-<hash>`) when that passes the tag
+ * (letters of any script stay, so a topic of two Cyrillic words tags as
+ * those two words joined by a hyphen instead of `unnamed-<hash>`) when
+ * that passes the tag
  * rule, otherwise the Latin-only {@link slugify} the segment always was
  * (a script whose words carry combining marks, a digit-only topic). For an
  * ASCII topic (`CON` included: a tag segment is never a file name, so it

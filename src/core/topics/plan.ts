@@ -435,9 +435,9 @@ const HYPHEN_RE = /[-\u2010\u2011]/u;
 
 /**
  * How the group's records write each subject word: alone, or inside a
- * hyphenated compound ("тема-три", "release-checklist"), counted over
+ * hyphenated compound ("alpha-two", "release-checklist"), counted over
  * every occurrence, a compound once for each distinct part it holds. Subject words split at hyphens, and a part shorter
- * than a subject word ("три") is not one, so a title built from subject
+ * than a subject word ("two") is not one, so a title built from subject
  * words alone cut a project name in half.
  */
 function writtenForms(group: Group): {
@@ -468,7 +468,7 @@ function writtenForms(group: Group): {
  * The group's most frequent subject words, a tie going to the word its
  * first record says first, each as the records write it: a word they
  * write inside one compound more often than alone is titled by that
- * compound ("Тема-три release checklist", not "Тема release checklist"),
+ * compound ("Alpha-two release checklist", not "Alpha release checklist"),
  * named once even when two of its parts are subject words. A compound
  * that would repeat a word the title already has is not used; the word
  * stands alone then.
@@ -500,7 +500,8 @@ function draftTitle(group: Group): string {
   // A word of a script written without spaces can be a whole sentence:
   // the title is cut to the longest a record may carry, in the unit the
   // record check counts (UTF-16 code units), after the capital letter
-  // (which can grow: "ß" becomes "SS"), never inside a surrogate pair.
+  // (which can grow: the German sharp s, U+00DF, becomes "SS"), never
+  // inside a surrogate pair.
   const joined = words.join(" ");
   const [lead = ""] = joined;
   return clampUnits(lead.toUpperCase() + joined.slice(lead.length), TOPIC_TITLE_MAX).trim();

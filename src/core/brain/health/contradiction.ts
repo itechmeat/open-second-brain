@@ -57,24 +57,21 @@ export interface DetectContradictionsOptions {
 }
 
 /**
- * A starter, deliberately multilingual negation lexicon.
+ * The default negation lexicon: English, the system language.
  *
  * The confirmed-preference detector reads polarity from a structured
  * `signal` field and never inspects text, so it needs no lexicon. Note
  * prose carries no such field, so the stance sign must be derived from
- * the prose itself - and the only language-agnostic structural marker of
- * a reversed stance is a negation particle inserted into an otherwise
- * shared claim.
+ * the prose itself - and the only structural marker of a reversed stance
+ * is a negation particle inserted into an otherwise shared claim.
  *
- * This set is a documented DEFAULT, not a baked-in assumption: callers
- * pass `opts.negationMarkers` to override or extend it for their own
- * languages (mirroring `similarity.ts`, which keeps its stopword set
- * empty rather than bias toward English). It spans several space-
- * delimited scripts; single-glyph CJK negations are out of reach of the
- * whitespace tokeniser and left to a caller-supplied lexicon.
+ * Open Second Brain holds no word of another language: a caller passes
+ * `opts.negationMarkers` to override or extend this set for the languages
+ * its notes are written in (mirroring `similarity.ts`, which keeps its
+ * stopword set empty). Without such a set, prose in another language
+ * derives no negative stance from a negation word.
  */
 export const DEFAULT_NEGATION_MARKERS: ReadonlySet<string> = new Set([
-  // English
   "not",
   "no",
   "never",
@@ -83,27 +80,6 @@ export const DEFAULT_NEGATION_MARKERS: ReadonlySet<string> = new Set([
   "nor",
   "cannot",
   "without",
-  // Romance (es / fr / pt / it)
-  "non",
-  "ne",
-  "pas",
-  "nunca",
-  "sin",
-  "sem",
-  "senza",
-  "sans",
-  "não",
-  "nao",
-  // German
-  "nicht",
-  "kein",
-  "keine",
-  "nie",
-  "ohne",
-  // Russian
-  "не",
-  "нет",
-  "ни",
 ]);
 
 /**

@@ -93,8 +93,8 @@ function legacySlugFromSubject(subject: string): string {
 /**
  * The candidate file names already in `dir`, by their `adr-<sha>-` prefix.
  * The sha is the candidate's identity and the slug after it is only a
- * label: an older release wrote it Latin-only ("feat!: Перейти на
- * Postgres" was `feat-postgres`), so a re-run matches by the prefix and
+ * label: an older release wrote it Latin-only (a subject of Cyrillic words
+ * and the word "Postgres" was `feat-postgres`), so a re-run matches by the prefix and
  * never writes a second candidate for the same commit under a new slug.
  */
 function existingCandidatesBySha(vault: string, dir: string): Map<string, string> {

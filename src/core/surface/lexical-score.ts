@@ -47,9 +47,10 @@ const DEFAULTS = Object.freeze({ nameWeight: 3, tagWeight: 2, k1: 1.2, b: 0.75 }
 /**
  * Lowercase, split on non-alphanumerics, drop 1-char tokens. Plain
  * toLowerCase keeps tokenisation identical across host locales.
- * Han text without spaces (e.g. "实现方式") additionally gets overlapping
- * bigrams so queries like "gbrain的实现方式" can match trigger/description
- * tokens like "实现方式". This bigram pass is intentionally global to the
+ * Han text without spaces (a run of four ideographs, say) additionally
+ * gets overlapping bigrams so a query that holds that run inside a longer
+ * mixed token (a Latin word joined to Han text) can match a trigger or a
+ * description token of the run alone. This bigram pass is intentionally global to the
  * tokenizer (not gated behind skills_attach_triggers): ASCII tokenisation
  * is provably unchanged, and the only consumer of scoreDescriptors today
  * is the skill-attach path. The range covers Han Unified Ideographs only;
@@ -62,7 +63,7 @@ const DEFAULTS = Object.freeze({ nameWeight: 3, tagWeight: 2, k1: 1.2, b: 0.75 }
  * Han run, not the total token length: an embedded 2-char Han run still
  * emits its bigram.
  */
-const HAN_SPAN = /[一-鿿]+/gu;
+const HAN_SPAN = /[\u4e00-\u9fff]+/gu;
 
 export function tokenize(text: string): string[] {
   const out: string[] = [];

@@ -24,7 +24,13 @@
 /** Minimum term length the trigram tokenizer can match. */
 export const TRIGRAM_MIN_TERM_LEN = 3;
 
-const CJK_RE = /[　-〿぀-ゟ゠-ヿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ가-힯]/;
+/**
+ * The CJK blocks, by code point: CJK symbols and punctuation, Hiragana,
+ * Katakana, CJK extension A, CJK unified ideographs, compatibility
+ * ideographs, halfwidth Katakana and Hangul syllables.
+ */
+const CJK_RE =
+  /[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f\uac00-\ud7af]/;
 
 /** True when the text contains any CJK (Han/Kana/Hangul) codepoint. */
 export function containsCjk(text: string): boolean {

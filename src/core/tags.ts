@@ -20,7 +20,7 @@
  * tags detector reported the diff instead) - the review round of
  * v1.78.0 superseded that refusal after the ASCII letter/underscore
  * onset proved narrower than Obsidian: it refused Unicode tags
- * (`#кодинг`) and digit-led non-numeric tags (`#2fa`, `#2024-notes`)
+ * (a `#` before a Cyrillic word) and digit-led non-numeric tags (`#2fa`, `#2024-notes`)
  * at the write sites and froze every dream refresh carrying such a
  * scope over.
  *
