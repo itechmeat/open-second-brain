@@ -82,6 +82,43 @@ export function pokePulseWake(deviceStateDir: string): void {
   }
 }
 
+/**
+ * Whether a watch service holds the wake channel of the board whose
+ * device-local state is `deviceStateDir` open for reading now: the proof
+ * that a service runs which costs no write (stage 0 of the resident
+ * process work), for a reader that cannot read the start identity of the
+ * process the state file names. Only the running service opens the
+ * channel for reading, and holds it for its whole life.
+ *
+ * On Linux and macOS a pipe opened for writing without blocking opens only
+ * while it has a reader (`ENXIO` otherwise); nothing is written, and the
+ * reader sees no byte. On Windows the pipe of the system's namespace
+ * exists only while its server listens: a client opens it (a busy pipe,
+ * `EBUSY`, exists too) and closes it again without a byte. Never throws.
+ */
+export function pulseWakeHeld(deviceStateDir: string): boolean {
+  let fd: number | null = null;
+  try {
+    const path = pulseWakePath(deviceStateDir);
+    if (IS_WINDOWS) {
+      fd = openSync(path, "w");
+      return true;
+    }
+    fd = openSync(path, constants.O_WRONLY | constants.O_NONBLOCK);
+    return fstatSync(fd).isFIFO();
+  } catch (err) {
+    return IS_WINDOWS && (err as NodeJS.ErrnoException | null)?.code === "EBUSY";
+  } finally {
+    if (fd !== null) {
+      try {
+        closeSync(fd);
+      } catch {
+        // already gone
+      }
+    }
+  }
+}
+
 /** A channel the service listens on. */
 export interface PulseWakeChannel {
   /**

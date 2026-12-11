@@ -10,11 +10,16 @@
  * identity), its interval, the writer role, the last successful check,
  * the snapshot's state, the web listener's state and address, and the
  * version the service runs (absent before 2.3.1). The
- * service rewrites it at every check. A service runs while that process is
- * alive with the recorded start identity, however old the file; where the
- * identity cannot be read, while the file is also fresh (written within
- * three intervals, at least five minutes); a service of this very process,
- * while it is registered here.
+ * service writes it only when its content changes (a start, a board change
+ * a check found, a new interval, writer role or listener state): an idle
+ * service writes nothing, and `last_check_at` is the last check that found
+ * a change. A service runs while that process is alive with the recorded
+ * start identity, however old the file; where the identity cannot be read,
+ * while it holds the board's wake channel open (`pulseWakeHeld`, a proof
+ * that costs no write), or while the file is fresh (written within three
+ * intervals, at least five minutes: a service of 2.6 and earlier rewrote
+ * it at every check, and so does a service that could make no wake
+ * channel); a service of this very process, while it is registered here.
  */
 
 import { readFileSync, statSync } from "node:fs";
@@ -22,6 +27,7 @@ import { join } from "node:path";
 
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLiveness } from "../store-migration/holder-liveness.ts";
+import { pulseWakeHeld } from "./web-wake.ts";
 import {
   PULSE_STATE_DIR,
   PULSE_WATCH_LOCK,
@@ -137,8 +143,9 @@ export const PULSE_WATCH_STALE_MIN_MS = 5 * 60_000;
 
 /**
  * How long the state file of a service whose start identity cannot be
- * read names a running service after its last write: three of the
- * service's intervals, and at least five minutes. The service rewrites the
+ * read and that holds no wake channel names a running service after its
+ * last write: three of the service's intervals, and at least five minutes.
+ * A service of 2.6 and earlier, or one with no wake channel, rewrites the
  * file at every check.
  */
 export function pulseWatchStaleAfterMs(intervalS: number): number {
@@ -172,28 +179,48 @@ function freshEnough(state: PulseWatchState, writtenAt: number | null, now: numb
  * identity is the recorded one, however old its file (a machine that
  * slept or a long check never costs a live service its place); only when
  * the identity cannot be read (none recorded, or none readable now) must
- * the file, last written at `writtenAt`, also be fresh.
+ * the service also hold the board's wake channel (`channelHeld`, when the
+ * caller knows the board), or the file, last written at `writtenAt`, be
+ * fresh.
  */
 export function pulseWatchServiceRuns(
   state: PulseWatchState,
   writtenAt: number | null,
   now: number = Date.now(),
+  channelHeld?: () => boolean,
 ): boolean {
   if (state.pid === process.pid) return RUNNING_HERE.has(state.instance);
   const liveness = holderLiveness(state.pid, state.started);
   if (liveness === "dead") return false;
   if (liveness === "alive") return true;
-  return freshEnough(state, writtenAt, now);
+  return freshEnough(state, writtenAt, now) || channelHeld?.() === true;
 }
 
-/** The state file at `path` when it names a running service, else `null`. Never throws. */
+/** The wake channel's proof of the board whose device-local state is `deviceStateDir`. */
+export const pulseWatchChannelProof =
+  (deviceStateDir: string): (() => boolean) =>
+  () =>
+    pulseWakeHeld(deviceStateDir);
+
+/**
+ * The state file at `path` when it names a running service, else `null`;
+ * `deviceStateDir`, when given, lets the wake channel prove a service whose
+ * start identity cannot be read. Never throws.
+ */
 export function runningPulseWatchAt(
   path: string,
   now: number = Date.now(),
+  deviceStateDir?: string,
 ): PulseWatchState | null {
   try {
     const state = readPulseWatchState(path);
-    return state !== null && pulseWatchServiceRuns(state, pulseWatchStateWrittenAt(path), now)
+    return state !== null &&
+      pulseWatchServiceRuns(
+        state,
+        pulseWatchStateWrittenAt(path),
+        now,
+        deviceStateDir === undefined ? undefined : pulseWatchChannelProof(deviceStateDir),
+      )
       ? state
       : null;
   } catch {
@@ -206,7 +233,7 @@ export function runningPulseWatch(
   store: Pick<StoreHandle, "deviceStateDir">,
   now: number = Date.now(),
 ): PulseWatchState | null {
-  return runningPulseWatchAt(pulseWatchFiles(store).state, now);
+  return runningPulseWatchAt(pulseWatchFiles(store).state, now, store.deviceStateDir);
 }
 
 /**

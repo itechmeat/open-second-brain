@@ -81,10 +81,14 @@ last two ways above still start it on request.
 
 `o2b brain pulse watch status` tells the cases apart: `running` false (no
 service answers: no state file, or one whose process is gone or is another
-process now; where the process start identity cannot be read, also a file
-not written for three intervals and at least five minutes; the next start
-takes such a file over, and a live service keeps its place however old its
-file), `web` `listener-failed` (the service runs, the page could
+process now; where the process start identity cannot be read, also a
+service that holds no wake channel and whose file was not written for
+three intervals and at least five minutes; the next start takes such a
+file over, and a live service keeps its place however old its file: an
+idle service does not write it), `last_check_at` (the last check that had
+a cause: the start, a local write's wake, the machine's wake, or a change
+the interval's check found; an idle check writes nothing), `web`
+`listener-failed` (the service runs, the page could
 not listen, and the Markdown page keeps following the board), and
 `snapshot` `incomplete` (the last check could not read every shard of the
 board whole: a sync in progress). Its `installed` field says whether the
@@ -293,7 +297,9 @@ pulse answer`, the session-end hook) pokes the service through its wake
 channel, so the page follows within about a second, without waiting for
 the interval. A change that arrives from another machine by the syncer is
 seen at the service's next check, within one interval
-(`pulse_watch_interval_s`, 60 seconds by default). The syncer's own delay
+(`pulse_watch_interval_s`, 60 seconds by default). After the machine
+sleeps, the service checks within a minute of the wake, whatever the
+interval. The syncer's own delay
 (the time Syncthing, a cloud folder or Obsidian Sync takes to bring the
 shards) is outside the product: the promise starts when the records are
 complete on this machine. The service's log records, per change it wrote,
@@ -583,9 +589,12 @@ in place of your own name.
    ```
 
    The service sends `X-Accel-Buffering: no` on `/events` and a
-   `: keep-alive` comment every 15 seconds, so a proxy that honours the
+   `: keep-alive` comment every 45 seconds while a page is connected (and
+   nothing while none is), so a proxy that honours the
    header passes each line at once and one that does not still keeps the
-   connection. A tunnel that forwards the name to the loopback address
+   connection. A proxy whose idle timeout on a response is under 50
+   seconds needs a longer one (nginx: `proxy_read_timeout`, 60 seconds by
+   default, is enough). A tunnel that forwards the name to the loopback address
    works the same way, with the token in the address.
 
 Put access control of the proxy or the tunnel in front as well when the

@@ -31,10 +31,18 @@
  * interval (`pulse_watch_interval_s`, 5 to 3600 seconds, default 60, read
  * again at every check) or at the next time-driven change of the snapshot
  * when that comes first, at once on a byte of the wake channel (a local
- * board write), and at once after the machine slept, which it tells by
- * the wall clock running ahead of the monotonic clock across one wait.
- * Each wait lasts at most {@link WATCH_SLICE_MS}, so a jump is seen soon
- * after the wake.
+ * board write), and after the machine slept, which it tells by the wall
+ * clock running ahead of the monotonic clock across one wait. One timer
+ * is armed per wait, for the sooner of the two; a wait longer than
+ * {@link WATCH_RESUME_BOUND_MS} is cut at that bound only to compare the
+ * clocks (the reason is beside the constant). The interval is the poll
+ * for changes no wake reports: a record that arrives by sync from another
+ * machine, a writer of an older release or one that died before its byte,
+ * an outdated-server mark, a changed machine config.
+ *
+ * An idle service writes nothing: the state file is written only when its
+ * content changes, and a check that finds nothing writes no other file
+ * (stage 0 of the resident-process work).
  *
  * The web page is served by the same process (`web-server.ts` through the
  * port rule of `web-port.ts`) when `pulse_web` allows it: every machine
@@ -56,13 +64,15 @@
  * state: `watch-state.json` (which service runs, its process start
  * identity, its interval, the writer role, the last successful check, the
  * snapshot's state, the web listener's state and address, and the version
- * it runs), `watch.log`
+ * it runs; written only when that content changes), `watch.log`
  * (its last 200 lines: the start, values of the machine config it
  * ignored, each change it wrote with the record time, the arrival time,
  * the page rewrite time and the snapshot time, a partial read, the
  * renumbers, a wake, a failed check, the stop) and the wake channel. A
  * second start for the same store finds a running service named in the
- * state file, or proves the listener on its port as this product's, and
+ * state file (its start identity, or where that cannot be read its hold on
+ * the wake channel: no heartbeat is written), or proves the listener on
+ * its port as this product's, and
  * starts no second loop or listener and leaves the first's wake channel
  * alone: only the one running service makes or takes over the channel. A
  * start that cannot write the state file starts no service.
@@ -117,6 +127,7 @@ import { listenPulseWake } from "./web-wake.ts";
 import {
   markPulseWatchRunningHere,
   PULSE_WATCH_STATE_SCHEMA,
+  pulseWatchChannelProof,
   pulseWatchFiles,
   pulseWatchServiceRuns,
   pulseWatchStateWrittenAt,
@@ -127,8 +138,19 @@ import {
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
 
-/** The longest one wait of the loop lasts before it compares the two clocks. */
-export const WATCH_SLICE_MS = 5000;
+/**
+ * The longest one wait of the loop lasts before it compares the two
+ * clocks. Why a wait is cut at all: the runtime's timers run on a clock
+ * that stops while the machine sleeps, and the runtime offers no timer on
+ * the wall clock and no event at a resume, so a wait armed before a sleep
+ * ends only after its whole length of awake time. The bound is how late a
+ * time-driven change the machine slept past (a stale mark, a retention
+ * end, a deadline) and a change that arrived meanwhile can be seen after
+ * the wake: the owner's promise for the board is a minute. At the default
+ * interval of 60 seconds no wait is cut; a longer interval costs one wake
+ * a minute that compares the clocks and checks nothing else.
+ */
+export const WATCH_RESUME_BOUND_MS = 60_000;
 
 /** How far the wall clock may run ahead of the monotonic clock across one wait before it counts as a wake. */
 export const WATCH_WAKE_JUMP_MS = 10_000;
@@ -180,6 +202,16 @@ export interface WatchTick {
   readonly snapshot: PulseSnapshot | null;
   /** The times of the change the check wrote, `null` when it wrote none. */
   readonly change: WatchChangeTimes | null;
+}
+
+/** What tells one write of the file at `path` from another (inode, size, times), `null` when there is none. */
+function stampOf(path: string): string | null {
+  try {
+    const st = statSync(path);
+    return `${st.ino}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
+  } catch {
+    return null;
+  }
 }
 
 /** The modification time of `path`, `null` when there is no file. */
@@ -371,7 +403,13 @@ export function pulseWatchStatus(store: StoreHandle, configPath?: string): Pulse
   const path = pulseWatchFiles(store).state;
   const state = readPulseWatchState(path);
   const running =
-    state !== null && pulseWatchServiceRuns(state, pulseWatchStateWrittenAt(path), Date.now());
+    state !== null &&
+    pulseWatchServiceRuns(
+      state,
+      pulseWatchStateWrittenAt(path),
+      Date.now(),
+      pulseWatchChannelProof(store.deviceStateDir),
+    );
   const installed = pulseWatchUnitInstalled(processDirsEnv());
   // A machine config that cannot be read shows the defaults, and says why.
   let configProblem: string | null = null;
@@ -680,6 +718,16 @@ export async function startPulseWatch(
   // Whether the state file still names this service: set at the claim,
   // cleared once another start's claim is found in its place.
   let ownsClaim = false;
+  // What this service last wrote to the state file and the file's stamp
+  // right after (inode, size, times): a check writes the file again only
+  // when its content changed or the file is no longer the one written
+  // (another start's claim, a removal), so an idle service writes nothing.
+  let lastWrite: { readonly text: string; readonly stamp: string } | null = null;
+  // Until the wake channel is made the file is kept fresh at every check,
+  // and so it is when no channel could be made: then nothing but a fresh
+  // file proves this service to a reader that cannot read its start
+  // identity (the rule of `pulseWatchServiceRuns`).
+  let heartbeat = true;
 
   /** What one write of the state file found. */
   type Commit =
@@ -707,13 +755,21 @@ export async function startPulseWatch(
       const current = readPulseWatchState(files.state);
       let reclaimed: PulseWatchState | null = null;
       if (current !== null && current.instance !== instance) {
-        const runs = pulseWatchServiceRuns(current, pulseWatchStateWrittenAt(files.state));
+        const runs = pulseWatchServiceRuns(
+          current,
+          pulseWatchStateWrittenAt(files.state),
+          Date.now(),
+          pulseWatchChannelProof(store.deviceStateDir),
+        );
         if (runs)
           return claim ? { kind: "running", other: current } : { kind: "taken", by: current };
         if (!claim) reclaimed = current;
       }
       mkdirSync(files.dir, { recursive: true });
-      atomicWriteText(files.state, `${JSON.stringify(state)}\n`);
+      const text = `${JSON.stringify(state)}\n`;
+      atomicWriteText(files.state, text);
+      const stamp = stampOf(files.state);
+      lastWrite = stamp === null ? null : { text, stamp };
       return reclaimed === null ? { kind: "written" } : { kind: "reclaimed", from: reclaimed };
     });
 
@@ -739,8 +795,19 @@ export async function startPulseWatch(
     waiting?.abort();
   };
 
-  /** The state file written again at a check: a failure is named in the log once. */
+  /**
+   * The state file written again at a check, only when its content changed
+   * or it is no longer the file this service wrote (read by its stamp, no
+   * write): a failure is named in the log once.
+   */
   const save = (): void => {
+    if (
+      lastWrite !== null &&
+      lastWrite.text === `${JSON.stringify(state)}\n` &&
+      stampOf(files.state) === lastWrite.stamp
+    ) {
+      return;
+    }
     try {
       const result = commit(false);
       if (result.kind === "taken") yieldTo(result.by);
@@ -906,7 +973,12 @@ export async function startPulseWatch(
     }
     return false;
   };
-  const check = (): WatchTick | null => {
+  /**
+   * One check; `polled` when only the interval's timer started it (no
+   * wake, no resume): such a check that finds nothing changed leaves the
+   * state as it was.
+   */
+  const check = (polled = false): WatchTick | null => {
     const at = clock.now();
     // A store that is gone is not checked, and its state is not written.
     if (!storeThere(at)) return null;
@@ -933,12 +1005,23 @@ export async function startPulseWatch(
             `snapshot ${c.snapshotAt}`,
         );
       }
+      // The last check that read the board whole and had a cause: the start,
+      // a wake (a local write), a resume, or a change the poll found (every
+      // check while the file is the heartbeat). An idle poll leaves the
+      // state as it was, so the file is not written.
+      const incomplete = tick.incomplete.length > 0;
+      const found =
+        !polled ||
+        tick.rebuilt ||
+        tick.renumbered > 0 ||
+        state.last_check_at === null ||
+        (state.snapshot === "incomplete") !== incomplete;
       state = {
         ...state,
         interval_s: intervalS(),
         writer: tick.writer,
-        snapshot: tick.incomplete.length > 0 ? "incomplete" : "complete",
-        last_check_at: tick.incomplete.length > 0 ? state.last_check_at : isoOf(at),
+        snapshot: incomplete ? "incomplete" : "complete",
+        last_check_at: !incomplete && (found || heartbeat) ? isoOf(at) : state.last_check_at,
       };
       save();
       // The marks of the servers that cannot write the board (design D7.5):
@@ -971,7 +1054,11 @@ export async function startPulseWatch(
     return left > 0 && left < interval ? left : interval;
   };
 
-  /** Wait `ms` in slices; what ended the wait. */
+  /**
+   * Wait `ms`, one timer at a time, each at most
+   * {@link WATCH_RESUME_BOUND_MS} (the reason is beside the constant);
+   * what ended the wait.
+   */
   const wait = async (ms: number): Promise<"timer" | "wake" | "jump" | "stop"> => {
     let left = ms;
     while (left > 0) {
@@ -980,11 +1067,11 @@ export async function startPulseWatch(
         woken = false;
         return "wake";
       }
-      const slice = Math.min(left, WATCH_SLICE_MS);
+      const slice = Math.min(left, WATCH_RESUME_BOUND_MS);
       const wall = clock.now();
       const mono = clock.monotonic();
       waiting = new AbortController();
-      // oxlint-disable-next-line no-await-in-loop -- one slice at a time: the clocks are compared after each
+      // oxlint-disable-next-line no-await-in-loop -- one timer at a time: the clocks are compared after each
       await clock.sleep(slice, waiting.signal);
       waiting = null;
       if (stopping) return "stop";
@@ -1031,8 +1118,15 @@ export async function startPulseWatch(
     woken = true;
     waiting?.abort();
   });
-  if (wake === null) log("no wake channel could be made: local writes wait for the interval");
-  else tick = check();
+  if (wake === null) {
+    log(
+      "no wake channel could be made: local writes wait for the interval, and the state file " +
+        "is written at every check to prove the service",
+    );
+  } else {
+    heartbeat = false;
+    tick = check();
+  }
 
   state = {
     ...state,
@@ -1144,7 +1238,7 @@ export async function startPulseWatch(
         // oxlint-disable-next-line no-await-in-loop -- the loop waits between its checks
         const ended = await wait(nextWaitMs(tick));
         if (ended === "stop") break;
-        tick = check();
+        tick = check(ended === "timer");
         // oxlint-disable-next-line no-await-in-loop -- a changed listener is in place before the next wait
         await followSettings();
       }

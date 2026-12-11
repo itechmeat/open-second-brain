@@ -25,7 +25,7 @@ import {
   pulseWatchStatus,
   runWatchTick,
   startPulseWatch,
-  WATCH_SLICE_MS,
+  WATCH_RESUME_BOUND_MS,
   type PulseWatchService,
 } from "../../../src/core/pulse/watch.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -203,12 +203,12 @@ describe("the loop keeps the page current with no session (A11)", () => {
 });
 
 describe("the loop checks at the interval and at every boundary", () => {
-  test("it waits the interval of pulse_watch_interval_s, in slices", async () => {
+  test("it waits the interval of pulse_watch_interval_s, one timer per wait", async () => {
     const a = writerMachine("dev-a", { pulse_watch_interval_s: "7" });
     const clock = new TestClock();
     await start(a, clock);
     expect(await until(() => clock.sleeps.length >= 4)).toBe(true);
-    expect(clock.sleeps.slice(0, 4)).toEqual([WATCH_SLICE_MS, 2000, WATCH_SLICE_MS, 2000]);
+    expect(clock.sleeps.slice(0, 4)).toEqual([7000, 7000, 7000, 7000]);
   });
 
   test("a value outside 5 to 3600 is replaced by 60 and named in the log", async () => {
@@ -217,9 +217,9 @@ describe("the loop checks at the interval and at every boundary", () => {
     const service = await start(a, clock);
     expect(service.intervalS).toBe(60);
     expect(a.log().some((l) => l.includes('ignored pulse_watch_interval_s "3"'))).toBe(true);
-    expect(await until(() => clock.sleeps.length >= 13)).toBe(true);
-    // Twelve slices of the minute, then the next minute's first: no wait of 3 seconds.
-    expect(clock.sleeps.slice(0, 13).every((ms) => ms === WATCH_SLICE_MS)).toBe(true);
+    expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
+    // Whole minutes: no wait of 3 seconds.
+    expect(clock.sleeps.slice(0, 3).every((ms) => ms === 60_000)).toBe(true);
   });
 
   test("a stale boundary before the interval ends the wait, and the page shows the mark", async () => {
@@ -249,7 +249,7 @@ describe("the loop checks at the interval and at every boundary", () => {
       ),
     ).toBe(true);
     // The first wait ended at the boundary, 32.5 seconds on, not at the minute.
-    expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
+    expect(clock.sleeps[0]).toBe(32_500);
   });
 
   test("the end of a closed item's retention takes it off the page at the boundary, with no record", async () => {
@@ -270,7 +270,7 @@ describe("the loop checks at the interval and at every boundary", () => {
     await start(a, clock);
     expect(a.page()).toContain("Closed a while ago");
     expect(await until(() => !(a.page() ?? "").includes("Closed a while ago"))).toBe(true);
-    expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
+    expect(clock.sleeps[0]).toBe(32_500);
     // The check appends nothing: the archive record waits for the next board write.
     expect(recordsOn(a.machine).map((r) => r.kind)).toEqual(kinds);
   });
@@ -321,7 +321,7 @@ describe("the loop checks at the interval and at every boundary", () => {
     await start(a, clock);
     expect(a.page()).toContain("Working on the parser");
     expect(await until(() => !(a.page() ?? "").includes("Working on the parser"))).toBe(true);
-    expect(clock.sleeps.slice(0, 7)).toEqual([...Array(6).fill(WATCH_SLICE_MS), 2500]);
+    expect(clock.sleeps[0]).toBe(32_500);
   });
 
   test("after the machine slept, it checks at once and says so", async () => {
@@ -331,11 +331,16 @@ describe("the loop checks at the interval and at every boundary", () => {
     await start(a, clock);
     raiseOn(b, caller, "Written while asleep");
     deliver(b, a.machine);
+    const resumed = clock.now() + 3 * 60 * 60 * 1000;
     clock.suspend(3 * 60 * 60 * 1000);
     expect(await until(() => (a.page() ?? "").includes("Written while asleep"))).toBe(true);
-    expect(a.log().some((l) => / wake: the wall clock ran \d+ s ahead/.test(l))).toBe(true);
-    // Long before the hour of its interval.
-    expect(clock.mono).toBeLessThan(3_600_000);
+    const line = a.log().find((l) => / wake: the wall clock ran \d+ s ahead/.test(l));
+    expect(line).toBeDefined();
+    // Long before the hour of its interval: within the resume bound of the
+    // wake (the wait in flight at the suspend included), by the log's clock.
+    expect(Date.parse(line!.slice(0, line!.indexOf(" "))) - resumed).toBeLessThanOrEqual(
+      WATCH_RESUME_BOUND_MS,
+    );
   });
 
   test.skipIf(process.platform === "win32")(
