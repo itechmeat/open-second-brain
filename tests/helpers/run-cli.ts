@@ -35,6 +35,13 @@ export interface RunResult {
    * for how long. The same line goes to this process's stderr.
    */
   readonly warning?: string;
+  /**
+   * The child's stdout as it arrived, before any decoding: set by
+   * {@link spawnWithLimit} when asked (`stdoutBytes: true`), for a test that
+   * checks bytes the UTF-8 text above cannot show (a re-encoding, an added
+   * CR).
+   */
+  readonly stdoutBytes?: Buffer;
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -311,8 +318,12 @@ interface Drain {
   readonly cancel: () => void;
 }
 
-/** Appends a stream's decoded text to `sink` as it arrives. */
-function drain(stream: ReadableStream<Uint8Array>, sink: (s: string) => void): Drain {
+/** Appends a stream's decoded text to `sink` as it arrives, and its raw chunks to `raw`. */
+function drain(
+  stream: ReadableStream<Uint8Array>,
+  sink: (s: string) => void,
+  raw?: (chunk: Uint8Array) => void,
+): Drain {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let ended = false;
@@ -323,6 +334,7 @@ function drain(stream: ReadableStream<Uint8Array>, sink: (s: string) => void): D
         sink(decoder.decode());
         return undefined;
       }
+      raw?.(chunk.value);
       sink(decoder.decode(chunk.value, { stream: true }));
       return pump();
     });
@@ -350,6 +362,8 @@ export interface SpawnWithLimitOptions {
   /** Written to the child's stdin, then closed; absent, stdin is ignored. */
   readonly stdin?: string;
   readonly limitMs: number;
+  /** Also return the raw stdout bytes (`RunResult.stdoutBytes`). */
+  readonly stdoutBytes?: boolean;
 }
 
 /**
@@ -388,15 +402,20 @@ export async function spawnWithLimit(
   });
   let stdout = "";
   let stderr = "";
+  const stdoutChunks: Uint8Array[] = [];
   let lastOutputAt: number | null = null;
   const outputAt = (): void => {
     lastOutputAt = Date.now();
   };
   const drains = [
-    drain(proc.stdout, (s) => {
-      if (s !== "") outputAt();
-      stdout += s;
-    }),
+    drain(
+      proc.stdout,
+      (s) => {
+        if (s !== "") outputAt();
+        stdout += s;
+      },
+      opts.stdoutBytes === true ? (chunk) => stdoutChunks.push(chunk) : undefined,
+    ),
     drain(proc.stderr, (s) => {
       if (s !== "") outputAt();
       stderr += s;
@@ -476,7 +495,8 @@ export async function spawnWithLimit(
     } finally {
       grace.clear();
     }
-    if (drained !== "late") return { stdout, stderr, returncode };
+    const bytes = opts.stdoutBytes === true ? { stdoutBytes: Buffer.concat(stdoutChunks) } : {};
+    if (drained !== "late") return { stdout, stderr, returncode, ...bytes };
     const open = [drains[0]?.ended() ? null : "stdout", drains[1]?.ended() ? null : "stderr"]
       .filter((name): name is string => name !== null)
       .join(" and ");
@@ -487,7 +507,7 @@ export async function spawnWithLimit(
     process.stderr.write(
       `spawnWithLimit: ${warning}\ncommand: ${cmd.map((part) => JSON.stringify(part)).join(" ")}\n`,
     );
-    return { stdout, stderr, returncode, warning };
+    return { stdout, stderr, returncode, warning, ...bytes };
   }
 }
 

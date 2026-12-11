@@ -126,7 +126,8 @@ const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
  *
  * It calls the PATH `o2b-hook` shim only, the same fallback the POSIX command
  * reaches under Codex (`CLAUDE_PLUGIN_ROOT` is Codex's cache dir, which holds
- * no scripts). `o2b install-cli` writes that shim as `o2b-hook.cmd`.
+ * no scripts): the `o2b-hook.exe` of a `bun add -g` install, or the
+ * `o2b-hook.cmd` that `o2b install-cli` writes.
  *   - `Get-Command -CommandType Application` looks on PATH only. PowerShell
  *     never runs a command from the current directory by its bare name, and
  *     Codex runs hooks in the project it opened, so a repository's own
@@ -142,6 +143,16 @@ const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
  *   - `NoDefaultCurrentDirectoryInExePath` is set for the shim's own cmd.exe
  *     and the processes it starts; the shim sets it too.
  *   - `exit 0` keeps any outcome non-blocking, as `o2b-hook` itself does.
+ *   - The hook is the last command of a statement whose output goes to the
+ *     host, which PowerShell runs on its own standard handles rather than
+ *     reading the output back (PowerShell 7.7.1 passed the hook's bytes
+ *     through unchanged, with no CR added, and left standard input to it).
+ *     Windows PowerShell 5.1 may read a redirected standard input itself
+ *     unless it was started with `-InputFormat None`; no line can undo
+ *     that, and `tests/scripts/codex-windows-hook.test.ts` runs both. No
+ *     console encoding is set: it would only matter if PowerShell read the
+ *     output back, setting it can throw when no console is attached, and on a
+ *     shared console it changes the code page for every process using it.
  *   - No double quote, `%` or backtick, so no layer that wraps or expands
  *     the line changes it; the hook name is one plain word.
  *   - No `&`, `|`, `<`, `>` or `^`, so cmd.exe reads the whole line as one

@@ -96,7 +96,8 @@ carries the host.
   codex-cli 0.172.0 runs it through PowerShell (reported on Windows
   PowerShell 5.1); codex-cli 0.169.0 ran it through `cmd.exe`. Every hook
   in the Codex plugin carries a PowerShell `commandWindows` that runs the
-  first `o2b-hook` program on PATH (the `o2b-hook.cmd` launcher
+  first `o2b-hook` program on PATH (the `o2b-hook.exe` that
+  `bun add -g open-second-brain` puts there, or the `o2b-hook.cmd` launcher
   `o2b install-cli` writes), never one from the current directory, skips
   a missing one without output and always exits 0. It is PowerShell syntax
   only: a Codex release that still runs hooks through `cmd.exe` reports
