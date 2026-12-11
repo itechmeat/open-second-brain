@@ -276,15 +276,19 @@ describe("hygiene-digest hook", () => {
     const payloadPath = join(configHome, "payload.json");
     writeFileSync(payloadPath, JSON.stringify(stopPayload(claudeTranscript(true))), "utf8");
     // A completed run cannot tell a landed emit from a lost one, so the
-    // hook is driven with a stdout pipe that is already closed: `head
-    // -c0` exits before the hook starts and its single write hits EPIPE
-    // in a real process (the stdout-epipe-guard precedent). The delay
-    // makes the close deterministic; bash's pipefail carries the hook's
-    // own exit past head.
+    // hook is driven with a stdout pipe that is already closed, and its
+    // single write hits EPIPE in a real process (the stdout-epipe-guard
+    // precedent). The reader closes the pipe and only then leaves a flag,
+    // and the hook starts only once the flag is there: the close comes
+    // first however slowly the reader starts (a busy Windows runner once
+    // started it after the hook had written). bash's pipefail carries the
+    // hook's own exit past the reader.
+    const closed = join(configHome, "pipe-closed");
     const script =
-      "set -o pipefail; sleep 0.3; " +
-      `bun run ${JSON.stringify(HOOK)} < ${JSON.stringify(payloadPath)}` +
-      " | head -c0 >/dev/null";
+      "set -o pipefail; " +
+      `{ for i in $(seq 200); do [ -e ${JSON.stringify(closed)} ] && break; sleep 0.05; done; ` +
+      `bun run ${JSON.stringify(HOOK)} < ${JSON.stringify(payloadPath)}; }` +
+      ` | { exec 0<&-; : > ${JSON.stringify(closed)}; }`;
     const proc = Bun.spawn(["bash", "-c", script], {
       stdout: "pipe",
       stderr: "pipe",

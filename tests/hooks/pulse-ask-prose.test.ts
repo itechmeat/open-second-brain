@@ -99,8 +99,10 @@ describe("the scanner's invariants", () => {
 describe("invariant 6: a cut only shortens text already sanitised", () => {
   test("a cut that would part a label from its value leaves no value: the redactor reads the whole text first", () => {
     // Laid out so a cut 2400 characters from the end lands right after the label.
-    const text = `password: plain-value token:${" w".repeat(1189)} ab`;
-    expect(text.length - "password:".length).toBe(2400);
+    // The label is held apart so no secret scanner reads its length as a value.
+    const label = "password:";
+    const text = `${label} plain-value token:${" w".repeat(1189)} ab`;
+    expect(text.length - label.length).toBe(2400);
     for (const cut of [600, 37, ALL]) {
       expect(closingProse(text, cut), String(cut)).not.toContain("plain-value");
       expect(openingProse(text, cut) ?? "", String(cut)).not.toContain("plain-value");
