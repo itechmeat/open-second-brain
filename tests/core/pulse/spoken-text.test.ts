@@ -2393,7 +2393,7 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
     });
   });
 
-  test("an archive no record made, its origin time, is silent", () => {
+  test("an archive no record made is no change at all (change pulse-causal-scope)", () => {
     const { records, item } = claimAndItem({ at: T0, summary: "Old news" });
     putRecords(m, records);
     expect(refreshPulse(handle(), { now: () => T0 + MINUTE }).changes.changes).toEqual([]);
@@ -2407,15 +2407,9 @@ describe("the actor, the fixed sentence and the silence of the changes", () => {
         keep_until: "2026-11-01",
       }),
     ]);
-    const [change] = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE }).changes.changes;
-    expect(change).toMatchObject({
-      op: "archived",
-      actor: "product",
-      id: null,
-      origin: "time",
-      spoken_text: null,
-      spoken: null,
-    });
+    const after = refreshPulse(handle(), { now: () => T0 + 2 * MINUTE });
+    expect(after.snapshot.groups.flatMap((g) => g.items)).toEqual([]);
+    expect(after.changes.changes).toEqual([]);
   });
 
   test("what a voice says for a project without a display name is the name the page shows", () => {

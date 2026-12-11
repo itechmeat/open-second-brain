@@ -12,13 +12,16 @@
  *    none: what it did to the items (a token rewritten, an item carried
  *    into the project, a close archived) stays in each item's recent
  *    changes and on the page, and is no change of its own.
- *  - A time boundary makes at most one change of its own scope: an item's
- *    retention end one silent archive of that item, an agent's three days
- *    of silence in a project one `agent_stale` project change.
+ *  - A time boundary makes at most one change of its own scope: an
+ *    agent's three days of silence in a project one `agent_stale` project
+ *    change, made only by time passing over it.
+ *  - The board's housekeeping makes no change at all: an item that leaves
+ *    the board (its retention ended, a checkpoint was reached, an archive
+ *    record came from this machine or another) is not something the owner
+ *    must learn. The board, its counts and the item's history show it.
  *  - What is over makes no change from another's cause: an item first
  *    seen already closed or withdrawn, a renumber of a closed item, the
- *    notices a successor's record ended. An archive, of an item over by
- *    definition, is never spoken.
+ *    notices a successor's record ended.
  *
  * Nothing here caps, counts or collapses a step by its size: each rule
  * says what a cause makes, whatever the number of items it touched. What
@@ -44,6 +47,7 @@ import type {
   PulseItemChange,
   PulseProjectChange,
   PulseSnapshot,
+  SnapshotItem,
   SnapshotProject,
 } from "./types.ts";
 
@@ -68,7 +72,8 @@ export type LeftOutReason =
   | "first-seen-ended"
   | "ended-renumber"
   | "stale"
-  | "raised-and-ended";
+  | "raised-and-ended"
+  | "archive";
 
 /** What each reason says in the trigger log, after the count of item changes. */
 const LEFT_OUT_WORDS: Readonly<Record<LeftOutReason, string>> = {
@@ -80,6 +85,7 @@ const LEFT_OUT_WORDS: Readonly<Record<LeftOutReason, string>> = {
   "ended-renumber": "of renumbers of closed or withdrawn items",
   stale: "of stale marks, told once per agent and project",
   "raised-and-ended": "of items raised and ended before sending",
+  archive: "of archives the board's housekeeping made",
 };
 
 /** The item changes left out, by reason; a reason with none is absent. */
@@ -263,22 +269,29 @@ export function projectChanges(
 /** `project\0agent` of a stale item of a group. */
 const staleKey = (project: string, agent: string): string => `${project}\u0000${agent}`;
 
+/** Whether an item's state is live: an ask or an answer that stands, so its agent owes news. */
+const isLive = (state: string): boolean => state === "open" || state === "answered";
+
 /**
  * The `agent_stale` changes (change pulse-causal-scope): one for each
- * agent and group in which at least one open item of the agent became
- * stale between `previous` and `next`. Every open item an agent raised in
- * a group turns stale at the same instant, three days after the agent's
- * last board record there, so the cause is the agent's silence in the
- * group, and it is told once.
+ * agent and group whose silence boundary time passed over in the step.
+ * Every open item an agent raised in a group turns stale at the same
+ * instant, three days after the agent's last board record there, so the
+ * cause is the agent's silence in the group, and it is told once.
  *
- * An item becomes stale in the step when, by its immutable id, `previous`
- * did not show it stale and its stale boundary passed after `previous`
- * was built: the boundary is a time boundary, and only time passing makes
- * it. So an item that was stale already and only changed group (an
- * adoption of its 2.2.0 group, a move) makes none, and neither does an
- * item a record made stale at once (a reopen, a move into a group its
- * agent went silent in, an item first seen by a sync): that record's own
- * change tells of it.
+ * The rule, in one sentence: an `agent_stale` for an agent and a project
+ * is made only when time passed over the agent's silence boundary in this
+ * step for an item the previous snapshot already showed live, not stale
+ * and in that project (or in a 2.2.0 group adopted into it), and only
+ * when the previous snapshot showed no stale item of that agent there.
+ *
+ * So a record that changes which items exist or where they are makes
+ * none, whenever the boundary fell: an owner's reopen of a closed item,
+ * a move of an item into a group its agent went silent in, an item first
+ * seen by a sync (an old raise, or a late raise of an agent whose silence
+ * was told already) and an adoption of a group whose items were stale;
+ * that record's own change tells of the item. And a silence already told
+ * is not told again while it lasts.
  */
 function staleChanges(
   previous: PulseSnapshot,
@@ -286,19 +299,35 @@ function staleChanges(
   fold: PulseFold,
   context: ProjectChangeContext,
 ): PulseProjectChange[] {
-  const was = new Set<string>();
-  for (const g of previous.groups) for (const i of g.items) if (i.stale) was.add(i.id);
+  // Where each 2.2.0 group the next snapshot shows adopted now stands.
+  const adoptedInto = projectState(next).adopted;
+  const groupNow = (group: string): string => adoptedInto.get(group) ?? group;
+  // Each item of the previous snapshot by its immutable id, with the
+  // group it stood in; and the agents whose silence a group showed.
+  const was = new Map<string, { readonly group: string; readonly item: SnapshotItem }>();
+  const told = new Set<string>();
+  for (const g of previous.groups) {
+    for (const i of g.items) {
+      was.set(i.id, { group: g.project, item: i });
+      if (i.stale && isLive(i.state)) told.add(staleKey(g.project, i.agent));
+    }
+  }
   // A snapshot with no readable clock bounds nothing: every boundary not
-  // shown stale before counts as passed in the step.
+  // shown passed before counts as passed in the step.
   const parsed = Date.parse(previous.built_at);
   const builtAt = Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
   const found = new Map<string, { project: string; agent: string; at: number }>();
   for (const g of next.groups) {
     for (const i of g.items) {
-      if (!i.stale || was.has(i.id)) continue;
+      if (!i.stale) continue;
+      const key = staleKey(g.project, i.agent);
+      if (told.has(key)) continue;
+      // Already there, live, not stale and in this project: only time moved it.
+      const before = was.get(i.id);
+      if (before === undefined || before.item.stale || !isLive(before.item.state)) continue;
+      if (before.group !== g.project && groupNow(before.group) !== g.project) continue;
       const staleAt = fold.items.get(i.id)?.staleAt ?? null;
       if (staleAt === null || !(staleAt > builtAt)) continue;
-      const key = staleKey(g.project, i.agent);
       const at = Math.min(staleAt, context.now);
       const held = found.get(key);
       if (held === undefined) found.set(key, { project: g.project, agent: i.agent, at });
@@ -364,9 +393,10 @@ const ENDED_STATES: ReadonlySet<string> = new Set(["done", "withdrawn"]);
  *  - a `withdrawn` change that shares its record with a change of another
  *    item (a notice its successor ended) is left out, and so is a
  *    `renumbered` change of a closed or withdrawn item;
- *  - a `renumbered` and an `archived` change is never spoken, nor is
- *    `agent_stale` (no fixed sentence is spoken, change
- *    pulse-writing-language).
+ *  - an `archived` change is left out: the board's housekeeping is no
+ *    change the owner must learn;
+ *  - a `renumbered` change is never spoken, nor is `agent_stale` (no
+ *    fixed sentence is spoken, change pulse-writing-language).
  *
  * And for any queue: an item with a `raised` change in it whose last
  * change in it leaves it closed, withdrawn or archived is over before it
@@ -522,7 +552,11 @@ export function compactQueue(
       leaveOut(left, "ended-renumber");
       continue;
     }
-    if ((c.op === "renumbered" || c.op === "archived") && c.spoken !== null) {
+    if (c.op === "archived") {
+      leaveOut(left, "archive");
+      continue;
+    }
+    if (c.op === "renumbered" && c.spoken !== null) {
       silenced += 1;
       kept.push({ ...c, spoken: null, spoken_summary: null });
       continue;
@@ -542,7 +576,7 @@ export function compactQueue(
         `sent as ${sent} project change${sent === 1 ? "" : "s"}`,
     );
   }
-  for (const reason of ["replacement", "ended-renumber"] as const) {
+  for (const reason of ["replacement", "ended-renumber", "archive"] as const) {
     if ((left[reason] ?? 0) > 0) parts.push(`${left[reason]} ${LEFT_OUT_WORDS[reason]} left out`);
   }
   if ((left["raised-and-ended"] ?? 0) > 0) {
@@ -551,7 +585,7 @@ export function compactQueue(
         "raised and ended before sending left out",
     );
   }
-  if (silenced > 0) parts.push(`${silenced} renumbers and archives sent without a spoken sentence`);
+  if (silenced > 0) parts.push(`${silenced} renumbers sent without a spoken sentence`);
   return {
     changes: {
       changes: kept,

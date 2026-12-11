@@ -896,8 +896,8 @@ words is the agent's record and `actor` `agent`; a rename made through
 the agent's tool and an automatic renumber are their records' own too, so
 their `actor` is `agent` — the actor follows the authority the record
 itself carries, never the verb), `product` when no
-record made it or the product wrote the sentence itself (a stale mark, an
-archive by retention or by a reached checkpoint with no archive record),
+record made it or the product wrote the sentence itself (a stale mark, or
+an archive a queue an earlier release left),
 and `agent` for everything else, an agent's `brain_pulse` write. A queue
 2.3.0 left has no `project_name`, `project_spoken_name` or `actor`: each
 of its changes gets them when the dispatcher delivers it — the display
@@ -936,11 +936,9 @@ when its `spoken` is not `null` and stays silent when it is: `spoken` is
 `null` for the close the owner's mark of a notice seen on the page makes
 (known to every machine by the semantic marker the mark's plan wrote on
 its record, carried through the fold and the snapshot, never judged from
-the sentence), for every archive (since change pulse-causal-scope: an
-archive takes off an item already closed or withdrawn, whether a record
-made it on this machine or on another), and for every renumber (the
-board's own repair of a collision: the page and a text feed show the new
-token). `spoken_text` and `text` stand unchanged. Since this change every item change also carries
+the sentence), and for every renumber (the board's own repair of a
+collision: the page and a text feed show the new token). An archive makes
+no change at all (below). `spoken_text` and `text` stand unchanged. Since this change every item change also carries
 four fields that carry the item whole (change pulse-whole-item):
 `details`, the item's details exactly as the snapshot item holds them
 (`null` when it holds none); `changed`, the names of the editable item
@@ -982,7 +980,9 @@ page shows today for its numbers (a displaced `1@dev-b` is delivered as
 of one entry of the item's recent changes (the n-th queued change of an
 item, op and time takes the n-th entry of that op at that time), and
 `session` `null` and `text` `null` on its line changes; a `stale` change and an archive,
-which a 2.2.0 record never made, keep `id` `null` and the fixed sentence;
+which a 2.2.0 record never made, keep `id` `null` and the fixed sentence
+(the compaction below then sends the stale marks as one `agent_stale` and
+leaves the archive out);
 the details, the answer and the reason come from the entry and the item
 of the snapshot where they are reachable, and the answer and the reason
 only where the entry is the queued change's record beyond doubt — one
@@ -996,17 +996,24 @@ many.
 
 Every change has one cause and is made at the scope of that cause, once
 (change pulse-causal-scope). A record that names an item (a raise, a
-change of it, a move, a renumber, an archive record) makes at most one
-change, of that item. A record of a project or of the board makes at
+change of it, a move, a renumber) makes at most one change, of that
+item. A record of a project or of the board makes at
 most one change of the project, in `project_changes` (below), and no
 change per item: what it did to the items (a token rewritten by a rename
 of letters, an item carried into a project by an adoption, a close a
 reached checkpoint archived) stays in each item's recent changes and on
 the page. A new project, a declared checkpoint, a display name and the
-order of the projects make no change at all. A time boundary makes at
-most one change of its own scope: an item's retention end one silent
-`archived` change of that item, an agent's three days of silence in a
-project one `agent_stale` project change. An item that is over makes no
+order of the projects make no change at all. The board's housekeeping
+makes no change either: an item that leaves the board (its retention
+ended, with or without an archive record, an archive record arrived from
+another machine, or a reached checkpoint archived its close) is not
+something the owner must learn. The snapshot and `counts` show the board
+as it is, the item's own history keeps its archive entry, and a rebuild
+whose only difference is housekeeping sends no document; the trigger log
+counts what it left out. A time boundary makes at most one change of its
+own scope: an agent's three days of silence in a project one
+`agent_stale` project change, made only by time passing over it (below).
+An item that is over makes no
 change by another's cause: an item first seen already closed or withdrawn
 (new to this machine by a sync, or back from its retention closed), a
 renumber of a closed or withdrawn item, and the notices a successor's
@@ -1024,8 +1031,8 @@ the item's recent changes other than a placement (a renumber, a move) and
 a record of its project (a rename of letters, an adoption), with that
 entry's `op`, so it is `raised` only when that entry is the raise: an
 item first seen is told by its own words, never by where the owner put
-it. An item the previous snapshot held and that left the board is one
-`archived` change. For an item the previous snapshot held and still on
+it. An item the previous snapshot held and that left the board makes no
+change (an archive is the board's housekeeping). For an item the previous snapshot held and still on
 the board, these ops can hold in one step (two records of the item can
 land between two rebuilds: a sync, or a write and the renumber the board
 owes after it), in this order:
@@ -1041,11 +1048,18 @@ owes after it), in this order:
 
 The item makes one change. Rank 1 wins outright: no ask stands on an
 item that is over, so an agent's words that landed in the same step are
-not told after its end. Otherwise the change is the first op of the
-table whose record of this step is spoken, and, when none is, the first
-op of the table: a silent op (a renumber, a move, the owner's own reopen
-or answer, which the owner needs no voice to know) never hides an
-agent's words that landed in the same step. The change carries the
+not told after its end. Otherwise the change is chosen from the records
+of the item's live round (those after its newest close or withdrawal, so
+the words of a round the step closed are not brought back by a later
+reopen), every record of an op counted: the first op of the table with a
+spoken record of this step, its newest spoken one, and, when none is
+spoken, the newest record of the first op of the table. So a silent op
+(a renumber, a move, the owner's own reopen or answer, which the owner
+needs no voice to know) never hides an agent's words that landed in the
+same step, not even a silent record of the same op (the owner's answer
+after an answer an agent relayed). A close is reopened once: of two
+reopens of one close, the later is refused by the fold and changes
+nothing. The change carries the
 chosen record's `op`, `id`, `text` and `spoken_text`, with `token` the
 token the item holds now and `previous_token` the token it held before
 the step (`null` when it did not change). An item whose letters alone
@@ -1081,16 +1095,11 @@ state of its own can show the owner `text` with its `at` from the
 document alone, and tells two changes apart by `id`; the product keeps no
 record of what a handler has seen. A change queued by a release whose
 fixed sentences were not English keeps the sentence it was built with;
-its `sentence_key` names it. An archive that retention made
-with no archive record yet has `id` `null` and the fixed sentence of an
-archive; once an archive record took the item off, the change carries
-that record's `id`, time and device. Every `archived` change has `spoken`
-`null`: it takes off an item already closed or withdrawn.
+its `sentence_key` names it.
 
 `at` is the clock of the record that made the change, or, for a change no
-record made, the instant it took effect: a retention end for an archive,
-the author's last board record in the project plus three days for an
-`agent_stale` change. `origin` is `local` when that record is this device's, `sync` when
+record made, the instant it took effect: the author's last board record
+in the project plus three days for an `agent_stale` change. `origin` is `local` when that record is this device's, `sync` when
 it is another device's and `time` for a change no record made.
 `previous_change_at` is the time of the latest change the machine had
 sent or seen before the batch, `null` when there is none, and
@@ -1167,14 +1176,20 @@ agent whose open items in a project turn stale (three days after its
 last board record there) is one `agent_stale` for the agent and the
 project ("agent-1 has given no news for three days on its open items in
 alpha.", silent like every fixed sentence), and no `stale` item change.
-The silence is a time boundary, told when it passes: an `agent_stale` is
-made only when at least one open item of the agent, by its immutable id,
-was not stale in the previous snapshot and its boundary passed after that
-snapshot was built. So items already stale that only changed project (an
-adoption of their 2.2.0 group, a move) make none, and an item a record
-made stale at once (a reopen, a move into a project its agent went
-silent in, an old raise a sync brings) is told by that record's own
-change alone.
+The silence is a time boundary, told when time passes over it. The rule:
+an `agent_stale` for an agent and a project is made only when time
+passed over the agent's silence boundary in this step for an item the
+previous snapshot already showed live, not stale and in that project (or
+in a 2.2.0 group adopted into it), and only when the previous snapshot
+showed no stale item of that agent there. So a record that changes which
+items exist or where they are makes none, wherever its boundary fell
+against the previous snapshot's `built_at`: items already stale that
+only changed project (an adoption of their 2.2.0 group, a move), an
+item a record made stale at once (the owner's reopen of a closed item, a
+move into a project its agent went silent in, an old raise a sync
+brings), and a late raise of an agent whose silence was told already;
+that record's own change tells of the item. A silence already told is
+not told again while it lasts.
 
 Before the dispatcher sends a queue, it compacts it by the same rules,
 with one line in `pulse/trigger.log`: a queue an earlier release left
@@ -1183,9 +1198,9 @@ with one `renamed` change per item of one rename is sent as one
 of one adoption as one `group_adopted`, `stale` changes of one agent's
 silence as one `agent_stale`; a `withdrawn` change sharing its record
 with another item's change (a notice its successor ended) and a
-`renumbered` change of a closed or withdrawn item are left out; a
-`renumbered` and an `archived` change go without a spoken sentence, and
-so does every project change. And
+`renumbered` change of a closed or withdrawn item are left out, and so is
+every `archived` change (the board's housekeeping); a `renumbered` change
+goes without a spoken sentence, and so does every project change. And
 for any queue: an item with a `raised` change whose last change in the
 queue leaves it closed, withdrawn or archived is over before it was
 sent, and none of its changes goes. It goes by the item's last state in
@@ -1207,7 +1222,7 @@ fields are added, as `project_name` was in 2.3.1.
 |---|---|---|---|
 | `sentence_key` | item change | string or `null` | the key of the fixed sentence of `text`; `null` exactly when `text` is its writer's own words |
 | `sentence_values` | item change | object of strings, or `null` | the values the sentence takes, by name; `{}` for a sentence that takes none; `null` exactly when `sentence_key` is |
-| `spoken_summary` | item change | string or `null` | with a key, the first sentence of the item's summary as the product cut it for the ear (at most 140 code points; a longer one is left out, `null`); `null` for a writer's own sentence, an archive, a renumber and the owner's mark of a notice seen |
+| `spoken_summary` | item change | string or `null` | with a key, the first sentence of the item's summary as the product cut it for the ear (at most 140 code points; a longer one is left out, `null`); `null` for a writer's own sentence, a renumber and the owner's mark of a notice seen |
 | `sentence_key` | project change | string | the key of the fixed sentence of `text`; a project change always carries one |
 | `sentence_values` | project change | object of strings | the values the sentence takes, by name |
 | `language` | item, line and project change | string or `null` | the language tag the writing agent stated with the write that made the change (`owner_language`, a BCP 47 style tag such as `pt-BR`, as the agent gave it); `null` when none was stated or no agent wrote the change |
@@ -1237,8 +1252,8 @@ relayed answer, work lines, and a rename of its project's letters
 through its tool. It is never a board language and nothing seeds or
 checks it: a write that states none, or a value that is no tag, leaves
 it `null`, and the write is never refused for it. The owner's commands
-and the product's acts (an archive, a renumber, an adoption, a stale
-mark, an agent's silence) carry `null`. The top-level `language` of the
+and the product's acts (a renumber, an adoption, a stale mark, an
+agent's silence) carry `null`. The top-level `language` of the
 document stays a string for compatibility: the tag of the newest change
 of the document that carries one (by `at`, the later in the document on
 a tie), else `en`; it names no board language.
@@ -1280,9 +1295,13 @@ fixed sentence the product prints.
 | `project.agent_stale_unnamed` | `project_spoken_name` | `An agent has given no news for three days on its open items in {project_spoken_name}.` |
 | `test.sample` | none | `A sample change to test the change command` |
 
-Three keys reach no change of the document: `item.renamed` and
+Four keys reach no change of the document: `item.renamed` and
 `item.adopted` stay in each item's recent changes (a rename and an
-adoption are one project change), and `item.stale` is the sentence of a
+adoption are one project change); `item.archived` is the sentence of the
+archive entry in an item's recent changes (seen on the board when an
+archived item is reopened) and of an `archived` change a queue an
+earlier release left, which the compaction leaves out (the board's
+housekeeping makes no change); and `item.stale` is the sentence of a
 stale mark a queue of 2.2.0 left, which the compaction sends as one
 `agent_stale` project change. The `_unnamed` project keys occur only on a
 project change rebuilt from a queue an earlier release left, when the
@@ -1318,8 +1337,6 @@ stated, `null` when it stated none.
 | `changes` | `answered` | an answer of 2.2.0 | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.answered_by_earlier_version` | `null` |
 | `changes` | `moved` | the owner's move | `owner` | `local` | fixed | `null` (`spoken_summary` kept) | `item.moved_by_owner` | `null` |
 | `changes` | `renumbered` | a renumber of a live item | `agent` | `local` | fixed | `null` | `item.renumbered` | `null` |
-| `changes` | `archived` | an archive record | `agent` | `local` | fixed | `null` | `item.archived` | `null` |
-| `changes` | `archived` | a retention that ended with no archive record | `product` | `time` | fixed | `null` | `item.archived` | `null` |
 | `changes` | `raised` | the sample of `trigger test` | `agent` | `local` | fixed | `null` | `test.sample` | `null` |
 | `project_changes` | `letters_changed` | a rename of letters, by the owner or the agent's tool | `owner` | `local` | fixed | `null` | `project.letters_changed` | `null` |
 | `project_changes` | `group_adopted` | an adoption of a 2.2.0 group | `owner` | `local` | fixed | `null` | `project.group_adopted` | `null` |
@@ -1328,7 +1345,11 @@ stated, `null` when it stated none.
 | `project_changes` | `agent_stale` | a silence from a queue an earlier release left, the agent not known | `product` | `time` | fixed | `null` | `project.agent_stale_unnamed` | `null` |
 
 A rename of letters through the agent's tool carries the writer's tag
-too, with `actor` `agent`; the row shows the owner's.
+too, with `actor` `agent`; the row shows the owner's. An archive (an
+archive record from this machine or another, a retention that ended with
+no archive record, a reached checkpoint) has no row: it makes no change.
+The op `archived` stays valid in a queue an earlier release left, which
+is compacted before it is sent and loses it there.
 
 For example, the owner's close from a terminal of an item whose summary
 is "Which database should the index use? Both were measured." carries:

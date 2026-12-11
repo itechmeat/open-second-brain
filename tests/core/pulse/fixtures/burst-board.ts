@@ -298,6 +298,8 @@ export interface RichBoard extends BurstBoard {
   readonly attic: ReadonlyArray<BoardItem & { readonly agent: string }>;
   /** The open items of `delta`, stale, with the agent that raised each. */
   readonly staleItems: ReadonlyArray<BoardItem & { readonly agent: string }>;
+  /** An open question `agent-4` raised in `beta` just before the baseline: fresh, its agent silent in `delta`. */
+  readonly fresh: BoardItem & { readonly agent: string };
 }
 
 /**
@@ -310,7 +312,10 @@ export interface RichBoard extends BurstBoard {
  *  - the 2.2.0 group `attic`, nobody adopted yet: three open items, one
  *    of each of `agent-4`, `agent-5` and `agent-6`, as old, stale;
  *  - the 2.2.0 group `kept`, adopted into `beta` before the baseline: two
- *    open items of `agent-6`, as old, stale in `beta`.
+ *    open items of `agent-6`, as old, stale in `beta`;
+ *  - one open question `agent-4` raised in `beta` 55 minutes after
+ *    {@link BOARD_T0}: fresh at the baseline, while the same agent is
+ *    silent in `delta` (a move of it into `delta` makes it stale there).
  *
  * A record measured on it finds a board where boundaries already passed.
  */
@@ -384,5 +389,26 @@ export function richBoard(): RichBoard {
       authority: "human",
     }),
   );
-  return { ...base, records, delta, attic, staleItems };
+  const freshAt = BOARD_T0 + 55 * MINUTE;
+  const freshId = ulid(freshAt);
+  records.push(
+    raiseRec({
+      at: freshAt,
+      item: freshId,
+      project_id: base.ids.beta,
+      n: 50,
+      summary: "beta item 50, fresh",
+      agent: "agent-4",
+    }),
+  );
+  const fresh = {
+    id: freshId,
+    project: "beta",
+    state: "open",
+    kind: "question",
+    displaced: false,
+    closeRef: null,
+    agent: "agent-4",
+  } as const;
+  return { ...base, records, delta, attic, staleItems, fresh };
 }

@@ -297,15 +297,8 @@ describe("the snapshot file", () => {
     expect(later.rebuilt).toBe(true);
     expect(later.snapshot.groups.flatMap((g) => g.items)).toEqual([]);
     expect(onDisk().groups.flatMap((g) => g.items)).toEqual([]);
-    expect(later.changes.changes).toEqual([
-      expect.objectContaining({
-        op: "archived",
-        token: number,
-        state: "done",
-        origin: "time",
-        at: iso(end),
-      }),
-    ]);
+    // The board's housekeeping is no change (change pulse-causal-scope).
+    expect(later.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
     expect(shardBytes()).toEqual(before);
   });
 
@@ -709,24 +702,18 @@ describe("changes between two snapshots", () => {
     ]);
   });
 
-  test("a retention archive takes the retention end and origin time", () => {
+  test("a retention end makes no change: the board's housekeeping (change pulse-causal-scope)", () => {
     const base = claimAndItem({ at: at(0) });
     const records = [...base.records, closeRec({ item: base.item, ref: ref(at(5)), at: at(5) })];
     const end = at(5) + 7 * DAY;
-    expect(between(records, records, at(10), end + MINUTE).changes).toEqual([
-      expect.objectContaining({
-        op: "archived",
-        token: "1",
-        state: "done",
-        id: null,
-        text: "Archived after its retention ended.",
-        origin: "time",
-        at: iso(end),
-      }),
-    ]);
+    expect(between(records, records, at(10), end + MINUTE)).toEqual({
+      changes: [],
+      line_changes: [],
+      project_changes: [],
+    });
   });
 
-  test("archiving a group's last item keeps the name the page showed for it", () => {
+  test("a close of a group's last item names the group as the page shows it; its archive makes no change", () => {
     // The project is named `My App`, no display override: the page shows
     // the name. The archive empties the group, so the snapshot holds none
     // of it — the change still says `My App`, not the key.
@@ -745,14 +732,11 @@ describe("changes between two snapshots", () => {
       project: "my-app",
       project_spoken_name: "My App",
     });
-    expect(
-      between(records, records, at(10), end + MINUTE).changes.map(
-        (c) => [c.op, c.project_spoken_name] as const,
-      ),
-    ).toEqual([["archived", "My App"]]);
+    // The archive that empties the group is the board's housekeeping: no change.
+    expect(between(records, records, at(10), end + MINUTE).changes).toEqual([]);
   });
 
-  test("an archive record written a day after the retention end gives the change its own id, time, device and text", () => {
+  test("an archive record another machine wrote a day after the retention end makes no change", () => {
     const base = claimAndItem({ at: at(0) });
     const closeRef = ref(at(5));
     const closed = [...base.records, closeRec({ item: base.item, ref: closeRef, at: at(5) })];
@@ -763,15 +747,11 @@ describe("changes between two snapshots", () => {
       at: end + DAY,
       device: "dev-b",
     });
-    expect(between(closed, [...closed, archive], at(10), end + DAY + MINUTE).changes).toEqual([
-      expect.objectContaining({
-        op: "archived",
-        id: archive.id,
-        at: iso(end + DAY),
-        origin: "sync",
-        text: "Archived after its retention ended.",
-      }),
-    ]);
+    expect(between(closed, [...closed, archive], at(10), end + DAY + MINUTE)).toEqual({
+      changes: [],
+      line_changes: [],
+      project_changes: [],
+    });
   });
 
   test("a checkpoint archive is the checkpoint's, a record of the project: no change of the item (change pulse-causal-scope)", () => {

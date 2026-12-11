@@ -227,6 +227,97 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
     );
   });
 
+  test("a queue an earlier release left with 41 archived changes runs no command, and the log counts them", async () => {
+    const board = burstBoard();
+    putRecords({ root: store.root, device: DEVICE }, board.records);
+    refreshPulse(handle, { now: () => BASELINE_AT, configPath: config });
+    const at = new Date(NEXT_AT).toISOString();
+    // One step where the retention of 41 closed items ended, as 2.6.2 queued it.
+    const changes = Array.from({ length: 41 }, (_, i) => ({
+      op: "archived",
+      token: `al${i + 1}`,
+      previous_token: null,
+      item: ref(BOARD_T0 + i),
+      kind: "question",
+      project: "alpha",
+      project_name: null,
+      project_spoken_name: "alpha",
+      actor: "product",
+      summary: `alpha item ${i + 1}`,
+      waiting: null,
+      state: i % 3 === 0 ? "withdrawn" : "done",
+      origin: "time",
+      at,
+      id: null,
+      text: "Archived after its retention ended.",
+      spoken_text: null,
+      spoken: null,
+      details: null,
+      changed: null,
+      answer: null,
+      reason: null,
+    }));
+    mkdirSync(files().dir, { recursive: true });
+    writeFileSync(
+      files().pending,
+      `${JSON.stringify({
+        schema: PULSE_TRIGGER_SCHEMA,
+        previous_change_at: null,
+        first_queued_at: at,
+        changes,
+        line_changes: [],
+      })}\n`,
+    );
+    holdDispatcher();
+    expect(await dispatch()).toBe(0);
+    expect(commandCalls(out)).toEqual([]);
+    expect(log()).toContain(
+      "compacted the queue before sending it: 41 of archives the board's housekeeping made left out",
+    );
+  });
+
+  test("a rebuild whose only difference is a retention end sends no document", async () => {
+    const caller = {
+      project: repoProject("alpha"),
+      agent: "agent-1",
+      session: "queue-session",
+      authority: "agent",
+    } as const;
+    const write = (input: PulseWriteInput) => {
+      const answer = withDeviceId(DEVICE, () =>
+        pulseWrite({ caller, configPath: config }, withChangeText(input)),
+      );
+      if (answer.status !== "ok") throw new Error(`refused: ${JSON.stringify(answer)}`);
+      return answer;
+    };
+    // The baseline: the first write's rebuild queues nothing.
+    write({ changes: [{ action: "raise", kind: "notice", summary: "seed" }] });
+    holdDispatcher();
+    const raised = write({
+      changes: [
+        { action: "raise", kind: "question", summary: "Which database?", waiting: "blocked" },
+      ],
+    });
+    expect(await dispatch()).toBe(0);
+    holdDispatcher();
+    write({ changes: [{ action: "close", number: raised.results[0]!.token! }] });
+    expect(await dispatch()).toBe(0);
+    // The raise and the close were sent, one document each; then the retention end passes.
+    const sent = commandCalls(out).length;
+    expect(sent).toBe(2);
+    const closedAt = Date.parse(readPulseSnapshot(handle)!.last_change_at!);
+    const later = refreshPulse(handle, {
+      now: () => closedAt + 8 * 24 * 60 * 60 * 1000,
+      configPath: config,
+    });
+    expect(later.rebuilt).toBe(true);
+    expect(later.snapshot.groups.flatMap((g) => g.items).map((i) => i.summary)).toEqual(["seed"]);
+    holdDispatcher();
+    expect(await dispatch()).toBe(0);
+    expect(commandCalls(out)).toHaveLength(sent);
+    expect(log()).toContain("1 of archives the board's housekeeping made");
+  });
+
   test("an item raised and withdrawn before the queue is sent is sent as nothing, and the log says so", async () => {
     const caller = {
       project: repoProject("alpha"),

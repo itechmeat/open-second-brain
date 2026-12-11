@@ -565,9 +565,6 @@ function entrySentence(entry: Pick<FoldedDiffEntry, "op" | "text" | "fixed" | "v
   return { ...fixed, text: pulseOneLine(fixed.text) };
 }
 
-/** An archive no record of the item made, as an entry: the fixed sentence of an archive. */
-const ARCHIVED_ENTRY = { op: "archived", text: null, fixed: true, via: null } as const;
-
 /** `text` of a one-line field, `null` kept: a line break a record holds is collapsed (the board's one rule). */
 const oneLineOrNull = (text: string | null): string | null =>
   text === null ? null : pulseOneLine(text);
@@ -795,8 +792,10 @@ const noOps = (leftOut: LeftOutReason | null): ItemOps => ({ ops: [], ended: fal
  *
  * Rank 1 wins outright: no ask stands on an item that is over, so an
  * agent's words in the same step are not told after its end. Below it,
- * the first op of the table whose record is spoken wins; when none is,
- * the first op of the table. So a silent op (a renumber, a move, the
+ * from the records of the item's live round (after its newest close or
+ * withdrawal), every record of an op counted, the first op of the table
+ * with a spoken record wins, with its newest spoken record; when none is
+ * spoken, the newest record of the first op of the table. So a silent op (a renumber, a move, the
  * owner's own reopen or answer, which the owner needs no voice to know)
  * never hides an agent's words that landed in the same step: the change
  * carries the spoken record's op, id, text and spoken text, and the
@@ -943,15 +942,21 @@ function itemChanges(
   const { ops, ended, leftOut } = itemOps(was, item);
   if (ops.length === 0) return { changes: [], leftOut };
   const previousToken = was.number === item.number ? null : was.number;
-  // The newest entry of each op that the previous snapshot did not hold:
-  // the record of this step that made it. An op that holds with no such
-  // entry (a field a reopen set, an entry that left the ten) has no record
-  // of its own here to choose.
+  // The entries of each op that the previous snapshot did not hold, the
+  // newest first: the records of this step that made it. An op that holds
+  // with no such entry (a field a reopen set, an entry that left the ten)
+  // has no record of its own here to choose. Every entry of an op is a
+  // candidate, so a silent entry of an op (the owner's answer) never
+  // hides a spoken one of the same op (an answer an agent relayed). An
+  // item the step did not end is told from its live round only: the
+  // entries after its newest close or withdrawal, so the words of a round
+  // the step closed are not brought back by a later reopen.
   const shown = new Set(was.diff.map((entry) => entry.id));
-  const candidates = ops.flatMap((op) => {
-    const entry = item.diff.findLast((e) => e.op === op && !shown.has(e.id));
-    return entry === undefined ? [] : [entry];
-  });
+  const lastEnd = item.diff.findLastIndex((e) => e.op === "closed" || e.op === "withdrawn");
+  const told = ended || lastEnd < 0 ? item.diff : item.diff.slice(lastEnd + 1);
+  const candidates = ops.flatMap((op) =>
+    told.filter((e) => e.op === op && !shown.has(e.id)).toReversed(),
+  );
   const chosen = ended
     ? candidates[0]
     : (candidates.find((entry) => entrySpoken(entry, item.summary)) ?? candidates[0]);
@@ -1090,80 +1095,15 @@ function diffPulse(
       }
     }
   }
-  for (const [id, { item, project }] of before) {
+  // An item that left the board is never a change (change
+  // pulse-causal-scope): an archive is the board's housekeeping of an item
+  // already closed or withdrawn, by its retention, by a reached checkpoint
+  // or by an archive record from this machine or another, and the owner
+  // need not learn it. The board, its counts and the item's own history
+  // (its archive entry) show it; the trigger log counts it.
+  for (const [id] of before) {
     if (onBoard.has(id)) continue;
-    const folded = fold.items.get(id);
-    // Archived by a reached checkpoint: a record of the project, not of the
-    // item, so no change of the item (change pulse-causal-scope).
-    if (folded?.archivedByCheckpoint === true) {
-      leaveOut(leftOut, "checkpoint");
-      continue;
-    }
-    // The archive record that took the item off, when one did (design
-    // D15): the change carries its id, its time, its device and its
-    // sentence together. A retention that passed or a checkpoint reached
-    // with no archive record yet made no record of the item: no id, the
-    // instant it took effect and the fixed sentence.
-    const record = folded?.archiveRecord ?? null;
-    let source: { readonly id: string | null; readonly at: string; readonly device: string | null };
-    // The archive's sentence as the item's recent changes show it, by the
-    // one rule of an entry's sentence (change pulse-sentence-key): the
-    // fixed sentence an earlier release stored in another language is
-    // shown in English too.
-    let sentence = entrySentence(ARCHIVED_ENTRY);
-    if (record !== null) {
-      source = { id: record.id, at: isoOf(record.at), device: record.device };
-      // The entry left the ten only when ten later changes followed: the fixed sentence then.
-      const entry = folded!.diff.find((e) => e.id === record.id);
-      if (entry !== undefined) sentence = entrySentence(entry);
-    } else {
-      const device =
-        folded !== undefined && folded.archivedAt !== null ? folded.archivedDevice : null;
-      const ms = folded?.archivedAt ?? context.now;
-      source = { id: null, at: isoOf(device === null ? Math.min(ms, context.now) : ms), device };
-    }
-    // Every archive is silent: it takes off an item already closed or
-    // withdrawn, by its retention, on this machine or on another (change
-    // pulse-silence, change pulse-causal-scope). Its sentence stands.
-    changes.push({
-      op: "archived",
-      token: item.number,
-      previous_token: null,
-      item: id,
-      kind: item.kind,
-      project,
-      project_name: nameOf(project),
-      project_spoken_name: spokenOf(project),
-      // The archive record's own write when one took the item off
-      // (even when its entry aged out of the ten); a retention or a
-      // checkpoint that reached with no record is the product's.
-      actor:
-        source.id === null
-          ? "product"
-          : actorOf(
-              folded?.diff.find((entry) => entry.id === source.id)?.authority ??
-                folded?.archiveRecord?.authority,
-            ),
-      summary: item.summary,
-      waiting: item.waiting,
-      state: item.state,
-      origin: origin(source.device),
-      at: source.at,
-      id: source.id,
-      ...sentence,
-      spoken_text: null,
-      spoken: null,
-      spoken_summary: null,
-      // An archive carries its fixed sentence alone (change pulse-writing-language).
-      language: null,
-      // The item's details as the previous snapshot holds them (change
-      // pulse-whole-item); an archive holds no answer, no reason and no
-      // list of edited fields.
-      details: item.details,
-      changed: null,
-      answer: null,
-      reason: null,
-    });
+    leaveOut(leftOut, fold.items.get(id)?.archivedByCheckpoint === true ? "checkpoint" : "archive");
   }
   // One change per block whose lines differ from the same block's before
   // (design D11): a session's block by its session, the 2.2.0 one apart.

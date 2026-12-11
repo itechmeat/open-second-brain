@@ -253,6 +253,36 @@ describe("the loop checks at the interval and at every boundary", () => {
     expect(recordsOn(a.machine).map((r) => r.kind)).toEqual(kinds);
   });
 
+  test("an archive is the board's housekeeping: the page and the stream follow it, no change is logged or counted (change pulse-causal-scope)", async () => {
+    const a = writerMachine("dev-a", { pulse_web: "on" });
+    rememberFreePort(a.store);
+    const token = raiseOn(a.machine, caller, "Closed and kept");
+    writeOn(
+      a.machine,
+      { project: null, session: null, authority: "human" },
+      { changes: [{ action: "close", number: token }] },
+    );
+    const before = refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot;
+    const boundary = Date.parse(before.next_change_at!);
+    const service = await start(a, new TestClock(boundary - 32_500));
+    expect(a.page()).toContain("Closed and kept");
+    const lines = changeLines(a).length;
+    const events = await fetch(`${service.web.address}events`);
+    const stream = readStream(events, (text) => revisionsOf(text).includes(1));
+    // The page and the web document lose the item at the boundary: the
+    // Markdown page is written again and the stream announces a revision.
+    expect(await until(() => !(a.page() ?? "").includes("Closed and kept"))).toBe(true);
+    expect(revisionsOf(await stream)).toEqual([0, 1]);
+    const board = (await (await fetch(`${service.web.address}board.json`)).json()) as PulseWebBoard;
+    expect(JSON.stringify(board)).not.toContain("Closed and kept");
+    // No change: the newest-change clock logs none, and the board's last
+    // change stays the close's, so the next batch counts from it.
+    expect(changeLines(a).length).toBe(lines);
+    const after = readPulseSnapshot(a.store)!;
+    expect(after.groups.flatMap((g) => g.items)).toEqual([]);
+    expect(after.last_change_at).toBe(before.last_change_at);
+  });
+
   test("a session's work lines leave the page when the session went silent, at the boundary", async () => {
     const a = writerMachine();
     writeOn(a.machine, caller, withChangeText({ lines: { now: "Working on the parser" } }));

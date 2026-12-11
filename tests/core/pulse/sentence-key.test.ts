@@ -607,28 +607,6 @@ const ROWS: ReadonlyArray<Row> = [
   },
   {
     list: "changes",
-    op: "archived",
-    made: "an archive record",
-    actor: "agent",
-    origin: "local",
-    text: "fixed",
-    spoken: "null",
-    key: "item.archived",
-    language: "null",
-  },
-  {
-    list: "changes",
-    op: "archived",
-    made: "a retention that ended with no archive record",
-    actor: "product",
-    origin: "time",
-    text: "fixed",
-    spoken: "null",
-    key: "item.archived",
-    language: "null",
-  },
-  {
-    list: "changes",
     op: "raised",
     made: "the sample of `trigger test`",
     actor: "agent",
@@ -705,6 +683,10 @@ const NOT_DELIVERED: ReadonlyArray<PulseSentenceKey> = [
   "item.renamed",
   "item.adopted",
   "item.stale",
+  // The board's housekeeping makes no change (change pulse-causal-scope):
+  // the sentence of an archive entry in an item's history, and of an
+  // archive a queue an earlier release left, which the compaction drops.
+  "item.archived",
 ];
 
 const rowOf = (made: string): Row => {
@@ -855,7 +837,7 @@ describe("every row of the per-op table, on a real change", () => {
     expectRow(rowOf("the owner's mark of a notice seen on the page"), ofOp(changes, "closed"));
   });
 
-  test("a move, a renumber, an archive record, a rename and an adoption carry theirs", () => {
+  test("a move, a renumber, a rename and an adoption carry theirs; an archive record makes no change", () => {
     const b = burstBoard();
     const open = itemsIn(b, "alpha", "open")[0]!;
     const fold = (record: StoreRecord) => foldBoard(b.records).after([record]);
@@ -869,10 +851,12 @@ describe("every row of the per-op table, on a real change", () => {
       ofOp(fold(renumberRec({ at: NEXT_AT, item: displaced.id, n: 70 })), "renumbered"),
     );
     const done = itemsIn(b, "alpha", "done")[0]!;
-    expectRow(
-      rowOf("an archive record"),
-      ofOp(fold(archive2Rec(done.id, NEXT_AT, "retention", done.closeRef)), "archived"),
-    );
+    const archived = fold(archive2Rec(done.id, NEXT_AT, "retention", done.closeRef));
+    expect([archived.changes, archived.line_changes, archived.project_changes]).toEqual([
+      [],
+      [],
+      [],
+    ]);
     expectRow(
       rowOf("a rename of letters, by the owner or the agent's tool"),
       ofOp(fold(renameAlpha(b, "human")), "letters_changed"),
@@ -880,7 +864,7 @@ describe("every row of the per-op table, on a real change", () => {
     expectRow(rowOf("an adoption of a 2.2.0 group"), ofOp(fold(adoptNotes(b)), "group_adopted"));
   });
 
-  test("time: a retention that ends and an agent's silence carry theirs", () => {
+  test("time: an agent's silence carries its own; a retention that ends makes no change", () => {
     const b = burstBoard();
     const board = foldBoard(b.records);
     const stale = board.refresh(BOARD_T0 + PULSE_STALE_MS + 2 * 60 * 60 * 1000);
@@ -889,10 +873,7 @@ describe("every row of the per-op table, on a real change", () => {
       stale.project_changes.find((c) => c.op === "agent_stale" && c.project === "alpha"),
     );
     const later = board.refresh(BOARD_T0 + 9 * 24 * 60 * 60 * 1000);
-    expectRow(
-      rowOf("a retention that ended with no archive record"),
-      later.changes.find((c) => c.op === "archived" && c.id === null),
-    );
+    expect(later.changes.filter((c) => c.op === "archived")).toEqual([]);
   });
 
   test("the sample of trigger test carries its own", async () => {
@@ -998,6 +979,29 @@ describe("every row of the per-op table, on a real change", () => {
       expect(entry!.text).toBe(pulseSentence(key));
       expect(entry!.sentence_values).toEqual({});
     }
+    // An archive entry stays in the item's history: an archived item the
+    // owner reopens is back on the board with it.
+    const archived = itemsIn(b, "alpha", "archived")[0]!;
+    board.after([
+      transitionRec({
+        at: NEXT_AT + 1000,
+        item: archived.id,
+        op: "reopened",
+        closes: archived.closeRef!,
+        authority: "human",
+        agent: "owner",
+        fixed: true,
+        text: pulseSentence("item.reopened_by_owner_terminal"),
+      }),
+    ]);
+    const back = readPulseSnapshot(board.handle)!
+      .groups.flatMap((g) => g.items)
+      .find((i) => i.id === archived.id)!;
+    expect(back.diff.find((e) => e.op === "archived")).toMatchObject({
+      sentence_key: "item.archived",
+      sentence_values: {},
+      text: pulseSentence("item.archived"),
+    });
     // A stale mark a queue 2.2.0 left, read before the compaction turns it into a project change.
     const stale = namedQueueChanges(
       queueOf({

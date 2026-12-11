@@ -27,27 +27,42 @@ const T = Date.UTC(2026, 10, 2, 9, 0, 0);
 /** The state of an item as a change carries it. */
 type PulseState = PulseItemChange["state"];
 
-/** A lifecycle op of an item, and the state it leaves the item in. */
-type LifeOp = "raised" | "edited" | "answered" | "closed" | "withdrawn" | "reopened" | "archived";
+/** A lifecycle op of an item: the ops a queue holds for one item. */
+type LifeOp =
+  | "raised"
+  | "edited"
+  | "answered"
+  | "closed"
+  | "withdrawn"
+  | "reopened"
+  | "archived"
+  | "moved"
+  | "renumbered";
 
-/** The ops an item in `state` can take next; an archived item takes none. */
 /** Where an item stands in its walk: not raised yet, a state, or archived. */
 type LifeState = "none" | "open" | "answered" | "done" | "withdrawn" | "archived";
 
+/**
+ * The ops an item in each place can take next. A move and a renumber
+ * keep the state (an item closed and kept can be moved; a renumber of an
+ * item that is over is left out of a queue); an archived item can only
+ * come back, by a reopen (the owner's move refuses an archived item).
+ */
 const NEXT: Readonly<Record<LifeState, ReadonlyArray<LifeOp>>> = {
   none: ["raised"],
-  open: ["edited", "answered", "closed", "withdrawn"],
-  answered: ["edited", "answered", "closed", "withdrawn"],
-  done: ["reopened", "archived"],
-  withdrawn: ["reopened", "archived"],
-  archived: [],
+  open: ["edited", "answered", "closed", "withdrawn", "moved", "renumbered"],
+  answered: ["edited", "answered", "closed", "withdrawn", "moved", "renumbered"],
+  done: ["reopened", "archived", "moved", "renumbered"],
+  withdrawn: ["reopened", "archived", "moved", "renumbered"],
+  archived: ["reopened"],
 };
 
-/** The state an op leaves an item in, from `state`. */
+const ENDED: ReadonlySet<string> = new Set(["done", "withdrawn"]);
+
+/** The state an op leaves an item in, from `state`: an edit, a move, a renumber and an archive keep it. */
 function stateAfter(op: LifeOp, state: PulseState): PulseState {
   switch (op) {
     case "raised":
-    case "edited":
     case "reopened":
       return "open";
     case "answered":
@@ -56,10 +71,25 @@ function stateAfter(op: LifeOp, state: PulseState): PulseState {
       return "done";
     case "withdrawn":
       return "withdrawn";
+    case "edited":
+    case "moved":
+    case "renumbered":
     case "archived":
       return state;
   }
 }
+
+/** Where an item stands after `op`. */
+const placeAfter = (op: LifeOp, state: PulseState): LifeState =>
+  op === "archived" ? "archived" : stateAfter(op, state);
+
+/**
+ * The changes of one item a compacted queue sends, when the item is not
+ * left out whole: every change but an archive (the board's housekeeping)
+ * and a renumber of the item while it is over.
+ */
+const sendable = (changes: ReadonlyArray<PulseItemChange>): PulseItemChange[] =>
+  changes.filter((c) => c.op !== "archived" && !(c.op === "renumbered" && ENDED.has(c.state)));
 
 let serial = 0;
 
@@ -134,6 +164,22 @@ describe("an item's last state in the queue decides whether its changes go", () 
       ["raised", "withdrawn", "reopened", "edited"],
     ],
     [["raised", "closed", "reopened", "withdrawn", "archived"], []],
+    // Back from the archive: live again, every change goes but the archive.
+    [
+      ["raised", "closed", "archived", "reopened"],
+      ["raised", "closed", "reopened"],
+    ],
+    // A move or a renumber keeps the state: the item's last state decides.
+    [["raised", "closed", "moved"], []],
+    [["raised", "renumbered", "closed"], []],
+    [
+      ["raised", "closed", "reopened", "moved"],
+      ["raised", "closed", "reopened", "moved"],
+    ],
+    [
+      ["raised", "moved", "renumbered", "answered"],
+      ["raised", "moved", "renumbered", "answered"],
+    ],
   ] as const)("%j is sent as %j", (ops, sent) => {
     const changes = lifecycle("item-1", ops);
     const out = compact(changes);
@@ -148,42 +194,68 @@ describe("an item's last state in the queue decides whether its changes go", () 
     expect(out.line).toBeNull();
   });
 
-  test("an item not raised inside the queue keeps its ending changes", () => {
-    const changes = lifecycle("item-1", ["edited", "closed", "reopened", "closed"]);
-    expect(compact(changes).changes.changes).toEqual(changes);
+  test("an item not raised inside the queue keeps its ending changes, and loses its archive and the renumber of it while over", () => {
+    const changes = lifecycle("item-1", ["edited", "closed", "renumbered", "archived"]);
+    const out = compact(changes);
+    expect(out.changes.changes).toEqual(changes.slice(0, 2));
+    expect(out.line).toBe(
+      "compacted the queue before sending it: 1 of renumbers of closed or withdrawn items left out; " +
+        "1 of archives the board's housekeeping made left out",
+    );
+  });
+
+  test("a queue of nothing but archives sends nothing, and the log counts them", () => {
+    const changes = Array.from({ length: 41 }, (_, i) =>
+      change(`item-${i}`, "archived", i % 2 === 0 ? "done" : "withdrawn"),
+    );
+    const out = compact(changes);
+    expect(out.changes.changes).toEqual([]);
+    expect(out.line).toBe(
+      "compacted the queue before sending it: 41 of archives the board's housekeeping made left out",
+    );
   });
 });
 
 describe("the queue's coalescing over random lifecycles (property)", () => {
   const ASK_BEARING: ReadonlySet<string> = new Set(["raised", "edited", "answered", "reopened"]);
 
-  test("an item's changes are all gone exactly when it was raised inside and ends ended", () => {
+  test("an item's changes are all gone exactly when it was raised inside and ends ended; otherwise every change goes but its housekeeping", () => {
     const rng = seededRandom(20261211);
-    for (let run = 0; run < 400; run++) {
+    const seen = new Set<string>();
+    let returns = 0;
+    for (let run = 0; run < 600; run++) {
       // Three items, each a random walk through its lifecycle; some begin
-      // inside the queue with their raise, others were raised before it.
+      // inside the queue with their raise, others were raised before it,
+      // from a random place (an archived one included).
       const walks = ["item-a", "item-b", "item-c"].map((item) => {
         const raisedInside = rng() < 0.6;
-        const start: PulseState = pick(rng, ["open", "answered", "done", "withdrawn"] as const);
-        let state: LifeState = raisedInside ? "none" : start;
+        const startPlace: LifeState = raisedInside
+          ? "none"
+          : pick(rng, ["open", "answered", "done", "withdrawn", "archived"] as const);
+        const start: PulseState =
+          startPlace === "archived"
+            ? pick(rng, ["done", "withdrawn"] as const)
+            : startPlace === "none"
+              ? "open"
+              : startPlace;
+        let place = startPlace;
+        let state = start;
         const ops: LifeOp[] = [];
-        const length = 1 + Math.floor(rng() * 6);
+        const length = 1 + Math.floor(rng() * 7);
         for (let i = 0; i < length; i++) {
-          const choices: ReadonlyArray<LifeOp> = NEXT[state];
-          if (choices.length === 0) break;
-          const op: LifeOp = pick(rng, choices);
+          const op: LifeOp = pick(rng, NEXT[place]);
           ops.push(op);
-          state =
-            op === "archived"
-              ? "archived"
-              : stateAfter(op, state === "none" ? "open" : (state as PulseState));
+          seen.add(op);
+          if (place === "archived" && op === "reopened") returns += 1;
+          place = placeAfter(op, state);
+          state = stateAfter(op, state);
         }
         return {
           item,
           raisedInside,
           start,
           ops,
-          ended: ["done", "withdrawn", "archived"].includes(state),
+          ended: place === "archived" || ENDED.has(state),
         };
       });
       // Interleave the three walks, each in its own order.
@@ -201,18 +273,36 @@ describe("the queue's coalescing over random lifecycles (property)", () => {
       }
       const sent = compact(queued).changes.changes;
       for (const w of walks) {
-        if (w.ops.length === 0) continue;
         const mine = queued.filter((c) => c.item === w.item);
         const out = sent.filter((c) => c.item === w.item);
         const label = `${w.raisedInside ? "raised inside" : "raised before"}: ${w.ops.join(" ")}`;
-        expect(out.length === 0, label).toBe(w.raisedInside && w.ended);
+        if (w.raisedInside && w.ended) {
+          expect(out, label).toEqual([]);
+          continue;
+        }
+        // Every change goes, in queue order, but an archive and a renumber while over.
+        expect(out, label).toEqual(sendable(mine));
         if (!w.ended) {
-          // Live at the end: every change goes, the last ask-bearing one included.
-          expect(out, label).toEqual(mine);
+          // Live at the end: its last ask-bearing change is among them.
           const ask = mine.findLast((c) => ASK_BEARING.has(c.op));
           if (ask !== undefined) expect(out, label).toContainEqual(ask);
         }
       }
     }
+    // The generator reached every op, and the return from the archive.
+    expect(returns).toBeGreaterThan(0);
+    expect([...seen].toSorted()).toEqual(
+      [
+        "answered",
+        "archived",
+        "closed",
+        "edited",
+        "moved",
+        "raised",
+        "renumbered",
+        "reopened",
+        "withdrawn",
+      ].toSorted(),
+    );
   });
 });

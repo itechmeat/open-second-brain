@@ -1910,7 +1910,7 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     ]);
   });
 
-  test("outside projects carries null; an archive with no record keeps id null and gains only the name", () => {
+  test("outside projects carries null; a retention end queues no change", () => {
     withCommand();
     holdDispatcher();
     write(
@@ -1933,18 +1933,14 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     holdDispatcher();
     const closedAt = Date.parse(onDisk().last_change_at!);
     refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
-    const archived = queue().changes.filter(
-      (c) => c.op === "archived" && c.summary === "Closed soon",
-    );
-    expect(archived).toEqual([
-      expect.objectContaining({
-        id: null,
-        project: "my-app",
-        project_name: "My App",
-        text: "Archived after its retention ended.",
-      }),
-    ]);
-    expect(Object.keys(archived[0]!).toSorted()).toEqual(CHANGE_KEYS);
+    // The archive is the board's housekeeping: the item left the board and no change was queued.
+    expect(
+      onDisk()
+        .groups.flatMap((g) => g.items)
+        .map((i) => i.summary),
+    ).not.toContain("Closed soon");
+    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([]);
+    expect(Object.keys(queue().changes[0]!).toSorted()).toEqual(CHANGE_KEYS);
   });
 
   /**
@@ -2398,7 +2394,7 @@ describe("the whole item in the change document (change pulse-whole-item)", () =
     ).toEqual([expect.objectContaining({ answer: "Use the first schema." })]);
   });
 
-  test("an archived change carries the item's details", () => {
+  test("an archive queues no change, though the item had details", () => {
     withCommand();
     holdDispatcher();
     write({
@@ -2417,16 +2413,15 @@ describe("the whole item in the change document (change pulse-whole-item)", () =
     write({ changes: [{ action: "close", number: token }] });
     holdDispatcher();
     const closedAt = Date.parse(onDisk().last_change_at!);
+    const queued = queue().changes.length;
     refresh(closedAt + 8 * 24 * 60 * 60 * 1000);
-    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([
-      expect.objectContaining({
-        summary: "Archived whole",
-        details,
-        changed: null,
-        answer: null,
-        reason: null,
-      }),
-    ]);
+    expect(
+      onDisk()
+        .groups.flatMap((g) => g.items)
+        .map((i) => i.summary),
+    ).not.toContain("Archived whole");
+    expect(queue().changes).toHaveLength(queued);
+    expect(queue().changes.filter((c) => c.op === "archived")).toEqual([]);
   });
 });
 

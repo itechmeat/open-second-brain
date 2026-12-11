@@ -101,6 +101,16 @@ interface Case {
   readonly label: string;
   readonly before?: (board: RichBoard) => ReadonlyArray<StoreRecord>;
   readonly record: (board: RichBoard, handle: StoreHandle) => StoreRecord | "setting";
+  /**
+   * What the case claims of a stale item, asserted so the case cannot pass
+   * vacuously: the item of id `id` is stale before the record (`before`)
+   * and after it (`after`), as the snapshots on disk show.
+   */
+  readonly stale?: {
+    readonly id: (board: RichBoard) => string;
+    readonly before?: boolean;
+    readonly after?: boolean;
+  };
 }
 
 const SETTINGS_NAMES = "pulse.project_names";
@@ -127,10 +137,12 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
       label: "the owner adopts a 2.2.0 group whose three agents went silent",
       record: (b) =>
         adoptRec({ at: NEXT_AT, old_key: "attic", project_id: b.ids.alpha, authority: "human" }),
+      stale: { id: (b) => b.attic[0]!.id, before: true, after: true },
     },
     {
       label: "the owner adopts a 2.2.0 group of stale items into outside projects",
       record: () => adoptRec({ at: NEXT_AT, old_key: "attic", outside: true, authority: "human" }),
+      stale: { id: (b) => b.attic[0]!.id, before: true, after: true },
     },
   ],
   "pulse-move": [
@@ -145,14 +157,18 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
     {
       label: "the owner moves a stale item",
       record: (b) => moveRec(b.staleItems[0]!.id, b.ids.beta, 42, NEXT_AT),
+      stale: { id: (b) => b.staleItems[0]!.id, before: true },
     },
     {
       label: "the owner moves a stale item to a project its agent has no item in",
       record: (b) => moveRec(b.staleItems[2]!.id, b.ids.gamma, 1, NEXT_AT),
+      stale: { id: (b) => b.staleItems[2]!.id, before: true, after: true },
     },
     {
       label: "the owner moves an open item into a project where its agent went silent",
-      record: (b) => moveRec(one(b, "beta", "open").id, b.delta, 9, NEXT_AT),
+      // A fresh item of agent-4, which is silent in delta: stale there at once.
+      record: (b) => moveRec(b.fresh.id, b.delta, 9, NEXT_AT),
+      stale: { id: (b) => b.fresh.id, before: false, after: true },
     },
   ],
   "pulse-rename": [
@@ -160,6 +176,7 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
     { label: "the agent's tool renames letters", record: (b) => renameAlpha(b, "agent") },
     {
       label: "the owner renames a project whose items are stale",
+      stale: { id: (b) => b.staleItems[0]!.id, before: true, after: true },
       record: (b) =>
         renameRec({
           at: NEXT_AT,
@@ -191,12 +208,13 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
       record: (b) =>
         raiseRec({
           at: OLD_RAISE_AT,
-          item: ref(OLD_RAISE_AT),
+          item: OLD_RAISE_ID,
           project_id: b.delta,
           n: 62,
           device: "dev-b",
           agent: "agent-7",
         }),
+      stale: { id: () => OLD_RAISE_ID, after: true },
     },
     {
       label: "an agent raises a notice that replaces three",
@@ -220,6 +238,8 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
     },
     {
       label: "a silent agent edits one of its stale items",
+      // Stale before; the edit is the agent's news, so not after.
+      stale: { id: (b) => b.staleItems[0]!.id, before: true, after: false },
       record: (b) =>
         transitionRec({
           at: NEXT_AT,
@@ -250,6 +270,7 @@ const CASES: Readonly<Record<string, ReadonlyArray<Case>>> = {
           authority: "human",
           agent: "owner",
         }),
+      stale: { id: (b) => b.staleItems[3]!.id, before: false, after: true },
     },
     {
       label: "an edit of a notice that replaces the two others",
@@ -383,6 +404,7 @@ const CLOSE_REF = ref(NEXT_AT - 30_000);
 const STALE_CLOSE_REF = ref(NEXT_AT - 30_000);
 /** A raise four days before the board's first record, an hour after project `delta` began. */
 const OLD_RAISE_AT = BOARD_T0 - 4 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000;
+const OLD_RAISE_ID = ref(OLD_RAISE_AT);
 
 /** The settings record of `key` the owner's verb appends. */
 function appendSetting(handle: StoreHandle, key: string, board: BurstBoard): void {
@@ -451,13 +473,64 @@ describe("no single record makes more than one change (change pulse-causal-scope
       putRecords(m, c.before(board));
       refresh(NEXT_AT - 10_000);
     }
+    const staleOf = (): boolean | undefined => {
+      if (c.stale === undefined) return undefined;
+      const id = c.stale.id(board);
+      return readPulseSnapshot(handle)!
+        .groups.flatMap((g) => g.items)
+        .find((i) => i.id === id)?.stale;
+    };
+    if (c.stale?.before !== undefined) expect(staleOf()).toBe(c.stale.before);
     const record = c.record(board, handle);
     if (record === "setting") appendSetting(handle, kind, board);
     else putRecords(m, [record]);
     const changes = refresh(AFTER_AT);
+    if (c.stale?.after !== undefined) expect(staleOf()).toBe(c.stale.after);
     expect(events(changes).length).toBeLessThanOrEqual(1);
   });
+
+  // The same records on a board where the agents' silence boundaries fall
+  // after the previous snapshot was built and before the rebuild measured
+  // (`built_at < boundary <= now`): time makes its own changes in the step,
+  // the same on a twin machine that gets no record, and the record adds at
+  // most one change to them.
+  test.each(all)(
+    "%s: %s adds at most one change to those time makes in the same step",
+    (kind, _label, c) => {
+      const late = BOARD_T0 + PULSE_STALE_MS + 2 * 60 * 60 * 1000;
+      const run = (withRecord: boolean): string[] => {
+        const board = richBoard();
+        const { m, handle, refresh } = boardOn(board.records);
+        if (c.before !== undefined) {
+          putRecords(m, c.before(board));
+          refresh(NEXT_AT - 10_000);
+        }
+        if (withRecord) {
+          const record = c.record(board, handle);
+          if (record === "setting") appendSetting(handle, kind, board);
+          else putRecords(m, [record]);
+        }
+        return keyed(refresh(late));
+      };
+      const time = run(false);
+      // Time alone tells the silences whose boundary passed in the step.
+      expect(time.filter((k) => k.startsWith("project agent_stale")).length).toBeGreaterThan(0);
+      const added = [...run(true)];
+      for (const k of time) {
+        const at = added.indexOf(k);
+        if (at >= 0) added.splice(at, 1);
+      }
+      expect(added.length, added.join(" | ")).toBeLessThanOrEqual(1);
+    },
+  );
 });
+
+/** Every change of a rebuild as a key: its list, op, and the item or the project and agent. */
+const keyed = (changes: PulseChanges): string[] => [
+  ...changes.changes.map((c) => `item ${c.op} ${c.item}`),
+  ...changes.line_changes.map((c) => `lines ${c.project} ${c.session ?? ""}`),
+  ...changes.project_changes.map((c) => `project ${c.op} ${c.project} ${c.agent ?? ""}`),
+];
 
 describe("the project-level records make their one project change and none per item", () => {
   test("an adoption is one group_adopted change, silent, and no adopted item change", () => {
@@ -578,13 +651,24 @@ describe("the project-level records make their one project change and none per i
   });
 });
 
-/** The changes of the rebuild after `record` lands on the board with a past. */
+/** The changes of the rebuild after `record` lands on the board with a past, and the item states after it. */
 function onRich(record: (b: RichBoard) => StoreRecord, now: number = AFTER_AT) {
   const board = richBoard();
-  const { m, refresh } = boardOn(board.records);
+  const { m, handle, refresh } = boardOn(board.records);
+  const before = staleOn(handle);
   const made = record(board);
   putRecords(m, [made]);
-  return { board, made, changes: refresh(now) };
+  const changes = refresh(now);
+  return { board, made, changes, before, after: staleOn(handle) };
+}
+
+/** Whether each item of the snapshot on disk is stale, and the group it is in, by id. */
+function staleOn(handle: StoreHandle): ReadonlyMap<string, { stale: boolean; group: string }> {
+  return new Map(
+    readPulseSnapshot(handle)!.groups.flatMap((g) =>
+      g.items.map((i) => [i.id, { stale: i.stale, group: g.project }] as const),
+    ),
+  );
 }
 
 describe("a silence already told is no new boundary (change pulse-causal-scope)", () => {
@@ -604,20 +688,52 @@ describe("a silence already told is no new boundary (change pulse-causal-scope)"
     expect(snapshot.projects).toContainEqual(
       expect.objectContaining({ project: "beta", adopted: ["kept"] }),
     );
+    // The fresh item of agent-4 in beta is not stale, though its agent is silent in delta.
+    expect(staleOn(handle).get(board.fresh.id)).toEqual({ stale: false, group: "beta" });
   });
 
   test("an adoption of a group whose three agents went silent is its one group_adopted, and no agent_stale", () => {
-    const { made, changes } = onRich((b) =>
+    const {
+      made,
+      changes,
+      board,
+      before,
+      after: afterStep,
+    } = onRich((b) =>
       adoptRec({ at: NEXT_AT, old_key: "attic", project_id: b.ids.alpha, authority: "human" }),
     );
+    for (const item of board.attic) {
+      expect(before.get(item.id)).toEqual({ stale: true, group: "attic" });
+      expect(afterStep.get(item.id)).toEqual({ stale: true, group: "alpha" });
+    }
     expect(events(changes)).toEqual([["project", "group_adopted"]]);
     expect(changes.project_changes[0]).toMatchObject({ group: "attic", id: made.id });
   });
 
   test("a move of a stale item is its moved change alone", () => {
-    const { board, changes } = onRich((b) => moveRec(b.staleItems[0]!.id, b.ids.beta, 42, NEXT_AT));
+    const {
+      board,
+      changes,
+      before,
+      after: afterStep,
+    } = onRich((b) => moveRec(b.staleItems[0]!.id, b.ids.gamma, 2, NEXT_AT));
+    // Stale before, and stale after in a project where its agent never wrote.
+    expect(before.get(board.staleItems[0]!.id)).toEqual({ stale: true, group: "delta" });
+    expect(afterStep.get(board.staleItems[0]!.id)).toEqual({ stale: true, group: "gamma" });
     expect(events(changes)).toEqual([["item", "moved"]]);
     expect(changes.changes[0]!.item).toBe(board.staleItems[0]!.id);
+  });
+
+  test("a move of a fresh item into a project where its agent went silent is its moved change alone", () => {
+    const {
+      board,
+      changes,
+      before,
+      after: afterStep,
+    } = onRich((b) => moveRec(b.fresh.id, b.delta, 9, NEXT_AT));
+    expect(before.get(board.fresh.id)).toEqual({ stale: false, group: "beta" });
+    expect(afterStep.get(board.fresh.id)).toEqual({ stale: true, group: "delta" });
+    expect(events(changes)).toEqual([["item", "moved"]]);
   });
 
   test("a stale tick tells only the silences that began in the step", () => {
@@ -628,22 +744,28 @@ describe("a silence already told is no new boundary (change pulse-causal-scope)"
     expect(changes.project_changes.map((c) => [c.op, c.project, c.agent])).toEqual([
       ["agent_stale", "alpha", "agent-1"],
       ["agent_stale", "beta", "agent-2"],
+      ["agent_stale", "beta", "agent-4"],
       ["agent_stale", "notes", "agent-1"],
       ["agent_stale", "outside projects", "agent-3"],
     ]);
   });
 
   test("an item a sync brings already stale is told by its raise alone", () => {
-    const { made, changes } = onRich((b) =>
+    const {
+      made,
+      changes,
+      after: afterStep,
+    } = onRich((b) =>
       raiseRec({
         at: OLD_RAISE_AT,
-        item: ref(OLD_RAISE_AT),
+        item: OLD_RAISE_ID,
         project_id: b.delta,
         n: 62,
         device: "dev-b",
         agent: "agent-7",
       }),
     );
+    expect(afterStep.get(OLD_RAISE_ID)).toEqual({ stale: true, group: "delta" });
     expect(events(changes)).toEqual([["item", "raised"]]);
     expect(changes.changes[0]).toMatchObject({ id: made.id, origin: "sync" });
   });
@@ -654,7 +776,7 @@ describe("a silence already told is no new boundary (change pulse-causal-scope)"
     // one change of the step. The agent's other item there is closed too,
     // so no item of the agent was stale in the project before the reopen.
     const board = richBoard();
-    const { m, refresh } = boardOn(board.records);
+    const { m, handle, refresh } = boardOn(board.records);
     const item = board.staleItems[3]!;
     const close = ref(NEXT_AT - 30_000);
     putRecords(m, [
@@ -662,6 +784,7 @@ describe("a silence already told is no new boundary (change pulse-causal-scope)"
       transitionRec({ at: NEXT_AT - 30_000, item: item.id, op: "closed", ref: close }),
     ]);
     refresh(NEXT_AT - 10_000);
+    expect(staleOn(handle).get(item.id)).toEqual({ stale: false, group: "delta" });
     putRecords(m, [
       transitionRec({
         at: NEXT_AT,
@@ -673,6 +796,7 @@ describe("a silence already told is no new boundary (change pulse-causal-scope)"
       }),
     ]);
     expect(events(refresh(AFTER_AT))).toEqual([["item", "reopened"]]);
+    expect(staleOn(handle).get(item.id)).toEqual({ stale: true, group: "delta" });
   });
 });
 

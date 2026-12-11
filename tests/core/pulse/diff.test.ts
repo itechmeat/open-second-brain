@@ -391,8 +391,9 @@ describe("the change a rebuild reports for an item (design D15)", () => {
     expect(diffOn(b, "Which database?").map((e) => e.op)).toEqual(["raised"]);
     write(a, agent, { changes: [{ action: "close", number: token, answer: "use A" }] });
     tick(8 * 24 * 60 * MINUTE);
-    // The retention ran out: the item left the board of a.
-    expect(changesOn(a).changes.map((c) => c.op)).toEqual(["archived"]);
+    // The retention ran out: the item left the board of a, which is the
+    // board's housekeeping and no change (change pulse-causal-scope).
+    expect(changesOn(a).changes.map((c) => c.op)).toEqual([]);
     // The other machine missed the close: the owner answers there.
     const answered = writeOn(b, owner, {
       changes: [{ action: "answer", number: token, text: "use B" }],

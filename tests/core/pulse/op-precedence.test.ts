@@ -20,7 +20,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
+import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { pulseSentence } from "../../../src/core/pulse/sentences.ts";
 import type { PulseChanges, PulseItemChange } from "../../../src/core/pulse/types.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -58,9 +58,14 @@ function oneStep(records: (b: BurstBoard) => ReadonlyArray<StoreRecord>) {
     refreshPulse(handle, { now: () => now, configPath: config }).changes;
   putRecords(m, board.records);
   refresh(BASELINE_AT);
+  // The token of each item on the baseline board, before the step.
+  const baseline = new Map(
+    readPulseSnapshot(handle)!.groups.flatMap((g) => g.items.map((i) => [i.id, i.number] as const)),
+  );
+  const tokenBefore = (item: string): string => baseline.get(item)!;
   const made = records(board);
   putRecords(m, made);
-  return { board, made, changes: refresh(AFTER_AT) };
+  return { board, made, tokenBefore, changes: refresh(AFTER_AT) };
 }
 
 /** An open question of `alpha` held on its own number, and a closed one with its close. */
@@ -75,21 +80,23 @@ const SECOND = NEXT_AT + 1000;
 
 /** The owner's verbs from a terminal: the product's fixed sentence, so silent. */
 const owner = {
-  close: (item: string, at: number) =>
+  close: (item: string, at: number, round = 1) =>
     transitionRec({
       at,
       item,
       op: "closed",
+      round,
       authority: "human",
       agent: "owner",
       text: pulseSentence("item.closed_by_owner_terminal"),
       fixed: true,
     }),
-  withdraw: (item: string, at: number) =>
+  withdraw: (item: string, at: number, round = 1) =>
     transitionRec({
       at,
       item,
       op: "withdrawn",
+      round,
       authority: "human",
       agent: "owner",
       text: pulseSentence("item.withdrawn_by_owner_terminal"),
@@ -229,7 +236,9 @@ describe("each record alone: the silent ops are silent and the spoken ones spoke
 
 /**
  * One pair of a step: the item it acts on, the silent record and the
- * spoken one (either order), the op and the record that must be told.
+ * spoken one (in the order given), the op and the record that must be
+ * told, and the token the item holds after the step when the step
+ * changed it.
  */
 interface Pair {
   readonly item: (b: BurstBoard) => BoardItem;
@@ -239,105 +248,186 @@ interface Pair {
   readonly by: number;
   /** Whether a voice says the change. */
   readonly spoken: boolean;
-  /** Whether the item's token changed in the step. */
-  readonly renumbered?: boolean;
+  /** The token the item holds after the step, when the step changed it; else its token stays. */
+  readonly token?: string;
 }
 
+const renumber70 = (i: BoardItem, at: number) => renumberRec({ at, item: i.id, n: 70 });
+const renumber71 = (i: BoardItem, at: number) => renumberRec({ at, item: i.id, n: 71 });
+const toBeta = (b: BurstBoard, i: BoardItem, at: number, n = 41) =>
+  moveRec(i.id, b.ids.beta, n, at);
+
+/**
+ * Every pair of a silent op with a spoken one, in both orders where both
+ * can happen. Where only one order is listed the other acts on an item
+ * that is over (an edit, an answer, a close or a withdrawal of a closed
+ * item), which the handler refuses ("reopen it with a reason first").
+ */
 const PAIRS: Readonly<Record<string, Pair>> = {
   // A renumber with each spoken op: the spoken record, with the new token.
   "a renumber and an agent's edit": {
     item: displacedOpen,
-    records: (_b, i) => [renumberRec({ at: FIRST, item: i.id, n: 70 }), agent.edit(i.id, SECOND)],
+    records: (_b, i) => [renumber70(i, FIRST), agent.edit(i.id, SECOND)],
     op: "edited",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "al70",
   },
   "an agent's edit and then a renumber": {
     item: displacedOpen,
-    records: (_b, i) => [agent.edit(i.id, FIRST), renumberRec({ at: SECOND, item: i.id, n: 70 })],
+    records: (_b, i) => [agent.edit(i.id, FIRST), renumber70(i, SECOND)],
     op: "edited",
     by: 0,
     spoken: true,
-    renumbered: true,
+    token: "al70",
   },
   "a renumber and an agent's relayed answer": {
     item: displacedOpen,
-    records: (_b, i) => [renumberRec({ at: FIRST, item: i.id, n: 70 }), agent.answer(i.id, SECOND)],
+    records: (_b, i) => [renumber70(i, FIRST), agent.answer(i.id, SECOND)],
     op: "answered",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "al70",
+  },
+  "an agent's relayed answer and then a renumber": {
+    item: displacedOpen,
+    records: (_b, i) => [agent.answer(i.id, FIRST), renumber70(i, SECOND)],
+    op: "answered",
+    by: 0,
+    spoken: true,
+    token: "al70",
   },
   "a renumber and an agent's reopen": {
     item: displacedDone,
-    records: (_b, i) => [renumberRec({ at: FIRST, item: i.id, n: 71 }), agent.reopen(i, SECOND)],
+    records: (_b, i) => [renumber71(i, FIRST), agent.reopen(i, SECOND)],
     op: "reopened",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "al71",
+  },
+  "an agent's reopen and then a renumber": {
+    item: displacedDone,
+    records: (_b, i) => [agent.reopen(i, FIRST), renumber71(i, SECOND)],
+    op: "reopened",
+    by: 0,
+    spoken: true,
+    token: "al71",
   },
   "a renumber and an agent's close": {
     item: displacedOpen,
-    records: (_b, i) => [renumberRec({ at: FIRST, item: i.id, n: 70 }), agent.close(i.id, SECOND)],
+    records: (_b, i) => [renumber70(i, FIRST), agent.close(i.id, SECOND)],
     op: "closed",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "al70",
+  },
+  "an agent's close and then a renumber": {
+    item: displacedOpen,
+    records: (_b, i) => [agent.close(i.id, FIRST), renumber70(i, SECOND)],
+    op: "closed",
+    by: 0,
+    spoken: true,
+    token: "al70",
   },
   "a renumber and an agent's withdrawal": {
     item: displacedOpen,
-    records: (_b, i) => [
-      renumberRec({ at: FIRST, item: i.id, n: 70 }),
-      agent.withdraw(i.id, SECOND),
-    ],
+    records: (_b, i) => [renumber70(i, FIRST), agent.withdraw(i.id, SECOND)],
     op: "withdrawn",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "al70",
   },
-  // The owner's move with each spoken op.
+  "an agent's withdrawal and then a renumber": {
+    item: displacedOpen,
+    records: (_b, i) => [agent.withdraw(i.id, FIRST), renumber70(i, SECOND)],
+    op: "withdrawn",
+    by: 0,
+    spoken: true,
+    token: "al70",
+  },
+  // The owner's move with each spoken op, in both orders.
   "the owner's move and an agent's edit": {
     item: openOf,
-    records: (b, i) => [moveRec(i.id, b.ids.beta, 41, FIRST), agent.edit(i.id, SECOND)],
+    records: (b, i) => [toBeta(b, i, FIRST), agent.edit(i.id, SECOND)],
     op: "edited",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "be41",
+  },
+  "an agent's edit and then the owner's move": {
+    item: openOf,
+    records: (b, i) => [agent.edit(i.id, FIRST), toBeta(b, i, SECOND)],
+    op: "edited",
+    by: 0,
+    spoken: true,
+    token: "be41",
   },
   "the owner's move and an agent's relayed answer": {
     item: openOf,
-    records: (b, i) => [moveRec(i.id, b.ids.beta, 41, FIRST), agent.answer(i.id, SECOND)],
+    records: (b, i) => [toBeta(b, i, FIRST), agent.answer(i.id, SECOND)],
     op: "answered",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "be41",
+  },
+  "an agent's relayed answer and then the owner's move": {
+    item: openOf,
+    records: (b, i) => [agent.answer(i.id, FIRST), toBeta(b, i, SECOND)],
+    op: "answered",
+    by: 0,
+    spoken: true,
+    token: "be41",
   },
   "the owner's move and an agent's reopen": {
     item: doneOf,
-    records: (b, i) => [moveRec(i.id, b.ids.beta, 41, FIRST), agent.reopen(i, SECOND)],
+    records: (b, i) => [toBeta(b, i, FIRST), agent.reopen(i, SECOND)],
     op: "reopened",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "be41",
+  },
+  "an agent's reopen and then the owner's move": {
+    item: doneOf,
+    records: (b, i) => [agent.reopen(i, FIRST), toBeta(b, i, SECOND)],
+    op: "reopened",
+    by: 0,
+    spoken: true,
+    token: "be41",
   },
   "the owner's move and an agent's close": {
     item: openOf,
-    records: (b, i) => [moveRec(i.id, b.ids.beta, 41, FIRST), agent.close(i.id, SECOND)],
+    records: (b, i) => [toBeta(b, i, FIRST), agent.close(i.id, SECOND)],
     op: "closed",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "be41",
+  },
+  "an agent's close and then the owner's move": {
+    item: openOf,
+    records: (b, i) => [agent.close(i.id, FIRST), toBeta(b, i, SECOND)],
+    op: "closed",
+    by: 0,
+    spoken: true,
+    token: "be41",
   },
   "the owner's move and an agent's withdrawal": {
     item: openOf,
-    records: (b, i) => [moveRec(i.id, b.ids.beta, 41, FIRST), agent.withdraw(i.id, SECOND)],
+    records: (b, i) => [toBeta(b, i, FIRST), agent.withdraw(i.id, SECOND)],
     op: "withdrawn",
     by: 1,
     spoken: true,
-    renumbered: true,
+    token: "be41",
   },
-  // The owner's reopen with each spoken op an agent makes after it.
+  "an agent's withdrawal and then the owner's move": {
+    item: openOf,
+    records: (b, i) => [agent.withdraw(i.id, FIRST), toBeta(b, i, SECOND)],
+    op: "withdrawn",
+    by: 0,
+    spoken: true,
+    token: "be41",
+  },
+  // The owner's reopen with each spoken op an agent makes after it (the
+  // other order acts on the closed item).
   "the owner's reopen and an agent's edit": {
     item: doneOf,
     records: (_b, i) => [owner.reopen(i, FIRST), agent.edit(i.id, SECOND)],
@@ -367,7 +457,39 @@ const PAIRS: Readonly<Record<string, Pair>> = {
     by: 1,
     spoken: true,
   },
-  // The owner's answer with each spoken op.
+  // The same op twice, one silent and one spoken: the spoken one, in either order.
+  // A close is reopened once: of two reopens of one close, from two
+  // machines, the later is refused by the fold and changes nothing, so the
+  // first is told, whoever wrote it.
+  "the owner's reopen and a later agent's reopen of the same close": {
+    item: doneOf,
+    records: (_b, i) => [owner.reopen(i, FIRST), agent.reopen(i, SECOND)],
+    op: "reopened",
+    by: 0,
+    spoken: false,
+  },
+  "an agent's reopen and a later owner's reopen of the same close": {
+    item: doneOf,
+    records: (_b, i) => [agent.reopen(i, FIRST), owner.reopen(i, SECOND)],
+    op: "reopened",
+    by: 0,
+    spoken: true,
+  },
+  "the owner's answer and an agent's relayed answer": {
+    item: openOf,
+    records: (_b, i) => [owner.answer(i.id, FIRST), agent.answer(i.id, SECOND)],
+    op: "answered",
+    by: 1,
+    spoken: true,
+  },
+  "an agent's relayed answer and then the owner's answer": {
+    item: openOf,
+    records: (_b, i) => [agent.answer(i.id, FIRST), owner.answer(i.id, SECOND)],
+    op: "answered",
+    by: 0,
+    spoken: true,
+  },
+  // The owner's answer with each other spoken op.
   "the owner's answer and an agent's edit": {
     item: openOf,
     records: (_b, i) => [owner.answer(i.id, FIRST), agent.edit(i.id, SECOND)],
@@ -380,13 +502,6 @@ const PAIRS: Readonly<Record<string, Pair>> = {
     records: (_b, i) => [agent.edit(i.id, FIRST), owner.answer(i.id, SECOND)],
     op: "edited",
     by: 0,
-    spoken: true,
-  },
-  "the owner's answer and an agent's relayed answer": {
-    item: openOf,
-    records: (_b, i) => [owner.answer(i.id, FIRST), agent.answer(i.id, SECOND)],
-    op: "answered",
-    by: 1,
     spoken: true,
   },
   "the owner's answer and an agent's close": {
@@ -409,7 +524,7 @@ const PAIRS: Readonly<Record<string, Pair>> = {
     by: 1,
     spoken: true,
   },
-  // The owner's close or withdrawal with a spoken op: the item is over, told by its end.
+  // The owner's close or withdrawal after a spoken op: the item is over, told by its end.
   "an agent's edit and then the owner's close": {
     item: openOf,
     records: (_b, i) => [agent.edit(i.id, FIRST), owner.close(i.id, SECOND)],
@@ -427,6 +542,20 @@ const PAIRS: Readonly<Record<string, Pair>> = {
   "an agent's edit and then the owner's withdrawal": {
     item: openOf,
     records: (_b, i) => [agent.edit(i.id, FIRST), owner.withdraw(i.id, SECOND)],
+    op: "withdrawn",
+    by: 1,
+    spoken: false,
+  },
+  "an agent's reopen and then the owner's close": {
+    item: doneOf,
+    records: (_b, i) => [agent.reopen(i, FIRST), owner.close(i.id, SECOND, 2)],
+    op: "closed",
+    by: 1,
+    spoken: false,
+  },
+  "an agent's reopen and then the owner's withdrawal": {
+    item: doneOf,
+    records: (_b, i) => [agent.reopen(i, FIRST), owner.withdraw(i.id, SECOND, 2)],
     op: "withdrawn",
     by: 1,
     spoken: false,
@@ -458,37 +587,85 @@ const PAIRS: Readonly<Record<string, Pair>> = {
     by: 1,
     spoken: false,
   },
+  // A round closed in the step is over: its words are not brought back by a later reopen.
+  "an agent's reopen, the owner's close and the owner's reopen": {
+    item: doneOf,
+    records: (_b, i) => {
+      const close = owner.close(i.id, FIRST + 300, 2);
+      return [
+        agent.reopen(i, FIRST),
+        close,
+        owner.reopen({ ...i, closeRef: close.body["ref"] as string }, SECOND),
+      ];
+    },
+    op: "reopened",
+    by: 2,
+    spoken: false,
+  },
+  "an agent's edit, the owner's close and the owner's reopen": {
+    item: openOf,
+    records: (_b, i) => {
+      const close = owner.close(i.id, FIRST + 300);
+      return [
+        agent.edit(i.id, FIRST),
+        close,
+        owner.reopen({ ...i, closeRef: close.body["ref"] as string }, SECOND),
+      ];
+    },
+    op: "reopened",
+    by: 2,
+    spoken: false,
+  },
+  "an agent's relayed answer, the owner's close and the owner's reopen": {
+    item: openOf,
+    records: (_b, i) => {
+      const close = owner.close(i.id, FIRST + 300);
+      return [
+        agent.answer(i.id, FIRST),
+        close,
+        owner.reopen({ ...i, closeRef: close.body["ref"] as string }, SECOND),
+      ];
+    },
+    op: "reopened",
+    by: 2,
+    spoken: false,
+  },
   // Two silent ops: the order of the table.
   "a renumber and the owner's move": {
     item: displacedOpen,
-    records: (b, i) => [
-      renumberRec({ at: FIRST, item: i.id, n: 70 }),
-      moveRec(i.id, b.ids.beta, 42, SECOND),
-    ],
+    records: (b, i) => [renumber70(i, FIRST), toBeta(b, i, SECOND, 42)],
     op: "moved",
     by: 1,
     spoken: false,
-    renumbered: true,
+    token: "be42",
   },
+  // (A renumber after a move is owed to no item: a move claims a free number.)
   "the owner's reopen and a renumber": {
     item: displacedDone,
-    records: (_b, i) => [owner.reopen(i, FIRST), renumberRec({ at: SECOND, item: i.id, n: 71 })],
+    records: (_b, i) => [owner.reopen(i, FIRST), renumber71(i, SECOND)],
     op: "reopened",
     by: 0,
     spoken: false,
-    renumbered: true,
+    token: "al71",
+  },
+  "a renumber and the owner's reopen": {
+    item: displacedDone,
+    records: (_b, i) => [renumber71(i, FIRST), owner.reopen(i, SECOND)],
+    op: "reopened",
+    by: 1,
+    spoken: false,
+    token: "al71",
   },
 };
 
 describe("a silent op never hides a spoken one in the same step", () => {
   test.each(Object.entries(PAIRS))("%s", (_label, pair) => {
     let target: BoardItem | null = null;
-    const { made, changes, board } = oneStep((b) => {
+    const { made, changes, tokenBefore } = oneStep((b) => {
       target = pair.item(b);
       return pair.records(b, target);
     });
     const item = target!.id;
-    const before = board.items.find((i) => i.id === item)!;
     const c = told(changes, item);
     expect(c.op).toBe(pair.op);
     expect(c.id).toBe(made[pair.by]!.id);
@@ -498,13 +675,13 @@ describe("a silent op never hides a spoken one in the same step", () => {
       expect(c.spoken).toBe(made[pair.by]!.body["text"] as string);
     }
     // The token the item holds now, and the one it held before the step.
-    if (pair.renumbered === true) {
-      expect(c.previous).not.toBeNull();
-      expect(c.token).not.toBe(c.previous);
+    const before = tokenBefore(item);
+    if (pair.token === undefined) {
+      expect([c.token, c.previous]).toEqual([before, null]);
     } else {
-      expect(c.previous).toBeNull();
+      expect(pair.token).not.toBe(before);
+      expect([c.token, c.previous]).toEqual([pair.token, before]);
     }
-    expect(before).toBeDefined();
   });
 });
 
