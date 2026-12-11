@@ -135,19 +135,27 @@ export function ingestedSinceLastRender(
 }
 
 /**
- * The versions of `page` an edit was refused or kept for recovery for,
- * whenever they were stored, by checksum: bytes once refused are never
- * read as an edit again, whatever render came since.
+ * The versions of `page` kept for recovery only (`recovery_only`: an edit
+ * refused, an edit of a page an earlier version rendered, bytes found
+ * where no render stood), whenever they were stored, by checksum, with
+ * the reason a refusal gave: such bytes are never read as an edit again,
+ * whatever render came since.
  */
-export function refusedVersions(
+export function recoveryOnlyVersions(
   read: ViewCatchUp,
   page: string,
-): Map<string, { readonly partition: StorePartition; readonly refused: string }> {
-  const out = new Map<string, { readonly partition: StorePartition; readonly refused: string }>();
+): Map<string, { readonly partition: StorePartition; readonly refused: string | null }> {
+  const out = new Map<
+    string,
+    { readonly partition: StorePartition; readonly refused: string | null }
+  >();
   for (const v of located(read, VIEW_REPLACED_KIND, page)) {
     const refused = v.record.body["refused"];
-    if (typeof refused === "string") {
-      out.set(v.record.body["sum"] as string, { partition: v.partition, refused });
+    if (v.record.body["recovery_only"] === true || typeof refused === "string") {
+      out.set(v.record.body["sum"] as string, {
+        partition: v.partition,
+        refused: typeof refused === "string" ? refused : null,
+      });
     }
   }
   return out;
@@ -211,7 +219,10 @@ export function ingestVersion(
   reason: ReplacedReason,
   edits: ReadonlyArray<EditRecord>,
   options: RecordOptions,
-  refused: string | null = null,
+  kept: { readonly refused: string | null; readonly recoveryOnly: boolean } = {
+    refused: null,
+    recoveryOnly: false,
+  },
 ): { readonly partition: StorePartition; readonly records: number } {
   const isPrivate = editIsPrivate(text, options.vault);
   const partition: StorePartition = isPrivate ? "private" : "shared";
@@ -236,9 +247,11 @@ export function ingestVersion(
           blob: blob.sha,
           bytes: Buffer.byteLength(text),
           reason,
-          // A refused edit says why, so the same bytes met again (a
-          // replacement that failed, a conflict copy) stay refused.
-          ...(refused !== null ? { refused } : {}),
+          // Bytes kept for recovery only are marked so, and a refused edit
+          // says why: the same bytes met again (a replacement that failed,
+          // a conflict copy, a sync after later renders) stay kept.
+          ...(kept.recoveryOnly ? { recovery_only: true } : {}),
+          ...(kept.refused !== null ? { refused: kept.refused } : {}),
         },
       },
       now,

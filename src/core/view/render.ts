@@ -81,7 +81,7 @@ import {
   clearIntent,
   heartbeat,
   ingestedSinceLastRender,
-  refusedVersions,
+  recoveryOnlyVersions,
   ingestVersion,
   lastRender,
   loadBase,
@@ -233,6 +233,9 @@ function unchangedByStat(ctx: PageContext, page: string, path: string): boolean 
   const cached = ctx.stats.get(page);
   const last = lastRender(ctx.read, page);
   if (cached === undefined || last === null || last.record.body["sum"] !== cached.sum) return false;
+  // A page whose last render is not this release's is read once more, so
+  // the render can vouch for its bytes (`fixed_words`).
+  if (last.record.body["fixed_words"] !== VIEW_FIXED_WORDS) return false;
   if (!sameStat(cached, statPage(path)) || conflictCopies(path).length > 0) return false;
   const model = modelOf(ctx, page);
   return model !== undefined && bytesSum(textOf(model.lines.map((l) => l.text))) === cached.sum;
@@ -248,16 +251,17 @@ function ingest(
 ): { records: number; isPrivate: boolean; refused: boolean; detail?: string } {
   // The same bytes seen twice (a conflict copy of an edit already read, a
   // race that delivered them again) are stored once.
-  // Bytes once refused or kept for recovery stay so, whatever renders came
-  // since: they are never read as an edit again.
+  // Bytes once kept for recovery only (refused, kept whole from a page of
+  // an earlier version, or found where no render had been) stay so,
+  // whatever renders came since: they are never read as an edit again.
   const sum = bytesSum(text);
-  const parked = refusedVersions(ctx.read, page).get(sum);
-  if (parked !== undefined) {
+  const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
+  if (kept !== undefined) {
     return {
       records: 0,
-      isPrivate: parked.partition === "private",
+      isPrivate: kept.partition === "private",
       refused: true,
-      detail: parked.refused,
+      ...(kept.refused !== null ? { detail: kept.refused } : {}),
     };
   }
   const seen = ingestedSinceLastRender(ctx.read, page).get(sum);
@@ -280,7 +284,12 @@ function ingest(
           earlierVersion: base.ownFixedWords !== true,
         });
   const detail = "detail" in reviewed && reviewed.detail !== undefined ? reviewed.detail : null;
-  const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options, detail);
+  // Kept for recovery only: refused, or bytes no render stood under.
+  const recoveryOnly = reviewed.refusal !== null || reason === "foreign";
+  const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options, {
+    refused: detail,
+    recoveryOnly,
+  });
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
   delete ctx.models;
   return {
@@ -391,8 +400,11 @@ function renderPageAttempts(
       fixed_words: VIEW_FIXED_WORDS,
     };
     if (disk !== null && disk.equals(bytes)) {
-      // Already on disk: an edit the render now matches still needs its base recorded.
-      if (!own.has(intent.sum)) {
+      // Already on disk: an edit the render now matches still needs its base
+      // recorded, and bytes an earlier version rendered that this release
+      // renders the same are vouched for, with no rewrite, so the page counts
+      // as this release's from now on.
+      if (!own.has(intent.sum) || base?.ownFixedWords !== true) {
         ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
       }
       return { page, status: edited ? "written" : "unchanged", ingested };

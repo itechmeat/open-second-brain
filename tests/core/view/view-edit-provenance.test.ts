@@ -12,10 +12,13 @@
  * (`fixtures/topic-page-2-6.ts`).
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { foldTopics } from "../../../src/core/topics/fold.ts";
+import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
+import { topicPages } from "../../../src/core/view/topic-pages.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
@@ -120,6 +123,12 @@ function earlierText(words: (line: string) => string): {
 /** A render record an earlier version wrote: no `fixed_words` stamp. */
 function earlierRender(words: (line: string) => string): void {
   const { text, keys } = earlierText(words);
+  earlierRecord(text, keys);
+  writeFileSync(path(), text);
+}
+
+/** The render record alone, the page left on disk as it is. */
+function earlierRecord(text: string, keys: ReadonlyArray<string | null>): void {
   clock += 1000;
   appendRecord(
     a,
@@ -138,7 +147,6 @@ function earlierRender(words: (line: string) => string): void {
     },
     { now },
   );
-  writeFileSync(path(), text);
 }
 
 const shared = (): StoreRecord[] =>
@@ -223,6 +231,81 @@ describe("an edit of a page an earlier version rendered", () => {
     expect(pageReport(pass())?.detail).toBe(PARKED);
     expect(editRecords()).toEqual([]);
     expect(read()).toContain("rejected approach: One file, because devices churn");
+  });
+});
+
+describe("a page of an earlier version this release renders the same", () => {
+  test("is vouched for at this release's first render, with no rewrite, and an edit after it is read", () => {
+    seed();
+    const { text, keys } = earlierText((line) => line);
+    expect(read()).toBe(text);
+    const mtime = statSync(path()).mtimeMs;
+    // The earlier version's render of the same bytes; the file is not touched.
+    earlierRecord(text, keys);
+    expect(last().base.ownFixedWords).toBe(false);
+    expect(pageReport(pass())?.status).toBe("unchanged");
+    expect(last().base.ownFixedWords).toBe(true);
+    expect(statSync(path()).mtimeMs).toBe(mtime);
+    writeFileSync(path(), read().replace("- [ ] Ship tests", "- [ ] Ship better tests"));
+    expect(pageReport(pass())).toMatchObject({ status: "written", ingested: 1 });
+    expect(editRecords().map((r) => [r.kind, r.body["text"]])).toEqual([
+      ["milestone", "Ship better tests"],
+    ]);
+  });
+
+  test("a translated page is rendered fresh; an edit before that render is kept, one after it is read", () => {
+    seed();
+    earlierRender(as26ru);
+    writeFileSync(
+      path(),
+      read().replace("One file, потому что", "One file per device, потому что"),
+    );
+    expect(pageReport(pass())?.detail).toBe(PARKED);
+    expect(editRecords()).toEqual([]);
+    expect(last().base.ownFixedWords).toBe(true);
+    writeFileSync(path(), read().replace("- [ ] Ship tests", "- [ ] Ship better tests"));
+    pass();
+    expect(editRecords().map((r) => [r.kind, r.body["text"]])).toEqual([
+      ["milestone", "Ship better tests"],
+    ]);
+  });
+});
+
+describe("bytes found where no render stood", () => {
+  test("are kept for recovery only, and a sync copy of them after later renders is never read", () => {
+    seed();
+    // A second topic, whose page no render has written yet, holds a file already.
+    const second = newUlid(clock + 1);
+    const other = (kind: string, body: Record<string, unknown>, authority: "human" | "agent") => {
+      clock += 60_000;
+      seedTopicRecord(a, clock, kind, second, body, { authority });
+    };
+    other("topic-create", { title: "Docs", scope: "project:o2b" }, "human");
+    other("milestone", { item: "d1", text: "Write the guide" }, "agent");
+    const docs = "topics/2026-11-02-docs/topic.md";
+    const docsPath = join(m.view("dev-a"), ...docs.split("/"));
+    const lines = topicPages(a.storeId, foldTopics(shared()), VIEW_STRINGS)
+      .find((p) => p.page === docs)!
+      .lines.map((l) => l.text);
+    const foreign = `${lines.join("\n").replace("- [ ] Write the guide", "- [ ] Write the whole guide")}\n`;
+    mkdirSync(dirname(docsPath), { recursive: true });
+    writeFileSync(docsPath, foreign);
+    pass();
+    expect(readFileSync(docsPath, "utf8")).toContain("- [ ] Write the guide");
+    // Two later renders of the page.
+    other("log-entry", { item: "n1", text: "First note", class: "note" }, "agent");
+    pass();
+    other("log-entry", { item: "n2", text: "Second note", class: "note" }, "agent");
+    pass();
+    // A sync tool's conflict copy brings the same bytes back.
+    writeFileSync(
+      join(dirname(docsPath), "topic.sync-conflict-20261106-120000-ABCDEFG.md"),
+      foreign,
+    );
+    pass();
+    expect(editRecords()).toEqual([]);
+    expect(readFileSync(docsPath, "utf8")).toContain("- [ ] Write the guide");
+    expect(readFileSync(docsPath, "utf8")).toContain("Second note");
   });
 });
 

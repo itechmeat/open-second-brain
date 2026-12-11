@@ -1065,8 +1065,12 @@ the page is rendered again whole. An edit made on a page an earlier
 version rendered (its render record carries no `fixed_words` stamp,
 which every render of this release carries) is never read into the
 store: it is kept whole for `o2b view recover`, the page is rendered
-fresh in English, and the render report says so in one line. Bytes once
-kept for recovery or refused stay so, whatever renders come after.
+fresh in English, and the render report says so in one line. A page an
+earlier version rendered that this release renders to the same bytes is
+stamped at this release's first render, without being rewritten, and is
+read as its own from then on; bytes once kept for recovery (refused,
+edited on such a page, or found where no render stood) stay so, whatever
+renders come after.
 
 An edit that lands while a render is in progress is never silently lost.
 The writer keeps the bytes it replaces for 30 days, and when those bytes
