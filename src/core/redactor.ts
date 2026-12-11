@@ -172,9 +172,6 @@ const QUOTED_VALUE_MAX = 4096;
 /** No credential word starts here. */
 const NOT_KEY = `(?!(?:${KEY_PATTERN}))`;
 
-/** A run of non-whitespace in which no credential word starts. */
-const KEY_FREE_WORD = `(?:${NOT_KEY}[^\\s])+`;
-
 /**
  * A quoted value read to its real closing quote - escapes and line breaks
  * included - and only when no credential word starts anywhere inside it.
@@ -196,6 +193,125 @@ function keyFreeQuoted(quote: '"' | "'", escape: "backslash" | "doubled" | "none
         ? `[^${quote}]|${quote}${quote}`
         : `[^${quote}]`;
   return `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}`;
+}
+
+/**
+ * Identifier parts in front of a credential word, as {@link LABEL_PREFIX}
+ * reads them, at most eight: the rules below read them inside a run once
+ * per character that may glue a label on, and an unbounded repetition of a
+ * group there is what the regular expression engine refuses on a long run,
+ * answering no match at all, so the value's own reading would be lost.
+ */
+const GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}";
+
+/** A whole credential word, a label's suffix included: no letter or digit follows it. */
+const WHOLE_KEY = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
+
+/**
+ * Where a label, a flag or a `Bearer` scheme is glued on inside a run with
+ * no whitespace: before a character that is no letter, digit or
+ * identifier separator and has a whole label behind it, identifier parts
+ * included (`,tenant-7-password:`), so the label stays whole for the rules
+ * that read it (the token pass hides a token-shaped one whole); or before
+ * an identifier separator with a whole credential word behind it
+ * (`-password:`). The walk over identifier parts starts only at the first
+ * kind of character, so each part is walked once.
+ */
+const GLUED_LABEL = `(?:[^A-Za-z0-9\\s._-]${GLUED_PREFIX}|[._-])${WHOLE_KEY}`;
+
+/**
+ * The rest of a whitespace-free run after a quoted value that a rule read
+ * past its first whitespace, up to a label glued on ({@link GLUED_LABEL}),
+ * whose character stays, so the label is still glued to it on a second
+ * run; a run that is itself a label from its first character is not read
+ * at all. It is bounded like a quoted value. Where the value's shorter
+ * reading stopped at that whitespace,
+ * everything after it was left to the rules that follow; a label in this
+ * run is theirs, and a tail that took it would leave its value standing.
+ */
+const GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
+
+/**
+ * A quoted value with no whitespace in it and the rest of its run: the
+ * same text the one-word reading of an assignment takes, read first so a
+ * value that reading already took whole is still taken whole, label words
+ * glued behind it included.
+ */
+function quotedWord(quote: '"' | "'"): string {
+  return `${quote}[^\\s${quote}]*${quote}[^\\s]*`;
+}
+
+/** A quoted value that closes on its own line, with escapes as the rule reads them. */
+function quotedOnOneLine(quote: '"' | "'", escape: "backslash" | "doubled" | "none"): string {
+  const unit =
+    escape === "backslash"
+      ? `[^${quote}\\\\\\r\\n]|\\\\[^\\r\\n]`
+      : escape === "doubled"
+        ? `[^${quote}\\r\\n]|${quote}${quote}`
+        : `[^${quote}\\r\\n]`;
+  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}`;
+}
+
+/**
+ * A quoted value that holds a credential word and crosses a line break,
+ * read to its closing quote and then to the end of that line. The closing
+ * quote it finds may be the opening quote of a later label's value; that
+ * label is inside this value then, and reading on to the end of the line
+ * hides the value it opened instead of leaving it standing behind a label
+ * that is gone.
+ */
+function quotedAcrossLines(quote: '"' | "'", escape: "backslash" | "doubled" | "none"): string {
+  const unit =
+    escape === "backslash"
+      ? `[^${quote}\\\\]|\\\\[\\s\\S]`
+      : escape === "doubled"
+        ? `[^${quote}]|${quote}${quote}`
+        : `[^${quote}]`;
+  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}[^\\r\\n]*`;
+}
+
+/**
+ * The token of a `Bearer` value, read as the Bearer pass reads one, up to
+ * a label glued inside its run (`abc=password: …`), which is the rules'
+ * that follow, and bounded like a quoted value.
+ */
+const BEARER_TOKEN = `(?:(?!${GLUED_LABEL})[A-Za-z0-9._\\-+/=]){1,${QUOTED_VALUE_MAX}}`;
+
+/**
+ * The value of an assignment whose value is one word (`key=value`, a
+ * credential flag's value): a quoted value that the one-word reading
+ * takes whole is taken that way; a quoted value with whitespace in it is
+ * read to its real closing quote when no credential word stands inside it,
+ * and on through the rest of its run up to a glued label
+ * ({@link GLUED_TAIL}); a `Bearer` value is the scheme word and its token;
+ * anything else is one word. With `whole` (the rules that run after the
+ * block rules), a quoted value that holds a credential word is read to its
+ * closing quote too: on its own line, or across line breaks and then to
+ * the end of the closing quote's line ({@link quotedAcrossLines}).
+ * Without it (the env rule, which runs before the block rules and keeps
+ * the 2.6.2 reading of such a value), such a value is one word. A placeholder with a label or another placeholder glued
+ * behind it is the value such a reading left on an earlier run: it is the
+ * whole value, so a second run changes nothing.
+ */
+function wordValue(singleQuoteEscape: "none" | "doubled", whole: boolean): string {
+  const quoted = [
+    quotedWord('"'),
+    quotedWord("'"),
+    `${keyFreeQuoted('"', "backslash")}${GLUED_TAIL}`,
+    `${keyFreeQuoted("'", singleQuoteEscape)}${GLUED_TAIL}`,
+    ...(whole
+      ? [
+          `${quotedOnOneLine('"', "backslash")}${GLUED_TAIL}`,
+          `${quotedOnOneLine("'", singleQuoteEscape)}${GLUED_TAIL}`,
+          quotedAcrossLines('"', "backslash"),
+          quotedAcrossLines("'", singleQuoteEscape),
+        ]
+      : []),
+  ];
+  return (
+    `${quoted.join("|")}|Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` +
+    `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN})|[^\\s]+`
+  );
 }
 
 /**
@@ -254,16 +370,16 @@ export function isSecretKeyName(name: unknown): boolean {
 // spelling of a key pair's secret half (`SECRET_KEY=`,
 // `AWS_SECRET_ACCESS_KEY=`); {@link ENV_SUFFIXED_RE} reads those.
 //
-// The value runs to whitespace. A value that opens with a quote is read to
-// its real closing quote instead - escapes and line breaks included - and
-// on to the whitespace after it, when no credential word stands inside it
-// ({@link keyFreeQuoted}); otherwise it is read as before. A
-// `Bearer <token>` value is one value, because the Bearer pass below can no
-// longer see a scheme word this pass has replaced.
+// The value runs to whitespace. A value that opens with a quote and has
+// whitespace inside is read to its real closing quote instead - escapes and
+// line breaks included - when no credential word stands inside it
+// ({@link keyFreeQuoted}), and on through the rest of its run up to a
+// label glued behind it, which keeps its own value; otherwise it is read
+// as before. A `Bearer <token>` value is one value, the scheme word and
+// the whole token, because the Bearer pass below can no longer see a
+// scheme word this pass has replaced ({@link wordValue}).
 const ENV_RE = new RegExp(
-  `(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)` +
-    `(${keyFreeQuoted('"', "backslash")}[^\\s]*|${keyFreeQuoted("'", "none")}[^\\s]*|` +
-    `Bearer[ \\t]+${KEY_FREE_WORD}|[^\\s\\r\\n]+)`,
+  `(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)(${wordValue("none", false)})`,
   "gi",
 );
 
@@ -271,12 +387,10 @@ const ENV_RE = new RegExp(
  * The same assignment under a label with a suffix after the credential
  * word ({@link LABEL_SUFFIX}). It runs after every other rule, on what they
  * left, so it only ever hides more; a quoted value is read to its real
- * closing quote.
+ * closing quote ({@link wordValue}).
  */
 const ENV_SUFFIXED_RE = new RegExp(
-  `(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=\\s*)` +
-    `("(?:[^"\\\\]|\\\\[\\s\\S]){0,${QUOTED_VALUE_MAX}}"[^\\s]*|'[^']{0,${QUOTED_VALUE_MAX}}'[^\\s]*|` +
-    `Bearer[ \\t]+[^\\s]+|[^\\s]+)`,
+  `(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=\\s*)(${wordValue("none", true)})`,
   "gi",
 );
 
@@ -295,13 +409,16 @@ const ENV_SUFFIXED_RE = new RegExp(
 // text around it is still this value. A quoted value is read to its real
 // closing quote - escapes and line breaks included - when no credential
 // word stands inside it ({@link keyFreeQuoted}); otherwise to the first
-// quote, as before. A `Bearer <placeholder>` value is the header the
+// quote, as before, and when that quote is on a later line on to the end of
+// that line: the quote may open a later label's value, and the label is
+// inside this value then. The replacement keeps the value's line breaks.
+// A `Bearer <placeholder>` value is the header the
 // Bearer pass already redacted: it is matched as a unit and left as it
 // stands, scheme word included, and the rest of the line is read on.
 const COLON_VALUE_RE = new RegExp(
   `(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` +
-    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|"[^"]*"|'[^']*'|` +
-    `Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`,
+    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|"[^"\\r\\n]*"|'[^'\\r\\n]*'|` +
+    `"[^"]*"[^\\r\\n]*|'[^']*'[^\\r\\n]*|Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`,
   "gi",
 );
 
@@ -329,11 +446,16 @@ const COLON_QUOTED_LINES_RE = new RegExp(
  * with identifier parts in front (`DB_PASSWORD:`, `tenant-7-password:`,
  * `app.token:`), a label with a suffix (`secret_key:`), or a label right
  * after a quote (`"password: …` inside a string). It runs after that rule,
- * on the text it left, so it only ever hides more.
+ * on the text it left, so it only ever hides more. A quoted value is read
+ * like that rule reads one: to its real closing quote when no credential
+ * word stands inside it, else on its own line, else across line breaks and
+ * on to the end of the closing quote's line ({@link quotedAcrossLines}).
  */
 const COLON_WIDE_RE = new RegExp(
   `(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` +
-    `("(?:[^"\\\\]|\\\\[\\s\\S]){0,${QUOTED_VALUE_MAX}}"|'(?:[^']|''){0,${QUOTED_VALUE_MAX}}'|` +
+    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` +
+    `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` +
+    `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` +
     `Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`,
   "gi",
 );
@@ -351,13 +473,13 @@ const SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
 /**
  * `--password value` inside a command line held as one string: the word
  * after the flag is its value, whatever its first character, read like an
- * env value (`--password = value` included, `=` and all). It runs after the colon rules, on the text they left, so it
- * only ever hides more.
+ * env value (`--password = value` included, `=` and all; {@link wordValue}).
+ * It runs after the colon rules, on the text they left, so it only ever
+ * hides more.
  */
 const FLAG_VALUE_RE = new RegExp(
   `(?<![^\\s"'(\\[=])(${SECRET_FLAG_PATTERN})([ \\t]+)` +
-    `((?:=[ \\t]*)?(?:"(?:[^"\\\\]|\\\\[\\s\\S]){0,${QUOTED_VALUE_MAX}}"[^\\s]*|'[^']{0,${QUOTED_VALUE_MAX}}'[^\\s]*|` +
-    `Bearer[ \\t]+[^\\s]+|[^\\s]+))`,
+    `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`,
   "gi",
 );
 
@@ -1121,8 +1243,9 @@ function quotedPlaceholder(value: string): string {
  */
 function redactColonValue(match: string, key: string, sep: string, value: string): string {
   if (REDACTED_BEARER_VALUE_RE.test(value)) return match;
-  if (value.startsWith("'") && value.endsWith("'")) return `${key}${sep}'${PLACEHOLDER}'`;
-  return `${key}${sep}"${PLACEHOLDER}"`;
+  const breaks = lineBreaksOf(value);
+  if (value.startsWith("'") && value.endsWith("'")) return `${key}${sep}'${PLACEHOLDER}'${breaks}`;
+  return `${key}${sep}"${PLACEHOLDER}"${breaks}`;
 }
 
 /**

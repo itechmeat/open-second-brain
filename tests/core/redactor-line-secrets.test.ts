@@ -45,6 +45,16 @@ describe("what each shape comes out as", () => {
     ["password: 'it''s here' after", `password: '${PH}' after`],
     ["authorization=Bearer abc123def", `authorization=${PH}`],
     ["bearer = abc123def", `bearer ${PH}`],
+    // A quoted value ends before a label glued behind it, which keeps its own value.
+    ['password="a b",token: c d', `password=${PH},token: ${Q}`],
+    ["password='a b';api_key: c d", `password=${PH};api_key: ${Q}`],
+    // A Bearer value is the scheme word and the whole token.
+    ["authorization=Bearer abcpwdxyz123 next", `authorization=${PH} next`],
+    // A quoted value that holds a credential word and crosses a line break
+    // runs to the end of its closing quote's line; its line breaks stay.
+    ['password: "a\ntoken: b" next\nline2', `password: ${Q}\n\nline2`],
+    ['DB_PASSWORD: "a\ntoken b" next\nline2', `DB_PASSWORD: ${Q}\n\nline2`],
+    ['password: "open\ntoken: "c d" x\nline3', `password: ${Q}\n\nline3`],
     // Blocks across blank lines.
     ["- password: |\n    first\n\n    last\n- other: kept", `- password: ${Q}\n- other: kept`],
     ["password: |\n  first\n\n  last\nother: kept", `password: ${Q}\nother: kept`],

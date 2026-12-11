@@ -143,6 +143,60 @@ export const REVIEW_EXAMPLES: ReadonlyArray<ReviewExample> = [
     text: "password: hunter2,api_key=k9z",
     secrets: ["hunter2", "k9z"],
   },
+  // A second review: a quoted value whose longer reading ran on past its
+  // closing quote into a label glued behind it, a Bearer value cut at a
+  // credential word inside the token, and quoted readings that crossed
+  // line breaks into a later label's value.
+  {
+    name: "a quoted env value with a space, a label glued behind it",
+    text: 'password="a1 b1",token: gluedv1 more1',
+    secrets: ["a1", "b1", "gluedv1", "more1"],
+  },
+  {
+    name: "a single-quoted env value with a space, a label glued behind it",
+    text: "password='a2 b2';api_key: gluedv2 more2",
+    secrets: ["a2", "b2", "gluedv2", "more2"],
+  },
+  {
+    name: "a quoted suffixed env value, a suffixed label glued behind it",
+    text: 'SECRET_KEY="a3 b3",API_SECRET_KEY= gluedv3',
+    secrets: ["a3", "b3", "gluedv3"],
+  },
+  {
+    name: "a quoted flag value, a suffixed label glued behind it",
+    text: '--password "a4 b4",SECRET_KEY= gluedv4',
+    secrets: ["a4", "b4", "gluedv4"],
+  },
+  {
+    name: "an env Bearer value holding a credential word",
+    text: "authorization=Bearer abcpwdxyz123 next",
+    secrets: ["abcpwdxyz123", "pwdxyz123"],
+  },
+  {
+    name: "an env Bearer value holding a credential word after an underscore",
+    text: "token=Bearer zz_secretqq99",
+    secrets: ["zz_secretqq99", "secretqq99"],
+  },
+  {
+    name: "an unclosed colon quote, then a quoted label on a later line",
+    text: 'password: "open5\nplain words\npassword: "crossv5 tail5\nend',
+    secrets: ["open5", "crossv5", "tail5"],
+  },
+  {
+    name: "an unclosed prefixed colon quote, then a prefixed label on a later line",
+    text: 'DB_PASSWORD: "open6 token\nplain words\nAPP_TOKEN: "crossv6 tail6" more6\nend',
+    secrets: ["open6", "crossv6", "tail6"],
+  },
+  {
+    name: "an unclosed flag quote, then a flag on a later line",
+    text: '--password "open7 token\nplain words\n--api-key "crossv7 tail7"\nend',
+    secrets: ["open7", "crossv7", "tail7"],
+  },
+  {
+    name: "an unclosed suffixed env quote, then a suffixed label on a later line",
+    text: 'SECRET_KEY="open8 token\nplain words\nAPI_SECRET_KEY="crossv8 tail8"\nend',
+    secrets: ["open8", "crossv8", "tail8"],
+  },
   {
     name: "five secrets of five kinds",
     text: `password: hunter2 x "token": "abc123" y api_key=k9z z Bearer qwe456 ${JWT} w`,

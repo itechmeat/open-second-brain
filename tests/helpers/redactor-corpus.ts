@@ -313,6 +313,48 @@ function blockSecret(d: Draw): CorpusSecret {
   };
 }
 
+/**
+ * A quoted value with a space in it and a labelled value glued behind its
+ * closing quote, no whitespace between: the quoted reading must end where
+ * the shorter reading did, before the glued label, and leave it to its
+ * own rule.
+ */
+function gluedAfterQuoteSecret(d: Draw): CorpusSecret {
+  const parts = [valueWord(d), valueWord(d)];
+  const glue = d.pick([",", ";", ",", "|"]);
+  const after = [valueWord(d), valueWord(d)];
+  if (d.int(0, 1) === 0) {
+    const quote = d.pick(['"', "'"]);
+    const head = `${label(d, true)}${d.pick(["=", " = "])}${quote}${parts.join(" ")}${quote}`;
+    return {
+      text: `${head}${glue}${label(d)}${d.pick([": ", ":\t", " : "])}${after.join(" ")}`,
+      values: [...parts, ...after],
+    };
+  }
+  // A suffixed env label's value is one word.
+  const flag = `--${label(d)}`;
+  return {
+    text: `${flag} "${parts.join(" ")}"${glue}${spell(d, d.pick(SECRET_KEYS))}_KEY= ${after[0]}`,
+    values: [...parts, after[0] ?? ""],
+  };
+}
+
+/** A Bearer token with a credential word inside it: the token is one value. */
+function bearerWordSecret(d: Draw): CorpusSecret {
+  const head = `${d.chars(ALNUM, 2, 6)}${d.pick(["", "_", "-", "."])}`;
+  const tail = `${d.pick(["pwd", "token", "secret", "Passwd", "bearer"])}${d.chars(ALNUM, 3, 10)}${d.chars(DIGITS, 1, 1)}`;
+  const token = `${head}${tail}`;
+  const scheme = d.pick(["Bearer", "bearer"]);
+  const form = d.int(0, 2);
+  const text =
+    form === 0
+      ? `${spell(d, d.pick(["authorization", "token", "bearer"]))}=${scheme} ${token}`
+      : form === 1
+        ? `${spell(d, "authorization")}: ${scheme} ${token}`
+        : `${scheme} ${token}`;
+  return { text, values: [token, tail] };
+}
+
 const INLINE_KINDS = [
   envSecret,
   (d: Draw) => colonSecret(d, false),
@@ -322,7 +364,58 @@ const INLINE_KINDS = [
   jwtSecret,
   flagSecret,
   tokenSecret,
+  gluedAfterQuoteSecret,
+  bearerWordSecret,
 ];
+
+/**
+ * A labelled value whose quote never closes on its line, ordinary lines,
+ * then a second labelled value of the same kind of label opened with the
+ * same quote: a reading of the first value that crosses the line breaks
+ * ends at the second value's opening quote, and must not leave that value
+ * standing.
+ */
+function crossingSecret(d: Draw): CorpusSecret {
+  const first = [valueWord(d), valueWord(d)];
+  const second = [valueWord(d), valueWord(d)];
+  const filler = Array.from({ length: d.int(1, 2) }, () => d.pick(ORDINARY)).join(" ");
+  // A credential word inside the unclosed value makes the reading that
+  // stops at one fall back; without it the value is read to a later quote.
+  const inside = d.pick(["", ` ${d.pick(["token", "secret", "password"])}`]);
+  const closing = d.pick(['"', '" after', ""]);
+  switch (d.int(0, 3)) {
+    case 0: {
+      const key = label(d, true);
+      return {
+        text: `${key}: "${first.join(" ")}${inside}\n${filler}\n${label(d, true)}: "${second.join(" ")}${closing}`,
+        values: [...first, ...second],
+      };
+    }
+    case 1: {
+      const key = () => `${d.pick(["DB_", "APP_", "app."])}${spell(d, d.pick(SECRET_KEYS))}`;
+      return {
+        text: `${key()}: "${first.join(" ")}${inside}\n${filler}\n${key()}: "${second.join(" ")}${closing}`,
+        values: [...first, ...second],
+      };
+    }
+    // A flag's or an env label's value is one word when its quote does not
+    // close on its line: only the first word of the unclosed value is its value.
+    case 2: {
+      const flag = () => `--${spell(d, d.pick(SECRET_KEYS))}`;
+      return {
+        text: `${flag()} "${first[0]}${inside}\n${filler}\n${flag()} "${second.join(" ")}"`,
+        values: [first[0] ?? "", ...second],
+      };
+    }
+    default: {
+      const key = () => `${spell(d, d.pick(SECRET_KEYS))}_KEY`;
+      return {
+        text: `${key()}="${first[0]}${inside}\n${filler}\n${key()}="${second.join(" ")}"`,
+        values: [first[0] ?? "", ...second],
+      };
+    }
+  }
+}
 
 export interface CorpusText {
   readonly text: string;
@@ -356,6 +449,11 @@ export function generateText(d: Draw): CorpusText {
       const block = blockSecret(d);
       parts.push(block.text);
       secrets.push(block);
+    }
+    if (d.int(0, 5) === 0) {
+      const crossing = crossingSecret(d);
+      parts.push(crossing.text);
+      secrets.push(crossing);
     }
     const line = generateLine(d);
     parts.push(line.text);

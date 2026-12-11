@@ -87,3 +87,79 @@ describe("a long input stays linear", () => {
     });
   }
 });
+
+/**
+ * Inputs a second review named: quoted values that do not close on their
+ * line under every kind of label, and runs glued behind a quoted value or
+ * a Bearer token. Each stays linear, and each still hides the value it
+ * opens with: a regular expression the engine gives up on answers no
+ * match at all, which would leave that value standing.
+ */
+describe("a long input of quoted values and glued runs stays linear and hides its value", () => {
+  const LONG = 256 * 1024;
+  for (const [form, text, secret] of [
+    [
+      "lines of unclosed colon quotes",
+      `password: "s3cr3t1 b\n${'password: "a b\n'.repeat(LONG / 15)}`,
+      "s3cr3t1",
+    ],
+    [
+      "an unclosed colon quote, then lines of labels",
+      `password: "s3cr3t2\n${"token: v\n".repeat(LONG / 9)}`,
+      "s3cr3t2",
+    ],
+    [
+      "lines of unclosed prefixed quotes",
+      `DB_PASSWORD: "s3cr3t3\n${'DB_PASSWORD: "a b\n'.repeat(LONG / 18)}`,
+      "s3cr3t3",
+    ],
+    [
+      "lines of unclosed flag quotes",
+      `--password "s3cr3t4\n${'--password "a b\n'.repeat(LONG / 16)}`,
+      "s3cr3t4",
+    ],
+    [
+      "lines of unclosed suffixed quotes",
+      `SECRET_KEY="s3cr3t5\n${'SECRET_KEY="a b\n'.repeat(LONG / 16)}`,
+      "s3cr3t5",
+    ],
+    [
+      "a double quote unclosed, then single-quoted labels",
+      `DB_PASSWORD: "s3cr3t6\n${"DB_PASSWORD: 'y\n".repeat(LONG / 16)}`,
+      "s3cr3t6",
+    ],
+    [
+      "a quoted env value, then a long glued run",
+      `password="s3cr3t7 b"${"x".repeat(LONG)}`,
+      "s3cr3t7",
+    ],
+    [
+      "a quoted env value, then near-miss credential words",
+      `password="s3cr3t8 b"${"toke".repeat(LONG / 4)}`,
+      "s3cr3t8",
+    ],
+    [
+      "a quoted env value, then glued identifier parts",
+      `password="s3cr3t9 b"${",a.b-c_".repeat(LONG / 7)}`,
+      "s3cr3t9",
+    ],
+    ["an env Bearer value with a long token", `token=Bearer s3cr3tA${"x".repeat(LONG)}`, "s3cr3tA"],
+    [
+      "an env Bearer value of identifier parts",
+      `token=Bearer s3cr3tB${"a.b_".repeat(LONG / 4)}`,
+      "s3cr3tB",
+    ],
+    [
+      "many quoted env values glued",
+      `password="s3cr3tC b"${'password="a b"'.repeat(LONG / 14)}`,
+      "s3cr3tC",
+    ],
+  ] as const) {
+    test(form, () => {
+      const started = performance.now();
+      const out = redactRawOutput(text, { maxInput: Number.POSITIVE_INFINITY, redactTokens: true });
+      expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
+      expect(out).not.toContain(secret);
+    });
+  }
+});
