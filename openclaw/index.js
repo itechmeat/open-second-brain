@@ -4694,6 +4694,56 @@ function sameDevIno(a, b) {
 }
 var init_fs_identity = () => {};
 
+// src/core/lock-wait-allowance.ts
+function lockWaitAllowanceLeft() {
+  return left;
+}
+function allowedLockWaitMs(budgetMs) {
+  return left === null ? budgetMs : Math.min(budgetMs, left);
+}
+function spendLockWait(ms) {
+  if (left === null || !(ms > 0))
+    return;
+  left = Math.max(0, left - ms);
+}
+function spendingLockWait(fn) {
+  if (left === null)
+    return fn(undefined);
+  const from = performance.now();
+  try {
+    return fn(left);
+  } finally {
+    spendLockWait(performance.now() - from);
+  }
+}
+function lockWaitAllowanceNote(budgetMs, allowedMs) {
+  if (armedMs === null || allowedMs >= budgetMs)
+    return null;
+  return `this process's lock waits share ${armedMs} ms in all, and that budget is spent`;
+}
+function withLockWaitReserve(fn) {
+  if (left === null)
+    return fn();
+  const main = left;
+  left = reserveLeft;
+  let out;
+  try {
+    out = fn();
+  } finally {
+    reserveLeft = left ?? 0;
+    left = main;
+  }
+  if (typeof out?.then === "function") {
+    out.then(undefined, () => {});
+    throw new TypeError("withLockWaitReserve runs synchronous work only");
+  }
+  return out;
+}
+var left = null, armedMs = null, LOCK_WAIT_RESERVE_MS = 250, reserveLeft;
+var init_lock_wait_allowance = __esm(() => {
+  reserveLeft = LOCK_WAIT_RESERVE_MS;
+});
+
 // src/core/brain/sync-lockfile.ts
 import {
   closeSync as closeSync4,
@@ -4723,6 +4773,7 @@ var init_sync_lockfile = __esm(() => {
   init_fs_atomic();
   init_fs_lock();
   init_fs_identity();
+  init_lock_wait_allowance();
   init_path_constants();
   heldLocks = new Map;
   contendedReleases = new Map;
@@ -4753,7 +4804,7 @@ function processCommand() {
   const verb = process.argv.slice(2, 4).filter((a) => !a.startsWith("-"));
   return [name, ...verb].join(" ").slice(0, 120);
 }
-function recordHolder(lockTarget, bound) {
+function recordHolder(lockTarget, bound, sweepWriteTemps = false) {
   const path = holderPath(lockTarget);
   if (bound !== undefined && bound.now() >= bound.at) {
     unlinkQuietly(path);
@@ -4781,20 +4832,29 @@ function recordHolder(lockTarget, bound) {
       unlinkQuietly(tmp);
       throw err;
     }
-    if (bound === undefined || bound.now() < bound.at)
-      sweepDeadHolderTemps(path);
+    if (bound === undefined || bound.now() < bound.at) {
+      sweepAbandonedTemps(lockTarget, sweepWriteTemps);
+    }
     return text;
   } catch {
     unlinkQuietly(path);
     return null;
   }
 }
-function sweepDeadHolderTemps(path) {
-  if (sweptHolderTemps.has(path))
+function isWriteTempOf(name, file) {
+  const prefix = `.${file}.`;
+  if (!name.startsWith(prefix) || !name.endsWith(".tmp"))
+    return false;
+  return /^\d+\.\d+\.[0-9a-f]*$/.test(name.slice(prefix.length, -".tmp".length));
+}
+function sweepAbandonedTemps(lockTarget, writeTemps) {
+  const path = holderPath(lockTarget);
+  if (sweptTemps.has(path))
     return;
-  sweptHolderTemps.add(path);
+  sweptTemps.add(path);
   const dir = dirname7(path);
   const prefix = `${basename4(path)}.`;
+  const file = basename4(resolve8(lockTarget));
   let names;
   try {
     names = readdirSync2(dir);
@@ -4802,19 +4862,25 @@ function sweepDeadHolderTemps(path) {
     return;
   }
   for (const name of names) {
-    if (!name.startsWith(prefix) || !name.endsWith(".tmp"))
-      continue;
-    const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
-    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pidRuns(pid))
-      continue;
-    const tmp = join8(dir, name);
-    try {
-      if (Date.now() - statSync7(tmp).mtimeMs < STORE_LOCK_STALE_MS)
+    const entry = join8(dir, name);
+    if (name.startsWith(prefix) && name.endsWith(".tmp")) {
+      const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
+      if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pidRuns(pid))
         continue;
-    } catch {
+      if (olderThan(entry, STORE_LOCK_STALE_MS))
+        unlinkQuietly(entry);
       continue;
     }
-    unlinkQuietly(tmp);
+    if (writeTemps && isWriteTempOf(name, file) && olderThan(entry, ABANDONED_WRITE_TEMP_MS)) {
+      unlinkQuietly(entry);
+    }
+  }
+}
+function olderThan(path, ms) {
+  try {
+    return Date.now() - statSync7(path).mtimeMs >= ms;
+  } catch {
+    return false;
   }
 }
 function unlinkQuietly(path) {
@@ -4872,29 +4938,52 @@ function acquireDirLock(lockTarget, options) {
   const now = options.now ?? background?.now ?? Date.now;
   const sleep = options.sleep ?? background?.sleep ?? sleepSync;
   const started = now();
-  const budgetMs = options.deadline === undefined ? options.budgetMs : Math.min(options.budgetMs, options.deadline - started);
+  const ownBudgetMs = options.deadline === undefined ? options.budgetMs : Math.min(options.budgetMs, options.deadline - started);
+  const budgetMs = allowedLockWaitMs(ownBudgetMs);
   for (let attempt = 0;; attempt++) {
     let release;
     try {
       release = lockDirSync(lockTarget, { stale: options.staleMs });
     } catch (err) {
-      if (!isLockContention(err))
+      if (!isLockContention(err)) {
+        spendLockWait(now() - started);
         throw err;
+      }
       const waited = now() - started;
       if (waited >= budgetMs) {
+        spendLockWait(waited);
         const holder = describeLockHolder(lockTarget);
-        throw new LockBusyError(`${options.label} busy: ${lockTarget}: ` + `${holder ?? "its holder is not recorded"}, still held after waiting ` + `${waited} ms; ${options.remedy}`, lockTarget, holder, err);
+        const spent = lockWaitAllowanceNote(ownBudgetMs, budgetMs);
+        throw new LockBusyError(`${options.label} busy: ${lockTarget}: ` + `${holder ?? "its holder is not recorded"}, still held after waiting ` + `${waited} ms${spent === null ? "" : ` (${spent})`}; ${options.remedy}`, lockTarget, holder, err);
       }
       const ceiling = waited < FAIR_WAIT_MS ? Math.max(1, FAIR_SLEEP_MAX_MS - attempt) : Math.min(RETRY_SLEEP_MAX_MS, 2 + attempt * 2);
       sleep(1 + Math.floor(Math.random() * ceiling));
       continue;
     }
-    const written = recordHolder(lockTarget, options.deadline === undefined ? undefined : { at: options.deadline, now });
+    spendLockWait(now() - started);
+    const written = publishHolder(lockTarget, options, now);
     return () => {
       forgetHolder(lockTarget, written);
       release();
     };
   }
+}
+function publishHolder(lockTarget, options, now) {
+  const sweep = options.sweepWriteTemps === true;
+  const left = lockWaitAllowanceLeft();
+  if (left === null) {
+    return recordHolder(lockTarget, options.deadline === undefined ? undefined : { at: options.deadline, now }, sweep);
+  }
+  const from = monotonicNow();
+  const room = options.deadline === undefined ? left : Math.min(left, options.deadline - now());
+  try {
+    return recordHolder(lockTarget, { at: from + room, now: monotonicNow }, sweep);
+  } finally {
+    spendLockWait(monotonicNow() - from);
+  }
+}
+function monotonicNow() {
+  return performance.now();
 }
 function withLocalLock(lockTarget, fn, budgetMs) {
   mkdirSync6(dirname7(lockTarget), { recursive: true });
@@ -4902,7 +4991,8 @@ function withLocalLock(lockTarget, fn, budgetMs) {
     staleMs: STORE_LOCK_STALE_MS,
     budgetMs: budgetMs ?? storeLockWaitMs(),
     label: "store lock",
-    remedy: "retry once the other writer finishes, or allow a longer wait with " + "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>"
+    remedy: "retry once the other writer finishes, or allow a longer wait with " + "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
+    sweepWriteTemps: true
   });
   try {
     return fn();
@@ -4910,11 +5000,13 @@ function withLocalLock(lockTarget, fn, budgetMs) {
     release();
   }
 }
-var STORE_LOCK_STALE_MS = 60000, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptHolderTemps;
+var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
   init_fs_lock();
+  init_lock_wait_allowance();
+  ABANDONED_WRITE_TEMP_MS = 10 * STORE_LOCK_STALE_MS;
   LockBusyError = class LockBusyError extends Error {
     code = "ELOCKED";
     path;
@@ -4926,7 +5018,7 @@ var init_local_lock = __esm(() => {
       this.holder = holder;
     }
   };
-  sweptHolderTemps = new Set;
+  sweptTemps = new Set;
 });
 
 // src/core/store/clock-store.ts
@@ -6159,6 +6251,7 @@ var init_process_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
   init_fs_lock();
+  init_lock_wait_allowance();
   init_holder_liveness();
   init_process_identity();
   init_local_lock();
@@ -12576,7 +12669,7 @@ function recordFailOpen(error) {
   try {
     const path = storeWriteStatusPath();
     mkdirSync17(dirname21(path), { recursive: true });
-    withLocalLock(path, () => {
+    withLockWaitReserve(() => withLocalLock(path, () => {
       const current = readStoreWriteStatus(path);
       const at = new Date().toISOString();
       const message = error.message.slice(0, 500);
@@ -12595,15 +12688,16 @@ function recordFailOpen(error) {
           shared_last_failure_at: current.shared_last_failure_at
         }
       };
-      atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}
-`);
-    });
+      spendingLockWait((leftMs) => atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}
+`, leftMs === undefined ? {} : { retry: { budgetMs: leftMs } }));
+    }));
   } catch {}
 }
 var REMEDIES, StoreWriteError, STORE_WRITE_STATUS_FILE = "store-write.json", EMPTY_STATUS2, warned2 = false;
 var init_store_write = __esm(() => {
   init_config();
   init_fs_atomic();
+  init_lock_wait_allowance();
   init_platform_dirs();
   init_appender();
   init_dual_write();
@@ -14569,7 +14663,7 @@ init_platform_dirs();
 // package.json
 var package_default = {
   name: "open-second-brain",
-  version: "2.6.2",
+  version: "2.6.3",
   private: false,
   description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   keywords: [
