@@ -92,8 +92,13 @@ const reader = (readSync: () => { readonly name: string } | null) => () => ({
   closeSync: () => undefined,
 });
 
-/** A count that looked at every mark. */
-const exact = (count: number): OutdatedServerCount => ({ count, atLeast: false });
+/** A count that looked at every mark (the servers it names are checked on their own). */
+const exact = (count: number): OutdatedServerCount =>
+  expect.objectContaining({ count, atLeast: false }) as unknown as OutdatedServerCount;
+
+/** A count that stopped at its bounds. */
+const atLeastOf = (count: number): OutdatedServerCount =>
+  expect.objectContaining({ count, atLeast: true }) as unknown as OutdatedServerCount;
 
 const marksIn = (store: { readonly deviceStateDir: string }): string[] =>
   existsSync(outdatedServersDir(store)) ? readdirSync(outdatedServersDir(store)).toSorted() : [];
@@ -321,7 +326,7 @@ describe("the count's bounds", () => {
     writeFileSync(join(dir, "filler-last.txt"), "");
     // Never an exact zero, on every check: the folder was not read whole.
     for (let check = 0; check < 3; check += 1) {
-      expect(countOutdatedServers(store, NOW)).toEqual({ count: 0, atLeast: true });
+      expect(countOutdatedServers(store, NOW)).toEqual(atLeastOf(0));
     }
     expect(marksIn(store)).toHaveLength(OUTDATED_MARK_ENTRIES_PER_CHECK + 1);
   });
@@ -353,7 +358,7 @@ describe("the count's bounds", () => {
       const from = time;
       const result = countOutdatedServers(store, NOW, { identity, clock });
       // Every mark counts: the judged ones by their identity, the others by their time.
-      expect(result).toEqual({ count: live, atLeast: true });
+      expect(result).toEqual(atLeastOf(live));
       // The queries stopped at the deadline, on the injected clock.
       expect(bounds.length).toBeGreaterThanOrEqual(1);
       expect(bounds.length).toBeLessThan(live);
@@ -410,7 +415,7 @@ describe("the count's bounds", () => {
     for (const code of ["EACCES", "EMFILE", "EIO", "ENOTDIR", "EPERM", "ELOOP"]) {
       expect([code, countOutdatedServers(store, NOW, { openDir: failing(code) })]).toEqual([
         code,
-        { count: 0, atLeast: true },
+        atLeastOf(0),
       ]);
     }
     expect(countOutdatedServers(store, NOW, { openDir: failing("ENOENT") })).toEqual(exact(0));
@@ -423,12 +428,12 @@ describe("the count's bounds", () => {
         return failing("ENOENT")();
       },
     });
-    expect(late).toEqual({ count: 0, atLeast: true });
+    expect(late).toEqual(atLeastOf(0));
     // The real folder: missing is an exact zero, a file in its place is not.
     expect(countOutdatedServers(store, NOW)).toEqual(exact(0));
     mkdirSync(join(store.deviceStateDir, "pulse"), { recursive: true });
     writeFileSync(outdatedServersDir(store), "not a folder");
-    expect(countOutdatedServers(store, NOW)).toEqual({ count: 0, atLeast: true });
+    expect(countOutdatedServers(store, NOW)).toEqual(atLeastOf(0));
   });
 
   test("a read of the folder that fails, or ends past the deadline, is incomplete", () => {
@@ -438,7 +443,7 @@ describe("the count's bounds", () => {
         throw Object.assign(new Error("EIO: injected"), { code: "EIO" });
       }),
     });
-    expect(broken).toEqual({ count: 0, atLeast: true });
+    expect(broken).toEqual(atLeastOf(0));
     // An empty folder whose only read takes past the deadline.
     let time = 0;
     const slow = countOutdatedServers(store, NOW, {
@@ -448,7 +453,7 @@ describe("the count's bounds", () => {
         return null;
       }),
     });
-    expect(slow).toEqual({ count: 0, atLeast: true });
+    expect(slow).toEqual(atLeastOf(0));
     // The same empty folder read in time is an exact zero.
     expect(countOutdatedServers(store, NOW, { openDir: reader(() => null) })).toEqual(exact(0));
   });

@@ -826,6 +826,7 @@ export async function startPulseWatch(
       markdownPage,
       outdatedServers: outdatedServers?.count ?? 0,
       outdatedServersAtLeast: outdatedServers?.atLeast ?? false,
+      outdatedServerList: outdatedServers?.servers ?? [],
     });
     const key = JSON.stringify(next);
     if (key === bodyKey) return;

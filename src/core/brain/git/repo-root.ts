@@ -58,27 +58,46 @@ function gitEntry(dir: string): "dir" | "file" | "other" | null {
   }
 }
 
-/** The repository name for a folder `d` whose `.git` is a file. */
-function nameFromGitFile(d: string): string {
+/** A repository's name and the folder it is named after. */
+export interface RepositoryRoot {
+  readonly name: string;
+  /**
+   * The folder the name is taken from: the folder holding `.git`, the main
+   * repository's folder for a linked worktree, the bare repository itself.
+   */
+  readonly folder: string;
+}
+
+/** The repository root for a folder `d` whose `.git` is a file. */
+function rootFromGitFile(d: string): RepositoryRoot {
+  const own: RepositoryRoot = { name: basename(d), folder: d };
   const line = firstLine(join(d, ".git"));
   const match = line === null ? null : /^gitdir:\s*(.+?)\s*$/.exec(line);
-  if (match === null) return basename(d);
+  if (match === null) return own;
   const gitdir = resolve(d, match[1]!);
   const common = firstLine(join(gitdir, "commondir"));
-  if (common === null || common.trim() === "") return basename(d);
+  if (common === null || common.trim() === "") return own;
   const commonDir = resolve(gitdir, common.trim());
   const name = basename(commonDir);
-  if (name === ".git") return basename(dirname(commonDir)) || basename(d);
+  if (name === ".git") {
+    const main = dirname(commonDir);
+    return basename(main) === "" ? own : { name: basename(main), folder: main };
+  }
   const bare = name.endsWith(".git") ? name.slice(0, -".git".length) : name;
-  return bare === "" ? basename(d) : bare;
+  return bare === "" ? own : { name: bare, folder: commonDir };
+}
+
+/** The repository root of `dir` (see the module docblock), or `null` when it is in no repository. */
+export function repositoryRoot(dir: string): RepositoryRoot | null {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const entry = gitEntry(d);
+    if (entry === "dir" || entry === "other") return { name: basename(d), folder: d };
+    if (entry === "file") return rootFromGitFile(d);
+    if (dirname(d) === d) return null;
+  }
 }
 
 /** The repository name of `dir`, or `null` when it is in no repository. */
 export function repositoryRootName(dir: string): string | null {
-  for (let d = resolve(dir); ; d = dirname(d)) {
-    const entry = gitEntry(d);
-    if (entry === "dir") return basename(d);
-    if (entry !== null) return entry === "file" ? nameFromGitFile(d) : basename(d);
-    if (dirname(d) === d) return null;
-  }
+  return repositoryRoot(dir)?.name ?? null;
 }

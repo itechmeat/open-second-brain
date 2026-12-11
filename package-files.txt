@@ -1429,6 +1429,7 @@ src/core/pulse/notice-rule.ts
 src/core/pulse/notice-rules.ts
 src/core/pulse/numbers.ts
 src/core/pulse/outcomes.ts
+src/core/pulse/outdated-facts.ts
 src/core/pulse/outdated-marks.ts
 src/core/pulse/owner-command.ts
 src/core/pulse/partial-write.ts

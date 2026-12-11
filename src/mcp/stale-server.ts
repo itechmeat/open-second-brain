@@ -58,6 +58,11 @@ import { installedVerdict, type InstalledVerdict } from "../core/install/install
 import { installOrigin } from "../core/install/origin.ts";
 import { openPulseStore } from "../core/pulse/handler.ts";
 import {
+  ownStartInstant,
+  serverFolderName,
+  serverProjectName,
+} from "../core/pulse/outdated-facts.ts";
+import {
   OUTDATED_MARK_FORMAT,
   outdatedServerMarkExists,
   writeOutdatedServerMark,
@@ -175,6 +180,11 @@ export interface StaleServerGuardOptions {
    * for the short-lived server of `o2b tool-call` (default `false`).
    */
   readonly keepsMark?: boolean;
+  /**
+   * The home folder, which the mark names in words and never by its name
+   * (default `homedir()`).
+   */
+  readonly home?: string;
 }
 
 /** What a refusal for a version names: the installed version and its folder. */
@@ -238,6 +248,11 @@ export class StaleServerGuard {
   readonly #legacyAtStart: boolean;
   readonly #configPath: string | undefined;
   readonly #keepsMark: boolean;
+  readonly #vault: string | null;
+  readonly #workspaceDir: string | null;
+  readonly #home: string | undefined;
+  /** The name the server's client gave in its handshake, for the mark; `null` before one. */
+  #client: string | null = null;
   #lastLook = Number.NEGATIVE_INFINITY;
   #reason: string | null = null;
   /** The installed version and folder of a refusal for a version; `null` otherwise. */
@@ -248,6 +263,9 @@ export class StaleServerGuard {
     const vault = options.vault ?? null;
     this.#configPath = configPath;
     this.#keepsMark = options.keepsMark === true;
+    this.#vault = vault;
+    this.#workspaceDir = options.workspaceDir ?? null;
+    this.#home = options.home;
     this.#running = options.running ?? OPEN_SECOND_BRAIN_VERSION;
     const install: ServerInstall = {
       root: options.root ?? ownRoot(),
@@ -258,6 +276,18 @@ export class StaleServerGuard {
     this.#now = options.now ?? Date.now;
     const start = this.#read();
     this.#legacyAtStart = !start.switched && start.legacy;
+  }
+
+  /**
+   * The name the server's client gave in its `initialize` handshake
+   * (`clientInfo.name`), kept for the mark only: the pulse page shows it
+   * as the host to restart, never as an identity. Text over 200 characters
+   * is ignored.
+   */
+  noteClient(name: unknown): void {
+    if (typeof name === "string" && name.trim() !== "" && name.length <= 200) {
+      this.#client = name.trim();
+    }
   }
 
   /** Why this server must not write any more, or `null` while it may. */
@@ -296,6 +326,12 @@ export class StaleServerGuard {
         running: this.#running,
         installed: refusal.installed,
         at: new Date(this.#now()).toISOString(),
+        // What the pulse page names of this server, so the owner can tell
+        // which session to restart (`outdated-facts.ts`): no path, only names.
+        client: this.#client,
+        project: serverProjectName(this.#workspaceDir, this.#vault, this.#home),
+        folder: serverFolderName(this.#workspaceDir, this.#home),
+        server_started: ownStartInstant(),
       });
     } catch {
       // the next refused call tries again
