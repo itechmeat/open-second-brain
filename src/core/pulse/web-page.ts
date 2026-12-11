@@ -192,6 +192,30 @@ export interface PulseWebCounts {
   readonly closed_recently: number;
 }
 
+/**
+ * One outdated server of this machine, as the page names it
+ * (`outdated-facts.ts`): names only, never a path, a command line or a
+ * session id; `null` for a fact the product could not learn.
+ */
+export interface PulseWebOutdatedServer {
+  /** The server's process id. */
+  readonly pid: number;
+  /** The host that runs it ("Claude Code", "Codex"). */
+  readonly host: string | null;
+  /** The project of its working folder as the board names projects. */
+  readonly project: string | null;
+  /** The last part of its working folder, `~` for the home folder. */
+  readonly folder: string | null;
+  /** The version it runs. */
+  readonly running: string;
+  /** The version installed when it was refused. */
+  readonly installed: string;
+  /** When its process started, an ISO instant. */
+  readonly started: string | null;
+  /** When it was first refused, an ISO instant. */
+  readonly refused_at: string;
+}
+
 /** The board document of `/board.json` (D13.8). */
 export interface PulseWebBoard {
   readonly schema: typeof PULSE_WEB_SCHEMA;
@@ -214,6 +238,12 @@ export interface PulseWebBoard {
   readonly outdated_servers: number;
   /** Whether the check stopped at its bounds: the servers are at least `outdated_servers`. */
   readonly outdated_servers_at_least: boolean;
+  /**
+   * The outdated servers the check named, so the owner can tell which
+   * session to restart: at most 50, by project, folder and process id,
+   * fewer than `outdated_servers` past that; empty with none.
+   */
+  readonly outdated_server_list: ReadonlyArray<PulseWebOutdatedServer>;
   readonly counts: PulseWebCounts;
   readonly groups: ReadonlyArray<PulseWebGroup>;
 }

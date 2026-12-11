@@ -51,6 +51,13 @@
  * check reads and judges, nothing more. It is accepted because the folder
  * is this machine's own state, which only this product writes.
  *
+ * Beside the count a check names the servers it counted, at most
+ * {@link OUTDATED_SERVERS_NAMED_MAX}, for the web page: what a mark holds
+ * of its server's host, project, folder and start (written since these
+ * facts were added; optional, so a mark of an earlier release still
+ * parses), and for a mark that holds none of them what the process table
+ * tells (`outdated-facts.ts`, Linux only).
+ *
  * The count trusts whoever can write the store's device-local state
  * folder: a process of the same user can write a mark that names any live
  * process, and the count shows it while that process lives. Device-local
@@ -66,6 +73,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { processAlive, type HolderLiveness } from "../store-migration/holder-liveness.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
+import { processServerFacts, serverHostName, type OutdatedServerFacts } from "./outdated-facts.ts";
 
 /** The format of a mark. */
 export const OUTDATED_MARK_FORMAT = 1;
@@ -85,10 +93,33 @@ export const OUTDATED_MARK_IDENTITY_TIMEOUT_MS = 500;
 /** About how long one check takes in all, identity queries included. */
 export const OUTDATED_MARK_CHECK_DEADLINE_MS = 2_000;
 
+/** The most servers a check names, of those it counts: the page lists them. */
+export const OUTDATED_SERVERS_NAMED_MAX = 50;
+
+/**
+ * One server a check counted, as the page names it: what its mark holds,
+ * and for a mark of an earlier release, which holds none of the facts,
+ * what the process table tells (`outdated-facts.ts`).
+ */
+export interface OutdatedServerRow extends OutdatedServerFacts {
+  readonly pid: number;
+  /** The version the server runs. */
+  readonly running: string;
+  /** The version installed when it was refused. */
+  readonly installed: string;
+  /** When it was first refused, an ISO instant: the mark's time. */
+  readonly refused_at: string;
+}
+
 /** What a check found: the live refused servers, and whether the count is exact. */
 export interface OutdatedServerCount {
   /** The marks that count, the unjudged live ones by their time. */
   readonly count: number;
+  /**
+   * The servers counted, at most {@link OUTDATED_SERVERS_NAMED_MAX}, by
+   * project, folder and process id; fewer than {@link count} past that.
+   */
+  readonly servers: ReadonlyArray<OutdatedServerRow>;
   /**
    * True unless the check read the whole folder within its entry cap,
    * judged every mark and met no deadline: the servers are then at least
@@ -98,7 +129,11 @@ export interface OutdatedServerCount {
 }
 
 /** No folder, or nothing in it that counts. */
-export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({ count: 0, atLeast: false });
+export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({
+  count: 0,
+  servers: Object.freeze([]),
+  atLeast: false,
+});
 
 /** What a check may take besides the store: the identity query, for a test. */
 export interface OutdatedCountOptions {
@@ -117,6 +152,11 @@ export interface OutdatedCountOptions {
    * `readOwnRegularFile` of the whole file).
    */
   readonly readMark?: (path: string, maxBytes: number) => string | null;
+  /**
+   * What the process table tells of live server `pid` whose mark holds
+   * none of the facts (default {@link processServerFacts}).
+   */
+  readonly processFacts?: (pid: number) => OutdatedServerFacts;
 }
 
 /** The folder of the marks, read entry by entry: what `opendirSync` gives. */
@@ -143,6 +183,19 @@ export interface OutdatedServerMark {
   readonly installed: string;
   /** ISO 8601 instant of the write. */
   readonly at: string;
+  /*
+   * The facts the page names (`outdated-facts.ts`), written since they were
+   * added; a mark of an earlier release holds none, and one that does not
+   * parse is taken as absent, never as a reason to drop the mark.
+   */
+  /** The name the server's client gave in its handshake, `null` when none. */
+  readonly client?: string | null;
+  /** The project of the server's working folder as the board names it, `null` outside projects. */
+  readonly project?: string | null;
+  /** The last part of the server's working folder, `~` for the home folder. */
+  readonly folder?: string | null;
+  /** When the server's process started, an ISO instant. */
+  readonly server_started?: string | null;
 }
 
 /** The store's folder of marks. */
@@ -209,6 +262,56 @@ function parseMark(text: string, pid: number): OutdatedServerMark | null {
   return parsed as unknown as OutdatedServerMark;
 }
 
+const textOr = (value: unknown, max: number): string | null =>
+  typeof value === "string" && value.trim() !== "" && value.length <= max ? value : null;
+
+const instantOr = (value: unknown): string | null =>
+  typeof value === "string" && Number.isFinite(Date.parse(value))
+    ? new Date(Date.parse(value)).toISOString()
+    : null;
+
+/** The longest project or folder name a row keeps. */
+const NAME_MAX = 200;
+
+/**
+ * The row of counted `mark`: the facts it holds, and when it holds none
+ * (a mark of an earlier release) what `processFacts` tells. Pure but for
+ * `processFacts`.
+ */
+export function outdatedServerRow(
+  mark: OutdatedServerMark,
+  processFacts: (pid: number) => OutdatedServerFacts,
+): OutdatedServerRow {
+  const own: OutdatedServerFacts = {
+    host: serverHostName(mark.client),
+    project: textOr(mark.project, NAME_MAX),
+    folder: textOr(mark.folder, NAME_MAX),
+    started: instantOr(mark.server_started),
+  };
+  const holdsFacts = ["client", "project", "folder", "server_started"].some((key) => key in mark);
+  const facts = holdsFacts ? own : processFacts(mark.pid);
+  return {
+    pid: mark.pid,
+    host: facts.host,
+    project: facts.project,
+    folder: facts.folder,
+    started: facts.started,
+    running: mark.running,
+    installed: mark.installed,
+    refused_at: new Date(Date.parse(mark.at)).toISOString(),
+  };
+}
+
+const rowKey = (row: OutdatedServerRow): string =>
+  `${(row.project ?? row.folder ?? "").toLowerCase()}\u0000${(row.folder ?? "").toLowerCase()}`;
+
+/** Rows by project, folder and process id. Pure. */
+function byPlace(a: OutdatedServerRow, b: OutdatedServerRow): number {
+  const ka = rowKey(a);
+  const kb = rowKey(b);
+  return ka < kb ? -1 : ka > kb ? 1 : a.pid - b.pid;
+}
+
 /**
  * Whether `mark` counts at `now`, its server's process judged `liveness`
  * (see the module docblock): a live server of the recorded identity
@@ -259,6 +362,12 @@ export function countOutdatedServers(
   const started = clock();
   const identity = options.identity ?? processStartIdentity;
   const readMark = options.readMark ?? readMarkText;
+  const processFacts = options.processFacts ?? ((pid: number) => processServerFacts(pid));
+  const servers: OutdatedServerRow[] = [];
+  const name = (mark: OutdatedServerMark): void => {
+    if (servers.length < OUTDATED_SERVERS_NAMED_MAX)
+      servers.push(outdatedServerRow(mark, processFacts));
+  };
   const folder = outdatedServersDir(store);
   let dir: OutdatedFolderReader;
   try {
@@ -268,7 +377,7 @@ export function countOutdatedServers(
     const absent = (err as NodeJS.ErrnoException | null)?.code === "ENOENT";
     return absent && clock() - started < OUTDATED_MARK_CHECK_DEADLINE_MS
       ? NO_OUTDATED_SERVERS
-      : { count: 0, atLeast: true };
+      : { count: 0, servers: [], atLeast: true };
   }
   let count = 0;
   let complete = true;
@@ -308,11 +417,16 @@ export function countOutdatedServers(
       } else {
         // Out of time for a query: a live mark left unjudged counts by its time and stays.
         complete = false;
-        if (outdatedMarkCounts(mark, "unknown", now)) count += 1;
+        if (outdatedMarkCounts(mark, "unknown", now)) {
+          count += 1;
+          name(mark);
+        }
         continue;
       }
-      if (outdatedMarkCounts(mark, liveness, now)) count += 1;
-      else removeEntry(path);
+      if (outdatedMarkCounts(mark, liveness, now)) {
+        count += 1;
+        name(mark);
+      } else removeEntry(path);
     }
   } finally {
     try {
@@ -323,5 +437,5 @@ export function countOutdatedServers(
   }
   // A read that reached the end past the deadline is no exact count.
   if (complete && clock() - started >= OUTDATED_MARK_CHECK_DEADLINE_MS) complete = false;
-  return { count, atLeast: !complete };
+  return { count, servers: servers.toSorted(byPlace), atLeast: !complete };
 }

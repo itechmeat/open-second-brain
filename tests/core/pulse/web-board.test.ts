@@ -409,6 +409,32 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
     expect([past.outdated_servers, past.outdated_servers_at_least]).toEqual([16, true]);
   });
 
+  test("the outdated servers named for the owner carry their eight fields only, none by default", () => {
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    raiseOn(m, agent(SNB, "agent-one"), "One");
+    const snapshot = snapshotOf(m);
+    expect(boardForBrowser(snapshot, { markdownPage: null }).outdated_server_list).toEqual([]);
+    const row = {
+      pid: 4242,
+      host: "Claude Code",
+      project: "open-second-brain",
+      folder: "osb-wt-banner",
+      running: "2.6.1",
+      installed: "2.6.2",
+      started: "2026-12-01T09:30:00.000Z",
+      refused_at: "2026-12-01T11:00:00.000Z",
+    };
+    // Whatever else a caller hands over stays out of the document.
+    const smuggled = { ...row, cwd: "/home/someone/projects/x", identity: "linux:boot:1" };
+    const board = boardForBrowser(snapshot, {
+      markdownPage: null,
+      outdatedServers: 1,
+      outdatedServerList: [smuggled],
+    });
+    expect(board.outdated_server_list).toEqual([row]);
+    expect(JSON.stringify(board)).not.toContain("/home/someone");
+  });
+
   test("a board in Russian keeps every summary exactly as stored", () => {
     const [m] = machines(stores, "device-walk-a") as [Machine];
     raiseOn(m, agent(SNB, "agent-one"), "Выбрать схему: A или B?");

@@ -1,0 +1,249 @@
+/**
+ * The outdated servers the pulse page names, so the owner can tell which
+ * session to restart: a check of the marks gives, beside its count, one
+ * row per counted server with the host, the project, the working folder,
+ * the process id, the versions and the start; a mark of an earlier
+ * release, which holds none of those facts, takes them from the process
+ * table. Names only: never a path, a command line or a session id.
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+
+import {
+  NO_SERVER_FACTS,
+  processServerFacts,
+  serverFolderName,
+  serverHostName,
+  serverProjectName,
+  type OutdatedServerFacts,
+} from "../../../src/core/pulse/outdated-facts.ts";
+import {
+  countOutdatedServers,
+  OUTDATED_MARK_FORMAT,
+  OUTDATED_SERVERS_NAMED_MAX,
+  outdatedServersDir,
+  writeOutdatedServerMark,
+  type OutdatedServerMark,
+} from "../../../src/core/pulse/outdated-marks.ts";
+import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
+
+const mkTemp = tempDirs();
+const children: Array<ReturnType<typeof Bun.spawn>> = [];
+afterEach(async () => {
+  for (const child of children.splice(0)) {
+    child.kill();
+    // oxlint-disable-next-line no-await-in-loop -- each child is reaped before the next test
+    await child.exited;
+  }
+});
+
+const NOW = Date.parse("2026-12-01T12:00:00.000Z");
+
+function storeState(): { readonly deviceStateDir: string } {
+  return { deviceStateDir: mkTemp("o2b-outdated-list-") };
+}
+
+/** A child process that lives until the test ends it, in folder `cwd` when given. */
+function liveChild(cwd?: string): number {
+  const child = Bun.spawn(
+    Bun.which("sleep") !== null && process.platform !== "win32"
+      ? ["sleep", "600"]
+      : [process.execPath, "-e", "setInterval(() => {}, 1000)"],
+    { stdout: "ignore", stderr: "ignore", ...(cwd !== undefined ? { cwd } : {}) },
+  );
+  children.push(child);
+  return child.pid;
+}
+
+/** A mark of 2.6.2 or earlier: the six fields and none of the facts. */
+function oldMark(pid: number, over: Partial<OutdatedServerMark> = {}): OutdatedServerMark {
+  return {
+    format: OUTDATED_MARK_FORMAT,
+    pid,
+    started: processStartIdentity(pid),
+    running: "2.6.1",
+    installed: "2.6.2",
+    at: "2026-12-01T11:00:00.000Z",
+    ...over,
+  };
+}
+
+/** A mark of this release: the six fields and the facts. */
+function newMark(pid: number, over: Partial<OutdatedServerMark> = {}): OutdatedServerMark {
+  return oldMark(pid, {
+    client: "claude-code",
+    project: "open-second-brain",
+    folder: "osb-wt-banner",
+    server_started: "2026-12-01T09:30:00.000Z",
+    ...over,
+  });
+}
+
+/** Process facts that must not be asked. */
+const never = (): OutdatedServerFacts => {
+  throw new Error("the process table was asked for a mark that holds the facts");
+};
+
+describe("the servers a check names", () => {
+  test("none: no folder, or no live mark, names nobody", () => {
+    const store = storeState();
+    expect(countOutdatedServers(store, NOW, { processFacts: never }).servers).toEqual([]);
+    mkdirSync(outdatedServersDir(store), { recursive: true });
+    expect(countOutdatedServers(store, NOW, { processFacts: never }).servers).toEqual([]);
+  });
+
+  test("one mark that holds the facts is named by them, with its versions and times", () => {
+    const store = storeState();
+    const pid = liveChild();
+    writeOutdatedServerMark(store, newMark(pid));
+    const result = countOutdatedServers(store, NOW, { processFacts: never });
+    expect(result.count).toBe(1);
+    expect(result.servers).toEqual([
+      {
+        pid,
+        host: "Claude Code",
+        project: "open-second-brain",
+        folder: "osb-wt-banner",
+        running: "2.6.1",
+        installed: "2.6.2",
+        started: "2026-12-01T09:30:00.000Z",
+        refused_at: "2026-12-01T11:00:00.000Z",
+      },
+    ]);
+  });
+
+  test("a mark of an earlier release takes the facts from the process table", () => {
+    const store = storeState();
+    const pid = liveChild();
+    writeOutdatedServerMark(store, oldMark(pid));
+    const asked: number[] = [];
+    const facts: OutdatedServerFacts = {
+      host: "Codex",
+      project: null,
+      folder: "~",
+      started: "2026-12-01T08:00:00.000Z",
+    };
+    const result = countOutdatedServers(store, NOW, {
+      processFacts: (p) => {
+        asked.push(p);
+        return facts;
+      },
+    });
+    expect(asked).toEqual([pid]);
+    expect(result.servers).toEqual([
+      {
+        pid,
+        ...facts,
+        running: "2.6.1",
+        installed: "2.6.2",
+        refused_at: "2026-12-01T11:00:00.000Z",
+      },
+    ]);
+  });
+
+  test("facts a mark holds in a wrong shape are unknown, and the mark still counts", () => {
+    const store = storeState();
+    const pid = liveChild();
+    mkdirSync(outdatedServersDir(store), { recursive: true });
+    writeFileSync(
+      join(outdatedServersDir(store), `${pid}.json`),
+      JSON.stringify({
+        ...oldMark(pid),
+        client: 7,
+        project: "",
+        folder: null,
+        server_started: "soon",
+      }),
+    );
+    const result = countOutdatedServers(store, NOW, { processFacts: never });
+    expect(result.count).toBe(1);
+    expect(result.servers[0]).toMatchObject({ pid, ...NO_SERVER_FACTS });
+  });
+
+  test("many are named by project, folder and process id, whatever order the folder gives", () => {
+    const store = storeState();
+    const pids = [liveChild(), liveChild(), liveChild(), liveChild()];
+    writeOutdatedServerMark(store, newMark(pids[0]!, { project: "zeta", folder: "zeta" }));
+    writeOutdatedServerMark(store, newMark(pids[1]!, { project: "alpha", folder: "alpha-wt" }));
+    writeOutdatedServerMark(store, newMark(pids[2]!, { project: "alpha", folder: "alpha" }));
+    writeOutdatedServerMark(store, newMark(pids[3]!, { project: null, folder: "~", client: null }));
+    const rows = countOutdatedServers(store, NOW, { processFacts: never }).servers;
+    expect(rows.map((r) => [r.project, r.folder])).toEqual([
+      ["alpha", "alpha"],
+      ["alpha", "alpha-wt"],
+      ["zeta", "zeta"],
+      [null, "~"],
+    ]);
+    expect(rows[3]?.host).toBeNull();
+  });
+
+  test.skipIf(process.platform === "win32" || Bun.which("sleep") === null)(
+    "past the cap the count goes on and the names stop",
+    () => {
+      const store = storeState();
+      const total = OUTDATED_SERVERS_NAMED_MAX + 2;
+      for (let i = 0; i < total; i += 1) writeOutdatedServerMark(store, newMark(liveChild()));
+      const result = countOutdatedServers(store, NOW, { processFacts: never });
+      expect(result.count).toBe(total);
+      expect(result.servers).toHaveLength(OUTDATED_SERVERS_NAMED_MAX);
+    },
+  );
+});
+
+describe("names, never paths", () => {
+  test("a folder is its last part, the home folder ~", () => {
+    expect(serverFolderName(join(homedir(), "projects", "tools", "osb-wt-banner"))).toBe(
+      "osb-wt-banner",
+    );
+    expect(serverFolderName(homedir())).toBe("~");
+    expect(serverFolderName(`${homedir()}/`)).toBe("~");
+    expect(serverFolderName(null)).toBeNull();
+    expect(serverFolderName("")).toBeNull();
+  });
+
+  test("a host is a known name, or a short plain word, else unknown", () => {
+    expect(serverHostName("claude-code")).toBe("Claude Code");
+    expect(serverHostName("claude")).toBe("Claude Code");
+    expect(serverHostName("codex-mcp-client")).toBe("Codex");
+    expect(serverHostName("grok")).toBe("Grok");
+    expect(serverHostName("my-agent")).toBe("my-agent");
+    expect(serverHostName("2.1.332")).toBeNull();
+    expect(serverHostName("<b>x</b>")).toBeNull();
+    expect(serverHostName("/usr/bin/node --token=abc")).toBeNull();
+    expect(serverHostName("a".repeat(41))).toBeNull();
+    expect(serverHostName(undefined)).toBeNull();
+  });
+
+  test("a project is the board's name of the folder's repository, none outside projects", () => {
+    const root = mkTemp("o2b-outdated-project-");
+    const repo = join(root, "repo-name");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    mkdirSync(join(repo, "src"));
+    expect(serverProjectName(join(repo, "src"), null)).toBe("repo-name");
+    expect(serverProjectName(root, null)).toBeNull();
+    expect(serverProjectName(null, null)).toBeNull();
+  });
+
+  test.skipIf(process.platform !== "linux")(
+    "the process table gives the parent program, the folder's name and the start, on Linux",
+    () => {
+      const root = mkTemp("o2b-outdated-proc-");
+      const folder = join(root, "work-folder");
+      mkdirSync(folder);
+      const before = Date.now();
+      const pid = liveChild(folder);
+      const facts = processServerFacts(pid);
+      expect(facts.folder).toBe("work-folder");
+      expect(facts.project).toBeNull();
+      // The child's parent is this test process: its program name, not its arguments.
+      expect(facts.host).toBe(serverHostName(basename(process.argv0)));
+      const started = Date.parse(facts.started ?? "");
+      expect(Math.abs(started - before)).toBeLessThan(5_000);
+      expect(processServerFacts(pid, "darwin")).toEqual(NO_SERVER_FACTS);
+    },
+  );
+});

@@ -1358,7 +1358,10 @@ brain_note: refused (server_outdated). Open Second Brain 2.3.2 is installed, but
 - **Counted on the pages.** A server `o2b mcp` started keeps one mark
   (`pulse/outdated-servers/<pid>.json` in the device-local state of the
   store it serves: its pid, its process start identity, the version it
-  runs, the installed one and the time) while it refuses for a version,
+  runs, the installed one and the time, and for the web page the name its
+  client gave in the MCP handshake, the board's name of the project of its
+  working folder, that folder's last part (`~` for the home folder) and
+  when its process started) while it refuses for a version,
   written again at a refused call when it is missing; the bridge's
   short-lived server keeps none. The watch service at each check and each
   Markdown page build count the marks whose process still lives with the

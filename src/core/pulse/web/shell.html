@@ -674,15 +674,117 @@ time,
   inset-inline-end: calc(var(--space-2) / -2 - 2px);
 }
 
+/*
+ * The notice strip: lines about this machine and the page, not content, so
+ * square where the cards are rounded and flat where they are lifted. A
+ * wash and an ink edge on the inline start say a problem the owner acts
+ * on; a sunken fill and a faint edge say what only informs. Each notice is
+ * one line; one with details is a disclosure whose summary is that line.
+ */
 .connection,
 .notice {
-  padding-block: var(--space-2);
-  padding-inline: var(--space-3);
-  border: 1px solid var(--rule);
   border-inline-start: 3px solid var(--ink);
-  border-radius: var(--radius-m);
   background: var(--warn-wash);
+  color: var(--ink);
   font-size: var(--text-sm);
+}
+
+.notice.is-info {
+  border-inline-start-color: var(--faint);
+  background: var(--sunken);
+}
+
+p.notice,
+.notice-line {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3) var(--space-4);
+}
+
+.notice > .notice-line {
+  padding-block: calc((2.75rem - 1.3125rem) / 2);
+}
+
+/*
+ * The line of a disclosure: a full-width target, one line of text centred
+ * in 2.75rem, its chevron at the end of the first line when the text wraps.
+ */
+.notice-line {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  padding-block: calc((2.75rem - 1.3125rem) / 2);
+}
+
+summary.notice-line {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.notice-line::-webkit-details-marker {
+  display: none;
+}
+
+.notice-line > .more-mark {
+  margin-block-start: calc((1.3125rem - 0.5rem) / 2);
+  margin-inline: auto 0.2rem;
+  border-color: var(--muted);
+}
+
+/* On the wash the accent's ring is under 3:1; the row's darker accent is used, inside the strip. */
+.notice :focus-visible {
+  outline-color: var(--focus-tinted);
+  outline-offset: -2px;
+}
+
+.notice-more[open] > summary {
+  font-weight: 600;
+}
+
+.notice-body {
+  padding-block: 0 var(--space-3);
+  padding-inline: var(--space-3) var(--space-4);
+}
+
+/* The servers: one column on a phone, as many 20rem columns as fit beside. */
+.notice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  column-gap: var(--space-5);
+  border-block-start: 1px solid var(--rule);
+}
+
+.notice-row {
+  display: grid;
+  align-content: start;
+  gap: 0.1rem;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--rule);
+}
+
+.notice-place {
+  font-weight: 600;
+}
+
+.notice-folder {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.notice-unknown {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.notice-facts,
+.notice-tail {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.notice-tail {
+  padding-block-start: var(--space-2);
 }
 
 /* Groups */
@@ -980,7 +1082,8 @@ summary.item-summary:active .summary {
 .replaces[open] > summary .more-mark,
 .news-rest[open] > summary .more-mark,
 .lines[open] > summary .more-mark,
-.closed[open] > summary .more-mark {
+.closed[open] > summary .more-mark,
+.notice-more[open] > summary .more-mark {
   rotate: 45deg;
 }
 
@@ -1683,7 +1786,8 @@ summary.item-summary:active .summary {
   .replaces-summary:hover .more-mark,
   .news-rest > summary:hover .more-mark,
   .lines-summary:hover .more-mark,
-  .closed-summary:hover .more-mark {
+  .closed-summary:hover .more-mark,
+  summary.notice-line:hover .more-mark {
     border-color: var(--ink);
   }
 
@@ -1744,7 +1848,8 @@ summary.item-summary:active .summary {
 
   .item-more::details-content,
   .lines::details-content,
-  .closed::details-content {
+  .closed::details-content,
+  .notice-more::details-content {
     block-size: 0;
     overflow: clip;
     transition:
@@ -1754,7 +1859,8 @@ summary.item-summary:active .summary {
 
   .item-more[open]::details-content,
   .lines[open]::details-content,
-  .closed[open]::details-content {
+  .closed[open]::details-content,
+  .notice-more[open]::details-content {
     block-size: auto;
   }
 
@@ -1960,13 +2066,13 @@ summary.item-summary:active .summary {
 </div>
 </header>
 <div class="page">
-<p class="notice" id="outdated" role="status" hidden></p>
+<div class="notice is-warn" id="outdated" hidden></div>
 <nav class="jump" id="jump" aria-label="Groups" hidden></nav>
 <p class="visually-hidden" id="jump-help">Drag a project, or press Space on it, to change the order of the projects: the arrow keys move it, Space drops it, Escape puts it back.</p>
-<p class="connection" id="connection" role="status" hidden></p>
-<p class="notice" id="order-note" role="status" hidden></p>
-<p class="notice" id="order-limit" hidden></p>
-<p class="notice" id="notice" hidden>A machine still on Open Second Brain 2.2.0 keeps writing to this board: update every machine.</p>
+<p class="notice is-warn connection" id="connection" role="status" hidden></p>
+<p class="notice is-warn" id="order-note" role="status" hidden></p>
+<p class="notice is-info" id="order-limit" hidden></p>
+<p class="notice is-warn" id="notice" hidden>A machine still on Open Second Brain 2.2.0 keeps writing to this board: update every machine.</p>
 <main class="groups" id="board" aria-busy="true">
 <noscript><p class="noscript">This page needs scripts to show the board. The same board is the Markdown page pulse.md in the view folder of the vault.</p></noscript>
 </main>
@@ -2118,6 +2224,9 @@ const state = {
   openClosed: new Set(),
   openLines: new Set(),
   openNews: new Set(),
+  /* The notices of the strip whose details are open, by notice; and the outdated servers' line last said. */
+  openNotices: new Set(),
+  outdatedSaid: "",
   /*
    * The owner's marks: the id of the change each mark named, so a board
    * that still lists the notice live with that change is shown with the
@@ -3156,6 +3265,107 @@ function tallyEntry(value, words, cls) {
   return entry;
 }
 
+/*
+ * The notice strip: the lines above the chips about this machine and the
+ * page. Each is one line; a notice with details is a disclosure whose
+ * summary is that line and whose body lists the details, kept open
+ * across every refresh like the page's other disclosures.
+ */
+
+/* The line of the outdated servers (design D7.5): none at zero, unless the check stopped at its bounds. */
+function outdatedLine(outdated, atLeast) {
+  if (outdated > 0) {
+    return (
+      (atLeast ? "At least " : "") +
+      outdated +
+      plural(
+        outdated,
+        " outdated Open Second Brain server on this machine cannot write the board: restart its session.",
+        " outdated Open Second Brain servers on this machine cannot write the board: restart their sessions.",
+      )
+    );
+  }
+  return atLeast
+    ? "The check of the outdated Open Second Brain servers on this machine could not be completed: their count is unknown."
+    : "";
+}
+
+/* One outdated server: where it works, then its host, process, versions and start. */
+function outdatedRow(server) {
+  const row = el("li", "notice-row");
+  const place = el("span", "notice-place");
+  const project = str(server.project);
+  const folder = str(server.folder);
+  // The project heads the row and a folder of another name follows it; with
+  // no project the folder heads it, and the home folder is named in words.
+  if (project !== "") {
+    place.appendChild(recordText("span", "notice-project", project));
+    if (folder !== "" && folder !== project) {
+      place.appendChild(document.createTextNode(" "));
+      place.appendChild(recordText("span", "notice-folder", folder));
+    }
+  } else if (folder === "~") place.appendChild(fixed("span", "notice-project", "home folder"));
+  else if (folder !== "") place.appendChild(recordText("span", "notice-project", folder));
+  else place.appendChild(fixed("span", "notice-unknown", "unknown folder"));
+  row.appendChild(place);
+  const facts = el("span", "notice-facts");
+  const host = str(server.host);
+  facts.appendChild(host !== "" ? recordText("span", "", host) : fixed("span", "", "unknown host"));
+  facts.appendChild(document.createTextNode(" · process "));
+  const pid = count(server.pid);
+  facts.appendChild(ltrText("span", "num", pid > 0 ? String(pid) : "unknown"));
+  facts.appendChild(document.createTextNode(" · runs "));
+  facts.appendChild(ltrText("span", "", str(server.running) || "unknown"));
+  facts.appendChild(document.createTextNode(", installed "));
+  facts.appendChild(ltrText("span", "", str(server.installed) || "unknown"));
+  const started = isInstant(server.started);
+  facts.appendChild(document.createTextNode(started ? " · running since " : " · refused since "));
+  facts.appendChild(timeNode(started ? server.started : server.refused_at, ""));
+  row.appendChild(facts);
+  return row;
+}
+
+function renderOutdated(doc) {
+  const strip = document.getElementById("outdated");
+  const outdated = count(doc.outdated_servers);
+  const text = outdatedLine(outdated, doc.outdated_servers_at_least === true);
+  // The live region says a changed line; the first board is read in its place.
+  if (text !== state.outdatedSaid) {
+    if (text !== "" && state.boards > 0) announce(text);
+    state.outdatedSaid = text;
+  }
+  const servers = list(doc.outdated_server_list).filter((server) => server && typeof server === "object");
+  strip.hidden = text === "";
+  if (text === "" || servers.length === 0) {
+    // A strip that goes, or loses its details, comes back closed.
+    state.openNotices.delete("outdated");
+    if (text === "") {
+      strip.replaceChildren();
+      return;
+    }
+    const line = el("p", "notice-line");
+    line.appendChild(fixed("span", "notice-text", text));
+    strip.replaceChildren(line);
+    return;
+  }
+  const box = el("details", "notice-more");
+  const summary = focusable(el("summary", "notice-line"), "notice:outdated");
+  summary.appendChild(fixed("span", "notice-text", text));
+  const mark = el("span", "more-mark");
+  mark.setAttribute("aria-hidden", "true");
+  summary.appendChild(mark);
+  box.appendChild(summary);
+  const body = el("div", "notice-body");
+  const rows = el("ul", "notice-list");
+  servers.forEach((server) => rows.appendChild(outdatedRow(server)));
+  body.appendChild(rows);
+  const more = outdated - servers.length;
+  if (more > 0) body.appendChild(fixed("p", "notice-tail", "and " + more + " more not listed"));
+  box.appendChild(body);
+  keptOpen(box, state.openNotices, "outdated");
+  strip.replaceChildren(box);
+}
+
 function renderHeader(doc) {
   const counts = doc.counts && typeof doc.counts === "object" ? doc.counts : {};
   document.getElementById("tally").replaceChildren(
@@ -3172,24 +3382,7 @@ function renderHeader(doc) {
     fresh.appendChild(changed);
   }
   document.getElementById("notice").hidden = doc.notice !== true;
-  // The servers of this machine that cannot write the board (design D7.5): one line, none at
-  // zero, unless the check of their marks stopped at its bounds.
-  const outdated = count(doc.outdated_servers);
-  const atLeast = doc.outdated_servers_at_least === true;
-  const outdatedLine = document.getElementById("outdated");
-  outdatedLine.textContent =
-    outdated > 0
-      ? (atLeast ? "At least " : "") +
-        outdated +
-        plural(
-          outdated,
-          " outdated Open Second Brain server on this machine cannot write the board: restart its session.",
-          " outdated Open Second Brain servers on this machine cannot write the board: restart their sessions.",
-        )
-      : atLeast
-        ? "The check of the outdated Open Second Brain servers on this machine could not be completed: their count is unknown."
-        : "";
-  outdatedLine.hidden = outdated === 0 && !atLeast;
+  renderOutdated(doc);
   const page = document.getElementById("markdown-page");
   if (typeof doc.markdown_page === "string" && doc.markdown_page !== "") {
     page.replaceChildren(
