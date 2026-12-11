@@ -34,6 +34,7 @@ import { detectHookRuntime } from "./lib/detect.ts";
 import { readHookStamp, writeHookStamp } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookVault } from "./lib/hook-vault.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Namespaced stamps (binding D2 convention). */
 const ORIENTED_RECENT_KEY = "o2b.oriented.recent";
@@ -65,6 +66,7 @@ function auditDecision(vault: string, toolName: string, decision: OrientDecision
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
   if (!resolveHookStrictEnabled()) return;

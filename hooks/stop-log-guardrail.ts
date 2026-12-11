@@ -63,6 +63,7 @@ import {
 import { pulseAskCheck } from "./lib/pulse-ask-check.ts";
 import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
 import { resolveStopGuardrailEnabled } from "../src/core/config.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Whether this turn changed files and recorded no brain event. */
 function guardrailFires(transcriptPath: unknown): boolean {
@@ -78,6 +79,7 @@ function guardrailFires(transcriptPath: unknown): boolean {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let payload;
   try {
     payload = asHookPayload(await readHookInput());

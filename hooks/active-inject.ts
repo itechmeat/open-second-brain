@@ -144,6 +144,7 @@ import {
   parseDigestCuts,
   renderDigestCutNote,
 } from "../src/core/agent-context/digest-cut-note.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
  * Best-effort hook audit line. Never throws: a failure to record must never
@@ -167,6 +168,7 @@ function auditHook(vault: string | null, action: string, details: Record<string,
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   const hookStartedAtMs = Date.now();
   // Arm the process self-watchdog first so a hang anywhere below (vault
   // resolution, a stalled read, an overrunning assembly) still self-terminates

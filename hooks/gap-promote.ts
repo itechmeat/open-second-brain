@@ -33,6 +33,7 @@ import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/brain/gap
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
  * The vault this run resolved, remembered for the failure path.
@@ -98,6 +99,7 @@ function reportRunFailure(exc: unknown): void {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   // Fast opt-out FIRST: default OFF means an immediate no-op, no writes.
   if (!resolveGapLoopEnabled()) return;
 
@@ -139,6 +141,8 @@ async function main(): Promise<void> {
       // the operator's only signal that gap tasks are being turned away.
       pruned: promotion.pruned.length,
       capped: promotion.capped,
+      // Tasks a busy lock refused this run: not minted, tried again later.
+      ...(promotion.refused > 0 ? { refused: promotion.refused } : {}),
       closed: closure.closed.length,
       kept: closure.kept.length,
       // Why a recall narrowed (a gated query embed, a missing semantic
