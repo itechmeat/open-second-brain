@@ -6,9 +6,11 @@
  * a process that never arms it keeps each lock's own budget. On Windows
  * (modelled: the platform and a rename refused with `EPERM`, as a sharing
  * violation answers) the retries of the holder record's rename and of the
- * skipped-write counter's rename stay inside the allowance and the reserve.
+ * skipped-write counter's rename stay inside the allowance and the reserve,
+ * and the settle retries of a create Windows refuses while it still deletes
+ * the name sleep no longer than what is left of the wait's share.
  */
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -28,6 +30,7 @@ import {
 } from "../../src/core/store/local-lock.ts";
 import { recordSkippedWrite } from "../../src/core/store/store-write.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { refuseLockMkdir, windowsRefusal } from "../helpers/windows-lock-refusal.ts";
 
 const mkTemp = tempDirs();
 
@@ -35,6 +38,7 @@ let disarm: (() => void) | null = null;
 afterEach(() => {
   disarm?.();
   disarm = null;
+  mock.restore();
 });
 
 /** A clock that moves only when a wait sleeps. */
@@ -278,5 +282,44 @@ describe("the sweep after a holder record", () => {
       stat.mockRestore();
     }
     expect(temps.filter((path) => existsSync(path))).toHaveLength(2);
+  });
+});
+
+/** Every create of `target`'s lock refused as Windows refuses a name it still deletes. */
+function deletePending(target: string): { calls: () => number } {
+  return refuseLockMkdir(`${target}.lock`, Number.MAX_SAFE_INTEGER, () =>
+    windowsRefusal(`${target}.lock`),
+  );
+}
+
+describe("on Windows, a lock name still being deleted", () => {
+  test("once the allowance is spent, the settle retries of a create sleep nothing", () => {
+    const target = join(mkTemp("o2b-lock-settle-spent-"), "dev-a.json");
+    const refusals = deletePending(target);
+    const clock = fakeClock();
+    disarm = armLockWaitAllowance(0);
+    expect(waitOf(target, clock)).toBe(0);
+    // The immediate retry only: the sleeps of 10 and 30 ms are not taken.
+    expect(refusals.calls()).toBe(2);
+    expect(lockWaitAllowanceLeft()).toBe(0);
+  });
+
+  test("a settle sleep is no longer than what is left of the wait's share", () => {
+    const target = join(mkTemp("o2b-lock-settle-left-"), "dev-a.json");
+    deletePending(target);
+    const clock = fakeClock();
+    disarm = armLockWaitAllowance(25);
+    // 10 ms, then 15 of the 30: the share ends there and the lock reads busy.
+    expect(waitOf(target, clock)).toBe(25);
+    expect(lockWaitAllowanceLeft()).toBe(0);
+  });
+
+  test("with no allowance armed the settle policy is as before", () => {
+    const target = join(mkTemp("o2b-lock-settle-unarmed-"), "dev-a.json");
+    const refusals = deletePending(target);
+    const clock = fakeClock();
+    waitOf(target, clock, 0);
+    // At once, after 10 ms and after 30 ms, then held.
+    expect(refusals.calls()).toBe(4);
   });
 });

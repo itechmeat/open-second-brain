@@ -10,10 +10,12 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { shardLockTarget } from "../../../src/core/store/store-paths.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
@@ -70,6 +72,28 @@ describe("a committed append whose lock cannot be released", () => {
     // The lock directory is left in place.
     const lockDir = `${shardLockTarget(store.deviceStateDir, "shared", result.rel)}.lock`;
     expect(existsSync(lockDir)).toBe(true);
+  });
+});
+
+describe("a lock that cannot be released", () => {
+  test("is reported once per lock: a second lock left behind is reported too", () => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-release-report-"));
+    const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      // A file put in each lock directory while it is held keeps its removal from going through.
+      const leave = (name: string): void => {
+        const target = join(dir, name);
+        withLocalLock(target, () => writeFileSync(join(`${target}.lock`, "stray"), ""), 0);
+      };
+      leave("first.json");
+      leave("second.json");
+      const said = stderr.mock.calls.map((call) => String(call[0])).join("");
+      expect(said).toContain(`${join(dir, "first.json")}.lock could not be released`);
+      expect(said).toContain(`${join(dir, "second.json")}.lock could not be released`);
+    } finally {
+      stderr.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

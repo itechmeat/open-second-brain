@@ -508,7 +508,8 @@ export interface DirLockOptions {
  * In a process with one shared lock wait allowance (a hook,
  * `../lock-wait-allowance.ts`) the wait never runs past what is left of
  * it, and the whole take spends from it: the wait, the retries of the
- * create inside it, and the publication of the holder record, whose
+ * create inside it (their settle sleeps end where the wait's share of the
+ * allowance ends), and the publication of the holder record, whose
  * rename (retried for up to two seconds on Windows) is bounded by what is
  * left after the wait; with nothing left the record is not written.
  */
@@ -521,10 +522,18 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       ? options.budgetMs
       : Math.min(options.budgetMs, options.deadline - started);
   const budgetMs = allowedLockWaitMs(ownBudgetMs);
+  // With an allowance armed, the settle retries inside one attempt (a
+  // name Windows still deletes) end with this wait's share of it too:
+  // sleeps after it is spent would block past the hook's budget.
+  const settle =
+    lockWaitAllowanceLeft() === null ? undefined : { deadline: started + budgetMs, now, sleep };
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
-      release = lockDirSync(lockTarget, { stale: options.staleMs });
+      release = lockDirSync(lockTarget, {
+        stale: options.staleMs,
+        ...(settle === undefined ? {} : { settle }),
+      });
     } catch (err) {
       if (!isLockContention(err)) {
         spendLockWait(now() - started);
@@ -636,22 +645,22 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
   return value;
 }
 
-/** Whether this process has reported a lock it could not release. */
-let releaseReported = false;
+/** The locks this process has reported it could not release: each is reported once. */
+const releaseReported = new Set<string>();
 
 /**
  * Release a lock whose work has ended; a release that fails (its
  * directory refused on Windows, or holding a file something else put
- * there) is written to stderr once per process and leaves the lock to the
- * age rule. A takeover removes the directory the same way, so a lock that
- * holds a file is named as one to remove by hand. Never throws.
+ * there) is written to stderr once per lock in a process and leaves the
+ * lock to the age rule. A takeover removes the directory the same way, so
+ * a lock that holds a file is named as one to remove by hand. Never throws.
  */
 function releaseReporting(lockTarget: string, release: () => void): void {
   try {
     release();
   } catch (err) {
-    if (releaseReported) return;
-    releaseReported = true;
+    if (releaseReported.has(lockTarget)) return;
+    releaseReported.add(lockTarget);
     const code = (err as NodeJS.ErrnoException).code ?? String(err);
     const after =
       code === "ENOTEMPTY"
