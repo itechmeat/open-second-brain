@@ -25,16 +25,28 @@ concurrency:
 # request that proved it, not on a random day in the rollout window.
 
 jobs:
-  # Decides whether the Windows shards are worth their runners. Only a pull
-  # request that touches nothing but prose skips them; the Linux suite in
-  # `validate` always runs, because tests under `tests/docs/` (and the
-  # egress census) read `docs/cli-reference.md` and CHANGELOG.md.
+  # Decides which heavy jobs are worth their runners (`.github/scripts/ci-scope.sh`).
+  # `code`: only a pull request that touches nothing but prose skips the
+  # Windows shards. `delta`: a follow-up push whose previous head already
+  # passed this workflow over the same base, and that changes nothing but
+  # prose and version lines, is `light` and skips the Windows shards and the
+  # macOS package job. The Linux suite in `validate` always runs, because
+  # tests under `tests/docs/` (and the egress census) read
+  # `docs/cli-reference.md` and CHANGELOG.md, and tests read the versions.
+  # A light run is a successful run for its head, so light pushes chain;
+  # that holds because a chain of light deltas is itself light (see the
+  # script). Any doubt, a fork whose token cannot read the API included, is
+  # `full`. A push to main never reads `delta`.
   changes:
     name: changes
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       code: ${{ steps.scope.outputs.code }}
+      delta: ${{ steps.scope.outputs.delta }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +56,12 @@ jobs:
 
       - name: Classify the changed paths
         id: scope
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_BEFORE: ${{ github.event.before }}
+          PR_AFTER: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: .github/scripts/ci-scope.sh
 
   validate:
@@ -267,6 +285,10 @@ jobs:
   # The shards balance by `.github/windows-test-timings.json` instead, measured
   package-macos:
     name: package (macOS)
+    needs: changes
+    # Skipped for a light follow-up push (prose and version lines over a
+    # head that passed); a failed or empty filter runs it.
+    if: ${{ !cancelled() && needs.changes.outputs.delta != 'light' }}
     runs-on: macos-15
     timeout-minutes: 20
     env:
@@ -311,9 +333,10 @@ jobs:
     needs: changes
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
-    # Runs unless the filter positively said "prose only": a failed or
-    # empty filter falls back to running the shards, never to skipping them.
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    # Runs unless the filter positively said "prose only" or "a light
+    # follow-up push": a failed or empty filter falls back to running the
+    # shards, never to skipping them.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.delta != 'light' }}
     runs-on: windows-latest
     # A shard takes about 4 minutes, twice that on a slow runner. The bound
     # is there so a hung test cannot hold a runner for GitHub's six-hour
@@ -557,7 +580,7 @@ jobs:
 
   # One stable check name over the ten shards, so a ruleset can require
   # `windows` without listing shard names. Shards skipped for a prose-only
-  # pull request count as passed.
+  # pull request or a light follow-up push count as passed.
   windows:
     name: windows
     needs: windows-tests
