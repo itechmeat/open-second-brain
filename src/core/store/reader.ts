@@ -56,7 +56,7 @@ import { openRegularFileForRead } from "./safe-fs.ts";
 import { lineSha256AtFd, quarantinedLines, type QuarantineKind } from "./shard-quarantine.ts";
 import { isShardFileName } from "./shard-list.ts";
 import { isTornObjectPrefix } from "./torn-line.ts";
-import { prefixTrustFor } from "./verified-prefixes.ts";
+import { prefixTrustFor, VERIFIED_PREFIXES_BLOCK_BYTES } from "./verified-prefixes.ts";
 
 /** Where a returned record's body came from. */
 export type BodyState = "inline" | "blob" | "pending";
@@ -140,8 +140,8 @@ export interface ReadShardOptions {
 
 const NEWLINE = 0x0a;
 
-/** Bytes read from a shard per call. */
-const READ_CHUNK_BYTES = 1024 * 1024;
+/** Bytes read from a shard per call: the block the verified-prefix trust is hashed by. */
+const READ_CHUNK_BYTES = VERIFIED_PREFIXES_BLOCK_BYTES;
 
 function isPaths(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
@@ -458,8 +458,10 @@ export function scanShard(
     while (!held && position < size) {
       const n = readSync(fd, chunk, 0, Math.min(chunk.length, size - position), position);
       if (n === 0) break;
-      trust?.hash?.update(chunk.subarray(0, n));
       const base = position;
+      // The proof of the prefix is taken over these very bytes, before any
+      // line of them is parsed (`verified-prefixes.ts`).
+      trust?.feed(base, chunk.subarray(0, n));
       position += n;
       let cursor = 0;
       while (cursor < n) {
@@ -485,7 +487,7 @@ export function scanShard(
         } else {
           carry.push(chunk.subarray(cursor, end));
           const text = Buffer.concat(carry).toString("utf8");
-          const trusted = trust !== null && lineEnd <= trust.trustedUntil;
+          const trusted = trust !== null && lineEnd <= trust.confirmedUntil();
           trust?.count(trusted);
           const outcome = readLine(
             text,

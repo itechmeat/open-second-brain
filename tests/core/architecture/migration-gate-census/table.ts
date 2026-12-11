@@ -1008,6 +1008,14 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   },
   "self-heal search reindex": { kind: "same-as", entry: "cli:search reindex" },
   "deferred session capture": { kind: "same-as", entry: "hook:Stop:session-capture" },
+  // The refresh worker runs the anticipatory cache refresh the prompt
+  // hook used to run inline (`refreshAnticipatoryCache`), and nothing else
+  // that reaches a vault: its worker lock (the store's process lock) is
+  // device-local state.
+  "anticipatory refresh worker": {
+    kind: "same-as",
+    entry: "hook:UserPromptSubmit:session-capture",
+  },
   "freshen-on-read search index": { kind: "same-as", entry: "cli:search index" },
   "search writer-lock heartbeat thread": { kind: "outside", reason: "server" },
   "automatic store migration worker log": { kind: "outside", reason: "deviceState" },
@@ -1054,7 +1062,10 @@ export interface SpawnSite {
 }
 
 export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.freeze({
-  "hooks/session-capture.ts": { calls: 1, starts: ["deferred session capture"] },
+  "hooks/session-capture.ts": {
+    calls: 2,
+    starts: ["deferred session capture", "anticipatory refresh worker"],
+  },
   "src/core/maintenance/ensure-current.ts": {
     // The self-heal upgrade, the self-heal reindex, the migration worker.
     calls: 3,

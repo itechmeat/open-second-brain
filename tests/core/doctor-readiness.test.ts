@@ -33,7 +33,7 @@ import {
   spawnClientVersion,
   withReadinessTimeout,
 } from "../../src/core/doctor-readiness.ts";
-import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/main.ts";
+import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
 import { buildPayload } from "../../src/core/install/payload.ts";
 import { serializeMcpServerTable } from "../../src/core/install/grok-config.ts";
 import { registerAllAdapters } from "../../src/core/install/adapters/all.ts";

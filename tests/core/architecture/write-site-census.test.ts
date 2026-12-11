@@ -134,9 +134,19 @@ const VAULT_WRITER_FILES: ReadonlyArray<string> = Object.freeze([
  * Over-inclusion is the safe direction for a gate in general; here it
  * defeats the gate's own stated boundary, so the segment separator is
  * required.
+ *
+ * The clause reads a static import (`from "..."`) AND an on-demand one
+ * (`import("...")`). The static form alone let the census shrink by one
+ * site, silently, when the CLI entry was made thin (design o2b-y3bre):
+ * `cmdIndex` reached the index note's path through a static
+ * `../core/brain/paths.ts` import, that import became an `import()` in
+ * the command, and `src/cli/dispatch.ts` - which still writes the
+ * machine-config export by hand and the index note through the shared
+ * writer - left the population with an empty failure list. How a module
+ * loads the vocabulary does not change what it can address.
  */
 const VAULT_VOCABULARY_IMPORT_RE =
-  /^[ \t]*import\b[^;]*?\bfrom\s*"\.(?:[^"]*\/)?(?:paths|path-constants|surfaces)\.ts"/m;
+  /(?:^[ \t]*import\b[^;]*?\bfrom|\bimport\s*\(\s*)\s*"\.(?:[^"]*\/)?(?:paths|path-constants|surfaces)\.ts"/m;
 
 /**
  * A path built from a vault root by hand, which is what `doctor.ts` does
@@ -716,6 +726,21 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "inside `withDestructiveSnapshot`, which the destructive-site census holds, and the " +
       "plan is re-measured inside that recovery point so a newly referenced payload survives.",
   },
+  "src/core/brain/anticipatory-queue.ts": {
+    categories: [C.machineArtifact, C.lockPrimitive],
+    calls: ["renameSync", "unlinkSync", "writeFileSync"],
+    reason:
+      "the anticipatory refresh queue, device-local state under the store state " +
+      "directory and never in a vault (it lives under `src/core/brain/`, which is " +
+      "what puts it in population): one JSON request file per event, written to " +
+      "a `.tmp` and renamed into place so the worker never reads a partial file, " +
+      "renamed again by the worker to its attempt name (`.a1.json`, ...) to mark " +
+      "it in flight, and unlinked only after its refresh (or at once when it is " +
+      "not a request); its worker lock is the store's process lock " +
+      "(`process-lock.ts`, which writes the holder record), taken and released " +
+      "through that module, no lock file of its own. Nothing here is vault " +
+      "content a shared writer could author.",
+  },
   "src/core/brain/anticipatory-prune.ts": {
     categories: [C.retentionDelete],
     calls: ["unlinkSync"],
@@ -791,13 +816,15 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`o2b brain continuity export` writes JSONL/JSON export files into an " +
       "operator-named output directory, not vault notes.",
   },
-  "src/cli/main.ts": {
+  "src/cli/dispatch.ts": {
     categories: [C.machineArtifact],
     calls: ["writeFileSync"],
     reason:
       "`o2b config export --output` writes a redacted machine-config snapshot to an " +
-      "operator-named path. In population only because the module imports the vault " +
-      "path vocabulary elsewhere; this write never targets the vault.",
+      "operator-named path. In population because the module imports the vault path " +
+      "vocabulary on demand (`cmdIndex` loads `../core/brain/paths.ts`, whose " +
+      "relative path it resolves the vault's index note under) and writes that " +
+      "note through the shared writer; this write never targets the vault.",
   },
   "src/core/brain/portability/pointer.ts": {
     categories: [C.machineArtifact],
@@ -1510,8 +1537,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 90 -> 91: `src/core/brain/dream-trigger/claim.ts` creates and removes the dream trigger's claim beside the day record, machine state.
  * 91 -> 92: `src/core/brain/dream-trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
+ * 93 -> 94: the anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  */
-const DIRECT_WRITE_ROWS = 93;
+const DIRECT_WRITE_ROWS = 94;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1932,8 +1960,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 89 -> 90: the dream trigger's claim file beside the day record (machine state, no note).
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
+ * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/brain/anticipatory-queue.ts`), device-local machine state, no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 92;
+const UNSTAMPED_DIRECT_ROWS = 93;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

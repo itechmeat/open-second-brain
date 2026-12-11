@@ -93,12 +93,10 @@ export function requireVault(flagVal: string | undefined, configPath: string | n
   return vault;
 }
 
-export function sortedReplacer(_key: string, value: unknown): unknown {
-  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-    return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b)));
-  }
-  return value;
-}
+// The replacer lives in `sorted-replacer.ts`, a module with no import, so
+// the surfaces that need nothing else from this file do not load it for
+// the replacer alone.
+export { sortedReplacer } from "./sorted-replacer.ts";
 
 // ── Semantic-search state (v0.10.10) ────────────────────────────────────────
 

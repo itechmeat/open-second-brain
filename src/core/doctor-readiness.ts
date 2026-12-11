@@ -358,7 +358,7 @@ export interface ReadinessReport {
    * folded into `failed`: an unmeasured surface is not a broken one, and a
    * caller must never read "0 failed" as "everything was checked". It is
    * not folded into a silent 0 either - the CLI spends a distinct exit
-   * code on it (`DOCTOR_EXIT.probeIncomplete` in `cli/main.ts`), because
+   * code on it (`DOCTOR_EXIT.probeIncomplete` in `cli/dispatch.ts`), because
    * both silences say something this run did not establish.
    */
   readonly unknown: number;

@@ -113,7 +113,7 @@ const SANCTIONED: Readonly<Record<string, SanctionedPointer>> = Object.freeze({
       "only forward guidance on the page is the `re-run with --apply` line, which carries no " +
       "invocation literal.",
   },
-  "src/cli/main.ts :: o2b search check": {
+  "src/cli/dispatch.ts :: o2b search check": {
     count: 1,
     reason:
       "part of the semantic-search configuration template, whose two commands are the verification " +
@@ -121,7 +121,7 @@ const SANCTIONED: Readonly<Record<string, SanctionedPointer>> = Object.freeze({
       "runnable until that edit happens, and the rail resolves one structural command per code - it " +
       "cannot express an ordered pair conditioned on a manual step.",
   },
-  "src/cli/main.ts :: o2b search index": {
+  "src/cli/dispatch.ts :: o2b search index": {
     count: 1,
     reason:
       "the second half of that same configuration template (`o2b search index --embeddings`). It is " +

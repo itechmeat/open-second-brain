@@ -120,18 +120,23 @@ const PINNED_RULES: { readonly version: number; readonly parts: Record<string, s
   },
 };
 
-/** The pinned layout version of the memory file, as {@link PINNED_RULES} is for the check. */
+/**
+ * The pinned layout version of the memory file, as {@link PINNED_RULES} is
+ * for the check. Layout 2 pins the entries of the block-hash shape (the
+ * whole-prefix `sha256` became `blocks`, a hash per block); `ENVELOPE_RULES_VERSION`
+ * did not move with it.
+ */
 const PINNED_LAYOUT: { readonly version: number; readonly parts: Record<string, string> } = {
-  version: 1,
+  version: 2,
   parts: {
     "src/core/store/verified-prefixes.ts#VERIFIED_PREFIXES_VERIFIER":
       "c29897b1bf8ecb8185194e93a301c5009162420351524f034643323408098bcf",
     "src/core/store/verified-prefixes.ts#PrefixEntry":
-      "1a4306c212a2bd962e03c76057cbf87e562d78fdea66017fa9f41f8c02169a03",
+      "4cec878681026ca7e338c0ade14267eb4a3ab431c27f4d7de6195b4ca4308cb0",
     "src/core/store/verified-prefixes.ts#parseEntries":
-      "213a08eba2a9b4c7956bf1f87a4782d5c5e74b6e6b5257b6dde8cd31bbb69f22",
+      "6a60fdd4b5d6a1e18d7b7337ffbc682c74d67484a8ba08fb53e53eb0a6858469",
     "src/core/store/verified-prefixes.ts#serialise":
-      "b9fdc96654febc80317834361db18907bbfff77320491ecd4893506a048b9663",
+      "22d6df791a88fa45a5d3e50c68c0127701686f1c1a1f5c3afa89c5953901090e",
   },
 };
 

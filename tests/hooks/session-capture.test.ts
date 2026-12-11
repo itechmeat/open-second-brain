@@ -185,7 +185,10 @@ describe("session-capture hook", () => {
           session_id: "marker-free-session",
           prompt: "hello",
         },
-        {},
+        // The anticipatory refresh stays inline, so the proof covers it
+        // too and no refresh worker outlives the test (its hand-off is
+        // `session-capture-anticipate.test.ts`).
+        { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" },
         FIFO_KILL_AFTER_MS,
       );
 

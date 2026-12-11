@@ -25,7 +25,7 @@ import {
 } from "../core/install/types.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
-import { cmdInit, runMcpProbe } from "./main.ts";
+import { cmdInit, runMcpProbe } from "./dispatch.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 
 interface SetupStep {

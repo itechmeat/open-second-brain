@@ -63,6 +63,14 @@ export interface StdioTransportHandle {
   close(): Promise<DrainOutcome>;
 }
 
+/**
+ * The method whose first answer releases {@link ServeStdioOptions.afterFirstToolsList}.
+ * Named here, not compared as a literal: this transport only watches the
+ * method go by, it answers no tools itself (the feature catalog reads a
+ * literal comparison as a tool server).
+ */
+const TOOLS_LIST_METHOD = "tools/list";
+
 export interface ServeStdioOptions {
   readonly stdin?: Readable;
   readonly stdout?: Writable;
@@ -71,6 +79,14 @@ export interface ServeStdioOptions {
   readonly drainDeadlineMs?: number;
   /** Called once the loop is live, with the handle that shuts it down. */
   readonly onStart?: (handle: StdioTransportHandle) => void;
+  /**
+   * Called once, right after the response frame of the FIRST `tools/list`
+   * request has been written: never before the `initialize` answer, never
+   * twice, and not for a dispatch that wrote no frame (an error frame
+   * counts as an answer). A place for work that must not delay the
+   * handshake; a throw from it is caught and ignored.
+   */
+  readonly afterFirstToolsList?: () => void;
   /**
    * Dispatch against this server instead of the one the loop builds.
    *
@@ -206,10 +222,29 @@ export async function serveStdio(
   // a read at its dispatch, a WRITE at its acceptance - before it parks
   // behind the gate - so a drain that starts while the write is parked
   // already sees it (see dispatchWrite).
+  // The first `tools/list` answer is written: the callback ran, or is
+  // never to run (see below).
+  let firstToolsListAnswered = false;
+  const afterFirstToolsList = (request: Record<string, unknown>, wrote: boolean): void => {
+    const asked = request["method"];
+    if (firstToolsListAnswered || !wrote || asked !== TOOLS_LIST_METHOD) return;
+    firstToolsListAnswered = true;
+    if (ioOpts.afterFirstToolsList === undefined) return;
+    try {
+      ioOpts.afterFirstToolsList();
+    } catch {
+      // The callback is a courtesy timing, not part of the protocol: its
+      // failure must not take the server down with it.
+    }
+  };
   const dispatch = async (request: Record<string, unknown>, finish: () => void): Promise<void> => {
+    let wrote = false;
     try {
       const response = await server.handleRequest(request);
-      if (response !== null) writeFrame(stdout, response);
+      if (response !== null) {
+        writeFrame(stdout, response);
+        wrote = true;
+      }
     } catch (exc) {
       // A dispatch failure still answers its id. An unanswered request is
       // worse than a failed one - the caller waits for a correlation that
@@ -224,9 +259,13 @@ export async function serveStdio(
       // of writing a response to a frame that was never a request.
       if ("id" in request) {
         writeFrame(stdout, internalErrorResponse(request["id"], exc, server.vault, server.reach));
+        wrote = true;
       }
     } finally {
       finish();
+      // After the window closes: the callback's work is not this
+      // request's, so a drain stopping the loop here does not wait on it.
+      afterFirstToolsList(request, wrote);
     }
   };
 

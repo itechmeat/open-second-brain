@@ -299,6 +299,7 @@ src/cli/cron-recipe.ts
 src/cli/decision-model.ts
 src/cli/deps-bootstrap.ts
 src/cli/discipline.ts
+src/cli/dispatch.ts
 src/cli/dream/agent.ts
 src/cli/dream/owner.ts
 src/cli/dream/queue.ts
@@ -350,6 +351,7 @@ src/cli/search/verbs/status.ts
 src/cli/search/verbs/vector-backfill.ts
 src/cli/search/verbs/watch.ts
 src/cli/setup.ts
+src/cli/sorted-replacer.ts
 src/cli/state.ts
 src/cli/stdin.ts
 src/cli/stdout-guard.ts
@@ -474,6 +476,7 @@ src/core/brain/agent-source/vault-provider.ts
 src/core/brain/answer-quotes/check.ts
 src/core/brain/anticipatory-cache.ts
 src/core/brain/anticipatory-prune.ts
+src/core/brain/anticipatory-queue.ts
 src/core/brain/applier-capability.ts
 src/core/brain/apply-evidence.ts
 src/core/brain/architect/decisions.ts

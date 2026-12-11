@@ -151,6 +151,9 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "fail-open injection cache. The hook contract is that a degraded injection " +
     "still returns something; a refusal here would turn a cache miss into a " +
     "broken SessionStart.",
+  "src/core/brain/anticipatory-queue.ts":
+    "writes only outside the vault (the device-local anticipatory refresh " +
+    "queue under the store state, keyed by a hash of the vault path)",
   "src/core/brain/anticipatory-prune.ts":
     "retention of a derived cache. Its only caller, `refreshAnticipatoryCache`, " +
     "runs it right after its own guarded write, and a prune refused for want " +
@@ -254,6 +257,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/brain/gitignore-guard.ts":
     "called by the bootstrap, after `bootstrapBrain` asked the gate for the vault",
   "src/core/brain/inject-failopen.ts": ASKS_THE_GATE,
+  "src/core/brain/anticipatory-queue.ts":
+    "writes only outside the vault (device-local queue, no vault path is built)",
   "src/core/brain/anticipatory-prune.ts":
     "runs only right after its caller's guarded write, which asked the gate",
   "src/core/brain/log-append-io.ts":

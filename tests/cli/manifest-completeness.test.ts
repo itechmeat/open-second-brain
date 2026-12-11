@@ -14,7 +14,7 @@
  * the DISPATCHERS and asks the manifest to account for each case, never
  * the reverse. A manifest cannot vouch for its own completeness.
  *
- * Scope is one level below each dispatcher - the switch in `main.ts`,
+ * Scope is one level below each dispatcher - the switch in `dispatch.ts`,
  * the switch in `brain.ts`, `KNOWN_VERBS` in `search.ts`, and the verb
  * table in `partner.ts`. Deeper nesting (`brain schema report`, `brain
  * git ingest`) is parsed by each verb from its own positionals, with no
@@ -146,7 +146,7 @@ function levels(): ReadonlyArray<Level> {
   return [
     {
       label: "o2b",
-      dispatcherVerbs: switchCaseLabels("main.ts", "async function dispatchCommand"),
+      dispatcherVerbs: switchCaseLabels("dispatch.ts", "export async function dispatchCommand"),
       manifestVerbs: CLI_COMMAND_MANIFEST.commands.map((c) => c.name),
       unlisted: TOP_LEVEL_UNLISTED,
     },

@@ -341,6 +341,21 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "destroying anything.",
     },
 
+    "src/core/brain/anticipatory-queue.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_BRAIN,
+      reason:
+        "the anticipatory refresh queue under the device-local store state, never in the " +
+        "vault: a request file is renamed from its `.tmp` into place (the rename publishes " +
+        "it; nothing is displaced), renamed again to its attempt name while the worker " +
+        "refreshes, and unlinked only after that refresh (processed at once; a lost " +
+        "request costs one cache refresh on the next read, the cache is a derived pack), " +
+        "a file that is not a request or that killed a worker on every attempt is " +
+        "unlinked unread, a `.tmp` a killed hook never renamed is swept after ten minutes. " +
+        "Its worker lock is the store's process lock (`process-lock.ts`), released there " +
+        "only while the holder record still carries its own token.",
+    },
+
     // --- Rewrites through a temp file ------------------------------------
     "src/core/brain/freeze.ts": {
       calls: ["unlinkSync"],
