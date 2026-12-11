@@ -55,8 +55,9 @@ Codex installs the plugin from `./plugins/codex` only, and its cache copy
 drops symlinks. So `plugins/codex/skills/` is a real, byte-identical copy of
 `skills/`, `LICENSE`, `README.md`, `SECURITY.md` and `.codexignore` in
 `plugins/codex/` are real copies generated from the repository root, and `plugins/codex/hooks/hooks.json` is generated from
-`hooks/hooks.json` (SessionEnd timeouts capped at Codex's 3 s limit, and a
-`commandWindows` cmd.exe form added to every hook). Every hook command must
+`hooks/hooks.json` (SessionEnd timeouts capped at Codex's 3 s limit, the
+other timeouts raised to 30 s, and a `commandWindows` PowerShell form added
+to every hook). Every hook command must
 end in the `o2b-hook <name>` fallback, or the sync refuses it. Never
 edit the copies and never turn them back into symlinks. After changing a
 skill or `hooks/hooks.json`, run:

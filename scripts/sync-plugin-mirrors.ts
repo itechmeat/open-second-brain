@@ -19,14 +19,15 @@
  *
  * What is mirrored, and what is deliberately NOT:
  *   - `skills/**` -> `plugins/codex/skills/**`, every file, byte for byte.
- *   - `hooks/hooks.json` -> `plugins/codex/hooks/hooks.json`, with three
+ *   - `hooks/hooks.json` -> `plugins/codex/hooks/hooks.json`, with four
  *     Codex-specific changes. SessionEnd timeouts are capped at
  *     {@link CODEX_SESSION_END_TIMEOUT_CAP_SEC}: Codex clamps them there
  *     anyway, and warns on every run while the file asks for more. Every
- *     hook gets a `commandWindows` ({@link codexWindowsHookCommand}): on
- *     Windows Codex runs a hook as `%COMSPEC% /C "<command>"`, where the
- *     POSIX `command` cannot parse. And the hooks in
- *     {@link CODEX_SKIPPED_HOOKS} are left out.
+ *     other timeout is raised to {@link CODEX_HOOK_TIMEOUT_FLOOR_SEC}, for
+ *     a cold `o2b-hook` start on Windows. Every hook gets a `commandWindows`
+ *     ({@link codexWindowsHookCommand}): on Windows Codex runs that instead
+ *     of the POSIX `command`, through PowerShell as of codex-cli 0.172.0.
+ *     And the hooks in {@link CODEX_SKIPPED_HOOKS} are left out.
  *   - `LICENSE` and `.codexignore` -> the same names under `plugins/codex/`,
  *     byte for byte, so the subtree Codex installs carries its own license
  *     and ignore list.
@@ -68,6 +69,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const CODEX_SESSION_END_TIMEOUT_CAP_SEC = 3;
 
 /**
+ * The shortest timeout, in seconds, any other Codex hook gets. A cold
+ * `o2b-hook` run starts Bun and loads the CLI on every hook; on a Windows
+ * machine it measured 5 to 12 s, and `active-inject` about 11.6 s with the
+ * SessionStart hooks fired in parallel, past the shared 10 s (issue 406).
+ * The hook's own ceiling (`hooks/lib/process-ceiling.ts`) still ends its
+ * work 2 s before the shared 10 s, counted from the moment the hook arms
+ * it once Bun has started and loaded it, so the floor leaves room for that
+ * start and changes nothing else.
+ */
+export const CODEX_HOOK_TIMEOUT_FLOOR_SEC = 30;
+
+/**
  * Hooks the Codex mirror leaves out. `stop-advisory-deliver` is the
  * background half of the Claude Code Stop advisories: on Codex the
  * synchronous Stop hooks print their own `decision: "block"` (the only Stop
@@ -97,26 +110,55 @@ interface HookGroup {
 const POSIX_HOOK_COMMAND =
   /command -v o2b-hook >\/dev\/null 2>&1 && exec o2b-hook ([a-z][a-z0-9-]*); exit 0$/;
 
+/** A hook name as the POSIX command spells it: one plain word for every shell. */
+const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
+
 /**
- * The `commandWindows` form of a hook, which Codex runs through cmd.exe.
+ * The `commandWindows` form of a hook, which Codex runs through PowerShell.
+ *
+ * codex-cli 0.172.0 runs it through PowerShell (reported on Windows
+ * PowerShell 5.1, issue 406); 0.169.0 ran it through cmd.exe. Windows
+ * PowerShell 5.1 refuses cmd.exe's `&&` at parse time, and cmd.exe needs
+ * one of `&&`, `||`, `if` or `for` to skip a missing shim silently, so no
+ * single line serves both: this one is PowerShell only. Under cmd.exe it
+ * fails closed (the last point below), so with a Codex that still uses
+ * cmd.exe its hooks fail without blocking anything and run nothing.
  *
  * It calls the PATH `o2b-hook` shim only, the same fallback the POSIX command
  * reaches under Codex (`CLAUDE_PLUGIN_ROOT` is Codex's cache dir, which holds
  * no scripts). `o2b install-cli` writes that shim as `o2b-hook.cmd`.
- *   - `NoDefaultCurrentDirectoryInExePath` is set first: cmd.exe otherwise
- *     looks for `where` and `o2b-hook` in the current directory before PATH,
- *     and Codex runs hooks in the project it opened, so a repository could
- *     ship its own `o2b-hook.cmd`.
- *   - `where /q $PATH:o2b-hook` keeps a missing shim silent. The `$PATH:`
- *     scope matters: a bare `where` searches the current directory too, and
- *     would pass for a planted file that cmd.exe then refuses to run.
- *   - `exit /b 0` keeps any outcome non-blocking, as `exit 0` does in the
- *     POSIX form.
- *   - No double quotes: cmd.exe then strips only the pair Codex wraps the
- *     line in.
+ *   - `Get-Command -CommandType Application` looks on PATH only. PowerShell
+ *     never runs a command from the current directory by its bare name, and
+ *     Codex runs hooks in the project it opened, so a repository's own
+ *     `o2b-hook.cmd` is never found.
+ *   - The application found is the one that runs (`. $o2b`, which runs a
+ *     program exactly as `& $o2b` does), the first on PATH: a bare
+ *     `o2b-hook` would prefer an `o2b-hook.ps1` in the same folder (npm
+ *     writes one beside its `.cmd` shim), which then runs, or is refused,
+ *     under the execution policy.
+ *   - `-ErrorAction SilentlyContinue` and the empty loop keep a missing shim
+ *     silent; `foreach`, `break` and `Get-Command` load no module, so a
+ *     PSModulePath inherited from another PowerShell cannot break them.
+ *   - `NoDefaultCurrentDirectoryInExePath` is set for the shim's own cmd.exe
+ *     and the processes it starts; the shim sets it too.
+ *   - `exit 0` keeps any outcome non-blocking, as `o2b-hook` itself does.
+ *   - No double quote, `%` or backtick, so no layer that wraps or expands
+ *     the line changes it; the hook name is one plain word.
+ *   - No `&`, `|`, `<`, `>` or `^`, so cmd.exe reads the whole line as one
+ *     command named `$env:NoDefaultCurrentDirectoryInExePath`, which no
+ *     project file can be, and runs nothing. With `& $o2b` it would split
+ *     the line there and look for a `$o2b` program in the project folder
+ *     first.
  */
 export function codexWindowsHookCommand(hook: string): string {
-  return `set NoDefaultCurrentDirectoryInExePath=1& where /q $PATH:o2b-hook && o2b-hook ${hook} & exit /b 0`;
+  if (!HOOK_NAME.test(hook)) {
+    throw new Error(`not a hook name the Windows form can carry: ${JSON.stringify(hook)}`);
+  }
+  return (
+    "$env:NoDefaultCurrentDirectoryInExePath='1'; " +
+    "foreach ($o2b in Get-Command o2b-hook -CommandType Application -ErrorAction SilentlyContinue) " +
+    `{ . $o2b ${hook}; break }; exit 0`
+  );
 }
 
 /** `hooks/hooks.json` as Codex should read it. Formatting matches the source (oxfmt). */
@@ -131,17 +173,16 @@ export function codexHooksJson(source: string): string {
           return name === undefined || !CODEX_SKIPPED_HOOKS.includes(name);
         })
         .map((hook) => {
-          if (
-            event === "SessionEnd" &&
-            typeof hook.timeout === "number" &&
-            hook.timeout > CODEX_SESSION_END_TIMEOUT_CAP_SEC
-          ) {
-            hook.timeout = CODEX_SESSION_END_TIMEOUT_CAP_SEC;
+          if (typeof hook.timeout === "number") {
+            hook.timeout =
+              event === "SessionEnd"
+                ? Math.min(hook.timeout, CODEX_SESSION_END_TIMEOUT_CAP_SEC)
+                : Math.max(hook.timeout, CODEX_HOOK_TIMEOUT_FLOOR_SEC);
           }
           if (hook.command === undefined) return hook;
           const name = POSIX_HOOK_COMMAND.exec(hook.command)?.[1];
           if (name === undefined) {
-            // Fail the sync rather than ship a hook that cmd.exe cannot run.
+            // Fail the sync rather than ship a hook with no Windows form.
             throw new Error(
               `${event} hook command does not end in the o2b-hook fallback; ` +
                 `cannot derive its Windows form: ${hook.command}`,
