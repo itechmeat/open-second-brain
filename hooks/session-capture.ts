@@ -80,8 +80,10 @@ import {
   resolveHookCeilingMs,
 } from "./lib/process-ceiling.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
+import { recordSkippedWrite } from "../src/core/store/store-write.ts";
 import { normalizeHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
 
 const DEFERRED_FLAG = "--deferred";
 const ANTICIPATE_FLAG = "--anticipate";
@@ -237,6 +239,10 @@ async function capture(
       agent: resolveAgentName(),
       safeguard,
       ...(deferRefresh === undefined ? {} : { deferAnticipatoryRefresh: deferRefresh }),
+      // A signal whose write is refused (the hook's lock budget spent, a
+      // store failure) is counted where every skipped hook write is, and
+      // the capture goes on to the lifecycle log and the audit.
+      onWriteRefused: recordSkippedWrite,
     });
   } catch (err) {
     // The cooperative deadline tripped inside synchronous work (the dedup
@@ -287,6 +293,9 @@ async function runWorker(spool: string): Promise<void> {
 }
 
 async function runHook(): Promise<void> {
+  // Every lock this run waits for shares one small budget, the hook's; the
+  // workers below arm none and keep each lock's own wait.
+  armHookLockWait();
   // Arm the process self-watchdog so a hung capture (stalled read, slow
   // continuity append) self-terminates at the ceiling instead of orphaning
   // the hook process or blocking the host agent.
@@ -331,6 +340,11 @@ async function runHook(): Promise<void> {
       payload = null;
     }
     const normalized = normalizeHookPayload(payload);
+    // At the end of a turn or a session the host may stop this hook any
+    // moment: its lock waits share the smaller budget.
+    armHookLockWait(
+      hookLockClassOf((normalized as { hook_event_name?: unknown } | null)?.hook_event_name),
+    );
     if (deferEnabled() && lifecycleEventNeedsDedup(normalized) && handOff(normalized)) return;
     workerVault = vault;
     // Enqueue BEFORE looking at the worker lock (the queue's ordering

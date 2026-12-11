@@ -242,6 +242,13 @@ export interface RouteFactsInput {
    */
   readonly ambientTtlDays?: number;
   /**
+   * Told of each fact whose signal write was refused (a busy lock, a store
+   * failure), for a caller that counts such skips (the session capture
+   * hook). The fact is not counted as created either way, and the capture
+   * goes on with the next one.
+   */
+  readonly onWriteRefused?: (error: unknown) => void;
+  /**
    * Link-derived entity ids the CALLER resolved from this capture's
    * source page, in the page's first-occurrence (body) order
    * (note-change truth maintenance, F4). The kernel unions them into
@@ -596,8 +603,14 @@ export function routeExtractedFacts(vault: string, input: RouteFactsInput): Rout
       );
       input.dedup.set(hash, { id: result.id, path: result.path });
       created++;
-    } catch {
+    } catch (err) {
       // One unwritable fact must not break capture; the next turn retries.
+      // A caller that counts skipped writes is told.
+      try {
+        input.onWriteRefused?.(err);
+      } catch {
+        // the count is diagnostics
+      }
     }
   }
   return {

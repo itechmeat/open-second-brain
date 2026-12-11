@@ -100,6 +100,7 @@ import {
 } from "./lib/outdated-session.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput, type HookPayloadBase } from "./lib/stdin.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const HOOK = "pulse-reply";
 
@@ -221,6 +222,7 @@ function boardReply(
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({
     ceilingMs: resolveHookCeilingMs(),

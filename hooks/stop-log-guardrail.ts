@@ -73,6 +73,7 @@ import {
 import { pulseAskVerdict, verdictSourceText, type PulseAskSource } from "./lib/pulse-ask-check.ts";
 import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
 import { resolvePulseAskCheckEnabled, resolveStopGuardrailEnabled } from "../src/core/config.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** The turn's signal from the transcript, or null where there is none to read. */
 function turnSignal(transcriptPath: unknown): TurnSignal | null {
@@ -120,6 +121,7 @@ function auditAskCheck(vault: string | null, source: PulseAskSource): void {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let payload;
   try {
     payload = asHookPayload(await readHookInput());

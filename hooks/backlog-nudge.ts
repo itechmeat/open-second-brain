@@ -39,8 +39,10 @@ import { backlogNudgeCountMatches, writeBacklogNudgeCount } from "./lib/backlog-
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 async function main(): Promise<void> {
+  armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
   if (!resolveBacklogNudgeEnabled()) return;
 

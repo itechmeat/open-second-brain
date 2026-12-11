@@ -446,6 +446,15 @@ async function main(): Promise<void> {
   // process ceiling, no payload read, zero output.
   if (!hostBackupEnabled()) return;
 
+  // The hooks' shared lock wait budget, loaded only here and inside a
+  // try: it pulls a core module in, and a build where that fails to load
+  // must cost the budget, never the backup or the deny.
+  try {
+    (await import("./lib/lock-wait.ts")).armHookLockWait();
+  } catch {
+    // the backup and the deny go on without it
+  }
+
   // Armed only after the flag check, and imported only here, so the off
   // path (and a broken plumbing helper) stays a byte-identical no-op.
   const { armProcessCeiling, resolveHookCeilingMs } = await import("./lib/process-ceiling.ts");

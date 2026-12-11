@@ -209,6 +209,7 @@ import {
   shellScriptOf,
 } from "./lib/detect.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const PRE_TOOL_USE_EVENT = "PreToolUse";
 
@@ -318,6 +319,7 @@ function emitDeny(reason: string): void {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   let raw: unknown;
   try {
     raw = await readHookInput();

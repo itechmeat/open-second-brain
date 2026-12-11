@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { tmpdir } from "node:os";
 
+import { scopedRuleKey } from "../../../src/core/brain/scoped-rule-key.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
@@ -407,6 +408,67 @@ describe("the board document and the Markdown page of one snapshot (A16)", () =>
       outdatedServersAtLeast: true,
     });
     expect([past.outdated_servers, past.outdated_servers_at_least]).toEqual([16, true]);
+  });
+
+  test("the outdated servers named for the owner carry their eight fields only, none by default", () => {
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    raiseOn(m, agent(SNB, "agent-one"), "One");
+    const snapshot = snapshotOf(m);
+    expect(boardForBrowser(snapshot, { markdownPage: null }).outdated_server_list).toEqual([]);
+    const row = {
+      pid: 4242,
+      host: "Claude Code",
+      project: "open-second-brain",
+      folder: "osb-wt-banner",
+      running: "2.6.1",
+      installed: "2.6.2",
+      started: "2026-12-01T09:30:00.000Z",
+      refused_at: "2026-12-01T11:00:00.000Z",
+    };
+    // Whatever else a caller hands over stays out of the document.
+    const smuggled = { ...row, cwd: "/home/someone/projects/x", identity: "linux:boot:1" };
+    const board = boardForBrowser(snapshot, {
+      markdownPage: null,
+      outdatedServers: 1,
+      outdatedServerList: [smuggled],
+    });
+    expect(board.outdated_server_list).toEqual([row]);
+    expect(JSON.stringify(board)).not.toContain("/home/someone");
+  });
+
+  test("a server's project is named as the board names it: the display name the owner gave", () => {
+    const [m] = machines(stores, "device-walk-a") as [Machine];
+    raiseOn(m, agent(SNB, "agent-one"), "One");
+    const plain = snapshotOf(m);
+    const group = plain.groups.find((g) => g.kind === "project")!;
+    const repository = group.name ?? group.project;
+    expect(scopedRuleKey(repository)).toBe(group.project);
+    const named = {
+      ...plain,
+      groups: plain.groups.map((g) => (g === group ? { ...g, display_name: "Work" } : g)),
+    };
+    const row = (project: string | null) => ({
+      pid: 4242,
+      host: "Claude Code",
+      project,
+      folder: repository,
+      running: "2.6.1",
+      installed: "2.6.2",
+      started: null,
+      refused_at: "2026-12-01T11:00:00.000Z",
+    });
+    const list = [row(repository), row("another-repository"), row(null)];
+    const options = { markdownPage: null, outdatedServers: 3, outdatedServerList: list };
+    expect(boardForBrowser(named, options).outdated_server_list.map((s) => s.project)).toEqual([
+      "Work",
+      "another-repository",
+      null,
+    ]);
+    expect(boardForBrowser(plain, options).outdated_server_list.map((s) => s.project)).toEqual([
+      repository,
+      "another-repository",
+      null,
+    ]);
   });
 
   test("a board in Russian keeps every summary exactly as stored", () => {

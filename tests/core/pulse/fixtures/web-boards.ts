@@ -87,6 +87,7 @@ export function webBody(
     notice: false,
     outdated_servers: 0,
     outdated_servers_at_least: false,
+    outdated_server_list: [],
     counts: { waiting_for_owner: 0, news: 0, blocking_work: 0, closed_recently: 0 },
     groups,
     ...over,

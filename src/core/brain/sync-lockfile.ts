@@ -64,6 +64,7 @@
 import { LOCK_SIBLING_SUFFIX } from "../fs-atomic.ts";
 import { tryCreateLockName } from "../fs-lock.ts";
 import { identityOfStats, sameDevIno } from "../fs-identity.ts";
+import { allowedLockWaitMs, lockWaitAllowanceNote, spendLockWait } from "../lock-wait-allowance.ts";
 import {
   type BigIntStats,
   closeSync,
@@ -734,18 +735,39 @@ export function acquireLockSyncWithRetry(
   budget?: number,
   options: LockWaitOptions = {},
 ): LockHandle {
-  const budgetMs = budget ?? resolveLockWaitBudgetMs();
+  const ownBudgetMs = budget ?? resolveLockWaitBudgetMs();
   // A budget this loop cannot honour is named rather than quietly
   // reinterpreted, in the same discipline as `requireCap` and the lease's
   // TTL guard. `NaN` is the reason the guard exists: `Date.now() >= NaN` is
   // false forever, so a non-finite budget turned a bounded freeze into an
   // unbounded one that no signal could break. Zero is legal and means
   // exactly one attempt - the deadline is only consulted after a failure.
-  if (!Number.isInteger(budgetMs) || budgetMs < 0) {
-    throw new Error(`lock wait budgetMs must be an integer >= 0, got ${budgetMs}`);
+  if (!Number.isInteger(ownBudgetMs) || ownBudgetMs < 0) {
+    throw new Error(`lock wait budgetMs must be an integer >= 0, got ${ownBudgetMs}`);
   }
+  // A process with one shared lock wait budget (a hook,
+  // `../lock-wait-allowance.ts`) waits no longer than what is left of it,
+  // and spends from it what it waited.
+  const budgetMs = allowedLockWaitMs(ownBudgetMs);
   const lockPath = target + LOCK_SUFFIX;
   const started = Date.now();
+  try {
+    return waitForLock(target, lockPath, started, ownBudgetMs, budgetMs, budget, options);
+  } finally {
+    spendLockWait(Date.now() - started);
+  }
+}
+
+/** The wait of {@link acquireLockSyncWithRetry}, within `budgetMs` (its own, or less). */
+function waitForLock(
+  target: string,
+  lockPath: string,
+  started: number,
+  ownBudgetMs: number,
+  budgetMs: number,
+  budget: number | undefined,
+  options: LockWaitOptions,
+): LockHandle {
   const deadline = started + budgetMs;
   // Fairness: a writer in a loop re-creates the lock file microseconds after
   // it unlinks it, while every waiter is mid-sleep, so without this a waiter
@@ -766,10 +788,12 @@ export function acquireLockSyncWithRetry(
       if ((err as NodeJS.ErrnoException).code !== "ELOCKED") throw err;
       if (Date.now() >= deadline) {
         const remedy =
-          options.remedy?.(budgetMs) ??
-          (budget === undefined ? defaultBudgetRemedy(budgetMs) : REMEDY_EXPLICIT_BUDGET);
+          options.remedy?.(ownBudgetMs) ??
+          (budget === undefined ? defaultBudgetRemedy(ownBudgetMs) : REMEDY_EXPLICIT_BUDGET);
+        const spent = lockWaitAllowanceNote(ownBudgetMs, budgetMs);
         const refused: NodeJS.ErrnoException = new Error(
-          `lock busy: ${lockPath}: still held after waiting ${Date.now() - started} ms; ${remedy}`,
+          `lock busy: ${lockPath}: still held after waiting ${Date.now() - started} ms` +
+            `${spent === null ? "" : ` (${spent})`}; ${remedy}`,
           { cause: err },
         );
         refused.code = "ELOCKED";

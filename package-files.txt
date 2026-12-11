@@ -33,6 +33,7 @@ hooks/lib/host-context-ceiling.ts
 hooks/lib/hygiene-digest-state.ts
 hooks/lib/hygiene-digest-text.ts
 hooks/lib/injection-ledger.ts
+hooks/lib/lock-wait.ts
 hooks/lib/log-cursor-state.ts
 hooks/lib/messages.ts
 hooks/lib/outdated-session.ts
@@ -1387,6 +1388,7 @@ src/core/install/update.ts
 src/core/integrity/degradation.ts
 src/core/integrity/digest.ts
 src/core/integrity/stamp.ts
+src/core/lock-wait-allowance.ts
 src/core/maintenance/dependency-tree.ts
 src/core/maintenance/ensure-current.ts
 src/core/maintenance/o2b-command.ts
@@ -1430,6 +1432,7 @@ src/core/pulse/notice-rule.ts
 src/core/pulse/notice-rules.ts
 src/core/pulse/numbers.ts
 src/core/pulse/outcomes.ts
+src/core/pulse/outdated-facts.ts
 src/core/pulse/outdated-marks.ts
 src/core/pulse/owner-command.ts
 src/core/pulse/partial-write.ts

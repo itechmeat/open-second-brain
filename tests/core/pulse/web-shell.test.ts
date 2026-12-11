@@ -326,7 +326,10 @@ describe("the line of the outdated servers", () => {
     const line = byId(b, "outdated");
     expect(line.hidden).toBe(false);
     expect(line.textContent).toBe(TWO);
-    expect(line.fakeNodes.every((c) => !("tagName" in c))).toBe(true);
+    // One line of text: a paragraph whose one span holds the words as text only.
+    const [para] = line.children;
+    expect([line.children.length, para?.tagName]).toEqual([1, "p"]);
+    expect(para?.children.every((c) => c.fakeNodes.every((n) => !("tagName" in n)))).toBe(true);
     const order = elementsOf(b.document.body);
     expect(order.indexOf(line)).toBeLessThan(order.indexOf(byId(b, "jump")));
     expect(order.indexOf(line)).toBeLessThan(order.indexOf(byId(b, "board")));
