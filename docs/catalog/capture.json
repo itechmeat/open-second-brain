@@ -58,6 +58,46 @@
       ]
     },
     {
+      "slug": "rule-subjects",
+      "name": "Rule subjects",
+      "summary": "Whom each rule is about (person, project, environment): About me shows person rules; misfiled ones are refused or held.",
+      "status": "stable",
+      "capabilities": [
+        "Takes `about` (person with a facet, project with its name, environment) on `brain_feedback` and the CLI",
+        "Refuses an agent's person rule naming a known project or holding a path, link, command, version or file name",
+        "Holds back a person rule naming a project learned since, at the nightly pass and on demand (`check`)",
+        "Counts each refusal and hold-back as a strike against the agent; from the limit, person rules need raw",
+        "Lists the rules not yet classified and classifies up to 100 at once, nothing deleted (`brain_rules`)",
+        "Lets the owner classify with `brain rules classify`, which always wins over an agent's classification",
+        "Tells an agent at session start how many rules await classification and its own strikes",
+        "Orders the session digest with rules about the person first, ties broken by the owner's words, use and age"
+      ],
+      "limits": [
+        "A rule with no subject is unclassified: it stands on rules.md, never on about-me.md",
+        "The check reads names the store holds and machine-text shapes; it judges no meaning and runs no model",
+        "The CLI feedback verb writes an agent's subject: the owner's own classification is `brain rules classify`"
+      ],
+      "surfaces": {
+        "cli": ["brain rules unclassified", "brain rules classify", "brain rules check"],
+        "mcp": ["brain_rules"],
+        "config": ["rules.strike_limit"]
+      },
+      "docs": ["docs/brain-store.md#whom-a-rule-is-about", "skills/brain-memory/SKILL.md"],
+      "code": [
+        "src/core/brain/rule-subject.ts",
+        "src/core/brain/rule-classify.ts",
+        "src/core/brain/rule-subject-write.ts"
+      ],
+      "keywords": [
+        "user profile",
+        "about me",
+        "memory scoping",
+        "project rules",
+        "rule classification",
+        "agent accountability"
+      ]
+    },
+    {
       "slug": "session-capture",
       "name": "Automatic session capture",
       "summary": "Lifecycle hooks turn prompt markers, facts and brain_feedback calls into signals and log session events.",

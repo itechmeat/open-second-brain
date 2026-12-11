@@ -366,7 +366,8 @@ store into the `view_target` folder:
 
 | Page | What it holds |
 | --- | --- |
-| `about-me.md` | What the brain knows about you: confirmed rules, grouped by subject |
+| `about-me.md` | Who you are, as your agents know it: only the confirmed rules about you as a person, true in any project, in sections (who you are, how to talk to you, how you work, personal projects), the strongest first, at most `view.about_me_limit` (default 40); its last line names how many more there are |
+| `rules.md` | Every confirmed rule, by whom it is about (you, each project by name, tools and accounts, not yet classified) and then by subject; rules held back from About me are listed with the reason |
 | `history/<YYYY>-W<ww>.md` | One page per week of what happened, in plain language |
 | `decisions.md` | Decisions of the last 90 days by month, newest first: each recorded decision once, as its title with the option chosen (an event that carries no title is named by the title of its decision page, a shared one; the choice alone when there is none), and your own answers to questions and approvals on the pulse board, grouped by project |
 | `decisions/<YYYY>.md` | The decisions older than 90 days, one page per year, by month |
@@ -1415,6 +1416,46 @@ else `null`. A project change of such a queue is sent with `spoken`
 key and the values are the source a consumer builds its sentence from;
 `text` is not rebuilt.
 
+### Whom a rule is about
+
+`about-me.md` is about you and nothing else: who you are, how you want to
+be spoken to, how you work, and a personal project named as part of your
+life. A rule about a project, a repository, a product, a client, a tool, a
+model, an account or a machine belongs on `rules.md`. Each confirmed rule
+carries whom it is about in a `rule-subject` record: `person` (with a
+facet: identity, tone, working-style, personal-project), `project` (with
+the project's name) or `environment`. `brain_feedback` and
+`o2b brain feedback` take it as `about` (with `facet` or `project`); a rule
+recorded without it is not yet classified and never stands on About me.
+
+Existing rules start unclassified. An agent classifies them in batches
+with `brain_rules` (`unclassified` lists them, `classify` sets `about` on up
+to 100 at once); you classify with `o2b brain rules classify <pref-id>...
+--about <subject>`, which always wins over an agent's classification.
+Nothing is deleted or retired. The session start tells an agent how many
+rules await classification and names the action; the hygiene report
+(`o2b brain hygiene scan`) counts them too.
+
+The rule is enforced. A rule an agent records as about you is refused,
+with the reason and the right way to record it, when it names a project
+the store knows (the pulse board's projects, the topics' projects, the
+projects named on other rules) or holds the shape of a repository, a path,
+a link, a branch, a command line, a version or a file name. A later check
+(the nightly pass, `o2b brain rules check`, `brain_rules` `check`) holds
+back a person rule that names a project learned since: it leaves About me
+at the next render and is listed on `rules.md` under "Held back from About
+me" with the reason; it is still followed as a rule. Each refusal and each
+hold-back is a strike against the agent that wrote the record; from
+`rules.strike_limit` strikes within 30 days (default 3) that agent's rules
+about you are accepted only with your own sentence quoted in `raw`, until
+the strikes age out. The session start shows an agent its strikes, and
+`o2b brain doctor` names them. Your own classification is never checked or
+counted.
+
+The session digest lists the rules about you first, then by confidence,
+with ties broken by your own words, the applied count and the newest
+confirmation, never by the rule's name.
+
 ### Editing pages on a phone
 
 Sync the view folder to your phone and edit a page in any Markdown editor.
@@ -1455,6 +1496,18 @@ your words is no line. Deleting such a line hides it on the page and
 changes nothing on the board. A decision older than 90 days moves to its
 year's page, `decisions/<YYYY>.md`, which the last line of
 `decisions.md` links.
+
+On `rules.md` a rule is edited the same way; a mark the page adds after a
+rule, `_(not yet seen in use)_` or `_(held back: ...)_`, is not part of its
+words and is dropped from a reworded line.
+
+An edit that deletes most of a page's rule lines is refused as a possible
+truncation, and the render report names the command for a deliberate one:
+`o2b view accept <page>` shows what the kept edit changes (rules retired,
+lines hidden, reworded, added) and the exact command that applies it,
+`o2b view accept <page> --apply <id>`. A file cut short (the page's first
+lines and nothing after, or a page that lost its id line or title) stays
+refused. Only you run it: the pulse gate keeps it from an agent's shell.
 
 To see or restore an older version of a page:
 

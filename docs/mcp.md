@@ -3890,6 +3890,21 @@ format characters), when it contains NUL, or when it exceeds the cap.
   release wrote under the Latin-only slug (a different topic that once
   shared that slug does not hold the name). A panel of the same topic and
   day under the old slug likewise holds its target.
+- `brain_rules` says whom each confirmed rule is about, the person, a
+  project or the environment, which decides the human view's page:
+  `about-me.md` shows only the rules about the person. `unclassified`
+  lists the rules with no subject yet (by `cursor`, at most 100 a page),
+  `classify` sets `about` (a person rule with its `facet`, a project rule
+  with its `project`) on up to 100 existing rules as the caller's
+  classification, and `check` holds back the person rules that name a
+  project the store knows. Nothing is deleted or retired. An agent's
+  person classification is checked as `brain_feedback`'s `about: person`
+  is: refused when it names a known project or holds machine text, and
+  counted as a strike; from `rules.strike_limit` strikes in 30 days it
+  needs the owner's own sentence in `raw`. The owner's own classification
+  (`o2b brain rules classify`) always wins and is never checked.
+  `brain_feedback` takes `about`, `facet` and `project` the same way, and
+  answers with `about` (`unclassified` when none was given).
 - Since v1.52.0 the three needs-llm-step lanes whose artifact is a wikilinked note -
   `brain_diarize`, `brain_design_note`, and the dream pass's rollup rungs -
   additively carry `link_candidates` on their envelope: the note basenames a

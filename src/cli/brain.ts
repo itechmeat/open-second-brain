@@ -93,6 +93,8 @@ export async function handleBrainSubcommand(argv: ReadonlyArray<string>): Promis
         return await (await import("./brain/verbs/lifecycle.ts")).cmdBrainLifecycle(rest);
       case "expire":
         return await (await import("./brain/verbs/expire.ts")).cmdBrainExpire(rest);
+      case "rules":
+        return await (await import("./brain/verbs/rules.ts")).cmdBrainRules(rest);
       case "note-lifecycle":
         return await (await import("./brain/verbs/note-lifecycle.ts")).cmdBrainNoteLifecycle(rest);
       case "scaffold-stub":

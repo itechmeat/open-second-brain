@@ -296,7 +296,8 @@ describe("the reminder after a write and the pulse board", () => {
     expect(text).not.toContain("release shipped");
     expect(text).not.toContain("PR merged");
     // The paragraphs before and after it are the ones it had.
-    expect(text).toContain("call `brain_feedback` once per signal");
+    expect(text).toContain("look for an existing rule first");
+    expect(text).toContain("About me is who the owner is");
     expect(text).toContain("Trivial edits");
   });
 

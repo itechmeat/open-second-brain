@@ -6,7 +6,7 @@
  * text, with the key of every line) and what the user left on disk. Each
  * changed line becomes one human record:
  *
- *  - a rule line of `about-me.md` reworded: a `preference-set` of that
+ *  - a rule line of `about-me.md` or `rules.md` reworded: a `preference-set` of that
  *    preference's `principle`; deleted (or emptied): a `preference-set`
  *    that retires it. The page is the user's own account of their rules,
  *    so the change lands on the rule itself;
@@ -29,7 +29,9 @@
 import { AUTHORITY_FIELD, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet, TOMBSTONE } from "../store/fold.ts";
-import { VIEW_ABOUT_ME_PAGE, VIEW_ADDITION_KIND, VIEW_CORRECTION_KIND } from "./constants.ts";
+import { VIEW_ADDITION_KIND, VIEW_CORRECTION_KIND, VIEW_RULE_PAGES } from "./constants.ts";
+import { VIEW_STRINGS } from "./i18n.ts";
+import { withoutRuleMarks } from "./rule-pages.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { alignable, diffLines } from "./line-diff.ts";
 import { ID_LINE_KEY, type PageLine, type PageModel } from "./pages.ts";
@@ -164,10 +166,13 @@ export function applyCorrections(
 }
 
 function correction(page: string, key: string, text: string | null): EditRecord {
-  if (page === VIEW_ABOUT_ME_PAGE && key.startsWith(PREF_KEY_PREFIX)) {
+  if (VIEW_RULE_PAGES.has(page) && key.startsWith(PREF_KEY_PREFIX)) {
     const preference = key.slice(PREF_KEY_PREFIX.length);
+    // The marks a rule page adds after a rule are not the rule's words.
     const fields =
-      text === null ? { status: RETIRED } : { principle: text.replace(LIST_MARKER_RE, "").trim() };
+      text === null
+        ? { status: RETIRED }
+        : { principle: withoutRuleMarks(text.replace(LIST_MARKER_RE, "").trim(), VIEW_STRINGS) };
     return {
       stream: "events",
       kind: PREFERENCE_SET_KIND,
@@ -301,6 +306,21 @@ const REFUSAL_DETAIL: Readonly<
   "mass-deletion": "it deletes most of the page's lines",
 };
 
+/** The owner's command that applies a refused large edit of `page` (`accept.ts`). */
+export function viewAcceptCommand(page: string): string {
+  return `o2b view accept ${page}`;
+}
+
+/** Whether a kept version's refusal was for deleting most of the page's lines. */
+export function refusedAsMassDeletion(detail: string | null): boolean {
+  return detail !== null && detail.includes(REFUSAL_DETAIL["mass-deletion"]);
+}
+
+/** Whether `record` retires or hides what its line showed. */
+export function isDeletionRecord(record: EditRecord): boolean {
+  return isDeletion(record);
+}
+
 /** A refused edit: no record, the reason, and the sentence the render report shows. */
 interface Refused {
   readonly records: EditRecord[];
@@ -359,7 +379,11 @@ export function reviewedEdits(
   const keyed = baseKeys.filter((k) => k !== null && k !== ID_LINE_KEY).length;
   const deleted = records.filter(isDeletion).length;
   if (deleted >= MASS_DELETION_MIN && deleted > keyed * MASS_DELETION_SHARE) {
-    return refused("mass-deletion", REFUSAL_DETAIL["mass-deletion"]);
+    return refused(
+      "mass-deletion",
+      `${REFUSAL_DETAIL["mass-deletion"]}; if you meant it, ${viewAcceptCommand(page)} ` +
+        "shows what it changes and applies it",
+    );
   }
   return { records, refusal: null };
 }

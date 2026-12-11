@@ -571,10 +571,10 @@ const WINDOWS_BINARY_PATTERN =
  * `pulse` and a writing subcommand at a word end.
  */
 const WINDOWS_VERB_RE = new RegExp(
-  `${WINDOWS_BINARY_PATTERN}\\s+brain\\s+` +
-    `(?:pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
+  `${WINDOWS_BINARY_PATTERN}\\s+(?:view\\s+accept\\b|brain\\s+` +
+    `(?:rules\\s+classify\\b|pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
     `settings\\s+(?:${[...SETTINGS_WRITE_SUBCOMMANDS].join("|")})\\s+(?:\\S+\\s+)*?` +
-    `(?:${[...PULSE_OWNER_SETTINGS].map((key) => `(?:brain\\.)?${key.replaceAll(".", "\\.")}`).join("|")})\\b)`,
+    `(?:${[...PULSE_OWNER_SETTINGS].map((key) => `(?:brain\\.)?${key.replaceAll(".", "\\.")}`).join("|")})\\b))`,
   "i",
 );
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
@@ -1667,6 +1667,10 @@ function settingNameComputed(args: ReadonlyArray<ShellWord>): boolean {
 function verbAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso): boolean {
   const lead = [binarySlot(binary), wordSlot("brain")];
   return (
+    // The owner's verbs of the rule pages (change about-me): applying a
+    // large edit of a view page and classifying rules as the owner.
+    slotsFrom(words, at, [binarySlot(binary), wordSlot("view"), wordSlot("accept")], () => true) ||
+    slotsFrom(words, at, [...lead, wordSlot("rules"), wordSlot("classify")], () => true) ||
     slotsFrom(
       words,
       at,
@@ -2208,8 +2212,9 @@ function fieldReadings(segment: ReadonlyArray<ShellWord>): ReadonlyArray<ShellWo
 /**
  * True when `command` runs `o2b brain pulse answer`, `done`,
  * `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order` or `adopt`,
- * or the settings verb's `set` or `unset` of `pulse.project_names` or
- * `pulse.project_order`, in any of its segments, by the
+ * the settings verb's `set` or `unset` of `pulse.project_names` or
+ * `pulse.project_order`, `o2b view accept` or `o2b brain rules classify`,
+ * in any of its segments, by the
  * grammar above. What it does not see is listed there as accepted misses;
  * the server instructions carry the rule for those.
  */

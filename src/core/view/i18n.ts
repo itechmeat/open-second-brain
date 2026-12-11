@@ -6,6 +6,7 @@
  */
 
 import { columnLabel, type BoardColumn } from "../board/constants.ts";
+import type { PersonFacet } from "../brain/rule-subject.ts";
 import type { TopicLogClass, TopicStatus } from "../topics/constants.ts";
 
 /** Log classes a topic page shows (every class but `routine`). */
@@ -15,7 +16,23 @@ export interface ViewStrings {
   readonly aboutTitle: string;
   readonly aboutIntro: string;
   readonly aboutEmpty: string;
+  /** The heading of each facet of `about-me.md`. */
+  readonly facetTitle: Readonly<Record<PersonFacet, string>>;
+  /** The closing line of `about-me.md`: how many more rules about the owner there are, and where. */
+  readonly aboutMore: (count: number) => string;
   readonly generalSubject: string;
+  readonly rulesTitle: string;
+  readonly rulesIntro: string;
+  readonly rulesEmpty: string;
+  readonly rulesProject: (project: string) => string;
+  readonly rulesSection: Readonly<
+    Record<"person" | "environment" | "unclassified" | "held", string>
+  >;
+  readonly rulesHeldIntro: string;
+  /** The mark of a rule held back from `about-me.md`, with the reason. */
+  readonly heldBack: (reason: string) => string;
+  /** The mark of a rule an agent recorded and no use was recorded for. */
+  readonly notSeenInUse: string;
   readonly decisionsTitle: string;
   readonly decisionsIntro: string;
   readonly decisionsEmpty: string;
@@ -88,10 +105,39 @@ export interface ViewStrings {
 const EN: ViewStrings = {
   aboutTitle: "About me",
   aboutIntro:
-    "What the brain knows about you: confirmed rules, grouped by subject. Edit a line to " +
-    "correct a rule, or delete it to retire the rule.",
-  aboutEmpty: "No confirmed rules yet.",
+    "Who you are and how you want to be spoken to and worked with, as your agents know it: " +
+    "only rules about you as a person that hold in any project. Reword a line to correct its " +
+    "rule, or delete the line to retire the rule.",
+  aboutEmpty: "No rules about you yet.",
+  facetTitle: {
+    identity: "Who you are",
+    tone: "How to talk to you",
+    "working-style": "How you work",
+    "personal-project": "Personal projects",
+  },
+  aboutMore: (count) =>
+    count === 0
+      ? "Every rule your agents follow, about projects and tools too, is on rules.md."
+      : `${count} more rule(s) about you, and every rule about projects and tools, are on rules.md.`,
   generalSubject: "General",
+  rulesTitle: "Rules",
+  rulesIntro:
+    "Every confirmed rule your agents follow, by whom it is about and then by subject. Reword " +
+    "a line to correct its rule, or delete the line to retire the rule. A rule marked not yet " +
+    "seen in use was recorded by an agent and no use of it was recorded since.",
+  rulesEmpty: "No confirmed rules yet.",
+  rulesProject: (project) => `Project: ${project}`,
+  rulesSection: {
+    person: "About you",
+    environment: "Tools, models, accounts and machines",
+    unclassified: "Not yet classified",
+    held: "Held back from About me",
+  },
+  rulesHeldIntro:
+    "Rules recorded as about you that name a project or hold machine text. They are still " +
+    "followed as rules, and stay off About me until they are classified again.",
+  heldBack: (reason) => `held back: ${reason}`,
+  notSeenInUse: "not yet seen in use",
   decisionsTitle: "Decisions",
   decisionsIntro:
     "Decisions of the last 90 days, newest first: the ones recorded by you and your agents, " +

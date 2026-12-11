@@ -7,6 +7,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 ## capture - Capture (capture.json)
 
 - `feedback-signals` — Agents record taste signals, applied or violated evidence and log milestones; reminders keep them doing it. | kw: preference learning, feedback capture, memory write tool, explicit memory, user corrections
+- `rule-subjects` — Whom each rule is about (person, project, environment): About me shows person rules; misfiled ones are refused or held. | kw: user profile, about me, memory scoping, project rules, rule classification
 - `session-capture` — Lifecycle hooks turn prompt markers, facts and brain_feedback calls into signals and log session events. | kw: automatic memory capture, conversation logging, lifecycle hooks, passive capture, transcript mining
 - `inline-markers` — @o2b markers and inline citations in notes become captured items, dated events or front matter write-backs. | kw: inline tags, annotation syntax, frontmatter write-back, source citations, note markup
 - `inbox-capture` — Stages captures from the terminal or a Telegram bot and routes them to sources, notes or obligations. | kw: quick capture, inbox triage, mobile capture, chat bot capture, fleeting notes

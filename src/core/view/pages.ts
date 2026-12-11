@@ -17,7 +17,8 @@
  *
  * What a page shows:
  *
- *  - about-me: confirmed preferences, grouped by their scope (the subject);
+ *  - about-me and rules (`rule-pages.ts`): the confirmed rules about the
+ *    owner as a person, and every confirmed rule by whom it is about;
  *  - decisions (`decisions-page.ts`): `decision-record` and
  *    `decision-resolved` log events, one line per decision, each as
  *    "<title>: <choice>" (an older event without a title is named by its
@@ -42,7 +43,7 @@ import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { isDecisionEvent } from "../topics/held-decisions.ts";
 import { decisionEventTitle, type DecisionTitles } from "../topics/decision-titles.ts";
-import { VIEW_ABOUT_ME_PAGE, VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
+import { VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 
 /** One line of a page and the key of what it shows (`null`: layout only). */
@@ -140,40 +141,6 @@ export function confirmedPreferences(prefs: ReadonlyArray<PreferenceState>): Pre
   return prefs.filter(
     (p) => p.exists && p.fields["status"] === CONFIRMED && principleOf(p) !== null,
   );
-}
-
-function subjectOf(state: PreferenceState): string {
-  const scope = state.fields["scope"];
-  return typeof scope === "string" ? plainText(scope) : "";
-}
-
-/** The `about-me.md` page. */
-export function aboutMePage(
-  storeId: string,
-  prefs: ReadonlyArray<PreferenceState>,
-  strings: ViewStrings,
-): PageModel {
-  const lines: PageLine[] = [idLine(storeId, VIEW_ABOUT_ME_PAGE), BLANK];
-  lines.push({ key: "h:title", text: `# ${strings.aboutTitle}` }, BLANK);
-  lines.push({ key: "p:intro", text: strings.aboutIntro });
-  const bySubject = new Map<string, PreferenceState[]>();
-  for (const pref of prefs) {
-    const subject = subjectOf(pref);
-    bySubject.set(subject, [...(bySubject.get(subject) ?? []), pref]);
-  }
-  if (bySubject.size === 0) lines.push(BLANK, { key: "p:empty", text: strings.aboutEmpty });
-  // Named subjects in code unit order, the general one last.
-  const subjects = [...bySubject.keys()].toSorted((a, b) =>
-    a === "" ? 1 : b === "" ? -1 : compareCodeUnits(a, b),
-  );
-  for (const subject of subjects) {
-    const title = subject === "" ? strings.generalSubject : subject;
-    lines.push(BLANK, { key: `h:subject:${subject}`, text: `## ${title}` }, BLANK);
-    for (const pref of bySubject.get(subject)!) {
-      lines.push({ key: `pref:${pref.id}`, text: `- ${principleOf(pref)!}` });
-    }
-  }
-  return { page: VIEW_ABOUT_ME_PAGE, lines };
 }
 
 /** A dated entry of the history and decisions pages. */

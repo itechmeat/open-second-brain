@@ -116,6 +116,18 @@ export interface HygieneScanReport {
   readonly findings: ReadonlyArray<HygieneFinding>;
   readonly counts: Readonly<Partial<Record<HygieneDetectorId, number>>>;
   readonly errors: ReadonlyArray<HygieneScanError>;
+  /**
+   * Whom the rules are about (change about-me): the confirmed rules not
+   * yet classified, the rules about the person held back from About me,
+   * and each agent's strikes within 30 days. Absent with no store, and
+   * when every count is zero.
+   */
+  readonly rule_subjects?: {
+    readonly unclassified: number;
+    readonly held_back: number;
+    readonly strikes: Readonly<Record<string, number>>;
+    readonly limit: number;
+  };
 }
 
 export function isHygieneDetectorId(value: unknown): value is HygieneDetectorId {

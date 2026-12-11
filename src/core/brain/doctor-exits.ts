@@ -737,6 +737,19 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "and remove the list, and no command can tell which version they meant",
   },
   {
+    code: "rules-held-back",
+    reason:
+      "a rule recorded as about the person names a project or holds machine text; the remedy is " +
+      "classifying it again, as a project or environment rule, which needs a person's judgement " +
+      "of the rule's words; rules.md lists each one with its reason",
+  },
+  {
+    code: "rules-strikes",
+    reason:
+      "an agent's strikes age out after thirty days by themselves; nothing undoes them, and the " +
+      "gate they set lifts only when the agent quotes the owner's own sentence in raw",
+  },
+  {
     code: "lessons-approvals-unreadable",
     reason:
       "the approvals ledger is damaged; every approval is lifted only by the operator moving or " +

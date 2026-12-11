@@ -7,6 +7,18 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../../src/core/store/constants.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 
+/** Whom a seeded rule is about (`rule-subject` record); `null` seeds none (unclassified). */
+export interface SeedSubject {
+  readonly about: "person" | "project" | "environment";
+  readonly facet?: "identity" | "tone" | "working-style" | "personal-project";
+  readonly project?: string;
+  readonly authority?: "human" | "agent";
+  readonly agent?: string;
+}
+
+/** The default subject of a seeded rule: about the person, how they work. */
+export const PERSON_SUBJECT: SeedSubject = { about: "person", facet: "working-style" };
+
 export function seedPreference(
   store: StoreHandle,
   ms: number,
@@ -14,6 +26,7 @@ export function seedPreference(
   fields: Record<string, unknown>,
   partition: StorePartition = "shared",
   authority: "human" | "agent" = "agent",
+  subject: SeedSubject | null = PERSON_SUBJECT,
 ): void {
   appendRecord(
     store,
@@ -26,6 +39,34 @@ export function seedPreference(
     },
     { now: () => ms },
   );
+  if (subject !== null) seedSubject(store, ms, id, subject, partition);
+}
+
+/** A `rule-subject` record for rule `id`. */
+export function seedSubject(
+  store: StoreHandle,
+  ms: number,
+  id: string,
+  subject: SeedSubject,
+  partition: StorePartition = "shared",
+): string {
+  return appendRecord(
+    store,
+    {
+      partition,
+      stream: "events",
+      kind: "rule-subject",
+      agent: subject.agent ?? "seed",
+      body: {
+        authority: subject.authority ?? "agent",
+        preference: id,
+        about: subject.about,
+        ...(subject.about === "person" ? { facet: subject.facet ?? "working-style" } : {}),
+        ...(subject.about === "project" ? { project: subject.project ?? "alpha" } : {}),
+      },
+    },
+    { now: () => ms },
+  ).record.id;
 }
 
 export function seedLogEvent(

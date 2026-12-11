@@ -384,6 +384,7 @@ describe("tool listing", () => {
         "brain_memory_bridge",
         // Route-level MCP latency (context-pack-economics-observability).
         "brain_route_metrics",
+        "brain_rules",
         "brain_scaffold_stub",
         // Expiration mutation by id (salience-lifecycle-enrichment unit 3c).
         "brain_expire",

@@ -1,20 +1,23 @@
 ---
 name: brain-memory
-description: Record taste signals and apply-evidence events into the Brain observing-memory layer of Open Second Brain. INVOKE this skill (and call `brain_feedback`) the moment the user expresses a preference, dislike, correction, or rule in dialogue — "don't do X", "use A instead of B", "I prefer Y", "X is wrong here", or any explicit imperative that should outlive the current turn. SEPARATELY invoke (and call `brain_apply_evidence`) right after you produce a durable artifact (code shipped, file written, content drafted, config change) and at least one active preference (`brain_context` lists them) has a `scope` that plausibly applies — record whether you `applied` or `violated` it. SKIP only for casual chat, exploration without a stated rule, read-only inspection, and trivial edits. When a preference plausibly applies but you are unsure, RECORD with `note: "speculative; <reason>"` rather than skipping — the dream pass discards single-event speculative entries that do not recur, so coverage costs less than missing the signal. WRITE the `principle` and `note` fields in the same natural language the user has been speaking in this session; technical identifiers (`topic` slug, `pref_id`, `scope`) stay English.
+description: Record the owner's standing rules and apply-evidence events into the Brain observing-memory layer of Open Second Brain. Use it when the owner states a rule that should outlive the task ("don't do X", "use A instead of B") - look for an existing rule first and prefer evidence or a reword of it - and say whom each rule is about (`about`): About me is who the owner is, so `person` only for what holds of the owner in any project, a project, tool or account rule as such. Call `brain_apply_evidence` right after you produce a durable artifact that an active preference (`brain_context` lists them) scopes to, `applied` or `violated`. SKIP casual chat, exploration without a stated rule, read-only inspection and trivial edits. WRITE the `principle` and `note` fields in the same natural language the user has been speaking in this session; technical identifiers (`topic` slug, `pref_id`, `scope`, `about`) stay English.
 ---
 
 # Brain Memory
 
 Brain is the agent-writable observing-memory layer of Open Second Brain. It accumulates user preferences from real signals and learns from real applications. Your job is to (a) record taste signals as they arrive in conversation, and (b) record whether you applied or violated active preferences each time you produce a durable artifact in a relevant scope. The deterministic `dream` pass turns repeat signals into rules and retires what stops being applied.
 
+## About me: what it is for
+
+About me (about-me.md) is who the owner is: read it to know how to speak and work with them. Record a rule there (about: person, with a facet) only when it is about the owner as a person and holds in any project; a personal project is one line, as in a resume. A rule about a project, a tool, a model or an account is recorded as such (about: project with its name, or environment), never as person; a misfiled one is refused or held back and counted against you.
+
 ## When to call `brain_feedback`
 
-Call **once per taste signal** the user (or a teammate agent) expresses. Concrete triggers:
+When the owner states a rule that should outlast the current task:
 
-- Explicit corrections: "don't do X", "stop doing Y", "use A instead of B".
-- Stated preferences with outlasting reach: "I prefer X over Y", "expand acronyms on first use", "always include a CHANGELOG entry".
-- Pushback on a specific artifact you produced that targets a *rule*, not a one-off ("this commit message is wrong — use imperative voice").
-- A teammate agent or human describing a process rule in chat that should survive future sessions.
+- Look for an existing rule first (`brain_query --topic <slug>`, `brain_context`). When one covers it, record `brain_apply_evidence` against it, or reword it, instead of a new rule.
+- Explicit corrections and stated preferences with outlasting reach: "don't do X", "use A instead of B", "always include a CHANGELOG entry". A one-off fix of one artifact is not a rule.
+- `force_confirmed: true` only when the owner asks in their own words to keep it as a rule; quote those words in `raw`.
 
 Parameters:
 
@@ -32,6 +35,14 @@ Optional but **strongly recommended**:
   signal is about). v0.10.1 dropped the `_(not provided)_` placeholder
   precisely so an absent `raw` is now visible: the signal simply has no
   body, which should be the rare case, not the norm.
+
+Whom the rule is about (`about`); without it the rule is unclassified and stays off About me:
+
+- `person` with a `facet` (`identity`, `tone`, `working-style`, `personal-project`): the owner as a person, true in any project.
+- `project` with `project` (its name): anything that names or only makes sense inside a project, repository, product, client or employer.
+- `environment`: routing to a tool, model, account, CLI or machine.
+
+Existing rules are classified in batches with `brain_rules` (`unclassified` lists them, `classify` sets `about`); nothing is deleted.
 
 Optional:
 
@@ -60,7 +71,6 @@ Parameters:
 Optional:
 
 - `note`: one-line context if useful ("expanded 'O2B' to 'Open Second Brain' on first use", "README diff still contained unexplained 'FT'").
-- `note: "speculative; <reason>"` when the preference's `scope` plausibly applies but you are unsure (e.g. a `writing` rule against a docstring inside a source file). The dream pass filters single-event speculative records that do not recur — recording the uncertainty costs less than missing the signal.
 
 `applied_count` and `violated_count` on the preference are recomputed by `dream`; you write only the per-event evidence record.
 
@@ -71,13 +81,12 @@ Optional:
 - Read-only inspection (running `git log`, `o2b status`, `vault_health`).
 - Trivial edits (typo, whitespace, formatting only).
 
-When a preference *might* apply but you are unsure, do not skip — record the event with `note: "speculative; <reason>"` so the dream pass sees the signal. A one-off speculative entry that does not recur is filtered out by dream; the cost of writing is one MCP call, the cost of missing is a silent gap in the evidence trail. The "do not call" list above is exhaustive on purpose: outside those four bullets, record.
 
 ## End-of-turn check
 
 When a turn changed files (Write / Edit / MultiEdit / apply_patch) and none of `brain_feedback`, `brain_apply_evidence` or `brain_note` was called, the Stop hook sends a single line. On Claude Code it arrives with the next user message, as context the user does not see: "Open Second Brain: the previous turn changed files but recorded no brain event. ..." On Codex and other runtimes, and on Claude Code with `stop_advisory_delivery: "sync"`, it continues the turn once: "Open Second Brain: this turn changed files but recorded no brain event. ..." In a one-shot `claude -p` run with the default delivery the line never arrives (there is no next message): when you know the run is one-shot, record what fits before you finish instead of waiting for the reminder. It is a prompt to decide, not an error:
 
-- a rule the user stated this turn → `brain_feedback`;
+- a rule the owner stated this turn → an existing rule's evidence or reword first, else `brain_feedback` with whom it is about;
 - an active preference (`brain_context` lists them) applied, violated or made obsolete by the change → `brain_apply_evidence` with `result: applied | violated | outdated`;
 - a decision (a choice between alternatives that binds later work) → `brain_decision` action `record`: a title and the option chosen are enough, and a review date only when it should be reviewed;
 - a fact worth keeping that fits none of these (a fact discovered) → `brain_note`: private memory the owner does not read on the pulse board;
@@ -145,7 +154,7 @@ o2b brain apply-evidence \
 
 ## Rules
 
-- One call per signal, one call per (preference, artifact) pair.
+- One call per rule the owner states, one call per (preference, artifact) pair.
 - Imperative voice in `principle`. Specific over generic.
 - Never include secrets, tokens, API keys, or credentials in `principle`, `note`, or `source`.
 - Do not edit historical signals, preferences, or log entries by hand — the `dream` pass is the only writer for transitions.

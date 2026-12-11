@@ -10,6 +10,8 @@
  * the vault; remediation lives in `apply.ts`.
  */
 
+import { readRuleSubjects } from "../rule-subject-store.ts";
+import { ruleSummaryOf } from "../rule-subject-summary.ts";
 import { detectCaptureScope } from "./detectors/capture-scope.ts";
 import { detectConflicts } from "./detectors/conflicts.ts";
 import { detectDedup } from "./detectors/dedup.ts";
@@ -83,11 +85,37 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
     }
   }
 
+  const subjects = ruleSubjectsOfScan(opts.now);
   return Object.freeze({
     generated_at: opts.now.toISOString(),
     detectors_run: Object.freeze([...requested]),
     findings: Object.freeze(findings),
     counts: Object.freeze(counts),
     errors: Object.freeze(errors),
+    ...(subjects !== null ? { rule_subjects: subjects } : {}),
   });
+}
+
+/** The rule subjects' counts for the report; `null` with no store or nothing to say. */
+function ruleSubjectsOfScan(now: Date): HygieneScanReport["rule_subjects"] | null {
+  try {
+    const read = readRuleSubjects();
+    if (read === null) return null;
+    const summary = ruleSummaryOf(read, now);
+    if (
+      summary.unclassified === 0 &&
+      summary.held_back === 0 &&
+      Object.keys(summary.strikes).length === 0
+    ) {
+      return null;
+    }
+    return Object.freeze({
+      unclassified: summary.unclassified,
+      held_back: summary.held_back,
+      strikes: Object.freeze({ ...summary.strikes }),
+      limit: summary.limit,
+    });
+  } catch {
+    return null;
+  }
 }

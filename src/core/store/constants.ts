@@ -308,6 +308,18 @@ export const SETTING_PULSE_PROJECT_NAMES = "pulse.project_names";
  * them, and the write gate denies their shell forms. One list, so the
  * fold, the settings table and the gate cannot disagree.
  */
+/**
+ * How many rules about the owner as a person `about-me.md` shows, the
+ * strongest first; the page's last line names how many more there are
+ * and where (change about-me, design point 2).
+ */
+export const SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit";
+/**
+ * From how many strikes within 30 days an agent's rules about the person
+ * are accepted only with the owner's own sentence in `raw`
+ * (`src/core/brain/rule-subject.ts`).
+ */
+export const SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit";
 export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]),
 );
@@ -332,6 +344,8 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_PROJECT_NAMES,
+  SETTING_VIEW_ABOUT_ME_LIMIT,
+  SETTING_RULES_STRIKE_LIMIT,
 ] as const);
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

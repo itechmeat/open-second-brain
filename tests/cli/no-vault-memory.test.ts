@@ -115,6 +115,11 @@ describe("no vault configured", () => {
     const fb = await cli([
       ...feedbackArgs("plain-words", "Use plain words in reports."),
       "--force-confirmed",
+      // Whom the rule is about: an unclassified rule is a doctor finding.
+      "--about",
+      "person",
+      "--facet",
+      "tone",
       "--json",
     ]);
     expect({ code: fb.returncode, stderr: fb.stderr }).toEqual({ code: 0, stderr: "" });

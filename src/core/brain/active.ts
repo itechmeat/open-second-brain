@@ -31,6 +31,7 @@
  * PostCompact hook + MCP resources") which closes BRAIN-FUT-006.
  */
 
+import { readRuleSubjects } from "./rule-subject-store.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
@@ -208,9 +209,10 @@ function renderActiveAt(
   // ordering is on, re-rank stated > deduced > inferred as the primary key
   // (stable, so the confidence order is preserved within a trust band). Off
   // by default -> byte-identical.
+  const order = digestOrder();
   const confirmedByConfidence = preferences
     .filter((p) => p.status === BRAIN_PREFERENCE_STATUS.confirmed)
-    .toSorted(sortByConfidenceThenId);
+    .toSorted((a, b) => compareForDigest(a, b, order));
   const confirmed = sortByProvenanceTrust(
     confirmedByConfidence,
     loadGuardrailsConfigSafe(vault).provenance_trust_ordering,
@@ -674,11 +676,67 @@ function readExistingBody(path: string): string | null {
   }
 }
 
-function sortByConfidenceThenId(a: BrainPreference, b: BrainPreference): number {
-  const order = { high: 0, medium: 1, low: 2 } as const;
-  const ca = order[a.confidence];
-  const cb = order[b.confidence];
-  if (ca !== cb) return ca - cb;
+/** What the digest order reads from the store beside the rules themselves. */
+interface DigestOrder {
+  /** Rules about the owner as a person, not held back (`rule-subject.ts`). */
+  readonly person: ReadonlySet<string>;
+  /** Rules the owner wrote or reworded (a human-authority set). */
+  readonly owner: ReadonlySet<string>;
+}
+
+/**
+ * The person rules and the owner's own rules of the configured store;
+ * none without a store or when it cannot be read (the order then falls
+ * back to the other keys).
+ */
+function digestOrder(): DigestOrder {
+  try {
+    const read = readRuleSubjects();
+    if (read === null) return { person: new Set(), owner: new Set() };
+    const person = new Set<string>();
+    for (const [id, subject] of read.subjects) {
+      if (subject.about === "person" && subject.quarantine === null) person.add(id);
+    }
+    const owner = new Set<string>();
+    for (const [id, state] of read.prefs) {
+      if (
+        state.history.some((r) => r.kind === "preference-set" && r.body["authority"] === "human")
+      ) {
+        owner.add(id);
+      }
+    }
+    return { person, owner };
+  } catch {
+    return { person: new Set(), owner: new Set() };
+  }
+}
+
+function timeOf(value: string | null | undefined): number {
+  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * The order of the confirmed rules in the digest: rules about the person
+ * first, then confidence (band, then value), and ties broken by the
+ * owner's authority, the applied count and the newest confirmation. The
+ * id only breaks a full tie, so which rules a session sees first is never
+ * decided by the first letter of a slug.
+ */
+function compareForDigest(a: BrainPreference, b: BrainPreference, order: DigestOrder): number {
+  const person = Number(order.person.has(b.id)) - Number(order.person.has(a.id));
+  if (person !== 0) return person;
+  const bands = { high: 0, medium: 1, low: 2 } as const;
+  const band = bands[a.confidence] - bands[b.confidence];
+  if (band !== 0) return band;
+  const value = (b.confidence_value ?? -1) - (a.confidence_value ?? -1);
+  if (value !== 0) return value;
+  const owner = Number(order.owner.has(b.id)) - Number(order.owner.has(a.id));
+  if (owner !== 0) return owner;
+  const applied = (b.applied_count ?? 0) - (a.applied_count ?? 0);
+  if (applied !== 0) return applied;
+  const newest = timeOf(b.confirmed_at ?? b.created_at) - timeOf(a.confirmed_at ?? a.created_at);
+  if (newest !== 0) return newest;
   return a.id.localeCompare(b.id);
 }
 

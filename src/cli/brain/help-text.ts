@@ -292,8 +292,26 @@ export const VERB_HELP: Record<string, string> = {
   feedback:
     "usage: o2b brain feedback --topic <slug> --signal positive|negative --principle <text>\n" +
     "  [--scope <slug>] [--source <wikilink>...] [--agent <name>] [--raw <text>|--raw-file <path>]\n" +
-    "  [--force-confirmed] [--vault <path>] [--json]\n" +
-    "Creates a `sig-*.md` in Brain/inbox/. With --force-confirmed also creates a `pref-*.md`.\n",
+    "  [--force-confirmed] [--about person|project|environment [--facet <facet>] [--project <name>]]\n" +
+    "  [--vault <path>] [--json]\n" +
+    "Creates a `sig-*.md` in Brain/inbox/. With --force-confirmed also creates a `pref-*.md`.\n" +
+    "--about states whom the rule is about: person (the owner, true in any project; --facet\n" +
+    "identity|tone|working-style|personal-project), project (--project <name>) or environment\n" +
+    "(a tool, model, account or machine); without it the rule is unclassified. A person rule\n" +
+    "that names a known project or holds a path, link, branch, command, version or file name\n" +
+    "is refused and counted against the agent.\n",
+  rules:
+    "usage: o2b brain rules unclassified [--limit <n>] [--after <id>] [--json]\n" +
+    "       o2b brain rules classify <pref-id>... --about person|project|environment\n" +
+    "         [--facet identity|tone|working-style|personal-project] [--project <name>] [--json]\n" +
+    "       o2b brain rules check [--dry-run] [--json]\n" +
+    "Whom the confirmed rules are about. unclassified lists the rules no subject classifies\n" +
+    "yet; classify sets the subject of up to 100 rules as the owner (human authority, which\n" +
+    "wins over an agent's and is never checked). Nothing is deleted or retired. An agent\n" +
+    "classifies with the brain_rules tool; the pulse gate denies classify to an agent. check\n" +
+    "holds back from About me the person rules an agent classified that name a project the\n" +
+    "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
+    "pass runs it too).\n",
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +

@@ -145,6 +145,23 @@ import {
   renderDigestCutNote,
 } from "../src/core/agent-context/digest-cut-note.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { readRuleSummary, ruleSessionLines } from "../src/core/brain/rule-subject-summary.ts";
+import { configuredStore } from "../src/core/store/read/store-entities.ts";
+import { resolveAgentName } from "../src/core/config.ts";
+
+/** The session notices of the rule subjects; none on any failure. */
+function ruleSubjectNotices(
+  configPath: string | undefined,
+): Array<{ code: string; severity: "info"; message: string }> {
+  try {
+    const store = configuredStore(configPath);
+    if (store === null) return [];
+    const lines = ruleSessionLines(readRuleSummary(store.storeId), resolveAgentName(configPath));
+    return lines.map((message) => ({ code: "rule-subjects", severity: "info" as const, message }));
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Best-effort hook audit line. Never throws: a failure to record must never
@@ -323,12 +340,17 @@ async function main(): Promise<void> {
       dayNote === null
         ? []
         : [{ code: DREAM_DAY_NOTICE_CODE, severity: "info" as const, message: dayNote }];
+    // Whom the rules are about (change about-me): at a session start, the
+    // rules that await classification and this agent's strikes, from the
+    // small summary the nightly pass keeps; never a read of the store.
+    const ruleNotice = startsEpoch ? ruleSubjectNotices(target.config?.path) : [];
     const renderNotices = (withDigest: boolean): string => {
       const notices = [
         ...(withDigest && pendingDigest !== null
           ? [{ code: "dream-digest", severity: "info" as const, message: pendingDigest.text }]
           : []),
         ...dayNotice,
+        ...ruleNotice,
       ];
       return notices.length === 0 ? "" : renderRuntimeNotices(notices);
     };

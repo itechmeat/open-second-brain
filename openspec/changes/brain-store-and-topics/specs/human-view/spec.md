@@ -18,7 +18,28 @@ The human view SHALL be written to a configurable folder: a folder inside the va
 - **THEN** Obsidian shows the pages, and no other brain file exists in the vault
 
 ### Requirement: Fixed page set
-The view SHALL contain: a page of what the brain knows about the user (confirmed rules grouped by subject), a weekly history in plain language, decisions, reports and source summaries, and topics. Raw signals, log events, ledgers, metrics, caches and agent context digests SHALL NOT appear in the view.
+The view SHALL contain: a page about the owner as a person (`about-me.md`), a page of every confirmed rule (`rules.md`), a weekly history in plain language, decisions, reports and source summaries, and topics. Raw signals, log events, ledgers, metrics, caches and agent context digests SHALL NOT appear in the view.
+
+### Requirement: About me is about the person
+The owner's words set the page's purpose: "about-me must hold exclusively about-me, something like a SOUL.md: my preferences (not project ones), tone, information about me and so on. It is categorically forbidden to have information about projects there (the only exception may be naming personal projects as a part of life, as in a resume)." `about-me.md` SHALL show only the confirmed rules whose subject is the person (`rule-subject` record, `about: person`), never a rule about a project, about the environment (a tool, a model, an account, a machine) or not yet classified, and never one held back by the check. It SHALL show them in sections by facet with fixed English headings (who the owner is, how to talk to them, how they work, personal projects), the strongest first in each section (the owner's own words, then confidence, then applied count, then the newest confirmation), at most `view.about_me_limit` rules (default 40), and end with one line naming how many more rules about the person exist and where. Its introduction SHALL say in two fixed sentences what the page is and that deleting a line retires the rule.
+
+#### Scenario: A project rule stays off About me
+- **WHEN** a confirmed rule is classified as about a project, or is not classified
+- **THEN** it is on `rules.md` under its project (or under "Not yet classified") and not on `about-me.md`
+
+#### Scenario: More rules than the cap
+- **WHEN** the store holds more rules about the person than `view.about_me_limit`
+- **THEN** `about-me.md` shows the strongest ones up to the limit and its last line names how many more are on `rules.md`
+
+### Requirement: Every rule on one page
+`rules.md` SHALL show every confirmed rule once, grouped by whom it is about (the person, each project by name, the environment, not yet classified) and then by subject, the heading of a subject folded for display only (case, separators, a small table of synonyms). The rules about the person held back from `about-me.md` SHALL be listed under a fixed heading with the reason. A rule an agent recorded and no use was recorded for SHALL carry the mark "not yet seen in use". A reworded or deleted line SHALL change or retire the rule, as on `about-me.md`, and the marks the page adds SHALL not become part of the rule.
+
+### Requirement: Whom a rule is about is enforced
+A rule recorded as about the person SHALL be refused at write time when it names a project the store knows or holds the shape of a repository, a path, a link, a branch, a command line, a version or a file name, with the reason and the right way to record it, and the refusal SHALL be counted as a strike against the agent. A later check SHALL hold back a person rule that names a project learned since: it leaves `about-me.md` at the next render, is listed on `rules.md` with the reason, and counts a strike. From `rules.strike_limit` strikes within 30 days (default 3), an agent's rules about the person SHALL be accepted only with the owner's own sentence in `raw`. The owner's own classification SHALL never be checked or counted, and nothing SHALL be deleted or retired by these checks.
+
+#### Scenario: A person rule naming a project
+- **WHEN** an agent records a rule about the person that names a project the store knows
+- **THEN** the write is refused with the reason, no rule is written, and the agent's strike count grows by one
 
 #### Scenario: Machine data excluded
 - **WHEN** the view is rendered on an install with thousands of signals and log events
@@ -43,11 +64,11 @@ Pages SHALL be plain Markdown readable in any viewer, without YAML frontmatter a
 - **THEN** the file opens with YAML frontmatter naming it a view of this store, and has no leading view comment, while every other page of the view still has no frontmatter and opens with its comment line
 
 ### Requirement: Language of the view
-Generated prose in the view SHALL use the user's configured language. Quoted source text SHALL stay in its original language.
+The fixed words of the view (headings, introductions, labels) SHALL be English. Quoted source text (a rule, a note, a decision, a board answer) SHALL stay as written, in any language.
 
-#### Scenario: Russian-speaking user
-- **WHEN** the view language is set to Russian
-- **THEN** headings and generated summaries are in Russian, and quoted English source lines stay in English
+#### Scenario: A rule written in another language
+- **WHEN** a rule was written in Russian
+- **THEN** its line shows it in Russian under an English heading
 
 ### Requirement: Human edits flow back
 An edit the user makes to a view page SHALL be detected by the view writer before it rewrites that page, and recorded in the store as a human record. The last rendered text SHALL be kept in the store as the merge base. Pages that are summaries only (history, the user profile page) SHALL accept edits as corrections that the next render keeps.
@@ -59,6 +80,13 @@ An edit the user makes to a view page SHALL be detected by the view writer befor
 #### Scenario: User corrects a rule on the profile page
 - **WHEN** the user rewrites a rule's wording on the profile page
 - **THEN** the store gains a human record changing that rule, and the next render shows the user's wording
+
+#### Scenario: A deliberate large edit
+- **WHEN** the user deletes most of a page's rule lines in one edit
+- **THEN** the render refuses it as a possible truncation, keeps it for recovery and names the owner's command `o2b view accept <page>`, which shows what the kept edit changes and, run with `--apply <id>`, stores exactly that edit; a file cut short stays refused
+
+### Requirement: Decisions page
+`decisions.md` SHALL show one line per decision: the recorded decisions (a resolve's two events as one line), and the owner's answers to questions and approvals on the pulse board, "<day>: <item summary>: <answer>", grouped by project, texts as written. A withdrawn item and an item ended without the owner's words SHALL not be lines. A decision whose page was tombstoned or removed SHALL not show on `decisions.md`, on its year page or on its history week. The page SHALL hold the last 90 days by month, newest first, the older months on one page per year (`decisions/<YYYY>.md`). A deleted line SHALL hide it on the page; a deleted board answer changes nothing on the board.
 
 ### Requirement: One view writer
 Only the view writer device, named by a shared human settings record, SHALL write view pages. The first machine that migrates or initialises the store SHALL become the view writer, and only the user SHALL move the role. A move SHALL take effect only after the old writer records that it released the role, unless the user forces it because the old writer is unreachable. No other code or device SHALL write into the view folder.

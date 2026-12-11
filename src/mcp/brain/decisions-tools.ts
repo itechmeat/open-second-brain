@@ -458,7 +458,7 @@ export const DECISIONS_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Decision tool. A decision is a choice between alternatives that binds later work. record captures one (title and chosen; assumption and review date optional, a review obligation only with a date); outcome backfills it; rate rates it; show, list, compare and similar read past ones; history reads receipts; recall resurfaces a rated one; open parks a question with its options; resolve picks one; discard closes it.",
+      "Decision tool. A decision is a choice between alternatives that binds later work. record needs title and chosen (a review date opens a review obligation); outcome, rate; show, list, compare, similar; history; recall; open parks a question, resolve picks, discard closes.",
     inputSchema: {
       type: "object",
       properties: {

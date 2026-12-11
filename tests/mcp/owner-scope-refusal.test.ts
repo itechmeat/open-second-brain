@@ -85,8 +85,11 @@ const AGENT_ARG_NAME = "agent";
  *
  * 28 -> 29: the task-board change adds `brain_board`, a stamping writer
  * (the agent a board record is written under).
+ *
+ * 29 -> 30: the rule subjects add `brain_rules`, a stamping writer (the
+ * agent a classification and a strike are written under).
  */
-const AGENT_ARGUMENT_TOOL_COUNT = 29;
+const AGENT_ARGUMENT_TOOL_COUNT = 30;
 
 /** Tools that accept a caller-supplied owner scope, derived the same way. */
 const AGENT_SCOPE_TOOL_COUNT = 13;

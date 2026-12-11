@@ -40,8 +40,14 @@ export const LEGACY_VIEW_DEFAULT_DIR = "brain-view";
 /** `view_target` values that turn the human view off (case-insensitive). */
 export const VIEW_TARGET_OFF_VALUES: ReadonlyArray<string> = Object.freeze(["none", "off"]);
 
-/** The profile page: what the brain knows about the user. */
+/** The profile page: who the owner is, only the rules about the owner as a person. */
 export const VIEW_ABOUT_ME_PAGE = "about-me.md";
+
+/** Every confirmed rule, by whom it is about (the person, a project, the environment). */
+export const VIEW_RULES_PAGE = "rules.md";
+
+/** The pages whose rule lines are the rules themselves: an edit there changes the rule. */
+export const VIEW_RULE_PAGES: ReadonlySet<string> = new Set([VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE]);
 
 /** The decisions page. */
 export const VIEW_DECISIONS_PAGE = "decisions.md";

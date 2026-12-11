@@ -98,6 +98,11 @@ function located(read: ViewCatchUp, kind: string, page: string): PlacedRecord[] 
   return out.toSorted((a, b) => compareRecords(a.record, b.record));
 }
 
+/** Every render record of `page`, on any device, oldest first. */
+export function rendersOf(read: ViewCatchUp, page: string): PlacedRecord[] {
+  return located(read, VIEW_RENDER_KIND, page);
+}
+
 /** The latest render record of `page`, on any device. */
 export function lastRender(read: ViewCatchUp, page: string): PlacedRecord | null {
   return located(read, VIEW_RENDER_KIND, page).at(-1) ?? null;

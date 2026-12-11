@@ -106,9 +106,14 @@ describe("two machines updated from 1.98.0 by vault copy", () => {
         expect(existsSync(join(m.vault, "Brain"))).toBe(false);
         expect(existsSync(join(m.vault, ".open-second-brain"))).toBe(false);
         expect(existsSync(join(m.vault, STORE_VAULT_DIR, "shared", "store.json"))).toBe(true);
-        const aboutMe = readFileSync(join(m.vault, VIEW_DEFAULT_DIR, "about-me.md"), "utf8");
-        expect(aboutMe).toContain("Use plain words.");
-        expect(aboutMe).toContain("Write the test before the fix.");
+        // Migrated rules are not yet classified: every one is on rules.md,
+        // none on about-me.md until it is classified as about the person.
+        const rules = readFileSync(join(m.vault, VIEW_DEFAULT_DIR, "rules.md"), "utf8");
+        expect(rules).toContain("Use plain words.");
+        expect(rules).toContain("Write the test before the fix.");
+        expect(readFileSync(join(m.vault, VIEW_DEFAULT_DIR, "about-me.md"), "utf8")).not.toContain(
+          "Use plain words.",
+        );
         expect(dataFolderEntries(m)).toEqual([]);
       }
       expect(readFileSync(join(a.vault, "Notes", "mine.md"), "utf8")).toBe("# My note\n");

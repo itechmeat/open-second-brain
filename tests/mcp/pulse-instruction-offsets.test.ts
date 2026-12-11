@@ -281,7 +281,7 @@ const openings = (scope: ToolScope): string[] =>
     .map((paragraph) => paragraph.slice(0, 24));
 
 describe("the order of the paragraphs (design D2)", () => {
-  test("full: bootstrap, core, guards, memory contract, task board, tail, views, preview", () => {
+  test("full: bootstrap, core, guards, memory contract, task board, tail, about me, views, preview", () => {
     expect(openings(TOOL_SCOPE.full)).toEqual([
       "You are @pin-agent on th",
       "Call brain_context first",
@@ -290,18 +290,20 @@ describe("the order of the paragraphs (design D2)", () => {
       "Memory contract: call br",
       "Task board: brain_board ",
       "When the board needs a c",
+      "About me (about-me.md) i",
       "Consolidated read views:",
       "Preview budget: a large ",
     ]);
   });
 
-  test("writer: bootstrap, core, guards, tail, heading, tool list, sibling server, writer copies", () => {
+  test("writer: bootstrap, core, guards, tail, about me, heading, tool list, sibling server, writer copies", () => {
     expect(openings(TOOL_SCOPE.writer)).toEqual([
       "You are @pin-agent on th",
       "Call brain_context first",
       "Pulse board: a line of t",
       "A token of another proje",
       "When the board needs a c",
+      "About me (about-me.md) i",
       "Open Second Brain — alwa",
       "Six tools live here (fiv",
       "The remaining Brain surf",
@@ -309,7 +311,7 @@ describe("the order of the paragraphs (design D2)", () => {
     ]);
   });
 
-  test("catalog: heading, core, guards, first pass, second pass, no substitutes, task board, tail", () => {
+  test("catalog: heading, core, guards, first pass, second pass, no substitutes, task board, tail, about me", () => {
     expect(openings(TOOL_SCOPE.catalog)).toEqual([
       "You are @pin-agent on th",
       "Open Second Brain — two-",
@@ -320,6 +322,7 @@ describe("the order of the paragraphs (design D2)", () => {
       "Do not invent substitute",
       "Task board: brain_board ",
       "When the board needs a c",
+      "About me (about-me.md) i",
     ]);
   });
 });

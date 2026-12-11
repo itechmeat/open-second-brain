@@ -533,6 +533,11 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
     "census",
   ]),
   "brain set-primary": w(V, ["brain", "set-primary", "census"]),
+  // Whom the rules are about (change about-me): subject and strike records
+  // in the store, never a vault file.
+  "brain rules check": o("store"),
+  "brain rules classify": o("store"),
+  "brain rules unclassified": r,
   "brain settings get": r,
   "brain settings list": r,
   "brain settings set": u("inputs"),
@@ -777,6 +782,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "vault profile": r,
   "vault status": r,
   version: r,
+  "view accept": o("view"),
   "view recover": o("view"),
   "view render": o("view"),
   "view writer": o("view"),
@@ -808,6 +814,7 @@ export const MCP_CENSUS: Readonly<Record<string, McpRow>> = Object.freeze({
   brain_apply_evidence: { kind: "writer", guard: V },
   brain_artifact_get: { kind: "reader" },
   brain_pulse: { kind: "outside", reason: "store" },
+  brain_rules: { kind: "outside", reason: "store" },
   brain_attestations: { kind: "reader" },
   brain_audit: { kind: "reader" },
   brain_backlinks: { kind: "reader" },

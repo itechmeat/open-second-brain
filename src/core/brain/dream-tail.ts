@@ -6,6 +6,8 @@
  * byte-identical to before.
  */
 
+import { holdBackMisfiled } from "./rule-classify.ts";
+import { writeRuleSummary } from "./rule-subject-summary.ts";
 import { describeTopicPlanning, runAutoTopicPlanning } from "../topics/planning.ts";
 import { describeAutoView, runAutoViewPass } from "../view/auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "../view/constants.ts";
@@ -124,6 +126,18 @@ export function withViewPass(
   stage?: TailStage,
 ): DreamRunSummary {
   if (opts.dryRun === true) return summary;
+  // The later check of the rules about the person, before the render, so a
+  // rule it holds back leaves About me on this very pass. Fail-open: a
+  // check that cannot run leaves the pages as they were.
+  try {
+    holdBackMisfiled({
+      now: new Date(),
+      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    });
+    writeRuleSummary(new Date(), opts.configPath);
+  } catch {
+    // the next pass checks again
+  }
   let started = false;
   const result = runAutoViewPass({
     trigger: "dream",

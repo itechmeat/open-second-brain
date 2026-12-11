@@ -71,10 +71,15 @@ export function postWriteReminder({ toolName, filePath, runtime }: PostWriteRemi
   ];
   if (cadence !== "") parts.push(cadence, "");
   parts.push(
-    "If this turn contained a user preference, correction, or rule that",
-    'should outlast the current task ("don\'t do X", "prefer Y", "use',
-    'A instead of B"), call `brain_feedback` once per signal to record',
-    "it as a taste signal.",
+    "If the owner stated a rule this turn that should outlast the task,",
+    "look for an existing rule first and prefer `brain_apply_evidence`",
+    "or a reword of it; otherwise record it with `brain_feedback` and say",
+    "whom it is about. About me is who the owner is: `about: person` only",
+    "for what holds of the owner in any project (a personal project is one",
+    "line, as in a resume); a project, tool or account rule is recorded as",
+    "such, and a misfiled one is refused or held back and counted against",
+    "you. Use `force_confirmed` only when the owner asks in their own words",
+    "to keep it as a rule.",
     "",
     "If a confirmed or unconfirmed preference (`brain_context` lists",
     "them) scopes to the artifact you just produced, call",
@@ -97,11 +102,7 @@ export function postWriteReminder({ toolName, filePath, runtime }: PostWriteRemi
     "the owner does not read on the pulse board.",
     PULSE_NOTICE_RULE.note,
     "",
-    "Trivial edits (typo fix, pure formatting) don't need any of the",
-    "three calls. When a preference plausibly applies but you are",
-    'unsure, record the event with `note: "speculative; <reason>"`',
-    "instead of skipping — the dream pass discards single-event",
-    "speculative entries that do not recur.",
+    "Trivial edits (typo fix, pure formatting) need none of these calls.",
   );
   return parts.join("\n");
 }
@@ -116,8 +117,8 @@ export function postWriteReminder({ toolName, filePath, runtime }: PostWriteRemi
  */
 export const STOP_GUARDRAIL_TEXT =
   "Open Second Brain: this turn changed files but recorded no brain event. " +
-  "Call brain_feedback, brain_apply_evidence or brain_note if one fits " +
-  "(brain-memory skill); otherwise just finish.";
+  "Call brain_apply_evidence, brain_feedback (About me: person only) or brain_note if one " +
+  "fits, see brain-memory; else finish.";
 
 /**
  * The deferred Claude Code form of the reminder. With the default
@@ -128,8 +129,8 @@ export const STOP_GUARDRAIL_TEXT =
  */
 export const STOP_GUARDRAIL_DEFERRED_TEXT =
   "Open Second Brain: the previous turn changed files but recorded no brain event. " +
-  "Call brain_feedback, brain_apply_evidence or brain_note if one fits " +
-  "(brain-memory skill); otherwise carry on.";
+  "Call brain_apply_evidence, brain_feedback (About me: person only) or brain_note if one " +
+  "fits, see brain-memory.";
 
 export type StopGuardrailOutput =
   | {

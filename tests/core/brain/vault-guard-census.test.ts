@@ -70,6 +70,9 @@ const GUARD_RE =
  * be wrong, never because asserting was inconvenient.
  */
 const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
+  "src/core/brain/rule-subject-summary.ts":
+    "writes no vault file. It keeps the counts of the rule subjects (rules not yet classified, " +
+    "rules held back, strikes by agent) in the store's device-local state directory.",
   "src/core/brain/runtime-notices.ts":
     "writes no vault file. It records the day a session start showed the update's one line, " +
     "in the vault's device-local automatic-migration state folder.",
@@ -237,6 +240,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/brain/git/repo-root.ts": "never writes",
   "src/core/brain/runtime-notices.ts":
     "writes only outside the vault (the device-local automatic-migration state)",
+  "src/core/brain/rule-subject-summary.ts":
+    "writes only outside the vault (the store's device-local state)",
   "src/core/brain/dedup-index-cache.ts": "writes only outside the vault (the user cache dir)",
   "src/core/brain/dream-owner/owner.ts":
     "writes only outside the vault (the store and its device-local state)",

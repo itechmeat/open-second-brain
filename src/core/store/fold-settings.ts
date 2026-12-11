@@ -41,6 +41,8 @@ import {
   PULSE_OWNER_SETTINGS,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
+  SETTING_VIEW_ABOUT_ME_LIMIT,
+  SETTING_RULES_STRIKE_LIMIT,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_BOARD_CAPTURE,
   SETTING_BOARD_DONE_WINDOW_DAYS,
@@ -210,6 +212,16 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
     valid: (value) => pulseNamesValueProblem(value) === null,
     expected: `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, each key once`,
     fallback: null,
+  },
+  [SETTING_VIEW_ABOUT_ME_LIMIT]: {
+    valid: intRange(1, 500),
+    expected: "an integer from 1 to 500",
+    fallback: 40,
+  },
+  [SETTING_RULES_STRIKE_LIMIT]: {
+    valid: intRange(1, 100),
+    expected: "an integer from 1 to 100",
+    fallback: 3,
   },
 });
 

@@ -67,8 +67,11 @@ import {
   type ReplaceHooks,
 } from "./page-io.ts";
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
+import { aboutMePage, rulesPage } from "./rule-pages.ts";
+import { foldRuleSubjects } from "../brain/rule-subject.ts";
+import { foldSettings, settingValue } from "../store/fold-settings.ts";
+import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
 import {
-  aboutMePage,
   confirmedPreferences,
   historyPages,
   isViewInput,
@@ -199,8 +202,16 @@ export function buildPages(
   const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);
   // A topic page lists the notes and signals it holds (`topic-held.ts`).
   const records = viewHeldRecords(read, topics);
+  // Whom each rule is about, from the shared records with no private
+  // region, as every other family the pages show.
+  const subjects = foldRuleSubjects(plain);
+  const limit = settingValue(
+    foldSettings(shared.filter((r) => r.kind === "setting-set" || r.kind === "setting-entry")),
+    SETTING_VIEW_ABOUT_ME_LIMIT,
+  );
   const models = [
-    aboutMePage(store.storeId, prefs, strings),
+    aboutMePage(store.storeId, prefs, subjects, strings, typeof limit === "number" ? limit : 40),
+    rulesPage(store.storeId, prefs, subjects, strings),
     ...decisionsPages(store.storeId, entries, boardDecisions(shared, now), strings, now),
     ...historyPages(store.storeId, entries, strings),
     ...topicPages(store.storeId, topics, strings, { records }),

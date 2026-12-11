@@ -1,0 +1,299 @@
+/**
+ * Classifying existing rules: whom each confirmed rule is about
+ * (`rule-subject.ts`), set in batches, without deleting or retiring
+ * anything. A rule with no subject record is `unclassified`; this is how
+ * the owner's existing rules reach `about-me.md` or `rules.md`.
+ *
+ * `listUnclassified` names the confirmed rules no subject classifies yet,
+ * oldest id first, a page at a time. `classifyRules` writes one subject
+ * record per item with the writer's authority:
+ *
+ *  - the owner's classification (human authority: `o2b brain rules
+ *    classify`, which the pulse gate keeps from agents) is written as it
+ *    is and always wins;
+ *  - an agent's classification of a rule the owner already classified is
+ *    not written (`owner-holds`): it could never win;
+ *  - an agent's `person` classification is checked as a feedback write is
+ *    (`rule-subject-write.ts`): the strike gate first, then the rule's own
+ *    words; a refusal writes the strike and is reported for that item, the
+ *    other items of the batch go on.
+ */
+
+import { privateWithheld } from "../store/caller-reach.ts";
+import { valueCarriesPrivateRegion } from "../store/private-region.ts";
+import type { PreferenceState } from "../store/fold-preferences.ts";
+import {
+  activeStrikes,
+  holdsOwnerSentence,
+  misfiledPersonRules,
+  personRuleProblem,
+  RULE_QUARANTINE_KIND,
+  RULE_STRIKE_KIND,
+  RULE_SUBJECT_KIND,
+  ruleSubjectBody,
+  strikeGateRemedy,
+  subjectInputProblem,
+  PERSON_REFUSAL_REMEDY,
+  type RuleSubjectInput,
+} from "./rule-subject.ts";
+import {
+  readRuleSubjects,
+  rulePartition,
+  writeRuleSubjectRecords,
+  type RuleSubjectRead,
+  type RuleSubjectWrite,
+} from "./rule-subject-store.ts";
+import { strikeLimitOf } from "./rule-subject-write.ts";
+
+/** At most this many rules per classification call. */
+export const CLASSIFY_BATCH_MAX = 100;
+
+/** One confirmed rule no subject classifies yet. */
+export interface UnclassifiedRule {
+  readonly preference: string;
+  readonly principle: string;
+  readonly scope: string | null;
+}
+
+function isConfirmed(state: PreferenceState): boolean {
+  return state.exists && state.fields["status"] === "confirmed";
+}
+
+function principleOf(state: PreferenceState): string {
+  const principle = state.fields["principle"];
+  return typeof principle === "string" ? principle : "";
+}
+
+/** Whether a caller below local reach may see the rule. */
+function visible(read: RuleSubjectRead, preference: string): boolean {
+  return !privateWithheld() || rulePartition(read, preference) !== "private";
+}
+
+/** The confirmed rules with no subject, by id, and how many there are in all. */
+export function listUnclassified(
+  read: RuleSubjectRead,
+  options: { readonly limit?: number; readonly after?: string } = {},
+): { readonly total: number; readonly rules: ReadonlyArray<UnclassifiedRule> } {
+  const all = [...read.prefs.values()]
+    .filter((s) => isConfirmed(s) && !read.subjects.has(s.id) && visible(read, s.id))
+    .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const from = options.after === undefined ? all : all.filter((s) => s.id > options.after!);
+  const limit = Math.max(1, Math.min(options.limit ?? 50, CLASSIFY_BATCH_MAX));
+  return {
+    total: all.length,
+    rules: from.slice(0, limit).map((s) => ({
+      preference: s.id,
+      principle: principleOf(s),
+      scope: typeof s.fields["scope"] === "string" ? (s.fields["scope"] as string) : null,
+    })),
+  };
+}
+
+/** The number of confirmed rules no subject classifies yet, or `null` with no store. */
+export function unclassifiedCount(configPath?: string): number | null {
+  const read = readRuleSubjects(configPath);
+  return read === null ? null : listUnclassified(read, { limit: 1 }).total;
+}
+
+/** One rule to classify. */
+export interface ClassifyItem extends RuleSubjectInput {
+  readonly preference: string;
+}
+
+export type ClassifyStatus = "classified" | "unchanged" | "owner-holds" | "unknown" | "refused";
+
+export interface ClassifyOutcome {
+  readonly preference: string;
+  readonly status: ClassifyStatus;
+  readonly reason?: string;
+}
+
+/** Who classifies, and where. */
+export interface ClassifyContext {
+  readonly agent: string;
+  readonly authority: "human" | "agent";
+  readonly now: Date;
+  /** The owner's own sentence a gated agent quotes, if any. */
+  readonly raw?: string | null;
+  readonly vault?: string | null;
+  readonly configPath?: string;
+}
+
+/** Thrown for a batch the call itself gets wrong (too many items, a malformed item). */
+export class ClassifyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClassifyError";
+  }
+}
+
+/**
+ * Classify `items`: one subject record per accepted item, one strike per
+ * refused agent `person` item, every write in one batch. Nothing is
+ * deleted or retired.
+ */
+export function classifyRules(
+  items: ReadonlyArray<ClassifyItem>,
+  context: ClassifyContext,
+): ClassifyOutcome[] {
+  if (items.length === 0) throw new ClassifyError("classify needs at least one item");
+  if (items.length > CLASSIFY_BATCH_MAX) {
+    throw new ClassifyError(`classify takes at most ${CLASSIFY_BATCH_MAX} items per call`);
+  }
+  for (const item of items) {
+    const problem = subjectInputProblem(item);
+    if (typeof item.preference !== "string" || item.preference.trim() === "") {
+      throw new ClassifyError("every item needs the preference id it classifies");
+    }
+    if (problem !== null) throw new ClassifyError(`${item.preference}: ${problem}`);
+  }
+  const read = readRuleSubjects(context.configPath);
+  if (read === null) throw new ClassifyError("no brain store on this machine to classify in");
+  const at = context.now.getTime();
+  const agentGated =
+    context.authority === "agent" &&
+    activeStrikes(read.strikes, context.agent, at).length >= strikeLimitOf(read) &&
+    !holdsOwnerSentence(context.raw ?? null);
+  const strikes = activeStrikes(read.strikes, context.agent, at).length;
+  const writes: RuleSubjectWrite[] = [];
+  const out: ClassifyOutcome[] = [];
+  for (const item of items) {
+    const state = read.prefs.get(item.preference);
+    if (state === undefined || !isConfirmed(state) || !visible(read, item.preference)) {
+      out.push({ preference: item.preference, status: "unknown", reason: "no confirmed rule" });
+      continue;
+    }
+    const current = read.subjects.get(item.preference);
+    if (context.authority === "agent" && current?.authority === "human") {
+      out.push({ preference: item.preference, status: "owner-holds" });
+      continue;
+    }
+    if (
+      current !== undefined &&
+      current.about === item.about &&
+      (current.facet ?? null) === (item.facet ?? null) &&
+      (current.project ?? null) === ((item.project ?? "").trim() || null) &&
+      current.quarantine === null &&
+      (context.authority === "agent" || current.authority === "human")
+    ) {
+      out.push({ preference: item.preference, status: "unchanged" });
+      continue;
+    }
+    const principle = principleOf(state);
+    const partition = rulePartition(read, item.preference);
+    const isPrivate = valueCarriesPrivateRegion(principle);
+    if (context.authority === "agent" && item.about === "person") {
+      if (agentGated) {
+        out.push({
+          preference: item.preference,
+          status: "refused",
+          reason: strikeGateRemedy(strikes),
+        });
+        continue;
+      }
+      const scope = typeof state.fields["scope"] === "string" ? String(state.fields["scope"]) : "";
+      const problem = personRuleProblem([principle, scope], item.facet ?? null, read.projects);
+      if (problem !== null) {
+        writes.push({
+          kind: RULE_STRIKE_KIND,
+          agent: context.agent,
+          body: {
+            authority: "agent",
+            agent: context.agent,
+            preference: item.preference,
+            reason: `refused: ${problem}`,
+            at: context.now.toISOString(),
+          },
+          partition,
+          private: isPrivate,
+        });
+        out.push({
+          preference: item.preference,
+          status: "refused",
+          reason: `${problem}. ${PERSON_REFUSAL_REMEDY}`,
+        });
+        continue;
+      }
+    }
+    writes.push({
+      kind: RULE_SUBJECT_KIND,
+      agent: context.agent,
+      body: ruleSubjectBody(item.preference, item, context.authority),
+      partition,
+      private: isPrivate,
+    });
+    out.push({ preference: item.preference, status: "classified" });
+  }
+  writeRuleSubjectRecords(writes, {
+    ...(context.vault !== undefined ? { vault: context.vault } : {}),
+    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+  });
+  return out;
+}
+
+/** A person rule the later check held back. */
+export interface HeldBack {
+  readonly preference: string;
+  readonly agent: string;
+  readonly reason: string;
+}
+
+/**
+ * The later check of the person rules (a detector that runs with the
+ * nightly pass and on demand): every agent-classified person rule that
+ * now names a project the store knows, or holds machine text, is held
+ * back from `about-me.md` by a `rule-subject-quarantine` record naming
+ * the subject record it judged, and counted as a strike against the agent
+ * that classified it. The rule stays confirmed and followed; nothing is
+ * deleted. Returns what it held back (nothing written with `dryRun`).
+ */
+export function holdBackMisfiled(context: {
+  readonly now: Date;
+  readonly configPath?: string;
+  readonly dryRun?: boolean;
+}): HeldBack[] {
+  const read = readRuleSubjects(context.configPath);
+  if (read === null) return [];
+  const principles = new Map<string, string>();
+  for (const state of read.prefs.values()) {
+    if (isConfirmed(state)) principles.set(state.id, principleOf(state));
+  }
+  const found = misfiledPersonRules(read.subjects, principles, read.projects);
+  if (found.length === 0 || context.dryRun === true) {
+    return found.map((f) => ({ preference: f.preference, agent: f.agent, reason: f.reason }));
+  }
+  const writes: RuleSubjectWrite[] = [];
+  for (const f of found) {
+    const partition = rulePartition(read, f.preference);
+    const isPrivate = valueCarriesPrivateRegion(principles.get(f.preference) ?? "");
+    writes.push(
+      {
+        kind: RULE_QUARANTINE_KIND,
+        body: {
+          authority: "agent",
+          preference: f.preference,
+          subject: f.subject,
+          reason: f.reason,
+        },
+        partition,
+        private: isPrivate,
+      },
+      {
+        kind: RULE_STRIKE_KIND,
+        body: {
+          authority: "agent",
+          agent: f.agent,
+          preference: f.preference,
+          reason: `held back: ${f.reason}`,
+          at: context.now.toISOString(),
+        },
+        partition,
+        private: isPrivate,
+      },
+    );
+  }
+  writeRuleSubjectRecords(writes, {
+    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+  });
+  return found.map((f) => ({ preference: f.preference, agent: f.agent, reason: f.reason }));
+}

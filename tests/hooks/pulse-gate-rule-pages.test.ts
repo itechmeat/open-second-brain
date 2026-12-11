@@ -1,0 +1,35 @@
+/**
+ * The owner's verbs of the rule pages are kept from an agent's shell as
+ * the board's owner verbs are (`hooks/lib/detect.ts`): applying a large
+ * edit of a view page (`o2b view accept`) and classifying rules as the
+ * owner (`o2b brain rules classify`). Reading what awaits classification
+ * and the agent's own check pass.
+ */
+import { describe, expect, test } from "bun:test";
+
+import { runsPulseWrite } from "../../hooks/lib/detect.ts";
+
+const O2B = "o2b";
+
+describe("the owner's verbs of the rule pages", () => {
+  test.each([
+    `${O2B} view accept about-me.md`,
+    `${O2B} view accept about-me.md --apply 01ABC`,
+    `cd /tmp && ${O2B} view accept rules.md`,
+    `bash -lc '${O2B} view accept about-me.md'`,
+    `${O2B} brain rules classify pref-a --about person --facet tone`,
+    `bun src/cli/main.ts brain rules classify pref-a --about project --project alpha`,
+  ])("denied: %s", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each([
+    `${O2B} view recover about-me.md`,
+    `${O2B} view render`,
+    `${O2B} brain rules unclassified`,
+    `${O2B} brain rules check --dry-run`,
+    `echo view accept`,
+  ])("passes: %s", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
+  });
+});

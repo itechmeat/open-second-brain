@@ -27,9 +27,13 @@ mechanics are in [`how-it-works.md`](how-it-works.md).
    live topics and the pinned context; hosts without a session hook read
    the same through `brain_context`: [active preferences injection](how-it-works.md#active-preferences-injection).
 5. **Read and correct.** The human view renders plain Markdown pages
-   (`about-me.md`, weekly history, decisions, topics) into a folder you
-   choose. Editing a rule there records a human correction; deleting its
-   line retires the rule: [the human view](brain-store.md#the-human-view).
+   into a folder you choose: `about-me.md` (only who you are, the rules
+   about you as a person), `rules.md` (every rule, by whom it is about),
+   weekly history, decisions (the recorded ones and your answers on the
+   pulse board) and topics. Editing a rule there records a human
+   correction; deleting its line retires the rule; a deliberate large
+   edit goes through `o2b view accept`: [the human view](brain-store.md#the-human-view),
+   [whom a rule is about](brain-store.md#whom-a-rule-is-about).
 
 ## Dream and models
 

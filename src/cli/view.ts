@@ -10,7 +10,10 @@
  *    with it the role moves at once, for an old writer that is unreachable;
  *  - `render`: run one render pass (only the view writer writes pages);
  *  - `recover <page> [--print <id>]`: list the replaced versions of a page
- *    from the last 30 days, or print one of them.
+ *    from the last 30 days, or print one of them;
+ *  - `accept <page> [--apply <id>]`: the owner's large edit of a page the
+ *    render refused as a possible truncation: show what it changes, then
+ *    apply exactly that edit (`core/view/accept.ts`).
  *
  * The work lives in `core/view/`; this file parses flags and renders.
  */
@@ -29,6 +32,7 @@ import {
 } from "../core/store/store-paths.ts";
 import { VIEW_RECOVER_DAYS } from "../core/view/constants.ts";
 import { listReplacedVersions } from "../core/view/recover.ts";
+import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../core/view/accept.ts";
 import { runViewPass, type ViewPassReport } from "../core/view/render.ts";
 import { resolveViewTarget, ViewTargetError } from "../core/view/target.ts";
 import { readViewWriter, requestViewWriter, type RequestResult } from "../core/view/writer.ts";
@@ -40,6 +44,7 @@ const USAGE = [
   "usage: o2b view writer [--here [--force]] [--config <file>] [--json]",
   "       o2b view render [--config <file>] [--json]",
   "       o2b view recover <page> [--print <id>] [--config <file>] [--json]",
+  "       o2b view accept <page> [--apply <id>] [--config <file>] [--json]",
 ].join("\n");
 
 const VIEW_EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
@@ -59,6 +64,8 @@ export async function handleViewSubcommand(argv: ReadonlyArray<string>): Promise
         return cmdRender(rest);
       case "recover":
         return cmdRecover(rest);
+      case "accept":
+        return cmdAccept(rest);
       default:
         process.stderr.write(`error: unknown view verb: ${verb}\n${USAGE}\n`);
         return VIEW_EXIT.usage;
@@ -274,6 +281,68 @@ function cmdRecover(argv: ReadonlyArray<string>): number {
   process.stdout.write(
     `Replaced versions of ${page}, newest first:\n${rows.join("\n")}\n` +
       "Print one with --print <id>.\n",
+  );
+  return VIEW_EXIT.ok;
+}
+
+/**
+ * `accept <page>`: show what the newest refused large edit of the page
+ * changes and the exact command that applies it; with `--apply <id>`,
+ * apply that edit as the owner's records.
+ */
+function cmdAccept(argv: ReadonlyArray<string>): number {
+  const { flags, positional } = parseFlags(argv, {
+    apply: { type: "string" },
+    config: { type: "string" },
+    json: { type: "boolean" },
+  });
+  if (positional.length !== 1) throw new CliError("accept takes one page, for example about-me.md");
+  const page = positional[0]!.replaceAll("\\", "/");
+  const configPath = flags["config"] as string | undefined;
+  const json = flags["json"] === true;
+  const store = openConfiguredStore(configPath);
+  const id = flags["apply"] as string | undefined;
+  if (id === undefined) {
+    const found = keptLargeEdit(store, page);
+    if (!isLargeEdit(found)) {
+      if (json) writeJson({ ok: false, page, reason: found.reason });
+      else process.stderr.write(`error: ${found.reason}\n`);
+      return VIEW_EXIT.refused;
+    }
+    const command = `o2b view accept ${page} --apply ${found.id}`;
+    if (json) {
+      writeJson({ ok: true, page, id: found.id, at: found.at, counts: found.counts, command });
+      return VIEW_EXIT.ok;
+    }
+    const c = found.counts;
+    process.stdout.write(
+      `The edit of ${page} kept at ${found.at} retires ${c.retired} rule(s), hides ` +
+        `${c.hidden} line(s), rewords ${c.reworded} and adds ${c.added}.\n` +
+        `To apply exactly this edit, run: ${command}\n`,
+    );
+    return VIEW_EXIT.ok;
+  }
+  const vault = resolveVault(configPath);
+  let applied: ReturnType<typeof applyLargeEdit>;
+  try {
+    applied = applyLargeEdit(store, page, id, {
+      agent: resolveAgentName(configPath),
+      vault: vault ?? null,
+    });
+  } catch (err) {
+    if (!(err instanceof Error) || isViewFailure(err)) throw err;
+    if (json) writeJson({ ok: false, page, reason: err.message });
+    else process.stderr.write(`error: ${err.message}\n`);
+    return VIEW_EXIT.refused;
+  }
+  if (json) {
+    writeJson({ ok: true, page, id: applied.id, counts: applied.counts, applied: true });
+    return VIEW_EXIT.ok;
+  }
+  process.stdout.write(
+    `Applied the edit of ${page}: ${applied.counts.retired} rule(s) retired, ` +
+      `${applied.counts.hidden} line(s) hidden, ${applied.counts.reworded} reworded, ` +
+      `${applied.counts.added} added. The next render shows the page as edited.\n`,
   );
   return VIEW_EXIT.ok;
 }
