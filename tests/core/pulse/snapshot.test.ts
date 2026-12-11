@@ -678,6 +678,11 @@ describe("changes between two snapshots", () => {
           // the summary after it (change pulse-spoken-ear).
           spoken_text: null,
           spoken: "Raised by an earlier version. Which database?",
+          // The key of the fixed sentence and its values, and what the
+          // voice says after it (change pulse-sentence-key).
+          sentence_key: "item.raised_by_earlier_version",
+          sentence_values: {},
+          spoken_summary: "Which database?",
           // The item's details (none here), and no edited fields, answer
           // or reason on a raise (change pulse-whole-item).
           details: null,

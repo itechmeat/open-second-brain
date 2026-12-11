@@ -144,6 +144,8 @@ describe("an item's recent changes", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
       {
         id: editRecord!.id,
@@ -156,6 +158,8 @@ describe("an item's recent changes", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
     ]);
     // A read of the item by the handler shows nothing of the list: it is the JSON's alone.
@@ -192,6 +196,8 @@ describe("an item's recent changes", () => {
       via: null,
       answer: null,
       reason: null,
+      sentence_key: null,
+      sentence_values: null,
     });
     expect(diff.at(0)).toEqual({
       id: all[2]!.id,
@@ -204,6 +210,8 @@ describe("an item's recent changes", () => {
       via: null,
       answer: null,
       reason: null,
+      sentence_key: null,
+      sentence_values: null,
     });
   });
 

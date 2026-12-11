@@ -430,6 +430,9 @@ const change = (at: string): PulseItemChange => ({
   text: "Need your choice between the two schemas.",
   spoken_text: null,
   spoken: "Need your choice between the two schemas.",
+  sentence_key: null,
+  sentence_values: null,
+  spoken_summary: null,
   details: null,
   changed: null,
   answer: null,
@@ -593,6 +596,10 @@ describe("the payload", () => {
         text: CHANGE_TEXT,
         spoken_text: SPOKEN_TEXT,
         spoken: SPOKEN_TEXT,
+        // The agent's own sentence: no key (change pulse-sentence-key).
+        sentence_key: null,
+        sentence_values: null,
+        spoken_summary: null,
         details: null,
         changed: null,
         answer: null,
@@ -1142,6 +1149,9 @@ describe("a queue the previous build left (schema 1)", () => {
         // The record carries no sentence: the fixed one is spoken with the
         // summary after it (change pulse-spoken-ear).
         spoken: "Raised by an earlier version. Old question",
+        sentence_key: "item.raised_by_earlier_version",
+        sentence_values: {},
+        spoken_summary: "Old question",
         details: null,
         changed: null,
         answer: null,
@@ -1449,6 +1459,9 @@ describe("a queue the previous build left (schema 1)", () => {
         // The record carries no sentence: the fixed one is spoken with the
         // summary after it (change pulse-spoken-ear).
         spoken: "Raised by an earlier version. Old question",
+        sentence_key: "item.raised_by_earlier_version",
+        sentence_values: {},
+        spoken_summary: "Old question",
         details: null,
         changed: null,
         answer: null,
@@ -1815,7 +1828,10 @@ describe("the display name in the payload (change pulse-project-names, pulse-tri
     "project_name",
     "project_spoken_name",
     "reason",
+    "sentence_key",
+    "sentence_values",
     "spoken",
+    "spoken_summary",
     "spoken_text",
     "state",
     "summary",

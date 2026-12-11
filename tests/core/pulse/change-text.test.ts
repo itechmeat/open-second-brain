@@ -207,6 +207,8 @@ describe("a change of an item by an agent carries its change text", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
       {
         id: editRecord!.id,
@@ -219,6 +221,8 @@ describe("a change of an item by an agent carries its change text", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: null,
+        sentence_values: null,
       },
     ]);
   });
@@ -378,6 +382,8 @@ describe("the fixed sentences (design D15)", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: "item.raised_by_earlier_version",
+        sentence_values: {},
       },
       {
         id: edit.id,
@@ -390,6 +396,8 @@ describe("the fixed sentences (design D15)", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: "item.edited_by_earlier_version",
+        sentence_values: {},
       },
     ]);
   });
@@ -413,6 +421,8 @@ describe("the fixed sentences (design D15)", () => {
         via: null,
         answer: null,
         reason: null,
+        sentence_key: "item.renamed",
+        sentence_values: {},
       });
     }
     // An archive: a close kept until yesterday, then any write of the board.
@@ -470,6 +480,8 @@ describe("the fixed sentences (design D15)", () => {
       via: null,
       answer: null,
       reason: null,
+      sentence_key: "item.renumbered",
+      sentence_values: {},
     });
     boardLanguageRussian();
     expect(entry()).toEqual({
@@ -483,6 +495,8 @@ describe("the fixed sentences (design D15)", () => {
       via: null,
       answer: null,
       reason: null,
+      sentence_key: "item.renumbered",
+      sentence_values: {},
     });
   });
 

@@ -394,6 +394,8 @@ describe("the project-level records make their one project change and none per i
         text: "The 2.2.0 group notes joined the project.",
         spoken_text: null,
         spoken: null,
+        sentence_key: "project.group_adopted",
+        sentence_values: { group: "notes" },
       },
     ]);
   });
@@ -477,6 +479,13 @@ describe("the project-level records make their one project change and none per i
       "agent-1 has given no news for three days on its open items in notes.",
       "agent-3 has given no news for three days on its open items in Outside projects.",
     ]);
+    // Each names its sentence by key, with the agent and the group's spoken name (change pulse-sentence-key).
+    expect(changes.project_changes.map((c) => [c.sentence_key, c.sentence_values])).toEqual([
+      ["project.agent_stale", { agent: "agent-1", project_spoken_name: "alpha" }],
+      ["project.agent_stale", { agent: "agent-2", project_spoken_name: "beta" }],
+      ["project.agent_stale", { agent: "agent-1", project_spoken_name: "notes" }],
+      ["project.agent_stale", { agent: "agent-3", project_spoken_name: "Outside projects" }],
+    ]);
   });
 });
 
@@ -522,6 +531,8 @@ describe("a letters rename is one silent project change whoever made it (change 
           text: "The project's letters changed from so to sx.",
           spoken_text: null,
           spoken: null,
+          sentence_key: "project.letters_changed",
+          sentence_values: { previous_letters: "so", letters: "sx" },
         },
       ]);
     },

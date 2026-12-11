@@ -2255,7 +2255,7 @@ version."; any other op of such a record gets the sentence of its op.
 
 Each item of the board's snapshot (the device-local `pulse/board.json`)
 carries `diff`, its ten newest changes in record order, newest last, each
-`{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason }`: the id of the record that made the change (the
+`{ id, at, op, text, spoken_text, fixed, authority, via, answer, reason, sentence_key, sentence_values }`: the id of the record that made the change (the
 same on every machine), that record's time, the op (`raised`, `edited`,
 `closed`, `withdrawn`, `reopened`, `answered`, `renumbered`, `renamed`,
 `adopted`, `moved`, `archived`), the sentence, the sentence as it is
@@ -2269,7 +2269,11 @@ otherwise). `answer` is the answer text the record holds (a close's
 `answer`, or the text of an owner answer) and `reason` the reason a
 reopen record holds, both `null` where the record holds none — an edit
 record whose body carries a stray `answer` field carries `answer` `null`,
-for validators allow unknown fields on old records.
+for validators allow unknown fields on old records. `sentence_key` and
+`sentence_values` name the fixed sentence the entry shows by its stable
+key and the values it takes, both `null` for a writer's own sentence
+(the keys are listed in [brain-store.md](brain-store.md#the-sentence-key)),
+and both are absent in a snapshot of an earlier release.
 An entry of an earlier release reads with `spoken_text` `null`,
 `fixed` `false`, `authority` `human`, `via` `null`, `answer` `null` and
 `reason` `null`. The eleventh change drops the

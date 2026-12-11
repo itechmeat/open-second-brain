@@ -217,6 +217,8 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
         text: "The project's letters changed from al to ax.",
         spoken_text: null,
         spoken: null,
+        sentence_key: "project.letters_changed",
+        sentence_values: { previous_letters: "al", letters: "ax" },
       },
     ]);
     expect(log()).toContain(

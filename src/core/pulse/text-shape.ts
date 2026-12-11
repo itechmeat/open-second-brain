@@ -799,10 +799,22 @@ export function firstSentence(summary: string): string {
  * stays whole (change pulse-whole-item).
  */
 export function spokenFixedSentence(sentence: string, summary: string): string {
+  return spokenFixedParts(sentence, summary).spoken;
+}
+
+/**
+ * {@link spokenFixedSentence} with its parts (change pulse-sentence-key):
+ * `spoken`, and `spoken_summary`, what `spoken` carries after the fixed
+ * sentence and one space, `null` when the fixed sentence is spoken alone.
+ */
+export function spokenFixedParts(
+  sentence: string,
+  summary: string,
+): { readonly spoken: string; readonly spoken_summary: string | null } {
   const first = firstSentence(summary);
   return first !== "" && codePoints(first) <= PULSE_SPOKEN_SUMMARY_MAX
-    ? `${sentence} ${first}`
-    : sentence;
+    ? { spoken: `${sentence} ${first}`, spoken_summary: first }
+    : { spoken: sentence, spoken_summary: null };
 }
 
 /**
@@ -818,6 +830,10 @@ export function spokenFixedSentence(sentence: string, summary: string): string {
  *    chosen) is spoken with the summary's short first sentence after it
  *    ({@link spokenFixedSentence});
  *  - any other sentence is spoken as it stands, `spoken_text` first.
+ *
+ * `spoken_summary` is what `spoken` carries after the fixed sentence and
+ * one space (change pulse-sentence-key), `null` when it carries nothing
+ * after it or the sentence is the writer's.
  */
 export function spokenOfChange(
   change: {
@@ -827,11 +843,20 @@ export function spokenOfChange(
     readonly via?: "seen" | null;
   },
   summary: string,
-): { readonly spoken_text: string | null; readonly spoken: string | null } {
-  if (change.via === "seen") return { spoken_text: change.spoken_text, spoken: null };
+): {
+  readonly spoken_text: string | null;
+  readonly spoken: string | null;
+  readonly spoken_summary: string | null;
+} {
+  if (change.via === "seen")
+    return { spoken_text: change.spoken_text, spoken: null, spoken_summary: null };
   return change.fixed
-    ? { spoken_text: null, spoken: spokenFixedSentence(change.text, summary) }
-    : { spoken_text: change.spoken_text, spoken: change.spoken_text ?? change.text };
+    ? { spoken_text: null, ...spokenFixedParts(change.text, summary) }
+    : {
+        spoken_text: change.spoken_text,
+        spoken: change.spoken_text ?? change.text,
+        spoken_summary: null,
+      };
 }
 
 /**

@@ -20,6 +20,16 @@ import type {
   PulseWaiting,
 } from "./constants.ts";
 
+/**
+ * The key of a fixed sentence of the table of sentences (change
+ * pulse-sentence-key, `sentences.ts`), which imports this module: named
+ * here as a string so the leaf imports nothing of it.
+ */
+export type PulseSentenceKeyName = string;
+
+/** The values a fixed sentence takes, by name. */
+export type PulseSentenceValueMap = Readonly<Record<string, string>>;
+
 /** One answer of an item's current round. */
 export interface SnapshotAnswer {
   readonly round: number;
@@ -97,6 +107,17 @@ export interface SnapshotDiffEntry {
    * release, which a reader takes as `null`.
    */
   readonly reason?: string | null;
+  /**
+   * The key of the fixed sentence `text` is (change pulse-sentence-key),
+   * `null` when `text` is its writer's own. Absent in a snapshot of an
+   * earlier release.
+   */
+  readonly sentence_key?: PulseSentenceKeyName | null;
+  /**
+   * The values the fixed sentence takes, by name; `null` exactly when
+   * `sentence_key` is. Absent in a snapshot of an earlier release.
+   */
+  readonly sentence_values?: PulseSentenceValueMap | null;
 }
 
 /** One notice an item replaced, frozen in the snapshot at replacement time (design D9.2). */
@@ -458,6 +479,23 @@ export interface PulseItemChange {
    */
   readonly spoken: string | null;
   /**
+   * The key of the fixed sentence of the change (change
+   * pulse-sentence-key): `null` exactly when `text` is its writer's own
+   * words. With a key, `text` is the sentence of the key rendered with
+   * `sentence_values` (for a change a queue an earlier release wrote,
+   * `text` stays as that release wrote it, possibly in another language).
+   */
+  readonly sentence_key: PulseSentenceKeyName | null;
+  /** The values the sentence of `sentence_key` takes, by name; `null` exactly when the key is. */
+  readonly sentence_values: PulseSentenceValueMap | null;
+  /**
+   * What `spoken` carries after the fixed sentence and one space: the
+   * first sentence of the item's summary (change pulse-spoken-ear);
+   * `null` when `spoken` is `null`, is the fixed sentence alone, or is
+   * the writer's own.
+   */
+  readonly spoken_summary: string | null;
+  /**
    * The item's details exactly as the snapshot item holds them (change
    * pulse-spoken-ear, the whole item): `null` when it holds none, and on
    * a change of a queue a release before this change wrote whose item is
@@ -583,6 +621,13 @@ export interface PulseProjectChange {
    * and a text feed show them, no voice says them.
    */
   readonly spoken: string | null;
+  /**
+   * The key of the fixed sentence `text` is (change
+   * pulse-sentence-key): a project change always carries one.
+   */
+  readonly sentence_key: PulseSentenceKeyName;
+  /** The values the sentence of `sentence_key` takes, by name. */
+  readonly sentence_values: PulseSentenceValueMap;
 }
 
 /** The changes of one rebuild. */

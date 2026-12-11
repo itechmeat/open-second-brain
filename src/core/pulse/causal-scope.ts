@@ -37,7 +37,7 @@ import {
   type PulseChangeActor,
 } from "./constants.ts";
 import type { FoldedRecordRef, PulseFold } from "./fold.ts";
-import { PULSE_STRINGS } from "./i18n.ts";
+import { pulseSentenced, type PulseSentenced } from "./sentences.ts";
 import type {
   PulseChanges,
   PulseItemChange,
@@ -45,6 +45,18 @@ import type {
   PulseSnapshot,
   SnapshotProject,
 } from "./types.ts";
+
+/** The sentence of a 2.2.0 group a project took: named when the group is known. */
+const groupAdoptedSentence = (group: string | null): PulseSentenced =>
+  group === null
+    ? pulseSentenced("project.group_adopted_unnamed")
+    : pulseSentenced("project.group_adopted", { group });
+
+/** The sentence of an agent that owes news in a group: named when the agent is known. */
+const agentStaleSentence = (agent: string | null, spokenName: string): PulseSentenced =>
+  agent === null
+    ? pulseSentenced("project.agent_stale_unnamed", { project_spoken_name: spokenName })
+    : pulseSentenced("project.agent_stale", { agent, project_spoken_name: spokenName });
 
 /** Why a change of an item was left out of a rebuild or of a queue (change pulse-causal-scope). */
 export type LeftOutReason =
@@ -213,7 +225,7 @@ export function projectChanges(
       group: null,
       agent: null,
       ...recorded(fold.lettersSetBy.get(project)),
-      text: PULSE_STRINGS.lettersChangedSentence(was, letters),
+      ...pulseSentenced("project.letters_changed", { previous_letters: was, letters }),
       spoken_text: null,
       // The plain fact, for the page and a text feed: no voice says it,
       // whoever renamed (the owner's decision on this change).
@@ -233,7 +245,7 @@ export function projectChanges(
       group,
       agent: null,
       ...recorded(fold.adoptedBy.get(group)),
-      text: PULSE_STRINGS.groupAdoptedSentence(group),
+      ...groupAdoptedSentence(group),
       spoken_text: null,
       spoken: null,
     });
@@ -275,7 +287,7 @@ function staleChanges(
   }
   return [...found.values()].map(({ project, agent, at }) => {
     const spokenName = context.spokenOf(project);
-    const sentence = PULSE_STRINGS.agentStaleSentence(agent, spokenName);
+    const sentence = agentStaleSentence(agent, spokenName);
     return {
       op: "agent_stale",
       project,
@@ -289,9 +301,9 @@ function staleChanges(
       origin: "time",
       at: new Date(at).toISOString(),
       id: null,
-      text: sentence,
+      ...sentence,
       spoken_text: null,
-      spoken: sentence,
+      spoken: sentence.text,
     };
   });
 }
@@ -401,10 +413,10 @@ export function compactQueue(
         origin: c.origin,
         at: c.at,
         id: c.id,
-        text: PULSE_STRINGS.lettersChangedSentence(
-          c.previous_token === null ? "" : lettersOfToken(c.previous_token),
+        ...pulseSentenced("project.letters_changed", {
+          previous_letters: c.previous_token === null ? "" : lettersOfToken(c.previous_token),
           letters,
-        ),
+        }),
         spoken_text: null,
         spoken: null,
       });
@@ -433,7 +445,7 @@ export function compactQueue(
         origin: c.origin,
         at: c.at,
         id: c.id,
-        text: PULSE_STRINGS.groupAdoptedSentence(group),
+        ...groupAdoptedSentence(group),
         spoken_text: null,
         spoken: null,
       });
@@ -447,7 +459,7 @@ export function compactQueue(
       staleDone.add(key);
       made.stale += 1;
       const spokenName = c.project_spoken_name ?? context.spokenOf(c.project);
-      const sentence = PULSE_STRINGS.agentStaleSentence(agent ?? "An agent", spokenName);
+      const sentence = agentStaleSentence(agent, spokenName);
       project.push({
         op: "agent_stale",
         project: c.project,
@@ -461,9 +473,9 @@ export function compactQueue(
         origin: "time",
         at: c.at,
         id: null,
-        text: sentence,
+        ...sentence,
         spoken_text: null,
-        spoken: sentence,
+        spoken: sentence.text,
       });
       continue;
     }
@@ -477,7 +489,7 @@ export function compactQueue(
     }
     if ((c.op === "renumbered" || c.op === "archived") && c.spoken !== null) {
       silenced += 1;
-      kept.push({ ...c, spoken: null });
+      kept.push({ ...c, spoken: null, spoken_summary: null });
       continue;
     }
     kept.push(c);

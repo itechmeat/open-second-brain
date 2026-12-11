@@ -113,6 +113,12 @@ import {
 import { isSnapshotReplacesList, snapshotReplaces } from "./replace-fold.ts";
 import { EMPTY_LINES, isoOf } from "./read.ts";
 import { spokenOfChange } from "./text-shape.ts";
+import {
+  pulseEntrySentenceKey,
+  pulseSentenced,
+  type PulseSentenceKey,
+  type PulseSentenceValues,
+} from "./sentences.ts";
 import { knownProjectOrder, orderPulseGroups, pulseProjectOrderOf } from "./group-order.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import {
@@ -133,7 +139,6 @@ import type {
   PulseChangeOp,
   PulseChangeOrigin,
   PulseChanges,
-  PulseDiffOp,
   PulseIndexFile,
   PulseItemChange,
   PulseLineChange,
@@ -507,18 +512,11 @@ export function pulseSnapshotIndex(
  * written: its sentence names neither.
  */
 function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
-  const { changeSentence, earlierChangeSentence, seenSentence } = PULSE_STRINGS;
-  const earlier: Readonly<Partial<Record<PulseDiffOp, string>>> = earlierChangeSentence;
-  const textOf = (entry: FoldedDiffEntry): string => {
-    if (entry.text === null) return earlier[entry.op] ?? changeSentence[entry.op];
-    if (!entry.fixed) return entry.text;
-    return entry.via === "seen" ? seenSentence : changeSentence[entry.op];
-  };
   return diff.map((entry) => ({
     id: entry.id,
     at: isoOf(entry.at),
     op: entry.op,
-    text: pulseOneLine(textOf(entry)),
+    ...entrySentence(entry),
     spoken_text: oneLineOrNull(entry.spoken_text),
     // Where the sentence came from, decided where the record's sentence
     // was read (change pulse-spoken-ear): the product's template when the
@@ -540,6 +538,29 @@ function diffOf(diff: ReadonlyArray<FoldedDiffEntry>): SnapshotDiffEntry[] {
     reason: entry.reason ?? null,
   }));
 }
+
+/**
+ * The sentence an entry of an item's recent changes shows (design D15,
+ * change pulse-sentence-key): its writer's own as it was written, with no
+ * key; or the fixed sentence of the key the fold's choice names
+ * ({@link pulseEntrySentenceKey}), rendered from the one table of
+ * sentences, with its key and its values.
+ */
+function entrySentence(entry: Pick<FoldedDiffEntry, "op" | "text" | "fixed" | "via">): {
+  readonly text: string;
+  readonly sentence_key: PulseSentenceKey | null;
+  readonly sentence_values: PulseSentenceValues | null;
+} {
+  const key = pulseEntrySentenceKey(entry);
+  // A key is never null for a record that carries no sentence.
+  if (key === null)
+    return { text: pulseOneLine(entry.text!), sentence_key: null, sentence_values: null };
+  const fixed = pulseSentenced(key);
+  return { ...fixed, text: pulseOneLine(fixed.text) };
+}
+
+/** An archive no record of the item made, as an entry: the fixed sentence of an archive. */
+const ARCHIVED_ENTRY = { op: "archived", text: null, fixed: true, via: null } as const;
 
 /** `text` of a one-line field, `null` kept: a line break a record holds is collapsed (the board's one rule). */
 const oneLineOrNull = (text: string | null): string | null =>
@@ -787,6 +808,9 @@ interface ItemChange {
   readonly id: string | null;
   readonly at: string;
   readonly text: string;
+  /** The key of the fixed sentence `text` is, `null` for its writer's own (change pulse-sentence-key). */
+  readonly sentenceKey: string | null;
+  readonly sentenceValues: PulseSentenceValues | null;
   readonly spoken_text: string | null;
   readonly fixed: boolean;
   /** The semantic marker of the record (change pulse-silence), when its entry holds one. */
@@ -841,6 +865,9 @@ function itemChanges(
     id: entry.id,
     at: entry.at,
     text: entry.text,
+    // The snapshot this rebuild built holds the key of every entry.
+    sentenceKey: entry.sentence_key ?? null,
+    sentenceValues: entry.sentence_values ?? null,
     spoken_text: entry.spoken_text ?? null,
     fixed: entry.fixed ?? false,
     via: entry.via ?? null,
@@ -952,11 +979,11 @@ function diffPulse(
       // A renumber is the board's own repair of a collision: the page and
       // a text feed show the new token, no voice says it (change
       // pulse-causal-scope).
-      const voiceOf = (
-        change: ItemChange,
-      ): { readonly spoken_text: string | null; readonly spoken: string | null } => {
+      const voiceOf = (change: ItemChange): ReturnType<typeof spokenOfChange> => {
         const voice = spokenOfChange(change, item.summary);
-        return change.op === "renumbered" ? { ...voice, spoken: null } : voice;
+        return change.op === "renumbered"
+          ? { ...voice, spoken: null, spoken_summary: null }
+          : voice;
       };
       const made = itemChanges(was, item);
       if (made.leftOut !== null) leaveOut(leftOut, made.leftOut);
@@ -979,6 +1006,8 @@ function diffPulse(
           at: change.at,
           id: change.id,
           text: change.text,
+          sentence_key: change.sentenceKey,
+          sentence_values: change.sentenceValues,
           details: change.details,
           changed: change.changed,
           answer: change.answer,
@@ -987,7 +1016,6 @@ function diffPulse(
       }
     }
   }
-  const archivedSentence = PULSE_STRINGS.changeSentence.archived;
   for (const [id, { item, project }] of before) {
     if (onBoard.has(id)) continue;
     const folded = fold.items.get(id);
@@ -1004,11 +1032,16 @@ function diffPulse(
     // instant it took effect and the fixed sentence.
     const record = folded?.archiveRecord ?? null;
     let source: { readonly id: string | null; readonly at: string; readonly device: string | null };
-    let text = archivedSentence;
+    // The archive's sentence as the item's recent changes show it, by the
+    // one rule of an entry's sentence (change pulse-sentence-key): the
+    // fixed sentence an earlier release stored in another language is
+    // shown in English too.
+    let sentence = entrySentence(ARCHIVED_ENTRY);
     if (record !== null) {
       source = { id: record.id, at: isoOf(record.at), device: record.device };
       // The entry left the ten only when ten later changes followed: the fixed sentence then.
-      text = folded!.diff.find((e) => e.id === record.id)?.text ?? archivedSentence;
+      const entry = folded!.diff.find((e) => e.id === record.id);
+      if (entry !== undefined) sentence = entrySentence(entry);
     } else {
       const device =
         folded !== undefined && folded.archivedAt !== null ? folded.archivedDevice : null;
@@ -1043,9 +1076,10 @@ function diffPulse(
       origin: origin(source.device),
       at: source.at,
       id: source.id,
-      text,
+      ...sentence,
       spoken_text: null,
       spoken: null,
+      spoken_summary: null,
       // The item's details as the previous snapshot holds them (change
       // pulse-whole-item); an archive holds no answer, no reason and no
       // list of edited fields.

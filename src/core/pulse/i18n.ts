@@ -29,13 +29,15 @@ import {
 } from "./constants.ts";
 import { pulseShownName } from "./name-rule.ts";
 import { PULSE_NOTICE_RULE } from "./notice-rule.ts";
+import {
+  PULSE_CHANGE_SENTENCE_KEYS,
+  PULSE_EARLIER_SENTENCE_KEYS,
+  pulseSentence,
+  type PulseEarlierOp,
+} from "./sentences.ts";
 import type { PulseDiffOp } from "./types.ts";
 
-/** The ops a record of 2.2.0 makes on an item: a raise and the changes of an item (design D15). */
-export type PulseEarlierOp = Extract<
-  PulseDiffOp,
-  "raised" | "edited" | "closed" | "withdrawn" | "reopened" | "answered"
->;
+export type { PulseEarlierOp } from "./sentences.ts";
 
 /** The default board language, used while nothing has seeded the setting; also the language of every fixed word. */
 export const PULSE_DEFAULT_LANGUAGE = "en";
@@ -346,11 +348,12 @@ export interface PulseStrings {
    * The sentences of the project changes of the change command (change
    * pulse-causal-scope): a rename of a project's letters, a 2.2.0 group a
    * project took, and an agent that owes news on its open items of a
-   * project. They name no token, no machine and no path.
+   * project. They name no token, no machine and no path. An agent that
+   * is not known (`null`) is named by the sentence itself.
    */
   readonly lettersChangedSentence: (was: string, letters: string) => string;
   readonly groupAdoptedSentence: (group: string | null) => string;
-  readonly agentStaleSentence: (agent: string, project: string) => string;
+  readonly agentStaleSentence: (agent: string | null, project: string) => string;
   /**
    * The change text of the close the owner's mark of a notice writes on
    * the web page (change pulse-notices, design D5), stored with the record.
@@ -382,6 +385,20 @@ export const PULSE_CHANGE_PHRASES: ReadonlyArray<string> = Object.freeze([
   "as discussed",
   "as previously",
 ]);
+
+/** The English sentence of each op of `keys`, rendered from the table of sentences. */
+function mapSentences<Op extends string>(
+  keys: Readonly<Record<Op, Parameters<typeof pulseSentence>[0]>>,
+): Readonly<Record<Op, string>> {
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(keys).map(([op, key]) => [
+        op,
+        pulseSentence(key as Parameters<typeof pulseSentence>[0]),
+      ]),
+    ) as Record<Op, string>,
+  );
+}
 
 const en: PulseStrings = {
   title: "Pulse board",
@@ -545,39 +562,24 @@ const en: PulseStrings = {
     byAgent: "agent",
   },
   noSuchNumber: (number) => `no item has the number ${number}`,
-  changeSentence: {
-    raised: "Raised by an earlier version.",
-    // Only an edit of 2.2.0 reaches it: an edit of this release always carries the agent's text.
-    edited: "Edited by an earlier version.",
-    closed: "Closed by the owner from a terminal.",
-    withdrawn: "Withdrawn by the owner from a terminal.",
-    reopened: "Reopened by the owner from a terminal.",
-    answered: "Answered by the owner from a terminal.",
-    renumbered: "Given a new number after two machines raised at once.",
-    renamed: "Given new letters for its project.",
-    adopted: "Moved to its project.",
-    moved: "Moved to another project by the owner.",
-    archived: "Archived after its retention ended.",
-  },
-  earlierChangeSentence: {
-    raised: "Raised by an earlier version.",
-    edited: "Edited by an earlier version.",
-    closed: "Closed by an earlier version.",
-    withdrawn: "Withdrawn by an earlier version.",
-    reopened: "Reopened by an earlier version.",
-    answered: "Answered by an earlier version.",
-  },
-  staleSentence: "No news from the agent for three days.",
+  // Every fixed change sentence is rendered from the one table of
+  // sentences by key (change pulse-sentence-key): the key a change
+  // carries and the English sentence it prints come from the same entry.
+  changeSentence: mapSentences(PULSE_CHANGE_SENTENCE_KEYS),
+  earlierChangeSentence: mapSentences(PULSE_EARLIER_SENTENCE_KEYS),
+  staleSentence: pulseSentence("item.stale"),
   lettersChangedSentence: (was, letters) =>
-    `The project's letters changed from ${was} to ${letters}.`,
+    pulseSentence("project.letters_changed", { previous_letters: was, letters }),
   groupAdoptedSentence: (group) =>
     group === null
-      ? "A 2.2.0 group joined the project."
-      : `The 2.2.0 group ${group} joined the project.`,
+      ? pulseSentence("project.group_adopted_unnamed")
+      : pulseSentence("project.group_adopted", { group }),
   agentStaleSentence: (agent, project) =>
-    `${agent} has given no news for three days on its open items in ${project}.`,
-  seenSentence: "Marked as seen by the owner on the page.",
-  sampleSentence: "A sample change to test the change command",
+    agent === null
+      ? pulseSentence("project.agent_stale_unnamed", { project_spoken_name: project })
+      : pulseSentence("project.agent_stale", { agent, project_spoken_name: project }),
+  seenSentence: pulseSentence("item.seen_by_owner"),
+  sampleSentence: pulseSentence("test.sample"),
 };
 
 /**

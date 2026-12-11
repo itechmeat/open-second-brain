@@ -67,6 +67,7 @@ import {
   writeTriggerState,
 } from "./trigger.ts";
 import { compactQueue } from "./causal-scope.ts";
+import { pulseSentenced } from "./sentences.ts";
 import type {
   PulseItemChange,
   PulseLineChange,
@@ -853,9 +854,11 @@ export async function testPulseCommand(
         origin: "local",
         at: now,
         id: "01JD0000000000000000000001",
-        text: sample,
+        // The sample's own fixed sentence, by its key (change pulse-sentence-key).
+        ...pulseSentenced("test.sample"),
         spoken_text: null,
         spoken: sample,
+        spoken_summary: null,
         details: null,
         changed: null,
         answer: null,
