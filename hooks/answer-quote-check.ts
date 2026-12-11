@@ -137,6 +137,7 @@ import {
   flushVerifiedPrefixes,
   trustVerifiedPrefixes,
 } from "../src/core/store/verified-prefixes.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
  * The last assistant messages of the turn the check reads. Everything
@@ -1098,6 +1099,7 @@ function annotation(findings: ReadonlyArray<AnswerQuoteSpanFinding>, deferred: b
 }
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let payload;
   try {
     payload = asHookPayload(await readHookInput());

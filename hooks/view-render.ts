@@ -30,6 +30,7 @@ import {
   flushVerifiedPrefixes,
   trustVerifiedPrefixes,
 } from "../src/core/store/verified-prefixes.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const HOOK = "view-render";
 
@@ -61,6 +62,7 @@ function needsAudit(result: AutoViewResult): boolean {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   const ceilingMs = resolveHookCeilingMs();
   const disarm = armProcessCeiling({
     ceilingMs,

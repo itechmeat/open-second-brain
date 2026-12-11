@@ -436,6 +436,13 @@ call would.
 - `lib/detect.ts` — canonical lists of artifact / log tool names.
 - `lib/messages.ts` — reminder + block text. Kept here so it can be
   unit-tested without a hook subprocess.
+- `lib/lock-wait.ts` — the one lock wait budget every hook arms first
+  in its `main`: all the lock waits of one run share one second (half a
+  second for the Stop, SubagentStop and SessionEnd hooks), so a busy or
+  abandoned lock costs a hook that budget once and never holds it past
+  its host's time limit. A write refused once it is spent is counted as a
+  skipped hook write always is. The detached workers a hook starts arm
+  none and keep each lock's own wait.
 
 ## How both runtimes find the hook commands
 

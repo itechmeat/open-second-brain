@@ -77,6 +77,7 @@ import { readHookStamp, updateHookState } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** The whole lane's budget: the decision request gets the rest of it. */
 export const LANE_BUDGET_MS = 1500;
@@ -92,6 +93,7 @@ export function neighbourDecisionWaitMs(ceilingMs: number, elapsedMs: number): n
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   const ceilingMs = resolveHookCeilingMs();
   const disarm = armProcessCeiling({ ceilingMs });
   const startedAt = Date.now();

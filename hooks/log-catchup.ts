@@ -78,6 +78,7 @@ import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { logDaysWithDevices } from "../src/core/brain/log-days.ts";
 import { isStoreOnly } from "../src/core/store/store-only.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** `origin` label stamped on the catch-up block's untrusted-content fence. */
 const CATCHUP_FENCE_ORIGIN = "cross-agent-catch-up";
@@ -228,6 +229,7 @@ function entryAgentLabel(entry: BrainLogEntry): string {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
   if (!logCatchupEnabled()) return;
 

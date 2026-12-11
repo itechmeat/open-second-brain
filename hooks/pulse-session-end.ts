@@ -39,6 +39,7 @@ import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const HOOK = "pulse-session-end";
 
@@ -61,6 +62,7 @@ function audit(vault: string | null, action: string, details: Record<string, unk
 }
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({
     ceilingMs: resolveHookCeilingMs(),

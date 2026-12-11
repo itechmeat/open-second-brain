@@ -76,6 +76,7 @@ import { basename, dirname, isAbsolute, join, normalize, resolve } from "node:pa
 import { DERIVED_STORE_DIR, HOOK_AUDIT_DIR } from "../src/core/brain/path-constants.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Exact file-tool family the hooks.json matcher registers. */
 const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -442,6 +443,7 @@ function emitPermission(permissionDecision: "deny" | "allow", reason: string): v
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op - no
   // process ceiling, no payload read, zero output.
   if (!hostBackupEnabled()) return;

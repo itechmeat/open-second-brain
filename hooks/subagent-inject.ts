@@ -131,6 +131,7 @@ import {
   DIGEST_CUT_NOTE_RESERVE,
   renderDigestCutNote,
 } from "../src/core/agent-context/digest-cut-note.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
  * The primary channel: registered in hooks/hooks.json for SubagentStart,
@@ -370,6 +371,7 @@ function carried(
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   let payload;
   try {
     payload = asHookPayload(await readHookInput());

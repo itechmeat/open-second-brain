@@ -29,6 +29,7 @@ import { dirname, join } from "node:path";
 
 import { resolveDeviceId } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { withLockWaitReserve } from "../lock-wait-allowance.ts";
 import { processDirsEnv } from "../platform-dirs.ts";
 import { PartitionUnavailableError, type AppendResult } from "./appender.ts";
 import {
@@ -292,29 +293,33 @@ function recordFailOpen(error: StoreWriteError): void {
   try {
     const path = storeWriteStatusPath();
     mkdirSync(dirname(path), { recursive: true });
-    withLocalLock(path, () => {
-      const current = readStoreWriteStatus(path);
-      const at = new Date().toISOString();
-      const message = error.message.slice(0, 500);
-      const next: StoreWriteStatus = {
-        failures: current.failures + 1,
-        last_reason: error.reason,
-        last_error: message,
-        last_failure_at: at,
-        ...(shared
-          ? {
-              shared_failures: current.shared_failures + 1,
-              shared_last_error: message,
-              shared_last_failure_at: at,
-            }
-          : {
-              shared_failures: current.shared_failures,
-              shared_last_error: current.shared_last_error,
-              shared_last_failure_at: current.shared_last_failure_at,
-            }),
-      };
-      atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}\n`);
-    });
+    // A hook whose shared lock wait budget refused the write still counts
+    // it: the counter's lock waits within a small reserve of its own.
+    withLockWaitReserve(() =>
+      withLocalLock(path, () => {
+        const current = readStoreWriteStatus(path);
+        const at = new Date().toISOString();
+        const message = error.message.slice(0, 500);
+        const next: StoreWriteStatus = {
+          failures: current.failures + 1,
+          last_reason: error.reason,
+          last_error: message,
+          last_failure_at: at,
+          ...(shared
+            ? {
+                shared_failures: current.shared_failures + 1,
+                shared_last_error: message,
+                shared_last_failure_at: at,
+              }
+            : {
+                shared_failures: current.shared_failures,
+                shared_last_error: current.shared_last_error,
+                shared_last_failure_at: current.shared_last_failure_at,
+              }),
+        };
+        atomicWriteFileSync(path, `${JSON.stringify(next, null, 2)}\n`);
+      }),
+    );
   } catch {
     // The counter is diagnostics; failing to keep it must not fail anything.
   }

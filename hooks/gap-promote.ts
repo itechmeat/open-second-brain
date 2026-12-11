@@ -33,6 +33,7 @@ import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/brain/gap
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
  * The vault this run resolved, remembered for the failure path.
@@ -98,6 +99,7 @@ function reportRunFailure(exc: unknown): void {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   // Fast opt-out FIRST: default OFF means an immediate no-op, no writes.
   if (!resolveGapLoopEnabled()) return;
 

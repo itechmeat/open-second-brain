@@ -111,3 +111,23 @@ export function processStartIdentity(
   if (pid === process.pid) own = identity;
   return identity;
 }
+
+/**
+ * The start identity of process `pid` only where reading it is a file
+ * read (Linux, `/proc`), the same text {@link processStartIdentity}
+ * answers there; null on every other platform, where it would be an
+ * external query, and when it cannot be read. For a path that must never
+ * run an identity query (a hook's lock wait, `store/local-lock.ts`).
+ */
+export function fileReadStartIdentity(pid: number): string | null {
+  if (process.platform !== "linux" || !Number.isInteger(pid) || pid <= 0) return null;
+  if (pid === process.pid && own !== undefined) return own;
+  let identity: string | null;
+  try {
+    identity = linuxIdentity(pid);
+  } catch {
+    identity = null;
+  }
+  if (pid === process.pid) own = identity;
+  return identity;
+}

@@ -72,8 +72,10 @@ import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-adv
 import { readTranscript } from "./lib/transcript.ts";
 import { resolveHookVault } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let payload;
   try {
     payload = asHookPayload(await readHookInput());
