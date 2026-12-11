@@ -6133,7 +6133,7 @@ function readHolder(path) {
   const holder = parseHolder(text);
   return holder === null ? { kind: "unreadable", mtimeMs } : { kind: "record", holder };
 }
-function abandoned(seen, now) {
+function abandoned(seen, now, unknownHolderIsLive) {
   if (seen.kind === "absent")
     return true;
   if (seen.kind === "unreadable")
@@ -6143,7 +6143,7 @@ function abandoned(seen, now) {
     return true;
   if (liveness === "alive")
     return false;
-  return now - seen.holder.at > STORE_LOCK_STALE_MS;
+  return !unknownHolderIsLive && now - seen.holder.at > STORE_LOCK_STALE_MS;
 }
 function processLockHeld(lockTarget, now = Date.now) {
   let seen;
@@ -6152,7 +6152,7 @@ function processLockHeld(lockTarget, now = Date.now) {
   } catch {
     return true;
   }
-  return !abandoned(seen, now());
+  return !abandoned(seen, now(), false);
 }
 var HOLDER_SUFFIX = ".holder";
 var init_process_lock = __esm(() => {
@@ -7825,8 +7825,22 @@ var init_torn_line = __esm(() => {
 
 // src/core/store/verified-prefixes.ts
 import { createHash as createHash5 } from "node:crypto";
-import { fstatSync as fstatSync7, mkdirSync as mkdirSync10, readFileSync as readFileSync13, readSync as readSync5 } from "node:fs";
+import { fstatSync as fstatSync7, mkdirSync as mkdirSync10, readFileSync as readFileSync13 } from "node:fs";
 import { basename as basename8, dirname as dirname12, join as join21, relative as relative3, resolve as resolve12 } from "node:path";
+function isBlockList(raw, size) {
+  if (!Array.isArray(raw) || raw.length !== Math.ceil(size / VERIFIED_PREFIXES_BLOCK_BYTES)) {
+    return false;
+  }
+  return raw.every((sum) => typeof sum === "string" && /^[0-9a-f]{64}$/.test(sum));
+}
+function scopedMemory(file) {
+  let entries = scopeEntries.get(file);
+  if (entries === undefined) {
+    entries = new Map;
+    scopeEntries.set(file, entries);
+  }
+  return entries;
+}
 function isPartition2(value) {
   return STORE_PARTITIONS.includes(value);
 }
@@ -7860,13 +7874,13 @@ function parseEntries(text) {
   }
   for (const [key, raw] of Object.entries(parsed.shards)) {
     const e = raw;
-    if (typeof e["size"] !== "number" || !Number.isSafeInteger(e["size"]) || e["size"] < 0 || typeof e["sha256"] !== "string" || !/^[0-9a-f]{64}$/.test(e["sha256"]) || typeof e["readAtMs"] !== "number") {
+    if (typeof e["size"] !== "number" || !Number.isSafeInteger(e["size"]) || e["size"] < 0 || !isBlockList(e["blocks"], e["size"]) || typeof e["readAtMs"] !== "number") {
       continue;
     }
     try {
       out.set(key, {
         size: e["size"],
-        sha256: e["sha256"],
+        blocks: [...e["blocks"]],
         dev: BigInt(e["dev"]),
         ino: BigInt(e["ino"]),
         mtimeNs: BigInt(e["mtimeNs"]),
@@ -7898,7 +7912,7 @@ function serialise(entries) {
     const e = entries.get(key);
     shards[key] = {
       size: e.size,
-      sha256: e.sha256,
+      blocks: e.blocks,
       dev: String(e.dev),
       ino: String(e.ino),
       mtimeNs: String(e.mtimeNs),
@@ -7929,21 +7943,11 @@ function flushVerifiedPrefixes() {
     } catch {}
   }
 }
-function hashOfPrefix(fd, size) {
-  const hash = createHash5("sha256");
-  const chunk = Buffer.alloc(Math.min(HASH_CHUNK_BYTES2, Math.max(size, 1)));
-  let position = 0;
-  while (position < size) {
-    const n = readSync5(fd, chunk, 0, Math.min(chunk.length, size - position), position);
-    if (n === 0)
-      return null;
-    hash.update(chunk.subarray(0, n));
-    position += n;
-  }
-  return hash.digest("hex");
+function stampEqual(entry, stat) {
+  return entry.dev === stat.dev && entry.ino === stat.ino && BigInt(entry.size) === stat.size && entry.mtimeNs === stat.mtimeNs && entry.ctimeNs === stat.ctimeNs;
 }
 function prefixTrustFor(fd, path, partitionRoot) {
-  if (!trusting)
+  if (!trusting && scopeEntries === null)
     return null;
   let located;
   let before;
@@ -7956,12 +7960,14 @@ function prefixTrustFor(fd, path, partitionRoot) {
   } catch {
     return null;
   }
-  const memory = memoryFor(located.file);
   const key = `${located.partition}/${relative3(partitionRoot, path).split("\\").join("/")}`;
-  const entry = memory.entries.get(key);
+  const persistent = trusting;
+  const memory = persistent ? memoryFor(located.file) : null;
+  const entries = memory === null ? scopedMemory(located.file) : memory.entries;
+  const entry = entries.get(key);
   const size = Number(before.size);
-  let trustedUntil = 0;
-  let stands = false;
+  let stamp = false;
+  let compared = false;
   if (entry !== undefined && size >= entry.size) {
     if (size === entry.size && stampVouches({
       dev: entry.dev,
@@ -7971,41 +7977,88 @@ function prefixTrustFor(fd, path, partitionRoot) {
       ctimeNs: entry.ctimeNs,
       readAtMs: entry.readAtMs
     }, before)) {
-      trustedUntil = entry.size;
-      stands = true;
+      stamp = true;
     } else {
-      stats.prefixHashes += 1;
-      let sum = null;
-      try {
-        sum = hashOfPrefix(fd, entry.size);
-      } catch {
-        sum = null;
-      }
-      if (sum === entry.sha256)
-        trustedUntil = entry.size;
+      compared = true;
     }
   }
-  const hash = stands ? null : createHash5("sha256");
+  let confirmed = 0;
+  let stopped = !stamp && !compared;
+  let broken = false;
+  let fed = 0;
+  let block = 0;
+  let blockHash = compared ? createHash5("sha256") : null;
+  const blocks = [];
+  let newHash = stamp ? null : createHash5("sha256");
   return {
-    trustedUntil,
-    hash,
+    confirmedUntil: () => confirmed,
+    feed(base, bytes) {
+      if (base !== fed || broken) {
+        stopped = true;
+        broken = true;
+        return;
+      }
+      const end = base + bytes.length;
+      fed = end;
+      for (let cursor = 0;newHash !== null && cursor < bytes.length; ) {
+        const boundary = (blocks.length + 1) * VERIFIED_PREFIXES_BLOCK_BYTES;
+        const take = Math.min(bytes.length - cursor, boundary - (base + cursor));
+        newHash.update(bytes.subarray(cursor, cursor + take));
+        cursor += take;
+        if (base + cursor === boundary) {
+          blocks.push(newHash.digest("hex"));
+          newHash = createHash5("sha256");
+        }
+      }
+      if (stopped)
+        return;
+      if (stamp) {
+        try {
+          if (stampEqual(entry, fstatSync7(fd, { bigint: true })))
+            confirmed = Math.min(entry.size, end);
+          else
+            stopped = true;
+        } catch {
+          stopped = true;
+        }
+        return;
+      }
+      const inPrefix = Math.min(end, entry.size) - base;
+      if (inPrefix > 0 && blockHash !== null)
+        blockHash.update(bytes.subarray(0, inPrefix));
+      while (block < entry.blocks.length && fed >= Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry.size)) {
+        const sum = blockHash.digest("hex");
+        stats.prefixHashes += 1;
+        if (sum !== entry.blocks[block]) {
+          stopped = true;
+          blockHash = null;
+          return;
+        }
+        confirmed = Math.min((block + 1) * VERIFIED_PREFIXES_BLOCK_BYTES, entry.size);
+        block += 1;
+        blockHash = block < entry.blocks.length ? createHash5("sha256") : null;
+      }
+    },
     count(trusted) {
       if (trusted)
         stats.trustedLines += 1;
       else {
         stats.verifiedLines += 1;
-        checkedSinceWrite += 1;
+        if (memory !== null)
+          checkedSinceWrite += 1;
       }
     },
     finish(read) {
       if (!read.clean) {
         if (entry !== undefined) {
-          memory.entries.delete(key);
-          memory.touched.add(key);
+          entries.delete(key);
+          memory?.touched.add(key);
         }
         return;
       }
-      if (hash === null || read.nextOffset !== read.size)
+      if (stamp)
+        return;
+      if (broken || read.nextOffset !== read.size || fed !== read.size || newHash === null)
         return;
       let after;
       try {
@@ -8016,23 +8069,26 @@ function prefixTrustFor(fd, path, partitionRoot) {
       if (!sameDevIno(before, after) || after.size !== before.size || after.mtimeNs !== before.mtimeNs || after.ctimeNs !== before.ctimeNs || Number(after.size) !== read.size) {
         return;
       }
-      memory.entries.set(key, {
+      if (fed % VERIFIED_PREFIXES_BLOCK_BYTES !== 0)
+        blocks.push(newHash.digest("hex"));
+      entries.set(key, {
         size: read.size,
-        sha256: hash.digest("hex"),
+        blocks,
         dev: after.dev,
         ino: after.ino,
         mtimeNs: after.mtimeNs,
         ctimeNs: after.ctimeNs,
         readAtMs
       });
-      memory.touched.add(key);
+      if (memory !== null)
+        memory.touched.add(key);
       stats.remembered += 1;
       if (checkedSinceWrite >= VERIFIED_PREFIXES_EAGER_LINES)
         flushVerifiedPrefixes();
     }
   };
 }
-var MEMORY_FILE = "verified-prefixes", VERIFIED_PREFIXES_LAYOUT = 1, VERIFIED_PREFIXES_VERIFIER, VERIFIED_PREFIXES_EAGER_LINES = 4096, HASH_CHUNK_BYTES2, trusting = false, memories, memoryFileOf, stats, checkedSinceWrite = 0;
+var MEMORY_FILE = "verified-prefixes", VERIFIED_PREFIXES_LAYOUT = 2, VERIFIED_PREFIXES_BLOCK_BYTES, VERIFIED_PREFIXES_VERIFIER, VERIFIED_PREFIXES_EAGER_LINES = 4096, trusting = false, memories, scopeEntries = null, memoryFileOf, stats, checkedSinceWrite = 0;
 var init_verified_prefixes = __esm(() => {
   init_fs_atomic();
   init_fs_identity();
@@ -8042,8 +8098,8 @@ var init_verified_prefixes = __esm(() => {
   init_envelope();
   init_store_open();
   init_store_paths();
+  VERIFIED_PREFIXES_BLOCK_BYTES = 1 << 20;
   VERIFIED_PREFIXES_VERIFIER = `envelope-rules-${ENVELOPE_RULES_VERSION}/format-${STORE_FORMAT_VERSION}`;
-  HASH_CHUNK_BYTES2 = 1 << 20;
   memories = new Map;
   memoryFileOf = new Map;
   stats = { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 0 };
@@ -8051,7 +8107,7 @@ var init_verified_prefixes = __esm(() => {
 
 // src/core/store/reader.ts
 import { basename as basename9, dirname as dirname13, relative as relative4 } from "node:path";
-import { closeSync as closeSync10, fstatSync as fstatSync8, readSync as readSync6 } from "node:fs";
+import { closeSync as closeSync10, fstatSync as fstatSync8, readSync as readSync5 } from "node:fs";
 function isPaths(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
 }
@@ -8249,11 +8305,11 @@ function scanShard(path, options, onRecord) {
     };
     let held = false;
     while (!held && position < size) {
-      const n = readSync6(fd, chunk, 0, Math.min(chunk.length, size - position), position);
+      const n = readSync5(fd, chunk, 0, Math.min(chunk.length, size - position), position);
       if (n === 0)
         break;
-      trust?.hash?.update(chunk.subarray(0, n));
       const base = position;
+      trust?.feed(base, chunk.subarray(0, n));
       position += n;
       let cursor = 0;
       while (cursor < n) {
@@ -8279,7 +8335,7 @@ function scanShard(path, options, onRecord) {
         } else {
           carry.push(chunk.subarray(cursor, end));
           const text = Buffer.concat(carry).toString("utf8");
-          const trusted = trust !== null && lineEnd <= trust.trustedUntil;
+          const trusted = trust !== null && lineEnd <= trust.confirmedUntil();
           trust?.count(trusted);
           const outcome = readLine(text, consumed, lineEnd - consumed, lineEnd === size, shardDevice, options.partitionRoot, trusted);
           if (outcome.kind === "hold") {
@@ -8363,7 +8419,7 @@ var init_reader = __esm(() => {
   init_shard_list();
   init_torn_line();
   init_verified_prefixes();
-  READ_CHUNK_BYTES = 1024 * 1024;
+  READ_CHUNK_BYTES = VERIFIED_PREFIXES_BLOCK_BYTES;
 });
 
 // src/core/store/device-retirement.ts
@@ -8648,7 +8704,7 @@ var init_record_path = __esm(() => {
 
 // src/core/store/read/stream-read.ts
 import { createHash as createHash7 } from "node:crypto";
-import { closeSync as closeSync11, lstatSync as lstatSync7, readSync as readSync7 } from "node:fs";
+import { closeSync as closeSync11, lstatSync as lstatSync7, readSync as readSync6 } from "node:fs";
 
 class StreamReadInterrupted {
   cause;
@@ -8669,7 +8725,7 @@ function hashRange(path, partitionRoot, hash, from, to) {
     const chunk = Buffer.alloc(Math.min(PREFIX_CHUNK_BYTES, Math.max(to - from, 1)));
     let position = from;
     while (position < to) {
-      const n = readSync7(fd, chunk, 0, Math.min(chunk.length, to - position), position);
+      const n = readSync6(fd, chunk, 0, Math.min(chunk.length, to - position), position);
       if (n === 0)
         return null;
       hash.update(chunk.subarray(0, n));
@@ -13550,7 +13606,7 @@ var EGRESS_SITES = Object.freeze({
   "config-export": {
     id: "config-export",
     verb: "o2b export-config",
-    module: "src/cli/main.ts",
+    module: "src/cli/dispatch.ts",
     redaction: R.sharedRedactor,
     reason: "the machine-config snapshot an operator hands to someone else when reporting a " + "problem. It used a private copy that matched five substrings against KEY NAMES " + "and never inspected a value, so a credential stored under a name that copy did " + "not recognise was written out in full."
   },
@@ -13801,7 +13857,7 @@ import {
   lstatSync as lstatSync10,
   opendirSync,
   openSync as openSync13,
-  readSync as readSync8,
+  readSync as readSync7,
   realpathSync as realpathSync7
 } from "node:fs";
 import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute5, join as join37, relative as relative10, resolve as resolve23 } from "node:path";
@@ -13988,7 +14044,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const buffer = Buffer.alloc(maxBytes + 1);
     let length = 0;
     while (length < buffer.length) {
-      const read = readSync8(fd, buffer, length, buffer.length - length, length);
+      const read = readSync7(fd, buffer, length, buffer.length - length, length);
       if (read === 0)
         break;
       length += read;
@@ -14510,7 +14566,7 @@ init_platform_dirs();
 // package.json
 var package_default = {
   name: "open-second-brain",
-  version: "2.6.0",
+  version: "2.6.1",
   private: false,
   description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
   keywords: [

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.6.1] - 2026-12-11
 
 Faster starts and a faster status, with the same answers: the MCP server answers `initialize` before it scans the store, `o2b brain status` and the brain doctor check each store record once per run instead of up to four times, every `o2b` command loads only its own code, and an ordinary prompt no longer waits for the anticipatory context cache.
 
@@ -9476,7 +9476,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[Unreleased]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...HEAD
+[2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
 [2.5.2]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/itechmeat/open-second-brain/compare/v2.5.0...v2.5.1
