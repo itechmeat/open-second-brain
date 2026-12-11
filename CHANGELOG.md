@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.6.4] - 2026-12-11
+## [Unreleased]
 
 The pulse board's rule for asks now holds in both halves: an ask to the owner exists only as an item on the board, and no item on the board means nothing is asked, so an agent decides and goes on instead of ending its turn on "waiting for your word".
 
@@ -9505,7 +9505,6 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[2.6.4]: https://github.com/itechmeat/open-second-brain/compare/v2.6.3...v2.6.4
 [2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
