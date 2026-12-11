@@ -131,7 +131,8 @@ const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
  *   - `Get-Command -CommandType Application` looks on PATH only. PowerShell
  *     never runs a command from the current directory by its bare name, and
  *     Codex runs hooks in the project it opened, so a repository's own
- *     `o2b-hook.cmd` is never found.
+ *     `o2b-hook.cmd` is never found there. A folder on PATH is searched
+ *     like any other, so a project folder the user put on PATH is too.
  *   - The application found is the one that runs (`. $o2b`, which runs a
  *     program exactly as `& $o2b` does), the first on PATH: a bare
  *     `o2b-hook` would prefer an `o2b-hook.ps1` in the same folder (npm
@@ -145,11 +146,11 @@ const HOOK_NAME = /^[a-z][a-z0-9-]*$/;
  *   - `exit 0` keeps any outcome non-blocking, as `o2b-hook` itself does.
  *   - The hook is the last command of a statement whose output goes to the
  *     host, which PowerShell runs on its own standard handles rather than
- *     reading the output back (PowerShell 7.7.1 passed the hook's bytes
- *     through unchanged, with no CR added, and left standard input to it).
- *     Windows PowerShell 5.1 may read a redirected standard input itself
- *     unless it was started with `-InputFormat None`; no line can undo
- *     that, and `tests/scripts/codex-windows-hook.test.ts` runs both. No
+ *     reading the output back. On the Windows CI runner Windows
+ *     PowerShell 5.1 and PowerShell 7, with and without `-InputFormat
+ *     None`, left standard input to the hook and passed its bytes through
+ *     unchanged, with no CR added (`tests/scripts/codex-windows-hook.test.ts`
+ *     runs all four). No
  *     console encoding is set: it would only matter if PowerShell read the
  *     output back, setting it can throw when no console is attached, and on a
  *     shared console it changes the code page for every process using it.

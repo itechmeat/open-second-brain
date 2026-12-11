@@ -5,9 +5,9 @@
  * the generated line goes through `powershell -NoProfile -Command`
  * (Windows PowerShell 5.1) and through `pwsh -NoProfile -Command` when
  * PowerShell 7 is installed. How Codex starts PowerShell (which one, which
- * flags) is not known, and Windows PowerShell 5.1 may read a redirected
- * standard input itself unless `-InputFormat None` is given, so the hook
- * runs with and without that flag. The form is PowerShell syntax only;
+ * flags) is not known, and Windows PowerShell 5.1 is reported to read a
+ * redirected standard input itself unless `-InputFormat None` is given, so
+ * the hook runs with and without that flag. The form is PowerShell syntax only;
  * through `cmd /d /s /c`, as an older Codex ran it, it is pinned only to
  * fail closed: a failed hook that runs nothing. Windows only: the line
  * itself is pinned on every platform in `sync-plugin-mirrors.test.ts`.

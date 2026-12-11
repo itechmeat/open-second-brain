@@ -464,8 +464,11 @@ r="$CLAUDE_PLUGIN_ROOT"; if [ -n "$r" ] && [ -x "$r/scripts/o2b-hook" ]; then ex
   `$env:NoDefaultCurrentDirectoryInExePath='1'; foreach ($o2b in Get-Command o2b-hook -CommandType Application -ErrorAction SilentlyContinue) { . $o2b <name>; break }; exit 0`.
   It runs the first `o2b-hook` program on PATH (the `o2b-hook.exe` of a
   `bun add -g` install, or the `o2b-hook.cmd` that `o2b install-cli`
-  writes), never one in the project Codex opened, and
-  always exits `0`. The mirror also raises every timeout but
+  writes), never one in the project Codex opened (it is the current
+  directory; a folder on PATH is searched like any other, the project
+  folder included), and always exits `0`. On the Windows CI runner it ran
+  in Windows PowerShell 5.1 and PowerShell 7 with the hook's input and
+  output passed through unchanged. The mirror also raises every timeout but
   `SessionEnd`'s to 30 s for a cold `o2b-hook` start.
 
 `scripts/o2b-hook` itself resolves the checkout root in the same order

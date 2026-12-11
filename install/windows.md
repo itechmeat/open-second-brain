@@ -99,8 +99,13 @@ carries the host.
   first `o2b-hook` program on PATH (the `o2b-hook.exe` that
   `bun add -g open-second-brain` puts there, or the `o2b-hook.cmd` launcher
   `o2b install-cli` writes), never one from the current directory, skips
-  a missing one without output and always exits 0. It is PowerShell syntax
-  only: a Codex release that still runs hooks through `cmd.exe` reports
+  a missing one without output and always exits 0. The project folder is
+  left out only as the current directory: a folder you put on PATH is
+  searched like any other, the project folder included. On the
+  Windows CI runner the line ran in Windows PowerShell 5.1 and
+  PowerShell 7 with the hook's input and output passed through unchanged;
+  a Codex desktop process started without a console is not verified. It
+  is PowerShell syntax only: a Codex release that still runs hooks through `cmd.exe` reports
   every Open Second Brain hook as failed, without blocking the session,
   and the MCP tools still work, so update Codex to 0.172.0 or later. Which
   release changed the shell is not known. The Codex hooks have a 30 s
