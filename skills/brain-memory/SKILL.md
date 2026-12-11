@@ -42,7 +42,7 @@ Whom the rule is about (`about`); without it the rule is unclassified and stays 
 - `project` with `project` (its name): anything that names or only makes sense inside a project, repository, product, client or employer.
 - `environment`: routing to a tool, model, account, CLI or machine.
 
-Existing rules are classified in batches with `brain_rules` (`unclassified` lists them, `classify` sets `about`); nothing is deleted.
+Existing rules are classified in batches with `brain_rules`: `batch` hands out one checked batch (at most one per session, at a pause in the user's work), `classify` with its `batch` id answers it (`uncertain` allowed); nothing is deleted.
 
 Optional:
 

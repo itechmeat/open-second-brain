@@ -3904,7 +3904,18 @@ format characters), when it contains NUL, or when it exceeds the cap.
   needs the owner's own sentence in `raw`. The owner's own classification
   (`o2b brain rules classify`) always wins and is never checked.
   `brain_feedback` takes `about`, `facet` and `project` the same way, and
-  answers with `about` (`unclassified` when none was given).
+  answers with `about` (`unclassified` when none was given). `batch` hands
+  out one batch of at most 20 rules that the content repair
+  `rules-without-subject` could not file by shape, with the answers it
+  takes (`person`, `project`, `environment`, `uncertain`); `classify` with
+  that `batch` id answers it: every rule of the batch once, `uncertain`
+  allowed. The whole batch is checked before anything is written: ids that
+  do not match the batch, answers that collapse to one label, or a
+  `person` answer for words that name a known project or hold machine text
+  reject it, and after two rejected batches no batch is handed out for a
+  day. An accepted batch is written with the agent's authority and the
+  repair's provenance, so the owner's `o2b brain repair undo` takes it
+  back; an `uncertain` rule is not offered again for a week.
 - Since v1.52.0 the three needs-llm-step lanes whose artifact is a wikilinked note -
   `brain_diarize`, `brain_design_note`, and the dream pass's rollup rungs -
   additively carry `link_candidates` on their envelope: the note basenames a
