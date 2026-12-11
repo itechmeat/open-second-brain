@@ -34,13 +34,13 @@ describe("normalizeForDedup", () => {
     expect(out).toContain("テスト");
   });
 
-  test("preserves Cyrillic content with case folding", () => {
-    expect(normalizeForDedup("Тест")).toBe(normalizeForDedup("тест"));
-    expect(normalizeForDedup("ТЕСТ")).toBe(normalizeForDedup("тест"));
+  test("preserves a cased non-Latin script with case folding", () => {
+    expect(normalizeForDedup("Թեստ")).toBe(normalizeForDedup("թեստ"));
+    expect(normalizeForDedup("ԹԵՍՏ")).toBe(normalizeForDedup("թեստ"));
   });
 
   test("idempotent — applying twice equals once", () => {
-    const inputs = ["Hello", "テスト", "café", "Тест", "Ｈ"];
+    const inputs = ["Hello", "テスト", "café", "Թեստ", "Ｈ"];
     for (const s of inputs) {
       const once = normalizeForDedup(s);
       const twice = normalizeForDedup(once);

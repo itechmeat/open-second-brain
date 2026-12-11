@@ -93,13 +93,13 @@ test("Thai combining marks stay with the character they modify", () => {
   }
 });
 
-test("Cyrillic and other spaced scripts keep counting words, not letters", () => {
-  const text = "Это тестовая строка с кириллицей. Ελληνικά κείμενα επίσης. مرحبا بالعالم";
+test("spaced non-Latin scripts keep counting words, not letters", () => {
+  const text = "זוהי שורת בדיקה קצרה. Ελληνικά κείμενα επίσης. مرحبا بالعالم";
   const r = chunkMarkdown(text, "mixed");
   expect(r.chunks[0]?.tokenCount).toBe(text.split(" ").length);
-  // A long Cyrillic note is not fragmented letter by letter.
-  const long = Array.from({ length: 400 }, (_, i) => `слово${i}`).join(" ");
-  const chunks = chunkMarkdown(long, "ru", { maxTokens: 800, minTokens: 100, overlapTokens: 100 });
+  // A long note in a spaced non-Latin script is not fragmented letter by letter.
+  const long = Array.from({ length: 400 }, (_, i) => `բառ${i}`).join(" ");
+  const chunks = chunkMarkdown(long, "hy", { maxTokens: 800, minTokens: 100, overlapTokens: 100 });
   expect(chunks.chunks.length).toBe(1);
   expect(chunks.chunks[0]?.tokenCount).toBe(400);
 });
@@ -124,7 +124,7 @@ const PIECES = [
   () => "ภาษาไทยไม่เว้นวรรค",
   () => String.fromCodePoint(0x20000, 0x2a6d6, 0x2b740),
   () => "the quick brown fox jumps over the lazy dog",
-  () => "Привет мир, это заметка",
+  () => "שלום עולם, זו הערה קצרה",
   () => "emoji 🙂👍🏽 and café",
 ];
 

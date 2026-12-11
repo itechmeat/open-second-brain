@@ -44,7 +44,7 @@ function seedAda() {
   return upsertEntity(vault, {
     category: "people",
     name: "Ada",
-    aliases: ["Ада", "S.E."],
+    aliases: ["Άδα", "S.E."],
     agent: "claude-dev-agent",
     now: NOW,
   });
@@ -80,7 +80,7 @@ describe("upsertEntity", () => {
     seedAda();
     const viaAlias = upsertEntity(vault, {
       category: "people",
-      name: "Ада",
+      name: "Άδα",
       agent: "claude-dev-agent",
       now: LATER,
       body: "## Current state\nOperator of the vault.",
@@ -100,7 +100,7 @@ describe("upsertEntity", () => {
       agent: "claude-dev-agent",
       now: LATER,
     });
-    expect(updated.entity.aliases).toContain("Ада");
+    expect(updated.entity.aliases).toContain("Άδα");
     expect(updated.entity.aliases).toContain("the operator");
   });
 
@@ -110,7 +110,7 @@ describe("upsertEntity", () => {
       upsertEntity(vault, {
         category: "people",
         name: "Adam Petrov",
-        aliases: ["Ада"],
+        aliases: ["Άδα"],
         agent: "claude-dev-agent",
         now: LATER,
       }),
@@ -364,7 +364,7 @@ describe("getEntity", () => {
 
   test("resolves without category when unambiguous", () => {
     seedAda();
-    const hit = getEntity(vault, { query: "Ада" });
+    const hit = getEntity(vault, { query: "Άδα" });
     expect(hit?.id).toBe("ent-people-ada");
   });
 
@@ -569,7 +569,7 @@ describe("buildEntityIndex", () => {
     upsertEntity(vault, {
       category: "people",
       name: "Ada",
-      aliases: ["Ада", "S.E.", "Newnym"],
+      aliases: ["Άδα", "S.E.", "Newnym"],
       agent: "claude-dev-agent",
       now: LATER,
     });

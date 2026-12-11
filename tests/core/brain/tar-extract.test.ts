@@ -52,22 +52,22 @@ afterEach(() => {
 /** Names in several scripts and forms, no two equal after normalization. */
 const NAMES = [
   "plain.md",
-  "решение-формат-заметок.md",
+  "قرار-تنسيق-الملاحظات.md",
   "决策-发布格式.md",
   "café-plan.md",
   "résumé-notes.md",
-  `${"я".repeat(64)}-abcdef.md`,
+  `${"א".repeat(64)}-abcdef.md`,
 ];
 
 describe("extractTarArchive", () => {
   test("every name in any script and form comes back byte for byte, with its body", () => {
     const tar = tarOf(root, [
       ["Brain", null],
-      ["Brain/темы-主题", null],
-      ...NAMES.map((n, i) => [`Brain/темы-主题/${n}`, `body ${i}\n`.repeat(i * 300)] as const),
+      ["Brain/թեմաներ-主题", null],
+      ...NAMES.map((n, i) => [`Brain/թեմաներ-主题/${n}`, `body ${i}\n`.repeat(i * 300)] as const),
     ]);
     extractTarArchive(readerOf(tar), out);
-    const dir = join(out, "Brain", "темы-主题");
+    const dir = join(out, "Brain", "թեմաներ-主题");
     expect(
       readdirSync(dir)
         .map((n) => Buffer.from(n).toString("hex"))
@@ -111,18 +111,18 @@ describe("extractTarArchive", () => {
   test.skipIf(IS_WINDOWS)("a symbolic link keeps its target byte for byte", () => {
     const src = join(root, "src");
     mkdirSync(join(src, "Brain"), { recursive: true });
-    writeFileSync(join(src, "Brain", "café-целевой.md"), "x");
-    symlinkSync("café-целевой.md", join(src, "Brain", "ссылка.md"));
+    writeFileSync(join(src, "Brain", "café-στόχος.md"), "x");
+    symlinkSync("café-στόχος.md", join(src, "Brain", "קישור.md"));
     const archive = join(root, "l.tar");
     writeTarArchive(
       src,
-      [Buffer.from("Brain"), Buffer.from("Brain/café-целевой.md"), Buffer.from("Brain/ссылка.md")],
+      [Buffer.from("Brain"), Buffer.from("Brain/café-στόχος.md"), Buffer.from("Brain/קישור.md")],
       archive,
     );
     extractTarArchive(readerOf(readFileSync(archive)), out);
-    const link = join(out, "Brain", "ссылка.md");
+    const link = join(out, "Brain", "קישור.md");
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
-    expect(Buffer.from(readlinkSync(link))).toEqual(Buffer.from("café-целевой.md"));
+    expect(Buffer.from(readlinkSync(link))).toEqual(Buffer.from("café-στόχος.md"));
     expect(readFileSync(link, "utf8")).toBe("x");
   });
 
@@ -168,7 +168,7 @@ describe("extractTarArchive", () => {
     "an archive the system tar wrote reads: long names, hard links, links, folders",
     () => {
       const src = join(root, "src");
-      const long = `${"d".repeat(120)}/${"ф".repeat(80)}.md`;
+      const long = `${"d".repeat(120)}/${"ف".repeat(80)}.md`;
       mkdirSync(join(src, "Brain", "d".repeat(120)), { recursive: true });
       writeFileSync(join(src, "Brain", long), "long\n");
       writeFileSync(join(src, "Brain", "a.md"), "linked\n");

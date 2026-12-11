@@ -136,8 +136,8 @@ describe("kernel byte-stability", () => {
   /**
    * Currently-valid labels that carry no quote variant: the population
    * whose identity keys must not move. Latin with internal punctuation,
-   * an ASCII apostrophe, a comma, CJK, Cyrillic, emoji, mixed scripts,
-   * combining marks, digits and symbols.
+   * an ASCII apostrophe, a comma, CJK, other non-Latin scripts, emoji,
+   * mixed scripts, combining marks, digits and symbols.
    */
   const CORPUS: ReadonlyArray<string> = [
     "Ada",
@@ -148,13 +148,13 @@ describe("kernel byte-stability", () => {
     "e.g",
     "café",
     "café",
-    "Ада",
-    "Пётр Ильич",
+    "Άδα",
+    "Γιώργος Παππάς",
     "北京",
     "日本語のエンティティ",
     "한국어",
     "🙂 emoji label",
-    "Mixed 混合 Script Ада",
+    "Mixed 混合 Script Ադա",
     "Taylor's Version",
     "6' 2\"",
     "AT&T",
@@ -195,7 +195,7 @@ describe("differsOnlyByQuoteVariant", () => {
   });
 
   test("false when the labels differ by anything other than quote form", () => {
-    expect(differsOnlyByQuoteVariant("Ada", "Ада")).toBe(false);
+    expect(differsOnlyByQuoteVariant("Ada", "Άδα")).toBe(false);
     expect(differsOnlyByQuoteVariant("Taylor's Version", "Taylor's Album")).toBe(false);
   });
 });
@@ -285,7 +285,7 @@ describe("the collision the fold creates names its exit", () => {
     upsertEntity(vault, {
       category: "people",
       name: "Ada",
-      aliases: ["Ада"],
+      aliases: ["Άδα"],
       agent: AGENT,
       now: NOW,
     });
@@ -294,7 +294,7 @@ describe("the collision the fold creates names its exit", () => {
       upsertEntity(vault, {
         category: "people",
         name: "Adam",
-        aliases: ["Ада"],
+        aliases: ["Άδα"],
         agent: AGENT,
         now: LATER,
       });

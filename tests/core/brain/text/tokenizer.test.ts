@@ -26,7 +26,7 @@ describe("estimateTokens", () => {
     const samples = [
       "Hello", // Latin ASCII
       "café au lait", // Latin extended (NFC)
-      "Тест", // Cyrillic
+      "שלום", // Hebrew
       "テスト", // Hiragana / Katakana
       "안녕하세요", // Hangul
       "مرحبا", // Arabic
@@ -71,10 +71,10 @@ describe("estimateTokens", () => {
     // Construct two inputs in different scripts that share a byte
     // length, then assert the heuristic ignores which script they
     // come from.
-    const cyrillic = "тестт";
-    const len = utf8Len(cyrillic);
+    const twoByteScript = "λέξεις";
+    const len = utf8Len(twoByteScript);
     const ascii = "x".repeat(len);
     expect(utf8Len(ascii)).toBe(len);
-    expect(estimateTokens(cyrillic)).toBe(estimateTokens(ascii));
+    expect(estimateTokens(twoByteScript)).toBe(estimateTokens(ascii));
   });
 });

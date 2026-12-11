@@ -41,7 +41,7 @@ describe("isObsidianTagValue — the one shared rule", () => {
   });
 
   test("accepts Unicode and digit-led non-numeric values (v1.78.0 review round)", () => {
-    expect(isObsidianTagValue("кодинг")).toBe(true);
+    expect(isObsidianTagValue("κώδικας")).toBe(true);
     expect(isObsidianTagValue("2fa")).toBe(true);
     expect(isObsidianTagValue("2024-notes")).toBe(true);
   });
@@ -66,7 +66,7 @@ describe("isObsidianTagValue — the one shared rule", () => {
       "a/b/c",
       "_under",
       "Foo_1-b/c",
-      "кодинг",
+      "κώδικας",
       "2fa",
       "2024-notes",
       "foo bar",
@@ -173,7 +173,7 @@ describe("scopeTagValues", () => {
 describe("topicTagValue - the brain/topic segment", () => {
   test("keeps letters of any script when the result passes the tag rule", () => {
     expect(topicTagValue("Prefer Tests")).toBe("prefer-tests");
-    expect(topicTagValue("без восклицаний")).toBe("без-восклицаний");
+    expect(topicTagValue("χωρίς θαυμαστικά")).toBe("χωρίς-θαυμαστικά");
     expect(topicTagValue("不要感叹号")).toBe("不要感叹号");
   });
 

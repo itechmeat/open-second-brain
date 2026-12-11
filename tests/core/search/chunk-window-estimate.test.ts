@@ -277,7 +277,7 @@ test("the ceiling brackets what the average estimate under-reports on Han and as
 });
 
 test("the hold bound never exceeds the ceiling, over every script mixture", () => {
-  const alphabets = ["a", "é", "文", "\u{1F600}", " ", "Ж"];
+  const alphabets = ["a", "é", "文", "\u{1F600}", " ", "Ω"];
   for (const first of alphabets) {
     for (const second of alphabets) {
       for (const repeats of [0, 1, 3, 17]) {
@@ -299,7 +299,7 @@ test("the byte prefilter never skips a text either census arm would flag", () =>
   // provably under BOTH arms - the hold bound and the high estimate - so
   // prove it by brute force over every script mixture and every length
   // either arm can straddle.
-  const units = ["a", "ab", "é", "文", "\u{1F600}", "Ж文", "a文", "\u{1F600}a"];
+  const units = ["a", "ab", "é", "文", "\u{1F600}", "Ω文", "a文", "\u{1F600}a"];
   for (const windowTokens of [1, 4, 16, 128, 512]) {
     const floor = utf8ByteFloorUnderTokenBudget(windowTokens);
     for (const unit of units) {
@@ -336,7 +336,7 @@ test("the SQL tally reproduces the two census arms chunk for chunk", async () =>
   for (const len of [averageBoundary - prefix.length - 1, averageBoundary - prefix.length]) {
     bodies.push("a".repeat(Math.max(0, len)));
   }
-  for (const unit of ["文", "\u{1F600}", "Ж", "é"]) {
+  for (const unit of ["文", "\u{1F600}", "Ω", "é"]) {
     for (const count of [1, windowTokens, windowTokens + 1, averageBoundary, holdBoundary + 1]) {
       bodies.push(unit.repeat(count));
     }

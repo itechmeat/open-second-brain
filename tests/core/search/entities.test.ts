@@ -37,9 +37,9 @@ test("extracts a double-quoted span", () => {
   expect(e).toContain("second brain");
 });
 
-test("uses Unicode categories, not an English word list (Cyrillic name)", () => {
-  const e = extractEntities("Автор Сергей пишет код.");
-  expect(e).toContain("сергей");
+test("uses Unicode categories, not an English word list (a name in a cased non-Latin script)", () => {
+  const e = extractEntities("Ο συντάκτης Νίκος γράφει κώδικα.");
+  expect(e).toContain("νίκος");
 });
 
 test("dedupes and drops single-character noise", () => {
@@ -87,7 +87,7 @@ test("the mixed-script rule still catches every shape it exists for", () => {
   // still comes back, across scripts, as one whole token.
   expect(extractEntities("H2O and GPT4 and v2 and NASA")).toEqual(["h2o", "gpt4", "nasa", "v2"]);
   expect(extractEntities("東京2020 and 2020東京")).toEqual(["東京2020", "2020東京"]);
-  expect(extractEntities("тест2 and 2тест")).toEqual(["тест2", "2тест"]);
+  expect(extractEntities("թեստ2 and 2թեստ")).toEqual(["թեստ2", "2թեստ"]);
   expect(extractEntities("abc123def456")).toEqual(["abc123def456"]);
 });
 

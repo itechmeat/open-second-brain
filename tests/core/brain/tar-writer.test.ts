@@ -51,11 +51,11 @@ afterEach(() => {
 /** Names in several scripts and forms, no two equal after normalization. */
 const NAMES = [
   "plain.md",
-  "решение-формат-заметок.md",
+  "قرار-تنسيق-الملاحظات.md",
   "决策-发布格式.md",
   "cafe\u0301-plan.md",
   "résumé-notes.md",
-  `${"я".repeat(64)}-abcdef.md`,
+  `${"א".repeat(64)}-abcdef.md`,
 ];
 
 /** Extract `archive` with the system tar into `out`, from inside it (no `-C`). */
@@ -115,24 +115,24 @@ function expectRawStructure(
 
 describe("writeTarArchive", () => {
   test("names in any script and form, a long name, a directory and an empty file come back", () => {
-    mkdirSync(join(src, "Brain", "темы"));
-    const members = [Buffer.from("Brain"), Buffer.from("Brain/темы")];
+    mkdirSync(join(src, "Brain", "נושאים"));
+    const members = [Buffer.from("Brain"), Buffer.from("Brain/נושאים")];
     for (const [i, name] of NAMES.entries()) {
-      writeFileSync(join(src, "Brain", "темы", name), `body ${i}\n`.repeat(i * 300));
-      members.push(Buffer.from(`Brain/темы/${name}`));
+      writeFileSync(join(src, "Brain", "נושאים", name), `body ${i}\n`.repeat(i * 300));
+      members.push(Buffer.from(`Brain/נושאים/${name}`));
     }
     const archive = join(root, "a.tar");
     writeTarArchive(src, members, archive);
     expect(storedNames(archive)).toEqual([
       "Brain/",
-      "Brain/темы/",
-      ...NAMES.map((n) => `Brain/темы/${n}`),
+      "Brain/נושאים/",
+      ...NAMES.map((n) => `Brain/נושאים/${n}`),
     ]);
     const expected = [
       { name: "Brain/", size: 0, type: "5" },
-      { name: "Brain/темы/", size: 0, type: "5" },
+      { name: "Brain/נושאים/", size: 0, type: "5" },
       ...NAMES.map((name, i) => ({
-        name: `Brain/темы/${name}`,
+        name: `Brain/נושאים/${name}`,
         size: Buffer.byteLength(`body ${i}\n`.repeat(i * 300)),
         type: "0",
       })),
@@ -144,7 +144,7 @@ describe("writeTarArchive", () => {
       extract(archive);
     }
     for (const [i, name] of NAMES.entries()) {
-      expect(readFileSync(join(out, "Brain", "темы", name), "utf8")).toBe(
+      expect(readFileSync(join(out, "Brain", "נושאים", name), "utf8")).toBe(
         `body ${i}\n`.repeat(i * 300),
       );
     }
@@ -171,19 +171,19 @@ describe("writeTarArchive", () => {
   });
 
   test.skipIf(IS_WINDOWS)("a symbolic link keeps its target", () => {
-    writeFileSync(join(src, "Brain", "целевой.md"), "x");
-    symlinkSync("целевой.md", join(src, "Brain", "ссылка.md"));
+    writeFileSync(join(src, "Brain", "στόχος.md"), "x");
+    symlinkSync("στόχος.md", join(src, "Brain", "קישור.md"));
     const archive = join(root, "l.tar");
     writeTarArchive(
       src,
-      [Buffer.from("Brain"), Buffer.from("Brain/целевой.md"), Buffer.from("Brain/ссылка.md")],
+      [Buffer.from("Brain"), Buffer.from("Brain/στόχος.md"), Buffer.from("Brain/קישור.md")],
       archive,
     );
     extract(archive);
-    expect(lstatSync(join(out, "Brain", "ссылка.md")).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(out, "Brain", "קישור.md")).isSymbolicLink()).toBe(true);
     // macOS bsdtar writes the target in NFD; the name it names is the same.
-    expect(readlinkSync(join(out, "Brain", "ссылка.md")).normalize("NFC")).toBe("целевой.md");
-    expect(readFileSync(join(out, "Brain", "ссылка.md"), "utf8")).toBe("x");
+    expect(readlinkSync(join(out, "Brain", "קישור.md")).normalize("NFC")).toBe("στόχος.md");
+    expect(readFileSync(join(out, "Brain", "קישור.md"), "utf8")).toBe("x");
   });
 
   test("a member that vanished throws ENOENT and leaves the caller to decide", () => {

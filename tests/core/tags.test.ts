@@ -1,7 +1,7 @@
 /**
  * The one shared tag rule (src/core/tags.ts) - review-round regression
  * pins. v1.78.0 shipped the rule with an ASCII letter/underscore onset,
- * which refused Obsidian-valid Unicode tags (#кодинг) and digit-led
+ * which refused Obsidian-valid Unicode tags (#תכנות) and digit-led
  * non-numeric tags (#2fa, #2024-notes) at the write sites and froze
  * every dream refresh or rewrite carrying such a scope over. The rule
  * is Obsidian's documented grammar now; these tests round-trip the
@@ -33,7 +33,7 @@ describe("isObsidianTagValue — Obsidian's documented grammar", () => {
   });
 
   test("accepts Unicode tags", () => {
-    expect(isObsidianTagValue("кодинг")).toBe(true);
+    expect(isObsidianTagValue("תכנות")).toBe(true);
     expect(isObsidianTagValue("réunion")).toBe(true);
     expect(isObsidianTagValue("中文")).toBe(true);
   });
@@ -77,13 +77,13 @@ describe("TAG_RE round-trips the predicate", () => {
       "_under",
       "Foo_1-b/c",
       "trail-",
-      "кодинг",
+      "תכנות",
       "réunion",
       "中文",
       "2fa",
       "2024-notes",
       "3d-print",
-      "2фы",
+      "2αβ",
       "12/34",
     ];
     for (const value of accepted) {
@@ -103,10 +103,10 @@ describe("TAG_RE round-trips the predicate", () => {
   });
 
   test("the index extraction carries digit-led and Unicode tags", () => {
-    expect(extractTagValues("#2fa and #2024-notes plus #кодинг")).toEqual([
+    expect(extractTagValues("#2fa and #2024-notes plus #תכנות")).toEqual([
       "2fa",
       "2024-notes",
-      "кодинг",
+      "תכנות",
     ]);
   });
 
@@ -115,10 +115,8 @@ describe("TAG_RE round-trips the predicate", () => {
   });
 
   test("Unicode tags ride the shared code cleaning like ASCII ones", () => {
-    expect(extractTagValues(stripCode("```\n#кодинг\n```\n\n#тodos"))).toEqual(["тodos"]);
-    expect(extractTagValues(stripCode("inline `#закодирован` and #реальный"))).toEqual([
-      "реальный",
-    ]);
+    expect(extractTagValues(stripCode("```\n#תכנות\n```\n\n#τodos"))).toEqual(["τodos"]);
+    expect(extractTagValues(stripCode("inline `#կոդավորված` and #իրական"))).toEqual(["իրական"]);
   });
 });
 
@@ -129,7 +127,7 @@ describe("the slug composer's output obeys the one tag rule", () => {
   // slug, which the rule still refuses. Pin the agreement so the two
   // modules cannot drift.
   test("slugified topics satisfy the rule unless the slug is purely numeric", () => {
-    for (const topic of ["Кодинг", "2024 retrospective", "foo bar", "тестовый запрос"]) {
+    for (const topic of ["Κώδικας", "2024 retrospective", "foo bar", "בקשת בדיקה"]) {
       const slug = slugify(topic);
       expect(isObsidianTagValue(slug)).toBe(!/^\d+$/.test(slug));
     }

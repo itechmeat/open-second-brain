@@ -183,24 +183,24 @@ describe("slug-collisions scan integration", () => {
 
 describe("slug-collisions detector on non-Latin names", () => {
   // The detector grouped by the Latin-only slug, which drops non-Latin
-  // words: "Проект release.md" and "Тема release.md" were one `release`
+  // words: "Նախագիծ release.md" and "Թեմա release.md" were one `release`
   // group (a false collision), and the real ladder pair
-  // "Проект.md" + "Проект-2.md" split into `unnamed-<hash>` and `2`.
-  test("two pages whose names differ only in Cyrillic or CJK words are not a collision", () => {
-    writeNote("Notes/Проект release.md");
-    writeNote("Notes/Тема release.md");
+  // "Նախագիծ.md" + "Նախագիծ-2.md" split into `unnamed-<hash>` and `2`.
+  test("two pages whose names differ only in words of a cased non-Latin script or CJK are not a collision", () => {
+    writeNote("Notes/Նախագիծ release.md");
+    writeNote("Notes/Թեմա release.md");
     writeNote("Notes/向量 release.md");
     writeNote("Notes/索引 release.md");
     expect(collisions()).toEqual([]);
   });
 
-  test("a Cyrillic or CJK ladder pair is reported under its own stem", () => {
-    writeNote("Notes/Проект.md");
-    writeNote("Notes/Проект-2.md");
+  test("a ladder pair in a cased non-Latin script or CJK is reported under its own stem", () => {
+    writeNote("Notes/Նախագիծ.md");
+    writeNote("Notes/Նախագիծ-2.md");
     writeNote("Notes/向量索引.md");
     writeNote("Notes/向量索引-2.md");
     const stems = collisions().map((f) => f.evidence.stem);
-    expect(stems.toSorted()).toEqual(["проект", "向量索引"]);
+    expect(stems.toSorted()).toEqual(["նախագիծ", "向量索引"]);
   });
 
   test("a device-name ladder pair keeps the stem and finding id the Latin-only grouping gave it", () => {

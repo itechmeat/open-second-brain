@@ -4,8 +4,8 @@
  * is the accepted loss of shipping English markers only; a confirmation
  * claimed for a text the markers cannot read is not. "Cannot judge" is
  * decided by script: more than half of a text's letters must be in a
- * script the marker set is written in. The Russian sentences below are
- * sample user content.
+ * script the marker set is written in. The sentences below in a non-Latin
+ * script are sample user content.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -17,21 +17,21 @@ import {
 import { monitorNotesAgainstTheses } from "../../../../src/core/brain/health/thesis.ts";
 import { classifyObservedUse } from "../../../../src/core/brain/observed-use.ts";
 
-const RULE = "Не использовать глобальные переменные в модулях.";
-const LATER = "Использовать глобальные переменные в модулях.";
+const RULE = "Μη χρησιμοποιείτε καθολικές μεταβλητές στα αρθρώματα.";
+const LATER = "Χρησιμοποιείτε καθολικές μεταβλητές στα αρθρώματα.";
 
 describe("whether a text's stance can be judged", () => {
   test("by the scripts of its letters against the scripts of the markers", () => {
     expect(stanceJudgeable("Do not use global variables.", DEFAULT_NEGATION_MARKERS)).toBe(true);
     expect(stanceJudgeable(RULE, DEFAULT_NEGATION_MARKERS)).toBe(false);
-    // A few Latin product names do not make a Cyrillic sentence judgeable.
+    // A few Latin product names do not make a sentence in another script judgeable.
     expect(
-      stanceJudgeable("Не использовать Redis и Postgres вместе.", DEFAULT_NEGATION_MARKERS),
+      stanceJudgeable("Μη χρησιμοποιείτε Redis και Postgres μαζί.", DEFAULT_NEGATION_MARKERS),
     ).toBe(false);
     expect(stanceJudgeable("全局変数を使う", DEFAULT_NEGATION_MARKERS)).toBe(false);
     expect(stanceJudgeable("12345 !!!", DEFAULT_NEGATION_MARKERS)).toBe(false);
     // A marker set of the text's own script judges it.
-    expect(stanceJudgeable(RULE, new Set(["не", "нет"]))).toBe(true);
+    expect(stanceJudgeable(RULE, new Set(["μη", "όχι"]))).toBe(true);
   });
 });
 
@@ -40,7 +40,7 @@ describe("what the share counts", () => {
     const markers = new Set(["not"]);
     expect(stanceJudgeable("Do not use global variables.", markers)).toBe(true);
     expect(stanceJudgeable(RULE, markers)).toBe(false);
-    markers.add("не");
+    markers.add("μη");
     expect(stanceJudgeable(RULE, markers)).toBe(true);
     expect(
       detectNoteContradictions(
@@ -54,10 +54,10 @@ describe("what the share counts", () => {
   });
 
   test("only letters count: numerals of a covered script make no text judgeable", () => {
-    const padded = `${RULE} ${"\u2160".repeat(22)}`;
+    const padded = `${RULE} ${"\u2160".repeat(60)}`;
     expect(stanceJudgeable(padded, DEFAULT_NEGATION_MARKERS)).toBe(false);
     expect(
-      classifyObservedUse([{ id: "rule", content: padded }], [`${LATER} ${"\u2160".repeat(22)}`]),
+      classifyObservedUse([{ id: "rule", content: padded }], [`${LATER} ${"\u2160".repeat(60)}`]),
     ).toEqual([]);
   });
 });
@@ -79,7 +79,7 @@ describe("observed use", () => {
   test("markers of the text's script, passed by the caller, judge it", () => {
     expect(
       classifyObservedUse([{ id: "rule", content: RULE }], [LATER], {
-        negationMarkers: new Set(["не"]),
+        negationMarkers: new Set(["μη"]),
       }),
     ).toEqual([{ id: "rule", verdict: "CONTRADICTED" }]);
   });
@@ -103,7 +103,7 @@ describe("note contradictions", () => {
     ];
     expect(detectNoteContradictions(notes, { jaccard: 0.5 })).toEqual([]);
     expect(
-      detectNoteContradictions(notes, { jaccard: 0.5, negationMarkers: new Set(["не"]) }),
+      detectNoteContradictions(notes, { jaccard: 0.5, negationMarkers: new Set(["μη"]) }),
     ).toHaveLength(1);
   });
 });

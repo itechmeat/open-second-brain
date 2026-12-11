@@ -171,21 +171,22 @@ describe("guardEntityMerge (pure)", () => {
     expect(verdict.allowed).toBe(false);
   });
 
-  test("inflected Russian names fire the protected-name path (leading-only boundary)", () => {
-    // H1 (PR 268 review): Russian attaches case endings to names with no
-    // space - "Ивана", "Петра" - and the two-sided boundary rule silenced
-    // both sides, letting claims about different people collapse. The
-    // leading-only rule keeps the veto: each side anchors its own person
-    // through the inflected spelling and the sets are disjoint.
-    const ivan = person("ent-people-ivan", "Иван");
-    const petr = person("ent-people-petr", "Петр");
+  test("inflected names fire the protected-name path (leading-only boundary)", () => {
+    // H1 (PR 268 review): a language that attaches case endings to names
+    // with no space - the genitives "ნინოს", "ლაშას" - had the two-sided
+    // boundary rule silence both sides, letting claims about different
+    // people collapse. The leading-only rule keeps the veto: each side
+    // anchors its own person through the inflected spelling and the sets
+    // are disjoint.
+    const nino = person("ent-people-nino", "ნინო");
+    const lasha = person("ent-people-lasha", "ლაშა");
     const verdict = guardEntityMerge({
-      keepText: "Ивана повысили до директора",
-      dropText: "Петра повысили до директора",
-      entities: [ivan, petr],
+      keepText: "ნინოს ხელფასი გაიზარდა",
+      dropText: "ლაშას ხელფასი გაიზარდა",
+      entities: [nino, lasha],
     });
-    expect(verdict.keepAnchors).toEqual(["ent-people-ivan"]);
-    expect(verdict.dropAnchors).toEqual(["ent-people-petr"]);
+    expect(verdict.keepAnchors).toEqual(["ent-people-nino"]);
+    expect(verdict.dropAnchors).toEqual(["ent-people-lasha"]);
     expect(verdict.allowed).toBe(false);
   });
 

@@ -156,12 +156,12 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
   });
 
   test("non-ASCII title boundary is respected", () => {
-    writePref("pref-ru", {
+    writePref("pref-el", {
       kind: "preference",
-      topic: "ru",
+      topic: "el",
       status: "confirmed",
       principle: "x",
-      title: "Раздел",
+      title: "Ενότητα",
     });
     writePref(
       "pref-linker",
@@ -171,11 +171,11 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
         status: "confirmed",
         principle: "x",
       },
-      "В этом тексте есть Раздел вне ссылки.",
+      "Σε αυτό το κείμενο υπάρχει Ενότητα εκτός συνδέσμου.",
     );
-    const out = findUnlinkedMentions(vault, "pref-ru");
+    const out = findUnlinkedMentions(vault, "pref-el");
     expect(out.length).toBe(1);
-    expect(out[0]?.term).toBe("Раздел");
+    expect(out[0]?.term).toBe("Ενότητα");
   });
 
   test("single-codepoint term is rejected (too noisy)", () => {

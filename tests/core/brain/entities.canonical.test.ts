@@ -36,7 +36,7 @@ describe("normalizeEntityName", () => {
   });
 
   test("keeps non-latin scripts intact", () => {
-    expect(normalizeEntityName("Ада")).toBe("ада");
+    expect(normalizeEntityName("Άδα")).toBe("άδα");
   });
 });
 
@@ -84,7 +84,7 @@ describe("validateEntityCategory", () => {
 
 describe("sanitizeEntityLabel", () => {
   test("leaves clean labels byte-identical to a trim (backward compatible)", () => {
-    const clean = ["Ada", "Open Second Brain", "café", "Ада", "北京", "Node.js", "C++", "e.g"];
+    const clean = ["Ada", "Open Second Brain", "café", "Ադա", "北京", "Node.js", "C++", "e.g"];
     for (const label of clean) {
       expect(sanitizeEntityLabel(label)).toBe(label);
       // The intake pass must not shift the identity key of a clean label.
@@ -141,7 +141,7 @@ describe("sanitizeEntityLabel", () => {
 
 describe("validateEntityLabel", () => {
   test("accepts letter/digit labels in any script", () => {
-    for (const label of ["Ada", "café", "Ада", "北京", "R2D2", "42"]) {
+    for (const label of ["Ada", "café", "Ադա", "北京", "R2D2", "42"]) {
       expect(validateEntityLabel(label)).toEqual({ valid: true });
     }
   });
@@ -201,9 +201,9 @@ describe("assertValidEntityLabel", () => {
 
 describe("entityMatchForms", () => {
   test("sanitizes and normalizes valid forms, dropping junk", () => {
-    expect(entityMatchForms(["**Google**", "Ада", "***", "Foo."])).toEqual([
+    expect(entityMatchForms(["**Google**", "Άδα", "***", "Foo."])).toEqual([
       "google",
-      "ада",
+      "άδα",
       "foo",
     ]);
   });
@@ -382,7 +382,7 @@ describe("matchVariantsOccurIn - the word-boundary rule", () => {
     // The suspension is per neighbour script: a LATIN neighbour on the
     // leading side still blocks even in otherwise-CJK text, while the
     // trailing side is unchecked (H1) - "adable" reads as the hit plus
-    // an ending, like "Ивана" or "Annas".
+    // an ending, like "Ελένης" or "Annas".
     expect(matchVariantsOccurIn(["ada"], ["会ada議"])).toBe(true);
     expect(matchVariantsOccurIn(["ada"], ["会adable議"])).toBe(true);
     expect(matchVariantsOccurIn(["ada"], ["xada議"])).toBe(false);
@@ -416,13 +416,13 @@ describe("matchVariantsOccurIn - the word-boundary rule", () => {
 
   test("an inflected mention anchors: the boundary rule binds the leading side only", () => {
     // H1 (PR 268 review): every language that attaches endings to a name
-    // with no space lost its matches under the two-sided rule - Russian
-    // "Ивана/Ивану/Иваном", the German genitive "Annas". A trailing
-    // character is an ending until proven otherwise, so only the
-    // character BEFORE the hit must be a token edge.
-    expect(matchVariantsOccurIn(["иван"], ["иван"])).toBe(true);
-    expect(matchVariantsOccurIn(["иван"], ["ивана повысили до директора"])).toBe(true);
-    expect(matchVariantsOccurIn(["иван"], ["встреча с иваном перенесена"])).toBe(true);
+    // with no space lost its matches under the two-sided rule - the Greek
+    // genitive "Ελένης", the Finnish allative "Annalle", the German
+    // genitive "Annas". A trailing character is an ending until proven
+    // otherwise, so only the character BEFORE the hit must be a token edge.
+    expect(matchVariantsOccurIn(["ελένη"], ["ελένη"])).toBe(true);
+    expect(matchVariantsOccurIn(["ελένη"], ["η πρόταση της ελένης εγκρίθηκε"])).toBe(true);
+    expect(matchVariantsOccurIn(["anna"], ["raportti lähetettiin annalle eilen"])).toBe(true);
     expect(matchVariantsOccurIn(["anna"], ["annas buch liegt hier"])).toBe(true);
   });
 
@@ -547,7 +547,7 @@ describe("validateEntityLabel - lexicon verdict growth", () => {
     // verdicts do not run for caseless labels.
     expect(validateEntityLabel("the and of", { lexicon: lx })).toEqual({ valid: true });
     expect(validateEntityLabel("会議 notes", { lexicon: lx })).toEqual({ valid: true });
-    expect(validateEntityLabel("ада", { lexicon: lx })).toEqual({ valid: true });
+    expect(validateEntityLabel("άδα", { lexicon: lx })).toEqual({ valid: true });
   });
 
   test("a caseless-script handle suppresses both case verdicts", () => {

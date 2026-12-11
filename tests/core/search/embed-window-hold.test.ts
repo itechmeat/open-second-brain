@@ -96,11 +96,11 @@ const BAND_CONTENT = proseOfCodePoints(WINDOW * 6);
 
 /**
  * The undecided band, non-Latin half: the conservative bound fits (the
- * hold never acts on it) while the ceiling charges each Cyrillic code
- * point a full token (far over). The census reports this band; the hold
+ * hold never acts on it) while the ceiling charges each two-byte
+ * non-Latin code point a full token (far over). The census reports this band; the hold
  * must never act on it.
  */
-const UNDECIDED_CONTENT = "е".repeat(charLengthOverTokenBudget(WINDOW));
+const UNDECIDED_CONTENT = "ε".repeat(charLengthOverTokenBudget(WINDOW));
 
 let vault: string;
 let dbPath: string;

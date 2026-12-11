@@ -56,7 +56,7 @@ async function seedKeyword() {
     "# Foo\n\nThe quick brown fox jumps over the lazy dog. Foxes are interesting.",
   );
   writeMd(vault, "Other/bar.md", "# Bar\n\nA different note about cats and turtles.");
-  writeMd(vault, "Notes/ru.md", "# Ru\n\nКириллический текст про брожение тестового зерна.");
+  writeMd(vault, "Notes/el.md", "# El\n\nΈνα κείμενο για τη ζύμωση του δοκιμαστικού σιταριού.");
   return makeConfig({ vault, dbPath });
 }
 
@@ -252,12 +252,12 @@ test("search returns empty (no error) when no results match", async () => {
   expect(out.total).toBe(0);
 });
 
-test("search supports Cyrillic query against Cyrillic content", async () => {
+test("search supports a non-Latin query against content in the same script", async () => {
   const cfg = await seedKeyword();
   await indexVault(cfg);
-  const out = await search(cfg, { query: "брожение", limit: 5 });
+  const out = await search(cfg, { query: "ζύμωση", limit: 5 });
   expect(out.results.length).toBe(1);
-  expect(out.results[0]?.path).toBe("Notes/ru.md");
+  expect(out.results[0]?.path).toBe("Notes/el.md");
 });
 
 test("search supports unspaced CJK query segments without polluting result content", async () => {

@@ -70,12 +70,12 @@ describe("tags detector - malformed", () => {
   });
 
   test("Unicode tokens ride the index too and are not reported malformed", () => {
-    writeNote("Brain/notes/a.md", "#кодинг note");
+    writeNote("Brain/notes/a.md", "#კოდირება note");
     expect(byClass(tagsFindings(), "malformed")).toHaveLength(0);
-    const values = extractLinks("#кодинг note")
+    const values = extractLinks("#კოდირება note")
       .filter((l) => l.linkType === "tag")
       .map((l) => l.linkText);
-    expect(values).toContain("кодинг");
+    expect(values).toContain("კოდირება");
   });
 
   test("tokens both rules reject (pure numeric) are not reported", () => {

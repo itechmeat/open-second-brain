@@ -65,7 +65,7 @@ const WORDS = [
   "Café",
   "naïve",
   "résumé",
-  "Привет",
+  "Χαίρετε",
   "emoji🙂",
   "don't",
   "x=1;",

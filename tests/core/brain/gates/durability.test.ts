@@ -30,7 +30,7 @@ describe("classifyDurability - determinism (pure)", () => {
       "step 3/10 done",
       "run-20260718-120000",
       "process died with SIGKILL",
-      "Это важное правило для команды",
+      "Αυτός είναι ένας σημαντικός κανόνας για την ομάδα",
       "重要な設計上の決定です",
     ];
     for (const s of samples) {
@@ -160,7 +160,7 @@ describe("classifyDurability - verdict + reason naming", () => {
 describe("language agnosticism (no built-in word lists)", () => {
   test("plain non-Latin sentences carry no structural signal - durable", () => {
     const durableNonLatin = [
-      "Это важное правило для нашей команды", // Russian
+      "זהו כלל חשוב עבור הצוות שלנו", // Hebrew
       "重要な設計上の決定を記録する", // Japanese
       "هذه قاعدة مهمة للفريق", // Arabic
       "이것은 팀을 위한 중요한 규칙입니다", // Korean
@@ -175,7 +175,7 @@ describe("language agnosticism (no built-in word lists)", () => {
     // The SAME structural shape embedded in non-Latin prose is still caught -
     // structure, not language, is what the gate reads.
     expect(classifyDurability("ログは /tmp/run.log にあります").durable).toBe(false);
-    expect(classifyDurability("прогресс 3/10 готово").durable).toBe(false);
+    expect(classifyDurability("प्रगति 3/10 पूरी").durable).toBe(false);
   });
 });
 

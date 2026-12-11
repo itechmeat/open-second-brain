@@ -136,14 +136,14 @@ After table.`;
   expect(tableChunk?.content).toContain("| 3 | 4 |");
 });
 
-test("UTF-8 Cyrillic content roundtrips and tokenises sensibly", () => {
-  const text = `# Привет
+test("UTF-8 content in a spaced non-Latin script roundtrips and tokenises sensibly", () => {
+  const text = `# Γεια σας
 
-Это тестовая строка с кириллицей. Привет, мир!`;
-  const r = chunkMarkdown(text, "ru-doc");
+Αυτή είναι μια σύντομη γραμμή δοκιμής. Γεια σου, κόσμε!`;
+  const r = chunkMarkdown(text, "el-doc");
   expect(r.chunks.length).toBe(1);
-  expect(r.chunks[0]?.content).toContain("Привет");
-  expect(r.chunks[0]?.content).toContain("кириллицей");
+  expect(r.chunks[0]?.content).toContain("Γεια σας");
+  expect(r.chunks[0]?.content).toContain("δοκιμής");
   expect(r.chunks[0]?.tokenCount).toBeGreaterThan(5);
 });
 

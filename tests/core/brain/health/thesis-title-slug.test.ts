@@ -2,8 +2,8 @@
  * Thesis slugs keep letters of any script, and a thesis an older release
  * stored under its Latin-only slug stays the same record.
  *
- * Before, `slugify` dropped every non-Latin letter, so "Удалёнка повышает
- * velocity" and "Офис повышает velocity" were both `velocity` and the
+ * Before, `slugify` dropped every non-Latin letter, so "Η τηλεργασία αυξάνει
+ * velocity" and "Το γραφείο αυξάνει velocity" were both `velocity` and the
  * second was refused as "thesis already exists"; a statement with no Latin
  * letter was `unnamed-<hash>`.
  */
@@ -24,7 +24,7 @@ import {
 import { slugify } from "../../../../src/core/vault.ts";
 
 const NOW = new Date("2026-07-08T12:00:00Z");
-const CYRILLIC = "Удалёнка повышает velocity";
+const SPACED_NON_LATIN = "Η τηλεργασία αυξάνει velocity";
 const CJK = "远程办公提高长期效率";
 
 let vault: string;
@@ -55,19 +55,19 @@ function storeUnderOldSlug(statement: string): string {
 }
 
 describe("thesis slugs of non-Latin statements", () => {
-  test("a Cyrillic or CJK statement keeps its words", () => {
-    expect(record(CYRILLIC).slug).toBe("удалёнка-повышает-velocity");
+  test("a statement in a spaced non-Latin script or in CJK keeps its words", () => {
+    expect(record(SPACED_NON_LATIN).slug).toBe("η-τηλεργασία-αυξάνει-velocity");
     expect(record(CJK).slug).toBe("远程办公提高长期效率");
   });
 
-  test("two statements that differ only in Cyrillic words can both be recorded", () => {
-    record("Удалёнка повышает velocity");
-    expect(record("Офис повышает velocity").slug).toBe("офис-повышает-velocity");
+  test("two statements that differ only in non-Latin words can both be recorded", () => {
+    record("Η τηλεργασία αυξάνει velocity");
+    expect(record("Το γραφείο αυξάνει velocity").slug).toBe("το-γραφείο-αυξάνει-velocity");
   });
 });
 
 describe("a thesis stored under its old Latin-only slug", () => {
-  for (const statement of [CYRILLIC, CJK]) {
+  for (const statement of [SPACED_NON_LATIN, CJK]) {
     test(`its statement finds it on show, update, support and close (${statement})`, () => {
       const old = storeUnderOldSlug(statement);
       expect(showThesis(vault, statement)?.slug).toBe(old);
@@ -86,10 +86,10 @@ describe("a thesis stored under its old Latin-only slug", () => {
   }
 
   test("another statement that shared the old slug does not reach the page", () => {
-    storeUnderOldSlug(CYRILLIC);
-    expect(showThesis(vault, "Офис повышает velocity")).toBeNull();
-    expect(() => closeThesis(vault, "Офис повышает velocity")).toThrow(ThesisError);
-    expect(record("Офис повышает velocity").slug).toBe("офис-повышает-velocity");
+    storeUnderOldSlug(SPACED_NON_LATIN);
+    expect(showThesis(vault, "Το γραφείο αυξάνει velocity")).toBeNull();
+    expect(() => closeThesis(vault, "Το γραφείο αυξάνει velocity")).toThrow(ThesisError);
+    expect(record("Το γραφείο αυξάνει velocity").slug).toBe("το-γραφείο-αυξάνει-velocity");
   });
 });
 

@@ -59,9 +59,9 @@ describe("parseWikilinkRich - heading anchor", () => {
   });
 
   test("heading with non-ASCII characters", () => {
-    const r = parseWikilinkRich("[[Note#Раздел]]");
+    const r = parseWikilinkRich("[[Note#Բաժին]]");
     expect(r.target).toBe("Note");
-    expect(r.anchor).toBe("Раздел");
+    expect(r.anchor).toBe("Բաժին");
   });
 
   test("anchor on folder-prefixed target", () => {

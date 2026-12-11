@@ -19,10 +19,10 @@ describe("tokenise", () => {
     expect(tokens.has(";")).toBe(false);
   });
 
-  test("keeps multi-byte (Cyrillic) tokens", () => {
-    const tokens = tokenise("Используй императив");
-    expect(tokens.has("используй")).toBe(true);
-    expect(tokens.has("императив")).toBe(true);
+  test("keeps multi-byte tokens of a non-Latin script", () => {
+    const tokens = tokenise("Χρησιμοποίησε προστακτική");
+    expect(tokens.has("χρησιμοποίησε")).toBe(true);
+    expect(tokens.has("προστακτική")).toBe(true);
   });
 
   test("filters single-character tokens", () => {

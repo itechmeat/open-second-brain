@@ -44,7 +44,7 @@ async function fixture() {
     },
     {
       chunkIndex: 1,
-      content: "брожу по тихим улицам петербурга. white nights.",
+      content: "הלכתי ברחובות השקטים של העיר. white nights.",
       contentHash: "c2",
       startLine: 2,
       endLine: 2,
@@ -120,9 +120,9 @@ test("runFtsQuery respects path_prefix filter", async () => {
   await store.close();
 });
 
-test("runFtsQuery finds Cyrillic content", async () => {
+test("runFtsQuery finds content in a non-Latin script", async () => {
   const { store, d1 } = await fixture();
-  const hits = runFtsQuery(store, "тихим", { limit: 10 });
+  const hits = runFtsQuery(store, "השקטים", { limit: 10 });
   expect(hits.length).toBe(1);
   expect(hits[0]?.documentId).toBe(d1);
   await store.close();

@@ -37,18 +37,18 @@ describe("detectTemporalIntent (pure)", () => {
   });
 
   test("a non-Latin-script query with an ISO date is detected identically to the English one", () => {
-    // The language-agnostic proof: the same ISO token surrounded by
-    // Cyrillic, by Han characters with NO whitespace at all, and by
-    // English must produce byte-identical windows.
+    // The language-agnostic proof: the same ISO token surrounded by a
+    // spaced non-Latin script, by Han characters with NO whitespace at
+    // all, and by English must produce byte-identical windows.
     const english = detectTemporalIntent("incident 2024-06-15 report", NOW);
-    const cyrillic = detectTemporalIntent("инцидент 2024-06-15 отчёт", NOW);
+    const spaced = detectTemporalIntent("περιστατικό 2024-06-15 αναφορά", NOW);
     const han = detectTemporalIntent("事故2024-06-15报告", NOW);
     expect(english).not.toBeNull();
-    expect(cyrillic!.range).toEqual(english!.range);
+    expect(spaced!.range).toEqual(english!.range);
     expect(han!.range).toEqual(english!.range);
-    expect(cyrillic!.signature).toBe(english!.signature);
+    expect(spaced!.signature).toBe(english!.signature);
     expect(han!.signature).toBe(english!.signature);
-    expect(cyrillic!.historical).toBe(english!.historical);
+    expect(spaced!.historical).toBe(english!.historical);
   });
 
   test("two ISO tokens span the earliest day-start to the latest day-end", () => {
