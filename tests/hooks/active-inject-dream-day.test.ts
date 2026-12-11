@@ -17,6 +17,7 @@ import {
   writeDreamTriggerRecord,
 } from "../../src/core/brain/dream-trigger/record.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
@@ -128,7 +129,8 @@ describe("the dream day check at session start", () => {
       `<untrusted_source origin="pulse-board">\nPulse board (en), project ` +
         `open-second-brain: 0 open, 0 answered, 0 notices, 0 stale.\n` +
         `Each turn: merge, release, verdict, failure, published task, changed ` +
-        `decision, on the board with brain_pulse.\n</untrusted_source>\n\n` +
+        `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer.en}` +
+        `\n</untrusted_source>\n\n` +
         `Runtime notices:\n- [info] ${note}`,
     );
     const second = await runHook("true");

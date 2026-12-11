@@ -308,11 +308,11 @@ describe("a dropped clause takes its punctuation and leaves its lead-in", () => 
     });
     const [body] = text.split(WITHHELD_BLOCK_HEADING);
     expect(body).not.toContain("compact first-pass tool set");
-    expect(paragraphOpening(text, "A tool the catalog")).toBe(
-      "A tool the catalog surface alone omits from\n" +
-        "tools/list stays CALLABLE via tools/call — the omission keeps schema\n" +
-        "tokens out of your prompt until needed. A tool a runtime capability\n" +
-        "window withholds is not callable at all.",
+    expect(paragraphOpening(text, "A tool only the catalog")).toBe(
+      "A tool only the catalog surface omits from\n" +
+        "tools/list stays CALLABLE via tools/call, which keeps schema tokens\n" +
+        "out of your prompt until needed. A tool a runtime capability window\n" +
+        "withholds is not callable at all.",
     );
     expect(body).toContain("Second pass: call tool_hydrate");
   });
@@ -606,12 +606,19 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     ],
   ],
   [
-    "every ask is raised and named",
+    "every ask is raised and named, and no item means nothing is asked",
     [
       "Raise every question, approval or action you need from the owner as an item with brain_pulse before your turn ends",
       "name its token on the chat line that asks it",
+      "The owner reacts only to the board: a chat-only ask does not exist",
+      "never end a turn waiting for the owner's word without that item",
+      "Decide, do and report what is reversible and inside the ordered work",
+      "An item is for what is the owner's: an irreversible or outward step, new scope, a real ambiguity",
+      "Raise one holding up part of the work as continuing, with your assumption",
+      "blocked only when no safe work remains",
     ],
   ],
+  ["the parent's duty", ["which its parent raises or decides"]],
   ["showing an item", ["=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing"]],
   [
     "a token of another project",
@@ -649,7 +656,7 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "the change text",
     [
       "Any item or lines change carries change_text",
-      "the owner's notification of what changed and for what",
+      "one short plain sentence telling the owner what changed and for what",
       "A change text is read aloud to the owner",
       "on a raise it is the item's gist in one sentence",
       "no address, e-mail address, file path or file name, item token, identifier, hash, call or flag",
@@ -659,7 +666,7 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   [
     "the board language and the owner's",
     [
-      "Write every text the owner reads on the board in the board language each brain_pulse answer names",
+      "Write every text the owner reads on the board in the language each brain_pulse answer names",
       "give owner_language, the language the owner writes to you in, and leave it out when no owner is in the conversation",
     ],
   ],

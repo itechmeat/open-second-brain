@@ -25,10 +25,23 @@ import { readFileSync, existsSync } from "node:fs";
 
 export interface ToolCall {
   readonly name: string;
+  /**
+   * The call's input as the transcript holds it: an object (Claude Code)
+   * or the serialized arguments (Codex). Absent when the transcript
+   * records none.
+   */
+  readonly input?: unknown;
 }
 
 export interface TurnSignal {
   readonly toolCalls: readonly ToolCall[];
+  /**
+   * The text of the user message that started the turn (the boundary the
+   * tool calls are counted from), or null when the transcript holds none
+   * or gives it no text. The end-of-turn ask check shows a decision model
+   * its head, cut, beside the answer it judges.
+   */
+  readonly userPrompt: string | null;
   /**
    * Plain-text shell commands the agent ran this turn. Surfaced
    * separately from `toolCalls` because the Stop guardrail wants to
@@ -85,7 +98,7 @@ export function detectFormat(firstLine: string): Format {
   return "unknown";
 }
 
-const EMPTY_SIGNAL: TurnSignal = { toolCalls: [], bashCommands: [] };
+const EMPTY_SIGNAL: TurnSignal = { toolCalls: [], bashCommands: [], userPrompt: null };
 
 export function parseTranscript(jsonl: string): TurnSignal {
   const lines = jsonl.split(/\r?\n/).filter((l) => l.length > 0);
@@ -119,6 +132,10 @@ interface ClaudeContentBlock {
 
 interface ClaudeRecord {
   readonly type?: string;
+  /** A record the host wrote, not the person: a loaded skill, a hook's feedback. */
+  readonly isMeta?: boolean;
+  /** The summary a compaction left in place of the earlier turns. */
+  readonly isCompactSummary?: boolean;
   readonly message?: {
     readonly role?: string;
     readonly content?: ClaudeContentBlock[] | string;
@@ -156,14 +173,37 @@ function parseClaude(lines: readonly string[]): TurnSignal {
     if (!Array.isArray(content)) continue;
     for (const block of content) {
       if (block?.type !== "tool_use" || typeof block.name !== "string") continue;
-      toolCalls.push({ name: block.name });
+      toolCalls.push({ name: block.name, input: block.input });
       if (block.name === "Bash") {
         const cmd = block.input?.command;
         if (typeof cmd === "string") bashCommands.push(cmd);
       }
     }
   }
-  return { toolCalls, bashCommands };
+  return { toolCalls, bashCommands, userPrompt: claudeUserPrompt(records[boundary]!) };
+}
+
+/**
+ * The person's words of a user record: its string content or its text
+ * blocks, with any `<system-reminder>` span removed. Null for a record the
+ * person did not write (a host's meta record, a compaction summary, a
+ * background task's notification): a turn it started has no owner message.
+ */
+function claudeUserPrompt(record: ClaudeRecord): string | null {
+  if (record.isMeta === true || record.isCompactSummary === true) return null;
+  const content = record.message?.content;
+  const raw =
+    typeof content === "string"
+      ? content
+      : Array.isArray(content)
+        ? content
+            .filter((block) => block?.type === "text" && typeof block.text === "string")
+            .map((block) => block.text)
+            .join("\n")
+        : "";
+  if (raw.trimStart().startsWith("<task-notification>")) return null;
+  const text = raw.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/gu, " ");
+  return text.trim() === "" ? null : text;
 }
 
 // Claude marks tool-results as `type: "user"` records that carry a
@@ -221,14 +261,18 @@ function parseCodex(lines: readonly string[]): TurnSignal {
       (p.type === "function_call" || p.type === "custom_tool_call") &&
       typeof p.name === "string"
     ) {
-      toolCalls.push({ name: p.name });
+      toolCalls.push({ name: p.name, input: p.arguments });
       if (p.name === "exec_command" || p.name === "shell") {
         const cmd = extractCodexShellCommand(p.arguments);
         if (cmd !== null) bashCommands.push(cmd);
       }
     }
   }
-  return { toolCalls, bashCommands };
+  const content = records[boundary]!.payload?.content;
+  const text = Array.isArray(content)
+    ? content.map((c) => (typeof c?.text === "string" ? c.text : "")).join("\n")
+    : "";
+  return { toolCalls, bashCommands, userPrompt: text.trim() === "" ? null : text };
 }
 
 // Codex serialises function_call `arguments` as a JSON string. Pull

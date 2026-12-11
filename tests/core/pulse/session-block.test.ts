@@ -9,11 +9,13 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  PULSE_BLOCK_CHARS,
   PULSE_REFRESH_LOCK,
   PULSE_SNAPSHOT_FILE,
   PULSE_STATE_DIR,
   PULSE_STREAM,
 } from "../../../src/core/pulse/constants.ts";
+import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { pulseWrite } from "../../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -107,10 +109,10 @@ function items(specs: ReadonlyArray<Partial<ItemSpec>>): { records: StoreRecord[
  */
 const FOOTER_EN =
   "Each turn: merge, release, verdict, failure, published task, changed " +
-  "decision, on the board with brain_pulse.";
+  `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer.en}`;
 const FOOTER_RU =
   "Итог этого хода (слияние, релиз, вердикт, сбой, задача, решение) на доску: " +
-  "поднимите через brain_pulse.";
+  `поднимите через brain_pulse. ${PULSE_ASK_RULE.footer.ru}`;
 
 describe("the block of a group (pulseSessionBlock)", () => {
   test("one open item renders the header, its line and the closing line", () => {
@@ -148,7 +150,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
     const { records } = items(Array.from({ length: 25 }, () => ({ summary })));
     for (const measure of [utf16Length, utf8Bytes]) {
       const block = blockOf(records, "alpha", { measure });
-      expect(measure(block)).toBeLessThanOrEqual(400);
+      expect(measure(block)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
       const shown = block.split("\n").filter((line) => line.startsWith("=")).length;
       expect(shown).toBeGreaterThan(0);
       expect(block.endsWith(`+${25 - shown} more`)).toBe(true);
@@ -391,7 +393,7 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
         names: { "my-app": long },
         measure,
       });
-      expect(measure(block)).toBeLessThanOrEqual(400);
+      expect(measure(block)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     }
   });
 
@@ -414,7 +416,7 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
       });
       expect(block.split("\n")[0]).toContain(`project ${"&lt;b>".repeat(21)}x:`);
       expect(block.split("\n").some((line) => line.startsWith("=ma2 "))).toBe(true);
-      expect(measure(block)).toBeLessThanOrEqual(400);
+      expect(measure(block)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     }
   });
 
@@ -428,12 +430,12 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
       });
     // In bytes the least block with the whole name takes 415: the name is cut.
     const bytes = named(utf8Bytes);
-    expect(utf8Bytes(bytes)).toBeLessThanOrEqual(400);
+    expect(utf8Bytes(bytes)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     expect(bytes.split("\n")[0]).toMatch(/^Пульс \(ru\), проект (😀)+\.\.\.: открыто: 1, /u);
     expect(bytes).not.toContain(long);
     // In UTF-16 code units it fits whole.
     const units = named(utf16Length);
-    expect(utf16Length(units)).toBeLessThanOrEqual(400);
+    expect(utf16Length(units)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     expect(units.split("\n")[0]).toContain(`проект ${long}:`);
   });
 });

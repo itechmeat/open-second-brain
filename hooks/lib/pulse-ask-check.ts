@@ -63,19 +63,62 @@
  * still does its own work on every Stop: the guardrail's switch in the
  * machine config, the transcript and the hand-over.
  *
+ * The other half of the rule (the pulse ask rule, both halves): no item
+ * on the board means nothing is asked, so an agent never ends a turn
+ * waiting for the owner's word. A closing line such as "Waiting for your
+ * word" or "Say do the pass and I will" has no question mark, so:
+ *
+ * 1. Structural gates first, no prose read. The check stays silent when
+ *    this turn raised or edited an ask (a `brain_pulse` write of the turn
+ *    whose change is a raise or an edit of something but a notice, or a
+ *    write through the shell bridge `o2b tool-call brain_pulse`, read
+ *    coarsely: any write counts), when the session already holds an open
+ *    ask of its own (the snapshot item's `session`, the stamp of the
+ *    session that raised it, equal to this session's stamp), or when the
+ *    payload says background work is still running (`background_tasks`
+ *    of Claude Code, `backgroundTasks` of Grok Build: a non-empty list).
+ * 2. The question-mark rule above, as before: its hit names the source
+ *    `question_mark`.
+ * 3. Where none fired, the last line of the closing prose names no ask's
+ *    token, and a decision model is configured and enabled for
+ *    the `pulse_ask` use (`src/core/pulse/ask-verdict.ts`; on by default
+ *    where a decision model is enabled, never enabling one): the closing
+ *    prose of the message, code and quoted lines removed, and the head of
+ *    the owner's last message from the transcript (none when the person
+ *    did not start the turn), both cut, go to the
+ *    model for one binary verdict under the hook's budget, fail open. A
+ *    verdict of waiting is a hit with the source `model`. With no decision
+ *    model nothing guesses from phrases: an ask without a question mark is
+ *    still missed there.
+ *
+ * The text of a hit names two ways and no third: raise the item and name
+ * its token on that line, or take the decision and do the step now.
+ *
  * Limits (stated in the spec and the documentation): an advisory
- * heuristic. It misses an ask without a question mark, takes a rhetorical
- * or quoted question outside code for an ask, cannot tell that the token on
- * a line belongs to that line's question, and guarantees nothing about what
- * the agent then does. The hook continues the turn at most once
- * (`stop_hook_active`). Never throws.
+ * heuristic. The question-mark rule takes a rhetorical or quoted question
+ * outside code for an ask and cannot tell that the token on a line belongs
+ * to that line's question; the model's verdict is a probability held to a
+ * threshold, wrong sometimes in both directions; neither guarantees
+ * anything about what the agent then does. The hook continues the turn at
+ * most once (`stop_hook_active`). Never throws.
  */
 
+import { sessionStamp } from "../../src/core/agent-context/session-identity.ts";
 import { resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
+import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
+import {
+  askVerdictConfig,
+  closingProse,
+  runAskVerdict,
+  type AskVerdictFn,
+} from "../../src/core/pulse/ask-verdict.ts";
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
+import { detectHookRuntime, runsPulseToolWrite } from "./detect.ts";
 import { automatedRun } from "./automated-run.ts";
 import type { HookPayloadBase } from "./stdin.ts";
+import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
+import type { TurnSignal } from "./transcript.ts";
 
 /** The item kind whose token covers no question: a notice asks the owner nothing. */
 const NOTICE_KIND = "notice";
@@ -302,6 +345,92 @@ export function uncoveredQuestionLines(message: string, tokens: Iterable<string>
   return questionLines(message).filter((line) => !known.some((t) => namesToken(line, t)));
 }
 
+/** Where a hit came from: the question-mark rule or the decision model. */
+export type PulseAskSource = "question_mark" | "model";
+
+/** A hit: the text that continues the turn, and where it came from. */
+export interface PulseAskVerdict {
+  readonly text: string;
+  readonly source: PulseAskSource;
+}
+
+/** The verdict source as the audit line names it. */
+export function verdictSourceText(source: PulseAskSource): string {
+  return source === "model" ? "decision model" : "question mark";
+}
+
+/**
+ * How long the decision model may take, in ms: under the hooks' own
+ * ceiling, and the request itself is bounded again by the config's hook
+ * budget.
+ */
+export const PULSE_ASK_DECISION_WAIT_MS = 1500;
+
+/** A tool call of `brain_pulse`, bare or under a server's prefix. */
+const PULSE_TOOL_NAME_RE = /(?:^|__)brain_pulse$/u;
+
+/** The changes of a write that put an ask on the board or edit one. */
+const ASK_ACTIONS: ReadonlySet<string> = new Set(["raise", "edit"]);
+
+/**
+ * Whether a `brain_pulse` call raised or edited an ask: a write whose
+ * change list holds a raise or an edit of something but a notice. The
+ * input is an object (Claude Code) or the serialized arguments (Codex);
+ * one that cannot be read raised nothing.
+ */
+function callRaisesAsk(input: unknown): boolean {
+  let args: unknown = input;
+  if (typeof args === "string") {
+    try {
+      args = JSON.parse(args);
+    } catch {
+      return false;
+    }
+  }
+  if (args === null || typeof args !== "object") return false;
+  const write = args as { readonly op?: unknown; readonly changes?: unknown };
+  if (write.op !== "write" || !Array.isArray(write.changes)) return false;
+  return write.changes.some((change) => {
+    if (change === null || typeof change !== "object") return false;
+    const { action, kind } = change as { readonly action?: unknown; readonly kind?: unknown };
+    return ASK_ACTIONS.has(String(action)) && kind !== NOTICE_KIND;
+  });
+}
+
+/** Whether the turn's signal shows an ask raised or edited in this turn. */
+function turnRaisedAsk(turn: TurnSignal | null): boolean {
+  if (turn === null) return false;
+  if (
+    turn.toolCalls.some((call) => PULSE_TOOL_NAME_RE.test(call.name) && callRaisesAsk(call.input))
+  )
+    return true;
+  return turn.bashCommands.some((command) => runsPulseToolWrite(command));
+}
+
+/** One item of a snapshot, as the two gates below read it. */
+interface GateItem {
+  readonly state: string;
+  readonly kind: string;
+  readonly session?: string | null;
+}
+
+/**
+ * Whether `snapshot` holds an open ask raised by the session whose stamp
+ * is `session`: any project, a question, an approval or an action. An item
+ * of a snapshot that names no session (an earlier release) is no one's.
+ */
+function openAskOfSession(
+  snapshot: { readonly groups: ReadonlyArray<{ readonly items: ReadonlyArray<GateItem> }> },
+  session: string | null,
+): boolean {
+  if (session === null) return false;
+  return snapshot.groups.some((group) =>
+    group.items.some(
+      (item) => item.state === "open" && item.kind !== NOTICE_KIND && item.session === session,
+    ),
+  );
+}
+
 /** One line, cut to {@link PULSE_ASK_QUOTE_CHARS} characters with a cut mark. */
 function cut(line: string): string {
   const chars = [...line];
@@ -310,27 +439,50 @@ function cut(line: string): string {
     : `${chars.slice(0, PULSE_ASK_QUOTE_CHARS - 1).join("")}…`;
 }
 
+/** The last line of a closing prose (`closingProse`), whole; "" when there is none. */
+function lastProseLine(closing: string): string {
+  return closing.split("\n").findLast((line) => line.trim() !== "") ?? "";
+}
+
 /**
- * The text that continues the turn for the uncovered `lines` (design
- * D7.2): their count, at most three of them quoted and cut, the way to
- * raise them, and that a line which asks the owner nothing needs nothing.
- * It says that a notice asks nothing, so an agent that named a notice's
- * token on its question understands the flag (change pulse-notices).
- * Pure.
+ * The two ways out of a hit, the same for both sources, with the boundary
+ * that picks one (the pulse ask rule): no third way, so no offer to finish
+ * unchanged.
  */
-export function pulseAskText(lines: ReadonlyArray<string>): string {
-  const n = lines.length;
-  const one = n === 1;
+const WAYS_OUT =
+  "Raise %s with brain_pulse and name its token on that line when it is the owner's (an " +
+  "irreversible or outward step, new scope, a real ambiguity); otherwise take the decision " +
+  "yourself and do the step now. Never finish waiting for the owner's word.";
+
+/**
+ * The text that continues the turn for a hit (design D7.2, the pulse ask
+ * rule). From the question-mark rule (`lines`, the uncovered question
+ * lines): their count, at most three of them quoted and cut. From the
+ * decision model (`lines` holds the closing line it judged): that the
+ * answer withholds a step or asks the owner to choose or approve. Both say
+ * that a notice asks nothing, so an agent that named a notice's token
+ * understands the flag, and both name the two ways out and no third. Pure.
+ */
+export function pulseAskText(lines: ReadonlyArray<string>, source: PulseAskSource): string {
   const quoted = lines
     .slice(0, PULSE_ASK_QUOTED_LINES)
     .map((line) => `"${cut(line)}"`)
     .join(", ");
+  if (source === "model") {
+    return (
+      "Open Second Brain: your answer withholds a step until the owner's word, or asks the " +
+      "owner to choose or approve, and names no pulse item that asks the owner (a notice asks " +
+      `nothing): ${quoted}. ` +
+      WAYS_OUT.replace("%s", "it")
+    );
+  }
+  const n = lines.length;
+  const one = n === 1;
   return (
     `Open Second Brain: ${n} ${one ? "line" : "lines"} of your answer ` +
     `${one ? "asks" : "ask"} the owner a question and ${one ? "names" : "name"} no pulse ` +
-    `item that asks the owner (a notice asks nothing): ${quoted}. Raise each with ` +
-    "brain_pulse and name its token on that line. " +
-    "If a line asks the owner nothing, finish without changing anything."
+    `item that asks the owner (a notice asks nothing): ${quoted}. ` +
+    WAYS_OUT.replace("%s", "each")
   );
 }
 
@@ -340,20 +492,44 @@ function subagent(payload: HookPayloadBase): boolean {
   return typeof id === "string" && id.length > 0;
 }
 
+/**
+ * Whether the payload says background work is still running: Claude Code's
+ * `background_tasks` or Grok Build's `backgroundTasks`, a non-empty list.
+ */
+function backgroundWorkRunning(payload: HookPayloadBase): boolean {
+  for (const key of ["background_tasks", "backgroundTasks"]) {
+    const value = (payload as Record<string, unknown>)[key];
+    if (Array.isArray(value) && value.length > 0) return true;
+  }
+  return false;
+}
+
 /** What the check reads beside the payload; the process's own by default. */
 export interface PulseAskCheckOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly configPath?: string;
+  /**
+   * The turn's signal from the transcript; absent, no gate of the turn
+   * applies and the model sees no prompt.
+   */
+  readonly turn?: TurnSignal;
+  /** The vault of the config, for the decision model's vault opt-out; absent, none. */
+  readonly vault?: string | null;
+  /** An injected verdict function (tests); the production one calls the decision model. */
+  readonly verdict?: AskVerdictFn;
+  /** An injected decision provider (tests) for the production verdict function. */
+  readonly provider?: DecisionProvider;
 }
 
 /**
- * The ask check's text for a Stop `payload`, or `null` when it has nothing
- * to say or must stay silent (see the module docblock). Never throws.
+ * The ask check's verdict for a Stop `payload`, or `null` when it has
+ * nothing to say or must stay silent (see the module docblock). Never
+ * throws.
  */
-export async function pulseAskCheck(
+export async function pulseAskVerdict(
   payload: HookPayloadBase,
   options: PulseAskCheckOptions = {},
-): Promise<string | null> {
+): Promise<PulseAskVerdict | null> {
   try {
     const env = options.env ?? process.env;
     const { configPath } = options;
@@ -368,9 +544,21 @@ export async function pulseAskCheck(
     // here (that read the folder's pointer file with no bound: review of
     // the asks, finding 3).
     if (typeof payload.cwd !== "string" || payload.cwd.trim() === "") return null;
-    // The message first: one that asks nothing touches nothing on disk.
-    if (questionLines(message).length === 0) return null;
+    // The structural gates, which read no prose.
+    if (backgroundWorkRunning(payload)) return null;
+    const turn = options.turn ?? null;
+    if (turnRaisedAsk(turn)) return null;
+    // The message next: one that asks nothing and offers a model no prose
+    // touches nothing more on disk.
+    const questions = questionLines(message);
+    const closing = closingProse(message);
+    if (questions.length === 0 && closing === "") return null;
     if (!resolvePulseAskCheckEnabled(configPath)) return null;
+    // Whether a model judges at all is read before the board: with the use
+    // off and no question line, the snapshot is not read.
+    const config = askVerdictConfig(configPath, options.vault ?? null, options.env);
+    const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
+    if (questions.length === 0 && !modelOn) return null;
     const [{ openPulseStore }, { readPulseSnapshot }] = await Promise.all([
       import("../../src/core/pulse/handler.ts"),
       import("../../src/core/pulse/snapshot.ts"),
@@ -379,6 +567,17 @@ export async function pulseAskCheck(
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;
+    // The session's stamp by the one rule both sides resolve it by: the
+    // launcher's variable, else the host's own session id on Claude Code.
+    const runtime = detectHookRuntime(payload, env as Record<string, string | undefined>);
+    const session = sessionStamp({
+      env,
+      hostSessionId:
+        runtime === "claudecode" && typeof payload.session_id === "string"
+          ? payload.session_id
+          : null,
+    });
+    if (openAskOfSession(snapshot, session)) return null;
     // Only an ask covers a question: a notice is news, counted apart from
     // what waits for the owner, and asks nothing (change pulse-notices).
     const tokens = snapshot.groups.flatMap((group) =>
@@ -390,8 +589,42 @@ export async function pulseAskCheck(
         .map((item) => item.number),
     );
     const uncovered = uncoveredQuestionLines(message, tokens);
-    return uncovered.length === 0 ? null : pulseAskText(uncovered);
+    if (uncovered.length > 0)
+      return { text: pulseAskText(uncovered, "question_mark"), source: "question_mark" };
+    // The question-mark rule found nothing uncovered: a decision model may
+    // still see a wait. Fail open on anything but a verdict of waiting.
+    if (!modelOn || config === null || closing === "") return null;
+    // A closing line that names an ask's token carries that ask: no prose
+    // is sent for it.
+    const last = lastProseLine(closing);
+    if (tokens.some((token) => namesToken(last, token))) return null;
+    const verdict =
+      options.verdict ??
+      ((input) =>
+        runAskVerdict(config, {
+          ...input,
+          ...(options.provider !== undefined ? { provider: options.provider } : {}),
+        }));
+    const answer = await verdict({
+      closing,
+      prompt: turn?.userPrompt ?? null,
+      remainingMs: PULSE_ASK_DECISION_WAIT_MS,
+      ...(options.env !== undefined ? { env: options.env } : {}),
+    });
+    if (answer !== "waiting") return null;
+    return { text: pulseAskText([last], "model"), source: "model" };
   } catch {
     return null;
   }
+}
+
+/**
+ * The ask check's text for a Stop `payload`, or `null` when it has nothing
+ * to say or must stay silent (see the module docblock). Never throws.
+ */
+export async function pulseAskCheck(
+  payload: HookPayloadBase,
+  options: PulseAskCheckOptions = {},
+): Promise<string | null> {
+  return (await pulseAskVerdict(payload, options))?.text ?? null;
 }

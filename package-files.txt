@@ -1406,6 +1406,8 @@ src/core/process/run-program.ts
 src/core/project-manifests.ts
 src/core/pulse/adopt.ts
 src/core/pulse/append-order.ts
+src/core/pulse/ask-rule.ts
+src/core/pulse/ask-verdict.ts
 src/core/pulse/change-context.ts
 src/core/pulse/change-values.ts
 src/core/pulse/checkpoint-plan.ts

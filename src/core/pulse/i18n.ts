@@ -29,6 +29,7 @@ import {
   type PulseWaiting,
 } from "./constants.ts";
 import { pulseShownName } from "./name-rule.ts";
+import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_NOTICE_RULE } from "./notice-rule.ts";
 import type { PulseDiffOp } from "./types.ts";
 
@@ -155,6 +156,11 @@ export interface PulseStrings {
   readonly blockMore: (n: number) => string;
   /** The turn reminder a later turn is given again (change pulse-notices, D11). */
   readonly turnReminder: string;
+  /**
+   * The ask rule in one line, which a read answer of `brain_pulse` carries
+   * after the board language note (`pulseReadNoteOf`).
+   */
+  readonly readNote: string;
   /** The refusal message of a write in a child session. */
   readonly childSession: string;
   /** The reply hook: a spelling that names no item. */
@@ -447,12 +453,13 @@ const en: PulseStrings = {
   // The closing line is the notice rule's own duty sentence (change
   // pulse-notices, D11), taken from its one definition; it names
   // brain_pulse itself, so the block keeps its room for the items.
-  blockFooter: PULSE_NOTICE_RULE.footer.en,
+  blockFooter: `${PULSE_NOTICE_RULE.footer.en} ${PULSE_ASK_RULE.footer.en}`,
   blockReplies: (tokens, more) =>
     `Replies waiting: ${[...tokens, ...(more > 0 ? [`+${more}`] : [])].join(", ")}. ` +
-    PULSE_NOTICE_RULE.footer.en,
+    `${PULSE_NOTICE_RULE.footer.en} ${PULSE_ASK_RULE.footer.en}`,
   blockMore: (n) => `+${n} more`,
-  turnReminder: PULSE_NOTICE_RULE.turnReminder.en,
+  turnReminder: `${PULSE_NOTICE_RULE.turnReminder.en} ${PULSE_ASK_RULE.turnReminder.en}`,
+  readNote: PULSE_ASK_RULE.readNote.en,
   childSession:
     "This session runs as a child session (OPEN_SECOND_BRAIN_SESSION_ROLE=child): it may read " +
     "the pulse board but not write it. Put your question for the owner into your report to " +
@@ -651,12 +658,13 @@ const ru: PulseStrings = {
   blockHeader: (tag, project, c) =>
     `Пульс (${tag}), проект ${project}: открыто: ${c.open}, отвечено: ${c.answered}, ` +
     `уведомлений: ${c.news}, давно ждут: ${c.stale}.`,
-  blockFooter: PULSE_NOTICE_RULE.footer.ru,
+  blockFooter: `${PULSE_NOTICE_RULE.footer.ru} ${PULSE_ASK_RULE.footer.ru}`,
   blockReplies: (tokens, more) =>
     `Ответы ждут: ${[...tokens, ...(more > 0 ? [`ещё ${more}`] : [])].join(", ")}. ` +
-    PULSE_NOTICE_RULE.footer.ru,
+    `${PULSE_NOTICE_RULE.footer.ru} ${PULSE_ASK_RULE.footer.ru}`,
   blockMore: (n) => `ещё ${n}`,
-  turnReminder: PULSE_NOTICE_RULE.turnReminder.ru,
+  turnReminder: `${PULSE_NOTICE_RULE.turnReminder.ru} ${PULSE_ASK_RULE.turnReminder.ru}`,
+  readNote: PULSE_ASK_RULE.readNote.ru,
   childSession:
     "Этот сеанс запущен как дочерний (OPEN_SECOND_BRAIN_SESSION_ROLE=child): он может читать " +
     "доску Пульса, но не писать на неё. Свой вопрос владельцу включите в отчёт сеансу, " +
@@ -903,6 +911,16 @@ export function pulseLanguageNote(tag: string): string {
   const { strings, noTable } = pulseLanguage(tag);
   const note = strings.languageNote(tag);
   return noTable === "" ? note : `${note} ${noTable.charAt(0).toUpperCase()}${noTable.slice(1)}.`;
+}
+
+/**
+ * The note a read answer of `brain_pulse` carries: the board language
+ * note, then the ask rule in one line (a host without hooks gets the rule
+ * from no hook, so the tool's answer repeats it; change of the pulse ask
+ * rule). A write answer keeps the language note alone.
+ */
+export function pulseReadNoteOf(tag: string): string {
+  return `${pulseLanguageNote(tag)} ${pulseLanguage(tag).strings.readNote}`;
 }
 
 /**

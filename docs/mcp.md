@@ -2933,10 +2933,31 @@ with its device and can reopen or answer over; nothing stricter is built.
 ### What the agent needs from the owner
 
 The instructions of every scope that registers the tool say, right after
-the reply rule: "Raise every question, approval or action you need from
-the owner as an item with brain_pulse before your turn ends, and name its
-token on the chat line that asks it." So the board, not the chat, holds
-what an agent waits for, and the owner answers each by its token.
+the reply rule, the ask rule in both halves (defined once in
+`src/core/pulse/ask-rule.ts`): "Raise every question, approval or action
+you need from the owner as an item with brain_pulse before your turn ends,
+and name its token on the chat line that asks it. The owner reacts only to
+the board: a chat-only ask does not exist, so never end a turn waiting for
+the owner's word without that item. Decide, do and report what is
+reversible and inside the ordered work." So the board, not the chat, holds
+what an agent waits for, the owner answers each by its token, and no item
+on the board means nothing is asked: the agent decides and proceeds.
+
+**The boundary.** The same instructions say what an item is for, in the
+part that follows: "An item is for what is the owner's: an irreversible or
+outward step, new scope, a real ambiguity. Raise one holding up part of the
+work as continuing, with your assumption; blocked only when no safe work
+remains." The descriptions of `op`, `waiting` and `meanwhile` of
+`brain_pulse` say the same where the choice is made ("blocked only when no
+safe work remains, else continuing with meanwhile"; "what you do meanwhile
+and on which assumption"), its description says "a chat-only ask does not
+exist", and the brain-memory skill and the aider context template carry
+the full wording with its examples (deleting data, a merge, a release, a
+deploy, a message to a third party). The rule for child sessions ends with
+the parent's duty: a child or a subagent puts its questions into its
+report, "which its parent raises or decides". A read answer of
+`brain_pulse` repeats the rule in one line after its board language note,
+for a host that runs no hook.
 
 **The notice rule.** The next sentences of the instructions say when an
 outcome goes on the board though nobody asked for it:
@@ -2947,7 +2968,7 @@ The rule is a test with examples, not a closed list. It is defined once,
 in `src/core/pulse/notice-rule.ts`, and every surface that carries it is
 rendered from that definition: the instructions of every scope, the
 description of `brain_pulse` ("Pulse board: outcomes the owner should know
-(notice) and requests to the owner."), the description of its `kind`, the
+(notice) and requests to the owner; ..."), the description of its `kind`, the
 footer of the session start block and the description of `brain_note`.
 `brain_note` writes the brain log, which is private memory the owner does
 not read on the pulse board; its description says so and says "An outcome
@@ -2961,9 +2982,10 @@ the identity line. The pulse rule therefore stands in three paragraphs,
 ordered by what an agent must not miss:
 
 1. The core, what an agent does every day: the reply by token, the rule
-   to raise every ask, the notice rule, the change text, the board
-   language, the rule for child sessions and subagents, and the rule that
-   keeps the owner's terminal commands and the page's writes the owner's.
+   to raise every ask and never to wait without an item, the notice rule,
+   the board language, the rule for child sessions and subagents with the
+   parent's duty, and the rule that keeps the owner's terminal commands and
+   the page's writes the owner's.
    It ends at or before character 2048 in the full, writer and catalog
    scope and in the recall and minimal profiles.
 2. The guards, whose words and whose authority a write carries and what
@@ -2973,8 +2995,9 @@ ordered by what an agent must not miss:
    them." and "An answer is recorded only with the owner's own words."
    They are a paragraph of their own right after the core and end at or
    before character 4096 in every scope.
-3. The tail, the rarer mechanics: `=o2b4 ?` and a bare token, a token
-   that names several items, what a change text may not hold, and the
+3. The tail, the rarer mechanics: what an item is for (the boundary of the
+   ask rule), `=o2b4 ?` and a bare token, a token that names several items,
+   the change text every change carries and what it may not hold, and the
    owner's language on a write. It ends at or before character 4096 in
    the always-loaded writer scope and follows the task board paragraph in
    the full and the catalog scope, where the tool repeats each of its
@@ -3041,19 +3064,58 @@ question line names no such token, the turn continues once: on Claude
 Code as `additionalContext`, shown in the chat as a "Stop hook says"
 line, elsewhere as `decision: "block"`. The
 text names at most three such lines, says that they name "no pulse item
-that asks the owner (a notice asks nothing)", asks to raise each with
-`brain_pulse`,
-and says that a line which asks the owner nothing needs nothing: finish
-without changing anything. It runs only for a session with a person in it
+that asks the owner (a notice asks nothing)", and names two ways and no
+third: "Raise each with brain_pulse and name its token on that line when
+it is the owner's (an irreversible or outward step, new scope, a real
+ambiguity); otherwise take the decision yourself and do the step now.
+Never finish waiting for the owner's word."
+
+**The other half: a turn that waits with no item.** The rule has a second
+half, no item on the board means nothing is asked, and a line such as
+"Waiting for your word" or "Say do the pass and I will" has no question
+mark. The check therefore gates itself first on facts that read no prose,
+and stays silent when: this turn raised or edited an ask (the transcript
+holds a `brain_pulse` write whose change is a raise or an edit of
+something but a notice, or a write through the shell bridge); the session
+already holds an open ask of its own (the snapshot names the session that
+raised each item); or the payload lists background work still running
+(`background_tasks`, which Claude Code and Grok Build send). Then, where
+none of that holds, no question line was uncovered and the last line of
+the closing prose names no ask's token, a decision model may judge: with a decision model enabled,
+the `pulse_ask` use (on by default where a decision model is enabled; it
+never enables one; `decision_model_uses: "pulse_ask:off"` turns it off)
+receives the closing prose of the answer (fenced code, quoted lines and
+inline code removed, an item token in a code span kept, cut to its last
+600 characters) and the head of the owner's last message from the
+transcript (400 characters; none when the turn was started by the host, a
+compaction or a background task's notice, and system reminders removed),
+and answers one
+question: does the answer withhold a step until the owner's word, or ask
+the owner to choose or approve? At or over its threshold (`wait_min`,
+0.6) the turn continues once with a text of the same two ways, saying
+that the answer withholds a step or asks the owner to choose or approve.
+A timeout, a failure, a refused egress or a probability under the
+threshold give nothing: the model only adds to the question-mark rule and
+never replaces it. With no decision model nothing guesses from a list of
+phrases, and an ask without a question mark is still missed there.
+Each hit is one line in the device-local hook audit (`pulse_ask_check`)
+naming its source, the question mark or the decision model.
+`tests/hooks/fixtures/pulse-ask-closings.ts` holds closing lines of both
+kinds as data; `bun run scripts/pulse-ask-closings.ts` measures a real
+model over them outside CI.
+
+The check runs only for a session with a person in it
 (no subagent, no child session, no automated run with `CI` set), on a
 machine on the brain store, with a working folder that gives a group and a
-board snapshot that reads. It is an advisory heuristic: it misses an ask
-without a question mark, takes a rhetorical or quoted question outside code
-for an ask, cannot tell that a token on a line belongs to its question, and
-guarantees nothing about what the agent then does. Its cost is one more
+board snapshot that reads. It is an advisory heuristic: the question-mark
+rule takes a rhetorical or quoted question outside code for an ask and
+cannot tell that a token on a line belongs to its question, the model's
+verdict is a probability and is wrong sometimes in both directions, and
+neither guarantees anything about what the agent then does. Its cost is one more
 model step, with the whole context, each time it fires, and the "Stop hook
-says" line. A message with no question line costs a scan of its text and
-nothing on disk; the board's snapshot is read only as a regular file under
+says" line. A message with no question line costs a scan of its text, the
+machine config and, where a decision model is enabled, one bounded request;
+with no question line and no decision model the board's snapshot is not read; the board's snapshot is read only as a regular file under
 a size cap, and the pointer files of the hook's own working folder and its
 parents and the machine config's profiles are read only as bounded regular
 files opened without waiting, so a FIFO there holds nothing. Switch it off with `pulse_ask_check_enabled: "false"` in the
@@ -3100,9 +3162,10 @@ language, its counts (the open asks, the answered items, the open notices
 and the stale items, which no notice is among: "2 open, 1 answered, 3
 notices, 0 stale"), its open and answered items in the page's order, the
 asks before the notices, the replies waiting, a footer that carries the
-notice rule's duty ("Each turn: merge, release, verdict, failure,
-published task, changed decision, on the board with
-`brain_pulse`."), within 400 characters, and last, while a watch service
+notice rule's duty and the ask rule's clause ("Each turn: merge, release,
+verdict, failure, published task, changed decision, on the board with
+`brain_pulse`. Asks too: no item, nothing asked; decide and go on."),
+within 470 characters, and last, while a watch service
 of this machine serves the board's web page and the line fits whole, the
 page's address ("Web page: <address>", never with the access token;
 [pulse-web.md](pulse-web.md)). A project whose board holds nothing open

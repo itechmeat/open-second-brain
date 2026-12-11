@@ -142,6 +142,13 @@ export interface SnapshotItem {
   readonly raised_at: string;
   readonly updated_at: string;
   readonly updated_device: string;
+  /**
+   * The session stamp of the session that raised the item; `null` when its
+   * record names none. Absent in a snapshot of an earlier release, which a
+   * reader takes as `null` (the pulse ask rule: the end-of-turn check
+   * skips a session that already holds an open ask of its own).
+   */
+  readonly session?: string | null;
   /** Effective-change instant that orders open notices (finding 6); absent in 2.3.1 snapshots. */
   readonly notice_changed_at?: string | null;
   readonly stale: boolean;

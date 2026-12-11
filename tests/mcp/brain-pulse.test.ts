@@ -23,6 +23,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/trans
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
+import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { PULSE_TOOLS } from "../../src/mcp/brain/pulse-tools.ts";
 import {
   evaluateToolCapabilities,
@@ -853,7 +854,7 @@ describe("the tool's place", () => {
   test("the description opens with outcomes and requests, and no longer spends words on the read (change pulse-notices, D4)", () => {
     const tool = PULSE_TOOLS[0]!;
     expect(tool.description).toStartWith(
-      "Pulse board: outcomes the owner should know (notice) and requests to the owner. write: lines, changes (",
+      `Pulse board: outcomes the owner should know (notice) and requests to the owner; ${PULSE_ASK_RULE.toolAsk}. write: lines, changes (`,
     );
     expect(tool.description).not.toContain("read: board or items by token.");
     expect(tool.description).not.toContain("what agents need from the owner");
@@ -885,7 +886,7 @@ describe("the tool's place", () => {
   test("the descriptions name the changes that carry change_text, and a rename and a name take their value and quote only (review of step S5)", () => {
     const tool = PULSE_TOOLS[0]!;
     expect(tool.description).toContain(
-      "item changes carry change_text, spoken_text; rename: letters, quote; name: name, quote",
+      "change_text, spoken_text; rename: letters, quote; name: name, quote",
     );
     expect(tool.description).not.toContain("each with change_text");
     const change = (
@@ -978,7 +979,7 @@ describe("the instructions", () => {
     ["the minimal profile", TOOL_SCOPE.full, TOOL_SURFACE_PROFILES["minimal"]!.window],
   ] as const)("%s carries the pulse rule in its three parts", (_name, scope, window) => {
     const text = render(scope, window);
-    expect(RULES.length).toBe(22);
+    expect(RULES.length).toBe(23);
     for (const rule of RULES) expect(text).toContain(rule);
     // Each part is a paragraph of its own, the guards right after the core.
     expect(text).toContain(`${PULSE_CORE}\n\n${PULSE_GUARDS}\n\n`);

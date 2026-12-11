@@ -26,7 +26,11 @@ import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
-const FINISH = "If a line asks the owner nothing, finish without changing anything.";
+/** The two ways out of a hit of the question-mark rule (the pulse ask rule). */
+const WAYS =
+  "Raise each with brain_pulse and name its token on that line when it is the owner's (an " +
+  "irreversible or outward step, new scope, a real ambiguity); otherwise take the decision " +
+  "yourself and do the step now. Never finish waiting for the owner's word.";
 
 describe("question lines", () => {
   test("five question lines and one token give four uncovered lines", () => {
@@ -219,29 +223,27 @@ describe("question lines", () => {
 });
 
 describe("the text that continues the turn", () => {
-  test("it names the count, quotes at most three lines and holds the sentence on finishing", () => {
+  test("it names the count, quotes at most three lines and offers two ways and no third", () => {
     const lines = ["Which schema?", "Merge now?", "Remove the tests?", "Delete the fixtures?"];
-    const text = pulseAskText(lines);
+    const text = pulseAskText(lines, "question_mark");
     expect(text).toBe(
       "Open Second Brain: 4 lines of your answer ask the owner a question and name no pulse " +
         'item that asks the owner (a notice asks nothing): "Which schema?", "Merge now?", ' +
-        '"Remove the tests?". Raise each with brain_pulse and name its token on that line. ' +
-        FINISH,
+        `"Remove the tests?". ${WAYS}`,
     );
     expect(text).not.toContain("Delete the fixtures?");
   });
 
   test("one line reads in the singular", () => {
-    expect(pulseAskText(["Which schema should I keep?"])).toBe(
+    expect(pulseAskText(["Which schema should I keep?"], "question_mark")).toBe(
       "Open Second Brain: 1 line of your answer asks the owner a question and names no pulse " +
-        'item that asks the owner (a notice asks nothing): "Which schema should I keep?". ' +
-        `Raise each with brain_pulse and name its token on that line. ${FINISH}`,
+        `item that asks the owner (a notice asks nothing): "Which schema should I keep?". ${WAYS}`,
     );
   });
 
   test("a quoted line is cut to 80 characters", () => {
     const long = `${"a".repeat(120)}?`;
-    const text = pulseAskText([long]);
+    const text = pulseAskText([long], "question_mark");
     const quoted = /nothing\): "([^"]*)"/.exec(text)?.[1] ?? "";
     expect([...quoted]).toHaveLength(PULSE_ASK_QUOTE_CHARS);
     expect(PULSE_ASK_QUOTE_CHARS).toBe(80);
@@ -249,17 +251,18 @@ describe("the text that continues the turn", () => {
     expect(long.startsWith(quoted.slice(0, -1))).toBe(true);
   });
 
-  test("it is one line with no exclamation mark", () => {
-    const text = pulseAskText(["A?", "B?"]);
+  test("it is one line with no exclamation mark, and never offers to finish unchanged", () => {
+    const text = pulseAskText(["A?", "B?"], "question_mark");
     expect(text).not.toContain("\n");
     expect(text).not.toContain("!");
-    expect(text).toContain(FINISH);
+    expect(text).not.toContain("finish without changing anything");
+    expect(text).toContain("Never finish waiting for the owner's word.");
   });
 
   test("it says that a notice asks the owner nothing, in the singular and the plural", () => {
     const CLAUSE = "pulse item that asks the owner (a notice asks nothing): ";
-    expect(pulseAskText(["A?"])).toContain(`names no ${CLAUSE}"A?".`);
-    expect(pulseAskText(["A?", "B?"])).toContain(`name no ${CLAUSE}"A?", "B?".`);
+    expect(pulseAskText(["A?"], "question_mark")).toContain(`names no ${CLAUSE}"A?".`);
+    expect(pulseAskText(["A?", "B?"], "question_mark")).toContain(`name no ${CLAUSE}"A?", "B?".`);
   });
 });
 
@@ -350,7 +353,7 @@ describe("the token of a notice covers no question", () => {
 
   test("a question line that names only an open notice is uncovered and continues the turn once", async () => {
     const text = await check(NOTICE_ONLY);
-    expect(text).toBe(pulseAskText([NOTICE_ONLY]));
+    expect(text).toBe(pulseAskText([NOTICE_ONLY], "question_mark"));
     expect(text).toContain(`"${NOTICE_ONLY}"`);
     expect(text).toContain("(a notice asks nothing)");
     // Once: the Stop of the turn the hook already continued says nothing.
@@ -365,7 +368,7 @@ describe("the token of a notice covers no question", () => {
     expect(answered).toMatchObject({ status: "ok" });
     const board = pulseRead({ caller: agent }, { tokens: ["al1"] });
     expect(board).toMatchObject({ status: "ok", items: [{ kind: "notice", state: "answered" }] });
-    expect(await check(NOTICE_ONLY)).toBe(pulseAskText([NOTICE_ONLY]));
+    expect(await check(NOTICE_ONLY)).toBe(pulseAskText([NOTICE_ONLY], "question_mark"));
   });
 
   test("a question line that names a notice and an open ask is covered", async () => {
@@ -400,7 +403,7 @@ describe("the token of a notice covers no question", () => {
       "Which schema should I keep?",
     ].join("\n");
     expect(await check(message)).toBe(
-      pulseAskText(["Shall I announce it? =al1", "Which schema should I keep?"]),
+      pulseAskText(["Shall I announce it? =al1", "Which schema should I keep?"], "question_mark"),
     );
   });
 });
@@ -527,7 +530,7 @@ describe("what the check reads", () => {
           clearTimeout(timer);
           return { killed, stdout };
         };
-        const expected = JSON.stringify(pulseAskText([QUESTION]));
+        const expected = JSON.stringify(pulseAskText([QUESTION], "question_mark"));
         // The control: no pointer file, and the check answers from the board.
         const plain = await run();
         expect(plain.killed).toBe(false);
@@ -545,14 +548,20 @@ describe("what the check reads", () => {
   );
 
   test.skipIf(STRACE === null)(
-    "a message with no question line does not read the machine config",
+    "a message that asks nothing reads the switch and the decision settings, and no board",
     () => {
       const config = join(mkTemp("o2b-ask-config-"), "machine-config.yaml");
       writeFileSync(config, 'pulse_ask_check_enabled: "true"\n');
       const plain = traced(config, "Done: the tests pass and the branch is pushed.");
       expect(plain.answer).toBe("null");
-      expect(plain.paths).not.toContain(config);
-      // The same check with a question line reads the switch from that config.
+      // The switch and the decision settings come from that config (the
+      // pulse ask rule: a decision model may judge a closing line with no
+      // question mark) ...
+      expect(plain.paths).toContain(config);
+      // ... and with no question line and no decision model, the board's
+      // snapshot is not opened.
+      expect(plain.paths).not.toContain("board.json");
+      // The same check with a question line reads the board from that config.
       const asking = traced(config, "Which schema should I keep?");
       expect(asking.paths).toContain(config);
     },

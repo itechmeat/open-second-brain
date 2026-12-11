@@ -246,3 +246,42 @@ describe("parseTranscript — Bash commands", () => {
     expect(sig.bashCommands).toEqual(["o2b append-event x"]);
   });
 });
+
+describe("parseTranscript — the owner's last message (the pulse ask rule)", () => {
+  test("Claude: the text of the message that started the turn, system reminders removed", () => {
+    const sig = parseTranscript(
+      [
+        ccUser("Earlier question"),
+        ccAssistantText("Earlier answer"),
+        ccUser("Merge the fix when it is green.<system-reminder>vault text</system-reminder>"),
+        ccAssistantToolUse("Bash", { command: "bun test" }),
+        ccToolResult("toolu_Bash"),
+        ccAssistantText("Waiting for your word."),
+      ].join("\n"),
+    );
+    expect(sig.userPrompt).toBe("Merge the fix when it is green. ");
+  });
+
+  test("Claude: a turn the person did not start has no owner message", () => {
+    const meta = JSON.stringify({
+      type: "user",
+      isMeta: true,
+      message: { role: "user", content: [{ type: "text", text: "Base directory for this skill" }] },
+    });
+    const notification = ccUser("<task-notification>\n<task-id>b1</task-id>\n</task-notification>");
+    const compact = JSON.stringify({
+      type: "user",
+      isCompactSummary: true,
+      message: { role: "user", content: "This session is being continued" },
+    });
+    for (const start of [meta, notification, compact])
+      expect(parseTranscript([start, ccAssistantText("Done.")].join("\n")).userPrompt).toBeNull();
+  });
+
+  test("Codex: the text of the user message after the last envelope", () => {
+    const sig = parseTranscript(
+      [cxUserEnvelope(), cxUser("Ship the fix to staging."), cxFunctionCall("shell")].join("\n"),
+    );
+    expect(sig.userPrompt).toBe("Ship the fix to staging.");
+  });
+});

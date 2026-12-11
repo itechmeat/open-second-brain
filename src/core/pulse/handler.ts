@@ -133,6 +133,7 @@ import {
   childSessionMessage,
   PULSE_DEFAULT_LANGUAGE,
   pulseLanguageNote,
+  pulseReadNoteOf,
   pulseLanguage,
 } from "./i18n.ts";
 
@@ -1321,7 +1322,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
     return {
       status: "ok",
       language,
-      language_note: pulseLanguageNote(language),
+      language_note: pulseReadNoteOf(language),
       ...itemsBySpellings(
         fold,
         input.tokens,
@@ -1344,7 +1345,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
   return {
     status: "ok",
     language,
-    language_note: pulseLanguageNote(language),
+    language_note: pulseReadNoteOf(language),
     group,
     scope,
     groups: groups.map((g) => ({

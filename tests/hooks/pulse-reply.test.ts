@@ -32,7 +32,7 @@ import {
   PULSE_STATE_DIR,
   PULSE_STREAM,
 } from "../../src/core/pulse/constants.ts";
-import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
+import { pulseLanguage } from "../../src/core/pulse/i18n.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { partitionDir } from "../../src/core/store/store-paths.ts";
@@ -232,7 +232,7 @@ function projectRecord(name: string, letters: string): string {
 // below hold the reminder instead of an empty answer.
 const REMINDER_FENCE =
   `<untrusted_source origin="pulse-board">\n` +
-  `${PULSE_NOTICE_RULE.turnReminder.en}\n` +
+  `${pulseLanguage("en").strings.turnReminder}\n` +
   "</untrusted_source>";
 
 const OWN_TAIL =

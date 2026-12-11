@@ -72,5 +72,6 @@ export const USE_REPORTS: Readonly<Record<DecisionModelUse, UseReportEntry | nul
     milestone_done: null,
     head_select: null,
     neighbour_relevant: null,
+    pulse_ask: null,
   },
 );

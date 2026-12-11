@@ -37,6 +37,7 @@ import {
   PULSE_GUARD_SENTENCES,
   PULSE_TAIL,
   SHELL_RULE,
+  TAIL_NAME,
   SHORT_AGENT,
   coreProblems,
   describeProblems,
@@ -98,12 +99,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.full,
     SHORT_AGENT,
     {
-      core: [304, 1842],
-      guards: [1844, 2490],
-      tail: [4793, 5900],
-      board: [2956, 4791],
-      lastGuardEnd: 3752,
-      total: 6500,
+      core: [304, 1951],
+      guards: [1953, 2599],
+      tail: [4902, 6338],
+      board: [3065, 4900],
+      lastGuardEnd: 3861,
+      total: 6938,
     },
   ],
   [
@@ -111,12 +112,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.writer,
     SHORT_AGENT,
     {
-      core: [304, 1842],
-      guards: [1844, 2490],
-      tail: [2492, 3599],
+      core: [304, 1951],
+      guards: [1953, 2599],
+      tail: [2601, 4037],
       board: null,
-      lastGuardEnd: 2490,
-      total: 5395,
+      lastGuardEnd: 2599,
+      total: 5833,
     },
   ],
   [
@@ -124,12 +125,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.catalog,
     SHORT_AGENT,
     {
-      core: [170, 1708],
-      guards: [1710, 2356],
-      tail: [5082, 6189],
-      board: [3245, 5080],
-      lastGuardEnd: 4041,
-      total: 6189,
+      core: [170, 1817],
+      guards: [1819, 2465],
+      tail: [5075, 6511],
+      board: [3238, 5073],
+      lastGuardEnd: 4034,
+      total: 6511,
     },
   ],
   [
@@ -137,12 +138,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.full,
     LONG_AGENT,
     {
-      core: [359, 1897],
-      guards: [1899, 2545],
-      tail: [4848, 5955],
-      board: [3011, 4846],
-      lastGuardEnd: 3807,
-      total: 6555,
+      core: [359, 2006],
+      guards: [2008, 2654],
+      tail: [4957, 6393],
+      board: [3120, 4955],
+      lastGuardEnd: 3916,
+      total: 6993,
     },
   ],
   [
@@ -150,12 +151,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.writer,
     LONG_AGENT,
     {
-      core: [359, 1897],
-      guards: [1899, 2545],
-      tail: [2547, 3654],
+      core: [359, 2006],
+      guards: [2008, 2654],
+      tail: [2656, 4092],
       board: null,
-      lastGuardEnd: 2545,
-      total: 5450,
+      lastGuardEnd: 2654,
+      total: 5888,
     },
   ],
   [
@@ -163,12 +164,12 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
     TOOL_SCOPE.catalog,
     LONG_AGENT,
     {
-      core: [225, 1763],
-      guards: [1765, 2411],
-      tail: [5137, 6244],
-      board: [3300, 5135],
-      lastGuardEnd: 4096,
-      total: 6244,
+      core: [225, 1872],
+      guards: [1874, 2520],
+      tail: [5130, 6566],
+      board: [3293, 5128],
+      lastGuardEnd: 4089,
+      total: 6566,
     },
   ],
 ];
@@ -252,11 +253,14 @@ describe("with an agent name of 64 characters no pin is broken", () => {
     expect(kept).toContain(PULSE_GUARDS);
     expect(kept).toContain("Memory contract: call brain_feedback");
     expect(kept).toContain("a misrecorded signal is worse than a missed one.");
-    // The task board paragraph up to the sentence on claiming and noting
-    // (net +1 char after D9 rework, and one char less again after the
-    // core sentence of change pulse-spoken-text).
-    expect(kept).toContain("relay a correction with close and the user's words. Befo");
-    expect(kept.endsWith("relay a correction with close and the user's words. Befo")).toBe(true);
+    // The task board paragraph up to its sentence on leaving work (the
+    // ask rule's sentences moved the cut back by the length they added).
+    expect(kept).toContain(
+      "Call check before saying everything is done. When a session leaves work",
+    );
+    expect(
+      kept.endsWith("When a session leaves work, capture the next steps, every request of t"),
+    ).toBe(true);
     for (const guard of GUARDING_SENTENCES) expect(cut, guard.text).not.toContain(guard.text);
   });
 });
@@ -334,12 +338,18 @@ describe("the check names what moved", () => {
     const moved = text.slice(0, start) + added + text.slice(start);
     expect(end + added.length).toBeGreaterThan(CORE_CUT);
     const problems = offsetProblems(TOOL_SCOPE.writer, moved);
-    expect(problems).toEqual([
-      { scope: "writer", sentence: CORE_NAME, offset: end + added.length, limit: CORE_CUT },
-    ]);
-    expect(describeProblems(problems)).toEqual([
+    // The writer scope's tail ends a few characters before its own cut,
+    // so the same addition reports that part too.
+    expect(problems[0]).toEqual({
+      scope: "writer",
+      sentence: CORE_NAME,
+      offset: end + added.length,
+      limit: CORE_CUT,
+    });
+    expect(problems.slice(1).map((p) => p.sentence)).toEqual([TAIL_NAME]);
+    expect(describeProblems(problems)[0]).toBe(
       `writer: "${CORE_NAME}" ends at ${end + added.length}, past ${CORE_CUT}`,
-    ]);
+    );
   });
 
   test("a paragraph added before the task board is reported with the scope, the guarding sentence and its offset", () => {
@@ -347,7 +357,8 @@ describe("the check names what moved", () => {
     const [boardStart] = boardSpan(text)!;
     const views = BOARD_GUARD_SENTENCES[3]!;
     const quote = BOARD_GUARD_SENTENCES[2]!;
-    const added = `${"A paragraph that was added before the task board. ".repeat(6)}${PARAGRAPH_BREAK}`;
+    // Sized so that only the last of the four passes the cut.
+    const added = `${"A paragraph that was added before the task board. ".repeat(4)}${PARAGRAPH_BREAK}`;
     const moved = text.slice(0, boardStart) + added + text.slice(boardStart);
     const viewsEnd = endOf(text, views)! + added.length;
     expect(viewsEnd).toBeGreaterThan(GUARD_CUT);

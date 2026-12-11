@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.4] - 2026-12-11
+
+The pulse board's rule for asks now holds in both halves: an ask to the owner exists only as an item on the board, and no item on the board means nothing is asked, so an agent decides and goes on instead of ending its turn on "waiting for your word".
+
+### Added
+
+- **The rule's second half and its boundary, wherever an agent reads it.** The server instructions of every scope now say, before a host's cut at 2048 characters: "The owner reacts only to the board: a chat-only ask does not exist, so never end a turn waiting for the owner's word without that item. Decide, do and report what is reversible and inside the ordered work." The part that follows says what an item is for: an irreversible or outward step, new scope, a real ambiguity; an ask that holds up only part of the work is raised as continuing, with the agent's assumption, and blocked only when no safe work remains. The descriptions of `brain_pulse`, its `op`, `waiting` and `meanwhile` say the same where the choice is made, a `brain_pulse` read answer repeats the rule in one line for hosts that run no hook, and the brain-memory skill and the aider context template carry the full wording with examples (deleting data, a merge, a release, a deploy, a message to a third party). The rule for child sessions now ends with the parent's duty: the parent raises the questions of a child's report as items or decides them.
+- **The reminder of each turn names asks too.** The line printed on every prompt without an item token, and the footer of the session block, said only that a significant outcome goes on the board. Both now carry the ask rule in one sentence, in the board language. The session block may take 470 characters instead of 400, so its items keep their room.
+- **The end-of-turn check catches a turn that waits with no question mark.** It used to see only lines ending in a question mark, so closing lines such as "Waiting for your word" or "Say do the pass and I will" went unnoticed. It now first stays silent on facts that need no reading of prose: the turn raised or edited an ask, the session already holds an open ask of its own (the board's snapshot now records which session raised each item), or the host reports background work still running. Where a decision model is enabled, the new `pulse_ask` decision use then judges the closing prose of the answer (code and quoted lines removed) together with the start of the owner's last message, under the hook's time budget, and continues the turn once when the answer withholds a step until the owner's word or asks the owner to choose. The use is on by default wherever a decision model is enabled and never enables one; `decision_model_uses: "pulse_ask:off"` turns it off. Without a decision model nothing guesses from phrase lists: only the question-mark rule runs, as before. Each hit leaves one line in the device-local hook audit naming whether the question mark or the model found it. Closing lines of both kinds ship as test data, and `bun run scripts/pulse-ask-closings.ts` measures a real model over them; no real model has been measured yet.
+
+### Changed
+
+- **The end-of-turn message no longer offers to finish unchanged.** It now names two ways: raise the item and name its token when the step is the owner's, otherwise take the decision and do the step now.
+- **To make room in the server instructions**, the sentence that every change carries a change text moved from the first 2048 characters to the part that follows, two sentences of the core and three explanatory sentences of the catalog scope say the same in fewer words, and no rule was dropped. Hosts that cut the full scope at 4096 characters now lose the end of the task board's sentence on leaving work a little earlier.
+
+### Fixed
+
+- **The end-of-turn check reads a Grok Build Stop.** Grok versions that send the final message and the continued-turn flag only under camelCase names are now understood, so the check runs there and never repeats on a turn it already continued.
+
 ## [2.6.2] - 2026-12-11
 
 Two fixes reported from outside: an agent connected over HTTP with its own token is told its own name when it connects, and the Open Second Brain hooks run again in Codex on Windows.
@@ -9486,6 +9505,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.6.4]: https://github.com/itechmeat/open-second-brain/compare/v2.6.3...v2.6.4
 [2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0

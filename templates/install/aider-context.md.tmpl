@@ -30,6 +30,21 @@ the time this context was generated. Use the `o2b` CLI on PATH:
   and carry over every fact that still holds; unrelated outcomes stay
   separate.
 
+- The owner reacts only to the pulse board: an ask that is only in the
+  chat does not exist for the owner. Never end a turn waiting for the
+  owner's word, and never write "say X and I will" or "without your word
+  I do not start", unless the ask is an open item whose token the chat
+  line names. Decide and do yourself what is reversible and inside the
+  ordered work, then report the outcome. Raise every question, approval
+  or action you need from the owner before your turn ends with
+  `o2b tool-call brain_pulse` (see the pulse board in the MCP
+  reference), and name its token on the chat line that asks it. Raise an
+  item for what is the owner's: an irreversible or outward step
+  (deleting data, a merge, a release, a deploy, a message to a third
+  party), new scope, or a real ambiguity about what was ordered. When a
+  decision holds up only part of the work, raise it as continuing with
+  your assumption and go on; blocked only when no safe work remains.
+
 ### Owner-only pulse board commands
 
 When the board needs a change that is the owner's alone (ending a
