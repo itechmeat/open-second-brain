@@ -11,8 +11,8 @@
 
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -31,6 +31,7 @@ interface FileChange {
   readonly filename: string;
   readonly status?: string;
   readonly patch?: string;
+  readonly previous_filename?: string;
 }
 
 interface Case {
@@ -72,12 +73,18 @@ const VERSION_FILES: ReadonlyArray<FileChange> = [
     filename: "package.json",
     patch: bump('  "name": "open-second-brain",', (v) => `  "version": "${v}",`),
   },
-  { filename: "plugin.yaml", patch: bump("name: open-second-brain", (v) => `version: "${v}"`) },
+  {
+    filename: "plugin.yaml",
+    patch: bump("name: open-second-brain", (v) => `version: "${v}"`),
+  },
   {
     filename: "pyproject.toml",
     patch: bump('name = "open-second-brain"', (v) => `version = "${v}"`),
   },
-  { filename: "uv.lock", patch: bump('name = "open-second-brain"', (v) => `version = "${v}"`) },
+  {
+    filename: "uv.lock",
+    patch: bump('name = "open-second-brain"', (v) => `version = "${v}"`),
+  },
   {
     filename: "openclaw/index.js",
     patch: bump('  name: "open-second-brain",', (v) => `  version: "${v}",`),
@@ -164,7 +171,10 @@ const ROWS: ReadonlyArray<readonly [string, Case, "light" | "full"]> = [
   ],
   [
     "a head whose merge base is not the previous head",
-    { compare: { ...ahead(PROSE), merge_base_commit: { sha: BASE } }, runs: passed() },
+    {
+      compare: { ...ahead(PROSE), merge_base_commit: { sha: BASE } },
+      runs: passed(),
+    },
     "full",
   ],
   [
@@ -206,7 +216,10 @@ const ROWS: ReadonlyArray<readonly [string, Case, "light" | "full"]> = [
     "a dependency version in the lock file",
     {
       compare: ahead([
-        { filename: "uv.lock", patch: bump('name = "pyyaml"', (v) => `version = "${v}"`) },
+        {
+          filename: "uv.lock",
+          patch: bump('name = "pyyaml"', (v) => `version = "${v}"`),
+        },
       ]),
       runs: passed(),
     },
@@ -251,6 +264,166 @@ const ROWS: ReadonlyArray<readonly [string, Case, "light" | "full"]> = [
     },
     "full",
   ],
+  // Every status GitHub's compare can give a file. A rename or copy is light
+  // only when both its previous and its new path are; a removed file only
+  // when its own path is; a status the script does not know is full.
+  [
+    "a code file renamed to a prose name",
+    {
+      compare: ahead([
+        {
+          filename: "docs/windows-test-timings.md",
+          previous_filename: ".github/windows-test-timings.json",
+          status: "renamed",
+        },
+      ]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a code file copied to a prose name",
+    {
+      compare: ahead([
+        {
+          filename: "docs/linux-test-timings.md",
+          previous_filename: ".github/linux-test-timings.json",
+          status: "copied",
+          patch: "@@ -1 +1 @@\n-a\n+b",
+        },
+      ]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a prose file renamed to a code name",
+    {
+      compare: ahead([
+        {
+          filename: "src/core/notes.ts",
+          previous_filename: "docs/notes.md",
+          status: "renamed",
+        },
+      ]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a renamed file whose previous path the answer leaves out",
+    {
+      compare: ahead([{ filename: "docs/notes.md", status: "renamed" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a prose file renamed to another prose name",
+    {
+      compare: ahead([
+        {
+          filename: "docs/guide.md",
+          previous_filename: "docs/notes.md",
+          status: "renamed",
+        },
+      ]),
+      runs: passed(),
+    },
+    "light",
+  ],
+  [
+    "a prose file copied to another prose name",
+    {
+      compare: ahead([
+        {
+          filename: "docs/guide.md",
+          previous_filename: "docs/notes.md",
+          status: "copied",
+        },
+      ]),
+      runs: passed(),
+    },
+    "light",
+  ],
+  [
+    "a code file removed",
+    {
+      compare: ahead([{ filename: ".github/windows-test-timings.json", status: "removed" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a version carrier removed",
+    {
+      compare: ahead([{ ...VERSION_FILES[0]!, status: "removed" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a prose file removed",
+    {
+      compare: ahead([{ filename: "docs/notes.md", status: "removed" }]),
+      runs: passed(),
+    },
+    "light",
+  ],
+  [
+    "a prose file added",
+    {
+      compare: ahead([
+        {
+          filename: "docs/notes.md",
+          status: "added",
+          patch: "@@ -0,0 +1 @@\n+a",
+        },
+      ]),
+      runs: passed(),
+    },
+    "light",
+  ],
+  [
+    "a prose file listed unchanged",
+    {
+      compare: ahead([{ filename: "docs/notes.md", status: "unchanged" }]),
+      runs: passed(),
+    },
+    "light",
+  ],
+  [
+    "a code file listed unchanged",
+    {
+      compare: ahead([{ filename: "src/core/view/render.ts", status: "unchanged" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a prose file whose status is changed (a mode or type change)",
+    {
+      compare: ahead([{ filename: "docs/notes.md", status: "changed" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a prose file with a status the script does not know",
+    {
+      compare: ahead([{ filename: "docs/notes.md", status: "typechange" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
+  [
+    "a prose file with no status",
+    {
+      compare: ahead([{ filename: "docs/notes.md", status: "" }]),
+      runs: passed(),
+    },
+    "full",
+  ],
 ];
 
 describe.skipIf(process.platform === "win32")("ci-scope.sh: the delta of a follow-up push", () => {
@@ -261,10 +434,83 @@ describe.skipIf(process.platform === "win32")("ci-scope.sh: the delta of a follo
   }
 });
 
+/**
+ * A checkout whose last commit makes `change` over a first commit holding
+ * `files`; the script reads HEAD^1..HEAD as it reads the merge commit.
+ */
+function codeOf(files: Record<string, string>, change: ReadonlyArray<string[]>): string {
+  const dir = mkTemp("o2b-ci-scope-git-");
+  const env = {
+    PATH: process.env["PATH"] ?? "",
+    HOME: dir,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "t",
+    GIT_AUTHOR_EMAIL: "t@example.invalid",
+    GIT_COMMITTER_NAME: "t",
+    GIT_COMMITTER_EMAIL: "t@example.invalid",
+  };
+  const git = (...args: string[]): void => {
+    const r = spawnSync("git", args, { cwd: dir, encoding: "utf8", env });
+    expect(r.status, r.stderr).toBe(0);
+  };
+  git("init", "-q");
+  for (const [name, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), body);
+  }
+  git("add", "-A");
+  git("commit", "-q", "-m", "one");
+  for (const args of change) git(...args);
+  git("commit", "-q", "-m", "two");
+  const output = join(dir, "output");
+  writeFileSync(output, "");
+  const run = spawnSync("bash", [SCRIPT], {
+    cwd: dir,
+    encoding: "utf8",
+    env: {
+      ...env,
+      GITHUB_OUTPUT: output,
+      GITHUB_EVENT_NAME: "pull_request",
+      PR_ACTION: "opened",
+    },
+  });
+  expect(run.status, run.stderr).toBe(0);
+  const line = readFileSync(output, "utf8")
+    .split("\n")
+    .find((l) => l.startsWith("code="));
+  return line?.slice("code=".length) ?? "";
+}
+
+// Enough lines that git pairs the two paths as a rename.
+const TIMINGS = `${Array.from({ length: 40 }, (_, i) => `"tests/t${i}.test.ts": ${i}`).join(",\n")}\n`;
+
 describe.skipIf(process.platform === "win32")("ci-scope.sh: the code output", () => {
   test("a push, or a checkout whose change cannot be read, is code", () => {
     expect(scope({ event: "push" }).code).toBe("true");
     expect(scope({ compare: ahead(PROSE), runs: passed() }).code).toBe("true");
+  });
+
+  test("a code file renamed to a prose name is code", () => {
+    expect(
+      codeOf({ ".github/windows-test-timings.json": TIMINGS, "docs/a.md": "a\n" }, [
+        ["mv", ".github/windows-test-timings.json", "docs/windows-test-timings.md"],
+      ]),
+    ).toBe("true");
+  });
+
+  test("a code file removed is code", () => {
+    expect(
+      codeOf({ ".github/windows-test-timings.json": TIMINGS, "docs/a.md": "a\n" }, [
+        ["rm", "-q", ".github/windows-test-timings.json"],
+      ]),
+    ).toBe("true");
+  });
+
+  test("a prose file renamed to another prose name is not code", () => {
+    expect(codeOf({ "docs/notes.md": TIMINGS }, [["mv", "docs/notes.md", "docs/guide.md"]])).toBe(
+      "false",
+    );
   });
 });
 

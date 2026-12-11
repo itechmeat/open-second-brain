@@ -6,7 +6,7 @@
 # under .github/. Anything else - a push, any code, test, fixture, script,
 # skill, hook, plugin, manifest or workflow change, a non-prose file under
 # docs/, or a diff that cannot be read - is true, so a doubtful case runs
-# the full gate. Only the Windows shards use it: the Linux suite always
+# the full gate. A rename counts as its removed and its added path. Only the Windows shards use it: the Linux suite always
 # runs, because some tests read docs/ and CHANGELOG.md.
 #
 # Needs a checkout of the pull_request merge commit with fetch-depth 2: its
@@ -28,7 +28,10 @@
 #     over the same base tip (a base that moved since is a combination no
 #     run proved);
 #   - every file the push changed is prose, or a modified version carrier
-#     whose every changed line is its version line.
+#     whose every changed line is its version line; a renamed or copied
+#     file is light only when both its previous and its new path are
+#     prose, a removed or added file only when its own path is, a file
+#     whose mode or type changed never, and a status not named here never.
 # Any API error, unreadable answer or doubt is full. A light delta skips
 # the Windows shards and the macOS package job and nothing else.
 # `validate` runs its whole suite on every head, light or not: which tests
@@ -69,7 +72,9 @@ code_scope() {
     return
   fi
   local changed
-  if ! changed=$(git diff --name-only HEAD^1 HEAD 2> /dev/null) || [ -z "$changed" ]; then
+  # --no-renames: a rename is listed as its removed and its added path, so
+  # a code file moved to a prose name still counts as code.
+  if ! changed=$(git diff --no-renames --name-only HEAD^1 HEAD 2> /dev/null) || [ -z "$changed" ]; then
     echo true
     return
   fi
@@ -209,17 +214,44 @@ delta_scope() {
     return
   fi
 
-  local i name file_status patch
+  local i name file_status previous patch
   for ((i = 0; i < files; i++)); do
     name=$(jq -r ".files[$i].filename // \"\"" <<< "$compare")
     [ -n "$name" ] || { full "a file without a name"; return; }
-    if [[ "$name" =~ $prose ]]; then continue; fi
     file_status=$(jq -r ".files[$i].status // \"\"" <<< "$compare")
-    patch=$(jq -r ".files[$i].patch // \"\"" <<< "$compare")
-    if [ "$file_status" != "modified" ] || [ -z "$patch" ] || ! version_only "$name" "$patch"; then
-      full "$name is more than prose or a version line"
-      return
-    fi
+    # Every status the compare can give a file is named here; any other
+    # (or none) is full. A path is light only when it is prose, so a file
+    # is never judged by its new name alone.
+    case "$file_status" in
+      added | removed | unchanged)
+        # An added or removed file changes only its own path.
+        [[ "$name" =~ $prose ]] && continue
+        ;;
+      renamed | copied)
+        # Both the previous and the new path must be prose: a code file
+        # moved to a prose name removes (or doubles) the code file.
+        previous=$(jq -r ".files[$i].previous_filename // \"\"" <<< "$compare")
+        [[ "$name" =~ $prose && "$previous" =~ $prose ]] && continue
+        full "$name (from ${previous:-an unnamed path}) is more than a prose rename"
+        return
+        ;;
+      modified)
+        [[ "$name" =~ $prose ]] && continue
+        patch=$(jq -r ".files[$i].patch // \"\"" <<< "$compare")
+        [ -n "$patch" ] && version_only "$name" "$patch" && continue
+        ;;
+      changed)
+        # A mode or type change, which a text diff does not show.
+        full "$name changed mode or type"
+        return
+        ;;
+      *)
+        full "$name has a status this script does not know (${file_status:-none})"
+        return
+        ;;
+    esac
+    full "$name is more than prose or a version line"
+    return
   done
   echo "delta: light" >&2
   echo light
