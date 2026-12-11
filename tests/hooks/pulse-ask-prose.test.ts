@@ -62,6 +62,39 @@ describe("the fence parser", () => {
   });
 });
 
+describe("the scanner's invariants", () => {
+  test("inside an open fence no container marker is read: a quoted run closes nothing", () => {
+    const message = ["```", "code", "> ```", "confidential continuation", "```", "", "Done."].join(
+      "\n",
+    );
+    expect(fencedLineMask(message.split("\n"))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(closingProse(message, ALL)).toBe("Done.");
+  });
+
+  test("a fence opened in a quote closes only in that quote; a line out of the quote is doubt", () => {
+    expect(fencedLineMask(["> ```", "> code", "> ```", "after"])).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(fencedLineMask(["> ```", "> code", "```", "after"])).toEqual([true, true, true, true]);
+  });
+
+  test("indentation is measured on the raw line: an indented list marker line is not prose", () => {
+    const message = ["Intro.", "", "    - purple elephant", "    1. step", "", "Done."].join("\n");
+    expect(closingProse(message, ALL)).toBe("Intro.\nDone.");
+  });
+});
+
 describe("inline code", () => {
   test("two opening backticks with one closing one open no span: the rest of the paragraph goes", () => {
     const message = 'Run ``customerAccount = "Acme-42";` and then\n\nDone.';
@@ -105,76 +138,140 @@ function random(seed: number): () => number {
   };
 }
 
-describe("over generated messages, hidden text never reaches the output", () => {
-  const HIDDEN = ["purple elephant", "green giraffe", "orange zebra"];
+describe("over generated documents, no secret part ever reaches the output", () => {
+  /**
+   * A document is built from labelled parts, each rendered as CommonMark
+   * reads it: prose, fenced code (backtick and tilde fences of three to
+   * five, opened and closed zero to three columns into their container,
+   * holding lines that look like closings in the wrong context), quote and
+   * list containers nested up to three deep, private regions and inline
+   * code. Every secret part carries a marker of its own, and no marker may
+   * reach the output under any cut.
+   */
+  const MARK = "secret-mark";
+  const WORDS = ["alpha", "beta", "gamma", "delta", "omega", "kappa", "sigma"];
 
-  /** One message of prose, fences, private regions and inline spans, each holding a hidden phrase. */
-  function message(next: () => number): string {
-    const pick = <T>(xs: ReadonlyArray<T>): T => xs[Math.floor(next() * xs.length)]!;
-    const parts: string[] = [];
-    for (let n = 0; n < 2 + Math.floor(next() * 6); n += 1) {
-      const kind = Math.floor(next() * 5);
-      if (kind === 0) parts.push(pick(["The tests pass.", "Waiting for your word.", "Done."]));
-      if (kind === 1) {
-        const mark = pick(["```", "````", "~~~", "~~~~"]);
-        const open = " ".repeat(Math.floor(next() * 4));
-        const close = " ".repeat(Math.floor(next() * 4));
-        const container = pick(["", "- ", "1. ", "> "]);
-        // Inside a list item the spaces after the marker widen it, so the
-        // content column, and the fence's body, start after them.
-        const inner =
-          container === ""
-            ? ""
-            : container === "> "
-              ? "> "
-              : " ".repeat(container.length + open.length);
-        // A run indented four columns or more past the container closes no
-        // fence in CommonMark: the line after it is still code.
-        const fake = next() < 0.5 ? [`${" ".repeat(4 + Math.floor(next() * 3))}${mark}`] : [];
-        const body = [`${HIDDEN[0]} one`, "", ...fake, `${HIDDEN[0]} two`];
-        parts.push(
-          [
-            `${container}${open}${mark}${pick(["", "ts", "sh"])}`,
-            ...body.map((line) => (line === "" ? "" : `${inner}${line}`)),
-            `${inner}${close}${mark}${pick(["", "`".repeat(0), mark[0]!])}`,
-          ].join("\n"),
-        );
-      }
-      if (kind === 2) {
-        const closed = next() < 0.7;
-        parts.push(
-          `Before <private>${HIDDEN[1]} ${"x ".repeat(Math.floor(next() * 400))}` +
-            (closed ? "</private> after." : ""),
-        );
-      }
-      if (kind === 3) {
-        const run = "`".repeat(1 + Math.floor(next() * 3));
-        parts.push(`Use ${run}${HIDDEN[2]}${run} here.`);
-      }
-      if (kind === 4) parts.push(`- item ${pick(["one", "two"])}`);
+  class Doc {
+    private n = 0;
+    constructor(private readonly next: () => number) {}
+    pick<T>(xs: ReadonlyArray<T>): T {
+      return xs[Math.floor(this.next() * xs.length)]!;
     }
-    return parts.join(pick(["\n\n", "\n"]));
+    int(lo: number, hi: number): number {
+      return lo + Math.floor(this.next() * (hi - lo + 1));
+    }
+    secret(): string {
+      this.n += 1;
+      return `${MARK}-${this.n}-x`;
+    }
+    words(): string {
+      return Array.from({ length: this.int(2, 6) }, () => this.pick(WORDS)).join(" ");
+    }
+    /** A paragraph, with an inline span or an inline private region holding a secret now and then. */
+    prose(): string[] {
+      const parts = [this.words()];
+      const roll = this.next();
+      if (roll < 0.3) {
+        const run = "`".repeat(this.int(1, 3));
+        parts.push(`${run}${this.secret()} ${this.pick(WORDS)}${run}`, this.words());
+      } else if (roll < 0.5) parts.push(`<private>${this.secret()}</private>`, this.words());
+      return [`${parts.join(" ")}.`];
+    }
+    /** A fenced block, its body holding secrets and lines that close nothing here. */
+    fence(): string[] {
+      const mark = this.pick(["`", "~"]);
+      const length = this.int(3, 5);
+      const run = mark.repeat(length);
+      const other = (mark === "`" ? "~" : "`").repeat(this.int(3, 5));
+      const decoys = [
+        `> ${run}`,
+        `- ${run}`,
+        `1. ${run}`,
+        `${" ".repeat(this.int(4, 6))}${run}`,
+        mark.repeat(length - 1),
+        other,
+        `${run} not alone`,
+        `> > ${run}`,
+      ];
+      const body: string[] = [];
+      for (let k = this.int(1, 3); k > 0; k -= 1) {
+        if (this.next() < 0.6) body.push(this.pick(decoys));
+        if (this.next() < 0.3) body.push("");
+        body.push(`${this.secret()} ${this.pick(WORDS)}`);
+      }
+      return [
+        `${" ".repeat(this.int(0, 3))}${run}${mark === "~" || this.next() < 0.5 ? this.pick(["", "ts", "sh"]) : ""}`,
+        ...body,
+        `${" ".repeat(this.int(0, 3))}${mark.repeat(length + this.int(0, 2))}`,
+      ];
+    }
+    /** A private block over several lines, anything inside it. */
+    privateBlock(): string[] {
+      return ["<private>", `${this.secret()} ${this.words()}`, "```", this.secret(), "</private>"];
+    }
+    /** One block at `depth`: a leaf, or a quote or a list item holding blocks. */
+    block(depth: number): string[] {
+      const roll = this.next();
+      if (depth < 3 && roll < 0.25) return this.quote(depth + 1);
+      if (depth < 3 && roll < 0.45) return this.item(depth + 1);
+      if (roll < 0.65) return this.fence();
+      if (roll < 0.75) return this.privateBlock();
+      return this.prose();
+    }
+    blocks(depth: number, count: number): string[] {
+      const out: string[] = [];
+      for (let k = 0; k < count; k += 1) {
+        if (k > 0) out.push("");
+        out.push(...this.block(depth));
+      }
+      return out;
+    }
+    /** A quote: every line carries its marker, a blank one too. */
+    quote(depth: number): string[] {
+      return this.blocks(depth, this.int(1, 3)).map((line) => (line === "" ? ">" : `> ${line}`));
+    }
+    /** A list item: a line of its own text, then its blocks at its content column. */
+    item(depth: number): string[] {
+      const marker = this.pick(["-", "*", "1.", "2)"]);
+      const spaces = this.int(1, 3);
+      const width = marker.length + spaces;
+      return [
+        `${marker}${" ".repeat(spaces)}${this.words()}`,
+        "",
+        ...this.blocks(depth, this.int(1, 2)).map((line) =>
+          line === "" ? "" : `${" ".repeat(width)}${line}`,
+        ),
+      ];
+    }
+    document(): string {
+      const lines = this.blocks(0, this.int(2, 6));
+      // Now and then a private region that never closes ends the document.
+      if (this.next() < 0.15) lines.push("", `<private>${this.secret()}`, this.secret());
+      lines.push("", "Waiting for your word.");
+      return lines.join("\n");
+    }
   }
 
-  test("for 500 messages, under every cut", () => {
-    const next = random(409);
+  test("for 3000 documents under five cuts, in a small time", () => {
+    const next = random(409_3);
     let prose = 0;
-    for (let n = 0; n < 500; n += 1) {
-      const text = message(next);
+    const started = performance.now();
+    for (let n = 0; n < 3000; n += 1) {
+      const text = new Doc(next).document();
       const outs = [
         closingProse(text, ALL),
         closingProse(text, 600),
-        closingProse(text, 40),
+        closingProse(text, 37),
         openingProse(text, ALL) ?? "",
-        openingProse(text, 40) ?? "",
+        openingProse(text, 37) ?? "",
       ];
-      for (const out of outs)
-        for (const hidden of HIDDEN)
-          expect(out, `${n}: ${JSON.stringify(text)}`).not.toContain(hidden);
-      if (/The tests pass|Waiting for your word|Done|item (one|two)|Before|Use/u.test(outs[0]!))
-        prose += 1;
+      for (const out of outs) {
+        if (out.includes(MARK)) throw new Error(`case ${n} leaked:\n${text}\n---\n${out}`);
+      }
+      if (WORDS.some((w) => outs[0]!.includes(w))) prose += 1;
     }
-    // The prose around the hidden text does reach the output.
-    expect(prose).toBeGreaterThan(300);
+    expect(performance.now() - started).toBeLessThan(4000);
+    // The prose around the secrets does reach the output.
+    expect(prose).toBeGreaterThan(1000);
   });
 });

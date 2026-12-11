@@ -73,13 +73,14 @@
  * word" or "Say do the pass and I will" has no question mark, so:
  *
  * 1. Structural gates first, no prose read. The check stays silent when
- *    this turn raised or edited an ask, as the board's answer in the
- *    transcript confirms it (a `brain_pulse` write of the turn whose change
- *    is a raise or an edit of something but a notice and whose result is
- *    an `ok` answer that took that change, or a write through the shell
- *    bridge `o2b tool-call brain_pulse` whose printed answer took a raise
- *    or an edit; a refusal, an error or a missing result counts for
- *    nothing), when the session already holds an open
+ *    this turn's write left a live ask on the board, as the board's answer
+ *    in the transcript proves it (a `brain_pulse` call, or a write through
+ *    the shell bridge `o2b tool-call brain_pulse` whose printed MCP
+ *    envelope is unwrapped to its `structuredContent`, with an `ok` answer
+ *    holding an accepted raise or edit whose result's `kind` is a
+ *    question, an approval or an action and whose `state` is open or
+ *    answered; a refusal, an error, a missing result, a notice and a
+ *    closed item count for nothing), when the session already holds an open
  *    ask of its own (the snapshot item's `session`, the stamp of the
  *    session that raised it, equal to this session's stamp), or when the
  *    payload says background work is still running (`background_tasks`
@@ -353,145 +354,101 @@ const ASK_ACTIONS: ReadonlySet<string> = new Set(["raise", "edit"]);
 /** The kinds of an item that ask the owner something. */
 const ASK_KINDS: ReadonlySet<string> = new Set(["question", "approval", "action"]);
 
-/** One change of a `brain_pulse` write, as the gate reads it. */
-interface CallChange {
-  readonly action?: unknown;
-  readonly kind?: unknown;
-}
-
-/**
- * The changes of a `brain_pulse` call that writes, by index; null for a
- * call that is no write or cannot be read. The input is an object (Claude
- * Code) or the serialized arguments (Codex).
- */
-function writeChanges(input: unknown): ReadonlyArray<CallChange | null> | null {
-  let args: unknown = input;
-  if (typeof args === "string") {
-    try {
-      args = JSON.parse(args);
-    } catch {
-      return null;
-    }
-  }
-  if (args === null || typeof args !== "object") return null;
-  const write = args as { readonly op?: unknown; readonly changes?: unknown };
-  if (write.op !== "write" || !Array.isArray(write.changes)) return null;
-  return write.changes.map((change: unknown) =>
-    change !== null && typeof change === "object" ? (change as CallChange) : null,
-  );
-}
+/** The states of an item that still asks: open, or answered and not yet closed. */
+const LIVE_STATES: ReadonlySet<string> = new Set(["open", "answered"]);
 
 /** The outcomes of a change the board took: a refused write has none. */
 const ACCEPTED_OUTCOMES: ReadonlySet<string> = new Set(["recorded", "updated", "already_recorded"]);
 
 /** One result of a write's answer, as the gate reads it. */
 interface AnswerResult {
-  readonly index?: unknown;
   readonly action?: unknown;
-  readonly token?: unknown;
-  readonly number?: unknown;
   readonly outcome?: unknown;
+  readonly kind?: unknown;
+  readonly state?: unknown;
 }
 
 /** A `brain_pulse` write answer, as the gate reads it. */
 interface WriteAnswer {
   readonly status?: unknown;
   readonly results?: unknown;
-  readonly board?: { readonly items?: unknown } | null;
+}
+
+/** `candidate` read as a JSON object, else null. */
+function parseObject(candidate: string): Record<string, unknown> | null {
+  try {
+    const value = JSON.parse(candidate) as unknown;
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * The write answer a call's result text holds: the whole text as JSON,
- * else (a host that wrapped the output, the shell bridge's printed answer
- * after other lines) the text from its first `{` to its last `}`. Null
- * when neither reads as an object.
+ * The write answer a call's result text holds, else null. The text is the
+ * answer itself (an MCP call in the host's transcript), or the MCP
+ * envelope the shell bridge `o2b tool-call` prints, whose
+ * `structuredContent` is the answer and whose `isError` marks a failed
+ * call; either may stand after other lines of a wrapped output, so the
+ * text from its first `{` to its last `}` is read when the whole is not
+ * JSON.
  */
 function writeAnswerOf(text: string): WriteAnswer | null {
-  const parse = (candidate: string): WriteAnswer | null => {
-    try {
-      const value = JSON.parse(candidate) as unknown;
-      return value !== null && typeof value === "object" && !Array.isArray(value)
-        ? (value as WriteAnswer)
-        : null;
-    } catch {
+  let value = parseObject(text.trim());
+  if (value === null) {
+    const from = text.indexOf("{");
+    const to = text.lastIndexOf("}");
+    value = from === -1 || to <= from ? null : parseObject(text.slice(from, to + 1));
+  }
+  if (value === null) return null;
+  if ("structuredContent" in value) {
+    const structured = value["structuredContent"];
+    if (value["isError"] === true || structured === null || typeof structured !== "object")
       return null;
-    }
-  };
-  const whole = parse(text.trim());
-  if (whole !== null) return whole;
-  const from = text.indexOf("{");
-  const to = text.lastIndexOf("}");
-  return from === -1 || to <= from ? null : parse(text.slice(from, to + 1));
-}
-
-/** The kind of each item the answer's board lists, by its token in lower case. */
-function boardKinds(answer: WriteAnswer): ReadonlyMap<string, string> {
-  const kinds = new Map<string, string>();
-  const items = answer.board?.items;
-  if (!Array.isArray(items)) return kinds;
-  for (const item of items as ReadonlyArray<{ readonly token?: unknown; readonly kind?: unknown }>)
-    if (typeof item?.token === "string" && typeof item.kind === "string")
-      kinds.set(item.token.toLowerCase(), item.kind);
-  return kinds;
+    return structured as WriteAnswer;
+  }
+  return value as WriteAnswer;
 }
 
 /**
- * Whether a call's result confirms that the board took a raise or an edit
- * of an ask: a result that is no error, a write answer `ok`, and a result
- * of a raise or an edit with an outcome of an accepted change whose item
- * is a question, an approval or an action. The kind is the one the call's
- * change gives (`changes`, by the result's index), else the one the
- * answer's board lists for the result's token; a change whose kind cannot
- * be known counts for nothing, so an accepted edit of a notice and a
- * notice raised through the shell bridge are no ask. A refusal, an error
- * or a missing result confirms nothing.
+ * Whether a call's result proves that this turn left a live ask on the
+ * board: a result that is no error, a write answer `ok`, and a result of a
+ * raise or an edit with an outcome of an accepted change whose item is,
+ * after the change, a question, an approval or an action that is open or
+ * answered (the `kind` and `state` every accepted change of an item
+ * carries). A refusal, an error, a missing result, a notice, a closed or
+ * withdrawn item, and an answer that carries no kind or state (an earlier
+ * release) prove nothing.
  */
-function confirmsAsk(
-  result: ToolResult | null | undefined,
-  changes: ReadonlyArray<CallChange | null> | null,
-): boolean {
+function confirmsAsk(result: ToolResult | null | undefined): boolean {
   if (result === null || result === undefined || result.isError) return false;
   const answer = writeAnswerOf(result.text);
   if (answer === null || answer.status !== "ok" || !Array.isArray(answer.results)) return false;
-  const kinds = boardKinds(answer);
-  return (answer.results as ReadonlyArray<AnswerResult | null>).some((r) => {
-    if (r === null || typeof r !== "object") return false;
-    if (!ASK_ACTIONS.has(String(r.action)) || !ACCEPTED_OUTCOMES.has(String(r.outcome)))
-      return false;
-    const change = changes !== null && typeof r.index === "number" ? changes[r.index] : undefined;
-    if (changes !== null && (change === undefined || change === null)) return false;
-    if (change && !ASK_ACTIONS.has(String(change.action))) return false;
-    const token = typeof r.token === "string" ? r.token : r.number;
-    const kind =
-      change && typeof change.kind === "string"
-        ? change.kind
-        : typeof token === "string"
-          ? kinds.get(token.toLowerCase())
-          : undefined;
-    return kind !== undefined && ASK_KINDS.has(kind);
-  });
+  return (answer.results as ReadonlyArray<AnswerResult | null>).some(
+    (r) =>
+      r !== null &&
+      typeof r === "object" &&
+      ASK_ACTIONS.has(String(r.action)) &&
+      ACCEPTED_OUTCOMES.has(String(r.outcome)) &&
+      ASK_KINDS.has(String(r.kind)) &&
+      LIVE_STATES.has(String(r.state)),
+  );
 }
 
 /**
- * Whether the turn raised or edited an ask, by what the board answered: a
- * `brain_pulse` call or a write through the shell bridge
- * `o2b tool-call brain_pulse` whose result confirms an accepted raise or
- * edit of a question, an approval or an action (`confirmsAsk`). An attempt
- * the board refused, or one whose kind cannot be known, counts for nothing.
+ * Whether the turn left a live ask on the board, by what the board
+ * answered: a `brain_pulse` call, or a write through the shell bridge
+ * `o2b tool-call brain_pulse`, whose result proves it (`confirmsAsk`).
  */
 function turnRaisedAsk(turn: TurnSignal | null): boolean {
   if (turn === null) return false;
-  return turn.toolCalls.some((call) => {
-    if (PULSE_TOOL_NAME_RE.test(call.name)) {
-      const changes = writeChanges(call.input);
-      return changes !== null && confirmsAsk(call.result, changes);
-    }
-    return (
-      call.command !== undefined &&
-      runsPulseToolWrite(call.command) &&
-      confirmsAsk(call.result, null)
-    );
-  });
+  return turn.toolCalls.some((call) =>
+    PULSE_TOOL_NAME_RE.test(call.name)
+      ? confirmsAsk(call.result)
+      : call.command !== undefined && runsPulseToolWrite(call.command) && confirmsAsk(call.result),
+  );
 }
 
 /** One item of a snapshot, as the two gates below read it. */

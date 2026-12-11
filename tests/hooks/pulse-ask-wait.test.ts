@@ -25,6 +25,8 @@ import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "./fixtures/pulse-ask-closings
 import type { ToolCall, ToolResult } from "../../hooks/lib/transcript.ts";
 import * as askVerdict from "../../src/core/pulse/ask-verdict.ts";
 import { closingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+import { CLI_TRANSPORT_REACH } from "../../src/cli/transport-reach.ts";
 import { setSecret } from "../../src/core/brain/secrets/store.ts";
 import { sessionKey, SESSION_ENV } from "../../src/core/agent-context/session-identity.ts";
 import { PULSE_ASK_WAIT_MIN } from "../../src/core/decision-model/questions.ts";
@@ -52,20 +54,23 @@ const configWith = (vault: string, model: boolean): string =>
     ? `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`
     : "");
 
-/** The board's `ok` answer to a write whose first change was `action`. */
-function ok(action: string, kind: string | null = "approval"): ToolResult {
-  return {
-    text: JSON.stringify({
-      status: "ok",
-      language: "en",
-      results: [{ index: 0, action, token: "al1", outcome: "recorded" }],
-      // The board the answer lists: the item's kind, when it is listed.
-      board: { items: kind === null ? [] : [{ token: "al1", kind, state: "open" }] },
-    }),
-    isError: false,
-  };
-}
-
+/** The call as the host records it: the arguments sent and the result. */
+const viaMcp = (written: {
+  readonly mcp: ToolResult;
+  readonly input: Record<string, unknown>;
+}): ToolCall => ({
+  name: "mcp__open-second-brain__brain_pulse",
+  input: written.input,
+  result: written.mcp,
+});
+/** A raise of `kind` with what every write carries. */
+const ask = (kind: string, summary: string): Record<string, unknown> => ({
+  action: "raise",
+  kind,
+  summary,
+  ...(kind === "notice" ? {} : { waiting: "blocked" }),
+  change_text: CHANGE,
+});
 /** Raises an open question as `caller` on the board of the test's store. */
 function raiseAsk(caller: PulseCaller, summary: string, kind = "question"): void {
   const written = pulseWrite(
@@ -408,74 +413,136 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     expect(asked).toBe(false);
   });
 
-  test("a turn whose ask the board took is left alone; an attempt the board refused, an error or no result is not", async () => {
-    const refused: ToolResult = {
-      text: JSON.stringify({ status: "refused", reason: "invalid", refusals: [{ index: 0 }] }),
-      isError: false,
-    };
-    const raiseInput = {
-      op: "write",
-      changes: [{ action: "raise", kind: "approval", summary: "May the release go out?" }],
-    };
-    const editInput = JSON.stringify({
-      op: "write",
-      changes: [{ action: "edit", number: "al1", summary: "May it now?" }],
-    });
-    const raise = (result: ToolResult | null): ToolCall => ({
-      name: "mcp__open-second-brain__brain_pulse",
-      input: raiseInput,
-      result,
-    });
-    const bridge = "o2b tool-call brain_pulse --tool-arg op=write";
-    const viaBridge = (result: ToolResult | null): ToolCall => ({
-      name: "Bash",
-      input: { command: bridge },
-      command: bridge,
-      result: result === null ? null : { text: `Output:\n${result.text}\n`, isError: false },
-    });
-    // Taken by the board, an ask: a raise, an edit with no kind of an item
-    // the answer's board lists as an ask (Codex's serialized arguments),
-    // and the shell bridge whose printed answer took a raise of an ask.
-    expect(await run([raise(ok("raise"))])).toEqual({ source: null, asked: false });
-    expect(await run([{ name: "brain_pulse", input: editInput, result: ok("edit") }])).toEqual({
-      source: null,
-      asked: false,
-    });
-    expect(await run([viaBridge(ok("raise", "question"))])).toEqual({
-      source: null,
-      asked: false,
-    });
-    // Not an ask the board took: a refusal, a result marked an error, no
-    // result, a raise of a notice, an accepted edit of a notice, an edit
-    // whose item's kind the answer does not list, a notice raised through
-    // the bridge, the bridge with a kind it cannot know or no result.
-    for (const toolCalls of [
-      [raise(refused)],
-      [raise({ text: ok("raise").text, isError: true })],
-      [raise(null)],
-      [{ name: "mcp__open-second-brain__brain_pulse", input: raiseInput }],
-      [
-        {
-          name: "brain_pulse",
-          input: {
-            op: "write",
-            changes: [{ action: "raise", kind: "notice", summary: "The release is out." }],
-          },
-          result: ok("raise", "notice"),
-        },
+  /**
+   * One `brain_pulse` write through the product's own server, in this
+   * test's store, as the two paths record it: the text of the MCP call's
+   * result a host keeps in its transcript, and the envelope the shell
+   * bridge `o2b tool-call brain_pulse` prints (the server the bridge
+   * builds, `src/cli/dispatch.ts`, and its `JSON.stringify(result, null,
+   * 2)`). A call the server refuses outright is an error result.
+   */
+  async function write(changes: ReadonlyArray<Record<string, unknown>>): Promise<{
+    readonly mcp: ToolResult;
+    readonly bridge: ToolResult;
+    readonly answer: unknown;
+    readonly input: Record<string, unknown>;
+  }> {
+    const server = new MCPServer(
+      { vault: join(config, "..", "vault"), configPath: config },
+      { reach: CLI_TRANSPORT_REACH, guardWorkspaceDir: cwd, workspaceDir: cwd },
+    );
+    const input = withSpokenText({ op: "write", changes } as never) as Record<string, unknown>;
+    try {
+      const result = await server.callTool("brain_pulse", input);
+      const text = (result["content"] as Array<{ readonly text: string }>)[0]!.text;
+      return {
+        mcp: { text, isError: false },
+        bridge: { text: `${JSON.stringify(result, null, 2)}\n`, isError: false },
+        answer: result["structuredContent"],
+        input,
+      };
+    } catch (err) {
+      const text = `error: ${(err as Error).message}`;
+      return {
+        mcp: { text, isError: true },
+        bridge: { text, isError: true },
+        answer: null,
+        input,
+      };
+    }
+  }
+
+  const bridge = "o2b tool-call brain_pulse --tool-arg op=write";
+  const viaBridge = (written: { readonly bridge: ToolResult }): ToolCall => ({
+    name: "Bash",
+    input: { command: bridge },
+    command: bridge,
+    result: written.bridge,
+  });
+  const SILENT = { source: null, asked: false };
+  const ASKED = { source: "model", asked: true };
+
+  test("a turn whose write left a live ask on the board is left alone, through the tool or the shell bridge", async () => {
+    const raised = await write([ask("approval", "May the release go out?")]);
+    // The answer carries the item's kind and state after the change.
+    expect(raised.answer).toMatchObject({
+      status: "ok",
+      results: [
+        { index: 0, action: "raise", outcome: "recorded", kind: "approval", state: "open" },
       ],
-      [{ name: "brain_pulse", input: editInput, result: ok("edit", "notice") }],
-      [{ name: "brain_pulse", input: editInput, result: ok("edit", null) }],
-      [viaBridge(ok("raise", "notice"))],
-      [viaBridge(ok("raise", null))],
-      [viaBridge(null)],
-      [],
-    ])
-      // oxlint-disable-next-line no-await-in-loop -- one turn at a time
-      expect(await run(toolCalls), JSON.stringify(toolCalls)).toEqual({
-        source: "model",
-        asked: true,
-      });
+    });
+    expect(await run([viaMcp(raised)])).toEqual(SILENT);
+    // The bridge prints the MCP envelope: the answer under `structuredContent`.
+    expect(JSON.parse(raised.bridge.text)).toHaveProperty("structuredContent.status", "ok");
+    expect(await run([viaBridge(raised)])).toEqual(SILENT);
+    // An edit with no kind of that ask.
+    const token = (raised.answer as { readonly results: Array<{ readonly token: string }> })
+      .results[0]!.token;
+    const edited = await write([
+      { action: "edit", number: token, summary: "May it go out now?", change_text: CHANGE },
+    ]);
+    expect(await run([viaMcp(edited)])).toEqual(SILENT);
+    expect(await run([viaBridge(edited)])).toEqual(SILENT);
+  });
+
+  test("an edit of an ask the compact board does not list still counts by the kind and state its result carries", async () => {
+    const many = await write(
+      Array.from({ length: 16 }, (_, n) => ask("question", `Which option for part ${n + 1}?`)),
+    );
+    const results = many.answer as {
+      readonly results: Array<{ readonly token: string }>;
+      readonly board: { readonly items: Array<{ readonly token: string }> };
+    };
+    const last = results.results.at(-1)!.token;
+    expect(results.board.items.map((i) => i.token)).not.toContain(last);
+    const edited = await write([
+      { action: "edit", number: last, summary: "Which option now?", change_text: CHANGE },
+    ]);
+    expect(await run([viaMcp(edited)])).toEqual(SILENT);
+  });
+
+  test("no live ask, no exemption: a notice raised or edited, through the tool or the bridge, a closed ask, a refusal, an error, no result", async () => {
+    const notice = await write([ask("notice", "The release is out.")]);
+    expect(await run([viaMcp(notice)])).toEqual(ASKED);
+    expect(await run([viaBridge(notice)])).toEqual(ASKED);
+    const noticeToken = (notice.answer as { readonly results: Array<{ readonly token: string }> })
+      .results[0]!.token;
+    const noticeEdit = await write([
+      {
+        action: "edit",
+        number: noticeToken,
+        summary: "The release is out, all of it.",
+        change_text: CHANGE,
+      },
+    ]);
+    expect(await run([viaMcp(noticeEdit)])).toEqual(ASKED);
+    expect(await run([viaBridge(noticeEdit)])).toEqual(ASKED);
+    // An ask closed, then edited again with its own kind: nothing live.
+    const closedAsk = await write([ask("question", "Which schema?")]);
+    const closedToken = (
+      closedAsk.answer as { readonly results: Array<{ readonly token: string }> }
+    ).results[0]!.token;
+    await write([{ action: "close", number: closedToken, change_text: CHANGE }]);
+    const again = await write([
+      { action: "edit", number: closedToken, kind: "question", change_text: CHANGE },
+    ]);
+    expect(await run([viaMcp(again)])).toEqual(ASKED);
+    expect(await run([viaBridge(again)])).toEqual(ASKED);
+    // A write the server refuses, a result marked an error, no result.
+    const refused = await write([
+      { action: "edit", number: "zz9", summary: "x", change_text: CHANGE },
+    ]);
+    expect(await run([viaMcp(refused)])).toEqual(ASKED);
+    expect(await run([viaBridge(refused)])).toEqual(ASKED);
+    const raised = await write([ask("approval", "May it ship?")]);
+    expect(
+      await run([viaMcp({ ...raised, mcp: { text: raised.mcp.text, isError: true } })]),
+    ).toEqual(ASKED);
+    expect(
+      await run([{ name: "mcp__open-second-brain__brain_pulse", input: raised.input }]),
+    ).toEqual(ASKED);
+    expect(await run([{ ...viaBridge(raised), result: null }])).toEqual(ASKED);
+    expect(await run([])).toEqual(ASKED);
   });
 
   test("a session that already holds an open ask of its own is left alone; another session's ask does not cover it", async () => {
@@ -652,14 +719,14 @@ describe("a stored key", () => {
       const cwd = join(dir, "alpha");
       mkdirSync(cwd, { recursive: true });
       refreshPulse(openPulseStore(config).store!, { now: Date.now });
-      const ask = (key: string) =>
+      const stopWithKey = (key: string) =>
         pulseAskVerdict(
           { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
           { env: { [SESSION_ENV]: HOST_SESSION, [KEY_VAR]: key }, configPath: config, vault },
         );
-      expect((await ask("$secret:ask_key"))?.source).toBe("model");
+      expect((await stopWithKey("$secret:ask_key"))?.source).toBe("model");
       expect(server.requests.at(-1)!.headers["authorization"]).toBe(`Bearer ${STORED}`);
-      expect((await ask(FAKE_DECISION_KEY))?.source).toBe("model");
+      expect((await stopWithKey(FAKE_DECISION_KEY))?.source).toBe("model");
       expect(server.requests.at(-1)!.headers["authorization"]).toBe(`Bearer ${FAKE_DECISION_KEY}`);
     } finally {
       await server.close();

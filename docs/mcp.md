@@ -2331,11 +2331,14 @@ the browser, in the session block and in the prompt hook's lines.
 
 A successful write answers `{ status: "ok", language, language_note, group, lines:
 "recorded" | "already_recorded" | null, results: [ { index, action, token,
-outcome } ], board: { lines, items, more }, replies: [ { token, answer,
+outcome, kind, state } ], board: { lines, items, more }, replies: [ { token, answer,
 answered_at } ], open_by_agent }`: one result per change, with the token
 as shown (`null` for a `checkpoint` and a `rename`, whose result carries
 the new `letters`) and its outcome, `recorded`, `updated`,
-`already_recorded` or `not-recorded`; the project's compact board as in a read; the replies
+`already_recorded` or `not-recorded`; a change of an item the board holds
+also carries the item's `kind` and `state` after the change, whether or
+not the compact board lists it (absent on a checkpoint, a rename and a
+name); the project's compact board as in a read; the replies
 of the project not yet picked up (below); and the open items per agent.
 When the batch committed whole, created at least one new notice (not a
 keyed restatement), no change as sent carried `replaces`, and at least
@@ -3083,12 +3086,13 @@ half, no item on the board means nothing is asked, and a line such as
 mark. The check therefore gates itself first on facts that read no prose,
 and stays silent when: this turn raised or edited an ask, as the board's
 answer in the transcript confirms it (a `brain_pulse` write, or one
-through the shell bridge, whose result is an `ok` answer that took a
-raise or an edit of a question, an approval or an action: the kind the
-call's change gives, else the kind the answer's board lists for the
-item; a refused write, a result marked an error, a call with no result,
-an accepted change of a notice and a change whose kind cannot be known
-count for nothing); the session
+through the shell bridge `o2b tool-call brain_pulse`, whose printed MCP
+envelope is unwrapped to its `structuredContent`, with an `ok` answer
+holding an accepted raise or edit whose result's `kind` is a question,
+an approval or an action and whose `state` is open or answered; a
+refused write, a result marked an error, a call with no result, a notice,
+a closed or withdrawn item and an answer with no kind or state count for
+nothing); the session
 already holds an open ask of its own (the snapshot names the session that
 raised each item); or the payload lists background work still running
 (`background_tasks`, which Claude Code and Grok Build send). Then, where
@@ -3104,7 +3108,7 @@ the head of the owner's last message from the transcript (400
 characters; none when the turn was started by the host, a compaction or a
 background task's notice, and system reminders removed). Both are
 prepared only when the model is to be asked, by linear scans with no
-backtracking, and a text longer than 256 KiB is not read at all (nothing
+backtracking, and a text longer than 262,144 UTF-16 code units is not read at all (nothing
 is sent): every `<private>` region removed first from the whole text (an
 unclosed one takes everything after its opening tag), then, in one pass
 over the lines, fenced code (inside list items and quotes too, tilde
@@ -3126,7 +3130,9 @@ A timeout, a failure, a refused egress or a probability under the
 threshold give nothing: the model only adds to the question-mark rule and
 never replaces it. With no decision model nothing guesses from a list of
 phrases, and an ask without a question mark is still missed there.
-Each hit is one line in the device-local hook audit (`pulse_ask_check`)
+Each hit is written, best effort, as one line in the device-local hook
+audit (`pulse_ask_check`; the vault's when the device has none, and a
+line that cannot be written is skipped)
 naming its source, the question mark or the decision model.
 `tests/hooks/fixtures/pulse-ask-closings.ts` holds closing lines of both
 kinds as data; `bun run scripts/pulse-ask-closings.ts` measures a real

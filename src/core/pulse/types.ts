@@ -580,4 +580,14 @@ export interface PulseResult {
   readonly outcome: PulseOutcome;
   /** A rename's new letters (design D3); absent for every other change. */
   readonly letters?: string;
+  /**
+   * The item's kind and state after the change, as the board holds it
+   * (the pulse ask rule: the end-of-turn ask check tells an ask from a
+   * notice and a live item from a closed one by them, whether or not the
+   * compact board lists the item). Present on a change of an item the
+   * board holds; absent on a checkpoint, a rename, a name and an answer of
+   * an earlier release.
+   */
+  readonly kind?: PulseItemKind;
+  readonly state?: PulseState;
 }

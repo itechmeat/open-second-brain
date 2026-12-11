@@ -26,6 +26,9 @@ import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "../hooks/fixtures/pulse-ask-c
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const SCRIPT = resolve(import.meta.dir, "..", "..", "scripts", "pulse-ask-closings.ts");
+
+/** The prefix of the decision-model settings' environment variables. */
+const DECISION_ENV_PREFIX = "OPEN_SECOND_BRAIN_DECISION_MODEL_";
 const mkTemp = tempDirs();
 
 /** An active config whose one use is `pulse_ask`, with a hook budget of `hookBudgetMs`. */
@@ -59,9 +62,14 @@ async function measure(
     config,
     `decision_model_enabled: "true"\ndecision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n${extra}`,
   );
+  // The shell's own decision-model overrides would win over the test's
+  // config (`src/core/validate.ts`): the child gets none of them.
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith(DECISION_ENV_PREFIX)),
+  );
   const proc = Bun.spawn(
     ["bun", "run", SCRIPT, "--config", config, ...(vault === null ? [] : ["--vault", vault])],
-    { stdout: "pipe", stderr: "pipe", env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: config } },
+    { stdout: "pipe", stderr: "pipe", env: { ...inherited, OPEN_SECOND_BRAIN_CONFIG: config } },
   );
   const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
   return { exit, stderr };
@@ -74,7 +82,15 @@ describe("the measuring run", () => {
       server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
       const vault = join(mkTemp("o2b-ask-measure-vault-"), "vault");
       mkdirSync(join(vault, "Brain"), { recursive: true });
-      await measure(server, "", vault);
+      // An override in the shell that runs the tests does not reach the run.
+      const saved = process.env[`${DECISION_ENV_PREFIX}ENABLED`];
+      process.env[`${DECISION_ENV_PREFIX}ENABLED`] = "false";
+      try {
+        await measure(server, "", vault);
+      } finally {
+        if (saved === undefined) delete process.env[`${DECISION_ENV_PREFIX}ENABLED`];
+        else process.env[`${DECISION_ENV_PREFIX}ENABLED`] = saved;
+      }
       const sent = server.requests.map(
         (req) => (req.body["state"] as { readonly answer: string }).answer,
       );

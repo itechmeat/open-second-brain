@@ -126,6 +126,65 @@ const raise = (summary: string) => ({
 });
 
 describe("brain_pulse round trips", () => {
+  test("each accepted change of an item carries the item's kind and state after it (the pulse ask rule)", async () => {
+    const raised = await call({
+      op: "write",
+      changes: [
+        {
+          action: "raise",
+          kind: "approval",
+          summary: "Ship it?",
+          waiting: "blocked",
+          change_text: CHANGE,
+        },
+        { action: "raise", kind: "notice", summary: "The build is green.", change_text: CHANGE },
+      ],
+    });
+    expect(raised["results"]).toEqual([
+      {
+        index: 0,
+        action: "raise",
+        token: "al1",
+        outcome: "recorded",
+        kind: "approval",
+        state: "open",
+      },
+      {
+        index: 1,
+        action: "raise",
+        token: "al2",
+        outcome: "recorded",
+        kind: "notice",
+        state: "open",
+      },
+    ]);
+    const changed = await call({
+      op: "write",
+      changes: [
+        { action: "edit", number: "al1", summary: "Ship it now?", change_text: CHANGE },
+        { action: "close", number: "al1", change_text: CHANGE },
+      ],
+    });
+    expect(changed["results"]).toEqual([
+      {
+        index: 0,
+        action: "edit",
+        token: "al1",
+        outcome: "recorded",
+        kind: "approval",
+        state: "open",
+      },
+      {
+        index: 1,
+        action: "close",
+        token: "al1",
+        outcome: "recorded",
+        kind: "approval",
+        state: "done",
+      },
+    ]);
+  });
+
   test("a write raises, a read shows the board and the item by number", async () => {
     const written = await call(raise("Which database?"));
     expect(written).toMatchObject({

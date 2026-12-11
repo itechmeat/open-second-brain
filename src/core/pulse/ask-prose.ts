@@ -75,8 +75,12 @@ interface LinePrefix {
   readonly first: number;
   /** Whether a quote marker (`>`) stands among the markers. */
   readonly quoted: boolean;
+  /** How many quote markers stand among the markers. */
+  readonly quotes: number;
   /** Whether a list item's marker stands among the markers. */
   readonly listed: boolean;
+  /** The columns of white space the raw line opens with, before any marker. */
+  readonly lead: number;
 }
 
 /**
@@ -89,8 +93,11 @@ function linePrefix(line: string): LinePrefix {
   let i = 0;
   let col = 0;
   let base = 0;
-  let quoted = false;
+  let quotes = 0;
   let listed = false;
+  let lead = 0;
+  for (let k = 0; k < line.length && isBlank(line.charCodeAt(k)); k += 1)
+    lead = advance(lead, line.charCodeAt(k));
   for (;;) {
     let j = i;
     let c = col;
@@ -103,7 +110,7 @@ function linePrefix(line: string): LinePrefix {
       i = j;
       col = c;
       base = c;
-      quoted = true;
+      quotes += 1;
       continue;
     }
     let end = -1;
@@ -130,15 +137,17 @@ function linePrefix(line: string): LinePrefix {
       listed = true;
       continue;
     }
-    return { base, indent: c - base, first: j, quoted, listed };
+    return { base, indent: c - base, first: j, quoted: quotes > 0, quotes, listed, lead };
   }
 }
 
-/** An open fence: its mark and length, and the columns its container's readings allow. */
+/** An open fence: its mark and length, its container's quotes, and the columns its readings allow. */
 interface OpenFence {
   readonly mark: number;
   readonly length: number;
-  /** The opening run's column: no reading lets a closing stand left of it and right of `hi`. */
+  /** How many quote markers hold the fence: every line inside it carries exactly these. */
+  readonly quotes: number;
+  /** The opening run's column: no reading lets a closing stand left of it. */
   readonly lo: number;
   /** The last column every reading lets a closing stand in. */
   readonly hi: number;
@@ -164,38 +173,49 @@ function fenceOpening(line: string, prefix: LinePrefix): OpenFence | null {
   if (mark === BACKTICK && line.indexOf("`", k) !== -1) return null;
   const lo = prefix.base + prefix.indent;
   const minContent = Math.max(prefix.base, lo - 3);
-  return { mark, length, lo, hi: minContent + 3, minContent };
+  return { mark, length, quotes: prefix.quotes, lo, hi: minContent + 3, minContent };
 }
 
 /** What a line inside an open fence does to it. */
 type FenceStep = "content" | "close" | "doubt";
 
 /**
- * What `line` does to `fence` (CommonMark, under every reading of the
- * fence's container): a run of the same mark, at least as long, alone on
- * its line after white space and quote markers closes it when every
- * reading lets it stand at its column (`lo` to `hi`), and is plain content
- * where no reading does (right of `lo` plus three). Anywhere between, some
- * reading closes the fence and another does not, and a line left of the
- * least content column may end the container, and with it the fence,
- * after which a new fence may open: both are doubt.
+ * What `line` does to the open `fence`, by the invariants of the scanner:
+ *
+ *   - inside an open fence no container marker is read but the fence's
+ *     own quotes: the line must open with exactly the opening's quote
+ *     markers (fewer, and the quote, with the fence, may have ended:
+ *     doubt), and everything after them is taken raw, a further `>` or a
+ *     list marker being code like any other text;
+ *   - every column is measured on the raw line, markers and white space
+ *     counted, never reset by a marker;
+ *   - a line closes the fence only in the context it was opened in: a run
+ *     of the same mark, at least as long, alone on its line, at a column
+ *     every reading of the container allows (`lo` to `hi`);
+ *   - where only some reading closes it (up to `lo` plus three), or the
+ *     line stands left of every possible content column (the container,
+ *     with the fence, may have ended and a new fence opened), the
+ *     structure is in doubt.
  */
 function fenceStep(line: string, fence: OpenFence): FenceStep {
-  const prefix = linePrefix(line);
-  if (prefix.first >= line.length) return "content";
-  let lead = 0;
-  for (let k = 0; k < line.length && isBlank(line.charCodeAt(k)); k += 1)
-    lead = advance(lead, line.charCodeAt(k));
-  if (lead < fence.minContent && !(prefix.quoted && prefix.base >= fence.minContent))
-    return "doubt";
-  const col = prefix.base + prefix.indent;
-  if (prefix.listed) return col < fence.minContent ? "doubt" : "content";
+  let k = 0;
+  let col = 0;
+  for (let n = 0; n < fence.quotes; n += 1) {
+    while (k < line.length && isBlank(line.charCodeAt(k))) col = advance(col, line.charCodeAt(k++));
+    if (k >= line.length || line.charCodeAt(k) !== QUOTE) return "doubt";
+    k += 1;
+    col += 1;
+    if (k < line.length && isBlank(line.charCodeAt(k))) col = advance(col, line.charCodeAt(k++));
+  }
+  while (k < line.length && isBlank(line.charCodeAt(k))) col = advance(col, line.charCodeAt(k++));
+  if (k >= line.length) return "content";
   if (col < fence.minContent) return "doubt";
-  let k = prefix.first;
-  while (k < line.length && line.charCodeAt(k) === fence.mark) k += 1;
-  if (k - prefix.first < fence.length) return "content";
-  while (k < line.length && isBlank(line.charCodeAt(k))) k += 1;
-  if (k !== line.length) return "content";
+  if (line.charCodeAt(k) !== fence.mark) return "content";
+  let end = k;
+  while (end < line.length && line.charCodeAt(end) === fence.mark) end += 1;
+  if (end - k < fence.length) return "content";
+  while (end < line.length && isBlank(line.charCodeAt(end))) end += 1;
+  if (end !== line.length) return "content";
   if (col >= fence.lo && col <= fence.hi) return "close";
   return col <= fence.lo + 3 ? "doubt" : "content";
 }
@@ -278,8 +298,9 @@ function paragraphs(text: string): string[] {
       flush();
       continue;
     }
+    // Measured on the raw line first: a marker never resets it.
     const prefix = linePrefix(line);
-    if (prefix.quoted || prefix.indent >= 4) {
+    if (prefix.lead >= 4 || prefix.quoted || prefix.indent >= 4) {
       flush();
       continue;
     }

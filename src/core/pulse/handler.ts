@@ -737,11 +737,20 @@ function writeLocked(
       }
     }
     if (raised !== null) firstNewNotice ??= raised;
+    // The item's kind and state after the change, from the working copy
+    // the change was applied to: the item the plan names, or the one the
+    // raise record mints.
+    const raiseRecord = records.find((r) => r.kind === PULSE_RAISE_KIND)?.body as
+      | { readonly item?: unknown }
+      | undefined;
+    const itemId = plan.item ?? raiseRecord?.item;
+    const folded = typeof itemId === "string" ? view.items.get(itemId) : undefined;
     results.push({
       index,
       action: change.action as PulseAction,
       token: number,
       outcome: plan.outcome,
+      ...(folded !== undefined ? { kind: folded.fields.kind, state: folded.state } : {}),
     });
   }
   if (refusals.length > 0) {

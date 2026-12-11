@@ -776,9 +776,20 @@ describe("the end-of-turn ask check", () => {
   });
 
   test("a turn whose ask the board took is left alone; a refused attempt is not", async () => {
+    // The answer as the board gives it: every accepted change of an item
+    // carries the item's kind and state after it.
     const taken = transcriptWith("taken", {
       status: "ok",
-      results: [{ index: 0, action: "raise", number: "al2", outcome: "recorded" }],
+      results: [
+        {
+          index: 0,
+          action: "raise",
+          token: "al2",
+          outcome: "recorded",
+          kind: "question",
+          state: "open",
+        },
+      ],
     });
     const refused = transcriptWith("refused", {
       status: "refused",
