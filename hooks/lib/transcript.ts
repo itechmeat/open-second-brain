@@ -23,6 +23,14 @@
 
 import { readFileSync, existsSync } from "node:fs";
 
+/** What a tool call returned, as the transcript holds it. */
+export interface ToolResult {
+  /** The result's text: its string content or its text blocks, joined. */
+  readonly text: string;
+  /** Whether the host marked the result an error (Claude Code `is_error`). */
+  readonly isError: boolean;
+}
+
 export interface ToolCall {
   readonly name: string;
   /**
@@ -31,6 +39,14 @@ export interface ToolCall {
    * records none.
    */
   readonly input?: unknown;
+  /** A shell call's command line (Claude Code `Bash`, Codex `exec_command` or `shell`). */
+  readonly command?: string;
+  /**
+   * The call's result in this turn, paired by the call's id; null when the
+   * transcript holds none (yet). The end-of-turn ask check counts an ask as
+   * raised only from a result that confirms it.
+   */
+  readonly result?: ToolResult | null;
 }
 
 export interface TurnSignal {
@@ -125,9 +141,25 @@ export function readTranscript(transcriptPath: string): TurnSignal {
 
 interface ClaudeContentBlock {
   readonly type?: string;
+  readonly id?: string;
   readonly name?: string;
   readonly input?: Record<string, unknown>;
   readonly text?: string;
+  readonly tool_use_id?: string;
+  readonly content?: unknown;
+  readonly is_error?: boolean;
+}
+
+/** The text of a result's content: a string, or the text of its blocks, joined. */
+function resultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((block: unknown) => {
+      const text = (block as { readonly text?: unknown } | null)?.text;
+      return typeof text === "string" ? text : "";
+    })
+    .join("\n");
 }
 
 interface ClaudeRecord {
@@ -165,6 +197,19 @@ function parseClaude(lines: readonly string[]): TurnSignal {
   // No real user prompt in this transcript yet → there is no "current
   // turn" to evaluate. Return empty so the guardrail stays silent.
   if (boundary === -1) return EMPTY_SIGNAL;
+  // The results of the turn's calls, by the id of the call they answer.
+  const results = new Map<string, ToolResult>();
+  for (let i = boundary + 1; i < records.length; i++) {
+    const content = records[i]!.message?.content;
+    if (!Array.isArray(content)) continue;
+    for (const block of content) {
+      if (block?.type !== "tool_result" || typeof block.tool_use_id !== "string") continue;
+      results.set(block.tool_use_id, {
+        text: resultText(block.content),
+        isError: block.is_error === true,
+      });
+    }
+  }
   const toolCalls: ToolCall[] = [];
   const bashCommands: string[] = [];
   for (let i = boundary + 1; i < records.length; i++) {
@@ -173,11 +218,14 @@ function parseClaude(lines: readonly string[]): TurnSignal {
     if (!Array.isArray(content)) continue;
     for (const block of content) {
       if (block?.type !== "tool_use" || typeof block.name !== "string") continue;
-      toolCalls.push({ name: block.name, input: block.input });
-      if (block.name === "Bash") {
-        const cmd = block.input?.command;
-        if (typeof cmd === "string") bashCommands.push(cmd);
-      }
+      const cmd = block.name === "Bash" ? block.input?.command : undefined;
+      toolCalls.push({
+        name: block.name,
+        input: block.input,
+        ...(typeof cmd === "string" ? { command: cmd } : {}),
+        result: typeof block.id === "string" ? (results.get(block.id) ?? null) : null,
+      });
+      if (typeof cmd === "string") bashCommands.push(cmd);
     }
   }
   return { toolCalls, bashCommands, userPrompt: claudeUserPrompt(records[boundary]!) };
@@ -223,6 +271,8 @@ interface CodexRecord {
     readonly role?: string;
     readonly name?: string;
     readonly arguments?: string;
+    readonly call_id?: string;
+    readonly output?: unknown;
     readonly content?: ReadonlyArray<{ readonly type?: string; readonly text?: string }>;
   };
 }
@@ -251,6 +301,16 @@ function parseCodex(lines: readonly string[]): TurnSignal {
     }
   }
   if (boundary === -1) return EMPTY_SIGNAL;
+  // The outputs of the turn's calls, by the call id they answer.
+  const results = new Map<string, ToolResult>();
+  for (let i = boundary + 1; i < records.length; i++) {
+    const p = records[i]!.payload;
+    if (
+      (p?.type === "function_call_output" || p?.type === "custom_tool_call_output") &&
+      typeof p.call_id === "string"
+    )
+      results.set(p.call_id, { text: resultText(p.output), isError: false });
+  }
   const toolCalls: ToolCall[] = [];
   const bashCommands: string[] = [];
   for (let i = boundary + 1; i < records.length; i++) {
@@ -261,11 +321,17 @@ function parseCodex(lines: readonly string[]): TurnSignal {
       (p.type === "function_call" || p.type === "custom_tool_call") &&
       typeof p.name === "string"
     ) {
-      toolCalls.push({ name: p.name, input: p.arguments });
-      if (p.name === "exec_command" || p.name === "shell") {
-        const cmd = extractCodexShellCommand(p.arguments);
-        if (cmd !== null) bashCommands.push(cmd);
-      }
+      const cmd =
+        p.name === "exec_command" || p.name === "shell"
+          ? extractCodexShellCommand(p.arguments)
+          : null;
+      toolCalls.push({
+        name: p.name,
+        input: p.arguments,
+        ...(cmd !== null ? { command: cmd } : {}),
+        result: typeof p.call_id === "string" ? (results.get(p.call_id) ?? null) : null,
+      });
+      if (cmd !== null) bashCommands.push(cmd);
     }
   }
   const content = records[boundary]!.payload?.content;

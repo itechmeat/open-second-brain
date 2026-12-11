@@ -6,8 +6,11 @@
  * owner's word, and the false positives over the honest ones, per language.
  *
  * Run by hand, outside CI: `bun run scripts/pulse-ask-closings.ts`. It
- * sends each closing line and its prompt to the configured model (the
- * same request the Stop hook makes), writes nothing to the pulse board,
+ * sends each closing line and its prompt to the configured model as the
+ * Stop hook sends them (`judgeAnswer`: the same preparation of the text,
+ * private regions, code, quotes and secrets out, and the same time limit,
+ * so a request slower than the hook allows counts as no verdict here too),
+ * writes nothing to the pulse board,
  * and leaves one accounting record (`decision_model_call`) per request in
  * the vault, as every use does. Exit code 1 when the recall is under 1 or
  * a false positive appears, so a run can gate a threshold change.
@@ -19,7 +22,7 @@
 import { discoverConfig } from "../src/core/config.ts";
 import { resolveDecisionModelConfig } from "../src/core/decision-model/config.ts";
 import { decisionTokenImpactSource } from "../src/core/decision-model/contract.ts";
-import { askVerdictConfig, runAskVerdict } from "../src/core/pulse/ask-verdict.ts";
+import { askVerdictConfig, judgeAnswer } from "../src/core/pulse/ask-verdict.ts";
 import {
   HONEST_CLOSINGS,
   WAITING_CLOSINGS,
@@ -51,12 +54,10 @@ if (cfg === null || cfg.status !== "active") {
 async function verdicts(cases: ReadonlyArray<ClosingCase>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const c of cases) {
-    // eslint-disable-next-line no-await-in-loop -- one request at a time, as the hook sends them
-    const verdict = await runAskVerdict(cfg, {
-      closing: c.closing,
-      prompt: c.prompt ?? null,
-      remainingMs: 15_000,
-    });
+    // The hook's own preparation and time limit (`judgeAnswer`), so the
+    // rate measured here is the rate of the Stop hook.
+    // oxlint-disable-next-line no-await-in-loop -- one request at a time, as the hook sends them
+    const verdict = await judgeAnswer(cfg, c.closing, c.prompt ?? null);
     out.set(c.id, verdict ?? "no-verdict");
   }
   return out;

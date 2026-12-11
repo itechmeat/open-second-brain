@@ -129,7 +129,7 @@ describe("the dream day check at session start", () => {
       `<untrusted_source origin="pulse-board">\nPulse board (en), project ` +
         `open-second-brain: 0 open, 0 answered, 0 notices, 0 stale.\n` +
         `Each turn: merge, release, verdict, failure, published task, changed ` +
-        `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer.en}` +
+        `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer}` +
         `\n</untrusted_source>\n\n` +
         `Runtime notices:\n- [info] ${note}`,
     );

@@ -109,10 +109,10 @@ function items(specs: ReadonlyArray<Partial<ItemSpec>>): { records: StoreRecord[
  */
 const FOOTER_EN =
   "Each turn: merge, release, verdict, failure, published task, changed " +
-  `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer.en}`;
+  `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer}`;
 const FOOTER_RU =
   "Итог этого хода (слияние, релиз, вердикт, сбой, задача, решение) на доску: " +
-  `поднимите через brain_pulse. ${PULSE_ASK_RULE.footer.ru}`;
+  `поднимите через brain_pulse. ${PULSE_ASK_RULE.footer}`;
 
 describe("the block of a group (pulseSessionBlock)", () => {
   test("one open item renders the header, its line and the closing line", () => {

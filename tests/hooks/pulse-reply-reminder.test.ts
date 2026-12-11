@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
 import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
-import { pulseLanguage } from "../../src/core/pulse/i18n.ts";
+import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -132,18 +132,16 @@ describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +
-        `${pulseLanguage("en").strings.turnReminder}\n` +
+        `${PULSE_NOTICE_RULE.turnReminder.en} ${PULSE_ASK_RULE.turnReminder}\n` +
         "</untrusted_source>",
     );
-    // The reminder of a turn carries the ask rule's clause too.
-    expect(context).toContain(PULSE_ASK_RULE.turnReminder.en);
   });
 
   test("a prompt with an item token prints the reply lines and no reminder", async () => {
     raiseItem();
     const context = await runHook("=12 the second one\n");
     expect(context).toContain("Pulse =12");
-    expect(context).not.toContain(pulseLanguage("en").strings.turnReminder);
+    expect(context).not.toContain(PULSE_NOTICE_RULE.turnReminder.en);
   });
 
   test("the setting `pulse.turn_reminder` off silences the reminder line", async () => {

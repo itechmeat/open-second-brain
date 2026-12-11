@@ -2670,7 +2670,11 @@ reply line at all is given the notice rule's turn reminder as one line,
 in the board language ("A significant outcome this turn (a merge, a
 release, a verdict, a failure, a published task, a changed decision)
 goes on the pulse board before the turn ends: raise or update its notice
-with `brain_pulse`, one current notice per subject."), so an outcome of a
+with `brain_pulse`, one current notice per subject."), followed by the
+ask rule's sentence, a fixed English text whatever the board language
+("An ask to the owner exists only as an item: never end the turn waiting
+for the owner's word without one; decide, do and report what is
+reversible and inside the ordered work."), so an outcome or an ask of a
 later turn, where the server instructions are no longer in sight, still
 reaches the board; the setting `pulse.turn_reminder` off takes the line
 away. Its lines are in the
@@ -2957,7 +2961,10 @@ deploy, a message to a third party). The rule for child sessions ends with
 the parent's duty: a child or a subagent puts its questions into its
 report, "which its parent raises or decides". A read answer of
 `brain_pulse` repeats the rule in one line after its board language note,
-for a host that runs no hook.
+for a host that runs no hook. These sentences of the ask rule, the
+reminder of each turn, the block's footer clause and the end-of-turn
+message are fixed English texts whatever the board language: they stand
+in no per-language table.
 
 **The notice rule.** The next sentences of the instructions say when an
 outcome goes on the board though nobody asked for it:
@@ -3074,9 +3081,12 @@ Never finish waiting for the owner's word."
 half, no item on the board means nothing is asked, and a line such as
 "Waiting for your word" or "Say do the pass and I will" has no question
 mark. The check therefore gates itself first on facts that read no prose,
-and stays silent when: this turn raised or edited an ask (the transcript
-holds a `brain_pulse` write whose change is a raise or an edit of
-something but a notice, or a write through the shell bridge); the session
+and stays silent when: this turn raised or edited an ask, as the board's
+answer in the transcript confirms it (a `brain_pulse` write whose change
+is a raise or an edit of something but a notice and whose result is an
+`ok` answer that took that change, or a write through the shell bridge
+whose printed answer took a raise or an edit; a refused write, a result
+marked an error or a call with no result counts for nothing); the session
 already holds an open ask of its own (the snapshot names the session that
 raised each item); or the payload lists background work still running
 (`background_tasks`, which Claude Code and Grok Build send). Then, where
@@ -3084,12 +3094,18 @@ none of that holds, no question line was uncovered and the last line of
 the closing prose names no ask's token, a decision model may judge: with a decision model enabled,
 the `pulse_ask` use (on by default where a decision model is enabled; it
 never enables one; `decision_model_uses: "pulse_ask:off"` turns it off)
-receives the closing prose of the answer (fenced code, quoted lines and
-inline code removed, an item token in a code span kept, cut to its last
-600 characters) and the head of the owner's last message from the
-transcript (400 characters; none when the turn was started by the host, a
-compaction or a background task's notice, and system reminders removed),
-and answers one
+receives the closing prose of the answer (its last 600 characters) and
+the head of the owner's last message from the transcript (400
+characters; none when the turn was started by the host, a compaction or a
+background task's notice, and system reminders removed), each prepared
+whole before it is cut: every `<private>` region removed first (an
+unclosed one takes everything after its opening tag), then fenced code
+(inside list items and quotes too, tilde fences included, a fence that
+never closes running to the end), every line indented four columns or
+more, quoted lines and inline code (an item token in a code span kept, a
+backtick run that never closes taking the rest of its paragraph), then
+every secret-shaped token redacted by the product's redactor; a text with
+nothing left sends nothing. It answers one
 question: does the answer withhold a step until the owner's word, or ask
 the owner to choose or approve? At or over its threshold (`wait_min`,
 0.6) the turn continues once with a text of the same two ways, saying
@@ -3102,7 +3118,8 @@ Each hit is one line in the device-local hook audit (`pulse_ask_check`)
 naming its source, the question mark or the decision model.
 `tests/hooks/fixtures/pulse-ask-closings.ts` holds closing lines of both
 kinds as data; `bun run scripts/pulse-ask-closings.ts` measures a real
-model over them outside CI.
+model over them outside CI, sending each prepared and bounded in time as
+the hook sends it, so its rate is the hook's.
 
 The check runs only for a session with a person in it
 (no subagent, no child session, no automated run with `CI` set), on a
@@ -3164,7 +3181,8 @@ notices, 0 stale"), its open and answered items in the page's order, the
 asks before the notices, the replies waiting, a footer that carries the
 notice rule's duty and the ask rule's clause ("Each turn: merge, release,
 verdict, failure, published task, changed decision, on the board with
-`brain_pulse`. Asks too: no item, nothing asked; decide and go on."),
+`brain_pulse`. Asks too: no item, nothing asked; decide and go on."; the
+ask rule's clause is a fixed English text whatever the board language),
 within 470 characters, and last, while a watch service
 of this machine serves the board's web page and the line fits whole, the
 page's address ("Web page: <address>", never with the access token;

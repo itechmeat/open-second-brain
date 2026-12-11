@@ -60,6 +60,52 @@ function writeTranscript(lines: readonly string[]): string {
   return path;
 }
 
+/**
+ * A transcript of one turn: a brain_pulse write raising a question and
+ * the board's `answer` to it. Only an answer that took the raise silences
+ * the ask check.
+ */
+function transcriptWith(name: string, answer: unknown): string {
+  const path = join(tmp, `transcript-${name}.jsonl`);
+  writeFileSync(
+    path,
+    [
+      JSON.stringify({ type: "user", message: { role: "user", content: "Pick a schema." } }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_pulse",
+              name: "mcp__open-second-brain__brain_pulse",
+              input: {
+                op: "write",
+                changes: [{ action: "raise", kind: "question", summary: "Which schema?" }],
+              },
+            },
+          ],
+        },
+      }),
+      JSON.stringify({
+        type: "user",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "toolu_pulse",
+              content: [{ type: "text", text: JSON.stringify(answer) }],
+            },
+          ],
+        },
+      }),
+    ].join("\n") + "\n",
+  );
+  return path;
+}
+
 interface RunResult {
   readonly stdout: string;
   readonly exit: number;
@@ -729,38 +775,22 @@ describe("the end-of-turn ask check", () => {
     }
   });
 
-  test("a turn that raised its ask in this turn is left alone, though its closing line waits", async () => {
-    // The transcript of the turn holds the brain_pulse write that raised
-    // the open question al1, so the Stop prints nothing.
-    const transcript = join(tmp, "transcript-raised.jsonl");
-    writeFileSync(
-      transcript,
-      [
-        JSON.stringify({
-          type: "user",
-          message: { role: "user", content: "Which schema should I keep?" },
-        }),
-        JSON.stringify({
-          type: "assistant",
-          message: {
-            role: "assistant",
-            content: [
-              {
-                type: "tool_use",
-                name: "mcp__open-second-brain__brain_pulse",
-                input: {
-                  op: "write",
-                  changes: [{ action: "raise", kind: "question", summary: "Which?" }],
-                },
-              },
-            ],
-          },
-        }),
-      ].join("\n") + "\n",
-    );
-    const waiting = "Raised the question. Waiting for your word (=al1).";
-    expect(await runHook(claudeStop(waiting, { transcript_path: transcript }), PERSON)).toEqual({
+  test("a turn whose ask the board took is left alone; a refused attempt is not", async () => {
+    const taken = transcriptWith("taken", {
+      status: "ok",
+      results: [{ index: 0, action: "raise", number: "al2", outcome: "recorded" }],
+    });
+    const refused = transcriptWith("refused", {
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "raise", field: "change_text" }],
+    });
+    expect(await runHook(claudeStop(QUESTION, { transcript_path: taken }), PERSON)).toEqual({
       stdout: "",
+      exit: 0,
+    });
+    expect(await runHook(claudeStop(QUESTION, { transcript_path: refused }), PERSON)).toEqual({
+      stdout: claudeAsk(ASK),
       exit: 0,
     });
   });

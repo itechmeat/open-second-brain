@@ -16,7 +16,6 @@ import { join } from "node:path";
 import { pulseAskText, verdictSourceText } from "../../../hooks/lib/pulse-ask-check.ts";
 import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../../src/core/pulse/notice-rule.ts";
-import { pulseReadNoteOf } from "../../../src/core/pulse/i18n.ts";
 import { PULSE_TOOLS } from "../../../src/mcp/brain/pulse-tools.ts";
 import {
   evaluateToolCapabilities,
@@ -78,28 +77,15 @@ describe("the definition", () => {
       "read the board, or write to it. The owner reacts only to the board: no item on it " +
         "means nothing is asked, so decide and go on.",
     );
-    expect(PULSE_ASK_RULE.footer.en).toBe("Asks too: no item, nothing asked; decide and go on.");
-    expect(PULSE_ASK_RULE.footer.ru).toBe(
-      "Запросы тоже: нет пункта — нет запроса; решайте и продолжайте.",
-    );
-    expect(PULSE_ASK_RULE.turnReminder.en).toBe(
+    expect(PULSE_ASK_RULE.footer).toBe("Asks too: no item, nothing asked; decide and go on.");
+    expect(PULSE_ASK_RULE.turnReminder).toBe(
       "An ask to the owner exists only as an item: never end the turn waiting for the " +
         "owner's word without one; decide, do and report what is reversible and inside the " +
         "ordered work.",
     );
-    expect(PULSE_ASK_RULE.turnReminder.ru).toBe(
-      "Запрос к владельцу существует только как пункт: не заканчивайте ход в ожидании слова " +
-        "владельца без пункта; обратимое в рамках порученной работы решайте и делайте сами, " +
-        "затем сообщите итог.",
-    );
-    expect(PULSE_ASK_RULE.readNote.en).toBe(
+    expect(PULSE_ASK_RULE.readNote).toBe(
       "The owner reacts only to this board: a chat-only ask does not exist. Never end a turn " +
         "waiting for the owner's word without an item: decide and go on, or raise the item.",
-    );
-    expect(PULSE_ASK_RULE.readNote.ru).toBe(
-      "Владелец реагирует только на эту доску: запрос только в чате не существует. Не " +
-        "заканчивайте ход в ожидании слова владельца без пункта: решайте и продолжайте или " +
-        "поднимите пункт.",
     );
     expect(PULSE_ASK_RULE.waiting).toBe(
       "raise (not notice), edit, reopen: blocked only when no safe work remains, else " +
@@ -134,8 +120,13 @@ describe("the definition", () => {
 
   test("it is frozen, so no surface can change it", () => {
     expect(Object.isFrozen(PULSE_ASK_RULE)).toBe(true);
-    for (const part of ["footer", "turnReminder", "readNote"] as const)
-      expect(Object.isFrozen(PULSE_ASK_RULE[part])).toBe(true);
+  });
+
+  test("every text is English and one, whatever the board language: no per-language variant", () => {
+    for (const [name, value] of Object.entries(PULSE_ASK_RULE)) {
+      expect(typeof value, name).toBe("string");
+      expect(value, name).not.toMatch(/[\u0400-\u04FF]/u);
+    }
   });
 });
 
@@ -168,16 +159,15 @@ describe("the server instructions", () => {
 });
 
 describe("the reminders of each turn", () => {
-  test("the footer of the block and the turn reminder end with the ask rule's sentence", async () => {
+  test("the block's footer and the turn reminder carry the ask rule's English sentence in every board language", async () => {
     const { pulseLanguage } = await import("../../../src/core/pulse/i18n.ts");
     for (const tag of ["en", "ru"] as const) {
       const { strings } = pulseLanguage(tag);
-      expect(strings.blockFooter).toBe(
-        `${PULSE_NOTICE_RULE.footer[tag]} ${PULSE_ASK_RULE.footer[tag]}`,
-      );
-      expect(strings.turnReminder).toBe(
-        `${PULSE_NOTICE_RULE.turnReminder[tag]} ${PULSE_ASK_RULE.turnReminder[tag]}`,
-      );
+      // The per-language tables hold the notice rule alone.
+      expect(strings.blockFooter).toBe(PULSE_NOTICE_RULE.footer[tag]);
+      expect(strings.turnReminder).toBe(PULSE_NOTICE_RULE.turnReminder[tag]);
+      expect(strings.blockFooter).not.toContain(PULSE_ASK_RULE.footer);
+      expect(strings.turnReminder).not.toContain(PULSE_ASK_RULE.turnReminder);
     }
   });
 });
@@ -230,13 +220,9 @@ describe("hosts without hooks", () => {
     }
   });
 
-  test("a read answer carries the rule as one line after the board language note", () => {
-    const en = pulseReadNoteOf("en");
-    expect(en).toStartWith("Board language: en. Write every text the owner reads");
-    expect(en).toEndWith(PULSE_ASK_RULE.readNote.en);
-    expect(pulseReadNoteOf("ru")).toEndWith(PULSE_ASK_RULE.readNote.ru);
-    // A short line: it takes little of the answer's preview budget.
-    expect([...en].length).toBeLessThan(420);
+  test("the read answer's line is short", () => {
+    // It takes little of the answer's preview budget.
+    expect([...PULSE_ASK_RULE.readNote].length).toBeLessThan(200);
   });
 });
 

@@ -285,3 +285,57 @@ describe("parseTranscript — the owner's last message (the pulse ask rule)", ()
     expect(sig.userPrompt).toBe("Ship the fix to staging.");
   });
 });
+
+describe("parseTranscript — the results of the turn's calls", () => {
+  test("Claude: each call carries its result, an error marked, and null when none came", () => {
+    const sig = parseTranscript(
+      [
+        ccUser("Raise it."),
+        JSON.stringify({
+          type: "assistant",
+          message: {
+            role: "assistant",
+            content: [
+              { type: "tool_use", id: "t1", name: "brain_pulse", input: { op: "write" } },
+              { type: "tool_use", id: "t2", name: "Bash", input: { command: "o2b tool-call x" } },
+              { type: "tool_use", id: "t3", name: "brain_pulse", input: { op: "read" } },
+            ],
+          },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: {
+            role: "user",
+            content: [
+              { type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "A" }] },
+              { type: "tool_result", tool_use_id: "t2", content: "B", is_error: true },
+            ],
+          },
+        }),
+      ].join("\n"),
+    );
+    expect(sig.toolCalls.map((c) => [c.name, c.command ?? null, c.result ?? null])).toEqual([
+      ["brain_pulse", null, { text: "A", isError: false }],
+      ["Bash", "o2b tool-call x", { text: "B", isError: true }],
+      ["brain_pulse", null, null],
+    ]);
+  });
+
+  test("Codex: each call carries the output of its call id", () => {
+    const sig = parseTranscript(
+      [
+        cxUser("Raise it."),
+        cxFunctionCall("brain_pulse"),
+        JSON.stringify({
+          type: "response_item",
+          payload: { type: "function_call_output", call_id: "call_brain_pulse", output: "OUT" },
+        }),
+        cxCustomToolCall("apply_patch"),
+      ].join("\n"),
+    );
+    expect(sig.toolCalls.map((c) => [c.name, c.result ?? null])).toEqual([
+      ["brain_pulse", { text: "OUT", isError: false }],
+      ["apply_patch", null],
+    ]);
+  });
+});

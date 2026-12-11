@@ -705,9 +705,13 @@ describe("the board language (design D9)", () => {
     expect(empty).toMatchObject({ status: "ok", language: "en", groups: [] });
     expect(empty["language_note"]).toContain("Board language: en.");
     expect(empty["language_note"]).toContain("in en");
+    // A read answer ends with the ask rule, in English whatever the board
+    // language (the pulse ask rule); a write answer does not carry it.
+    expect(empty["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
     const written = await call({ ...raise("Какую базу взять?"), owner_language: "ru" });
     expect(written).toMatchObject({ status: "ok", language: "ru" });
     expect(written["language_note"]).toContain("Язык доски: ru.");
+    expect(written["language_note"]).not.toContain(PULSE_ASK_RULE.readNote);
     for (const args of [
       { op: "read" },
       { op: "read", scope: "all" },
@@ -717,6 +721,7 @@ describe("the board language (design D9)", () => {
       const answer = await call(args);
       expect(answer).toMatchObject({ status: "ok", language: "ru" });
       expect(answer["language_note"]).toContain("ru");
+      expect(answer["language_note"]).toEndWith(` ${PULSE_ASK_RULE.readNote}`);
     }
   });
 

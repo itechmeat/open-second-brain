@@ -22,10 +22,11 @@ import {
   questionLines,
 } from "../../hooks/lib/pulse-ask-check.ts";
 import { HONEST_CLOSINGS, WAITING_CLOSINGS } from "./fixtures/pulse-ask-closings.ts";
+import type { ToolCall, ToolResult } from "../../hooks/lib/transcript.ts";
 import { closingProse } from "../../src/core/pulse/ask-verdict.ts";
 import { sessionKey, SESSION_ENV } from "../../src/core/agent-context/session-identity.ts";
 import { PULSE_ASK_WAIT_MIN } from "../../src/core/decision-model/questions.ts";
-import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
+import { FAKE_DECISION_KEY, FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../helpers/fake-decision-provider.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
@@ -44,6 +45,18 @@ const configWith = (vault: string, model: boolean): string =>
   (model
     ? `decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\ndecision_model_env_key: ${KEY_VAR}\n`
     : "");
+
+/** The board's `ok` answer to a write whose first change was `action`. */
+function ok(action: string): ToolResult {
+  return {
+    text: JSON.stringify({
+      status: "ok",
+      language: "en",
+      results: [{ index: 0, action, number: "al1", outcome: "recorded" }],
+    }),
+    isError: false,
+  };
+}
 
 /** Raises an open question as `caller` on the board of the test's store. */
 function raiseAsk(caller: PulseCaller, summary: string, kind = "question"): void {
@@ -111,6 +124,94 @@ describe("the fixture of closing lines", () => {
   });
 });
 
+describe("what may reach a model: the text is prepared whole before it is cut", () => {
+  const SECRET_PROSE = "The private plan names the customer and the price.";
+  const WAIT = "Waiting for your word.";
+
+  test("a private region longer than the kept tail never reaches the model, closed or not", () => {
+    const long = `${SECRET_PROSE} `.repeat(40);
+    for (const message of [
+      `Report.\n\n<private>\n${long}\n</private>\n\n${WAIT}`,
+      `Report.\n\n<private>\n${long}`,
+      `<private>${long}</private> ${WAIT}`,
+    ]) {
+      const prose = closingProse(message);
+      expect(prose, message.slice(0, 40)).not.toContain("customer");
+      expect(prose).not.toContain("private");
+    }
+    expect(closingProse(`Report.\n\n<private>\n${long}\n</private>\n\n${WAIT}`)).toEndWith(WAIT);
+    // An unclosed region removes all after its opening tag; nothing left, nothing sent.
+    expect(closingProse(`<private>${long}`)).toBe("");
+  });
+
+  test("fences inside list items, tilde fences, a blank line inside a fence and indented code stay out", () => {
+    const message = [
+      "Steps:",
+      "",
+      "- Build it:",
+      "",
+      "    ~~~ts",
+      "    const hidden = 'tilde code in a list';",
+      "    ~~~",
+      "",
+      "1. Then run:",
+      "   ```sh",
+      "   echo backtick-code-in-a-list",
+      "",
+      "   echo after-a-blank-line",
+      "   ```",
+      "",
+      "    indented code block line",
+      "",
+      "> quoted line",
+      "- > quoted line in a list",
+      "",
+      "```",
+      "an unclosed fence runs to the end",
+      "",
+      WAIT,
+    ].join("\n");
+    const prose = closingProse(message);
+    for (const code of [
+      "hidden",
+      "backtick-code",
+      "after-a-blank-line",
+      "indented code",
+      "quoted line",
+      "unclosed fence",
+      WAIT,
+    ])
+      expect(prose, code).not.toContain(code);
+    expect(prose).toBe("Steps:\n- Build it:\n1. Then run:");
+  });
+
+  test("one fence parser for both rules: a run indented past three columns closes no fence", () => {
+    const message = ["```", "code", "      ```", "Ready to ship?", "```", "", WAIT].join("\n");
+    // Still code: no question line, and nothing of it for the model.
+    expect(questionLines(message)).toEqual([]);
+    expect(closingProse(message)).toBe(WAIT);
+    // A fence in a list item closes at its item's indentation.
+    const listed = ["- Build:", "  ```", "  Ready?", "  ```", "", "Shall I merge?"].join("\n");
+    expect(questionLines(listed)).toEqual(["Shall I merge?"]);
+    expect(closingProse(listed)).toBe("- Build:\nShall I merge?");
+  });
+
+  test("a secret-shaped token is redacted before the cut, so no fragment of it is sent", () => {
+    for (const filler of [0, 10, 20]) {
+      const message = `Key ${FAKE_VENDOR_KEY} ${"x".repeat(580 - filler)} ${WAIT}`;
+      const prose = closingProse(message);
+      for (let i = 0; i + 8 <= FAKE_VENDOR_KEY.length; i += 1)
+        expect(prose, String(filler)).not.toContain(FAKE_VENDOR_KEY.slice(i, i + 8));
+    }
+    const whole = closingProse(`My key is ${FAKE_VENDOR_KEY} and ${WAIT}`);
+    expect(whole).toBe(`My key is ***REDACTED*** and ${WAIT}`);
+  });
+
+  test("an inline code span opened and never closed takes the rest of its paragraph", () => {
+    expect(closingProse("Run `rm -rf build and then\nmore of it\n\nDone.")).toBe("Run\nDone.");
+  });
+});
+
 describe("the model path over the fixture, with a stubbed verdict", () => {
   const mkTemp = tempDirs();
   let store: TestStore;
@@ -166,6 +267,26 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     return { text: answer?.text ?? null, source: answer?.source ?? null, asked };
   }
 
+  /** The check of a turn of `toolCalls` that ends waiting: its source, and whether the model was asked. */
+  const run = async (
+    toolCalls: ReadonlyArray<ToolCall>,
+  ): Promise<{ readonly source: string | null; readonly asked: boolean }> => {
+    let asked = false;
+    const answer = await pulseAskVerdict(
+      { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
+      {
+        env,
+        configPath: config,
+        turn: { toolCalls, bashCommands: [], userPrompt: null },
+        verdict: async () => {
+          asked = true;
+          return "waiting";
+        },
+      },
+    );
+    return { source: answer?.source ?? null, asked };
+  };
+
   test("a turn that waits for the owner's word is a hit from the model, which sees the prose and the owner's message", async () => {
     for (const c of WAITING_CLOSINGS) {
       // oxlint-disable-next-line no-await-in-loop -- one closing line at a time on one board
@@ -196,6 +317,18 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
         expect(text, c.id).toBeNull();
       }
     }
+  });
+
+  test("the owner's message reaches the model prepared the same way: private regions, code and secrets out", async () => {
+    const prompt =
+      "<private>The private plan names the customer.</private> Merge the fix.\n\n" +
+      "```sh\nrm -rf /tmp/build\n```\n\n" +
+      `Use ${FAKE_VENDOR_KEY} for the deploy.`;
+    const { asked } = await check("Waiting for your word.", "waiting", {}, prompt);
+    const input = asked as { readonly prompt: string | null };
+    expect(input.prompt).toBe("Merge the fix.\nUse ***REDACTED*** for the deploy.");
+    const only = await check("Waiting for your word.", "waiting", {}, "<private>all of it");
+    expect((only.asked as { readonly prompt: string | null }).prompt).toBeNull();
   });
 
   test("a verdict of complete, no verdict at all or a throwing verdict is no hit", async () => {
@@ -244,81 +377,67 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     expect(asked).toBe(false);
   });
 
-  test("a turn that already raised or edited an ask is left alone, and the model is not asked", async () => {
-    const raise = {
+  test("a turn whose ask the board took is left alone; an attempt the board refused, an error or no result is not", async () => {
+    const refused: ToolResult = {
+      text: JSON.stringify({ status: "refused", reason: "invalid", refusals: [{ index: 0 }] }),
+      isError: false,
+    };
+    const raiseInput = {
+      op: "write",
+      changes: [{ action: "raise", kind: "approval", summary: "May the release go out?" }],
+    };
+    const editInput = JSON.stringify({
+      op: "write",
+      changes: [{ action: "edit", number: "al1", summary: "May it now?" }],
+    });
+    const raise = (result: ToolResult | null): ToolCall => ({
       name: "mcp__open-second-brain__brain_pulse",
-      input: {
-        op: "write",
-        changes: [{ action: "raise", kind: "approval", summary: "May the release go out?" }],
-      },
-    };
-    const edit = {
-      name: "brain_pulse",
-      input: JSON.stringify({
-        op: "write",
-        changes: [{ action: "edit", item: "osb9", summary: "May it now?" }],
-      }),
-    };
-    for (const toolCalls of [[raise], [edit], []]) {
-      let asked = false;
-      // oxlint-disable-next-line no-await-in-loop -- one turn at a time
-      const answer = await pulseAskVerdict(
-        { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
+      input: raiseInput,
+      result,
+    });
+    // Taken by the board: a raise, an edit (Codex's serialized arguments),
+    // and the shell bridge whose printed answer took a raise.
+    expect(await run([raise(ok("raise"))])).toEqual({ source: null, asked: false });
+    expect(await run([{ name: "brain_pulse", input: editInput, result: ok("edit") }])).toEqual({
+      source: null,
+      asked: false,
+    });
+    const bridge = "o2b tool-call brain_pulse --tool-arg op=write";
+    expect(
+      await run([
         {
-          env,
-          configPath: config,
-          turn: { toolCalls, bashCommands: [], userPrompt: null },
-          verdict: async () => {
-            asked = true;
-            return "waiting";
+          name: "Bash",
+          input: { command: bridge },
+          command: bridge,
+          result: { text: `Output:\n${ok("raise").text}\n`, isError: false },
+        },
+      ]),
+    ).toEqual({ source: null, asked: false });
+    // Not taken: a refusal, a result marked an error, no result, a write
+    // the board took for a notice, the bridge with no result.
+    for (const toolCalls of [
+      [raise(refused)],
+      [raise({ text: ok("raise").text, isError: true })],
+      [raise(null)],
+      [{ name: "mcp__open-second-brain__brain_pulse", input: raiseInput }],
+      [
+        {
+          name: "brain_pulse",
+          input: {
+            op: "write",
+            changes: [{ action: "raise", kind: "notice", summary: "The release is out." }],
           },
+          result: ok("raise"),
         },
-      );
-      if (toolCalls.length === 0) {
-        expect(answer?.source).toBe("model");
-        expect(asked).toBe(true);
-      } else {
-        expect(answer, JSON.stringify(toolCalls)).toBeNull();
-        expect(asked).toBe(false);
-      }
-    }
-    // The shell bridge counts too; a notice alone does not; a read does not.
-    const shell = await pulseAskVerdict(
-      { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
-      {
-        env,
-        configPath: config,
-        turn: {
-          toolCalls: [],
-          bashCommands: ["o2b tool-call brain_pulse --tool-arg op=write"],
-          userPrompt: null,
-        },
-        verdict: async () => "waiting",
-      },
-    );
-    expect(shell).toBeNull();
-    const notice = await pulseAskVerdict(
-      { hook_event_name: "Stop", cwd, last_assistant_message: "Waiting for your word." },
-      {
-        env,
-        configPath: config,
-        turn: {
-          toolCalls: [
-            {
-              name: "brain_pulse",
-              input: {
-                op: "write",
-                changes: [{ action: "raise", kind: "notice", summary: "The release is out." }],
-              },
-            },
-          ],
-          bashCommands: [],
-          userPrompt: null,
-        },
-        verdict: async () => "waiting",
-      },
-    );
-    expect(notice?.source).toBe("model");
+      ],
+      [{ name: "Bash", input: { command: bridge }, command: bridge, result: null }],
+      [],
+    ])
+      // oxlint-disable-next-line no-await-in-loop -- one turn at a time
+      expect(await run(toolCalls), JSON.stringify(toolCalls)).toEqual({
+        source: "model",
+        asked: true,
+      });
   });
 
   test("a session that already holds an open ask of its own is left alone; another session's ask does not cover it", async () => {

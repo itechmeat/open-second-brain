@@ -22,20 +22,23 @@
  *   - `toolAsk`: the clause of the description of `brain_pulse`
  *     (`src/mcp/brain/pulse-tools.ts`), and `op`, `waiting` and
  *     `meanwhile`: the whole descriptions of its parameters;
- *   - `footer`: the clause the session block's footer gains, in each
- *     board language (`src/core/pulse/i18n.ts`);
- *   - `turnReminder`: the clause the per-prompt reminder gains, in each
- *     board language (`PULSE_NOTICE_RULE.turnReminder` of
- *     `notice-rule.ts`, printed by the reply hook);
+ *   - `footer`: the clause the session block's footer gains
+ *     (`src/core/pulse/session-block.ts`);
+ *   - `turnReminder`: the sentence the per-prompt reminder gains after the
+ *     notice rule's (`hooks/pulse-reply.ts`);
  *   - `readNote`: the line a read answer of `brain_pulse` carries after
- *     the board language note, for a host without hooks, in each board
- *     language;
+ *     the board language note, for a host without hooks
+ *     (`src/core/pulse/handler.ts`);
  *   - `skill` and `aider`: the full wording, every clause, for the
  *     brain-memory skill and the aider context template, the surfaces of
  *     a host that runs no hook.
  *
  * The end-of-turn check (`hooks/lib/pulse-ask-check.ts`) holds an agent
  * to the rule; its message is its own.
+ *
+ * Every text here is a fixed text of the product, so it is English
+ * whatever the board language: it stands in no per-language table, and a
+ * surface appends it to the text of the board's language.
  *
  * A leaf: this module imports nothing. `tests/core/pulse/ask-rule.test.ts`
  * holds every surface to it.
@@ -57,12 +60,12 @@ export interface PulseAskRule {
   readonly waiting: string;
   /** The whole description of the `meanwhile` parameter of `brain_pulse`. */
   readonly meanwhile: string;
-  /** The clause the session block's footer gains, by board language. */
-  readonly footer: { readonly en: string; readonly ru: string };
-  /** The clause the turn reminder gains, by board language. */
-  readonly turnReminder: { readonly en: string; readonly ru: string };
-  /** The line a read answer carries after the board language note, by board language. */
-  readonly readNote: { readonly en: string; readonly ru: string };
+  /** The clause the session block's footer gains. */
+  readonly footer: string;
+  /** The sentence the turn reminder gains. */
+  readonly turnReminder: string;
+  /** The line a read answer carries after the board language note. */
+  readonly readNote: string;
   /** The full wording, for the brain-memory skill. */
   readonly skill: string;
   /** The full wording for a host with no MCP client, for the aider context template. */
@@ -100,29 +103,14 @@ export const PULSE_ASK_RULE: PulseAskRule = Object.freeze({
   meanwhile:
     "With continuing: what you do meanwhile and on which assumption, in the board language. " +
     "Asks are for irreversible or outward steps, new scope, real ambiguity.",
-  footer: Object.freeze({
-    en: "Asks too: no item, nothing asked; decide and go on.",
-    ru: "Запросы тоже: нет пункта — нет запроса; решайте и продолжайте.",
-  }),
-  turnReminder: Object.freeze({
-    en:
-      "An ask to the owner exists only as an item: never end the turn waiting for the " +
-      "owner's word without one; decide, do and report what is reversible and inside the " +
-      "ordered work.",
-    ru:
-      "Запрос к владельцу существует только как пункт: не заканчивайте ход в ожидании слова " +
-      "владельца без пункта; обратимое в рамках порученной работы решайте и делайте сами, " +
-      "затем сообщите итог.",
-  }),
-  readNote: Object.freeze({
-    en:
-      "The owner reacts only to this board: a chat-only ask does not exist. Never end a turn " +
-      "waiting for the owner's word without an item: decide and go on, or raise the item.",
-    ru:
-      "Владелец реагирует только на эту доску: запрос только в чате не существует. Не " +
-      "заканчивайте ход в ожидании слова владельца без пункта: решайте и продолжайте или " +
-      "поднимите пункт.",
-  }),
+  footer: "Asks too: no item, nothing asked; decide and go on.",
+  turnReminder:
+    "An ask to the owner exists only as an item: never end the turn waiting for the " +
+    "owner's word without one; decide, do and report what is reversible and inside the " +
+    "ordered work.",
+  readNote:
+    "The owner reacts only to this board: a chat-only ask does not exist. Never end a turn " +
+    "waiting for the owner's word without an item: decide and go on, or raise the item.",
   skill:
     "The owner reacts only to the pulse board: an ask that is only in the chat does not exist " +
     "for the owner. Never end a turn waiting for the owner's word, and never write \"say X and " +

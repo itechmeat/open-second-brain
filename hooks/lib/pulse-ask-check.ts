@@ -22,11 +22,15 @@
  * literal, and the search goes on right after it. Each line is then
  * judged by its own text outside the spans, so the text between a span
  * that closes and the next one that opens counts, and a span that never
- * closes leaves the earlier spans as they are. A fence
- * is three or more backticks or tildes after any indentation and the
- * markers of the list items that hold it (`- `, `* `, `+ `, `1. `, `1) `),
- * and a backtick fence's info text holds no backtick; it is closed by a
- * line of the same mark at least as long, at any indentation. A token reference at the end after the question mark is a
+ * closes leaves the earlier spans as they are. Fences are found by the one
+ * fence parser of the ask check (`fencedLineMask` of
+ * `src/core/pulse/ask-verdict.ts`): three or more backticks or tildes
+ * after any indentation and the markers of the list items and quotes that
+ * hold it (`- `, `* `, `+ `, `1. `, `1) `, `> `), a backtick fence's info
+ * text holding no backtick; it is closed by a line of the same mark at
+ * least as long, between its container's content column and three columns
+ * past the opening run, and a fence that never closes runs to the end. A
+ * token reference at the end after the question mark is a
  * reply-sign reference or a bare word of a token's form (`o2b4`), alone or
  * in brackets, at most eight of them. A token written after the question
  * mark is that line's token, checked like any other, so
@@ -69,10 +73,13 @@
  * word" or "Say do the pass and I will" has no question mark, so:
  *
  * 1. Structural gates first, no prose read. The check stays silent when
- *    this turn raised or edited an ask (a `brain_pulse` write of the turn
- *    whose change is a raise or an edit of something but a notice, or a
- *    write through the shell bridge `o2b tool-call brain_pulse`, read
- *    coarsely: any write counts), when the session already holds an open
+ *    this turn raised or edited an ask, as the board's answer in the
+ *    transcript confirms it (a `brain_pulse` write of the turn whose change
+ *    is a raise or an edit of something but a notice and whose result is
+ *    an `ok` answer that took that change, or a write through the shell
+ *    bridge `o2b tool-call brain_pulse` whose printed answer took a raise
+ *    or an edit; a refusal, an error or a missing result counts for
+ *    nothing), when the session already holds an open
  *    ask of its own (the snapshot item's `session`, the stamp of the
  *    session that raised it, equal to this session's stamp), or when the
  *    payload says background work is still running (`background_tasks`
@@ -108,7 +115,8 @@ import { resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
 import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
 import {
   askVerdictConfig,
-  closingProse,
+  askVerdictInput,
+  fencedLineMask,
   runAskVerdict,
   type AskVerdictFn,
 } from "../../src/core/pulse/ask-verdict.ts";
@@ -118,7 +126,7 @@ import { detectHookRuntime, runsPulseToolWrite } from "./detect.ts";
 import { automatedRun } from "./automated-run.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
-import type { TurnSignal } from "./transcript.ts";
+import type { ToolResult, TurnSignal } from "./transcript.ts";
 
 /** The item kind whose token covers no question: a notice asks the owner nothing. */
 const NOTICE_KIND = "notice";
@@ -134,15 +142,6 @@ const CLOSING_MARKS: ReadonlySet<string> = new Set(["*", "_", '"', "'", "”", "
 
 /** The marks that end a question. */
 const QUESTION_MARKS: ReadonlySet<string> = new Set(["?", "？"]);
-
-/**
- * A fence's opening: any indentation and the markers of the list items
- * that hold it, then three or more backticks or tildes, then its info text.
- */
-const FENCE_OPEN_RE = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*(`{3,}|~{3,})(.*)$/;
-
-/** A fence's closing: a run of backticks or tildes alone on its line, at any indentation. */
-const FENCE_CLOSE_RE = /^\s*(`{3,}|~{3,})\s*$/;
 
 /**
  * A token reference at the end of what stands after the question mark:
@@ -276,32 +275,15 @@ function paragraphQuestionLines(lines: ReadonlyArray<string>): string[] {
  */
 export function questionLines(message: string): string[] {
   const out: string[] = [];
-  let fence: { readonly mark: string; readonly length: number } | null = null;
   let paragraph: string[] = [];
   const flush = (): void => {
     if (paragraph.length > 0) out.push(...paragraphQuestionLines(paragraph));
     paragraph = [];
   };
-  for (const line of message.split(/\r\n|\r|\n/)) {
-    if (fence !== null) {
-      // Only a fence of the same mark, at least as long, with nothing after it, closes.
-      const run = FENCE_CLOSE_RE.exec(line)?.[1];
-      if (run !== undefined && run[0] === fence.mark && run.length >= fence.length) fence = null;
-      continue;
-    }
-    if (line.trim() === "") {
-      flush();
-      continue;
-    }
-    const opening = FENCE_OPEN_RE.exec(line);
-    // A backtick fence's info text holds no backtick (CommonMark).
-    if (opening !== null && !(opening[1]![0] === "`" && opening[2]!.includes("`"))) {
-      flush();
-      const run = opening[1]!;
-      fence = { mark: run[0]!, length: run.length };
-      continue;
-    }
-    if (line.trimStart().startsWith(">")) {
+  const lines = message.split(/\r\n|\r|\n/);
+  const fenced = fencedLineMask(lines);
+  for (const [i, line] of lines.entries()) {
+    if (fenced[i] === true || line.trim() === "" || line.trimStart().startsWith(">")) {
       flush();
       continue;
     }
@@ -359,12 +341,7 @@ export function verdictSourceText(source: PulseAskSource): string {
   return source === "model" ? "decision model" : "question mark";
 }
 
-/**
- * How long the decision model may take, in ms: under the hooks' own
- * ceiling, and the request itself is bounded again by the config's hook
- * budget.
- */
-export const PULSE_ASK_DECISION_WAIT_MS = 1500;
+export { PULSE_ASK_DECISION_WAIT_MS } from "../../src/core/pulse/ask-verdict.ts";
 
 /** A tool call of `brain_pulse`, bare or under a server's prefix. */
 const PULSE_TOOL_NAME_RE = /(?:^|__)brain_pulse$/u;
@@ -373,38 +350,122 @@ const PULSE_TOOL_NAME_RE = /(?:^|__)brain_pulse$/u;
 const ASK_ACTIONS: ReadonlySet<string> = new Set(["raise", "edit"]);
 
 /**
- * Whether a `brain_pulse` call raised or edited an ask: a write whose
- * change list holds a raise or an edit of something but a notice. The
- * input is an object (Claude Code) or the serialized arguments (Codex);
- * one that cannot be read raised nothing.
+ * The indices of the changes of a `brain_pulse` call that raise or edit
+ * something but a notice: a write whose change list holds them. The input
+ * is an object (Claude Code) or the serialized arguments (Codex); one that
+ * cannot be read holds none.
  */
-function callRaisesAsk(input: unknown): boolean {
+function askChangeIndices(input: unknown): ReadonlySet<number> {
   let args: unknown = input;
   if (typeof args === "string") {
     try {
       args = JSON.parse(args);
     } catch {
-      return false;
+      return new Set();
     }
   }
-  if (args === null || typeof args !== "object") return false;
+  if (args === null || typeof args !== "object") return new Set();
   const write = args as { readonly op?: unknown; readonly changes?: unknown };
-  if (write.op !== "write" || !Array.isArray(write.changes)) return false;
-  return write.changes.some((change) => {
-    if (change === null || typeof change !== "object") return false;
+  if (write.op !== "write" || !Array.isArray(write.changes)) return new Set();
+  const indices = new Set<number>();
+  for (const [index, change] of write.changes.entries()) {
+    if (change === null || typeof change !== "object") continue;
     const { action, kind } = change as { readonly action?: unknown; readonly kind?: unknown };
-    return ASK_ACTIONS.has(String(action)) && kind !== NOTICE_KIND;
-  });
+    if (ASK_ACTIONS.has(String(action)) && kind !== NOTICE_KIND) indices.add(index);
+  }
+  return indices;
 }
 
-/** Whether the turn's signal shows an ask raised or edited in this turn. */
+/** The outcomes of a change the board took: a refused write has none. */
+const ACCEPTED_OUTCOMES: ReadonlySet<string> = new Set(["recorded", "updated", "already_recorded"]);
+
+/** One result of a write's answer, as the gate reads it. */
+interface AnswerResult {
+  readonly index?: unknown;
+  readonly action?: unknown;
+  readonly outcome?: unknown;
+}
+
+/**
+ * The status and the results of a `brain_pulse` write answer in a call's
+ * result text: the whole text as JSON, else (a host that cut or wrapped
+ * the output) the first `status` and `results` fields in it. Null when it
+ * holds no status.
+ */
+function writeAnswerOf(
+  text: string,
+): { readonly status: string; readonly results: ReadonlyArray<AnswerResult> } | null {
+  try {
+    const whole = JSON.parse(text.trim()) as {
+      readonly status?: unknown;
+      readonly results?: unknown;
+    };
+    if (whole !== null && typeof whole === "object" && typeof whole.status === "string")
+      return {
+        status: whole.status,
+        results: Array.isArray(whole.results) ? (whole.results as AnswerResult[]) : [],
+      };
+  } catch {
+    // not the whole answer alone: read its fields below
+  }
+  const status = /"status"\s*:\s*"([^"]*)"/u.exec(text)?.[1];
+  if (status === undefined) return null;
+  let results: AnswerResult[] = [];
+  const list = /"results"\s*:\s*(\[[^\]]*\])/u.exec(text)?.[1];
+  if (list !== undefined) {
+    try {
+      const parsed = JSON.parse(list) as unknown;
+      if (Array.isArray(parsed)) results = parsed as AnswerResult[];
+    } catch {
+      results = [];
+    }
+  }
+  return { status, results };
+}
+
+/**
+ * Whether a call's result confirms that the board took a raise or an edit
+ * of an ask: a result that is no error, a write answer `ok`, and a result
+ * of a raise or an edit with an outcome of an accepted change, at one of
+ * `indices` when the call's changes are known. A refusal, an error or a
+ * missing result confirms nothing.
+ */
+function confirmsAsk(
+  result: ToolResult | null | undefined,
+  indices: ReadonlySet<number> | null,
+): boolean {
+  if (result === null || result === undefined || result.isError) return false;
+  const answer = writeAnswerOf(result.text);
+  if (answer === null || answer.status !== "ok") return false;
+  return answer.results.some(
+    (r) =>
+      ASK_ACTIONS.has(String(r.action)) &&
+      ACCEPTED_OUTCOMES.has(String(r.outcome)) &&
+      (indices === null || (typeof r.index === "number" && indices.has(r.index))),
+  );
+}
+
+/**
+ * Whether the turn raised or edited an ask, by what the board answered: a
+ * `brain_pulse` call whose changes raise or edit something but a notice
+ * and whose result confirms one of them, or a write through the shell
+ * bridge `o2b tool-call brain_pulse` whose printed answer confirms a raise
+ * or an edit (read coarsely: the kind of a change on the command line is
+ * not read). An attempt the board refused counts for nothing.
+ */
 function turnRaisedAsk(turn: TurnSignal | null): boolean {
   if (turn === null) return false;
-  if (
-    turn.toolCalls.some((call) => PULSE_TOOL_NAME_RE.test(call.name) && callRaisesAsk(call.input))
-  )
-    return true;
-  return turn.bashCommands.some((command) => runsPulseToolWrite(command));
+  return turn.toolCalls.some((call) => {
+    if (PULSE_TOOL_NAME_RE.test(call.name)) {
+      const indices = askChangeIndices(call.input);
+      return indices.size > 0 && confirmsAsk(call.result, indices);
+    }
+    return (
+      call.command !== undefined &&
+      runsPulseToolWrite(call.command) &&
+      confirmsAsk(call.result, null)
+    );
+  });
 }
 
 /** One item of a snapshot, as the two gates below read it. */
@@ -439,7 +500,7 @@ function cut(line: string): string {
     : `${chars.slice(0, PULSE_ASK_QUOTE_CHARS - 1).join("")}…`;
 }
 
-/** The last line of a closing prose (`closingProse`), whole; "" when there is none. */
+/** The last line of a closing prose (`askVerdictInput`), whole; "" when there is none. */
 function lastProseLine(closing: string): string {
   return closing.split("\n").findLast((line) => line.trim() !== "") ?? "";
 }
@@ -551,7 +612,9 @@ export async function pulseAskVerdict(
     // The message next: one that asks nothing and offers a model no prose
     // touches nothing more on disk.
     const questions = questionLines(message);
-    const closing = closingProse(message);
+    // The prose a model may read, prepared as the request prepares it
+    // (`askVerdictInput`): nothing of it means no request.
+    const closing = askVerdictInput(message, null).closing;
     if (questions.length === 0 && closing === "") return null;
     if (!resolvePulseAskCheckEnabled(configPath)) return null;
     // Whether a model judges at all is read before the board: with the use
@@ -605,10 +668,9 @@ export async function pulseAskVerdict(
           ...input,
           ...(options.provider !== undefined ? { provider: options.provider } : {}),
         }));
+    // The one preparation and time limit a measuring run uses too.
     const answer = await verdict({
-      closing,
-      prompt: turn?.userPrompt ?? null,
-      remainingMs: PULSE_ASK_DECISION_WAIT_MS,
+      ...askVerdictInput(message, turn?.userPrompt ?? null),
       ...(options.env !== undefined ? { env: options.env } : {}),
     });
     if (answer !== "waiting") return null;
