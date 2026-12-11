@@ -4833,7 +4833,7 @@ function recordHolder(lockTarget, bound, sweepWriteTemps = false) {
       throw err;
     }
     if (bound === undefined || bound.now() < bound.at) {
-      sweepAbandonedTemps(lockTarget, sweepWriteTemps);
+      sweepAbandonedTemps(lockTarget, sweepWriteTemps, bound);
     }
     return text;
   } catch {
@@ -4847,7 +4847,7 @@ function isWriteTempOf(name, file) {
     return false;
   return /^\d+\.\d+\.[0-9a-f]*$/.test(name.slice(prefix.length, -".tmp".length));
 }
-function sweepAbandonedTemps(lockTarget, writeTemps) {
+function sweepAbandonedTemps(lockTarget, writeTemps, bound) {
   const path = holderPath(lockTarget);
   if (sweptTemps.has(path))
     return;
@@ -4862,6 +4862,8 @@ function sweepAbandonedTemps(lockTarget, writeTemps) {
     return;
   }
   for (const name of names) {
+    if (bound !== undefined && bound.now() >= bound.at)
+      return;
     const entry = join8(dir, name);
     if (name.startsWith(prefix) && name.endsWith(".tmp")) {
       const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
@@ -4994,13 +4996,30 @@ function withLocalLock(lockTarget, fn, budgetMs) {
     remedy: "retry once the other writer finishes, or allow a longer wait with " + "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
     sweepWriteTemps: true
   });
+  let value;
   try {
-    return fn();
-  } finally {
+    value = fn();
+  } catch (err) {
+    releaseReporting(lockTarget, release);
+    throw err;
+  }
+  releaseReporting(lockTarget, release);
+  return value;
+}
+function releaseReporting(lockTarget, release) {
+  try {
     release();
+  } catch (err) {
+    if (releaseReported)
+      return;
+    releaseReported = true;
+    try {
+      process.stderr.write(`Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` + `work was done (${err.code ?? String(err)}); the work ` + `stands, and the lock is taken over once it is ${STORE_LOCK_STALE_MS / 1000} s old.
+`);
+    } catch {}
   }
 }
-var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps;
+var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, releaseReported = false;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
