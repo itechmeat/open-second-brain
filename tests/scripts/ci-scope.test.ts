@@ -300,9 +300,17 @@ describe("ci.yml: the jobs that read the delta", () => {
     }
   });
 
-  test("validate does not wait for the scope job", () => {
-    expect(jobs["validate"]).toBeDefined();
-    expect([jobs["validate"]!.needs ?? []].flat()).not.toContain("changes");
-    expect(jobs["validate"]!.if).toBeUndefined();
+  // `validate` is three jobs: the static checks, the test shards and the
+  // aggregate that carries the check name. None may wait for the scope job,
+  // and none may carry a condition that could skip it; the aggregate's
+  // `always()` only keeps it running when the run is cancelled.
+  test("no validate job waits for the scope job or can be skipped by it", () => {
+    for (const id of ["validate-static", "validate-tests", "validate"]) {
+      expect(jobs[id]).toBeDefined();
+      expect([jobs[id]!.needs ?? []].flat()).not.toContain("changes");
+    }
+    expect(jobs["validate-static"]!.if).toBeUndefined();
+    expect(jobs["validate-tests"]!.if).toBeUndefined();
+    expect(jobs["validate"]!.if?.replace(/\s+/g, "")).toBe("${{always()}}");
   });
 });
