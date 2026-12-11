@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.8.0] - 2026-12-11
 
 Every fixed word Open Second Brain writes is English, on every surface, whatever language the owner speaks. Texts written by people and agents (summaries, details, answers, change texts, spoken texts, notes, names) stay in the language they were written in, and every limit counts them by characters in any script. The owner's language remains, as the language agents are told to write in.
 
@@ -9504,6 +9504,7 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
+[2.8.0]: https://github.com/itechmeat/open-second-brain/compare/v2.7.0...v2.8.0
 [2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
