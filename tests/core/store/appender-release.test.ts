@@ -4,7 +4,9 @@
  * flushed under the lock, so a removal of the lock directory that fails
  * (refused on Windows, or a directory something else put a file in) is
  * reported apart and the write is returned as written, never as refused.
- * The lock directory it leaves is freed by the age rule.
+ * The lock directory it leaves stays in place: an empty one may be taken
+ * over by the age rule, but one holding a file, as here, cannot be, and
+ * the report says it has to be removed by hand.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -61,7 +63,11 @@ describe("a committed append whose lock cannot be released", () => {
     const records = readPartition(join(store.root, "shared")).flatMap((shard) => shard.all);
     expect(records.map((r) => r.id)).toContain(result.record.id);
     expect(said).toContain("could not be released");
-    // The lock directory is left for the age rule.
+    // A file inside the lock blocks a takeover as well: the report names
+    // the removal by hand instead of the age rule.
+    expect(said).toContain("removed by hand");
+    expect(said).not.toContain("take it over");
+    // The lock directory is left in place.
     const lockDir = `${shardLockTarget(store.deviceStateDir, "shared", result.rel)}.lock`;
     expect(existsSync(lockDir)).toBe(true);
   });

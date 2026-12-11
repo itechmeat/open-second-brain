@@ -643,7 +643,8 @@ let releaseReported = false;
  * Release a lock whose work has ended; a release that fails (its
  * directory refused on Windows, or holding a file something else put
  * there) is written to stderr once per process and leaves the lock to the
- * age rule. Never throws.
+ * age rule. A takeover removes the directory the same way, so a lock that
+ * holds a file is named as one to remove by hand. Never throws.
  */
 function releaseReporting(lockTarget: string, release: () => void): void {
   try {
@@ -651,11 +652,17 @@ function releaseReporting(lockTarget: string, release: () => void): void {
   } catch (err) {
     if (releaseReported) return;
     releaseReported = true;
+    const code = (err as NodeJS.ErrnoException).code ?? String(err);
+    const after =
+      code === "ENOTEMPTY"
+        ? "a file inside it keeps it from being taken over too, so writes under it are " +
+          "refused until that directory is removed by hand"
+        : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` +
+          "if it can remove it then";
     try {
       process.stderr.write(
         `Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` +
-          `work was done (${(err as NodeJS.ErrnoException).code ?? String(err)}); the work ` +
-          `stands, and the lock is taken over once it is ${STORE_LOCK_STALE_MS / 1000} s old.\n`,
+          `work was done (${code}); the work stands, and ${after}.\n`,
       );
     } catch {
       // stderr closed: nothing left to tell

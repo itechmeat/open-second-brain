@@ -5,15 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.6.3] - 2026-12-11
+## [Unreleased]
 
 A prompt hook no longer times out after another session's hook was killed while it wrote to the store.
 
 ### Fixed
 
 - **A store lock left by a killed hook no longer makes the next hooks time out.** Every store write takes this machine's device clock lock for a moment. A hook its host killed in that moment (a session closed while its Stop or session end hook ran, or a hook past its own time limit) left the lock behind, and until the lock was a minute old every write of every other hook waited five seconds for it before it gave up. An ordinary prompt makes three such writes, so the prompt hook ran for fifteen seconds and Claude Code reported "UserPromptSubmit hook [O2B: capturing prompt markers] timed out after 10s", which could in turn leave the next abandoned lock. Now the lock waits of one hook run share one small budget: one second for the hooks of a turn, half a second for the Stop, subagent stop and session end hooks. The budget also covers the retries Windows needs when another program holds a lock's files open. Keeping count of the writes a hook skipped has a separate reserve of a quarter of a second on top, so that count is still kept when the budget is spent. A lock that stays busy costs a hook that budget once, and the hook still ends with its normal output. A write it skipped, a captured feedback marker or fact included, is counted where a skipped hook write always is, and `o2b brain doctor` reports it; the capture goes on with the rest of the prompt instead of stopping at the first refused signal, and the session end's gap tasks go on past one that a busy lock refused, which the run's audit line counts. The lock itself is still freed only once it is a minute old, as before. The background workers the hooks start keep the longer wait.
-- **A saved store write is no longer reported as failed when its lock cannot be released afterwards.** A write whose record was already written and flushed, but whose lock could not be removed (a refusal on Windows), was reported as failed, so a captured signal could be counted as skipped although it was saved. The write now stands; the lock that stays is reported once on standard error and is freed once it is a minute old.
-- **Temporary files a killed writer left beside the device clock are removed.** The first time a process takes the device clock lock (or another of the store's local locks), it removes the temporary files a killed writer left beside the file that lock guards, once they are ten minutes old. A younger one is never touched, whoever wrote it, and is removed by a later process.
+- **A saved store write is no longer reported as failed when its lock cannot be released afterwards.** A write whose record was already written and flushed, but whose lock could not be removed (a refusal on Windows), was reported as failed, so a captured signal could be counted as skipped although it was saved. The write now stands; the lock that stays is reported once on standard error, and a later write may take it over once it is a minute old, if it can remove it then. A lock that something else put a file in cannot be taken over and has to be removed by hand, which the report says.
+- **Temporary files a killed writer left beside the device clock are removed.** The first time a process takes the device clock lock (or another of the store's local locks), it removes the temporary files a killed writer left beside the file that lock guards, once they are ten minutes old; a younger one is never touched, whoever wrote it. The removal is best effort: it is skipped when the lock's holder cannot be recorded, and it stops between two files when the short time allowed for that record runs out; the first take of that lock in a later process tries again.
 
 ## [2.6.2] - 2026-12-11
 
@@ -9496,7 +9496,6 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[2.6.3]: https://github.com/itechmeat/open-second-brain/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
