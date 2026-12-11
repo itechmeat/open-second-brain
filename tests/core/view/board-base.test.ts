@@ -81,7 +81,7 @@ describe("16.2 board.base", () => {
 
   test("the view line comes first, English whatever view.language an earlier release stored", () => {
     const b = (bed = makeBoardBed("o2b-board-base-language-"));
-    b.setting("view.language", "ru");
+    b.setting("view.language", "he");
     b.setting("board.vault_board", "on");
     b.pledge("loose", { title: "Loose pledge", due: "2026-06-25" });
     b.pass();

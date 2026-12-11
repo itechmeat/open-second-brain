@@ -33,8 +33,8 @@ import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.t
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const PROJECT = "тема-три";
-const NOTE = "Тема-три release checklist";
+const PROJECT = "θέμα-τρία";
+const NOTE = "Θέμα-τρία release checklist";
 
 let fleet: Fleet | null = null;
 let savedView: string | undefined;
@@ -56,7 +56,7 @@ interface Project {
   readonly two: MCPServer;
 }
 
-/** A switched machine with a view folder and two sessions in the linked directory `тема-три`. */
+/** A switched machine with a view folder and two sessions in the linked directory `θέμα-τρία`. */
 function project(): Project {
   const made = switchedMachine();
   fleet = made.fleet;
@@ -84,7 +84,7 @@ async function notes(p: Project): Promise<void> {
 async function recordPageFormat(p: Project): Promise<void> {
   await callTool(p.one, "brain_decision", {
     action: "record",
-    title: "Тема-три release page format",
+    title: "Θέμα-τρία release page format",
     chosen: "one markdown page",
     assumption: "One page is enough for a release",
     review_date: "2027-01-01",
@@ -96,7 +96,7 @@ async function resolveCadence(p: Project): Promise<void> {
   const opened = out(
     await callTool(p.two, "brain_decision", {
       action: "open",
-      title: "Тема-три release cadence",
+      title: "Θέμα-τρία release cadence",
       question: "How often is the checklist reviewed?",
       options: ["per release", "weekly"],
       agent: "two",
@@ -174,15 +174,15 @@ test("a topic made from a project's notes holds the project's decisions, each li
   const topic = report.created[0]!.topic;
   expect(report.created[0]!.members).toBe(8);
   // The project's name stays whole in the drafted title.
-  expect(report.created[0]!.title).toBe("Тема-три release checklist");
+  expect(report.created[0]!.title).toBe("Θέμα-τρία release checklist");
   const held = heldIds(topic);
   for (const e of events) expect(held).toContain(e.id);
 
   const page = String(runTopicAction({ action: "show", topic })["page"]);
   expect(decisionLines(page).toSorted()).toEqual(
     [
-      "- Тема-три release cadence: per release (resolved open decision)",
-      "- Тема-три release page format: one markdown page",
+      "- Θέμα-τρία release cadence: per release (resolved open decision)",
+      "- Θέμα-τρία release page format: one markdown page",
     ].toSorted(),
   );
 });
@@ -214,12 +214,12 @@ test("a decision of another project is never offered this project's topic", asyn
   await notes(p);
   const first = dreamAnswered(p.a.vault, p.a.store()).topics?.report;
   if (first?.status !== "planned") throw new Error(`not planned: ${first?.status}`);
-  const other = join(fleet!.parent, "projects", "проект");
+  const other = join(fleet!.parent, "projects", "プロジェクト");
   mkdirSync(other, { recursive: true });
   writeVaultPointer(other, p.a.vault);
   await callTool(serverIn(p.a, other), "brain_decision", {
     action: "record",
-    title: "Тема-три release page format",
+    title: "Θέμα-τρία release page format",
     chosen: "one markdown page",
     assumption: "One page is enough for a release",
     review_date: "2027-01-01",
@@ -240,10 +240,10 @@ test("a decision event written before events carried a title reads its title fro
   const { title: _title, ...payload } = event!.body["body"] as Record<string, unknown>;
   const older: StoreRecord = { ...event!, body: { ...event!.body, body: payload } };
   expect(topicCandidates([older], new Set()).map((c) => c.text)).toEqual([
-    "тема три release page format: one markdown page",
+    "θέμα τρία release page format: one markdown page",
   ]);
   expect(topicCandidates([event!], new Set()).map((c) => c.text)).toEqual([
-    "Тема-три release page format: one markdown page",
+    "Θέμα-τρία release page format: one markdown page",
   ]);
 });
 

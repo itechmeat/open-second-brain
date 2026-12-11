@@ -30,7 +30,7 @@ describe("normaliseTitle", () => {
   });
 
   test("case folds in every cased script, not only Latin", () => {
-    expect(normaliseTitle("ПЕРЕПИСАТЬ ПАРСЕР")).toBe("переписать парсер");
+    expect(normaliseTitle("ՎԵՐԱԳՐԻՐ ՎԵՐԼՈՒԾԻՉԸ")).toBe("վերագրիր վերլուծիչը");
     expect(normaliseTitle("ΓΡΑΨΕ ΣΗΜΕΙΩΣΕΙΣ")).toBe(normaliseTitle("γραψε σημειωσεις"));
   });
 

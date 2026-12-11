@@ -15,12 +15,12 @@
  * Each case asserts what the product needs and fails, never skips, when a
  * shell does not give it: the hook gets the host's JSON on standard input,
  * the hook's JSON reaches the host and parses to what the hook wrote, both
- * with text whose UTF-8 bytes Windows-1252 leaves undefined (Cyrillic "с"
- * is D1 81, "А" is D0 90), the run exits 0, and nothing planted runs. A
- * failure prints the command, the shell's version and console encodings,
- * the exit code, standard error, what the hook saw on standard input and
- * standard output as raw bytes, so the CI log alone tells which property
- * broke and how.
+ * with text whose UTF-8 bytes Windows-1252 leaves undefined (Hebrew "א"
+ * is D7 90, Arabic "ف" is D9 81, hiragana "き" is E3 81 8D), the run
+ * exits 0, and nothing planted runs. A failure prints the command, the
+ * shell's version and console encodings, the exit code, standard error,
+ * what the hook saw on standard input and standard output as raw bytes,
+ * so the CI log alone tells which property broke and how.
  *
  * Each run gets a PATH of its own: the system folders, plus a folder with
  * a stub `o2b-hook.cmd` when the case wants one on PATH. The stub reads
@@ -48,9 +48,13 @@ const HOOK = "session-capture";
 /** What the stub exits with: the form must still exit 0 (never a blocking or failed hook). */
 const STUB_EXIT = 3;
 /** What the stub writes besides what it read: the hook's own non-ASCII output. */
-const SAYS = "Сделано: А, с, — ✓ 日本";
+const SAYS = "できました: א, ف, — ✓ 日本";
 /** The host's payload on standard input. */
-const SENT = { hook_event_name: "SessionStart", session_id: "сессия-А", prompt: "привет с ✓" };
+const SENT = {
+  hook_event_name: "SessionStart",
+  session_id: "セッション-א",
+  prompt: "こんにちは ف ✓",
+};
 
 const SYSTEM_ROOT = process.env["SystemRoot"] ?? "C:\\Windows";
 const SYSTEM_PATH = [join(SYSTEM_ROOT, "System32"), SYSTEM_ROOT];

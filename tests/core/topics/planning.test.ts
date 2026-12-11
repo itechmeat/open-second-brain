@@ -183,9 +183,9 @@ describe("topic planning", () => {
       ["s2", 3],
       ["s3", 4],
     ] as const) {
-      note(`Тема-три release checklist covers step ${i}`, { project: "тема-три", session });
+      note(`Թեմա-երեք release checklist covers step ${i}`, { project: "թեմա-երեք", session });
     }
-    expect(planned(plan()).created[0]!.title).toBe("Тема-три release checklist");
+    expect(planned(plan()).created[0]!.title).toBe("Թեմա-երեք release checklist");
   });
 
   test("a compound whose parts are both subject words is named once in the title", () => {

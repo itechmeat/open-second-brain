@@ -122,7 +122,7 @@ function boardPositive(fallback: number): SettingRule {
   return { valid: positiveInt, expected: "a positive integer", fallback };
 }
 
-/** Language tags such as `en`, `ru` or `pt-BR`. */
+/** Language tags such as `en`, `ja` or `pt-BR`. */
 const LANGUAGE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
 /** The keys this version knows: what a valid value is, and the default. */

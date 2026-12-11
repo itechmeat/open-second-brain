@@ -146,7 +146,7 @@ describe("list settings fold per entry", () => {
         kind: SETTING_ENTRY_KIND,
         body: authored("agent", { key: KEY, entry: "x", present: "yes" }),
       }),
-      entry("dev-a", T + 3, "ru", true, "human", "view.language"),
+      entry("dev-a", T + 3, "el", true, "human", "view.language"),
     ];
     const fold = foldSettings(malformed);
     expect(fold.rejected.map((r) => r.id).toSorted()).toEqual(

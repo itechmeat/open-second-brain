@@ -233,8 +233,8 @@ describe("projectPageName", () => {
   });
 
   test("a key in a non-Latin script gives a valid name, cut at forty code units", () => {
-    const name = projectPageName("проект-альфа");
-    expect(name).toMatch(/^проект-альфа-[a-z2-7]{6}$/);
+    const name = projectPageName("έργο-άλφα");
+    expect(name).toMatch(/^έργο-άλφα-[a-z2-7]{6}$/);
     expect(name).not.toMatch(/[<>:"/\\|?*]/);
     expect([...name].every((c) => c.codePointAt(0)! >= 0x20)).toBe(true);
     // A pair of surrogates is never split by the cut.
@@ -244,7 +244,7 @@ describe("projectPageName", () => {
   });
 
   test("no name differs from another only by case", () => {
-    const keys = ["app", "app-2", "café", "con", "проект", "a".repeat(40), `${"a".repeat(40)}-x`];
+    const keys = ["app", "app-2", "café", "con", "նախագիծ", "a".repeat(40), `${"a".repeat(40)}-x`];
     const names = keys.map(projectPageName);
     expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(keys.length);
     for (const name of names) expect(name).toBe(name.toLowerCase());

@@ -1,18 +1,19 @@
 /**
  * Two decisions as the release before decision events carried a title
- * wrote them (recorded with that build in a linked project directory
- * `тема-четыре`): the legacy decision pages and log lines byte for byte,
- * and the store records its dual write kept beside them on an unswitched
- * machine. The events name only the page and the option chosen; the
- * pages hold the titles, one of them pure Cyrillic and so stored under the
- * hashed fallback slug that release gave such a title.
+ * wrote them (in a linked project directory named in a non-Latin script,
+ * `θέμα-τέσσερα`): the legacy decision pages and log lines byte for byte
+ * as that build writes them, and the store records its dual write kept
+ * beside them on an unswitched machine. The events name only the page and
+ * the option chosen; the pages hold the titles, one of them with no Latin
+ * letter at all and so stored under the hashed fallback slug that release
+ * gave such a title.
  */
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { logEventRecord } from "../../../../src/core/store/dual-write-records.ts";
 import { laneEntryRecord } from "../../../../src/core/store/lane-records.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 
-export const OLD_PROJECT = "тема-четыре";
+export const OLD_PROJECT = "θέμα-τέσσερα";
 
 export interface OldDecision {
   readonly slug: string;
@@ -24,14 +25,14 @@ export interface OldDecision {
 export const OLD_DECISIONS: ReadonlyArray<OldDecision> = [
   {
     slug: "release-format-t4",
-    title: "Тема-четыре release format t4",
-    chosen: "одна страница",
+    title: "Θέμα-τέσσερα release format t4",
+    chosen: "μία σελίδα",
     timestamp: "2026-11-21T09:00:00Z",
   },
   {
-    slug: "unnamed-36a1ef95",
-    title: "Формат заметок релиза",
-    chosen: "таблица",
+    slug: "unnamed-21ca2fef",
+    title: "Μορφή σημειώσεων έκδοσης",
+    chosen: "πίνακας",
     timestamp: "2026-11-21T09:05:00Z",
   },
 ];
@@ -79,7 +80,7 @@ function eventPayload(d: OldDecision): Record<string, string> {
     decision: `[[decision-${d.slug}]]`,
     chosen: d.chosen,
     review_date: "2027-01-01",
-    obligation: d.slug === "unnamed-36a1ef95" ? "review-decision" : `review-decision-${d.slug}`,
+    obligation: d.slug === "unnamed-21ca2fef" ? "review-decision" : `review-decision-${d.slug}`,
     agent: "t4",
     project: OLD_PROJECT,
     origin_channel: "unset",
@@ -91,10 +92,10 @@ function eventPayload(d: OldDecision): Record<string, string> {
  * with the change receipt it chained after it.
  */
 const LEGACY_LOG_LINES = [
-  '{"ts":"2026-11-21T09:00:00Z","kind":"decision-record","payload":{"decision":"[[decision-release-format-t4]]","chosen":"одна страница","review_date":"2027-01-01","obligation":"review-decision-release-format-t4","agent":"t4","project":"тема-четыре","origin_channel":"unset"},"prev":null,"h":"2c701a9ec151c6ea25f3b0f57c6770bd7a91cbf649401c87bf4d15f26cf15fde"}',
-  '{"ts":"2026-11-21T09:00:00Z","kind":"decision-change-receipt","payload":{"subject":"[[decision-release-format-t4]]","reason_code":"decision-record","idempotency_key":"22f30afa819ee8a3ff81d099ac7b47b17f78331c2cf75cdfc1fd9872ff521389","agent":"t4","origin_channel":"unset"},"prev":"2c701a9ec151c6ea25f3b0f57c6770bd7a91cbf649401c87bf4d15f26cf15fde","h":"ae74dbcce1bb97b8b74814effc90ce9663e468cfd2ffcaac0752efbe0a902853"}',
-  '{"ts":"2026-11-21T09:05:00Z","kind":"decision-record","payload":{"decision":"[[decision-unnamed-36a1ef95]]","chosen":"таблица","review_date":"2027-01-01","obligation":"review-decision","agent":"t4","project":"тема-четыре","origin_channel":"unset"},"prev":"ae74dbcce1bb97b8b74814effc90ce9663e468cfd2ffcaac0752efbe0a902853","h":"a9e8ff5ba4b9b844217c58f2eef67de35171ca72916be5c9fb06ba513a4380c5"}',
-  '{"ts":"2026-11-21T09:05:00Z","kind":"decision-change-receipt","payload":{"subject":"[[decision-unnamed-36a1ef95]]","reason_code":"decision-record","idempotency_key":"6cd50c6de48af129a77ca62e650ecddb5b575dcda5353d33e8c68ad42ddc72d1","agent":"t4","origin_channel":"unset"},"prev":"a9e8ff5ba4b9b844217c58f2eef67de35171ca72916be5c9fb06ba513a4380c5","h":"817fd2821f0a7994cf1df6d8780bcff13ddfff013b93804428ec9093a33c3dec"}',
+  '{"ts":"2026-11-21T09:00:00Z","kind":"decision-record","payload":{"decision":"[[decision-release-format-t4]]","chosen":"μία σελίδα","review_date":"2027-01-01","obligation":"review-decision-release-format-t4","agent":"t4","project":"θέμα-τέσσερα","origin_channel":"unset"},"prev":null,"h":"69b1c930d19ccbea5f99866b74e498e5a89e583ae4e2e67f1a5175be6acf2ed7"}',
+  '{"ts":"2026-11-21T09:00:00Z","kind":"decision-change-receipt","payload":{"subject":"[[decision-release-format-t4]]","reason_code":"decision-record","idempotency_key":"b4ba010cc2fc2e3b0faa39d44c4e3c579a758eeb43b9258db1afb4831dd14b19","agent":"t4","origin_channel":"unset"},"prev":"69b1c930d19ccbea5f99866b74e498e5a89e583ae4e2e67f1a5175be6acf2ed7","h":"11bfb8c76547fc0b41fe97b5ab0e0dbeb8909fe9965082231f455cfa2050e5aa"}',
+  '{"ts":"2026-11-21T09:05:00Z","kind":"decision-record","payload":{"decision":"[[decision-unnamed-21ca2fef]]","chosen":"πίνακας","review_date":"2027-01-01","obligation":"review-decision","agent":"t4","project":"θέμα-τέσσερα","origin_channel":"unset"},"prev":"11bfb8c76547fc0b41fe97b5ab0e0dbeb8909fe9965082231f455cfa2050e5aa","h":"6623a9b5d8b16fed57a8bb68a573e96b43e605e5dd69cea13bd50bbf3c7922a2"}',
+  '{"ts":"2026-11-21T09:05:00Z","kind":"decision-change-receipt","payload":{"subject":"[[decision-unnamed-21ca2fef]]","reason_code":"decision-record","idempotency_key":"316c861038c1b031d95a673a4aa1a7a580138c2c9b8f97c5f91de520f96f07b6","agent":"t4","origin_channel":"unset"},"prev":"6623a9b5d8b16fed57a8bb68a573e96b43e605e5dd69cea13bd50bbf3c7922a2","h":"5d21026212f106a734c6be0415ae06421b06ff7ad303a020361a0994c704ed84"}',
 ];
 
 /** The device whose legacy log day file holds the two events. */

@@ -122,7 +122,7 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
     const topic = String(
       runTopicAction({
         action: "create",
-        title: "Журнал релизов",
+        title: "Ημερολόγιο εκδόσεων",
         scope: `project:${OLD_PROJECT}`,
       })["topic"],
     );
@@ -138,7 +138,7 @@ describe.each(["switched", "unswitched"] as const)("old decisions, %s machine", 
     render(a);
     const topicsDir = join(fleet!.parent, "view", "topics");
     // The folder is the slug of the topic's first title.
-    const folder = readdirSync(topicsDir).find((n) => n === "журнал-релизов");
+    const folder = readdirSync(topicsDir).find((n) => n === "ημερολόγιο-εκδόσεων");
     const rendered = readFileSync(join(topicsDir, folder!, `${folder!}.md`), "utf8");
     expect(decisionLines(rendered).toSorted()).toEqual(
       OLD_DECISION_LINES.map((l) => `- ${l}`).toSorted(),
@@ -162,7 +162,7 @@ test("a private decision page's title never names a shared event", () => {
   const page = laneEntryRecord({
     lane: "decisions",
     entry: "decision-secret-plan",
-    fields: { type: "decision", id: "decision-secret-plan", title: "Секретный план запуска" },
+    fields: { type: "decision", id: "decision-secret-plan", title: "秘密の打ち上げ計画" },
     text: "",
     authority: "agent",
     private: true,
@@ -170,7 +170,7 @@ test("a private decision page's title never names a shared event", () => {
   const event = logEventRecord({
     timestamp: "2026-11-21T09:00:00Z",
     eventType: "decision-record",
-    body: { decision: "[[decision-secret-plan]]", chosen: "одна страница", agent: "t4" },
+    body: { decision: "[[decision-secret-plan]]", chosen: "1ページ", agent: "t4" },
   });
   appendRecord(store, { ...page, partition: "private", agent: "t4", scope: null });
   appendRecord(store, { ...event, partition: "shared", agent: "t4", scope: null });
@@ -178,13 +178,13 @@ test("a private decision page's title never names a shared event", () => {
   claimSettled(store, foldViewWriter(catchUpSettings(store)!));
   render(a);
   const decisions = viewPage("decisions.md");
-  expect(decisions).toContain("- 2026-11-21: одна страница\n");
-  expect(decisions).not.toContain("Секретный");
+  expect(decisions).toContain("- 2026-11-21: 1ページ\n");
+  expect(decisions).not.toContain("秘密");
   const records = a.records();
   const privateIds = new Set(records.filter((r) => r.kind === "lane-entry").map((r) => r.id));
   const [shared] = topicCandidates(records, privateIds);
   // The slug's words, as for an event whose page this reader does not hold.
-  expect(shared?.text).toBe("secret plan: одна страница");
+  expect(shared?.text).toBe("secret plan: 1ページ");
 });
 
 /**
@@ -199,8 +199,8 @@ describe.each([
   { order: "public, then private", winner: "private" },
   { order: "private, then public", winner: "public" },
 ] as const)("a decision page written $order", ({ winner }) => {
-  const PUBLIC = "Публичный план релиза";
-  const PRIVATE = "План <private>тайный</private> релиза";
+  const PUBLIC = "공개 출시 계획";
+  const PRIVATE = "출시 <private>비밀</private> 계획";
 
   function machine(): { a: Machine; topic: string } {
     fleet = makeFleet(["dev-a"]);
@@ -224,7 +224,7 @@ describe.each([
       eventType: "decision-record",
       body: {
         decision: "[[decision-plan-x]]",
-        chosen: "одна страница",
+        chosen: "한 페이지",
         agent: "t4",
         project: OLD_PROJECT,
       },
@@ -233,7 +233,7 @@ describe.each([
     claimViewWriter(store, { agent: "t" });
     claimSettled(store, foldViewWriter(catchUpSettings(store)!));
     const topic = String(
-      runTopicAction({ action: "create", title: "План", scope: `project:${OLD_PROJECT}` })["topic"],
+      runTopicAction({ action: "create", title: "계획", scope: `project:${OLD_PROJECT}` })["topic"],
     );
     const id = decisionEvents(a)[0]!.id;
     runTopicAction({ action: "assign", topic, record: id });
@@ -241,7 +241,7 @@ describe.each([
   }
 
   /** What a shared surface must say: the public title, or the event alone. */
-  const named = winner === "public" ? `${PUBLIC}: одна страница` : null;
+  const named = winner === "public" ? `${PUBLIC}: 한 페이지` : null;
 
   test("the view's decisions, history and topic pages", () => {
     const { a } = machine();
@@ -249,15 +249,15 @@ describe.each([
     const decisions = viewPage("decisions.md");
     const week = viewPage("history/2026-W47.md");
     const topicsDir = join(fleet!.parent, "view", "topics");
-    const folder = readdirSync(topicsDir).find((n) => n === "план");
+    const folder = readdirSync(topicsDir).find((n) => n === "계획");
     const topicPage = readFileSync(join(topicsDir, folder!, `${folder!}.md`), "utf8");
     for (const page of [decisions, week, topicPage]) {
-      expect(page).not.toContain("тайный");
+      expect(page).not.toContain("비밀");
       if (named === null) expect(page).not.toContain(PUBLIC);
     }
-    expect(decisions).toContain(`- 2026-11-21: ${named ?? "одна страница"}\n`);
-    expect(week).toContain(`- Decision: ${named ?? "одна страница"}\n`);
-    expect(decisionLines(topicPage)).toEqual([`- ${named ?? "plan x: одна страница"}`]);
+    expect(decisions).toContain(`- 2026-11-21: ${named ?? "한 페이지"}\n`);
+    expect(week).toContain(`- Decision: ${named ?? "한 페이지"}\n`);
+    expect(decisionLines(topicPage)).toEqual([`- ${named ?? "plan x: 한 페이지"}`]);
   });
 
   test("topic show and its held listing, at local reach and below it", () => {
@@ -268,16 +268,16 @@ describe.each([
         const held = runTopicAction({ action: "show", topic, held: true })["records"] as Array<
           Record<string, unknown>
         >;
-        const expected = named ?? "plan x: одна страница";
+        const expected = named ?? "plan x: 한 페이지";
         expect(decisionLines(page)).toEqual([`- ${expected}`]);
         // Below local reach a text arrives framed as stored, untrusted text.
         expect(held).toHaveLength(1);
         expect(String(held[0]!["text"])).toContain(expected);
-        expect(String(held[0]!["text"])).not.toContain("тайный");
+        expect(String(held[0]!["text"])).not.toContain("비밀");
       });
     }
     // The planner reads the same.
     const [candidate] = plannerCandidates(a);
-    expect(candidate?.text).toBe(named ?? "plan x: одна страница");
+    expect(candidate?.text).toBe(named ?? "plan x: 한 페이지");
   });
 });

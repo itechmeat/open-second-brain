@@ -1040,13 +1040,13 @@ class ProviderLifecycleTests(unittest.TestCase):
             any("brain_context_pack" in line for line in logs.output), logs.output
         )
 
-    def test_prefetch_budget_holds_for_cyrillic_and_cjk(self):
+    def test_prefetch_budget_holds_for_non_latin_alphabets_and_cjk(self):
         # The budget is a TOKEN budget the server enforces, not a character
         # budget guessed in Python at four bytes per token - a ratio that is
-        # wrong by 2x to 4x on Cyrillic and CJK. Nothing is cut locally, and
-        # the declared budget travels with the request.
+        # wrong by 2x to 4x on non-Latin alphabets and CJK. Nothing is cut
+        # locally, and the declared budget travels with the request.
         for script, body in (
-            ("cyrillic", "\u043f\u0440\u0430\u0432\u0438\u043b\u043e " * 800),
+            ("alphabet", "\u03ba\u03b1\u03bd\u03cc\u03bd\u03b1\u03c2 " * 800),
             ("cjk", "\u5b9a\u4ef7\u89c4\u5219" * 1200),
         ):
             with self.subTest(script=script):

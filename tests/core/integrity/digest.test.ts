@@ -60,7 +60,12 @@ describe("sha256Hex", () => {
     // No natural-language handling anywhere in the digest path: the only
     // property asserted is that the same bytes give the same digest and
     // different bytes do not.
-    const samples = ["правило оператора", "運用者の規則", "قاعدة المشغل", "règle de l'opérateur"];
+    const samples = [
+      "κανόνας του χειριστή",
+      "運用者の規則",
+      "قاعدة المشغل",
+      "règle de l'opérateur",
+    ];
     for (const sample of samples) {
       expect(sha256Hex(sample)).toBe(referenceSha256(sample));
       expect(sha256Hex(sample)).toHaveLength(64);

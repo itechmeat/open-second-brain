@@ -245,7 +245,7 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
     const raw = JSON.parse(
       readFileSync(join(runsDir, report.run_id, "results", "q-fidelity-non-latin.json"), "utf8"),
     ) as { labels: string[]; dedup_stable: boolean };
-    expect(raw.labels).toEqual(["решение", "открытый_вопрос"]);
+    expect(raw.labels).toEqual(["απόφαση", "ανοιχτό_ερώτημα"]);
     expect(raw.dedup_stable).toBe(true);
   }, 60_000);
 });

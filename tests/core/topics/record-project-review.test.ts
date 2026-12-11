@@ -38,7 +38,7 @@ afterEach(() => {
 
 /** Linked directory name, the key it stamps, and a subject of its own. */
 const PROJECTS = [
-  { dir: "Проект-X", key: "проект-x", subject: "Release notes list every migration step" },
+  { dir: "Նախագիծ-X", key: "նախագիծ-x", subject: "Release notes list every migration step" },
   { dir: "café", key: "café", subject: "Menu cards print the allergens first" },
   { dir: "cafe", key: "cafe", subject: "Opening hours move to the summer table" },
   { dir: "日本語repo", key: "日本語repo", subject: "Translation memory exports keep the glossary" },
@@ -118,9 +118,9 @@ test("projects named in any script keep their own key from the record to the top
 test("a topic made by hand for a project spelled as its directory is that project's topic", () => {
   const made = switchedMachine();
   fleet = made.fleet;
-  runTopicAction({ action: "create", title: "Launch plan", scope: "project:Проект-X" }, {});
+  runTopicAction({ action: "create", title: "Launch plan", scope: "project:Նախագիծ-X" }, {});
   const fold = readTopics().fold;
-  expect([...fold.topics.values()].map((t) => t.scope)).toEqual(["project:проект-x"]);
+  expect([...fold.topics.values()].map((t) => t.scope)).toEqual(["project:նախագիծ-x"]);
 });
 
 test("a caller below local reach gets no project stamped, a local one does", async () => {

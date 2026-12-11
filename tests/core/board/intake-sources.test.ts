@@ -274,7 +274,7 @@ describe("a quote has a least size: two word segments (review finding 2)", () =>
   const CASES: ReadonlyArray<readonly [string, string, string, string]> = [
     // label, the turn, a one-word quote, a two-word quote
     ["Latin", "ok, go on", "ok", "go on"],
-    ["Cyrillic", "Напиши заметки о миграции.", "Напиши", "Напиши заметки"],
+    ["a spaced non-Latin script", "Γράψε σημειώσεις για τη μετάβαση.", "Γράψε", "Γράψε σημειώσεις"],
     ["Japanese, written without spaces", "移行メモを書く。", "移行", "移行メモ"],
     ["Thai, written without spaces", "แมวกินปลา", "แมว", "แมวกิน"],
   ];

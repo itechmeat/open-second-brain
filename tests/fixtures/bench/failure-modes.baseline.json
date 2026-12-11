@@ -1,7 +1,7 @@
 {
   "schema": "o2b.bench.v2",
   "fixture": "failure-modes",
-  "fixture_hash": "3a542496e25537b2",
+  "fixture_hash": "96fe4f97194696ed",
   "quality": {
     "passed": 7,
     "total": 7,

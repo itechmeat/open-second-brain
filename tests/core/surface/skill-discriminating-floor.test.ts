@@ -58,19 +58,19 @@ test("a query of nothing but corpus-common terms offers nothing", () => {
 });
 
 test("the floor is document frequency, not a word list: same shape, other language", () => {
-  const cyrillic = [
-    entry("альфа", "документ для альфа задач"),
-    entry("бета", "документ для бета задач"),
-    entry("гамма", "документ для гамма задач"),
-    entry("дельта", "документ для дельта задач"),
-    entry("эпсилон", "документ квантование настройка"),
+  const otherScript = [
+    entry("ალფა", "დოკუმენტი ალფა ამოცანებისთვის"),
+    entry("ბეტა", "დოკუმენტი ბეტა ამოცანებისთვის"),
+    entry("გამა", "დოკუმენტი გამა ამოცანებისთვის"),
+    entry("დელტა", "დოკუმენტი დელტა ამოცანებისთვის"),
+    entry("ეფსილონი", "დოკუმენტი კვანტიზაცია მორგება"),
   ];
   const attachment = buildSkillAttachment({
-    query: "документ квантование",
-    skills: cyrillic,
+    query: "დოკუმენტი კვანტიზაცია",
+    skills: otherScript,
     maxSkills: 10,
   });
-  expect(attachment.items.map((i) => i.name)).toEqual(["эпсилон"]);
+  expect(attachment.items.map((i) => i.name)).toEqual(["ეფსილონი"]);
 });
 
 test("a term in exactly half the corpus still discriminates", () => {

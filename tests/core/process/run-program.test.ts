@@ -146,7 +146,7 @@ describe("runProgram", () => {
       "args.js",
       `require("node:fs").writeFileSync(${JSON.stringify(out)}, JSON.stringify(process.argv.slice(2)));`,
     );
-    const args = ["two words", `"quoted" 'single'`, "Привет мир", "$HOME", "a;b|c", "*"];
+    const args = ["two words", `"quoted" 'single'`, "नमस्ते दुनिया", "$HOME", "a;b|c", "*"];
     const result = await runProgram({
       program: BUN,
       args: [s, ...args],

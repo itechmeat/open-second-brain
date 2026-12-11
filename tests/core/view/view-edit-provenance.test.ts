@@ -7,8 +7,8 @@
  * page is rendered fresh, and the render report says so in one line.
  * Bytes once kept or refused stay so, whatever renders came since.
  *
- * The earlier render is written here as release 2.6.x wrote it with
- * `view.language` set to `ru`: its Russian words are test data
+ * The earlier render is written here as release 2.6.x wrote it in
+ * another language: its words in that language are test data
  * (`fixtures/topic-page-2-6.ts`).
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -38,7 +38,7 @@ import {
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
-import { as26ru } from "./fixtures/topic-page-2-6.ts";
+import { as26 } from "./fixtures/topic-page-2-6.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -167,7 +167,7 @@ describe("what a render record says of its page", () => {
     seed();
     expect(last().render.record.body["fixed_words"]).toBe("en");
     expect(last().base.ownFixedWords).toBe(true);
-    earlierRender(as26ru);
+    earlierRender(as26);
     expect(last().render.record.body["fixed_words"]).toBeUndefined();
     expect(last().base.ownFixedWords).toBe(false);
   });
@@ -187,11 +187,8 @@ describe("an edit of a page this release rendered", () => {
 describe("an edit of a page an earlier version rendered", () => {
   test("in other words: kept for recovery, the store untouched, the page rendered fresh, one report line", () => {
     seed();
-    earlierRender(as26ru);
-    writeFileSync(
-      path(),
-      read().replace("One file, потому что", "One file per device, потому что"),
-    );
+    earlierRender(as26);
+    writeFileSync(path(), read().replace("One file, επειδή", "One file per device, επειδή"));
     const report = pass();
     expect(pageReport(report)).toMatchObject({ status: "written", ingested: 0, detail: PARKED });
     expect(editRecords()).toEqual([]);
@@ -210,7 +207,7 @@ describe("an edit of a page an earlier version rendered", () => {
 
   test("an intent an earlier version left, recovered now, is no render of this release: an edit on it is kept", () => {
     seed();
-    const { text, keys } = earlierText(as26ru);
+    const { text, keys } = earlierText(as26);
     // A pass of the earlier version died between writing the page and its record.
     writeIntent(a, {
       page: PAGE,
@@ -224,10 +221,7 @@ describe("an edit of a page an earlier version rendered", () => {
     expect(pageReport(pass(held))?.status).toBe("busy");
     expect(last().render.record.body["sum"]).toBe(bytesSum(text));
     expect(last().base.ownFixedWords).toBe(false);
-    writeFileSync(
-      path(),
-      read().replace("One file, потому что", "One file per device, потому что"),
-    );
+    writeFileSync(path(), read().replace("One file, επειδή", "One file per device, επειδή"));
     expect(pageReport(pass())?.detail).toBe(PARKED);
     expect(editRecords()).toEqual([]);
     expect(read()).toContain("rejected approach: One file, because devices churn");
@@ -255,11 +249,8 @@ describe("a page of an earlier version this release renders the same", () => {
 
   test("a translated page is rendered fresh; an edit before that render is kept, one after it is read", () => {
     seed();
-    earlierRender(as26ru);
-    writeFileSync(
-      path(),
-      read().replace("One file, потому что", "One file per device, потому что"),
-    );
+    earlierRender(as26);
+    writeFileSync(path(), read().replace("One file, επειδή", "One file per device, επειδή"));
     expect(pageReport(pass())?.detail).toBe(PARKED);
     expect(editRecords()).toEqual([]);
     expect(last().base.ownFixedWords).toBe(true);
@@ -324,8 +315,8 @@ describe("bytes once kept or refused stay so", () => {
 
   test("an edit kept for recovery met again after two renders of this release is still kept, never read", () => {
     seed();
-    earlierRender(as26ru);
-    const parked = read().replace("One file, потому что", "One file per device, потому что");
+    earlierRender(as26);
+    const parked = read().replace("One file, επειδή", "One file per device, επειδή");
     writeFileSync(path(), parked);
     expect(pageReport(pass())?.detail).toBe(PARKED);
     // Two renders of this release since, each with a change of the topic.

@@ -7,7 +7,8 @@
  *
  * One row per way bytes are kept: stored, marked, and never read when a
  * sync tool brings them back after two later renders. The earlier-version
- * row writes its page as release 2.6.x wrote it in `ru` (test data).
+ * row writes its page as release 2.6.x wrote it in another language (test
+ * data).
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,7 +37,7 @@ import {
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
-import { as26ru } from "./fixtures/topic-page-2-6.ts";
+import { as26 } from "./fixtures/topic-page-2-6.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -162,7 +163,7 @@ const ROWS: ReadonlyArray<readonly [string, () => Kept]> = [
       seedMain();
       const view = catchUpWhere(a, isViewInput, now);
       const base = loadBase(a, lastRender(view, MAIN)!)!;
-      const text = `${pageLines(base.text).map(as26ru).join("\n")}\n`;
+      const text = `${pageLines(base.text).map(as26).join("\n")}\n`;
       clock += 1000;
       appendRecord(
         a,

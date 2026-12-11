@@ -4,8 +4,8 @@
  * render protocol in the fixed section order, the page budget with its
  * companion archive `<name>-archive.md`, a rename that keeps the page, the
  * user's edits landing as human topic records, and `reports/` and
- * `sources/` pages from their lane entries. Snapshots in English and
- * Russian.
+ * `sources/` pages from their lane entries. Snapshots in English, also
+ * under a `view.language` an earlier release stored.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -164,7 +164,7 @@ describe("topic pages", () => {
   });
 
   test("a view.language an earlier release stored changes nothing: generated prose stays English", () => {
-    seedSetting(a, T0, "view.language", "ru");
+    seedSetting(a, T0, "view.language", "ka");
     seedFull();
     render();
     const lines = page(topicPage).split("\n");
