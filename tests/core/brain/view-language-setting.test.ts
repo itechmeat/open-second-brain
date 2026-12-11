@@ -45,12 +45,12 @@ describe("view.language, retired", () => {
       stream: "settings",
       kind: "setting-set",
       agent: "owner",
-      body: { key: "view.language", value: "ru", authority: "human" },
+      body: { key: "view.language", value: "pt-BR", authority: "human" },
     });
     const fold = foldSettings(partitionRecords(env.storeRoot, "shared"));
     expect(fold.rejected).toEqual([]);
     // Read as a plain value of a key this release does not know: nothing reads it.
-    expect(settingValue(fold, "view.language")).toBe("ru");
+    expect(settingValue(fold, "view.language")).toBe("pt-BR");
     expect(listBrainSettings({ vault: null }).settings.map((s) => s.name)).not.toContain(
       "view.language",
     );
@@ -61,7 +61,7 @@ describe("view.language, retired", () => {
     expect(errorOf(() => getBrainSetting({ vault: null }, "view.language")).code).toBe(
       "unknown_setting",
     );
-    expect(errorOf(() => setBrainSetting(human(null), "view.language", "ru")).code).toBe(
+    expect(errorOf(() => setBrainSetting(human(null), "view.language", "ka")).code).toBe(
       "unknown_setting",
     );
     expect(partitionRecords(env.storeRoot, "shared")).toEqual([]);

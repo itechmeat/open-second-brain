@@ -203,12 +203,12 @@ describe("the fold is structural, not language-specific", () => {
   });
 
   test("a cased non-Latin script folds on case", () => {
-    const vault = newVault("cyrillic");
-    seed(vault, { topic: "Правила релиза", slug: "a" });
-    seed(vault, { topic: "правила релиза", slug: "b" });
-    seed(vault, { topic: "ПРАВИЛА РЕЛИЗА", slug: "c" });
+    const vault = newVault("cased-non-latin");
+    seed(vault, { topic: "Թողարկման կանոններ", slug: "a" });
+    seed(vault, { topic: "թողարկման կանոններ", slug: "b" });
+    seed(vault, { topic: "ԹՈՂԱՐԿՄԱՆ ԿԱՆՈՆՆԵՐ", slug: "c" });
 
-    expect(planOf(vault).new_unconfirmed).toEqual(["pref-ПРАВИЛА РЕЛИЗА"]);
+    expect(planOf(vault).new_unconfirmed).toEqual(["pref-ԹՈՂԱՐԿՄԱՆ ԿԱՆՈՆՆԵՐ"]);
   });
 });
 

@@ -62,7 +62,7 @@ describe("computeDedupHash", () => {
   });
 
   test("differs when scope differs", () => {
-    const a = computeDedupHash({ topic: "x", signal: "negative", principle: "p", scope: "ru" });
+    const a = computeDedupHash({ topic: "x", signal: "negative", principle: "p", scope: "de" });
     const b = computeDedupHash({ topic: "x", signal: "negative", principle: "p", scope: "en" });
     expect(a).not.toBe(b);
   });

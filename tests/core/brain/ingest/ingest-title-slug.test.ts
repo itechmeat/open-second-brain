@@ -66,7 +66,7 @@ function sourcesDir(summaryPath: string): string {
 }
 
 for (const [sourcePath, words] of [
-  ["Статьи/Проект release.md", "статьи-проект-release-md"],
+  ["Հոդվածներ/Նախագիծ release.md", "հոդվածներ-նախագիծ-release-md"],
   ["文章/重新质押.md", "文章-重新质押-md"],
 ] as const) {
   test(`a non-Latin source path keeps its words in the summary page (${sourcePath})`, () => {
@@ -97,11 +97,11 @@ test("an ASCII device-name source keeps the stem it always had", () => {
 });
 
 test("an old-slug summary the caller may not read answers as an absent one", () => {
-  const sourcePath = "Статьи/Проект release.md";
+  const sourcePath = "Հոդվածներ/Նախագիծ release.md";
   const first = ingest(sourcePath, NOW);
   const dir = sourcesDir(first.summaryPath);
   const firstName = basename(first.summaryPath);
-  const oldName = firstName.replace("статьи-проект-release-md", slugify(sourcePath));
+  const oldName = firstName.replace("հոդվածներ-նախագիծ-release-md", slugify(sourcePath));
   renameSync(join(vault, first.summaryPath), join(dir, oldName));
   // The reach predicate is asked with vault-relative POSIX paths, the
   // form `summaryPath` comes in, on every platform.

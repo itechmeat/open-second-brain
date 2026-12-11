@@ -23,8 +23,8 @@ describe("extractFacts - structural families (language-neutral)", () => {
       true,
     );
     // Non-Latin wrapper: same structural signal, same extraction.
-    const ru = extractFacts("мой сайт https://techmeat.dev живёт на статике");
-    expect(ru.some((f) => f.family === "url" && f.text.includes("https://techmeat.dev"))).toBe(
+    const hi = extractFacts("मेरी साइट https://techmeat.dev स्थिर होस्टिंग पर चलती है");
+    expect(hi.some((f) => f.family === "url" && f.text.includes("https://techmeat.dev"))).toBe(
       true,
     );
   });
@@ -38,7 +38,7 @@ describe("extractFacts - structural families (language-neutral)", () => {
 
   test("quantity: currency symbol, ISO code, and percent extract", () => {
     expect(families("the invoice was $1200 this month")).toContain("quantity");
-    expect(families("стоимость проекта составила $1200")).toContain("quantity");
+    expect(families("ค่าใช้จ่ายของโครงการคือ $1200")).toContain("quantity");
     expect(families("budget is 3.5 USD per call")).toContain("quantity");
     expect(families("conversion improved to 50% last week")).toContain("quantity");
   });

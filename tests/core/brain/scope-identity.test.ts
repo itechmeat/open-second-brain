@@ -56,11 +56,11 @@ describe("resolveProjectScope", () => {
   test("a project whose name has no Latin character still keys", () => {
     const root = mkTemp("o2b-scope-script-");
     const vault = join(root, "vault");
-    const project = join(root, "Проект Альфа");
+    const project = join(root, "Έργο Άλφα");
     mkdirSync(vault, { recursive: true });
     mkdirSync(project, { recursive: true });
     writeVaultPointer(project, vault);
-    expect(resolveProjectScope(project, vault)).toBe("проект-альфа");
+    expect(resolveProjectScope(project, vault)).toBe("έργο-άλφα");
   });
 
   test("a directory whose name has no letter or digit gives null", () => {

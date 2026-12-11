@@ -102,7 +102,7 @@ describe("readStandingRules: operator bytes are opaque", () => {
   const LINES = 6;
   const WIDTH = 20;
   const LATIN = bodyOf("a", LINES, WIDTH);
-  const NON_LATIN = bodyOf("ф", LINES, WIDTH);
+  const NON_LATIN = bodyOf("ש", LINES, WIDTH);
   const IDEOGRAPHIC = bodyOf("方", LINES, WIDTH);
 
   test("a non-Latin body round-trips byte-identically", () => {
@@ -126,11 +126,11 @@ describe("readStandingRules: operator bytes are opaque", () => {
     const wide = (char: string): string => bodyOf(char, 200, WIDTH);
     writeRules(wide("a"));
     const latin = readStandingRules(vault, { maxChars: cap })!;
-    writeRules(wide("ф"));
+    writeRules(wide("ש"));
     const nonLatin = readStandingRules(vault, { maxChars: cap })!;
     expect(nonLatin.keptLines).toBe(latin.keptLines);
     expect(nonLatin.keptChars).toBe(latin.keptChars);
-    expect(nonLatin.text).toBe(bodyOf("ф", latin.keptLines, WIDTH));
+    expect(nonLatin.text).toBe(bodyOf("ש", latin.keptLines, WIDTH));
   });
 });
 

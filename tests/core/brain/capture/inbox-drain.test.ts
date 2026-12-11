@@ -332,16 +332,16 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
 });
 
 test("two ideas that differ only in their non-Latin words land in two notes, not one", () => {
-  writeCaptureNote(vault, { body: "Тема-три release checklist", provenance: prov(1) });
-  writeCaptureNote(vault, { body: "Проект release checklist", provenance: prov(2) });
+  writeCaptureNote(vault, { body: "Θέμα-τρία release checklist", provenance: prov(1) });
+  writeCaptureNote(vault, { body: "Έργο release checklist", provenance: prov(2) });
   const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (create note)",
     "atomic idea (create note)",
   ]);
   expect(readdirSync(join(vault, CAPTURED_NOTES_DIR_REL)).toSorted()).toEqual([
-    "проект-release-checklist.md",
-    "тема-три-release-checklist.md",
+    "έργο-release-checklist.md",
+    "θέμα-τρία-release-checklist.md",
   ]);
 });
 
@@ -361,14 +361,14 @@ test("an idea whose words are a Windows device name never lands in a note named 
 });
 
 test("an idea stored under its old Latin-only slug takes the same idea again, a different one gets its own note", () => {
-  writeCaptureNote(vault, { body: "Проект release checklist", provenance: prov(1) });
+  writeCaptureNote(vault, { body: "פרויקט release checklist", provenance: prov(1) });
   drainInbox(vault, { apply: true, agent: "tester", now: NOW });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
   // An older release named this note by its Latin words only.
-  renameSync(join(dir, "проект-release-checklist.md"), join(dir, "release-checklist.md"));
+  renameSync(join(dir, "פרויקט-release-checklist.md"), join(dir, "release-checklist.md"));
 
-  writeCaptureNote(vault, { body: "Проект release checklist", provenance: prov(2) });
-  writeCaptureNote(vault, { body: "Тема release checklist", provenance: prov(3) });
+  writeCaptureNote(vault, { body: "פרויקט release checklist", provenance: prov(2) });
+  writeCaptureNote(vault, { body: "נושא release checklist", provenance: prov(3) });
   const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });
   expect(report.items.map((i) => i.reason)).toEqual([
     "atomic idea (merge into existing note)",
@@ -376,12 +376,12 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
   ]);
   expect(readdirSync(dir).toSorted()).toEqual([
     "release-checklist.md",
-    "тема-release-checklist.md",
+    "נושא-release-checklist.md",
   ]);
 });
 
 test("a replayed multiline idea resolves to the old Latin-only note that holds it and is not appended twice", () => {
-  const body = "Проект release\n\nchecklist";
+  const body = "計画 release\n\nchecklist";
   writeCaptureNote(vault, { body, provenance: prov(1) });
   drainInbox(vault, { apply: true, agent: "tester", now: NOW });
   const dir = join(vault, CAPTURED_NOTES_DIR_REL);
@@ -394,11 +394,11 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
   expect(report.items.map((i) => i.reason)).toEqual(["atomic idea (merge into existing note)"]);
   expect(readdirSync(dir)).toEqual(["release-checklist.md"]);
   const text = readFileSync(join(dir, "release-checklist.md"), "utf8");
-  expect(text.split("Проект release").length - 1).toBe(1);
+  expect(text.split("計画 release").length - 1).toBe(1);
 });
 
 test("a multiline idea replayed into its own note is not appended twice", () => {
-  const body = "Проект release\n\nchecklist";
+  const body = "計画 release\n\nchecklist";
   writeCaptureNote(vault, { body, provenance: prov(1) });
   drainInbox(vault, { apply: true, agent: "tester", now: NOW });
   writeCaptureNote(vault, { body, provenance: prov(2) });
@@ -407,12 +407,12 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
   const names = readdirSync(dir);
   expect(names).toHaveLength(1);
   const text = readFileSync(join(dir, names[0]!), "utf8");
-  expect(text.split("Проект release").length - 1).toBe(1);
+  expect(text.split("計画 release").length - 1).toBe(1);
 });
 
 test("an obligation marker whose title an older release stored under the Latin-only slug is not opened twice", () => {
   writeCaptureNote(vault, {
-    body: `${CAPTURE_OBLIGATION_MARKER} Проверка release checklist`,
+    body: `${CAPTURE_OBLIGATION_MARKER} შემოწმება release checklist`,
     provenance: prov(1),
   });
   drainInbox(vault, { apply: true, agent: "tester", now: NOW });
@@ -421,7 +421,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
   renameSync(join(dir, `${first!.slug}.md`), join(dir, "release-checklist.md"));
 
   writeCaptureNote(vault, {
-    body: `${CAPTURE_OBLIGATION_MARKER} Проверка release checklist`,
+    body: `${CAPTURE_OBLIGATION_MARKER} შემოწმება release checklist`,
     provenance: prov(2),
   });
   const report = drainInbox(vault, { apply: true, agent: "tester", now: NOW });

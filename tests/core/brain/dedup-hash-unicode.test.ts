@@ -42,12 +42,12 @@ describe("computeDedupHash (unicode-aware)", () => {
     // decomposed form (NFD: `e` + U+0301 combining acute) so the
     // hash must collapse both to the same key.
     const a = computeDedupHash({
-      topic: "ru",
+      topic: "fr",
       signal: "positive",
       principle: "café au lait",
     });
     const b = computeDedupHash({
-      topic: "ru",
+      topic: "fr",
       signal: "positive",
       principle: "café au lait",
     });
@@ -70,16 +70,16 @@ describe("computeDedupHash (unicode-aware)", () => {
     expect(b.length).toBe(64);
   });
 
-  test("Cyrillic principle hashes case-insensitively", () => {
+  test("a principle in a cased non-Latin script hashes case-insensitively", () => {
     const a = computeDedupHash({
-      topic: "ru-rule",
+      topic: "hy-rule",
       signal: "positive",
-      principle: "Используй императив",
+      principle: "Օգտագործիր հրամայական",
     });
     const b = computeDedupHash({
-      topic: "ru-rule",
+      topic: "hy-rule",
       signal: "positive",
-      principle: "ИСПОЛЬЗУЙ ИМПЕРАТИВ",
+      principle: "ՕԳՏԱԳՈՐԾԻՐ ՀՐԱՄԱՅԱԿԱՆ",
     });
     expect(a).toBe(b);
   });

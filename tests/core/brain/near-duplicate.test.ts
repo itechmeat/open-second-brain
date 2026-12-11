@@ -95,13 +95,13 @@ describe("findNearDuplicates", () => {
   });
 
   test("multilingual tokens score through the shared tokenise", () => {
-    const ru = "всегда запускай форматтер перед каждым коммитом";
+    const el = "πάντα τρέχε τον μορφοποιητή πριν από κάθε υποβολή";
     const zh = "提交 之前 总是 运行 格式化 工具";
-    const ruProbe = { ref: "pref-ru", tokens: tokenise(ru) };
+    const elProbe = { ref: "pref-el", tokens: tokenise(el) };
     const zhProbe = { ref: "pref-zh", tokens: tokenise(zh) };
-    const pool = [entry("pref-ru-2", `${ru} проекта`), entry("pref-zh-2", `${zh} 仓库`)];
-    expect(findNearDuplicates(ruProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
-      "pref-ru-2",
+    const pool = [entry("pref-el-2", `${el} του έργου`), entry("pref-zh-2", `${zh} 仓库`)];
+    expect(findNearDuplicates(elProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
+      "pref-el-2",
     ]);
     expect(findNearDuplicates(zhProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
       "pref-zh-2",

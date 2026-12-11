@@ -57,13 +57,13 @@ describe("saveSessionCheckpoint idempotency covers provenance (CR #127.6)", () =
 
 describe("checkpoint signals of non-Latin topics", () => {
   // The signal's slug only names its file (the dream pass groups signals by
-  // topic); the Latin-only slug made "без восклицаний" `unnamed-<hash>`.
+  // topic); the Latin-only slug made "בלי סימני קריאה" `unnamed-<hash>`.
   test("the signal file keeps the topic's words, and a replay still dedupes", () => {
     const input = {
       ...base,
       signals: [
         {
-          topic: "без восклицаний",
+          topic: "בלי סימני קריאה",
           signal: "positive" as const,
           principle: "Never use exclamation marks in technical docs",
         },
@@ -76,7 +76,7 @@ describe("checkpoint signals of non-Latin topics", () => {
     };
     const first = saveSessionCheckpoint(vault, input);
     expect(first.signals.map((s) => s.id.replace(/^sig-\d{4}-\d{2}-\d{2}-/u, ""))).toEqual([
-      "без-восклицаний",
+      "בלי-סימני-קריאה",
       "不要感叹号",
     ]);
     expect(saveSessionCheckpoint(vault, input).deduped).toBe(true);

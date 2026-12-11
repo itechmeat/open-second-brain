@@ -350,7 +350,7 @@ describe("packContext", () => {
       tier: "core",
       // The constraints lane is opt-in via the explicit context_lane
       // field - it is no longer inferred from prose words like "Never"
-      // (that only ever worked for English/Russian).
+      // (that only ever worked for the few languages a word list named).
       context_lane: "constraints",
     });
     writePref("consider", {

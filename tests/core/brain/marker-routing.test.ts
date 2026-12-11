@@ -499,10 +499,10 @@ describe("the fact route reads its outcome off the destination's contract", () =
 });
 
 describe("fact markers with a non-Latin topic", () => {
-  // The Latin-only slug dropped every non-Latin letter: "развёртывание
+  // The Latin-only slug dropped every non-Latin letter: "ανάπτυξη
   // gate" was `pref-gate` and a CJK topic `pref-unnamed-<hash>`.
   for (const [topic, slug] of [
-    ["развёртывание gate", "развёртывание-gate"],
+    ["ανάπτυξη gate", "ανάπτυξη-gate"],
     ["部署门禁", "部署门禁"],
   ] as const) {
     test(`the derived preference keeps the topic's words (${topic})`, async () => {

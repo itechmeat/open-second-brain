@@ -3,7 +3,7 @@
  * list, extract and restore, on every platform.
  *
  * Decision, topic and preference slugs keep the letters of any script, so
- * `Brain/` holds names in Cyrillic, CJK and with combining marks. On
+ * `Brain/` holds names in non-Latin alphabets, CJK and with combining marks. On
  * Windows the snapshot used to hand those names to `tar.exe` (bsdtar) in a
  * `-T` list, which it reads in the ANSI code page: the names decoded to
  * paths that do not exist ("tar: : Couldn't visit directory") and the
@@ -47,9 +47,9 @@ import { tarOf } from "./fixtures/tar-fixture.ts";
 const DREAM = { reason: BRAIN_SNAPSHOT_REASON.dream };
 
 /** One directory and its files, each name in another script or form, no two equal after normalization. */
-const DIR = "темы-主题";
+const DIR = "თემები-主题";
 const FILES: ReadonlyArray<readonly [string, string]> = [
-  ["decision-формат-заметок-релиза.md", "Cyrillic\n"],
+  ["decision-გამოშვების-შენიშვნების-ფორმატი.md", "a non-Latin alphabet\n"],
   ["decision-发布说明格式.md", "CJK\n"],
   ["pref-cafe\u0301-plan.md", "a combining mark (NFD)\n"],
   ["pref-résumé-notes.md", "a precomposed accent (NFC)\n"],

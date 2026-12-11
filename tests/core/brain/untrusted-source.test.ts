@@ -135,7 +135,7 @@ describe("neutralizeUntrustedText: every tag-like token, not only the fence's ow
   });
 
   test("escapes tags whose name starts with a letter of any script", () => {
-    expect(neutralizeUntrustedText("<тег>x</тег>")).toBe("&lt;тег>x&lt;/тег>");
+    expect(neutralizeUntrustedText("<ετικέτα>x</ετικέτα>")).toBe("&lt;ετικέτα>x&lt;/ετικέτα>");
   });
 
   test("escapes comment, CDATA and processing-instruction openers", () => {

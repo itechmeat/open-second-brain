@@ -34,7 +34,7 @@ afterEach(() => {
 
 /** Linked directory name and the key the writer stamps for it. */
 const PROJECTS = [
-  { dir: "проект-тема", key: "проект-тема" },
+  { dir: "έργο-θέμα", key: "έργο-θέμα" },
   { dir: "Café", key: "café" },
   { dir: "日本語repo", key: "日本語repo" },
 ] as const;
@@ -93,17 +93,17 @@ test("brain_session_summary accepts a project scope named in any script", async 
       operation: "write",
       session_id: "session-x",
       decisions: ["Keep one checklist"],
-      project_scope: "Проект-Тема",
+      project_scope: "Έργο-Θέμα",
     }),
   );
-  expect((out["digest"] as Record<string, unknown>)["project"]).toBe("проект-тема");
+  expect((out["digest"] as Record<string, unknown>)["project"]).toBe("έργο-θέμα");
 });
 
 test("the composite page scope keeps a project or session named in any script", () => {
   for (const p of PROJECTS) {
-    const page = scopeFromFrontmatter({ project: p.key, session: `сессия-${p.key}` });
+    const page = scopeFromFrontmatter({ project: p.key, session: `სესია-${p.key}` });
     expect(page.project).toBe(p.key);
-    expect(page.session).toBe(`сессия-${p.key}`);
+    expect(page.session).toBe(`სესია-${p.key}`);
     // A search filter spelled as the directory reaches the page, and only it.
     const filter = normalizeScopeFilter({ project: p.dir });
     expect(scopeAxisReachable(page.project, filter.project)).toBe(true);

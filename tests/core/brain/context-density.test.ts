@@ -14,7 +14,7 @@ describe("countWikilinks", () => {
   });
 
   test("is language-agnostic (no wordlist) - counts markers in any script", () => {
-    expect(countWikilinks("[[テスト]] и [[тема]]")).toBe(2);
+    expect(countWikilinks("[[テスト]] και [[θέμα]]")).toBe(2);
   });
 });
 

@@ -48,7 +48,7 @@ function distill(sourcePath: string, now: Date, withFile = true) {
 }
 
 for (const [sourcePath, words] of [
-  ["Статьи/Проект release.md", "статьи-проект-release-md"],
+  ["Άρθρα/Έργο release.md", "άρθρα-έργο-release-md"],
   ["文章/重新质押.md", "文章-重新质押-md"],
 ] as const) {
   test(`a non-Latin source path keeps its words in the distillation page (${sourcePath})`, () => {
@@ -80,10 +80,10 @@ test("an ASCII device-name source keeps the stem it always had", () => {
 });
 
 test("an old-slug distillation the caller may not read answers as an absent one", () => {
-  const sourcePath = "Статьи/Проект release.md";
+  const sourcePath = "Άρθρα/Έργο release.md";
   const first = distill(sourcePath, NOW);
   const firstName = basename(first.distillationPath);
-  const oldName = firstName.replace("статьи-проект-release-md", slugify(sourcePath));
+  const oldName = firstName.replace("άρθρα-έργο-release-md", slugify(sourcePath));
   const dir = join(vault, first.distillationPath, "..");
   renameSync(join(vault, first.distillationPath), join(dir, oldName));
   // The reach predicate is asked with vault-relative POSIX paths, the

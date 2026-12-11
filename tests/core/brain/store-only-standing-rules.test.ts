@@ -34,7 +34,7 @@ const CONSTITUTION =
   "1. Answer in full sentences.  \r\n" +
   "2. Never push without asking.\r\n\r\n" +
   "---\r\n\r\n" +
-  "Отвечай по-русски, когда пишут по-русски.\r\n";
+  "ตอบเป็นภาษาเดียวกับที่ผู้ใช้เขียน\r\n";
 
 /** A scoped rule whose frontmatter carries a quoted number and an empty value. */
 const PROJECT_RULE = "---\nscope: coding\nrevision: '7'\nnote:\n---\n\nRun the census.\n";

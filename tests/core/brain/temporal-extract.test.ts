@@ -19,8 +19,8 @@ describe("extractTemporalConstraints", () => {
   });
 
   test("ignores localized month names (language-agnostic)", () => {
-    // Russian, Spanish, Chinese month/day phrases - no ISO token.
-    expect(extractTemporalConstraints("каждый понедельник в мае", { now })).toEqual({});
+    // Month/day phrases in Greek, Spanish and Chinese - no ISO token.
+    expect(extractTemporalConstraints("κάθε Δευτέρα τον Μάιο", { now })).toEqual({});
     expect(extractTemporalConstraints("revisar el 5 de mayo", { now })).toEqual({});
     expect(extractTemporalConstraints("五月每周一复习", { now })).toEqual({});
   });

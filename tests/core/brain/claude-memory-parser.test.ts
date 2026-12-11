@@ -3,7 +3,7 @@ import { parseClaudeMemoryFile } from "../../../src/core/brain/claude-memory-par
 
 const FEEDBACK_FIXTURE = `---
 name: no-em-dashes
-description: Forbidden to use em-dashes in Russian writing for this user; use regular hyphens.
+description: Forbidden to use em-dashes in prose for this user; use regular hyphens.
 metadata:
   node_type: memory
   type: feedback
@@ -59,8 +59,8 @@ describe("parseClaudeMemoryFile", () => {
   test("top-level `type: feedback` (older Claude Memory shape) → feedback", () => {
     const fixture =
       "---\n" +
-      "name: always-russian\n" +
-      "description: Reply in Russian to this user always.\n" +
+      "name: always-user-language\n" +
+      "description: Reply in the language the user writes, always.\n" +
       "type: feedback\n" +
       "originSessionId: x\n" +
       "---\n\n" +
@@ -68,7 +68,7 @@ describe("parseClaudeMemoryFile", () => {
     const r = parseClaudeMemoryFile(fixture);
     expect(r.kind).toBe("feedback");
     if (r.kind !== "feedback") throw new Error("expected feedback");
-    expect(r.name).toBe("always-russian");
-    expect(r.description).toContain("Reply in Russian");
+    expect(r.name).toBe("always-user-language");
+    expect(r.description).toContain("Reply in the language the user writes");
   });
 });

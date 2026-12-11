@@ -98,11 +98,11 @@ describe("the label recognizer is structural, not a natural-language word list",
   test("recognises labelled lines in a non-Latin script and keeps the label verbatim", () => {
     const result = extractPreCompactRecords(vault, {
       createdAt: "2026-05-20T17:00:00.000Z",
-      sessionId: "session-ru",
+      sessionId: "session-non-latin",
       turnStart: "turn-1",
       turnEnd: "turn-2",
       text: [
-        "Решение: перейти на новый пул соединений.",
+        "Απόφαση: μεταφορά σε νέα δεξαμενή συνδέσεων.",
         "決定: 明日リリースする。",
         "- قرار: نشر الإصدار غدا.",
       ].join("\n"),
@@ -110,11 +110,11 @@ describe("the label recognizer is structural, not a natural-language word list",
 
     expect(result.errors).toEqual([]);
     expect(result.records.map((record) => record.payload["extract_type"])).toEqual([
-      "решение",
+      "απόφαση",
       "決定",
       "قرار",
     ]);
-    expect(result.records[0]!.payload["text"]).toBe("перейти на новый пул соединений.");
+    expect(result.records[0]!.payload["text"]).toBe("μεταφορά σε νέα δεξαμενή συνδέσεων.");
   });
 
   test("a multi-word label collapses to one token, matching the English shape", () => {
@@ -125,12 +125,12 @@ describe("the label recognizer is structural, not a natural-language word list",
       turnEnd: "turn-1",
       text: [
         "Open question: Should presets be configurable?",
-        "Открытый вопрос: кто владелец?",
+        "미해결 질문: 소유자는 누구인가?",
       ].join("\n"),
     });
     expect(result.records.map((record) => record.payload["extract_type"])).toEqual([
       "open_question",
-      "открытый_вопрос",
+      "미해결_질문",
     ]);
   });
 

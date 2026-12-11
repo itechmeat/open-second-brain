@@ -360,12 +360,14 @@ describe("anchorEntityForms - separator-tolerant matching (F3)", () => {
   });
 
   test("an inflected mention anchors the base form (the boundary binds the leading side only)", () => {
-    // H1 (PR 268 review): Russian and German attach endings to names with
+    // H1 (PR 268 review): Armenian, Hungarian and German attach endings to names with
     // no space, and the two-sided boundary rule refused every inflected
     // spelling the literal `includes` matching used to anchor. Only the
     // character before the hit must be a token edge.
-    expect(anchorEntityForms("Ивана повысили до директора.", ["Иван"])).toEqual(["иван"]);
-    expect(anchorEntityForms("Встреча с Иваном перенесена.", ["Иван"])).toEqual(["иван"]);
+    expect(anchorEntityForms("Արամին նշանակեցին տնօրեն։", ["Արամ"])).toEqual(["արամ"]);
+    expect(anchorEntityForms("A Péterrel tartott megbeszélést elhalasztották.", ["Péter"])).toEqual(
+      ["péter"],
+    );
     expect(anchorEntityForms("Annas Buch liegt auf dem Tisch.", ["Anna"])).toEqual(["anna"]);
   });
 

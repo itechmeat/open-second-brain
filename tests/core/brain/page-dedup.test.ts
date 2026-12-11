@@ -72,12 +72,12 @@ describe("findDuplicateCandidates", () => {
 
   test("collapses fullwidth and halfwidth variants", () => {
     writePref("ascii", {
-      topic: "ru",
+      topic: "greeting",
       principle: "Hello",
       created_at: "2026-01-01T00:00:00Z",
     });
     writePref("wide", {
-      topic: "ru",
+      topic: "greeting",
       principle: "Ｈｅｌｌｏ",
       created_at: "2026-02-01T00:00:00Z",
     });
