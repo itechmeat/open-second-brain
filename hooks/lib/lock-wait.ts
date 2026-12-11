@@ -1,9 +1,9 @@
 /**
  * The lock wait budget of one hook run (`src/core/lock-wait-allowance.ts`):
  * every lock a hook waits for, store and vault alike, draws on one shared
- * budget, so a lock another process keeps (or a killed process left, before
- * it is proven gone) costs the hook that budget once instead of the store's
- * five seconds on every write. A write that meets a busy lock after the
+ * budget, so a lock another process keeps (or a killed process left, until
+ * the age rule frees it) costs the hook that budget once instead of the
+ * store's five seconds on every write. A write that meets a busy lock after the
  * budget is spent is refused at once and recorded where a refused write of
  * a hook always is (the fail-open counter `o2b brain doctor` reports, the
  * lineage gap file); the hook goes on and ends with its normal output.

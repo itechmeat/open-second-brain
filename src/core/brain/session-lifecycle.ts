@@ -91,6 +91,16 @@ export interface CaptureSessionLifecycleOptions {
     readonly signalText?: string;
     readonly now: Date;
   }) => boolean;
+  /**
+   * Told of each signal (a marker, a replayed `brain_feedback`, an
+   * extracted fact) whose write was refused, a busy lock or a store
+   * failure: the capture then counts it in the audit row
+   * (`writes_refused`), does not count the signal as created, and goes on
+   * to the rest of the event (the lifecycle log, the audit). The session
+   * capture hook passes the fail-open write counter here. Absent, a
+   * refused marker write throws out of the capture as before.
+   */
+  readonly onWriteRefused?: (error: unknown) => void;
 }
 
 export interface CaptureSessionLifecycleResult {
@@ -257,6 +267,21 @@ export async function captureSessionLifecycleEvent(
     dedup ??= buildDedupIndex(vault, dedupOpts);
     return dedup;
   };
+  // Signal writes refused on a fail-open caller (`onWriteRefused`), kept
+  // out of `counters` so the audit row's shape changes only when there is
+  // one to report.
+  const refused = { writes: 0 };
+  const onRefused =
+    opts.onWriteRefused === undefined
+      ? undefined
+      : (err: unknown): void => {
+          refused.writes++;
+          try {
+            opts.onWriteRefused?.(err);
+          } catch {
+            // the count is diagnostics
+          }
+        };
   const counters = {
     signals_created: 0,
     signals_deduped: 0,
@@ -308,8 +333,11 @@ export async function captureSessionLifecycleEvent(
     normalized.agentId !== undefined
       ? delegatedAgentName(opts.agent, normalized.agentId)
       : opts.agent;
-  const captureOpts: CaptureSessionLifecycleOptions =
-    capturingAgent === opts.agent ? opts : { ...opts, agent: capturingAgent };
+  const captureOpts: CaptureSessionLifecycleOptions = {
+    ...opts,
+    agent: capturingAgent,
+    ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
+  };
 
   // Session lineage (continuity-hygiene-freshness): resolve BEFORE
   // recording this session's own ledger observation - the crutch
@@ -427,6 +455,7 @@ export async function captureSessionLifecycleEvent(
         sessionRef: sessionReference(normalized),
         dedup: ensureDedup(),
         ...(opts.dryRun ? { dryRun: true } : {}),
+        ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
       });
       counters.facts_extracted += routed.created;
       counters.facts_deduped += routed.deduped;
@@ -505,6 +534,7 @@ export async function captureSessionLifecycleEvent(
             now,
             sessionRef: sessionReference(normalized),
             dedup: ensureDedup(),
+            ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
           });
           counters.facts_extracted += routed.created;
           counters.facts_deduped += routed.deduped;
@@ -594,6 +624,7 @@ export async function captureSessionLifecycleEvent(
         ...(normalized.sessionId ? { session_id: normalized.sessionId } : {}),
         ...(normalized.agentId ? { agent_id: normalized.agentId } : {}),
         ...(toolCallsFailed > 0 ? { tool_calls_failed: toolCallsFailed } : {}),
+        ...(refused.writes > 0 ? { writes_refused: refused.writes } : {}),
         dry_run: opts.dryRun === true,
         boundary_decision: decision,
         ...(normalized.interrupted === true ? { interrupted: true } : {}),
@@ -933,7 +964,30 @@ function emitSignal(
   }
   if (opts.dryRun) return;
   const sessionRef = sessionReference(payload);
-  const result = writeSignal(vault, {
+  let result: ReturnType<typeof writeSignal>;
+  try {
+    result = writeSignalFor(vault, payload, now, signal, sessionRef);
+  } catch (err) {
+    // A fail-open caller (the hook) counts the refused write and the
+    // capture goes on; the signal is not created. Anyone else gets the
+    // error, as before.
+    if (opts.onWriteRefused === undefined) throw err;
+    opts.onWriteRefused(err);
+    return;
+  }
+  index.set(signal.dedupHash, { id: result.id, path: result.path });
+  counters.signals_created++;
+}
+
+/** The one signal write of {@link emitSignal}. */
+function writeSignalFor(
+  vault: string,
+  payload: NormalizedPayload,
+  now: Date,
+  signal: SignalPayload,
+  sessionRef: string,
+): ReturnType<typeof writeSignal> {
+  return writeSignal(vault, {
     topic: signal.topic,
     signal: signal.signal,
     agent: signal.agent,
@@ -951,8 +1005,6 @@ function emitSignal(
     // (`record-origin.ts`); a payload without them stamps neither.
     origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
   });
-  index.set(signal.dedupHash, { id: result.id, path: result.path });
-  counters.signals_created++;
 }
 
 function appendLifecycleLog(

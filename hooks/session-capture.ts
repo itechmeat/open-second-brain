@@ -80,6 +80,7 @@ import {
   resolveHookCeilingMs,
 } from "./lib/process-ceiling.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
+import { recordSkippedWrite } from "../src/core/store/store-write.ts";
 import { normalizeHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
@@ -238,6 +239,10 @@ async function capture(
       agent: resolveAgentName(),
       safeguard,
       ...(deferRefresh === undefined ? {} : { deferAnticipatoryRefresh: deferRefresh }),
+      // A signal whose write is refused (the hook's lock budget spent, a
+      // store failure) is counted where every skipped hook write is, and
+      // the capture goes on to the lifecycle log and the audit.
+      onWriteRefused: recordSkippedWrite,
     });
   } catch (err) {
     // The cooperative deadline tripped inside synchronous work (the dedup

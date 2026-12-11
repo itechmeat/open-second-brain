@@ -3,10 +3,14 @@
  * on an injected clock: the waits of several locks add up to the allowance
  * and no more, a free lock is still taken once it is spent, the record of a
  * refused write waits within its own reserve, a shorter cap still wins, and
- * a process that never arms it keeps each lock's own budget.
+ * a process that never arms it keeps each lock's own budget. On Windows
+ * (modelled: the platform and a rename refused with `EPERM`, as a sharing
+ * violation answers) the retries of the holder record's rename and of the
+ * skipped-write counter's rename stay inside the allowance and the reserve.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -18,9 +22,11 @@ import {
 import {
   acquireDirLock,
   isLockBusy,
+  LOCK_HOLDER_SUFFIX,
   STORE_LOCK_STALE_MS,
   withLockWaitCap,
 } from "../../src/core/store/local-lock.ts";
+import { recordSkippedWrite } from "../../src/core/store/store-write.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -171,5 +177,68 @@ describe("a process's one lock wait budget", () => {
     } finally {
       locks.release();
     }
+  });
+});
+
+/**
+ * Run `fn` as on Windows, with every rename onto a path ending in `refused`
+ * refused with `EPERM` (another process holds the file open), so the
+ * product's Windows retry runs for real on its own clock.
+ */
+function asWindowsRefusing<T>(refused: string, fn: () => T): T {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const realRename = fs.renameSync;
+  const rename = spyOn(fs, "renameSync").mockImplementation(((
+    from: fs.PathLike,
+    to: fs.PathLike,
+  ) => {
+    if (String(to).endsWith(refused)) {
+      throw Object.assign(new Error(`EPERM: operation not permitted, rename '${String(to)}'`), {
+        code: "EPERM",
+      });
+    }
+    realRename(from, to);
+  }) as typeof fs.renameSync);
+  Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+  try {
+    return fn();
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+    rename.mockRestore();
+  }
+}
+
+describe("on Windows, a rename refused while another process holds the file", () => {
+  test("the holder record's rename retries spend the allowance: four free locks cost it, not two seconds each", () => {
+    const dir = join(mkTemp("o2b-lock-allowance-win-"), "locks");
+    mkdirSync(dir, { recursive: true });
+    disarm = armLockWaitAllowance(300);
+    const started = performance.now();
+    asWindowsRefusing(LOCK_HOLDER_SUFFIX, () => {
+      for (const name of ["a", "b", "c", "d"]) {
+        const target = join(dir, name);
+        const release = acquireDirLock(target, {
+          staleMs: STORE_LOCK_STALE_MS,
+          budgetMs: 5_000,
+          label: "store lock",
+          remedy: "-",
+        });
+        // The lock is held all the same; only its record is missing.
+        expect(existsSync(`${target}.lock`)).toBe(true);
+        expect(existsSync(`${target}${LOCK_HOLDER_SUFFIX}`)).toBe(false);
+        release();
+      }
+    });
+    const took = performance.now() - started;
+    expect(took).toBeLessThan(300 + 700);
+    // Spent by the retries, short of what a retry's next back-off would need.
+    expect(lockWaitAllowanceLeft()).toBeLessThan(50);
+  });
+
+  test("the skipped-write counter's own rename retries stay inside the reserve", () => {
+    disarm = armLockWaitAllowance(0);
+    const started = performance.now();
+    asWindowsRefusing("store-write.json", () => recordSkippedWrite(new Error("a refused write")));
+    expect(performance.now() - started).toBeLessThan(LOCK_WAIT_RESERVE_MS + 500);
   });
 });

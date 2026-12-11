@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { HOOK_LOCK_WAIT_MS } from "../../hooks/lib/lock-wait.ts";
 import { clockFilePath } from "../../src/core/store/clock-store.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
+import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { readStoreWriteStatus, storeWriteStatusPath } from "../../src/core/store/store-write.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -56,7 +57,11 @@ interface Run {
   readonly ms: number;
 }
 
-async function runCapture(session: string, cwd: string): Promise<Run> {
+async function runCapture(
+  session: string,
+  cwd: string,
+  prompt = "a plain prompt with nothing to capture",
+): Promise<Run> {
   const started = Date.now();
   const proc = Bun.spawn(["bun", "run", join(HOOKS, "session-capture.ts")], {
     cwd,
@@ -70,7 +75,7 @@ async function runCapture(session: string, cwd: string): Promise<Run> {
       hook_event_name: "UserPromptSubmit",
       session_id: session,
       cwd,
-      prompt: "a plain prompt with nothing to capture",
+      prompt,
     }),
   );
   await proc.stdin.end();
@@ -122,6 +127,47 @@ describe("a hook against a store lock another live process holds", () => {
     expect(status.failures).toBeGreaterThanOrEqual(1);
     expect(status.last_error).toContain("store lock busy");
     expect(status.last_error).toContain(clock);
+  });
+});
+
+describe("a prompt whose signals cannot be written", () => {
+  test("a marker and a fact refused on the held lock are counted, and the capture goes on to its log and audit", async () => {
+    env = makeStoreEnv("o2b-hook-lock-marker-", { legacyTree: false, configureVault: false });
+    mkdirSync(join(env.parent, "home"), { recursive: true });
+    const cwd = join(env.parent, "work");
+    mkdirSync(cwd, { recursive: true });
+    const clock = clockFilePath(
+      openStore({ root: env.storeRoot, device: DEVICE }).deviceStateDir,
+      DEVICE,
+    );
+    mkdirSync(dirname(clock), { recursive: true });
+    const release = acquireDirLock(clock, {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs: 0,
+      label: "store lock",
+      remedy: "-",
+    });
+    let held: Run;
+    try {
+      held = await runCapture(
+        "marker-session",
+        cwd,
+        "see https://example.com/some/page\n@o2b feedback positive topic=held principle=refused-marker-write",
+      );
+    } finally {
+      release();
+    }
+    expect(held.exit).toBe(0);
+    expect(held.stdout).toBe("");
+    // The marker's signal, the fact's signal, the lifecycle log line and
+    // the audit row: each refused, each counted.
+    const status = readStoreWriteStatus(storeWriteStatusPath());
+    expect(status.failures).toBeGreaterThanOrEqual(4);
+    expect(status.last_error).toContain("store lock busy");
+    const records = (["shared", "private"] as const)
+      .flatMap((p) => readPartition(join(env!.storeRoot, p)))
+      .flatMap((shard) => shard.all);
+    expect(records.filter((r) => r.kind === "signal")).toEqual([]);
   });
 });
 

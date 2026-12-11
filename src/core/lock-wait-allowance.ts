@@ -94,6 +94,23 @@ export function spendLockWait(ms: number): void {
 }
 
 /**
+ * Run `fn`, a step that may block on a retry of its own (a rename that
+ * Windows refuses while another process has the file open), with what is
+ * left of the allowance as that retry's budget, and spend from it the time
+ * the step took. Without an armed allowance `fn` gets `undefined` (its own
+ * retry) and nothing is spent.
+ */
+export function spendingLockWait<T>(fn: (leftMs: number | undefined) => T): T {
+  if (left === null) return fn(undefined);
+  const from = performance.now();
+  try {
+    return fn(left);
+  } finally {
+    spendLockWait(performance.now() - from);
+  }
+}
+
+/**
  * What a refusal adds when the allowance, not the lock's own budget, ended
  * the wait: the process's shared budget, by its size. Null when it did not.
  */

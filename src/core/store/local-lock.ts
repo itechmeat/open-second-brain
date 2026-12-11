@@ -19,16 +19,6 @@
  * (`brain/sync-lockfile.ts`). The directory form works the same on
  * Windows, where it needs no handle kept open.
  *
- * A lock whose holder is provably gone is taken over at once instead
- * ({@link takeOverAbandoned}): a hook its host killed inside a store
- * write leaves the lock, and the age rule made every writer after it wait
- * out its whole budget for a minute. Proof is the holder record of that
- * very lock directory, written on this machine, naming a process that no
- * longer runs or (on Linux, where a start identity costs one file read) a
- * pid that now names another process. Anything less (no record, one that
- * cannot be read, another machine's, a live process, a process whose start
- * identity cannot be read cheaply) keeps the age rule.
- *
  * The wait is bounded by the shared lock budget
  * (`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`, five seconds by default) and is a
  * blocking sleep, like every other synchronous lock in this tree. The
@@ -36,8 +26,9 @@
  * apply step, its session's take and answer calls) waits up to two
  * minutes instead ({@link withBackgroundLockWait}); the synchronous store
  * work of a hook the host stops after a few seconds waits less
- * ({@link withLockWaitCap}), and every wait of a hook run draws on one
- * allowance (`../lock-wait-allowance.ts`). A holder records
+ * ({@link withLockWaitCap}), and all the waits of a hook run draw on one
+ * shared allowance (`../lock-wait-allowance.ts`), the publication of the
+ * holder record below included. A holder records
  * itself beside the lock ({@link LOCK_HOLDER_SUFFIX}), so a waiter that
  * gives up names it.
  *
@@ -49,48 +40,28 @@
  * often it loses; a directory that refuses new entries fails at once.
  */
 
-import { createHash } from "node:crypto";
-import {
-  type BigIntStats,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  readlinkSync,
-  rmdirSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { hostname } from "node:os";
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
 import { lockDirSync } from "../fs-lock.ts";
-import { allowedLockWaitMs, lockWaitAllowanceNote, spendLockWait } from "../lock-wait-allowance.ts";
-import { holderLiveness } from "../store-migration/holder-liveness.ts";
-import { fileReadStartIdentity } from "../store-migration/process-identity.ts";
+import {
+  allowedLockWaitMs,
+  lockWaitAllowanceLeft,
+  lockWaitAllowanceNote,
+  spendLockWait,
+} from "../lock-wait-allowance.ts";
 
 /** Age after which a lock directory counts as abandoned by a crashed holder. */
 export const STORE_LOCK_STALE_MS = 60_000;
 
 /**
- * How long before the age rule a provably abandoned lock stops being taken
- * over early (at most a quarter of the lock's stale window): from then on
- * the age rule, which every waiter runs inside the lock library, removes
- * it, and an early takeover never runs beside that removal.
- */
-const TAKEOVER_MARGIN_MS = 10_000;
-
-/** How often a waiter looks at the holder again after its first look. */
-const HOLDER_RECHECK_MS = 100;
-
-/**
- * Age past which a temporary file of a locked file's atomic write counts as
- * abandoned even when its writer's pid runs (the pid may name another
- * process by now): writes take milliseconds, and this is ten times the
- * lock's own stale window.
+ * Age past which a temporary file of an atomic write of a locked file
+ * counts as abandoned ({@link sweepAbandonedTemps}): ten times the lock's
+ * own stale window, while a write takes milliseconds. Age alone decides,
+ * never the writer's pid: a pid says nothing about a writer of another
+ * machine that shares this folder.
  */
 const ABANDONED_WRITE_TEMP_MS = 10 * STORE_LOCK_STALE_MS;
 
@@ -231,71 +202,6 @@ interface DirLockHolder {
   readonly at: number;
   /** Inode of the lock directory this record belongs to. */
   readonly lock: number;
-  /**
-   * The lock directory this record belongs to, exactly: its inode and its
-   * change time in nanoseconds (`<ino>:<ctimeNs>`). A directory made later
-   * at the same path differs in its change time even when it gets the same
-   * inode back. Absent in a record of an older release.
-   */
-  readonly dir?: string;
-  /** The machine of the holder, hashed (absent in a record of an older release). */
-  readonly host?: string;
-  /** The holder's start identity, recorded only where it is one file read (Linux). */
-  readonly started?: string | null;
-  /** The holder's pid namespace on Linux: its pid means nothing in another one. */
-  readonly pidns?: string | null;
-}
-
-/** The identity of one lock directory as its holder record names it. */
-function dirStamp(st: { readonly ino: bigint; readonly ctimeNs: bigint }): string {
-  return `${st.ino}:${st.ctimeNs}`;
-}
-
-let ownHost: string | undefined;
-
-/**
- * This machine, as a holder record names it: a short hash of its name, read
- * once per process, so a record that a synced folder carries (the vault's
- * log lock) never spells the machine's name out.
- */
-function thisHost(): string {
-  if (ownHost === undefined) {
-    let name = "";
-    try {
-      name = hostname();
-    } catch {
-      // no name: every process of this machine records the same hash
-    }
-    ownHost = createHash("sha256").update(`o2b-lock-host:${name}`).digest("hex").slice(0, 16);
-  }
-  return ownHost;
-}
-
-let ownPidNamespace: string | null | undefined;
-
-/** This process's pid namespace on Linux (`pid:[<inode>]`), read once; null elsewhere or unreadable. */
-function thisPidNamespace(): string | null {
-  if (ownPidNamespace === undefined) {
-    ownPidNamespace = null;
-    if (process.platform === "linux") {
-      try {
-        ownPidNamespace = readlinkSync("/proc/self/ns/pid");
-      } catch {
-        // a sandbox that hides it: no early takeover on this machine
-      }
-    }
-  }
-  return ownPidNamespace;
-}
-
-/**
- * The start identity this process records as a holder: on Linux only, where
- * it is one file read, cached for the process. Elsewhere it would be an
- * external query (PowerShell, `ps`) on every process's first lock, so none
- * is recorded and a live pid there is judged by the age rule alone.
- */
-function recordedStartIdentity(): string | null {
-  return fileReadStartIdentity(process.pid);
 }
 
 /** A caller's one deadline, as the holder record spends it: the time and its clock. */
@@ -331,13 +237,7 @@ function processCommand(): string {
  * written once it has passed, a temporary file whose write ran past it is
  * removed instead of renamed, and the rename is retried only until it,
  * never for the rename's own two seconds on Windows. Returns the text
- * written, for {@link forgetHolder}, or `null` when none was.
- *
- * The record is also the proof a waiter takes an abandoned lock over by
- * ({@link provablyAbandoned}): it names the lock directory exactly, the
- * machine, and on Linux the holder's start identity and pid namespace.
- * All of it is read once per process or comes from the one `stat` the
- * record always made, so taking a free lock costs nothing more. With
+ * written, for {@link forgetHolder}, or `null` when none was. With
  * `sweepWriteTemps` the sweep after the record also removes the abandoned
  * temporary files of the locked file's atomic writes.
  */
@@ -354,17 +254,11 @@ function recordHolder(
     return null;
   }
   try {
-    const dir = statSync(lockDirPath(lockTarget), { bigint: true });
-    const linux = process.platform === "linux";
     const holder: DirLockHolder = {
       pid: process.pid,
       command: processCommand(),
       at: Date.now(),
-      lock: Number(dir.ino),
-      dir: dirStamp(dir),
-      host: thisHost(),
-      started: recordedStartIdentity(),
-      ...(linux ? { pidns: thisPidNamespace() } : {}),
+      lock: statSync(lockDirPath(lockTarget)).ino,
     };
     const text = `${JSON.stringify(holder)}\n`;
     const tmp = `${path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
@@ -403,53 +297,34 @@ function recordHolder(
 /** Locks whose left-over temporary files this process has swept. */
 const sweptTemps = new Set<string>();
 
-/** `.<name>.<pid>.<ms>.<hex>.tmp`: an atomic write's temporary file (`fs-atomic.ts`, `clock-store.ts`). */
-function writeTempPid(name: string, file: string): number | null {
+/** Whether `name` is an atomic write's temporary file of `file` (`.<file>.<pid>.<ms>.<hex>.tmp`, `fs-atomic.ts`, `clock-store.ts`). */
+function isWriteTempOf(name: string, file: string): boolean {
   const prefix = `.${file}.`;
-  if (!name.startsWith(prefix) || !name.endsWith(".tmp")) return null;
-  const parts = name.slice(prefix.length, -".tmp".length).split(".");
-  if (parts.length !== 3 || !/^\d+$/.test(parts[0]!) || !/^\d+$/.test(parts[1]!)) return null;
-  if (!/^[0-9a-f]*$/.test(parts[2]!)) return null;
-  const pid = Number(parts[0]);
-  return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
-}
-
-/** The age of `path` in milliseconds, or null when it cannot be read. */
-function ageMs(path: string): number | null {
-  try {
-    return Date.now() - statSync(path).mtimeMs;
-  } catch {
-    return null;
-  }
+  if (!name.startsWith(prefix) || !name.endsWith(".tmp")) return false;
+  return /^\d+\.\d+\.[0-9a-f]*$/.test(name.slice(prefix.length, -".tmp".length));
 }
 
 /**
  * Remove what killed holders of `lockTarget` left beside it, once per
  * process and lock, while holding the lock, in the one directory read the
- * holder record has always paid (so a lock with nothing to sweep costs
- * nothing more). Never throws.
+ * holder record has always made (a lock with nothing to sweep costs no
+ * more than before). Never throws.
  *
  *  - A temporary holder record of a holder that died between writing it
  *    and renaming it: older than the takeover age, its process gone.
- *  - A takeover claim left by a waiter killed inside its takeover
- *    ({@link takeOverAbandoned}): older than the takeover age, when no
- *    takeover lasts more than a moment.
  *  - With `writeTemps` (a device-local store lock, {@link withLocalLock},
- *    whose target is the file the lock guards): a temporary file of an
- *    atomic write of that file whose writer is gone (its pid no longer
- *    runs) or that is older than {@link ABANDONED_WRITE_TEMP_MS}. Every
- *    such write runs under this lock, which this process holds now, so no
- *    live writer is about to rename one; the rule would hold without the
- *    lock too, as a live writer's young file is never removed. A file of
- *    this process is never removed.
+ *    whose target is the file the lock guards, the device clock among
+ *    them): a temporary file of an atomic write of that file older than
+ *    {@link ABANDONED_WRITE_TEMP_MS}. Every such write runs under this
+ *    lock, and a writer that held it that long ago has lost it to the age
+ *    rule long since; a young file is never removed, whoever wrote it.
  */
 function sweepAbandonedTemps(lockTarget: string, writeTemps: boolean): void {
   const path = holderPath(lockTarget);
   if (sweptTemps.has(path)) return;
   sweptTemps.add(path);
   const dir = dirname(path);
-  const holderPrefix = `${basename(path)}.`;
-  const claimPrefix = `${basename(lockDirPath(lockTarget))}${TAKEOVER_CLAIM_INFIX}`;
+  const prefix = `${basename(path)}.`;
   const file = basename(resolve(lockTarget));
   let names: string[];
   try {
@@ -459,35 +334,24 @@ function sweepAbandonedTemps(lockTarget: string, writeTemps: boolean): void {
   }
   for (const name of names) {
     const entry = join(dir, name);
-    if (name.startsWith(holderPrefix) && name.endsWith(".tmp")) {
-      const pid = Number(name.slice(holderPrefix.length).split(".", 1)[0]);
+    if (name.startsWith(prefix) && name.endsWith(".tmp")) {
+      const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
       if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pidRuns(pid)) continue;
-      const age = ageMs(entry);
-      if (age !== null && age >= STORE_LOCK_STALE_MS) unlinkQuietly(entry);
+      if (olderThan(entry, STORE_LOCK_STALE_MS)) unlinkQuietly(entry);
       continue;
     }
-    if (name.startsWith(claimPrefix)) {
-      const age = ageMs(entry);
-      if (age !== null && age >= STORE_LOCK_STALE_MS) rmdirQuietly(entry);
-      continue;
-    }
-    if (!writeTemps) continue;
-    const pid = writeTempPid(name, file);
-    if (pid === null || pid === process.pid) continue;
-    if (!pidRuns(pid)) {
+    if (writeTemps && isWriteTempOf(name, file) && olderThan(entry, ABANDONED_WRITE_TEMP_MS)) {
       unlinkQuietly(entry);
-      continue;
     }
-    const age = ageMs(entry);
-    if (age !== null && age >= ABANDONED_WRITE_TEMP_MS) unlinkQuietly(entry);
   }
 }
 
-function rmdirQuietly(path: string): void {
+/** Whether `path` was last modified at least `ms` ago (false when it cannot be read). */
+function olderThan(path: string, ms: number): boolean {
   try {
-    rmdirSync(path);
+    return Date.now() - statSync(path).mtimeMs >= ms;
   } catch {
-    // gone already, or not empty: nothing of ours
+    return false;
   }
 }
 
@@ -526,57 +390,34 @@ export function pidRuns(pid: number): boolean {
   }
 }
 
-/** The holder record beside `lockTarget`, parsed, or null when there is none or it cannot be read. */
-function readHolderRecord(lockTarget: string): DirLockHolder | null {
-  let parsed: Partial<DirLockHolder>;
-  try {
-    parsed = JSON.parse(readFileSync(holderPath(lockTarget), "utf8")) as Partial<DirLockHolder>;
-  } catch {
-    // none, refused for a moment, or cut off mid-write by a killed writer
-    return null;
-  }
-  if (
-    parsed === null ||
-    typeof parsed !== "object" ||
-    typeof parsed.pid !== "number" ||
-    !Number.isSafeInteger(parsed.pid) ||
-    parsed.pid <= 0 ||
-    typeof parsed.at !== "number" ||
-    typeof parsed.lock !== "number"
-  ) {
-    return null;
-  }
-  return {
-    pid: parsed.pid,
-    command: String(parsed.command ?? ""),
-    at: parsed.at,
-    lock: parsed.lock,
-    ...(typeof parsed.dir === "string" ? { dir: parsed.dir } : {}),
-    ...(typeof parsed.host === "string" ? { host: parsed.host } : {}),
-    ...(typeof parsed.started === "string" || parsed.started === null
-      ? { started: parsed.started }
-      : {}),
-    ...(typeof parsed.pidns === "string" || parsed.pidns === null ? { pidns: parsed.pidns } : {}),
-  };
-}
-
 /**
  * Who holds `lockTarget`, as its holder recorded it, or `null` when no
  * record belongs to the lock now held (none written, one being written,
  * or one left by an earlier holder of another lock directory). When its
  * process no longer runs, the description adds the age at which the lock
- * is taken over: a holder this waiter could prove gone was taken over at
- * once ({@link provablyAbandoned}), so one named here could not be (an
- * older release's record, another machine's, or a lock near that age).
+ * is taken over; the takeover itself goes by that age alone
+ * ({@link STORE_LOCK_STALE_MS}), whether or not the holder runs.
  */
 export function describeLockHolder(lockTarget: string, now: number = Date.now()): string | null {
-  const holder = readHolderRecord(lockTarget);
-  if (holder === null) return null;
+  let holder: DirLockHolder;
   try {
-    const dir = statSync(lockDirPath(lockTarget), { bigint: true });
-    if (holder.dir === undefined ? Number(dir.ino) !== holder.lock : dirStamp(dir) !== holder.dir) {
+    const parsed = JSON.parse(
+      readFileSync(holderPath(lockTarget), "utf8"),
+    ) as Partial<DirLockHolder>;
+    if (
+      typeof parsed.pid !== "number" ||
+      typeof parsed.at !== "number" ||
+      typeof parsed.lock !== "number"
+    ) {
       return null;
     }
+    holder = {
+      pid: parsed.pid,
+      command: String(parsed.command ?? ""),
+      at: parsed.at,
+      lock: parsed.lock,
+    };
+    if (statSync(lockDirPath(lockTarget)).ino !== holder.lock) return null;
   } catch {
     return null;
   }
@@ -587,102 +428,6 @@ export function describeLockHolder(lockTarget: string, now: number = Date.now())
     ? `held by ${who} since ${since} (${held} s)`
     : `held by ${who} since ${since}, which no longer runs; the lock is taken over once it is ` +
         `${STORE_LOCK_STALE_MS / 1000} s old`;
-}
-
-/**
- * The lock directory of `lockTarget` (its `<ino>:<ctimeNs>`) when its
- * holder is provably gone, else null. Proof needs all of:
- *
- *  - a holder record that parses and names this very directory (a record
- *    of an earlier directory, one not written yet, one cut off mid-write
- *    by a killed writer, or an older release's without the directory's
- *    identity proves nothing);
- *  - this machine (the record's host), and on Linux this pid namespace: a
- *    pid of another machine or container means nothing here;
- *  - the holder judged by the product's liveness rule
- *    (`store-migration/holder-liveness.ts`): its pid is gone, or on Linux
- *    it is alive with another start identity than the recorded one (pid
- *    reuse). On Windows and macOS the start identity would cost a
- *    PowerShell or `ps` query, so none is recorded or read: a live pid
- *    there is never taken over early, whatever runs under it;
- *  - a directory younger than the age rule minus a margin, so an early
- *    takeover never runs beside the age rule's own removal.
- *
- * Costs a `stat`, a small read and a signal probe (plus, on Linux, one
- * `/proc` read for a live pid); never an external query.
- */
-function provablyAbandoned(lockTarget: string, staleMs: number): string | null {
-  let st: BigIntStats;
-  try {
-    st = lstatSync(lockDirPath(lockTarget), { bigint: true });
-  } catch {
-    return null;
-  }
-  if (!st.isDirectory()) return null;
-  const margin = Math.min(TAKEOVER_MARGIN_MS, staleMs / 4);
-  if (Date.now() - Number(st.mtimeMs) >= staleMs - margin) return null;
-  const stamp = dirStamp(st);
-  const holder = readHolderRecord(lockTarget);
-  if (holder === null || holder.dir !== stamp) return null;
-  if (holder.host === undefined || holder.host !== thisHost()) return null;
-  const linux = process.platform === "linux";
-  if (linux) {
-    const ns = thisPidNamespace();
-    if (ns === null || holder.pidns !== ns) return null;
-  }
-  // The identity is read only where that is a file read: elsewhere a
-  // live pid stays `unknown`, never queried.
-  const liveness = holderLiveness(holder.pid, holder.started ?? null, fileReadStartIdentity);
-  return liveness === "dead" ? stamp : null;
-}
-
-/** Infix of the claim a waiter makes beside a lock directory it takes over. */
-const TAKEOVER_CLAIM_INFIX = "-takeover-";
-
-/**
- * Remove the abandoned lock directory of `lockTarget` named by `stamp`, so
- * the caller's next attempt can take the lock. Answers whether it is gone.
- *
- * Of several waiters that judged the same directory abandoned, one
- * removes it: each first creates a claim named after that directory
- * (`<lock>-takeover-<hash of its identity>`, an exclusive `mkdir`), and
- * only the waiter that created it goes on. Under the claim the directory
- * is looked at again and removed only while it is still the abandoned one,
- * so a lock a new holder took in the meantime (a new directory, another
- * identity) is never removed; nobody else removes the abandoned one
- * meanwhile, since its holder is gone and the age rule is a margin away
- * ({@link provablyAbandoned}). The lock itself is then taken by the
- * ordinary exclusive create, which any waiter may win. A waiter killed
- * inside leaves its claim: that directory is then left to the age rule,
- * and the claim is swept later ({@link sweepAbandonedTemps}). Never throws.
- */
-function takeOverAbandoned(lockTarget: string, stamp: string): boolean {
-  const lockDir = lockDirPath(lockTarget);
-  const claim = `${lockDir}${TAKEOVER_CLAIM_INFIX}${createHash("sha256")
-    .update(stamp)
-    .digest("hex")
-    .slice(0, 16)}`;
-  try {
-    mkdirSync(claim);
-  } catch {
-    // Another waiter is taking it over, or the claim cannot be made: wait.
-    return false;
-  }
-  try {
-    let st: BigIntStats;
-    try {
-      st = lstatSync(lockDir, { bigint: true });
-    } catch (err) {
-      return (err as NodeJS.ErrnoException).code === "ENOENT";
-    }
-    if (dirStamp(st) !== stamp) return false;
-    rmdirSync(lockDir);
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rmdirQuietly(claim);
-  }
 }
 
 /**
@@ -735,12 +480,12 @@ export interface DirLockOptions {
  * refuses new entries throws `LockDirectoryRefusedError` at once, and any
  * other failure is rethrown as it is.
  *
- * A held lock's holder is looked at on the first refusal and then at most
- * every {@link HOLDER_RECHECK_MS}: one that is provably gone has its lock
- * taken over at once ({@link provablyAbandoned}, {@link takeOverAbandoned}),
- * also when the budget allows no wait at all. The wait never runs past
- * what is left of this process's shared allowance
- * (`../lock-wait-allowance.ts`), and spends from it what it waited.
+ * In a process with one shared lock wait allowance (a hook,
+ * `../lock-wait-allowance.ts`) the wait never runs past what is left of
+ * it, and the whole take spends from it: the wait, the retries of the
+ * create inside it, and the publication of the holder record, whose
+ * rename (retried for up to two seconds on Windows) is bounded by what is
+ * left after the wait; with nothing left the record is not written.
  */
 export function acquireDirLock(lockTarget: string, options: DirLockOptions): () => void {
   const now = options.now ?? background?.now ?? Date.now;
@@ -751,7 +496,6 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       ? options.budgetMs
       : Math.min(options.budgetMs, options.deadline - started);
   const budgetMs = allowedLockWaitMs(ownBudgetMs);
-  let lookedAt = Number.NEGATIVE_INFINITY;
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
@@ -760,11 +504,6 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       if (!isLockContention(err)) {
         spendLockWait(now() - started);
         throw err;
-      }
-      if (Date.now() - lookedAt >= HOLDER_RECHECK_MS) {
-        lookedAt = Date.now();
-        const abandoned = provablyAbandoned(lockTarget, options.staleMs);
-        if (abandoned !== null && takeOverAbandoned(lockTarget, abandoned)) continue;
       }
       const waited = now() - started;
       if (waited >= budgetMs) {
@@ -795,16 +534,48 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       continue;
     }
     spendLockWait(now() - started);
-    const written = recordHolder(
-      lockTarget,
-      options.deadline === undefined ? undefined : { at: options.deadline, now },
-      options.sweepWriteTemps === true,
-    );
+    const written = publishHolder(lockTarget, options, now);
     return () => {
       forgetHolder(lockTarget, written);
       release();
     };
   }
+}
+
+/**
+ * Write the holder record of a lock just taken ({@link recordHolder})
+ * within the caller's one deadline and what is left of the process's
+ * shared allowance, whichever ends first, and spend from the allowance
+ * what the publication took. Without either it has its own retry.
+ */
+function publishHolder(
+  lockTarget: string,
+  options: DirLockOptions,
+  now: () => number,
+): string | null {
+  const sweep = options.sweepWriteTemps === true;
+  const left = lockWaitAllowanceLeft();
+  if (left === null) {
+    return recordHolder(
+      lockTarget,
+      options.deadline === undefined ? undefined : { at: options.deadline, now },
+      sweep,
+    );
+  }
+  // The allowance is real time: its bound runs on the monotonic clock,
+  // with the deadline (on the wait's clock) turned into what is left of it.
+  const from = monotonicNow();
+  const room = options.deadline === undefined ? left : Math.min(left, options.deadline - now());
+  try {
+    return recordHolder(lockTarget, { at: from + room, now: monotonicNow }, sweep);
+  } finally {
+    spendLockWait(monotonicNow() - from);
+  }
+}
+
+/** The monotonic clock the shared allowance is spent on. */
+function monotonicNow(): number {
+  return performance.now();
 }
 
 /**
