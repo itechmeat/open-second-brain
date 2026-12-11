@@ -12,7 +12,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +20,8 @@ import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
 import { serveStdioFromString } from "../../src/mcp/stdio.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
+import { writePreference } from "../../src/core/brain/preference.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
@@ -140,5 +142,67 @@ describe("a token client logs under the name its handshake gave", () => {
     const receipt = body.result.structuredContent as Record<string, unknown>;
     expect(receipt["agent"]).toBe(TOKEN_AGENT);
     expect(told).toBe(receipt["agent"] as string);
+  });
+});
+
+/** The agent each audit row of `kind` names, oldest first. */
+function rowAgents(kind: string): unknown[] {
+  const dir = join(vault, "Brain", "log");
+  if (!existsSync(dir)) return [];
+  const agents: unknown[] = [];
+  for (const name of readdirSync(dir)
+    .filter((n) => n.endsWith(".jsonl"))
+    .toSorted()) {
+    for (const line of readFileSync(join(dir, name), "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      const row = JSON.parse(line) as Record<string, any>;
+      if (row["kind"] === kind) agents.push(row["agent"] ?? row["payload"]?.["agent"]);
+    }
+  }
+  return agents;
+}
+
+describe("a token minted for a placeholder name", () => {
+  test("the handshake names it as minted, the name the identity-bearing writes record", async () => {
+    // `codex` is a placeholder the identity layer drops from a caller's
+    // own `agent` argument; a token minted for it still writes under it.
+    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_codex", "codex");
+    writePreference(vault, {
+      slug: "handshake-name",
+      topic: "handshake name",
+      principle: "name the writer",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+    });
+    await start(TOOL_SCOPE.full);
+    const told = namedAgent(await httpInstructions(tokenMaterial));
+    const call = (id: number, name: string, args: Record<string, unknown>) =>
+      postJson(rpc("tools/call", id, { name, arguments: args }), tokenMaterial);
+    const feedback = await call(2, "brain_feedback", {
+      topic: "handshake name",
+      signal: "positive",
+      principle: "name it",
+    });
+    const evidence = await call(3, "brain_apply_evidence", {
+      pref_id: "pref-handshake-name",
+      artifact: "[[handshake]]",
+      result: "applied",
+    });
+    const expire = await call(4, "brain_expire", {
+      id: "pref-handshake-name",
+      expires: "2030-01-01",
+    });
+    expect([feedback.error, evidence.error, expire.error]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(told).toBe("codex");
+    expect(rowAgents("feedback")).toEqual([told]);
+    expect(rowAgents("apply-evidence")).toEqual([told]);
+    expect(rowAgents("expiration-set")).toEqual([told]);
   });
 });
