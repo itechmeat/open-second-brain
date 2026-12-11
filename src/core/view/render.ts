@@ -49,6 +49,7 @@ import {
 import { foldTopics } from "../topics/fold.ts";
 import { VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
 import { applyCorrections, foldCorrections, pageLines, reviewedEdits } from "./corrections.ts";
+import { topicLineVersions } from "./topic-edits.ts";
 import {
   finishDefaultFolder,
   prepareDefaultFolder,
@@ -247,27 +248,36 @@ function ingest(
 ): { records: number; isPrivate: boolean; refused: boolean; detail?: string } {
   // The same bytes seen twice (a conflict copy of an edit already read, a
   // race that delivered them again) are stored once.
+  // A refused one stays refused, with its reason, when they are met again.
   const seen = ingestedSinceLastRender(ctx.read, page).get(bytesSum(text));
-  if (seen !== undefined) return { records: 0, isPrivate: seen === "private", refused: false };
+  if (seen !== undefined) {
+    return {
+      records: 0,
+      isPrivate: seen.partition === "private",
+      refused: seen.refused !== null,
+      ...(seen.refused !== null ? { detail: seen.refused } : {}),
+    };
+  }
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
   // as bytes only (`view-replaced`, recoverable), never as human records;
-  // the render report says why. The page as this release renders it now
-  // tells a base an earlier release wrote in other fixed words.
-  const current = new Map(
-    (modelOf(ctx, page)?.lines ?? []).flatMap((l) => (l.key === null ? [] : [[l.key, l.text]])),
-  );
+  // the render report says why. A base an earlier release rendered (no
+  // `fixed_words` stamp) is read against the values the store holds.
   const reviewed =
     base === null || reason === "foreign"
       ? { records: [], refusal: null }
-      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), current);
-  const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options);
+      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
+          earlierRender: base.ownFixedWords === false,
+          versionsOf: topicLineVersions(partitionRecords(ctx.read, "shared")),
+        });
+  const detail = "detail" in reviewed && reviewed.detail !== undefined ? reviewed.detail : null;
+  const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options, detail);
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
   delete ctx.models;
   return {
     records: done.records,
     isPrivate: done.partition === "private",
     refused: reviewed.refusal !== null,
-    ...("detail" in reviewed && reviewed.detail !== undefined ? { detail: reviewed.detail } : {}),
+    ...(detail !== null ? { detail } : {}),
   };
 }
 

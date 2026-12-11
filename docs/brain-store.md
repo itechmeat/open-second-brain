@@ -792,7 +792,9 @@ made it; `answer` is the answer text the record holds (a close's `answer`, or th
 `reason` the reason a reopen record holds, both `null` where the record holds none, and both absent in a
 snapshot of an earlier release, which a reader takes as `null`; a renumber, a rename of letters, an adoption of a 2.2.0 group
 and a record of 2.2.0 carry no sentence and add the English fixed sentence
-of their op. The list is
+of their op, and a record whose sentence is marked as the product's
+(`fixed`) shows the English sentence of its op, or of the owner's mark of a
+notice seen, whatever language an earlier release stored it in. The list is
 derived from the records, the same on every machine, and nothing else of
 it is kept: no feed, no cursor. No page shows it. When a shard of the stream cannot
 be read whole, no snapshot is written, a board write is refused
@@ -1058,10 +1060,12 @@ recorded) and then keeps in the new render. The render report says
 `1 edit(s) stored` for that page. An edit it cannot apply (a page too
 different to read line by line, one that deletes most of the page, a
 topic status the view does not name, or a line of a topic page an
-earlier release wrote in another language whose text cannot be told
-apart from the words around it) records nothing: the report says why
-after the page's status, the edit is kept for `o2b view recover`, and the
-page is rendered again whole.
+earlier release rendered whose text cannot be told apart from the words
+around it) records nothing: the report says why after the page's status,
+the edit is kept for `o2b view recover` with the reason, so the same bytes
+met again stay refused, and the page is rendered again whole. Every
+render record carries `fixed_words: "en"`; one without it was written by
+an earlier release, whose page may hold the words of another language.
 
 An edit that lands while a render is in progress is never silently lost.
 The writer keeps the bytes it replaces for 30 days, and when those bytes

@@ -35,9 +35,9 @@ import { alignable, diffLines } from "./line-diff.ts";
 import { ID_LINE_KEY, type PageLine, type PageModel } from "./pages.ts";
 import {
   isTopicEditRefusal,
-  ownFixedLine,
   topicAddition,
   topicCorrection,
+  type ItemVersion,
   type TopicLineContext,
 } from "./topic-edits.ts";
 
@@ -204,28 +204,17 @@ interface EditOutcome {
   readonly refusals: string[];
 }
 
-/** A key of a topic page line, split into the topic and what the line is. */
-const TOPIC_KEY_RE = /^t:[^:]+:(.+)$/;
-
-/**
- * Whether the saved base of a page was written with fixed words other
- * than this release's: a line that holds fixed words alone (a section
- * heading, the archive's introduction or link back) reads in the base
- * otherwise than this release renders it under the same key, or, on a
- * page this release no longer renders, than this release writes such a
- * line. What the product stored decides, never a word list.
- */
-function foreignFixedWords(
-  base: ReadonlyArray<string>,
-  baseKeys: ReadonlyArray<string | null>,
-  current: ReadonlyMap<string, string>,
-): boolean {
-  return baseKeys.some((key, i) => {
-    const what = key === null ? undefined : TOPIC_KEY_RE.exec(key)?.[1];
-    const own = what === undefined ? undefined : ownFixedLine(what);
-    if (own === undefined) return false;
-    return base[i] !== (current.get(key!) ?? own);
-  });
+/** What the edit of a page is read against besides its base and its edited text. */
+export interface PageEditContext {
+  /**
+   * Whether the base was rendered by an earlier release (its render
+   * record carries no `fixed_words` stamp): its fixed words may be
+   * another language's, and its topic lines are read from what the store
+   * holds (`topic-edits.ts`).
+   */
+  readonly earlierRender?: boolean;
+  /** The values the store holds for what a topic line's key names. */
+  readonly versionsOf?: (key: string) => ReadonlyArray<ItemVersion>;
 }
 
 /** Push the records of one changed keyed line: a topic record when it maps, else a correction. */
@@ -261,17 +250,17 @@ function anchorAt(keys: ReadonlyArray<string | null>, index: number): string | n
  * The human records that turn `base` (with its line keys) into `edited`.
  * Line endings and a byte order mark are normalised first, so a phone app
  * that rewrites the whole file in its own style yields only the lines it
- * really changed. `current` is the page as this release renders it now,
- * by line key; a line refused (see {@link reviewedEdits}) gives no record.
+ * really changed. `context` tells a base an earlier release rendered; a
+ * line refused (see {@link reviewedEdits}) gives no record.
  */
 export function editRecords(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-  current: ReadonlyMap<string, string> = new Map(),
+  context: PageEditContext = {},
 ): EditRecord[] {
-  return editOutcome(page, base, baseKeys, edited, current).records;
+  return editOutcome(page, base, baseKeys, edited, context).records;
 }
 
 function editOutcome(
@@ -279,15 +268,14 @@ function editOutcome(
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-  current: ReadonlyMap<string, string>,
+  context: PageEditContext,
 ): EditOutcome {
   const result: EditOutcome = { records: [], refusals: [] };
   const out = result.records;
-  const foreignBase = foreignFixedWords(base, baseKeys, current);
-  const contextOf = (key: string): TopicLineContext => {
-    const now = current.get(key);
-    return { foreignBase, ...(now !== undefined ? { current: now } : {}) };
-  };
+  const contextOf = (key: string): TopicLineContext =>
+    context.earlierRender === true
+      ? { earlierRender: true, versions: context.versionsOf?.(key) ?? [] }
+      : {};
   for (const hunk of diffLines(base, edited)) {
     let anchor = anchorAt(baseKeys, hunk.baseStart - 1);
     const baseLen = hunk.baseEnd - hunk.baseStart;
@@ -356,21 +344,21 @@ function refused(
  * edit deletes most of the page's keyed lines (a truncated file), or a
  * line of it is refused (a topic status the view does not name, a line an
  * earlier release wrote in other fixed words whose text cannot be told
- * apart from them). `current` is the page as this release renders it now.
+ * apart from them, read against `context`).
  */
 export function reviewedEdits(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-  current: ReadonlyMap<string, string> = new Map(),
+  context: PageEditContext = {},
 ): {
   readonly records: EditRecord[];
   readonly refusal: EditRefusal | null;
   readonly detail?: string;
 } {
   if (!alignable(base, edited)) return refused("unalignable", REFUSAL_DETAIL.unalignable);
-  const { records, refusals } = editOutcome(page, base, baseKeys, edited, current);
+  const { records, refusals } = editOutcome(page, base, baseKeys, edited, context);
   if (refusals.length > 0) return refused("refused-line", [...new Set(refusals)].join("; "));
   const keyed = baseKeys.filter((k) => k !== null && k !== ID_LINE_KEY).length;
   const deleted = records.filter(isDeletion).length;

@@ -35,8 +35,8 @@
 import { sha256Hex } from "../integrity/digest.ts";
 import { TOPIC_STATUSES, type TopicItemKind, type TopicStatus } from "../topics/constants.ts";
 import { topicBodyRejection } from "../topics/records.ts";
+import type { StoreRecord } from "../store/envelope.ts";
 import type { EditRecord } from "./edit-record.ts";
-import { VIEW_TOPIC_PAGE } from "./constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 
 const KEY_RE = /^t:([0-9A-HJKMNP-TV-Z]{26}):(.+)$/;
@@ -157,29 +157,6 @@ export interface TopicEditRefusal {
   readonly refused: string;
 }
 
-/**
- * The line this release writes under a key of fixed words alone (a
- * section heading, the archive's introduction and link back), by the part
- * of the key after the topic id; `undefined` for any other key.
- */
-export function ownFixedLine(what: string): string | undefined {
-  const headings: Readonly<Record<string, string>> = {
-    goal: S.topicGoal,
-    milestones: S.topicMilestones,
-    decisions: S.topicDecisions,
-    questions: S.topicQuestions,
-    rules: S.topicRules,
-    log: S.topicLog,
-    related: S.topicRelated,
-    resolved: S.topicResolvedQuestions,
-  };
-  if (what === "a:intro") return S.archiveIntro;
-  if (what === "a:back") return `[${S.archiveBack}](${VIEW_TOPIC_PAGE})`;
-  const section = /^(?:a:)?h:([a-z]+)$/.exec(what)?.[1];
-  const heading = section === undefined ? undefined : headings[section];
-  return heading === undefined ? undefined : `## ${heading}`;
-}
-
 /** What an edit of a topic line becomes: records, the generic correction (`null`), or a refusal. */
 export type TopicEdit = EditRecord[] | TopicEditRefusal | null;
 
@@ -187,17 +164,27 @@ export type TopicEdit = EditRecord[] | TopicEditRefusal | null;
 export const isTopicEditRefusal = (edit: TopicEdit): edit is TopicEditRefusal =>
   edit !== null && !Array.isArray(edit);
 
+/** One value an item's fields held: its text, and a log entry's reason. */
+export interface ItemVersion {
+  readonly text: string;
+  readonly reason?: string;
+}
+
 /** What the page knows of a line besides its two texts. */
 export interface TopicLineContext {
-  /** The line this release renders for the key now; absent when it renders none. */
-  readonly current?: string;
   /**
-   * Whether the saved base of the page was written with fixed words other
-   * than this release's (an earlier release wrote its page in another
-   * language): its decorations are then read from where the record's own
-   * fields stand in it, never by this release's words.
+   * Whether the saved base was rendered by an earlier release (its render
+   * record carries no `fixed_words` stamp): its decorations may be the
+   * words of another language, so they are never read by this release's
+   * words unless a value the store holds confirms them.
    */
-  readonly foreignBase?: boolean;
+  readonly earlierRender?: boolean;
+  /**
+   * Every value the store holds for the line's item (or, for a goal
+   * proposal, the goal its record holds): one of them is what the saved
+   * base shows, and the edit is read around it.
+   */
+  readonly versions?: ReadonlyArray<ItemVersion>;
 }
 
 /** The refusal of a status line that names no status, with the statuses it may name. */
@@ -251,25 +238,37 @@ function occurrences(haystack: string, needle: string): number {
 }
 
 /**
- * The parts of `after` that stand where the record's own `fields` stand
- * in `before` (its text, then a log entry's reason): whatever surrounds
- * them in `before` is what the product wrote around them, whatever its
- * words, and `after` must keep it around the user's edit. `null` when the
- * borders cannot be restored: a field is empty or not found exactly once
- * in `before`, or `after` does not keep what surrounds them.
+ * What surrounds `fields` (an item's text, then a log entry's reason) in
+ * `line`: the words before, between and after them, whatever their
+ * language. `null` when a field is empty, does not occur exactly once, or
+ * the fields are out of order.
  */
-function separate(before: string, after: string, fields: ReadonlyArray<string>): string[] | null {
+function borders(line: string, fields: ReadonlyArray<string>): string[] | null {
   const pieces: string[] = [];
   let at = 0;
   for (const field of fields) {
-    if (field === "" || occurrences(before, field) !== 1) return null;
-    const start = before.indexOf(field);
+    if (field === "" || occurrences(line, field) !== 1) return null;
+    const start = line.indexOf(field);
     if (start < at) return null;
-    pieces.push(before.slice(at, start));
+    pieces.push(line.slice(at, start));
     at = start + field.length;
   }
+  pieces.push(line.slice(at));
+  return pieces;
+}
+
+/**
+ * The parts of `after` that stand where `fields` stand in `before`:
+ * whatever surrounds them in `before` is what the product wrote around
+ * them, whatever its words, and `after` must keep it around the user's
+ * edit. `null` when the borders cannot be restored ({@link borders}), or
+ * `after` does not keep what surrounds them.
+ */
+function separate(before: string, after: string, fields: ReadonlyArray<string>): string[] | null {
+  const pieces = borders(before, fields);
+  if (pieces === null) return null;
   const head = pieces[0]!;
-  const tail = before.slice(at);
+  const tail = pieces.at(-1)!;
   if (after.length < head.length + tail.length) return null;
   if (!after.startsWith(head) || !after.endsWith(tail)) return null;
   const middle = after.slice(head.length, after.length - tail.length);
@@ -281,26 +280,41 @@ function separate(before: string, after: string, fields: ReadonlyArray<string>):
   return [middle.slice(0, split).trim(), middle.slice(split + between.length).trim()];
 }
 
+/** The fields of `version` in line order: its text, then a log entry's reason. */
+const fieldsOf = (version: ItemVersion): string[] =>
+  version.reason === undefined ? [version.text] : [version.text, version.reason];
+
+/** Whether `version` holds the same fields as `parts`. */
+const sameFields = (version: ItemVersion, parts: LineParts): boolean =>
+  version.text === parts.text && version.reason === parts.reason;
+
 /**
- * The parts of an edited item line of a page an earlier release wrote in
- * other fixed words (`context.foreignBase`): the record's fields are read
- * from the line this release renders now, located in the saved base, and
- * the user's edit is read between what surrounds them there. `null` when
- * that cannot be done: the edit is refused, never stored with the old
- * words as its text.
+ * The parts of an edited item line of a page an earlier release rendered
+ * (`context.earlierRender`), read only from what the store holds about
+ * that render: the saved base and the values the item has held. When
+ * this release's words read the base line to one of those values, the
+ * page wrote them and they read the edit too. Otherwise the one value
+ * that stands in the base line is located there, and the edit is read
+ * between what surrounds it; when no value or more than one stands there
+ * (an agent changed the item after the render, say), or the edit does not
+ * keep what surrounds it, `null`: the edit is refused, never stored with
+ * the old words as its text or split at a newer value's borders.
  */
-function foreignParts(
+function earlierParts(
   kind: TopicItemKind,
   before: string,
   after: string,
-  current: string | undefined,
+  versions: ReadonlyArray<ItemVersion>,
 ): { readonly now: LineParts; readonly was: LineParts } | null {
-  if (current === undefined) return null;
-  const own = partsOf(kind, current);
-  const fields = own.reason === undefined ? [own.text] : [own.text, own.reason];
+  const own = partsOf(kind, before);
+  if (versions.some((v) => sameFields(v, own))) return { now: partsOf(kind, after), was: own };
   const base = frame(kind, before);
   const edit = frame(kind, after);
-  const got = separate(base.rest, edit.rest, fields);
+  const distinct = [...new Map(versions.map((v) => [fieldsOf(v).join("\u0000"), v])).values()];
+  const standing = distinct.filter((v) => borders(base.rest, fieldsOf(v)) !== null);
+  if (standing.length !== 1) return null;
+  const version = standing[0]!;
+  const got = separate(base.rest, edit.rest, fieldsOf(version));
   if (got === null || got[0] === "") return null;
   return {
     now: {
@@ -308,7 +322,7 @@ function foreignParts(
       ...(got[1] !== undefined ? { reason: got[1] } : {}),
       ...checkedPart(edit.checked),
     },
-    was: { ...own, ...checkedPart(base.checked) },
+    was: { ...version, ...checkedPart(base.checked) },
   };
 }
 
@@ -329,8 +343,8 @@ function itemCorrection(
     return [human(topic, kind, { item, removed: true })].filter((r) => r !== null);
   let now: LineParts;
   let was: LineParts;
-  if (context.foreignBase === true) {
-    const read = foreignParts(kind, before, after, context.current);
+  if (context.earlierRender === true) {
+    const read = earlierParts(kind, before, after, context.versions ?? []);
     if (read === null) return DECORATION_REFUSAL;
     ({ now, was } = read);
   } else {
@@ -407,10 +421,15 @@ export function topicCorrection(
       return one(human(topic, "topic-goal", { goal: after === null ? null : after.trim() }));
     case "gp": {
       if (after === null) return one(human(topic, "undo", { record: rest }));
-      if (context.foreignBase === true) {
-        const own =
-          context.current === undefined ? null : GOAL_PROPOSAL_RE.exec(bare(context.current));
-        const goal = own?.slice(1).find(Boolean)?.trim();
+      if (context.earlierRender === true) {
+        // The proposal's goal is its record's own, fixed for the key.
+        const goal = context.versions?.[0]?.text;
+        const english = GOAL_PROPOSAL_RE.exec(bare(before))?.slice(1).find(Boolean)?.trim();
+        if (goal !== undefined && english === goal) {
+          const proposal = GOAL_PROPOSAL_RE.exec(bare(after));
+          const mine = proposal === null ? bare(after) : proposal.slice(1).find(Boolean)!.trim();
+          return one(human(topic, "topic-goal", { goal: mine }));
+        }
         const got = goal === undefined ? null : separate(bare(before), bare(after), [goal]);
         if (got === null || got[0] === "") return DECORATION_REFUSAL;
         return one(human(topic, "topic-goal", { goal: got[0] }));
@@ -424,6 +443,51 @@ export function topicCorrection(
       return kind === undefined ? null : itemCorrection(topic, kind, rest, before, after, context);
     }
   }
+}
+
+/**
+ * The values the store holds for what a topic line's key names, from the
+ * shared records `records`: for an item line every text (and a log
+ * entry's reason) any record of that item ever gave it, for a goal
+ * proposal the goal its own record holds. An index built once, on the
+ * first key asked for.
+ */
+export function topicLineVersions(
+  records: ReadonlyArray<StoreRecord>,
+): (key: string) => ReadonlyArray<ItemVersion> {
+  let items: Map<string, ItemVersion[]> | undefined;
+  let goals: Map<string, string> | undefined;
+  const build = (): void => {
+    items = new Map();
+    goals = new Map();
+    for (const record of records) {
+      const body = record.body;
+      if (record.kind === "topic-goal" && typeof body["goal"] === "string") {
+        goals.set(record.id, body["goal"]);
+      }
+      if (record.topic === undefined || typeof body["item"] !== "string") continue;
+      if (typeof body["text"] !== "string") continue;
+      const id = `${record.topic}\u0000${body["item"]}`;
+      const list = items.get(id) ?? [];
+      list.push({
+        text: body["text"],
+        ...(typeof body["reason"] === "string" ? { reason: body["reason"] } : {}),
+      });
+      items.set(id, list);
+    }
+  };
+  return (key) => {
+    const match = KEY_RE.exec(key);
+    if (match === null) return [];
+    if (items === undefined) build();
+    const [, topic, what] = match as unknown as [string, string, string];
+    const parts = what.split(":");
+    if (parts[0] === "gp") {
+      const goal = goals!.get(parts.slice(1).join(":"));
+      return goal === undefined ? [] : [{ text: goal }];
+    }
+    return items!.get(`${topic}\u0000${parts.at(-1)}`) ?? [];
+  };
 }
 
 /** The section an anchor key sits in, as the kind of item a line added there becomes. */

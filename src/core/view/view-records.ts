@@ -54,6 +54,7 @@ import {
   VIEW_INTENT_DIR,
   VIEW_PASS_INTERVAL_MS,
   VIEW_PASS_KIND,
+  VIEW_FIXED_WORDS,
   VIEW_RENDER_KIND,
   VIEW_REPLACED_KIND,
   VIEW_STATE_DIR,
@@ -65,6 +66,13 @@ import { allRecords, type ViewCatchUp } from "./catch-up.ts";
 export interface RenderBase {
   readonly text: string;
   readonly keys: ReadonlyArray<string | null>;
+  /**
+   * Whether the render was stamped with this release's fixed words
+   * (`fixed_words`, {@link VIEW_FIXED_WORDS}); `false` for a render an
+   * earlier release made, whose page may hold the words of another
+   * language. Absent where the base is not loaded from a render record.
+   */
+  readonly ownFixedWords?: boolean;
 }
 
 /** Why a page version was kept. */
@@ -100,16 +108,29 @@ export function ownSums(read: ViewCatchUp, page: string): Set<string> {
   return new Set(located(read, VIEW_RENDER_KIND, page).map((p) => p.record.body["sum"] as string));
 }
 
-/** Versions of `page` already ingested since its last render: checksum to the partition they went to. */
+/** A version of a page already ingested: where it went, and why it was refused when it was. */
+export interface IngestedVersion {
+  readonly partition: StorePartition;
+  /** The reason the edit was not applied, as its record holds it; `null` for an applied one. */
+  readonly refused: string | null;
+}
+
+/** Versions of `page` already ingested since its last render, by checksum. */
 export function ingestedSinceLastRender(
   read: ViewCatchUp,
   page: string,
-): Map<string, StorePartition> {
+): Map<string, IngestedVersion> {
   const last = lastRender(read, page);
   return new Map(
     located(read, VIEW_REPLACED_KIND, page)
       .filter((v) => last === null || compareRecords(v.record, last.record) > 0)
-      .map((v) => [v.record.body["sum"] as string, v.partition] as const),
+      .map((v) => {
+        const refused = v.record.body["refused"];
+        return [
+          v.record.body["sum"] as string,
+          { partition: v.partition, refused: typeof refused === "string" ? refused : null },
+        ] as const;
+      }),
   );
 }
 
@@ -126,7 +147,11 @@ export function loadBase(store: StoreHandle, render: PlacedRecord): RenderBase |
   if (read.status !== "ok") return null;
   const { text, keys } = read.body;
   if (typeof text !== "string" || !Array.isArray(keys)) return null;
-  return { text, keys: keys.map((k) => (typeof k === "string" ? k : null)) };
+  return {
+    text,
+    keys: keys.map((k) => (typeof k === "string" ? k : null)),
+    ownFixedWords: render.record.body["fixed_words"] === VIEW_FIXED_WORDS,
+  };
 }
 
 /** The text of a replaced version; `null` while its blob has not arrived. */
@@ -167,6 +192,7 @@ export function ingestVersion(
   reason: ReplacedReason,
   edits: ReadonlyArray<EditRecord>,
   options: RecordOptions,
+  refused: string | null = null,
 ): { readonly partition: StorePartition; readonly records: number } {
   const isPrivate = editIsPrivate(text, options.vault);
   const partition: StorePartition = isPrivate ? "private" : "shared";
@@ -185,7 +211,16 @@ export function ingestVersion(
         stream: "log",
         kind: VIEW_REPLACED_KIND,
         agent: options.agent,
-        body: { page, sum: bytesSum(text), blob: blob.sha, bytes: Buffer.byteLength(text), reason },
+        body: {
+          page,
+          sum: bytesSum(text),
+          blob: blob.sha,
+          bytes: Buffer.byteLength(text),
+          reason,
+          // A refused edit says why, so the same bytes met again (a
+          // replacement that failed, a conflict copy) stay refused.
+          ...(refused !== null ? { refused } : {}),
+        },
       },
       now,
     );
@@ -235,6 +270,7 @@ export function writeRender(
         sum: intent.sum,
         base: intent.base,
         bytes: intent.bytes,
+        fixed_words: VIEW_FIXED_WORDS,
       },
     },
     options.now !== undefined ? { now: options.now } : {},
