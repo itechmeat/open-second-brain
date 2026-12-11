@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Every fixed word Open Second Brain writes is English, on every surface, whatever language the owner speaks. Texts written by people and agents (summaries, details, answers, change texts, spoken texts, notes, names) stay in the language they were written in, and every limit counts them by characters in any script. The owner's language remains, as the language agents are told to write in.
+
+### Changed
+
+- **The pulse board's fixed words are English on every board.** The Markdown page, the session start block, the prompt hook's lines, the refusals, the `o2b brain pulse` output, the fixed change sentences (the owner's terminal commands, a renumber, an adoption, an archive, a stale mark, the page's seen mark, the sample of `trigger test`) and what a voice says before an item's summary used to follow the board language when it was `ru`. They are English now. The board language (`pulse.language`, seeded by an agent's `owner_language`) stays: every `brain_pulse` answer still names it with the instruction to write every text the owner reads in it, and on a board whose language is not English the session block, the turn reminder and the reply hook's context end with one line naming it ("Board language: ru. Write every text the owner reads in ru."). A snapshot an earlier release built is rebuilt once at the next board call, so the page turns English at once, with no change sent again.
+
+- **The human view's fixed words are English, and `view.language` is retired.** About me, Decisions, the weekly history, topic pages and the board family files have English headings, introductions and labels; rules, notes and quotes stay as written. `view.language` only chose those words: a value an earlier release stored is read without an error and changes nothing, and `o2b brain settings get`, `set` or `unset view.language` answers that it is no setting.
+
+- **No other language is written into the product.** The list of Russian phrases that refused a change text referring to an earlier reading ("as before") is gone; the English list applies on every board. The default negation words of the contradiction, tension and observed-use checks are English only (they held Romance, German and Russian words); a caller can still pass its own set. Whether a spoken text may hold Latin letters now comes from the board language's script as the platform's Unicode CLDR data names it, not from a list of 38 language tags, so every language written in another script is covered. The starter vault's sample rule says to reply in the user's language instead of naming Russian.
+
+### What you will notice
+
+On a board whose language is `ru`, the pulse page, the session block, the hook lines and the command output show English words around the agents' Russian texts after the update; the agents keep writing their texts in Russian, as the board tells them to. Human view pages turn English at their next render. A change text in Russian that says "as before" is no longer refused. A topic page status typed with a Russian label is no longer read as a status, and a topic page you edited while it still showed Russian labels, before its first render by this release, keeps those labels in the edited line's text. Change texts that an earlier release stored in Russian (the owner's terminal commands, the page's seen mark) and notifications already queued are read and delivered as they were written.
+
 ## [2.6.2] - 2026-12-11
 
 Two fixes reported from outside: an agent connected over HTTP with its own token is told its own name when it connects, and the Open Second Brain hooks run again in Codex on Windows.
