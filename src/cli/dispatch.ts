@@ -1249,7 +1249,13 @@ async function cmdMcp(argv: string[]): Promise<number> {
     // bring it current with no user action. Fire-and-forget, full scope only
     // (the writer server skips it), never blocks or fails server start; a needed
     // reindex runs detached in the background.
+    //
+    // On stdio the refresh starts from the first of three moments: the
+    // answer to the first `tools/list`, a 10 s timer, or - added back for
+    // a client that reaches neither - the server's normal end of input
+    // (below), where the verb also waits for the hand-off to complete.
     let vaultRefreshStarted = false;
+    let vaultRefresh: Promise<void> = Promise.resolve();
     let vaultRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const startVaultRefresh = (): void => {
       if (scope !== "full" || vault === null) return;
@@ -1257,11 +1263,14 @@ async function cmdMcp(argv: string[]): Promise<number> {
       vaultRefreshStarted = true;
       clearTimeout(vaultRefreshTimer);
       // The maintenance module is this refresh's alone: loaded when the
-      // refresh first starts, in the same detached, best-effort way.
-      void import("../core/maintenance/ensure-current.ts")
+      // refresh first starts, in the same detached, best-effort way. The
+      // promise is kept: a stdio server that ends before its triggers
+      // waits for the hand-off before it returns.
+      vaultRefresh = import("../core/maintenance/ensure-current.ts")
         .then((maintenance) =>
           maintenance.ensureVaultCurrent(vault, { background: true, configPath: config }),
         )
+        .then(() => undefined)
         .catch(() => {
           // best-effort; the server must come up regardless
         });
@@ -1359,9 +1368,24 @@ async function cmdMcp(argv: string[]): Promise<number> {
           keepsOutdatedMark: true,
         },
       );
-      return stdio.signals?.exitCode() ?? code;
+      const exitCode = stdio.signals?.exitCode() ?? code;
+      if (stdio.signals?.exitCode() === null) {
+        // The server ended by its input closing, not by a signal (a
+        // signal exit is not waited for: the host asked for the end). A
+        // client that never sent `tools/list` and ended inside the
+        // timer's 10 s (a probe, a health check) reached neither trigger,
+        // and the vault's self-heal was never started for it; the base
+        // started it at every server start. Start it now, whichever
+        // trigger got there first, and wait for the hand-off: in
+        // background mode it only spawns detached workers, and the
+        // process would otherwise exit before they were spawned. The
+        // workers themselves are not waited for.
+        startVaultRefresh();
+        await vaultRefresh;
+      }
+      return exitCode;
     } finally {
-      // A server that stopped before either trigger never starts it.
+      // A signal ended the server: a refresh that did not start stays so.
       clearTimeout(vaultRefreshTimer);
       stdio.signals?.release();
     }
