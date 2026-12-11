@@ -235,6 +235,19 @@ export function openDreamExecutor(options: DreamExecutorOptions): DreamExecutorO
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
 
+/**
+ * The run's item and time budget, as its fair share per kind reads them
+ * (`fair-share.ts`): the session's item budget, and its time from the run
+ * record's creation to its expiry.
+ */
+function runShare(record: DreamRunRecord): { readonly items: number; readonly timeMs: number } {
+  const timeMs = Date.parse(record.expires_at) - Date.parse(record.created_at);
+  return {
+    items: record.item_budget,
+    timeMs: Number.isFinite(timeMs) && timeMs > 0 ? timeMs : 0,
+  };
+}
+
 function result(value: unknown, isError = false): ToolResult {
   return {
     content: [{ type: "text", text: JSON.stringify(value) }],
@@ -342,6 +355,7 @@ export class DreamExecutorServer {
         want: check.record.batch,
         now: this.#now(),
         failed: () => this.#logIfLive(DREAM_WORK_TAKE, serving.DREAM_WORK_SERVE_FAILED),
+        share: { run: this.#run, ...runShare(check.record) },
       });
     }
     try {
@@ -485,7 +499,11 @@ export class DreamExecutorServer {
     if (taken >= record.item_budget) {
       reason = "item-budget";
     } else if (record.batch <= 1) {
-      const got = takeWork(this.#queue(record), { run: this.#run, filter });
+      const got = takeWork(this.#queue(record), {
+        run: this.#run,
+        filter,
+        share: runShare(record),
+      });
       if (got.item === null) reason = got.reason;
       else keep(got.item);
     } else {
@@ -494,6 +512,7 @@ export class DreamExecutorServer {
         run: this.#run,
         max: Math.min(want, record.item_budget - taken),
         filter,
+        share: runShare(record),
       });
       for (const item of got.items) keep(item);
       reason = got.reason;

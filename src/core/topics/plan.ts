@@ -8,12 +8,16 @@
  * asks.
  *
  *  - **Route.** An unassigned record is routed only by a model's answer
- *    (change `dream-closed-questions`): the active topics, of any scope,
- *    whose head (title, description, goal and item texts) shares the most
- *    subject words with it - at least two words and a fifth of the
- *    record's - are the options of its routing question (`asks.routes`),
- *    and until an answer names one of them the record stays as it is. A
- *    route the user took back (`blockedRoutes`) is never offered.
+ *    (change `dream-closed-questions`): the active topics of the record's
+ *    own scope (its project's, else `personal`) whose head (title,
+ *    description, goal and item texts) shares the most subject words with
+ *    it - at least two words and a fifth of the record's - are the options
+ *    of its routing question (`asks.routes`), and until an answer names
+ *    one of them the record stays as it is. A route the user took back
+ *    (`blockedRoutes`) is never offered. A record that names its topic is
+ *    never asked about. A question that waited past its life
+ *    (`TOPIC_ROUTE_LIFE`) is dropped and not asked again: the record is
+ *    free to group, as after a `none` answer.
  *  - **Create.** The records no topic holds, none ever held (`touched`)
  *    and no routing question waits for are grouped by theme across
  *    projects, sessions, machines and directories ({@link groups}); a
@@ -42,7 +46,7 @@ import { compareCodeUnits } from "../store/compare.ts";
 import { DAY_MS } from "../store/constants.ts";
 import { TOPIC_PERSONAL_SCOPE, TOPIC_PROJECT_SCOPE_PREFIX } from "./constants.ts";
 import { subjectTokens, type TopicCandidate, type TopicCandidateKind } from "./candidates.ts";
-import { TOPIC_TITLE_MAX } from "./records.ts";
+import { canonicalTopicScope, TOPIC_TITLE_MAX } from "./records.ts";
 import { routeKey, type TopicFold, type TopicHeadField, type TopicState } from "./fold.ts";
 import {
   grewPastVeto,
@@ -238,6 +242,16 @@ function scopeOfGroup(members: ReadonlyArray<TopicCandidate>): string {
     : TOPIC_PERSONAL_SCOPE;
 }
 
+/**
+ * The scope a record belongs to: its project's, else `personal`. A routing
+ * question offers only topics of this scope.
+ */
+export function candidateScope(candidate: TopicCandidate): string {
+  return candidate.project === null
+    ? TOPIC_PERSONAL_SCOPE
+    : canonicalTopicScope(`${TOPIC_PROJECT_SCOPE_PREFIX}${candidate.project}`);
+}
+
 /** The canonical topic that holds `candidate`, or `null`. */
 function holder(fold: TopicFold, candidate: TopicCandidate): string | null {
   if (fold.assignments.has(candidate.id)) return fold.assignments.get(candidate.id)!;
@@ -255,8 +269,10 @@ function holder(fold: TopicFold, candidate: TopicCandidate): string | null {
 export function rankedRouteTopics(fold: TopicFold, candidate: TopicCandidate): string[] {
   const words = subjectTokens(candidate.text);
   if (words.size === 0) return [];
+  const scope = candidateScope(candidate);
   return [...fold.topics.values()]
     .filter(isActive)
+    .filter((topic) => topic.scope === scope)
     .filter((topic) => !fold.blockedRoutes.has(routeKey(candidate.id, topic.id)))
     .map((topic) => ({
       id: topic.id,
@@ -677,6 +693,10 @@ export function planTopics(
   let heldBack = 0;
   for (const candidate of ordered) {
     if (candidate.extracted === true || holder(fold, candidate) !== null) continue;
+    // A record that names its topic belongs to it: never asked about, never
+    // grouped into another (a topic this read does not hold yet, or one
+    // forgotten, leaves it where it is).
+    if (candidate.topic !== null) continue;
     // The model's route (D10): a verdict that no longer matches this
     // fold - the record assigned meanwhile, the topic merged, closed or
     // of another scope, the route blocked - is ignored here, and the
@@ -694,6 +714,7 @@ export function planTopics(
         if (
           target !== undefined &&
           isActive(target) &&
+          target.scope === candidateScope(candidate) &&
           !fold.blockedRoutes.has(routeKey(candidate.id, target.id))
         ) {
           topic = routeVerdict.topic;
@@ -702,6 +723,9 @@ export function planTopics(
         }
       }
     }
+    // A routing question dropped at the end of its life is not asked
+    // again: the record is as free as after a `none` answer.
+    if (topic === null && verdicts?.expiredRoutes?.has(candidate.id) === true) modelNone = true;
     if (topic === null && !modelNone) {
       const options = rankedRouteTopics(fold, candidate);
       if (options.length > 0) {

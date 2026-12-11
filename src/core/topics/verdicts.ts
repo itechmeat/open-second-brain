@@ -190,6 +190,11 @@ export interface TopicVerdicts {
    * `keep: true` so the note is settled and never asked about again.
    */
   readonly kept: ReadonlyMap<string, TopicVerdictBody>;
+  /**
+   * Records whose routing question waited past its life unanswered
+   * (`TOPIC_ROUTE_LIFE`): never asked about again, free to group.
+   */
+  readonly expiredRoutes?: ReadonlySet<string>;
 }
 
 /** The empty verdicts: every lane behaves exactly as without the feature. */

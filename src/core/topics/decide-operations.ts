@@ -14,6 +14,7 @@
  * belong to the executor at take time (`decision-executor.ts`).
  */
 
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../brain/dream-queue/constants.ts";
 import type { DreamWorkItem } from "../brain/dream-queue/fold.ts";
 import {
   registerDreamWorkOperation,
@@ -67,6 +68,7 @@ import {
   type ViewCatchUp,
 } from "../view/catch-up.ts";
 import { isTopicPlanningInput, topicCandidates, type TopicCandidate } from "./candidates.ts";
+import { TOPIC_ROUTE_LIFE } from "./constants.ts";
 import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
@@ -218,6 +220,11 @@ export interface StandingVerdicts {
   readonly approvals: ReadonlyMap<string, TopicVerdictBody>;
   /** Pair hints from `topic-same` answers, the newest per pair. */
   readonly same: TopicVerdicts["sameTopics"];
+  /**
+   * Records whose routing question ended undecided: dropped at the end of
+   * its life, or answered too unsure to decide (abstained).
+   */
+  readonly expired: ReadonlySet<string>;
 }
 
 export const NO_STANDING: StandingVerdicts = {
@@ -226,6 +233,7 @@ export const NO_STANDING: StandingVerdicts = {
   vetoSizes: new Map(),
   approvals: new Map(),
   same: [],
+  expired: new Set(),
 };
 
 /** What every closed question is built from: one read of the store. */
@@ -270,17 +278,34 @@ export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
   const vetoSizes = new Map<string, number>();
   const approvals = new Map<string, TopicVerdictBody>();
   const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
+  const expired = new Set<string>();
   for (const id of state.order) {
     const item = state.items.get(id)!;
+    if (
+      item.state === "closed" &&
+      item.body.operation === "topic-route" &&
+      item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE
+    ) {
+      expired.add(item.body.subject);
+      continue;
+    }
     if (item.state !== "finished" || item.answer === null || item.applied === null) continue;
     const mark = item.applied.effects[0];
     const value = item.answer.value as Record<string, unknown>;
     const op = item.body.operation;
     if (op === "topic-route") {
-      // A later answer for the record replaces an earlier one.
+      // A later answer for the record replaces an earlier one. An answer
+      // too unsure to decide (abstained) ends the question as its life's
+      // end does: the record is free to group, and is not asked again.
       if (mark === STANDING_MARK.none) {
         none.set(item.body.subject, verdictOfAnswer("topic_route", value as never, conf(value)));
-      } else if (mark !== ABSTAINED) none.delete(item.body.subject);
+        expired.delete(item.body.subject);
+      } else if (mark === ABSTAINED) {
+        expired.add(item.body.subject);
+      } else {
+        none.delete(item.body.subject);
+        expired.delete(item.body.subject);
+      }
     } else if (op === "topic-new") {
       vetoes.delete(item.body.subject);
       approvals.delete(item.body.subject);
@@ -304,7 +329,7 @@ export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
       });
     }
   }
-  return { none, vetoes, vetoSizes, approvals, same: [...same.values()] };
+  return { none, vetoes, vetoSizes, approvals, same: [...same.values()], expired };
 }
 
 function conf(value: Record<string, unknown>): number {
@@ -358,6 +383,7 @@ export function standingAsVerdicts(standing: StandingVerdicts): TopicVerdicts {
     completions: [],
     hidden: new Map(),
     kept: new Map(),
+    expiredRoutes: standing.expired,
   };
 }
 
@@ -959,6 +985,9 @@ for (const name of CLOSED_OPERATIONS) {
   registerDreamWorkOperation({
     name,
     closedPredecessor: "release",
+    // A routing question that waits past its life is dropped (spec
+    // `topics` "A routing question has a limited life").
+    ...(name === "topic-route" ? { life: TOPIC_ROUTE_LIFE } : {}),
     appliedBy: "planning",
     ask: DECIDE_ASKS[name],
     validate: (answer, item) => closedAnswerRejection(answer.value, item),

@@ -6,7 +6,13 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { answerWork, produceWork, takeWork } from "../../../src/core/brain/dream-queue/queue.ts";
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/brain/dream-queue/constants.ts";
+import {
+  answerWork,
+  cancelWork,
+  produceWork,
+  takeWork,
+} from "../../../src/core/brain/dream-queue/queue.ts";
 import { dreamWorkResourceBarrier } from "../../../src/core/brain/dream-queue/records.ts";
 import { TOPIC_USE_QUESTION_VERSION } from "../../../src/core/decision-model/questions-topics.ts";
 import {
@@ -15,7 +21,11 @@ import {
   closedQuestions,
   readTopicQuestionState,
 } from "../../../src/core/topics/decide-operations.ts";
-import { PRODUCE_CHUNK, produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
+import {
+  PRODUCE_CHUNK,
+  produceTopicQuestions,
+  TOPIC_REASK_MAX,
+} from "../../../src/core/topics/decide-produce.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;
@@ -190,4 +200,31 @@ describe("produceTopicQuestions", () => {
     expect(second.existing).toBe(PRODUCE_CHUNK);
     expect(second.left).toBe(20);
   }, 30_000);
+
+  test("a question that still stands after the queue closed its asking is asked again, a bounded number of times", () => {
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    const record = f.signal("Shard compaction thresholds were tuned today");
+    produce();
+    const asked = () => f.items("topic-route").filter((i) => i.body.subject === record);
+    expect(asked()).toHaveLength(1);
+    for (let n = 1; n <= TOPIC_REASK_MAX; n += 1) {
+      const open = asked().find((i) => i.state === "waiting")!;
+      cancelWork(f.queue, open.id, "subject gone");
+      expect(produce().produced).toBe(1);
+      expect(asked().find((i) => i.state === "waiting")!.body.occurrence).toEndWith(`/again-${n}`);
+    }
+    cancelWork(f.queue, asked().find((i) => i.state === "waiting")!.id, "subject gone");
+    expect(produce().produced).toBe(0);
+    expect(asked()).toHaveLength(TOPIC_REASK_MAX + 1);
+  });
+
+  test("a routing question whose life ended is never asked again", () => {
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    const record = f.signal("Shard compaction thresholds were tuned today");
+    produce();
+    const [item] = f.items("topic-route");
+    cancelWork(f.queue, item!.id, DREAM_WORK_LIFE_OVER_NOTE);
+    expect(produce().produced).toBe(0);
+    expect(f.items("topic-route").map((i) => i.body.subject)).toEqual([record]);
+  });
 });

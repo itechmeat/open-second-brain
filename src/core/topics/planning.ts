@@ -962,6 +962,7 @@ function mergeVerdicts(
     completions: accepted.completions,
     hidden: accepted.hidden,
     kept: accepted.kept,
+    ...(standing.expiredRoutes !== undefined ? { expiredRoutes: standing.expiredRoutes } : {}),
   };
 }
 

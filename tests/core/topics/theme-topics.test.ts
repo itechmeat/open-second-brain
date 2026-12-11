@@ -157,22 +157,46 @@ beforeEach(() => {
 });
 afterEach(() => m.cleanup());
 
-test("a record that names no project is offered a project's topic it fits, and routed by an answer", () => {
+test("a record is offered only topics of its own scope, and an answer for another scope is not applied", () => {
   const at = Date.UTC(2026, 10, 2, 9);
-  const topic = newUlid(at);
-  seedTopicRecord(store, at, TOPIC_CREATE_KIND, topic, { title: SUBJECT, scope: "project:o2b" });
+  const project = newUlid(at);
+  const personal = newUlid(at + 1);
+  seedTopicRecord(store, at, TOPIC_CREATE_KIND, project, { title: SUBJECT, scope: "project:o2b" });
+  seedTopicRecord(store, at + 1, TOPIC_CREATE_KIND, personal, {
+    title: SUBJECT,
+    scope: "personal",
+  });
   const records = readPartition(join(m.root("dev-a"), "shared")).flatMap((s) => s.records);
   const fold = foldTopics(records);
-  const record = candidate("x1", { session: "s1", text: "Shard compaction of monthly files ran" });
-
-  const asked = planTopics(fold, [record], SETTINGS, at);
-  expect(asked.asks.routes).toEqual([{ record: "x1", topics: [topic] }]);
-
-  const routed = planTopics(fold, [record], SETTINGS, at, {
-    ...emptyTopicVerdicts(),
-    routes: new Map([[record.id, { topic, verdict: VERDICT, privateInput: false }]]),
+  const loose = candidate("x1", { session: "s1", text: "Shard compaction of monthly files ran" });
+  const scoped = candidate("x2", {
+    session: "s1",
+    text: "Shard compaction of monthly files ran",
+    project: "o2b",
   });
-  expect(routed.routes).toEqual([{ record: "x1", topic, private: false, verdict: VERDICT }]);
+
+  const asked = planTopics(fold, [loose, scoped], SETTINGS, at);
+  expect(asked.asks.routes).toEqual([
+    { record: "x1", topics: [personal] },
+    { record: "x2", topics: [project] },
+  ]);
+
+  // An answer that names a topic of another scope (an answer to an older
+  // question) is not applied: the record waits for its own scope's question.
+  const crossed = planTopics(fold, [loose], SETTINGS, at, {
+    ...emptyTopicVerdicts(),
+    routes: new Map([[loose.id, { topic: project, verdict: VERDICT, privateInput: false }]]),
+  });
+  expect(crossed.routes).toEqual([]);
+  expect(crossed.asks.routes).toEqual([{ record: "x1", topics: [personal] }]);
+
+  const routed = planTopics(fold, [loose], SETTINGS, at, {
+    ...emptyTopicVerdicts(),
+    routes: new Map([[loose.id, { topic: personal, verdict: VERDICT, privateInput: false }]]),
+  });
+  expect(routed.routes).toEqual([
+    { record: "x1", topic: personal, private: false, verdict: VERDICT },
+  ]);
 });
 
 test("an approval and its wording stand when another record joins the group", () => {

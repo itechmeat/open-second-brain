@@ -65,14 +65,16 @@ describe("dream work readiness", () => {
     expect(done.items.get(idOf(second))!.ready).toBe(true);
   });
 
-  test("a later item that touches the resource of a parked head is not offered", () => {
+  test("a parked head no longer blocks a later item on its resource: it waits behind it", () => {
     const c = claim("dev-a");
     const head = item("dev-a", { subject: "head", resources: ["topic:t1"] });
     const later = item("dev-a", { subject: "later", resources: ["topic:t1", "topic:t2"] });
     const state = fold([c, head, later, ...park(head)]);
     expect(state.items.get(idOf(head))!.state).toBe("parked");
-    expect(state.items.get(idOf(later))!.ready).toBe(false);
-    expect(state.items.get(idOf(later))!.blocked_by).toEqual([idOf(head)]);
+    expect(state.items.get(idOf(later))!.ready).toBe(true);
+    expect(state.items.get(idOf(later))!.blocked_by).toEqual([]);
+    // The parked head now waits for the later item's resource.
+    expect(state.items.get(idOf(head))!.blocked_by).toEqual([idOf(later)]);
   });
 
   test("unrelated work behind a parked item is offered", () => {

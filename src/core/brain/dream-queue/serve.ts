@@ -17,6 +17,7 @@
  */
 
 import { DREAM_WORK_TAKE } from "./dream-session.ts";
+import { fairTakeOrder, type DreamWorkShare } from "./fair-share.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import {
   dreamWorkElsewhere,
@@ -59,7 +60,8 @@ export function serveContext(queue: DreamQueue, now: number): DreamWorkContext {
 }
 
 /**
- * Walk the ready, due items `filter` admits, in queue order, until `want`
+ * Walk the ready, due items `filter` admits, in the fair order of the
+ * run (`fair-share.ts`), until `want`
  * of them may be handed: an item of an operation without `serve` as it
  * is, one whose serve answers a payload with it. One whose serve answers
  * nothing or throws is passed over, and is stale when its `currentInput`
@@ -71,6 +73,8 @@ export async function serveReadyWork(
     readonly filter: (item: DreamWorkItem) => boolean;
     readonly want: number;
     readonly now: number;
+    /** The run the walk serves, for its fair share per kind (`fair-share.ts`); none: no use yet. */
+    readonly share?: DreamWorkShare;
   },
 ): Promise<ServedWork> {
   const context = serveContext(queue, input.now);
@@ -82,16 +86,17 @@ export async function serveReadyWork(
   const served = new Map<string, Readonly<Record<string, unknown>>>();
   const stale = new Set<string>();
   let failed = 0;
-  for (const id of state.order) {
+  const order = fairTakeOrder(
+    state,
+    (item) =>
+      item.ready &&
+      (item.retry_at === null || Date.parse(item.retry_at) <= input.now) &&
+      input.filter(item),
+    input.share ?? { run: "" },
+  );
+  for (const id of order) {
     if (handed.length >= input.want) break;
     const item = state.items.get(id)!;
-    if (
-      !item.ready ||
-      (item.retry_at !== null && Date.parse(item.retry_at) > input.now) ||
-      !input.filter(item)
-    ) {
-      continue;
-    }
     const serve = dreamWorkServe(item.body.operation);
     if (serve === null || serve === undefined) {
       handed.push(id);
@@ -183,12 +188,15 @@ export async function serveTake(
     readonly want: number;
     readonly now: number;
     readonly failed: () => void;
+    /** The run the take serves (`fair-share.ts`). */
+    readonly share?: DreamWorkShare;
   },
 ): Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>> {
   const work = await serveReadyWork(queue, {
     filter: input.admits,
     want: input.want,
     now: input.now,
+    ...(input.share !== undefined ? { share: input.share } : {}),
   });
   for (let i = 0; i < work.failed; i += 1) input.failed();
   closeStaleWork(queue, work.stale);
