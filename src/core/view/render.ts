@@ -47,9 +47,8 @@ import {
   type ViewCatchUp,
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
-import { VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
+import { VIEW_FIXED_WORDS, VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
 import { applyCorrections, foldCorrections, pageLines, reviewedEdits } from "./corrections.ts";
-import { topicLineVersions } from "./topic-edits.ts";
 import {
   finishDefaultFolder,
   prepareDefaultFolder,
@@ -82,6 +81,7 @@ import {
   clearIntent,
   heartbeat,
   ingestedSinceLastRender,
+  refusedVersions,
   ingestVersion,
   lastRender,
   loadBase,
@@ -248,8 +248,19 @@ function ingest(
 ): { records: number; isPrivate: boolean; refused: boolean; detail?: string } {
   // The same bytes seen twice (a conflict copy of an edit already read, a
   // race that delivered them again) are stored once.
-  // A refused one stays refused, with its reason, when they are met again.
-  const seen = ingestedSinceLastRender(ctx.read, page).get(bytesSum(text));
+  // Bytes once refused or kept for recovery stay so, whatever renders came
+  // since: they are never read as an edit again.
+  const sum = bytesSum(text);
+  const parked = refusedVersions(ctx.read, page).get(sum);
+  if (parked !== undefined) {
+    return {
+      records: 0,
+      isPrivate: parked.partition === "private",
+      refused: true,
+      detail: parked.refused,
+    };
+  }
+  const seen = ingestedSinceLastRender(ctx.read, page).get(sum);
   if (seen !== undefined) {
     return {
       records: 0,
@@ -260,14 +271,13 @@ function ingest(
   }
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
   // as bytes only (`view-replaced`, recoverable), never as human records;
-  // the render report says why. A base an earlier release rendered (no
-  // `fixed_words` stamp) is read against the values the store holds.
+  // the render report says why. An edit of a page whose render is not
+  // proven this release's (no `fixed_words` stamp) is never read at all.
   const reviewed =
     base === null || reason === "foreign"
       ? { records: [], refusal: null }
       : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
-          earlierRender: base.ownFixedWords === false,
-          versionsOf: topicLineVersions(partitionRecords(ctx.read, "shared")),
+          earlierVersion: base.ownFixedWords !== true,
         });
   const detail = "detail" in reviewed && reviewed.detail !== undefined ? reviewed.detail : null;
   const done = ingestVersion(ctx.store, page, text, reason, reviewed.records, ctx.options, detail);
@@ -378,6 +388,7 @@ function renderPageAttempts(
       sum: bytesSum(bytes),
       base: writeBase(ctx.store, page, { text, keys }),
       bytes: bytes.length,
+      fixed_words: VIEW_FIXED_WORDS,
     };
     if (disk !== null && disk.equals(bytes)) {
       // Already on disk: an edit the render now matches still needs its base recorded.

@@ -1,8 +1,11 @@
 /**
  * What a render pass knows about the page an edit was made on, from what
- * the store holds about its render: a render record of this release
- * carries `fixed_words`, one an earlier release wrote does not, and a
- * refused edit keeps its refusal with the bytes it stored.
+ * the store holds about its render: a render of this release carries
+ * `fixed_words`, one of an earlier version (a render record it wrote, or
+ * an intent it left and this release recovers) does not, and an edit of
+ * such a page is never read: it is kept whole for `o2b view recover`, the
+ * page is rendered fresh, and the render report says so in one line.
+ * Bytes once kept or refused stay so, whatever renders came since.
  *
  * The earlier render is written here as release 2.6.x wrote it with
  * `view.language` set to `ru`: its Russian words are test data
@@ -13,16 +16,22 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { catchUpWhere } from "../../../src/core/view/catch-up.ts";
 import { VIEW_RENDER_KIND } from "../../../src/core/view/constants.ts";
 import { pageLines } from "../../../src/core/view/corrections.ts";
 import { isViewInput } from "../../../src/core/view/pages.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { bytesSum, lastRender, loadBase, writeBase } from "../../../src/core/view/view-records.ts";
+import {
+  bytesSum,
+  lastRender,
+  loadBase,
+  writeBase,
+  writeIntent,
+} from "../../../src/core/view/view-records.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
@@ -54,6 +63,9 @@ function rec(
 }
 
 const PAGE = "topics/2026-11-02-brain-store/topic.md";
+const PARKED =
+  "an edit made on a page an earlier version rendered was kept for recovery and not applied; " +
+  `o2b view recover ${PAGE} shows it`;
 const path = (): string => join(m.view("dev-a"), ...PAGE.split("/"));
 const read = (): string => readFileSync(path(), "utf8");
 
@@ -67,6 +79,13 @@ function pass(hooks?: { beforeCapture?: (path: string) => void }): ViewPassRepor
     ...(hooks !== undefined ? { hooks } : {}),
   });
 }
+
+/** A page replacement that fails: the page stays as it is on disk. */
+const held = {
+  beforeCapture: () => {
+    throw Object.assign(new Error("the page is held"), { code: "EPERM" });
+  },
+};
 
 function seed(): void {
   rec(
@@ -82,16 +101,25 @@ function seed(): void {
   pass();
 }
 
-/**
- * The page as an earlier release rendered it: `words` turns each line of
- * this release's render into the earlier page's line; the render record
- * carries no `fixed_words` stamp, as no earlier release wrote one.
- */
-function earlierRender(words: (line: string) => string): void {
+/** The page's last render record and its base. */
+function last() {
   const view = catchUpWhere(a, isViewInput, now);
-  const last = lastRender(view, PAGE)!;
-  const base = loadBase(a, last)!;
-  const text = `${pageLines(base.text).map(words).join("\n")}\n`;
+  const render = lastRender(view, PAGE)!;
+  return { render, base: loadBase(a, render)! };
+}
+
+/** The page as an earlier version wrote it: each line of this release's render turned by `words`. */
+function earlierText(words: (line: string) => string): {
+  text: string;
+  keys: ReadonlyArray<string | null>;
+} {
+  const { base } = last();
+  return { text: `${pageLines(base.text).map(words).join("\n")}\n`, keys: base.keys };
+}
+
+/** A render record an earlier version wrote: no `fixed_words` stamp. */
+function earlierRender(words: (line: string) => string): void {
+  const { text, keys } = earlierText(words);
   clock += 1000;
   appendRecord(
     a,
@@ -104,7 +132,7 @@ function earlierRender(words: (line: string) => string): void {
         page: PAGE,
         topic,
         sum: bytesSum(text),
-        base: writeBase(a, PAGE, { text, keys: base.keys }),
+        base: writeBase(a, PAGE, { text, keys }),
         bytes: Buffer.byteLength(text),
       },
     },
@@ -113,86 +141,122 @@ function earlierRender(words: (line: string) => string): void {
   writeFileSync(path(), text);
 }
 
-const shared = () => readPartition(join(m.root("dev-a"), "shared")).flatMap((s) => s.records);
+const shared = (): StoreRecord[] =>
+  readPartition(join(m.root("dev-a"), "shared")).flatMap((s) => s.records);
+/** Records an edit would write: any human topic record, a view correction or addition. */
+const editRecords = (): StoreRecord[] =>
+  shared().filter(
+    (r) =>
+      r.kind === "view-correction" ||
+      r.kind === "view-addition" ||
+      (typeof r.topic === "string" && r.body["authority"] === "human" && r.kind !== "topic-create"),
+  );
 const pageReport = (report: ViewPassReport) =>
   report.status === "rendered" ? report.pages.find((p) => p.page === PAGE) : undefined;
 
-describe("an edit of a page an earlier release rendered", () => {
-  test("a render of this release carries its fixed words; one of an earlier release does not", () => {
+describe("what a render record says of its page", () => {
+  test("a render of this release carries its fixed words; one of an earlier version does not", () => {
     seed();
-    const view = catchUpWhere(a, isViewInput, now);
-    expect(lastRender(view, PAGE)!.record.body["fixed_words"]).toBe("en");
-    expect(loadBase(a, lastRender(view, PAGE)!)!.ownFixedWords).toBe(true);
+    expect(last().render.record.body["fixed_words"]).toBe("en");
+    expect(last().base.ownFixedWords).toBe(true);
     earlierRender(as26ru);
-    const after = catchUpWhere(a, isViewInput, now);
-    expect(loadBase(a, lastRender(after, PAGE)!)!.ownFixedWords).toBe(false);
+    expect(last().render.record.body["fixed_words"]).toBeUndefined();
+    expect(last().base.ownFixedWords).toBe(false);
   });
+});
 
-  test("in other words: a log line's text and reason are stored clean, and the page turns English", () => {
+describe("an edit of a page this release rendered", () => {
+  test("is read and stored as before", () => {
+    seed();
+    writeFileSync(path(), read().replace("- [ ] Ship tests", "- [ ] Ship better tests"));
+    expect(pageReport(pass())).toMatchObject({ status: "written", ingested: 1 });
+    expect(editRecords().map((r) => [r.kind, r.body["text"]])).toEqual([
+      ["milestone", "Ship better tests"],
+    ]);
+  });
+});
+
+describe("an edit of a page an earlier version rendered", () => {
+  test("in other words: kept for recovery, the store untouched, the page rendered fresh, one report line", () => {
     seed();
     earlierRender(as26ru);
     writeFileSync(
       path(),
-      read().replace(
-        "One file, потому что devices churn",
-        "One file per device, потому что devices churn",
-      ),
+      read().replace("One file, потому что", "One file per device, потому что"),
     );
-    pass();
-    const logs = shared()
-      .filter((r) => r.kind === "log-entry" && r.body["authority"] === "human")
-      .map((r) => [r.body["text"], r.body["reason"]]);
-    expect(logs).toEqual([["One file per device", "devices churn"]]);
-    // The edited line is kept as typed in this pass's merge; the next pass renders it anew.
-    pass();
-    expect(read()).toContain(
-      "- 2026-11-02, rejected approach: One file per device, because devices churn",
-    );
-  });
-
-  test("in other words, an item an agent reworded after the render to a part of its old text: refused, kept, nothing stored", () => {
-    seed();
-    earlierRender(as26ru);
-    rec("milestone", { item: "m1", text: "tests" });
-    writeFileSync(path(), read().replace("- [ ] Ship tests", "- [ ] Ship better tests"));
     const report = pass();
-    expect(pageReport(report)?.detail).toStartWith(
-      "an edit was not applied and is kept for o2b view recover: ",
-    );
-    expect(
-      shared().filter((r) => r.kind === "milestone" && r.body["authority"] === "human"),
-    ).toEqual([]);
-    const items = foldTopics(shared()).topics.get(topic)!.items;
-    expect(items.find((i) => i.id === "m1")!.text).toBe("tests");
+    expect(pageReport(report)).toMatchObject({ status: "written", ingested: 0, detail: PARKED });
+    expect(editRecords()).toEqual([]);
+    expect(read()).toContain("- 2026-11-02, rejected approach: One file, because devices churn");
+    expect(read()).not.toContain("per device");
   });
 
-  test("in English words (an earlier release without view.language): read by this release's words", () => {
+  test("in English words: kept the same way, since nothing proves them", () => {
     seed();
     earlierRender((line) => line);
     writeFileSync(path(), read().replace("- [ ] Ship tests", "- [ ] Ship better tests"));
-    pass();
-    const items = foldTopics(shared()).topics.get(topic)!.items;
-    expect(items.find((i) => i.id === "m1")!.text).toBe("Ship better tests");
+    expect(pageReport(pass())?.detail).toBe(PARKED);
+    expect(editRecords()).toEqual([]);
+    expect(read()).toContain("- [ ] Ship tests (looks done, confirm)");
+  });
+
+  test("an intent an earlier version left, recovered now, is no render of this release: an edit on it is kept", () => {
+    seed();
+    const { text, keys } = earlierText(as26ru);
+    // A pass of the earlier version died between writing the page and its record.
+    writeIntent(a, {
+      page: PAGE,
+      topic,
+      sum: bytesSum(text),
+      base: writeBase(a, PAGE, { text, keys }),
+      bytes: Buffer.byteLength(text),
+    });
+    writeFileSync(path(), text);
+    // Recovered, but the page cannot be replaced in this pass.
+    expect(pageReport(pass(held))?.status).toBe("busy");
+    expect(last().render.record.body["sum"]).toBe(bytesSum(text));
+    expect(last().base.ownFixedWords).toBe(false);
+    writeFileSync(
+      path(),
+      read().replace("One file, потому что", "One file per device, потому что"),
+    );
+    expect(pageReport(pass())?.detail).toBe(PARKED);
+    expect(editRecords()).toEqual([]);
+    expect(read()).toContain("rejected approach: One file, because devices churn");
   });
 });
 
-describe("a refused edit met again", () => {
-  test("stays refused when the page could not be replaced the first time", () => {
+describe("bytes once kept or refused stay so", () => {
+  test("a refused edit stays refused when the page could not be replaced the first time", () => {
     seed();
     writeFileSync(path(), read().replace("Status: Active", "Status: someday"));
-    const busy = pass({
-      beforeCapture: () => {
-        throw Object.assign(new Error("the page is held"), { code: "EPERM" });
-      },
-    });
-    expect(pageReport(busy)?.status).toBe("busy");
+    expect(pageReport(pass(held))?.status).toBe("busy");
     expect(read()).toContain("Status: someday");
     const again = pass();
     expect(pageReport(again)?.detail).toContain("the status line names no status");
     expect(read()).toContain("Status: Active");
     expect(read()).not.toContain("someday");
-    expect(
-      shared().filter((r) => r.kind === "view-correction" || r.kind === "topic-status"),
-    ).toEqual([]);
+    expect(editRecords()).toEqual([]);
+  });
+
+  test("an edit kept for recovery met again after two renders of this release is still kept, never read", () => {
+    seed();
+    earlierRender(as26ru);
+    const parked = read().replace("One file, потому что", "One file per device, потому что");
+    writeFileSync(path(), parked);
+    expect(pageReport(pass())?.detail).toBe(PARKED);
+    // Two renders of this release since, each with a change of the topic.
+    rec("log-entry", { item: "l2", text: "Second note", class: "note" });
+    expect(pageReport(pass())?.status).toBe("written");
+    rec("log-entry", { item: "l3", text: "Third note", class: "note" });
+    expect(pageReport(pass())?.status).toBe("written");
+    expect(last().base.ownFixedWords).toBe(true);
+    // A sync tool brings the kept bytes back.
+    writeFileSync(path(), parked);
+    const report = pass();
+    expect(pageReport(report)?.detail).toBe(PARKED);
+    expect(editRecords()).toEqual([]);
+    expect(read()).not.toContain("per device");
+    expect(read()).toContain("Third note");
   });
 });

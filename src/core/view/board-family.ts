@@ -76,7 +76,7 @@ import {
 import { renderCardNote } from "./board-notes.ts";
 import { renderBoardPage, selectBoardItems, type BoardPageLevel } from "./board-page.ts";
 import { catchUpWhere, partitionRecords, withOwnRecord, type ViewCatchUp } from "./catch-up.ts";
-import { VIEW_RENDER_ATTEMPTS, VIEW_RENDER_KIND } from "./constants.ts";
+import { VIEW_FIXED_WORDS, VIEW_RENDER_ATTEMPTS, VIEW_RENDER_KIND } from "./constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import {
   capturePage,
@@ -264,6 +264,7 @@ function placeFile(
           sum,
           base: writeBase(ctx.store, page, { text: file.text, keys: [] }),
           bytes: bytes.length,
+          fixed_words: VIEW_FIXED_WORDS,
         };
         ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
       }
@@ -274,6 +275,7 @@ function placeFile(
       sum,
       base: writeBase(ctx.store, page, { text: file.text, keys: [] }),
       bytes: bytes.length,
+      fixed_words: VIEW_FIXED_WORDS,
     };
     writeIntent(ctx.store, intent);
     const outcome = replacePage(path, bytes, disk, ctx.options.hooks);

@@ -134,6 +134,25 @@ export function ingestedSinceLastRender(
   );
 }
 
+/**
+ * The versions of `page` an edit was refused or kept for recovery for,
+ * whenever they were stored, by checksum: bytes once refused are never
+ * read as an edit again, whatever render came since.
+ */
+export function refusedVersions(
+  read: ViewCatchUp,
+  page: string,
+): Map<string, { readonly partition: StorePartition; readonly refused: string }> {
+  const out = new Map<string, { readonly partition: StorePartition; readonly refused: string }>();
+  for (const v of located(read, VIEW_REPLACED_KIND, page)) {
+    const refused = v.record.body["refused"];
+    if (typeof refused === "string") {
+      out.set(v.record.body["sum"] as string, { partition: v.partition, refused });
+    }
+  }
+  return out;
+}
+
 /** The replaced versions of `page`, oldest first. */
 export function replacedVersions(read: ViewCatchUp, page: string): PlacedRecord[] {
   return located(read, VIEW_REPLACED_KIND, page);
@@ -270,7 +289,10 @@ export function writeRender(
         sum: intent.sum,
         base: intent.base,
         bytes: intent.bytes,
-        fixed_words: VIEW_FIXED_WORDS,
+        // Only a page this release rendered says its fixed words are
+        // English: an intent an earlier release left, recovered now, does
+        // not, and its page stays one of an earlier version.
+        ...(intent.fixed_words === VIEW_FIXED_WORDS ? { fixed_words: VIEW_FIXED_WORDS } : {}),
       },
     },
     options.now !== undefined ? { now: options.now } : {},
@@ -308,6 +330,8 @@ export interface RenderIntent {
   readonly sum: string;
   readonly base: string;
   readonly bytes: number;
+  /** {@link VIEW_FIXED_WORDS} on an intent of this release; absent on one an earlier release left. */
+  readonly fixed_words?: string;
 }
 
 function intentDir(store: StoreHandle): string {

@@ -23,19 +23,16 @@
  *
  * Generated decorations (the list marker, a checkbox, the done or "looks
  * done" marker, the date and class of a log line, "serves" and answer
- * tails) are stripped before the text is stored. On a page an earlier
- * release wrote in other fixed words they are not this release's words:
- * the decorations are read from where the record's own fields stand in
- * the saved base, and an edit whose text cannot be told apart from them is
- * refused, kept for recovery and never stored with them. Any other line
- * (headings, the related section) is not mapped here: `null` sends it to
- * the generic correction of the view (`corrections.ts`).
+ * tails) are read by this release's English words and stripped before
+ * the text is stored; an edit of a page an earlier release rendered never
+ * reaches this module (`corrections.ts` keeps it for recovery). Any other
+ * line (headings, the related section) is not mapped here: `null` sends
+ * it to the generic correction of the view (`corrections.ts`).
  */
 
 import { sha256Hex } from "../integrity/digest.ts";
 import { TOPIC_STATUSES, type TopicItemKind, type TopicStatus } from "../topics/constants.ts";
 import { topicBodyRejection } from "../topics/records.ts";
-import type { StoreRecord } from "../store/envelope.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 
@@ -164,29 +161,6 @@ export type TopicEdit = EditRecord[] | TopicEditRefusal | null;
 export const isTopicEditRefusal = (edit: TopicEdit): edit is TopicEditRefusal =>
   edit !== null && !Array.isArray(edit);
 
-/** One value an item's fields held: its text, and a log entry's reason. */
-export interface ItemVersion {
-  readonly text: string;
-  readonly reason?: string;
-}
-
-/** What the page knows of a line besides its two texts. */
-export interface TopicLineContext {
-  /**
-   * Whether the saved base was rendered by an earlier release (its render
-   * record carries no `fixed_words` stamp): its decorations may be the
-   * words of another language, so they are never read by this release's
-   * words unless a value the store holds confirms them.
-   */
-  readonly earlierRender?: boolean;
-  /**
-   * Every value the store holds for the line's item (or, for a goal
-   * proposal, the goal its record holds): one of them is what the saved
-   * base shows, and the edit is read around it.
-   */
-  readonly versions?: ReadonlyArray<ItemVersion>;
-}
-
 /** The refusal of a status line that names no status, with the statuses it may name. */
 const STATUS_REFUSAL: TopicEditRefusal = {
   refused:
@@ -194,146 +168,13 @@ const STATUS_REFUSAL: TopicEditRefusal = {
     `${TOPIC_STATUSES.map((st) => S.topicStatus[st]).join(", ")}`,
 };
 
-/**
- * The refusal of an item line of a page an earlier release wrote in other
- * fixed words, whose text could not be told apart from them.
- */
-const DECORATION_REFUSAL: TopicEditRefusal = {
-  refused:
-    "a line an earlier release wrote in other words could not be told apart from its text; " +
-    "edit the page again after this render",
-};
-
-/** The parts of an item line: its text, a log entry's reason, a milestone's checkbox. */
-interface LineParts {
-  readonly text: string;
-  readonly reason?: string;
-  readonly checked?: boolean;
-}
-
-/** The parts of a line this release wrote, read by this release's decorations. */
-function partsOf(kind: TopicItemKind, line: string): LineParts {
-  return kind === "milestone" ? milestoneParts(line) : itemText(kind, line);
-}
-
-/** A line without its list marker and, for a milestone, its checkbox, which say nothing of a language. */
-function frame(kind: TopicItemKind, line: string): { rest: string; checked?: boolean } {
-  const rest = bare(line);
-  if (kind !== "milestone") return { rest };
-  const box = CHECKBOX_RE.exec(rest);
-  return box === null
-    ? { rest, checked: false }
-    : { rest: rest.slice(box[0].length), checked: box[1] !== " " };
-}
-
-/** A milestone's checkbox state as a part, nothing for a line without one. */
-const checkedPart = (state: boolean | undefined): { checked?: boolean } =>
-  state === undefined ? {} : { checked: state };
-
-/** How many times `needle` occurs in `haystack`. */
-function occurrences(haystack: string, needle: string): number {
-  let n = 0;
-  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) n++;
-  return n;
-}
-
-/**
- * What surrounds `fields` (an item's text, then a log entry's reason) in
- * `line`: the words before, between and after them, whatever their
- * language. `null` when a field is empty, does not occur exactly once, or
- * the fields are out of order.
- */
-function borders(line: string, fields: ReadonlyArray<string>): string[] | null {
-  const pieces: string[] = [];
-  let at = 0;
-  for (const field of fields) {
-    if (field === "" || occurrences(line, field) !== 1) return null;
-    const start = line.indexOf(field);
-    if (start < at) return null;
-    pieces.push(line.slice(at, start));
-    at = start + field.length;
-  }
-  pieces.push(line.slice(at));
-  return pieces;
-}
-
-/**
- * The parts of `after` that stand where `fields` stand in `before`:
- * whatever surrounds them in `before` is what the product wrote around
- * them, whatever its words, and `after` must keep it around the user's
- * edit. `null` when the borders cannot be restored ({@link borders}), or
- * `after` does not keep what surrounds them.
- */
-function separate(before: string, after: string, fields: ReadonlyArray<string>): string[] | null {
-  const pieces = borders(before, fields);
-  if (pieces === null) return null;
-  const head = pieces[0]!;
-  const tail = pieces.at(-1)!;
-  if (after.length < head.length + tail.length) return null;
-  if (!after.startsWith(head) || !after.endsWith(tail)) return null;
-  const middle = after.slice(head.length, after.length - tail.length);
-  if (fields.length === 1) return [middle.trim()];
-  // A log entry's text and reason: the words between them, as `before` has them, once.
-  const between = pieces[1]!;
-  if (between === "" || occurrences(middle, between) !== 1) return null;
-  const split = middle.indexOf(between);
-  return [middle.slice(0, split).trim(), middle.slice(split + between.length).trim()];
-}
-
-/** The fields of `version` in line order: its text, then a log entry's reason. */
-const fieldsOf = (version: ItemVersion): string[] =>
-  version.reason === undefined ? [version.text] : [version.text, version.reason];
-
-/** Whether `version` holds the same fields as `parts`. */
-const sameFields = (version: ItemVersion, parts: LineParts): boolean =>
-  version.text === parts.text && version.reason === parts.reason;
-
-/**
- * The parts of an edited item line of a page an earlier release rendered
- * (`context.earlierRender`), read only from what the store holds about
- * that render: the saved base and the values the item has held. When
- * this release's words read the base line to one of those values, the
- * page wrote them and they read the edit too. Otherwise the one value
- * that stands in the base line is located there, and the edit is read
- * between what surrounds it; when no value or more than one stands there
- * (an agent changed the item after the render, say), or the edit does not
- * keep what surrounds it, `null`: the edit is refused, never stored with
- * the old words as its text or split at a newer value's borders.
- */
-function earlierParts(
-  kind: TopicItemKind,
-  before: string,
-  after: string,
-  versions: ReadonlyArray<ItemVersion>,
-): { readonly now: LineParts; readonly was: LineParts } | null {
-  const own = partsOf(kind, before);
-  if (versions.some((v) => sameFields(v, own))) return { now: partsOf(kind, after), was: own };
-  const base = frame(kind, before);
-  const edit = frame(kind, after);
-  const distinct = [...new Map(versions.map((v) => [fieldsOf(v).join("\u0000"), v])).values()];
-  const standing = distinct.filter((v) => borders(base.rest, fieldsOf(v)) !== null);
-  if (standing.length !== 1) return null;
-  const version = standing[0]!;
-  const got = separate(base.rest, edit.rest, fieldsOf(version));
-  if (got === null || got[0] === "") return null;
-  return {
-    now: {
-      text: got[0]!,
-      ...(got[1] !== undefined ? { reason: got[1] } : {}),
-      ...checkedPart(edit.checked),
-    },
-    was: { ...version, ...checkedPart(base.checked) },
-  };
-}
-
 function itemCorrection(
   topic: string,
   kind: TopicItemKind,
   rest: string,
   before: string,
   after: string | null,
-  context: TopicLineContext,
-): TopicEdit {
+): EditRecord[] | null {
   const parts = rest.split(":");
   const item = parts.at(-1)!;
   const logClass = kind === "log-entry" ? parts[0] : undefined;
@@ -341,16 +182,8 @@ function itemCorrection(
   const doneRecord = kind === "milestone" && parts.length === 2 ? parts[0] : undefined;
   if (after === null)
     return [human(topic, kind, { item, removed: true })].filter((r) => r !== null);
-  let now: LineParts;
-  let was: LineParts;
-  if (context.earlierRender === true) {
-    const read = earlierParts(kind, before, after, context.versions ?? []);
-    if (read === null) return DECORATION_REFUSAL;
-    ({ now, was } = read);
-  } else {
-    now = partsOf(kind, after);
-    was = partsOf(kind, before);
-  }
+  const now = itemText(kind, after);
+  const was = itemText(kind, before);
   const out: Array<EditRecord | null> = [];
   if (now.text !== was.text || now.reason !== was.reason) {
     out.push(
@@ -363,8 +196,8 @@ function itemCorrection(
     );
   }
   if (kind === "milestone") {
-    const wasDone = was.checked === true;
-    const isDone = now.checked === true;
+    const wasDone = milestoneParts(before).checked;
+    const isDone = milestoneParts(after).checked;
     if (isDone && !wasDone) out.push(human(topic, "milestone-done", { milestone: item }));
     // Unticked: the user takes the completion back.
     if (wasDone && !isDone && doneRecord !== undefined) {
@@ -383,16 +216,9 @@ function one(record: EditRecord | null): EditRecord[] | null {
  * The topic records for the keyed line `key`, reworded from `before` to
  * `after` or deleted (`after` null); `null` when the key is not a topic
  * line this module maps, or the new text does not make a valid record; a
- * refusal when the edit must not be applied: a status line that names no
- * status, or an item line of a page an earlier release wrote in other
- * fixed words whose text cannot be told apart from them (`context`).
+ * refusal for a status line that names no status.
  */
-export function topicCorrection(
-  key: string,
-  before: string,
-  after: string | null,
-  context: TopicLineContext = {},
-): TopicEdit {
+export function topicCorrection(key: string, before: string, after: string | null): TopicEdit {
   const match = KEY_RE.exec(key);
   if (match === null) return null;
   const [, topic, what] = match as unknown as [string, string, string];
@@ -421,73 +247,15 @@ export function topicCorrection(
       return one(human(topic, "topic-goal", { goal: after === null ? null : after.trim() }));
     case "gp": {
       if (after === null) return one(human(topic, "undo", { record: rest }));
-      if (context.earlierRender === true) {
-        // The proposal's goal is its record's own, fixed for the key.
-        const goal = context.versions?.[0]?.text;
-        const english = GOAL_PROPOSAL_RE.exec(bare(before))?.slice(1).find(Boolean)?.trim();
-        if (goal !== undefined && english === goal) {
-          const proposal = GOAL_PROPOSAL_RE.exec(bare(after));
-          const mine = proposal === null ? bare(after) : proposal.slice(1).find(Boolean)!.trim();
-          return one(human(topic, "topic-goal", { goal: mine }));
-        }
-        const got = goal === undefined ? null : separate(bare(before), bare(after), [goal]);
-        if (got === null || got[0] === "") return DECORATION_REFUSAL;
-        return one(human(topic, "topic-goal", { goal: got[0] }));
-      }
       const proposal = GOAL_PROPOSAL_RE.exec(bare(after));
       const goal = proposal === null ? bare(after) : proposal.slice(1).find(Boolean)!.trim();
       return one(human(topic, "topic-goal", { goal }));
     }
     default: {
       const kind = ITEM_KEYS[head!];
-      return kind === undefined ? null : itemCorrection(topic, kind, rest, before, after, context);
+      return kind === undefined ? null : itemCorrection(topic, kind, rest, before, after);
     }
   }
-}
-
-/**
- * The values the store holds for what a topic line's key names, from the
- * shared records `records`: for an item line every text (and a log
- * entry's reason) any record of that item ever gave it, for a goal
- * proposal the goal its own record holds. An index built once, on the
- * first key asked for.
- */
-export function topicLineVersions(
-  records: ReadonlyArray<StoreRecord>,
-): (key: string) => ReadonlyArray<ItemVersion> {
-  let items: Map<string, ItemVersion[]> | undefined;
-  let goals: Map<string, string> | undefined;
-  const build = (): void => {
-    items = new Map();
-    goals = new Map();
-    for (const record of records) {
-      const body = record.body;
-      if (record.kind === "topic-goal" && typeof body["goal"] === "string") {
-        goals.set(record.id, body["goal"]);
-      }
-      if (record.topic === undefined || typeof body["item"] !== "string") continue;
-      if (typeof body["text"] !== "string") continue;
-      const id = `${record.topic}\u0000${body["item"]}`;
-      const list = items.get(id) ?? [];
-      list.push({
-        text: body["text"],
-        ...(typeof body["reason"] === "string" ? { reason: body["reason"] } : {}),
-      });
-      items.set(id, list);
-    }
-  };
-  return (key) => {
-    const match = KEY_RE.exec(key);
-    if (match === null) return [];
-    if (items === undefined) build();
-    const [, topic, what] = match as unknown as [string, string, string];
-    const parts = what.split(":");
-    if (parts[0] === "gp") {
-      const goal = goals!.get(parts.slice(1).join(":"));
-      return goal === undefined ? [] : [{ text: goal }];
-    }
-    return items!.get(`${topic}\u0000${parts.at(-1)}`) ?? [];
-  };
 }
 
 /** The section an anchor key sits in, as the kind of item a line added there becomes. */

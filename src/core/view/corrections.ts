@@ -33,13 +33,7 @@ import { VIEW_ABOUT_ME_PAGE, VIEW_ADDITION_KIND, VIEW_CORRECTION_KIND } from "./
 import type { EditRecord } from "./edit-record.ts";
 import { alignable, diffLines } from "./line-diff.ts";
 import { ID_LINE_KEY, type PageLine, type PageModel } from "./pages.ts";
-import {
-  isTopicEditRefusal,
-  topicAddition,
-  topicCorrection,
-  type ItemVersion,
-  type TopicLineContext,
-} from "./topic-edits.ts";
+import { isTopicEditRefusal, topicAddition, topicCorrection } from "./topic-edits.ts";
 
 export type { EditRecord } from "./edit-record.ts";
 
@@ -204,19 +198,6 @@ interface EditOutcome {
   readonly refusals: string[];
 }
 
-/** What the edit of a page is read against besides its base and its edited text. */
-export interface PageEditContext {
-  /**
-   * Whether the base was rendered by an earlier release (its render
-   * record carries no `fixed_words` stamp): its fixed words may be
-   * another language's, and its topic lines are read from what the store
-   * holds (`topic-edits.ts`).
-   */
-  readonly earlierRender?: boolean;
-  /** The values the store holds for what a topic line's key names. */
-  readonly versionsOf?: (key: string) => ReadonlyArray<ItemVersion>;
-}
-
 /** Push the records of one changed keyed line: a topic record when it maps, else a correction. */
 function correctionRecords(
   out: EditOutcome,
@@ -224,9 +205,8 @@ function correctionRecords(
   key: string,
   before: string,
   text: string | null,
-  context: TopicLineContext,
 ): void {
-  const edit = topicCorrection(key, before, text, context);
+  const edit = topicCorrection(key, before, text);
   if (edit === null) out.records.push(correction(page, key, text));
   else if (isTopicEditRefusal(edit)) out.refusals.push(edit.refused);
   else out.records.push(...edit);
@@ -250,17 +230,16 @@ function anchorAt(keys: ReadonlyArray<string | null>, index: number): string | n
  * The human records that turn `base` (with its line keys) into `edited`.
  * Line endings and a byte order mark are normalised first, so a phone app
  * that rewrites the whole file in its own style yields only the lines it
- * really changed. `context` tells a base an earlier release rendered; a
- * line refused (see {@link reviewedEdits}) gives no record.
+ * really changed. A line refused (see {@link reviewedEdits}) gives no
+ * record.
  */
 export function editRecords(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-  context: PageEditContext = {},
 ): EditRecord[] {
-  return editOutcome(page, base, baseKeys, edited, context).records;
+  return editOutcome(page, base, baseKeys, edited).records;
 }
 
 function editOutcome(
@@ -268,14 +247,9 @@ function editOutcome(
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-  context: PageEditContext,
 ): EditOutcome {
   const result: EditOutcome = { records: [], refusals: [] };
   const out = result.records;
-  const contextOf = (key: string): TopicLineContext =>
-    context.earlierRender === true
-      ? { earlierRender: true, versions: context.versionsOf?.(key) ?? [] }
-      : {};
   for (const hunk of diffLines(base, edited)) {
     let anchor = anchorAt(baseKeys, hunk.baseStart - 1);
     const baseLen = hunk.baseEnd - hunk.baseStart;
@@ -299,13 +273,13 @@ function editOutcome(
       // A line cleared down to its list marker is emptied too.
       const emptied = text.replace(BARE_LIST_MARKER_RE, "").trim() === "";
       const before = base[hunk.baseStart + p]!;
-      correctionRecords(result, page, key, before, emptied ? null : text, contextOf(key));
+      correctionRecords(result, page, key, before, emptied ? null : text);
       anchor = key;
     }
     for (let p = paired; p < baseLen; p++) {
       const key = baseKeys[hunk.baseStart + p] ?? null;
       if (key !== null && key !== ID_LINE_KEY) {
-        correctionRecords(result, page, key, base[hunk.baseStart + p]!, null, contextOf(key));
+        correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
       }
     }
     for (let p = paired; p < otherLen; p++) {
@@ -317,19 +291,24 @@ function editOutcome(
 }
 
 /** Why an edit was stored as bytes only, not turned into records. */
-export type EditRefusal = "unalignable" | "mass-deletion" | "refused-line";
+export type EditRefusal = "unalignable" | "mass-deletion" | "refused-line" | "earlier-version";
 
 /** What the render report says of each refusal; a refused line says its own reason. */
-const REFUSAL_DETAIL: Readonly<Record<Exclude<EditRefusal, "refused-line">, string>> = {
+const REFUSAL_DETAIL: Readonly<
+  Record<Exclude<EditRefusal, "refused-line" | "earlier-version">, string>
+> = {
   unalignable: "the page changed too much to be read line by line",
   "mass-deletion": "it deletes most of the page's lines",
 };
 
-/** What a refused edit gets: no record, the reason, and the sentence the render report shows. */
-function refused(
-  refusal: EditRefusal,
-  why: string,
-): { readonly records: EditRecord[]; readonly refusal: EditRefusal; readonly detail: string } {
+/** A refused edit: no record, the reason, and the sentence the render report shows. */
+interface Refused {
+  readonly records: EditRecord[];
+  readonly refusal: EditRefusal;
+  readonly detail: string;
+}
+
+function refused(refusal: EditRefusal, why: string): Refused {
   return {
     records: [],
     refusal,
@@ -338,27 +317,44 @@ function refused(
 }
 
 /**
+ * The refusal of every edit of a page an earlier version rendered: its
+ * words may be another language's, so none of it is read; the render
+ * report says so in one line and names how to see it.
+ */
+function earlierVersion(page: string): Refused {
+  return {
+    records: [],
+    refusal: "earlier-version",
+    detail:
+      "an edit made on a page an earlier version rendered was kept for recovery and not " +
+      `applied; o2b view recover ${page} shows it`,
+  };
+}
+
+/**
  * {@link editRecords}, refused (no record, `refusal` and `detail` set)
- * when the edit cannot be trusted line by line: the pages differ too much
- * to align (lines would pair by position and land on the wrong keys), the
- * edit deletes most of the page's keyed lines (a truncated file), or a
- * line of it is refused (a topic status the view does not name, a line an
- * earlier release wrote in other fixed words whose text cannot be told
- * apart from them, read against `context`).
+ * when the edit cannot be trusted line by line: the base was rendered by
+ * an earlier version (`earlierVersion`: its render record carries no
+ * `fixed_words` stamp, so its words may be another language's and none is
+ * read), the pages differ too much to align (lines would pair by position
+ * and land on the wrong keys), the edit deletes most of the page's keyed
+ * lines (a truncated file), or a line of it is refused (a topic status
+ * the view does not name).
  */
 export function reviewedEdits(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
-  context: PageEditContext = {},
+  options: { readonly earlierVersion?: boolean } = {},
 ): {
   readonly records: EditRecord[];
   readonly refusal: EditRefusal | null;
   readonly detail?: string;
 } {
+  if (options.earlierVersion === true) return earlierVersion(page);
   if (!alignable(base, edited)) return refused("unalignable", REFUSAL_DETAIL.unalignable);
-  const { records, refusals } = editOutcome(page, base, baseKeys, edited, context);
+  const { records, refusals } = editOutcome(page, base, baseKeys, edited);
   if (refusals.length > 0) return refused("refused-line", [...new Set(refusals)].join("; "));
   const keyed = baseKeys.filter((k) => k !== null && k !== ID_LINE_KEY).length;
   const deleted = records.filter(isDeletion).length;
