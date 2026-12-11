@@ -156,44 +156,20 @@ describe("topic pages", () => {
     );
   });
 
-  test("Russian snapshot: generated prose in Russian, quoted lines as written", () => {
+  test("a view.language an earlier release stored changes nothing: generated prose stays English", () => {
     seedSetting(a, T0, "view.language", "ru");
     seedFull();
     render();
-    const text = page(`${topicDir}/topic.md`);
-    expect(text.split("\n").slice(6)).toEqual([
-      "Статус: Активна",
-      "",
-      "## Цель",
-      "",
-      "Move machine data out of the vault",
-      "",
-      "## Вехи",
-      "",
-      "- [ ] Migration (похоже, готово, подтвердите)",
-      "- [ ] Topics",
-      "- [x] Store core (готово 2026-11-02)",
-      "",
-      "## Решения",
-      "",
-      "- Monthly shards per device (служит: Store core)",
-      "",
-      "## Открытые вопросы",
-      "",
-      "- Where do phones get the view?",
-      "- Цель, предложенная planner: Ship it all",
-      "",
-      "## Журнал",
-      "",
-      "- 2026-11-02, отвергнутый подход: One file per writer, потому что devices churn",
-      "- 2026-11-02, блокер: Sync conflicts on pinned.md",
-      "",
-      "## Связанное",
-      "",
-      "- Проект: o2b",
-      "- [Docs](../2026-11-02-docs/topic.md)",
-      "",
-    ]);
+    const lines = page(`${topicDir}/topic.md`).split("\n");
+    for (const line of [
+      "Status: Active",
+      "## Goal",
+      "## Milestones",
+      "- [x] Store core (done 2026-11-02)",
+      "- 2026-11-02, rejected approach: One file per writer, because devices churn",
+      "## Related",
+    ])
+      expect(lines).toContain(line);
   });
 
   test("budget overflow: the oldest done milestones and log entries move to archive.md", () => {

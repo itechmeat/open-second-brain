@@ -36,8 +36,6 @@
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { renderBoardFamily } from "./board-family.ts";
-import { SETTING_VIEW_LANGUAGE } from "../store/constants.ts";
-import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -56,7 +54,7 @@ import {
   prepareDefaultFolder,
   takeDefaultFolderNotice,
 } from "./default-folder.ts";
-import { viewStrings } from "./i18n.ts";
+import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
 import { matchLines, mergeLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
@@ -174,8 +172,7 @@ export type ViewPassReport =
 /** Every page the store renders to now, with the user's corrections applied. */
 export function buildPages(store: StoreHandle, read: ViewCatchUp): Map<string, PageModel> {
   const shared = partitionRecords(read, "shared");
-  const lang = settingValue(foldSettings(shared), SETTING_VIEW_LANGUAGE);
-  const strings = viewStrings(typeof lang === "string" ? lang : null);
+  const strings = VIEW_STRINGS;
   const all = sharedPreferences(shared);
   const prefs = confirmedPreferences(all);
   // The decision page titles of this read, for every page that names a

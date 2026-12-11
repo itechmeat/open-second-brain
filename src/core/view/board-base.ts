@@ -17,7 +17,7 @@
 
 import { BOARD_COLUMNS } from "../board/constants.ts";
 import { boardYamlString } from "./board-escape.ts";
-import { viewStrings } from "./i18n.ts";
+import { VIEW_STRINGS } from "./i18n.ts";
 
 /** The properties a kanban card shows, in order (design D18). */
 const CARD_ORDER = ["title", "due", "waiting_for", "project", "topic"];
@@ -41,15 +41,11 @@ function kanbanView(name: string, labels: ReadonlyArray<string>, project: string
 }
 
 /**
- * The text of `board.base` for the store `storeId`, the project keys of
- * the selection (sorted by the caller) and the view language `language`.
+ * The text of `board.base` for the store `storeId` and the project keys
+ * of the selection (sorted by the caller).
  */
-export function renderBoardBase(
-  storeId: string,
-  projects: ReadonlyArray<string>,
-  language: string | null,
-): string {
-  const strings = viewStrings(language);
+export function renderBoardBase(storeId: string, projects: ReadonlyArray<string>): string {
+  const strings = VIEW_STRINGS;
   const labels = BOARD_COLUMNS.map((column) => strings.boardColumn(column));
   const lines = [
     `# ${strings.boardAbout}`,

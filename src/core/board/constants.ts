@@ -404,13 +404,8 @@ const ENGLISH_COLUMN_LABELS: Readonly<Record<BoardColumn, string>> = Object.free
   done: "Done",
 });
 
-/**
- * The label of `column` in `language` (a view language tag; `null` for
- * the default). The board has English labels only in its first version,
- * so every language gives them.
- */
-export function columnLabel(column: BoardColumn, language: string | null = null): string {
-  void language;
+/** The label of `column`, English like every fixed word of the board. */
+export function columnLabel(column: BoardColumn): string {
   return ENGLISH_COLUMN_LABELS[column];
 }
 

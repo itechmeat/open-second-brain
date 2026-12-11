@@ -1,9 +1,10 @@
 /**
  * The minimal view pages (task 2.9): `about-me.md`, `history/<YYYY>-W<ww>.md`
  * and `decisions.md`, rendered from store records only, with one HTML id
- * comment, no frontmatter and no Obsidian-only links. Snapshots in English
- * and Russian: generated prose follows `view.language`, quoted source lines
- * stay in the language they were written in. Nothing private reaches a page.
+ * comment, no frontmatter and no Obsidian-only links. Generated prose is
+ * English (a `view.language` an earlier release stored changes nothing);
+ * quoted source lines stay in the language they were written in. Nothing
+ * private reaches a page.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -127,54 +128,17 @@ describe("view pages", () => {
     );
   });
 
-  test("Russian snapshot: generated prose in Russian, quoted source lines as written", () => {
+  test("a view.language an earlier release stored is read and ignored: fixed words stay English, quoted lines as written", () => {
     seed();
     seedSetting(a, MON + 4 * DAY, "view.language", "ru");
     render();
-    expect(page("about-me.md")).toBe(
-      [
-        "<!-- open-second-brain-view store=<store> page=about-me.md -->",
-        "",
-        "# Обо мне",
-        "",
-        "Что мозг знает о вас: подтверждённые правила, сгруппированные по темам. Исправьте строку, чтобы поправить правило, или удалите её, чтобы снять правило.",
-        "",
-        "## writing",
-        "",
-        "- Do not use exclamation marks in docs.",
-        "",
-        "## Общее",
-        "",
-        "- Run only the targeted tests.",
-        "",
-      ].join("\n"),
-    );
-    expect(page("history/2026-W45.md")).toBe(
-      [
-        "<!-- open-second-brain-view store=<store> page=history/2026-W45.md -->",
-        "",
-        "# Неделя 45, 2026",
-        "",
-        "Что произошло за неделю, по дням.",
-        "",
-        "## Понедельник, 2026-11-02",
-        "",
-        "- Новое правило: Do not use exclamation marks in docs.",
-        "- Новое правило: Run only the targeted tests.",
-        "- Shipped release 1.2.",
-        "",
-        "## Среда, 2026-11-04",
-        "",
-        "- Решение: Keep the store outside the vault",
-        "",
-        "## Четверг, 2026-11-05",
-        "",
-        "- Заметка на русском.",
-        "",
-      ].join("\n"),
-    );
+    const english = page("history/2026-W45.md");
+    expect(english).toContain("# Week 45 of 2026");
+    expect(english).toContain("## Thursday, 2026-11-05");
+    expect(english).toContain("- Заметка на русском.");
+    expect(page("about-me.md")).toContain("# About me");
     expect(page("decisions.md")).toContain(
-      "- 2026-11-04: Keep the store outside the vault (пересмотр 2026-12-01)",
+      "- 2026-11-04: Keep the store outside the vault (review on 2026-12-01)",
     );
   });
 

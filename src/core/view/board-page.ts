@@ -42,7 +42,7 @@ export type BoardPageLevel =
 
 export interface BoardPageOptions {
   readonly storeId: string;
-  /** The view line (design D13.1), in the view language. */
+  /** The view line (design D13.1). */
   readonly about: string;
   readonly columnLabel: (column: BoardColumn) => string;
   /** How many of this level's shared projected items the cap left out. */

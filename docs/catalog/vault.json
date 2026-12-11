@@ -104,7 +104,7 @@
         "Reads sync-tool conflict copies of a page as edits and removes them",
         "Re-renders on the view writer at session start at most hourly (`view-render` hook) and after each dream pass",
         "Keeps replaced page versions as blobs and lists or prints them for 30 days (`view recover <page>`)",
-        "Writes generated headings in English or Russian per `view.language` (default English); quotes stay as written"
+        "Writes generated headings and labels in English; rules, notes and quotes stay as written, in any language"
       ],
       "limits": [
         "Renders from the shared partition only: a private preference or topic never appears on a page",
@@ -113,8 +113,7 @@
       ],
       "surfaces": {
         "cli": ["view writer", "view render", "view recover"],
-        "hooks": ["view-render"],
-        "config": ["view.language"]
+        "hooks": ["view-render"]
       },
       "docs": [
         "docs/brain-store.md#the-human-view",

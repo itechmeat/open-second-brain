@@ -62,7 +62,6 @@ import {
   SETTING_TOPIC_MIN_SESSIONS,
   SETTING_TOPIC_QUIET_DAYS,
   SETTING_UNSET_KIND,
-  SETTING_VIEW_LANGUAGE,
   type SettingKey,
 } from "./constants.ts";
 import type { StoreRecord } from "./envelope.ts";
@@ -155,16 +154,11 @@ function projectOrder(value: unknown): boolean {
   );
 }
 
-/** Language tags such as `en`, `ru` or `pt-BR`. */
+/** Language tags such as `en` or `en-GB`. */
 const LANGUAGE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
 /** The keys this version knows: what a valid value is, and the default. */
 export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.freeze({
-  [SETTING_VIEW_LANGUAGE]: {
-    valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
-    expected: "a language tag such as en or pt-BR",
-    fallback: null,
-  },
   [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
   [SETTING_TOPIC_MIN_SESSIONS]: { valid: positiveInt, expected: "a positive integer", fallback: 2 },
   [SETTING_TOPIC_QUIET_DAYS]: { valid: positiveInt, expected: "a positive integer", fallback: 30 },
@@ -204,7 +198,7 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
   [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
   [SETTING_PULSE_LANGUAGE]: {
     valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
-    expected: "a language tag such as en or pt-BR",
+    expected: "a language tag such as en or en-GB",
     fallback: null,
   },
   [SETTING_PULSE_TURN_REMINDER]: {

@@ -55,7 +55,6 @@ import {
   SETTING_BOARD_VAULT_BOARD,
   SETTING_BOARD_VAULT_CAP,
   SETTING_BOARD_VAULT_NOTES,
-  SETTING_VIEW_LANGUAGE,
 } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -78,7 +77,7 @@ import { renderCardNote } from "./board-notes.ts";
 import { renderBoardPage, selectBoardItems, type BoardPageLevel } from "./board-page.ts";
 import { catchUpWhere, partitionRecords, withOwnRecord, type ViewCatchUp } from "./catch-up.ts";
 import { VIEW_RENDER_ATTEMPTS, VIEW_RENDER_KIND } from "./constants.ts";
-import { viewStrings } from "./i18n.ts";
+import { VIEW_STRINGS } from "./i18n.ts";
 import {
   capturePage,
   conflictCopies,
@@ -366,9 +365,7 @@ function familyFiles(
   names: BoardFamilyNames,
   settings: ReturnType<typeof foldSettings>,
 ): FamilyFile[] {
-  const language = settingValue(settings, SETTING_VIEW_LANGUAGE);
-  const tag = typeof language === "string" ? language : null;
-  const strings = viewStrings(tag);
+  const strings = VIEW_STRINGS;
   const capSetting = settingValue(settings, SETTING_BOARD_VAULT_CAP);
   const cap = typeof capSetting === "number" ? capSetting : VAULT_CAP_DEFAULT;
   // `board.vault_notes` (on by default, read only while the family is on).
@@ -424,7 +421,7 @@ function familyFiles(
       }),
     });
   }
-  files.push({ page: names.base, text: renderBoardBase(ctx.store.storeId, projects, tag) });
+  files.push({ page: names.base, text: renderBoardBase(ctx.store.storeId, projects) });
   return files;
 }
 

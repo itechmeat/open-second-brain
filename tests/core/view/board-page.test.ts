@@ -21,7 +21,7 @@ import * as pageStats from "../../../src/core/view/page-stats.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
-import { viewStrings } from "../../../src/core/view/i18n.ts";
+import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import {
@@ -67,7 +67,7 @@ describe("15.3a the default, the page and its lanes, the pass report", () => {
     bed.pledge("new-call", { title: "New call", due: day(-2), fulfilled: day(-1) });
     bed.pass();
     const text = bed.read("board.md");
-    const strings = viewStrings(null);
+    const strings = VIEW_STRINGS;
     expect(text.split("\n").slice(0, 8)).toEqual([
       "---",
       "kanban-plugin: board",

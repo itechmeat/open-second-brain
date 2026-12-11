@@ -8,8 +8,8 @@
  *
  *  - the title line: `topic-rename` of the title; the description line:
  *    `topic-rename` of the description (deleted: cleared);
- *  - the status line: `topic-status`, when the text names a status in any
- *    language the view has (a done date in brackets is kept);
+ *  - the status line: `topic-status`, when the text names a status (a
+ *    done date in brackets is kept);
  *  - the goal line: `topic-goal` (deleted: cleared);
  *  - a milestone, decision, open question or log line reworded: the
  *    item's record with the new text (a milestone ticked `[x]` also gets a
@@ -22,7 +22,7 @@
  *
  * Generated decorations (the list marker, a checkbox, the done or "looks
  * done" marker, the date and class of a log line, "serves" and answer
- * tails) are stripped in every language before the text is stored. Any
+ * tails) are stripped before the text is stored. Any
  * other line (headings, the related section, a status that names no
  * status) is not mapped here: `null` sends it to the generic correction
  * of the view (`corrections.ts`).
@@ -32,7 +32,7 @@ import { sha256Hex } from "../integrity/digest.ts";
 import { TOPIC_STATUSES, type TopicItemKind, type TopicStatus } from "../topics/constants.ts";
 import { topicBodyRejection } from "../topics/records.ts";
 import type { EditRecord } from "./edit-record.ts";
-import { allViewStrings } from "./i18n.ts";
+import { VIEW_STRINGS } from "./i18n.ts";
 
 const KEY_RE = /^t:([0-9A-HJKMNP-TV-Z]{26}):(.+)$/;
 const LIST_MARKER_RE = /^\s*(?:[-*+]|\d+[.)])\s+/;
@@ -50,27 +50,25 @@ function template(text: string, holes: ReadonlyArray<string>): string {
   return out;
 }
 
-const STRINGS = allViewStrings();
+const S = VIEW_STRINGS;
 const alt = (parts: ReadonlyArray<string>): string => parts.join("|");
 
 const MILESTONE_TAIL_RE = new RegExp(
-  `\\s*\\((?:${alt(STRINGS.flatMap((s) => [template(s.milestoneDone("\u0001"), [DAY]), escape(s.milestoneLooksDone)]))})\\)\\s*$`,
+  `\\s*\\((?:${alt([template(S.milestoneDone("\u0001"), [DAY]), escape(S.milestoneLooksDone)])})\\)\\s*$`,
 );
 const DECISION_TAIL_RE = new RegExp(
-  `\\s*\\((?:${alt(STRINGS.flatMap((s) => [template(s.serves("\u0001"), [".*"]), escape(s.decisionResolved), template(s.decisionOutcome("\u0001"), [".*"])]))})\\)\\s*$`,
+  `\\s*\\((?:${alt([template(S.serves("\u0001"), [".*"]), escape(S.decisionResolved), template(S.decisionOutcome("\u0001"), [".*"])])})\\)\\s*$`,
 );
 const QUESTION_TAIL_RE = new RegExp(
-  `\\s*\\((?:${alt(STRINGS.flatMap((s) => [template(s.questionAnswer("\u0001"), [".*"]), escape(s.questionLooksAnswered)]))})\\)\\s*$`,
+  `\\s*\\((?:${alt([template(S.questionAnswer("\u0001"), [".*"]), escape(S.questionLooksAnswered)])})\\)\\s*$`,
 );
 const LOG_HEAD_RE = new RegExp(
-  `^${DAY},\\s*(?:${alt(STRINGS.flatMap((s) => Object.values(s.logClass).map(escape)))}):\\s*`,
+  `^${DAY},\\s*(?:${alt(Object.values(S.logClass).map(escape))}):\\s*`,
   "i",
 );
-const BECAUSE_RE = new RegExp(
-  `,\\s*(?:${alt(STRINGS.map((s) => template(s.because("\u0001"), ["(.+)"])))})$`,
-);
+const BECAUSE_RE = new RegExp(`,\\s*${template(S.because("\u0001"), ["(.+)"])}$`);
 const GOAL_PROPOSAL_RE = new RegExp(
-  `^(?:${alt(STRINGS.map((s) => template(s.goalProposal("\u0001", "\u0002"), [".+?", "(.+)"])))})$`,
+  `^${template(S.goalProposal("\u0001", "\u0002"), [".+?", "(.+)"])}$`,
 );
 
 function human(topic: string, kind: string, body: Record<string, unknown>): EditRecord | null {
@@ -84,23 +82,18 @@ function bare(text: string): string {
   return text.replace(LIST_MARKER_RE, "").trim();
 }
 
-/** The status a status line names, in any view language, with its done day. */
+/** The status a status line names, with its done day. */
 function parseStatus(text: string): { status: TopicStatus; resolved?: string } | null {
-  for (const s of STRINGS) {
-    const match = new RegExp(
-      `^${escape(s.statusLabel)}\\s*:\\s*(.+?)\\s*(?:\\((.*)\\))?\\s*$`,
-      "i",
-    ).exec(text.trim());
-    if (match === null) continue;
-    const label = match[1]!.toLowerCase();
-    for (const other of STRINGS) {
-      const status = TOPIC_STATUSES.find((st) => other.topicStatus[st].toLowerCase() === label);
-      if (status === undefined) continue;
-      const day = new RegExp(DAY).exec(match[2] ?? "")?.[0];
-      return status === "done" && day !== undefined ? { status, resolved: day } : { status };
-    }
-  }
-  return null;
+  const match = new RegExp(
+    `^${escape(S.statusLabel)}\\s*:\\s*(.+?)\\s*(?:\\((.*)\\))?\\s*$`,
+    "i",
+  ).exec(text.trim());
+  if (match === null) return null;
+  const label = match[1]!.toLowerCase();
+  const status = TOPIC_STATUSES.find((st) => S.topicStatus[st].toLowerCase() === label);
+  if (status === undefined) return null;
+  const day = new RegExp(DAY).exec(match[2] ?? "")?.[0];
+  return status === "done" && day !== undefined ? { status, resolved: day } : { status };
 }
 
 function milestoneParts(line: string): { checked: boolean; text: string } {
@@ -218,7 +211,7 @@ export function topicCorrection(
     case "desc": {
       if (after === null) return one(human(topic, "topic-rename", { description: null }));
       const text = after.trim();
-      if (STRINGS.some((s) => s.topicNoDescription === text)) return [];
+      if (S.topicNoDescription === text) return [];
       return one(human(topic, "topic-rename", { description: text }));
     }
     case "status": {

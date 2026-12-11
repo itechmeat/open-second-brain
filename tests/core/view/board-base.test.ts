@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { viewStrings } from "../../../src/core/view/i18n.ts";
+import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { BOARD_T0, DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 
@@ -64,7 +64,7 @@ describe("16.2 board.base", () => {
     const b = withProjects("o2b-board-base-shape-", ["web", "app"]);
     expect(b.read("board.base")).toBe(
       [
-        `# ${viewStrings(null).boardAbout}`,
+        `# ${VIEW_STRINGS.boardAbout}`,
         "filters:",
         "  and:",
         `    - 'o2b_view == "board-card"'`,
@@ -79,13 +79,13 @@ describe("16.2 board.base", () => {
     expect(b.read("board.base")).not.toContain("Waiting on me");
   });
 
-  test("the view language's line comes first", () => {
+  test("the view line comes first, English whatever view.language an earlier release stored", () => {
     const b = (bed = makeBoardBed("o2b-board-base-language-"));
     b.setting("view.language", "ru");
     b.setting("board.vault_board", "on");
     b.pledge("loose", { title: "Loose pledge", due: "2026-06-25" });
     b.pass();
-    expect(b.read("board.base").split("\n")[0]).toBe(`# ${viewStrings("ru").boardAbout}`);
+    expect(b.read("board.base").split("\n")[0]).toBe(`# ${VIEW_STRINGS.boardAbout}`);
   });
 
   test("a second render with nothing changed writes nothing; a new project adds its view", () => {

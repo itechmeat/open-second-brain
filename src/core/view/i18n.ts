@@ -1,12 +1,8 @@
 /**
- * Generated prose of the human view in the user's language (spec
- * `human-view` "Language of the view"). Headings, introductions and labels
- * come from here, in the language the shared `view.language` setting
- * names; quoted source text (a rule, a note, a decision) never passes
- * through here and stays in the language it was written in.
- *
- * Languages without a table fall back to English. A tag is matched on its
- * primary subtag, so `pt-BR` would use a `pt` table.
+ * The fixed words of the human view (spec `human-view`): headings,
+ * introductions and labels. They are English: the view's quoted source
+ * text (a rule, a note, a decision) never passes through here and stays in
+ * the language it was written in.
  */
 
 import { columnLabel, type BoardColumn } from "../board/constants.ts";
@@ -152,105 +148,8 @@ const EN: ViewStrings = {
     "A view kept by Open Second Brain and written again at every render: change a card by " +
     "asking your agent or with o2b brain board. Cards are kept on the machine that created " +
     "them and shown by o2b brain board.",
-  boardColumn: (column) => columnLabel(column, "en"),
+  boardColumn: (column) => columnLabel(column),
 };
 
-const RU: ViewStrings = {
-  aboutTitle: "Обо мне",
-  aboutIntro:
-    "Что мозг знает о вас: подтверждённые правила, сгруппированные по темам. Исправьте строку, " +
-    "чтобы поправить правило, или удалите её, чтобы снять правило.",
-  aboutEmpty: "Подтверждённых правил пока нет.",
-  generalSubject: "Общее",
-  decisionsTitle: "Решения",
-  decisionsIntro: "Решения, принятые вами и вашими агентами, сначала новые.",
-  decisionsEmpty: "Решений пока нет.",
-  reviewOn: (date) => `пересмотр ${date}`,
-  historyTitle: (year, week) => `Неделя ${week}, ${year}`,
-  historyIntro: "Что произошло за неделю, по дням.",
-  historyDecision: (text) => `Решение: ${text}`,
-  historyRule: (text) => `Новое правило: ${text}`,
-  historyRetired: (text) => `Вы сняли правило: ${text}`,
-  weekdays: ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"],
-  topicStatus: {
-    active: "Активна",
-    waiting: "Ожидает",
-    blocked: "Заблокирована",
-    "on-hold": "Отложена",
-    done: "Готова",
-    closed: "Закрыта",
-  },
-  statusLine: (label, resolved) =>
-    resolved === null ? `Статус: ${label}` : `Статус: ${label} (решена ${resolved})`,
-  statusLabel: "Статус",
-  topicNoDescription: "Описания пока нет.",
-  topicGoal: "Цель",
-  topicMilestones: "Вехи",
-  topicDecisions: "Решения",
-  topicQuestions: "Открытые вопросы",
-  topicResolvedQuestions: "Решённые вопросы",
-  topicLog: "Журнал",
-  topicRelated: "Связанное",
-  milestoneDone: (day) => `готово ${day}`,
-  milestoneLooksDone: "похоже, готово, подтвердите",
-  questionLooksAnswered: "похоже, есть ответ, подтвердите",
-  questionAnswer: (answer) => `ответ: ${answer}`,
-  goalProposal: (agent, goal) => `Цель, предложенная ${agent}: ${goal}`,
-  serves: (list) => `служит: ${list}`,
-  decisionResolved: "решённый открытый вопрос",
-  decisionOutcome: (outcome) => `итог: ${outcome}`,
-  logClass: {
-    correction: "исправление",
-    decision: "решение",
-    blocker: "блокер",
-    reframing: "переосмысление",
-    rejected: "отвергнутый подход",
-    note: "заметка",
-  },
-  because: (reason) => `потому что ${reason}`,
-  scopePersonal: "Личное дело",
-  scopeProject: (project) => `Проект: ${project}`,
-  mergedFrom: (title) => `Объединена из: ${title}`,
-  archiveLink: "Старые записи",
-  heldRecords: (count, command) =>
-    `Записей в теме: ${count} (заметки, сигналы, решения): их список выводит \`${command}\``,
-  heldMore: (count, command) =>
-    `Не показано записей: ${count}; полный список выводит \`${command}\``,
-  topicRules: "Правила и факты",
-  heldKind: { rule: "правило", note: "заметка" },
-  archiveTitle: (title) => `${title}: архив`,
-  archiveIntro: "Записи, ушедшие со страницы темы, сначала новые.",
-  archiveBack: "Назад к теме",
-  reportIntro: (day) => `Исследовательский отчёт от ${day}.`,
-  sourceTitle: (source) => `Источник: ${source}`,
-  sourceIntro: (day) => `Сводка источника, обновлена ${day}.`,
-  boardAbout:
-    "Вид, который ведёт Open Second Brain и пишет заново при каждой отрисовке: меняйте " +
-    "карточку, попросив агента, или командой o2b brain board. Карточки хранятся на машине, " +
-    "где они созданы, и показываются командой o2b brain board.",
-  boardColumn: (column) => columnLabel(column, "ru"),
-};
-
-const TABLES: Readonly<Record<string, ViewStrings>> = { en: EN, ru: RU };
-
-/** The primary language subtags the view has strings for, English first. */
-export const VIEW_LANGUAGES: ReadonlyArray<string> = Object.freeze(Object.keys(TABLES));
-
-/** The language of the view when `view.language` is not set. */
-export const DEFAULT_VIEW_LANGUAGE = "en";
-
-/** Whether `tag` names a language the view has strings for (by its primary subtag). */
-export function isViewLanguage(tag: string): boolean {
-  return Object.hasOwn(TABLES, tag.split("-")[0]!.toLowerCase());
-}
-
-/** The strings of every language the view has, English first. */
-export function allViewStrings(): ReadonlyArray<ViewStrings> {
-  return Object.values(TABLES);
-}
-
-/** The strings for language tag `tag` (`null`: English). */
-export function viewStrings(tag: string | null): ViewStrings {
-  const primary = (tag ?? "en").split("-")[0]!.toLowerCase();
-  return Object.hasOwn(TABLES, primary) ? TABLES[primary]! : EN;
-}
+/** The fixed words of the view. */
+export const VIEW_STRINGS: ViewStrings = EN;

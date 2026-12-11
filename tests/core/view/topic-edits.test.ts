@@ -1,9 +1,9 @@
 /**
  * How a changed line of a topic page maps to a human topic record (task
  * 3.2): the generated decorations (list marker, checkbox, done marker,
- * log date and class, "because" tail) are stripped in any view language,
- * and a line this mapping does not own falls back to the generic view
- * correction.
+ * log date and class, "because" tail, all English) are stripped, the
+ * user's own text kept in any language, and a line this mapping does not
+ * own falls back to the generic view correction.
  */
 import { describe, expect, test } from "bun:test";
 
@@ -16,14 +16,18 @@ const bodies = (records: ReturnType<typeof topicCorrection>) =>
   records?.map((r) => [r.kind, r.topic, r.body]);
 
 describe("topicCorrection", () => {
-  test("a status line in either language becomes topic-status, a done day kept", () => {
+  test("a status line becomes topic-status, a done day kept; a label in another language names no status", () => {
     expect(
       bodies(
-        topicCorrection(key("status"), "Status: Active", "Статус: Готова (решена 2026-11-10)"),
+        topicCorrection(key("status"), "Status: Active", "Status: Done (resolved 2026-11-10)"),
       ),
     ).toEqual([
       ["topic-status", ID, { authority: "human", status: "done", resolved: "2026-11-10" }],
     ]);
+    // Status words exist in English alone: such a line goes to the generic correction.
+    expect(
+      topicCorrection(key("status"), "Status: Active", "Статус: Готова (решена 2026-11-10)"),
+    ).toBeNull();
     expect(bodies(topicCorrection(key("status"), "Status: Active", "Status: on hold"))).toEqual([
       ["topic-status", ID, { authority: "human", status: "on-hold" }],
     ]);

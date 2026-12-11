@@ -237,8 +237,12 @@ export const PREFERENCE_COUNTER_FIELDS = Object.freeze([
   "outdated_count",
 ] as const);
 
-/** Setting keys this version knows and validates. Other keys fold as plain JSON values. */
-export const SETTING_VIEW_LANGUAGE = "view.language";
+/**
+ * Setting keys this version knows and validates. Other keys fold as plain
+ * JSON values, among them `view.language`, which an earlier release read
+ * for the language of the human view: every fixed word is English now, so
+ * a stored value of it is read and has no effect.
+ */
 export const SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records";
 export const SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions";
 export const SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days";
@@ -277,9 +281,10 @@ export const SETTING_BOARD_QUIET_DAYS = "board.quiet_days";
 export const SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days";
 export const SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap";
 /**
- * The language tag of the pulse board's text; when it is not set, the
- * board falls back to `view.language`, then to `en` (change
- * pulse-board, design D14).
+ * The board language of the pulse board (change pulse-board, design D14):
+ * the owner's language, which agents are told to write their texts in;
+ * `en` when it is not set. The board's fixed words are English whatever
+ * it holds.
  */
 export const SETTING_PULSE_LANGUAGE = "pulse.language";
 /**
@@ -314,7 +319,6 @@ export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]),
 );
 export const SETTING_KEYS = Object.freeze([
-  SETTING_VIEW_LANGUAGE,
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,
   SETTING_TOPIC_QUIET_DAYS,
