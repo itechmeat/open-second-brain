@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The outdated-servers line of the pulse web page opens to name the servers to restart.** The line "4 outdated Open Second Brain servers on this machine cannot write the board: restart their sessions." is now a disclosure: closed it is that one line, opened it lists one row per outdated server with the project and working folder it serves (names only, never a path; the project as the board names it, by the display name the owner gave it; the home folder reads "home folder", a project at the home folder is not named, and a folder or host whose name is the account name or the home folder's name is unknown, while a repository elsewhere the user named after themself keeps its name), the host that runs it, its process id, the version it runs against the installed one, and since when it runs. The page keeps the line open through its live refreshes. A server of this release records these facts in its mark when it is refused (the host is the name its client gave in the MCP handshake); for a server of 2.6.2 or earlier they are read from the process table on Linux, only of a process proven to be that server (its start is the one its mark recorded, before and after the reads, and it belongs to the same user), from its working folder and the first argument of its parent's command line only, never the arguments after it; such a server inside an associated folder names no project, since which vault it serves is unknown; the facts are unknown otherwise and on other systems. The board JSON carries them as `outdated_server_list`, at most 50 servers; past them the page says how many more, "at least" that many when the count was not exact. The page's notices (this line, a lost connection, an order that could not be saved, the limit of movable projects, a machine still on 2.2.0) share a new square look: a flat wash with an ink edge for what asks for an action, a sunken fill with a faint edge for what only informs, and no rounded corners. Like every fixed word of the web page, the line and its rows stay in English whatever the board language.
+
 ## [2.6.2] - 2026-12-11
 
 Two fixes reported from outside: an agent connected over HTTP with its own token is told its own name when it connects, and the Open Second Brain hooks run again in Codex on Windows.

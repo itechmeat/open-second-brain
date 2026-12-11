@@ -521,18 +521,27 @@ describe("the way out of a refusal, and the mark", () => {
     const handle = () => openStore({ root: store.root, device: process.env["O2B_DEVICE_ID"]! });
     const markFile = () => join(outdatedServersDir(handle()), `${process.pid}.json`);
 
-    test("a server o2b mcp started writes one mark with its six fields, again once it is gone", () => {
+    test("a server o2b mcp started writes one mark with its fields, again once it is gone", () => {
       const { guard, tick } = refusedGuard(true);
       expect(existsSync(markFile())).toBe(false);
       refusalOf(guard);
-      expect(JSON.parse(readFileSync(markFile(), "utf8"))).toEqual({
+      const written = JSON.parse(readFileSync(markFile(), "utf8")) as Record<string, unknown>;
+      expect(written).toEqual({
         format: 1,
         pid: process.pid,
         started: processStartIdentity(process.pid),
         running: "2.3.1",
         installed: "2.3.2",
         at: "2026-12-01T10:00:00.000Z",
+        // What the pulse page names of the server: no handshake yet, a
+        // folder outside every project named by its last part, its start.
+        client: null,
+        project: null,
+        folder: "alpha",
+        server_started: expect.any(String),
       });
+      const started = Date.parse(String(written["server_started"]));
+      expect(Math.abs(started - (Date.now() - process.uptime() * 1000))).toBeLessThan(2_000);
       expect(readdirSync(outdatedServersDir(handle()))).toEqual([`${process.pid}.json`]);
       rmSync(markFile());
       tick(5_000);
@@ -542,6 +551,52 @@ describe("the way out of a refusal, and the mark", () => {
       tick(5_000);
       refusalOf(guard);
       expect(JSON.parse(readFileSync(markFile(), "utf8"))["at"]).toBe("2026-12-01T10:00:05.000Z");
+    });
+
+    test("the mark names the host its client gave in the handshake, and never a path", () => {
+      const { guard } = refusedGuard(true);
+      guard.noteClient("claude-code");
+      refusalOf(guard);
+      const text = readFileSync(markFile(), "utf8");
+      expect(JSON.parse(text)).toMatchObject({ client: "claude-code", folder: "alpha" });
+      expect(text).not.toContain(tmp);
+    });
+
+    test("the handshake of a served server reaches its mark", async () => {
+      const { guard } = refusedGuard(true);
+      const server = new MCPServer({ vault: null }, { staleGuard: guard });
+      await server.handleRequest({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          clientInfo: { name: "codex-mcp-client", version: "1" },
+        },
+      });
+      refusalOf(guard);
+      expect(JSON.parse(readFileSync(markFile(), "utf8"))["client"]).toBe("codex-mcp-client");
+    });
+
+    test("a server working in a home folder that is a repository records no project name", () => {
+      // The home folder's last part is the user's name: neither field may carry it.
+      const home = join(tmp, "alice");
+      mkdirSync(join(home, ".git"), { recursive: true });
+      const cache = makeInstalledCache(join(tmp, "machine"));
+      const old = cache.install("2.3.1");
+      cache.record([userEntry(cache.install("2.3.2"))]);
+      const guard = new StaleServerGuard({
+        root: old,
+        running: "2.3.1",
+        workspaceDir: home,
+        home,
+        keepsMark: true,
+        now: () => Date.parse("2026-12-01T10:00:00.000Z"),
+      });
+      refusalOf(guard);
+      const text = readFileSync(markFile(), "utf8");
+      expect(JSON.parse(text)).toMatchObject({ project: null, folder: "~" });
+      expect(text).not.toContain("alice");
     });
 
     test("a first write that failed is made at the next refused call", () => {

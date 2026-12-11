@@ -452,12 +452,26 @@ describe("the count of the outdated servers", () => {
         running: "2.3.1",
         installed: "2.3.2",
         at: new Date().toISOString(),
+        client: "claude-code",
+        project: "alpha",
+        folder: "alpha-wt",
+        server_started: "2026-12-01T09:30:00.000Z",
       }),
     ).toBe(true);
     expect(await until(() => (a.page() ?? "").includes(LINE))).toBe(true);
     expect(revisionsOf(await stream)).toEqual([0, 1]);
     const board = (await (await fetch(`${service.web.address}board.json`)).json()) as PulseWebBoard;
     expect(board.outdated_servers).toBe(1);
+    // The page names the server, so the owner can tell which session to restart.
+    expect(board.outdated_server_list).toMatchObject([
+      {
+        pid: process.pid,
+        host: "Claude Code",
+        project: "alpha",
+        folder: "alpha-wt",
+        running: "2.3.1",
+      },
+    ]);
     // The server's mark goes: the line leaves the page at the next check.
     rmSync(join(outdatedServersDir(a.store), `${process.pid}.json`));
     expect(await until(() => !(a.page() ?? "").includes("outdated Open Second Brain"))).toBe(true);

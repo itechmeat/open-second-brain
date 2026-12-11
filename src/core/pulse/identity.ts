@@ -30,7 +30,7 @@ import { realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
 import { writerSessionKey } from "../agent-context/session-identity.ts";
-import { repositoryRootName } from "../brain/git/repo-root.ts";
+import { repositoryRoot, repositoryRootName } from "../brain/git/repo-root.ts";
 import { findVaultPointer } from "../brain/portability/pointer.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
@@ -84,22 +84,49 @@ function associatedFolder(dir: string, vault: string): string | null {
  * that cannot be resolved is walked as written.
  */
 export function pulseProjectOf(dir: string | null, vault: string | null): PulseProject | null {
+  return pulseProjectAt(dir, vault)?.project ?? null;
+}
+
+/** A caller's project and the folder it is named after, `null` outside projects. */
+export interface PulseProjectPlace {
+  readonly project: PulseProject;
+  /**
+   * The folder the project's name is taken from (the associated folder, or
+   * the repository's folder: the main one for a linked worktree); `null`
+   * outside projects.
+   */
+  readonly root: string | null;
+}
+
+/**
+ * The project of a caller in `dir` serving `vault` (see
+ * {@link pulseProjectOf}) with the folder it is named after; `null` with no
+ * working directory.
+ */
+export function pulseProjectAt(dir: string | null, vault: string | null): PulseProjectPlace | null {
   if (dir === null || dir.trim() === "") return null;
   return projectOfFolder(canonical(dir), vault);
 }
 
 /** The project of the real folder `dir` (see {@link pulseProjectOf}). */
-function projectOfFolder(dir: string, vault: string | null): PulseProject {
+function projectOfFolder(dir: string, vault: string | null): PulseProjectPlace {
   if (vault !== null) {
     const folder = associatedFolder(dir, vault);
     const name = folder === null ? null : basename(folder);
     const key = name === null ? null : scopedRuleKey(name);
-    if (name !== null && key !== null) return { origin: "association", name, key };
+    if (name !== null && key !== null) {
+      return { project: { origin: "association", name, key }, root: folder };
+    }
   }
-  const repository = repositoryRootName(dir);
-  const key = repository === null ? null : scopedRuleKey(repository);
-  if (repository !== null && key !== null) return { origin: "repository", name: repository, key };
-  return "outside";
+  const repository = repositoryRoot(dir);
+  const key = repository === null ? null : scopedRuleKey(repository.name);
+  if (repository !== null && key !== null) {
+    return {
+      project: { origin: "repository", name: repository.name, key },
+      root: repository.folder,
+    };
+  }
+  return { project: "outside", root: null };
 }
 
 /**
