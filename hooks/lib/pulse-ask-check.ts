@@ -92,7 +92,7 @@
  *    token, and a decision model is configured and enabled for
  *    the `pulse_ask` use (`src/core/pulse/ask-verdict.ts`; on by default
  *    where an enabled decision model may enforce, never enabling one;
- *    prepared only then, `askVerdictInput`): the closing
+ *    prepared only then, `askVerdictRequest`): the closing
  *    prose of the message, code and quoted lines removed, and the head of
  *    the owner's last message from the transcript (none when the person
  *    did not start the turn), both cut, go to the
@@ -118,8 +118,7 @@ import { resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
 import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
 import {
   askVerdictConfig,
-  askVerdictInput,
-  closingLine,
+  askVerdictRequest,
   fencedLineMask,
   runAskVerdict,
   type AskVerdictFn,
@@ -651,13 +650,14 @@ export async function pulseAskVerdict(
     // still see a wait. Fail open on anything but a verdict of waiting.
     if (!modelOn || config === null) return null;
     // Only now, with the model to be asked, is the text prepared, as the
-    // request prepares it (`askVerdictInput`): nothing of it means no
+    // request prepares it (`askVerdictRequest`): nothing of it means no
     // request.
-    const input = askVerdictInput(message, turn?.userPrompt ?? null);
+    const prepared = askVerdictRequest(message, turn?.userPrompt ?? null);
+    const input = prepared.input;
     if (input.closing === "") return null;
     // A closing line that names an ask's token carries that ask: no prose
     // is sent for it. The line is read whole, before the request's cut.
-    const last = closingLine(message);
+    const last = prepared.lastLine;
     if (tokens.some((token) => namesToken(last, token))) return null;
     const verdict =
       options.verdict ??

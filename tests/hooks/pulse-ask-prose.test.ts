@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { questionLines } from "../../hooks/lib/pulse-ask-check.ts";
+import { ASK_TEXT_MAX_CHARS } from "../../src/core/pulse/ask-prose.ts";
 import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse/ask-verdict.ts";
 
 /** Whole: no cut, so every line that survives is in the output. */
@@ -122,6 +123,24 @@ describe("inline code", () => {
   });
 });
 
+/**
+ * A label line, then lines that inline-code removal leaves blank, then
+ * prose: the label waits for its value over every one of them.
+ */
+function labelShape(): string {
+  const head = "password:\n";
+  const tail = "ordinary prose";
+  const lines = Math.floor((ASK_TEXT_MAX_CHARS - head.length - tail.length) / 4);
+  const pad = ASK_TEXT_MAX_CHARS - head.length - tail.length - lines * 4;
+  return `${head}${"`x`\n".repeat(lines)}${" ".repeat(pad)}${tail}`;
+}
+
+/** A text of exactly the read limit, `body` repeated and cut, ending in `tail`. */
+function atCap(body: string, tail = ""): string {
+  const text = body.repeat(Math.ceil(ASK_TEXT_MAX_CHARS / body.length));
+  return text.slice(0, ASK_TEXT_MAX_CHARS - tail.length) + tail;
+}
+
 describe("crafted messages cost linear time", () => {
   const CRAFTED: ReadonlyArray<readonly [string, string]> = [
     ["list marker and spaces", `- ${" ".repeat(64_000)}x`],
@@ -138,6 +157,26 @@ describe("crafted messages cost linear time", () => {
     questionLines(message);
     fencedLineMask(message.split("\n"));
     expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  test.each([
+    ["plain prose", atCap("The tests pass and the branch is green, waiting for the review.\n")],
+    ["all fences", atCap("```ts\nconst x = 1;\n```\n")],
+    // A label line, then lines that inline-code removal leaves blank.
+    ["a label and blank lines", labelShape()],
+    // The shared redactor's `key: value` rule grows with the square of a
+    // run of white space after the colon: the run is made one space first.
+    [
+      "a label and a long run of spaces",
+      `password:${" ".repeat(ASK_TEXT_MAX_CHARS - "password:ordinary prose".length)}ordinary prose`,
+    ],
+  ])("at the read limit, %s, the whole preparation is linear", (_name, text) => {
+    expect(text.length).toBe(ASK_TEXT_MAX_CHARS);
+    const started = performance.now();
+    closingProse(text, 600);
+    openingProse(text, 400);
+    questionLines(text);
+    expect(performance.now() - started).toBeLessThan(400);
   });
 
   test("a message past the read limit sends nothing", () => {

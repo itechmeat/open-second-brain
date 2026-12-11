@@ -345,7 +345,7 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
   });
 
   test("the text is prepared only for a model that will be asked: not with no model, not after a question line", async () => {
-    const prepare = spyOn(askVerdict, "askVerdictInput");
+    const prepare = spyOn(askVerdict, "askVerdictRequest");
     try {
       const dir = mkTemp("o2b-ask-prepare-");
       const vault = join(dir, "vault");

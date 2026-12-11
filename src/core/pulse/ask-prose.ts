@@ -336,36 +336,42 @@ function withoutInlineCode(paragraph: string): string {
     nextSame[r] = lastOfLength.get(length) ?? -1;
     lastOfLength.set(length, r);
   }
-  let out = "";
+  // Pieces collected and joined once: nothing built so far is read again.
+  const out: string[] = [];
   let cursor = 0;
   for (let r = 0; r < runs.length;) {
     const open = runs[r]!;
     const close = nextSame[r]!;
-    out += paragraph.slice(cursor, open.start);
-    if (close === -1) return out;
+    out.push(paragraph.slice(cursor, open.start));
+    if (close === -1) return out.join("");
     const body = paragraph.slice(open.end, runs[close]!.start).trim();
-    out += body.length <= TOKEN_SPAN_MAX && INLINE_TOKEN_RE.test(body) ? ` ${body} ` : " ";
+    out.push(body.length <= TOKEN_SPAN_MAX && INLINE_TOKEN_RE.test(body) ? ` ${body} ` : " ");
     cursor = runs[close]!.end;
     r = close + 1;
   }
-  return out + paragraph.slice(cursor);
+  out.push(paragraph.slice(cursor));
+  return out.join("");
 }
 
-/** `text` with every run of white space made one space, and no end white space, in one pass. */
+/** Whether `code` is white space a line is made one line over. */
+const isWhite = (code: number): boolean =>
+  code === SPACE || code === TAB || code === 0x0a || code === 0x0d || code === 0x0c;
+
+/**
+ * `text` with every run of white space made one space, and no end white
+ * space, in one pass: the runs of other characters are collected as
+ * slices and joined once.
+ */
 function oneLine(text: string): string {
-  let out = "";
-  let pending = false;
-  for (let k = 0; k < text.length; k += 1) {
-    const code = text.charCodeAt(k);
-    if (code === SPACE || code === TAB || code === 0x0a || code === 0x0d || code === 0x0c) {
-      pending = out !== "";
-      continue;
-    }
-    if (pending) out += " ";
-    pending = false;
-    out += text[k];
+  const words: string[] = [];
+  let k = 0;
+  while (k < text.length) {
+    while (k < text.length && isWhite(text.charCodeAt(k))) k += 1;
+    const start = k;
+    while (k < text.length && !isWhite(text.charCodeAt(k))) k += 1;
+    if (k > start) words.push(text.slice(start, k));
   }
-  return out;
+  return words.join(" ");
 }
 
 /**
@@ -376,14 +382,59 @@ function oneLine(text: string): string {
  */
 function labelLines(paragraph: string): string {
   const lines = paragraph.split("\n");
-  let out = lines[0]!;
+  // The last character other than white space emitted so far, kept as
+  // lines are appended: each line is read once, from its own end, and
+  // nothing emitted is read again (a line of white space alone keeps it).
+  let last = lastOther(lines[0]!, -1);
+  const out: string[] = [lines[0]!];
   for (let k = 1; k < lines.length; k += 1) {
-    let end = out.length - 1;
-    while (end >= 0 && isBlank(out.charCodeAt(end))) end -= 1;
-    const last = end >= 0 ? out.charCodeAt(end) : -1;
-    out += last === 0x3a || last === 0x3d ? ` ${lines[k]!}` : `\n${lines[k]!}`;
+    out.push(last === 0x3a || last === 0x3d ? " " : "\n", lines[k]!);
+    last = lastOther(lines[k]!, last);
   }
-  return out;
+  return out.join("");
+}
+
+/**
+ * `text` with every run of spaces and tabs inside a line made one space,
+ * each line's leading white space kept (at most three columns: a line
+ * indented more is not prose), in one pass. The redactor's rule for a
+ * `key: value` line takes time that grows with the square of a run of
+ * white space after the colon; the redaction itself reads no run's
+ * length, so the runs are made one space before it reads the text.
+ */
+function squeezeRuns(text: string): string {
+  const out: string[] = [];
+  let k = 0;
+  let lineStart = true;
+  while (k < text.length) {
+    const code = text.charCodeAt(k);
+    if (code === 0x0a) {
+      out.push("\n");
+      lineStart = true;
+      k += 1;
+      continue;
+    }
+    if (isBlank(code)) {
+      const start = k;
+      while (k < text.length && isBlank(text.charCodeAt(k))) k += 1;
+      out.push(lineStart ? text.slice(start, k) : " ");
+      continue;
+    }
+    const start = k;
+    while (k < text.length && text.charCodeAt(k) !== 0x0a && !isBlank(text.charCodeAt(k))) k += 1;
+    out.push(text.slice(start, k));
+    lineStart = false;
+  }
+  return out.join("");
+}
+
+/** The last character of `line` that is not white space, else `fallback`. */
+function lastOther(line: string, fallback: number): number {
+  for (let k = line.length - 1; k >= 0; k -= 1) {
+    const code = line.charCodeAt(k);
+    if (!isBlank(code)) return code;
+  }
+  return fallback;
 }
 
 /**
@@ -399,7 +450,7 @@ function preparedProse(text: string): string {
   if (text.length > ASK_TEXT_MAX_CHARS) return "";
   const structured = paragraphs(text).map((paragraph) => labelLines(withoutInlineCode(paragraph)));
   if (structured.length === 0) return "";
-  const redacted = redactRawOutput(structured.join("\n\n"), EGRESS_REDACTION_OPTIONS);
+  const redacted = redactRawOutput(squeezeRuns(structured.join("\n\n")), EGRESS_REDACTION_OPTIONS);
   if (wasScanTruncated(redacted)) return "";
   return redacted
     .split("\n\n")
@@ -409,13 +460,21 @@ function preparedProse(text: string): string {
 }
 
 /**
- * The last line of the prose a model may read of a last answer, whole,
- * before any cut: what the end-of-turn check tests for an item's token,
- * so a cut never hides a token the line names. "" when none.
+ * The closing part of the prose a model may read of a last answer (as
+ * `closingProse`) and its last line whole, before any cut (what the
+ * end-of-turn check tests for an item's token, so a cut never hides a
+ * token the line names), from one preparation. Pure, never throws.
  */
-export function closingLine(message: string): string {
+export function closingParts(
+  message: string,
+  maxChars: number,
+): { readonly closing: string; readonly lastLine: string } {
   const prose = preparedProse(message);
-  return prose.slice(prose.lastIndexOf("\n") + 1);
+  const points = [...prose];
+  return {
+    closing: points.length <= maxChars ? prose : points.slice(-maxChars).join(""),
+    lastLine: prose.slice(prose.lastIndexOf("\n") + 1),
+  };
 }
 
 /**
@@ -424,8 +483,7 @@ export function closingLine(message: string): string {
  * answer). Pure, never throws.
  */
 export function closingProse(message: string, maxChars: number): string {
-  const points = [...preparedProse(message)];
-  return points.length <= maxChars ? points.join("") : points.slice(-maxChars).join("");
+  return closingParts(message, maxChars).closing;
 }
 
 /**

@@ -32,9 +32,13 @@ import { PULSE_ASK_LIMITS, PULSE_ASK_QUESTIONS } from "../decision-model/questio
 import { mayStartRequest } from "../decision-model/request-floor.ts";
 import { runDecision } from "../decision-model/run.ts";
 import { appliedThreshold } from "../decision-model/use-thresholds.ts";
-import { closingProse as preparedClosing, openingProse as preparedOpening } from "./ask-prose.ts";
+import {
+  closingParts,
+  closingProse as preparedClosing,
+  openingProse as preparedOpening,
+} from "./ask-prose.ts";
 
-export { closingLine, fencedLineMask } from "./ask-prose.ts";
+export { fencedLineMask } from "./ask-prose.ts";
 
 export type AskVerdict = "waiting" | "complete";
 
@@ -94,10 +98,26 @@ export const PULSE_ASK_DECISION_WAIT_MS = 1500;
  * measured rate is the hook's. Pure.
  */
 export function askVerdictInput(answer: string, prompt: string | null): AskVerdictInput {
+  return askVerdictRequest(answer, prompt).input;
+}
+
+/**
+ * The request `askVerdictInput` gives, and the last line of the answer's
+ * prepared prose whole, before the cut (what the end-of-turn check tests
+ * for an item's token), from one preparation of the answer. Pure.
+ */
+export function askVerdictRequest(
+  answer: string,
+  prompt: string | null,
+): { readonly input: AskVerdictInput; readonly lastLine: string } {
+  const parts = closingParts(answer, PULSE_ASK_LIMITS.answerClipChars);
   return {
-    closing: closingProse(answer),
-    prompt: openingProse(prompt),
-    remainingMs: PULSE_ASK_DECISION_WAIT_MS,
+    input: {
+      closing: parts.closing,
+      prompt: openingProse(prompt),
+      remainingMs: PULSE_ASK_DECISION_WAIT_MS,
+    },
+    lastLine: parts.lastLine,
   };
 }
 
