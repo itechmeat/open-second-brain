@@ -86,7 +86,7 @@ function sevenItems(): void {
   const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
   f.seedTopic("Shard compaction window settings");
   f.signal("Shard compaction thresholds were tuned today");
-  f.holdRecord(shard, f.signal("We decided to compact shards monthly"));
+  f.holdRecord(shard, f.held("We decided to compact shards monthly"));
   f.note("A note for the weekly history");
   f.seedItem(shard, TOPIC_QUESTION_KIND, { text: "Which compaction window ships first" });
   f.holdRecord(shard, f.signal("Shard compaction window answered: the nightly one ships first"));
@@ -370,10 +370,14 @@ const OFFERED: unknown = {
     USES.map((use) => [use, OFFER_ORDER.filter((op) => op.replaceAll("-", "_") !== use)]),
   ),
 };
-/** The waiting items of each operation on the seeds, measured. */
+/**
+ * The waiting items of each operation on the seeds, measured. A held rule
+ * is never asked `event-kind` (a topic item comes from notes and decision
+ * events only), and the held note is also asked `human-readable`.
+ */
 const COUNT: Readonly<Record<string, number>> = {
-  "event-kind": 3,
-  "human-readable": 1,
+  "event-kind": 1,
+  "human-readable": 2,
   "milestone-done": 1,
   "question-resolved": 2,
   "topic-new": 1,

@@ -48,7 +48,13 @@ import {
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
 import { VIEW_FIXED_WORDS, VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
-import { applyCorrections, foldCorrections, pageLines, reviewedEdits } from "./corrections.ts";
+import {
+  applyCorrections,
+  foldCorrections,
+  pageLines,
+  reviewedEdits,
+  withFixedLinesRestored,
+} from "./corrections.ts";
 import {
   finishDefaultFolder,
   prepareDefaultFolder,
@@ -111,7 +117,7 @@ import {
 import { pageFileInside } from "./page-path.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
 import { topicPages } from "./topic-pages.ts";
-import { viewHeldRecords } from "./topic-held.ts";
+import { topicRules, viewHeldRecords } from "./topic-held.ts";
 import { withHeldDecisions } from "../topics/held-decisions.ts";
 import { decisionTitlesOfCatchUp } from "../topics/decision-titles.ts";
 import { foldViewWriter } from "./writer-fold.ts";
@@ -210,6 +216,9 @@ export function buildPages(
   const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);
   // A topic page lists the notes and signals it holds (`topic-held.ts`).
   const records = viewHeldRecords(read, topics);
+  // Rules stand on the rules page: a topic page counts them, and never
+  // shows an item a model derived from one.
+  const rules = topicRules(read, topics, records);
   // Whom each rule is about, from the shared records with no private
   // region, as every other family the pages show.
   const subjects = foldRuleSubjects(plain);
@@ -226,7 +235,7 @@ export function buildPages(
     rulesPage(store.storeId, prefs, subjects, strings),
     ...decisionsPages(store.storeId, entries, boardDecisions(shared, now), strings, now),
     ...historyPages(store.storeId, entries, strings),
-    ...topicPages(store.storeId, topics, strings, { records }),
+    ...topicPages(store.storeId, topics, strings, { records, rules }),
     ...lanePages(store.storeId, shared, strings),
   ];
   return new Map(models.map((m) => [m.page, applyCorrections(m, corrections)]));
@@ -417,7 +426,12 @@ function renderPageAttempts(
     const rendered = model.lines.map((l) => l.text);
     let lines = rendered;
     if (edited && !privateEdit && base !== null) {
-      lines = mergeLines(pageLines(base.text), pageLines(disk!.toString("utf8")), rendered);
+      const baseLines = pageLines(base.text);
+      lines = mergeLines(
+        baseLines,
+        withFixedLinesRestored(baseLines, base.keys, pageLines(disk!.toString("utf8"))),
+        rendered,
+      );
       if (textCarriesPrivateRegion(textOf(lines))) lines = rendered;
     }
     const match = matchLines(lines, rendered);

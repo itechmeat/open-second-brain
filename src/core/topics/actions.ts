@@ -23,7 +23,7 @@ import type { Authority } from "../store/constants.ts";
 import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import { VIEW_STRINGS } from "../view/i18n.ts";
-import { topicPages } from "../view/topic-pages.ts";
+import { topicPages, type TopicRuleView } from "../view/topic-pages.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_GOAL_KIND,
@@ -430,12 +430,34 @@ function visibleTopic(read: TopicRead, id: string): TopicState {
   return topic;
 }
 
-function shownMarkdown(read: TopicRead, topic: TopicState): string {
+/**
+ * The rules among the records `topic` holds, as its page treats them: the
+ * held signal captures (an item derived from one is not shown) and how
+ * many distinct rules they are (by text; a withheld text counts by id).
+ */
+function shownRules(
+  read: TopicRead,
+  topic: TopicState,
+  configPath: string | undefined,
+): TopicRuleView | undefined {
+  const ids = heldRecordIds(read.fold, topic.id);
+  const store = ids.length === 0 ? null : configuredStore(configPath);
+  if (store === null) return undefined;
+  const signals = readHeldRecords(store, ids).records.filter((r) => r.kind === "signal");
+  const distinct = new Set(signals.map((r) => r.text ?? `#${r.id}`));
+  return {
+    sources: new Set(signals.map((r) => r.id)),
+    learned: new Map([[topic.id, distinct.size]]),
+  };
+}
+
+function shownMarkdown(read: TopicRead, topic: TopicState, rules?: TopicRuleView): string {
   const strings = VIEW_STRINGS;
   // A local caller sees its private topics too; below local reach the
   // fold already holds none.
   const pages = topicPages(read.storeId ?? "", read.fold, strings, {
     includePrivate: !privateWithheld(),
+    ...(rules !== undefined ? { rules } : {}),
   });
   const page = pages.find((p) => p.topic === topic.id && p.page.endsWith("/topic.md"));
   const text = page === undefined ? "" : `${page.lines.map((l) => l.text).join("\n")}\n`;
@@ -617,7 +639,7 @@ export function runTopicAction(
         ...(derived.incomplete ? { decisions_incomplete: true } : {}),
         topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held),
         ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
-        page: shownMarkdown(shown, topic),
+        page: shownMarkdown(shown, topic, shownRules(read, topic, context.configPath)),
       };
     }
     case "review": {

@@ -63,6 +63,20 @@ export interface PageModel {
 /** Key of the id comment line; never mapped to a record. */
 export const ID_LINE_KEY = "#id";
 
+/**
+ * Prefix of the key of a fixed line: a line the renderer derives in full
+ * from other records (a link to a week or a topic, a count) and that says
+ * nothing of its own. An edit of such a line, or its deletion, is not
+ * ingested: no record is written, and the next render writes the line
+ * again. A line the user adds next to one is theirs, as anywhere.
+ */
+export const FIXED_LINE_KEY_PREFIX = "fixed:";
+
+/** Whether `key` names a fixed line ({@link FIXED_LINE_KEY_PREFIX}). */
+export function isFixedLineKey(key: string | null | undefined): boolean {
+  return typeof key === "string" && key.startsWith(FIXED_LINE_KEY_PREFIX);
+}
+
 /** Log event types the pages show. */
 const NOTE_EVENT = "note";
 /** A model verdict on whether a note belongs in the weekly history (design D10). */

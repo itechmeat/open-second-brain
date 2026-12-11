@@ -48,6 +48,11 @@ export interface ClosedFixture {
   readonly still: () => number;
   setClock(ms: number): void;
   signal(text: string, options?: SignalOptions): string;
+  /**
+   * A note with the options of a signal: what a topic item is derived from
+   * (a rule never is), so the event-kind question is asked about notes.
+   */
+  held(text: string, options?: SignalOptions): string;
   seedTopic(title: string, options?: { partition?: StorePartition; scope?: string }): string;
   seedItem(topic: string, kind: string, body: Record<string, unknown>): string;
   holdRecord(topic: string, record: string): void;
@@ -130,6 +135,34 @@ export function closedFixture(options: { readonly bindOwner?: boolean } = {}): C
             },
             raw: null,
             raw_shape: "bare",
+          },
+        },
+        { now },
+      ).record.id;
+    },
+    held(text, opts = {}) {
+      clock += 1000;
+      seq += 1;
+      const origin =
+        opts.at === undefined
+          ? {}
+          : { [MIGRATED_FIELD]: { key: `Brain/log/n${seq}.md`, sum: "0" } };
+      return appendRecord(
+        a,
+        {
+          partition: opts.partition ?? "shared",
+          stream: "log",
+          kind: "log-event",
+          agent: "agent-1",
+          body: {
+            timestamp: new Date(opts.at ?? clock).toISOString(),
+            event_type: "note",
+            ...origin,
+            body: {
+              text,
+              ...(opts.project === null ? {} : { project: opts.project ?? "o2b" }),
+              session: opts.session ?? "s1",
+            },
           },
         },
         { now },

@@ -86,8 +86,12 @@ export interface ViewStrings {
   readonly heldRecords: (count: number, command: string) => string;
   /** The related line naming how many held records a page that lists them could not fit. */
   readonly heldMore: (count: number, command: string) => string;
-  /** The heading of the held rules a topic page lists. */
-  readonly topicRules: string;
+  /**
+   * The one fixed line of a topic page naming how many rules were learned
+   * in its records: the rules themselves stand on the rules page, never as
+   * topic items.
+   */
+  readonly rulesLearned: (count: number) => string;
   /** The kind a held record's line names. */
   readonly heldKind: Readonly<Record<"rule" | "note", string>>;
   readonly archiveTitle: (title: string) => string;
@@ -201,7 +205,8 @@ const EN: ViewStrings = {
   heldRecords: (count, command) =>
     `Holds ${count} record(s) (notes, signals, decisions): \`${command}\` lists them`,
   heldMore: (count, command) => `${count} more record(s) not shown: \`${command}\` lists them all`,
-  topicRules: "Rules and facts",
+  rulesLearned: (count) =>
+    `${count} ${count === 1 ? "rule was" : "rules were"} learned here; every rule stands on the rules page`,
   heldKind: { rule: "rule", note: "note" },
   archiveTitle: (title) => `${title}: archive`,
   archiveIntro: "Entries that moved off the topic page, newest first.",

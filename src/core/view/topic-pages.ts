@@ -50,7 +50,13 @@ import {
 import type { TopicFold, TopicItem, TopicState } from "../topics/fold.ts";
 import { VIEW_TOPIC_ARCHIVE_PAGE, VIEW_TOPIC_PAGE, VIEW_TOPICS_DIR } from "./constants.ts";
 import type { EarnedLogClass, ViewStrings } from "./i18n.ts";
-import { ID_LINE_KEY, plainText, type PageLine, type PageModel } from "./pages.ts";
+import {
+  FIXED_LINE_KEY_PREFIX,
+  ID_LINE_KEY,
+  plainText,
+  type PageLine,
+  type PageModel,
+} from "./pages.ts";
 import type { ViewHeldRecord } from "./topic-held.ts";
 
 /** Longest slug of a topic folder, in code points. */
@@ -73,6 +79,8 @@ export function lineText(text: string, max: number = TOPIC_LINE_TEXT_MAX): strin
 }
 
 const BLANK: PageLine = { key: null, text: "" };
+
+const NO_RULES: ReadonlySet<string> = new Set();
 
 /** The slug of a title: lowercase letters and digits of any script, joined by hyphens. */
 export function topicSlug(title: string): string {
@@ -112,6 +120,20 @@ export interface TopicPageOptions {
    * records the topic holds and the command that lists them.
    */
   readonly records?: ReadonlyMap<string, ViewHeldRecord>;
+  /**
+   * The rules of the read: the record ids of every signal capture (an item
+   * derived from one is a rule re-labelled, never shown), and per topic how
+   * many rules were learned in its records (`topic-held.ts` `topicRules`).
+   */
+  readonly rules?: TopicRuleView;
+}
+
+/** The rules a topic page leaves out, and counts. */
+export interface TopicRuleView {
+  /** Record ids of signal captures: an item whose id is one is derived from a rule. */
+  readonly sources: ReadonlySet<string>;
+  /** Topic id to how many distinct rules were learned in the records it holds. */
+  readonly learned: ReadonlyMap<string, number>;
 }
 
 /** The topics a page is rendered for: existing, not merged away, not private. */
@@ -167,8 +189,15 @@ interface Sections {
 
 const newestFirst = (a: TopicItem, b: TopicItem): number => b.createdAt - a.createdAt;
 
-function sections(topic: TopicState, includePrivate: boolean): Sections {
-  const shown = topic.items.filter((i) => includePrivate || !i.private);
+function sections(
+  topic: TopicState,
+  includePrivate: boolean,
+  ruleSources: ReadonlySet<string>,
+): Sections {
+  // An item derived from a rule (a signal re-labelled as a decision by a
+  // model) is not topic knowledge: the rule stands on the rules page, and
+  // the topic page only counts it.
+  const shown = topic.items.filter((i) => (includePrivate || !i.private) && !ruleSources.has(i.id));
   const milestones = shown.filter((i) => i.kind === "milestone");
   const done = milestones
     .filter((i) => i.done !== undefined)
@@ -227,6 +256,8 @@ interface LineContext {
   readonly held: number;
   /** The held records the page may list, when the caller read them. */
   readonly records: ReadonlyMap<string, ViewHeldRecord> | undefined;
+  /** How many rules were learned in the topic's records. */
+  readonly rulesLearned: number;
 }
 
 /** When an item's event happened: the held record it names, else when it was recorded. */
@@ -234,9 +265,8 @@ function eventAt(c: LineContext, item: TopicItem): number {
   return c.records?.get(item.id)?.at ?? item.createdAt;
 }
 
-/** The held records a page lists, newest first, and how many more it holds. */
+/** The held notes a page lists, newest first, and how many more it holds. */
 interface HeldListing {
-  readonly rules: ViewHeldRecord[];
   readonly notes: ViewHeldRecord[];
   readonly more: number;
 }
@@ -244,20 +274,17 @@ interface HeldListing {
 function heldListing(c: LineContext, fold: TopicFold): HeldListing | null {
   if (c.records === undefined) return null;
   const onPage = new Set(c.topic.items.map((i) => i.id));
+  // Rules are counted, never listed (`rulesLearned`).
   const listable = heldRecordIds(fold, c.topic.id)
     .filter((id) => !onPage.has(id))
     .flatMap((id) => {
       const record = c.records!.get(id);
-      return record === undefined ? [] : [record];
+      return record === undefined || record.kind !== "note" ? [] : [record];
     })
     .toSorted((a, b) => b.at - a.at || compareCodeUnits(a.id, b.id));
   const readable = listable.filter((r) => !r.hidden);
   const shown = readable.slice(0, TOPIC_HELD_SHOWN);
-  return {
-    rules: shown.filter((r) => r.kind === "rule"),
-    notes: shown.filter((r) => r.kind === "note"),
-    more: listable.length - shown.length,
-  };
+  return { notes: shown, more: listable.length - shown.length };
 }
 
 function heldLine(c: LineContext, record: ViewHeldRecord): PageLine {
@@ -382,6 +409,13 @@ function relatedLines(
   // `held-decisions.ts`); the line says how many records there are and how
   // to list them.
   // A page that lists the records names only those it could not fit.
+  const learned = c.rulesLearned;
+  if (learned > 0) {
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:rules`,
+      text: `- ${strings.rulesLearned(learned)}`,
+    });
+  }
   const command = `o2b topic show ${topic.id} --held`;
   if (listing !== null) {
     if (listing.more > 0) {
@@ -408,6 +442,7 @@ function topicPage(
   includePrivate: boolean,
   held: ReadonlyMap<string, number>,
   records: ReadonlyMap<string, ViewHeldRecord> | undefined,
+  rules: TopicRuleView | undefined,
 ): PageModel[] {
   const folder = folders.get(topic.id)!;
   const page = `${folder}/${VIEW_TOPIC_PAGE}`;
@@ -418,8 +453,9 @@ function topicPage(
     key: (rest) => `t:${topic.id}:${rest}`,
     held: held.get(topic.id) ?? 0,
     records,
+    rulesLearned: rules?.learned.get(topic.id) ?? 0,
   };
-  const s = sections(topic, includePrivate);
+  const s = sections(topic, includePrivate, rules?.sources ?? NO_RULES);
   const listing = heldListing(c, fold);
   const archive = hasArchive(s);
   const lines: PageLine[] = [topicIdLine(storeId, page, topic.id), BLANK];
@@ -461,12 +497,6 @@ function topicPage(
       text: `- ${strings.goalProposal(plainText(p.agent), plainText(p.goal))}`,
     })),
   ]);
-  section(
-    lines,
-    c.key("h:rules"),
-    strings.topicRules,
-    (listing?.rules ?? []).map((r) => heldLine(c, r)),
-  );
   // The log, newest first by when each entry happened: the earned entries
   // and the held notes.
   const log: Array<{ readonly at: number; readonly line: PageLine }> = [
@@ -535,6 +565,16 @@ export function topicPages(
   const includePrivate = options.includePrivate === true;
   const held = heldRecordCounts(fold);
   return renderedTopics(fold, options).flatMap((topic) =>
-    topicPage(storeId, fold, topic, folders, strings, includePrivate, held, options.records),
+    topicPage(
+      storeId,
+      fold,
+      topic,
+      folders,
+      strings,
+      includePrivate,
+      held,
+      options.records,
+      options.rules,
+    ),
   );
 }

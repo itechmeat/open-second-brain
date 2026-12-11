@@ -49,14 +49,14 @@ describe("produceTopicQuestions", () => {
     const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
     f.seedTopic("Shard compaction window settings");
     const routed = f.signal("Shard compaction thresholds were tuned today");
-    const held = f.signal("We decided to compact shards monthly");
+    const held = f.held("We decided to compact shards monthly");
     f.holdRecord(shard, held);
     const note = f.note("A note for the weekly history");
     const result = produce();
     const subjects = (op: string) => f.items(op).map((i) => i.body.subject);
     expect(subjects("topic-route")).toEqual([routed]);
     expect(subjects("event-kind")).toEqual([held]);
-    expect(subjects("human-readable")).toEqual([note]);
+    expect(subjects("human-readable")).toEqual([held, note]);
     expect(subjects("topic-same")).toHaveLength(1);
     expect(result.produced).toBe(f.items().length);
     expect(result.left).toBe(0);
@@ -226,5 +226,15 @@ describe("produceTopicQuestions", () => {
     cancelWork(f.queue, item!.id, DREAM_WORK_LIFE_OVER_NOTE);
     expect(produce().produced).toBe(0);
     expect(f.items("topic-route").map((i) => i.body.subject)).toEqual([record]);
+  });
+
+  test("a held rule is never asked what topic item it is; a held note is", () => {
+    const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
+    const rule = f.signal("Always compact shards monthly");
+    const note = f.held("We decided to compact shards monthly");
+    f.holdRecord(shard, rule);
+    f.holdRecord(shard, note);
+    produce();
+    expect(f.items("event-kind").map((i) => i.body.subject)).toEqual([note]);
   });
 });

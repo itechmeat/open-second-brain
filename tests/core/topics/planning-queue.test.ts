@@ -159,7 +159,7 @@ describe("accepted answers become today's writes", () => {
     const topic = f.seedTopic("Shard compaction");
     const question = f.seedItem(topic, TOPIC_QUESTION_KIND, { text: "How often to compact?" });
     const milestone = f.seedItem(topic, TOPIC_MILESTONE_KIND, { text: "Ship monthly compaction" });
-    const record = f.signal("We decided compaction runs monthly; it shipped");
+    const record = f.held("We decided compaction runs monthly; it shipped");
     f.holdRecord(topic, record);
     const note = f.note("Compaction shipped this week");
     for (const [use, name] of [
@@ -192,11 +192,18 @@ describe("accepted answers become today's writes", () => {
     expect(report.derived).toBe(1);
     expect(report.resolutions).toBe(1);
     expect(report.completions).toBe(1);
-    expect(report.hidden).toBe(1);
+    // The held record is a note too (a topic item comes only from notes and
+    // decision events), so the history question hides both notes.
+    expect(report.hidden).toBe(2);
     expect(records("decision")[0]!.body).toMatchObject({ authority: "model", item: record });
     expect(records("question-resolved")[0]!.body).toMatchObject({ question, source: record });
     expect(records("milestone-done")[0]!.body).toMatchObject({ milestone });
-    expect(records("history-verdict")[0]!.body).toMatchObject({ record: note, keep: false });
+    expect(
+      records("history-verdict")
+        .map((r) => r.body["record"])
+        .toSorted(),
+    ).toEqual([record, note].toSorted());
+    expect(records("history-verdict").every((r) => r.body["keep"] === false)).toBe(true);
     for (const item of f.items()) expect(item.state).toBe("finished");
   });
 });

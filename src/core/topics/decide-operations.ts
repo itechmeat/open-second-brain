@@ -732,6 +732,9 @@ function hasDerivedItem(fold: TopicFold, topicId: string, recordId: string): boo
 function kindQuestions(state: TopicQuestionState): ClosedQuestion[] {
   const out: ClosedQuestion[] = [];
   for (const candidate of state.candidates) {
+    // A topic item comes from a note or a decision event, never from a
+    // rule: a signal stays a rule (the rules page), and its topic counts it.
+    if (candidate.kind === "signal") continue;
     const topicId = holderOf(state.fold, candidate);
     if (topicId === null) continue;
     const topic = state.fold.topics.get(topicId);

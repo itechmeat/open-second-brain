@@ -33,7 +33,7 @@ afterEach(() => {
 const FORMER_RECORDS_PER_PASS = TOPIC_DECISION_LIMITS.recordsPerPass;
 
 function held(topic: string, text: string, partition: StorePartition): void {
-  f.holdRecord(topic, f.signal(text, { partition }));
+  f.holdRecord(topic, f.held(text, { partition }));
 }
 
 /** What a hosted provider in shadow was sent for `use`. */

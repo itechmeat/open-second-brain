@@ -20,7 +20,10 @@
  *    does not map takes the generic correction above, and a line it
  *    refuses refuses the whole edit (see {@link reviewedEdits}).
  *
- * The id comment line and blank layout lines are never mapped. The next
+ * The id comment line, blank layout lines and fixed lines (a link or a
+ * count the renderer derives, `pages.ts` `FIXED_LINE_KEY_PREFIX`) are
+ * never mapped: an edit of a fixed line is ignored, and the next render
+ * writes it again. The next
  * render folds the corrections back in (see {@link applyCorrections}), so
  * summary pages (the history, the profile) keep the user's corrections.
  * Corrections fold like every register: authority, then the later clock.
@@ -40,7 +43,7 @@ import { VIEW_STRINGS } from "./i18n.ts";
 import { withoutRuleMarks } from "./rule-pages.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { alignable, diffLines } from "./line-diff.ts";
-import { ID_LINE_KEY, type PageLine, type PageModel } from "./pages.ts";
+import { ID_LINE_KEY, isFixedLineKey, type PageLine, type PageModel } from "./pages.ts";
 import { isTopicEditRefusal, topicAddition, topicCorrection } from "./topic-edits.ts";
 
 export type { EditRecord } from "./edit-record.ts";
@@ -173,7 +176,11 @@ export function applyCorrections(
   }
   const lines: PageLine[] = [];
   const emit = (line: PageLine): void => {
-    const override = line.key !== null ? corrections.overrides.get(line.key) : undefined;
+    // A fixed line is always the renderer's own: no correction applies to it.
+    const override =
+      line.key !== null && !isFixedLineKey(line.key)
+        ? corrections.overrides.get(line.key)
+        : undefined;
     if (override === null) {
       // hidden, but what was added after it still shows
     } else {
@@ -301,6 +308,9 @@ export function editOutcome(
         if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
         continue;
       }
+      // A fixed line reworded or emptied is not the user's to change: the
+      // next render writes it again.
+      if (isFixedLineKey(key)) continue;
       // A line cleared down to its list marker is emptied too.
       const emptied = text.replace(BARE_LIST_MARKER_RE, "").trim() === "";
       const before = base[hunk.baseStart + p]!;
@@ -309,7 +319,7 @@ export function editOutcome(
     }
     for (let p = paired; p < baseLen; p++) {
       const key = baseKeys[hunk.baseStart + p] ?? null;
-      if (key !== null && key !== ID_LINE_KEY) {
+      if (key !== null && key !== ID_LINE_KEY && !isFixedLineKey(key)) {
         correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
       }
     }
@@ -402,7 +412,9 @@ export function reviewedEdits(
   if (!alignable(base, edited)) return refused("unalignable", REFUSAL_DETAIL.unalignable);
   const { records, refusals } = editOutcome(page, base, baseKeys, edited);
   if (refusals.length > 0) return refused("refused-line", [...new Set(refusals)].join("; "));
-  const keyed = baseKeys.filter((k) => k !== null && k !== ID_LINE_KEY).length;
+  const keyed = baseKeys.filter(
+    (k) => k !== null && k !== ID_LINE_KEY && !isFixedLineKey(k),
+  ).length;
   const deleted = records.filter(isDeletion).length;
   if (deleted >= MASS_DELETION_MIN && deleted > keyed * MASS_DELETION_SHARE) {
     return refused(
@@ -420,6 +432,41 @@ function isDeletion(record: EditRecord): boolean {
   if (record.stream === "topics") return record.body["removed"] === true || record.kind === "undo";
   const fields = record.body["fields"] as Record<string, unknown> | undefined;
   return record.kind === PREFERENCE_SET_KIND && fields?.["status"] === RETIRED;
+}
+
+/**
+ * `edited` with every fixed line of `base` (`pages.ts` `isFixedLineKey`)
+ * as the render left it: a fixed line reworded is reworded back, one
+ * deleted is put back where it stood; every other change stays. The merge
+ * that keeps a user's edit of a line the render did not change then never
+ * keeps an edit of a fixed line, so the next render writes it again.
+ */
+export function withFixedLinesRestored(
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+): string[] {
+  if (!baseKeys.some(isFixedLineKey)) return [...edited];
+  const out: string[] = [];
+  let at = 0;
+  for (const hunk of diffLines(base, edited)) {
+    out.push(...edited.slice(at, hunk.otherStart));
+    const baseLen = hunk.baseEnd - hunk.baseStart;
+    const otherLen = hunk.otherEnd - hunk.otherStart;
+    const paired = Math.min(baseLen, otherLen);
+    for (let p = 0; p < paired; p++) {
+      const b = hunk.baseStart + p;
+      out.push(isFixedLineKey(baseKeys[b]) ? base[b]! : edited[hunk.otherStart + p]!);
+    }
+    for (let p = paired; p < baseLen; p++) {
+      const b = hunk.baseStart + p;
+      if (isFixedLineKey(baseKeys[b])) out.push(base[b]!);
+    }
+    out.push(...edited.slice(hunk.otherStart + paired, hunk.otherEnd));
+    at = hunk.otherEnd;
+  }
+  out.push(...edited.slice(at));
+  return out;
 }
 
 /** Split page text into lines: BOM dropped, CRLF and CR read as LF, one trailing newline ignored. */

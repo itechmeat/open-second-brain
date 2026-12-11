@@ -165,7 +165,7 @@ function sevenItems(): void {
   const shard = f.seedTopic("Shard compaction keeps monthly shard files small");
   f.seedTopic("Shard compaction window settings");
   f.signal("Shard compaction thresholds were tuned today");
-  f.holdRecord(shard, f.signal("We decided to compact shards monthly"));
+  f.holdRecord(shard, f.held("We decided to compact shards monthly"));
   f.note("A note for the weekly history");
   f.seedItem(shard, TOPIC_QUESTION_KIND, { text: "Which compaction window ships first" });
   f.holdRecord(shard, f.signal("Shard compaction window answered: the nightly one ships first"));
