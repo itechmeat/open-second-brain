@@ -255,8 +255,13 @@ export const PULSE_DEFAULT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 /** How long an item's author may stay silent before the item is marked stale: three days. */
 export const PULSE_STALE_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** Most characters of the session start block, in the host's measure (design D11). */
-export const PULSE_BLOCK_CHARS = 400;
+/**
+ * Most characters of the session start block, in the host's measure
+ * (design D11). 400 until the footer gained the ask rule's clause (the
+ * pulse ask rule); 470 keeps the room the items had, the line that names
+ * a non-English board's language included.
+ */
+export const PULSE_BLOCK_CHARS = 470;
 /** The fence origin of the text the board hands an agent: the session block and the reply lines. */
 export const PULSE_BLOCK_ORIGIN = "pulse-board";
 /** The preview budget of `brain_pulse`'s answer, in characters (design D8). */

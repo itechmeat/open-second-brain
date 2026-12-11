@@ -15,7 +15,10 @@ import {
   decisionModelModeFor,
   resolveDecisionModelConfig,
 } from "../../../src/core/decision-model/config.ts";
-import { DECISION_MODEL_USES } from "../../../src/core/decision-model/contract.ts";
+import {
+  DECISION_MODEL_USES,
+  FIXED_THRESHOLD_USES,
+} from "../../../src/core/decision-model/contract.ts";
 import {
   buildDecisionModelCheck,
   renderDecisionModelCheck,
@@ -61,6 +64,11 @@ function config(profile: string): Record<string, string> {
 
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY };
 
+/** The one use whose fixed threshold is never held for want of a tuned one. */
+const HELD = DECISION_MODEL_USES.filter(
+  (use) => !(FIXED_THRESHOLD_USES as ReadonlyArray<string>).includes(use),
+);
+
 describe("enforce on an untuned threshold profile runs as shadow for every use", () => {
   for (const profile of Object.keys(PROFILES)) {
     test(profile, async () => {
@@ -72,11 +80,14 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
       });
       expect(cfg.status).toBe("active");
       expect(cfg.thresholdProfile).toBe(profile);
-      expect(cfg.shadowOnlyUses).toEqual([...DECISION_MODEL_USES]);
+      // `pulse_ask` keeps its enforce: its one threshold is fixed, not tuned.
+      expect(cfg.shadowOnlyUses).toEqual(HELD);
 
       for (const use of DECISION_MODEL_USES) {
         expect(`${use}: ${cfg.configuredUses[use]}`).toBe(`${use}: enforce`);
-        expect(`${use}: ${decisionModelModeFor(cfg, use)}`).toBe(`${use}: shadow`);
+        expect(`${use}: ${decisionModelModeFor(cfg, use)}`).toBe(
+          `${use}: ${(FIXED_THRESHOLD_USES as ReadonlyArray<string>).includes(use) ? "enforce" : "shadow"}`,
+        );
         const result = await runDecision(
           use,
           () => ({
@@ -89,23 +100,28 @@ describe("enforce on an untuned threshold profile runs as shadow for every use",
           { config: cfg, provider: new FakeDecisionProvider() },
         );
         expect(`${use}: ${result.status}`).toBe(`${use}: ok`);
-        expect(result.status === "ok" ? `${use}: ${result.mode}` : "").toBe(`${use}: shadow`);
+        expect(result.status === "ok" ? `${use}: ${result.mode}` : "").toBe(
+          `${use}: ${(FIXED_THRESHOLD_USES as ReadonlyArray<string>).includes(use) ? "enforce" : "shadow"}`,
+        );
       }
       const records = listDecisionModelCalls(vault);
       expect(records.map((r) => String(r.payload["use"])).toSorted()).toEqual(
         [...DECISION_MODEL_USES].toSorted(),
       );
-      expect(new Set(records.map((r) => r.payload["mode"]))).toEqual(new Set(["shadow"]));
+      // One record carries the fixed-threshold use's enforce, the rest shadow.
+      expect(records.filter((r) => r.payload["mode"] === "enforce")).toHaveLength(
+        FIXED_THRESHOLD_USES.length,
+      );
     });
   }
 
   test("check lists every use and names each shadow-only one", async () => {
     const report = await buildDecisionModelCheck({ config: config("laya"), vault, env: ENV });
-    expect(report.shadow_only_uses).toEqual([...DECISION_MODEL_USES]);
+    expect(report.shadow_only_uses).toEqual(HELD);
     const text = renderDecisionModelCheck(report);
     const usesLine = text.split("\n").find((line) => line.startsWith("  uses: ")) ?? "";
     expect(usesLine).toBe(`  uses: ${DECISION_MODEL_USES.map((u) => `${u}:enforce`).join(", ")}`);
     const warning = text.split("\n").find((line) => line.includes("enforce runs as shadow")) ?? "";
-    for (const use of DECISION_MODEL_USES) expect(warning).toContain(use);
+    for (const use of HELD) expect(warning).toContain(use);
   });
 });

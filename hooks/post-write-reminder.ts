@@ -34,6 +34,7 @@ import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { detectHookRuntime, isArtifactToolName } from "./lib/detect.ts";
 import { postWriteNudge, postWriteReminder } from "./lib/messages.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Markers older than this are pruned opportunistically. */
 const MARKER_TTL_MS = 48 * 3600 * 1000;
@@ -85,6 +86,7 @@ function pruneStaleMarkers(dir: string): void {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   let payload;
   try {
     payload = asHookPayload(await readHookInput());

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,8 @@ import { initStore } from "../../src/core/store/store-init.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { answerAll, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
+import { deviceHookAuditDir } from "../../src/core/view/auto-render.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -55,6 +57,52 @@ function ccAssistantToolUse(name: string, input: Record<string, unknown> = {}): 
 function writeTranscript(lines: readonly string[]): string {
   const path = join(tmp, "transcript.jsonl");
   writeFileSync(path, lines.join("\n") + "\n");
+  return path;
+}
+
+/**
+ * A transcript of one turn: a brain_pulse write raising a question and
+ * the board's `answer` to it. Only an answer that took the raise silences
+ * the ask check.
+ */
+function transcriptWith(name: string, answer: unknown): string {
+  const path = join(tmp, `transcript-${name}.jsonl`);
+  writeFileSync(
+    path,
+    [
+      JSON.stringify({ type: "user", message: { role: "user", content: "Pick a schema." } }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_pulse",
+              name: "mcp__open-second-brain__brain_pulse",
+              input: {
+                op: "write",
+                changes: [{ action: "raise", kind: "question", summary: "Which schema?" }],
+              },
+            },
+          ],
+        },
+      }),
+      JSON.stringify({
+        type: "user",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "toolu_pulse",
+              content: [{ type: "text", text: JSON.stringify(answer) }],
+            },
+          ],
+        },
+      }),
+    ].join("\n") + "\n",
+  );
   return path;
 }
 
@@ -549,7 +597,7 @@ describe("the end-of-turn ask check", () => {
     OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "0",
   };
   const QUESTION = "Which schema should I keep?";
-  const ASK = pulseAskText([QUESTION]);
+  const ASK = pulseAskText([QUESTION], "question_mark");
   const MESSAGE = `The parser is done.\n${QUESTION}`;
 
   /** A Claude Code Stop payload of the alpha folder ending with `message`. */
@@ -634,7 +682,7 @@ describe("the end-of-turn ask check", () => {
     );
     expect(noticed).toMatchObject({ status: "ok", results: [{ token: "al2" }] });
     const line = "The release is out. Shall I announce it? =al2";
-    const text = pulseAskText([line]);
+    const text = pulseAskText([line], "question_mark");
     expect(await runHook(claudeStop(line), PERSON)).toEqual({ stdout: claudeAsk(text), exit: 0 });
     expect(JSON.parse((await runHook(codexStop(line), PERSON)).stdout)).toEqual({
       decision: "block",
@@ -674,6 +722,88 @@ describe("the end-of-turn ask check", () => {
         run: { stdout: "", exit: 0 },
       });
     }
+  });
+
+  // The pulse ask rule: a closing line that waits for the owner's word has
+  // no question mark; where a decision model is enabled the hook asks it.
+  test("with a decision model enabled, a turn that waits for the owner's word continues once from the model's verdict, and the audit names the source", async () => {
+    const server = await startFakeSystemOne();
+    try {
+      server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
+      const config = join(tmp, "config-ask-model.yaml");
+      writeFileSync(
+        config,
+        `decision_model_enabled: "true"\ndecision_model_provider: "laya"\ndecision_model_base_url: ${server.url}\n`,
+      );
+      const env = { ...PERSON, OPEN_SECOND_BRAIN_CONFIG: config };
+      const WAITING = "The patch is ready. Waiting for your word.";
+      const text = pulseAskText(["The patch is ready. Waiting for your word."], "model");
+      const run = await runHook(claudeStop(WAITING), env);
+      expect(run).toEqual({ stdout: claudeAsk(text), exit: 0 });
+      // The model saw the closing prose alone, under the use's one question.
+      expect(server.requests).toHaveLength(1);
+      expect(server.requests[0]!.body["questions"]).toHaveProperty("waits");
+      expect(server.requests[0]!.body["state"]).toEqual({
+        prompt: "",
+        answer: "The patch is ready. Waiting for your word.",
+      });
+      expect(server.requests[0]!.bodyText).toContain("Waiting for your word.");
+      // The audit line names where the verdict came from.
+      const dir = deviceHookAuditDir();
+      expect(dir).not.toBeNull();
+      const lines = readdirSync(dir!)
+        .flatMap((name) => readFileSync(join(dir!, name), "utf8").split("\n"))
+        .filter((line) => line.includes('"pulse_ask_check"'));
+      expect(lines.length).toBeGreaterThanOrEqual(1);
+      expect(JSON.parse(lines.at(-1)!)).toMatchObject({
+        action: "pulse_ask_check",
+        details: { source: "model", verdict_source: "decision model" },
+      });
+      // Under the threshold the same turn ends: the model said complete.
+      server.setReply((req) => ({ json: answerAll(req, () => 0.2) }));
+      expect(await runHook(claudeStop(WAITING), env)).toEqual({ stdout: "", exit: 0 });
+      // The question-mark rule is audited with its own source.
+      expect(await runHook(claudeStop(MESSAGE), env)).toEqual({ stdout: claudeAsk(ASK), exit: 0 });
+      const audited = readdirSync(dir!)
+        .flatMap((name) => readFileSync(join(dir!, name), "utf8").split("\n"))
+        .filter((line) => line.includes('"pulse_ask_check"'));
+      expect(JSON.parse(audited.at(-1)!)).toMatchObject({
+        details: { source: "question_mark", verdict_source: "question mark" },
+      });
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("a turn whose ask the board took is left alone; a refused attempt is not", async () => {
+    // The answer as the board gives it: every accepted change of an item
+    // carries the item's kind and state after it.
+    const taken = transcriptWith("taken", {
+      status: "ok",
+      results: [
+        {
+          index: 0,
+          action: "raise",
+          token: "al2",
+          outcome: "recorded",
+          kind: "question",
+          state: "open",
+        },
+      ],
+    });
+    const refused = transcriptWith("refused", {
+      status: "refused",
+      reason: "invalid",
+      refusals: [{ index: 0, action: "raise", field: "change_text" }],
+    });
+    expect(await runHook(claudeStop(QUESTION, { transcript_path: taken }), PERSON)).toEqual({
+      stdout: "",
+      exit: 0,
+    });
+    expect(await runHook(claudeStop(QUESTION, { transcript_path: refused }), PERSON)).toEqual({
+      stdout: claudeAsk(ASK),
+      exit: 0,
+    });
   });
 
   // Review finding 1: the snapshot is read only when it is a regular file

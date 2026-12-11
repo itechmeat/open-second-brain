@@ -451,8 +451,12 @@ describe("the transcript path index (session-log-profiles D5)", () => {
     } finally {
       release();
     }
-    // With the lock free again both go through.
-    expect(recordSessionTranscriptPath(HOME, "s2", S, at(0), HELD)).toBe(true);
+    // With the lock free again both go through. The write's own deadline
+    // is not what this step checks: it gets room for a slow disk (its two
+    // flushes outlasted the hooks' 250 ms on a busy test runner).
+    expect(
+      recordSessionTranscriptPath(HOME, "s2", S, at(0), { held: () => true, budgetMs: 10_000 }),
+    ).toBe(true);
     expect(clearSessionPaths(HOME, { lockWaitMs: 0 })).toBe(true);
     expect(existsSync(sessionPathsPath(HOME.storeId))).toBe(false);
     // The lock leaves no folder behind.

@@ -257,6 +257,8 @@ const isSnapshotItem = (i: unknown): boolean =>
   isDate(i["raised_at"]) &&
   isDate(i["updated_at"]) &&
   isString(i["updated_device"]) &&
+  // Absent in a snapshot of an earlier release, which a reader takes as `null`.
+  (i["session"] === undefined || isNullableString(i["session"])) &&
   (i["notice_changed_at"] === undefined || isNullableDate(i["notice_changed_at"])) &&
   typeof i["stale"] === "boolean" &&
   Array.isArray(i["answers"]) &&
@@ -561,6 +563,7 @@ function snapshotItem(item: FoldedItem, items: ReadonlyMap<string, FoldedItem>):
     raised_at: isoOf(item.raisedAt),
     updated_at: isoOf(item.updatedAt),
     updated_device: item.updatedDevice,
+    session: item.session,
     notice_changed_at: isoOf(item.noticeChangedAt),
     stale: item.stale,
     answers: item.answers

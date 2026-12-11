@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { utf16Length } from "../../../hooks/lib/host-context-ceiling.ts";
+import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { PULSE_CHANGE_TEXT_MAX, PULSE_SUMMARY_MAX } from "../../../src/core/pulse/constants.ts";
 import {
   PULSE_STRINGS,
@@ -79,7 +80,7 @@ describe("a board whose language is ru", () => {
         "Pulse board (ru), project alpha: 1 open, 0 answered, 0 notices, 0 stale.",
         OWNER_LINE,
         `=1 question blocked: ${RU_SUMMARY}`,
-        PULSE_STRINGS.blockFooter,
+        `${PULSE_STRINGS.blockFooter} ${PULSE_ASK_RULE.footer}`,
       ]);
     } finally {
       setSystemTime();

@@ -709,6 +709,11 @@ export class MCPServer {
     params: Record<string, unknown>,
     requestIdentity?: RequestIdentity,
   ): Record<string, unknown> {
+    const clientInfo = params["clientInfo"];
+    if (typeof clientInfo === "object" && clientInfo !== null && !Array.isArray(clientInfo)) {
+      // Kept for the outdated-server mark only: the pulse page names the host to restart.
+      this.staleGuard.noteClient((clientInfo as Record<string, unknown>)["name"]);
+    }
     const clientVersion = params["protocolVersion"];
     const negotiated = typeof clientVersion === "string" ? clientVersion : PROTOCOL_VERSION;
     // The handshake is the third site that read the config before any

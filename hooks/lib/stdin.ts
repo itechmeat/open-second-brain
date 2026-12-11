@@ -74,11 +74,20 @@ export interface HookPayloadBase {
  * use snake_case keys and a PascalCase value (`hook_event_name:
  * "SessionStart"`). Each tuple maps a grok key to its internal snake_case
  * equivalent; the optional transform reshapes the value. Verified against grok
- * 0.2.45 (`~/.grok/docs/user-guide/10-hooks.md`).
+ * 0.2.45 and 1.0.106 (`~/.grok/docs/user-guide/10-hooks.md`): `cwd` is the
+ * same key on every host and needs no mapping.
  */
 const GROK_KEY_MAP: ReadonlyArray<readonly [string, string, ((v: unknown) => unknown)?]> = [
   ["hookEventName", "hook_event_name", snakeToPascalEvent],
   ["sessionId", "session_id"],
+  // A Stop of Grok Build: its final message and the flag of a continued
+  // turn, mapped so the end-of-turn ask check reads them on a Grok that
+  // sends the camelCase key alone (grok 1.0 also sends the snake_case
+  // spelling, which then wins, since a key that is present is never
+  // overwritten). Without `stopHookActive` the check would fire again on
+  // each continuation, up to the host's own cap.
+  ["lastAssistantMessage", "last_assistant_message"],
+  ["stopHookActive", "stop_hook_active"],
   ["toolName", "tool_name"],
   ["toolInput", "tool_input"],
   ["toolResponse", "tool_response"],

@@ -41,6 +41,7 @@ import {
   type PulseWriteInput,
 } from "../../core/pulse/handler.ts";
 import { pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } from "../../core/pulse/identity.ts";
+import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
@@ -324,11 +325,11 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     kind: "write",
     // The head is the notice rule's wording for the tool (design D1 of
     // change pulse-notices); op, scope and tokens describe every read.
-    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}. write: lines, changes (item changes carry change_text, spoken_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.`,
+    description: `Pulse board: ${PULSE_NOTICE_RULE.tool}; ${PULSE_ASK_RULE.toolAsk}. write: lines, changes (change_text, spoken_text; rename: letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from another project. In board language.`,
     inputSchema: {
       type: "object",
       properties: {
-        op: { type: "string", enum: [...OPS], description: "read the board, or write to it." },
+        op: { type: "string", enum: [...OPS], description: PULSE_ASK_RULE.op },
         scope: {
           type: "string",
           enum: ["project", "all"],
@@ -456,13 +457,11 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               waiting: {
                 type: ["string", "null"],
                 enum: [...PULSE_WAITING, null],
-                description:
-                  "raise (not notice), edit, reopen: blocked, or continuing with meanwhile.",
+                description: PULSE_ASK_RULE.waiting,
               },
               meanwhile: {
                 ...nullableString,
-                description:
-                  "What the agent does while it waits (with continuing), in the board language.",
+                description: PULSE_ASK_RULE.meanwhile,
               },
               deadline: {
                 ...nullableString,

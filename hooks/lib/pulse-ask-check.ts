@@ -22,11 +22,15 @@
  * literal, and the search goes on right after it. Each line is then
  * judged by its own text outside the spans, so the text between a span
  * that closes and the next one that opens counts, and a span that never
- * closes leaves the earlier spans as they are. A fence
- * is three or more backticks or tildes after any indentation and the
- * markers of the list items that hold it (`- `, `* `, `+ `, `1. `, `1) `),
- * and a backtick fence's info text holds no backtick; it is closed by a
- * line of the same mark at least as long, at any indentation. A token reference at the end after the question mark is a
+ * closes leaves the earlier spans as they are. Fences are found by the one
+ * fence parser of the ask check (`fencedLineMask` of
+ * `src/core/pulse/ask-verdict.ts`): three or more backticks or tildes
+ * after any indentation and the markers of the list items and quotes that
+ * hold it (`- `, `* `, `+ `, `1. `, `1) `, `> `), a backtick fence's info
+ * text holding no backtick; it is closed by a line of the same mark at
+ * least as long, between its container's content column and three columns
+ * past the opening run, and a fence that never closes runs to the end. A
+ * token reference at the end after the question mark is a
  * reply-sign reference or a bare word of a token's form (`o2b4`), alone or
  * in brackets, at most eight of them. A token written after the question
  * mark is that line's token, checked like any other, so
@@ -63,19 +67,69 @@
  * still does its own work on every Stop: the guardrail's switch in the
  * machine config, the transcript and the hand-over.
  *
+ * The other half of the rule (the pulse ask rule, both halves): no item
+ * on the board means nothing is asked, so an agent never ends a turn
+ * waiting for the owner's word. A closing line such as "Waiting for your
+ * word" or "Say do the pass and I will" has no question mark, so:
+ *
+ * 1. Structural gates first, no prose read. The check stays silent when
+ *    this turn's writes left a live ask on the board, as the board's
+ *    answers in the transcript prove it (the turn's `brain_pulse` calls
+ *    and writes through the shell bridge `o2b tool-call brain_pulse`, the
+ *    bridge's printed MCP envelope unwrapped to its `structuredContent`,
+ *    read in order: an item the turn raised or edited counts when, after
+ *    the turn's last accepted change to it, its `kind` is a question, an
+ *    approval or an action and its `state` is open or answered; a refusal,
+ *    an error, a missing result, a notice and an item the turn closed or
+ *    withdrew last count for nothing), when the session already holds an open
+ *    ask of its own (the snapshot item's `session`, the stamp of the
+ *    session that raised it, equal to this session's stamp), or when the
+ *    payload says background work is still running (`background_tasks`
+ *    of Claude Code, `backgroundTasks` of Grok Build: a non-empty list).
+ * 2. The question-mark rule above, as before: its hit names the source
+ *    `question_mark`.
+ * 3. Where none fired, the last line of the closing prose names no ask's
+ *    token, and a decision model is configured and enabled for
+ *    the `pulse_ask` use (`src/core/pulse/ask-verdict.ts`; on by default
+ *    where an enabled decision model may enforce, never enabling one;
+ *    prepared only then, `askVerdictRequest`): the closing
+ *    prose of the message, code and quoted lines removed, and the head of
+ *    the owner's last message from the transcript (none when the person
+ *    did not start the turn), both cut, go to the
+ *    model for one binary verdict under the hook's budget, fail open. A
+ *    verdict of waiting is a hit with the source `model`. With no decision
+ *    model nothing guesses from phrases: an ask without a question mark is
+ *    still missed there.
+ *
+ * The text of a hit names two ways and no third: raise the item and name
+ * its token on that line, or take the decision and do the step now.
+ *
  * Limits (stated in the spec and the documentation): an advisory
- * heuristic. It misses an ask without a question mark, takes a rhetorical
- * or quoted question outside code for an ask, cannot tell that the token on
- * a line belongs to that line's question, and guarantees nothing about what
- * the agent then does. The hook continues the turn at most once
- * (`stop_hook_active`). Never throws.
+ * heuristic. The question-mark rule takes a rhetorical or quoted question
+ * outside code for an ask and cannot tell that the token on a line belongs
+ * to that line's question; the model's verdict is a probability held to a
+ * threshold, wrong sometimes in both directions; neither guarantees
+ * anything about what the agent then does. The hook continues the turn at
+ * most once (`stop_hook_active`). Never throws.
  */
 
+import { sessionStamp } from "../../src/core/agent-context/session-identity.ts";
 import { resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
+import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
+import {
+  askVerdictConfig,
+  askVerdictRequest,
+  fencedLineMask,
+  runAskVerdict,
+  type AskVerdictFn,
+} from "../../src/core/pulse/ask-verdict.ts";
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../src/core/pulse/constants.ts";
 import { TOKEN_PATTERN } from "../../src/core/pulse/resolver.ts";
+import { detectHookRuntime, runsPulseToolWrite } from "./detect.ts";
 import { automatedRun } from "./automated-run.ts";
 import type { HookPayloadBase } from "./stdin.ts";
+import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
+import type { ToolResult, TurnSignal } from "./transcript.ts";
 
 /** The item kind whose token covers no question: a notice asks the owner nothing. */
 const NOTICE_KIND = "notice";
@@ -91,15 +145,6 @@ const CLOSING_MARKS: ReadonlySet<string> = new Set(["*", "_", '"', "'", "”", "
 
 /** The marks that end a question. */
 const QUESTION_MARKS: ReadonlySet<string> = new Set(["?", "？"]);
-
-/**
- * A fence's opening: any indentation and the markers of the list items
- * that hold it, then three or more backticks or tildes, then its info text.
- */
-const FENCE_OPEN_RE = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*(`{3,}|~{3,})(.*)$/;
-
-/** A fence's closing: a run of backticks or tildes alone on its line, at any indentation. */
-const FENCE_CLOSE_RE = /^\s*(`{3,}|~{3,})\s*$/;
 
 /**
  * A token reference at the end of what stands after the question mark:
@@ -233,32 +278,15 @@ function paragraphQuestionLines(lines: ReadonlyArray<string>): string[] {
  */
 export function questionLines(message: string): string[] {
   const out: string[] = [];
-  let fence: { readonly mark: string; readonly length: number } | null = null;
   let paragraph: string[] = [];
   const flush = (): void => {
     if (paragraph.length > 0) out.push(...paragraphQuestionLines(paragraph));
     paragraph = [];
   };
-  for (const line of message.split(/\r\n|\r|\n/)) {
-    if (fence !== null) {
-      // Only a fence of the same mark, at least as long, with nothing after it, closes.
-      const run = FENCE_CLOSE_RE.exec(line)?.[1];
-      if (run !== undefined && run[0] === fence.mark && run.length >= fence.length) fence = null;
-      continue;
-    }
-    if (line.trim() === "") {
-      flush();
-      continue;
-    }
-    const opening = FENCE_OPEN_RE.exec(line);
-    // A backtick fence's info text holds no backtick (CommonMark).
-    if (opening !== null && !(opening[1]![0] === "`" && opening[2]!.includes("`"))) {
-      flush();
-      const run = opening[1]!;
-      fence = { mark: run[0]!, length: run.length };
-      continue;
-    }
-    if (line.trimStart().startsWith(">")) {
+  const lines = message.split(/\r\n|\r|\n/);
+  const fenced = fencedLineMask(lines);
+  for (const [i, line] of lines.entries()) {
+    if (fenced[i] === true || line.trim() === "" || line.trimStart().startsWith(">")) {
       flush();
       continue;
     }
@@ -302,6 +330,169 @@ export function uncoveredQuestionLines(message: string, tokens: Iterable<string>
   return questionLines(message).filter((line) => !known.some((t) => namesToken(line, t)));
 }
 
+/** Where a hit came from: the question-mark rule or the decision model. */
+export type PulseAskSource = "question_mark" | "model";
+
+/** A hit: the text that continues the turn, and where it came from. */
+export interface PulseAskVerdict {
+  readonly text: string;
+  readonly source: PulseAskSource;
+}
+
+/** The verdict source as the audit line names it. */
+export function verdictSourceText(source: PulseAskSource): string {
+  return source === "model" ? "decision model" : "question mark";
+}
+
+export { PULSE_ASK_DECISION_WAIT_MS } from "../../src/core/pulse/ask-verdict.ts";
+
+/** A tool call of `brain_pulse`, bare or under a server's prefix. */
+const PULSE_TOOL_NAME_RE = /(?:^|__)brain_pulse$/u;
+
+/** The changes of a write that put an ask on the board or edit one. */
+const ASK_ACTIONS: ReadonlySet<string> = new Set(["raise", "edit"]);
+
+/** The kinds of an item that ask the owner something. */
+const ASK_KINDS: ReadonlySet<string> = new Set(["question", "approval", "action"]);
+
+/** The states of an item that still asks: open, or answered and not yet closed. */
+const LIVE_STATES: ReadonlySet<string> = new Set(["open", "answered"]);
+
+/** The outcomes of a change the board took: a refused write has none. */
+const ACCEPTED_OUTCOMES: ReadonlySet<string> = new Set(["recorded", "updated", "already_recorded"]);
+
+/** One result of a write's answer, as the gate reads it. */
+interface AnswerResult {
+  readonly action?: unknown;
+  readonly token?: unknown;
+  readonly outcome?: unknown;
+  readonly kind?: unknown;
+  readonly state?: unknown;
+}
+
+/** A `brain_pulse` write answer, as the gate reads it. */
+interface WriteAnswer {
+  readonly status?: unknown;
+  readonly results?: unknown;
+}
+
+/** `candidate` read as a JSON object, else null. */
+function parseObject(candidate: string): Record<string, unknown> | null {
+  try {
+    const value = JSON.parse(candidate) as unknown;
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The write answer a call's result text holds, else null. The text is the
+ * answer itself (an MCP call in the host's transcript), or the MCP
+ * envelope the shell bridge `o2b tool-call` prints, whose
+ * `structuredContent` is the answer and whose `isError` marks a failed
+ * call; either may stand after other lines of a wrapped output, so the
+ * text from its first `{` to its last `}` is read when the whole is not
+ * JSON.
+ */
+function writeAnswerOf(text: string): WriteAnswer | null {
+  let value = parseObject(text.trim());
+  if (value === null) {
+    const from = text.indexOf("{");
+    const to = text.lastIndexOf("}");
+    value = from === -1 || to <= from ? null : parseObject(text.slice(from, to + 1));
+  }
+  if (value === null) return null;
+  if ("structuredContent" in value) {
+    const structured = value["structuredContent"];
+    if (value["isError"] === true || structured === null || typeof structured !== "object")
+      return null;
+    return structured as WriteAnswer;
+  }
+  return value as WriteAnswer;
+}
+
+/**
+ * The accepted results of a call's write answer, in the order the board
+ * took them: a result that is no error and an answer `ok`; none for a
+ * refusal, an error, a missing result or a read.
+ */
+function acceptedResults(result: ToolResult | null | undefined): ReadonlyArray<AnswerResult> {
+  if (result === null || result === undefined || result.isError) return [];
+  const answer = writeAnswerOf(result.text);
+  if (answer === null || answer.status !== "ok" || !Array.isArray(answer.results)) return [];
+  return (answer.results as ReadonlyArray<AnswerResult | null>).filter(
+    (r): r is AnswerResult =>
+      r !== null && typeof r === "object" && ACCEPTED_OUTCOMES.has(String(r.outcome)),
+  );
+}
+
+/**
+ * Whether the turn left a live ask on the board, by what the board
+ * answered: the turn's `brain_pulse` calls and writes through the shell
+ * bridge `o2b tool-call brain_pulse`, read in their order, follow each
+ * item by its token to the state after the turn's last accepted change to
+ * it. The turn is exempt when an item it raised or edited is, after that
+ * last change, a question, an approval or an action that is open or
+ * answered (the `kind` and `state` every accepted change of an item
+ * carries). An item the turn itself closed or withdrew last, a notice, and
+ * an item whose last change carries no kind or state (an earlier release)
+ * prove nothing.
+ */
+function turnRaisedAsk(turn: TurnSignal | null): boolean {
+  if (turn === null) return false;
+  const items = new Map<string, { asked: boolean; kind: string | null; state: string | null }>();
+  for (const call of turn.toolCalls) {
+    const write =
+      PULSE_TOOL_NAME_RE.test(call.name) ||
+      (call.command !== undefined && runsPulseToolWrite(call.command));
+    if (!write) continue;
+    for (const r of acceptedResults(call.result)) {
+      if (typeof r.token !== "string") continue;
+      const token = r.token.toLowerCase();
+      const item = items.get(token) ?? { asked: false, kind: null, state: null };
+      item.asked ||= ASK_ACTIONS.has(String(r.action));
+      item.kind = typeof r.kind === "string" ? r.kind : null;
+      item.state = typeof r.state === "string" ? r.state : null;
+      items.set(token, item);
+    }
+  }
+  return [...items.values()].some(
+    (item) =>
+      item.asked &&
+      item.kind !== null &&
+      ASK_KINDS.has(item.kind) &&
+      item.state !== null &&
+      LIVE_STATES.has(item.state),
+  );
+}
+
+/** One item of a snapshot, as the two gates below read it. */
+interface GateItem {
+  readonly state: string;
+  readonly kind: string;
+  readonly session?: string | null;
+}
+
+/**
+ * Whether `snapshot` holds an open ask raised by the session whose stamp
+ * is `session`: any project, a question, an approval or an action. An item
+ * of a snapshot that names no session (an earlier release) is no one's.
+ */
+function openAskOfSession(
+  snapshot: { readonly groups: ReadonlyArray<{ readonly items: ReadonlyArray<GateItem> }> },
+  session: string | null,
+): boolean {
+  if (session === null) return false;
+  return snapshot.groups.some((group) =>
+    group.items.some(
+      (item) => item.state === "open" && item.kind !== NOTICE_KIND && item.session === session,
+    ),
+  );
+}
+
 /** One line, cut to {@link PULSE_ASK_QUOTE_CHARS} characters with a cut mark. */
 function cut(line: string): string {
   const chars = [...line];
@@ -311,26 +502,44 @@ function cut(line: string): string {
 }
 
 /**
- * The text that continues the turn for the uncovered `lines` (design
- * D7.2): their count, at most three of them quoted and cut, the way to
- * raise them, and that a line which asks the owner nothing needs nothing.
- * It says that a notice asks nothing, so an agent that named a notice's
- * token on its question understands the flag (change pulse-notices).
- * Pure.
+ * The two ways out of a hit, the same for both sources, with the boundary
+ * that picks one (the pulse ask rule): no third way, so no offer to finish
+ * unchanged.
  */
-export function pulseAskText(lines: ReadonlyArray<string>): string {
-  const n = lines.length;
-  const one = n === 1;
+const WAYS_OUT =
+  "Raise %s with brain_pulse and name its token on that line when it is the owner's (an " +
+  "irreversible or outward step, new scope, a real ambiguity); otherwise take the decision " +
+  "yourself and do the step now. Never finish waiting for the owner's word.";
+
+/**
+ * The text that continues the turn for a hit (design D7.2, the pulse ask
+ * rule). From the question-mark rule (`lines`, the uncovered question
+ * lines): their count, at most three of them quoted and cut. From the
+ * decision model (`lines` holds the closing line it judged): that the
+ * answer withholds a step or asks the owner to choose or approve. Both say
+ * that a notice asks nothing, so an agent that named a notice's token
+ * understands the flag, and both name the two ways out and no third. Pure.
+ */
+export function pulseAskText(lines: ReadonlyArray<string>, source: PulseAskSource): string {
   const quoted = lines
     .slice(0, PULSE_ASK_QUOTED_LINES)
     .map((line) => `"${cut(line)}"`)
     .join(", ");
+  if (source === "model") {
+    return (
+      "Open Second Brain: your answer withholds a step until the owner's word, or asks the " +
+      "owner to choose or approve, and names no pulse item that asks the owner (a notice asks " +
+      `nothing): ${quoted}. ` +
+      WAYS_OUT.replace("%s", "it")
+    );
+  }
+  const n = lines.length;
+  const one = n === 1;
   return (
     `Open Second Brain: ${n} ${one ? "line" : "lines"} of your answer ` +
     `${one ? "asks" : "ask"} the owner a question and ${one ? "names" : "name"} no pulse ` +
-    `item that asks the owner (a notice asks nothing): ${quoted}. Raise each with ` +
-    "brain_pulse and name its token on that line. " +
-    "If a line asks the owner nothing, finish without changing anything."
+    `item that asks the owner (a notice asks nothing): ${quoted}. ` +
+    WAYS_OUT.replace("%s", "each")
   );
 }
 
@@ -340,20 +549,44 @@ function subagent(payload: HookPayloadBase): boolean {
   return typeof id === "string" && id.length > 0;
 }
 
+/**
+ * Whether the payload says background work is still running: Claude Code's
+ * `background_tasks` or Grok Build's `backgroundTasks`, a non-empty list.
+ */
+function backgroundWorkRunning(payload: HookPayloadBase): boolean {
+  for (const key of ["background_tasks", "backgroundTasks"]) {
+    const value = (payload as Record<string, unknown>)[key];
+    if (Array.isArray(value) && value.length > 0) return true;
+  }
+  return false;
+}
+
 /** What the check reads beside the payload; the process's own by default. */
 export interface PulseAskCheckOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly configPath?: string;
+  /**
+   * The turn's signal from the transcript; absent, no gate of the turn
+   * applies and the model sees no prompt.
+   */
+  readonly turn?: TurnSignal;
+  /** The vault of the config, for the decision model's vault opt-out; absent, none. */
+  readonly vault?: string | null;
+  /** An injected verdict function (tests); the production one calls the decision model. */
+  readonly verdict?: AskVerdictFn;
+  /** An injected decision provider (tests) for the production verdict function. */
+  readonly provider?: DecisionProvider;
 }
 
 /**
- * The ask check's text for a Stop `payload`, or `null` when it has nothing
- * to say or must stay silent (see the module docblock). Never throws.
+ * The ask check's verdict for a Stop `payload`, or `null` when it has
+ * nothing to say or must stay silent (see the module docblock). Never
+ * throws.
  */
-export async function pulseAskCheck(
+export async function pulseAskVerdict(
   payload: HookPayloadBase,
   options: PulseAskCheckOptions = {},
-): Promise<string | null> {
+): Promise<PulseAskVerdict | null> {
   try {
     const env = options.env ?? process.env;
     const { configPath } = options;
@@ -368,9 +601,19 @@ export async function pulseAskCheck(
     // here (that read the folder's pointer file with no bound: review of
     // the asks, finding 3).
     if (typeof payload.cwd !== "string" || payload.cwd.trim() === "") return null;
-    // The message first: one that asks nothing touches nothing on disk.
-    if (questionLines(message).length === 0) return null;
+    // The structural gates, which read no prose.
+    if (backgroundWorkRunning(payload)) return null;
+    const turn = options.turn ?? null;
+    if (turnRaisedAsk(turn)) return null;
+    // The message next: one that asks nothing and offers a model no prose
+    // touches nothing more on disk.
+    const questions = questionLines(message);
     if (!resolvePulseAskCheckEnabled(configPath)) return null;
+    // Whether a model judges at all is read before the board: with the use
+    // off and no question line, the snapshot is not read.
+    const config = askVerdictConfig(configPath, options.vault ?? null, options.env);
+    const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
+    if (questions.length === 0 && !modelOn) return null;
     const [{ openPulseStore }, { readPulseSnapshot }] = await Promise.all([
       import("../../src/core/pulse/handler.ts"),
       import("../../src/core/pulse/snapshot.ts"),
@@ -379,6 +622,17 @@ export async function pulseAskCheck(
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;
+    // The session's stamp by the one rule both sides resolve it by: the
+    // launcher's variable, else the host's own session id on Claude Code.
+    const runtime = detectHookRuntime(payload, env as Record<string, string | undefined>);
+    const session = sessionStamp({
+      env,
+      hostSessionId:
+        runtime === "claudecode" && typeof payload.session_id === "string"
+          ? payload.session_id
+          : null,
+    });
+    if (openAskOfSession(snapshot, session)) return null;
     // Only an ask covers a question: a notice is news, counted apart from
     // what waits for the owner, and asks nothing (change pulse-notices).
     const tokens = snapshot.groups.flatMap((group) =>
@@ -390,8 +644,47 @@ export async function pulseAskCheck(
         .map((item) => item.number),
     );
     const uncovered = uncoveredQuestionLines(message, tokens);
-    return uncovered.length === 0 ? null : pulseAskText(uncovered);
+    if (uncovered.length > 0)
+      return { text: pulseAskText(uncovered, "question_mark"), source: "question_mark" };
+    // The question-mark rule found nothing uncovered: a decision model may
+    // still see a wait. Fail open on anything but a verdict of waiting.
+    if (!modelOn || config === null) return null;
+    // Only now, with the model to be asked, is the text prepared, as the
+    // request prepares it (`askVerdictRequest`): nothing of it means no
+    // request.
+    const prepared = askVerdictRequest(message, turn?.userPrompt ?? null);
+    const input = prepared.input;
+    if (input.closing === "") return null;
+    // A closing line that names an ask's token carries that ask: no prose
+    // is sent for it. The line is read whole, before the request's cut.
+    const last = prepared.lastLine;
+    if (tokens.some((token) => namesToken(last, token))) return null;
+    const verdict =
+      options.verdict ??
+      ((request) =>
+        runAskVerdict(config, {
+          ...request,
+          ...(options.provider !== undefined ? { provider: options.provider } : {}),
+        }));
+    // The one preparation and time limit a measuring run uses too.
+    const answer = await verdict({
+      ...input,
+      ...(options.env !== undefined ? { env: options.env } : {}),
+    });
+    if (answer !== "waiting") return null;
+    return { text: pulseAskText([last], "model"), source: "model" };
   } catch {
     return null;
   }
+}
+
+/**
+ * The ask check's text for a Stop `payload`, or `null` when it has nothing
+ * to say or must stay silent (see the module docblock). Never throws.
+ */
+export async function pulseAskCheck(
+  payload: HookPayloadBase,
+  options: PulseAskCheckOptions = {},
+): Promise<string | null> {
+  return (await pulseAskVerdict(payload, options))?.text ?? null;
 }

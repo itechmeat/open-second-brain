@@ -40,6 +40,7 @@ import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookVault } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Namespaced cadence stamp key (binding D1 convention). */
 const NAV_TIER_STAMP_KEY = "o2b.nav_tier.last_injected";
@@ -67,6 +68,7 @@ function auditDecision(vault: string, decision: NavInjectDecision): void {
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
   if (!resolveNavTierEnabled()) return;

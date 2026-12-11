@@ -545,6 +545,13 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing outside the vault or the brain store",
   ],
   [
+    "src/core/pulse/outdated-facts.ts",
+    "it reads the home folder only to compare a server's working folder with it, so the pulse " +
+      "page's outdated-server rows say `~` or nothing instead of the user's name, and it reads " +
+      "/proc only to describe a proven server process (start, owner, folder, parent program " +
+      "name); it creates, changes and removes nothing, inside the vault or outside it",
+  ],
+  [
     "src/core/board/obsidian.ts",
     "it only checks whether the per-user obsidian.json exists in its known places (XDG_CONFIG_HOME, " +
       "the home folder), to tell whether Obsidian is present (task-board design D11.2); it reads " +

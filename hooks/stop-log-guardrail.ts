@@ -35,8 +35,14 @@
  * The end-of-turn ask check (`lib/pulse-ask-check.ts`, change
  * stale-session-after-update, design D7.2) runs in the same hook, with its
  * own switch `pulse_ask_check_enabled` (default on): a final message of a
- * person's main session whose question lines name no item of the pulse
- * board continues the turn once, in the synchronous form on every runtime
+ * person's main session that waits for the owner's word with no item of
+ * the pulse board continues the turn once, in the synchronous form on
+ * every runtime. A hit comes from the question-mark rule or, where a
+ * decision model is enabled, from its verdict on the closing prose
+ * (`lib/pulse-ask-check.ts`, the pulse ask rule); the turn's signal from
+ * the transcript gates it (an ask raised or edited this turn) and gives
+ * the model the owner's last message. Each hit is one line in the
+ * device-local hook audit naming the source. The same form on every runtime
  * (`additionalContext` on Claude Code, whatever the delivery setting, since
  * a hand-over would reach the model only after the owner answered;
  * `decision: "block"` elsewhere). When both fire in one Stop event the hook
@@ -53,31 +59,69 @@
  */
 
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { readTranscript } from "./lib/transcript.ts";
+import { readTranscript, type TurnSignal } from "./lib/transcript.ts";
+import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
+import { hookAuditDir } from "../src/core/brain/paths.ts";
+import { appendAuditRecord } from "../src/core/reliability/audit.ts";
+import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { detectHookRuntime, summarizeTurn } from "./lib/detect.ts";
 import {
   STOP_GUARDRAIL_DEFERRED_TEXT,
   STOP_GUARDRAIL_TEXT,
   stopGuardrailOutput,
 } from "./lib/messages.ts";
-import { pulseAskCheck } from "./lib/pulse-ask-check.ts";
+import { pulseAskVerdict, verdictSourceText, type PulseAskSource } from "./lib/pulse-ask-check.ts";
 import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
-import { resolveStopGuardrailEnabled } from "../src/core/config.ts";
+import { resolvePulseAskCheckEnabled, resolveStopGuardrailEnabled } from "../src/core/config.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
+
+/** The turn's signal from the transcript, or null where there is none to read. */
+function turnSignal(transcriptPath: unknown): TurnSignal | null {
+  if (typeof transcriptPath !== "string" || transcriptPath.length === 0) return null;
+  try {
+    return readTranscript(transcriptPath);
+  } catch {
+    return null;
+  }
+}
 
 /** Whether this turn changed files and recorded no brain event. */
-function guardrailFires(transcriptPath: unknown): boolean {
-  if (typeof transcriptPath !== "string" || transcriptPath.length === 0) return false;
-  let signal;
-  try {
-    signal = readTranscript(transcriptPath);
-  } catch {
-    return false;
-  }
+function guardrailFires(signal: TurnSignal | null): boolean {
+  if (signal === null) return false;
   const summary = summarizeTurn(signal.toolCalls, signal.bashCommands);
   return summary.hadArtifact && !summary.hadBrainEvent;
 }
 
+/** The configured vault, for the decision model's vault opt-out and the audit; null without one. */
+function hookVault(): string | null {
+  try {
+    const target = resolveHookTarget();
+    return target !== null && target.hasVault ? target.vault : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One best-effort line in the device-local hook audit, else the vault's. Never throws. */
+function auditAskCheck(vault: string | null, source: PulseAskSource): void {
+  try {
+    const dir = deviceHookAuditDir() ?? (vault !== null ? hookAuditDir(vault) : null);
+    if (dir === null) return;
+    appendAuditRecord(dir, {
+      timestamp: new Date().toISOString(),
+      actor: "stop-log-guardrail",
+      action: "pulse_ask_check",
+      target: "Stop",
+      ok: true,
+      details: { hook: "stop-log-guardrail", source, verdict_source: verdictSourceText(source) },
+    });
+  } catch {
+    // best-effort: auditing never disturbs the Stop
+  }
+}
+
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let payload;
   try {
     payload = asHookPayload(await readHookInput());
@@ -93,8 +137,19 @@ async function main(): Promise<void> {
   let fires = false;
   let ask: string | null = null;
   try {
-    fires = guardrail && guardrailFires(payload.transcript_path);
-    ask = await pulseAskCheck(payload);
+    const askCheck = resolvePulseAskCheckEnabled();
+    // One read of the transcript serves the guardrail and the ask check,
+    // and none is made when both are off.
+    const turn = guardrail || askCheck ? turnSignal(payload.transcript_path) : null;
+    fires = guardrail && guardrailFires(turn);
+    if (askCheck) {
+      const vault = hookVault();
+      const verdict = await pulseAskVerdict(payload, { turn: turn ?? undefined, vault });
+      if (verdict !== null) {
+        ask = verdict.text;
+        auditAskCheck(vault, verdict.source);
+      }
+    }
   } finally {
     // The hand-over is written on every path, "nothing" included; with the
     // ask check's continuation printed it carries no text, since that

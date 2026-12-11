@@ -130,6 +130,7 @@ import type { LinesInput } from "./text-shape.ts";
 import type { PulseSnapshot, PulseResult } from "./types.ts";
 import { pokePulseWake } from "./web-wake.ts";
 import { PULSE_DEFAULT_LANGUAGE, PULSE_STRINGS, pulseLanguageNote } from "./i18n.ts";
+import { PULSE_ASK_RULE } from "./ask-rule.ts";
 
 /** Who calls, as the tool or the verb resolved it; never named by the caller. */
 export interface PulseCaller {
@@ -730,11 +731,20 @@ function writeLocked(
       }
     }
     if (raised !== null) firstNewNotice ??= raised;
+    // The item's kind and state after the change, from the working copy
+    // the change was applied to: the item the plan names, or the one the
+    // raise record mints.
+    const raiseRecord = records.find((r) => r.kind === PULSE_RAISE_KIND)?.body as
+      | { readonly item?: unknown }
+      | undefined;
+    const itemId = plan.item ?? raiseRecord?.item;
+    const folded = typeof itemId === "string" ? view.items.get(itemId) : undefined;
     results.push({
       index,
       action: change.action as PulseAction,
       token: number,
       outcome: plan.outcome,
+      ...(folded !== undefined ? { kind: folded.fields.kind, state: folded.state } : {}),
     });
   }
   if (refusals.length > 0) {
@@ -1270,6 +1280,17 @@ function namesInForce(
 }
 
 /** Read the board (design D8). Every answer names the board language, a refusal too. */
+/**
+ * The note a read answer carries: the board language note, then the ask
+ * rule in one line, a fixed English text whatever the board language (a
+ * host without hooks gets the rule from no hook, so the tool's answer
+ * repeats it; the pulse ask rule). A write answer keeps the language note
+ * alone.
+ */
+function pulseReadNote(language: string): string {
+  return `${pulseLanguageNote(language)} ${PULSE_ASK_RULE.readNote}`;
+}
+
 export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnswer {
   const opened = openPulseStore(call.configPath);
   if (opened.store === null) return inLanguage(notOnStore(opened.cause), PULSE_DEFAULT_LANGUAGE);
@@ -1313,7 +1334,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
     return {
       status: "ok",
       language,
-      language_note: pulseLanguageNote(language),
+      language_note: pulseReadNote(language),
       ...itemsBySpellings(
         fold,
         input.tokens,
@@ -1336,7 +1357,7 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
   return {
     status: "ok",
     language,
-    language_note: pulseLanguageNote(language),
+    language_note: pulseReadNote(language),
     group,
     scope,
     groups: groups.map((g) => ({

@@ -129,3 +129,25 @@ describe("artifact tool name - grok", () => {
     expect(isArtifactToolName("apply_patch")).toBe(true);
   });
 });
+
+describe("the Stop payload of Grok Build (the pulse ask rule)", () => {
+  test("the camelCase final message and the continued-turn flag map to the snake_case keys", () => {
+    const stop = asHookPayload({
+      hookEventName: "stop",
+      hook_event_name: "Stop",
+      sessionId: "abc-123",
+      cwd: "/home/u/project",
+      stopHookActive: true,
+      lastAssistantMessage: "Waiting for your word.",
+      backgroundTasks: [{ id: "sh1", type: "shell", status: "running" }],
+    });
+    expect(stop.last_assistant_message).toBe("Waiting for your word.");
+    expect(stop.stop_hook_active).toBe(true);
+    // The host's own key is never overwritten by its camelCase twin.
+    const both = asHookPayload({
+      last_assistant_message: "The snake_case one.",
+      lastAssistantMessage: "The camelCase one.",
+    });
+    expect(both.last_assistant_message).toBe("The snake_case one.");
+  });
+});

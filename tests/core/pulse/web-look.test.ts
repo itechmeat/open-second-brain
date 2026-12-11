@@ -968,6 +968,7 @@ describe("the browser acceptance pass of the notices page", () => {
       ".news-rest[open] > summary .more-mark",
       ".lines[open] > summary .more-mark",
       ".closed[open] > summary .more-mark",
+      ".notice-more[open] > summary .more-mark",
     ]);
   });
 

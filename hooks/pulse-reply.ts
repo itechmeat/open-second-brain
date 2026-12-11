@@ -64,6 +64,7 @@
  *     snapshot's own items, as 2.2.0 did.
  */
 
+import { PULSE_ASK_RULE } from "../src/core/pulse/ask-rule.ts";
 import { PULSE_BLOCK_ORIGIN, PULSE_HOOK_LOCK_BUDGET_MS } from "../src/core/pulse/constants.ts";
 import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
 import { openPulseStore } from "../src/core/pulse/handler.ts";
@@ -99,6 +100,7 @@ import {
 } from "./lib/outdated-session.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput, type HookPayloadBase } from "./lib/stdin.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const HOOK = "pulse-reply";
 
@@ -146,8 +148,12 @@ interface ReplyRoom {
 function turnReminderLine(store: StoreHandle): string | null {
   if (!pulseTurnReminderOn(store)) return null;
   const language = pulseOwnerLanguageLine(pulseBoardLanguage(store));
+  // The ask rule's sentence is a fixed English text like every fixed word
+  // (the pulse ask rule); the owner's language line, on a board whose
+  // language is not English, ends the reminder.
+  const reminder = `${PULSE_STRINGS.turnReminder} ${PULSE_ASK_RULE.turnReminder}`;
   return fenceUntrustedContent(
-    language === null ? PULSE_STRINGS.turnReminder : `${PULSE_STRINGS.turnReminder} ${language}`,
+    language === null ? reminder : `${reminder} ${language}`,
     PULSE_BLOCK_ORIGIN,
   );
 }
@@ -223,6 +229,7 @@ function boardReply(
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({
     ceilingMs: resolveHookCeilingMs(),

@@ -344,7 +344,7 @@
         "`pulse_command` (`pulse_command_timeout_ms`, `pulse_command_window_ms`) runs after board changes",
         "Session start and `brain_context` carry the project's items, the turn reminder on an empty board included",
         "A child session or a subagent may read the board, not write it; a pre-tool hook denies an agent's shell writes",
-        "A Stop check continues a turn once when an ask of the owner names no item token (`pulse_ask_check_enabled`)",
+        "A Stop check continues a turn once when an ask names no item, or a closing line waits for the owner's word",
         "Fixed words are English; `pulse.language` (seeded by `owner_language`) is the language of agents' texts"
       ],
       "limits": [

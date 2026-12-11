@@ -72,8 +72,8 @@ afterEach(() => {
 });
 
 describe("the nine topic and agent-context uses are registered", () => {
-  test("the contract lists seventeen uses, the nine new ones last, in order", () => {
-    expect([...DECISION_MODEL_USES]).toEqual([...BASELINE_USES, ...TOPIC_USES]);
+  test("the contract lists eighteen uses: the eight, the nine topic ones, then the pulse ask rule's", () => {
+    expect([...DECISION_MODEL_USES]).toEqual([...BASELINE_USES, ...TOPIC_USES, "pulse_ask"]);
   });
 
   test("every use defaults to off", () => {

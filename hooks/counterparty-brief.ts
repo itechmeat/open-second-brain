@@ -59,6 +59,7 @@ import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Runtime identity on the audit record. */
 const HOOK_ACTOR = "counterparty-brief";
@@ -84,6 +85,7 @@ function audit(vault: string, ok: boolean, details: Record<string, unknown>): vo
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   // Fast opt-out FIRST: default OFF is an immediate no-op, no process
   // ceiling armed, no payload read, no output - byte-identical to before.
   if (!resolveCounterpartyBriefEnabled()) return;

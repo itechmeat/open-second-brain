@@ -35,8 +35,10 @@ import {
   type StopAdvisoryProducer,
 } from "./lib/stop-advisory-handover.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 async function main(): Promise<void> {
+  armHookLockWait("end");
   let payload;
   try {
     payload = asHookPayload(await readHookInput());

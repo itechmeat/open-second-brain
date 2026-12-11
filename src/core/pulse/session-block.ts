@@ -26,6 +26,7 @@
  */
 
 import { fenceUntrustedContent, neutralizeUntrustedText } from "../brain/untrusted-source.ts";
+import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";
 import { openPulseStore } from "./handler.ts";
 import { pulseFolderKeyOf, pulseGroupOf } from "./identity.ts";
@@ -40,6 +41,12 @@ import { readPulseSnapshot, pulseTurnReminderOn, refreshPulse } from "./snapshot
 import { pulseLiveItems, pulseSections, pulseShownStale } from "./listing.ts";
 import { servedPulseWebAddress } from "./watch-state.ts";
 import type { PulseSnapshot, SnapshotItem } from "./types.ts";
+
+/**
+ * A closing line of the block with the ask rule's clause after it: a
+ * fixed English text, whatever the board language (the pulse ask rule).
+ */
+const withAskClause = (footer: string): string => `${footer} ${PULSE_ASK_RULE.footer}`;
 
 /** The fence origin of the block, kept here for its importers. */
 export { PULSE_BLOCK_ORIGIN };
@@ -139,7 +146,11 @@ function renderPulseBlock(
         measure(
           [
             headerOf(label),
-            answered.length === 0 ? strings.blockFooter : strings.blockReplies([], answered.length),
+            withAskClause(
+              answered.length === 0
+                ? strings.blockFooter
+                : strings.blockReplies([], answered.length),
+            ),
             strings.blockMore(live.length),
           ].join("\n"),
         ) <= max,
@@ -150,9 +161,9 @@ function renderPulseBlock(
 
   // The replies line names every answered item that fits, and counts the rest.
   const footerOf = (shown: number): string => {
-    if (answered.length === 0) return strings.blockFooter;
+    if (answered.length === 0) return withAskClause(strings.blockFooter);
     const names = answered.slice(0, shown).map((i) => `=${i.number}`);
-    return strings.blockReplies(names, answered.length - shown);
+    return withAskClause(strings.blockReplies(names, answered.length - shown));
   };
   let replies = answered.length;
   while (replies > 0 && measure(text([], footerOf(replies), live.length)) > max) replies -= 1;

@@ -32,11 +32,11 @@ The block SHALL be delivered on every session start the hook serves, the start a
 
 ### Requirement: The session block stays within its budget
 
-The pulse block's text SHALL be at most 400 characters in the host's own measure, not counting the untrusted-source framing every vault-derived block carries. Items that do not fit SHALL be counted in one closing `+<n> more` part. The block SHALL be placed after the scoped operator rules and before the topic heads.
+The pulse block's text SHALL be at most 470 characters in the host's own measure, not counting the untrusted-source framing every vault-derived block carries. Items that do not fit SHALL be counted in one closing `+<n> more` part. The block SHALL be placed after the scoped operator rules and before the topic heads.
 
 #### Scenario: Many long items
 - **WHEN** the group holds 25 open items, each with a 400-character summary
-- **THEN** the block's text is at most 400 characters and ends with the count of the items it does not show
+- **THEN** the block's text is at most 470 characters and ends with the count of the items it does not show
 
 #### Scenario: Order in the context
 - **WHEN** the session start context holds scoped operator rules, topic heads and a pulse block

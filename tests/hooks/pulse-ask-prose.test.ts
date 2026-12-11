@@ -1,0 +1,390 @@
+/**
+ * What of a message a decision model may read (`src/core/pulse/ask-prose.ts`,
+ * the pulse ask rule): the one fence parser, inline code by whole runs,
+ * linear time on crafted messages, and, over many generated messages,
+ * nothing that stands between a real fence pair, inside a private region
+ * or inside an inline code span ever reaches the output.
+ */
+import { describe, expect, test } from "bun:test";
+
+import { questionLines } from "../../hooks/lib/pulse-ask-check.ts";
+import { ASK_TEXT_MAX_CHARS } from "../../src/core/pulse/ask-prose.ts";
+import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse/ask-verdict.ts";
+
+/** Whole: no cut, so every line that survives is in the output. */
+const ALL = 1_000_000;
+
+describe("the fence parser", () => {
+  test("a run indented six columns past a fence opened at three is doubt: it and all after it stay code", () => {
+    // Read at the top level it is code, read inside a list item whose
+    // content starts at column three it closes the fence: the readings
+    // disagree, so nothing after it is sent.
+    const message = [
+      "   ```",
+      "const hidden = 1;",
+      "      ```",
+      "confidential continuation",
+      "   ```",
+      "",
+      "Waiting for your word.",
+    ].join("\n");
+    expect(closingProse(message, ALL)).toBe("");
+    expect(questionLines(message.replace("continuation", "continuation?"))).toEqual([]);
+  });
+
+  test("a run past every reading's reach is content, and the real closing still closes", () => {
+    const message = ["   ```", "x", "       ```", "still code", "   ```", "prose"].join("\n");
+    expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, true, true, false]);
+    expect(closingProse(message, ALL)).toBe("prose");
+  });
+
+  test("a fence opened at no indentation still closes at three", () => {
+    const message = ["```", "code", "   ```", "visible prose"].join("\n");
+    expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, false]);
+    expect(closingProse(message, ALL)).toBe("visible prose");
+  });
+
+  test("a fence in a list item closes at its content column; a line left of it is doubt", () => {
+    expect(fencedLineMask(["- ```", "  code", "  ```", "prose"])).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // The list item may end there, and a new fence open: all after is code.
+    expect(fencedLineMask(["- ```", "  code", "```", "still code", "  ```", "prose"])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+});
+
+describe("the scanner's invariants", () => {
+  test("inside an open fence no container marker is read: a quoted run closes nothing", () => {
+    const message = ["```", "code", "> ```", "confidential continuation", "```", "", "Done."].join(
+      "\n",
+    );
+    expect(fencedLineMask(message.split("\n"))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(closingProse(message, ALL)).toBe("Done.");
+  });
+
+  test("a fence opened in a quote closes only in that quote; a line out of the quote is doubt", () => {
+    expect(fencedLineMask(["> ```", "> code", "> ```", "after"])).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(fencedLineMask(["> ```", "> code", "```", "after"])).toEqual([true, true, true, true]);
+  });
+
+  test("indentation is measured on the raw line: an indented list marker line is not prose", () => {
+    const message = ["Intro.", "", "    - purple elephant", "    1. step", "", "Done."].join("\n");
+    expect(closingProse(message, ALL)).toBe("Intro.\nDone.");
+  });
+});
+
+describe("invariant 6: a cut only shortens text already sanitised", () => {
+  test("a cut that would part a label from its value leaves no value: the redactor reads the whole text first", () => {
+    // Laid out so a cut 2400 characters from the end lands right after the label.
+    // The label is held apart so no secret scanner reads its length as a value.
+    const label = "password:";
+    const text = `${label} plain-value token:${" w".repeat(1189)} ab`;
+    expect(text.length - label.length).toBe(2400);
+    for (const cut of [600, 37, ALL]) {
+      expect(closingProse(text, cut), String(cut)).not.toContain("plain-value");
+      expect(openingProse(text, cut) ?? "", String(cut)).not.toContain("plain-value");
+    }
+  });
+
+  test("a label that ends a line is read with its value on the next line", () => {
+    expect(closingProse("The new one:\npassword:\nhunter2 is set.", ALL)).not.toContain("hunter2");
+  });
+});
+
+describe("inline code", () => {
+  test("two opening backticks with one closing one open no span: the rest of the paragraph goes", () => {
+    const message = 'Run ``customerAccount = "Acme-42";` and then\n\nDone.';
+    expect(closingProse(message, ALL)).toBe("Run\nDone.");
+  });
+
+  test("a span closes only at a run of exactly its length, and a token alone in a span stays", () => {
+    expect(closingProse("a ``x ` y`` b `=o2b4` c", ALL)).toBe("a b =o2b4 c");
+  });
+});
+
+/**
+ * A label line, then lines that inline-code removal leaves blank, then
+ * prose: the label waits for its value over every one of them.
+ */
+function labelShape(): string {
+  const head = "password:\n";
+  const tail = "ordinary prose";
+  const lines = Math.floor((ASK_TEXT_MAX_CHARS - head.length - tail.length) / 4);
+  const pad = ASK_TEXT_MAX_CHARS - head.length - tail.length - lines * 4;
+  return `${head}${"`x`\n".repeat(lines)}${" ".repeat(pad)}${tail}`;
+}
+
+/** A text of exactly the read limit, `body` repeated and cut, ending in `tail`. */
+function atCap(body: string, tail = ""): string {
+  const text = body.repeat(Math.ceil(ASK_TEXT_MAX_CHARS / body.length));
+  return text.slice(0, ASK_TEXT_MAX_CHARS - tail.length) + tail;
+}
+
+describe("crafted messages cost linear time", () => {
+  const CRAFTED: ReadonlyArray<readonly [string, string]> = [
+    ["list marker and spaces", `- ${" ".repeat(64_000)}x`],
+    ["backtick runs", `Note: ${"`".repeat(64_000)}x`],
+    ["stars and tabs", `*${"\t\t*".repeat(30_000)}`],
+    ["quote markers and tabs", `>${"\t>".repeat(30_000)}`],
+    ["many short runs", "`a``b```c".repeat(10_000)],
+    ["nested list markers", "- ".repeat(40_000)],
+  ];
+  test.each(CRAFTED)("%s", (_name, message) => {
+    const started = performance.now();
+    closingProse(message, 600);
+    openingProse(message, 400);
+    questionLines(message);
+    fencedLineMask(message.split("\n"));
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  test.each([
+    ["plain prose", atCap("The tests pass and the branch is green, waiting for the review.\n")],
+    ["all fences", atCap("```ts\nconst x = 1;\n```\n")],
+    // A label line, then lines that inline-code removal leaves blank.
+    ["a label and blank lines", labelShape()],
+    // The shared redactor's `key: value` rule grows with the square of a
+    // run of white space after the colon: the run is made one space first.
+    [
+      "a label and a long run of spaces",
+      `password:${" ".repeat(ASK_TEXT_MAX_CHARS - "password:ordinary prose".length)}ordinary prose`,
+    ],
+  ])("at the read limit, %s, the whole preparation is linear", (_name, text) => {
+    expect(text.length).toBe(ASK_TEXT_MAX_CHARS);
+    const started = performance.now();
+    closingProse(text, 600);
+    openingProse(text, 400);
+    questionLines(text);
+    expect(performance.now() - started).toBeLessThan(400);
+  });
+
+  test("a message past the read limit sends nothing", () => {
+    expect(closingProse(`${"word ".repeat(60_000)}\n\nWaiting for your word.`, 600)).toBe("");
+  });
+});
+
+/** A small seeded generator, so a failing case can be replayed. */
+function random(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1_664_525 + 1_013_904_223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+describe("over generated documents, no secret part ever reaches the output", () => {
+  /**
+   * A document is built from labelled parts, each rendered as CommonMark
+   * reads it: prose, fenced code (backtick and tilde fences of three to
+   * five, opened and closed zero to three columns into their container,
+   * holding lines that look like closings in the wrong context), quote and
+   * list containers nested up to three deep, private regions and inline
+   * code. Every secret part carries a marker of its own, and no marker may
+   * reach the output under any cut.
+   */
+  const MARK = "secret-mark";
+  const WORDS = ["alpha", "beta", "gamma", "delta", "omega", "kappa", "sigma"];
+
+  class Doc {
+    private n = 0;
+    constructor(private readonly next: () => number) {}
+    pick<T>(xs: ReadonlyArray<T>): T {
+      return xs[Math.floor(this.next() * xs.length)]!;
+    }
+    int(lo: number, hi: number): number {
+      return lo + Math.floor(this.next() * (hi - lo + 1));
+    }
+    secret(): string {
+      this.n += 1;
+      return `${MARK}-${this.n}-x`;
+    }
+    words(): string {
+      return Array.from({ length: this.int(2, 6) }, () => this.pick(WORDS)).join(" ");
+    }
+    /** A paragraph, with an inline span or an inline private region holding a secret now and then. */
+    prose(): string[] {
+      const parts = [this.words()];
+      const roll = this.next();
+      if (roll < 0.3) {
+        const run = "`".repeat(this.int(1, 3));
+        parts.push(`${run}${this.secret()} ${this.pick(WORDS)}${run}`, this.words());
+      } else if (roll < 0.5) parts.push(`<private>${this.secret()}</private>`, this.words());
+      return [`${parts.join(" ")}.`];
+    }
+    /** A fenced block, its body holding secrets and lines that close nothing here. */
+    fence(): string[] {
+      const mark = this.pick(["`", "~"]);
+      const length = this.int(3, 5);
+      const run = mark.repeat(length);
+      const other = (mark === "`" ? "~" : "`").repeat(this.int(3, 5));
+      const decoys = [
+        `> ${run}`,
+        `- ${run}`,
+        `1. ${run}`,
+        `${" ".repeat(this.int(4, 6))}${run}`,
+        mark.repeat(length - 1),
+        other,
+        `${run} not alone`,
+        `> > ${run}`,
+      ];
+      const body: string[] = [];
+      for (let k = this.int(1, 3); k > 0; k -= 1) {
+        if (this.next() < 0.6) body.push(this.pick(decoys));
+        if (this.next() < 0.3) body.push("");
+        body.push(`${this.secret()} ${this.pick(WORDS)}`);
+      }
+      return [
+        `${" ".repeat(this.int(0, 3))}${run}${mark === "~" || this.next() < 0.5 ? this.pick(["", "ts", "sh"]) : ""}`,
+        ...body,
+        `${" ".repeat(this.int(0, 3))}${mark.repeat(length + this.int(0, 2))}`,
+      ];
+    }
+    /** A private block over several lines, anything inside it. */
+    privateBlock(): string[] {
+      return ["<private>", `${this.secret()} ${this.words()}`, "```", this.secret(), "</private>"];
+    }
+    /** One block at `depth`: a leaf, or a quote or a list item holding blocks. */
+    block(depth: number): string[] {
+      const roll = this.next();
+      if (depth < 3 && roll < 0.25) return this.quote(depth + 1);
+      if (depth < 3 && roll < 0.45) return this.item(depth + 1);
+      if (roll < 0.65) return this.fence();
+      if (roll < 0.75) return this.privateBlock();
+      return this.prose();
+    }
+    blocks(depth: number, count: number): string[] {
+      const out: string[] = [];
+      for (let k = 0; k < count; k += 1) {
+        if (k > 0) out.push("");
+        out.push(...this.block(depth));
+      }
+      return out;
+    }
+    /** A quote: every line carries its marker, a blank one too. */
+    quote(depth: number): string[] {
+      return this.blocks(depth, this.int(1, 3)).map((line) => (line === "" ? ">" : `> ${line}`));
+    }
+    /** A list item: a line of its own text, then its blocks at its content column. */
+    item(depth: number): string[] {
+      const marker = this.pick(["-", "*", "1.", "2)"]);
+      const spaces = this.int(1, 3);
+      const width = marker.length + spaces;
+      return [
+        `${marker}${" ".repeat(spaces)}${this.words()}`,
+        "",
+        ...this.blocks(depth, this.int(1, 2)).map((line) =>
+          line === "" ? "" : `${" ".repeat(width)}${line}`,
+        ),
+      ];
+    }
+    document(): string {
+      const lines = this.blocks(0, this.int(2, 6));
+      // Now and then a private region that never closes ends the document.
+      if (this.next() < 0.15) lines.push("", `<private>${this.secret()}`, this.secret());
+      lines.push("", "Waiting for your word.");
+      return lines.join("\n");
+    }
+  }
+
+  test("for 3000 documents under five cuts, in a small time", () => {
+    const next = random(409_3);
+    let prose = 0;
+    const started = performance.now();
+    for (let n = 0; n < 3000; n += 1) {
+      const text = new Doc(next).document();
+      const outs = [
+        closingProse(text, ALL),
+        closingProse(text, 600),
+        closingProse(text, 37),
+        openingProse(text, ALL) ?? "",
+        openingProse(text, 37) ?? "",
+      ];
+      for (const out of outs) {
+        if (out.includes(MARK)) throw new Error(`case ${n} leaked:\n${text}\n---\n${out}`);
+      }
+      if (WORDS.some((w) => outs[0]!.includes(w))) prose += 1;
+    }
+    expect(performance.now() - started).toBeLessThan(4000);
+    // The prose around the secrets does reach the output.
+    expect(prose).toBeGreaterThan(1000);
+  });
+});
+
+describe("over generated documents with credentials, no value survives any cut", () => {
+  /**
+   * Invariant 6: every sanitising step runs on the whole prepared text
+   * before any cut, so a cut that lands between a credential's label and
+   * its value never leaves the value without the label the redactor reads.
+   * Each document holds labelled credentials (label spellings the redactor
+   * knows, the value on the label's line or, after a label that ends a
+   * line, on the next line of the paragraph) among prose, and is read under
+   * every cut from one to 160 characters, at both ends.
+   */
+  const LABELS: ReadonlyArray<(value: string) => string> = [
+    (v) => `password: ${v}`,
+    (v) => `Password = ${v}`,
+    (v) => `passwd: ${v}`,
+    (v) => `pwd=${v}`,
+    (v) => `secret: ${v}`,
+    (v) => `token: ${v}`,
+    (v) => `api_key=${v}`,
+    (v) => `client_secret: ${v}`,
+    (v) => `Authorization: Bearer ${v}`,
+    (v) => `access_token=${v}`,
+    (v) => `apiKey: ${v}`,
+  ];
+  const WORDS = ["alpha", "beta", "gamma", "delta", "omega"];
+
+  function document(next: () => number, case_: number): string {
+    const pick = <T>(xs: ReadonlyArray<T>): T => xs[Math.floor(next() * xs.length)]!;
+    const words = (n: number): string => Array.from({ length: n }, () => pick(WORDS)).join(" ");
+    const paragraphs: string[] = [];
+    for (let k = 0; k < 1 + Math.floor(next() * 3); k += 1) {
+      const value = `cv-${case_}-${k}-zz`;
+      const lead = next() < 0.5 ? `${words(1 + Math.floor(next() * 4))} ` : "";
+      const credential =
+        next() < 0.2
+          ? `${lead}password:\n${value} ${words(2)}`
+          : `${lead}${pick(LABELS)(value)}${next() < 0.5 ? ` ${words(2)}` : ""}`;
+      paragraphs.push(words(1 + Math.floor(next() * 12)), credential);
+    }
+    paragraphs.push(words(Math.floor(next() * 40)));
+    return paragraphs.filter((p) => p !== "").join(pick(["\n\n", "\n"]));
+  }
+
+  test("for 150 documents under every cut from 1 to 160, at both ends", () => {
+    const next = random(4_0_9_4);
+    const started = performance.now();
+    for (let n = 0; n < 150; n += 1) {
+      const text = document(next, n);
+      for (let cut = 1; cut <= 160; cut += 1)
+        for (const out of [closingProse(text, cut), openingProse(text, cut) ?? ""])
+          if (out.includes("cv-"))
+            throw new Error(`case ${n}, cut ${cut} leaked:\n${text}\n---\n${out}`);
+    }
+    expect(performance.now() - started).toBeLessThan(8000);
+  });
+});

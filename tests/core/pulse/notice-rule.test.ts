@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { postWriteReminder } from "../../../hooks/lib/messages.ts";
 import { BRAIN_HELP, VERB_HELP } from "../../../src/cli/brain/help-text.ts";
 import { nestedCommand } from "../../../src/cli/command-manifest.ts";
+import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../../src/core/pulse/notice-rule.ts";
 import { FEEDBACK_TOOLS } from "../../../src/mcp/brain/feedback-tools.ts";
 import { PULSE_TOOLS } from "../../../src/mcp/brain/pulse-tools.ts";
@@ -51,8 +52,9 @@ const RULE_SENTENCES =
 
 /** The whole description of `brain_pulse` (D4). */
 const PULSE_DESCRIPTION =
-  "Pulse board: outcomes the owner should know (notice) and requests to the owner. write: " +
-  "lines, changes (item changes carry change_text, spoken_text; rename: " +
+  "Pulse board: outcomes the owner should know (notice) and requests to the owner; " +
+  `${PULSE_ASK_RULE.toolAsk}. ` +
+  "write: lines, changes (change_text, spoken_text; rename: " +
   "letters, quote; name: name, quote). '=<token> text' replies, '?' shows, '!' answers from " +
   "another project. In board language.";
 
@@ -319,7 +321,9 @@ describe("the documentation (design D1, D7)", () => {
 describe("the tool and its kind (design D4)", () => {
   test("the description of brain_pulse is built from the definition, within its cap", () => {
     expect(pulseTool.description).toContain(PULSE_NOTICE_RULE.tool);
-    expect(pulseTool.description).toStartWith(`Pulse board: ${PULSE_NOTICE_RULE.tool}.`);
+    expect(pulseTool.description).toStartWith(
+      `Pulse board: ${PULSE_NOTICE_RULE.tool}; ${PULSE_ASK_RULE.toolAsk}.`,
+    );
     expect(pulseTool.description).toBe(PULSE_DESCRIPTION);
     // The budget against the host's cut is asserted on its own: it is the
     // one assertion that names it in the failure.

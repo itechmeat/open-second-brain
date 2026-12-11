@@ -47,9 +47,24 @@ export const DECISION_MODEL_USES = Object.freeze([
   "milestone_done",
   "head_select",
   "neighbour_relevant",
+  // The end-of-turn ask check of the pulse board (the pulse ask rule):
+  // whether an answer withholds a step until the owner's word. The one
+  // use that runs by default where an enabled decision model may enforce
+  // (calibrated, or uncalibrated with `decision_model_allow_uncalibrated`).
+  "pulse_ask",
 ] as const);
 
 export type DecisionModelUse = (typeof DECISION_MODEL_USES)[number];
+
+/**
+ * The uses whose one threshold is a deliberate, conservative value and is
+ * not tuned per model: the resolver never holds their `enforce` to
+ * `shadow` for want of tuned thresholds. `pulse_ask` (the pulse ask rule):
+ * its verdict only continues a turn once with a reminder that is true
+ * either way, so an untuned model may act on it, where a ranking use may
+ * not.
+ */
+export const FIXED_THRESHOLD_USES: ReadonlyArray<DecisionModelUse> = Object.freeze(["pulse_ask"]);
 
 export function isDecisionModelUse(value: unknown): value is DecisionModelUse {
   return (

@@ -14,6 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
+import { PULSE_ASK_RULE } from "../../src/core/pulse/ask-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
@@ -131,7 +132,7 @@ describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +
-        `${PULSE_NOTICE_RULE.turnReminder}\n` +
+        `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder}\n` +
         "</untrusted_source>",
     );
   });
@@ -141,7 +142,7 @@ describe("pulse-reply: the turn reminder (change pulse-notices, D11)", () => {
     const context = await runHook("Check the alerts, please.\n");
     expect(context).toBe(
       '<untrusted_source origin="pulse-board">\n' +
-        `${PULSE_NOTICE_RULE.turnReminder} Board language: ru. Write every text the owner reads in ru.\n` +
+        `${PULSE_NOTICE_RULE.turnReminder} ${PULSE_ASK_RULE.turnReminder} Board language: ru. Write every text the owner reads in ru.\n` +
         "</untrusted_source>",
     );
   });

@@ -60,6 +60,7 @@ import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.t
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
+import { armHookLockWait } from "./lib/lock-wait.ts";
 
 const HOOK_NAME = "reground-deliver";
 
@@ -145,6 +146,7 @@ function firstTakeFailureOfEpoch(vault: string, sessionId: string, epoch: string
 }
 
 async function main(): Promise<void> {
+  armHookLockWait();
   let audit: HookAuditor | null = null;
   const disarm = armProcessCeiling({
     ceilingMs: resolveHookCeilingMs(),

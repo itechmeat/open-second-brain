@@ -2526,7 +2526,13 @@ Other questions that come up:
   Windows a lock that was just released can be refused for a moment, and
   that is waited out too. `store lock busy` means the lock stayed held past
   the wait (five seconds by default, `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`
-  raises it): retry. `cannot take the lock <path>: its directory <dir>
+  raises it): retry. A lock left by a process that was killed while it
+  held it is taken over once it is a minute old. A hook's writes share one
+  wait of their own, one second (half a second at the end of a turn or a
+  session), so a busy or left lock never holds a hook past its host's time
+  limit; such a refusal says `this process's lock waits share ... ms in
+  all, and that budget is spent`, the hook goes on, and `o2b brain doctor`
+  counts the write it skipped. `cannot take the lock <path>: its directory <dir>
   refuses new entries` means the device-local state directory is not
   writable by this account (an ACL, Controlled Folder Access): fix its
   permissions. The check uses the same create operation as the lock, so

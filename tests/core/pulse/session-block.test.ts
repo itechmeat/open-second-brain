@@ -9,11 +9,13 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  PULSE_BLOCK_CHARS,
   PULSE_REFRESH_LOCK,
   PULSE_SNAPSHOT_FILE,
   PULSE_STATE_DIR,
   PULSE_STREAM,
 } from "../../../src/core/pulse/constants.ts";
+import { PULSE_ASK_RULE } from "../../../src/core/pulse/ask-rule.ts";
 import { pulseWrite } from "../../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -107,7 +109,7 @@ function items(specs: ReadonlyArray<Partial<ItemSpec>>): { records: StoreRecord[
  */
 const FOOTER_EN =
   "Each turn: merge, release, verdict, failure, published task, changed " +
-  "decision, on the board with brain_pulse.";
+  `decision, on the board with brain_pulse. ${PULSE_ASK_RULE.footer}`;
 /** The line under the header of a ru board's block, naming its language for the agent's texts. */
 const RU_LINE = "Board language: ru. Write every text the owner reads in ru.";
 
@@ -147,7 +149,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
     const { records } = items(Array.from({ length: 25 }, () => ({ summary })));
     for (const measure of [utf16Length, utf8Bytes]) {
       const block = blockOf(records, "alpha", { measure });
-      expect(measure(block)).toBeLessThanOrEqual(400);
+      expect(measure(block)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
       const shown = block.split("\n").filter((line) => line.startsWith("=")).length;
       expect(shown).toBeGreaterThan(0);
       expect(block.endsWith(`+${25 - shown} more`)).toBe(true);
@@ -185,7 +187,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
     );
   });
 
-  test("on a ru board every fixed word is English, the language is named, and the block stays within 400 characters", () => {
+  test("on a ru board every fixed word is English, the language is named, and the block stays within the budget", () => {
     const { records, ids } = items([
       { summary: "Продолжаем работу", waiting: "continuing", meanwhile: "пишем тесты" },
       { summary: "Стоит до указания", waiting: "blocked" },
@@ -204,7 +206,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
       "=3 question blocked stale: Отвеченный пункт",
     ]);
     expect(lines[5]).toBe(`Replies waiting: =3. ${FOOTER_EN}`);
-    expect(block.length).toBeLessThanOrEqual(400);
+    expect(block.length).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
   });
 
   test("2.2.0 numbers first, then tokens; a plain folder's block is outside projects, by q", () => {
@@ -380,7 +382,7 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
         names: { "my-app": long },
         measure,
       });
-      expect(measure(block)).toBeLessThanOrEqual(400);
+      expect(measure(block)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     }
   });
 
@@ -403,11 +405,11 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
       });
       expect(block.split("\n")[0]).toContain(`project ${"&lt;b>".repeat(21)}x:`);
       expect(block.split("\n").some((line) => line.startsWith("=ma2 "))).toBe(true);
-      expect(measure(block)).toBeLessThanOrEqual(400);
+      expect(measure(block)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     }
   });
 
-  test("on a ru board a name of 64 emoji too long for the block is cut with the ellipsis, and the block stays within 400 bytes", () => {
+  test("on a ru board a name of 64 emoji too long for the block is cut with the ellipsis, and the block stays within the budget in bytes", () => {
     const long = "😀".repeat(64);
     const named = (measure: (text: string) => number) =>
       blockOf(namedBoardRecords(), "my-app", {
@@ -417,13 +419,13 @@ describe("the block of a named project (change pulse-project-names, D6)", () => 
       });
     // In bytes the least block with the whole name and the language line does not fit: the name is cut.
     const bytes = named(utf8Bytes);
-    expect(utf8Bytes(bytes)).toBeLessThanOrEqual(400);
+    expect(utf8Bytes(bytes)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     expect(bytes.split("\n")[0]).toMatch(/^Pulse board \(ru\), project (😀)+\.\.\.: 1 open, /u);
     expect(bytes.split("\n")[1]).toBe(RU_LINE);
     expect(bytes).not.toContain(long);
     // In UTF-16 code units it fits whole.
     const units = named(utf16Length);
-    expect(utf16Length(units)).toBeLessThanOrEqual(400);
+    expect(utf16Length(units)).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
     expect(units.split("\n")[0]).toContain(`project ${long}:`);
   });
 });

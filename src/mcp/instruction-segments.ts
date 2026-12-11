@@ -497,10 +497,10 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
         tools: [],
         standsAlone: true,
         text:
-          "A tool the catalog surface alone omits from\n" +
-          "tools/list stays CALLABLE via tools/call — the omission keeps schema\n" +
-          "tokens out of your prompt until needed. A tool a runtime capability\n" +
-          "window withholds is not callable at all.",
+          "A tool only the catalog surface omits from\n" +
+          "tools/list stays CALLABLE via tools/call, which keeps schema tokens\n" +
+          "out of your prompt until needed. A tool a runtime capability window\n" +
+          "withholds is not callable at all.",
       },
     ],
   },
@@ -509,12 +509,11 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
       {
         tools: [HYDRATE_TOOL],
         text:
-          "Second pass: call tool_hydrate with no arguments to get the compact\n" +
-          "catalog (name, one-line description, group) of every tool in this\n" +
-          "process, then call tool_hydrate with names: [...] to fetch the full\n" +
-          "input/output schemas for the tools you actually need. After hydration,\n" +
-          "invoke those tools directly by name through tools/call — no further\n" +
-          "registration step exists or is needed.",
+          "Second pass: call tool_hydrate with no arguments for the compact\n" +
+          "catalog (name, one-line description, group) of every tool, then\n" +
+          "tool_hydrate with names: [...] for the full input/output schemas of the\n" +
+          "tools you need. Then call them by name through tools/call, with no\n" +
+          "registration step.",
       },
     ],
   },
@@ -524,7 +523,7 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
         tools: [HYDRATE_TOOL],
         text:
           "Do not invent substitute workflows for a capability you cannot see:\n" +
-          "hydrate the catalog first; the tool is almost certainly already here.",
+          "hydrate the catalog first; it is almost certainly here.",
       },
     ],
   },

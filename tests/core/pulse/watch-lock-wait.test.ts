@@ -47,11 +47,19 @@ const hold = (path: string) => {
     remedy: "release in test",
   });
 };
+/** The lock wait a tool write keeps while the listener answers. */
+const TOOL_WAIT_MS = 250;
+/**
+ * What "promptly" allows: under {@link TOOL_WAIT_MS}, so a listener that
+ * waited the tools' budget still fails, with room for a busy parallel CI
+ * runner (where a prompt answer once took 80 ms).
+ */
+const PROMPT_MS = 200;
 
 test.each(["seen", "order"] as const)(
   "a busy /%s write and a concurrent board read finish promptly",
   async (route) => {
-    process.env[LOCK_WAIT_BUDGET_ENV] = "250";
+    process.env[LOCK_WAIT_BUDGET_ENV] = String(TOOL_WAIT_MS);
     const w = watchedMachine(stores, mkTemp, "dev-a");
     raiseOn(w.machine, caller, "A notice");
     // Double only the TCP bind; run the real listener's fetch handler and writers.
@@ -110,9 +118,9 @@ test.each(["seen", "order"] as const)(
       const [written, served] = await Promise.all([post, read]);
       expect(written.res.status).toBe(503);
       expect(written.res.headers.get("Retry-After")).toBe("1");
-      expect(written.elapsed).toBeLessThan(60);
+      expect(written.elapsed).toBeLessThan(PROMPT_MS);
       expect(served.res.status).toBe(200);
-      expect(served.elapsed).toBeLessThan(60);
+      expect(served.elapsed).toBeLessThan(PROMPT_MS);
       expect(await served.res.json()).toEqual(before);
       expect(recordsOn(w.machine)).toEqual(records);
       expect(readStreamRecords(w.machine.root, "shared", { stream: "settings" }).records).toEqual(

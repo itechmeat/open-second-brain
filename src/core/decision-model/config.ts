@@ -39,6 +39,7 @@ import { isSecretReferenceValue, resolveNamedSecret } from "../secret-resolver.t
 import { envOrConfig } from "../validate.ts";
 import {
   DECISION_MODEL_USES,
+  FIXED_THRESHOLD_USES,
   isDecisionModelMode,
   isDecisionModelUse,
   type DecisionModelMode,
@@ -108,7 +109,13 @@ function holdToProfile(
   uses: DecisionModelUses,
   tunedFor: (use: DecisionModelUse) => boolean,
 ): { readonly uses: DecisionModelUses; readonly shadowOnly: ReadonlyArray<DecisionModelUse> } {
-  const shadowOnly = DECISION_MODEL_USES.filter((use) => uses[use] === "enforce" && !tunedFor(use));
+  const shadowOnly = DECISION_MODEL_USES.filter(
+    (use) =>
+      // A use with a fixed threshold is never held for want of a tuned one.
+      !(FIXED_THRESHOLD_USES as ReadonlyArray<string>).includes(use) &&
+      uses[use] === "enforce" &&
+      !tunedFor(use),
+  );
   if (shadowOnly.length === 0) return { uses, shadowOnly: Object.freeze([]) };
   const out: Record<DecisionModelUse, DecisionModelMode> = { ...uses };
   for (const use of shadowOnly) out[use] = "shadow";
@@ -197,6 +204,37 @@ export function parseDecisionModelUses(raw: string | null, errors: string[]): De
     out[use] = mode;
   }
   return Object.freeze(out);
+}
+
+/**
+ * The uses `decision_model_uses` names, as written (`use` or `use:mode`).
+ * A use the setting leaves out takes its default.
+ */
+export function decisionModelUsesListed(raw: string | null): ReadonlySet<string> {
+  const listed = new Set<string>();
+  for (const part of (raw ?? "").split(",")) {
+    const entry = part.trim();
+    if (entry === "") continue;
+    const sep = entry.indexOf(":");
+    listed.add((sep < 0 ? entry : entry.slice(0, sep)).trim());
+  }
+  return listed;
+}
+
+/**
+ * The uses the modes are computed for: what the operator wrote, and, for
+ * the one use with a default (`pulse_ask`, the pulse ask rule), `enforce`
+ * where the setting leaves it out and the provider may enforce (a
+ * calibrated one, or an uncalibrated one allowed). It never turns a
+ * decision model on: the config is what it is.
+ */
+function withDefaultUse(
+  configured: DecisionModelUses,
+  usesRaw: string | null,
+  mayEnforce: boolean,
+): DecisionModelUses {
+  if (decisionModelUsesListed(usesRaw).has("pulse_ask") || !mayEnforce) return configured;
+  return Object.freeze({ ...configured, pulse_ask: "enforce" });
 }
 
 function parseBoolSetting(raw: string | null, key: string, errors: string[]): boolean {
@@ -564,7 +602,8 @@ export function resolveDecisionModelConfig(
     );
   }
   const maxStateTokens = Math.min(maxStateRequested, presetMax);
-  const configured = parseDecisionModelUses(setting(env, config, "uses"), errors);
+  const usesRaw = setting(env, config, "uses");
+  const configured = parseDecisionModelUses(usesRaw, errors);
   const privateHostedUses = parseDecisionModelPrivateUses(
     setting(env, config, "private_uses"),
     errors,
@@ -672,15 +711,21 @@ export function resolveDecisionModelConfig(
   };
 
   // The store is read only when a use is configured enforce: shadow and
-  // off installs pay no file read at all.
-  const needsGate = DECISION_MODEL_USES.some((use) => configured[use] === "enforce");
+  // off installs pay no file read at all, and neither does the default
+  // enforce of a use whose threshold is fixed (`pulse_ask`), which the
+  // gate never holds.
+  const modes = withDefaultUse(configured, usesRaw, calibrated || allowUncalibrated);
+  const needsGate = DECISION_MODEL_USES.some(
+    (use) =>
+      modes[use] === "enforce" && !(FIXED_THRESHOLD_USES as ReadonlyArray<string>).includes(use),
+  );
   let storeCache: DecisionThresholdsStore | null = null;
   const store = (): DecisionThresholdsStore => {
     if (storeCache === null) storeCache = thresholdsStoreFor(opts);
     return storeCache;
   };
   const held = holdToProfile(
-    configured,
+    modes,
     needsGate
       ? entryTunedGate(
           store(),
@@ -789,7 +834,7 @@ export function resolveDecisionModelConfig(
       laterPreset.keyOptionalOnLoopback === true && isLoopbackUrl(laterCleaned.url)
     );
     const laterHeld = holdToProfile(
-      configured,
+      withDefaultUse(configured, usesRaw, laterPreset.calibrated || allowUncalibrated),
       entryTunedGate(
         store(),
         laterPreset.thresholdProfile,
@@ -863,7 +908,9 @@ export function resolveDecisionModelConfig(
     maxStateTokens,
     maxChoiceOptions: firstEntry.maxChoiceOptions,
     uses,
-    configuredUses: configured,
+    // What runs once active: the operator's modes and the default of
+    // `pulse_ask`, so a check names that use as it runs.
+    configuredUses: modes,
     privateHostedUses,
     dailyCostGateUsd,
     inputPriceUsdPerMtok,

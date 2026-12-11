@@ -33,8 +33,10 @@
  * still carries its own token.
  *
  * A waiter waits within the shared lock budget
- * (`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`) and is then refused with an `ELOCKED`
- * error that names the holder.
+ * (`OPEN_SECOND_BRAIN_LOCK_WAIT_MS`), and in a process with one lock wait
+ * budget for all its locks (a hook, `../lock-wait-allowance.ts`) within
+ * what is left of it, and is then refused with an `ELOCKED` error that
+ * names the holder.
  */
 
 import { randomBytes } from "node:crypto";
@@ -43,6 +45,11 @@ import { readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { sleepSync } from "../fs-atomic.ts";
 import { tryCreateLockFile } from "../fs-lock.ts";
+import {
+  lockWaitAllowanceLeft,
+  lockWaitAllowanceNote,
+  spendLockWait,
+} from "../lock-wait-allowance.ts";
 import { holderLiveness } from "../store-migration/holder-liveness.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
 import { STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
@@ -215,10 +222,14 @@ export function acquireProcessLock(
       };
     }
     const waited = Date.now() - started;
-    if (waited >= budgetMs) {
+    // A process with one shared lock wait budget (a hook) stops once it is
+    // spent, whatever is left of this lock's own.
+    const allowed = lockWaitAllowanceLeft();
+    if (waited >= budgetMs || allowed === 0) {
       const refused: NodeJS.ErrnoException = new Error(
         `${options.label ?? "process lock"} busy: ${lockTarget}: ${describeHolder(answer)}, ` +
-          `still held after waiting ${waited} ms; ` +
+          `still held after waiting ${waited} ms` +
+          `${waited < budgetMs ? ` (${lockWaitAllowanceNote(budgetMs, 0) ?? "budget spent"})` : ""}; ` +
           `${options.remedy ?? "retry once the holder finishes"}, or allow a longer wait with ` +
           "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
       );
@@ -226,8 +237,12 @@ export function acquireProcessLock(
       refused.path = lockTarget;
       throw refused;
     }
-    // Jittered, growing sleep so waiters do not wake in lockstep.
-    sleepSync(1 + Math.floor(Math.random() * Math.min(RETRY_SLEEP_MAX_MS, 5 + attempt * 10)));
+    // Jittered, growing sleep so waiters do not wake in lockstep, never
+    // longer than what is left of the shared budget, which it spends.
+    const nap = 1 + Math.floor(Math.random() * Math.min(RETRY_SLEEP_MAX_MS, 5 + attempt * 10));
+    const slept = allowed === null ? nap : Math.min(nap, allowed);
+    sleepSync(slept);
+    spendLockWait(slept);
   }
 }
 

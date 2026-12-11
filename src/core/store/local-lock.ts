@@ -26,7 +26,9 @@
  * apply step, its session's take and answer calls) waits up to two
  * minutes instead ({@link withBackgroundLockWait}); the synchronous store
  * work of a hook the host stops after a few seconds waits less
- * ({@link withLockWaitCap}). A holder records
+ * ({@link withLockWaitCap}), and all the waits of a hook run draw on one
+ * shared allowance (`../lock-wait-allowance.ts`), the publication of the
+ * holder record below included. A holder records
  * itself beside the lock ({@link LOCK_HOLDER_SUFFIX}), so a waiter that
  * gives up names it.
  *
@@ -44,9 +46,24 @@ import { basename, dirname, join, resolve } from "node:path";
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
 import { lockDirSync } from "../fs-lock.ts";
+import {
+  allowedLockWaitMs,
+  lockWaitAllowanceLeft,
+  lockWaitAllowanceNote,
+  spendLockWait,
+} from "../lock-wait-allowance.ts";
 
 /** Age after which a lock directory counts as abandoned by a crashed holder. */
 export const STORE_LOCK_STALE_MS = 60_000;
+
+/**
+ * Age past which a temporary file of an atomic write of a locked file
+ * counts as abandoned ({@link sweepAbandonedTemps}): ten times the lock's
+ * own stale window, while a write takes milliseconds. Age alone decides,
+ * never the writer's pid: a pid says nothing about a writer of another
+ * machine that shares this folder.
+ */
+const ABANDONED_WRITE_TEMP_MS = 10 * STORE_LOCK_STALE_MS;
 
 /** Upper bound of one sleep between attempts. */
 const RETRY_SLEEP_MAX_MS = 20;
@@ -172,6 +189,21 @@ export function isLockBusy(err: unknown): err is LockBusyError {
 }
 
 /**
+ * Whether `err`, or an error it was made from (its `cause`, as a store
+ * write wraps the lock's refusal), is a lock that stayed busy past its
+ * wait (`ELOCKED`): a store lock, a vault file lock or a process lock. For
+ * a caller that skips that one write and goes on.
+ */
+export function refusedByBusyLock(err: unknown): boolean {
+  let at: unknown = err;
+  for (let depth = 0; depth < 8 && at !== null && typeof at === "object"; depth++) {
+    if ((at as NodeJS.ErrnoException).code === "ELOCKED") return true;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
  * Suffix of the record a holder writes beside its lock directory: who
  * holds the lock and since when, read by a waiter that gives up. Beside
  * the directory, not inside it, so the library's removal of an abandoned
@@ -220,9 +252,15 @@ function processCommand(): string {
  * written once it has passed, a temporary file whose write ran past it is
  * removed instead of renamed, and the rename is retried only until it,
  * never for the rename's own two seconds on Windows. Returns the text
- * written, for {@link forgetHolder}, or `null` when none was.
+ * written, for {@link forgetHolder}, or `null` when none was. With
+ * `sweepWriteTemps` the sweep after the record also removes the abandoned
+ * temporary files of the locked file's atomic writes.
  */
-function recordHolder(lockTarget: string, bound?: HolderDeadline): string | null {
+function recordHolder(
+  lockTarget: string,
+  bound?: HolderDeadline,
+  sweepWriteTemps = false,
+): string | null {
   const path = holderPath(lockTarget);
   // A caller whose deadline has passed spends nothing more on a record
   // that only explains a refusal.
@@ -259,7 +297,9 @@ function recordHolder(lockTarget: string, bound?: HolderDeadline): string | null
       unlinkQuietly(tmp);
       throw err;
     }
-    if (bound === undefined || bound.now() < bound.at) sweepDeadHolderTemps(path);
+    if (bound === undefined || bound.now() < bound.at) {
+      sweepAbandonedTemps(lockTarget, sweepWriteTemps, bound);
+    }
     return text;
   } catch {
     // The record only explains a refusal: one that cannot be written is
@@ -269,20 +309,45 @@ function recordHolder(lockTarget: string, bound?: HolderDeadline): string | null
   }
 }
 
-/** Holder records whose left-over temporary files this process has swept. */
-const sweptHolderTemps = new Set<string>();
+/** Locks whose left-over temporary files this process has swept. */
+const sweptTemps = new Set<string>();
+
+/** Whether `name` is an atomic write's temporary file of `file` (`.<file>.<pid>.<ms>.<hex>.tmp`, `fs-atomic.ts`, `clock-store.ts`). */
+function isWriteTempOf(name: string, file: string): boolean {
+  const prefix = `.${file}.`;
+  if (!name.startsWith(prefix) || !name.endsWith(".tmp")) return false;
+  return /^\d+\.\d+\.[0-9a-f]*$/.test(name.slice(prefix.length, -".tmp".length));
+}
 
 /**
- * Remove the temporary files of the record at `path` that holders left
- * when they died between writing one and renaming it: once per process
- * and lock, and only a file older than the takeover age whose process no
- * longer runs. Never throws.
+ * Remove what killed holders of `lockTarget` left beside it, once per
+ * process and lock, while holding the lock, in the one directory read the
+ * holder record has always made (a lock with nothing to sweep costs no
+ * more than before). Never throws.
+ *
+ *  - A temporary holder record of a holder that died between writing it
+ *    and renaming it: older than the takeover age, its process gone.
+ *  - With `writeTemps` (a device-local store lock, {@link withLocalLock},
+ *    whose target is the file the lock guards, the device clock among
+ *    them): a temporary file of an atomic write of that file older than
+ *    {@link ABANDONED_WRITE_TEMP_MS}. Every such write runs under this
+ *    lock, and a writer that held it that long ago has lost it to the age
+ *    rule long since; a young file is never removed, whoever wrote it.
+ *
+ * With `bound` (the publication's deadline) the sweep stops between two
+ * entries once it has passed.
  */
-function sweepDeadHolderTemps(path: string): void {
-  if (sweptHolderTemps.has(path)) return;
-  sweptHolderTemps.add(path);
+function sweepAbandonedTemps(
+  lockTarget: string,
+  writeTemps: boolean,
+  bound?: HolderDeadline,
+): void {
+  const path = holderPath(lockTarget);
+  if (sweptTemps.has(path)) return;
+  sweptTemps.add(path);
   const dir = dirname(path);
   const prefix = `${basename(path)}.`;
+  const file = basename(resolve(lockTarget));
   let names: string[];
   try {
     names = readdirSync(dir);
@@ -290,16 +355,28 @@ function sweepDeadHolderTemps(path: string): void {
     return;
   }
   for (const name of names) {
-    if (!name.startsWith(prefix) || !name.endsWith(".tmp")) continue;
-    const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
-    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pidRuns(pid)) continue;
-    const tmp = join(dir, name);
-    try {
-      if (Date.now() - statSync(tmp).mtimeMs < STORE_LOCK_STALE_MS) continue;
-    } catch {
+    // The publication's deadline ends the sweep between two entries; the
+    // rest waits for the first take of the lock in another process.
+    if (bound !== undefined && bound.now() >= bound.at) return;
+    const entry = join(dir, name);
+    if (name.startsWith(prefix) && name.endsWith(".tmp")) {
+      const pid = Number(name.slice(prefix.length).split(".", 1)[0]);
+      if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pidRuns(pid)) continue;
+      if (olderThan(entry, STORE_LOCK_STALE_MS)) unlinkQuietly(entry);
       continue;
     }
-    unlinkQuietly(tmp);
+    if (writeTemps && isWriteTempOf(name, file) && olderThan(entry, ABANDONED_WRITE_TEMP_MS)) {
+      unlinkQuietly(entry);
+    }
+  }
+}
+
+/** Whether `path` was last modified at least `ms` ago (false when it cannot be read). */
+function olderThan(path: string, ms: number): boolean {
+  try {
+    return Date.now() - statSync(path).mtimeMs >= ms;
+  } catch {
+    return false;
   }
 }
 
@@ -411,6 +488,13 @@ export interface DirLockOptions {
    * its rename's own retry.
    */
   readonly deadline?: number;
+  /**
+   * The target is the file the lock guards, written by atomic replaces
+   * under it (a device-local store lock, {@link withLocalLock}): the first
+   * take of the lock in a process also sweeps the temporary files of those
+   * writes that killed writers left ({@link sweepAbandonedTemps}).
+   */
+  readonly sweepWriteTemps?: true;
 }
 
 /**
@@ -420,28 +504,41 @@ export interface DirLockOptions {
  * target when the lock stays held past the budget; a directory that
  * refuses new entries throws `LockDirectoryRefusedError` at once, and any
  * other failure is rethrown as it is.
+ *
+ * In a process with one shared lock wait allowance (a hook,
+ * `../lock-wait-allowance.ts`) the wait never runs past what is left of
+ * it, and the whole take spends from it: the wait, the retries of the
+ * create inside it, and the publication of the holder record, whose
+ * rename (retried for up to two seconds on Windows) is bounded by what is
+ * left after the wait; with nothing left the record is not written.
  */
 export function acquireDirLock(lockTarget: string, options: DirLockOptions): () => void {
   const now = options.now ?? background?.now ?? Date.now;
   const sleep = options.sleep ?? background?.sleep ?? sleepSync;
   const started = now();
-  const budgetMs =
+  const ownBudgetMs =
     options.deadline === undefined
       ? options.budgetMs
       : Math.min(options.budgetMs, options.deadline - started);
+  const budgetMs = allowedLockWaitMs(ownBudgetMs);
   for (let attempt = 0; ; attempt++) {
     let release: () => void;
     try {
       release = lockDirSync(lockTarget, { stale: options.staleMs });
     } catch (err) {
-      if (!isLockContention(err)) throw err;
+      if (!isLockContention(err)) {
+        spendLockWait(now() - started);
+        throw err;
+      }
       const waited = now() - started;
       if (waited >= budgetMs) {
+        spendLockWait(waited);
         const holder = describeLockHolder(lockTarget);
+        const spent = lockWaitAllowanceNote(ownBudgetMs, budgetMs);
         throw new LockBusyError(
           `${options.label} busy: ${lockTarget}: ` +
             `${holder ?? "its holder is not recorded"}, still held after waiting ` +
-            `${waited} ms; ${options.remedy}`,
+            `${waited} ms${spent === null ? "" : ` (${spent})`}; ${options.remedy}`,
           lockTarget,
           holder,
           err,
@@ -461,15 +558,49 @@ export function acquireDirLock(lockTarget: string, options: DirLockOptions): () 
       sleep(1 + Math.floor(Math.random() * ceiling));
       continue;
     }
-    const written = recordHolder(
-      lockTarget,
-      options.deadline === undefined ? undefined : { at: options.deadline, now },
-    );
+    spendLockWait(now() - started);
+    const written = publishHolder(lockTarget, options, now);
     return () => {
       forgetHolder(lockTarget, written);
       release();
     };
   }
+}
+
+/**
+ * Write the holder record of a lock just taken ({@link recordHolder})
+ * within the caller's one deadline and what is left of the process's
+ * shared allowance, whichever ends first, and spend from the allowance
+ * what the publication took. Without either it has its own retry.
+ */
+function publishHolder(
+  lockTarget: string,
+  options: DirLockOptions,
+  now: () => number,
+): string | null {
+  const sweep = options.sweepWriteTemps === true;
+  const left = lockWaitAllowanceLeft();
+  if (left === null) {
+    return recordHolder(
+      lockTarget,
+      options.deadline === undefined ? undefined : { at: options.deadline, now },
+      sweep,
+    );
+  }
+  // The allowance is real time: its bound runs on the monotonic clock,
+  // with the deadline (on the wait's clock) turned into what is left of it.
+  const from = monotonicNow();
+  const room = options.deadline === undefined ? left : Math.min(left, options.deadline - now());
+  try {
+    return recordHolder(lockTarget, { at: from + room, now: monotonicNow }, sweep);
+  } finally {
+    spendLockWait(monotonicNow() - from);
+  }
+}
+
+/** The monotonic clock the shared allowance is spent on. */
+function monotonicNow(): number {
+  return performance.now();
 }
 
 /**
@@ -487,10 +618,54 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
     remedy:
       "retry once the other writer finishes, or allow a longer wait with " +
       "OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>",
+    sweepWriteTemps: true,
   });
+  let value: T;
   try {
-    return fn();
-  } finally {
+    value = fn();
+  } catch (err) {
+    // The work's own error is the answer; a release that fails as well is
+    // reported apart.
+    releaseReporting(lockTarget, release);
+    throw err;
+  }
+  // The work under the lock is done (a store append is written and
+  // flushed by now): a lock directory that cannot be removed is reported
+  // and left to the age rule, and the work stands.
+  releaseReporting(lockTarget, release);
+  return value;
+}
+
+/** Whether this process has reported a lock it could not release. */
+let releaseReported = false;
+
+/**
+ * Release a lock whose work has ended; a release that fails (its
+ * directory refused on Windows, or holding a file something else put
+ * there) is written to stderr once per process and leaves the lock to the
+ * age rule. A takeover removes the directory the same way, so a lock that
+ * holds a file is named as one to remove by hand. Never throws.
+ */
+function releaseReporting(lockTarget: string, release: () => void): void {
+  try {
     release();
+  } catch (err) {
+    if (releaseReported) return;
+    releaseReported = true;
+    const code = (err as NodeJS.ErrnoException).code ?? String(err);
+    const after =
+      code === "ENOTEMPTY"
+        ? "a file inside it keeps it from being taken over too, so writes under it are " +
+          "refused until that directory is removed by hand"
+        : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` +
+          "if it can remove it then";
+    try {
+      process.stderr.write(
+        `Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` +
+          `work was done (${code}); the work stands, and ${after}.\n`,
+      );
+    } catch {
+      // stderr closed: nothing left to tell
+    }
   }
 }
