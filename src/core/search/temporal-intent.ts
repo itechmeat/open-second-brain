@@ -89,7 +89,7 @@ const FIELD_TOKEN_RE = /(?:^|\s)(since|until):(\S+)/giu;
 /**
  * ISO date, optionally with a time component. The boundaries reject only
  * adjacent digits and hyphens, so the token is found identically whether
- * it is surrounded by spaces, by Cyrillic, or by Han characters with no
+ * it is surrounded by spaces, by Greek letters, or by Han characters with no
  * whitespace - while a date-shaped run inside a longer digit run
  * (`12024-06-155`) is not a date.
  */

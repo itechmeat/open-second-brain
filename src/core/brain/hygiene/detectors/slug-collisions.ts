@@ -14,7 +14,7 @@
  * Grouping rule: within each directory, pages group by their slug stem
  * - `titleKeySlug(basename-without-.md)` with a trailing allocation-ladder
  * suffix stripped. `titleKeySlug` keeps letters of any script, the slug the
- * title writers use, so two titles of different Cyrillic words beside the
+ * title writers use, so two titles of different non-Latin words beside the
  * Latin word "release" are two stems
  * (the Latin-only `slugify` folded both to `release`, a false collision).
  * The stem is the inverse of `collisionCandidateName`

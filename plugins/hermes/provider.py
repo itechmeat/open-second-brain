@@ -152,7 +152,7 @@ SESSION_TRANSCRIPT_FILENAME = "session-transcript.jsonl"
 # SERVER-side by `brain_context_pack`, which estimates tokens against the
 # bodies it emits; the provider never re-spends it as a character budget,
 # because the four-bytes-per-token heuristic that would take is wrong by two
-# to four times on Cyrillic and CJK vaults.
+# to four times on vaults in non-Latin scripts.
 _PREFETCH_MAX_TOKENS = 1024
 _PREFETCH_RECEIPT_HOST = "hermes"
 # How `brain_context_pack` reads the turn: order the curated candidates by

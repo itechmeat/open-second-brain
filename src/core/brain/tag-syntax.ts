@@ -52,7 +52,7 @@ export function requireObsidianTagValue(value: string, field: string): string {
 
 /**
  * The `brain/topic/<value>` segment of a topic: its {@link titleKeySlug}
- * (letters of any script stay, so a topic of two Cyrillic words tags as
+ * (letters of any script stay, so a topic of two non-Latin words tags as
  * those two words joined by a hyphen instead of `unnamed-<hash>`) when
  * that passes the tag
  * rule, otherwise the Latin-only {@link slugify} the segment always was

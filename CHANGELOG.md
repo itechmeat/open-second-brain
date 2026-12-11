@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The tests, scripts and reference documents favour no language either.** A sample in another language is drawn from several scripts in turn and described by its property, such as a non-Latin script, and a test keeps every tracked file outside the design history free of the letters, the name and the tag of the one language earlier releases favoured.
+
 ## [2.6.3] - 2026-12-12
 
 Topics grow again and belong to projects: the working agent adds its notes to its project's topics, every project has a hub page, and a content repair, the new way a release brings an existing brain in line with no command run, gives old topics their project. About me holds only the rules about you, every rule stands on one page, and the Decisions page shows your answers on the pulse board. Every fixed word Open Second Brain writes is English and the pulse board has no language of its own; its rule for asks holds in both halves, and one change of the board sends one change to the change command. The shared redactor hides secrets more reliably, a lock left by a killed process no longer stalls the next hooks or lets two waiters in, and, behind a switch that is off by default, every MCP session of a user can share one server process.

@@ -93,7 +93,7 @@ function legacySlugFromSubject(subject: string): string {
 /**
  * The candidate file names already in `dir`, by their `adr-<sha>-` prefix.
  * The sha is the candidate's identity and the slug after it is only a
- * label: an older release wrote it Latin-only (a subject of Cyrillic words
+ * label: an older release wrote it Latin-only (a subject of non-Latin words
  * and the word "Postgres" was `feat-postgres`), so a re-run matches by the prefix and
  * never writes a second candidate for the same commit under a new slug.
  */

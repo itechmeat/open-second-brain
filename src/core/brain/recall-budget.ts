@@ -65,7 +65,7 @@ function codePoints(s: string): string[] {
 
 /**
  * Sentence-terminator code points across scripts. Structural
- * punctuation only - Latin/Cyrillic terminators, ellipsis, CJK full
+ * punctuation only - Latin terminators, ellipsis, CJK full
  * stops, Arabic question mark and full stop, Devanagari danda - never
  * language-specific wordlists.
  */

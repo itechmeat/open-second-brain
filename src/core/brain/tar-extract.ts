@@ -3,7 +3,7 @@
  *
  * Windows `tar.exe` (bsdtar in `System32`) turns the UTF-8 name of a pax
  * member into the ANSI code page before it creates the file, so a name in
- * Cyrillic, CJK or any script that code page lacks was refused ("Archive
+ * Greek, CJK or any script that code page lacks was refused ("Archive
  * entry has empty or unreadable filename") and the restore of such a
  * snapshot failed; macOS bsdtar rewrites every name it extracts, and every
  * link target, to NFD, so a restore renamed an NFC file. This reader

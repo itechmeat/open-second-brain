@@ -16,8 +16,8 @@
  *    Unicode case mapping (per the spec it uses the
  *    `String.prototype.toLowerCase` algorithm from ECMA-262 §22.1).
  *    Not as exhaustive as Python's `str.casefold` but close enough
- *    for vault dedup: Cyrillic capital Te (U+0422) to small te
- *    (U+0442), Greek capital sigma (U+03A3) to small sigma (U+03C3),
+ *    for vault dedup: Armenian capital ayb (U+0531) to small ayb
+ *    (U+0561), Greek capital sigma (U+03A3) to small sigma (U+03C3),
  *    Latin capital A with diaeresis (U+00C4) to its small form, etc.
  *
  * The resulting string is suitable as the canonical input to a hash

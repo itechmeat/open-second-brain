@@ -113,7 +113,7 @@ interface Block {
  * A character of a script written without spaces between words, plus CJK
  * punctuation (U+3000-303F) and halfwidth/fullwidth forms (U+FF00-FFEF).
  * Sticky, so it tests the code point AT `lastIndex` without allocating.
- * Cyrillic, Greek, Arabic and every other spaced script is deliberately
+ * Greek, Arabic, Hebrew and every other spaced script is deliberately
  * absent: those keep the word count.
  */
 const UNSPACED_RE =
@@ -159,7 +159,7 @@ function matchesAt(re: RegExp, text: string, i: number): boolean {
  * {@link FIRST_UNSPACED_CODE_POINT} that starts at `from`: the run stops
  * at whitespace or at the first character of an unspaced script - exactly
  * the places the word walk stops, so the measured run is the same span
- * the old code counted as one "word". Cyrillic, Greek and the other
+ * the old code counted as one "word". Greek, Arabic and the other
  * scripts below Thai take part, as they took part in the word they
  * extended.
  */

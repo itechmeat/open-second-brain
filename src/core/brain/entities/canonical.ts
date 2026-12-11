@@ -321,7 +321,7 @@ function codePointBefore(s: string, i: number): string | null {
  * word spaces (see {@link NO_SPACE_SCRIPT_RE}), whose adjacency suspends
  * the requirement. The trailing side is unchecked (H1, PR 268 review):
  * every language that attaches endings to a name with no space - a
- * Cyrillic case ending, the German genitive `Annas`, a Hangul name
+ * case ending of an inflected language, the German genitive `Annas`, a Hangul name
  * followed by its particle - lost those mentions under a two-sided rule, and a
  * trailing character is an inflection until proven otherwise. The
  * leading-side rule is what keeps the separator fold from planting
@@ -575,7 +575,7 @@ function stripSurroundingEmphasis(s: string): string {
  * Examples: `**Foo**` -> `Foo`, `# Heading` -> `Heading`, `_bar_` -> `bar`,
  * `(baz)` -> `baz`, `Foo.` -> `Foo`. Internal punctuation is preserved, so
  * `Node.js`, `e.g`, and `C++` survive. NFC-normalises and trims first so a
- * clean label (`Ada`, `Open Second Brain`, an accented or a Cyrillic word) is returned
+ * clean label (`Ada`, `Open Second Brain`, an accented or a non-Latin word) is returned
  * byte-identical to `raw.trim()` - the backward-compatibility guarantee for
  * every currently-clean label.
  */

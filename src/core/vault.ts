@@ -660,7 +660,7 @@ export function slugify(value: string): string {
  * ({@link scopedRuleKey}: NFC, lowercase, NFC again, every other run one
  * `-`, at most {@link SLUG_MAX_LEN} code units, never half of a surrogate
  * pair). `slugify` keeps only `a-z0-9`, so two titles of different
- * Cyrillic words, each beside the Latin word "release", both became
+ * non-Latin words, each beside the Latin word "release", both became
  * `release` and the second record was refused
  * as a duplicate, and a title with no Latin letter had no words at all.
  *
@@ -721,7 +721,7 @@ export function titleIdentity(value: string): string {
 /**
  * The slug of the page a lookup by `value` names, for a lane whose pages
  * were once written under {@link slugify} and are never renamed: an older
- * release dropped a title's non-Latin words (a Cyrillic word beside
+ * release dropped a title's non-Latin words (a non-Latin word beside
  * "release" was `release`), gave a title with no Latin letter `unnamed-<hash>`, and kept
  * a bare Windows device name (`nul`). The {@link titleSlug} page is taken
  * when it is this record: one of its stored titles matches `value` under
@@ -730,7 +730,7 @@ export function titleIdentity(value: string): string {
  * itself, a listed slug passed back, or a stored title matches): the
  * value's own old slug, or the old slug of its new slug, where a record
  * whose new slug `value` takes was filed. So a different title that once
- * shared the old slug (another Cyrillic word beside "release") does not
+ * shared the old slug (another non-Latin word beside "release") does not
  * reach the page, and a page
  * at the new slug that holds another record does not hide this one. When
  * nothing matches the answer is the `titleSlug`, which a new record is
