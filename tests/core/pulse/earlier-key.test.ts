@@ -8,7 +8,7 @@
  * rule names only a project that has no group yet. Nothing is moved.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
@@ -21,6 +21,7 @@ import {
 } from "../../../src/core/pulse/identity.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -153,6 +154,23 @@ describe("a store of the release before keeps its groups", () => {
       expect(pulseGroupOf(dir, env.vault, pulseKnownIn(snapshot))).toBe("checkout-a");
     }
     expect(pulseGroupOf(fresh, env.vault, pulseKnownIn(snapshot))).toBe("zephyr");
+  });
+
+  test("a raise from a folder with an earlier key is written when the settings cannot be listed", async () => {
+    const { checkout } = folders();
+    raiseAsBefore({ origin: "repository", name: "checkout-a", key: "checkout-a" }, "clone item");
+    // A file where the settings folder belongs: listing the settings throws.
+    const settings = join(partitionDir(env.storeRoot, "shared"), "settings");
+    rmSync(settings, { recursive: true, force: true });
+    writeFileSync(settings, "not a folder");
+    const wrote = await call(checkout, raise("during the failure"));
+    // The write commits first, in the group the board holds, and says the board was not rebuilt.
+    expect([wrote["status"], wrote["group"]]).toEqual(["ok", "checkout-a"]);
+    expect(String(wrote["board_error"])).toContain("recorded");
+    rmSync(settings, { force: true });
+    expect(await groups(checkout)).toEqual({
+      "checkout-a": ["clone item", "during the failure"],
+    });
   });
 
   test("on an empty board the clone takes its remote's name", async () => {

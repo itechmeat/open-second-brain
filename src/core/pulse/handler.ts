@@ -410,14 +410,37 @@ export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteA
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   if (store === null) return notOnStore(opened.cause);
   const settled = settledCall(call, () => {
-    const refreshed = refreshPulse(store, {
-      now: Date.now,
-      ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
-    });
-    return pulseKnownIn(refreshed.snapshot);
+    try {
+      const refreshed = refreshPulse(store, {
+        now: Date.now,
+        ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+      });
+      return pulseKnownIn(refreshed.snapshot);
+    } catch {
+      // The refresh also reads the settings; a stream that cannot be listed
+      // must not stop the write, which needs only the pulse records to
+      // settle the project. The write commits, and its own refresh after
+      // the records landed answers `board_error`, as before.
+      return knownInRecords(store);
+    }
   });
   // No mark: the tool and the verb never carry the owner's mark of a notice.
   return writeBoard(settled, input, store).answer;
+}
+
+/**
+ * Whether the pulse records of `store` hold a project of a key (its
+ * projects, empty ones included, and the groups of an earlier build), read
+ * from the records alone, with no settings; none when they cannot be read.
+ */
+function knownInRecords(store: StoreHandle): PulseKnownProject {
+  try {
+    const fold = foldPulse(readPulseRecords(store).records, { now: Date.now() });
+    const keys = new Set([...fold.projects.keys(), ...fold.groups.keys()]);
+    return (key) => keys.has(key);
+  } catch {
+    return () => false;
+  }
 }
 
 /**
