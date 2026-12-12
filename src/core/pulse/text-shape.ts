@@ -767,12 +767,13 @@ export function spokenTextProblem(
 export const PULSE_SPOKEN_SUMMARY_MAX = 140;
 
 /**
- * A sentence end: a full stop, an exclamation mark, a question mark or an
- * ellipsis (or a full-width form) followed by white space or the end. A
- * colon or a semicolon ends no sentence, and neither does a dot inside a
- * word (`v2.5.2`).
+ * A sentence end: a code point with the Unicode property
+ * Sentence_Terminal (a full stop, an exclamation mark or a question mark
+ * of any script, full-width forms included) or an ellipsis, followed by
+ * white space or the end. A colon or a semicolon ends no sentence, and
+ * neither does a dot inside a word (`v2.5.2`).
  */
-const SENTENCE_END_RE = /[.!?…。．！？](?=\s|$)/u;
+const SENTENCE_END_RE = /(?:\p{Sentence_Terminal}|\u2026)(?=\s|$)/u;
 
 /** A summary's first sentence, its end mark included; the whole summary when it holds no end. */
 export function firstSentence(summary: string): string {

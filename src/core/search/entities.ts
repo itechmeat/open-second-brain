@@ -45,8 +45,8 @@ const CAMEL_RE = /(?<![\p{L}\p{N}])\p{Ll}+\p{Lu}[\p{L}\p{N}]*/gu;
 // fails on its first character. Without it, a letter run carrying no digit
 // makes the engine retry every shorter prefix at every start position,
 // which is quadratic per run and cubic over a document - and an unbroken
-// letter run with no digits is what an ordinary Han, Thai or Lao paragraph
-// IS (measured on 2160 Han characters: 11.7 s for the plain
+// letter run with no digits is what an ordinary paragraph written without
+// word spaces IS (measured on 2160 ideographs: 11.7 s for the plain
 // `\p{L}+\p{N}+`).
 const ALLCAPS_OR_DIGIT_RE =
   /(?<![\p{L}\p{N}])(?:(?=[\p{L}\p{N}]*\p{L})(?=[\p{L}\p{N}]*\p{N})[\p{L}\p{N}]+|\p{Lu}{2,}(?![\p{L}\p{N}]))/gu;

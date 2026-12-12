@@ -47,37 +47,40 @@ const DEFAULTS = Object.freeze({ nameWeight: 3, tagWeight: 2, k1: 1.2, b: 0.75 }
 /**
  * Lowercase, split on non-alphanumerics, drop 1-char tokens. Plain
  * toLowerCase keeps tokenisation identical across host locales.
- * Han text without spaces (a run of four ideographs, say) additionally
- * gets overlapping bigrams so a query that holds that run inside a longer
- * mixed token (a Latin word joined to Han text) can match a trigger or a
- * description token of the run alone. This bigram pass is intentionally global to the
- * tokenizer (not gated behind skills_attach_triggers): ASCII tokenisation
- * is provably unchanged, and the only consumer of scoreDescriptors today
- * is the skill-attach path. The range covers Han Unified Ideographs only;
- * kana / Hangul / CJK extensions are not bigram-split.
+ * A run of ideographs (the Unicode property Ideographic, any block) with
+ * no spaces additionally gets overlapping pairs of code points, so a
+ * query that holds that run inside a longer mixed token (a Latin word
+ * joined to it) can match a trigger or a description token of the run
+ * alone. This pair pass is intentionally global to the tokenizer (not
+ * gated behind skills_attach_triggers): ASCII tokenisation is provably
+ * unchanged, and the only consumer of scoreDescriptors today is the
+ * skill-attach path. Letters without the property (syllabaries, cased
+ * scripts) are not split into pairs.
  *
- * Bigrams are extracted only from each maximal contiguous Han span within a
- * token, so a mixed token like "gbrain..." yields the inner Han bigram but
- * never a cross-script window (e.g. an ASCII+Han pair) that would match
- * nothing yet inflate term frequency / document length. Scope is thus the
- * Han run, not the total token length: an embedded 2-char Han run still
- * emits its bigram.
+ * Pairs are taken only from each maximal contiguous run of ideographs
+ * within a token, so a mixed token yields the inner pairs but never a
+ * window across scripts (an ASCII letter beside an ideograph) that would
+ * match nothing yet inflate term frequency / document length. Scope is
+ * thus the run, not the total token length: an embedded run of two
+ * ideographs still emits its pair. Pairs are of code points, so an
+ * ideograph of two UTF-16 units is never cut.
  */
-const HAN_SPAN = /[\u4e00-\u9fff]+/gu;
+const IDEOGRAPH_RUN = /\p{Ideographic}+/gu;
 
 export function tokenize(text: string): string[] {
   const out: string[] = [];
   for (const raw of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
     if (raw.length < 2) continue;
-    // Han bigram pass: emit overlapping 2-char windows from each maximal Han
-    // span so a spaceless run and a query prefixed run share their inner
-    // bigrams, without crossing into adjacent ASCII.
-    for (const span of raw.match(HAN_SPAN) ?? []) {
-      for (let i = 0; i < span.length - 1; i++) {
-        const bigram = span.slice(i, i + 2);
-        // Skip a bigram equal to the whole token (a standalone 2-char Han
-        // token) so it is not emitted twice.
-        if (bigram !== raw) out.push(bigram);
+    // Pair pass: emit overlapping windows of two code points from each
+    // maximal run of ideographs so a spaceless run and a query prefixed run
+    // share their inner pairs, without crossing into adjacent ASCII.
+    for (const run of raw.match(IDEOGRAPH_RUN) ?? []) {
+      const cps = [...run];
+      for (let i = 0; i < cps.length - 1; i++) {
+        const pair = cps[i]! + cps[i + 1]!;
+        // Skip a pair equal to the whole token (a standalone token of two
+        // ideographs) so it is not emitted twice.
+        if (pair !== raw) out.push(pair);
       }
     }
     out.push(raw);

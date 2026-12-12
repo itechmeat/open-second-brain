@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The tests, scripts and reference documents favour no language either.** A sample in another language is drawn from several scripts in turn and described by its property, such as a non-Latin script, and a test keeps every tracked file outside the design history free of the letters, the name and the tag of the one language earlier releases favoured.
+- **A sentence end of any script ends a sentence.** The recall budget, the first sentence of a pulse summary read aloud and the passage a contradiction check quotes now end a sentence at every mark Unicode counts as a sentence end, not only at the marks of a few scripts, so text in more scripts is cut at a sentence instead of in the middle of a word. The skill-attach scorer pairs every ideograph, not only those of one block.
+- **Open Second Brain ties itself to no language but English and the language you write in.** The tests, scripts, reference documents and source name no other language or script. A test that needs text that is not English uses one fixed second language, and a test that needs a letter outside the Latin script builds it from Unicode properties. A test over every tracked file keeps it that way.
 
 ## [2.6.3] - 2026-12-12
 

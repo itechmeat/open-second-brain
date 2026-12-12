@@ -133,7 +133,7 @@ export const EMBEDDING_MODEL_PRESETS: ReadonlyArray<EmbeddingModelPreset> = Obje
     // embedding width above, which is 512 by coincidence.
     inputWindowTokens: 512,
     multilingual: false,
-    note: "Chinese-optimized small model; pick when the vault is predominantly zh.",
+    note: "Small model trained for one language other than English; see its model card before picking it.",
   },
 ]);
 

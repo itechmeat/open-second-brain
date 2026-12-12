@@ -389,7 +389,7 @@ export const PULSE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           // The one instruction on the language of the board's texts (change
           // pulse-writing-language), told where the language is named: the
           // tool's own description is held to 300 characters.
-          description: `${PULSE_LANGUAGE_RULE} write, optional: its tag, such as en or pt-BR; sets nothing.`,
+          description: `${PULSE_LANGUAGE_RULE} write, optional: its tag, such as en or en-GB; sets nothing.`,
         },
         changes: {
           type: "array",

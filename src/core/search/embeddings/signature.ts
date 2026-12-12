@@ -141,8 +141,8 @@ export function charLengthOverTokenBudget(tokens: number): number {
  * The most tokens the census charges a single NON-ASCII code point.
  *
  * Characters-over-four is a Latin-script rule of thumb and nothing more.
- * A BERT-family tokenizer is close to character-level on Han text, so a
- * Chinese passage costs roughly one token per character - four times what
+ * A BERT-family tokenizer is close to character-level on ideographs, so a
+ * passage of them costs roughly one token per character - four times what
  * {@link estimateTokens} predicts. One token per non-ASCII code point is
  * the widest per-character cost this census models, and it is what makes
  * the ceiling below an upper bound for the scripts these presets target

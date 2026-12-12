@@ -96,7 +96,7 @@ export function runKeywordLane(input: KeywordLaneInput): KeywordLaneOutcome {
   // substring / partial-token matches the word tokenizer missed into the
   // keyword candidate pool. A strict superset of substring matches, so it
   // only ADDS candidates (deduped by chunkId; existing keyword hits keep
-  // their bm25). Skipped for short/CJK/low-selectivity queries and when
+  // their bm25). Skipped for short, unspaced-script and low-selectivity queries and when
   // disabled - leaving hits byte-identical.
   if (recall.trigramPrefilterEnabled && store.chunkCount() >= recall.trigramPrefilterMinChunks) {
     mergeTrigramCandidates(input, hits, warnings, degraded);

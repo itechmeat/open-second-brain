@@ -323,9 +323,10 @@ export const MIGRATIONS: ReadonlyArray<Migration> = Object.freeze([
     },
   },
   {
-    // v5 (CJK search) - keep display content untouched while indexing
-    // an expanded FTS shadow column. Existing rows default to their
-    // current content until a reindex computes CJK token expansions.
+    // v5 (search in scripts written without word spaces) - keep display
+    // content untouched while indexing an expanded FTS shadow column.
+    // Existing rows default to their current content until a reindex
+    // computes the token expansions.
     version: 5,
     up(db, ctx) {
       // `table_xinfo`, not `table_info`: since v18 `fts_content` is a
@@ -854,7 +855,7 @@ export const MIGRATIONS: ReadonlyArray<Migration> = Object.freeze([
     //     opener reads it, and an index opened for writing with the
     //     prefilter on gets it built in place ({@link ensureTrigramShadow});
     //   - `chunks.fts_content` (104 MB) repeated `content` byte for byte
-    //     in every chunk whose text needs no CJK expansion, which is all
+    //     in every chunk whose text needs no token expansion, which is all
     //     but a handful. The stored column becomes `fts_override`, empty
     //     when the full-text form IS the content, and `fts_content` turns
     //     into a VIRTUAL generated column over the two, so `chunk_fts`,
@@ -921,7 +922,7 @@ export const MIGRATIONS: ReadonlyArray<Migration> = Object.freeze([
 
 /**
  * The stored half of a chunk's full-text form (v18): empty when the form
- * is the chunk's content itself, the CJK-expanded text otherwise.
+ * is the chunk's content itself, the token-expanded text otherwise.
  */
 export const CHUNK_FTS_OVERRIDE_COLUMN = "fts_override";
 

@@ -206,7 +206,7 @@ export const PENDING_FILENAME_MAX_BYTES = 255;
  * Windows-legal suffix of a `note-` pending id.
  *
  * Unreserved characters (`A-Za-z0-9._-`) pass through; EVERY other byte
- * of the UTF-8 encoding - separators, spaces, CJK, the escape character
+ * of the UTF-8 encoding - separators, spaces, letters beyond ASCII, the escape character
  * itself - becomes an uppercase `%XX` triplet. The output therefore
  * matches the pending-id grammar exactly, carries no character Windows
  * forbids in a filename, and decodes to exactly the input. An encoded

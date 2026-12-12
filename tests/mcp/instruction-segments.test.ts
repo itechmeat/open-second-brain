@@ -667,7 +667,7 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     "the language of the board's texts",
     [
       "Write every text on the board in the language you speak with the user, or one they ask for",
-      "owner_language may name the tag of the language you write in, such as en or pt-BR",
+      "owner_language may name the tag of the language you write in, such as en or en-GB",
     ],
   ],
   // Added by change pulse-notices.

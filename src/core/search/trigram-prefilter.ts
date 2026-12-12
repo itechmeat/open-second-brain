@@ -11,7 +11,8 @@
  * It falls back to the normal path (no trigram source) for:
  *   - short queries      (no term of at least 3 characters - the trigram
  *                          tokenizer's minimum token width),
- *   - CJK queries        (already covered by the v5 CJK fts_content
+ *   - dense-script       (a query holding a code point of the ranges
+ *                          below is already covered by the v5 fts_content
  *                          expansion; trigram shingling over ideographs is
  *                          redundant and low-precision here),
  *   - low-selectivity    (the term set matches too large a fraction of the
@@ -25,16 +26,18 @@
 export const TRIGRAM_MIN_TERM_LEN = 3;
 
 /**
- * The CJK blocks, by code point: CJK symbols and punctuation, Hiragana,
- * Katakana, CJK extension A, CJK unified ideographs, compatibility
- * ideographs, halfwidth Katakana and Hangul syllables.
+ * The code point ranges the v5 expansion reads, by number: the
+ * ideographic punctuation block, two syllabaries, ideographs of three
+ * blocks, the halfwidth syllabary forms and the precomposed syllables
+ * from U+AC00. No Unicode property a regular expression can read covers
+ * exactly these, so the ranges are listed.
  */
-const CJK_RE =
+const DENSE_SCRIPT_RE =
   /[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f\uac00-\ud7af]/;
 
-/** True when the text contains any CJK (Han/Kana/Hangul) codepoint. */
-export function containsCjk(text: string): boolean {
-  return CJK_RE.test(text);
+/** True when the text contains any code point of {@link DENSE_SCRIPT_RE}. */
+export function containsDenseScript(text: string): boolean {
+  return DENSE_SCRIPT_RE.test(text);
 }
 
 /**
@@ -57,7 +60,7 @@ function escapeFts5(term: string): string {
 
 /** Outcome of planning a trigram prefilter for a query. */
 export type TrigramPlan =
-  | { readonly mode: "skip"; readonly reason: "short" | "cjk" }
+  | { readonly mode: "skip"; readonly reason: "short" | "dense-script" }
   | { readonly mode: "match"; readonly ftsQuery: string; readonly terms: ReadonlyArray<string> };
 
 /**
@@ -67,7 +70,7 @@ export type TrigramPlan =
  * separately (post-query) via {@link isLowSelectivity}.
  */
 export function planTrigramPrefilter(query: string): TrigramPlan {
-  if (containsCjk(query)) return { mode: "skip", reason: "cjk" };
+  if (containsDenseScript(query)) return { mode: "skip", reason: "dense-script" };
   const terms = extractTrigramTerms(query);
   if (terms.length === 0) return { mode: "skip", reason: "short" };
   // Conjunctive AND: a chunk must contain every term's trigrams. This is a

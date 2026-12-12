@@ -192,7 +192,7 @@ export interface PulseWriteInput {
    * pulse-writing-language), optional: an agent's records carry it, and
    * the change command reports it as the `language` of the changes the
    * write makes. Never refused: a value that is no tag such as `en` or
-   * `pt-BR` is not recorded. It sets nothing else.
+   * `en-GB` is not recorded. It sets nothing else.
    */
   readonly owner_language?: string;
 }

@@ -156,7 +156,7 @@ export interface QueryPlan {
  *     the request is over it whatever the real tokenizer does;
  *   - `estimate-undecided` - the low estimate fits and the high estimate
  *     does not. Characters-over-four is a Latin-script rule of thumb; on
- *     Han text a BERT-family tokenizer is roughly character-level, and on
+ *     ideographs a BERT-family tokenizer is roughly character-level, and on
  *     supplementary-plane text SQLite and JavaScript disagree about what
  *     a "character" is. In that band the census cannot tell, and says so;
  *   - `window-undeclared` - the model is outside the curated preset
@@ -1909,7 +1909,7 @@ export interface ResolvedRecallConfig {
   /**
    * Trigram candidate prefilter (Retrieval & Ranking Quality, t_4a672b84).
    * Off by default: when true and a query qualifies (a term of at least 3
-   * chars, non-CJK), the trigram FTS5 shadow contributes an additional
+   * chars, in a script written with word spaces), the trigram FTS5 shadow contributes an additional
    * candidate source that broadens large-vault keyword recall with
    * substring / partial-token matches (a strict superset of substring
    * matches - it never drops a result). Disabled -> byte-identical.
@@ -2065,7 +2065,7 @@ export interface ResolvedSearchConfig {
    * `search_fts_diacritics` / `search_fts_stemmer` config keys. Absent
    * config yields the historical `unicode61 remove_diacritics 2`
    * byte-identically. Applied only when the index is (re)built, so a
-   * change requires an explicit `o2b search reindex`; the CJK trigram
+   * change requires an explicit `o2b search reindex`; the trigram
    * shadow index is untouched by this clause.
    */
   readonly ftsTokenize: string;

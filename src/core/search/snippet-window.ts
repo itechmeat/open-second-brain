@@ -161,7 +161,7 @@ const LOW_SURROGATE_MAX = 0xdfff;
  * the LOW half of a surrogate pair.
  *
  * A surface that slices UTF-16 units at an anchored start can open a
- * window inside an astral character (emoji, rare CJK), and the body then
+ * window inside an astral character (an emoji, a rare ideograph), and the body then
  * begins with a lone low surrogate that becomes U+FFFD the moment the
  * payload is encoded as UTF-8. Backing up by one unit re-includes the high
  * half, so the character opens the window whole. The window's width is

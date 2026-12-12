@@ -37,8 +37,8 @@ export const RARE_TERM_CORPUS_SHARE = 0.02;
  * stopword list in disguise, written for a script whose function words
  * are short and whose content words are not, and it did not survive
  * contact with a script where the common word length IS one or two
- * characters. The Japanese word for "search" is two characters and was dropped whole;
- * so was every one- and two-character Chinese or Japanese query, which
+ * characters. A two-character word of such a script was dropped whole;
+ * so was every one- and two-character query written without word spaces, which
  * left the report with nothing to weigh and — before this changed —
  * scoring a perfect 1.0 for a retrieval that matched nothing.
  *

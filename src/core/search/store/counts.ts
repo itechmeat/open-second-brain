@@ -253,7 +253,7 @@ export const NO_REQUEST_PREFIX = "";
  *
  * The unit measured is a token ESTIMATE, never the `chunks.token_count`
  * column: that column is the chunker's own count (whitespace words, one
- * per character for unspaced scripts such as Han), a
+ * per character for scripts written without word spaces), a
  * different unit from a model's token window, and comparing the two as
  * though they matched is the arithmetic this census exists to stop.
  *
@@ -267,7 +267,7 @@ export const NO_REQUEST_PREFIX = "";
  *
  * The undecided band is everything the proof cannot settle: chunks whose
  * conservative bound still fits the window but whose HIGH estimate - the
- * average rate for Latin text, a near-character-level charge for Han and
+ * average rate for Latin text, a near-character-level charge for ideographs and
  * supplementary-plane text - reads over it. Three populations land there:
  *
  *   - Latin chunks between the average estimate and the sound bound. The
@@ -275,9 +275,9 @@ export const NO_REQUEST_PREFIX = "";
  *     four code points per token), so acting on it would hold work on a
  *     guess - exactly the defect that moved the hold to the conservative
  *     bound;
- *   - Han text, where a BERT-family tokenizer is roughly
+ *   - text of ideographs, where a BERT-family tokenizer is roughly
  *     character-level. `BAAI/bge-small-zh-v1.5` declares a 512-token
- *     window, and a Chinese chunk that estimates at 512 costs about four
+ *     window, and a chunk of ideographs that estimates at 512 costs about four
  *     times that;
  *   - supplementary-plane text, where SQLite's `length()` counts one per
  *     character and `String.length` counts two, so the database reads

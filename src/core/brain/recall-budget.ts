@@ -64,24 +64,14 @@ function codePoints(s: string): string[] {
 }
 
 /**
- * Sentence-terminator code points across scripts. Structural
- * punctuation only - Latin terminators, ellipsis, CJK full
- * stops, Arabic question mark and full stop, Devanagari danda - never
- * language-specific wordlists.
+ * A sentence end in any script: a code point with the Unicode property
+ * Sentence_Terminal, or the horizontal ellipsis. Structural punctuation
+ * only, never a word list, and the same rule for every script.
  */
-const SENTENCE_TERMINATORS = new Set([
-  ".",
-  "!",
-  "?",
-  "…", // horizontal ellipsis
-  "。", // CJK full stop
-  "！", // fullwidth exclamation
-  "？", // fullwidth question
-  "؟", // Arabic question mark
-  "۔", // Arabic full stop
-  "।", // Devanagari danda
-  "॥", // Devanagari double danda
-]);
+const SENTENCE_TERMINAL_RE = /\p{Sentence_Terminal}/u;
+const ELLIPSIS = "\u2026";
+const isSentenceTerminator = (ch: string): boolean =>
+  ch === ELLIPSIS || SENTENCE_TERMINAL_RE.test(ch);
 
 interface DegradedText {
   readonly text: string;
@@ -98,7 +88,7 @@ function degradeEntry(cps: ReadonlyArray<string>, budget: number): DegradedText 
 
   // Stage 1: last sentence terminator inside the window.
   for (let i = window.length - 1; i >= 0; i--) {
-    if (!SENTENCE_TERMINATORS.has(window[i]!)) continue;
+    if (!isSentenceTerminator(window[i]!)) continue;
     const candidate = window
       .slice(0, i + 1)
       .join("")

@@ -523,7 +523,7 @@ export interface PulseItemChange {
   /**
    * The language tag the writing agent stated with the write that made
    * the change (change pulse-writing-language), a BCP 47 style tag such
-   * as `pt-BR`, as the agent gave it (`owner_language` of its write);
+   * as `en-GB`, as the agent gave it (`owner_language` of its write);
    * `null` when none was stated or no agent wrote the change (the
    * owner's commands, the product's acts). A change of a queue a release
    * before this change wrote is delivered with `null`.

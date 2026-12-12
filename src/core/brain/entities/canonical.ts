@@ -263,21 +263,24 @@ export function matchFormVariants(form: string): string[] {
 const MATCH_WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 
 /**
- * The scripts written WITHOUT word spaces - Han, Hiragana, Katakana,
- * Thai, Lao, Khmer, Myanmar. In a run of such text every letter touches
- * a letter, so a LEADING letter is not evidence of a mid-word hit the
- * way it is in a spaced script: a Japanese full name never occurs at a
- * word boundary inside a run of two names joined by a particle, with no
- * space anywhere, and a boundary rule applied
- * there verbatim would have silenced every CJK mention the pre-rule
- * literal `includes` matching anchored. For a leading neighbour from one
- * of these scripts the boundary requirement is therefore suspended - the
- * script keeps its literal behavior back, spaced scripts keep the rule
- * (a Latin neighbour blocks even inside otherwise-CJK text). Korean is
- * deliberately NOT on this list: it writes spaces between words, so a
- * leading Hangul letter keeps blocking - Korean attaches no prefixes,
- * and a three-syllable Hangul name must not anchor the two-syllable name
- * it ends with.
+ * The scripts written WITHOUT word spaces, as the seven Unicode script
+ * values below. In a run of such text every letter touches a letter, so
+ * a LEADING letter is not evidence of a mid-word hit the way it is in a
+ * spaced script: a full name never occurs at a word boundary inside a run
+ * of two names joined by a particle, with no space anywhere, and a
+ * boundary rule applied there verbatim would have silenced every mention
+ * in those scripts that the pre-rule literal `includes` matching
+ * anchored. For a leading neighbour from one of these scripts the
+ * boundary requirement is therefore suspended - the script keeps its
+ * literal behavior back, spaced scripts keep the rule (a Latin neighbour
+ * blocks even inside text otherwise written without spaces). A caseless
+ * script that writes spaces between words is deliberately NOT on this
+ * list, so a leading letter of it keeps blocking: a name of three
+ * syllables must not anchor the name of two syllables it ends with.
+ *
+ * No Unicode property a regular expression can read says which scripts
+ * are written without word spaces (the Line_Break classes that would are
+ * not available), so the scripts are listed.
  */
 const NO_SPACE_SCRIPT_RE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
@@ -321,8 +324,8 @@ function codePointBefore(s: string, i: number): string | null {
  * word spaces (see {@link NO_SPACE_SCRIPT_RE}), whose adjacency suspends
  * the requirement. The trailing side is unchecked (H1, PR 268 review):
  * every language that attaches endings to a name with no space - a
- * case ending of an inflected language, the German genitive `Annas`, a Hangul name
- * followed by its particle - lost those mentions under a two-sided rule, and a
+ * case ending of an inflected language, a genitive `s` (`Annas`), a name
+ * followed by a particle - lost those mentions under a two-sided rule, and a
  * trailing character is an inflection until proven otherwise. The
  * leading-side rule is what keeps the separator fold from planting
  * mid-word hits nothing anchored before (`canada` never anchors `ada`:
@@ -673,7 +676,7 @@ function hasStructuralCodeShape(sanitized: string): boolean {
 /**
  * True when some letter carries case - `l !== l.toLowerCase()`. Only a
  * CASEFUL label is eligible for the case-based verdicts; a caseless one
- * (CJK, all-lowercase text, digits-only) admits on the structural gate
+ * (a caseless script, all-lowercase text, digits-only) admits on the structural gate
  * alone.
  */
 function isCasefulLabel(sanitized: string): boolean {

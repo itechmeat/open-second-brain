@@ -26,9 +26,9 @@ const SEPARATOR = " ";
 
 const CONTROL_RE = /\p{Cc}/u;
 const CONTROL_ALL_RE = /\p{Cc}/gu;
-/** The bidirectional controls a name may not hold (design D3). */
-const BIDI_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
-const BIDI_ALL_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+/** The bidirectional controls a name may not hold (design D3): the Unicode property Bidi_Control. */
+const BIDI_RE = /\p{Bidi_Control}/u;
+const BIDI_ALL_RE = /\p{Bidi_Control}/gu;
 /** A letter, a number, a punctuation mark or a symbol: something a reader sees. */
 const VISIBLE_RE = /[\p{L}\p{N}\p{P}\p{S}]/u;
 const MARK_RE = /\p{M}/gu;

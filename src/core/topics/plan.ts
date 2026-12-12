@@ -582,7 +582,7 @@ function draftTitle(group: Group): string {
   // A word of a script written without spaces can be a whole sentence:
   // the title is cut to the longest a record may carry, in the unit the
   // record check counts (UTF-16 code units), after the capital letter
-  // (which can grow: the German sharp s, U+00DF, becomes "SS"), never
+  // (which can grow: U+00DF becomes "SS"), never
   // inside a surrogate pair.
   const joined = words.join(" ");
   const [lead = ""] = joined;

@@ -25,7 +25,7 @@ export const SESSION_SCOPE_MAX_LENGTH = 64;
  */
 export function resolveSessionScope(raw: string): string {
   // Plain toLowerCase: scope slugs become cross-host filenames, so
-  // locale-dependent casing (Turkish dotless-i) must never vary them.
+  // locale-dependent casing (a locale's own rule for the dotted and dotless i) must never vary them.
   const slug = raw
     .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "-")
