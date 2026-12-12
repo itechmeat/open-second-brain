@@ -165,6 +165,48 @@ describe("a topic an agent names", () => {
   });
 });
 
+describe("two open topics of one title", () => {
+  const ids3 = seededRandom(43);
+  const FIRST = seededUlid(ids3, T0 + 20);
+  const SECOND = seededUlid(ids3, T0 + 21);
+  const UNTITLED = seededUlid(ids3, T0 + 22);
+  const PRIV_A = seededUlid(ids3, T0 + 23);
+  const PRIV_B = seededUlid(ids3, T0 + 24);
+  const records = [
+    create({ scope: "project:atlas", title: "Sync engine", topic: FIRST }),
+    create({ scope: "project:atlas", title: "Sync engine", topic: SECOND }),
+    create({ scope: "project:atlas", title: "Untitled", topic: UNTITLED }),
+    create({ scope: "personal", title: "Tax notes", topic: PRIV_A }),
+    create({ scope: "personal", title: "Tax notes", topic: PRIV_B }),
+  ];
+  const fold = foldTopics(records, { privateIds: new Set(records.slice(3).map((r) => r.id)) });
+
+  test("the title is ambiguous, each page name names its own topic, no letters name none", () => {
+    const scope = callerTopicScope("atlas");
+    const title = findNamedTopic(fold, scope, "Sync engine");
+    expect(title.found).toBeNull();
+    if (title.found !== null) return;
+    expect(title.reason).toBe("ambiguous");
+    const text = namedTopicRefusal("Sync engine", scope, title, fold);
+    const names = [...text.matchAll(/(sync-engine[^ ]*) \(Sync engine\)/g)].map((m) => m[1]!);
+    expect(names.length).toBe(2);
+    expect(new Set(names.map((n) => findNamedTopic(fold, scope, n).found?.id))).toEqual(
+      new Set([FIRST, SECOND]),
+    );
+    const none = findNamedTopic(fold, scope, "---");
+    expect(none.found).toBeNull();
+    if (none.found === null) expect(none.reason).toBe("unknown");
+  });
+
+  test("two private topics of one title are listed apart", () => {
+    const result = findNamedTopic(fold, "personal", "nothing like it");
+    if (result.found !== null) throw new Error("expected a refusal");
+    const text = namedTopicRefusal("nothing like it", "personal", result, fold);
+    expect(text).toContain(PRIV_A);
+    expect(text).toContain(PRIV_B);
+  });
+});
+
 describe("small topics of one project that may be one", () => {
   const ids2 = seededRandom(31);
   const A = seededUlid(ids2, T0 + 10);
