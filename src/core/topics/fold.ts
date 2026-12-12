@@ -160,6 +160,12 @@ export interface TopicState {
   /** `YYYY-MM-DD` the topic was resolved, for `done` (the record's day when none was given). */
   readonly resolved: string | null;
   /**
+   * Physical clock of the `topic-status` record whose status the topic
+   * shows, in ms; `null` while no status record set one (a topic starts
+   * active). When a done or closed topic was closed, whatever came later.
+   */
+  readonly statusAt: number | null;
+  /**
    * The scope: the first create's, or `project:<p>` when a repair's
    * `topic-project` gave a personal-scope topic the project its records
    * name (never over a create the owner wrote).
@@ -791,6 +797,7 @@ function assemble(
       goalProposals: goalProposals(s, id),
       status: dormant ? TOPIC_DORMANT_STATUS : status.status,
       resolved: status.resolved,
+      statusAt: statusState === undefined ? null : physical(statusState.winner.record),
       // Read as every reader compares it, so a hand-made topic written
       // before the scope was keyed on write matches its records' project.
       scope,

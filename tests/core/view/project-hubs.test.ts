@@ -9,7 +9,8 @@ import { expect, test } from "bun:test";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { isRetiringPageShape } from "../../../src/core/view/page-path.ts";
-import { projectHubPages } from "../../../src/core/view/project-hubs.ts";
+import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
+import { projectHubPages, projectHubPagesOf } from "../../../src/core/view/project-hubs.ts";
 import { topicFolders } from "../../../src/core/view/topic-pages.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 
@@ -89,4 +90,62 @@ test("no topic page shares a file name with a hub or the hubs folder", () => {
     expect(hubStems).not.toContain(stem);
     expect(stem).not.toBe("hubs");
   }
+});
+
+/** A status record of `topic` at `physical`. */
+const status = (topic: StoreRecord, physical: number, value: string): StoreRecord =>
+  rec({
+    physical,
+    kind: "topic-status",
+    topic: topic.topic!,
+    agent: "a",
+    device: "d",
+    body: { authority: "agent", status: value },
+  });
+
+test("the six weeks of a done or closed topic count from its closure, not from a later rename", () => {
+  const DAY = 86_400_000;
+  const now = T0 + 120 * DAY;
+  const old = at(T0 + 1, "project:atlas", "Closed long ago");
+  const recent = at(T0 + 2, "project:atlas", "Closed lately");
+  const records = [
+    old,
+    recent,
+    status(old, now - 60 * DAY, "closed"),
+    // Renamed today, sixty days after it was closed.
+    rec({
+      physical: now - DAY,
+      kind: "topic-rename",
+      topic: old.topic!,
+      agent: "a",
+      device: "d",
+      body: { authority: "agent", title: "Closed long ago, renamed" },
+    }),
+    status(recent, now - 10 * DAY, "done"),
+  ];
+  const fold = foldTopics(records);
+  const hubs = projectHubPages(fold);
+  const [page] = projectHubPagesOf({
+    storeId: "store",
+    fold,
+    folders: topicFolders(fold),
+    hubs,
+    entries: [],
+    decisionTopic: new Map(),
+    topicWeeks: new Map(),
+    strings: VIEW_STRINGS,
+    now,
+  });
+  const text = page!.lines.map((l) => l.text).join("\n");
+  expect(text).toContain("Closed lately");
+  expect(text).not.toContain("Closed long ago");
+});
+
+test("a project that keys to nothing gives no hub, and its topic keeps its page", () => {
+  const odd = at(T0 + 3, "project:/../", "Odd scope");
+  const fine = at(T0 + 4, "project:atlas", "Fine scope");
+  const fold = foldTopics([odd, fine]);
+  expect([...projectHubPages(fold)]).toEqual([["atlas", "hubs/atlas.md"]]);
+  const folders = topicFolders(fold);
+  expect(folders.get(odd.topic!)).toBe("topics/odd-scope");
 });

@@ -38,6 +38,7 @@
  * what it shows, so an edit maps back to a topic record (`topic-edits.ts`).
  */
 
+import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { heldRecordCounts, heldRecordIds } from "../topics/held-records.ts";
 import { isUlid, ulidTime } from "../store/ulid.ts";
 import { compareCodeUnits } from "../store/compare.ts";
@@ -250,7 +251,10 @@ export function projectHubNames(fold: TopicFold): Map<string, string> {
   for (const topic of renderedTopics(fold)) {
     if (!topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)) continue;
     const project = topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length);
-    if (project === "") continue;
+    // Only a project key names a file: a scope that keys to nothing (a
+    // hand-written `project:/../`) is kept as written, so its topic is
+    // shown with no hub rather than a hub outside `hubs/`.
+    if (project === "" || scopedRuleKey(project) !== project) continue;
     const seen = oldest.get(project);
     if (seen === undefined || topic.createdAt < seen) oldest.set(project, topic.createdAt);
   }

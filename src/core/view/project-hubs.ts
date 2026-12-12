@@ -189,8 +189,14 @@ function hubPage(
   const living = topics.filter((t) => LIVING.has(t.status)).toSorted(byActivity);
   const dormant = topics.filter((t) => t.status === "dormant").toSorted(byActivity);
   const closedSince = input.now - HUB_CLOSED_DAYS * DAY_MS;
+  // Done or closed in the last weeks: by the time of the closure itself,
+  // never a later rename or note, which moves only its activity.
   const closed = topics
-    .filter((t) => (t.status === "done" || t.status === "closed") && t.updatedAt >= closedSince)
+    .filter(
+      (t) =>
+        (t.status === "done" || t.status === "closed") &&
+        (t.statusAt ?? t.updatedAt) >= closedSince,
+    )
     .toSorted(byActivity);
   section("living", strings.hubLiving, capped("living", living, HUB_TOPICS_SHOWN));
   section("dormant", strings.hubDormant, capped("dormant", dormant, HUB_QUIET_SHOWN));
