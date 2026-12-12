@@ -17,8 +17,10 @@ mechanics are in [`how-it-works.md`](how-it-works.md).
    when that sync carries hidden folders; `store_root` moves it
    elsewhere: [brain store](brain-store.md#the-default-the-store-travels-with-the-vault).
 3. **Consolidate.** The dream pass promotes repeated signals to rules,
-   confirms, quarantines and retires them by their evidence, keeps topics,
-   and replays missed days after a silence. It runs on the dream owner's
+   confirms, quarantines and retires them by their evidence, keeps topics
+   growing (a routing question it cannot answer in time is dropped, and
+   no kind of question starves another in its work queue), and replays
+   missed days after a silence. It runs on the dream owner's
    machine and starts by itself at the first session of the day; Aider,
    Pi and OpenClaw start no session there, so a machine with only these
    hosts runs it with `o2b dream run`: [dream](dream.md).
@@ -30,7 +32,9 @@ mechanics are in [`how-it-works.md`](how-it-works.md).
    into a folder you choose: `about-me.md` (only who you are, the rules
    about you as a person), `rules.md` (every rule, by whom it is about),
    weekly history, decisions (the recorded ones and your answers on the
-   pulse board) and topics. Editing a rule there records a human
+   pulse board) and topics, linked by what they share (a topic and its
+   weeks, a week and its topics, a decision and its topic), so a notes
+   application draws them as a graph. Editing a rule there records a human
    correction; deleting its line retires the rule; a deliberate large
    edit goes through `o2b view accept`: [the human view](brain-store.md#the-human-view),
    [whom a rule is about](brain-store.md#whom-a-rule-is-about).

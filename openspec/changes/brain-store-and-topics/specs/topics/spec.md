@@ -7,15 +7,19 @@ Topics give the user one readable place per area of work (an initiative, a proje
 ## ADDED Requirements
 
 ### Requirement: Topic page
-Each topic SHALL be a folder in the human view holding a required `topic.md` and optional companion files. `topic.md` SHALL use a fixed section order: title, one-line description, status, goal, milestones, decisions, open questions, log (newest first), related. Empty optional sections SHALL be omitted.
+Each topic SHALL be a folder `topics/<name>/` in the human view holding a required page `<name>.md` and optional companion files, `<name>` the slug of the topic's first title. The page SHALL use a fixed section order: title, one-line description, status, the day the topic was made, goal, milestones, decisions, open questions, log (newest first), weeks, related. Empty optional sections SHALL be omitted. No date SHALL be part of the folder or file name. A name another topic made earlier holds, a name of another page of the view, or an empty slug SHALL take the tail of the topic's id, so no two pages of the view share a file name, and no page SHALL be named `topic.md` or `archive.md`.
 
 #### Scenario: New topic page shape
 - **WHEN** a topic is created with a title and a goal
-- **THEN** its folder contains a `topic.md` with the title, the one-line description, `Status: Active`, the goal and a related section, and no empty optional sections
+- **THEN** its folder contains `<name>.md` with the title, the one-line description, `Status: Active`, the day it was made, the goal and a related section, and no empty optional sections
+
+#### Scenario: A page under an earlier release's name moves
+- **WHEN** the view holds `topics/<date>-<slug>/topic.md`, an earlier release's page, with an edit the user made on it and a file of the user's in its folder
+- **THEN** the first render of this release reads the edit into the topic's records, moves the user's file to `topics/<name>/`, writes `<name>.md`, and leaves no old folder behind
 
 #### Scenario: Page stays scannable
 - **WHEN** a topic has more milestones, decisions or log entries than the page budget allows
-- **THEN** the oldest done milestones and log entries move to a companion archive file linked from the related section, and `topic.md` stays within its budget
+- **THEN** the oldest done milestones and log entries move to the companion archive page `<name> archive.md` linked from the related section, and the topic page stays within its budget
 
 #### Scenario: A held decision is a decision item
 - **WHEN** a topic holds a decision an agent recorded with the decision kind (`brain_decision`), and no decision model gave the topic an item for it
@@ -51,11 +55,11 @@ A topic page SHALL be rendered as a pure function of the topic's records. Pages 
 - **THEN** no other machine writes topic pages, agents keep recording topic events, and doctor on the other machines reports the silent writer and the command to move the role
 
 ### Requirement: Stable topic identity
-Each topic SHALL have an immutable id. The folder name and title SHALL be display values. Renaming a topic SHALL keep its id and every reference to it.
+Each topic SHALL have an immutable id. The title SHALL be a display value. The folder and page name SHALL be fixed by the first title for the topic's life. Renaming a topic SHALL keep its id, its page name and every reference to it.
 
 #### Scenario: Rename
 - **WHEN** the user renames topic T
-- **THEN** its folder and title change, its id stays, and events recorded before the rename still belong to it
+- **THEN** its title changes, its folder and page name stay, its id stays, and events recorded before the rename still belong to it
 
 ### Requirement: Human edits win
 A user edit to `topic.md` SHALL be detected by the view writer before every render, merged three ways against the last rendered text (kept in the store), and recorded as a human event in the store before the page is rewritten. A human event SHALL take precedence over any agent or decision-model event that touches the same item.
@@ -96,6 +100,24 @@ The topic-planning step of dream SHALL run only on the view writer. It SHALL rou
 #### Scenario: Undo an automatic move
 - **WHEN** the user undoes an automatic route of event E to topic T
 - **THEN** E is unassigned, a human event records the undo, and later dream passes do not route E to T again
+
+### Requirement: A routing question has a limited life
+A routing question SHALL offer only active topics of the record's own scope (its project's, else personal) and SHALL NOT be asked for a record that names its topic. A routing question unanswered after two runs that served routing questions or 72 hours since it was first asked, whichever ends later, or answered too unsure to decide, SHALL be dropped: the record SHALL stay in the history, held by no topic, eligible for grouping, and SHALL NOT be asked about again. No routing question SHALL fall back to a best word-overlap match or to a catch-all topic.
+
+#### Scenario: Unanswered routing questions
+- **WHEN** a week's records each wait on a routing question that two nightly runs did not answer, 72 hours after they were asked
+- **THEN** the questions are closed, the records are held by no topic, and five related records among them from two sessions form a group asked about as a new topic
+
+#### Scenario: Another project's topic
+- **WHEN** a record of project P shares a topic's subject words and the topic is project Q's
+- **THEN** no routing question offers that topic
+
+### Requirement: No rule becomes a topic item
+A topic item SHALL be derived only from notes and decision events, never from a rule (signal). An item a model derived from a rule SHALL NOT be shown on a topic page and SHALL stay in the store; the page SHALL say in one fixed line how many distinct rules were learned in the records the topic holds.
+
+#### Scenario: Rule-derived item
+- **WHEN** a topic holds a rule and an earlier pass derived a decision item from it
+- **THEN** the topic page shows no line of that item, the store still holds its record, and the page says one rule was learned there
 
 ### Requirement: Merges and splits are proposed
 Merging two topics and splitting one SHALL be proposed to the user and applied only after the user confirms.

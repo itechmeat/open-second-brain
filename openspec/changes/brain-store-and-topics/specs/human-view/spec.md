@@ -63,6 +63,17 @@ Pages SHALL be plain Markdown readable in any viewer, without YAML frontmatter a
 - **WHEN** the view writer renders `board.md` with the vault board on
 - **THEN** the file opens with YAML frontmatter naming it a view of this store, and has no leading view comment, while every other page of the view still has no frontmatter and opens with its comment line
 
+### Requirement: Pages link by meaning
+Pages SHALL link one another only by what they share, with relative Markdown links that resolve to a page the render writes, derived from records with no model: a topic page SHALL link the history weeks that show its records (the newest eight, then a count); a history week SHALL link the shared topics whose records it shows and the nearest earlier and later weeks that have a page; each decisions page SHALL close with one line per topic that holds a decision it shows, without changing its decision lines or their month order; a topic SHALL link another topic only where a `link` record says so. About me and the rules page SHALL link no topic, and no page SHALL list every topic. These lines SHALL be fixed: an edit of one SHALL write no record, and the next render SHALL write it again. A re-render SHALL be enough to add them to existing pages, with no record but the view's own.
+
+#### Scenario: A notes application draws the graph
+- **WHEN** a view of several projects' topics over eight weeks is opened in a notes application
+- **THEN** every link resolves, no file is named `topic.md` or `archive.md`, every active topic has at least two edges, and no page but a busy week links more than twelve pages
+
+#### Scenario: A link line edited
+- **WHEN** the user rewords or deletes a week link on a topic page
+- **THEN** no record is written, and the next render writes the line again
+
 ### Requirement: Language of the view
 The fixed words of the view (headings, introductions, labels) SHALL be English. Quoted source text (a rule, a note, a decision, a board answer) SHALL stay as written, in any language.
 
