@@ -16,6 +16,9 @@
  *    doubling to twenty-four, and a rule that names it in `after` waits;
  *  - a pass stops between appends once its budget is spent; what is left
  *    is found again by detection at the next pass (idempotent by design).
+ *    The budget bounds the rules' own work: the time spent reading the
+ *    store is not counted, so a store whose read alone takes the whole
+ *    budget still has every rule run in each pass, not only the first.
  */
 
 import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
@@ -86,7 +89,7 @@ export const TOMBSTONE_KINDS: ReadonlySet<string> = Object.freeze(
 export const MAX_TARGETS_PER_PASS = 500;
 /** Records appended in one write. */
 const APPEND_CHUNK = 100;
-/** The default wall-clock budget of a pass. */
+/** The default wall-clock budget of a pass for the rules' own work (reads of the store not counted). */
 export const DEFAULT_BUDGET_MS = 10_000;
 
 export type RuleStatus =
@@ -376,11 +379,15 @@ export function runRepairs(options: RunOptions): RunReport {
         (store !== null || r.scope === "device-local"),
     ),
   );
+  // Time spent reading the store, which the budget does not count.
+  let readMs = 0;
+  const offStarted = now();
   const off =
     options.off ??
     (dry
       ? withoutSeenRecording(() => repairsOff(store?.root ?? null))
       : repairsOff(store?.root ?? null));
+  readMs += Math.max(0, now() - offStarted);
   const backoffs = localDir === null ? new Map<string, RuleBackoff>() : readBackoffs(localDir);
   const results: RuleResult[] = [];
   const journal: JournalLine[] = [];
@@ -389,9 +396,11 @@ export function runRepairs(options: RunOptions): RunReport {
   let stale = true;
   let visible = false;
   let backoffChanged = false;
+  const spent = (): number => now() - started - readMs;
 
   const freshState = (): RepairState => {
     if (state === null || stale) {
+      const readStarted = now();
       state =
         store === null
           ? {
@@ -413,6 +422,7 @@ export function runRepairs(options: RunOptions): RunReport {
                 rules.filter((r) => !ruleOff(off, r.id)),
                 started,
               );
+      readMs += Math.max(0, now() - readStarted);
       stale = false;
     }
     return state;
@@ -459,7 +469,7 @@ export function runRepairs(options: RunOptions): RunReport {
       settle({ rule: rule.id, status: "waiting", ...empty });
       continue;
     }
-    if (now() - started >= budget) {
+    if (spent() >= budget) {
       settle({ rule: rule.id, status: "over-budget", ...empty });
       continue;
     }
@@ -495,7 +505,7 @@ export function runRepairs(options: RunOptions): RunReport {
       let shown = 0;
       let overBudget = false;
       for (let i = 0; i < plan.records.length; i += APPEND_CHUNK) {
-        if (i > 0 && now() - started >= budget) {
+        if (i > 0 && spent() >= budget) {
           overBudget = true;
           break;
         }
