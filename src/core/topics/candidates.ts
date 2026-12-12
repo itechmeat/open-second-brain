@@ -44,6 +44,7 @@ import { PRIVATE_REGION_PLACEHOLDER, stripPrivateRegions } from "../redactor.ts"
 import { scopeFromFrontmatter } from "../scope-key.ts";
 import { recordProjectOf } from "../brain/record-origin.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
+import { CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND } from "../repairs/records.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND, type StoreStream } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { SIGNAL_REMOVED_KIND } from "../store/fold-signals.ts";
@@ -253,11 +254,14 @@ export function withoutPrivateRegions(text: string): string {
  * topic and settings record (the fold, the writer, the thresholds, the
  * stored history verdicts) and every record {@link topicCandidates} could
  * make a candidate of or forget one by (signals, their removals, readable
- * log events). The planning read keeps only these, so a store that holds
- * a long migrated log is not held whole while topics are planned.
+ * log events), and the content quarantine with the undos that void it
+ * (`repairs/records.ts`), so what a repair holds counts toward no topic.
+ * The planning read keeps only these, so a store that holds a long
+ * migrated log is not held whole while topics are planned.
  */
 export function isTopicPlanningInput(record: StoreRecord, stream: StoreStream): boolean {
   if (stream === "topics" || stream === "settings") return true;
+  if (record.kind === CONTENT_QUARANTINE_KIND || record.kind === REPAIR_UNDO_KIND) return true;
   if (record.kind === HISTORY_VERDICT_KIND) return true;
   if (record.kind === SIGNAL_KIND || record.kind === SIGNAL_REMOVED_KIND) return true;
   // A decision page names an older decision event's decision (its title).

@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
+import { CONTENT_QUARANTINE_KIND, recordTarget } from "../../../src/core/repairs/records.ts";
+import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
@@ -135,6 +137,28 @@ describe("topic_new on the queue", () => {
     const report = plan(f);
     expect(report.status).toBe("planned");
     expect(report.status === "planned" ? report.created : []).toEqual([]);
+    expect(creates()).toEqual([]);
+  });
+
+  test("records a content repair holds in quarantine do not count toward the bar", async () => {
+    const ids = cluster();
+    // A test run's samples, held by a repair: three of the five notes.
+    appendRecords(
+      f.a,
+      ids.slice(0, 3).map((id) => ({
+        partition: "shared" as const,
+        stream: "events" as const,
+        kind: CONTENT_QUARANTINE_KIND,
+        agent: "o2b",
+        body: { authority: "human", target: recordTarget(id), quarantined: true, reason: "test" },
+      })),
+      { now: f.now },
+    );
+    f.tune("topic_new", { veto_below: 0.3 });
+    const fake = fresh(1);
+    await ask(f, "topic_new:enforce", fake);
+    expect(fake.requests).toEqual([]);
+    expect(f.items("topic-new")).toEqual([]);
     expect(creates()).toEqual([]);
   });
 

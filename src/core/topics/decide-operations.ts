@@ -67,6 +67,7 @@ import {
   catchUpWhere,
   catchUpWhereKept,
   partitionRecords,
+  withoutQuarantinedRead,
   type CatchUpTails,
   type ViewCatchUp,
 } from "../view/catch-up.ts";
@@ -433,7 +434,10 @@ type TopicQuestionBase = Pick<
   "fold" | "candidates" | "byId" | "settings" | "notes"
 >;
 
-function topicQuestionBaseOf(read: ViewCatchUp): TopicQuestionBase {
+function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
+  // What a content repair holds in quarantine (a test run's samples) is no
+  // candidate, no note and no title: it counts toward no topic.
+  const read = withoutQuarantinedRead(planningRead);
   const privateIds = new Set(partitionRecords(read, "private").map((r) => r.id));
   const records = [...read.records.values()].flat();
   const fold = foldTopics(records, { privateIds });

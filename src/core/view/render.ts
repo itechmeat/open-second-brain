@@ -45,6 +45,7 @@ import {
   catchUpWhere,
   partitionRecords,
   withOwnRecord,
+  withoutQuarantinedRead,
   type ViewCatchUp,
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
@@ -222,10 +223,12 @@ export function buildPages(
   // A topic shows the decisions it holds as decision items, derived from
   // the same shared records (`topics/held-decisions.ts`).
   const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);
-  // A topic page lists the notes and signals it holds (`topic-held.ts`).
-  const records = viewHeldRecords(read, topics);
+  // A topic page lists the notes and signals it holds (`topic-held.ts`),
+  // none a content repair holds in quarantine, so none is counted either.
+  const records = viewHeldRecords(withoutQuarantinedRead(read), topics);
   // Rules stand on the rules page: a topic page counts them, and never
-  // shows an item a model derived from one.
+  // shows an item a model derived from one. The full read names the rule
+  // sources, failing closed: a quarantined rule still hides its items.
   const rules = topicRules(read, topics, records);
   // Whom each rule is about, from the shared records with no private
   // region, as every other family the pages show.

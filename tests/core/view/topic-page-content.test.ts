@@ -145,6 +145,27 @@ describe("topic page content", () => {
     expect(text).not.toContain("Holds ");
   });
 
+  test("a held record a content repair holds in quarantine is neither listed nor counted", () => {
+    const kept = note("Recorded the launch film voice-over", T0 - 150 * DAY);
+    const sample = note("A test run's sample note", T0 - 120 * DAY);
+    const rule = signal("A test run's sample rule", T0 - 110 * DAY);
+    createTopic();
+    [kept, sample, rule].forEach(hold);
+    for (const id of [sample, rule]) {
+      appendRecord(a, {
+        partition: "shared",
+        stream: "events",
+        kind: "content-quarantine",
+        agent: "owner",
+        body: { authority: "human", target: `record:${id}`, quarantined: true, reason: "test" },
+      });
+    }
+    const text = render();
+    expect(text).toContain(`- ${day(T0 - 150 * DAY)}, note: Recorded the launch film voice-over`);
+    expect(text).not.toContain("sample");
+    expect(text).not.toContain("rule was learned");
+  });
+
   test("every held capture of one signal counts as one rule learned", () => {
     const first = signal("Name the models in the release post", T0 - 140 * DAY);
     const id = "sig-2026-06-01-x1";

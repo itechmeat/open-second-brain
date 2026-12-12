@@ -1585,8 +1585,9 @@ A release that changes what correct content is repairs existing stores by
 itself (`docs/updating.md`, "Content repairs"). A repair never deletes: to
 take something off the pages it writes a `content-quarantine` record for
 the target (one record, or one lane entry such as a review obligation).
-The human view and the task board leave a quarantined target out; it stays
-in the store, and `o2b brain repair undo` brings it back. Rules with no
+The human view and the task board leave a quarantined target out, and the
+topic planner neither counts it toward a new topic nor routes it into one;
+it stays in the store, and `o2b brain repair undo` brings it back. Rules with no
 subject are filed by shape where that is certain, and offered to agents in
 small checked batches (`brain_rules` action `batch`) where it is not.
 
