@@ -46,7 +46,35 @@ export function normalize(path: string): string {
   return path.replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-export function checkTarball(tarball: string, manifest: PackManifest): string[] {
+/**
+ * What a release tarball must carry beyond the manifest: every optional
+ * path (the four forwarder binaries the release job built), as a regular
+ * file with the owner's execute bit, read from `tar -tvzf` lines. A local
+ * build leaves them out, and that is never an error there; a release that
+ * lacks one would run every session of that platform on the old path.
+ */
+export function checkReleaseBinaries(tarVerbose: string, optional: readonly string[]): string[] {
+  const modes = new Map<string, string>();
+  for (const line of tarVerbose.split(/\r?\n/)) {
+    const match = /^(\S{10})\s.*\s(package\/\S+)$/.exec(line.trim());
+    if (match) modes.set(normalize(match[2]!).slice("package/".length), match[1]!);
+  }
+  const errors: string[] = [];
+  for (const path of optional) {
+    const mode = modes.get(path);
+    if (mode === undefined) errors.push(`release binary not packed: ${path}`);
+    else if (mode[0] !== "-" || mode[3] !== "x") {
+      errors.push(`release binary not an executable file (${mode}): ${path}`);
+    }
+  }
+  return errors;
+}
+
+export function checkTarball(
+  tarball: string,
+  manifest: PackManifest,
+  options: { readonly release?: boolean } = {},
+): string[] {
   const absolute = resolve(tarball);
   const listing = Bun.spawnSync(["tar", "-tzf", absolute], { stdout: "pipe", stderr: "pipe" });
   if (listing.exitCode !== 0)
@@ -95,6 +123,9 @@ export function checkTarball(tarball: string, manifest: PackManifest): string[] 
     return [
       ...comparePathLists(paths, manifest.paths, manifest.optional),
       ...checkSizes({ packedSize: statSync(absolute).size, unpackedSize }, manifest.ceilings),
+      ...(options.release === true
+        ? checkReleaseBinaries(new TextDecoder().decode(details.stdout), manifest.optional)
+        : []),
     ];
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -247,13 +278,19 @@ function main(): void {
     const tarball = process.argv[tarballFlag + 1];
     if (!tarball) throw new Error("--tarball requires a file path");
     const manifest = parseManifest(readFileSync("package-files.txt", "utf8"));
-    const errors = checkTarball(tarball, manifest);
+    // `--release`: the release job's tarball, which must carry every
+    // forwarder binary (`checkReleaseBinaries`).
+    const errors = checkTarball(tarball, manifest, { release: process.argv.includes("--release") });
     if (errors.length) {
       for (const error of errors) process.stderr.write(`${error}\n`);
       process.exitCode = 1;
       return;
     }
-    process.stdout.write("tarball paths and sizes verified\n");
+    process.stdout.write(
+      process.argv.includes("--release")
+        ? "tarball paths, sizes and the four forwarder binaries verified\n"
+        : "tarball paths and sizes verified\n",
+    );
     return;
   }
   const packed = runPack();

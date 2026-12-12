@@ -431,8 +431,10 @@ jobs:
   # the `OPEN_SECOND_BRAIN_SHARED_SERVER` switch, which is off by default.
   # Built on each platform it ships for, twice, and the two builds must be
   # byte-identical (reproducible). The binaries are uploaded as a workflow
-  # artifact for inspection only: nothing here publishes them, and a package
-  # without them runs every session on the old path.
+  # artifact for inspection only: nothing here publishes them. The release
+  # workflow builds its own the same way and places them in the package
+  # (`release.yml`, job `forwarder`); a local package without them runs every
+  # session on the old path.
   forwarder:
     name: forwarder (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}

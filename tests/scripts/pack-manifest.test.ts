@@ -1,5 +1,5 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -10,6 +10,8 @@ import {
   checkSizes,
   findLifecycleScripts,
   checkTarball,
+  checkReleaseBinaries,
+  OPTIONAL_PACKED_PATHS,
   parseManifest,
 } from "../../scripts/pack-manifest.ts";
 
@@ -72,6 +74,80 @@ describe("package manifest checks", () => {
       ),
     ).toBe(true);
   });
+
+  test("a release tarball must carry the four forwarder binaries as executables; a local one need not", () => {
+    const root = makeTemp("pack-release-check-");
+    const pkg = join(root, "package");
+    mkdirSync(pkg);
+    writeFileSync(join(pkg, "a.ts"), "export {};\n");
+    const manifest = parseManifest(
+      [
+        "# Maximum packed size: 100000 bytes",
+        "# Maximum unpacked size: 100000 bytes",
+        ...OPTIONAL_PACKED_PATHS.map((path) => `? ${path}`),
+        "a.ts",
+        "",
+      ].join("\n"),
+    );
+    const pack = (name: string): string => {
+      const tarball = join(root, name);
+      const made = Bun.spawnSync(["tar", "-czf", tarball, "-C", root, "package"], {
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      expect(made.exitCode).toBe(0);
+      return tarball;
+    };
+    // A local build: no binary. Harmless for the local check, refused for a release.
+    const local = pack("local.tgz");
+    expect(checkTarball(local, manifest)).toEqual([]);
+    expect(checkTarball(local, manifest, { release: true })).toEqual(
+      OPTIONAL_PACKED_PATHS.map((path) => `release binary not packed: ${path}`),
+    );
+    // Three of four, one of them not executable.
+    for (const [i, path] of OPTIONAL_PACKED_PATHS.entries()) {
+      if (i === 3) continue;
+      mkdirSync(join(pkg, path, ".."), { recursive: true });
+      writeFileSync(join(pkg, path), "binary");
+      chmodSync(join(pkg, path), i === 2 ? 0o644 : 0o755);
+    }
+    const partial = pack("partial.tgz");
+    expect(checkTarball(partial, manifest)).toEqual([]);
+    expect(checkTarball(partial, manifest, { release: true })).toEqual([
+      `release binary not an executable file (-rw-r--r--): ${OPTIONAL_PACKED_PATHS[2]}`,
+      `release binary not packed: ${OPTIONAL_PACKED_PATHS[3]}`,
+    ]);
+    // All four, executable: the release check passes.
+    chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[2]!), 0o755);
+    mkdirSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!, ".."), { recursive: true });
+    writeFileSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!), "binary");
+    chmodSync(join(pkg, OPTIONAL_PACKED_PATHS[3]!), 0o755);
+    expect(checkTarball(pack("release.tgz"), manifest, { release: true })).toEqual([]);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "npm pack keeps a built forwarder's execute bit",
+    () => {
+      const platform = Bun.spawnSync(
+        ["bash", join(REPO, "native", "forward", "build.sh"), "--print"],
+        {
+          stdout: "pipe",
+        },
+      )
+        .stdout.toString()
+        .trim();
+      const path = `native/forward/bin/${platform}/o2b-forward`;
+      if (!existsSync(join(REPO, path))) return; // nothing built in this checkout
+      const root = makeTemp("pack-exec-bit-");
+      const proc = spawnNpmSync(["pack", "--ignore-scripts", "--pack-destination", root]);
+      expect(proc.exitCode).toBe(0);
+      const tarball = join(root, new TextDecoder().decode(proc.stdout).trim());
+      const verbose = Bun.spawnSync(["tar", "-tvzf", tarball], {
+        stdout: "pipe",
+      }).stdout.toString();
+      expect(checkReleaseBinaries(verbose, [path])).toEqual([]);
+    },
+  );
 
   test("npm pack excludes Python bytecode caches", () => {
     const root = makeTemp("pack-bytecode-");
