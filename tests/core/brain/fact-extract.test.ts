@@ -16,17 +16,24 @@ function families(text: string): string[] {
   return extractFacts(text).map((f) => f.family);
 }
 
+/** The text of every url fact, in order. */
+function urls(text: string): string[] {
+  return extractFacts(text)
+    .filter((f) => f.family === "url")
+    .map((f) => f.text);
+}
+
 describe("extractFacts - structural families (language-neutral)", () => {
   test("url: a bare URL extracts regardless of surrounding language", () => {
-    const en = extractFacts("see the writeup at https://techmeat.dev/post for details");
-    expect(en.some((f) => f.family === "url" && f.text.includes("https://techmeat.dev/post"))).toBe(
-      true,
-    );
+    // The whole value, compared exactly: the URL is found and ends where
+    // the whitespace does, taking none of the words around it.
+    expect(urls("see the writeup at https://example.com/post for details")).toEqual([
+      "https://example.com/post",
+    ]);
     // Non-Latin wrapper: same structural signal, same extraction.
-    const hi = extractFacts("मेरी साइट https://techmeat.dev स्थिर होस्टिंग पर चलती है");
-    expect(hi.some((f) => f.family === "url" && f.text.includes("https://techmeat.dev"))).toBe(
-      true,
-    );
+    expect(urls("मेरी साइट https://example.com स्थिर होस्टिंग पर चलती है")).toEqual([
+      "https://example.com",
+    ]);
   });
 
   test("email: a bare address extracts regardless of surrounding language", () => {
