@@ -4,14 +4,17 @@
  * outside projects", "A session's group is its project, with no setup",
  * "The server stamps where an item comes from").
  *
- * The project of a caller is resolved from its working directory, the
+ * The project of a caller is resolved from its working directory by the
+ * one identity rule of every reader (`brain/project-identity.ts`), the
  * first that applies:
  *
  *  1. an association: the folder holding the nearest pointer that names
- *     the serving vault, which may hold no `.git` (the walk of
- *     `resolveProjectScope`);
- *  2. a repository: the name of its root folder, the main repository's
- *     for a linked worktree, found by reading files (`repositoryRootName`);
+ *     the serving vault, which may hold no `.git`, named by the pointer's
+ *     `project` field or by the folder;
+ *  2. a repository: the repository name its remote names, else the name of
+ *     its root folder, the main repository's for a linked worktree, found
+ *     by reading files; a repository whose folder is the home folder, a
+ *     file system root or a temp root is none;
  *  3. "Outside projects" for any other folder: a folder name alone is
  *     never a project.
  *
@@ -27,11 +30,11 @@
  */
 
 import { realpathSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 import { writerSessionKey } from "../agent-context/session-identity.ts";
-import { repositoryRoot, repositoryRootName } from "../brain/git/repo-root.ts";
-import { findVaultPointer } from "../brain/portability/pointer.ts";
+import { repositoryRootName } from "../brain/git/repo-root.ts";
+import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { PULSE_OUTSIDE_GROUP, type PulseProjectOrigin } from "./constants.ts";
@@ -55,26 +58,6 @@ function canonical(path: string): string {
   } catch {
     return resolve(path);
   }
-}
-
-/**
- * The folder associated with `vault` that holds `dir`: the nearest one up
- * the tree whose pointer names the serving vault. A pointer naming another
- * vault, or a malformed one, does not stop the walk (the rule of
- * `resolveProjectScope`, which keys the same folder).
- */
-function associatedFolder(dir: string, vault: string): string | null {
-  const serving = canonical(vault);
-  let probe = findVaultPointer(dir);
-  while (probe !== null) {
-    if (probe.pointer !== null && canonical(resolve(probe.dir, probe.pointer.vault)) === serving) {
-      return probe.dir;
-    }
-    const parent = dirname(probe.dir);
-    if (parent === probe.dir) return null;
-    probe = findVaultPointer(parent);
-  }
-  return null;
 }
 
 /**
@@ -110,23 +93,11 @@ export function pulseProjectAt(dir: string | null, vault: string | null): PulseP
 
 /** The project of the real folder `dir` (see {@link pulseProjectOf}). */
 function projectOfFolder(dir: string, vault: string | null): PulseProjectPlace {
-  if (vault !== null) {
-    const folder = associatedFolder(dir, vault);
-    const name = folder === null ? null : basename(folder);
-    const key = name === null ? null : scopedRuleKey(name);
-    if (name !== null && key !== null) {
-      return { project: { origin: "association", name, key }, root: folder };
-    }
-  }
-  const repository = repositoryRoot(dir);
-  const key = repository === null ? null : scopedRuleKey(repository.name);
-  if (repository !== null && key !== null) {
-    return {
-      project: { origin: "repository", name: repository.name, key },
-      root: repository.folder,
-    };
-  }
-  return { project: "outside", root: null };
+  const place = projectPlaceOf(dir, vault);
+  if (place === null) return { project: "outside", root: null };
+  const { key, name, via } = place.identity;
+  const origin = via === "linked" || via === "named" ? "association" : "repository";
+  return { project: { origin, name, key }, root: place.root };
 }
 
 /**

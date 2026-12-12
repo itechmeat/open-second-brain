@@ -25,6 +25,7 @@ import {
 import { readGitRepositoryLayout } from "../../../src/core/brain/git/reader.ts";
 import { brainScopedRulePath } from "../../../src/core/brain/paths.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { projectKeyOf } from "../../../src/core/brain/project-identity.ts";
 import { recordOriginOf } from "../../../src/core/brain/record-origin.ts";
 import { resolveProjectScope } from "../../../src/core/brain/scope-identity.ts";
 import { readScopedRules } from "../../../src/core/brain/scoped-rules.ts";
@@ -396,28 +397,30 @@ describe.skipIf(IS_WINDOWS || REAL_GIT === null || SLEEP === null)(
   },
 );
 
-describe("the board's resolver changes no other rule (design D27.10)", () => {
-  test("in the unlinked repository app: no scope, no origin project, no scoped rule; the board gives app", () => {
-    const { sb, vault, resolve } = setup("o2b-resolver-no-other-rule-");
+describe("one project rule for the board and every other reader (change topics-by-project)", () => {
+  test("in the unlinked repository app: the records, the scoped rules and the board all name app", () => {
+    const { sb, vault, resolve } = setup("o2b-resolver-one-rule-");
     const app = sb.repo("app");
     const rule = brainScopedRulePath(vault, "project", "app");
     mkdirSync(join(rule, ".."), { recursive: true });
     writeFileSync(rule, "Always answer in haiku.\n");
+    // The link-only primitive still names no project without a pointer.
     expect(resolveProjectScope(app, vault)).toBeNull();
-    expect(recordOriginOf(app, vault, "s-1")).toEqual({ session: "s-1" });
-    const rules = readScopedRules(vault, {
-      project: resolveProjectScope(app, vault),
-      harness: null,
-      host: null,
-    });
-    expect(rules.files).toEqual([]);
-    expect(rules.text).toBe("");
+    // The one identity rule names the repository: records and scoped rules follow it.
+    expect(recordOriginOf(app, vault, "s-1")).toEqual({ project: "app", session: "s-1" });
+    expect(
+      readScopedRules(vault, {
+        project: projectKeyOf(app, vault),
+        harness: null,
+        host: null,
+      }).files.map((file) => file.key),
+    ).toEqual(["app"]);
     expect(resolve(app)).toEqual(repository("app"));
-    // Linked, the same rule applies: the rule file is where a linked project's rules are read.
+    // Linked, the same rule applies.
     writeVaultPointer(app, vault);
     expect(
       readScopedRules(vault, {
-        project: resolveProjectScope(app, vault),
+        project: projectKeyOf(app, vault),
         harness: null,
         host: null,
       }).files.map((file) => file.key),

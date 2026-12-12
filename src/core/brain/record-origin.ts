@@ -6,12 +6,12 @@
  * signal, a note or a decision that carries neither can never make a topic.
  *
  * The project is never a caller's word. It is the project key of the
- * session's working directory as the scoped standing rules resolve it
- * (`scope-identity.ts` `resolveProjectScope`): the directory that holds the
- * nearest `.o2b-vault.json` pointer naming the vault being written, written
- * by `o2b brain project link`. A directory no such pointer covers, a
- * process with no vault, or a directory that cannot be read gives no
- * project: the record is written without one, never with a guess.
+ * session's working directory (`project-identity.ts` `projectKeyOf`): the
+ * pointer `o2b brain project link` wrote, else the repository the folder
+ * is in, named by its remote or its main folder, so every worktree and
+ * every clone of one repository writes one project. A folder in no
+ * repository, a process with no vault, or a directory that cannot be read
+ * gives no project: the record is written without one, never with a guess.
  *
  *  - An MCP server learns its directory once, at launch (the working
  *    directory it was started in, `ServerContext.ruleScope`); no tool
@@ -30,12 +30,12 @@
  * a signal's in its frontmatter (FORMAT.md, `log-event` and `signal`).
  */
 
-import { resolveProjectScope } from "./scope-identity.ts";
+import { projectKeyOf } from "./project-identity.ts";
 import { scopedRuleKey } from "./scoped-rule-key.ts";
 
 /** The project and session a candidate record was written in. */
 export interface RecordOrigin {
-  /** The project key (`resolveProjectScope`), absent when none was resolved. */
+  /** The project key (`projectKeyOf`), absent when none was resolved. */
   readonly project?: string;
   /** The host's session id, absent when the host gave none. */
   readonly session?: string;
@@ -62,7 +62,7 @@ export function recordOriginOf(
     workspaceDir !== ""
   ) {
     try {
-      project = resolveProjectScope(workspaceDir, vault);
+      project = projectKeyOf(workspaceDir, vault);
     } catch {
       project = null;
     }

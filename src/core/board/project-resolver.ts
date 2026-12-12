@@ -4,18 +4,22 @@
  *
  * A card's project without `o2b brain project link`: the linked project,
  * else the git repository named by its verified main working tree, else
- * none. The resolver is the board's own: `resolveProjectScope`,
- * `recordOriginOf`, the scoped rules and the topic records keep their
- * linked-only rule (D27.10), so a record that is not a card still has a
- * project only under a link.
+ * none. Since change topics-by-project the records, the topics, the scoped
+ * rules and the pulse board name a project by the same rule
+ * (`project-identity.ts`, which reads files only); the board keeps its own
+ * verified git run for the project folder, and names the project the way
+ * that module does: the remote's repository name, else the folder's.
  *
- *  1. **Linked.** `resolveProjectScope(dir, vault)`; when it names a key,
- *     that key with `via: "linked"`. Nothing else is consulted.
+ *  1. **Linked.** The pointer step of `projectPlaceOf` (the pointer's
+ *     `project` field, else the linked folder's name); when it names a
+ *     key, that key with `via: "linked"`. Nothing else is consulted.
  *  2. **Repository.** One `git` run through the git reader
  *     (`readGitRepositoryLayout`, a second one only when the layout needs
  *     it), and the project directory {@link projectDirOfLayout} names; the
- *     key is `scopedRuleKey` of its base name, a bare repository's losing a
- *     trailing `.git`, with `via: "repository"`.
+ *     key is `scopedRuleKey` of the repository name its common directory's
+ *     remote names (`project-identity.ts`), else of the directory's base
+ *     name, a bare repository's losing a trailing `.git`, with
+ *     `via: "repository"`.
  *  3. **Not a project.** No repository project when `dir` lies inside the
  *     serving vault, or when the working tree of `dir` or the project
  *     directory is the home folder, a file system root, or lies inside the
@@ -49,7 +53,7 @@ import {
   readGitRepositoryLayout,
   type GitRepositoryLayout,
 } from "../brain/git/reader.ts";
-import { resolveProjectScope } from "../brain/scope-identity.ts";
+import { projectPlaceOf, remoteNameOfGitDir } from "../brain/project-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -201,11 +205,9 @@ export function resolveBoardProject(
   options: ResolveBoardProjectOptions,
 ): BoardProjectResolution | null {
   if (vault === null || options.reach !== "local" || privateWithheld()) return null;
-  try {
-    const linked = resolveProjectScope(dir, vault);
-    if (linked !== null) return { key: linked, via: "linked" };
-  } catch {
-    // A pointer that cannot be read is no link; the repository rule still runs.
+  const pointed = projectPlaceOf(dir, vault, { homeDir: options.homeDir });
+  if (pointed !== null && (pointed.identity.via === "linked" || pointed.identity.via === "named")) {
+    return { key: pointed.identity.key, via: "linked" };
   }
   if (isPathInside(real(dir), real(vault), process.platform)) return null;
   const layout = readGitRepositoryLayout(dir, {
@@ -232,6 +234,9 @@ export function resolveBoardProject(
   if (layout.bare === true && samePath(projectDir, layout.commonDir)) {
     name = name.replace(/\.git$/i, "");
   }
+  // The remote names the project before the folder does (`project-identity.ts`),
+  // so a card and a record written in one repository name one project.
+  name = remoteNameOfGitDir(layout.commonDir) ?? name;
   const key = scopedRuleKey(name);
   return key === null ? null : { key, via: "repository" };
 }

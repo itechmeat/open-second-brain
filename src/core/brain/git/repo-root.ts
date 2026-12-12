@@ -66,32 +66,45 @@ export interface RepositoryRoot {
    * repository's folder for a linked worktree, the bare repository itself.
    */
   readonly folder: string;
+  /**
+   * The repository's git directory that holds its `config`: the common
+   * directory (`.git` of the main working tree, a bare repository), the
+   * git directory a submodule's `.git` file names, or `null` when it could
+   * not be found by reading files.
+   */
+  readonly gitDir: string | null;
 }
 
 /** The repository root for a folder `d` whose `.git` is a file. */
 function rootFromGitFile(d: string): RepositoryRoot {
-  const own: RepositoryRoot = { name: basename(d), folder: d };
+  const unknown: RepositoryRoot = { name: basename(d), folder: d, gitDir: null };
   const line = firstLine(join(d, ".git"));
   const match = line === null ? null : /^gitdir:\s*(.+?)\s*$/.exec(line);
-  if (match === null) return own;
+  if (match === null) return unknown;
   const gitdir = resolve(d, match[1]!);
+  const own: RepositoryRoot = { name: basename(d), folder: d, gitDir: gitdir };
   const common = firstLine(join(gitdir, "commondir"));
   if (common === null || common.trim() === "") return own;
   const commonDir = resolve(gitdir, common.trim());
   const name = basename(commonDir);
   if (name === ".git") {
     const main = dirname(commonDir);
-    return basename(main) === "" ? own : { name: basename(main), folder: main };
+    return basename(main) === ""
+      ? { ...own, gitDir: commonDir }
+      : { name: basename(main), folder: main, gitDir: commonDir };
   }
   const bare = name.endsWith(".git") ? name.slice(0, -".git".length) : name;
-  return bare === "" ? own : { name: bare, folder: commonDir };
+  return bare === ""
+    ? { ...own, gitDir: commonDir }
+    : { name: bare, folder: commonDir, gitDir: commonDir };
 }
 
 /** The repository root of `dir` (see the module docblock), or `null` when it is in no repository. */
 export function repositoryRoot(dir: string): RepositoryRoot | null {
   for (let d = resolve(dir); ; d = dirname(d)) {
     const entry = gitEntry(d);
-    if (entry === "dir" || entry === "other") return { name: basename(d), folder: d };
+    if (entry === "dir") return { name: basename(d), folder: d, gitDir: join(d, ".git") };
+    if (entry === "other") return { name: basename(d), folder: d, gitDir: null };
     if (entry === "file") return rootFromGitFile(d);
     if (dirname(d) === d) return null;
   }

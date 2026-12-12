@@ -1,0 +1,243 @@
+/**
+ * A project's identity (change topics-by-project, advice section 3): one
+ * function names the project of a working folder, the first that applies:
+ * the explicit pointer (`.o2b-vault.json`, its `project` field or the
+ * linked folder's name), the repository's common directory with its
+ * normalised remote, the repository's own folder name with the home
+ * folder, a file system root, a temp root and the vault refused, else no
+ * project. Only the slug is ever returned: no path, no host, no owner, no
+ * credential.
+ */
+
+import { describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  writeVaultPointer,
+  VAULT_POINTER_FILE,
+} from "../../../src/core/brain/portability/pointer.ts";
+import {
+  projectIdentityOf,
+  projectKeyOf,
+  remoteRepositoryName,
+} from "../../../src/core/brain/project-identity.ts";
+import { recordOriginOf } from "../../../src/core/brain/record-origin.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
+
+const mkTemp = tempDirs();
+
+/** A main repository at `dir` with a `.git` directory and, optionally, a config text. */
+function repo(dir: string, config?: string): string {
+  mkdirSync(join(dir, ".git", "worktrees"), { recursive: true });
+  if (config !== undefined) writeFileSync(join(dir, ".git", "config"), config);
+  return dir;
+}
+
+/** A linked worktree of `main` at `dir`. */
+function worktree(main: string, dir: string, name: string): string {
+  const gitdir = join(main, ".git", "worktrees", name);
+  mkdirSync(gitdir, { recursive: true });
+  writeFileSync(join(gitdir, "commondir"), "../..\n");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, ".git"), `gitdir: ${gitdir}\n`);
+  return dir;
+}
+
+function origin(url: string, extra = ""): string {
+  return (
+    "[core]\n\trepositoryformatversion = 0\n" +
+    `[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n` +
+    extra
+  );
+}
+
+/** Options that refuse nothing the test did not name. */
+function opts(root: string) {
+  return { homeDir: join(root, "home-not-here"), tempRoots: [] as string[] };
+}
+
+describe("remoteRepositoryName", () => {
+  test("every network remote form gives the repository's name alone; a remote on this machine none", () => {
+    const cases: Array<[string, string | null]> = [
+      ["https://alice:s3cret@github.com/Org/My-Repo.git", "My-Repo"],
+      ["https://github.com/org/repo", "repo"],
+      ["https://github.com/org/repo/", "repo"],
+      ["git@github.com:org/repo.git", "repo"],
+      ["github.com:repo.git", "repo"],
+      ["ssh://git@host.example:2222/group/sub/tool.git", "tool"],
+      ["git://host/a/b.git", "b"],
+      ["/srv/git/atlas.git", null],
+      ["file:///srv/git/atlas", null],
+      ["C:\\repos\\atlas.git", null],
+      ["../shared/atlas.git", null],
+      ["https://host.example/", null],
+      ["https://host.example", null],
+      ["", null],
+      ["   ", null],
+      [".git", null],
+    ];
+    for (const [url, want] of cases) expect([url, remoteRepositoryName(url)]).toEqual([url, want]);
+  });
+});
+
+describe("projectIdentityOf", () => {
+  test("an explicit pointer names the project: its project field, else the linked folder", () => {
+    const root = mkTemp("o2b-identity-pointer-");
+    const vault = join(root, "vault");
+    mkdirSync(vault, { recursive: true });
+    const linked = repo(join(root, "Linked_Dir"), origin("git@h:o/remote-name.git"));
+    writeVaultPointer(linked, vault);
+    const sub = join(linked, "src");
+    mkdirSync(sub, { recursive: true });
+    expect(projectIdentityOf(sub, vault, opts(root))).toMatchObject({
+      key: "linked-dir",
+      via: "linked",
+    });
+
+    // A monorepo package names itself in its own pointer.
+    const pkg = join(linked, "packages", "web");
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(
+      join(pkg, VAULT_POINTER_FILE),
+      JSON.stringify({ vault, linked_at: null, project: "Atlas Web" }),
+    );
+    expect(projectIdentityOf(join(pkg), vault, opts(root))).toMatchObject({
+      key: "atlas-web",
+      via: "named",
+    });
+  });
+
+  test("a pointer naming another vault neither names nor hides the project", () => {
+    const root = mkTemp("o2b-identity-other-vault-");
+    const vault = join(root, "vault");
+    const other = join(root, "other-vault");
+    mkdirSync(vault, { recursive: true });
+    mkdirSync(other, { recursive: true });
+    const dir = repo(join(root, "work"), origin("https://h/o/tool.git"));
+    writeFileSync(
+      join(dir, VAULT_POINTER_FILE),
+      JSON.stringify({ vault: other, linked_at: null, project: "Hijack" }),
+    );
+    expect(projectIdentityOf(dir, vault, opts(root))).toMatchObject({ key: "tool", via: "remote" });
+  });
+
+  test("the remote names the project: every worktree and every clone of one repository is one", () => {
+    const root = mkTemp("o2b-identity-remote-");
+    const main = repo(join(root, "checkout-a"), origin("https://u:t@github.com/Org/Atlas.git"));
+    const wt1 = worktree(main, join(root, "wt", "feature-one"), "feature-one");
+    const wt2 = worktree(main, join(root, "elsewhere", "fix"), "fix");
+    const clone = repo(join(root, "other-machine-name"), origin("git@github.com:Org/Atlas.git"));
+    const keys = [main, wt1, wt2, clone].map((d) => projectIdentityOf(d, null, opts(root)));
+    for (const k of keys) expect(k).toMatchObject({ key: "atlas", via: "remote" });
+  });
+
+  test("only the slug leaves: no path, host, owner or credential is part of what it returns", () => {
+    const root = mkTemp("o2b-identity-private-");
+    const main = repo(
+      join(root, "secret-folder"),
+      origin("https://alice:token123@git.example.org/alice/atlas.git"),
+    );
+    const found = projectIdentityOf(main, null, opts(root))!;
+    const text = JSON.stringify(found);
+    for (const word of ["alice", "token123", "git.example.org", "secret-folder", root]) {
+      expect(text.includes(word)).toBe(false);
+    }
+    expect(Object.keys(found).toSorted()).toEqual(["key", "name", "via"]);
+  });
+
+  test("no origin: the only remote names it; several remotes without origin name none", () => {
+    const root = mkTemp("o2b-identity-remotes-");
+    const single = repo(
+      join(root, "single"),
+      '[remote "upstream"]\n\turl = https://h/x/solo.git\n',
+    );
+    expect(projectIdentityOf(single, null, opts(root))).toMatchObject({ key: "solo" });
+    const many = repo(
+      join(root, "Many Remotes"),
+      '[remote "a"]\n\turl = https://h/x/one.git\n[remote "b"]\n\turl = https://h/x/two.git\n',
+    );
+    expect(projectIdentityOf(many, null, opts(root))).toMatchObject({
+      key: "many-remotes",
+      via: "repository",
+    });
+  });
+
+  test("a repository without a remote is named by its main folder, also from a worktree", () => {
+    const root = mkTemp("o2b-identity-noremote-");
+    const main = repo(join(root, "Beta_Tools"));
+    const wt = worktree(main, join(root, "wt-x"), "wt-x");
+    expect(projectIdentityOf(main, null, opts(root))).toMatchObject({
+      key: "beta-tools",
+      via: "repository",
+    });
+    expect(projectIdentityOf(wt, null, opts(root))).toMatchObject({ key: "beta-tools" });
+  });
+
+  test("an arbitrary folder, the home folder, a temp root and the vault are no project", () => {
+    const root = mkTemp("o2b-identity-refused-");
+    const plain = join(root, "plain", "folder");
+    mkdirSync(plain, { recursive: true });
+    expect(projectIdentityOf(plain, null, opts(root))).toBeNull();
+
+    const home = repo(join(root, "home"), origin("https://h/me/dotfiles.git"));
+    const deep = join(home, "notes");
+    mkdirSync(deep, { recursive: true });
+    expect(projectIdentityOf(deep, null, { homeDir: home, tempRoots: [] })).toBeNull();
+
+    const temp = repo(join(root, "tmp"));
+    expect(projectIdentityOf(temp, null, { homeDir: home, tempRoots: [temp] })).toBeNull();
+
+    const vault = repo(join(root, "vault"), origin("https://h/me/vault.git"));
+    const inVault = join(vault, "Brain");
+    mkdirSync(inVault, { recursive: true });
+    expect(projectIdentityOf(inVault, vault, opts(root))).toBeNull();
+
+    expect(projectIdentityOf(null, null, opts(root))).toBeNull();
+    expect(projectIdentityOf("", null, opts(root))).toBeNull();
+  });
+
+  test("a remote that names no repository falls back to the folder; a bad config never throws", () => {
+    const root = mkTemp("o2b-identity-fallback-");
+    const hostOnly = repo(join(root, "host-only"), origin("https://host.example/"));
+    expect(projectIdentityOf(hostOnly, null, opts(root))).toMatchObject({
+      key: "host-only",
+      via: "repository",
+    });
+    const dirConfig = repo(join(root, "dir-config"));
+    mkdirSync(join(dirConfig, ".git", "config"), { recursive: true });
+    expect(projectIdentityOf(dirConfig, null, opts(root))).toMatchObject({ key: "dir-config" });
+  });
+
+  test("no process is started: the identity is read from files with an empty PATH", () => {
+    const root = mkTemp("o2b-identity-nopath-");
+    const main = repo(join(root, "c"), origin("git@h:o/no-process.git"));
+    const wt = worktree(main, join(root, "w"), "w");
+    const saved = process.env["PATH"];
+    process.env["PATH"] = "";
+    try {
+      expect(projectKeyOf(wt, null, opts(root))).toBe("no-process");
+    } finally {
+      if (saved === undefined) delete process.env["PATH"];
+      else process.env["PATH"] = saved;
+    }
+  });
+});
+
+describe("records carry the identity", () => {
+  test("a record written in an unlinked repository carries its project, by the remote", () => {
+    const root = mkTemp("o2b-identity-origin-");
+    const vault = join(root, "vault");
+    mkdirSync(vault, { recursive: true });
+    const main = repo(join(root, "local-name"), origin("https://h/o/shared-name.git"));
+    const wt = worktree(main, join(root, "wt"), "wt");
+    expect(recordOriginOf(wt, vault).project).toBe("shared-name");
+    // A linked folder keeps the key its records already carry.
+    writeVaultPointer(main, vault);
+    expect(recordOriginOf(main, vault).project).toBe("local-name");
+    // Outside any repository nothing is invented.
+    const plain = join(root, "plain");
+    mkdirSync(plain, { recursive: true });
+    expect(recordOriginOf(plain, vault).project).toBeUndefined();
+  });
+});
