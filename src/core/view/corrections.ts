@@ -31,8 +31,15 @@
 
 import { shellWord } from "../shell-quote.ts";
 import { AUTHORITY_FIELD, PREFERENCE_SET_KIND } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
-import { prepareRecords, recordAuthority, RegisterSet, TOMBSTONE } from "../store/fold.ts";
+import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import {
+  authorityRank,
+  prepareRecords,
+  recordAuthority,
+  RegisterSet,
+  TOMBSTONE,
+  type RegisterEntry,
+} from "../store/fold.ts";
 import {
   VIEW_ADDITION_KIND,
   VIEW_CORRECTION_KIND,
@@ -86,10 +93,19 @@ interface Addition {
   readonly text: string;
 }
 
+/** The record that decided a correction, and its authority. */
+type CorrectionWinner = Pick<RegisterEntry<string>, "record" | "authority">;
+
 /** The corrections of one page. */
 export interface PageCorrections {
   /** Line key to the user's text, or `null` when the user hid the line. */
   readonly overrides: ReadonlyMap<string, string | null>;
+  /**
+   * Line key to the record that decided its override, where the fold knows
+   * it: a correction carried from another path is weighed against it as
+   * one register ({@link withEarlierPages}).
+   */
+  readonly winners?: ReadonlyMap<string, CorrectionWinner>;
   /** Added lines, in fold order. */
   readonly additions: ReadonlyArray<Addition>;
 }
@@ -133,11 +149,18 @@ export function foldCorrections(
       additions.set(page, [...list, { id: record.id, after, text }]);
     }
   }
-  const out = new Map<string, { overrides: Map<string, string | null>; additions: Addition[] }>();
+  const out = new Map<
+    string,
+    {
+      overrides: Map<string, string | null>;
+      winners: Map<string, CorrectionWinner>;
+      additions: Addition[];
+    }
+  >();
   const entry = (page: string) => {
     let e = out.get(page);
     if (e === undefined) {
-      e = { overrides: new Map(), additions: [] };
+      e = { overrides: new Map(), winners: new Map(), additions: [] };
       out.set(page, e);
     }
     return e;
@@ -146,6 +169,7 @@ export function foldCorrections(
     const [page, key] = composite.split("\u0000") as [string, string];
     const state = registers.get(composite)!;
     entry(page).overrides.set(key, state.removed ? null : state.value);
+    entry(page).winners.set(key, state.winner);
   }
   for (const [page, list] of additions) entry(page).additions.push(...list);
   return out;
@@ -185,8 +209,11 @@ function correctionsOf(page: string, all: ReadonlyMap<string, PageCorrections>):
  * earlier paths (`earlier`: a live page to the paths it had before, such
  * as a topic page an earlier build named `topics/<day>-<slug>/topic.md`)
  * carried to it: a line the user added there, or a fixed line hidden
- * there, stays on the page under its new name. A correction recorded on
- * the live path wins over one recorded on an earlier path. The same line
+ * there, stays on the page under its new name. Corrections of one line
+ * recorded on several of those paths fold as one register: the stronger
+ * authority, then the later record, wherever it was recorded, so a page
+ * that returns to a path it had before keeps a correction made since on
+ * another (a line hidden there stays hidden). The same line
  * added for two topics is kept once for each (`owners`, from
  * {@link additionTopics}), so the filter by topic that follows still
  * finds the page's own.
@@ -200,18 +227,43 @@ export function withEarlierPages(
   const out = new Map(all);
   for (const [page, paths] of earlier) {
     const overrides = new Map<string, string | null>();
+    const winners = new Map<string, CorrectionWinner>();
     const additions: Addition[] = [];
     for (const path of [...paths, page]) {
       const c = all.get(path);
       if (c === undefined) continue;
-      for (const [key, value] of c.overrides) overrides.set(key, value);
+      for (const [key, value] of c.overrides) {
+        const winner = c.winners?.get(key);
+        if (!overrides.has(key) || correctionBeats(winner, winners.get(key))) {
+          overrides.set(key, value);
+          if (winner === undefined) winners.delete(key);
+          else winners.set(key, winner);
+        }
+      }
       for (const a of c.additions) {
         if (!additions.some((b) => sameAddition(a, b, owners))) additions.push(a);
       }
     }
-    if (overrides.size > 0 || additions.length > 0) out.set(page, { overrides, additions });
+    if (overrides.size > 0 || additions.length > 0) {
+      out.set(page, { overrides, winners, additions });
+    }
   }
   return out;
+}
+
+/**
+ * Whether a correction decided by `next` takes a line from one decided by
+ * `current`, as a register would: the stronger authority, then the later
+ * record in fold order. A correction whose record is not known takes it,
+ * as the path read later did before.
+ */
+function correctionBeats(
+  next: CorrectionWinner | undefined,
+  current: CorrectionWinner | undefined,
+): boolean {
+  if (next === undefined || current === undefined) return true;
+  const rank = authorityRank(next.authority) - authorityRank(current.authority);
+  return rank !== 0 ? rank > 0 : compareRecords(next.record, current.record) >= 0;
 }
 
 /**

@@ -93,16 +93,22 @@ interface Seeded {
  * four of them a decision, all of them a note of week five; two topics are
  * linked by a `link` record.
  */
+/** The seven shared topics {@link seed} makes, in order: title and scope. */
+const SEED_TOPICS: ReadonlyArray<readonly [string, string]> = [
+  ["Search index rebuild", "project:alpha"],
+  ["Search ranking signals", "project:alpha"],
+  ["Billing export", "project:beta"],
+  ["Billing retries", "project:beta"],
+  ["Render farm queue", "project:gamma"],
+  ["Render farm costs", "project:gamma"],
+  ["Garden watering plan", "personal"],
+];
+
+/** Their titles, in the same order. */
+const SEEDED_TITLES: readonly string[] = SEED_TOPICS.map(([title]) => title);
+
 function seed(): Seeded {
-  const titles: Array<[string, string]> = [
-    ["Search index rebuild", "project:alpha"],
-    ["Search ranking signals", "project:alpha"],
-    ["Billing export", "project:beta"],
-    ["Billing retries", "project:beta"],
-    ["Render farm queue", "project:gamma"],
-    ["Render farm costs", "project:gamma"],
-    ["Garden watering plan", "personal"],
-  ];
+  const titles = SEED_TOPICS;
   const topics = titles.map(([title, scope], i) => {
     const id = newUlid(W0 + i);
     topicRecord(W0 + i, "topic-create", id, { title, scope });
@@ -376,6 +382,53 @@ test("a line the user adds inside a link section is anchored to its heading, not
     text: "The busiest week was the release.",
   });
   expect(text(topic)).toContain("The busiest week was the release.");
+});
+
+test("a line the user adds right before a link that changes in the same pass shows once, beside the new link", () => {
+  const { topics } = seed();
+  render();
+  const week = "history/2026-W47.md";
+  const original = text(week);
+  const first = /\n## Topics this week\n\n(- .*)\n/u.exec(original)![1]!;
+  const title = /^- \[([^\]]+)\]/u.exec(first)![1]!;
+  const topic = topics[SEEDED_TITLES.indexOf(title)]!;
+  writeFileSync(
+    join(m.view("dev-a"), week),
+    original.replace(`${first}\n`, `- Call the printer.\n${first}\n`),
+  );
+  clock += 1000;
+  topicRecord(clock, "topic-rename", topic, { title: `${title} renamed` });
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  const page = text(week);
+  expect(page.split("- Call the printer.").length - 1).toBe(1);
+  expect(page).toContain(`- [${title} renamed](`);
+  expect(page).not.toContain(`${first}\n`);
+  // The next pass, with nothing edited, writes the same bytes.
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  expect(text(week)).toBe(page);
+});
+
+test("a line the user adds inside a link section shows once in the pass that reads it", () => {
+  seed();
+  render();
+  const topic = "topics/search-index-rebuild/search-index-rebuild.md";
+  const original = text(topic);
+  writeFileSync(
+    join(m.view("dev-a"), topic),
+    original.replace(
+      "- [2026-W49](../../history/2026-W49.md)\n",
+      "- [2026-W49](../../history/2026-W49.md)\nThe busiest week was the release.\n",
+    ),
+  );
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  const page = text(topic);
+  expect(page.split("The busiest week was the release.").length - 1).toBe(1);
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  expect(text(topic)).toBe(page);
 });
 
 /** How many topic pages `page` links. */

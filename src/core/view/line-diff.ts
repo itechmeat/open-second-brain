@@ -115,9 +115,29 @@ function sameLines(a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean 
   return a.length === b.length && a.every((line, index) => line === b[index]);
 }
 
+/** Which side a merged line comes from: a stable anchor, the user's text, the render, or both alike. */
+export type MergeSide = "base" | "ours" | "theirs" | "both";
+
+/** One line of a three-way merge and the side it was taken from. */
+export interface MergedLine {
+  readonly line: string;
+  readonly side: MergeSide;
+}
+
 /** One line of a three-way merge: a change on one side wins, the user wins a conflict. */
-function mergeLine(base: string, ours: string, theirs: string): string {
-  return ours === base ? theirs : ours;
+function mergeLine(base: string, ours: string, theirs: string): MergedLine {
+  if (ours === base) return { line: theirs, side: theirs === base ? "base" : "theirs" };
+  return { line: ours, side: ours === theirs ? "both" : "ours" };
+}
+
+/** `lines`, each taken from `side`, or from both sides when the other side holds the same lines. */
+function taken(
+  lines: ReadonlyArray<string>,
+  side: "ours" | "theirs",
+  other: ReadonlyArray<string>,
+): MergedLine[] {
+  const alike = sameLines(lines, other);
+  return lines.map((line) => ({ line, side: alike ? "both" : side }));
 }
 
 /**
@@ -129,26 +149,27 @@ function mergeChunk(
   base: ReadonlyArray<string>,
   ours: ReadonlyArray<string>,
   theirs: ReadonlyArray<string>,
-): ReadonlyArray<string> {
-  if (sameLines(ours, base)) return theirs;
+): MergedLine[] {
+  if (sameLines(ours, base)) return taken(theirs, "theirs", ours);
   if (ours.length === base.length && theirs.length === base.length) {
     return base.map((line, i) => mergeLine(line, ours[i]!, theirs[i]!));
   }
-  return ours; // theirs unchanged, both the same, or a conflict the user wins
+  return taken(ours, "ours", theirs); // theirs unchanged, both the same, or a conflict the user wins
 }
 
 /**
- * Three-way merge of `base`, the user's `ours` and the new render
- * `theirs`, line by line. The user wins a region both sides changed.
+ * {@link mergeLines}, each line with the side it was taken from: a caller
+ * that knows more about some lines than the merge does (`edit-merge.ts`)
+ * reconciles them afterwards.
  */
-export function mergeLines(
+export function mergeLinesTagged(
   base: ReadonlyArray<string>,
   ours: ReadonlyArray<string>,
   theirs: ReadonlyArray<string>,
-): string[] {
+): MergedLine[] {
   const toOurs = matchLines(base, ours);
   const toTheirs = matchLines(base, theirs);
-  const out: string[] = [];
+  const out: MergedLine[] = [];
   let b = 0;
   let o = 0;
   let t = 0;
@@ -162,10 +183,22 @@ export function mergeLines(
     const theirsChunk = theirs.slice(t, end ? toTheirs[k] : theirs.length);
     out.push(...mergeChunk(baseChunk, oursChunk, theirsChunk));
     if (!end) break;
-    out.push(base[k]!);
+    out.push({ line: base[k]!, side: "base" });
     b = k + 1;
     o = toOurs[k]! + 1;
     t = toTheirs[k]! + 1;
   }
   return out;
+}
+
+/**
+ * Three-way merge of `base`, the user's `ours` and the new render
+ * `theirs`, line by line. The user wins a region both sides changed.
+ */
+export function mergeLines(
+  base: ReadonlyArray<string>,
+  ours: ReadonlyArray<string>,
+  theirs: ReadonlyArray<string>,
+): string[] {
+  return mergeLinesTagged(base, ours, theirs).map((merged) => merged.line);
 }
