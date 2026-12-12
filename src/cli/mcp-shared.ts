@@ -161,10 +161,10 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
           standIn,
           releaseLock: () => held.release(),
           ...(watch !== undefined ? { watch } : {}),
-          onFirstToolsList: (launch) => {
+          onFirstToolsList: async (launch) => {
             if (launch.vault === null) return;
             const vault = launch.vault;
-            void import("../core/maintenance/ensure-current.ts")
+            await import("../core/maintenance/ensure-current.ts")
               .then((maintenance) =>
                 maintenance.ensureVaultCurrent(vault, { background: true, configPath }),
               )

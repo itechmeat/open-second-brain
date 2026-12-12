@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
-import { currentConnection } from "../../../src/core/runtime/connection-context.ts";
+import { callerEnv, currentConnection } from "../../../src/core/runtime/connection-context.ts";
 import { privateWithheld, withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
@@ -150,6 +150,8 @@ async function startFixture(
     readConcurrency?: number;
     collect?: () => void;
     quietCollectMs?: number;
+    vault?: string;
+    onFirstToolsList?: (launch: ServedLaunch) => Promise<void> | void;
   } = {},
 ): Promise<Fixture> {
   const dir = join(mkTemp("o2b-shared-server-"), "run");
@@ -166,7 +168,18 @@ async function startFixture(
     idleExitMs: options.idleExitMs ?? 60_000,
     log: (line) => log.push(line),
     ownEnv: { ...process.env },
-    resolveLaunch: resolveMcpLaunch,
+    resolveLaunch:
+      options.vault === undefined
+        ? resolveMcpLaunch
+        : async (argv, err) => {
+            const launch = await resolveMcpLaunch(argv, err);
+            return typeof launch === "number" || launch.kind !== "serve"
+              ? launch
+              : { ...launch, vault: options.vault ?? null };
+          },
+    ...(options.onFirstToolsList !== undefined
+      ? { onFirstToolsList: options.onFirstToolsList }
+      : {}),
     ...(options.takeOver === false ? { takeOver: false } : {}),
     ...(options.readConcurrency !== undefined ? { readConcurrency: options.readConcurrency } : {}),
     ...(options.collect !== undefined ? { collect: options.collect } : {}),
@@ -293,6 +306,63 @@ async function listedNames(client: SharedTestClient): Promise<string[]> {
   const listed = (await client.request("tools/list"))["result"] as { tools?: { name: string }[] };
   return (listed.tools ?? []).map((t) => t.name);
 }
+
+describe("shared server: every session start runs the start-up maintenance", () => {
+  test("in its own context, once per session, and never twice at once for one vault", async () => {
+    const vault = mkTemp("o2b-shared-vault-");
+    const started: string[] = [];
+    const held: Array<() => void> = [];
+    const fixture = await startFixture({
+      probe: true,
+      vault,
+      onFirstToolsList: (launch) => {
+        // The content repairs' start check reads the session's own switch.
+        started.push(`${process.env[SESSION]}|${callerEnv()["O2B_REPAIRS_OFF"]}|${launch.vault}`);
+        return new Promise<void>((done) => held.push(done));
+      },
+    });
+    const a = await connectAs(fixture, { env: { [SESSION]: "a", O2B_REPAIRS_OFF: "all" } });
+    await a.request("tools/list");
+    await a.request("tools/list");
+    expect(started).toEqual([`a|all|${vault}`]);
+    // A session that starts while a's refresh of the same vault runs skips its own.
+    const b = await connectAs(fixture, { env: { [SESSION]: "b", O2B_REPAIRS_OFF: "none" } });
+    await b.request("tools/list");
+    expect(started).toEqual([`a|all|${vault}`]);
+    for (const done of held.splice(0)) done();
+    await pause(5);
+    // Once it ended, the next session start runs again, with its own environment.
+    const c = await connectAs(fixture, { env: { [SESSION]: "c", O2B_REPAIRS_OFF: "none" } });
+    await c.request("tools/list");
+    expect(started).toEqual([`a|all|${vault}`, `c|none|${vault}`]);
+    for (const done of held.splice(0)) done();
+    // A writer session runs none, as a process of its own of that scope does.
+    const writer = await connectAs(fixture, {
+      argv: ["--scope", "writer"],
+      env: { [SESSION]: "w" },
+    });
+    await writer.request("tools/list");
+    expect(started).toHaveLength(2);
+  });
+
+  test("a refresh that throws at once frees its vault for the next session", async () => {
+    const vault = mkTemp("o2b-shared-vault-");
+    const started: string[] = [];
+    const fixture = await startFixture({
+      probe: true,
+      vault,
+      onFirstToolsList: () => {
+        started.push(String(process.env[SESSION]));
+        throw new Error("a refresh that fails at once");
+      },
+    });
+    const a = await connectAs(fixture, { env: { [SESSION]: "a" } });
+    expect((await a.request("tools/list"))["result"]).toBeDefined();
+    const b = await connectAs(fixture, { env: { [SESSION]: "b" } });
+    await b.request("tools/list");
+    expect(started).toEqual(["a", "b"]);
+  });
+});
 
 describe("shared server: a read-only connection reaches no write tool", () => {
   // The product's narrowest surface is a window of read tools: a connection

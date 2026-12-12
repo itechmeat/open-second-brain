@@ -1495,6 +1495,12 @@ session, agent and harness variables of one session are never seen by
 another session's call. A child process started for a call gets the
 connection's environment and folder. Writes of all connections pass one
 write gate, one at a time in arrival order, as one process's writes do.
+The start-up maintenance of a session (the background vault refresh,
+which also runs the content repairs' start check) runs when a full-scope
+connection first lists tools, in that connection's context, as a process
+of its own runs it at its start, so every session start counts and reads
+its own `O2B_REPAIRS_OFF`; a session that starts while another session's
+refresh of the same vault still runs skips its own.
 Reads keep each connection's own cap of four in flight and also take one
 of the process's eight read slots (`SHARED_READ_CONCURRENCY`, in arrival
 order), so N sessions open at most eight SQLite readers at once, not 4N.

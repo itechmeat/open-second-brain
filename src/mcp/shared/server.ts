@@ -105,8 +105,16 @@ export interface SharedServerOptions {
    * `MCPServer`; tests pass one whose handlers they control.
    */
   readonly makeServer?: (launch: ServedLaunch, send: (frame: object) => void) => MCPServer;
-  /** Called once per vault when a full-scope connection first lists tools. */
-  readonly onFirstToolsList?: (launch: ServedLaunch) => void;
+  /**
+   * The start-up maintenance of a session (the vault refresh, with the
+   * content repairs' start check): called in a full-scope connection's own
+   * context when it first lists tools, as a process of its own calls it at
+   * its start, so every session start counts, with its own environment.
+   * Never two at once for one vault: a connection whose vault is being
+   * refreshed by another's call skips its own, which would read the same
+   * state.
+   */
+  readonly onFirstToolsList?: (launch: ServedLaunch) => Promise<void> | void;
   /** Test seam: the clock of the idle exit. */
   readonly setTimer?: (fn: () => void, ms: number) => { cancel(): void };
   /**
@@ -336,7 +344,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
   let servedTotal = 0;
   let refusedTotal = 0;
   let draining = false;
-  const refreshedVaults = new Set<string>();
+  const refreshingVaults = new Set<string>();
   const setTimer =
     opts.setTimer ??
     ((fn: () => void, ms: number) => {
@@ -632,12 +640,25 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
             connection.handle = handle;
           },
           afterFirstToolsList: () => {
-            const key = served.vault ?? "";
-            if (served.scope !== "full" || served.vault === null || refreshedVaults.has(key)) {
+            const refresh = opts.onFirstToolsList;
+            const key = served.vault;
+            if (refresh === undefined || served.scope !== "full" || key === null) return;
+            if (refreshingVaults.has(key)) {
+              opts.log(`${context.id}: vault refresh skipped, another session's runs`);
               return;
             }
-            refreshedVaults.add(key);
-            runInConnection(context, () => opts.onFirstToolsList?.(served));
+            refreshingVaults.add(key);
+            const settled = (): void => {
+              refreshingVaults.delete(key);
+            };
+            try {
+              void Promise.resolve(runInConnection(context, () => refresh(served))).then(
+                settled,
+                settled,
+              );
+            } catch {
+              settled();
+            }
           },
         },
       );
