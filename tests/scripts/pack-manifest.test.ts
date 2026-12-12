@@ -34,14 +34,26 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 describe("package manifest checks", () => {
   test("committed manifest matches the dry-run pack", () => {
-    const manifest = readFileSync("package-files.txt", "utf8");
-    const expected = manifest.split("\n").filter((line) => line && !line.startsWith("#"));
+    const manifest = parseManifest(readFileSync("package-files.txt", "utf8"));
     const proc = spawnNpmSync(["pack", "--dry-run", "--json", "--ignore-scripts"]);
     expect(proc.exitCode).toBe(0);
     const packed = (
       JSON.parse(new TextDecoder().decode(proc.stdout)) as [{ files: { path: string }[] }]
     )[0]!.files.map((file) => file.path);
-    expect(comparePathLists(packed, expected)).toEqual([]);
+    expect(comparePathLists(packed, manifest.paths, manifest.optional)).toEqual([]);
+  });
+
+  test("an optional path may be packed or not; an unlisted one may not", () => {
+    expect(comparePathLists(["a.ts"], ["a.ts"], ["bin/x"])).toEqual([]);
+    expect(comparePathLists(["a.ts", "bin/x"], ["a.ts"], ["bin/x"])).toEqual([]);
+    expect(comparePathLists(["a.ts", "bin/y"], ["a.ts"], ["bin/x"])).toEqual([
+      "unlisted packed path: bin/y",
+    ]);
+    const parsed = parseManifest(
+      "# Maximum packed size: 1 bytes\n# Maximum unpacked size: 2 bytes\n? bin/x\na.ts\n",
+    );
+    expect(parsed.paths).toEqual(["a.ts"]);
+    expect(parsed.optional).toEqual(["bin/x"]);
   });
 
   test("checks a real tarball's paths and packed and unpacked sizes", () => {
