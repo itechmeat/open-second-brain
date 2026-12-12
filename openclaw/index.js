@@ -7921,7 +7921,126 @@ var init_fold_pinned = __esm(() => {
   init_fold();
 });
 
+// src/core/repairs/records.ts
+function isRepairAuthority(value) {
+  return typeof value === "string" && REPAIR_AUTHORITIES.includes(value);
+}
+function repairAuthorityRank(authority) {
+  return REPAIR_AUTHORITIES.length - REPAIR_AUTHORITIES.indexOf(authority);
+}
+function repairOf(record) {
+  const raw = record.body["repair"];
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return null;
+  const r = raw;
+  const rule = r["rule"];
+  const version = r["version"];
+  const run = r["run"];
+  const key = r["key"];
+  if (typeof rule !== "string" || typeof version !== "string" || typeof run !== "string" || typeof key !== "string") {
+    return null;
+  }
+  return { rule, version, run, key };
+}
+function text(value) {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+function foldRepairUndos(records) {
+  const voided = new Set;
+  const exempt = new Set;
+  for (const record of records) {
+    if (record.kind !== REPAIR_UNDO_KIND || record.body["authority"] !== "human")
+      continue;
+    const rule = text(record.body["rule"]);
+    const target = text(record.body["target"]);
+    if (rule === null || target === null)
+      continue;
+    exempt.add(`${rule}\x00${target}`);
+    const voids = record.body["voids"];
+    if (Array.isArray(voids)) {
+      for (const id of voids)
+        if (typeof id === "string")
+          voided.add(id);
+    }
+  }
+  return { voided, exempt };
+}
+function withoutVoidedRepairs(records, undos = foldRepairUndos(records)) {
+  if (undos.voided.size === 0)
+    return records;
+  return records.filter((r) => !(undos.voided.has(r.id) && repairOf(r) !== null));
+}
+function foldQuarantine(records, undos = foldRepairUndos(records)) {
+  const out = new Map;
+  const ordered = withoutVoidedRepairs(records.filter((r) => r.kind === CONTENT_QUARANTINE_KIND), undos).toSorted(compareRecords);
+  for (const record of ordered) {
+    const authority = record.body["authority"];
+    const target = text(record.body["target"]);
+    const flag = record.body["quarantined"];
+    if (!isRepairAuthority(authority) || target === null || typeof flag !== "boolean")
+      continue;
+    const current = out.get(target);
+    if (current !== undefined && repairAuthorityRank(authority) < repairAuthorityRank(current.authority)) {
+      continue;
+    }
+    out.set(target, {
+      target,
+      quarantined: flag,
+      reason: text(record.body["reason"]) ?? "",
+      authority,
+      record
+    });
+  }
+  return out;
+}
+function quarantinedTargets(records) {
+  const out = new Set;
+  for (const [target, state] of foldQuarantine(records))
+    if (state.quarantined)
+      out.add(target);
+  return out;
+}
+var CONTENT_QUARANTINE_KIND = "content-quarantine", REPAIR_UNDO_KIND = "repair-undo", STORE_REQUIREMENT_KIND = "store-requirement", DEVICE_RELEASE_KIND = "device-release", REPAIR_RECORD_KINDS, PRODUCT_AUTHORITY = "product", REPAIR_AUTHORITIES;
+var init_records = __esm(() => {
+  init_envelope();
+  REPAIR_RECORD_KINDS = Object.freeze([
+    CONTENT_QUARANTINE_KIND,
+    REPAIR_UNDO_KIND,
+    STORE_REQUIREMENT_KIND,
+    DEVICE_RELEASE_KIND
+  ]);
+  REPAIR_AUTHORITIES = ["human", "agent", "model", PRODUCT_AUTHORITY];
+});
+
 // src/core/store/fold-preferences.ts
+function copiedFrom(record) {
+  if (record.kind !== PREFERENCE_SET_KIND || record.body[AUTHORITY_FIELD] !== PRODUCT)
+    return null;
+  if (repairOf(record) === null)
+    return null;
+  const moved = record.body["moved"];
+  if (!isPlainObject2(moved))
+    return null;
+  const authority = moved["authority"];
+  const at = typeof moved["at"] === "string" ? parseHlc(moved["at"]) : null;
+  return isAuthority(authority) && authority !== "human" && at !== null ? { authority, at } : null;
+}
+function preferenceRecordAuthority(record) {
+  return copiedFrom(record)?.authority ?? recordAuthority(record);
+}
+function foldOrder(a, b) {
+  const ka = orderKey(a);
+  const kb = orderKey(b);
+  return compareHlc(ka.hlc, kb.hlc) || ka.copy - kb.copy || compareRecords(a, b);
+}
+function orderKey(record) {
+  const from = copiedFrom(record);
+  return from !== null ? { hlc: from.at, copy: 1 } : { hlc: parseHlc(record.hlc), copy: 0 };
+}
+function offeredFields(record) {
+  const all = Object.entries(record.body["fields"]);
+  return copiedFrom(record) === null ? all : all.filter(([name]) => STATE_FIELDS.has(name));
+}
 function preferenceId(record) {
   const id = record.body["preference"];
   if (typeof id !== "string" || id.trim() === "" || id.length > MAX_ID_LENGTH)
@@ -7938,7 +8057,7 @@ function rejection2(record) {
     const result = record.body["result"];
     return EVIDENCE_RESULTS.includes(result) ? null : `evidence result must be one of ${EVIDENCE_RESULTS.join(", ")}`;
   }
-  if (recordAuthority(record) === null)
+  if (preferenceRecordAuthority(record) === null)
     return "missing or invalid authority";
   if (record.kind === PREFERENCE_REMOVE_KIND)
     return null;
@@ -7949,13 +8068,17 @@ function rejection2(record) {
   const bad = Object.keys(fields).find((name) => !PREFERENCE_FIELD_RE.test(name));
   if (bad !== undefined)
     return `invalid field name "${bad}"`;
+  if (copiedFrom(record) !== null && offeredFields(record).length === 0) {
+    return "a state copy names no state field";
+  }
   return Object.keys(fields).some((name) => !COUNTERS.has(name)) ? null : "fields name only derived counters";
 }
 function zeroCounters() {
   return Object.fromEntries(PREFERENCE_COUNTER_FIELDS.map((name) => [name, 0]));
 }
 function foldPreferences(input) {
-  const { records } = prepareRecords(input);
+  const { records: prepared } = prepareRecords(withoutVoidedRepairs([...input]));
+  const records = prepared.some((r) => copiedFrom(r) !== null) ? prepared.toSorted(foldOrder) : prepared;
   const existence = new RegisterSet;
   const fields = new RegisterSet;
   const fieldNames = new Map;
@@ -7983,7 +8106,7 @@ function foldPreferences(input) {
       counters.set(id, count);
       continue;
     }
-    const authority = recordAuthority(record);
+    const authority = preferenceRecordAuthority(record);
     if (record.kind === PREFERENCE_REMOVE_KIND) {
       existence.offer(id, { record, authority, value: TOMBSTONE });
       removes.set(id, [...removes.get(id) ?? [], index]);
@@ -7991,7 +8114,7 @@ function foldPreferences(input) {
     }
     existence.offer(id, { record, authority, value: true });
     const names = fieldNames.get(id) ?? new Set;
-    for (const [name, value] of Object.entries(record.body["fields"])) {
+    for (const [name, value] of offeredFields(record)) {
       if (COUNTERS.has(name))
         continue;
       names.add(name);
@@ -8014,8 +8137,8 @@ function foldPreferences(input) {
       for (const record of history.get(id)) {
         if (record.kind !== PREFERENCE_SET_KIND || position.get(record.id) < cut)
           continue;
-        const authority = recordAuthority(record);
-        for (const [name, value] of Object.entries(record.body["fields"])) {
+        const authority = preferenceRecordAuthority(record);
+        for (const [name, value] of offeredFields(record)) {
           if (COUNTERS.has(name))
             continue;
           names.add(name);
@@ -8046,9 +8169,12 @@ function foldPreferences(input) {
   }
   return { preferences, rejected };
 }
-var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
+var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, PREFERENCE_STATE_FIELDS, STATE_FIELDS, PRODUCT = "product", KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
 var init_fold_preferences = __esm(() => {
   init_constants();
+  init_records();
+  init_envelope();
+  init_hlc();
   init_fold();
   PREFERENCE_FIELD_RE = /^[a-z][a-z0-9_]{0,63}$/;
   COUNTER_OF = {
@@ -8057,6 +8183,14 @@ var init_fold_preferences = __esm(() => {
     outdated: "outdated_count"
   };
   COUNTERS = new Set(PREFERENCE_COUNTER_FIELDS);
+  PREFERENCE_STATE_FIELDS = Object.freeze([
+    "status",
+    "confirmed_at",
+    "retired_at",
+    "unconfirmed_until",
+    "expiration_date"
+  ]);
+  STATE_FIELDS = new Set(PREFERENCE_STATE_FIELDS);
   KINDS = new Set([
     PREFERENCE_SET_KIND,
     PREFERENCE_REMOVE_KIND,
@@ -8623,7 +8757,7 @@ var init_constants3 = __esm(() => {
 });
 
 // src/core/topics/records.ts
-var init_records = __esm(() => {
+var init_records2 = __esm(() => {
   init_scoped_rule_key();
   init_fold();
   init_ulid();
@@ -8644,7 +8778,7 @@ var init_fold2 = __esm(() => {
   init_constants3();
   init_scoped_rule_key();
   init_ulid();
-  init_records();
+  init_records2();
   init_undo_fold();
 });
 
@@ -9819,7 +9953,7 @@ var init_state_digest = __esm(() => {
   init_fold_preferences();
   init_fold_settings();
   init_fold2();
-  init_records();
+  init_records2();
   init_hlc();
   init_reader();
   init_seen_shards();
@@ -12516,97 +12650,6 @@ var init_lane_records = __esm(() => {
   LANE_NAME_RE = LEDGER_NAME_RE;
 });
 
-// src/core/repairs/records.ts
-function isRepairAuthority(value) {
-  return typeof value === "string" && REPAIR_AUTHORITIES.includes(value);
-}
-function repairAuthorityRank(authority) {
-  return REPAIR_AUTHORITIES.length - REPAIR_AUTHORITIES.indexOf(authority);
-}
-function repairOf(record) {
-  const raw = record.body["repair"];
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
-    return null;
-  const r = raw;
-  const rule = r["rule"];
-  const version = r["version"];
-  const run = r["run"];
-  const key = r["key"];
-  if (typeof rule !== "string" || typeof version !== "string" || typeof run !== "string" || typeof key !== "string") {
-    return null;
-  }
-  return { rule, version, run, key };
-}
-function text(value) {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
-function foldRepairUndos(records) {
-  const voided = new Set;
-  const exempt = new Set;
-  for (const record of records) {
-    if (record.kind !== REPAIR_UNDO_KIND || record.body["authority"] !== "human")
-      continue;
-    const rule = text(record.body["rule"]);
-    const target = text(record.body["target"]);
-    if (rule === null || target === null)
-      continue;
-    exempt.add(`${rule}\x00${target}`);
-    const voids = record.body["voids"];
-    if (Array.isArray(voids)) {
-      for (const id of voids)
-        if (typeof id === "string")
-          voided.add(id);
-    }
-  }
-  return { voided, exempt };
-}
-function withoutVoidedRepairs(records, undos = foldRepairUndos(records)) {
-  if (undos.voided.size === 0)
-    return records;
-  return records.filter((r) => !(undos.voided.has(r.id) && repairOf(r) !== null));
-}
-function foldQuarantine(records, undos = foldRepairUndos(records)) {
-  const out = new Map;
-  const ordered = withoutVoidedRepairs(records.filter((r) => r.kind === CONTENT_QUARANTINE_KIND), undos).toSorted(compareRecords);
-  for (const record of ordered) {
-    const authority = record.body["authority"];
-    const target = text(record.body["target"]);
-    const flag = record.body["quarantined"];
-    if (!isRepairAuthority(authority) || target === null || typeof flag !== "boolean")
-      continue;
-    const current = out.get(target);
-    if (current !== undefined && repairAuthorityRank(authority) < repairAuthorityRank(current.authority)) {
-      continue;
-    }
-    out.set(target, {
-      target,
-      quarantined: flag,
-      reason: text(record.body["reason"]) ?? "",
-      authority,
-      record
-    });
-  }
-  return out;
-}
-function quarantinedTargets(records) {
-  const out = new Set;
-  for (const [target, state] of foldQuarantine(records))
-    if (state.quarantined)
-      out.add(target);
-  return out;
-}
-var CONTENT_QUARANTINE_KIND = "content-quarantine", REPAIR_UNDO_KIND = "repair-undo", STORE_REQUIREMENT_KIND = "store-requirement", DEVICE_RELEASE_KIND = "device-release", REPAIR_RECORD_KINDS, PRODUCT_AUTHORITY = "product", REPAIR_AUTHORITIES;
-var init_records2 = __esm(() => {
-  init_envelope();
-  REPAIR_RECORD_KINDS = Object.freeze([
-    CONTENT_QUARANTINE_KIND,
-    REPAIR_UNDO_KIND,
-    STORE_REQUIREMENT_KIND,
-    DEVICE_RELEASE_KIND
-  ]);
-  REPAIR_AUTHORITIES = ["human", "agent", "model", PRODUCT_AUTHORITY];
-});
-
 // src/core/store/read/protection-store.ts
 function unavailable(reason, switched, root, safeReason, safeDetail) {
   const frame = (cause) => `this machine ${switched ? "switched to" : "writes to"} the brain store and ${cause}; the ` + "rules stored there are unknown until it opens again. Run `o2b brain doctor`";
@@ -12830,7 +12873,7 @@ var init_lane_fold_cache = __esm(() => {
   init_hlc();
   init_lane_records();
   init_stream_read();
-  init_records2();
+  init_records();
   init_shard_quarantine();
   init_protection_store();
   init_shard_list();
