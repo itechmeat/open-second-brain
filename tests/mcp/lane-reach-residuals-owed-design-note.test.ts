@@ -21,9 +21,12 @@ import { commitDesignNote } from "../../src/core/brain/design-note.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv, type LaneMode } from "../core/lanes/fixtures/lane-env.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { rawRecords } from "./lane-reach-residuals-owed-fixture.ts";
 
-const TOPIC = "หัวข้อ zqdesign";
+// A word of letters outside the Latin script: the topic's slug keeps it,
+// while the Latin-only slug an older release gave the topic drops it.
+const TOPIC = `${wordsOutsideLatin(1, 4, "caseless", 0xe01)[0]} zqdesign`;
 const NOW = new Date("2026-11-20T10:00:00Z");
 const HELD = "design-2026-11-20-zqdesign";
 

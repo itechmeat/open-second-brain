@@ -34,6 +34,12 @@ import { join } from "node:path";
 import { extractTarArchive } from "../../../src/core/brain/tar-extract.ts";
 import { writeTarArchive } from "../../../src/core/brain/tar-writer.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import {
+  caselessLetters,
+  composedLetterOutsideLatin,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 import { readerOf, tarOf } from "./fixtures/tar-fixture.ts";
 
 let root: string;
@@ -49,25 +55,39 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+// Names built from Unicode properties: right-to-left letters and the
+// caseless letter of the long name (two UTF-8 bytes each), ideographs
+// (three bytes each), and French with accents, in NFC and NFD.
+const RTL = rightToLeftLetters(12);
+const [IDEO_A, IDEO_B, IDEO_C] = wordsOutsideLatin(3, 2, "ideograph", 0x4e00);
+const [CASED] = wordsOutsideLatin(1, 6, "lower");
+const [CASELESS] = caselessLetters(1);
+/** A link target: a letter outside the Latin script that NFD splits, then cased letters. */
+const TARGET = `${composedLetterOutsideLatin().composed}${CASED}.md`;
+/** A link name of right-to-left letters. */
+const LINK = `${RTL.slice(0, 5).join("")}.md`;
+
 /** Names in several scripts and forms, no two equal after normalization. */
 const NAMES = [
   "plain.md",
-  "قرار-تنسيق-الملاحظات.md",
-  "决策-发布格式.md",
-  "café-plan.md",
+  `${RTL.slice(0, 4).join("")}-${RTL.slice(4, 8).join("")}-${RTL.slice(8).join("")}.md`,
+  `${IDEO_A}-${IDEO_B}.md`,
+  "café-plan.md",
   "résumé-notes.md",
-  `${"א".repeat(64)}-abcdef.md`,
+  `${CASELESS!.repeat(64)}-abcdef.md`,
 ];
+/** A folder of cased letters outside the Latin script and ideographs. */
+const DIR = `${CASED}-${IDEO_C}`;
 
 describe("extractTarArchive", () => {
   test("every name in any script and form comes back byte for byte, with its body", () => {
     const tar = tarOf(root, [
       ["Brain", null],
-      ["Brain/թեմաներ-主题", null],
-      ...NAMES.map((n, i) => [`Brain/թեմաներ-主题/${n}`, `body ${i}\n`.repeat(i * 300)] as const),
+      [`Brain/${DIR}`, null],
+      ...NAMES.map((n, i) => [`Brain/${DIR}/${n}`, `body ${i}\n`.repeat(i * 300)] as const),
     ]);
     extractTarArchive(readerOf(tar), out);
-    const dir = join(out, "Brain", "թեմաներ-主题");
+    const dir = join(out, "Brain", DIR);
     expect(
       readdirSync(dir)
         .map((n) => Buffer.from(n).toString("hex"))
@@ -110,19 +130,20 @@ describe("extractTarArchive", () => {
 
   test.skipIf(IS_WINDOWS)("a symbolic link keeps its target byte for byte", () => {
     const src = join(root, "src");
+    const target = `café-${TARGET}`;
     mkdirSync(join(src, "Brain"), { recursive: true });
-    writeFileSync(join(src, "Brain", "café-στόχος.md"), "x");
-    symlinkSync("café-στόχος.md", join(src, "Brain", "קישור.md"));
+    writeFileSync(join(src, "Brain", target), "x");
+    symlinkSync(target, join(src, "Brain", LINK));
     const archive = join(root, "l.tar");
     writeTarArchive(
       src,
-      [Buffer.from("Brain"), Buffer.from("Brain/café-στόχος.md"), Buffer.from("Brain/קישור.md")],
+      [Buffer.from("Brain"), Buffer.from(`Brain/${target}`), Buffer.from(`Brain/${LINK}`)],
       archive,
     );
     extractTarArchive(readerOf(readFileSync(archive)), out);
-    const link = join(out, "Brain", "קישור.md");
+    const link = join(out, "Brain", LINK);
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
-    expect(Buffer.from(readlinkSync(link))).toEqual(Buffer.from("café-στόχος.md"));
+    expect(Buffer.from(readlinkSync(link))).toEqual(Buffer.from(target));
     expect(readFileSync(link, "utf8")).toBe("x");
   });
 
@@ -168,7 +189,7 @@ describe("extractTarArchive", () => {
     "an archive the system tar wrote reads: long names, hard links, links, folders",
     () => {
       const src = join(root, "src");
-      const long = `${"d".repeat(120)}/${"ف".repeat(80)}.md`;
+      const long = `${"d".repeat(120)}/${RTL[0]!.repeat(80)}.md`;
       mkdirSync(join(src, "Brain", "d".repeat(120)), { recursive: true });
       writeFileSync(join(src, "Brain", long), "long\n");
       writeFileSync(join(src, "Brain", "a.md"), "linked\n");

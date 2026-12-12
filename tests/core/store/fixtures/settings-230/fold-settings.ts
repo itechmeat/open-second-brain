@@ -122,14 +122,14 @@ function boardPositive(fallback: number): SettingRule {
   return { valid: positiveInt, expected: "a positive integer", fallback };
 }
 
-/** Language tags such as `en`, `ja` or `pt-BR`. */
+/** Language tags such as `en`, `fr` or `fr-CA`. */
 const LANGUAGE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 
 /** The keys this version knows: what a valid value is, and the default. */
 export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.freeze({
   [SETTING_VIEW_LANGUAGE]: {
     valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
-    expected: "a language tag such as en or pt-BR",
+    expected: "a language tag such as en or en-GB",
     fallback: null,
   },
   [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
@@ -171,7 +171,7 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
   [SETTING_BOARD_TRIGGER_DAILY_CAP]: boardPositive(3),
   [SETTING_PULSE_LANGUAGE]: {
     valid: (value) => typeof value === "string" && LANGUAGE_RE.test(value),
-    expected: "a language tag such as en or pt-BR",
+    expected: "a language tag such as en or en-GB",
     fallback: null,
   },
 });

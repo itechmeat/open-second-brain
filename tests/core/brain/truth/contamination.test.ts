@@ -116,29 +116,31 @@ describe("checkEntityContamination (pure)", () => {
 
   test("an inflected mention in the conclusion is a violation when no source cites it", () => {
     // H1 (PR 268 review), missed violation: a language that attaches case
-    // endings with no space (here the genitive "Արամի" of "Արամ") had the
+    // endings with no space (a genitive glued onto a name) had the
     // inflected mention silenced by the two-sided boundary rule, and a
     // conclusion asserting an uncited entity's presence read as clean.
-    // The leading-only rule anchors it.
+    // An English plural glues its ending on the same way. The
+    // leading-only rule anchors it.
     const result = checkEntityContamination({
-      conclusion: "Հանդիպումը Արամի հետ տեղափոխվեց հինգշաբթի",
-      sources: ["Հանդիպման արձանագրություն. օրակարգ առանց մասնակիցների"],
-      entities: [person("ent-people-aram", "Արամ")],
+      conclusion: "The meeting with the Hendersons moved to Thursday",
+      sources: ["Meeting minutes. Agenda without attendees"],
+      entities: [person("ent-people-henderson", "Henderson")],
     });
     expect(result.clean).toBe(false);
     expect(result.violations).toHaveLength(1);
-    expect(result.violations[0]!.entityId).toBe("ent-people-aram");
+    expect(result.violations[0]!.entityId).toBe("ent-people-henderson");
   });
 
   test("an inflected mention in a source clears the cited entity", () => {
-    // H1 (PR 268 review), false alarm: the conclusion names "Μαρία" while
-    // the cited source says the genitive "Μαρίας" - the two-sided rule
-    // refused the source hit and flagged a properly cited conclusion.
-    // The leading-only rule restores the citation.
+    // H1 (PR 268 review), false alarm: the conclusion names a person while
+    // the cited source glues an ending onto the name (a genitive, or here
+    // an English plural) - the two-sided rule refused the source hit and
+    // flagged a properly cited conclusion. The leading-only rule restores
+    // the citation.
     const result = checkEntityContamination({
-      conclusion: "Η Μαρία ενέκρινε τον προϋπολογισμό",
-      sources: ["Η πρόταση της Μαρίας για τον προϋπολογισμό παρουσιάστηκε στην πρωινή κλήση"],
-      entities: [person("ent-people-maria", "Μαρία")],
+      conclusion: "Henderson approved the budget",
+      sources: ["The Hendersons presented the budget proposal on the morning call"],
+      entities: [person("ent-people-henderson", "Henderson")],
     });
     expect(result.clean).toBe(true);
     expect(result.violations).toHaveLength(0);

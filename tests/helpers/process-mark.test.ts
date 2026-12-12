@@ -10,7 +10,8 @@ import { markedProcesses, PROCESS_MARK_ENV } from "./process-mark.ts";
 test.skipIf(process.platform !== "linux")(
   "a mark outside Latin-1 finds the process that carries it",
   async () => {
-    const mark = `/tmp/\u6d4b\u8bd5/o2b-mark-${process.pid}-${Date.now()}`;
+    // "œ" (U+0153) lies outside Latin-1: two bytes in UTF-8, mangled when read as Latin-1.
+    const mark = `/tmp/cœur/o2b-mark-${process.pid}-${Date.now()}`;
     const child = Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 10000)"], {
       env: { ...process.env, [PROCESS_MARK_ENV]: mark },
     });

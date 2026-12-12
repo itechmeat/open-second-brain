@@ -21,6 +21,7 @@ import { routeCandidates } from "../../../src/core/board/route-candidates.ts";
 import { readTopicsOf } from "../../../src/core/topics/read.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { ok } from "./fixtures/actions.ts";
 import {
   boardPass,
@@ -75,9 +76,11 @@ describe("the words of a title (part B point 2)", () => {
     expect([...titleWords("")]).toEqual([]);
     // The same word twice is one word.
     expect([...titleWords("water water plants")]).toEqual(["water", "plants"]);
-    const cut = [...titleWords("修复解析器崩溃")];
+    // Seven ideographs from U+4E00, a script written without word spaces.
+    const unspaced = wordsOutsideLatin(1, 7, "ideograph", 0x4e00)[0]!;
+    const cut = [...titleWords(unspaced)];
     expect(cut.length).toBeGreaterThan(1);
-    expect(cut.join("")).toBe("修复解析器崩溃");
+    expect(cut.join("")).toBe(unspaced);
   });
 });
 

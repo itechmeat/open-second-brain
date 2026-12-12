@@ -15,8 +15,9 @@
  * Each case asserts what the product needs and fails, never skips, when a
  * shell does not give it: the hook gets the host's JSON on standard input,
  * the hook's JSON reaches the host and parses to what the hook wrote, both
- * with text whose UTF-8 bytes Windows-1252 leaves undefined (Hebrew "א"
- * is D7 90, Arabic "ف" is D9 81, hiragana "き" is E3 81 8D), the run
+ * with text whose UTF-8 bytes Windows-1252 leaves undefined (letters
+ * outside the Latin script of two and of three UTF-8 bytes, built from
+ * Unicode properties so that each holds one of 81, 8D, 8F, 90, 9D), the run
  * exits 0, and nothing planted runs. A failure prints the command, the
  * shell's version and console encodings, the exit code, standard error,
  * what the hook saw on standard input and standard output as raw bytes,
@@ -39,6 +40,7 @@ import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { spawnWithLimit, type RunResult } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { codePointsWhere, OUTSIDE_LATIN_LETTER } from "../helpers/unicode-samples.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -47,13 +49,23 @@ const mkTemp = tempDirs();
 const HOOK = "session-capture";
 /** What the stub exits with: the form must still exit 0 (never a blocking or failed hook). */
 const STUB_EXIT = 3;
+/** The bytes Windows-1252 leaves undefined. */
+const CP1252_UNDEFINED = new Set([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
+const holdsUndefinedByte = (text: string): boolean =>
+  [...Buffer.from(text, "utf8")].some((byte) => CP1252_UNDEFINED.has(byte));
+const letterWithUndefinedByte = (ch: string): boolean =>
+  OUTSIDE_LATIN_LETTER.test(ch) && holdsUndefinedByte(ch);
+/** Letters outside the Latin script of two UTF-8 bytes, each with a byte Windows-1252 lacks. */
+const TWO_BYTE = codePointsWhere(letterWithUndefinedByte, 3, 0x80);
+/** Letters outside the Latin script of three UTF-8 bytes, each with a byte Windows-1252 lacks. */
+const THREE_BYTE = codePointsWhere(letterWithUndefinedByte, 3, 0x800);
 /** What the stub writes besides what it read: the hook's own non-ASCII output. */
-const SAYS = "できました: א, ف, — ✓ 日本";
+const SAYS = `${THREE_BYTE.join("")}: ${TWO_BYTE[0]}, ${TWO_BYTE[1]}, — ✓ Ï`;
 /** The host's payload on standard input. */
 const SENT = {
   hook_event_name: "SessionStart",
-  session_id: "セッション-א",
-  prompt: "こんにちは ف ✓",
+  session_id: `${THREE_BYTE.slice(0, 2).join("")}-${TWO_BYTE[2]}`,
+  prompt: `${THREE_BYTE[2]} ${TWO_BYTE[1]} ✓`,
 };
 
 const SYSTEM_ROOT = process.env["SystemRoot"] ?? "C:\\Windows";
@@ -371,3 +383,10 @@ describe.skipIf(!IS_WINDOWS)(
     });
   },
 );
+
+test("the sample text holds letters of two and of three UTF-8 bytes that Windows-1252 leaves undefined", () => {
+  expect(TWO_BYTE.map((ch) => Buffer.byteLength(ch))).toEqual([2, 2, 2]);
+  expect(THREE_BYTE.map((ch) => Buffer.byteLength(ch))).toEqual([3, 3, 3]);
+  for (const text of [SAYS, SENT.session_id, SENT.prompt])
+    expect(holdsUndefinedByte(text)).toBe(true);
+});

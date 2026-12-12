@@ -40,11 +40,21 @@ import {
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { slugify, titleKeySlug } from "../../../../src/core/vault.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-07-10T08:00:00Z");
 const LATER = new Date("2026-07-11T09:00:00Z");
-const SOURCE = "Άρθρα/Έργο release.md";
-const WORDS = "άρθρα-έργο-release-md";
+// Built from Unicode properties: words of lowercase letters outside the
+// Latin script, which the slug of this release keeps (lowercased) and the
+// Latin-only slug an older release dropped, and words of ideographs.
+const [DIR_WORD, FILE_WORD, TOPIC_WORD, PROJECT_WORD, OTHER_WORD] = wordsOutsideLatin(
+  5,
+  4,
+  "lower",
+);
+const [IDEO_A, IDEO_B] = wordsOutsideLatin(2, 2, "ideograph", 0x4e00);
+const SOURCE = `${capitalised(DIR_WORD!)}/${capitalised(FILE_WORD!)} release.md`;
+const WORDS = `${DIR_WORD}-${FILE_WORD}-release-md`;
 
 let tmp: string;
 let vault: string;
@@ -56,7 +66,7 @@ beforeEach(() => {
   const configPath = join(tmp, "config.yaml");
   atomicWriteFileSync(configPath, `vault: ${vault}\nagent_name: claude\n`);
   bootstrapBrain(vault, { configPath });
-  mkdirSync(join(vault, "Άρθρα"), { recursive: true });
+  mkdirSync(join(vault, dirname(SOURCE)), { recursive: true });
   writeFileSync(join(vault, SOURCE), "# Title\n\nBody text.\n", "utf8");
 });
 
@@ -158,7 +168,7 @@ function finishPanel(sessionId: string) {
 
 describe("panels: two sessions of one topic and day across an upgrade", () => {
   test("the second is refused at publication when the first published under the old name", () => {
-    const topic = "Նախագիծ release";
+    const topic = `${capitalised(TOPIC_WORD!)} release`;
     const legacy = `Brain/decisions/panels/panel-${DAY}-${slugify(topic)}.md`;
     // A session an older release opened, aimed at the old name.
     const first = openPanelSession(vault, {
@@ -238,7 +248,7 @@ const EXCLUSIVE_LANES: readonly ExclusiveLane[] = [
 
 for (const lane of EXCLUSIVE_LANES) {
   describe(`${lane.name}: one note per topic and day`, () => {
-    const TOPIC = "Პროექტი release";
+    const TOPIC = `${capitalised(PROJECT_WORD!)} release`;
 
     test("a same-topic note of the day under the old slug holds the name", () => {
       lane.seed(TOPIC, slugify(TOPIC));
@@ -259,7 +269,7 @@ for (const lane of EXCLUSIVE_LANES) {
     for (const [how, stored, typed] of [
       ["NFD then, NFC now", "Cafe\u0301 plan", "Café plan"],
       ["NFC then, NFD now", "Café plan", "Cafe\u0301 plan"],
-      ["no Latin letter, more spaces now", "远程 办公", "远程   办公"],
+      ["no Latin letter, more spaces now", `${IDEO_A} ${IDEO_B}`, `${IDEO_A}   ${IDEO_B}`],
     ] as const) {
       test(`a same-topic note under the old slug of another spelling holds the name (${how})`, () => {
         lane.seed(stored, slugify(stored));
@@ -273,7 +283,7 @@ for (const lane of EXCLUSIVE_LANES) {
     }
 
     test("another topic that once shared the old slug does not hold the name", () => {
-      lane.seed("Თემა release", slugify(TOPIC));
+      lane.seed(`${capitalised(OTHER_WORD!)} release`, slugify(TOPIC));
       expect(lane.write(TOPIC)).toBe(lane.rel(TOPIC, titleKeySlug(TOPIC)));
     });
 

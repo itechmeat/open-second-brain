@@ -36,6 +36,8 @@ import {
 
 import { createHash } from "node:crypto";
 
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+
 function sha256(s: string): string {
   return createHash("sha256").update(s, "utf8").digest("hex");
 }
@@ -135,7 +137,9 @@ describe("neutralizeUntrustedText: every tag-like token, not only the fence's ow
   });
 
   test("escapes tags whose name starts with a letter of any script", () => {
-    expect(neutralizeUntrustedText("<ετικέτα>x</ετικέτα>")).toBe("&lt;ετικέτα>x&lt;/ετικέτα>");
+    // A tag name of lowercase letters outside the Latin script.
+    const name = wordsOutsideLatin(1, 4, "lower")[0]!;
+    expect(neutralizeUntrustedText(`<${name}>x</${name}>`)).toBe(`&lt;${name}>x&lt;/${name}>`);
   });
 
   test("escapes comment, CDATA and processing-instruction openers", () => {

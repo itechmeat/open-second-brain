@@ -26,6 +26,7 @@ import { readWriteSession } from "../../../../src/core/brain/write-session/store
 import { parseLogDay } from "../../../../src/core/brain/log.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -224,18 +225,22 @@ test("panel responses survive process restarts via the session file", () => {
   expect(probe.session!.step).toBe("persona:strategic");
 });
 
-test("a non-Latin topic keeps its words in the panel path", () => {
-  // The Latin-only slug folded "Նախագիծ release" and "Թեմա release" to one
-  // `release` path, so the second panel of the day was refused at
-  // finalize; a CJK topic had no words at all (`unnamed-<hash>`).
-  expect(openPanel({ topic: "Նախագիծ release" }).target_path).toBe(
-    "Brain/decisions/panels/panel-2026-06-04-նախագիծ-release.md",
+test("a topic outside the Latin script keeps its words in the panel path", () => {
+  // Built from Unicode properties: two words of cased letters outside the
+  // Latin script, and a run of ideographs (from U+4E00). The Latin-only
+  // slug folded the two capitalised topics to one `release` path, so the
+  // second panel of the day was refused at finalize; a topic of ideographs
+  // had no words at all (`unnamed-<hash>`). The slug lowercases the words.
+  const [first, second] = wordsOutsideLatin(2, 4, "lower");
+  const [unspaced] = wordsOutsideLatin(1, 8, "ideograph", 0x4e00);
+  expect(openPanel({ topic: `${capitalised(first!)} release` }).target_path).toBe(
+    `Brain/decisions/panels/panel-2026-06-04-${first}-release.md`,
   );
-  expect(openPanel({ topic: "Թեմա release" }).target_path).toBe(
-    "Brain/decisions/panels/panel-2026-06-04-թեմա-release.md",
+  expect(openPanel({ topic: `${capitalised(second!)} release` }).target_path).toBe(
+    `Brain/decisions/panels/panel-2026-06-04-${second}-release.md`,
   );
-  expect(openPanel({ topic: "采用新的同步引擎" }).target_path).toBe(
-    "Brain/decisions/panels/panel-2026-06-04-采用新的同步引擎.md",
+  expect(openPanel({ topic: unspaced! }).target_path).toBe(
+    `Brain/decisions/panels/panel-2026-06-04-${unspaced}.md`,
   );
 });
 

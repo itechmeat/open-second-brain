@@ -19,10 +19,10 @@ describe("extractTemporalConstraints", () => {
   });
 
   test("ignores localized month names (language-agnostic)", () => {
-    // Month/day phrases in French, Spanish and Chinese - no ISO token.
+    // Month and day phrases that are not English - no ISO token.
     expect(extractTemporalConstraints("chaque lundi du mois de mai", { now })).toEqual({});
-    expect(extractTemporalConstraints("revisar el 5 de mayo", { now })).toEqual({});
-    expect(extractTemporalConstraints("五月每周一复习", { now })).toEqual({});
+    expect(extractTemporalConstraints("réviser le 5 mai", { now })).toEqual({});
+    expect(extractTemporalConstraints("revoir le plan le premier février", { now })).toEqual({});
   });
 
   test("maps an ISO interval A/B to valid_from + valid_until", () => {

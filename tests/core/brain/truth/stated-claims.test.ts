@@ -294,19 +294,20 @@ describe("appendStatedClaims", () => {
 
   test("an inflected subject anchors: the boundary rule binds the leading side only", () => {
     // H1 (PR 268 review): a language that attaches case endings with no
-    // space makes "Ελένης" the genitive of "Ελένη" - the two-sided rule
-    // refused the hit and reported the claim subject_unanchored. Only the
-    // character before the hit must be a token edge.
+    // space glues an ending onto a name (its genitive, say) - the two-sided
+    // rule refused the hit and reported the claim subject_unanchored. An
+    // English plural glues its ending on the same way. Only the character
+    // before the hit must be a token edge.
     const outcome = withDeviceId("", () =>
       appendStatedClaims(vault, {
         ...PAYLOAD,
-        text: "Η προαγωγή της Ελένης εγκρίθηκε και η Google ενέκρινε τον προϋπολογισμό.",
-        claims: [claim({ subject: "Ελένη", object: "Google" })],
+        text: "Both Atlases shipped on time and Google approved the budget.",
+        claims: [claim({ subject: "Atlas", object: "Google" })],
       }),
     );
     expect(outcome.ungrounded).toEqual([]);
     expect(outcome.committed).toHaveLength(1);
-    expect(outcome.committed[0]!.event.entity).toBe("ελένη");
+    expect(outcome.committed[0]!.event.entity).toBe("atlas");
   });
 
   test("a claim with an empty subject reports missing_subject", () => {

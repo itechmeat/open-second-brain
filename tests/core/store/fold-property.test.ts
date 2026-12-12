@@ -22,7 +22,7 @@ const PREFS = ["p1", "p2", "p3"];
 const FIELDS = ["principle", "status", "scope", "applied_count"];
 const SETTINGS: ReadonlyArray<readonly [string, ReadonlyArray<unknown>]> = [
   ["topics.new_min_records", [1, 3, 8, 0]],
-  ["view.language", ["en", "ja", "not a tag"]],
+  ["view.language", ["en", "fr", "not a tag"]],
   ["topics.new_min_sessions", [1, 2, -1]],
   ["future.knob", [true, { n: 1 }]],
 ];

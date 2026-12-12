@@ -22,6 +22,7 @@ import {
   type GuardEntityLike,
 } from "../../../../src/core/brain/truth/merge-guard.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
+import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-06-01T10:00:00Z");
 
@@ -155,38 +156,43 @@ describe("guardEntityMerge (pure)", () => {
     expect(verdict.allowed).toBe(true);
   });
 
-  test("CJK names fire the protected-name path (no-space scripts anchor)", () => {
-    // Kana particles touch the names directly - a script written without
-    // word spaces suspends the boundary rule, so both sides anchor and a
-    // disjoint CJK pair blocks the merge exactly like a Latin one.
-    const tanaka = person("ent-people-tanaka-taro", "田中太郎");
-    const suzuki = person("ent-people-suzuki-hanako", "鈴木花子");
+  test("names of ideographs fire the protected-name path (scripts without word spaces anchor)", () => {
+    // Built from Unicode properties, in the regions of the code space the
+    // boundary rule lists as written without word spaces: two names of
+    // ideographs (from U+4E00), and caseless letters (from U+3041) that
+    // touch the names directly. Such a script suspends the boundary rule,
+    // so both sides anchor and a disjoint pair of such names blocks the
+    // merge exactly like a Latin one.
+    const [keptName, droppedName] = wordsOutsideLatin(2, 4, "ideograph", 0x4e00);
+    const [rest] = wordsOutsideLatin(1, 6, "caseless", 0x3041);
+    const kept = person("ent-people-kept", keptName!);
+    const dropped = person("ent-people-dropped", droppedName!);
     const verdict = guardEntityMerge({
-      keepText: "田中太郎は出張を決めた",
-      dropText: "鈴木花子は出張を決めた",
-      entities: [tanaka, suzuki],
+      keepText: `${keptName}${rest}`,
+      dropText: `${droppedName}${rest}`,
+      entities: [kept, dropped],
     });
-    expect(verdict.keepAnchors).toEqual(["ent-people-tanaka-taro"]);
-    expect(verdict.dropAnchors).toEqual(["ent-people-suzuki-hanako"]);
+    expect(verdict.keepAnchors).toEqual(["ent-people-kept"]);
+    expect(verdict.dropAnchors).toEqual(["ent-people-dropped"]);
     expect(verdict.allowed).toBe(false);
   });
 
   test("inflected names fire the protected-name path (leading-only boundary)", () => {
     // H1 (PR 268 review): a language that attaches case endings to names
-    // with no space - the genitives "ნინოს", "ლაშას" - had the two-sided
+    // with no space (genitives glued onto the names) had the two-sided
     // boundary rule silence both sides, letting claims about different
-    // people collapse. The leading-only rule keeps the veto: each side
-    // anchors its own person through the inflected spelling and the sets
-    // are disjoint.
-    const nino = person("ent-people-nino", "ნინო");
-    const lasha = person("ent-people-lasha", "ლაშა");
+    // people collapse. An English plural glues its ending on the same way.
+    // The leading-only rule keeps the veto: each side anchors its own
+    // person through the inflected spelling and the sets are disjoint.
+    const henderson = person("ent-people-henderson", "Henderson");
+    const fletcher = person("ent-people-fletcher", "Fletcher");
     const verdict = guardEntityMerge({
-      keepText: "ნინოს ხელფასი გაიზარდა",
-      dropText: "ლაშას ხელფასი გაიზარდა",
-      entities: [nino, lasha],
+      keepText: "Both Hendersons got a raise this year",
+      dropText: "Both Fletchers got a raise this year",
+      entities: [henderson, fletcher],
     });
-    expect(verdict.keepAnchors).toEqual(["ent-people-nino"]);
-    expect(verdict.dropAnchors).toEqual(["ent-people-lasha"]);
+    expect(verdict.keepAnchors).toEqual(["ent-people-henderson"]);
+    expect(verdict.dropAnchors).toEqual(["ent-people-fletcher"]);
     expect(verdict.allowed).toBe(false);
   });
 

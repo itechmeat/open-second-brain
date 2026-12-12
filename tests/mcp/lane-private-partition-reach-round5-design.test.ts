@@ -18,9 +18,13 @@ import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
-const TOPIC = "თემა zqrelease";
+// A word of lowercase letters outside the Latin script: the topic's slug
+// keeps it, while the Latin-only slug an older release gave the topic
+// drops it.
+const TOPIC = `${wordsOutsideLatin(1, 4, "lower")[0]} zqrelease`;
 const NOW = new Date("2026-11-20T10:00:00Z");
 
 const lanes: LaneEnv[] = [];

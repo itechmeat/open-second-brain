@@ -30,6 +30,12 @@ import { readTarMemberNames, tarEntries } from "../../../src/core/brain/tar-name
 import { extractTarArchive } from "../../../src/core/brain/tar-extract.ts";
 import { writeTarArchive } from "../../../src/core/brain/tar-writer.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import {
+  caselessLetters,
+  composedLetterOutsideLatin,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 import { readerOf, tarOf } from "./fixtures/tar-fixture.ts";
 
 let root: string;
@@ -48,15 +54,29 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+// Names built from Unicode properties: right-to-left letters and the
+// caseless letter of the long name (two UTF-8 bytes each), ideographs
+// (three bytes each), and French with accents, in NFC and NFD.
+const RTL = rightToLeftLetters(12);
+const [IDEO_A, IDEO_B] = wordsOutsideLatin(2, 2, "ideograph", 0x4e00);
+const [CASED] = wordsOutsideLatin(1, 6, "lower");
+const [CASELESS] = caselessLetters(1);
+/** A link target: a letter outside the Latin script that NFD splits, then cased letters. */
+const TARGET = `${composedLetterOutsideLatin().composed}${CASED}.md`;
+/** A link name of right-to-left letters. */
+const LINK = `${RTL.slice(0, 5).join("")}.md`;
+
 /** Names in several scripts and forms, no two equal after normalization. */
 const NAMES = [
   "plain.md",
-  "قرار-تنسيق-الملاحظات.md",
-  "决策-发布格式.md",
+  `${RTL.slice(0, 4).join("")}-${RTL.slice(4, 8).join("")}-${RTL.slice(8).join("")}.md`,
+  `${IDEO_A}-${IDEO_B}.md`,
   "cafe\u0301-plan.md",
   "résumé-notes.md",
-  `${"א".repeat(64)}-abcdef.md`,
+  `${CASELESS!.repeat(64)}-abcdef.md`,
 ];
+/** A folder of right-to-left letters. */
+const DIR = RTL.slice(6).join("");
 
 /** Extract `archive` with the system tar into `out`, from inside it (no `-C`). */
 function extract(archive: string): void {
@@ -115,24 +135,24 @@ function expectRawStructure(
 
 describe("writeTarArchive", () => {
   test("names in any script and form, a long name, a directory and an empty file come back", () => {
-    mkdirSync(join(src, "Brain", "נושאים"));
-    const members = [Buffer.from("Brain"), Buffer.from("Brain/נושאים")];
+    mkdirSync(join(src, "Brain", DIR));
+    const members = [Buffer.from("Brain"), Buffer.from(`Brain/${DIR}`)];
     for (const [i, name] of NAMES.entries()) {
-      writeFileSync(join(src, "Brain", "נושאים", name), `body ${i}\n`.repeat(i * 300));
-      members.push(Buffer.from(`Brain/נושאים/${name}`));
+      writeFileSync(join(src, "Brain", DIR, name), `body ${i}\n`.repeat(i * 300));
+      members.push(Buffer.from(`Brain/${DIR}/${name}`));
     }
     const archive = join(root, "a.tar");
     writeTarArchive(src, members, archive);
     expect(storedNames(archive)).toEqual([
       "Brain/",
-      "Brain/נושאים/",
-      ...NAMES.map((n) => `Brain/נושאים/${n}`),
+      `Brain/${DIR}/`,
+      ...NAMES.map((n) => `Brain/${DIR}/${n}`),
     ]);
     const expected = [
       { name: "Brain/", size: 0, type: "5" },
-      { name: "Brain/נושאים/", size: 0, type: "5" },
+      { name: `Brain/${DIR}/`, size: 0, type: "5" },
       ...NAMES.map((name, i) => ({
-        name: `Brain/נושאים/${name}`,
+        name: `Brain/${DIR}/${name}`,
         size: Buffer.byteLength(`body ${i}\n`.repeat(i * 300)),
         type: "0",
       })),
@@ -144,7 +164,7 @@ describe("writeTarArchive", () => {
       extract(archive);
     }
     for (const [i, name] of NAMES.entries()) {
-      expect(readFileSync(join(out, "Brain", "נושאים", name), "utf8")).toBe(
+      expect(readFileSync(join(out, "Brain", DIR, name), "utf8")).toBe(
         `body ${i}\n`.repeat(i * 300),
       );
     }
@@ -171,19 +191,19 @@ describe("writeTarArchive", () => {
   });
 
   test.skipIf(IS_WINDOWS)("a symbolic link keeps its target", () => {
-    writeFileSync(join(src, "Brain", "στόχος.md"), "x");
-    symlinkSync("στόχος.md", join(src, "Brain", "קישור.md"));
+    writeFileSync(join(src, "Brain", TARGET), "x");
+    symlinkSync(TARGET, join(src, "Brain", LINK));
     const archive = join(root, "l.tar");
     writeTarArchive(
       src,
-      [Buffer.from("Brain"), Buffer.from("Brain/στόχος.md"), Buffer.from("Brain/קישור.md")],
+      [Buffer.from("Brain"), Buffer.from(`Brain/${TARGET}`), Buffer.from(`Brain/${LINK}`)],
       archive,
     );
     extract(archive);
-    expect(lstatSync(join(out, "Brain", "קישור.md")).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(out, "Brain", LINK)).isSymbolicLink()).toBe(true);
     // macOS bsdtar writes the target in NFD; the name it names is the same.
-    expect(readlinkSync(join(out, "Brain", "קישור.md")).normalize("NFC")).toBe("στόχος.md");
-    expect(readFileSync(join(out, "Brain", "קישור.md"), "utf8")).toBe("x");
+    expect(readlinkSync(join(out, "Brain", LINK)).normalize("NFC")).toBe(TARGET);
+    expect(readFileSync(join(out, "Brain", LINK), "utf8")).toBe("x");
   });
 
   test("a member that vanished throws ENOENT and leaves the caller to decide", () => {

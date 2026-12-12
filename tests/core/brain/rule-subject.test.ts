@@ -38,7 +38,7 @@ function subjectRec(
 describe("the check of a rule about the person", () => {
   test.each([
     ["Answer briefly and plainly.", null],
-    ["Απάντα σύντομα και επί της ουσίας, χωρίς εισαγωγές.", null],
+    ["Réponds brièvement et clairement, sans introduction.", null],
     ["Prefers mornings for hard decisions, e.g. planning.", null],
     ["Spends about 3.5 hours a day on reading.", null],
     ["Works on Beta Shop in the evenings.", "it names the project Beta Shop"],

@@ -8,6 +8,28 @@
 import { describe, expect, test } from "bun:test";
 
 import { normaliseTitle } from "../../../src/core/board/normalise.ts";
+import {
+  codePointsWhere,
+  graphemeOfCodePoints,
+  OUTSIDE_LATIN_LETTER,
+  rightToLeftLetters,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
+
+/**
+ * A lowercase letter outside the Latin script whose uppercase is more than
+ * one code point and lowercases to other letters than itself: lower-casing
+ * alone leaves it, case folding does not. Built from Unicode properties.
+ */
+const [LONG_UPPER] = codePointsWhere(
+  (ch) =>
+    /\p{Ll}/u.test(ch) &&
+    OUTSIDE_LATIN_LETTER.test(ch) &&
+    [...ch.toUpperCase()].length > 1 &&
+    ch.toUpperCase().toLowerCase().normalize("NFC") !== ch,
+  1,
+);
 
 describe("normaliseTitle", () => {
   test("two spellings of one title that differ in case and spacing normalise equal", () => {
@@ -24,14 +46,22 @@ describe("normaliseTitle", () => {
     expect(normaliseTitle(decomposed)).toBe("café menu");
   });
 
-  test("case folding goes past lower-casing: a sharp s and a ligature fold to their letters", () => {
-    expect(normaliseTitle("STRASSE renovieren")).toBe(normaliseTitle("straße renovieren"));
+  test("case folding goes past lower-casing: a letter whose uppercase is longer and a ligature fold to their letters", () => {
+    const folded = LONG_UPPER!.toUpperCase().toLowerCase();
+    expect(normaliseTitle(`${LONG_UPPER} renew`)).toBe(normaliseTitle(`${folded} renew`));
+    expect(normaliseTitle(`${LONG_UPPER!.toUpperCase()} RENEW`)).toBe(`${folded} renew`);
     expect(normaliseTitle("ﬁle the report")).toBe("file the report");
   });
 
   test("case folds in every cased script, not only Latin", () => {
-    expect(normaliseTitle("ՎԵՐԱԳՐԻՐ ՎԵՐԼՈՒԾԻՉԸ")).toBe("վերագրիր վերլուծիչը");
-    expect(normaliseTitle("ΓΡΑΨΕ ΣΗΜΕΙΩΣΕΙΣ")).toBe(normaliseTitle("γραψε σημειωσεις"));
+    // Words of cased letters outside the Latin script, from two regions of
+    // the code space, built from Unicode properties.
+    for (const from of [0x80, 0x500]) {
+      const [first, second] = wordsOutsideLatin(2, 4, "lower", from);
+      const upper = `${first!.toUpperCase()} ${second!.toUpperCase()}`;
+      expect(normaliseTitle(upper)).toBe(`${first} ${second}`);
+      expect(normaliseTitle(upper)).toBe(normaliseTitle(`${first} ${second}`));
+    }
   });
 
   test("whitespace of any kind collapses to one space and the ends are trimmed", () => {
@@ -54,12 +84,24 @@ describe("normaliseTitle", () => {
   });
 
   test("titles in scripts without case keep every letter and mark", () => {
-    // Japanese, Chinese, Arabic, Hebrew and Devanagari (with its vowel signs and virama).
-    expect(normaliseTitle("移行メモを書く")).toBe("移行メモを書く");
-    expect(normaliseTitle("写迁移说明。")).toBe("写迁移说明");
-    expect(normaliseTitle("اكتب ملاحظات الترحيل")).toBe("اكتب ملاحظات الترحيل");
-    expect(normaliseTitle("כתוב  הערות")).toBe("כתוב הערות");
-    expect(normaliseTitle("माइग्रेशन नोट्स लिखें।")).toBe("माइग्रेशन नोट्स लिखें");
+    // Built from Unicode properties: ideographs (a script written without
+    // word spaces), caseless letters, right-to-left letters, and a caseless
+    // letter with combining marks that compose no further; a sentence end
+    // beyond ASCII is punctuation, trimmed at the end.
+    const unspaced = wordsOutsideLatin(1, 7, "ideograph", 0x4e00)[0]!;
+    const [caseless] = wordsOutsideLatin(1, 5, "caseless", 0x3041);
+    expect(normaliseTitle(unspaced)).toBe(unspaced);
+    expect(normaliseTitle(`${unspaced}${caseless}`)).toBe(`${unspaced}${caseless}`);
+    for (const stop of sentenceTerminalsBeyondAscii(4)) {
+      expect(normaliseTitle(`${unspaced}${stop}`)).toBe(unspaced);
+    }
+    const rtl = rightToLeftLetters(12);
+    const [a, b, c] = [rtl.slice(0, 4), rtl.slice(4, 8), rtl.slice(8)].map((w) => w.join(""));
+    expect(normaliseTitle(`${a} ${b} ${c}`)).toBe(`${a} ${b} ${c}`);
+    expect(normaliseTitle(`${a}  ${b}`)).toBe(`${a} ${b}`);
+    const marked = graphemeOfCodePoints(3);
+    const [next] = wordsOutsideLatin(1, 3, "caseless", 0x900);
+    expect(normaliseTitle(`${marked}${next} ${marked}`)).toBe(`${marked}${next} ${marked}`);
   });
 
   test("symbols are not punctuation: a title that ends in a currency or an emoji keeps it", () => {

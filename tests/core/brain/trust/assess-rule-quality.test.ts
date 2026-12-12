@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { assessRuleQuality } from "../../../../src/core/brain/trust/assess-rule-quality.ts";
+import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 describe("assessRuleQuality - reject conditions", () => {
   test("empty principle", () => {
@@ -73,13 +74,11 @@ describe("assessRuleQuality - ok conditions", () => {
   });
 
   test("non-ASCII codepoints with embedded digit (multi-codepoint tokens)", () => {
-    // Using BMP non-Latin codepoints by their code-point value, not
-    // by any language-specific phrase. The detector is shape-blind:
-    // multi-codepoint tokens here exercise the same path as
-    // multi-character Latin tokens.
-    const r = assessRuleQuality(
-      "\u{4E00}\u{4E01}\u{4E02}\u{4E03} 7 \u{4E04}\u{4E05}\u{4E06}\u{4E07}",
-    );
+    // Ideographs from U+4E00, built from Unicode properties, not a phrase
+    // of any language. The detector is shape-blind: multi-codepoint tokens
+    // here exercise the same path as multi-character Latin tokens.
+    const [before, after] = wordsOutsideLatin(2, 4, "ideograph", 0x4e00);
+    const r = assessRuleQuality(`${before} 7 ${after}`);
     expect(r.severity).toBe("ok");
   });
 

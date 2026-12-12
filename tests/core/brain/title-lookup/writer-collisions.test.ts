@@ -31,7 +31,15 @@ import {
 import { intakePledges } from "../../../../src/core/brain/pledge-intake.ts";
 import { addPledge, pledgeSlugCandidates, showPledge } from "../../../../src/core/brain/pledges.ts";
 import { slugify, titleSlug } from "../../../../src/core/vault.ts";
+import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { dropVault, makeVault, NOW } from "./lanes.ts";
+
+// Built from Unicode properties: a word of ideographs (from U+4E00), a
+// longer run of them, and a word of caseless letters outside the Latin
+// script (from U+0E01).
+const [PROJECT] = wordsOutsideLatin(1, 2, "ideograph", 0x4e00);
+const [LONG_TITLE] = wordsOutsideLatin(1, 10, "ideograph", 0x4e10);
+const [CASELESS] = wordsOutsideLatin(1, 7, "caseless", 0xe01);
 
 const SOURCE = "notes/meeting.md";
 const QUOTE = "Ada asked for a written recap";
@@ -108,16 +116,18 @@ function obligationTitle(value: string): string | null {
 
 describe("decisions: the review obligation", () => {
   test("a slot another obligation claims takes a distinct slot, never the holder", () => {
-    const claimer = "review-decision-项目-release";
+    const claimer = `review-decision-${PROJECT}-release`;
     const page = addObligation(vault, { title: claimer, cadence: "weekly", agent: "t", now: NOW });
     const dir = join(vault, "Brain", "obligations");
     renameSync(join(dir, `${page.slug}.md`), join(dir, `${slugify(claimer)}.md`));
-    const res = decide("项目 release");
-    const slot = titleSlug("Review decision: 项目 release");
+    const res = decide(`${PROJECT} release`);
+    const slot = titleSlug(`Review decision: ${PROJECT} release`);
     expect(res.obligationCreated).toBe(true);
     expect(res.reviewObligationSlug).toMatch(new RegExp(`^${slot}-[0-9a-f]{6}$`, "u"));
-    expect(obligationTitle("Review decision: 项目 release")).toBe("Review decision: 项目 release");
-    expect(obligationTitle(res.reviewObligationSlug!)).toBe("Review decision: 项目 release");
+    expect(obligationTitle(`Review decision: ${PROJECT} release`)).toBe(
+      `Review decision: ${PROJECT} release`,
+    );
+    expect(obligationTitle(res.reviewObligationSlug!)).toBe(`Review decision: ${PROJECT} release`);
     expect(obligationTitle(claimer)).toBe(claimer);
   });
 
@@ -203,7 +213,7 @@ describe("pledges: intake of a promise stored under its old slug", () => {
   test("is a duplicate even while a keying-alike pledge holds the new slug", () => {
     // Another device wrote the keying-alike pledge at the new slug while
     // this one still filed the first under its old hashed slug.
-    const first = "远程办公提高长期效率";
+    const first = LONG_TITLE!;
     movePledge(pledge(`${first}!`, "2026-08-10"), "parked");
     movePledge(pledge(first, "2026-08-10"), slugify(first));
     movePledge("parked", first);
@@ -219,9 +229,9 @@ describe("pledges: intake of a promise stored under its old slug", () => {
 
 describe("pledges: an identity-suffixed slot that is another pledge's exact title", () => {
   test("is not written", () => {
-    const title = "โครงการ release!";
+    const title = `${CASELESS} release!`;
     const due = "2026-08-12";
-    pledge("โครงการ release", "2026-08-10");
+    pledge(`${CASELESS} release`, "2026-08-10");
     const suffixed = pledgeSlugCandidates(title, due, SOURCE)[1]!;
     const older = pledge(suffixed, "2026-08-11");
     movePledge(older, slugify(suffixed));
