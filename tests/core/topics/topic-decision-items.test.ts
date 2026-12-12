@@ -149,7 +149,7 @@ function decisionItems(shown: Record<string, unknown>): Array<Record<string, unk
 function diskPage(topic: string): string {
   const root = join(process.env[VIEW_TARGET_ENV]!, "topics");
   for (const folder of existsSync(root) ? readdirSync(root) : []) {
-    const path = join(root, folder, "topic.md");
+    const path = join(root, folder, `${folder}.md`);
     if (!existsSync(path)) continue;
     const text = readFileSync(path, "utf8");
     if (text.includes(`topic=${topic}`)) return text;
@@ -278,9 +278,9 @@ test("a topic item for the same decision replaces the derived one, and a human i
 function archiveOf(topic: string): string {
   const root = join(process.env[VIEW_TARGET_ENV]!, "topics");
   for (const folder of readdirSync(root)) {
-    const path = join(root, folder, "topic.md");
+    const path = join(root, folder, `${folder}.md`);
     if (existsSync(path) && readFileSync(path, "utf8").includes(`topic=${topic}`)) {
-      return join(root, folder, "archive.md");
+      return join(root, folder, `${folder} archive.md`);
     }
   }
   throw new Error(`no folder for ${topic}`);
@@ -377,5 +377,6 @@ test("the user's edit of a derived line on the page becomes the item, with no se
 });
 
 function pagePathOf(topic: string): string {
-  return join(archiveOf(topic), "..", "topic.md");
+  const archive = archiveOf(topic);
+  return archive.replace(/ archive\.md$/u, ".md");
 }

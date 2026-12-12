@@ -135,6 +135,11 @@ export interface GoalProposal extends TopicAuthor {
 export interface TopicState {
   readonly id: string;
   readonly title: string;
+  /**
+   * The title its first `topic-create` gave it: what its view page is
+   * named by for its whole life, whatever renames follow.
+   */
+  readonly firstTitle: string;
   readonly description: string | null;
   readonly goal: string | null;
   readonly goalProposals: ReadonlyArray<GoalProposal>;
@@ -642,6 +647,7 @@ function assemble(
     topics.set(id, {
       id,
       title: s.regs.title.get(id)!.value!,
+      firstTitle: typeof create.body["title"] === "string" ? create.body["title"] : "",
       description: s.regs.description.get(id)?.value ?? null,
       goal: s.regs.goal.get(id)?.value ?? null,
       goalProposals: goalProposals(s, id),

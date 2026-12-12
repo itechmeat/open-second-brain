@@ -180,8 +180,8 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
     expect(report.status).toBe("rendered");
     const decisions = readFileSync(join(view, "decisions.md"), "utf8");
     const week = readFileSync(join(view, "history", "2026-W47.md"), "utf8");
-    const folder = readdirSync(join(view, "topics")).find((n) => n.endsWith("-план"))!;
-    const topicPage = readFileSync(join(view, "topics", folder, "topic.md"), "utf8");
+    const folder = readdirSync(join(view, "topics")).find((n) => n === "план")!;
+    const topicPage = readFileSync(join(view, "topics", folder, `${folder}.md`), "utf8");
     for (const text of [decisions, week, topicPage]) expect(text).not.toContain(PUBLIC);
     expect(decisions).toContain("- 2026-11-21: одна страница\n");
     expect(decisionLines(topicPage)).toEqual([`- ${FALLBACK}`]);

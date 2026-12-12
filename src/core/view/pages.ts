@@ -35,6 +35,8 @@
  * every machine of the store already sees.
  */
 
+import { posix } from "node:path";
+
 import { DAY_MS, LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
@@ -71,6 +73,16 @@ export const ID_LINE_KEY = "#id";
  * again. A line the user adds next to one is theirs, as anywhere.
  */
 export const FIXED_LINE_KEY_PREFIX = "fixed:";
+
+/**
+ * A relative Markdown link destination from page `from` to page `to`, both
+ * view-relative (`/`-separated): `../topics/x/x.md` from a history week. A
+ * space is written `%20`, so the destination needs no angle brackets and
+ * resolves in a notes application and in any Markdown reader alike.
+ */
+export function relativeLink(from: string, to: string): string {
+  return posix.relative(posix.dirname(from), to).replaceAll(" ", "%20");
+}
 
 /** Whether `key` names a fixed line ({@link FIXED_LINE_KEY_PREFIX}). */
 export function isFixedLineKey(key: string | null | undefined): boolean {

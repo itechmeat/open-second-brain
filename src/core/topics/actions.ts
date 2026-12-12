@@ -23,6 +23,7 @@ import type { Authority } from "../store/constants.ts";
 import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import { VIEW_STRINGS } from "../view/i18n.ts";
+import { isTopicMainPage } from "../view/page-path.ts";
 import { topicPages, type TopicRuleView } from "../view/topic-pages.ts";
 import {
   TOPIC_ASSIGN_KIND,
@@ -459,7 +460,7 @@ function shownMarkdown(read: TopicRead, topic: TopicState, rules?: TopicRuleView
     includePrivate: !privateWithheld(),
     ...(rules !== undefined ? { rules } : {}),
   });
-  const page = pages.find((p) => p.topic === topic.id && p.page.endsWith("/topic.md"));
+  const page = pages.find((p) => p.topic === topic.id && isTopicMainPage(p.page));
   const text = page === undefined ? "" : `${page.lines.map((l) => l.text).join("\n")}\n`;
   // Topic text is written by agents: below local reach it is delivered
   // fenced, as every other stored text that agents wrote.

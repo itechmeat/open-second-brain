@@ -1,8 +1,8 @@
 /**
  * Topic pages, reports and sources in the human view (task 3.2, spec
- * `topics`): `topics/<date>-<slug>/topic.md` rendered through the phase 2
+ * `topics`): `topics/<name>/<name>.md` rendered through the phase 2
  * render protocol in the fixed section order, the page budget with its
- * companion archive, a rename that moves the folder and keeps the id, the
+ * companion archive `<name> archive.md`, a rename that keeps the page, the
  * user's edits landing as human topic records, and `reports/` and
  * `sources/` pages from their lane entries. Snapshots in English and
  * Russian.
@@ -16,6 +16,7 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
+import { topicSlug } from "../../../src/core/view/topic-pages.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
@@ -69,7 +70,9 @@ const view = (rel = "") => join(m.view("dev-a"), ...rel.split("/").filter(Boolea
 function page(rel: string): string {
   return readFileSync(view(rel), "utf8").replaceAll(a.storeId, "<store>").replaceAll(topic, "<id>");
 }
-const topicDir = "topics/2026-11-02-brain-store";
+const topicDir = "topics/brain-store";
+const topicPage = `${topicDir}/brain-store.md`;
+const archivePage = `${topicDir}/brain-store archive.md`;
 
 function seedFull(): void {
   createTopic({ description: "Store outside the vault" });
@@ -92,15 +95,17 @@ describe("topic pages", () => {
   test("a new topic: title, the goal in the description's place, Status: Active, related, no empty section", () => {
     createTopic();
     render();
-    expect(page(`${topicDir}/topic.md`)).toBe(
+    expect(page(topicPage)).toBe(
       [
-        `<!-- open-second-brain-view store=<store> page=${topicDir}/topic.md topic=<id> -->`,
+        `<!-- open-second-brain-view store=<store> page=${topicPage} topic=<id> -->`,
         "",
         "# Brain store",
         "",
         "Move machine data out of the vault",
         "",
         "Status: Active",
+        "",
+        "Opened 2026-11-02",
         "",
         "## Related",
         "",
@@ -113,15 +118,17 @@ describe("topic pages", () => {
   test("English snapshot: fixed section order, earned log only, proposals as open questions", () => {
     seedFull();
     render();
-    expect(page(`${topicDir}/topic.md`)).toBe(
+    expect(page(topicPage)).toBe(
       [
-        `<!-- open-second-brain-view store=<store> page=${topicDir}/topic.md topic=<id> -->`,
+        `<!-- open-second-brain-view store=<store> page=${topicPage} topic=<id> -->`,
         "",
         "# Brain store",
         "",
         "Store outside the vault",
         "",
         "Status: Active",
+        "",
+        "Opened 2026-11-02",
         "",
         "## Goal",
         "",
@@ -150,7 +157,7 @@ describe("topic pages", () => {
         "## Related",
         "",
         "- Project: o2b",
-        "- [Docs](../2026-11-02-docs/topic.md)",
+        "- [Docs](../docs/docs.md)",
         "",
       ].join("\n"),
     );
@@ -160,7 +167,7 @@ describe("topic pages", () => {
     seedSetting(a, T0, "view.language", "ru");
     seedFull();
     render();
-    const lines = page(`${topicDir}/topic.md`).split("\n");
+    const lines = page(topicPage).split("\n");
     for (const line of [
       "Status: Active",
       "## Goal",
@@ -172,7 +179,7 @@ describe("topic pages", () => {
       expect(lines).toContain(line);
   });
 
-  test("budget overflow: the oldest done milestones and log entries move to archive.md", () => {
+  test("budget overflow: the oldest done milestones and log entries move to the archive page", () => {
     createTopic();
     for (let i = 1; i <= 12; i++) {
       rec("milestone", { item: `m${i}`, text: `Milestone ${i}` });
@@ -180,21 +187,21 @@ describe("topic pages", () => {
     }
     for (let i = 1; i <= 17; i++) rec("log-entry", { text: `Blocker ${i}`, class: "blocker" });
     render();
-    const main = page(`${topicDir}/topic.md`);
+    const main = page(topicPage);
     expect(main.match(/^- \[x\]/gm)!.length).toBe(10);
     expect(main.match(/, blocker: /g)!.length).toBe(15);
     expect(main).not.toContain("Milestone 1 ");
     expect(main).not.toContain("Blocker 2\n");
-    expect(main.trimEnd().endsWith("- [Older entries](archive.md)")).toBe(true);
-    expect(page(`${topicDir}/archive.md`)).toBe(
+    expect(main.trimEnd().endsWith("- [Older entries](brain-store%20archive.md)")).toBe(true);
+    expect(page(archivePage)).toBe(
       [
-        `<!-- open-second-brain-view store=<store> page=${topicDir}/archive.md topic=<id> -->`,
+        `<!-- open-second-brain-view store=<store> page=${archivePage} topic=<id> -->`,
         "",
         "# Brain store: archive",
         "",
         "Entries that moved off the topic page, newest first.",
         "",
-        "[Back to the topic](topic.md)",
+        "[Back to the topic](brain-store.md)",
         "",
         "## Milestones",
         "",
@@ -210,17 +217,17 @@ describe("topic pages", () => {
     );
   });
 
-  test("a rename moves the folder, keeps the id and takes the user's companion files along", () => {
+  test("a rename keeps the page where it is, its id and the user's companion files", () => {
     createTopic();
     rec("decision", { text: "Keep JSONL" });
     render();
     writeFileSync(view(`${topicDir}/notes.md`), "my notes\n");
     rec("topic-rename", { title: "Store and topics" }, { authority: "human" });
     render(1);
-    const moved = "topics/2026-11-02-store-and-topics";
-    expect(existsSync(view(topicDir))).toBe(false);
-    expect(readdirSync(view(moved)).toSorted()).toEqual(["notes.md", "topic.md"]);
-    const text = page(`${moved}/topic.md`);
+    // The name is the first title's: links into the page stay whole.
+    expect(readdirSync(view("topics"))).toEqual(["brain-store"]);
+    expect(readdirSync(view(topicDir)).toSorted()).toEqual(["brain-store.md", "notes.md"]);
+    const text = page(topicPage);
     expect(text).toContain("topic=<id> -->");
     expect(text).toContain("# Store and topics");
     expect(text).toContain("- Keep JSONL");
@@ -229,7 +236,7 @@ describe("topic pages", () => {
   test("the user's goal on the page wins, and a later agent goal shows as its open question", () => {
     createTopic();
     render();
-    const path = view(`${topicDir}/topic.md`);
+    const path = view(topicPage);
     writeFileSync(
       path,
       readFileSync(path, "utf8").replace("Move machine data out of the vault", "Ship phase 3"),
@@ -245,7 +252,7 @@ describe("topic pages", () => {
       ["human", "Ship phase 3", topic],
       ["agent", "Ship everything at once", topic],
     ]);
-    const text = page(`${topicDir}/topic.md`);
+    const text = page(topicPage);
     expect(text).toContain("# Brain store\n\nShip phase 3\n");
     expect(text).toContain("- Goal proposed by planner: Ship everything at once");
   });
@@ -255,7 +262,7 @@ describe("topic pages", () => {
     rec("decision", { item: "d1", text: "Keep JSONL" });
     rec("decision", { item: "d2", text: "Use SQLite" });
     render();
-    const path = view(`${topicDir}/topic.md`);
+    const path = view(topicPage);
     const edit = (from: string, to: string): void => {
       writeFileSync(path, readFileSync(path, "utf8").replace(from, to));
       render(1);
@@ -268,15 +275,13 @@ describe("topic pages", () => {
       ["Use SQLite", "agent"],
       ["Mirror nothing to phones", "human"],
     ]);
-    expect(page(`${topicDir}/topic.md`)).toContain(
-      "## Decisions\n\n- Mirror nothing to phones\n- Use SQLite\n",
-    );
+    expect(page(topicPage)).toContain("## Decisions\n\n- Mirror nothing to phones\n- Use SQLite\n");
   });
 
   test("a status the view does not name is refused in the render report, stored nowhere, and the page shows the topic's status", () => {
     createTopic();
     render();
-    const path = view(`${topicDir}/topic.md`);
+    const path = view(topicPage);
     writeFileSync(
       path,
       readFileSync(path, "utf8").replace("Status: Active", "Status: someday (resolved 2026-12-11)"),
@@ -285,9 +290,7 @@ describe("topic pages", () => {
     const report = runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
     expect(report.status).toBe("rendered");
     const own =
-      report.status === "rendered"
-        ? report.pages.find((p) => p.page.endsWith("/topic.md"))
-        : undefined;
+      report.status === "rendered" ? report.pages.find((p) => p.page === topicPage) : undefined;
     expect(own).toMatchObject({ status: "written", ingested: 0 });
     expect(own?.detail).toBe(
       "an edit was not applied and is kept for o2b view recover: the status line names no " +
@@ -299,8 +302,8 @@ describe("topic pages", () => {
     ).toEqual([]);
     expect(foldTopics(records).topics.get(topic)!.status).toBe("active");
     render(1);
-    expect(page(`${topicDir}/topic.md`)).toContain("\nStatus: Active\n");
-    expect(page(`${topicDir}/topic.md`)).not.toContain("someday");
+    expect(page(topicPage)).toContain("\nStatus: Active\n");
+    expect(page(topicPage)).not.toContain("someday");
   });
 
   test("a milestone unticked on the page is open again on the next render", () => {
@@ -308,13 +311,13 @@ describe("topic pages", () => {
     rec("milestone", { item: "m1", text: "Store core" });
     rec("milestone-done", { milestone: "m1" }, { authority: "human" });
     render();
-    const path = view(`${topicDir}/topic.md`);
+    const path = view(topicPage);
     writeFileSync(
       path,
       readFileSync(path, "utf8").replace("- [x] Store core (done 2026-11-02)", "- [ ] Store core"),
     );
     render(2);
-    expect(page(`${topicDir}/topic.md`)).toContain("## Milestones\n\n- [ ] Store core\n");
+    expect(page(topicPage)).toContain("## Milestones\n\n- [ ] Store core\n");
   });
 
   test("two machines' events for one topic land on one page, with no conflict copy", () => {
@@ -325,10 +328,10 @@ describe("topic pages", () => {
     render();
     m.sync();
     render();
-    expect(page(`${topicDir}/topic.md`)).toContain(
+    expect(page(topicPage)).toContain(
       "## Log\n\n- 2026-11-02, reframing: Found on B\n- 2026-11-02, blocker: Found on A\n",
     );
-    expect(readdirSync(view(topicDir))).toEqual(["topic.md"]);
+    expect(readdirSync(view(topicDir))).toEqual(["brain-store.md"]);
   });
 
   test("a merged topic's page is removed; its items and name show on the topic it joined", () => {
@@ -340,11 +343,11 @@ describe("topic pages", () => {
     );
     rec("decision", { text: "Write the guide" }, { topic: other });
     render();
-    expect(existsSync(view("topics/2026-11-02-docs/topic.md"))).toBe(true);
+    expect(existsSync(view("topics/docs/docs.md"))).toBe(true);
     rec("merge", { into: topic }, { topic: other, authority: "human" });
     render(1);
-    expect(existsSync(view("topics/2026-11-02-docs"))).toBe(false);
-    const text = page(`${topicDir}/topic.md`);
+    expect(existsSync(view("topics/docs"))).toBe(false);
+    const text = page(topicPage);
     expect(text).toContain("- Write the guide");
     expect(text).toContain("- Merged from: Docs");
   });
@@ -370,6 +373,32 @@ describe("topic pages", () => {
     expect(readdirSync(view("topics"))).toHaveLength(3);
   });
 
+  test("a name another page of the view has, or an empty one, takes the topic's id tail; no page is topic.md", () => {
+    const ids = [newUlid(T0 + 5), newUlid(T0 + 6), newUlid(T0 + 7), newUlid(T0 + 8)];
+    for (const [i, title] of ["Decisions", "2026 W49", "Topic", "!!!"].entries()) {
+      rec("topic-create", { title, scope: "project:o2b" }, { topic: ids[i]!, authority: "human" });
+    }
+    render();
+    const tail = (id: string): string => id.slice(-6).toLowerCase();
+    expect(readdirSync(view("topics")).toSorted()).toEqual(
+      [
+        `decisions-${tail(ids[0]!)}`,
+        `2026-w49-${tail(ids[1]!)}`,
+        `topic-${tail(ids[2]!)}`,
+        "untitled",
+      ].toSorted(),
+    );
+    for (const folder of readdirSync(view("topics"))) {
+      expect(readdirSync(view(`topics/${folder}`))).toEqual([`${folder}.md`]);
+    }
+  });
+
+  test("a private region of a title gives the page name no word", () => {
+    // Such a record never reaches the view; a local caller's read of the topic names it so.
+    expect(topicSlug("Plan <private>Dr. X</private> visit")).toBe("plan-visit");
+    expect(topicSlug("<private>Dr. X</private>")).toBe("untitled");
+  });
+
   test("a private topic and a shared record carrying a private region stay off the view", () => {
     rec(
       "topic-create",
@@ -379,8 +408,8 @@ describe("topic pages", () => {
     createTopic();
     rec("decision", { text: "Ask <private>Dr. X</private> first" });
     render();
-    expect(readdirSync(view("topics"))).toEqual(["2026-11-02-brain-store"]);
-    expect(page(`${topicDir}/topic.md`)).not.toContain("Dr. X");
+    expect(readdirSync(view("topics"))).toEqual(["brain-store"]);
+    expect(page(topicPage)).not.toContain("Dr. X");
   });
 });
 

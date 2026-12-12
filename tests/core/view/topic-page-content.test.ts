@@ -109,7 +109,7 @@ function render(): string {
   }
   const dir = join(m.view("dev-a"), "topics");
   const [folder] = readdirSync(dir);
-  return readFileSync(join(dir, folder!, "topic.md"), "utf8");
+  return readFileSync(join(dir, folder!, `${folder}.md`), "utf8");
 }
 
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
@@ -261,7 +261,7 @@ describe("topic page content", () => {
     expect([...line].length).toBeLessThan(512);
   });
 
-  test("a log entry is dated by the record it names, and the folder by the topic's own time", () => {
+  test("a log entry is dated by the record it names, and the page names the topic's own day", () => {
     // A pass judged two days before it ran minted the topic id at that time.
     topic = newUlid(T0 - 2 * DAY);
     const happened = T0 - 180 * DAY;
@@ -272,9 +272,9 @@ describe("topic page content", () => {
     const text = render();
     expect(text).toContain(`- ${day(happened)}, decision: Shipped the launch film`);
     expect(text).not.toContain(`${day(clock)}, decision`);
-    expect(readdirSync(join(m.view("dev-a"), "topics"))).toEqual([
-      `${day(T0 - 2 * DAY)}-release-media`,
-    ]);
+    // No date in the folder or file name: the day the topic was made is on the page.
+    expect(readdirSync(join(m.view("dev-a"), "topics"))).toEqual(["release-media"]);
+    expect(text).toContain(`Opened ${day(T0 - 2 * DAY)}`);
   });
 
   test("an item a model derived from a rule is not shown, stays in the store, and the page counts the rule", () => {
@@ -318,7 +318,8 @@ describe("topic page content", () => {
     const line = "- 1 rule was learned here; every rule stands on the rules page";
     expect(text).toContain(line);
     const dir = join(m.view("dev-a"), "topics");
-    const page = join(dir, readdirSync(dir)[0]!, "topic.md");
+    const folder = readdirSync(dir)[0]!;
+    const page = join(dir, folder, `${folder}.md`);
     const before = readPartition(partitionDir(a.root, "shared")).flatMap((s) => s.records).length;
     writeFileSync(page, text.replace(line, "- 7 rules, I counted them myself"));
     clock += 1000;

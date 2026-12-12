@@ -72,13 +72,24 @@ export const VIEW_PULSE_MARKER =
 /** Folder of the weekly history pages, `history/<YYYY>-W<ww>.md`. */
 export const VIEW_HISTORY_DIR = "history";
 
-/** Folder of the topic pages, `topics/<YYYY-MM-DD>-<slug>/topic.md`. */
+/**
+ * Folder of the topic pages: `topics/<name>/<name>.md` and its archive
+ * `topics/<name>/<name> archive.md`, `<name>` the slug of the topic's first
+ * title (`topic-pages.ts` `topicFolders`).
+ */
 export const VIEW_TOPICS_DIR = "topics";
 
-/** The page of one topic, in its folder. */
+/**
+ * The page of one topic as an earlier release named it, in a folder
+ * `topics/<YYYY-MM-DD>-<slug>/`: recognized only to retire it (and to move
+ * the user's files out of its folder).
+ */
 export const VIEW_TOPIC_PAGE = "topic.md";
 
-/** The companion archive of a topic page, in the same folder. */
+/** What a topic's archive page adds to the topic's name: `<name> archive.md`. */
+export const VIEW_TOPIC_ARCHIVE_SUFFIX = " archive";
+
+/** The companion archive of a topic page as an earlier release named it (see {@link VIEW_TOPIC_PAGE}). */
 export const VIEW_TOPIC_ARCHIVE_PAGE = "archive.md";
 
 /** Folder of the research report pages, `reports/<entry>.md`. */

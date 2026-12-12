@@ -11,7 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -56,12 +56,12 @@ beforeEach(() => {
 });
 afterEach(() => m.cleanup());
 
-const MAIN = "topics/2026-11-02-brain-store/topic.md";
-const DOCS = "topics/2026-11-02-docs/topic.md";
+const MAIN = "topics/brain-store/brain-store.md";
+const DOCS = "topics/docs/docs.md";
 const pathOf = (page: string): string => join(m.view("dev-a"), ...page.split("/"));
 const read = (page: string): string => readFileSync(pathOf(page), "utf8");
 const copyOf = (page: string): string =>
-  join(dirname(pathOf(page)), "topic.sync-conflict-20261106-120000-ABCDEFG.md");
+  join(dirname(pathOf(page)), `${basename(page, ".md")}.sync-conflict-20261106-120000-ABCDEFG.md`);
 
 function rec(topic: string, kind: string, body: Record<string, unknown>, human = false): void {
   clock += 60_000;

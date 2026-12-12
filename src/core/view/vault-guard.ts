@@ -154,7 +154,7 @@ function isSharedRootViewPath(path: string, container: boolean): boolean {
     container &&
     parts[0] === VIEW_TOPICS_DIR &&
     parts.length === 2 &&
-    isRetiringPageShape(`${path}/topic.md`)
+    isRetiringPageShape(`${path}/${parts[1]}.md`)
   );
 }
 

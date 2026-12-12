@@ -92,6 +92,8 @@ export interface ViewStrings {
    * topic items.
    */
   readonly rulesLearned: (count: number) => string;
+  /** The fixed line under a topic's status naming the day it was made. */
+  readonly topicOpened: (day: string) => string;
   /** The kind a held record's line names. */
   readonly heldKind: Readonly<Record<"rule" | "note", string>>;
   readonly archiveTitle: (title: string) => string;
@@ -205,6 +207,7 @@ const EN: ViewStrings = {
   heldRecords: (count, command) =>
     `Holds ${count} record(s) (notes, signals, decisions): \`${command}\` lists them`,
   heldMore: (count, command) => `${count} more record(s) not shown: \`${command}\` lists them all`,
+  topicOpened: (day) => `Opened ${day}`,
   rulesLearned: (count) =>
     `${count} ${count === 1 ? "rule was" : "rules were"} learned here; every rule stands on the rules page`,
   heldKind: { rule: "rule", note: "note" },

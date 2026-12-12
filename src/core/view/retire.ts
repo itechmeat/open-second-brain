@@ -34,14 +34,15 @@ import { basename, dirname } from "node:path";
 import { compareCodeUnits } from "../store/compare.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { ViewCatchUp } from "./catch-up.ts";
-import {
-  VIEW_RENDER_KIND,
-  VIEW_RETIRING_DIRS,
-  VIEW_TOPIC_ARCHIVE_PAGE,
-  VIEW_TOPIC_PAGE,
-} from "./constants.ts";
+import { VIEW_RENDER_KIND, VIEW_RETIRING_DIRS } from "./constants.ts";
 import { pageLines } from "./corrections.ts";
-import { pageFileInside, retiringPageFile } from "./page-path.ts";
+import {
+  isTopicArchivePage,
+  isTopicMainPage,
+  pageFileInside,
+  retiringPageFile,
+  topicPageNames,
+} from "./page-path.ts";
 import {
   capturePage,
   conflictCopies,
@@ -83,13 +84,21 @@ export interface RetireReport {
   readonly detail?: string;
 }
 
-const COMPANION_SKIP: ReadonlySet<string> = new Set([VIEW_TOPIC_PAGE, VIEW_TOPIC_ARCHIVE_PAGE]);
+/**
+ * The names in a topic folder that are the view's own pages, not the
+ * user's companions: this release's names of the folder's pages and an
+ * earlier release's (a folder renamed from the dated form holds the old
+ * names until they retire).
+ */
+function companionSkip(dir: string): ReadonlySet<string> {
+  return topicPageNames(basename(dir));
+}
 
 function hasContent(bytes: Buffer | null): bytes is Buffer {
   return bytes !== null && pageLines(bytes.toString("utf8")).some((l) => l.trim() !== "");
 }
 
-const archiveFirst = (page: string): number => (basename(page) === VIEW_TOPIC_ARCHIVE_PAGE ? 0 : 1);
+const archiveFirst = (page: string): number => (isTopicArchivePage(page) ? 0 : 1);
 
 function byFolder(a: string, b: string): number {
   return compareCodeUnits(dirname(a), dirname(b)) || archiveFirst(a) - archiveFirst(b);
@@ -99,8 +108,7 @@ function byFolder(a: string, b: string): number {
 function currentTopicFolder(ctx: RetireContext, topic: string | null): string | null {
   if (topic === null) return null;
   for (const model of ctx.models().values()) {
-    if (model.topic === topic && basename(model.page) === VIEW_TOPIC_PAGE)
-      return dirname(model.page);
+    if (model.topic === topic && isTopicMainPage(model.page)) return dirname(model.page);
   }
   return null;
 }
@@ -120,10 +128,10 @@ function moveFolderCompanions(
 ): void {
   const moved = currentTopicFolder(ctx, topic);
   if (moved === null || moved === dirname(page)) return;
-  const to = pageFileInside(target, `${moved}/${VIEW_TOPIC_PAGE}`);
+  const to = pageFileInside(target, `${moved}/${basename(moved)}.md`);
   const from = pageFileInside(target, page);
   if (to === null || from === null) return;
-  moveCompanions(dirname(from), dirname(to), COMPANION_SKIP, only);
+  moveCompanions(dirname(from), dirname(to), companionSkip(dirname(from)), only);
 }
 
 /**
@@ -136,7 +144,9 @@ function companionsAtStart(target: string, pages: ReadonlyArray<string>): Map<st
   const out = new Map<string, Set<string>>();
   for (const page of pages) {
     const path = pageFileInside(target, page);
-    if (path !== null) out.set(page, new Set(listCompanions(dirname(path), COMPANION_SKIP)));
+    if (path !== null) {
+      out.set(page, new Set(listCompanions(dirname(path), companionSkip(dirname(path)))));
+    }
   }
   return out;
 }
@@ -152,7 +162,7 @@ function retireOne(
   const copies = conflictCopies(path);
   if (readPage(path) === null && copies.length === 0) {
     // The page went before its companions did (a pass that died between).
-    if (basename(page) === VIEW_TOPIC_PAGE) {
+    if (isTopicMainPage(page)) {
       moveFolderCompanions(ctx, target, page, renderedTopic(ctx, page), options.companions);
       if (!options.keepFolder) removeEmptyFolder(dirname(path));
     }
@@ -195,7 +205,7 @@ function retireOne(
       throw err;
     }
     captured.discard();
-    if (basename(page) === VIEW_TOPIC_PAGE) {
+    if (isTopicMainPage(page)) {
       const firstLine = pageLines(captured.bytes.toString("utf8"))[0] ?? "";
       // The writer's own render record says whose page it was; the id line,
       // which a user can edit, decides only when that record names none.
