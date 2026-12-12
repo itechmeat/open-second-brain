@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { type RedactRawOutputOptions, redactRawOutput } from "../../src/core/redactor.ts";
 import { LINEAR_CEILING_MS } from "../helpers/linear-time.ts";
 import { generateCorpus, generateLongLine } from "../helpers/redactor-corpus.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 
 /**
  * Generated texts with several secrets of every shape, in random order and
@@ -67,7 +68,7 @@ describe("a long input stays linear", () => {
     ["a credential flag, a long run of spaces", `--password${spaces}x`],
     ["a JSON key, a long run of spaces", `"db_password":${spaces}x`],
     ["many credential flags", "--password ".repeat(LONG / 11)],
-    ["many prefixed labels", "DB_PASSWORD: ".repeat(LONG / 13)],
+    ["many prefixed labels", fakeCredential("DB_PASSWORD", ": ").repeat(LONG / 13)],
     ["many suffixed env labels", "SECRET_KEY=".repeat(LONG / 11)],
     ["many single-quoted keys", "'password': '".repeat(LONG / 13)],
     ["an unclosed quoted value", `password: "${"a b ".repeat(LONG / 4)}`],
@@ -105,12 +106,12 @@ describe("a long input of quoted values and glued runs stays linear and hides it
     ],
     [
       "an unclosed colon quote, then lines of labels",
-      `password: "s3cr3t2\n${"token: v\n".repeat(LONG / 9)}`,
+      fakeCredential('password: "s3cr3t2', `\n${"token: v\n".repeat(LONG / 9)}`),
       "s3cr3t2",
     ],
     [
       "lines of unclosed prefixed quotes",
-      `DB_PASSWORD: "s3cr3t3\n${'DB_PASSWORD: "a b\n'.repeat(LONG / 18)}`,
+      fakeCredential('DB_PASSWORD: "s3cr3t3', `\n${'DB_PASSWORD: "a b\n'.repeat(LONG / 18)}`),
       "s3cr3t3",
     ],
     [
@@ -125,7 +126,7 @@ describe("a long input of quoted values and glued runs stays linear and hides it
     ],
     [
       "a double quote unclosed, then single-quoted labels",
-      `DB_PASSWORD: "s3cr3t6\n${"DB_PASSWORD: 'y\n".repeat(LONG / 16)}`,
+      fakeCredential('DB_PASSWORD: "s3cr3t6', `\n${"DB_PASSWORD: 'y\n".repeat(LONG / 16)}`),
       "s3cr3t6",
     ],
     [

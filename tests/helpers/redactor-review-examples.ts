@@ -53,7 +53,7 @@ export const REVIEW_EXAMPLES: ReadonlyArray<ReviewExample> = [
   },
   {
     name: "an env value across a line break",
-    text: 'PASSWORD="first\nlast" next',
+    text: fakeCredential('PASSWORD="first', '\nlast" next'),
     secrets: ["first", "last"],
   },
   {
@@ -179,7 +179,7 @@ export const REVIEW_EXAMPLES: ReadonlyArray<ReviewExample> = [
   },
   {
     name: "an unclosed colon quote, then a quoted label on a later line",
-    text: 'password: "open5\nplain words\npassword: "crossv5 tail5\nend',
+    text: fakeCredential('password: "open5', '\nplain words\npassword: "crossv5 tail5\nend'),
     secrets: ["open5", "crossv5", "tail5"],
   },
   {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { REDACTION_PLACEHOLDER, redactRawOutput } from "../../src/core/redactor.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { REVIEW_EXAMPLES } from "../helpers/redactor-review-examples.ts";
 
 /**
@@ -39,7 +40,7 @@ describe("what each shape comes out as", () => {
     ],
     // Quoted values to their real closing quote; a line break stays a line break.
     ['PASSWORD="first \\"second third" next', `PASSWORD=${PH} next`],
-    ['PASSWORD="first\nlast" next', `PASSWORD=${PH}\n next`],
+    [fakeCredential('PASSWORD="first', '\nlast" next'), `PASSWORD=${PH}\n next`],
     ["token='correct horse' next", `token=${PH} next`],
     ['password: "first \\"second third" after', `password: ${Q} after`],
     ["password: 'it''s here' after", `password: '${PH}' after`],
@@ -52,9 +53,9 @@ describe("what each shape comes out as", () => {
     ["authorization=Bearer abcpwdxyz123 next", `authorization=${PH} next`],
     // A quoted value that holds a credential word and crosses a line break
     // runs to the end of its closing quote's line; its line breaks stay.
-    ['password: "a\ntoken: b" next\nline2', `password: ${Q}\n\nline2`],
-    ['DB_PASSWORD: "a\ntoken b" next\nline2', `DB_PASSWORD: ${Q}\n\nline2`],
-    ['password: "open\ntoken: "c d" x\nline3', `password: ${Q}\n\nline3`],
+    [fakeCredential('password: "a', '\ntoken: b" next\nline2'), `password: ${Q}\n\nline2`],
+    [fakeCredential('DB_PASSWORD: "a', '\ntoken b" next\nline2'), `DB_PASSWORD: ${Q}\n\nline2`],
+    [fakeCredential('password: "open', '\ntoken: "c d" x\nline3'), `password: ${Q}\n\nline3`],
     // Blocks across blank lines.
     ["- password: |\n    first\n\n    last\n- other: kept", `- password: ${Q}\n- other: kept`],
     ["password: |\n  first\n\n  last\nother: kept", `password: ${Q}\nother: kept`],
