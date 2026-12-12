@@ -759,6 +759,26 @@ const YAML_SECRET_LIST_BLOCK_RE = new RegExp(
  */
 const BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`;
 
+/**
+ * What follows a value that is a whole member of a JSON object or a
+ * Python literal: the next member's quoted key after a comma, or the
+ * bracket that closes the object or list, white space and line breaks
+ * allowed around them.
+ */
+const NEXT_MEMBER = `(?=\\s*(?:,\\s*["']|[}\\]]))`;
+
+/**
+ * A quoted value of an entry read to its real closing quote on its line,
+ * when the next member or a closing bracket follows that quote: the value
+ * is a whole string of the object, so a label inside it names nothing past
+ * its closing quote, and the whole string is hidden with it while the next
+ * members stay. A value that no such text follows is left to the readings
+ * that hide a value with a label inside it to the end of its line.
+ */
+function entryValue(quote: '"' | "'"): string {
+  return `${quotedOnOneLine(quote, "backslash")}${NEXT_MEMBER}`;
+}
+
 // `"key": "value"` JSON entries. Every value, a number or a literal
 // included, becomes a JSON string, so the entry stays valid JSON.
 const JSON_ENTRY_RE = new RegExp(
@@ -771,11 +791,13 @@ const JSON_ENTRY_RE = new RegExp(
  * read: a key with identifier parts around the credential word
  * (`"db_password"`, `"secret_key"`), or a key in single quotes
  * (`{'password': …}`). No rule before read these entries, so the value is
- * taken only when no credential word stands inside it.
+ * taken only when no credential word stands inside it, or when it is a
+ * whole member of its object ({@link entryValue}).
  */
 const JSON_WIDE_ENTRY_RE = new RegExp(
   `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*(?:=>|[:=])\\s*)` +
-    `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
+    `(${UNFINISHED_HELD}|${entryValue('"')}|${entryValue("'")}|` +
+    `${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
     `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` +
     `${BARE_ENTRY_VALUE})`,
   "gi",
@@ -813,17 +835,30 @@ const BEARER_RE = new RegExp(
 );
 
 /**
+ * The body of a value in escaped quotes, read as the string inside the
+ * string reads it: the text decodes once to the inner string, where a
+ * backslash escapes the character after it. In the text, two backslashes
+ * are the inner backslash, so they and the escape or character after them
+ * (a backslash and a quote: an inner quote that is no close) are one
+ * character of the value; any other escape (a backslash and `n`) and any
+ * other character are one too; a backslash and the value's quote alone is
+ * no body: it is the close. Each place is read one way only, so the reading
+ * is linear. `\\2` is the quote of the regular expression it stands in.
+ */
+const ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`;
+
+/**
  * A JSON entry inside a JSON string, its quotes escaped
  * (`{\\"password\\":\\"abc\\"}` in a logged payload): the value in escaped
- * quotes up to the escaped quote of its kind that a separator, a closing
- * bracket, an escaped line break or the end follows (an escaped quote
- * inside the value is followed by more of the value), or to the end of the
- * line when none does; or a bare word. Replaced
- * by the placeholder in escaped quotes, so the outer string stays a string.
+ * quotes up to the escaped quote its own escapes leave unescaped
+ * ({@link ESCAPED_BODY}), when a separator, a closing bracket, an escaped
+ * line break or the end follows it; else, when no such close stands on the
+ * line, to the end of the line; or a bare word. Replaced by the placeholder
+ * in escaped quotes, so the outer string stays a string.
  */
 const ESCAPED_JSON_ENTRY_RE = new RegExp(
   `(\\\\(["'])${LABEL_PATTERN}\\\\\\2\\s*:\\s*)` +
-    `(\\\\\\2[^\\r\\n]*?\\\\\\2(?=\\s*(?:[,}\\]]|\\\\[nrt]|(?![\\s\\S])))|\\\\\\2[^\\r\\n]*|[^\\s,}\\]\\\\]+)`,
+    `(\\\\\\2${ESCAPED_BODY}\\\\\\2(?=\\s*(?:[,}\\]]|\\\\[nrt]|(?![\\s\\S])))|\\\\\\2[^\\r\\n]*|[^\\s,}\\]\\\\]+)`,
   "gi",
 );
 

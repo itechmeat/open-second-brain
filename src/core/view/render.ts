@@ -63,8 +63,8 @@ import {
   withEarlierPages,
   withinTopics,
   additionTopics,
-  withFixedLinesRestored,
 } from "./corrections.ts";
+import { mergeEdit } from "./edit-merge.ts";
 import {
   finishDefaultFolder,
   prepareDefaultFolder,
@@ -72,7 +72,7 @@ import {
 } from "./default-folder.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
-import { matchLines, mergeLines } from "./line-diff.ts";
+import { matchLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
 import {
   capturePage,
@@ -488,10 +488,12 @@ function renderPageAttempts(
     let lines = rendered;
     if (edited && !privateEdit && base !== null) {
       const baseLines = pageLines(base.text);
-      lines = mergeLines(
+      lines = mergeEdit(
         baseLines,
-        withFixedLinesRestored(baseLines, base.keys, pageLines(disk!.toString("utf8"))),
+        base.keys,
+        pageLines(disk!.toString("utf8")),
         rendered,
+        model.lines.map((l) => l.key),
       );
       if (textCarriesPrivateRegion(textOf(lines))) lines = rendered;
     }

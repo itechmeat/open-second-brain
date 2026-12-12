@@ -573,19 +573,26 @@ function withoutInlineCode(
   return { text: out.join("") };
 }
 
-/** A sign of a label, after white space, at the start of a text. */
-const SIGN_AHEAD_RE = /^[ \t]*(?:=>|[:=])/u;
+/**
+ * A sign of a label after any white space, line breaks included, read from
+ * where it is set ({@link RegExp.lastIndex}). The white space after one
+ * span ends at the next character that is none, before the next span's
+ * backtick at the latest, so the readings of a paragraph's spans never
+ * overlap and cost one pass over it.
+ */
+const SIGN_AHEAD_RE = /\s*(=>|[:=])/uy;
 
 /**
  * Whether an inline code span with `body`, its closing run ending at `after`
  * of `paragraph`, holds a label whose value is the prose after it: the body
- * ends with a label, or a sign follows the span and the body read with that
- * sign does.
+ * ends with a label, or a sign follows the span, after any white space of
+ * its paragraph, and the body read with that sign does.
  */
 function labelInCode(body: string, paragraph: string, after: number): boolean {
   if (endsWithLabel(body, EGRESS_REDACTION_OPTIONS)) return true;
-  const sign = SIGN_AHEAD_RE.exec(paragraph.slice(after, after + 16));
-  return sign !== null && endsWithLabel(`${body}${sign[0].trim()}`, EGRESS_REDACTION_OPTIONS);
+  SIGN_AHEAD_RE.lastIndex = after;
+  const sign = SIGN_AHEAD_RE.exec(paragraph);
+  return sign !== null && endsWithLabel(`${body}${sign[1]}`, EGRESS_REDACTION_OPTIONS);
 }
 
 /** Whether a `<` at `at` of `text` opens a tag, a comment or a declaration (grammar rule 5). */

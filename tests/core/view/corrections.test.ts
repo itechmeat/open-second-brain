@@ -230,3 +230,48 @@ describe("the same line added on one path by two topics", () => {
     ).toEqual(["r2", "r4"]);
   });
 });
+
+describe("a topic page that returns to a path it had before", () => {
+  const P = "topics/b-topic.md";
+  const Q = "topics/b-topic-2.md";
+  function stored(id: string, hlc: string, body: Record<string, unknown>): StoreRecord {
+    return {
+      v: 1,
+      id,
+      hlc,
+      device: "dev-a",
+      agent: "t",
+      kind: "view-correction",
+      body: { authority: "human", key: "t:topic-b:item:1", ...body },
+    } as unknown as StoreRecord;
+  }
+
+  test("a newer correction made on the other path wins over an older one on the live path", () => {
+    // Topic B stood at P and the user reworded a line there; B moved to Q
+    // and the user hid the same line there; B is back at P.
+    const records = [
+      stored("r1", "1.0", { page: P, text: "- Reworded." }),
+      stored("r2", "2.0", { page: Q, hidden: true }),
+    ];
+    const carried = withEarlierPages(foldCorrections(records), new Map([[P, [Q]]]));
+    expect(carried.get(P)?.overrides.get("t:topic-b:item:1")).toBeNull();
+  });
+
+  test("a newer correction on the live path still wins over an older one carried", () => {
+    const records = [
+      stored("r1", "1.0", { page: Q, hidden: true }),
+      stored("r2", "2.0", { page: P, text: "- Reworded." }),
+    ];
+    const carried = withEarlierPages(foldCorrections(records), new Map([[P, [Q]]]));
+    expect(carried.get(P)?.overrides.get("t:topic-b:item:1")).toBe("- Reworded.");
+  });
+
+  test("a stronger authority wins whatever its path and age", () => {
+    const records = [
+      stored("r1", "1.0", { page: Q, text: "- Mine.", authority: "human" }),
+      stored("r2", "2.0", { page: P, text: "- An agent's.", authority: "agent" }),
+    ];
+    const carried = withEarlierPages(foldCorrections(records), new Map([[P, [Q]]]));
+    expect(carried.get(P)?.overrides.get("t:topic-b:item:1")).toBe("- Mine.");
+  });
+});

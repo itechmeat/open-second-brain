@@ -259,6 +259,28 @@ describe("the readings of long values stay linear", () => {
     ["many unclosed long values", (n) => `--password "${"a b ".repeat(1100)}\n`.repeat(n), 2],
     ["a long value across lines", (n) => `password: "${"a b\n".repeat(n / 4)}" tail`, SIZE],
     ["a long unclosed value across lines", (n) => `DB_PASSWORD="${"a b\n".repeat(n / 4)}`, SIZE],
+    // Each value is a whole member with a label inside it.
+    [
+      "many members with a label inside",
+      (n) => `{${`"db_password": "a\\" token: b", `.repeat(n / 32)}"x": 1}`,
+      SIZE,
+    ],
+    [
+      "many quotes after a member's value",
+      (n) => `{"db_password": "a token: b"${' "'.repeat(n / 2)}`,
+      SIZE,
+    ],
+    // A value in escaped quotes, its escapes read as the inner string's.
+    [
+      "a long escaped JSON value",
+      (n) => `{\\"password\\":\\"${'a\\\\\\"b\\\\n '.repeat(n / 12)}\\", \\"x\\": 1}`,
+      SIZE,
+    ],
+    [
+      "a long escaped JSON value that never closes",
+      (n) => `\\"password\\":\\"${'a\\\\\\"b\\" '.repeat(n / 10)}`,
+      SIZE,
+    ],
   ];
   for (const [form, build, size] of CASES) {
     test(
@@ -681,5 +703,44 @@ describe("values the third review found standing", () => {
 
   test("a label that ends with a hash rocket ends its text", () => {
     expect(endsWithLabel(`config api_key =>`, WHOLE)).toBe(true);
+  });
+});
+
+describe("a JSON value is hidden to its real closing quote, its siblings kept", () => {
+  const DB = fakeCredential("db_pass", "word");
+  const P = fakeCredential("pass", "word");
+  const T = fakeCredential("to", "ken");
+
+  test("a value with an escaped quote and a label inside keeps the next entry, however long", () => {
+    for (const filler of ["", "lorem ipsum ".repeat(450)]) {
+      for (const layout of [", ", ",\n  "]) {
+        const value = `ab\\"cd ${filler}${T}: zq7s1 zq7s2`;
+        const text = `{"${DB}": "${value}"${layout}"keep": "sibling"}`;
+        const out = redactRawOutput(text, WHOLE);
+        for (const w of ["zq7s1", "zq7s2", "cd "]) expect(out).not.toContain(w);
+        const row = JSON.parse(out) as Record<string, unknown>;
+        expect(row["keep"]).toBe("sibling");
+        expect(redactRawOutput(out, WHOLE)).toBe(out);
+      }
+    }
+  });
+
+  test("a JSON entry in a JSON string ends at the quote its own escapes leave unescaped", () => {
+    for (const value of ['ab",cd7rest', 'ab"}cd7rest', "ab\\", 'ab\\",cd7rest', 'ab"cd7rest']) {
+      const inner = JSON.stringify({ [P]: value, keep: "sib" });
+      const text = JSON.stringify({ payload: inner, after: "kept" });
+      const out = redactRawOutput(text, WHOLE);
+      expect(out).not.toContain("cd7rest");
+      const outer = JSON.parse(out) as Record<string, string>;
+      expect(outer["after"]).toBe("kept");
+      expect(JSON.parse(outer["payload"]!)).toEqual({ [P]: "***REDACTED***", keep: "sib" });
+      expect(redactRawOutput(out, WHOLE)).toBe(out);
+    }
+  });
+
+  test("an escaped JSON value whose close cannot be found is hidden to the end of its line", () => {
+    const out = redactRawOutput(`\\"${P}\\":\\"ab\\\\\\",cd7rest\\"x zq7s1\nnext line`, WHOLE);
+    for (const w of ["cd7rest", "zq7s1"]) expect(out).not.toContain(w);
+    expect(out).toContain("\nnext line");
   });
 });
