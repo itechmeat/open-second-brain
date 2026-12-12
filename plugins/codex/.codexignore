@@ -20,6 +20,5 @@ dist/
 .worktrees/
 .claude/worktrees/
 .claude/settings.local.json
-.apb/runs/
-.apb/tmp/
+.apb/
 .DS_Store

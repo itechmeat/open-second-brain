@@ -13,6 +13,7 @@
  * broken bridge can never take down the deterministic path around it.
  */
 
+import { callerSpawnCwd } from "../runtime/connection-context.ts";
 import { spawnSync } from "node:child_process";
 
 export interface JsonCommandBridgeOptions {
@@ -58,6 +59,8 @@ export function runJsonCommandBridge(
   try {
     const [shell, argv] = shellArgv(cmd);
     const proc = spawnSync(shell, argv, {
+      // The session's folder in the shared MCP process; inherited elsewhere.
+      ...callerSpawnCwd(),
       input: JSON.stringify(input),
       windowsVerbatimArguments: process.platform === "win32",
       encoding: "utf8",

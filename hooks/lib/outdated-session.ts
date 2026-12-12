@@ -31,6 +31,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 
 import { installRecordPathOf, installedVerdict } from "../../src/core/install/installed-version.ts";
+import { sharedOutdatedSessionNotice } from "../../src/mcp/shared/handed-over.ts";
 import { installOrigin } from "../../src/core/install/origin.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import {
@@ -99,6 +100,32 @@ export function hookSessionInput(payload: { readonly cwd?: unknown }): OutdatedS
 export function sessionStartOutdatedLine(payload: { readonly cwd?: unknown }): string | null {
   try {
     return outdatedSessionLine(hookSessionInput(payload));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The line the session start prints for a session whose MCP server is a
+ * shared process of an older version that handed over at an update and
+ * still serves it (`src/mcp/shared/handed-over.ts`): once per session, when
+ * the hook's own code is current (an outdated hook says so itself). The
+ * session is matched by its stamp: `OPEN_SECOND_BRAIN_SESSION_ID`, else the
+ * payload's `session_id`. Never throws; `null` when there is nothing to say.
+ */
+export async function sessionStartSharedOutdatedLine(
+  payload: { readonly cwd?: unknown; readonly session_id?: unknown },
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<string | null> {
+  try {
+    const input = hookSessionInput(payload);
+    if (input.root === null) return null;
+    return await sharedOutdatedSessionNotice({
+      env,
+      hostSessionId: isRealSessionId(payload.session_id) ? payload.session_id : null,
+      root: input.root,
+      installed: input.running,
+    });
   } catch {
     return null;
   }

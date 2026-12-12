@@ -92,6 +92,11 @@ import {
   type PulseWatchUnitResult,
 } from "./install/pulse-watch-unit.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
+import {
+  describeSharedUpdate,
+  sharedUpdateStep,
+  type SharedUpdateReport,
+} from "./shared-update.ts";
 import { isWindows, type PlatformDirsEnv } from "../core/platform-dirs.ts";
 
 interface ParsedUpdateArgs {
@@ -202,6 +207,7 @@ function renderResult(
   watchRestart: PulseWatchRestart,
   cliLinks: CliLinksReport | null,
   machineConfigPermissions: MachineConfigPermissions,
+  sharedMcp: SharedUpdateReport,
   json: boolean,
 ): void {
   if (json) {
@@ -214,6 +220,7 @@ function renderResult(
           pulse_watch_restart: watchRestart,
           cli_links: cliLinks,
           machine_config_permissions: machineConfigPermissions,
+          shared_mcp: sharedMcp,
         },
         null,
         2,
@@ -245,6 +252,7 @@ function renderResult(
   if (watchRestart.action !== "none") {
     process.stdout.write(`${describePulseWatchRestart(watchRestart)}\n`);
   }
+  process.stdout.write(`${describeSharedUpdate(sharedMcp)}\n`);
   if (cliLinks !== null) process.stdout.write(`${describeCliLinks(cliLinks)}\n`);
   process.stdout.write(`${describeMachineConfigPermissions(machineConfigPermissions)}\n`);
 }
@@ -265,6 +273,24 @@ async function cliLinksStep(): Promise<CliLinksReport> {
       entries: [],
       reason: `the launcher's step could not run: ${(error as Error).message ?? String(error)}`,
     };
+  }
+}
+
+/**
+ * Start the watch service of this machine's store again, detached, as a
+ * session start would: the shared process of an older version that ran it
+ * has just handed over. Its pid, or `null` when it could not start.
+ */
+async function startWatchAgain(configPath: string): Promise<number | null> {
+  try {
+    const { openPulseStore } = await import("../core/pulse/handler.ts");
+    const { spawnPulseWatch } = await import("../core/pulse/watch.ts");
+    const opened = openPulseStore(configPath);
+    if (opened.store === null) return null;
+    // As the shared process that ran it, whatever this shell's switch says.
+    return spawnPulseWatch(opened.store, configPath, { shared: true });
+  } catch {
+    return null;
   }
 }
 
@@ -309,6 +335,19 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   // the watch unit started below runs through the pointer this run moved.
   const cliLinks = args.dryRun ? null : await cliLinksStep();
 
+  // The shared MCP processes of older versions step aside before the watch
+  // service's steps: each stops accepting and stops its watch module, and
+  // serves its sessions until they end; the watch service starts again for
+  // this version when one of them ran it (`./shared-update.ts`).
+  const configPath = env.env["OPEN_SECOND_BRAIN_CONFIG"]!;
+  const sharedMcp = await sharedUpdateStep({
+    configPath,
+    env: process.env,
+    running: OPEN_SECOND_BRAIN_VERSION,
+    dryRun: args.dryRun,
+    startWatch: () => startWatchAgain(configPath),
+  });
+
   // The pulse board watch service's unit and its older service (designs
   // D10.1 and D7.6): the ownership and version checks before any change to
   // an existing unit, then the upkeep, then the restart.
@@ -334,6 +373,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     watchRestart,
     cliLinks,
     machineConfigPermissions,
+    sharedMcp,
     args.json,
   );
 

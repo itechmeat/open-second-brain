@@ -24,6 +24,7 @@
  * first, where the owner's words are looked for (`readCallerTranscript`).
  */
 
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { homedir } from "node:os";
 
 import {
@@ -261,7 +262,7 @@ const isLocal = (ctx: ServerContext): boolean =>
  * local reach or under a token).
  */
 function callerOf(ctx: ServerContext): PulseCaller {
-  const session = isLocal(ctx) ? pulseSessionOf(process.env, ctx.ruleScope?.harness ?? null) : null;
+  const session = isLocal(ctx) ? pulseSessionOf(callerEnv(), ctx.ruleScope?.harness ?? null) : null;
   const agent = ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : ctx.agentName;
   const dir = ctx.ruleScope?.workspaceDir ?? null;
   const vault = contextVault(ctx);
@@ -277,7 +278,7 @@ function callerOf(ctx: ServerContext): PulseCaller {
 
 /** The home folder as the environment names it (HOME, USERPROFILE on Windows). */
 const homeDir = (): string =>
-  process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir();
+  callerEnv()[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir();
 
 /**
  * The calling session's log, read only for a write that relays a rename
@@ -290,7 +291,7 @@ async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
     return undefined;
   if (!isLocal(ctx)) return null;
   return await readCallerTranscript({
-    env: process.env,
+    env: callerEnv(),
     harness: ctx.ruleScope?.harness ?? null,
     home: homeDir(),
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),

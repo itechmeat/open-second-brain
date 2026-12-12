@@ -12,6 +12,7 @@
  * picks them up at the next run.
  */
 
+import { callerEnv } from "../runtime/connection-context.ts";
 import { SETTING_REPAIRS_OFF } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -42,8 +43,12 @@ function merge(a: RepairsOff, b: RepairsOff): RepairsOff {
   return { all: a.all || b.all, rules: new Set([...a.rules, ...b.rules]) };
 }
 
-/** The switch as the environment sets it. */
-export function envRepairsOff(env: NodeJS.ProcessEnv = process.env): RepairsOff {
+/**
+ * The switch as the caller's environment sets it: the process's own, or,
+ * in the shared MCP process, the environment of the session whose start
+ * or call runs now.
+ */
+export function envRepairsOff(env: NodeJS.ProcessEnv = callerEnv()): RepairsOff {
   return parseRepairsOff(env[REPAIRS_OFF_ENV]);
 }
 
@@ -63,7 +68,7 @@ export function storeRepairsOff(root: string): RepairsOff {
 }
 
 /** The switch in force: the environment and the store setting together. */
-export function repairsOff(root: string | null, env: NodeJS.ProcessEnv = process.env): RepairsOff {
+export function repairsOff(root: string | null, env: NodeJS.ProcessEnv = callerEnv()): RepairsOff {
   const fromEnv = envRepairsOff(env);
   if (fromEnv.all || root === null) return fromEnv;
   return merge(fromEnv, storeRepairsOff(root));

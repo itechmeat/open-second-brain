@@ -12,6 +12,7 @@
  * proposal mentions it. The work lives in `core/topics/actions.ts`.
  */
 
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { writerSessionKey } from "../../core/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import {
@@ -113,7 +114,7 @@ function inputOf(args: Record<string, unknown>, action: string): TopicActionInpu
 function sessionOf(ctx: ServerContext): string | undefined {
   if (ctx.reach !== TRANSPORT_REACH.local || ctx.requestIdentity !== undefined) return undefined;
   return (
-    writerSessionKey({ env: process.env, harness: ctx.ruleScope?.harness ?? null }) ?? undefined
+    writerSessionKey({ env: callerEnv(), harness: ctx.ruleScope?.harness ?? null }) ?? undefined
   );
 }
 

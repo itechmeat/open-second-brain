@@ -80,6 +80,7 @@ import { DEFAULT_STORE_ROOT_ENV } from "./helpers/test-store.ts";
 import { TEST_DEVICE_ID } from "./helpers/test-vault.ts";
 import { installRealHomeGuard } from "./helpers/real-home-guard.ts";
 import { endShellCaseLeftovers } from "./helpers/shell-case.ts";
+import { installSharedTestMode, TEST_MCP_MODE_ENV } from "./helpers/shared-mode.ts";
 
 // Before any override below: the guard resolves the developer's real
 // per-user directories from the environment the process started with (a
@@ -416,6 +417,16 @@ if (
   process.env[MARKDOWN_NEUTRALIZE_MODE_ENV] !== undefined
 ) {
   delete process.env[MARKDOWN_NEUTRALIZE_MODE_ENV];
+}
+
+// The shared mode of the MCP test area (`scripts/test-mcp-modes.ts`, one
+// table of two modes over the same files): `process.env` and
+// `process.cwd()` routed by connection, every server request run inside a
+// connection, and a real `o2b mcp` a test starts joined to a shared process
+// (`tests/helpers/shared-mode.ts`). Off unless the table selects it. Before the per-run temp root below, like
+// the other roots that own their teardown.
+if (process.env[TEST_MCP_MODE_ENV] === "shared") {
+  installSharedTestMode((roots) => realHomeGuard.attributeTo(roots));
 }
 
 // Every temp entry a test mints lands under ONE per-run root, and the run

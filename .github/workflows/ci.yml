@@ -427,6 +427,88 @@ jobs:
       - name: Test package installed from tarball
         run: bun test tests/scripts/registry-install.test.ts --timeout 30000
 
+  # The stdio forwarder of the shared MCP process (`native/forward/`), behind
+  # the `OPEN_SECOND_BRAIN_SHARED_SERVER` switch, which is off by default.
+  # Built on each platform it ships for, twice, and the two builds must be
+  # byte-identical (reproducible). The binaries are uploaded as a workflow
+  # artifact for inspection only: nothing here publishes them. The release
+  # workflow builds its own the same way and places them in the package
+  # (`release.yml`, job `forwarder`); a local package without them runs every
+  # session on the old path.
+  forwarder:
+    name: forwarder (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-26.04
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: darwin-x64
+            runner: macos-15-intel
+          - platform: darwin-arm64
+            runner: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install musl (Linux static build)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+
+      - name: Build twice and compare
+        env:
+          EXPECTED: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          test "$(bash native/forward/build.sh --print)" = "$EXPECTED"
+          bash native/forward/build.sh
+          first=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
+          mv "native/forward/bin/$EXPECTED/o2b-forward" "$RUNNER_TEMP/o2b-forward.first"
+          bash native/forward/build.sh
+          second=$(shasum -a 256 "native/forward/bin/$EXPECTED/o2b-forward" | cut -d' ' -f1)
+          echo "sha256 $first $second"
+          test "$first" = "$second"
+          ls -l "native/forward/bin/$EXPECTED/o2b-forward"
+          "native/forward/bin/$EXPECTED/o2b-forward" --print-socket "$PWD" bun mcp
+
+      - name: Upload the binary (inspection only)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: o2b-forward-${{ matrix.platform }}
+          path: native/forward/bin/${{ matrix.platform }}/o2b-forward
+          retention-days: 7
+
+  # The MCP test area in the shared mode of `scripts/test-mcp-modes.ts` (the
+  # process mode is the `validate` shards' own run of the same files), with
+  # the forwarder built, so the real servers a test starts join a shared
+  # process.
+  mcp-shared-mode:
+    name: MCP tests (shared mode)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: MCP test area, shared mode
+        run: bun run scripts/test-mcp-modes.ts --mode shared
+
   # Native Windows. The validate jobs above are the full gate (format, lint,
   # manifests, link ratchet); this one proves the code paths that differ on
   # Windows - config under %LOCALAPPDATA%, `.cmd` launchers, SQLite handles
