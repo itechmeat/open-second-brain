@@ -40,9 +40,9 @@ export function resolveHookVault(): string | null {
  * dream day check reads it (`null` when it cannot be read; the vault is
  * then resolved as before, without it).
  */
-function loadHookConfig(): ConfigDiscovery | null {
+function loadHookConfig(configPath?: string): ConfigDiscovery | null {
   try {
-    return discoverConfig();
+    return discoverConfig(configPath);
   } catch {
     return null;
   }
@@ -129,4 +129,41 @@ export function resolveHookTarget(): HookTarget | null {
     config,
     ...(unreachable !== null ? { unreachable } : {}),
   };
+}
+
+/**
+ * The vault whose opt-out decides whether a hook may send text to a
+ * decision model (`decision_model_disabled` in the vault's brain config).
+ * A configured vault that cannot be examined is not a vaultless machine:
+ * its opt-out cannot be read, so nothing may leave for it.
+ */
+export interface HookModelVault {
+  /** The vault, when one is configured and can be examined; null with none. */
+  readonly vault: string | null;
+  /**
+   * False when a vault is configured, or may be, and cannot be examined:
+   * the machine config cannot be read, the vault cannot be resolved, or
+   * its folder is gone or cannot be looked at (a switched machine's
+   * unreachable vault included). Nothing is then sent to a model.
+   */
+  readonly examinable: boolean;
+}
+
+/**
+ * The vault a hook's model egress answers to ({@link HookModelVault}), by
+ * the machine config, or by the one at `configPath`. Never throws.
+ */
+export function resolveHookModelVault(configPath?: string): HookModelVault {
+  const config = loadHookConfig(configPath);
+  if (config === null) return { vault: null, examinable: false };
+  let vault: string | null;
+  try {
+    vault = resolveVault(config.path, { discovery: config });
+  } catch {
+    return { vault: null, examinable: false };
+  }
+  if (vault === null || vault.trim() === "") return { vault: null, examinable: true };
+  return lookAtDirectory(vault) === "present"
+    ? { vault, examinable: true }
+    : { vault: null, examinable: false };
 }

@@ -12,7 +12,7 @@
  * is measured outside CI (`scripts/pulse-ask-closings.ts`).
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -33,6 +33,7 @@ import { PULSE_ASK_WAIT_MIN } from "../../src/core/decision-model/questions.ts";
 import { FAKE_DECISION_KEY, FAKE_VENDOR_KEY, fakeCredential } from "../helpers/fake-credentials.ts";
 import {
   FakeDecisionProvider,
+  activeDecisionConfig,
   answerAll,
   startFakeSystemOne,
 } from "../helpers/fake-decision-provider.ts";
@@ -42,6 +43,10 @@ import { openPulseStore, pulseWrite, type PulseCaller } from "../../src/core/pul
 import { readPulseSnapshot, refreshPulse } from "../../src/core/pulse/snapshot.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
+import { PULSE_REFRESH_LOCK, PULSE_STATE_DIR } from "../../src/core/pulse/constants.ts";
+import { LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";
@@ -163,9 +168,9 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
       "",
       "- Build it:",
       "",
-      "    ~~~ts",
-      "    const hidden = 'tilde code in a list';",
-      "    ~~~",
+      "  ~~~ts",
+      "  const hidden = 'tilde code in a list';",
+      "  ~~~",
       "",
       "1. Then run:",
       "   ```sh",
@@ -179,9 +184,6 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
       "> quoted line",
       "- > quoted line in a list",
       "",
-      "```",
-      "an unclosed fence runs to the end",
-      "",
       WAIT,
     ].join("\n");
     const prose = closingProse(message);
@@ -191,18 +193,25 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
       "after-a-blank-line",
       "indented code",
       "quoted line",
-      "unclosed fence",
-      WAIT,
     ])
       expect(prose, code).not.toContain(code);
-    expect(prose).toBe("Steps:\n- Build it:\n1. Then run:");
+    expect(prose).toBe(`Steps:\n- Build it:\n1. Then run:\n${WAIT}`);
+    // A fence the grammar cannot vouch for sends nothing at all: one four
+    // columns in (indented code, or a fence in a nested item), one that
+    // never closes.
+    for (const doubt of [
+      message.replace("  ~~~ts", "    ~~~ts"),
+      message.replace(`\n${WAIT}`, `\n\`\`\`\nan unclosed fence\n\n${WAIT}`),
+    ])
+      expect(closingProse(doubt)).toBe("");
   });
 
-  test("one fence parser for both rules: a run indented past three columns closes no fence", () => {
+  test("one fence parser for both rules where the grammar holds; a run indented past three columns sends nothing", () => {
     const message = ["```", "code", "      ```", "Ready to ship?", "```", "", WAIT].join("\n");
-    // Still code: no question line, and nothing of it for the model.
+    // Code for the question-mark rule, and nothing for the model: a
+    // fence-like line inside a fence is outside the grammar.
     expect(questionLines(message)).toEqual([]);
-    expect(closingProse(message)).toBe(WAIT);
+    expect(closingProse(message)).toBe("");
     // A fence in a list item closes at its item's indentation.
     const listed = ["- Build:", "  ```", "  Ready?", "  ```", "", "Shall I merge?"].join("\n");
     expect(questionLines(listed)).toEqual(["Shall I merge?"]);
@@ -220,8 +229,8 @@ describe("what may reach a model: the text is prepared whole before it is cut", 
     expect(whole).toBe(`My key is ***REDACTED*** and ${WAIT}`);
   });
 
-  test("an inline code span opened and never closed takes the rest of its paragraph", () => {
-    expect(closingProse("Run `rm -rf build and then\nmore of it\n\nDone.")).toBe("Run\nDone.");
+  test("an inline code span opened and never closed sends nothing", () => {
+    expect(closingProse("Run `rm -rf build and then\nmore of it\n\nDone.")).toBe("");
   });
 });
 
@@ -567,6 +576,97 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     expect(await run([])).toEqual(ASKED);
   });
 
+  test("an ask the turn raised still covers it under its new token after its project was renamed", async () => {
+    // The turn's write, as the host keeps its answer.
+    const written = pulseWrite(
+      { caller: agent },
+      withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
+    );
+    expect(written).toMatchObject({ status: "ok" });
+    const token = (written as unknown as { readonly results: Array<{ readonly token: string }> })
+      .results[0]!.token;
+    const raised: ToolCall = {
+      name: "mcp__open-second-brain__brain_pulse",
+      input: {},
+      result: { text: JSON.stringify(written), isError: false },
+    };
+    // The project is renamed before the Stop: the ask keeps its old token among its former ones.
+    const renamed = pulseWrite(
+      { caller: agent },
+      withSpokenText({ changes: [{ action: "rename", letters: "be" }] } as never),
+    );
+    expect(renamed).toMatchObject({ status: "ok" });
+    const snapshot = readPulseSnapshot(openPulseStore(config).store!);
+    expect(
+      snapshot?.groups.flatMap((g) => g.items.map((i) => [i.number, i.former_numbers])),
+    ).toEqual([["be1", [token]]]);
+    // No session stamp (a host with no launcher stamp): only the turn's own raise covers it.
+    let asked = false;
+    const answer = await pulseAskVerdict(
+      { hook_event_name: "Stop", cwd, last_assistant_message: "Which one should I keep?" },
+      {
+        env: { [KEY_VAR]: FAKE_DECISION_KEY },
+        configPath: config,
+        turn: { toolCalls: [raised], bashCommands: [], userPrompt: null },
+        verdict: async () => {
+          asked = true;
+          return "waiting";
+        },
+      },
+    );
+    expect(answer).toBeNull();
+    expect(asked).toBe(false);
+  });
+
+  test("an ask the turn raised while the snapshot could not be rebuilt leaves the check silent", async () => {
+    const opened = openPulseStore(config).store!;
+    const lock = join(opened.deviceStateDir, PULSE_STATE_DIR, PULSE_REFRESH_LOCK);
+    mkdirSync(join(opened.deviceStateDir, PULSE_STATE_DIR), { recursive: true });
+    const release = acquireDirLock(lock, {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs: 0,
+      label: "store lock",
+      remedy: "-",
+    });
+    let written: unknown;
+    const savedWait = process.env[LOCK_WAIT_BUDGET_ENV];
+    process.env[LOCK_WAIT_BUDGET_ENV] = "50";
+    try {
+      // The write is recorded and answers ok; its refresh finds the lock held.
+      written = pulseWrite(
+        { caller: agent },
+        withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
+      );
+    } finally {
+      release();
+      if (savedWait === undefined) delete process.env[LOCK_WAIT_BUDGET_ENV];
+      else process.env[LOCK_WAIT_BUDGET_ENV] = savedWait;
+    }
+    expect(written).toMatchObject({ status: "ok" });
+    // The snapshot on disk is the one from before the write.
+    expect(readPulseSnapshot(opened)?.groups.flatMap((g) => g.items)).toEqual([]);
+    const raised: ToolCall = {
+      name: "mcp__open-second-brain__brain_pulse",
+      input: {},
+      result: { text: JSON.stringify(written), isError: false },
+    };
+    let asked = false;
+    const answer = await pulseAskVerdict(
+      { hook_event_name: "Stop", cwd, last_assistant_message: "Which one should I keep?" },
+      {
+        env: { [KEY_VAR]: FAKE_DECISION_KEY },
+        configPath: config,
+        turn: { toolCalls: [raised], bashCommands: [], userPrompt: null },
+        verdict: async () => {
+          asked = true;
+          return "waiting";
+        },
+      },
+    );
+    expect(answer).toBeNull();
+    expect(asked).toBe(false);
+  });
+
   test("a session that already holds an open ask of its own is left alone; another session's ask does not cover it", async () => {
     // Another session's ask: the snapshot names that session.
     raiseAsk({ ...agent, session: sessionKey("another-host-session") }, "Another session asks.");
@@ -720,6 +820,122 @@ describe("the real verdict function with a fake provider", () => {
     );
     expect(answer).toBeNull();
     expect(provider.requests).toHaveLength(0);
+  });
+});
+
+describe("the vault's opt-out and a provider that outlives its budget", () => {
+  const mkTemp = tempDirs();
+  let store: TestStore;
+  beforeEach(() => {
+    store = makeTestStore("o2b-ask-optout-store-");
+  });
+  afterEach(() => store.cleanup());
+  const env = { [SESSION_ENV]: HOST_SESSION, [KEY_VAR]: FAKE_DECISION_KEY };
+  const message = "The patch is ready.\n\nWaiting for your word before I merge it.";
+
+  /** A config naming a vault with `brainYaml` (none: no brain config), the board's snapshot refreshed. */
+  function machine(brainYaml: string | null): {
+    readonly config: string;
+    readonly vault: string;
+    readonly cwd: string;
+  } {
+    const dir = mkTemp("o2b-ask-optout-");
+    const vault = join(dir, "vault");
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    if (brainYaml !== null) writeFileSync(join(vault, "Brain", "_brain.yaml"), brainYaml);
+    const config = join(dir, "machine-config.yaml");
+    writeFileSync(config, configWith(vault, true));
+    const cwd = join(dir, "alpha");
+    mkdirSync(cwd, { recursive: true });
+    refreshPulse(openPulseStore(config).store!, { now: Date.now });
+    return { config, vault, cwd };
+  }
+
+  test("a text the grammar cannot vouch for makes no request; the question-mark rule alone decides", async () => {
+    const { config, cwd } = machine("schema_version: 1\n");
+    const provider = new FakeDecisionProvider({ answer: () => 0.99 });
+    const verdictOf = (last: string) =>
+      pulseAskVerdict(
+        { hook_event_name: "Stop", cwd, last_assistant_message: last },
+        { env, configPath: config, provider },
+      );
+    // An unclosed fence: nothing to send, and no question line, so no hit.
+    expect(await verdictOf("The patch:\n\n```\nconst x = 1;\n\nWaiting for your word.")).toBeNull();
+    expect(provider.requests).toHaveLength(0);
+    // The same with a question line before it: the question-mark rule's hit.
+    const asked = await verdictOf("Shall I merge it?\n\n```\nconst x = 1;");
+    expect(asked?.source).toBe("question_mark");
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  test("a caller that names no vault still keeps the opt-out of the vault its config names", async () => {
+    const { config, cwd } = machine("schema_version: 1\ndecision_model:\n  enabled: false\n");
+    const provider = new FakeDecisionProvider({ answer: () => 0.99 });
+    const answer = await pulseAskVerdict(
+      { hook_event_name: "Stop", cwd, last_assistant_message: message },
+      { env, configPath: config, provider },
+    );
+    expect(answer).toBeNull();
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a vault folder or a brain config that cannot be read sends nothing; the question-mark rule still runs",
+    async () => {
+      for (const lock of ["folder", "file"] as const) {
+        const { config, vault, cwd } = machine("schema_version: 1\n");
+        const locked = lock === "folder" ? vault : join(vault, "Brain", "_brain.yaml");
+        chmodSync(locked, 0o000);
+        try {
+          const provider = new FakeDecisionProvider({ answer: () => 0.99 });
+          // oxlint-disable-next-line no-await-in-loop -- one lock at a time, undone after
+          const quiet = await pulseAskVerdict(
+            { hook_event_name: "Stop", cwd, last_assistant_message: message },
+            { env, configPath: config, provider },
+          );
+          expect({ lock, quiet }).toEqual({ lock, quiet: null });
+          expect(provider.requests).toHaveLength(0);
+          // oxlint-disable-next-line no-await-in-loop -- one lock at a time, undone after
+          const asked = await pulseAskVerdict(
+            { hook_event_name: "Stop", cwd, last_assistant_message: "Shall I merge it?" },
+            { env, configPath: config, provider },
+          );
+          expect(asked?.source).toBe("question_mark");
+        } finally {
+          chmodSync(locked, lock === "folder" ? 0o755 : 0o644);
+        }
+      }
+    },
+  );
+
+  test("a provider that ignores its timeout is cut at the budget, and its late failure is nobody's", async () => {
+    const late: unknown[] = [];
+    const onLate = (reason: unknown): void => {
+      late.push(reason);
+    };
+    process.on("unhandledRejection", onLate);
+    try {
+      const provider = new FakeDecisionProvider({ latencyMs: 900, fail: "network" });
+      const cfg = activeDecisionConfig({
+        uses: { pulse_ask: "enforce" } as never,
+        configuredUses: { pulse_ask: "enforce" } as never,
+      });
+      const started = performance.now();
+      const verdict = await askVerdict.runAskVerdict(cfg, {
+        closing: "Waiting for your word.",
+        prompt: null,
+        remainingMs: 300,
+        provider,
+      });
+      expect(verdict).toBeNull();
+      expect(performance.now() - started).toBeLessThan(800);
+      // The provider fails after the cut: nothing rejects unhandled.
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      expect(provider.requests).toHaveLength(1);
+      expect(late).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onLate);
+    }
   });
 });
 

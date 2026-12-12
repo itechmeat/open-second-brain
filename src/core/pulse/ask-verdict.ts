@@ -14,10 +14,13 @@
  *
  * What leaves the machine: the closing prose of the answer and the head of
  * the owner's last message, each prepared whole before it is cut
- * (`askVerdictInput`): `<private>` regions removed first, then fenced and
- * indented code, quoted lines and inline code, then secret-shaped tokens
- * redacted, and only then the cut. Never the transcript, never a record of
- * the vault; the provider's own egress redaction applies on top.
+ * (`askVerdictInput`, `prepareAskProse` of `ask-prose.ts`): only a text in
+ * that module's small grammar is sent at all, its structure read on the
+ * original lines; then private regions, fenced and indented code, quoted
+ * lines and inline code are removed, secret-shaped tokens redacted, and
+ * only then is it cut. A text the grammar cannot vouch for sends nothing,
+ * and no request is made. Never the transcript, never a record of the
+ * vault; the provider's own egress redaction applies on top.
  *
  * The mode is the use's (`decisionModel_uses`), `enforce` by default where
  * a decision model is enabled (`resolveDecisionModelConfig`); `shadow`
@@ -31,6 +34,7 @@ import type { DecisionProvider } from "../decision-model/contract.ts";
 import { PULSE_ASK_LIMITS, PULSE_ASK_QUESTIONS } from "../decision-model/questions.ts";
 import { mayStartRequest } from "../decision-model/request-floor.ts";
 import { runDecision } from "../decision-model/run.ts";
+import { decisionThresholdsPath } from "../decision-model/thresholds.ts";
 import { appliedThreshold } from "../decision-model/use-thresholds.ts";
 import {
   closingParts,
@@ -227,12 +231,18 @@ export function askVerdictConfig(
   env: Readonly<Record<string, string | undefined>> | undefined,
 ): ResolvedDecisionModelConfig | null {
   try {
+    const discovered = discoverConfig(configPath);
     return resolveDecisionModelConfig({
-      config: discoverConfig(configPath).data,
+      config: discovered.data,
       vault,
       // A `$secret:NAME` key value resolves through the vault's custody
       // store; a plain key is unchanged.
       secretsVault: vault,
+      // An explicit config reads the thresholds store beside it, as the
+      // CLI does; with none the resolution finds the default one.
+      ...(configPath !== undefined
+        ? { thresholdsPath: decisionThresholdsPath(discovered.path) }
+        : {}),
       ...(env !== undefined ? { env: env as NodeJS.ProcessEnv } : {}),
     });
   } catch {

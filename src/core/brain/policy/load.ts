@@ -27,7 +27,8 @@
  * and folded values that do not validate are UNREADABLE settings.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { isRegularFile, readRegularText } from "../../board/regular-file.ts";
 import type { BrainConfig, BrainInstallConfig, ResolvedBrainIntegrityConfig } from "../types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../yaml-parse.ts";
 import { brainConfigPath } from "../paths.ts";
@@ -102,7 +103,13 @@ export function loadBrainConfigDetailed(vault: string | null): LoadBrainConfigRe
   }
   let text: string;
   try {
-    text = readFileSync(path, "utf8");
+    // Only a regular file, a link followed to one, opened without waiting:
+    // a FIFO or a device at its place would hold the read (a hook reads
+    // these settings under its own budget), so it cannot be read.
+    if (!isRegularFile(path)) throw new Error("not a regular file");
+    const read = readRegularText(path);
+    if (read === null) throw new Error("the file cannot be read");
+    text = read;
   } catch (err) {
     throw new BrainSettingsUnreadableError(
       `failed to read: ${(err as Error).message ?? String(err)}`,

@@ -733,7 +733,7 @@ o2b brain pulse trigger run
                               The change command's dispatcher: a board change on a machine with a `pulse_command` starts it in the background; it sends the queued changes, one call at a time, and exits when the queue is empty
 o2b brain pulse watch         The board's watch service in the foreground until Ctrl+C (see "The watch service and the web page" below): keeps the snapshot current, rewrites the Markdown page on the machine that writes it, feeds the change command, appends the renumbers a collision owes and serves the web page; a second start for the same store reports the first and exits 0. Exit 78 when it cannot start on its configuration: `not-on-store` off the brain store, an unreadable machine config, or a state file it cannot write (its systemd unit does not restart on 78)
 o2b brain pulse watch status [--json]
-                              Whether the service runs (`running`, `pid`), whether the installer's unit is on this machine (`installed`), its interval (`interval_s`; the default, with one line naming why, when the machine config cannot be read: `config_problem`), whether this machine writes the Markdown page (`writer`), the last successful check (`last_check_at`), the web page (`web`: `running` with `web_address`, `starting`, `listener-failed` with `web_message`, `off`, `not-running`) and, while the service runs, whether its last check read the board whole (`snapshot`: `complete` or `incomplete`). Exit 1 `not-on-store` off the brain store
+                              Whether the service runs (`running`, `pid`), whether the installer's unit is on this machine (`installed`), its interval (`interval_s`; the default, with one line naming why, when the machine config cannot be read: `config_problem`), whether this machine writes the Markdown page (`writer`), the last check that read the board whole and had a cause (`last_check_at`: the start, a local write's wake, the machine's wake, or a change the interval's check found; an idle check writes nothing), the web page (`web`: `running` with `web_address`, `starting`, `listener-failed` with `web_message`, `off`, `not-running`) and, while the service runs, whether its last check read the board whole (`snapshot`: `complete` or `incomplete`). Exit 1 `not-on-store` off the brain store
 o2b brain pulse open          Start the service in the background when none runs, wait until it serves, print the page's address and open it with `board_open_command`, else the platform's opener (with `pulse_web_token` set, at the address that carries the token). Opens nothing, and exits 0, when the page is off, its listener failed or no desktop is there; exit 1 when the service cannot start, the opener fails, or off the brain store
 o2b brain apply-markers       Turn `@o2b set note=<target> field=<field> value=<value>` markers into schema-validated frontmatter writes. Report mode by default (writes nothing); --apply needs `guardrails.marker_writeback` in _brain.yaml, consumes applied markers so a re-run is idempotent, and leaves unresolvable or refused targets unconsumed; --path <subdir> (repeatable) or notes.read_paths
 o2b brain import-session      Replay signals from a registered agent session .jsonl (or directory); --recall also stores turns in the session recall DAG. Since v1.50.0 the path argument has a machine-wide sibling: --status reports per-runtime coverage, --discover lists what has never been imported, --discover --all imports it, and --propose-backlog batches the already-imported undistilled backlog into one ask-once distill envelope (see "Session logs this machine already has" below)
@@ -1008,14 +1008,19 @@ start) the failure line on stderr and exit 1.
 
 `o2b brain pulse watch` keeps the board current with no agent session, no
 model and no tokens: it checks the board's shards and the settings every
-`pulse_watch_interval_s` seconds, at its start, after the machine wakes, at
+`pulse_watch_interval_s` seconds, at its start, within a minute after the
+machine wakes (whatever the interval), at
 the next time-driven change (a stale mark, a retention end, a session block
 that expires), at once after a board write on this machine (through its
 wake channel), and when the Markdown page is missing; on a change it
 rebuilds the snapshot, rewrites the Markdown page on the machine that
 writes it and feeds the change command. While a shard of the board cannot
 be read whole it keeps the last complete page and tries again at the next
-check. The same process serves the board as a live web page;
+check. A check that finds nothing writes nothing: an idle service writes
+no file and arms one timer per wait (except where its state file is the
+proof that it runs, as above). The machine's wake is told by the wall
+clock running ahead of the monotonic clock or past the wait, so it is
+seen also where the monotonic clock runs on in sleep. The same process serves the board as a live web page;
 [pulse-web.md](pulse-web.md) describes the page, its exposure rules,
 publishing it under a host name of your own, the access token and the
 browser notifications.
@@ -1095,7 +1100,12 @@ store, and opens no tab; its error output is appended to
 service) cuts to its last 128 KiB once it passes 256 KiB. A state file
 names a running service while its process is alive with the recorded start
 identity, however old the file; where that identity cannot be read, while
-the file is also written within three intervals (at least five minutes).
+the service holds the board's wake channel open (a proof that costs no
+write), or while the file is written within three intervals (at least
+five minutes: a service of 2.6 and earlier, one that could make no
+wake channel or lost it, and one whose own start identity cannot be read,
+so that a reader of an older release still finds it, write it at every
+check).
 Any other file the next start takes over: it claims the store before it
 binds, passes over a port a former service of the store still answers on,
 and that former service stops at its next check, unless the claim's own

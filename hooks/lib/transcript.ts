@@ -21,7 +21,7 @@
  * since the last user-turn boundary.
  */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readRegularText } from "../../src/core/board/regular-file.ts";
 
 /** What a tool call returned, as the transcript holds it. */
 export interface ToolResult {
@@ -133,10 +133,14 @@ export function parseTranscript(jsonl: string): TurnSignal {
   return EMPTY_SIGNAL;
 }
 
+/**
+ * The turn's signal from the transcript at `transcriptPath`, read only as
+ * a regular file opened without waiting, so a FIFO or a device at the path
+ * never holds the hook; anything else, or nothing there, is no signal.
+ */
 export function readTranscript(transcriptPath: string): TurnSignal {
-  if (!existsSync(transcriptPath)) return EMPTY_SIGNAL;
-  const text = readFileSync(transcriptPath, "utf8");
-  return parseTranscript(text);
+  const text = readRegularText(transcriptPath);
+  return text === null ? EMPTY_SIGNAL : parseTranscript(text);
 }
 
 interface ClaudeContentBlock {

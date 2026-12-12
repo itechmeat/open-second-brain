@@ -49,6 +49,10 @@
  *    one that does not fails it on CI and is listed at the end of the run
  *    elsewhere, since a live process may have made it
  *    (`tests/helpers/real-home-guard.ts`).
+ *  - **A guard on shell runs.** A command run in a real shell through
+ *    `runShellCase` (`tests/helpers/shell-case.ts`) that is still alive
+ *    when its test ends is killed with its process group, and the test
+ *    fails. Only the groups that helper started are looked at.
  *
  * Every override reaches this process and children spawned with an
  * explicit `env: { ...process.env }`. A test that needs another value sets
@@ -72,6 +76,7 @@ import { envLeak, guardedEnv } from "./helpers/env-leak-guard.ts";
 import { DEFAULT_STORE_ROOT_ENV } from "./helpers/test-store.ts";
 import { TEST_DEVICE_ID } from "./helpers/test-vault.ts";
 import { installRealHomeGuard } from "./helpers/real-home-guard.ts";
+import { endShellCaseLeftovers } from "./helpers/shell-case.ts";
 
 // Before any override below: the guard resolves the developer's real
 // per-user directories from the environment the process started with (a
@@ -109,6 +114,26 @@ beforeEach(() => {
   clearOriginChannel();
   forgetMachineStateCache();
   rmSync(storeWriteStatusPath(), { force: true });
+});
+
+// A command a test runs in a real shell goes through `runShellCase`
+// (`tests/helpers/shell-case.ts`), which starts it in a process group of
+// its own, under a hard deadline, and ends the group when the shell exits.
+// A run its test did not await is still alive when the test ends; it is
+// ended here, with its whole group, and the test fails naming it. The
+// guard looks only at the groups that helper started, never at the
+// process table, so nothing another test or the developer runs can trip
+// it. A `tee /dev/stdin` that one probe of the pulse gate's cases left
+// running burned a core for nine days; the census in
+// `tests/helpers/shell-case-census.test.ts` keeps every test that runs a
+// shell script it did not write out literally on this path.
+afterEach(() => {
+  const left = endShellCaseLeftovers();
+  if (left.length === 0) return;
+  throw new Error(
+    `${left.length} shell run(s) outlived the test that started them and were killed ` +
+      `with their process group: ${left.join(", ")}. Await runShellCase.`,
+  );
 });
 
 /**

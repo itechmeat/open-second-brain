@@ -3,7 +3,6 @@
  * design D10.2 points 2 and 3; test 5).
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import * as nodeChildProcess from "node:child_process";
 import * as nodeFs from "node:fs";
 import * as nodeOs from "node:os";
 import { join } from "node:path";
@@ -16,6 +15,7 @@ import {
 } from "../../../src/core/pulse/handler.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
+import { runShellCase } from "../../helpers/shell-case.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { machines, putRecords, type Machine } from "./fixtures/machines.ts";
@@ -298,15 +298,14 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
  */
 describe("owner_command quoting of a name (D10.2 point 2)", () => {
   const { mkdtempSync, rmSync, writeFileSync, chmodSync } = nodeFs;
-  const { spawnSync } = nodeChildProcess;
 
-  const withStub = (fn: (stubDir: string) => void): void => {
+  const withStub = async (fn: (stubDir: string) => Promise<void>): Promise<void> => {
     const dir = mkdtempSync(join(nodeOs.tmpdir(), "o2b-owner-command-"));
     try {
       const stub = join(dir, "o2b");
       writeFileSync(stub, '#!/bin/sh\nfor a in "$@"; do printf \'%s\\n\' "$a"; done\n');
       chmodSync(stub, 0o755);
-      fn(dir);
+      await fn(dir);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -316,16 +315,16 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
     PATH: `${stubDir}:${process.env["PATH"] ?? ""}`,
   });
 
+  // Both run through `runShellCase` (tests/helpers/shell-case.ts): a
+  // process group of its own, a hard deadline, nothing left behind.
+
   /** Run `sh -c 'command -v o2b'` and return the path it names. */
-  const foundO2b = (stubDir: string): string =>
-    spawnSync("sh", ["-c", "command -v o2b"], {
-      env: shellEnv(stubDir),
-      encoding: "utf8",
-    }).stdout?.trim() ?? "";
+  const foundO2b = async (stubDir: string): Promise<string> =>
+    (await runShellCase("command -v o2b", { env: shellEnv(stubDir) })).stdout.trim();
 
   /** Run `sh -c command` through the stub and return the arguments it printed. */
-  const stubArgs = (command: string, stubDir: string): string[] =>
-    (spawnSync("sh", ["-c", command], { env: shellEnv(stubDir), encoding: "utf8" }).stdout ?? "")
+  const stubArgs = async (command: string, stubDir: string): Promise<string[]> =>
+    (await runShellCase(command, { env: shellEnv(stubDir) })).stdout
       .split("\n")
       .filter((line) => line !== "");
 
@@ -413,13 +412,13 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
     ])
     .skipIf(process.platform === "win32")(
     "a POSIX shell reads the quoted name as one argument (%p)",
-    (name, expected) => {
+    async (name, expected) => {
       const ans = nameRefusal(name as string);
       expect(ans.status).toBe("refused");
       if (ans.status !== "refused") return;
-      withStub((stubDir) => {
-        expect(foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
-        expect(stubArgs(expected, stubDir)).toEqual([
+      await withStub(async (stubDir) => {
+        expect(await foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
+        expect(await stubArgs(expected, stubDir)).toEqual([
           "brain",
           "pulse",
           "name",
@@ -468,13 +467,13 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
     ])
     .skipIf(process.platform === "win32")(
     "a POSIX shell reads %p as one argument",
-    (name, expected) => {
+    async (name, expected) => {
       const ans = nameRefusal(name as string);
       expect(ans.status).toBe("refused");
       if (ans.status !== "refused") return;
-      withStub((stubDir) => {
-        expect(foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
-        expect(stubArgs(expected, stubDir)).toEqual([
+      await withStub(async (stubDir) => {
+        expect(await foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
+        expect(await stubArgs(expected, stubDir)).toEqual([
           "brain",
           "pulse",
           "name",
@@ -496,14 +495,20 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
 
   test.skipIf(process.platform === "win32")(
     "a POSIX shell reads the clear command's arguments",
-    () => {
+    async () => {
       const ans = nameRefusal("   ", "clear the name");
       expect(ans.status).toBe("refused");
       if (ans.status !== "refused") return;
       const expected = "o2b brain pulse name aa --clear";
-      withStub((stubDir) => {
-        expect(foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
-        expect(stubArgs(expected, stubDir)).toEqual(["brain", "pulse", "name", "aa", "--clear"]);
+      await withStub(async (stubDir) => {
+        expect(await foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
+        expect(await stubArgs(expected, stubDir)).toEqual([
+          "brain",
+          "pulse",
+          "name",
+          "aa",
+          "--clear",
+        ]);
       });
     },
   );

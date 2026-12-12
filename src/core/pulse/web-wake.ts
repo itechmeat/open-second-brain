@@ -82,6 +82,43 @@ export function pokePulseWake(deviceStateDir: string): void {
   }
 }
 
+/**
+ * Whether a watch service holds the wake channel of the board whose
+ * device-local state is `deviceStateDir` open for reading now: the proof
+ * that a service runs which costs no write (stage 0 of the resident
+ * process work), for a reader that cannot read the start identity of the
+ * process the state file names. Only the running service opens the
+ * channel for reading, and holds it for its whole life.
+ *
+ * On Linux and macOS a pipe opened for writing without blocking opens only
+ * while it has a reader (`ENXIO` otherwise); nothing is written, and the
+ * reader sees no byte. On Windows the pipe of the system's namespace
+ * exists only while its server listens: a client opens it (a busy pipe,
+ * `EBUSY`, exists too) and closes it again without a byte. Never throws.
+ */
+export function pulseWakeHeld(deviceStateDir: string): boolean {
+  let fd: number | null = null;
+  try {
+    const path = pulseWakePath(deviceStateDir);
+    if (IS_WINDOWS) {
+      fd = openSync(path, "w");
+      return true;
+    }
+    fd = openSync(path, constants.O_WRONLY | constants.O_NONBLOCK);
+    return fstatSync(fd).isFIFO();
+  } catch (err) {
+    return IS_WINDOWS && (err as NodeJS.ErrnoException | null)?.code === "EBUSY";
+  } finally {
+    if (fd !== null) {
+      try {
+        closeSync(fd);
+      } catch {
+        // already gone
+      }
+    }
+  }
+}
+
 /** A channel the service listens on. */
 export interface PulseWakeChannel {
   /**
@@ -90,6 +127,13 @@ export interface PulseWakeChannel {
    * channel that start listens on.
    */
   close(options?: { readonly keepChannel?: boolean }): void;
+  /**
+   * Remove the pipe this channel listened on, when the path still holds
+   * that very pipe (after {@link close} with `keepChannel`, once the
+   * caller knows under its lock that no other start took its place).
+   * Nothing to remove on Windows, where the pipe ends with its server.
+   */
+  remove(): void;
 }
 
 /** Whether `path` is a named pipe now. */
@@ -132,6 +176,24 @@ function listenPipe(deviceStateDir: string, onWake: () => void): PulseWakeChanne
     rmSync(path, { force: true });
     return null;
   }
+  // The pipe this channel opened, so a removal never takes another one made at the path since.
+  let identity: string | null = null;
+  try {
+    const st = fstatSync(fd);
+    identity = `${st.dev}:${st.ino}`;
+  } catch {
+    // unknown: the channel is then never removed by `remove`
+  }
+  const removeOwn = (): void => {
+    try {
+      const st = lstatSync(path);
+      if (identity !== null && st.isFIFO() && `${st.dev}:${st.ino}` === identity) {
+        rmSync(path, { force: true });
+      }
+    } catch {
+      // gone already, or the next start replaces it
+    }
+  };
   let open = true;
   const stream = createReadStream("", { fd, autoClose: true, highWaterMark: 64 });
   stream.on("data", () => {
@@ -153,18 +215,31 @@ function listenPipe(deviceStateDir: string, onWake: () => void): PulseWakeChanne
       }
       stream.destroy();
       if (options.keepChannel === true) return;
-      try {
-        if (isPipe(path)) rmSync(path, { force: true });
-      } catch {
-        // the next start replaces it
-      }
+      removeOwn();
     },
+    remove: removeOwn,
   };
 }
 
-/** The Windows channel: a pipe server of the system's pipe namespace. */
-function listenWindowsPipe(deviceStateDir: string, onWake: () => void): PulseWakeChannel | null {
+/**
+ * A pipe server listening at `path` (the Windows channel). Its listen
+ * ends after this returns: a listen that fails then (the name is served
+ * by another process, access is refused), or a server that stops serving
+ * while the channel is open, calls `onLost` once, so the caller knows no
+ * channel proves it and no local write wakes it.
+ */
+export function listenWakeServer(
+  path: string,
+  onWake: () => void,
+  onLost: () => void,
+): PulseWakeChannel | null {
   let open = true;
+  let lost = false;
+  const lose = (): void => {
+    if (!open || lost) return;
+    lost = true;
+    onLost();
+  };
   let server: Server;
   try {
     server = createServer((socket) => {
@@ -173,10 +248,9 @@ function listenWindowsPipe(deviceStateDir: string, onWake: () => void): PulseWak
       });
       socket.on("error", () => socket.destroy());
     });
-    server.on("error", () => {
-      // A pipe that cannot be served leaves the interval to catch the changes.
-    });
-    server.listen(pulseWakePath(deviceStateDir));
+    server.on("error", lose);
+    server.on("close", lose);
+    server.listen(path);
   } catch {
     return null;
   }
@@ -186,19 +260,36 @@ function listenWindowsPipe(deviceStateDir: string, onWake: () => void): PulseWak
       open = false;
       server.close();
     },
+    remove() {
+      // The pipe of the system's namespace ends with its server.
+    },
   };
+}
+
+/** The Windows channel: a pipe server of the system's pipe namespace. */
+function listenWindowsPipe(
+  deviceStateDir: string,
+  onWake: () => void,
+  onLost: () => void,
+): PulseWakeChannel | null {
+  return listenWakeServer(pulseWakePath(deviceStateDir), onWake, onLost);
 }
 
 /**
  * Listen on the wake channel of the board whose device-local state is
  * `deviceStateDir`, calling `onWake` for every byte; `null` when no
- * channel can be made (the service then keeps its interval alone).
+ * channel can be made (the service then keeps its interval alone). On
+ * Windows the pipe server's listen ends after this returns: `onLost` is
+ * called once when it fails then, or when the server stops serving while
+ * the channel is open (the POSIX pipe is made and opened before this
+ * returns, and never calls it).
  */
 export function listenPulseWake(
   deviceStateDir: string,
   onWake: () => void,
+  onLost: () => void = () => undefined,
 ): PulseWakeChannel | null {
   return IS_WINDOWS
-    ? listenWindowsPipe(deviceStateDir, onWake)
+    ? listenWindowsPipe(deviceStateDir, onWake, onLost)
     : listenPipe(deviceStateDir, onWake);
 }

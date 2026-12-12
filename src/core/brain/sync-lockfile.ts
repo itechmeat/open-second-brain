@@ -62,9 +62,14 @@
  */
 
 import { LOCK_SIBLING_SUFFIX } from "../fs-atomic.ts";
-import { tryCreateLockName } from "../fs-lock.ts";
+import { tryCreateLockName, type LockSettleBound } from "../fs-lock.ts";
 import { identityOfStats, sameDevIno } from "../fs-identity.ts";
-import { allowedLockWaitMs, lockWaitAllowanceNote, spendLockWait } from "../lock-wait-allowance.ts";
+import {
+  allowedLockWaitMs,
+  lockWaitAllowanceLeft,
+  lockWaitAllowanceNote,
+  spendLockWait,
+} from "../lock-wait-allowance.ts";
 import {
   type BigIntStats,
   closeSync,
@@ -202,7 +207,7 @@ function ownsLockName(lockPath: string, identity: LockIdentity, token: string): 
  * acquire the lock before creating the target. The parent directory
  * is created on demand.
  */
-export function acquireLockSync(target: string): LockHandle {
+export function acquireLockSync(target: string, settle?: LockSettleBound): LockHandle {
   ensureExitHook();
   const lockPath = target + LOCK_SUFFIX;
   mkdirSync(dirname(lockPath), { recursive: true });
@@ -210,7 +215,12 @@ export function acquireLockSync(target: string): LockHandle {
   // EEXIST, or Windows refusing a name its holder is still releasing, is a
   // held lock; a refused name that is already free is created again at
   // once (`fs-lock.ts`), and a directory that refuses new files throws there.
-  const outcome = tryCreateLockName(lockPath, "file", () => openSync(lockPath, "wx", 0o644));
+  const outcome = tryCreateLockName(
+    lockPath,
+    "file",
+    () => openSync(lockPath, "wx", 0o644),
+    settle,
+  );
   if ("held" in outcome) {
     const collision: NodeJS.ErrnoException = new Error(`lock busy: ${lockPath}`, {
       cause: outcome.held,
@@ -781,9 +791,12 @@ function waitForLock(
       Bun.sleepSync(Math.min(handoffPauseMs(), budgetMs));
     }
   }
+  // With an allowance armed, the settle retries of each create end with
+  // this wait's share of it too (`fs-lock.ts`).
+  const settle = lockWaitAllowanceLeft() === null ? undefined : { deadline, now: () => Date.now() };
   for (;;) {
     try {
-      return acquireLockSync(target);
+      return acquireLockSync(target, settle);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ELOCKED") throw err;
       if (Date.now() >= deadline) {

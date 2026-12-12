@@ -25,6 +25,7 @@ import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
+import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 
 /** The two ways out of a hit of the question-mark rule (the pulse ask rule). */
 const WAYS =
@@ -540,6 +541,105 @@ describe("what the check reads", () => {
         const fifo = await run();
         expect(fifo.killed).toBe(false);
         expect(fifo.stdout).toBe(expected);
+      } finally {
+        store.cleanup();
+      }
+    },
+    KILL_AFTER_MS * 2 + 5_000,
+  );
+
+  /*
+   * The vault's brain settings decide whether a decision model may see
+   * the text (its opt-out). A FIFO at their place with no writer held
+   * the read of them, so the hook waited before any budget of its own
+   * began. Such settings cannot be read: no text goes to a model, and
+   * the question-mark rule still answers, in time. POSIX only.
+   */
+  test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
+    "a FIFO at the vault's brain settings holds nothing: no model, and the check answers in time",
+    async () => {
+      const dir = mkTemp("o2b-ask-settings-fifo-");
+      const store = makeTestStore("o2b-ask-settings-fifo-store-");
+      try {
+        // A board with an item, so its snapshot is on disk for the check.
+        const written = pulseWrite(
+          {
+            caller: {
+              project: repoProject("alpha"),
+              agent: "agent-one",
+              session: null,
+              authority: "agent",
+            },
+          },
+          withSpokenText({
+            changes: [
+              {
+                action: "raise",
+                kind: "question",
+                summary: "Which branch should I keep?",
+                waiting: "blocked",
+                change_text: "A question for the owner was raised.",
+              },
+            ],
+          }),
+        );
+        expect(written).toMatchObject({ status: "ok" });
+        const vault = join(dir, "vault");
+        mkdirSync(join(vault, "Brain"), { recursive: true });
+        expect(spawnSync("mkfifo", [join(vault, "Brain", "_brain.yaml")]).status).toBe(0);
+        const config = join(dir, "machine-config.yaml");
+        writeFileSync(
+          config,
+          `vault: ${vault}\npulse_ask_check_enabled: "true"\n` +
+            'decision_model_enabled: "true"\ndecision_model_provider: "typesafe"\n' +
+            "decision_model_env_key: O2B_TEST_ASK_FIFO_KEY\n",
+        );
+        const project = join(dir, "project");
+        mkdirSync(project, { recursive: true });
+        const env: Record<string, string> = { O2B_TEST_ASK_FIFO_KEY: FAKE_DECISION_KEY };
+        for (const [key, value] of Object.entries(process.env)) {
+          if (value !== undefined && key !== "VAULT_DIR") env[key] = value;
+        }
+        /** The check of `message` in a process of its own, killed after a bound. */
+        const run = async (
+          message: string,
+        ): Promise<{ readonly killed: boolean; readonly stdout: string }> => {
+          const payload = {
+            hook_event_name: "Stop",
+            cwd: project,
+            last_assistant_message: message,
+          };
+          const proc = Bun.spawn(
+            [
+              process.execPath,
+              "-e",
+              `const { pulseAskVerdict } = await import(${JSON.stringify(MODULE)});` +
+                `const answer = await pulseAskVerdict(${JSON.stringify(payload)}, { env: { O2B_TEST_ASK_FIFO_KEY: ${JSON.stringify(FAKE_DECISION_KEY)} }, configPath: ${JSON.stringify(config)}, verdict: async () => "waiting" });` +
+                "process.stdout.write(JSON.stringify(answer));",
+            ],
+            { cwd: project, stdout: "pipe", stderr: "ignore", env },
+          );
+          let killed = false;
+          const timer = setTimeout(() => {
+            killed = true;
+            proc.kill("SIGKILL");
+          }, KILL_AFTER_MS);
+          const stdout = await new Response(proc.stdout).text();
+          await proc.exited;
+          clearTimeout(timer);
+          return { killed, stdout };
+        };
+        // A closing line with no question mark: the model is not asked.
+        const waiting = await run("Waiting for your word.");
+        expect(waiting).toEqual({ killed: false, stdout: "null" });
+        // A question line: the question-mark rule answers.
+        const QUESTION = "Which schema should I keep?";
+        const asking = await run(QUESTION);
+        expect(asking.killed).toBe(false);
+        expect(JSON.parse(asking.stdout)).toEqual({
+          text: pulseAskText([QUESTION], "question_mark"),
+          source: "question_mark",
+        });
       } finally {
         store.cleanup();
       }

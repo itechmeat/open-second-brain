@@ -345,6 +345,20 @@ export function isHeldLockCreateError(
 export type LockCreateOutcome<T> = { readonly created: T } | { readonly held: unknown };
 
 /**
+ * What bounds the settle sleeps of {@link tryCreateLockName}: a deadline on
+ * a clock (a waiter's share of a process's lock wait allowance,
+ * `lock-wait-allowance.ts`), and the sleep that moves that clock. Past the
+ * deadline no settle sleep is taken, and a name still refused reads held.
+ */
+export interface LockSettleBound {
+  /** The time on `now` past which no settle sleep is taken. */
+  readonly deadline: number;
+  readonly now: () => number;
+  /** The sleep of the waiter's clock; `sleepSync` when absent. */
+  readonly sleep?: (ms: number) => void;
+}
+
+/**
  * Create the lock name `lockPath` exclusively with `create`: its result, or
  * `held` with the create's error when another holder has the name. A
  * refusal of a free name (a release going through) is created again at
@@ -352,14 +366,21 @@ export type LockCreateOutcome<T> = { readonly created: T } | { readonly held: un
  * it lasts past them. A refused removal of a stale name is created again
  * over the same settle window - that window is the test for whether the
  * removal clears - and is answered by {@link LockRemovalRefusedError} when
- * it does not. Throws what {@link classifyLockCreateError} throws, and
- * every error that is no lock answer as it is.
+ * it does not. With a `bound` the settle sleeps end at its deadline, each
+ * one no longer than what is left of it, and a name still refused then
+ * reads held (a removal cut short is not proven refused). Throws what
+ * {@link classifyLockCreateError} throws, and every error that is no lock
+ * answer as it is.
  */
 export function tryCreateLockName<T>(
   lockPath: string,
   kind: LockCreateKind,
   create: () => T,
+  bound?: LockSettleBound,
 ): LockCreateOutcome<T> {
+  // Whether a settle sleep was shorter than its delay: the window did not
+  // run whole, so a removal still refused after it is not proven refused.
+  let cutShort = false;
   for (let settle = 0; ; settle++) {
     try {
       return { created: create() };
@@ -368,15 +389,24 @@ export function tryCreateLockName<T>(
       if (answer === null) throw err;
       const delay = RELEASE_SETTLE_DELAYS_MS[settle];
       if (delay === undefined) {
-        // The settle window is over: a removal that is still refused cannot
-        // be done, and that is its own error, not a lock that is held.
-        if (answer === "removal-refused") {
+        // The settle window is over: a removal that is still refused after
+        // the whole window cannot be done, and that is its own error, not a
+        // lock that is held.
+        if (answer === "removal-refused" && !cutShort) {
           throw new LockRemovalRefusedError(lockPath, err as NodeJS.ErrnoException);
         }
         return { held: err };
       }
       if (answer === "held") return { held: err };
-      if (delay > 0) sleepSync(delay);
+      if (delay > 0) {
+        if (bound === undefined) sleepSync(delay);
+        else {
+          const left = bound.deadline - bound.now();
+          if (left <= 0) return { held: err };
+          if (left < delay) cutShort = true;
+          (bound.sleep ?? sleepSync)(Math.min(delay, left));
+        }
+      }
     }
   }
 }
@@ -507,6 +537,8 @@ export interface DirLockAttemptOptions {
    * which throws from a timer.
    */
   readonly onCompromised?: (error: Error) => void;
+  /** What bounds the settle sleeps of the attempt ({@link LockSettleBound}); none when absent. */
+  readonly settle?: LockSettleBound;
 }
 
 /**
@@ -527,13 +559,17 @@ function attemptDirLockSync(
   lockFs: OwnedLockFs["fs"] | undefined,
 ): () => void {
   const lockPath = `${resolve(target)}.lock`;
-  const outcome = tryCreateLockName(lockPath, "directory", () =>
-    lockfile.lockSync(target, {
-      stale: options.stale,
-      realpath: false,
-      ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
-      ...(lockFs === undefined ? {} : { fs: lockFs }),
-    }),
+  const outcome = tryCreateLockName(
+    lockPath,
+    "directory",
+    () =>
+      lockfile.lockSync(target, {
+        stale: options.stale,
+        realpath: false,
+        ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
+        ...(lockFs === undefined ? {} : { fs: lockFs }),
+      }),
+    options.settle,
   );
   if ("created" in outcome) return outcome.created;
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);

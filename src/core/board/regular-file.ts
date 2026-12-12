@@ -16,7 +16,16 @@
  * its listener.
  */
 
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  statSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 
 /** `O_NONBLOCK` where the platform defines it (POSIX); 0 elsewhere. */
@@ -98,6 +107,24 @@ export function isRegularFile(path: string): boolean {
     return link.isSymbolicLink() ? statSync(path).isFile() : link.isFile();
   } catch {
     return false;
+  }
+}
+
+/**
+ * The whole regular file at `path` as text, a symlink followed only to a
+ * regular file and nothing waited for (a FIFO, a socket, a device or a
+ * directory is never opened for a read); `null` when it is no regular
+ * file or cannot be read.
+ */
+export function readRegularText(path: string): string | null {
+  const file = openRegularFile(path);
+  if (file === null) return null;
+  try {
+    return readFileSync(file.fd, "utf8");
+  } catch {
+    return null;
+  } finally {
+    closeSync(file.fd);
   }
 }
 

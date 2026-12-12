@@ -1276,6 +1276,20 @@ function unchanged(store: StoreHandle, disk: PulseSnapshot, now: number): boolea
   return true;
 }
 
+/**
+ * Whether `disk`, a snapshot read from `store`, still shows the board at
+ * `now` (the cheap check a refresh starts with, read only): a reader that
+ * finds something missing from it may take the absence as the board's
+ * only when this holds.
+ */
+export function pulseSnapshotCurrent(
+  store: StoreHandle,
+  disk: PulseSnapshot,
+  now: number,
+): boolean {
+  return unchanged(store, disk, now);
+}
+
 /** `source` with every settings shard stamped as not settled: the next cheap check reads them again. */
 function unsettledSettings(
   source: Readonly<Record<string, SnapshotSource>>,

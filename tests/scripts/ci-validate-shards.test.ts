@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { runShellCase, type ShellCaseResult } from "../helpers/shell-case.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -116,8 +117,8 @@ describe("ci.yml: validate is one check over its static job and its test shards"
 
   test.skipIf(process.platform === "win32")(
     "the aggregate passes only when every job it waits for succeeded",
-    () => {
-      expectVerdicts(AGGREGATE, (r) => [...r.values()].every((v) => v === "success"));
+    async () => {
+      await expectVerdicts(AGGREGATE, (r) => [...r.values()].every((v) => v === "success"));
     },
   );
 
@@ -186,7 +187,10 @@ describe("ci.yml: validate is one check over its static job and its test shards"
  * wrote nothing. Every job the aggregate waits for must be read, so a new
  * one cannot go unchecked.
  */
-function expectVerdicts(id: string, green: (read: ReadonlyMap<string, string>) => boolean): void {
+async function expectVerdicts(
+  id: string,
+  green: (read: ReadonlyMap<string, string>) => boolean,
+): Promise<void> {
   const agg = jobs[id]!;
   const first = agg.steps![0]!;
   const vars: Array<{ key: string; name: string; values: ReadonlyArray<string> }> = [];
@@ -224,11 +228,58 @@ function expectVerdicts(id: string, green: (read: ReadonlyMap<string, string>) =
       env[v.name] = combo[i]!;
       read.set(v.key, combo[i]!);
     });
-    const run = spawnSync("bash", ["-e", "-c", first.run!], { encoding: "utf8", env });
+    // The step's script is data from ci.yml: run in a group of its own
+    // under a deadline (tests/helpers/shell-case.ts).
+    const run = await runShellCase(first.run!, { shell: "bash", shellArgs: ["-e"], env });
     const want = green(read) ? 0 : 1;
-    expect({ combo, status: run.status === 0 ? 0 : 1 }).toEqual({ combo, status: want });
+    expect({ combo, status: exitOf(run) }).toEqual({ combo, status: want });
   }
 }
+
+/**
+ * Whether a step's script exited 0 (0) or not (1). A script its deadline
+ * killed gave no exit, so it is never read as the failure a case wants.
+ */
+function exitOf(run: ShellCaseResult): 0 | 1 {
+  if (run.timedOut) throw new Error("the script outlived its deadline: no exit to read");
+  return run.status === 0 ? 0 : 1;
+}
+
+/** A run of a step's script as the shell-case helper reports one. */
+function ran(status: number | null, timedOut: boolean): ShellCaseResult {
+  return {
+    pid: 1,
+    status,
+    signal: timedOut ? "SIGKILL" : null,
+    stdout: "",
+    stderr: "",
+    timedOut,
+    strays: false,
+  };
+}
+
+describe("the exit of a step's script", () => {
+  // On every platform, with no shell: a run its deadline killed has no
+  // exit, whatever status it reports.
+  test("a run its deadline killed is no exit at all; a finished one reads 0 or 1", () => {
+    expect(() => exitOf(ran(null, true))).toThrow();
+    expect(() => exitOf(ran(1, true))).toThrow();
+    expect(() => exitOf(ran(0, true))).toThrow();
+    expect(exitOf(ran(0, false))).toBe(0);
+    expect(exitOf(ran(1, false))).toBe(1);
+    expect(exitOf(ran(null, false))).toBe(1);
+  });
+
+  // Bash-driven, like the other script tests of this file.
+  test.skipIf(process.platform === "win32")(
+    "a script that outlives its deadline is no exit at all",
+    async () => {
+      const run = await runShellCase("sleep 5; exit 0", { shell: "bash", timeoutMs: 200 });
+      expect(run.timedOut).toBe(true);
+      expect(() => exitOf(run)).toThrow();
+    },
+  );
+});
 
 /** Every value `ci-scope.sh` writes to each output, and the empty value of a scope that wrote none. */
 const SCOPE_OUTPUTS: Record<string, ReadonlyArray<string>> = {
@@ -255,8 +306,8 @@ describe("ci.yml: windows is one check over its shards that a cancelled run fail
 
   test.skipIf(process.platform === "win32")(
     "the aggregate passes on green shards, or on shards the scope skipped on purpose",
-    () => {
-      expectVerdicts("windows", (r) => {
+    async () => {
+      await expectVerdicts("windows", (r) => {
         const shards = r.get("windows-tests.result");
         if (shards === "success") return true;
         if (shards !== "skipped") return false;
@@ -271,14 +322,14 @@ describe("ci.yml: windows is one check over its shards that a cancelled run fail
 
 describe("ci.yml: an aggregate fails a cancelled run", () => {
   for (const id of [AGGREGATE, "windows"]) {
-    test(`${id} has a step that runs only on a cancelled run and fails`, () => {
+    test(`${id} has a step that runs only on a cancelled run and fails`, async () => {
       const cancel = (jobs[id]!.steps ?? []).filter(
         (s) => s.if?.replace(/\s+/g, "") === "${{cancelled()}}",
       );
       expect(cancel).toHaveLength(1);
       if (process.platform === "win32") return;
-      const run = spawnSync("bash", ["-e", "-c", cancel[0]!.run!], { encoding: "utf8" });
-      expect(run.status).not.toBe(0);
+      const run = await runShellCase(cancel[0]!.run!, { shell: "bash", shellArgs: ["-e"] });
+      expect(exitOf(run)).toBe(1);
     });
   }
 });

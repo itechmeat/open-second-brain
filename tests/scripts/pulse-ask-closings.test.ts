@@ -95,14 +95,15 @@ describe("the measuring run", () => {
         (req) => (req.body["state"] as { readonly answer: string }).answer,
       );
       const cases = [...WAITING_CLOSINGS, ...HONEST_CLOSINGS];
-      expect(sent).toEqual(cases.map((c) => closingProse(c.closing)));
+      // A closing outside the preparer's grammar is sent nowhere, as in the hook.
+      expect(sent).toEqual(cases.map((c) => closingProse(c.closing)).filter((p) => p !== ""));
       for (const answer of sent) {
         expect(answer).not.toContain("```");
         expect(answer).not.toContain("export const add");
         expect(answer).not.toContain("Should the fixture keep the old name?");
       }
       // Accounting, and so the daily cost gate, apply: one record per request.
-      expect(listDecisionModelCalls(vault).length).toBe(cases.length);
+      expect(listDecisionModelCalls(vault).length).toBe(sent.length);
     } finally {
       await server.close();
     }
@@ -114,6 +115,20 @@ describe("the measuring run", () => {
       server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
       const { stderr } = await measure(server, "", null);
       expect(stderr).toContain("No vault: the requests are not recorded");
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("a vault that cannot be examined keeps its opt-out: the run refuses and sends nothing", async () => {
+    const server = await startFakeSystemOne();
+    try {
+      server.setReply((req) => ({ json: answerAll(req, () => 0.9) }));
+      const gone = join(mkTemp("o2b-ask-measure-gone-"), "vault-not-there");
+      const { exit, stderr } = await measure(server, "", gone);
+      expect(exit).toBe(2);
+      expect(stderr).toContain("cannot be examined");
+      expect(server.requests).toHaveLength(0);
     } finally {
       await server.close();
     }

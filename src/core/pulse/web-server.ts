@@ -126,8 +126,23 @@ export const PULSE_WEB_CHALLENGE_HEADER = "X-Open-Second-Brain-Challenge";
 /** The bytes of a challenge nonce. */
 export const PULSE_WEB_NONCE_BYTES = 16;
 
-/** How often the event stream writes its keep-alive comment, in milliseconds. */
-export const PULSE_WEB_KEEP_ALIVE_MS = 15_000;
+/**
+ * How long the listener keeps a connection that neither sends nor receives
+ * anything, in seconds (the runtime's idle timeout, checked in ticks of
+ * about four seconds).
+ */
+export const PULSE_WEB_IDLE_TIMEOUT_S = 60;
+
+/**
+ * How often the event streams write their keep-alive comment, in
+ * milliseconds: the only bytes sent while nothing changes. As rare as is
+ * safe: under the listener's own idle timeout and under the 60 seconds a
+ * common reverse proxy allows an idle response (nginx's default read
+ * timeout, a cloud load balancer's idle timeout), with a margin of more
+ * than two of the runtime's ticks. One timer serves every open stream, and
+ * it runs only while a stream is open.
+ */
+export const PULSE_WEB_KEEP_ALIVE_MS = 45_000;
 
 /** The most event streams one listener holds open at once. */
 export const PULSE_WEB_MAX_STREAMS = 32;
@@ -427,6 +442,23 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
   let { hosts, token } = options;
   const keepAliveMs = options.keepAliveMs ?? PULSE_WEB_KEEP_ALIVE_MS;
   const streams = new Set<() => void>();
+  // The keep-alive of every open stream, sent by one timer that runs only
+  // while a stream is open: no stream, no timer.
+  const beats = new Set<() => void>();
+  let beat: ReturnType<typeof setInterval> | null = null;
+  const keepAlive = (send: () => void): (() => void) => {
+    beats.add(send);
+    beat ??= setInterval(() => {
+      for (const one of beats) one();
+    }, keepAliveMs);
+    return () => {
+      beats.delete(send);
+      if (beats.size === 0 && beat !== null) {
+        clearInterval(beat);
+        beat = null;
+      }
+    };
+  };
   const instance = randomBytes(12).toString("base64url");
   const fingerprint = pulseStoreFingerprint(options.storeId);
   let boundPort = options.port;
@@ -507,7 +539,7 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
           if (ended) return;
           ended = true;
           unsubscribe();
-          clearInterval(timer);
+          stopKeepAlive();
           forget();
           try {
             if (drop) controller.close(new Error("the reader takes nothing"));
@@ -532,7 +564,7 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
           else if (written === 0) end(false);
         };
         const unsubscribe = revision.subscribe((n) => send(revisionLine(n)));
-        const timer = setInterval(() => send(": keep-alive\n\n"), keepAliveMs);
+        const stopKeepAlive = keepAlive(() => send(": keep-alive\n\n"));
         send(revisionLine(revision.current));
       },
       cancel() {
@@ -620,7 +652,7 @@ export function servePulseWeb(options: PulseWebServeOptions): PulseWebListener {
   const server = Bun.serve({
     hostname: bind,
     port: options.port,
-    idleTimeout: 60,
+    idleTimeout: PULSE_WEB_IDLE_TIMEOUT_S,
     // Never the runtime's development error page: it names files and lines.
     development: false,
     // Never share a port: without development the runtime shares by default.

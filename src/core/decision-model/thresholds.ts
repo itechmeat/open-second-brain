@@ -28,10 +28,11 @@
  * never throw - the store only ever widens what may enforce.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { readRegularText } from "../board/regular-file.ts";
 import { DECISION_MODEL_USES, type DecisionModelUse } from "./contract.ts";
 import { BUILTIN_USE_THRESHOLDS } from "./questions.ts";
 
@@ -199,7 +200,10 @@ export function readThresholdsStore(
   if (hit !== undefined && nowMs - hit.loadedAtMs < THRESHOLDS_CACHE_TTL_MS) return hit.store;
   let store: DecisionThresholdsStore;
   try {
-    store = parseThresholdsStore(readFileSync(path, "utf8"));
+    // A regular file only, opened without waiting: a FIFO at the path
+    // would hold the read, and a hook's budget timer with it.
+    const text = readRegularText(path);
+    store = text === null ? EMPTY_THRESHOLD_STORE : parseThresholdsStore(text);
   } catch {
     store = EMPTY_THRESHOLD_STORE;
   }
@@ -261,7 +265,10 @@ export function writeThresholdEntry(
 ): DecisionThresholdEntry {
   let store: DecisionThresholdsStore;
   try {
-    store = parseThresholdsStore(readFileSync(path, "utf8"));
+    // A regular file only, opened without waiting: a FIFO at the path
+    // would hold the read, and a hook's budget timer with it.
+    const text = readRegularText(path);
+    store = text === null ? EMPTY_THRESHOLD_STORE : parseThresholdsStore(text);
   } catch {
     store = EMPTY_THRESHOLD_STORE;
   }

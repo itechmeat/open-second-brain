@@ -341,7 +341,16 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/board/regular-file.ts
-import { closeSync as closeSync2, constants, fstatSync, lstatSync, openSync as openSync2, readSync, statSync } from "node:fs";
+import {
+  closeSync as closeSync2,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync as openSync2,
+  readFileSync as readFileSync2,
+  readSync,
+  statSync
+} from "node:fs";
 function isOwnRegularFile(path) {
   try {
     return lstatSync(path).isFile();
@@ -2082,7 +2091,8 @@ function classifyLockCreateError(err, lockPath, kind) {
     return "releasing";
   throw new LockDirectoryRefusedError(lockPath, err);
 }
-function tryCreateLockName(lockPath, kind, create) {
+function tryCreateLockName(lockPath, kind, create, bound) {
+  let cutShort = false;
   for (let settle = 0;; settle++) {
     try {
       return { created: create() };
@@ -2092,15 +2102,25 @@ function tryCreateLockName(lockPath, kind, create) {
         throw err;
       const delay = RELEASE_SETTLE_DELAYS_MS[settle];
       if (delay === undefined) {
-        if (answer === "removal-refused") {
+        if (answer === "removal-refused" && !cutShort) {
           throw new LockRemovalRefusedError(lockPath, err);
         }
         return { held: err };
       }
       if (answer === "held")
         return { held: err };
-      if (delay > 0)
-        sleepSync(delay);
+      if (delay > 0) {
+        if (bound === undefined)
+          sleepSync(delay);
+        else {
+          const left = bound.deadline - bound.now();
+          if (left <= 0)
+            return { held: err };
+          if (left < delay)
+            cutShort = true;
+          (bound.sleep ?? sleepSync)(Math.min(delay, left));
+        }
+      }
     }
   }
 }
@@ -2122,7 +2142,7 @@ function attemptDirLockSync(target, options, lockFs) {
     realpath: false,
     ...options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised },
     ...lockFs === undefined ? {} : { fs: lockFs }
-  }));
+  }), options.settle);
   if ("created" in outcome)
     return outcome.created;
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
@@ -2998,7 +3018,7 @@ __export(exports_config, {
   validateTimezoneName: () => validateTimezoneName,
   vaultStoreReference: () => vaultStoreReference
 });
-import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync2, statSync as statSync4 } from "node:fs";
+import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync3, statSync as statSync4 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
 import { isIP } from "node:net";
 import { homedir as homedir2 } from "node:os";
@@ -3073,7 +3093,7 @@ function statConfigPath(resolved) {
 function readConfigText(resolved) {
   let bytes;
   try {
-    bytes = readFileSync2(resolved);
+    bytes = readFileSync3(resolved);
   } catch (err) {
     throw new ConfigReadError(resolved, err.message ?? String(err));
   }
@@ -3580,7 +3600,7 @@ function readQuoteCheckBlock(path) {
   }
   let parsed;
   try {
-    parsed = parseBrainYaml(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync2(path)));
+    parsed = parseBrainYaml(new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(path)));
   } catch (err) {
     throw new BrainConfigError(`failed to parse: ${err.message}`, QUOTE_CHECK_BLOCK, path);
   }
@@ -3982,6 +4002,56 @@ var init_config = __esm(() => {
 });
 
 // src/core/redactor.ts
+function closeEnds(quote) {
+  return `(?!${quote})`;
+}
+function plainChar(quote, escape, lines) {
+  return `[^${quote}${escape === "backslash" ? "\\\\" : ""}${lines ? "" : "\\r\\n"}]`;
+}
+function escapeOf(quote, escape, lines) {
+  const pair = `${quote}${quote}`;
+  return escape === "backslash" ? `\\\\${lines ? "[\\s\\S]" : "[^\\r\\n]"}|${pair}` : pair;
+}
+function closedRest(quote, escape, lines) {
+  const plain = plainChar(quote, escape, lines);
+  return `${plain}*(?:(?:${escapeOf(quote, escape, lines)})${plain}*)*${quote}${closeEnds(quote)}`;
+}
+function keyFreeQuoted(quote, escape) {
+  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\${NOT_KEY}[\\s\\S]|${quote}${quote}` : `[^${quote}]|${quote}${quote}`;
+  const bounded = `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}`;
+  const longer = `${quote}(?=(?:${plainChar(quote, escape, false)}|${escapeOf(quote, escape, false)}){${QUOTED_VALUE_MAX + 1}})` + `(?![^${quote}\\r\\n]*?(?:${INNER_LABEL}))${closedRest(quote, escape, false)}`;
+  return `(?:${bounded}|${longer})`;
+}
+function quotedWord(quote) {
+  return quote === '"' ? `"[^\\s"\\\\]*(?:(?:\\\\[^\\s]|"")[^\\s"\\\\]*)*"${closeEnds('"')}[^\\s]*` : `'[^\\s']*(?:''[^\\s']*)*'${closeEnds("'")}[^\\s]*`;
+}
+function quotedOnOneLine(quote, escape) {
+  return `${quote}${closedRest(quote, escape, false)}`;
+}
+function quotedAcrossLines(quote, escape) {
+  const unit = escape === "backslash" ? `[^${quote}\\\\]|\\\\[\\s\\S]|${quote}${quote}` : `[^${quote}]|${quote}${quote}`;
+  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}[^\\r\\n]*`;
+}
+function unfinishedQuoted(quote, escape) {
+  return `${quote}(?!${closedRest(quote, escape, false)})[^\\r\\n]*`;
+}
+function wordValue(singleQuoteEscape, whole) {
+  const quoted = [
+    quotedWord('"'),
+    quotedWord("'"),
+    `${keyFreeQuoted('"', "backslash")}${GLUED_TAIL}`,
+    `${keyFreeQuoted("'", singleQuoteEscape)}${GLUED_TAIL}`,
+    ...whole ? [
+      `${quotedOnOneLine('"', "backslash")}${GLUED_TAIL}`,
+      `${quotedOnOneLine("'", singleQuoteEscape)}${GLUED_TAIL}`,
+      quotedAcrossLines('"', "backslash"),
+      quotedAcrossLines("'", singleQuoteEscape)
+    ] : [],
+    unfinishedQuoted('"', "backslash"),
+    unfinishedQuoted("'", singleQuoteEscape)
+  ];
+  return `${quoted.join("|")}|Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` + `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|${GLUED_PREFIX}${WHOLE_KEY}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN})|[^\\s]+`;
+}
 function isSecretKeyName(name) {
   return typeof name === "string" && SECRET_KEY_NAME_RE.test(name);
 }
@@ -4022,6 +4092,9 @@ function isSignalId(run) {
 function isPreservedIdentifier(run) {
   return isContentAddress(run) || isSignalId(run);
 }
+function bareTokenPassTakes(run) {
+  return HIGH_ENTROPY_RUN_RE.test(run) && !isPreservedIdentifier(run);
+}
 function redactBareTokens(text) {
   return text.replace(VENDOR_TOKEN_RE, PLACEHOLDER).replace(BASE64_SECRET_RE, PLACEHOLDER).replace(HIGH_ENTROPY_TOKEN_RE, (run) => isPreservedIdentifier(run) ? run : PLACEHOLDER);
 }
@@ -4043,7 +4116,7 @@ function quoteYamlScalar(value) {
 function quoteRedactedFrontmatter(text) {
   if (!text.startsWith("---"))
     return text;
-  return text.replace(FRONTMATTER_BLOCK_RE, (_match, open, body, close) => open + body.replace(FRONTMATTER_SCALAR_RE, (_m, prefix, value) => value.startsWith('"') ? `${prefix}${value}` : `${prefix}${quoteYamlScalar(value)}`).replace(FRONTMATTER_ITEM_RE, (_m, prefix, value) => value.startsWith('"') ? `${prefix}${value}` : `${prefix}${quoteYamlScalar(value)}`).replace(FRONTMATTER_FLOW_ITEM_RE, (_m, prefix, value) => `${prefix}${quoteYamlScalar(value)}`) + close);
+  return text.replace(FRONTMATTER_BLOCK_RE, (_match, open, body, close) => open + body.replace(FRONTMATTER_QUOTED_TAIL_RE, (_m, prefix, quoted) => `${prefix}${quoted}`).replace(FRONTMATTER_SCALAR_RE, (_m, prefix, value) => value.startsWith('"') ? `${prefix}${value}` : `${prefix}${quoteYamlScalar(value)}`).replace(FRONTMATTER_ITEM_RE, (_m, prefix, value) => value.startsWith('"') ? `${prefix}${value}` : `${prefix}${quoteYamlScalar(value)}`).replace(FRONTMATTER_FLOW_ITEM_RE, (_m, prefix, value) => `${prefix}${quoteYamlScalar(value)}`) + close);
 }
 function privateRegionSpans(text) {
   const spans = [];
@@ -4100,6 +4173,53 @@ function privateRegionTexts(text) {
     return [];
   return privateRegionSpans(text).map((span) => text.slice(span.start, span.end));
 }
+function lineBreaksOf(span) {
+  return span.match(/\r\n|\n|\r/g)?.join("") ?? "";
+}
+function endsLine(match, where) {
+  const text = where.findLast((item) => typeof item === "string");
+  const offset = where.findLast((item) => typeof item === "number");
+  if (text === undefined || offset === undefined)
+    return false;
+  const next = text.charCodeAt(offset + match.length);
+  return Number.isNaN(next) || next === 10 || next === 13;
+}
+function unfinishedQuote(value, atLineEnd) {
+  const quote = value[0];
+  if (!atLineEnd || quote !== '"' && quote !== "'")
+    return null;
+  for (let k = 1;k < value.length; k += 1) {
+    const char = value[k];
+    if (char === "\\" || char === quote && value[k + 1] === quote)
+      k += 1;
+    else if (char === quote)
+      return null;
+  }
+  return quote;
+}
+function quotedPlaceholder(value) {
+  if (value.startsWith('"'))
+    return `"${PLACEHOLDER}"`;
+  if (value.startsWith("'"))
+    return `'${PLACEHOLDER}'`;
+  return PLACEHOLDER;
+}
+function redactColonValue(match, key, sep, value, ...where) {
+  if (REDACTED_BEARER_VALUE_RE.test(value))
+    return match;
+  const breaks = lineBreaksOf(value);
+  const open = unfinishedQuote(value, endsLine(match, where));
+  if (open !== null)
+    return `${key}${sep}${open}${PLACEHOLDER}`;
+  if (value.startsWith("'") && value.endsWith("'"))
+    return `${key}${sep}'${PLACEHOLDER}'${breaks}`;
+  return `${key}${sep}"${PLACEHOLDER}"${breaks}`;
+}
+function wordValueReplacement(match, label, sep, value, ...where) {
+  const bare = value.replace(/^=[ \t]*/u, "");
+  const open = unfinishedQuote(bare, endsLine(match, where));
+  return open !== null ? `${label}${sep}${open}${PLACEHOLDER}` : `${label}${sep}${PLACEHOLDER}${lineBreaksOf(value)}`;
+}
 function scanRawOutput(text, opts = {}) {
   if (!text)
     return { text, truncated: false };
@@ -4114,40 +4234,59 @@ function scanRawOutput(text, opts = {}) {
   if (truncated)
     out = out.slice(0, maxInput) + SCAN_TRUNCATED_MARKER;
   out = stripPrivateRegions(out);
-  out = out.replace(JSON_ENTRY_RE, (_match, keyPart, value) => {
-    if (value.startsWith('"'))
-      return `${keyPart}"${PLACEHOLDER}"`;
-    return `${keyPart}${PLACEHOLDER}`;
+  out = out.replace(JSON_ENTRY_RE, (match, keyPart, value, ...where) => {
+    const open = unfinishedQuote(value, endsLine(match, where));
+    return open !== null ? `${keyPart}${open}${PLACEHOLDER}` : `${keyPart}"${PLACEHOLDER}"`;
   });
-  out = out.replace(ENV_RE, (_match, key, sep) => {
-    return `${key}${sep}${PLACEHOLDER}`;
+  out = out.replace(JSON_WIDE_ENTRY_RE, (match, keyPart, quote, value, ...where) => {
+    const open = unfinishedQuote(value, endsLine(match, where));
+    return open !== null ? `${keyPart}${open}${PLACEHOLDER}` : `${keyPart}${quote}${PLACEHOLDER}${quote}${lineBreaksOf(value)}`;
   });
+  out = out.replace(ENV_RE, wordValueReplacement);
   out = out.replace(BEARER_RE, (_match, prefix) => `${prefix}${PLACEHOLDER}`);
   out = out.replace(JWT_RE, PLACEHOLDER);
   out = out.replace(YAML_SECRET_BLOCK_RE, (_match, indent, key) => `${indent}${key}: "${PLACEHOLDER}"
 `);
-  out = out.replace(COLON_VALUE_RE, (match, key, sep, value) => {
-    if (value.includes(PLACEHOLDER))
-      return match;
-    if (value.startsWith('"') && value.endsWith('"')) {
-      return `${key}${sep}"${PLACEHOLDER}"`;
-    }
-    if (value.startsWith("'") && value.endsWith("'")) {
-      return `${key}${sep}'${PLACEHOLDER}'`;
-    }
-    return `${key}${sep}"${PLACEHOLDER}"`;
+  out = out.replace(YAML_SECRET_LIST_BLOCK_RE, (_match, indent, gap, key) => `${indent}-${gap}${key}: "${PLACEHOLDER}"
+`);
+  out = out.replace(COLON_QUOTED_LINES_RE, (match, key, sep, value) => {
+    const breaks = lineBreaksOf(value);
+    return breaks === "" ? match : `${key}${sep}${quotedPlaceholder(value)}${breaks}`;
   });
-  if (opts.redactTokens)
+  out = out.replace(COLON_VALUE_RE, redactColonValue);
+  out = out.replace(COLON_WIDE_RE, redactColonValue);
+  out = out.replace(FLAG_VALUE_RE, wordValueReplacement);
+  if (opts.redactTokens) {
+    out = out.replace(ENV_SUFFIXED_TOKEN_LABEL_RE, (match, key, sep, value, ...where) => bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match);
     out = redactBareTokens(out);
+  }
   if (opts.redactInfra)
     out = redactInfraTopology(out);
   else if (opts.redactUrlCredentials)
     out = redactUrlCredentials(out);
+  out = out.replace(ENV_SUFFIXED_RE, wordValueReplacement);
   out = quoteRedactedFrontmatter(out);
   return { text: out, truncated };
 }
 function redactRawOutput(text, opts = {}) {
   return scanRawOutput(text, opts).text;
+}
+function wordAbsentFrom(text, stem) {
+  let word = stem;
+  for (let n = 0;text.includes(word); n += 1)
+    word = `${stem}${n}`;
+  return word;
+}
+function endsWithLabel(text, opts = {}) {
+  const head = text.trimEnd();
+  if (head === "" || !MAY_END_WITH_LABEL_RE.test(head))
+    return false;
+  const alone = redactRawOutput(head, opts);
+  if (alone.endsWith(`"${PLACEHOLDER}`) || alone.endsWith(`'${PLACEHOLDER}`))
+    return true;
+  const probe = wordAbsentFrom(head, "q7probe");
+  const read = redactRawOutput(`${head} ${probe}`, opts);
+  return !read.includes(probe) && read !== alone;
 }
 function isIdentifierKeyName(name) {
   return typeof name === "string" && IDENTIFIER_KEY_RE.test(name);
@@ -4183,6 +4322,11 @@ function isPlainContainer(value) {
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }
+function argvValueOfSecretFlag(flag, item) {
+  if (typeof flag !== "string" || !SECRET_FLAG_RE.test(flag))
+    return false;
+  return typeof item === "number" || typeof item === "string";
+}
 function siblingPairDeclaresSecret(item) {
   if (typeof item !== "object" || item === null)
     return false;
@@ -4215,7 +4359,8 @@ function redactStructured(input, opts = {}) {
     if (underSecretKey) {
       if (value === null || value === undefined)
         return value;
-      redacted = true;
+      if (value !== PLACEHOLDER)
+        redacted = true;
       return PLACEHOLDER;
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
@@ -4236,8 +4381,13 @@ function redactStructured(input, opts = {}) {
       return scan.text;
     }
     if (Array.isArray(value)) {
+      let valueTaken = false;
       return value.map((item, index) => {
         const itemLocation = `${location}[${index}]`;
+        const isValue = index > 0 && !valueTaken && argvValueOfSecretFlag(value[index - 1], item);
+        valueTaken = isValue;
+        if (isValue)
+          return walk(item, itemLocation, true, false);
         if (!siblingPairDeclaresSecret(item)) {
           return walk(item, itemLocation, false, underIdentifierKey);
         }
@@ -4258,9 +4408,10 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, COLON_VALUE_RE, YAML_SECRET_BLOCK_RE, JSON_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, PLACEHOLDER_PATTERN, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, GLUED_TAIL, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, JSON_NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?", JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, BEARER_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
+  PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   MAX_REDACTOR_INPUT = 1024 * 1024;
   SCAN_TRUNCATED_MARKER = `
 
@@ -4286,13 +4437,29 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
     "session_token"
   ];
   KEY_PATTERN = SECRET_KEYS.map((k) => k.replace(/[-_]/g, "[-_]?")).join("|");
+  LABEL_PATTERN = `${LABEL_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
+  INNER_LABEL = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` + `(?<![^\\s"'(\\[=])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN})`;
+  NOT_KEY = `(?!${INNER_LABEL})`;
+  WHOLE_KEY = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
+  GLUED_LABEL = `(?:[^A-Za-z0-9\\s._-]${GLUED_PREFIX}|[._-])${WHOLE_KEY}`;
+  GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
+  BEARER_TOKEN = `[A-Za-z0-9._\\-+/=]+?(?=${GLUED_LABEL}["']?[ \\t]*[:=]|[^A-Za-z0-9._\\-+/=]|(?![\\s\\S]))`;
   SECRET_KEY_NAME_FRAGMENTS = ["key"];
   SECRET_KEY_NAME_RE = new RegExp(`(?:${KEY_PATTERN}|${SECRET_KEY_NAME_FRAGMENTS.join("|")})`, "i");
-  ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)([^\\s\\r\\n]+)`, "gi");
-  COLON_VALUE_RE = new RegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)("[^"]*"|'[^']*'|[^\\r\\n]+)`, "gi");
-  YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${KEY_PATTERN})[ \\t]*:[ \\t]*(?:[|>][+-]?\\d{0,2})?[ \\t]*\\r?\\n` + "(?:\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
-  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|true|false|null|-?\\d+(?:\\.\\d+)?)`, "gi");
-  BEARER_RE = /\b(Bearer\s+)([A-Za-z0-9._\-+/=]+)/gi;
+  ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)(${wordValue("none", false)})`, "gi");
+  ENV_SUFFIXED_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=\\s*)(${wordValue("none", true)})`, "gi");
+  COLON_VALUE_RE = new RegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"[^\\r\\n]*|'[^']*'[^\\r\\n]*|Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`, "gi");
+  COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
+  COLON_WIDE_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`, "gi");
+  REDACTED_BEARER_VALUE_RE = new RegExp(`^Bearer\\s+${PLACEHOLDER_PATTERN}$`, "i");
+  SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
+  FLAG_VALUE_RE = new RegExp(`(?<![^\\s"'(\\[=])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
+  YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
+  YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
+  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\s*:\\s*)("${closedRest('"', "backslash", true)}|${unfinishedQuoted('"', "backslash")}|true|false|null|${JSON_NUMBER})`, "gi");
+  JSON_WIDE_ENTRY_RE = new RegExp(`((["'])${LABEL_PATTERN}\\2\\s*:\\s*)` + `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` + `true|false|null|none|${JSON_NUMBER})`, "gi");
+  BEARER_RE = new RegExp(`\\b(Bearer\\s+)(=\\s*${PLACEHOLDER_PATTERN}|[A-Za-z0-9._\\-+/=]+)`, "gi");
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
   IPV4 = `${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}`;
   BASIC_AUTH_URL_RE = /\b([a-zA-Z][a-zA-Z0-9+.-]{0,31}:\/\/)([^\s/:@]{0,256}):(?!\d{1,5}\/)([^\s@]{1,4096})@/g;
@@ -4315,6 +4482,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   CONTENT_ADDRESS_RE = /^[0-9a-fA-F]+(?:-[0-9a-fA-F]+)*$/;
   SIGNAL_ID_RE = /^sig-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
   BASE64_SECRET_RE = new RegExp("(?<![A-Za-z0-9+/=])" + "(?=[A-Za-z0-9+/=]{32,64}(?![A-Za-z0-9+/=]))" + "(?=[A-Za-z0-9+/=]{0,63}[a-z])" + "(?=[A-Za-z0-9+/=]{0,63}[A-Z])" + "(?=[A-Za-z0-9+/=]{0,63}\\d)" + "(?=[A-Za-z0-9+/=]{0,63}[+/=])" + "[A-Za-z0-9+=][A-Za-z0-9+/=]{30,62}[A-Za-z0-9+=]", "g");
+  HIGH_ENTROPY_RUN_RE = /^(?=[A-Za-z0-9_-]{24,200}$)(?=[A-Za-z0-9_-]{0,199}[A-Za-z])(?=[A-Za-z0-9_-]{0,199}\d)/;
   CREDENTIAL_QUERY_KEYS = Object.freeze([
     "sshkey",
     "token",
@@ -4341,14 +4509,16 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
     "git+http:",
     "git+https:"
   ]);
-  PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   FRONTMATTER_BLOCK_RE = /^(---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/;
   FRONTMATTER_SCALAR_RE = new RegExp(`^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
+  FRONTMATTER_QUOTED_TAIL_RE = new RegExp(`^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)("${PLACEHOLDER_PATTERN}"|'${PLACEHOLDER_PATTERN}')[ \\t]+[^\\s#][^\\r\\n]*$`, "gm");
   FRONTMATTER_ITEM_RE = new RegExp(`^([ \\t]*-[ \\t]+)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
   FRONTMATTER_FLOW_ITEM_RE = new RegExp(`([[{,][ \\t]*)(${PLACEHOLDER_PATTERN})(?=[ \\t]*[,\\]}])`, "g");
+  MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=][ \\t]*$|` + `-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$|\\bbearer$`, "i");
   IDENTIFIER_KEY_RE = /(^|[_-])(id|ids|uuid|uuids|guid|path|paths|slug|slugs|filename|filenames|basename)$/i;
   PATH_ANCHOR_RE = /^(?:[/\\]|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:[/\\])/;
   VENDOR_TOKEN_TEST_RE = new RegExp(VENDOR_TOKEN_RE.source);
+  SECRET_FLAG_RE = new RegExp(`^${SECRET_FLAG_PATTERN}$`, "i");
 });
 
 // src/core/brain/ledger-shards.ts
@@ -4748,7 +4918,7 @@ import {
   constants as fsConstants,
   fstatSync as fstatSync3,
   lstatSync as lstatSync4,
-  readFileSync as readFileSync3,
+  readFileSync as readFileSync4,
   mkdirSync as mkdirSync5,
   openSync as openSync4,
   readdirSync,
@@ -4783,7 +4953,7 @@ var init_sync_lockfile = __esm(() => {
 });
 
 // src/core/store/local-lock.ts
-import { mkdirSync as mkdirSync6, readdirSync as readdirSync2, readFileSync as readFileSync4, statSync as statSync7, unlinkSync as unlinkSync4, writeFileSync } from "node:fs";
+import { mkdirSync as mkdirSync6, readdirSync as readdirSync2, readFileSync as readFileSync5, statSync as statSync7, unlinkSync as unlinkSync4, writeFileSync } from "node:fs";
 import { basename as basename4, dirname as dirname7, join as join8, resolve as resolve8 } from "node:path";
 function storeLockWaitMs() {
   const configured = resolveLockWaitBudgetMs();
@@ -4893,7 +5063,7 @@ function forgetHolder(lockTarget, written) {
     return;
   const path = holderPath(lockTarget);
   try {
-    if (readFileSync4(path, "utf8") !== written)
+    if (readFileSync5(path, "utf8") !== written)
       return;
   } catch {
     return;
@@ -4911,7 +5081,7 @@ function pidRuns(pid) {
 function describeLockHolder(lockTarget, now = Date.now()) {
   let holder;
   try {
-    const parsed = JSON.parse(readFileSync4(holderPath(lockTarget), "utf8"));
+    const parsed = JSON.parse(readFileSync5(holderPath(lockTarget), "utf8"));
     if (typeof parsed.pid !== "number" || typeof parsed.at !== "number" || typeof parsed.lock !== "number") {
       return null;
     }
@@ -4940,10 +5110,14 @@ function acquireDirLock(lockTarget, options) {
   const started = now();
   const ownBudgetMs = options.deadline === undefined ? options.budgetMs : Math.min(options.budgetMs, options.deadline - started);
   const budgetMs = allowedLockWaitMs(ownBudgetMs);
+  const settle = lockWaitAllowanceLeft() === null && options.deadline === undefined ? undefined : { deadline: started + budgetMs, now, sleep };
   for (let attempt = 0;; attempt++) {
     let release;
     try {
-      release = lockDirSync(lockTarget, { stale: options.staleMs });
+      release = lockDirSync(lockTarget, {
+        stale: options.staleMs,
+        ...settle === undefined ? {} : { settle }
+      });
     } catch (err) {
       if (!isLockContention(err)) {
         spendLockWait(now() - started);
@@ -5008,18 +5182,25 @@ function releaseReporting(lockTarget, release) {
   try {
     release();
   } catch (err) {
-    if (releaseReported)
-      return;
-    releaseReported = true;
     const code = err.code ?? String(err);
-    const after = code === "ENOTEMPTY" ? "a file inside it keeps it from being taken over too, so writes under it are " + "refused until that directory is removed by hand" : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` + "if it can remove it then";
+    const byHand = code === "ENOTEMPTY";
+    const key = `${resolve8(lockTarget)}\x00${byHand ? "hand" : "age"}`;
+    if (releaseReported.has(key))
+      return;
+    releaseReported.add(key);
+    if (releaseReported.size > RELEASE_REPORTED_MAX) {
+      const oldest = releaseReported.values().next().value;
+      if (oldest !== undefined)
+        releaseReported.delete(oldest);
+    }
+    const after = byHand ? "a file inside it keeps it from being taken over too, so writes under it are " + "refused until that directory is removed by hand" : `a later write may take it over once it is ${STORE_LOCK_STALE_MS / 1000} s old, ` + "if it can remove it then";
     try {
       process.stderr.write(`Open Second Brain: the store lock ${lockTarget}.lock could not be released after its ` + `work was done (${code}); the work stands, and ${after}.
 `);
     } catch {}
   }
 }
-var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, releaseReported = false;
+var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LockBusyError, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, releaseReported, RELEASE_REPORTED_MAX = 256;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
@@ -5038,10 +5219,11 @@ var init_local_lock = __esm(() => {
     }
   };
   sweptTemps = new Set;
+  releaseReported = new Set;
 });
 
 // src/core/store/clock-store.ts
-import { closeSync as closeSync5, fsyncSync as fsyncSync2, openSync as openSync5, readFileSync as readFileSync5, unlinkSync as unlinkSync5, writeFileSync as writeFileSync2 } from "node:fs";
+import { closeSync as closeSync5, fsyncSync as fsyncSync2, openSync as openSync5, readFileSync as readFileSync6, unlinkSync as unlinkSync5, writeFileSync as writeFileSync2 } from "node:fs";
 import { basename as basename5, dirname as dirname8, join as join9 } from "node:path";
 function clockFilePath(deviceStateDir, device) {
   return join9(deviceStateDir, STORE_CLOCK_DIR, `${device}.json`);
@@ -5049,7 +5231,7 @@ function clockFilePath(deviceStateDir, device) {
 function readClock(deviceStateDir, device) {
   let text;
   try {
-    text = readFileSync5(clockFilePath(deviceStateDir, device), "utf8");
+    text = readFileSync6(clockFilePath(deviceStateDir, device), "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
       return null;
@@ -5547,7 +5729,7 @@ var init_safe_fs = __esm(() => {
 });
 
 // src/core/store/relocation-target.ts
-import { readFileSync as readFileSync6 } from "node:fs";
+import { readFileSync as readFileSync7 } from "node:fs";
 import { join as join11 } from "node:path";
 function isOffsetMap(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -5564,7 +5746,7 @@ function readRelocationMarker(root) {
   const path = join11(root, STORE_RELOCATED_FILE);
   let text;
   try {
-    text = readFileSync6(path, "utf8");
+    text = readFileSync7(path, "utf8");
   } catch (err) {
     const code = err.code;
     if (code === "ENOENT" || code === "ENOTDIR")
@@ -5643,7 +5825,7 @@ function storeIdsAt(root) {
 function identityAt(path) {
   let text;
   try {
-    text = readFileSync6(path, "utf8");
+    text = readFileSync7(path, "utf8");
   } catch (err) {
     return err.code === "ENOENT" ? null : "unreadable";
   }
@@ -5935,7 +6117,7 @@ import {
   linkSync as linkSync2,
   mkdirSync as mkdirSync8,
   openSync as openSync7,
-  readFileSync as readFileSync7,
+  readFileSync as readFileSync8,
   readSync as readSync2,
   statSync as statSync8,
   unlinkSync as unlinkSync7,
@@ -5984,7 +6166,7 @@ function verifies(path, sha, size, attempts, sleepMs) {
       const fd = openRegularFileForRead(path);
       if (fd !== null) {
         try {
-          if (fstatSync5(fd).size === size && sha256Hex(readFileSync7(fd)) === sha)
+          if (fstatSync5(fd).size === size && sha256Hex(readFileSync8(fd)) === sha)
             return true;
         } finally {
           closeSync7(fd);
@@ -6118,16 +6300,16 @@ var init_blobs = __esm(() => {
 
 // src/core/store-migration/process-identity.ts
 import { spawnSync } from "node:child_process";
-import { readFileSync as readFileSync8 } from "node:fs";
+import { readFileSync as readFileSync9 } from "node:fs";
 function linuxIdentity(pid) {
-  const stat = readFileSync8(`/proc/${pid}/stat`, "utf8");
+  const stat = readFileSync9(`/proc/${pid}/stat`, "utf8");
   const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
   const ticks = fields[STAT_STARTTIME_INDEX];
   if (ticks === undefined || !/^\d+$/.test(ticks))
     return null;
   let boot = "";
   try {
-    boot = readFileSync8("/proc/sys/kernel/random/boot_id", "utf8").trim();
+    boot = readFileSync9("/proc/sys/kernel/random/boot_id", "utf8").trim();
   } catch {}
   return `linux:${boot}:${ticks}`;
 }
@@ -6214,7 +6396,7 @@ var init_holder_liveness = __esm(() => {
 });
 
 // src/core/store/process-lock.ts
-import { readFileSync as readFileSync9, statSync as statSync9, unlinkSync as unlinkSync8, writeSync as writeSync4 } from "node:fs";
+import { readFileSync as readFileSync10, statSync as statSync9, unlinkSync as unlinkSync8, writeSync as writeSync4 } from "node:fs";
 function parseHolder(text) {
   try {
     const v = JSON.parse(text);
@@ -6235,7 +6417,7 @@ function readHolder(path) {
   let mtimeMs;
   try {
     mtimeMs = statSync9(path).mtimeMs;
-    text = readFileSync9(path, "utf8");
+    text = readFileSync10(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
       return { kind: "absent" };
@@ -6303,11 +6485,11 @@ var init_relocation_marker = __esm(() => {
 });
 
 // src/core/store/format-doc.ts
-import { readFileSync as readFileSync10 } from "node:fs";
+import { readFileSync as readFileSync11 } from "node:fs";
 import { join as join15 } from "node:path";
 import { fileURLToPath } from "node:url";
 function shippedFormatDoc() {
-  shipped ??= readFileSync10(join15(fileURLToPath(new URL(".", import.meta.url)), STORE_FORMAT_FILE), "utf8");
+  shipped ??= readFileSync11(join15(fileURLToPath(new URL(".", import.meta.url)), STORE_FORMAT_FILE), "utf8");
   return shipped;
 }
 function formatDocVersion(text) {
@@ -6319,7 +6501,7 @@ function writeFormatDoc(dir) {
   const target = join15(dir, STORE_FORMAT_FILE);
   let existing = null;
   try {
-    existing = readFileSync10(target, "utf8");
+    existing = readFileSync11(target, "utf8");
   } catch {
     existing = null;
   }
@@ -6379,12 +6561,12 @@ var init_held_ledger = __esm(() => {
 });
 
 // src/core/store/store-open.ts
-import { readFileSync as readFileSync11, statSync as statSync10 } from "node:fs";
+import { readFileSync as readFileSync12, statSync as statSync10 } from "node:fs";
 import { join as join17 } from "node:path";
 function readStoreId(dir) {
   let text;
   try {
-    text = readFileSync11(join17(dir, STORE_IDENTITY_FILE), "utf8");
+    text = readFileSync12(join17(dir, STORE_IDENTITY_FILE), "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
       return null;
@@ -7620,7 +7802,7 @@ var init_fs_stamp = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash4 } from "node:crypto";
-import { closeSync as closeSync9, readFileSync as readFileSync12, readSync as readSync4, statSync as statSync11 } from "node:fs";
+import { closeSync as closeSync9, readFileSync as readFileSync13, readSync as readSync4, statSync as statSync11 } from "node:fs";
 import { join as join19, resolve as resolve11 } from "node:path";
 function ledgerPath(root) {
   const key = createHash4("sha256").update(resolve11(root)).digest("hex").slice(0, 32);
@@ -7662,7 +7844,7 @@ function load2(root) {
   let lines = [];
   if (stamp !== "absent") {
     try {
-      lines = appliedLines(JSON.parse(readFileSync12(path, "utf8")));
+      lines = appliedLines(JSON.parse(readFileSync13(path, "utf8")));
     } catch {
       lines = [];
     }
@@ -7926,7 +8108,7 @@ var init_torn_line = __esm(() => {
 
 // src/core/store/verified-prefixes.ts
 import { createHash as createHash5 } from "node:crypto";
-import { fstatSync as fstatSync7, mkdirSync as mkdirSync10, readFileSync as readFileSync13 } from "node:fs";
+import { fstatSync as fstatSync7, mkdirSync as mkdirSync10, readFileSync as readFileSync14 } from "node:fs";
 import { basename as basename8, dirname as dirname12, join as join21, relative as relative3, resolve as resolve12 } from "node:path";
 function isBlockList(raw, size) {
   if (!Array.isArray(raw) || raw.length !== Math.ceil(size / VERIFIED_PREFIXES_BLOCK_BYTES)) {
@@ -7994,7 +8176,7 @@ function parseEntries(text) {
 }
 function readEntries(file) {
   try {
-    return parseEntries(readFileSync13(file, "utf8"));
+    return parseEntries(readFileSync14(file, "utf8"));
   } catch {
     return new Map;
   }
@@ -8545,7 +8727,7 @@ var init_device_retirement = __esm(() => {
 });
 
 // src/core/store/seen-shards.ts
-import { mkdirSync as mkdirSync11, readFileSync as readFileSync14, statSync as statSync12 } from "node:fs";
+import { mkdirSync as mkdirSync11, readFileSync as readFileSync15, statSync as statSync12 } from "node:fs";
 import { createHash as createHash6 } from "node:crypto";
 import { basename as basename10, dirname as dirname14, join as join22, resolve as resolve13 } from "node:path";
 function withLocalLock2(lockTarget, fn, budgetMs) {
@@ -8605,7 +8787,7 @@ function load3(path) {
   let ledger = new Map;
   if (stamp !== "absent") {
     try {
-      ledger = parseLedger(readFileSync14(path, "utf8"));
+      ledger = parseLedger(readFileSync15(path, "utf8"));
     } catch {}
   }
   loaded2.set(path, { stamp, ledger });
@@ -9155,7 +9337,7 @@ var init_journal = __esm(() => {
 });
 
 // src/core/store/store-only.ts
-import { mkdirSync as mkdirSync12, readFileSync as readFileSync15 } from "node:fs";
+import { mkdirSync as mkdirSync12, readFileSync as readFileSync16 } from "node:fs";
 import { dirname as dirname15, join as join23 } from "node:path";
 function lookAtLegacyTree(vault) {
   if (vault === null || vault.trim() === "")
@@ -9170,7 +9352,7 @@ function markerKey(root, device) {
 }
 function readMarker() {
   try {
-    const parsed = JSON.parse(readFileSync15(markerPath2(), "utf8"));
+    const parsed = JSON.parse(readFileSync16(markerPath2(), "utf8"));
     if (!Array.isArray(parsed.switched))
       return new Set;
     return new Set(parsed.switched.filter((e) => typeof e === "object" && e !== null && typeof e.root === "string" && typeof e.device === "string").map((e) => markerKey(e.root, e.device)));
@@ -9388,7 +9570,7 @@ import {
   lstatSync as lstatSync8,
   mkdirSync as mkdirSync13,
   readdirSync as readdirSync4,
-  readFileSync as readFileSync16,
+  readFileSync as readFileSync17,
   rmdirSync as rmdirSync2,
   statSync as statSync13,
   unlinkSync as unlinkSync9,
@@ -9414,7 +9596,7 @@ function sameBytes(a, b) {
   try {
     if (statSync13(a).size !== statSync13(b).size)
       return false;
-    return readFileSync16(a).equals(readFileSync16(b));
+    return readFileSync17(a).equals(readFileSync17(b));
   } catch {
     return false;
   }
@@ -9460,7 +9642,7 @@ function copyNoClobber(file, target) {
         return false;
     }
     try {
-      writeExclusive(target, readFileSync16(temp));
+      writeExclusive(target, readFileSync17(temp));
     } catch (err) {
       if (err.code === "EEXIST")
         return false;
@@ -9800,7 +9982,7 @@ var init_stamp = __esm(() => {
 });
 
 // src/core/brain/freeze-marker.ts
-import { existsSync as existsSync8, readFileSync as readFileSync17, statSync as statSync14 } from "node:fs";
+import { existsSync as existsSync8, readFileSync as readFileSync18, statSync as statSync14 } from "node:fs";
 import { resolve as resolve16 } from "node:path";
 function markerPathIn(root) {
   return machineStatePathIn(root, BRAIN_INTERNAL_STATE_REL, FROZEN_MARKER_FILE);
@@ -9809,7 +9991,7 @@ function parseMarker(path) {
   reloadCount += 1;
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync17(path, "utf8"));
+    parsed = JSON.parse(readFileSync18(path, "utf8"));
   } catch {
     return UNREADABLE_MARKER;
   }
@@ -9907,7 +10089,7 @@ var init_freeze_marker = __esm(() => {
 
 // src/core/migration-gate.ts
 import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdirSync as mkdirSync14, readFileSync as readFileSync18, realpathSync as realpathSync4, statSync as statSync15, unlinkSync as unlinkSync10 } from "node:fs";
+import { mkdirSync as mkdirSync14, readFileSync as readFileSync19, realpathSync as realpathSync4, statSync as statSync15, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename12, dirname as dirname18, isAbsolute as isAbsolute3, join as join26, relative as relative7, resolve as resolve17, sep as sep6 } from "node:path";
 function gateRunKind(gate) {
   if (gate.run_id.startsWith("migrate-"))
@@ -9946,7 +10128,7 @@ function readGateState(source) {
     if (attempt > 0)
       sleepSync(READ_RETRY_MS);
     try {
-      text = readFileSync18(path, "utf8");
+      text = readFileSync19(path, "utf8");
     } catch (err) {
       code = String(err.code ?? "EIO");
       if (code === "ENOENT")
@@ -9978,7 +10160,7 @@ function progressPath(source = processDirsEnv()) {
 }
 function readMigrationGateProgress(runId) {
   try {
-    const parsed = JSON.parse(readFileSync18(progressPath(), "utf8"));
+    const parsed = JSON.parse(readFileSync19(progressPath(), "utf8"));
     if (parsed["run_id"] !== runId || typeof parsed["progress"] !== "string")
       return null;
     const journaled = parsed["journaled"];
@@ -10179,7 +10361,7 @@ var init_migration_gate = __esm(() => {
 });
 
 // src/core/brain/vault-identity.ts
-import { existsSync as existsSync9, readFileSync as readFileSync19, statSync as statSync16 } from "node:fs";
+import { existsSync as existsSync9, readFileSync as readFileSync20, statSync as statSync16 } from "node:fs";
 import { join as join27, resolve as resolve18 } from "node:path";
 function vaultIdentityPath(vault) {
   return ensureInsideVault(join27(vault, BRAIN_ROOT_REL, VAULT_IDENTITY_FILE), vault);
@@ -10189,7 +10371,7 @@ function readVaultIdentity(vault) {
   if (!existsSync9(path))
     return null;
   try {
-    const parsed = JSON.parse(readFileSync19(path, "utf8"));
+    const parsed = JSON.parse(readFileSync20(path, "utf8"));
     if (typeof parsed.vault_id !== "string" || parsed.vault_id.length === 0)
       return null;
     return Object.freeze({
@@ -10450,7 +10632,7 @@ var init_privacy_markers = __esm(() => {
 });
 
 // src/core/vault.ts
-import { mkdirSync as mkdirSync15, readFileSync as readFileSync20, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
+import { mkdirSync as mkdirSync15, readFileSync as readFileSync21, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { dirname as dirname19, join as join29, relative as relative8 } from "node:path";
 function blockHoldsKeyLine(block) {
   for (const line of block.split(`
@@ -10478,7 +10660,7 @@ function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
   try {
-    text = readFileSync20(path, "utf8");
+    text = readFileSync21(path, "utf8");
   } catch (err) {
     const notices = [];
     emitDegradationNotice(notices, {
@@ -12237,7 +12419,7 @@ var init_operation_scope = __esm(() => {
 });
 
 // src/core/store/dual-write.ts
-import { readFileSync as readFileSync21, realpathSync as realpathSync5 } from "node:fs";
+import { readFileSync as readFileSync22, realpathSync as realpathSync5 } from "node:fs";
 function isSameStore(handle, identity) {
   if (handle.storeId !== identity.storeId)
     return false;
@@ -12258,7 +12440,7 @@ function isDualWriteEnabled(configPath) {
 }
 function readDualWriteStatus(path = dualWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync21(path, "utf8"));
+    const parsed = JSON.parse(readFileSync22(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       skipped_no_device: typeof parsed.skipped_no_device === "number" ? parsed.skipped_no_device : 0,
@@ -12472,7 +12654,7 @@ var init_dual_write = __esm(() => {
 });
 
 // src/core/store/store-identity.ts
-import { mkdirSync as mkdirSync16, readFileSync as readFileSync22 } from "node:fs";
+import { mkdirSync as mkdirSync16, readFileSync as readFileSync23 } from "node:fs";
 import { dirname as dirname20, join as join31 } from "node:path";
 function storeIdentityPath() {
   return join31(storesStateDir(processDirsEnv()), STORE_IDENTITY_FILE2);
@@ -12486,7 +12668,7 @@ function isBinding(value) {
 function readBindingsStrict(path) {
   let text;
   try {
-    text = readFileSync22(path, "utf8");
+    text = readFileSync23(path, "utf8");
   } catch (err) {
     return err.code === "ENOENT" ? [] : null;
   }
@@ -12576,7 +12758,7 @@ var init_store_identity = __esm(() => {
 });
 
 // src/core/store/store-write.ts
-import { mkdirSync as mkdirSync17, readFileSync as readFileSync23 } from "node:fs";
+import { mkdirSync as mkdirSync17, readFileSync as readFileSync24 } from "node:fs";
 import { dirname as dirname21, join as join32 } from "node:path";
 function asStoreWriteError(err) {
   if (err instanceof StoreWriteError)
@@ -12652,7 +12834,7 @@ function storeWriteStatusPath() {
 }
 function readStoreWriteStatus(path = storeWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync23(path, "utf8"));
+    const parsed = JSON.parse(readFileSync24(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       last_reason: typeof parsed.last_reason === "string" && Object.hasOwn(REMEDIES, parsed.last_reason) ? parsed.last_reason : null,
@@ -12752,9 +12934,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   if (!Number.isFinite(timestamp.getTime())) {
     throw new Error(`invalid audit timestamp: ${record.timestamp}`);
   }
-  const line = redactRawOutput(JSON.stringify(record), {
-    maxInput: Number.POSITIVE_INFINITY
-  });
+  const line = redactedAuditLine(record);
   const effectiveVault = vault ?? configuredVaultOrUndefined();
   const context = vault !== undefined ? { vault } : {};
   if (!trailInsideVault(auditRoot, effectiveVault) && isStoreOnly(effectiveVault !== undefined ? { vault: effectiveVault } : {})) {
@@ -12777,6 +12957,191 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
   if (routed.mode === "legacy")
     return routed.value;
   return routed.records.length > 0 ? AUDIT_STORE_LEDGER_NAME : "";
+}
+function keptField(top, key, value) {
+  return top && KEPT_FIELDS.has(key) && (value === null || typeof value !== "object");
+}
+function keyWords(key) {
+  return key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2").toLowerCase().split(/[^a-z0-9]+/u).filter((word) => word !== "");
+}
+function endsWithWords(words, tail) {
+  return tail.length <= words.length && tail.every((word, k) => words[words.length - tail.length + k] === word);
+}
+function credentialKeyWords(key) {
+  const words = keyWords(key);
+  for (const tail of [[], ["key"], ["access", "key"]]) {
+    if (!endsWithWords(words, tail))
+      continue;
+    const head = words.slice(0, words.length - tail.length);
+    for (const secret of SECRET_KEYS) {
+      const parts = secret.split("_");
+      if (endsWithWords(head, parts) || head.at(-1) === parts.join(""))
+        return true;
+    }
+  }
+  return false;
+}
+function keyHidesValue(key) {
+  const entry = JSON.stringify({ [key]: 0 });
+  return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
+}
+function endsWithLabel2(text) {
+  return endsWithLabel(text, WHOLE);
+}
+function readsAcrossLines(text) {
+  const lines = text.split(/\r\n|\n|\r/u);
+  if (lines.length === 1)
+    return false;
+  if (lines.slice(0, -1).some((line) => endsWithLabel2(line)))
+    return true;
+  const joined = redactRawOutput(text, WHOLE).replace(/\r\n|\n|\r/gu, "\\n");
+  return redactRawOutput(joined, WHOLE) !== joined;
+}
+function scalarText(value) {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+function rowTexts(value, top, depth = 0, out = []) {
+  if (value === null || typeof value !== "object") {
+    out.push({ text: scalarText(value), key: false, depth });
+  } else if (Array.isArray(value)) {
+    for (const item of value) {
+      rowTexts(item, false, item !== null && typeof item === "object" ? depth + 1 : depth, out);
+    }
+  } else {
+    for (const [key, child] of Object.entries(value)) {
+      if (keptField(top, key, child))
+        continue;
+      if (!(top && RECORD_FIELDS.has(key)))
+        out.push({ text: key, key: true, depth });
+      const nested = child !== null && typeof child === "object";
+      rowTexts(child, false, nested ? depth + 1 : depth, out);
+    }
+  }
+  return out;
+}
+function valueOfKey(texts, at) {
+  const depth = texts[at].depth;
+  const next = texts[at + 1];
+  if (next === undefined)
+    return [];
+  if (!next.key && next.depth === depth)
+    return [at + 1];
+  const out = [];
+  for (let k = at + 1;k < texts.length && texts[k].depth > depth; k += 1)
+    out.push(k);
+  return out;
+}
+function nextValue(texts, at) {
+  const here = texts[at];
+  if (here.key)
+    return valueOfKey(texts, at);
+  const next = texts[at + 1];
+  if (next === undefined)
+    return [];
+  if (next.depth > here.depth) {
+    const out = [];
+    for (let k = at + 1;k < texts.length && texts[k].depth > here.depth; k += 1)
+      out.push(k);
+    return out;
+  }
+  return next.key ? [at + 1, ...valueOfKey(texts, at + 1)] : [at + 1];
+}
+function crossedTexts(rows) {
+  const texts = rows.map((row) => row.text);
+  const hidden = new Set;
+  const starts = [];
+  let at = 0;
+  for (const text of texts) {
+    starts.push(at);
+    at += text.length + 1;
+  }
+  for (const span of privateRegionSpans(texts.join(`
+`))) {
+    texts.forEach((text, k) => {
+      const start = starts[k];
+      const end = start + text.length;
+      const overlaps = span.start < end + 1 && span.end > start;
+      const inside = span.start >= start && span.end <= end;
+      if (overlaps && !inside)
+        hidden.add(k);
+    });
+  }
+  texts.forEach((text, k) => {
+    if (readsAcrossLines(text))
+      hidden.add(k);
+    if (k + 1 < texts.length && endsWithLabel2(text)) {
+      for (const place of nextValue(rows, k))
+        hidden.add(place);
+    }
+  });
+  return hidden;
+}
+function freeName(name, taken) {
+  if (!Object.hasOwn(taken, name))
+    return name;
+  let n = 2;
+  while (Object.hasOwn(taken, `${name} (${n})`))
+    n += 1;
+  return `${name} (${n})`;
+}
+function rebuilt(value, hidden, place, top, underCredential) {
+  if (value === null || typeof value !== "object") {
+    const k = place.next++;
+    if (underCredential || hidden.has(k))
+      return REDACTION_PLACEHOLDER;
+    return typeof value === "string" ? redactRawOutput(value, WHOLE) : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => rebuilt(item, hidden, place, false, underCredential));
+  }
+  const out = Object.create(null);
+  for (const [key, child] of Object.entries(value)) {
+    if (keptField(top, key, child)) {
+      out[key] = typeof child === "string" ? redactRawOutput(child, WHOLE) : child;
+      continue;
+    }
+    let name = key;
+    if (!(top && RECORD_FIELDS.has(key))) {
+      const k = place.next++;
+      name = freeName(hidden.has(k) ? REDACTION_PLACEHOLDER : redactRawOutput(key, WHOLE), out);
+    }
+    out[name] = rebuilt(child, hidden, place, false, underCredential || keyHidesValue(key));
+  }
+  return out;
+}
+function sameShape(row, scanned) {
+  if (row === null || typeof row !== "object") {
+    return typeof row === "string" ? typeof scanned === "string" : Object.is(row, scanned);
+  }
+  if (scanned === null || typeof scanned !== "object")
+    return false;
+  if (Array.isArray(row)) {
+    return Array.isArray(scanned) && row.length === scanned.length && row.every((item, k) => sameShape(item, scanned[k]));
+  }
+  if (Array.isArray(scanned))
+    return false;
+  const own = Object.values(row);
+  const theirs = Object.values(scanned);
+  return own.length === theirs.length && own.every((value, k) => sameShape(value, theirs[k]));
+}
+function redactedAuditLine(record) {
+  const tree = JSON.parse(JSON.stringify(record));
+  if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
+    throw new Error("an audit record must be a JSON object");
+  }
+  const hidden = crossedTexts(rowTexts(tree, true));
+  const row = rebuilt(tree, hidden, { next: 0 }, true, false);
+  const line = JSON.stringify(row);
+  const scanned = redactRawOutput(line, WHOLE);
+  if (scanned === line)
+    return line;
+  try {
+    const parsed = JSON.parse(scanned);
+    const kept = [...KEPT_FIELDS].every((field) => Object.is(parsed[field], row[field]));
+    if (kept && sameShape(row, parsed))
+      return scanned;
+  } catch {}
+  return line;
 }
 function configuredVaultOrUndefined() {
   try {
@@ -12828,7 +13193,7 @@ function isoWeekLabel(input) {
   const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
-var AUDIT_WEEK_SHARD_GRAMMAR, HOOK_AUDIT_TRAIL = "hook-audit", AUDIT_STORE_LEDGER_NAME;
+var AUDIT_WEEK_SHARD_GRAMMAR, HOOK_AUDIT_TRAIL = "hook-audit", AUDIT_STORE_LEDGER_NAME, WHOLE, RECORD_FIELDS, KEPT_FIELDS;
 var init_audit = __esm(() => {
   init_redactor();
   init_ledger_shards();
@@ -12844,6 +13209,16 @@ var init_audit = __esm(() => {
     extensions: Object.freeze([JSONL_LEDGER_EXT])
   });
   AUDIT_STORE_LEDGER_NAME = `store:ledgers/${DUAL_WRITE_LEDGERS.reliabilityAudit}`;
+  WHOLE = { maxInput: Number.POSITIVE_INFINITY };
+  RECORD_FIELDS = new Set([
+    "timestamp",
+    "actor",
+    "action",
+    "target",
+    "ok",
+    "details"
+  ]);
+  KEPT_FIELDS = new Set(["timestamp", "ok"]);
 });
 
 // src/core/brain/audit-dirs.ts
@@ -12898,7 +13273,7 @@ import {
   closeSync as closeSync14,
   fsyncSync as fsyncSync7,
   openSync as openSync11,
-  readFileSync as readFileSync24,
+  readFileSync as readFileSync25,
   unlinkSync as unlinkSync11,
   writeSync as writeSync7
 } from "node:fs";
@@ -12982,7 +13357,7 @@ function hasEnvelopeShape(parsed) {
 function isEnvelopeFile(keyPath) {
   let bytes;
   try {
-    bytes = readFileSync24(keyPath);
+    bytes = readFileSync25(keyPath);
   } catch {
     return false;
   }
@@ -12998,7 +13373,7 @@ function isEnvelopeBytes(bytes) {
 function readEnvelope(keyPath) {
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync24(keyPath, "utf8"));
+    parsed = JSON.parse(readFileSync25(keyPath, "utf8"));
   } catch (err) {
     throw new SecretEnvelopeError(ENVELOPE_REFUSAL_CODES.malformed, keyPath, `not parseable as an envelope: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -13210,7 +13585,7 @@ import {
   existsSync as existsSync12,
   mkdirSync as mkdirSync19,
   openSync as openSync12,
-  readFileSync as readFileSync25,
+  readFileSync as readFileSync26,
   writeFileSync as writeFileSync7,
   writeSync as writeSync8
 } from "node:fs";
@@ -13243,7 +13618,7 @@ function loadOrCreateKey(keyPath) {
       }
     }
     ensureSyncExclusionMarker(keyDir);
-    const key = readFileSync25(keyPath);
+    const key = readFileSync26(keyPath);
     if (isEnvelopeBytes(key))
       return heldKeyOrRefusal(keyPath);
     if (key.length !== KEY_BYTES) {
@@ -13342,7 +13717,7 @@ import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
   readdirSync as readdirSync7,
-  readFileSync as readFileSync26,
+  readFileSync as readFileSync27,
   renameSync as renameSync2,
   rmSync as rmSync2,
   statSync as statSync21,
@@ -13596,7 +13971,7 @@ function readStore(vault) {
 `);
     }
   }
-  const parsed = JSON.parse(readFileSync26(path, "utf8"));
+  const parsed = JSON.parse(readFileSync27(path, "utf8"));
   if (parsed === null || typeof parsed !== "object" || parsed.version !== SECRETS_SCHEMA_VERSION) {
     throw new Error(`secrets store is corrupt or from a newer version: ${path}`);
   }
@@ -13951,7 +14326,7 @@ function probeVaultDirectory(vault) {
 }
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync13, readFileSync as readFileSync28 } from "node:fs";
+import { lstatSync as lstatSync13, readFileSync as readFileSync29 } from "node:fs";
 import { join as join41 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -13968,7 +14343,7 @@ import {
 import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute5, join as join37, relative as relative10, resolve as resolve23 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync27, realpathSync as realpathSync6 } from "node:fs";
+import { readFileSync as readFileSync28, realpathSync as realpathSync6 } from "node:fs";
 import { dirname as dirname25, join as join36, resolve as resolve22 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -13995,7 +14370,7 @@ function packageRootFrom(start) {
   let current = resolve22(start);
   while (true) {
     try {
-      const manifest = JSON.parse(readFileSync27(join36(current, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync28(join36(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync6(current);
     } catch {}
@@ -14007,7 +14382,7 @@ function packageRootFrom(start) {
 }
 function installOrigin() {
   const root = packageRootFrom(dirname25(fileURLToPath2(import.meta.url)));
-  const manifest = JSON.parse(readFileSync27(join36(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync28(join36(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
   return { kind: classifyOrigin(root), root, version: manifest.version };
@@ -14857,7 +15232,7 @@ function statOf(path) {
 }
 function textOf(path) {
   try {
-    return readFileSync28(path, "utf8");
+    return readFileSync29(path, "utf8");
   } catch {
     return null;
   }
@@ -14965,7 +15340,7 @@ import {
   lstatSync as lstatSync14,
   mkdirSync as mkdirSync22,
   openSync as openSync15,
-  readFileSync as readFileSync29,
+  readFileSync as readFileSync30,
   rmSync as rmSync5,
   statSync as statSync22,
   writeSync as writeSync10,
@@ -15481,7 +15856,7 @@ function loadJsonManifest(path, name) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync29(path, "utf8"));
+    data = JSON.parse(readFileSync30(path, "utf8"));
   } catch (exc) {
     return {
       result: {
@@ -15607,7 +15982,7 @@ function checkHermesManifest(path) {
   }
   let text;
   try {
-    text = readFileSync29(path, "utf8");
+    text = readFileSync30(path, "utf8");
   } catch (exc) {
     return {
       name: "hermes_manifest",
@@ -15749,7 +16124,7 @@ function doctor(opts) {
 }
 
 // src/core/identity-reminder.ts
-import { readFileSync as readFileSync30 } from "node:fs";
+import { readFileSync as readFileSync31 } from "node:fs";
 import { dirname as dirname31, resolve as resolve28 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var TEMPLATE_PATH = resolve28(dirname31(fileURLToPath3(import.meta.url)), "..", "..", "templates", "identity-reminder.txt");
@@ -15769,7 +16144,7 @@ function loadReminderTemplate() {
   if (commonTemplateCache !== undefined)
     return commonTemplateCache;
   try {
-    commonTemplateCache = readFileSync30(TEMPLATE_PATH, "utf8").trimEnd();
+    commonTemplateCache = readFileSync31(TEMPLATE_PATH, "utf8").trimEnd();
     return commonTemplateCache;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -15787,7 +16162,7 @@ function tryReadTargetTemplate(target) {
     return cached;
   let body;
   try {
-    body = readFileSync30(PER_TARGET_PATHS[target], "utf8").trimEnd();
+    body = readFileSync31(PER_TARGET_PATHS[target], "utf8").trimEnd();
   } catch (err) {
     if (err.code !== "ENOENT")
       throw err;

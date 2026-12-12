@@ -12,7 +12,10 @@
  *   Authorization: Bearer <token> HTTP authorization header (special case)
  *
  * Each match keeps the key (and surrounding quoting) and replaces the
- * value with the literal `***REDACTED***`. The transform is
+ * value with the literal `***REDACTED***`. A change to these rules may only
+ * ever hide more than the release before it: a frozen copy of an earlier
+ * release under `tests/fixtures/redactor-baseline/` is the floor that
+ * tests/core/redactor-differential.test.ts holds this module to. The transform is
  * intentionally narrow — receipts and signals carry a disclaimer that
  * the agent must visually inspect output before posting externally.
  *
@@ -65,6 +68,9 @@ export const REDACTION_PLACEHOLDER = "***REDACTED***";
 
 const PLACEHOLDER = REDACTION_PLACEHOLDER;
 
+/** The placeholder as a regular-expression source, every metacharacter escaped. */
+const PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***";
 
 /**
@@ -112,8 +118,8 @@ export function wasScanTruncated(text: string): boolean {
  * there, so the bound never narrows what counts as private: the rule
  * fails closed and stays linear.
  */
-const PRIVATE_OPEN_TAG_RE = /<private\b[^<>]*(?:>|(?=<)|$)/gi;
-const PRIVATE_CLOSE_TAG_RE = /<\/private>/gi;
+export const PRIVATE_OPEN_TAG_RE = /<private\b[^<>]*(?:>|(?=<)|$)/gi;
+export const PRIVATE_CLOSE_TAG_RE = /<\/private>/gi;
 
 /**
  * Canonical list of secret-bearing field names. Each entry is the
@@ -141,6 +147,273 @@ export const SECRET_KEYS: ReadonlyArray<string> = [
 ];
 
 const KEY_PATTERN = SECRET_KEYS.map((k) => k.replace(/[-_]/g, "[-_]?")).join("|");
+
+/**
+ * Identifier parts in front of a credential word inside one label (`DB_`,
+ * `tenant-7-`, `app.`), for the rules that read a label from its first
+ * character: a JSON key, a block key, a command-line flag.
+ */
+const LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*";
+
+/**
+ * A short suffix after the credential word: the secret half of a key pair
+ * (`SECRET_KEY`, `AWS_SECRET_ACCESS_KEY`). Narrow on purpose: any wider
+ * suffix (`_count`, `_type`, `_url`) names something about a credential,
+ * not the credential itself.
+ */
+const LABEL_SUFFIX = "[-_](?:access[-_]?)?key";
+
+/** A whole label: identifier parts, the credential word, an optional suffix. */
+const LABEL_PATTERN = `${LABEL_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
+
+/**
+ * Bound on the reading of a quoted value that checks every character for a
+ * label ({@link keyFreeQuoted}) and on a reading across line breaks, so a
+ * quote that never closes costs a fixed amount there. It never decides
+ * where a value on one line ends: a value on one line is read to its real
+ * closing quote however long it is ({@link closedRest}), and is unfinished
+ * only when no real closing quote stands on its line.
+ */
+const QUOTED_VALUE_MAX = 4096;
+
+/**
+ * A label: a credential word that a rule reads as a label of its own,
+ * because a colon or an equals sign follows it (after a suffix, a closing
+ * quote and white space), or because it ends a command-line flag: one or
+ * two dashes where a flag may start (as {@link FLAG_VALUE_RE} reads one),
+ * at most eight identifier parts (`--app.private-key`), the word.
+ */
+const INNER_LABEL =
+  `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=]|` +
+  `(?<![^\\s"'(\\[=])-{1,2}(?:[A-Za-z0-9]+[-_.]){0,8}(?:${KEY_PATTERN})`;
+
+/**
+ * No label starts here ({@link INNER_LABEL}). A credential word with
+ * neither sign nor dash is a word of the value, and no rule starts a match
+ * on it.
+ */
+const NOT_KEY = `(?!${INNER_LABEL})`;
+
+/**
+ * How a reading escapes a quote inside a quoted value. In every reading a
+ * doubled quote is an escaped one (`'it''s'`, `"say ""hi"""`): it never
+ * ends the value, so the first quote of a pair can never leave the rest of
+ * the value standing. `backslash` also reads a backslash and the character
+ * after it as one escape; `doubled` and `none` read a backslash as an
+ * ordinary character.
+ */
+type QuoteEscape = "backslash" | "doubled" | "none";
+
+/**
+ * What may follow a closing quote: not the same quote, which would make
+ * the two a doubled quote inside the value. A quote of the other kind may
+ * follow: it is as often the end of a string the value stands in
+ * (`"PASSWORD='abc'"`) as the next part of a shell word, and reading it as
+ * more of the value would take the rest of a JSON line with it.
+ */
+function closeEnds(quote: '"' | "'"): string {
+  return `(?!${quote})`;
+}
+
+/** A character of a quoted value that is no quote and starts no escape; across line breaks with `lines`. */
+function plainChar(quote: '"' | "'", escape: QuoteEscape, lines: boolean): string {
+  return `[^${quote}${escape === "backslash" ? "\\\\" : ""}${lines ? "" : "\\r\\n"}]`;
+}
+
+/** One escape of a quoted value ({@link QuoteEscape}). */
+function escapeOf(quote: '"' | "'", escape: QuoteEscape, lines: boolean): string {
+  const pair = `${quote}${quote}`;
+  return escape === "backslash" ? `\\\\${lines ? "[\\s\\S]" : "[^\\r\\n]"}|${pair}` : pair;
+}
+
+/**
+ * The rest of a quoted value after its opening quote, through its real
+ * closing quote, with no bound: runs of plain characters between escapes,
+ * one repetition per escape. Each character is read one way only, so the
+ * reading is linear, and the engine never gives up on a long value (it
+ * gives up on a long repetition of a group with a lookahead inside, which
+ * a bounded reading has, and answers no match at all).
+ */
+function closedRest(quote: '"' | "'", escape: QuoteEscape, lines: boolean): string {
+  const plain = plainChar(quote, escape, lines);
+  return `${plain}*(?:(?:${escapeOf(quote, escape, lines)})${plain}*)*${quote}${closeEnds(quote)}`;
+}
+
+/**
+ * A quoted value read to its real closing quote - escapes and line breaks
+ * included - and only when no label starts anywhere inside it
+ * ({@link NOT_KEY}).
+ *
+ * The condition is what keeps a longer reading safe. Every rule here runs
+ * over what the rules before it left, and a label inside a quoted value
+ * may start a later match that runs on past the closing quote: a
+ * `key: value` runs to the end of its line. Hiding the whole quoted span
+ * would hide that label and leave its tail standing, where the shorter
+ * reading left the label for the later rule to find. With no label inside,
+ * no such match can start there; a credential word that is no label (no
+ * sign after it, no dash before it) starts none either. With a label
+ * inside, the rule falls back to the shorter reading it had before.
+ *
+ * The check runs on every character up to {@link QUOTED_VALUE_MAX}. A value
+ * on one line longer than that is read by a second reading with no bound:
+ * the text up to its first quote holds no label, and the value runs to its
+ * real closing quote on its line ({@link closedRest}). A bound never
+ * decides where such a value ends; the rest of the line after it (the next
+ * entry of a JSON line, its closing brace) stays as it is.
+ */
+function keyFreeQuoted(quote: '"' | "'", escape: QuoteEscape): string {
+  const unit =
+    escape === "backslash"
+      ? `[^${quote}\\\\]|\\\\${NOT_KEY}[\\s\\S]|${quote}${quote}`
+      : `[^${quote}]|${quote}${quote}`;
+  const bounded = `${quote}(?:${NOT_KEY}(?:${unit})){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}`;
+  const longer =
+    `${quote}(?=(?:${plainChar(quote, escape, false)}|${escapeOf(quote, escape, false)}){${QUOTED_VALUE_MAX + 1}})` +
+    `(?![^${quote}\\r\\n]*?(?:${INNER_LABEL}))${closedRest(quote, escape, false)}`;
+  return `(?:${bounded}|${longer})`;
+}
+
+/**
+ * Identifier parts in front of a credential word, as {@link LABEL_PREFIX}
+ * reads them, at most eight: the rules below read them inside a run once
+ * per character that may glue a label on, and an unbounded repetition of a
+ * group there is what the regular expression engine refuses on a long run,
+ * answering no match at all, so the value's own reading would be lost.
+ */
+const GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}";
+
+/** A whole credential word, a label's suffix included: no letter or digit follows it. */
+const WHOLE_KEY = `(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?(?![A-Za-z0-9])`;
+
+/**
+ * Where a label, a flag or a `Bearer` scheme is glued on inside a run with
+ * no whitespace: before a character that is no letter, digit or
+ * identifier separator and has a whole label behind it, identifier parts
+ * included (`,tenant-7-password:`), so the label stays whole for the rules
+ * that read it (the token pass hides a token-shaped one whole); or before
+ * an identifier separator with a whole credential word behind it
+ * (`-password:`). The walk over identifier parts starts only at the first
+ * kind of character, so each part is walked once.
+ */
+const GLUED_LABEL = `(?:[^A-Za-z0-9\\s._-]${GLUED_PREFIX}|[._-])${WHOLE_KEY}`;
+
+/**
+ * The rest of a whitespace-free run after a quoted value that a rule read
+ * past its first whitespace, up to a label glued on ({@link GLUED_LABEL}),
+ * whose character stays, so the label is still glued to it on a second
+ * run; a run that is itself a label from its first character is not read
+ * at all. It is bounded like a quoted value. Where the value's shorter
+ * reading stopped at that whitespace,
+ * everything after it was left to the rules that follow; a label in this
+ * run is theirs, and a tail that took it would leave its value standing.
+ */
+const GLUED_TAIL = `(?:(?!${GLUED_PREFIX}${WHOLE_KEY})(?:(?!${GLUED_LABEL})[^\\s]){0,${QUOTED_VALUE_MAX}})?`;
+
+/**
+ * A quoted value with no whitespace in it and the rest of its run: the
+ * same text the one-word reading of an assignment takes, read first so a
+ * value that reading already took whole is still taken whole, label words
+ * glued behind it included. In double quotes a backslash escapes the
+ * character after it, and in either quotes a doubled quote is an escaped
+ * one, so neither is an end of the value (`'it''s here'` has whitespace in
+ * it and is no such value). No bound: runs of plain characters between
+ * escapes.
+ */
+function quotedWord(quote: '"' | "'"): string {
+  return quote === '"'
+    ? `"[^\\s"\\\\]*(?:(?:\\\\[^\\s]|"")[^\\s"\\\\]*)*"${closeEnds('"')}[^\\s]*`
+    : `'[^\\s']*(?:''[^\\s']*)*'${closeEnds("'")}[^\\s]*`;
+}
+
+/** A quoted value that closes on its own line, escapes as the rule reads them, however long. */
+function quotedOnOneLine(quote: '"' | "'", escape: QuoteEscape): string {
+  return `${quote}${closedRest(quote, escape, false)}`;
+}
+
+/**
+ * A quoted value that holds a credential word and crosses a line break,
+ * read to its closing quote and then to the end of that line. The closing
+ * quote it finds may be the opening quote of a later label's value; that
+ * label is inside this value then, and reading on to the end of the line
+ * hides the value it opened instead of leaving it standing behind a label
+ * that is gone. Bounded ({@link QUOTED_VALUE_MAX}): a quote that does not
+ * close within it is an unfinished value ({@link unfinishedQuoted}).
+ */
+function quotedAcrossLines(quote: '"' | "'", escape: QuoteEscape): string {
+  const unit =
+    escape === "backslash"
+      ? `[^${quote}\\\\]|\\\\[\\s\\S]|${quote}${quote}`
+      : `[^${quote}]|${quote}${quote}`;
+  return `${quote}(?:${unit}){0,${QUOTED_VALUE_MAX}}${quote}${closeEnds(quote)}[^\\r\\n]*`;
+}
+
+/**
+ * A quoted value that does not close on its line: an opening quote with no
+ * real closing quote after it on that line ({@link closedRest}, which has
+ * no bound, so a long value that closes is never taken for one), escapes
+ * as the rule reads them, read to the end of the line. Every rule tries it
+ * after its readings of a value that closes, so it takes only a value none
+ * of them could end; it then hides the whole rest of the line, where a
+ * one-word reading hid the first word and left the rest of the value
+ * standing. The value is replaced by a placeholder that stays unfinished
+ * ({@link unfinishedQuote}).
+ */
+function unfinishedQuoted(quote: '"' | "'", escape: QuoteEscape): string {
+  return `${quote}(?!${closedRest(quote, escape, false)})[^\\r\\n]*`;
+}
+
+/**
+ * The token of a `Bearer` value, read as the Bearer pass reads one, up to
+ * a label glued inside its run with its own sign after it
+ * (`abc=password: …`), which is the rules' that follow. A credential word
+ * glued inside the token with no sign after it is part of the token. The
+ * token is read one character at a time up to where it ends, with no
+ * bound, so a long token is never cut and left standing; a lazy repetition
+ * of one character class keeps that linear, where a repeated group with a
+ * lookahead inside is refused by the regular expression engine on a long
+ * run.
+ */
+const BEARER_TOKEN = `[A-Za-z0-9._\\-+/=]+?(?=${GLUED_LABEL}["']?[ \\t]*[:=]|[^A-Za-z0-9._\\-+/=]|(?![\\s\\S]))`;
+
+/**
+ * The value of an assignment whose value is one word (`key=value`, a
+ * credential flag's value): a quoted value that the one-word reading
+ * takes whole is taken that way; a quoted value with whitespace in it is
+ * read to its real closing quote when no credential word stands inside it,
+ * and on through the rest of its run up to a glued label
+ * ({@link GLUED_TAIL}); a `Bearer` value is the scheme word and its token;
+ * anything else is one word. With `whole` (the rules that run after the
+ * block rules), a quoted value that holds a credential word is read to its
+ * closing quote too: on its own line, or across line breaks and then to
+ * the end of the closing quote's line ({@link quotedAcrossLines}).
+ * Without it (the env rule, which runs before the block rules and keeps
+ * the 2.6.2 reading of such a value), such a value is one word. A
+ * placeholder with a label or another placeholder glued behind it, or with
+ * a label glued on directly, is the value such a reading left on an earlier
+ * run: it is the whole value, so a second run changes nothing.
+ */
+function wordValue(singleQuoteEscape: QuoteEscape, whole: boolean): string {
+  const quoted = [
+    quotedWord('"'),
+    quotedWord("'"),
+    `${keyFreeQuoted('"', "backslash")}${GLUED_TAIL}`,
+    `${keyFreeQuoted("'", singleQuoteEscape)}${GLUED_TAIL}`,
+    ...(whole
+      ? [
+          `${quotedOnOneLine('"', "backslash")}${GLUED_TAIL}`,
+          `${quotedOnOneLine("'", singleQuoteEscape)}${GLUED_TAIL}`,
+          quotedAcrossLines('"', "backslash"),
+          quotedAcrossLines("'", singleQuoteEscape),
+        ]
+      : []),
+    unfinishedQuoted('"', "backslash"),
+    unfinishedQuoted("'", singleQuoteEscape),
+  ];
+  return (
+    `${quoted.join("|")}|Bearer[ \\t]+${BEARER_TOKEN}${GLUED_TAIL}|` +
+    `${PLACEHOLDER_PATTERN}(?=${GLUED_LABEL}|${GLUED_PREFIX}${WHOLE_KEY}|[^A-Za-z0-9\\s]${PLACEHOLDER_PATTERN})|[^\\s]+`
+  );
+}
 
 /**
  * Credential field-identifier fragments matched ONLY against a mapping's
@@ -193,7 +466,49 @@ export function isSecretKeyName(name: unknown): boolean {
 // with no separator in front of it - the same under-match `\b` already
 // had, left in place rather than widened into every word that happens to
 // end in a secret name.
-const ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)([^\\s\\r\\n]+)`, "gi");
+//
+// A label may also carry a short suffix after the credential word, the
+// spelling of a key pair's secret half (`SECRET_KEY=`,
+// `AWS_SECRET_ACCESS_KEY=`); {@link ENV_SUFFIXED_RE} reads those.
+//
+// The value runs to whitespace. A value that opens with a quote and has
+// whitespace inside is read to its real closing quote instead - escapes and
+// line breaks included - when no credential word stands inside it
+// ({@link keyFreeQuoted}), and on through the rest of its run up to a
+// label glued behind it, which keeps its own value; otherwise it is read
+// as before. A `Bearer <token>` value is one value, the scheme word and
+// the whole token, because the Bearer pass below can no longer see a
+// scheme word this pass has replaced ({@link wordValue}).
+const ENV_RE = new RegExp(
+  `(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)(${wordValue("none", false)})`,
+  "gi",
+);
+
+/**
+ * The same assignment under a label with a suffix after the credential
+ * word ({@link LABEL_SUFFIX}). It runs after every other rule, on what they
+ * left, so it only ever hides more; a quoted value is read to its real
+ * closing quote ({@link wordValue}).
+ */
+const ENV_SUFFIXED_RE = new RegExp(
+  `(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=\\s*)(${wordValue("none", true)})`,
+  "gi",
+);
+
+/**
+ * The same assignment under a whole label that the bare-token pass takes
+ * for a token (`tenant-12345678-password_KEY= value`). That pass runs
+ * before {@link ENV_SUFFIXED_RE} and replaces such a label, and then
+ * nothing names the value; so with the token pass on, this rule reads the
+ * value first and leaves the label to that pass. Under any other label the
+ * value is left to {@link ENV_SUFFIXED_RE}, as before: a base64 run of the
+ * token pass may hold the label's last word and the `=`.
+ */
+const ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(
+  `(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` +
+    `(\\s*=\\s*)(${wordValue("none", true)})`,
+  "gi",
+);
 
 // `key: value` outside of JSON quoting. Excludes the `"key": ...` JSON
 // shape and the `Authorization: Bearer X` header (handled below).
@@ -203,8 +518,89 @@ const ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=\\s*)([^\\s\\r\
 // line as this key's value and deleted a key that was never a secret. A
 // value on the next line is not a value; a value indented under the key
 // is a block, and {@link YAML_SECRET_BLOCK_RE} owns that case.
+//
+// An unquoted value runs to the end of the line, and it is never left out
+// because an earlier pass already put a placeholder into it: on a line that
+// holds several secrets that placeholder stands for another secret, and the
+// text around it is still this value. A quoted value is read to its real
+// closing quote - escapes and line breaks included - when no credential
+// word stands inside it ({@link keyFreeQuoted}); otherwise to its closing
+// quote on its own line, an escaped or doubled quote no close, and when
+// that quote is on a later line on to the end of that line: the quote may
+// open a later label's value, and the label is inside this value then. The
+// replacement keeps the value's line breaks. A value that never closes runs
+// to the end of its line and keeps an unfinished placeholder
+// ({@link unfinishedQuote}).
+// A `Bearer <placeholder>` value is the header the
+// Bearer pass already redacted: it is matched as a unit and left as it
+// stands, scheme word included, and the rest of the line is read on.
 const COLON_VALUE_RE = new RegExp(
-  `(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)("[^"]*"|'[^']*'|[^\\r\\n]+)`,
+  `(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` +
+    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` +
+    `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` +
+    `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` +
+    `"[^"]*"[^\\r\\n]*|'[^']*'[^\\r\\n]*|Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`,
+  "gi",
+);
+
+/**
+ * A `key: "value"` (or `key="value"`) whose quoted value crosses a line
+ * break, read before the single-line rules. An earlier `key: value` on the same line runs to the
+ * end of the line, and that end can sit inside this quoted value: it would
+ * then take this label with it and leave the value's later lines standing.
+ * Replaced first - the placeholder followed by the value's own line breaks
+ * - the value keeps every line where it was, and the earlier value still
+ * ends where it ended. Only a value with no credential word inside, as
+ * {@link keyFreeQuoted} explains; a value without a line break is left to
+ * the rules below. The label is read like {@link COLON_WIDE_RE} reads one,
+ * from a lookbehind: a pattern that walks identifier parts from every start
+ * position is quadratic on a long run of them.
+ */
+const COLON_QUOTED_LINES_RE = new RegExp(
+  `(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` +
+    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`,
+  "gi",
+);
+
+/**
+ * `key: value` under a label {@link COLON_VALUE_RE} does not read: a label
+ * with identifier parts in front (`DB_PASSWORD:`, `tenant-7-password:`,
+ * `app.token:`), a label with a suffix (`secret_key:`), or a label right
+ * after a quote (`"password: …` inside a string). It runs after that rule,
+ * on the text it left, so it only ever hides more. A quoted value is read
+ * like that rule reads one: to its real closing quote when no credential
+ * word stands inside it, else on its own line, else across line breaks and
+ * on to the end of the closing quote's line ({@link quotedAcrossLines}).
+ */
+const COLON_WIDE_RE = new RegExp(
+  `(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` +
+    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` +
+    `${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "doubled")}|` +
+    `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` +
+    `Bearer\\s+${PLACEHOLDER_PATTERN}|[^\\r\\n]+)`,
+  "gi",
+);
+
+const REDACTED_BEARER_VALUE_RE = new RegExp(`^Bearer\\s+${PLACEHOLDER_PATTERN}$`, "i");
+
+/**
+ * A command-line flag that names a credential (`--api-key`,
+ * `--oauth2-bearer`, `-password`). The name has to END in the credential
+ * word, so `--max-tokens` and `--token-file` are not one, and a negation
+ * (`--no-password`) takes no value.
+ */
+const SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
+
+/**
+ * `--password value` inside a command line held as one string: the word
+ * after the flag is its value, whatever its first character, read like an
+ * env value (`--password = value` included, `=` and all; {@link wordValue}).
+ * It runs after the colon rules, on the text they left, so it only ever
+ * hides more.
+ */
+const FLAG_VALUE_RE = new RegExp(
+  `(?<![^\\s"'(\\[=])(${SECRET_FLAG_PATTERN})([ \\t]+)` +
+    `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`,
   "gi",
 );
 
@@ -217,18 +613,60 @@ const COLON_VALUE_RE = new RegExp(
  * `token:\n  - a\n  - b` became `token:\n  ***REDACTED***\n  - b`.
  *
  * The backreference pins the continuation to a deeper indent than the
- * key, so a following key at the same level is never swallowed. Every
- * quantifier is bounded to a single line, so the pass stays linear.
+ * key, so a following key at the same level is never swallowed. Blank
+ * lines inside the block belong to it (a block scalar may hold them); the
+ * block ends at the first non-blank line that is not indented deeper.
+ *
+ * The head reads the whitespace after the colon once: two whitespace runs
+ * side by side around the optional block indicator split a long run of
+ * spaces every possible way before giving up, quadratic in its length. The
+ * block indicator takes its chomping and indentation marks in either
+ * order (`|-2`, `|2-`), and a comment may end the head.
  */
+const BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`;
+
 const YAML_SECRET_BLOCK_RE = new RegExp(
-  `^([ \\t]*)(${KEY_PATTERN})[ \\t]*:[ \\t]*(?:[|>][+-]?\\d{0,2})?[ \\t]*\\r?\\n` +
-    "(?:\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+",
+  `^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` +
+    "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+",
   "gim",
 );
 
-// `"key": "value"` JSON entries.
+/**
+ * The same block under a list-item key (`- token: |`). The key stands
+ * after the dash, so the mapping it belongs to is indented by the dash and
+ * the gap after it: the continuation has to be deeper than that column,
+ * which the backreferences spell as the item's indent, one character for
+ * the dash, the gap, and at least one more. A sibling key of the same item
+ * (`  other: x`) sits exactly at that column and is never swallowed.
+ */
+const YAML_SECRET_LIST_BLOCK_RE = new RegExp(
+  `^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` +
+    "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+",
+  "gim",
+);
+
+/** A whole JSON number, its fraction and exponent included. */
+const JSON_NUMBER = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?";
+
+// `"key": "value"` JSON entries. Every value, a number or a literal
+// included, becomes a JSON string, so the entry stays valid JSON.
 const JSON_ENTRY_RE = new RegExp(
-  `("(?:${KEY_PATTERN})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"|true|false|null|-?\\d+(?:\\.\\d+)?)`,
+  `("(?:${KEY_PATTERN})"\\s*:\\s*)("${closedRest('"', "backslash", true)}|${unfinishedQuoted('"', "backslash")}|true|false|null|${JSON_NUMBER})`,
+  "gi",
+);
+
+/**
+ * A JSON or Python-literal entry under a key {@link JSON_ENTRY_RE} does not
+ * read: a key with identifier parts around the credential word
+ * (`"db_password"`, `"secret_key"`), or a key in single quotes
+ * (`{'password': …}`). No rule before read these entries, so the value is
+ * taken only when no credential word stands inside it.
+ */
+const JSON_WIDE_ENTRY_RE = new RegExp(
+  `((["'])${LABEL_PATTERN}\\2\\s*:\\s*)` +
+    `(${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
+    `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` +
+    `true|false|null|none|${JSON_NUMBER})`,
   "gi",
 );
 
@@ -236,7 +674,14 @@ const JSON_ENTRY_RE = new RegExp(
 // redacts `authorization: ...` lines, but the canonical HTTP header is
 // common enough that we preserve the `Bearer ` prefix for readability
 // and only replace the token portion.
-const BEARER_RE = /\b(Bearer\s+)([A-Za-z0-9._\-+/=]+)/gi;
+//
+// After `bearer = value`, which {@link ENV_RE} has already redacted, the
+// "token" is the assignment sign and that placeholder: both go as one, so
+// the line does not end up with two placeholders side by side.
+const BEARER_RE = new RegExp(
+  `\\b(Bearer\\s+)(=\\s*${PLACEHOLDER_PATTERN}|[A-Za-z0-9._\\-+/=]+)`,
+  "gi",
+);
 
 // A bare JSON Web Token: three base64url segments joined by dots. The
 // shape carries no key=value assignment for the passes above and no
@@ -515,6 +960,15 @@ const BASE64_SECRET_RE = new RegExp(
   "g",
 );
 
+/** {@link HIGH_ENTROPY_TOKEN_RE} as a test of one whole run. */
+const HIGH_ENTROPY_RUN_RE =
+  /^(?=[A-Za-z0-9_-]{24,200}$)(?=[A-Za-z0-9_-]{0,199}[A-Za-z])(?=[A-Za-z0-9_-]{0,199}\d)/;
+
+/** Whether the bare-token pass replaces `run`, a whole run of letters, digits, `_` and `-`. */
+function bareTokenPassTakes(run: string): boolean {
+  return HIGH_ENTROPY_RUN_RE.test(run) && !isPreservedIdentifier(run);
+}
+
 function redactBareTokens(text: string): string {
   return text
     .replace(VENDOR_TOKEN_RE, PLACEHOLDER)
@@ -694,14 +1148,26 @@ function redactInfraTopology(text: string): string {
 // the bare-token pass), so the quoting is applied once at the end over the
 // frontmatter block rather than at each producer.
 
-const PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** Leading `---` fenced block of a markdown document, captured in parts. */
 const FRONTMATTER_BLOCK_RE = /^(---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/;
 
 /** `key: ***REDACTED***…` at the start of a mapping value. */
 const FRONTMATTER_SCALAR_RE = new RegExp(
   `^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`,
+  "gm",
+);
+
+/**
+ * `key: "***REDACTED***" more` - a quoted placeholder with more text after
+ * it on the line. The colon rule writes this when a quoted value has more
+ * text after its closing quote: the value ends there, and a secret after it
+ * is replaced on its own. In YAML the rest of the line is ONE scalar, and a
+ * quoted scalar with text after it does not parse, so inside frontmatter
+ * the value is collapsed to the one quoted placeholder. A tail that is only
+ * a comment is valid YAML and is kept.
+ */
+const FRONTMATTER_QUOTED_TAIL_RE = new RegExp(
+  `^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)("${PLACEHOLDER_PATTERN}"|'${PLACEHOLDER_PATTERN}')[ \\t]+[^\\s#][^\\r\\n]*$`,
   "gm",
 );
 
@@ -733,6 +1199,10 @@ function quoteRedactedFrontmatter(text: string): string {
     (_match, open: string, body: string, close: string) =>
       open +
       body
+        .replace(
+          FRONTMATTER_QUOTED_TAIL_RE,
+          (_m, prefix: string, quoted: string) => `${prefix}${quoted}`,
+        )
         .replace(FRONTMATTER_SCALAR_RE, (_m, prefix: string, value: string) =>
           value.startsWith('"') ? `${prefix}${value}` : `${prefix}${quoteYamlScalar(value)}`,
         )
@@ -748,7 +1218,7 @@ function quoteRedactedFrontmatter(text: string): string {
 }
 
 /** One outermost private region: `[start, end)`, tags included. */
-interface PrivateRegionSpan {
+export interface PrivateRegionSpan {
   readonly start: number;
   readonly end: number;
 }
@@ -760,7 +1230,7 @@ interface PrivateRegionSpan {
  * once and reused until the scan passes them, so a run of nested opens
  * before one far close no longer re-scans to that close per open.
  */
-function privateRegionSpans(text: string): PrivateRegionSpan[] {
+export function privateRegionSpans(text: string): PrivateRegionSpan[] {
   const spans: PrivateRegionSpan[] = [];
   const open = new RegExp(PRIVATE_OPEN_TAG_RE.source, "gi");
   const close = new RegExp(PRIVATE_CLOSE_TAG_RE.source, "gi");
@@ -883,6 +1353,108 @@ export interface RawScanResult {
 }
 
 /**
+ * The line breaks of a replaced span, to follow its placeholder. A span
+ * that crosses a line break - a quoted value read to its real closing
+ * quote - would otherwise join two lines into one, and a rule that reads to
+ * the end of a line would then run on into text that was never its value
+ * and could hide a later label while leaving that label's own value, which
+ * crosses the next break, standing.
+ */
+function lineBreaksOf(span: string): string {
+  return span.match(/\r\n|\n|\r/g)?.join("") ?? "";
+}
+
+/**
+ * Whether a match ends where its line ends, from the offset and the whole
+ * text a replacement function receives after its groups.
+ */
+function endsLine(match: string, where: readonly unknown[]): boolean {
+  const text = where.findLast((item): item is string => typeof item === "string");
+  const offset = where.findLast((item): item is number => typeof item === "number");
+  if (text === undefined || offset === undefined) return false;
+  const next = text.charCodeAt(offset + match.length);
+  return Number.isNaN(next) || next === 0x0a || next === 0x0d;
+}
+
+/**
+ * The quote a value opens with when the value never closes it and runs to
+ * the end of its line ({@link unfinishedQuoted}), else null. A doubled
+ * quote is no close, and a backslash escapes the character after it in
+ * either kind of quotes: the readings differ in whether a backslash
+ * escapes in single quotes, and this check takes the wider one, so a
+ * value any reading left open keeps an unfinished placeholder. Such a value is replaced by the opening
+ * quote and the placeholder, with no closing quote and none of the line
+ * breaks a reading to an escaped quote on a later line took (they would
+ * leave blank lines where the value stood, and a blank line ends a
+ * paragraph the ask check reads as one line): the value is still
+ * unfinished, so a later read of the same text joined to its next line
+ * (the ask check makes each paragraph one line) reads that line as more of
+ * the value and hides it too, where a closed placeholder would end the
+ * value there and leave the rest standing. A second run reads the same
+ * unfinished value and writes the same text.
+ */
+function unfinishedQuote(value: string, atLineEnd: boolean): '"' | "'" | null {
+  const quote = value[0];
+  if (!atLineEnd || (quote !== '"' && quote !== "'")) return null;
+  for (let k = 1; k < value.length; k += 1) {
+    const char = value[k];
+    if (char === "\\" || (char === quote && value[k + 1] === quote)) k += 1;
+    else if (char === quote) return null;
+  }
+  return quote;
+}
+
+/** The placeholder in the quotes `value` opened with, if any. */
+function quotedPlaceholder(value: string): string {
+  if (value.startsWith('"')) return `"${PLACEHOLDER}"`;
+  if (value.startsWith("'")) return `'${PLACEHOLDER}'`;
+  return PLACEHOLDER;
+}
+
+/**
+ * The replacement for a `key: value` match. A `Bearer <placeholder>` value
+ * stays as the Bearer pass left it; any other value becomes one quoted
+ * placeholder, quoted even when the source value was bare: the placeholder
+ * opens with `*`, which YAML reads as an alias node, so an unquoted
+ * replacement turns a valid mapping into a parse error.
+ */
+function redactColonValue(
+  match: string,
+  key: string,
+  sep: string,
+  value: string,
+  ...where: unknown[]
+): string {
+  if (REDACTED_BEARER_VALUE_RE.test(value)) return match;
+  const breaks = lineBreaksOf(value);
+  const open = unfinishedQuote(value, endsLine(match, where));
+  if (open !== null) return `${key}${sep}${open}${PLACEHOLDER}`;
+  if (value.startsWith("'") && value.endsWith("'")) return `${key}${sep}'${PLACEHOLDER}'${breaks}`;
+  return `${key}${sep}"${PLACEHOLDER}"${breaks}`;
+}
+
+/**
+ * The replacement for an assignment or a flag whose value is read as one
+ * word ({@link wordValue}): the label and its sign kept, the value one
+ * placeholder with the value's line breaks after it, or the opening quote
+ * and the placeholder for a value that never closes ({@link unfinishedQuote});
+ * a flag's own `=` belongs to its value.
+ */
+function wordValueReplacement(
+  match: string,
+  label: string,
+  sep: string,
+  value: string,
+  ...where: unknown[]
+): string {
+  const bare = value.replace(/^=[ \t]*/u, "");
+  const open = unfinishedQuote(bare, endsLine(match, where));
+  return open !== null
+    ? `${label}${sep}${open}${PLACEHOLDER}`
+    : `${label}${sep}${PLACEHOLDER}${lineBreaksOf(value)}`;
+}
+
+/**
  * The scanning form of {@link redactRawOutput}, returning the redacted
  * text together with whether the scan window was exceeded. Every caller
  * that has to REFUSE on a partial scan (the egress guard, through
@@ -914,14 +1486,27 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // keeps it off the `"key":` portion, but if we ran COLON_VALUE_RE
   // first, a value like `"token": "abc123"` could be partially
   // mangled).
-  out = out.replace(JSON_ENTRY_RE, (_match, keyPart: string, value: string) => {
-    if (value.startsWith('"')) return `${keyPart}"${PLACEHOLDER}"`;
-    return `${keyPart}${PLACEHOLDER}`;
-  });
+  // A value that never closes keeps its opening quote and no closing one
+  // ({@link unfinishedQuote}), in every rule below.
+  out = out.replace(
+    JSON_ENTRY_RE,
+    (match: string, keyPart: string, value: string, ...where: unknown[]) => {
+      const open = unfinishedQuote(value, endsLine(match, where));
+      return open !== null ? `${keyPart}${open}${PLACEHOLDER}` : `${keyPart}"${PLACEHOLDER}"`;
+    },
+  );
+  // The value is quoted as the key is, a number or a literal included.
+  out = out.replace(
+    JSON_WIDE_ENTRY_RE,
+    (match: string, keyPart: string, quote: string, value: string, ...where: unknown[]) => {
+      const open = unfinishedQuote(value, endsLine(match, where));
+      return open !== null
+        ? `${keyPart}${open}${PLACEHOLDER}`
+        : `${keyPart}${quote}${PLACEHOLDER}${quote}${lineBreaksOf(value)}`;
+    },
+  );
 
-  out = out.replace(ENV_RE, (_match, key: string, sep: string) => {
-    return `${key}${sep}${PLACEHOLDER}`;
-  });
+  out = out.replace(ENV_RE, wordValueReplacement);
 
   // Bearer headers BEFORE the generic colon rule.
   out = out.replace(BEARER_RE, (_match, prefix: string) => `${prefix}${PLACEHOLDER}`);
@@ -938,28 +1523,46 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
     YAML_SECRET_BLOCK_RE,
     (_match, indent: string, key: string) => `${indent}${key}: "${PLACEHOLDER}"\n`,
   );
+  out = out.replace(
+    YAML_SECRET_LIST_BLOCK_RE,
+    (_match, indent: string, gap: string, key: string) =>
+      `${indent}-${gap}${key}: "${PLACEHOLDER}"\n`,
+  );
 
-  out = out.replace(COLON_VALUE_RE, (match, key: string, sep: string, value: string) => {
-    if (value.includes(PLACEHOLDER)) return match;
-    if (value.startsWith('"') && value.endsWith('"')) {
-      return `${key}${sep}"${PLACEHOLDER}"`;
-    }
-    if (value.startsWith("'") && value.endsWith("'")) {
-      return `${key}${sep}'${PLACEHOLDER}'`;
-    }
-    // Quoted even when the source value was bare: the placeholder opens
-    // with `*`, which YAML reads as an alias node, so an unquoted
-    // replacement turns a valid mapping into a parse error.
-    return `${key}${sep}"${PLACEHOLDER}"`;
-  });
+  out = out.replace(
+    COLON_QUOTED_LINES_RE,
+    (match: string, key: string, sep: string, value: string) => {
+      const breaks = lineBreaksOf(value);
+      return breaks === "" ? match : `${key}${sep}${quotedPlaceholder(value)}${breaks}`;
+    },
+  );
+  out = out.replace(COLON_VALUE_RE, redactColonValue);
+  out = out.replace(COLON_WIDE_RE, redactColonValue);
+  out = out.replace(FLAG_VALUE_RE, wordValueReplacement);
+
+  // The bare-token pass AFTER every labelled rule: a label can itself be
+  // token-shaped (`tenant-12345678-password`), and replaced first it would
+  // no longer name its value for the rule that reads it.
+  if (opts.redactTokens) {
+    out = out.replace(
+      ENV_SUFFIXED_TOKEN_LABEL_RE,
+      (match: string, key: string, sep: string, value: string, ...where: unknown[]) =>
+        bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match,
+    );
+    out = redactBareTokens(out);
+  }
 
   // Infra-topology pass last: it runs on values the key/value passes
   // already left untouched (bare coordinates), and any value they redacted
   // is now a placeholder with no IP/host shape left to match.
-  if (opts.redactTokens) out = redactBareTokens(out);
-
   if (opts.redactInfra) out = redactInfraTopology(out);
   else if (opts.redactUrlCredentials) out = redactUrlCredentials(out);
+
+  // Labels with a suffix last of all, over what every rule above left: the
+  // value starts after `=`, which a base64 run of the token pass may hold,
+  // so replaced any earlier it would stop that run from hiding the label's
+  // own last word.
+  out = out.replace(ENV_SUFFIXED_RE, wordValueReplacement);
 
   // Last: a placeholder any pass above put into frontmatter value position
   // has to be quoted or the block stops parsing.
@@ -970,6 +1573,51 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
 
 export function redactRawOutput(text: string, opts: RedactRawOutputOptions = {}): string {
   return scanRawOutput(text, opts).text;
+}
+
+/**
+ * `stem`, or `stem0`, `stem1`, …: the first of them that `text` does not
+ * hold. A word set into or after a text to watch what a reading does with
+ * it is told apart from anything the text holds only when the text holds
+ * no copy of it; so it is chosen per text, never fixed.
+ */
+export function wordAbsentFrom(text: string, stem: string): string {
+  let word = stem;
+  for (let n = 0; text.includes(word); n += 1) word = `${stem}${n}`;
+  return word;
+}
+
+/**
+ * What a text that ends with a label ends in, or holds: a credential word
+ * (a suffix and a quote may follow it) and its sign, a credential flag, or
+ * a `Bearer` scheme at the very end; or a quote anywhere, which may open a
+ * value that never closes. Every rule that reads a value after its label
+ * needs one of them, so a text with none ends with no label, and the two
+ * redactor runs of {@link endsWithLabel} are spared on ordinary prose.
+ */
+const MAY_END_WITH_LABEL_RE = new RegExp(
+  `["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*[:=][ \\t]*$|` +
+    `-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$|\\bbearer$`,
+  "i",
+);
+
+/**
+ * Whether `text` ends with a label whose value would be what follows it
+ * (the next line of a paragraph made one line, the next string of a row):
+ * read with a word after it, one space apart, the redactor hides that word,
+ * and not merely as more of a value the text already holds (that value
+ * ends where the text ends). A text whose value opens a quote and never
+ * closes it ends unfinished, and its value runs on too. The word is one
+ * the text does not hold ({@link wordAbsentFrom}).
+ */
+export function endsWithLabel(text: string, opts: RedactRawOutputOptions = {}): boolean {
+  const head = text.trimEnd();
+  if (head === "" || !MAY_END_WITH_LABEL_RE.test(head)) return false;
+  const alone = redactRawOutput(head, opts);
+  if (alone.endsWith(`"${PLACEHOLDER}`) || alone.endsWith(`'${PLACEHOLDER}`)) return true;
+  const probe = wordAbsentFrom(head, "q7probe");
+  const read = redactRawOutput(`${head} ${probe}`, opts);
+  return !read.includes(probe) && read !== alone;
 }
 
 // ----- Identifiers, which are checked rather than rewritten ----------------
@@ -1136,6 +1784,22 @@ function isPlainContainer(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
+/** A whole argv item that is a credential flag ({@link SECRET_FLAG_PATTERN}). */
+const SECRET_FLAG_RE = new RegExp(`^${SECRET_FLAG_PATTERN}$`, "i");
+
+/**
+ * True when `item` is the value of the argv flag `flag`: the flag names a
+ * credential and the item is a string or a number. In an argv array the
+ * flag and its value are two leaves, and the per-leaf scan sees the value
+ * without the name that makes it one. A leading dash does not make the item
+ * another flag: a program reads the word after such a flag as its value
+ * whatever it starts with.
+ */
+function argvValueOfSecretFlag(flag: unknown, item: unknown): boolean {
+  if (typeof flag !== "string" || !SECRET_FLAG_RE.test(flag)) return false;
+  return typeof item === "number" || typeof item === "string";
+}
+
 /**
  * True for the sibling-pair shape configuration formats use for
  * environment entries: `{ name: "DB_PASSWORD", value: … }`. The credential
@@ -1217,7 +1881,9 @@ export function redactStructured(
   ): unknown => {
     if (underSecretKey) {
       if (value === null || value === undefined) return value;
-      redacted = true;
+      // A value that is already the placeholder is left as it is: nothing
+      // was hidden now.
+      if (value !== PLACEHOLDER) redacted = true;
       return PLACEHOLDER;
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
@@ -1256,8 +1922,14 @@ export function redactStructured(
       return scan.text;
     }
     if (Array.isArray(value)) {
+      // An item taken as a flag's value is no flag of its own: the item
+      // after it is no value.
+      let valueTaken = false;
       return value.map((item, index) => {
         const itemLocation = `${location}[${index}]`;
+        const isValue = index > 0 && !valueTaken && argvValueOfSecretFlag(value[index - 1], item);
+        valueTaken = isValue;
+        if (isValue) return walk(item, itemLocation, true, false);
         if (!siblingPairDeclaresSecret(item)) {
           return walk(item, itemLocation, false, underIdentifierKey);
         }

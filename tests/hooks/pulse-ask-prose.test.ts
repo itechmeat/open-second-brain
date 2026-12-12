@@ -1,25 +1,32 @@
 /**
  * What of a message a decision model may read (`src/core/pulse/ask-prose.ts`,
- * the pulse ask rule): the one fence parser, inline code by whole runs,
- * linear time on crafted messages, and, over many generated messages,
- * nothing that stands between a real fence pair, inside a private region
- * or inside an inline code span ever reaches the output.
+ * the pulse ask rule): the earlier review rounds' cases as fixed examples
+ * (the fence reading of the question-mark rule beside what the model is
+ * sent, which is nothing where the grammar cannot vouch for a text),
+ * inline code by whole runs, linear time on crafted messages, and, over
+ * many generated messages, nothing that stands between a real fence pair,
+ * inside a private region or inside an inline code span ever reaches the
+ * output. The property over the whole class is
+ * `pulse-ask-prose-property.test.ts`.
  */
 import { describe, expect, test } from "bun:test";
 
 import { questionLines } from "../../hooks/lib/pulse-ask-check.ts";
-import { ASK_TEXT_MAX_CHARS } from "../../src/core/pulse/ask-prose.ts";
+import { ASK_TEXT_MAX_CHARS, closingParts } from "../../src/core/pulse/ask-prose.ts";
+import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse/ask-verdict.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 
 /** Whole: no cut, so every line that survives is in the output. */
 const ALL = 1_000_000;
 
-describe("the fence parser", () => {
-  test("a run indented six columns past a fence opened at three is doubt: it and all after it stay code", () => {
-    // Read at the top level it is code, read inside a list item whose
-    // content starts at column three it closes the fence: the readings
-    // disagree, so nothing after it is sent.
-    const message = [
+describe("the fence reading of the question-mark rule, and what the model is sent", () => {
+  test("a run six columns past a fence opened at three: the model is sent nothing; the question-mark rule closes it only inside a list item", () => {
+    // At the top level the run is code; inside a list item whose content
+    // starts at column three it closes the fence. The grammar cannot tell
+    // the two apart, so nothing is sent. The question-mark rule reads the
+    // container the lines before established.
+    const fence = [
       "   ```",
       "const hidden = 1;",
       "      ```",
@@ -27,39 +34,82 @@ describe("the fence parser", () => {
       "   ```",
       "",
       "Waiting for your word.",
-    ].join("\n");
+    ];
+    const message = fence.join("\n");
     expect(closingProse(message, ALL)).toBe("");
+    // No list item before it: the fence is the top level's, and the run is code.
+    expect(fencedLineMask(fence)).toEqual([true, true, true, true, true, false, false]);
     expect(questionLines(message.replace("continuation", "continuation?"))).toEqual([]);
+    // Inside a list item whose content starts at column three: a closing,
+    // and the last run opens a fence that never closes.
+    const listed = ["1. The patch:", "", ...fence];
+    expect(fencedLineMask(listed)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(questionLines(listed.join("\n").replace("continuation", "continuation?"))).toEqual([
+      "confidential continuation?",
+    ]);
+    // A list item ended by an unindented paragraph after a blank line no longer holds it.
+    const ended = ["1. The patch:", "", "Then this.", "", ...fence];
+    expect(fencedLineMask(ended).slice(4)).toEqual([true, true, true, true, true, false, false]);
   });
 
-  test("a run past every reading's reach is content, and the real closing still closes", () => {
-    const message = ["   ```", "x", "       ```", "still code", "   ```", "prose"].join("\n");
+  test("a run past every reading's reach is content for the question-mark rule; for the model a nested fence-like line is doubt", () => {
+    const message = ["   ```", "   x", "       ```", "   still code", "   ```", "prose"].join("\n");
     expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, true, true, false]);
-    expect(closingProse(message, ALL)).toBe("prose");
+    expect(closingProse(message, ALL)).toBe("");
+    // Without the fence-like line the grammar holds and the prose is sent.
+    expect(closingProse(message.replace("       ```\n", ""), ALL)).toBe("prose");
   });
 
-  test("a fence opened at no indentation still closes at three", () => {
+  test("a fence opened at no indentation closes at three for the question-mark rule; the model is sent only a closing at its opening's column", () => {
     const message = ["```", "code", "   ```", "visible prose"].join("\n");
     expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, false]);
-    expect(closingProse(message, ALL)).toBe("visible prose");
+    expect(closingProse(message, ALL)).toBe("");
+    expect(closingProse(message.replace("   ```", "```"), ALL)).toBe("visible prose");
   });
 
-  test("a fence in a list item closes at its content column; a line left of it is doubt", () => {
+  test("a closing left of its opening closes the fence for the question-mark rule (review note), and the model is sent nothing", () => {
+    const message = ["  ```", "code", "```", "", "Which schema should I keep?"].join("\n");
+    expect(fencedLineMask(message.split("\n"))).toEqual([true, true, true, false, false]);
+    expect(questionLines(message)).toEqual(["Which schema should I keep?"]);
+    expect(closingProse(message, ALL)).toBe("");
+    // A six-column run inside a top-level fence stays code.
+    expect(fencedLineMask(["```", "      ```", "still code", "```", "after"])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  test("a fence in a list item closes at its content column; a line left of it ends the item and the fence", () => {
     expect(fencedLineMask(["- ```", "  code", "  ```", "prose"])).toEqual([
       true,
       true,
       true,
       false,
     ]);
-    // The list item may end there, and a new fence open: all after is code.
+    // The item ends at the line left of it, which opens a fence of its own.
     expect(fencedLineMask(["- ```", "  code", "```", "still code", "  ```", "prose"])).toEqual([
       true,
       true,
       true,
       true,
       true,
-      true,
+      false,
     ]);
+    // A fence behind a list marker is outside the grammar: nothing is sent.
+    expect(closingProse(["- ```", "  code", "  ```", "prose"].join("\n"), ALL)).toBe("");
   });
 });
 
@@ -77,16 +127,18 @@ describe("the scanner's invariants", () => {
       false,
       false,
     ]);
-    expect(closingProse(message, ALL)).toBe("Done.");
+    // For the model a fence-like run behind a marker inside a fence is doubt.
+    expect(closingProse(message, ALL)).toBe("");
   });
 
-  test("a fence opened in a quote closes only in that quote; a line out of the quote is doubt", () => {
+  test("a fence opened in a quote closes only in that quote; a line out of the quote ends it", () => {
     expect(fencedLineMask(["> ```", "> code", "> ```", "after"])).toEqual([
       true,
       true,
       true,
       false,
     ]);
+    // Out of the quote the quote ends, and the line opens a fence of its own.
     expect(fencedLineMask(["> ```", "> code", "```", "after"])).toEqual([true, true, true, true]);
   });
 
@@ -112,12 +164,186 @@ describe("invariant 6: a cut only shortens text already sanitised", () => {
   test("a label that ends a line is read with its value on the next line", () => {
     expect(closingProse("The new one:\npassword:\nhunter2 is set.", ALL)).not.toContain("hunter2");
   });
+
+  test("a label and its value parted by a line break are redacted as the model reads them, on one line", () => {
+    for (const text of [
+      "The key\napi_key\n: hunter2 is set.",
+      "Run it with --password\nhunter2 then.",
+      "api_key:\f\nhunter2 later.",
+      "token\n\u000b: hunter2 later.",
+    ])
+      for (const cut of [ALL, 600, 37]) {
+        expect(closingProse(text, cut), JSON.stringify(text)).not.toContain("hunter2");
+        expect(openingProse(text, cut) ?? "", JSON.stringify(text)).not.toContain("hunter2");
+      }
+  });
+
+  test("a block of indented value lines is hidden whole, a blank line inside it included", () => {
+    for (const label of ["password", "api_key", "token"]) {
+      const text = `The settings:\n\n${label}: |\n  alpha7\n\n  beta7\n\nWaiting for your word.`;
+      for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+        expect(read, JSON.stringify(text)).not.toContain("alpha7");
+        expect(read, JSON.stringify(text)).not.toContain("beta7");
+        expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+      }
+    }
+  });
+
+  test("a value hidden on its own line keeps the closing sentence on the next line", () => {
+    for (const head of ["password: sample7", "api_key = sample7", "--token sample7"]) {
+      const text = `${head}\nWaiting for your word.`;
+      const read = closingProse(text, ALL);
+      expect(read, JSON.stringify(text)).not.toContain("sample7");
+      expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
+  });
+
+  test("a quoted value that never closes hides its next line too, under every kind of label", () => {
+    // The first run reads such a value to the end of its line; the
+    // flattening joins the next line to it. Each sample is split after its
+    // opening quote so no secret scanner reads a value in the source.
+    for (const head of [
+      fakeCredential('password: "', "abc7"),
+      fakeCredential("password: '", "abc7"),
+      fakeCredential('DB_PASSWORD: "', "abc7"),
+      fakeCredential('password="', "abc7"),
+      fakeCredential('export PASSWORD="', "abc7"),
+      fakeCredential('--password "', "abc7"),
+      fakeCredential('SECRET_KEY="', "abc7"),
+      fakeCredential('{"password": "', "abc7"),
+      fakeCredential('{"db_password": "', "abc7"),
+      fakeCredential('password: "', ""),
+      // An escaped quote is no close, nor is a doubled single quote.
+      fakeCredential('password: "', 'abc7 \\"'),
+      fakeCredential('password="', 'abc7 \\"'),
+      fakeCredential("password: '", "abc7''s"),
+    ]) {
+      for (const text of [`${head}\nrest7 more`, `${head}\n  rest7 more`]) {
+        for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+          expect(read, JSON.stringify(text)).not.toContain("abc7");
+          expect(read, JSON.stringify(text)).not.toContain("rest7");
+        }
+      }
+    }
+  });
+
+  test("a quoted value read to an escaped quote on a later line leaves no blank line that parts its rest", () => {
+    const text = fakeCredential('password: "', 'abc7\nmid7 \\"\nrest7 more');
+    for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+      for (const part of ["abc7", "mid7", "rest7"]) expect(read, part).not.toContain(part);
+    }
+  });
+
+  test("a value on its label's line continued on deeper-indented lines is hidden whole", () => {
+    for (const head of ["password: sample7", "- api_key: sample7", "token = sample7"]) {
+      const text = `${head}\n  rest7 more\n    deeper7\nWaiting for your word.`;
+      for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+        for (const part of ["sample7", "rest7", "deeper7"]) {
+          expect(read, JSON.stringify(text)).not.toContain(part);
+        }
+        expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+      }
+    }
+  });
+});
+
+describe("the third review: placeholders the answer holds, and values wrapped after their label", () => {
+  const PH = REDACTION_PLACEHOLDER;
+
+  test("a placeholder the answer itself holds hides nothing: the closing line under it is sent", () => {
+    for (const head of [`Done. ${PH}`, `Done. "${PH}"`, `The log said ${PH}`]) {
+      const text = `${head}\n  Waiting for your word.`;
+      const parts = closingParts(text, ALL);
+      expect(parts.closing, JSON.stringify(text)).toContain("Waiting for your word.");
+      expect(parts.lastLine, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
+  });
+
+  test("a placeholder that stands as a label's value still hides the lines indented under it", () => {
+    for (const head of [`password: ${PH}`, `--token ${PH}`, fakeCredential("api_key=", PH)]) {
+      const text = `${head}\n  rest7 more\nWaiting for your word.`;
+      const read = closingProse(text, ALL);
+      expect(read, JSON.stringify(text)).not.toContain("rest7");
+      expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
+  });
+
+  test("a word in the answer that looks like the marker or the probe changes nothing", () => {
+    for (const word of ["q7probe", "q7held", "q7held0", "q7probe0"]) {
+      const kept = closingProse(`Done ${word}. ${PH}\n  Waiting for your word.`, ALL);
+      expect(kept, word).toContain("Waiting for your word.");
+      const hidden = closingProse(`${word} --password\n  sample7 tail7\n\nWaiting.`, ALL);
+      expect(hidden, word).not.toContain("sample7");
+      expect(hidden, word).not.toContain("tail7");
+      expect(hidden, word).toContain("Waiting.");
+    }
+  });
+
+  test("a value wrapped over the lines after a label that ends its line is never sent", () => {
+    for (const label of [
+      "--password",
+      "Run it with --token",
+      fakeCredential("PASS", "WORD="),
+      "api_key =",
+      "password:",
+      "Authorization: Bearer",
+      "SECRET_KEY=",
+    ]) {
+      for (const wrap of [
+        "\n  sample7\n  tail7 more",
+        "\nsample7\ntail7 more",
+        "\n    sample7 tail7",
+      ]) {
+        const text = `${label}${wrap}\n\nWaiting for your word.`;
+        for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+          expect(read, JSON.stringify(text)).not.toContain("sample7");
+          expect(read, JSON.stringify(text)).not.toContain("tail7");
+          expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+        }
+      }
+    }
+  });
+
+  test("over generated paragraphs, no part of a wrapped value survives and the next paragraph does", () => {
+    const LABELS = [
+      "--password",
+      "--api-key",
+      fakeCredential("PASS", "WORD="),
+      "token =",
+      "secret:",
+      "Authorization: Bearer",
+      "DB_PASSWORD=",
+      "q7probe --token",
+    ];
+    const next = random(0x2026_1216);
+    const pick = <T>(xs: ReadonlyArray<T>): T => xs[Math.floor(next() * xs.length)]!;
+    for (let n = 0; n < 400; n += 1) {
+      const parts: string[] = [];
+      const lines: string[] = [];
+      for (let k = 1 + Math.floor(next() * 3); k > 0; k -= 1) {
+        const words = Array.from({ length: 1 + Math.floor(next() * 3) }, () => {
+          const part = `wv${n}x${parts.length}q`;
+          parts.push(part);
+          return part;
+        });
+        lines.push(`${pick(["", "  ", "    ", "\t"])}${words.join(" ")}`);
+      }
+      const lead = pick(["", "Set it: ", "Then run "]);
+      const text = `${lead}${pick(LABELS)}\n${lines.join("\n")}\n\nClosing ${n} words.`;
+      const read = closingProse(text, ALL);
+      for (const part of parts) {
+        if (read.includes(part))
+          throw new Error(`${part} sent: ${JSON.stringify(text)} -> ${JSON.stringify(read)}`);
+      }
+      expect(read).toContain(`Closing ${n} words.`);
+    }
+  });
 });
 
 describe("inline code", () => {
-  test("two opening backticks with one closing one open no span: the rest of the paragraph goes", () => {
+  test("two opening backticks with one closing one open no span: nothing is sent", () => {
     const message = 'Run ``customerAccount = "Acme-42";` and then\n\nDone.';
-    expect(closingProse(message, ALL)).toBe("Run\nDone.");
+    expect(closingProse(message, ALL)).toBe("");
   });
 
   test("a span closes only at a run of exactly its length, and a token alone in a span stays", () => {
@@ -172,6 +398,13 @@ describe("crafted messages cost linear time", () => {
       "a label and a long run of spaces",
       `password:${" ".repeat(ASK_TEXT_MAX_CHARS - "password:ordinary prose".length)}ordinary prose`,
     ],
+    // A paragraph is made one line before the redactor reads it: many short
+    // lines of labels, separators and flags become one long line.
+    ["labels and separators on their own lines", atCap("api_key\n: x\n")],
+    ["flags on their own lines", atCap("--password\n")],
+    ["labels that end their lines", atCap("password:\n")],
+    ["a scheme that ends its lines", atCap("Authorization: Bearer\n")],
+    ["labels and open quotes", atCap('password: "\n')],
   ])("at the read limit, %s, the whole preparation is linear", (_name, text) => {
     expect(text.length).toBe(ASK_TEXT_MAX_CHARS);
     const started = performance.now();
@@ -328,8 +561,9 @@ describe("over generated documents, no secret part ever reaches the output", () 
       if (WORDS.some((w) => outs[0]!.includes(w))) prose += 1;
     }
     expect(performance.now() - started).toBeLessThan(4000);
-    // The prose around the secrets does reach the output.
-    expect(prose).toBeGreaterThan(1000);
+    // Prose around the secrets still reaches the output where the grammar holds
+    // (the share with no doubtful structure is held in pulse-ask-prose-property.test.ts).
+    expect(prose).toBeGreaterThan(50);
   });
 });
 
@@ -356,6 +590,23 @@ describe("over generated documents with credentials, no value survives any cut",
     (v) => `access_token=${v}`,
     (v) => `apiKey: ${v}`,
   ];
+  /**
+   * A label and its value parted by a line break, which the model reads
+   * as one line: the separator ends the label's line or opens the value's,
+   * white space a line is made one line over stands around the break.
+   */
+  const SPLIT: ReadonlyArray<(value: string) => string> = [
+    (v) => `password:\n${v}`,
+    (v) => `api_key\n: ${v}`,
+    (v) => `password\n= ${v}`,
+    (v) => `--password\n${v}`,
+    (v) => `--token\n${v}`,
+    (v) => `api_key:\f\n${v}`,
+    (v) => `secret:\u000b\n${v}`,
+    (v) => `token\n\u000b: ${v}`,
+    (v) => `Authorization: Bearer\n${v}`,
+    (v) => `client_secret\r\n:\t${v}`,
+  ];
   const WORDS = ["alpha", "beta", "gamma", "delta", "omega"];
 
   function document(next: () => number, case_: number): string {
@@ -366,8 +617,8 @@ describe("over generated documents with credentials, no value survives any cut",
       const value = `cv-${case_}-${k}-zz`;
       const lead = next() < 0.5 ? `${words(1 + Math.floor(next() * 4))} ` : "";
       const credential =
-        next() < 0.2
-          ? `${lead}password:\n${value} ${words(2)}`
+        next() < 0.3
+          ? `${lead}${pick(SPLIT)(value)} ${words(2)}`
           : `${lead}${pick(LABELS)(value)}${next() < 0.5 ? ` ${words(2)}` : ""}`;
       paragraphs.push(words(1 + Math.floor(next() * 12)), credential);
     }

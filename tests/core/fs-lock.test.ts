@@ -381,6 +381,40 @@ describe("a stale lock name this process may not remove", () => {
     expect(removals.calls()).toBeGreaterThan(1);
   });
 
+  test("a removal refused past a settle window the caller's deadline cut short reads held", () => {
+    // The settle window is the test for whether the removal clears; a
+    // deadline that shortened its last sleep has not run that test, so the
+    // refusal is not proven permanent and the name reads held.
+    const target = join(root, "settings.yaml");
+    const lockPath = plantStaleLock(target);
+    const removals = refuseLockRmdir(lockPath, Number.MAX_SAFE_INTEGER, () =>
+      windowsRefusal(lockPath, "EPERM", "rmdir"),
+    );
+    let now = 0;
+    const sleeps: number[] = [];
+    let caught: unknown;
+    try {
+      lockDirSync(target, {
+        stale: 2_000,
+        settle: {
+          deadline: 25,
+          now: () => now,
+          sleep: (ms) => {
+            sleeps.push(ms);
+            now += ms;
+          },
+        },
+      });
+    } catch (err) {
+      caught = err;
+    }
+    // Non-vacuous: the last sleep was cut to what the deadline left.
+    expect(sleeps).toEqual([10, 15]);
+    expect(removals.calls()).toBeGreaterThan(1);
+    expect(caught).not.toBeInstanceOf(LockRemovalRefusedError);
+    expect((caught as NodeJS.ErrnoException).code).toBe("ELOCKED");
+  });
+
   test("the waiting lock surfaces the removal refusal too, and never retries it", async () => {
     const target = join(root, "schema.yaml");
     const lockPath = plantStaleLock(target);
