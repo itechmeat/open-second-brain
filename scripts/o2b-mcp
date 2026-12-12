@@ -13,4 +13,8 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd)
 # shellcheck source=./_macos-sqlite.sh
 . "$SCRIPT_DIR/_macos-sqlite.sh"
 
+# shellcheck source=./_shared-forward.sh
+. "$SCRIPT_DIR/_shared-forward.sh"
+o2b_shared_forward "$REPO_ROOT" mcp "$@"
+
 exec bun run "$REPO_ROOT/src/cli/main.ts" mcp "$@"

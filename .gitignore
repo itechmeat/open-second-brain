@@ -49,3 +49,7 @@ sandbox-vault/
 # Operator-handed external review scratch: never tracked (security reproductions stay out of the public repository)
 .reviews/
 .grok/
+
+# The stdio forwarder's binaries: built by native/forward/build.sh (and in CI),
+# never committed.
+native/forward/bin/
