@@ -116,20 +116,34 @@ const NOTE_INPUT_OPAQUE: ReadonlySet<string> = opaqueFields(
 );
 
 /**
+ * The agent a token caller's note is recorded under, as the token was
+ * minted; undefined for a caller with no subject or a shared key.
+ */
+function noteSubjectAgent(input: Pick<AppendBrainNoteInput, "subject">): string | undefined {
+  return input.subject?.via === "token" ? input.subject.agent : undefined;
+}
+
+/**
  * The privacy verdict of the note event {@link appendBrainNote} would
  * append for `input`: its whole input (the text, raw and as the event
  * carries it, and the agent), judged as the log appender judges the
  * event, plus `inherit` (an enclosing operation). A write batch judges
- * its log lines with it before it commits.
+ * its log lines with it before it commits. The caller's credential stays
+ * opaque, but the agent a token names is the agent the event records
+ * ({@link noteSubjectAgent}), so it is judged with the event.
  */
 export function brainNotePrivacy(
   vault: string | null,
   input: Omit<AppendBrainNoteInput, "vault">,
   inherit?: PrivacyVerdict,
 ): OperationPrivacy {
+  const tokenAgent = noteSubjectAgent(input);
   return operationPrivacy(vault, {
     content: [
-      logEventPrivacyContent({ text: sanitiseNoteText(input.text) }),
+      logEventPrivacyContent({
+        text: sanitiseNoteText(input.text),
+        ...(tokenAgent === undefined ? {} : { agent: tokenAgent }),
+      }),
       callerInput(input, NOTE_INPUT_OPAQUE),
     ],
     inherit: [inherit],
@@ -170,7 +184,7 @@ function appendJudgedNote(
   // resolves through the config instead. A credential's agent is not an
   // argument - it is who is calling - and is kept as it was minted.
   const agent =
-    (input.subject?.via === "token" ? input.subject.agent : undefined) ??
+    noteSubjectAgent(input) ??
     normalizeAgentArgument(input.agent ?? null) ??
     resolveAgentName(input.configPath);
   const timestamp = isoSecond(input.now ?? new Date());
