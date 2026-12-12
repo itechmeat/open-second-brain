@@ -38,6 +38,7 @@ import { PartitionUnavailableError } from "../store/appender.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
+import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   catchUpSettings,
@@ -47,12 +48,18 @@ import {
   type ViewCatchUp,
 } from "./catch-up.ts";
 import { foldTopics } from "../topics/fold.ts";
-import { VIEW_FIXED_WORDS, VIEW_PULSE_PAGE, VIEW_RENDER_ATTEMPTS } from "./constants.ts";
+import {
+  VIEW_FIXED_WORDS,
+  VIEW_PULSE_PAGE,
+  VIEW_RENDER_ATTEMPTS,
+  VIEW_RENDER_KIND,
+} from "./constants.ts";
 import {
   applyCorrections,
   foldCorrections,
   pageLines,
   reviewedEdits,
+  withEarlierPages,
   withFixedLinesRestored,
 } from "./corrections.ts";
 import {
@@ -114,7 +121,7 @@ import {
   writePageStats,
   type PageStats,
 } from "./page-stats.ts";
-import { pageFileInside } from "./page-path.ts";
+import { isTopicArchivePage, pageFileInside } from "./page-path.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
 import { topicFolders, topicPages } from "./topic-pages.ts";
 import { viewLinks } from "./view-links.ts";
@@ -250,7 +257,39 @@ export function buildPages(
     ...topicPages(store.storeId, topics, strings, { records, rules, weeks: links.topicWeeks }),
     ...lanePages(store.storeId, shared, strings),
   ];
-  return new Map(models.map((m) => [m.page, applyCorrections(m, corrections)]));
+  const carried = withEarlierPages(corrections, earlierTopicPaths(shared, models));
+  return new Map(models.map((m) => [m.page, applyCorrections(m, carried)]));
+}
+
+/**
+ * Per live topic page, the other paths the render records name for the
+ * same topic and the same kind of page (main page or archive): the names
+ * an earlier build gave it. What the user added or hid there is carried
+ * to the page under its new name (`corrections.ts` `withEarlierPages`).
+ */
+function earlierTopicPaths(
+  shared: ReadonlyArray<StoreRecord>,
+  models: ReadonlyArray<PageModel>,
+): Map<string, string[]> {
+  const live = new Map<string, string>();
+  for (const model of models) {
+    if (model.topic !== undefined) {
+      live.set(`${model.topic}\u0000${isTopicArchivePage(model.page)}`, model.page);
+    }
+  }
+  const out = new Map<string, string[]>();
+  for (const record of shared) {
+    if (record.kind !== VIEW_RENDER_KIND) continue;
+    const page = record.body["page"];
+    const topic = record.body["topic"];
+    if (typeof page !== "string" || typeof topic !== "string") continue;
+    const target = live.get(`${topic}\u0000${isTopicArchivePage(page)}`);
+    if (target === undefined || target === page) continue;
+    const list = out.get(target) ?? [];
+    if (!list.includes(page)) list.push(page);
+    out.set(target, list);
+  }
+  return out;
 }
 
 function textOf(lines: ReadonlyArray<string>): string {

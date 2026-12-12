@@ -100,6 +100,8 @@ export interface ViewStrings {
   readonly topicWeeksMore: (count: number) => string;
   /** The heading of a history week's links to the topics its records belong to. */
   readonly historyTopics: string;
+  /** The line after the topics a week or a decisions page links: how many it does not. */
+  readonly topicsMore: (count: number) => string;
   /** A history week's link to the week before it that has a page. */
   readonly historyEarlier: (link: string) => string;
   /** A history week's link to the week after it that has a page. */
@@ -225,6 +227,7 @@ const EN: ViewStrings = {
   topicWeeks: "Weeks",
   topicWeeksMore: (count) => `and ${count} earlier ${count === 1 ? "week" : "weeks"}`,
   historyTopics: "Topics this week",
+  topicsMore: (count) => `and ${count} more ${count === 1 ? "topic" : "topics"}`,
   historyEarlier: (link) => `Earlier week: ${link}`,
   historyLater: (link) => `Later week: ${link}`,
   decisionsByTopic: "Decisions by topic",

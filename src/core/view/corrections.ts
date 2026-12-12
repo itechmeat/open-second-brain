@@ -29,6 +29,7 @@
  * Corrections fold like every register: authority, then the later clock.
  */
 
+import { shellWord } from "../shell-quote.ts";
 import { AUTHORITY_FIELD, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet, TOMBSTONE } from "../store/fold.ts";
@@ -43,7 +44,13 @@ import { VIEW_STRINGS } from "./i18n.ts";
 import { withoutRuleMarks } from "./rule-pages.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { alignable, diffLines } from "./line-diff.ts";
-import { ID_LINE_KEY, isFixedLineKey, type PageLine, type PageModel } from "./pages.ts";
+import {
+  ID_LINE_KEY,
+  isFixedLineKey,
+  isPassingFixedLineKey,
+  type PageLine,
+  type PageModel,
+} from "./pages.ts";
 import { isTopicEditRefusal, topicAddition, topicCorrection } from "./topic-edits.ts";
 
 export type { EditRecord } from "./edit-record.ts";
@@ -161,6 +168,36 @@ function correctionsOf(page: string, all: ReadonlyMap<string, PageCorrections>):
   return { overrides, additions: own.additions };
 }
 
+/**
+ * `all` with the corrections and additions recorded on each page's
+ * earlier paths (`earlier`: a live page to the paths it had before, such
+ * as a topic page an earlier build named `topics/<day>-<slug>/topic.md`)
+ * carried to it: a line the user added there, or a fixed line hidden
+ * there, stays on the page under its new name. A correction recorded on
+ * the live path wins over one recorded on an earlier path.
+ */
+export function withEarlierPages(
+  all: ReadonlyMap<string, PageCorrections>,
+  earlier: ReadonlyMap<string, ReadonlyArray<string>>,
+): ReadonlyMap<string, PageCorrections> {
+  if (earlier.size === 0) return all;
+  const out = new Map(all);
+  for (const [page, paths] of earlier) {
+    const overrides = new Map<string, string | null>();
+    const additions: Addition[] = [];
+    for (const path of [...paths, page]) {
+      const c = all.get(path);
+      if (c === undefined) continue;
+      for (const [key, value] of c.overrides) overrides.set(key, value);
+      for (const a of c.additions) {
+        if (!additions.some((b) => b.after === a.after && b.text === a.text)) additions.push(a);
+      }
+    }
+    if (overrides.size > 0 || additions.length > 0) out.set(page, { overrides, additions });
+  }
+  return out;
+}
+
 /** The page with the user's corrections and additions applied. */
 export function applyCorrections(
   model: PageModel,
@@ -255,11 +292,18 @@ function additionRecords(page: string, anchor: string | null, text: string): Edi
   return topicAddition(anchor, text) ?? [addition(page, anchor, text)];
 }
 
-/** The key of the nearest keyed line at or above `index`, the id line excluded. */
+/**
+ * The key of the nearest keyed line at or above `index`, the id line and
+ * the fixed lines that come and go with the records (a link to a week,
+ * which leaves the section when newer weeks come) excluded: an added line
+ * stays below a line that stands, such as its section's heading.
+ */
 function anchorAt(keys: ReadonlyArray<string | null>, index: number): string | null {
   for (let i = index; i >= 0; i--) {
     const key = keys[i];
-    if (key !== null && key !== undefined && key !== ID_LINE_KEY) return key;
+    if (key !== null && key !== undefined && key !== ID_LINE_KEY && !isPassingFixedLineKey(key)) {
+      return key;
+    }
   }
   return null;
 }
@@ -344,7 +388,7 @@ const REFUSAL_DETAIL: Readonly<
 
 /** The owner's command that applies a refused large edit of `page` (`accept.ts`). */
 export function viewAcceptCommand(page: string): string {
-  return `o2b view accept ${page}`;
+  return `o2b view accept ${shellWord(page)}`;
 }
 
 /** Whether a kept version's refusal was for deleting most of the page's lines. */
@@ -383,7 +427,7 @@ function earlierVersion(page: string): Refused {
     refusal: "earlier-version",
     detail:
       "an edit made on a page an earlier version rendered was kept for recovery and not " +
-      `applied; o2b view recover ${page} shows it`,
+      `applied; o2b view recover ${shellWord(page)} shows it`,
   };
 }
 
@@ -437,7 +481,9 @@ function isDeletion(record: EditRecord): boolean {
 /**
  * `edited` with every fixed line of `base` (`pages.ts` `isFixedLineKey`)
  * as the render left it: a fixed line reworded is reworded back, one
- * deleted is put back where it stood; every other change stays. The merge
+ * deleted is put back where it stood, with the blank lines beside it that
+ * were deleted with it (a section deleted whole comes back with its
+ * spacing); every other change stays. The merge
  * that keeps a user's edit of a line the render did not change then never
  * keeps an edit of a fixed line, so the next render writes it again.
  */
@@ -460,7 +506,11 @@ export function withFixedLinesRestored(
     }
     for (let p = paired; p < baseLen; p++) {
       const b = hunk.baseStart + p;
-      if (isFixedLineKey(baseKeys[b])) out.push(base[b]!);
+      const blankBesideFixed =
+        baseKeys[b] === null &&
+        base[b] === "" &&
+        (isFixedLineKey(baseKeys[b - 1]) || isFixedLineKey(baseKeys[b + 1]));
+      if (isFixedLineKey(baseKeys[b]) || blankBesideFixed) out.push(base[b]!);
     }
     out.push(...edited.slice(hunk.otherStart + paired, hunk.otherEnd));
     at = hunk.otherEnd;

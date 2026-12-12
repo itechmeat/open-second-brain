@@ -1,0 +1,95 @@
+/**
+ * The names a topic's folder and pages take on disk (spec `human-view`
+ * "Topic pages carry stable names"): a name any file system of the
+ * owner's machines accepts and keeps apart from every other page, and
+ * link lines a Markdown reader parses whole.
+ */
+import { expect, test } from "bun:test";
+
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import { newUlid } from "../../../src/core/store/ulid.ts";
+import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
+import { foldTopics } from "../../../src/core/topics/fold.ts";
+import { isTopicArchivePage, isTopicMainPage } from "../../../src/core/view/page-path.ts";
+import { viewAcceptCommand } from "../../../src/core/view/corrections.ts";
+import { linkLabel } from "../../../src/core/view/pages.ts";
+import {
+  topicArchivePath,
+  topicFolders,
+  topicPagePath,
+} from "../../../src/core/view/topic-pages.ts";
+import { RESERVED_DEVICE_NAME_RE } from "../../../src/core/view/page-path.ts";
+
+const T0 = Date.UTC(2026, 11, 1, 9);
+
+/** The folders of topics made in this order with these first titles. */
+function foldersOf(titles: ReadonlyArray<string>): Array<{ id: string; folder: string }> {
+  const ids = titles.map((_, i) => newUlid(T0 + i * 1000));
+  const records = titles.map((title, i) =>
+    buildRecord({
+      hlc: { physical: T0 + i * 1000, counter: 0 },
+      device: "dev-a",
+      agent: "seed",
+      kind: TOPIC_CREATE_KIND,
+      topic: ids[i]!,
+      body: { authority: "human", title, scope: "personal" },
+    }),
+  );
+  const folders = topicFolders(foldTopics(records));
+  return ids.map((id) => ({ id, folder: folders.get(id)! }));
+}
+
+const tail = (id: string): string => id.slice(-6).toLowerCase();
+const nameOf = (folder: string): string => folder.split("/").at(-1)!;
+
+test("a title that is a device name a file system reserves takes the id tail", () => {
+  for (const { id, folder } of foldersOf(["AUX", "Con", "COM1", "nul", "LPT9", "prn"])) {
+    expect(nameOf(folder)).toBe(`${nameOf(folder).split("-")[0]}-${tail(id)}`);
+    expect(RESERVED_DEVICE_NAME_RE.test(nameOf(folder))).toBe(false);
+  }
+});
+
+test("an empty title takes the id tail, so `untitled` is never two topics' name", () => {
+  const [a, b] = foldersOf(["!!!", "Untitled"]);
+  expect(nameOf(a!.folder)).toBe(`untitled-${tail(a!.id)}`);
+  expect(nameOf(b!.folder)).toBe(`untitled-${tail(b!.id)}`);
+});
+
+test("two names that one case-blind file system holds as one take apart", () => {
+  // Final and medial sigma are both lowercase and upper-case alike.
+  const [a, b] = foldersOf(["Λόγος", "Λόγοσ"]);
+  expect(nameOf(a!.folder)).toBe("λόγος");
+  expect(nameOf(b!.folder)).toBe(`λόγοσ-${tail(b!.id)}`);
+});
+
+test("a topic's archive name has no space and never is another topic's page name", () => {
+  const [plain, named] = foldersOf(["Brain store", "Brain store archive"]);
+  const archive = topicArchivePath(plain!.folder);
+  expect(archive).toBe("topics/brain-store/brain-store-archive.md");
+  expect(archive).not.toContain(" ");
+  expect(isTopicArchivePage(archive)).toBe(true);
+  // The topic whose own name ends in `archive` takes the id tail.
+  expect(nameOf(named!.folder)).toBe(`brain-store-archive-${tail(named!.id)}`);
+  const otherPage = topicPagePath(named!.folder);
+  expect(otherPage.split("/").at(-1)).not.toBe(archive.split("/").at(-1));
+  expect(isTopicMainPage(otherPage)).toBe(true);
+});
+
+test("the archive name this branch first gave is still known, only to retire it", () => {
+  expect(isTopicArchivePage("topics/brain-store/brain-store archive.md")).toBe(true);
+});
+
+test("a link label keeps brackets and backslashes from closing the link", () => {
+  expect(linkLabel("[v2] Search index")).toBe("\\[v2\\] Search index");
+  expect(linkLabel("a \\ b")).toBe("a \\\\ b");
+  const line = `- [${linkLabel("[v2] Search]")}](x.md)`;
+  // A CommonMark link text runs to the first unescaped `]`.
+  expect(/^- \[((?:\\.|[^\]\\])*)\]\(x\.md\)$/u.exec(line)?.[1]).toBe("\\[v2\\] Search\\]");
+});
+
+test("the command that applies a refused edit names its page as one shell word", () => {
+  expect(viewAcceptCommand("topics/x/x-archive.md")).toBe("o2b view accept topics/x/x-archive.md");
+  expect(viewAcceptCommand("topics/x/x archive.md")).toBe(
+    "o2b view accept 'topics/x/x archive.md'",
+  );
+});

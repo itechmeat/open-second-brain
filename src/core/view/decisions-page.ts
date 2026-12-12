@@ -48,7 +48,9 @@ import {
   FIXED_LINE_KEY_PREFIX,
   idLine,
   plainText,
+  linkLabel,
   relativeLink,
+  shownTopics,
   type PageLine,
   type PageModel,
   type ViewEntry,
@@ -227,12 +229,15 @@ function byTopicLines(
     { key: `${FIXED_LINE_KEY_PREFIX}h:by-topic`, text: `## ${strings.decisionsByTopic}` },
     BLANK,
   ];
-  for (const { topic, days } of [...byTopic.values()].toSorted(
-    (a, b) =>
-      compareCodeUnits(a.topic.title, b.topic.title) || compareCodeUnits(a.topic.id, b.topic.id),
-  )) {
+  const entries = [...byTopic.values()];
+  const { shown, more } = shownTopics(
+    entries.map((e) => ({ topic: e.topic, weight: e.days.length })),
+  );
+  const daysOf = new Map(entries.map((e) => [e.topic.id, e.days]));
+  for (const topic of shown) {
+    const days = daysOf.get(topic.id)!;
     const newest = [...new Set(days)].toSorted((a, b) => compareCodeUnits(b, a));
-    const link = `[${topic.title}](${relativeLink(page, topic.page)})`;
+    const link = `[${linkLabel(topic.title)}](${relativeLink(page, topic.page)})`;
     out.push({
       key: `${FIXED_LINE_KEY_PREFIX}by-topic:${topic.id}`,
       text: `- ${strings.decisionsOfTopic(
@@ -240,6 +245,12 @@ function byTopicLines(
         newest.slice(0, TOPIC_DAYS_SHOWN).join(", "),
         Math.max(0, newest.length - TOPIC_DAYS_SHOWN),
       )}`,
+    });
+  }
+  if (more > 0) {
+    out.push({
+      key: `${FIXED_LINE_KEY_PREFIX}by-topic-more`,
+      text: `- ${strings.topicsMore(more)}`,
     });
   }
   return out;

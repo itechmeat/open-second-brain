@@ -2,7 +2,7 @@
  * Topic pages, reports and sources in the human view (task 3.2, spec
  * `topics`): `topics/<name>/<name>.md` rendered through the phase 2
  * render protocol in the fixed section order, the page budget with its
- * companion archive `<name> archive.md`, a rename that keeps the page, the
+ * companion archive `<name>-archive.md`, a rename that keeps the page, the
  * user's edits landing as human topic records, and `reports/` and
  * `sources/` pages from their lane entries. Snapshots in English and
  * Russian.
@@ -72,7 +72,7 @@ function page(rel: string): string {
 }
 const topicDir = "topics/brain-store";
 const topicPage = `${topicDir}/brain-store.md`;
-const archivePage = `${topicDir}/brain-store archive.md`;
+const archivePage = `${topicDir}/brain-store-archive.md`;
 
 function seedFull(): void {
   createTopic({ description: "Store outside the vault" });
@@ -192,7 +192,7 @@ describe("topic pages", () => {
     expect(main.match(/, blocker: /g)!.length).toBe(15);
     expect(main).not.toContain("Milestone 1 ");
     expect(main).not.toContain("Blocker 2\n");
-    expect(main.trimEnd().endsWith("- [Older entries](brain-store%20archive.md)")).toBe(true);
+    expect(main.trimEnd().endsWith("- [Older entries](brain-store-archive.md)")).toBe(true);
     expect(page(archivePage)).toBe(
       [
         `<!-- open-second-brain-view store=<store> page=${archivePage} topic=<id> -->`,
@@ -385,7 +385,7 @@ describe("topic pages", () => {
         `decisions-${tail(ids[0]!)}`,
         `2026-w49-${tail(ids[1]!)}`,
         `topic-${tail(ids[2]!)}`,
-        "untitled",
+        `untitled-${tail(ids[3]!)}`,
       ].toSorted(),
     );
     for (const folder of readdirSync(view("topics"))) {

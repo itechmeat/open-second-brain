@@ -28,11 +28,16 @@ export interface TopicRef {
   readonly page: string;
 }
 
+/** A topic a history week links: the lines of that week that show its records. */
+export interface WeekTopicRef extends TopicRef {
+  readonly lines: number;
+}
+
 export interface ViewLinks {
   /** Topic id to the history week pages that show its records, newest first. */
   readonly topicWeeks: ReadonlyMap<string, ReadonlyArray<string>>;
   /** History week page to the topics whose records it shows, by title. */
-  readonly weekTopics: ReadonlyMap<string, ReadonlyArray<TopicRef>>;
+  readonly weekTopics: ReadonlyMap<string, ReadonlyArray<WeekTopicRef>>;
   /** Decision line key (`rec:<id>`) to the topic that holds its decision. */
   readonly decisionTopic: ReadonlyMap<string, TopicRef>;
 }
@@ -62,23 +67,31 @@ export function viewLinks(
     }
   }
   const topicWeeks = new Map<string, string[]>();
-  const weekTopics = new Map<string, TopicRef[]>();
+  const weekTopics = new Map<string, WeekTopicRef[]>();
   const decisionTopic = new Map<string, TopicRef>();
   for (const ref of refs.values()) {
-    const weeks = new Set<string>();
+    // Per week, the distinct lines that show the topic's records.
+    const weeks = new Map<string, Set<string>>();
     for (const id of heldRecordIds(fold, ref.id)) {
       const entry = lineOf.get(id);
       if (entry === undefined) continue;
       const { year, week } = isoWeek(entry.day);
-      weeks.add(historyPagePath(year, week));
+      const page = historyPagePath(year, week);
+      const lines = weeks.get(page) ?? new Set<string>();
+      lines.add(entry.key);
+      weeks.set(page, lines);
       if (entry.kind === "decision" && !decisionTopic.has(entry.key)) {
         decisionTopic.set(entry.key, ref);
       }
     }
     if (weeks.size === 0) continue;
-    const newestFirst = [...weeks].toSorted((a, b) => compareCodeUnits(b, a));
+    const newestFirst = [...weeks.keys()].toSorted((a, b) => compareCodeUnits(b, a));
     topicWeeks.set(ref.id, newestFirst);
-    for (const week of newestFirst) weekTopics.set(week, [...(weekTopics.get(week) ?? []), ref]);
+    for (const week of newestFirst) {
+      const list = weekTopics.get(week) ?? [];
+      list.push({ ...ref, lines: weeks.get(week)!.size });
+      weekTopics.set(week, list);
+    }
   }
   for (const [week, list] of weekTopics) {
     weekTopics.set(

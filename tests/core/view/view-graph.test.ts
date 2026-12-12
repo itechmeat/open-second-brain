@@ -223,7 +223,7 @@ test("the rendered pages form a graph whose links carry meaning", () => {
     expect(text(page)).not.toContain(MARKER);
   }
   for (const page of topicPages) {
-    const own = page.replace(/\.md$/u, " archive.md");
+    const own = page.replace(/\.md$/u, "-archive.md");
     const neighbours = [...(edges.get(page) ?? [])].filter((p) => p !== own);
     expect({ page, edges: neighbours.length >= 2 }).toEqual({ page, edges: true });
   }
@@ -241,7 +241,7 @@ test("the rendered pages form a graph whose links carry meaning", () => {
   expect(outgoing(busy).filter((t) => t.startsWith("history/"))).toHaveLength(2);
   // Only a link record links two topics.
   const linkedTopics = topicPages.flatMap((p) =>
-    outgoing(p).filter((t) => t.startsWith("topics/") && !t.endsWith(" archive.md")),
+    outgoing(p).filter((t) => t.startsWith("topics/") && !t.endsWith("-archive.md")),
   );
   expect(linkedTopics).toHaveLength(2);
 
@@ -299,4 +299,102 @@ test("an edit of a link line is ignored and the next render writes it again", ()
     .filter((r) => r.kind === "view-correction" || r.kind === "view-addition");
   expect(written).toEqual([]);
   expect(existsSync(join(dirname(join(m.view("dev-a"), topic)), "x.md"))).toBe(false);
+});
+
+const sharedIds = (): Set<string> =>
+  new Set(
+    readPartition(join(m.root("dev-a"), "shared"))
+      .flatMap((s) => s.records)
+      .map((r) => r.id),
+  );
+
+/** The view corrections and additions written since the ids `before` were read. */
+function viewEditsSince(before: ReadonlySet<string>) {
+  return readPartition(join(m.root("dev-a"), "shared"))
+    .flatMap((s) => s.records)
+    .filter((r) => !before.has(r.id))
+    .filter((r) => r.kind === "view-correction" || r.kind === "view-addition");
+}
+
+test("a link section deleted whole, its blank lines too, comes back byte for byte", () => {
+  seed();
+  render();
+  const week = "history/2026-W47.md";
+  const original = text(week);
+  const section = /\n## Topics this week\n\n(?:- .*\n)+/u.exec(original)![0];
+  const before = sharedIds();
+  writeFileSync(join(m.view("dev-a"), week), original.replace(section, "\n"));
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  expect(text(week)).toBe(original);
+  expect(viewEditsSince(before)).toEqual([]);
+});
+
+test("a line the user adds inside a link section is anchored to its heading, not to a link", () => {
+  const { topics } = seed();
+  render();
+  const topic = "topics/search-index-rebuild/search-index-rebuild.md";
+  const original = text(topic);
+  const before = sharedIds();
+  writeFileSync(
+    join(m.view("dev-a"), topic),
+    original.replace(
+      "- [2026-W49](../../history/2026-W49.md)\n",
+      "- [2026-W49](../../history/2026-W49.md)\nThe busiest week was the release.\n",
+    ),
+  );
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  const added = viewEditsSince(before);
+  expect(added).toHaveLength(1);
+  expect(added[0]!.body).toMatchObject({
+    after: `fixed:${topics[0]!}:h:weeks`,
+    text: "The busiest week was the release.",
+  });
+  expect(text(topic)).toContain("The busiest week was the release.");
+});
+
+/** How many topic pages `page` links. */
+const topicLinks = (page: string): number =>
+  outgoing(page).filter((t) => t.startsWith("topics/")).length;
+
+test("a week of many topics, and a decisions page of many, link the busiest few and count the rest", () => {
+  const monday = W0 + 7 * DAY;
+  for (let i = 0; i < 30; i++) {
+    const id = newUlid(W0 + i);
+    topicRecord(W0 + i, "topic-create", id, {
+      title: `Theme ${String(i).padStart(2, "0")}`,
+      scope: "personal",
+    });
+    // Topic i holds i % 3 + 1 notes of the week, and one decision.
+    for (let n = 0; n <= i % 3; n++) {
+      const at = monday + i * 60_000 + n;
+      topicRecord(at + 1, "assign", id, {
+        record: logEvent(at, "note", { text: `Theme ${i} note ${n}` }),
+      });
+    }
+    const decided = monday + i * 60_000 + 10;
+    topicRecord(decided + 1, "assign", id, {
+      record: logEvent(decided, "decision-record", {
+        decision: `[[theme-${i}]]`,
+        title: `Theme ${i} choice`,
+        chosen: "the first option",
+      }),
+    });
+  }
+  clock = monday + 3 * DAY;
+  render();
+  const week = text("history/2026-W44.md");
+  expect(topicLinks("history/2026-W44.md")).toBe(10);
+  expect(week).toContain("- and 20 more topics\n");
+  // The busiest topics are linked: those that hold three notes of the week.
+  expect(week).toContain("[Theme 29](");
+  expect(week).not.toContain("[Theme 00](");
+  expect(topicLinks("decisions.md")).toBe(10);
+  expect(text("decisions.md")).toContain("- and 20 more topics\n");
+  // An idle render changes no byte.
+  const before = pages().map((p) => [p, text(p)]);
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  expect(pages().map((p) => [p, text(p)])).toEqual(before);
 });

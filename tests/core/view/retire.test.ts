@@ -251,6 +251,25 @@ describe("pages leaving the view", () => {
     expect(goals.map((r) => r.body["goal"])).toEqual(["Write the short guide"]);
   });
 
+  test("a free line the user added on a page under its earlier name stays on the page", () => {
+    const id = newUlid(T0);
+    topic(id, "Docs");
+    seedTopicRecord(a, (clock += 60_000), "topic-goal", id, { goal: "Write the guide" });
+    render();
+    const old = asEarlierRelease(id, "docs", "2026-11-02-docs");
+    writeFileSync(
+      old,
+      readFileSync(old, "utf8").replace("# Docs\n", "# Docs\nAsk Mira before the release.\n"),
+    );
+    render();
+    expect(existsSync(view("topics", "2026-11-02-docs"))).toBe(false);
+    const page = readFileSync(view("topics", "docs", "docs.md"), "utf8");
+    expect(page).toContain("# Docs\nAsk Mira before the release.\n");
+    // An idle render keeps it.
+    render();
+    expect(readFileSync(view("topics", "docs", "docs.md"), "utf8")).toBe(page);
+  });
+
   test("a conflict copy a sync tool writes again while the page retires is kept and ingested later", () => {
     seedLaneEntry(a, (clock += 1000), "reports", "vector", { title: "vector" }, "Lower.");
     render();

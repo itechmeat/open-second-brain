@@ -84,9 +84,63 @@ export function relativeLink(from: string, to: string): string {
   return posix.relative(posix.dirname(from), to).replaceAll(" ", "%20");
 }
 
+/**
+ * `text` as the text of a Markdown link: a backslash and a bracket are
+ * escaped, so a title such as `[v2] Search index` never closes the link
+ * early.
+ */
+export function linkLabel(text: string): string {
+  return text.replaceAll(/[\\[\]]/gu, (c) => `\\${c}`);
+}
+
+/**
+ * How many topics a history week, or a decisions page, links; the rest
+ * are counted in one line. Those with the most lines on the page come
+ * first, so a week of an import or a busy sprint stays a page of the
+ * week, not an index of every topic.
+ */
+export const PAGE_TOPICS_SHOWN = 10;
+
+/**
+ * The topics a page links out of `all`, each with its weight on the page:
+ * the {@link PAGE_TOPICS_SHOWN} heaviest (then by title, then id), shown
+ * by title; and how many are left out.
+ */
+export function shownTopics<T extends { readonly id: string; readonly title: string }>(
+  all: ReadonlyArray<{ readonly topic: T; readonly weight: number }>,
+): { readonly shown: T[]; readonly more: number } {
+  const heaviest = all
+    .toSorted(
+      (a, b) =>
+        b.weight - a.weight ||
+        compareCodeUnits(a.topic.title, b.topic.title) ||
+        compareCodeUnits(a.topic.id, b.topic.id),
+    )
+    .slice(0, PAGE_TOPICS_SHOWN)
+    .map((x) => x.topic);
+  return {
+    shown: heaviest.toSorted(
+      (a, b) => compareCodeUnits(a.title, b.title) || compareCodeUnits(a.id, b.id),
+    ),
+    more: Math.max(0, all.length - PAGE_TOPICS_SHOWN),
+  };
+}
+
 /** Whether `key` names a fixed line ({@link FIXED_LINE_KEY_PREFIX}). */
 export function isFixedLineKey(key: string | null | undefined): boolean {
   return typeof key === "string" && key.startsWith(FIXED_LINE_KEY_PREFIX);
+}
+
+/** A fixed line that stands while its page does: a section heading, a topic's opening day. */
+const STANDING_FIXED_KEY_RE = /(?:^fixed:|:)h:[^:]*$|:opened$/u;
+
+/**
+ * Whether `key` names a fixed line that comes and goes with the records (a
+ * link to a week, a topic or a neighbour, a count): a line the user adds
+ * below one is anchored to the nearest line that stands, never to it.
+ */
+export function isPassingFixedLineKey(key: string | null | undefined): boolean {
+  return isFixedLineKey(key) && !STANDING_FIXED_KEY_RE.test(key!);
 }
 
 /** Log event types the pages show. */
@@ -413,6 +467,8 @@ interface WeekTopic {
   readonly id: string;
   readonly title: string;
   readonly page: string;
+  /** The lines of the week that show its records: the busiest topics are linked. */
+  readonly lines: number;
 }
 
 /**
@@ -459,14 +515,18 @@ export function historyPages(
     }
     const topics = weekTopics.get(path) ?? [];
     if (topics.length > 0) {
+      const { shown, more } = shownTopics(topics.map((t) => ({ topic: t, weight: t.lines })));
       lines.push(
         BLANK,
         { key: `${FIXED_LINE_KEY_PREFIX}h:topics`, text: `## ${strings.historyTopics}` },
         BLANK,
-        ...topics.map((topic) => ({
+        ...shown.map((topic) => ({
           key: `${FIXED_LINE_KEY_PREFIX}topic:${topic.id}`,
-          text: `- [${topic.title}](${relativeLink(path, topic.page)})`,
+          text: `- [${linkLabel(topic.title)}](${relativeLink(path, topic.page)})`,
         })),
+        ...(more > 0
+          ? [{ key: `${FIXED_LINE_KEY_PREFIX}topics-more`, text: `- ${strings.topicsMore(more)}` }]
+          : []),
       );
     }
     const weekLink = (other: string): string =>

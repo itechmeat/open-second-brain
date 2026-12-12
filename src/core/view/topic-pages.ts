@@ -1,11 +1,12 @@
 /**
  * Topic pages of the human view (design D7, D8; spec `topics` "Topic
- * page"; task 3.2): one folder per topic, `topics/<YYYY-MM-DD>-<slug>/`,
- * holding `topic.md` and, when the page budget overflows or questions are
- * resolved, the companion `archive.md`. Pure: the pages are a function of
- * the topic fold (`../topics/fold.ts`) and the view's fixed words.
+ * page"; task 3.2): one folder per topic, `topics/<name>/`, holding
+ * `<name>.md` and, when the page budget overflows or questions are
+ * resolved, the companion `<name>-archive.md`. Pure: the pages are a
+ * function of the topic fold (`../topics/fold.ts`) and the view's fixed
+ * words.
  *
- * `topic.md`, in a fixed section order: the title, the one-line
+ * The page, in a fixed section order: the title, the one-line
  * description, the status line, the goal, milestones, decisions, open
  * questions, the log (newest first) and the related section. The goal,
  * milestones, decisions, open questions and log are left out when empty;
@@ -28,13 +29,12 @@
  *    into this one, and the archive link.
  *
  * Page budget (`TOPIC_PAGE_BUDGET`): the oldest done milestones, decisions
- * and log entries over their section's budget move to `archive.md`, with
+ * and log entries over their section's budget move to the archive, with
  * the resolved questions. Open milestones and open questions never move.
  *
- * The folder is the UTC day of the topic's creation and a slug of its
- * current title, so a rename moves the page (the renderer retires the old
- * folder). Two topics that take the same folder are told apart by the
- * tail of their id. Every line carries a key `t:<topic id>:...` naming
+ * The name is a slug of the topic's first title ({@link topicFolders}), so
+ * a rename keeps the page where it is. Two topics that take the same name
+ * are told apart by the tail of their id. Every line carries a key `t:<topic id>:...` naming
  * what it shows, so an edit maps back to a topic record (`topic-edits.ts`).
  */
 
@@ -54,11 +54,13 @@ import type { EarnedLogClass, ViewStrings } from "./i18n.ts";
 import {
   FIXED_LINE_KEY_PREFIX,
   ID_LINE_KEY,
+  linkLabel,
   plainText,
   relativeLink,
   type PageLine,
   type PageModel,
 } from "./pages.ts";
+import { RESERVED_DEVICE_NAME_RE } from "./page-path.ts";
 import type { ViewHeldRecord } from "./topic-held.ts";
 
 /** Longest slug of a topic folder, in code points. */
@@ -119,8 +121,24 @@ const RESERVED_NAMES: ReadonlySet<string> = new Set([
   "sources",
   "topic",
   "archive",
+  // The name of a title with no word: two such topics never share it.
+  "untitled",
 ]);
-const RESERVED_SHAPE_RE = /^(?:\d{4}|\d{4}-w\d{2}|o2b-.*|board-.*)$/u;
+/**
+ * Shapes no topic takes as they are: a year, a history week, the product's
+ * and the board's own prefixes, and a name ending in the archive suffix
+ * (another topic's archive page has that file name).
+ */
+const RESERVED_SHAPE_RE = /^(?:\d{4}|\d{4}-w\d{2}|o2b-.*|board-.*|.*-archive)$/u;
+
+/**
+ * The key two names collide under on a file system that ignores case (the
+ * default on Windows and macOS): final and medial sigma, for one, are
+ * both lowercase and one name there.
+ */
+function caseBlind(name: string): string {
+  return name.toUpperCase().toLowerCase();
+}
 
 function dayOf(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
@@ -197,10 +215,14 @@ export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): M
   for (const topic of renderedTopics(fold, options)) {
     const slug = topicSlug(topic.firstTitle === "" ? topic.title : topic.firstTitle);
     const tail = topic.id.slice(-6).toLowerCase();
-    const reserved = RESERVED_NAMES.has(slug) || RESERVED_SHAPE_RE.test(slug);
-    let name = taken.has(slug) || reserved ? `${slug}-${tail}` : slug;
-    for (let n = 2; taken.has(name); n++) name = `${slug}-${tail}-${n}`;
-    taken.add(name);
+    // A device name Windows reserves is refused there as a file or a folder.
+    const reserved =
+      RESERVED_NAMES.has(slug) ||
+      RESERVED_SHAPE_RE.test(slug) ||
+      RESERVED_DEVICE_NAME_RE.test(slug);
+    let name = taken.has(caseBlind(slug)) || reserved ? `${slug}-${tail}` : slug;
+    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${slug}-${tail}-${n}`;
+    taken.add(caseBlind(name));
     out.set(topic.id, `${VIEW_TOPICS_DIR}/${name}`);
   }
   return out;
@@ -211,7 +233,7 @@ export function topicPagePath(folder: string): string {
   return `${folder}/${folder.split("/").at(-1)!}${VIEW_PAGE_EXT}`;
 }
 
-/** The archive page of a topic in `folder`: `<name> archive.md`. */
+/** The archive page of a topic in `folder`: `<name>-archive.md`. */
 export function topicArchivePath(folder: string): string {
   return `${folder}/${folder.split("/").at(-1)!}${VIEW_TOPIC_ARCHIVE_SUFFIX}${VIEW_PAGE_EXT}`;
 }
@@ -452,7 +474,7 @@ function relatedLines(
     if (folder === undefined || other === undefined) continue;
     out.push({
       key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:link:${id}`,
-      text: `- [${plainText(other.title)}](${relativeLink(c.page, topicPagePath(folder))})`,
+      text: `- [${linkLabel(plainText(other.title))}](${relativeLink(c.page, topicPagePath(folder))})`,
     });
   }
   for (const merged of [...fold.topics.values()]

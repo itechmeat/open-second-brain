@@ -86,8 +86,18 @@ export const VIEW_TOPICS_DIR = "topics";
  */
 export const VIEW_TOPIC_PAGE = "topic.md";
 
-/** What a topic's archive page adds to the topic's name: `<name> archive.md`. */
-export const VIEW_TOPIC_ARCHIVE_SUFFIX = " archive";
+/**
+ * What a topic's archive page adds to the topic's name: `<name>-archive.md`.
+ * No space: the first line's marker is a space-separated list of
+ * `key=value` fields, and a recovery command names the page as one word.
+ */
+export const VIEW_TOPIC_ARCHIVE_SUFFIX = "-archive";
+
+/**
+ * The archive suffix this release first wrote (`<name> archive.md`), never
+ * released: such a page is recognized only to retire it.
+ */
+export const VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED = " archive";
 
 /** The companion archive of a topic page as an earlier release named it (see {@link VIEW_TOPIC_PAGE}). */
 export const VIEW_TOPIC_ARCHIVE_PAGE = "archive.md";

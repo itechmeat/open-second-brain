@@ -30,6 +30,7 @@ import {
   VIEW_SOURCES_DIR,
   VIEW_TOPIC_ARCHIVE_PAGE,
   VIEW_TOPIC_ARCHIVE_SUFFIX,
+  VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED,
   VIEW_TOPIC_PAGE,
   VIEW_TOPICS_DIR,
 } from "./constants.ts";
@@ -75,6 +76,7 @@ function topicPageKind(folder: string, name: string): "page" | "archive" | null 
   if (!TOPIC_FOLDER_RE.test(folder)) return null;
   if (name === `${folder}${VIEW_PAGE_EXT}`) return "page";
   if (name === `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX}${VIEW_PAGE_EXT}`) return "archive";
+  if (name === `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED}${VIEW_PAGE_EXT}`) return "archive";
   if (DATED_TOPIC_FOLDER_RE.test(folder) && DATED_TOPIC_PAGE_RE.test(name)) {
     return name === VIEW_TOPIC_PAGE ? "page" : "archive";
   }
@@ -104,6 +106,7 @@ export function topicPageNames(folder: string): ReadonlySet<string> {
   return new Set([
     `${folder}${VIEW_PAGE_EXT}`,
     `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX}${VIEW_PAGE_EXT}`,
+    `${folder}${VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED}${VIEW_PAGE_EXT}`,
     VIEW_TOPIC_PAGE,
     VIEW_TOPIC_ARCHIVE_PAGE,
   ]);
