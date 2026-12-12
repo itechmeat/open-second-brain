@@ -117,6 +117,7 @@ Phases follow design.md D13. Each phase ends in its own release PR, and the vers
 - [x] 5.3 A hub page per project, linked from its topics and from the weeks. Verify: `tests/core/view/view-graph.test.ts`, `project-hubs.test.ts`. Done: `src/core/view/project-hubs.ts`.
 - [x] 5.4 The content repair `topics-by-project` and the fold's `topic-project` and `topic-dormant`; small dormant pairs asked as `topic-same`. Verify: the conformance suite, `tests/core/topics/topic-repair-fold.test.ts`. Done: `src/core/repairs/rules/topics-by-project.ts`.
 - [x] 5.5 The acceptance checks of advice section 8 on a month of invented work. Verify: `tests/core/topics/acceptance-month.test.ts`.
+- [x] 5.6 The review before the pull request: a shared topic's project from shared records alone, a late repair copy taken back after the owner's undo, no shared hub file, no topic page under a hub's name, the note's id in the answer, the identity's broken `.git`, remote queries and config comments, the board's refusals, and a repair read that keeps only what a rule needs. Verify: `tests/core/repairs/topics-by-project-read.test.ts`, `leaked-test-samples.test.ts`, `tests/core/view/project-hubs.test.ts`, `tests/core/topics/topic-repair-fold.test.ts`, `tests/mcp/brain-note-topic.test.ts`, `tests/core/brain/project-identity.test.ts`, `tests/core/board/project-resolver.test.ts`.
 
 ## Workflow follow-up
 
