@@ -166,6 +166,50 @@ describe("topic page content", () => {
     expect(text).not.toContain("rule was learned");
   });
 
+  test("what a model derived from a record held in quarantine shows nowhere on the page", () => {
+    const sample = note("A test run's sample decision about the trailer cut", T0 - 120 * DAY);
+    createTopic();
+    hold(sample);
+    clock += 60_000;
+    seedTopicRecord(
+      a,
+      clock,
+      "decision",
+      topic,
+      {
+        item: sample,
+        text: "Derived from the sample: cut the trailer",
+        source: sample,
+        verdict: {},
+      },
+      { authority: "model" },
+    );
+    rec("open-question", { item: "q1", text: "Which trailer length ships" });
+    clock += 60_000;
+    seedTopicRecord(
+      a,
+      clock,
+      "question-resolved",
+      topic,
+      { question: "q1", source: sample, verdict: {} },
+      { authority: "model" },
+    );
+    const before = render();
+    expect(before).toContain("Derived from the sample");
+    expect(before).toContain("looks answered");
+    appendRecord(a, {
+      partition: "shared",
+      stream: "events",
+      kind: "content-quarantine",
+      agent: "owner",
+      body: { authority: "human", target: `record:${sample}`, quarantined: true, reason: "test" },
+    });
+    const after = render();
+    expect(after).not.toContain("Derived from the sample");
+    expect(after).not.toContain("looks answered");
+    expect(after).toContain("Which trailer length ships");
+  });
+
   test("every held capture of one signal counts as one rule learned", () => {
     const first = signal("Name the models in the release post", T0 - 140 * DAY);
     const id = "sig-2026-06-01-x1";

@@ -14,7 +14,8 @@ import { listDecisionModelCalls } from "../../../src/core/decision-model/record.
 import { CONTENT_QUARANTINE_KIND, recordTarget } from "../../../src/core/repairs/records.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
+import { TOPIC_CREATE_KIND, TOPIC_DECISION_KIND } from "../../../src/core/topics/constants.ts";
+import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, planAndWord } from "./fixtures/closed-run.ts";
@@ -183,5 +184,56 @@ describe("veto_below from the thresholds store", () => {
     planAndWord(f);
     // The built-in 0.3 would veto at 0.1; the stored 0.05 decides.
     expect(creates()).toHaveLength(1);
+  });
+});
+
+describe("the planning read and the quarantine", () => {
+  test("a topic item a model derived from a record held in quarantine is no part of it", () => {
+    const topic = f.seedTopic("Trailer cut for the launch film");
+    const sample = f.note("A test run's sample: the trailer cut is ninety seconds");
+    const derived = (): boolean =>
+      readTopicQuestionState(f.a, f.still())!
+        .fold.topics.get(topic)!
+        .items.some((item) => item.id === sample);
+    appendRecords(
+      f.a,
+      [
+        {
+          partition: "shared" as const,
+          stream: "topics" as const,
+          kind: TOPIC_DECISION_KIND,
+          agent: "o2b",
+          topic,
+          body: {
+            authority: "model",
+            item: sample,
+            text: "The trailer cut is ninety seconds",
+            source: sample,
+            verdict: {},
+          },
+        },
+      ],
+      { now: f.now },
+    );
+    expect(derived()).toBe(true);
+    appendRecords(
+      f.a,
+      [
+        {
+          partition: "shared" as const,
+          stream: "events" as const,
+          kind: CONTENT_QUARANTINE_KIND,
+          agent: "o2b",
+          body: {
+            authority: "human",
+            target: recordTarget(sample),
+            quarantined: true,
+            reason: "test",
+          },
+        },
+      ],
+      { now: f.now },
+    );
+    expect(derived()).toBe(false);
   });
 });

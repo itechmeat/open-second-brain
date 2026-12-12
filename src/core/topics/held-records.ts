@@ -175,35 +175,62 @@ function readSignalLifecycles(store: StoreInspection): SignalLifecycles {
   };
 }
 
+/** What {@link signalCapturesOf} found of a list of ids. */
+export interface SignalCaptures {
+  /**
+   * The ids that are signal captures, each with the signal it captures
+   * (`null` when no signal the entity reader folds holds it).
+   */
+  readonly captures: ReadonlyMap<string, string | null>;
+  /** The ids that are log events (notes, decision events): no rule. */
+  readonly logEvents: ReadonlySet<string>;
+  /**
+   * Whether the read missed something: an `events` or `log` shard read
+   * in part, unreadable or gone, or a record whose body has not arrived.
+   * An id in neither set may then be a capture all the same.
+   */
+  readonly incomplete: boolean;
+}
+
 /**
  * Which of `ids` are signal captures in `store` (any partition it opens,
- * any lifecycle), each with the signal it captures (`null` when no signal
- * the entity reader folds holds it): an item whose id is one is a rule a
- * model re-labelled, and several captures of one signal are one rule.
+ * any lifecycle), and which are log events: an item whose id is a capture
+ * is a rule a model re-labelled, and several captures of one signal are
+ * one rule. The read says when it is incomplete, so a caller fails closed.
  */
 export function signalCapturesOf(
   store: StoreInspection,
   ids: ReadonlyArray<string>,
-): Map<string, string | null> {
+): SignalCaptures {
   const wanted = new Set(ids);
-  const out = new Map<string, string | null>();
-  if (wanted.size === 0) return out;
+  const captures = new Map<string, string | null>();
+  const logEvents = new Set<string>();
+  let incomplete = false;
+  if (wanted.size === 0) return { captures, logEvents, incomplete };
   for (const partition of [...store.partitions] as StorePartition[]) {
-    const read = readStreamRecords(
-      store.root,
-      partition,
-      { stream: "events" },
-      { keep: (r) => wanted.has(r.id) && r.kind === SIGNAL_KIND },
-    );
-    for (const record of read.records) out.set(record.id, null);
-  }
-  if (out.size === 0) return out;
-  for (const [signal, entity] of readEntitiesOf(store).signals) {
-    for (const record of entity.history) {
-      if (record.kind === SIGNAL_KIND && out.has(record.id)) out.set(record.id, signal);
+    for (const stream of ["events", "log"] as const) {
+      const read = readStreamRecords(
+        store.root,
+        partition,
+        { stream },
+        { keep: (r) => wanted.has(r.id) && (r.kind === SIGNAL_KIND || r.kind === LOG_EVENT_KIND) },
+      );
+      if (read.unreadable.length > 0 || read.skippedPending) incomplete = true;
+      for (const record of read.records) {
+        if (record.kind === SIGNAL_KIND) captures.set(record.id, null);
+        else logEvents.add(record.id);
+      }
     }
   }
-  return out;
+  if (captures.size === 0) return { captures, logEvents, incomplete };
+  for (const [signal, entity] of readEntitiesOf(store).signals) {
+    for (const record of entity.history) {
+      if (record.kind === SIGNAL_KIND && captures.has(record.id)) {
+        captures.set(record.id, signal);
+      }
+    }
+  }
+  return { captures, logEvents, incomplete };
 }
 
 /** What the held listing can say of one held signal capture, for certain. */

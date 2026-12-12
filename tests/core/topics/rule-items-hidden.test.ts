@@ -6,6 +6,7 @@
  * by, and never asked about as an open question a record may resolve.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
@@ -88,6 +89,73 @@ describe("the topic tool", () => {
     const items = (shown["topic"] as { items: Array<{ id: string }> }).items.map((i) => i.id);
     expect(items).toContain("d1");
     expect(items).not.toContain(unheld);
+  });
+
+  test("show withholds a model's item it cannot classify while an events shard is unreadable, and keeps one derived from a held note", () => {
+    const topic = newUlid(T0);
+    topicRec(topic, "topic-create", { title: "Release media", scope: "personal" });
+    const note = appendRecord(
+      store,
+      {
+        partition: "shared",
+        stream: "log",
+        kind: "log-event",
+        agent: "seed",
+        body: {
+          timestamp: new Date(T0).toISOString(),
+          event_type: "note",
+          body: { text: "We will ship the film on Friday" },
+        },
+      },
+      { now: () => (clock += 60_000) },
+    ).record.id;
+    topicRec(topic, "assign", { record: note });
+    const rule = appendRecord(
+      store,
+      {
+        partition: "shared",
+        stream: "events",
+        kind: "signal",
+        agent: "agent-1",
+        body: {
+          id: "sig-2026-12-01-u1",
+          path: "Brain/inbox/u1.md",
+          staged: false,
+          frontmatter: { principle: "Always credit the voice actor", session: "s1" },
+          raw: null,
+          raw_shape: "bare",
+        },
+      },
+      { now: () => (clock += 60_000) },
+    );
+    const model = (item: string, text: string): void => {
+      seedTopicRecord(
+        store,
+        (clock += 60_000),
+        "decision",
+        topic,
+        { item, text, source: item, verdict: {} },
+        { authority: "model" },
+      );
+    };
+    // A later record of the same shard, so the capture's line is not its last.
+    capture("Keep the credits short");
+    model(rule.record.id, "Always credit the voice actor");
+    model(note, "Ship the film on Friday");
+    topicRec(topic, "decision", { item: "d1", text: "Keep the trailer short" });
+    // The capture's line no longer parses: its shard reads only in part.
+    const lines = readFileSync(rule.path, "utf8").split("\n");
+    const at = lines.findIndex((line) => line.includes(rule.record.id));
+    lines[at] = "{not a record";
+    writeFileSync(rule.path, lines.join("\n"));
+    const shown = runTopicAction({ action: "show", topic });
+    const page = String(shown["page"]);
+    expect(page).toContain("Keep the trailer short");
+    expect(page).toContain("Ship the film on Friday");
+    expect(page).not.toContain("credit the voice actor");
+    const items = (shown["topic"] as { items: Array<{ id: string }> }).items.map((i) => i.id);
+    expect(items).toEqual(expect.arrayContaining(["d1", note]));
+    expect(items).not.toContain(rule.record.id);
   });
 });
 

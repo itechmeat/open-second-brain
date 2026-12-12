@@ -443,7 +443,10 @@ function visibleTopic(read: TopicRead, id: string): TopicState {
  * The rules of `topic` as its page treats them: which of its items are
  * signal captures (an item a model derived from a rule, held or not, is
  * never shown), and how many distinct rules the held signals the caller
- * may see are (several captures of one signal are one rule).
+ * may see are (several captures of one signal are one rule). While the
+ * read of captures is incomplete, an item a model wrote whose id is no
+ * log event this read found counts as a capture too: it may be a rule
+ * re-labelled, so it is withheld until it can be told apart.
  */
 function shownRules(
   read: TopicRead,
@@ -454,12 +457,18 @@ function shownRules(
   const items = topic.items.map((i) => i.id);
   const store = ids.length === 0 && items.length === 0 ? null : configuredStore(configPath);
   if (store === null) return undefined;
-  const captures = signalCapturesOf(store, [...ids, ...items]);
+  const { captures, logEvents, incomplete } = signalCapturesOf(store, [...ids, ...items]);
   const signals = ids.length === 0 ? [] : readHeldRecords(store, ids).records;
   const distinct = new Set(
     signals.filter((r) => r.kind === "signal").map((r) => captures.get(r.id) ?? `#${r.id}`),
   );
-  return { sources: new Set(captures.keys()), learned: new Map([[topic.id, distinct.size]]) };
+  const sources = new Set(captures.keys());
+  if (incomplete) {
+    for (const item of topic.items) {
+      if (item.author.authority === "model" && !logEvents.has(item.id)) sources.add(item.id);
+    }
+  }
+  return { sources, learned: new Map([[topic.id, distinct.size]]) };
 }
 
 function shownMarkdown(read: TopicRead, topic: TopicState, rules?: TopicRuleView): string {
