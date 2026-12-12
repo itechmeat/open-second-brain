@@ -26,6 +26,7 @@ import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import type { StorePartition, StoreStream } from "../store/constants.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
+import { TOPIC_DORMANT_KIND, TOPIC_PROJECT_KIND } from "../topics/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { storeWrite } from "../store/store-write.ts";
@@ -222,7 +223,12 @@ function checkPlan(rule: RepairRule, plan: RepairPlan): void {
 /** The record a planned record becomes, with its provenance. */
 /** Whether a planned record changes what a page shows (a quarantine, a rule's subject). */
 function isVisibleRecord(planned: { readonly kind: string }): boolean {
-  return planned.kind === CONTENT_QUARANTINE_KIND || planned.kind === "rule-subject";
+  return (
+    planned.kind === CONTENT_QUARANTINE_KIND ||
+    planned.kind === "rule-subject" ||
+    planned.kind === TOPIC_PROJECT_KIND ||
+    planned.kind === TOPIC_DORMANT_KIND
+  );
 }
 
 export function repairRecord(
@@ -234,6 +240,7 @@ export function repairRecord(
   return {
     stream: planned.stream,
     kind: planned.kind,
+    ...(planned.topic !== undefined ? { topic: planned.topic } : {}),
     agent: REPAIR_AGENT,
     body: {
       ...planned.body,

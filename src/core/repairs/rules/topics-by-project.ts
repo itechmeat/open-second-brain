@@ -1,0 +1,204 @@
+/**
+ * Repair rule `topics-by-project` (change topics-by-project, advice
+ * section 6): the topics an earlier release made (the first batch, built
+ * from the old knowledge when topics came) join the project their records
+ * name, and a topic nobody touched in the quiet period reads as dormant.
+ *
+ * Mechanical, on the topic fold and the records the topics hold:
+ *
+ *  - **Project.** A topic of the personal scope that the owner did not
+ *    create, whose held records name exactly one project, by at least two
+ *    of them (or by its only record), gets that project
+ *    (`topic-project`). A shared topic reads only its shared records'
+ *    projects, so nothing a private record says reaches a shared record.
+ *    A record that names no project counts for nothing; two projects
+ *    named leave the topic as it is.
+ *  - **Dormant.** An active topic with no topic record inside the quiet
+ *    period (`topics.quiet_days`, 30 days by default), whose status the
+ *    owner never set, is marked dormant (`topic-dormant`). It is not
+ *    closed, not deleted and not hidden: its page and its hub say
+ *    Dormant, routing and the session start leave it out, and it wakes as
+ *    soon as a record is attached to it or any other topic record of it
+ *    comes later (`brain_note` with `topic`, an assignment, a status).
+ *    Quiet again after it woke, it is marked again.
+ *
+ * Merges are never made here: small topics of one project that look like
+ * one are asked about in the nightly queue (`topic-same`, which admits a
+ * dormant topic too), and only a person or an agent merges.
+ *
+ * The targets are `topic-project:<id>` and `topic-dormant:<id>`, so the
+ * owner can undo either alone. Both kinds go to the `topics` stream in the
+ * topic's own partition, with the product's authority; a release before
+ * this change skips both kinds, as it skips every kind its topic fold
+ * does not know.
+ */
+
+import { compareCodeUnits } from "../../store/compare.ts";
+import type { StoreRecord } from "../../store/envelope.ts";
+import { foldSettings, settingValue } from "../../store/fold-settings.ts";
+import { SETTING_TOPIC_QUIET_DAYS } from "../../store/constants.ts";
+import { recordProjectOf } from "../../brain/record-origin.ts";
+import {
+  TOPIC_CREATE_KIND,
+  TOPIC_DORMANT_KIND,
+  TOPIC_PERSONAL_SCOPE,
+  TOPIC_PROJECT_KIND,
+  TOPIC_STATUS_KIND,
+} from "../../topics/constants.ts";
+import { foldTopics, topicOfRecord } from "../../topics/fold.ts";
+import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
+import type { PlannedRecord, RepairRule, Violation } from "../types.ts";
+
+export const TOPICS_BY_PROJECT_RULE = "topics-by-project";
+
+const DAY_MS = 86_400_000;
+/** The quiet period when no setting names one. */
+const DEFAULT_QUIET_DAYS = 30;
+
+/** The target of a topic's project. */
+export function topicProjectTarget(topic: string): string {
+  return `topic-project:${topic}`;
+}
+
+/** The target of a topic's dormancy. */
+export function topicDormantTarget(topic: string): string {
+  return `topic-dormant:${topic}`;
+}
+
+function obj(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** The project a held record names: a note's or a decision's body, a signal's frontmatter. */
+function recordProject(record: StoreRecord): string | null {
+  if (record.kind === "log-event") return recordProjectOf(obj(record.body["body"])["project"]);
+  if (record.kind === "signal") return recordProjectOf(obj(record.body["frontmatter"])["project"]);
+  return null;
+}
+
+function quietDaysOf(records: ReadonlyArray<StoreRecord>): number {
+  const value = settingValue(
+    foldSettings(records.filter((r) => r.kind.startsWith("setting-"))),
+    SETTING_TOPIC_QUIET_DAYS,
+  );
+  return typeof value === "number" && value > 0 ? value : DEFAULT_QUIET_DAYS;
+}
+
+export const topicsByProjectRule: RepairRule = {
+  id: TOPICS_BY_PROJECT_RULE,
+  since: "2.7.0",
+  scope: "both-stores",
+  kind: "mechanical-safe",
+  cost: "background",
+  writes: { kinds: [TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND], local: [] },
+  after: [],
+  reads: [
+    { stream: "topics", kinds: ["*"] },
+    { stream: "log", kinds: ["log-event"] },
+    { stream: "events", kinds: ["signal", REPAIR_UNDO_KIND] },
+    { stream: "settings", kinds: ["setting-set", "setting-unset", "setting-entry"] },
+  ],
+  olderReaders:
+    "topic-project and topic-dormant are kinds a topic fold before this change skips, as it " +
+    "skips every kind it does not know; their product authority is none of the format's, so a " +
+    "register that read them would reject them as malformed",
+  summary:
+    "Topics join the project their records name, and a topic quiet past the quiet period reads as dormant",
+  detect(state) {
+    const store = state.store;
+    if (store === null) return [];
+    const fold = foldTopics(store.records, { privateIds: store.privateIds });
+    // The projects the records each topic holds name, shared and private apart.
+    const named = new Map<
+      string,
+      { shared: Map<string, number>; all: Map<string, number>; held: number }
+    >();
+    for (const record of store.records) {
+      if (record.kind !== "log-event" && record.kind !== "signal") continue;
+      const topic = topicOfRecord(fold, record);
+      if (topic === null) continue;
+      const tally = named.get(topic) ?? { shared: new Map(), all: new Map(), held: 0 };
+      tally.held += 1;
+      const project = recordProject(record);
+      if (project !== null) {
+        tally.all.set(project, (tally.all.get(project) ?? 0) + 1);
+        if (!store.privateIds.has(record.id)) {
+          tally.shared.set(project, (tally.shared.get(project) ?? 0) + 1);
+        }
+      }
+      named.set(topic, tally);
+    }
+    // Topics whose create or status the owner wrote: never repaired over.
+    const ownerCreate = new Set<string>();
+    const ownerStatus = new Set<string>();
+    for (const r of store.records) {
+      if (r.topic === null || r.body["authority"] !== "human" || fold.voided.has(r.id)) continue;
+      if (r.kind === TOPIC_CREATE_KIND) ownerCreate.add(r.topic);
+      if (r.kind === TOPIC_STATUS_KIND) ownerStatus.add(r.topic);
+    }
+    const quietMs = quietDaysOf(store.records) * DAY_MS;
+    const out: Violation[] = [];
+    for (const topic of [...fold.topics.values()].toSorted((a, b) =>
+      compareCodeUnits(a.id, b.id),
+    )) {
+      if (topic.mergedInto !== null) continue;
+      const partition = topic.private ? "private" : "shared";
+      if (topic.scope === TOPIC_PERSONAL_SCOPE && !ownerCreate.has(topic.id)) {
+        const tally = named.get(topic.id);
+        const counts =
+          tally === undefined
+            ? new Map<string, number>()
+            : topic.private
+              ? tally.all
+              : tally.shared;
+        if (counts.size === 1 && tally !== undefined) {
+          const [project, count] = [...counts][0]!;
+          const target = topicProjectTarget(topic.id);
+          if (count >= Math.min(2, tally.held) && !store.exempt(TOPICS_BY_PROJECT_RULE, target)) {
+            out.push({ target, partition, detail: { topic: topic.id, project } });
+          }
+        }
+      }
+      if (
+        topic.status === "active" &&
+        !ownerStatus.has(topic.id) &&
+        topic.updatedAt < state.now - quietMs
+      ) {
+        const target = topicDormantTarget(topic.id);
+        if (!store.exempt(TOPICS_BY_PROJECT_RULE, target)) {
+          out.push({
+            target,
+            partition,
+            detail: {
+              topic: topic.id,
+              quiet_since: new Date(topic.updatedAt).toISOString().slice(0, 10),
+            },
+          });
+        }
+      }
+    }
+    return out;
+  },
+  plan(violations) {
+    const records: PlannedRecord[] = violations.map((v) => {
+      const topic = String(v.detail["topic"]);
+      const project = v.detail["project"];
+      return {
+        target: v.target,
+        partition: v.partition ?? "shared",
+        stream: "topics",
+        topic,
+        kind: typeof project === "string" ? TOPIC_PROJECT_KIND : TOPIC_DORMANT_KIND,
+        body: {
+          authority: PRODUCT_AUTHORITY,
+          ...(typeof project === "string"
+            ? { project }
+            : { quiet_since: String(v.detail["quiet_since"]) }),
+        },
+      };
+    });
+    return { records, moves: [], work: [] };
+  },
+};

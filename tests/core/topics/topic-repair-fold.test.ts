@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
+import { smallTopicPairs } from "../../../src/core/topics/plan.ts";
 import {
   callerTopicScope,
   findNamedTopic,
@@ -160,5 +161,38 @@ describe("a topic an agent names", () => {
     expect(text).toContain("sync-engine-rewrite (Sync engine rewrite)");
     expect(text).not.toContain("Docs site");
     expect(text).toContain("A name never creates a topic");
+  });
+});
+
+describe("small topics of one project that may be one", () => {
+  const ids2 = seededRandom(31);
+  const A = seededUlid(ids2, T0 + 10);
+  const B = seededUlid(ids2, T0 + 11);
+  const C = seededUlid(ids2, T0 + 12);
+  const assigns = (topic: string, n: number): StoreRecord[] =>
+    Array.from({ length: n }, (_, i) =>
+      at(T0 + 100 + i, "assign", { record: seededUlid(ids2, T0 + 200 + i) }, { topic }),
+    );
+
+  test("a dormant small topic and a like one of its project are a pair; nothing merges", () => {
+    const records = [
+      create({ topic: A, scope: "project:atlas", title: "Release checklist steps" }),
+      create({ topic: B, scope: "project:atlas", title: "Release checklist for tags" }),
+      create({ topic: C, scope: "project:beta", title: "Release checklist steps" }),
+      ...assigns(A, 2),
+      ...assigns(B, 1),
+      dormant(T0 + 40 * DAY, A),
+    ];
+    const fold = foldTopics(records);
+    expect(smallTopicPairs(fold, 0.2).map((p) => [p.a, p.b])).toEqual([
+      [A, B].toSorted() as [string, string],
+    ]);
+    expect(fold.topics.get(A)!.mergedInto).toBeNull();
+    // Two active topics are the active rule's, never this one's.
+    expect(
+      smallTopicPairs(foldTopics(records.filter((r) => r.kind !== "topic-dormant")), 0.2),
+    ).toEqual([]);
+    // A topic holding more than a few records is not small.
+    expect(smallTopicPairs(foldTopics([...records, ...assigns(B, 6)]), 0.2)).toEqual([]);
   });
 });

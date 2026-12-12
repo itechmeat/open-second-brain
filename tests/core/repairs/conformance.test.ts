@@ -56,6 +56,7 @@ const FIXTURES: Record<string, RepairFixture> = {
   "leaked-test-samples": (await import("./fixtures/leaked-test-samples.ts")).fixture,
   "rules-without-subject": (await import("./fixtures/rules-without-subject.ts")).fixture,
   "obsolete-local-files": (await import("./fixtures/obsolete-local-files.ts")).fixture,
+  "topics-by-project": (await import("./fixtures/topics-by-project.ts")).fixture,
 };
 
 let root: TempRoot;
@@ -222,11 +223,20 @@ for (const rule of REPAIR_RULES) {
       const store = newStore(root.dir, "a", "machine-a");
       fixture.seed(store);
       const privateIds = new Set(
-        [...records(store, "private"), ...records(store, "private", "log")].map((r) => r.id),
+        [
+          ...records(store, "private"),
+          ...records(store, "private", "log"),
+          ...records(store, "private", "topics"),
+        ].map((r) => r.id),
       );
       const { result } = run(store, rule);
-      const shared = records(store, "shared").concat(records(store, "shared", "settings"));
-      const privateRepairs = records(store, "private").filter((r) => repairOf(r) !== null);
+      const shared = records(store, "shared").concat(
+        records(store, "shared", "settings"),
+        records(store, "shared", "topics"),
+      );
+      const privateRepairs = records(store, "private")
+        .concat(records(store, "private", "topics"))
+        .filter((r) => repairOf(r) !== null);
       for (const r of shared) {
         const text = JSON.stringify(r.body);
         for (const id of privateIds) expect(text.includes(id)).toBe(false);

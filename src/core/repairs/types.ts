@@ -121,7 +121,9 @@ export interface RepairState {
 export interface PlannedRecord {
   readonly target: string;
   readonly partition: StorePartition;
-  readonly stream: "events" | "settings";
+  readonly stream: "events" | "settings" | "topics";
+  /** The topic a `topics` record belongs to (the envelope `topic`). */
+  readonly topic?: string;
   readonly kind: string;
   /** The body without the repair provenance; the runner adds it. */
   readonly body: Readonly<Record<string, unknown>>;

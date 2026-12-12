@@ -159,6 +159,11 @@ export function projectHubPagesOf(input: HubInput): PageModel[] {
   );
 }
 
+/** The key of a hub's fixed line. */
+function fixed(key: string): string {
+  return `${FIXED_LINE_KEY_PREFIX}hub:${key}`;
+}
+
 function hubPage(
   input: HubInput,
   project: string,
@@ -166,7 +171,6 @@ function hubPage(
   topics: ReadonlyArray<TopicState>,
 ): PageModel {
   const { strings } = input;
-  const fixed = (key: string): string => `${FIXED_LINE_KEY_PREFIX}hub:${key}`;
   const link = (topic: TopicState): string =>
     `[${linkLabel(plainText(topic.title))}](${relativeLink(page, topicPagePath(input.folders.get(topic.id)!))})`;
   const topicLine = (topic: TopicState): PageLine => ({

@@ -66,9 +66,9 @@ function logNotes(): number {
     .filter((r) => r.body["event_type"] === "note").length;
 }
 
-async function refusal(call: Promise<unknown>): Promise<MCPError> {
+async function refusal(pending: Promise<unknown>): Promise<MCPError> {
   try {
-    await call;
+    await pending;
   } catch (err) {
     if (err instanceof MCPError) return err;
     throw err;
