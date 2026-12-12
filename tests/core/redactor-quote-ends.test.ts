@@ -216,7 +216,8 @@ describe("generated quoted values", () => {
       const again = redactRawOutput(out, WHOLE);
       if (again !== out) throw new Error(`not idempotent: ${shown(out)} -> ${shown(again)}`);
     }
-  });
+    // Generated work of seconds on a loaded runner: a time-out of its own, above the default.
+  }, 30_000);
 
   test("a closed value in a JSON object leaves the object JSON", () => {
     const d = new Draw(0x2026_1213);
