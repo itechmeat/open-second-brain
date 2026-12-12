@@ -25,7 +25,7 @@ from collections import deque
 from collections.abc import Mapping
 from typing import Any, Protocol, runtime_checkable
 
-from .config import REQUEST_TIMEOUT_ENV, env_setting
+from .config import LOCK_WAIT_ENV, REQUEST_TIMEOUT_ENV, env_setting
 
 PROTOCOL_VERSION = "2025-06-18"
 # The harness this bridge launches the server for. The server resolves its
@@ -111,14 +111,15 @@ STDERR_CHUNK_BYTES = 4096
 # Time allowed for the drain thread to finish after the child is torn down,
 # so the excerpt includes the last thing the child managed to write.
 _STDERR_DRAIN_JOIN_SECONDS = 1.0
-# How long a caller may wait for the bridge lock before failing fast. The
-# lock serialises every brain_* call of a profile, and the retry ladder can
-# hold it for minutes when a child hangs. Without this bound every queued
-# caller (turns, background reviews, subagents, further turns) waits for the
-# same stretch, which is how one hung child wedged whole sessions on a
-# multiplexed gateway. A caller that times out here gets a transport error
-# instead, and the provider degrades to a missing context block.
-_BRIDGE_LOCK_WAIT_SECONDS = 15.0
+# How long stop() waits for the child to exit after asking it to, and again
+# after killing it. Their sum is the longest a teardown holds the bridge,
+# which is part of the lock wait (see resolve_lock_wait).
+_STOP_TERMINATE_WAIT_SECONDS = 8.0
+_STOP_KILL_WAIT_SECONDS = 5.0
+_STOP_GRACE_SECONDS = _STOP_TERMINATE_WAIT_SECONDS + _STOP_KILL_WAIT_SECONDS
+# A malformed LOCK_WAIT_ENV is reported once per process: the wait is
+# resolved on every call, and the value does not change while it runs.
+_lock_wait_malformed_warned = False
 
 
 def resolve_request_timeout() -> float | None:
@@ -154,6 +155,52 @@ def resolve_request_timeout() -> float | None:
     return None if seconds <= 0 or math.isinf(seconds) else seconds
 
 
+def resolve_lock_wait(request_deadline: float | None) -> float | None:
+    """Seconds a caller waits for a busy bridge, or None to wait without a bound.
+
+    One child serves every session of a gateway through one lock, so a call
+    that holds the child holds everyone queued behind it. The rule: a caller
+    waits as long as the one request ahead of it may legitimately run, plus
+    the time the timeout path needs to tear a hung child down -
+    ``request_deadline`` + ``_STOP_GRACE_SECONDS`` (133 s at the default
+    deadline). So a caller behind a healthy slow call is never failed sooner
+    than that call's own deadline would have failed it, and a caller behind a
+    hung call gets the bridge once the hung child is gone, and runs on a fresh
+    one. It fails with :class:`BridgeBusyError` only when the bridge stays
+    taken longer than that: callers queued behind several slow or hung calls,
+    or a handshake that hangs on a child just started. With the request
+    deadline disabled nothing bounds a legitimate call, so nothing bounds the
+    wait either.
+
+    ``LOCK_WAIT_ENV`` replaces the derived wait, for a gateway that would
+    rather fail a queued turn fast (it then runs without recall) than let it
+    wait out a hang. Positive seconds set it; a non-positive value or ``inf``
+    removes the bound; a malformed value (``nan`` included) keeps the derived
+    wait with one WARNING per process that names the variable only. It is
+    read from the process environment in both gateway modes (see
+    ``config.LOCK_WAIT_ENV``).
+    """
+    global _lock_wait_malformed_warned
+    raw = env_setting(LOCK_WAIT_ENV)
+    if raw is not None and raw.strip() != "":
+        try:
+            seconds = float(raw)
+        except ValueError:
+            seconds = math.nan
+        if not math.isnan(seconds):
+            return None if seconds <= 0 or math.isinf(seconds) else seconds
+        if not _lock_wait_malformed_warned:
+            _lock_wait_malformed_warned = True
+            logger.warning(
+                "%s is not a number; waiting for a busy bridge as long as its "
+                "request deadline allows",
+                LOCK_WAIT_ENV,
+            )
+    if request_deadline is None:
+        return None
+    return request_deadline + _STOP_GRACE_SECONDS
+
+
 class BridgeError(RuntimeError):
     """Base error: a JSON-RPC error response or a transport failure.
 
@@ -187,10 +234,21 @@ class BridgeTransportError(BridgeError):
 class BridgeTimeoutError(BridgeTransportError):
     """The child is alive but did not answer inside the request deadline.
 
-    A subclass of the transport error on purpose: the restart-and-retry ladder
-    that already handles a dead child is the right response to an unresponsive
-    one too, and a bridge nobody can get an answer from is not usefully
-    different from a bridge that died.
+    A subclass of the transport error, so every caller that degrades on a
+    dead bridge degrades on a mute one too. The retry ladder in
+    ``McpBrainBridge._call_tool`` does not retry it: a hung child answers a
+    second attempt no faster, so the child is stopped and the error raised,
+    and the next call starts a fresh child.
+    """
+
+
+class BridgeBusyError(BridgeTransportError):
+    """Another caller held the bridge past the lock wait; nothing was sent.
+
+    A subclass of the transport error, so every caller that degrades on an
+    unusable bridge degrades here too. Unlike the other transport errors it
+    guarantees the request never reached a child, so sending it again later
+    cannot run it twice - which is what lets the capture flush keep its turns.
     """
 
 
@@ -226,6 +284,11 @@ class JsonRpcStdioClient:
         self._reader = reader
         self._id = 0
         self._timeout = timeout
+
+    @property
+    def timeout(self) -> float | None:
+        """The per-request deadline in seconds, or None for no deadline."""
+        return self._timeout
 
     def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
         frame: dict[str, Any] = {"jsonrpc": "2.0", "method": method}
@@ -548,53 +611,105 @@ class McpBrainBridge:
             return resolve_request_timeout()
         return None if self._timeout <= 0 else self._timeout
 
-    def start(self) -> None:
-        with self._lock:
-            if self._started:
-                return
-            self._stderr_tail.clear()
-            self._stderr_thread = None
-            self._proc = self._spawn(self._argv())
-            self._client = JsonRpcStdioClient(
-                self._proc.stdin, self._proc.stdout, timeout=self._request_timeout()
+    def _request_deadline(self) -> float | None:
+        """The deadline the lock wait derives from.
+
+        The running client's, when there is one, so a started bridge does not
+        resolve the deadline setting again per call (nor repeat its WARNING);
+        otherwise the one ``start`` is about to resolve.
+        """
+        client = self._client
+        if client is not None:
+            return client.timeout
+        return self._request_timeout()
+
+    def _acquire(self, operation: str) -> None:
+        """Take the bridge lock within the lock wait, or raise BridgeBusyError.
+
+        The wait follows the rule in :func:`resolve_lock_wait`. A caller that
+        gives up has sent nothing, and says which operation gave up and after
+        how long.
+        """
+        wait = resolve_lock_wait(self._request_deadline())
+        if wait is None:
+            self._lock.acquire()
+            return
+        if not self._lock.acquire(timeout=wait):
+            raise BridgeBusyError(
+                f"open-second-brain MCP bridge busy: {operation} waited {wait:g}s "
+                "while another call held the child; nothing was sent"
             )
-            pid = getattr(self._proc, "pid", "unknown")
-            logger.debug("open-second-brain MCP child spawned pid=%s", pid)
-            try:
-                self._client.request(
-                    "initialize",
-                    {
-                        "protocolVersion": PROTOCOL_VERSION,
-                        "capabilities": {},
-                        "clientInfo": {"name": CLIENT_NAME, "version": "1"},
-                    },
-                )
-                self._client.notify("notifications/initialized")
-                result = self._client.request("tools/list", {})
-            except BaseException as exc:
-                # A failed handshake must not leak the spawned process.
-                logger.warning("open-second-brain MCP handshake failed pid=%s", pid)
-                self.stop()
-                explained = self._with_stderr_excerpt(exc)
-                if explained is exc:
-                    raise
-                raise explained from exc
-            self._tools = list((result or {}).get("tools", []))
-            self._started = True
-            logger.debug("open-second-brain MCP child ready pid=%s", pid)
+
+    def start(self) -> None:
+        """Spawn the child and hand-shake once; a started bridge returns at once.
+
+        The started check runs before the lock as well as under it, so a new
+        session does not queue behind a call that holds the running child: the
+        child it would wait for is already up. Only a bridge with no child
+        waits, within the lock wait, and raises BridgeBusyError past it.
+        """
+        if self._started:
+            return
+        self._acquire("start")
+        try:
+            self._start()
+        finally:
+            self._lock.release()
+
+    def _start(self) -> None:
+        """``start`` under the lock, which the caller holds."""
+        if self._started:
+            return
+        self._stderr_tail.clear()
+        self._stderr_thread = None
+        self._proc = self._spawn(self._argv())
+        self._client = JsonRpcStdioClient(
+            self._proc.stdin, self._proc.stdout, timeout=self._request_timeout()
+        )
+        pid = getattr(self._proc, "pid", "unknown")
+        logger.debug("open-second-brain MCP child spawned pid=%s", pid)
+        try:
+            self._client.request(
+                "initialize",
+                {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": CLIENT_NAME, "version": "1"},
+                },
+            )
+            self._client.notify("notifications/initialized")
+            result = self._client.request("tools/list", {})
+        except BaseException as exc:
+            # A failed handshake must not leak the spawned process.
+            logger.warning("open-second-brain MCP handshake failed pid=%s", pid)
+            self.stop()
+            explained = self._with_stderr_excerpt(exc)
+            if explained is exc:
+                raise
+            raise explained from exc
+        self._tools = list((result or {}).get("tools", []))
+        self._started = True
+        logger.debug("open-second-brain MCP child ready pid=%s", pid)
 
     def list_tools(self) -> list[dict[str, Any]]:
-        with self._lock:
+        """The tools the running child listed at its handshake.
+
+        Served without the lock while a child is up, like ``start``: the list
+        is fixed at the handshake, so a session reading it has nothing to wait
+        for behind a call in progress. With no child it starts one, within
+        the lock wait.
+        """
+        if self._started:
+            return list(self._tools)
+        self._acquire("list_tools")
+        try:
             self._ensure_started()
             return list(self._tools)
+        finally:
+            self._lock.release()
 
     def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        if not self._lock.acquire(timeout=_BRIDGE_LOCK_WAIT_SECONDS):
-            raise BridgeTransportError(
-                "open-second-brain MCP bridge busy: no lock within "
-                f"{_BRIDGE_LOCK_WAIT_SECONDS:.0f}s (another call is hung on "
-                "or restarting the child); failing fast instead of queueing"
-            )
+        self._acquire(f"tools/call {name}")
         try:
             return self._call_tool(name, args)
         finally:
@@ -688,7 +803,7 @@ class McpBrainBridge:
             except Exception:  # noqa: BLE001 - shutdown is best-effort
                 pass
             try:
-                proc.wait(timeout=8)
+                proc.wait(timeout=_STOP_TERMINATE_WAIT_SECONDS)
             except Exception:  # noqa: BLE001 - escalate once, then still reap
                 kill = getattr(proc, "kill", None)
                 if callable(kill):
@@ -697,7 +812,7 @@ class McpBrainBridge:
                     except Exception:  # noqa: BLE001
                         pass
                 try:
-                    proc.wait(timeout=5)
+                    proc.wait(timeout=_STOP_KILL_WAIT_SECONDS)
                 except Exception:  # noqa: BLE001
                     pass
             finally:
@@ -718,11 +833,11 @@ class McpBrainBridge:
 
     def _ensure_started(self) -> None:
         if not self._started:
-            self.start()
+            self._start()
 
     def _restart(self) -> None:
         self.stop()
-        self.start()
+        self._start()
 
 
 class FakeBrainBridge:
@@ -757,7 +872,9 @@ class FakeBrainBridge:
 
 
 __all__ = [
+    "BridgeBusyError",
     "BridgeError",
+    "BridgeTimeoutError",
     "BridgeTransportError",
     "BrainBridge",
     "JsonRpcStdioClient",

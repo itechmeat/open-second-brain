@@ -29,7 +29,13 @@ from . import config
 from ._base import MemoryProvider
 from ._board_contract import BOARD_CONTRACT
 from ._schemas import static_tool_schemas
-from .bridge import BrainBridge, BridgeError, McpBrainBridge, resolve_request_timeout
+from .bridge import (
+    BrainBridge,
+    BridgeBusyError,
+    BridgeError,
+    McpBrainBridge,
+    resolve_request_timeout,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -394,6 +400,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         self._hermes_home: str | None = None
         self._session_id: str = ""
         self._buffer: list[tuple[str, str]] = []
+        # Set when a busy bridge kept the turns of an interrupted close, so
+        # the flush that finally sends them still reports the interruption.
+        self._kept_interrupted = False
         self._lock = threading.Lock()
         self._sync_threads: list[threading.Thread] = []
         self._queued_query: str = ""
@@ -434,7 +443,14 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
 
         A configuration the resolver cannot read is a different matter and
         propagates, for the reason :meth:`is_available` gives.
+
+        Turns a busy bridge kept at the last flush belong to the session that
+        is closing, so they are sent under its id before the new one takes
+        over. A bridge that is busy at start is not a start failure: see the
+        ``BridgeBusyError`` branch below.
         """
+        if self._buffer and self._bridge is not None:
+            self._flush_buffer()
         self._session_id = session_id or ""
         self._hermes_home = kwargs.get("hermes_home")
         self._bridge_start_error = None
@@ -483,6 +499,15 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         try:
             assert self._bridge is not None
             self._bridge.start()
+        except BridgeBusyError:
+            # Another session held the bridge while its child was starting.
+            # That says nothing about whether the child can start, and a
+            # recorded start failure would refuse every memory tool call of
+            # this session; the first call starts the child instead.
+            logger.warning(
+                "%s: the bridge was busy at session start; the first memory call starts it",
+                self.PROVIDER_NAME,
+            )
         except Exception as exc:  # noqa: BLE001 - boot survives; the failure is recorded
             self._bridge_start_error = exc
             logger.error(
@@ -972,7 +997,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         lost. Python makes no capture decision - it only forwards the flag.
         """
         self._drain_captures()
-        self._flush_buffer(interrupted=bool(interrupted))
+        self._flush_buffer(interrupted=bool(interrupted), retry_when_busy=True)
 
     def on_memory_write(
         self,
@@ -1006,7 +1031,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
     def shutdown(self) -> None:
         """Drain captures, flush, and stop owned test bridges. Never raises."""
         self._drain_captures()
-        self._flush_buffer()
+        self._flush_buffer(retry_when_busy=True)
         bridge = self._bridge
         bridge_shared = self._bridge_shared
         self._bridge = None
@@ -1021,14 +1046,20 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
 
     # -- internals -----------------------------------------------------------
 
-    def _safe_call(self, name: str, args: dict[str, Any]) -> Any:
-        """Bridge call that degrades to ``None`` instead of breaking a turn."""
+    def _safe_call(self, name: str, args: dict[str, Any], *, busy_raises: bool = False) -> Any:
+        """Bridge call that degrades to ``None`` instead of breaking a turn.
+
+        ``busy_raises`` lets a ``BridgeBusyError`` through for a caller that
+        keeps its payload for later: the error guarantees nothing was sent.
+        """
         if self._bridge is None:
             logger.debug("%s: %s skipped, no bridge", self.PROVIDER_NAME, name)
             return None
         try:
             return self._bridge.call_tool(name, args)
-        except Exception:  # noqa: BLE001 - lifecycle hooks must not raise into Hermes
+        except Exception as exc:  # noqa: BLE001 - lifecycle hooks must not raise into Hermes
+            if busy_raises and isinstance(exc, BridgeBusyError):
+                raise
             logger.warning("%s: %s failed; degrading to no recall", self.PROVIDER_NAME, name)
             return None
 
@@ -1114,15 +1145,24 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 exc_info=True,
             )
 
-    def _flush_buffer(self, interrupted: bool = False) -> None:
+    def _flush_buffer(self, interrupted: bool = False, *, retry_when_busy: bool = False) -> None:
         """Hand buffered turns to deterministic extraction, then clear the buffer.
 
         ``interrupted`` is forwarded to the extractor only when set, so a clean
         close emits a byte-identical payload (the field is absent by default).
+
+        A bridge busy past its lock wait sent nothing, so the turns are not
+        given up to it: ``retry_when_busy`` (the session's end and shutdown,
+        the last flushes a session gets) tries once more, and turns still not
+        sent go back to the front of the buffer for the next flush, with a
+        WARNING naming how many. Any other failure degrades as before: a call
+        that may have reached the core is not sent twice.
         """
         with self._lock:
             turns = list(self._buffer)
             self._buffer.clear()
+            interrupted = interrupted or self._kept_interrupted
+            self._kept_interrupted = False
         if not turns:
             return
         text = "\n\n".join(f"User: {u}\nAssistant: {a}" for u, a in turns)
@@ -1139,7 +1179,21 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         }
         if interrupted:
             args["interrupted"] = True
-        self._safe_call("brain_pre_compact_extract", args)
+        for _attempt in range(2 if retry_when_busy else 1):
+            try:
+                self._safe_call("brain_pre_compact_extract", args, busy_raises=True)
+                return
+            except BridgeBusyError:
+                continue
+        with self._lock:
+            self._buffer[:0] = turns
+            self._kept_interrupted = self._kept_interrupted or interrupted
+        logger.warning(
+            "%s: the memory bridge stayed busy; %d captured %s kept for the next flush",
+            self.PROVIDER_NAME,
+            len(turns),
+            "turn is" if len(turns) == 1 else "turns are",
+        )
 
     def _drain_captures(self) -> None:
         """Join outstanding capture threads so a turn buffered just before a

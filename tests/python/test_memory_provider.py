@@ -2135,13 +2135,15 @@ class BridgeRequestDeadlineTests(unittest.TestCase):
                 bridge.call_tool("brain_query", {})
             elapsed = time.monotonic() - started
 
-        # Bounded, not merely non-infinite: three attempts at 0.2s plus the
-        # existing backoff. The generous ceiling keeps this off the flake list
-        # on a loaded runner while still failing outright if the read is
-        # unbounded again.
+        # Bounded, not merely non-infinite: one attempt at 0.2s, because a
+        # timeout is not retried. The generous ceiling keeps this off the
+        # flake list on a loaded runner while still failing outright if the
+        # read is unbounded again.
         self.assertLess(elapsed, 10.0)
-        # The stuck child is torn down rather than left holding the stream.
+        # The stuck child is torn down rather than left holding the stream,
+        # and no second one is started for the same call.
         self.assertTrue(spawned[0].terminated)
+        self.assertEqual(len(spawned), 1)
 
     def test_a_timed_out_bridge_does_not_hold_the_next_caller(self):
         """The property the shared bridge actually needs: the lock is released."""
