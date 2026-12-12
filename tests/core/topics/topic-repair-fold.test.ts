@@ -298,6 +298,27 @@ describe("two open topics of one title", () => {
     expect(text).toContain(PRIV_A);
     expect(text).toContain(PRIV_B);
   });
+
+  test("a twin past the listed ones still gives the listed one its id", () => {
+    const crowd = seededRandom(47);
+    const many = Array.from({ length: 21 }, (_, i) =>
+      create({
+        scope: "personal",
+        title: i === 0 || i === 20 ? "Tax notes" : `Topic ${i}`,
+        topic: seededUlid(crowd, T0 + 100 + i),
+      }),
+    );
+    const crowded = foldTopics(many, { privateIds: new Set(many.map((r) => r.id)) });
+    const result = findNamedTopic(crowded, "personal", "tax-notes");
+    if (result.found !== null) throw new Error("expected a refusal");
+    expect(result.reason).toBe("ambiguous");
+    const text = namedTopicRefusal("tax-notes", "personal", result, crowded);
+    const listed = result.open.slice(0, 20).filter((t) => t.title === "Tax notes");
+    expect(listed.length).toBe(1);
+    expect(text).toContain(listed[0]!.id);
+    // The id it lists names that topic alone.
+    expect(findNamedTopic(crowded, "personal", listed[0]!.id).found?.id).toBe(listed[0]!.id);
+  });
 });
 
 describe("small topics of one project that may be one", () => {

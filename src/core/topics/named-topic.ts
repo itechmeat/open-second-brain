@@ -109,8 +109,9 @@ export function namedTopicRefusal(
       : `its open topics: ${listed
           .map((t) => {
             const named = topicNameOf(t, folders);
-            // Two topics one name lists (private ones have no page): the id tells them apart.
-            const twin = listed.some((o) => o !== t && topicNameOf(o, folders) === named);
+            // Two open topics of one name (private ones have no page), the
+            // other perhaps past the list: the id tells them apart.
+            const twin = result.open.some((o) => o !== t && topicNameOf(o, folders) === named);
             return `${named} (${t.title}${twin ? `, ${t.id}` : ""})`;
           })
           .join(

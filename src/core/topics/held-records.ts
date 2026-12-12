@@ -285,52 +285,83 @@ function heldSignalVerdict(read: SignalLifecycles, captureId: string): HeldSigna
  *  - an id not found while a shard could not be read.
  */
 export function holdRefusal(store: StoreInspection, id: string): string | null {
-  const withhold = privateWithheld();
-  const found: StoreRecord[] = [];
-  let unreadable = 0;
-  let pending = false;
-  for (const partition of [...store.partitions] as StorePartition[]) {
-    if (withhold && partition !== "shared") continue;
-    for (const stream of ["events", "log"] as const) {
-      const read = readStreamRecords(
-        store.root,
-        partition,
-        { stream },
-        { keep: (r) => r.id === id },
+  return holdCheck(store, id).refusal;
+}
+
+/** What {@link holdCheck} found of a record a topic is to hold. */
+export interface HoldCheck {
+  /** Why no topic can hold it ({@link holdRefusal}), or `null`. */
+  readonly refusal: string | null;
+  /**
+   * Whether the record lives in the private partition: a topic record that
+   * names it belongs there too, whatever topic it names, so neither the
+   * record's id nor its topic reaches `shared`.
+   */
+  readonly private: boolean;
+}
+
+/** {@link holdRefusal} of `id`, with where the record lives, from one read. */
+export function holdCheck(store: StoreInspection, id: string): HoldCheck {
+  const refusal = holdRefusalOf(store, id);
+  return { refusal: refusal.text, private: refusal.private };
+}
+
+function holdRefusalOf(
+  store: StoreInspection,
+  id: string,
+): { readonly text: string | null; readonly private: boolean } {
+  let isPrivate = false;
+  const text = ((): string | null => {
+    const withhold = privateWithheld();
+    const found: StoreRecord[] = [];
+    let unreadable = 0;
+    let pending = false;
+    for (const partition of [...store.partitions] as StorePartition[]) {
+      if (withhold && partition !== "shared") continue;
+      for (const stream of ["events", "log"] as const) {
+        const read = readStreamRecords(
+          store.root,
+          partition,
+          { stream },
+          { keep: (r) => r.id === id },
+        );
+        unreadable += read.unreadable.length;
+        // The reader names the blob of a kept record it left out pending,
+        // a quarantined one included.
+        pending ||= read.pendingBlobs.length > 0;
+        const kept = read.records.filter((r) => !(withhold && valueCarriesPrivateRegion(r.body)));
+        if (partition === "private" && kept.length > 0) isPrivate = true;
+        found.push(...kept);
+      }
+    }
+    const hold =
+      "a topic holds notes, signals and decision events (`o2b topic show <topic> --held` lists what one holds)";
+    const holdable = found.find(isHoldableRecord);
+    if (holdable !== undefined) {
+      // The held listing shows a record by the text the planner reads of it;
+      // one with none (an empty principle, a text wholly inside a `<private>`
+      // region) would never be listed, so it is refused rather than held unseen.
+      if (topicCandidates([holdable], new Set()).length === 0) {
+        return `record ${id} has no text a topic can show: ${hold}`;
+      }
+      return holdable.kind === SIGNAL_KIND ? forgottenSignal(store, holdable) : null;
+    }
+    if (found.length > 0) return `record ${id} is a ${describedKind(found[0]!)}: ${hold}`;
+    if (pending) {
+      return (
+        `record ${id} is on this machine, but its body has not arrived (its blob is pending or ` +
+        "quarantined), so what it is cannot be told; try again once the blob has arrived"
       );
-      unreadable += read.unreadable.length;
-      // The reader names the blob of a kept record it left out pending,
-      // a quarantined one included.
-      pending ||= read.pendingBlobs.length > 0;
-      found.push(...read.records.filter((r) => !(withhold && valueCarriesPrivateRegion(r.body))));
     }
-  }
-  const hold =
-    "a topic holds notes, signals and decision events (`o2b topic show <topic> --held` lists what one holds)";
-  const holdable = found.find(isHoldableRecord);
-  if (holdable !== undefined) {
-    // The held listing shows a record by the text the planner reads of it;
-    // one with none (an empty principle, a text wholly inside a `<private>`
-    // region) would never be listed, so it is refused rather than held unseen.
-    if (topicCandidates([holdable], new Set()).length === 0) {
-      return `record ${id} has no text a topic can show: ${hold}`;
+    if (unreadable > 0) {
+      return (
+        `no note, signal or decision event with id ${id} was found, but ${unreadable} shard(s) of ` +
+        "this machine's store could not be read; try again once they can"
+      );
     }
-    return holdable.kind === SIGNAL_KIND ? forgottenSignal(store, holdable) : null;
-  }
-  if (found.length > 0) return `record ${id} is a ${describedKind(found[0]!)}: ${hold}`;
-  if (pending) {
-    return (
-      `record ${id} is on this machine, but its body has not arrived (its blob is pending or ` +
-      "quarantined), so what it is cannot be told; try again once the blob has arrived"
-    );
-  }
-  if (unreadable > 0) {
-    return (
-      `no note, signal or decision event with id ${id} was found, but ${unreadable} shard(s) of ` +
-      "this machine's store could not be read; try again once they can"
-    );
-  }
-  return `no note, signal or decision event with id ${id} on this machine: ${hold}`;
+    return `no note, signal or decision event with id ${id} on this machine: ${hold}`;
+  })();
+  return { text, private: isPrivate };
 }
 
 /**

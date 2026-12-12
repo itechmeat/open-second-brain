@@ -110,6 +110,25 @@ function writesNotesToStore(vault: string | null, configPath: string | undefined
   }
 }
 
+/** The id, name and title of topic `id`: the planned topic's, or read again for another. */
+function destination(
+  plan: NoteTopicPlan,
+  id: string,
+  configPath: string | undefined,
+): { readonly id: string; readonly name: string; readonly title: string } {
+  if (id === plan.topic.id) return { id, name: plan.name, title: plan.topic.title };
+  try {
+    const fold = readTopics(configPath).fold;
+    const topic = fold.topics.get(id);
+    if (topic !== undefined) {
+      return { id, name: topicNameOf(topic, topicFolders(fold)), title: topic.title };
+    }
+  } catch {
+    // The id alone still names where the note went.
+  }
+  return { id, name: id, title: "" };
+}
+
 /** Attach the note `record` to the planned topic; never throws. */
 export function attachNoteToTopic(
   plan: NoteTopicPlan,
@@ -134,9 +153,19 @@ export function attachNoteToTopic(
       },
     );
     const written = (answer["records"] as string[] | undefined)?.[0];
-    return written === undefined
-      ? { ...head, attached: false, note: record, reason: "the assignment wrote no record" }
-      : { ...head, attached: true, note: record, record: written };
+    if (written === undefined) {
+      return { ...head, attached: false, note: record, reason: "the assignment wrote no record" };
+    }
+    // The topic the assignment named: another process may have merged the
+    // planned one away since the plan, and the assignment then went to
+    // the topic it was merged into.
+    const went = typeof answer["topic"] === "string" ? answer["topic"] : plan.topic.id;
+    return {
+      ...destination(plan, went, context.configPath),
+      attached: true,
+      note: record,
+      record: written,
+    };
   } catch (err) {
     return {
       ...head,

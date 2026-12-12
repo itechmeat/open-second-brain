@@ -104,6 +104,29 @@ describe("brain_note with a topic", () => {
     expect(assign.body["record"]).toBe(assigned[0]![0]);
   });
 
+  test("a private note joins a shared topic in private: neither its id nor its topic reaches shared", async () => {
+    const topic = create("Sync engine rewrite", "project:atlas");
+    const answer = await call({
+      text: "Public progress <private>codename</private>",
+      topic: "Sync engine rewrite",
+    });
+    expect((answer["topic"] as Answer)["attached"]).toBe(true);
+    const noteId = (answer["topic"] as Answer)["note"] as string;
+    const topicsIn = (partition: string) =>
+      readPartition(join(env.storeRoot, partition))
+        .filter((s) => s.stream === "topics")
+        .flatMap((s) => s.records)
+        .filter((r) => r.kind === "assign");
+    expect(JSON.stringify(topicsIn("shared"))).not.toContain(noteId);
+    expect(topicsIn("private").map((r) => [r.topic, r.body["record"]])).toEqual([[topic, noteId]]);
+    // This machine still sees the note in its topic.
+    expect(readTopics(env.configPath).fold.assignments.get(noteId)).toBe(topic);
+    // A public note still joins it in shared.
+    const plain = await call({ text: "Public progress only", topic: "Sync engine rewrite" });
+    const shared = (plain["topic"] as Answer)["note"] as string;
+    expect(topicsIn("shared").map((r) => r.body["record"])).toEqual([shared]);
+  });
+
   test("an unknown name writes nothing, lists the project's open topics and creates no topic", async () => {
     create("Sync engine rewrite", "project:atlas");
     create("Billing export", "project:other");
@@ -198,5 +221,27 @@ describe("brain_note with a topic: reach, no vault, a failed attachment", () => 
       configPath: env.configPath,
     });
     expect(failed).toMatchObject({ attached: false, note: "01JNOTE0000000000000000000" });
+  });
+
+  test("a topic merged away between the plan and the attachment: the answer names where the note went", async () => {
+    const planned = create("Sync engine rewrite", "project:atlas");
+    const home = create("Sync engine", "project:atlas");
+    const plan = planNoteTopic("Sync engine rewrite", "atlas", env.configPath);
+    // Another process merges the planned topic before the note is attached.
+    runTopicAction({ action: "merge", topic: planned, into: home }, { configPath: env.configPath });
+    const seeded = await call({ text: "A note for the merged topic" });
+    expect(seeded["topic"]).toBeUndefined();
+    const notes = readPartition(join(env.storeRoot, "shared"))
+      .filter((s) => s.stream === "log")
+      .flatMap((s) => s.records);
+    const record = notes.at(-1)!.id;
+    const outcome = attachNoteToTopic(plan, record, { configPath: env.configPath });
+    expect(readTopics(env.configPath).fold.assignments.get(record)).toBe(home);
+    expect(outcome).toMatchObject({
+      attached: true,
+      id: home,
+      name: "sync-engine",
+      title: "Sync engine",
+    });
   });
 });

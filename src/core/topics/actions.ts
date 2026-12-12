@@ -47,7 +47,7 @@ import {
   HELD_WITHHELD_MESSAGE,
   type HeldWithheldReason,
   heldRecordIds,
-  holdRefusal,
+  holdCheck,
   readHeldRecords,
   signalCapturesOf,
 } from "./held-records.ts";
@@ -511,7 +511,7 @@ function listJson(fold: TopicFold, scope: string | undefined): Record<string, un
  * succeeded: the write would otherwise land unchecked, since the writer
  * checks that the topic exists, not the record.
  */
-function refuseUnholdable(record: string, configPath: string | undefined): void {
+function refuseUnholdable(record: string, configPath: string | undefined): boolean {
   const store = configuredStore(configPath);
   if (store === null) {
     throw new TopicActionError(
@@ -519,8 +519,9 @@ function refuseUnholdable(record: string, configPath: string | undefined): void 
         "written, try again once it can be read",
     );
   }
-  const refusal = holdRefusal(store, record);
-  if (refusal !== null) throw new TopicActionError(`assign: ${refusal}`);
+  const check = holdCheck(store, record);
+  if (check.refusal !== null) throw new TopicActionError(`assign: ${check.refusal}`);
+  return check.private;
 }
 
 /** The events of a write action, against what the caller can see. */
@@ -693,7 +694,10 @@ export function runTopicAction(
       };
     }
   }
-  if (input.action === "assign") refuseUnholdable(need(input, "record"), context.configPath);
+  // An assignment of a private record is private too, also to a shared
+  // topic: the record's id and its topic never reach `shared`.
+  const privateRecord =
+    input.action === "assign" && refuseUnholdable(need(input, "record"), context.configPath);
   const events = eventsOf(input, read, now, context.humanRequest === true);
   const written: AppendResult[] = writeTopicEvents(
     events
@@ -701,7 +705,11 @@ export function runTopicAction(
       .map((e) => (context.agent !== undefined ? { ...e, agent: context.agent } : e)),
     {
       ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
-      ...(input.private !== undefined ? { private: input.private } : {}),
+      ...(privateRecord
+        ? { private: true }
+        : input.private !== undefined
+          ? { private: input.private }
+          : {}),
     },
   );
   return {
