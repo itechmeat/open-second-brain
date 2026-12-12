@@ -26,6 +26,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   VIEW_DECISIONS_DIR,
   VIEW_PAGE_EXT,
+  VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
   VIEW_TOPIC_ARCHIVE_PAGE,
@@ -42,6 +43,8 @@ const DATED_TOPIC_FOLDER_RE = /^\d{4}-\d{2}-\d{2}-[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+
 const DATED_TOPIC_PAGE_RE = /^(?:topic|archive)\.md$/;
 /** A report or source entry file: the lane entry id the renderer accepts, then `.md`. */
 const ENTRY_PAGE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.md$/;
+/** A project hub page: a project key (letters, marks, digits joined by `-`), then `.md`. */
+const HUB_PAGE_RE = /^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*\.md$/u;
 /** A decisions year page: the year, then `.md`. */
 const YEAR_PAGE_RE = /^\d{4}\.md$/;
 /** Names Windows reserves for devices, refused with any extension. */
@@ -56,6 +59,14 @@ export function isRetiringPageShape(page: string): boolean {
     return parts.length === 3 && topicPageKind(parts[1]!, parts[2]!) !== null;
   }
   if (parts[0] === VIEW_DECISIONS_DIR) return parts.length === 2 && YEAR_PAGE_RE.test(parts[1]!);
+  if (parts[0] === VIEW_PROJECTS_DIR) {
+    return (
+      parts.length === 2 &&
+      parts[1]!.length <= 140 &&
+      HUB_PAGE_RE.test(parts[1]!) &&
+      !RESERVED_DEVICE_NAME_RE.test(parts[1]!)
+    );
+  }
   if (parts[0] === VIEW_REPORTS_DIR || parts[0] === VIEW_SOURCES_DIR) {
     return (
       parts.length === 2 &&

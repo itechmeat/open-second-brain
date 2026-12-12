@@ -179,6 +179,11 @@ export interface TopicPageOptions {
    * {@link TOPIC_WEEKS_SHOWN} and counts the rest.
    */
   readonly weeks?: ReadonlyMap<string, ReadonlyArray<string>>;
+  /**
+   * Project key to its hub page (`project-hubs.ts`): the project line of a
+   * topic of that project links its hub.
+   */
+  readonly hubs?: ReadonlyMap<string, string>;
 }
 
 /** How many history weeks a topic page links; the earlier ones are counted. */
@@ -342,6 +347,8 @@ interface LineContext {
   readonly archivePage: string;
   /** The history week pages that show its records, newest first. */
   readonly weeks: ReadonlyArray<string>;
+  /** The hub page of the topic's project, when the view renders one. */
+  readonly hub: string | null;
 }
 
 /** When an item's event happened: the held record it names, else when it was recorded. */
@@ -459,15 +466,20 @@ function relatedLines(
 ): PageLine[] {
   const { topic, strings } = c;
   // A personal topic names no project, so the line is left out.
+  // A project with a hub is named by a link to it: a fixed line, as the
+  // hub is derived from the topics (change topics-by-project).
+  const project = plainText(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length));
   const out: PageLine[] =
     topic.scope === TOPIC_PERSONAL_SCOPE
       ? []
-      : [
-          {
-            key: c.key("scope"),
-            text: `- ${strings.scopeProject(plainText(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length)))}`,
-          },
-        ];
+      : c.hub !== null && !c.includePrivate
+        ? [
+            {
+              key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:hub`,
+              text: `- ${strings.topicProjectHub(`[${linkLabel(project)}](${relativeLink(c.page, c.hub)})`)}`,
+            },
+          ]
+        : [{ key: c.key("scope"), text: `- ${strings.scopeProject(project)}` }];
   const linked = new Set(topic.links.map((id) => fold.canonical(id)).filter((id) => id !== null));
   linked.delete(topic.id);
   for (const id of [...linked].toSorted()) {
@@ -544,6 +556,7 @@ function topicPage(
   records: ReadonlyMap<string, ViewHeldRecord> | undefined,
   rules: TopicRuleView | undefined,
   weeks: ReadonlyArray<string>,
+  hub: string | null,
 ): PageModel[] {
   const folder = folders.get(topic.id)!;
   const page = topicPagePath(folder);
@@ -551,6 +564,7 @@ function topicPage(
     page,
     archivePage: topicArchivePath(folder),
     weeks,
+    hub,
     includePrivate,
     topic,
     strings,
@@ -690,6 +704,9 @@ export function topicPages(
       options.records,
       options.rules,
       options.weeks?.get(topic.id) ?? [],
+      topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)
+        ? (options.hubs?.get(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length)) ?? null)
+        : null,
     ),
   );
 }

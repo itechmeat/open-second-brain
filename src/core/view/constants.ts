@@ -102,6 +102,14 @@ export const VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED = " archive";
 /** The companion archive of a topic page as an earlier release named it (see {@link VIEW_TOPIC_PAGE}). */
 export const VIEW_TOPIC_ARCHIVE_PAGE = "archive.md";
 
+/**
+ * Folder of the project hub pages, `hubs/<name>.md`: one page per project
+ * whose shared topics the view renders, `<name>` the project key
+ * (`project-hubs.ts`). Not `projects/`: a vault's own notes often keep
+ * that folder, and a view written at the vault root shares its folders.
+ */
+export const VIEW_PROJECTS_DIR = "hubs";
+
 /** Folder of the research report pages, `reports/<entry>.md`. */
 export const VIEW_REPORTS_DIR = "reports";
 
@@ -116,6 +124,7 @@ export const VIEW_SOURCES_DIR = "sources";
  */
 export const VIEW_RETIRING_DIRS = Object.freeze([
   VIEW_TOPICS_DIR,
+  VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
   VIEW_DECISIONS_DIR,
