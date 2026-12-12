@@ -20,7 +20,7 @@ import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/type
 import { appendBrainNote } from "../../core/brain/note.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
-import { refuseAgentClaim } from "./agent-claim.ts";
+import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import {
   emitObservedUse,
   isObservedUseVerdict,
@@ -70,8 +70,8 @@ export async function toolBrainApplyEvidence(
   // file that attribution under another agent's name.
   refuseAgentClaim(ctx.requestIdentity, agentArg, "brain_apply_evidence");
   const agent =
+    tokenAgent(ctx.requestIdentity) ??
     normalizeAgentArgument(agentArg) ??
-    ctx.requestIdentity?.agent ??
     resolveAgentName(ctx.configPath ?? undefined);
 
   const input: AppendApplyEvidenceInput = {
@@ -187,21 +187,23 @@ export async function toolBrainNote(
   // A token caller's log line is attributed to the token's agent; a
   // claim on somebody else's name is refused before anything is written.
   refuseAgentClaim(ctx.requestIdentity, agentArg, "brain_note");
-  // A TOKEN caller that omits `agent` is attributed to the token's agent
-  // all the same: `appendBrainNote` would otherwise resolve the absent
-  // name through the process config, stamping the config identity where
-  // the credential decided. A SHARED-KEY caller keeps the historical
-  // config-path resolution: the shared key is the operator, whose
-  // identity is the config's to name.
-  const agent =
-    agentArg ?? (ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : undefined);
+  // A TOKEN caller is attributed to the token's agent whether or not it
+  // passes `agent`: the credential rides as the note's subject, and
+  // `appendBrainNote` records its agent as it was minted - a placeholder
+  // name such as `codex` included, where a caller's own `agent` argument
+  // is filtered - the name `brain_feedback`, `brain_apply_evidence` and
+  // `brain_expire` record for the same caller. A SHARED-KEY caller keeps
+  // the historical config-path resolution: the shared key is the
+  // operator, whose identity is the config's to name.
+  const subject = ctx.requestIdentity?.via === "token" ? ctx.requestIdentity : undefined;
 
   let res;
   try {
     res = appendBrainNote({
       vault: vault,
       text: rawText,
-      ...(agent ? { agent } : {}),
+      ...(agentArg ? { agent: agentArg } : {}),
+      ...(subject !== undefined ? { subject } : {}),
       ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
       origin: contextRecordOrigin(ctx),
     });

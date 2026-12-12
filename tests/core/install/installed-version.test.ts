@@ -802,6 +802,75 @@ describe("installedVerdict for code of a plugin cache", () => {
     cache.record([userEntry(elsewhere, "2.3.2")]);
     expect(installedVerdict({ root: own, running: "2.3.1", cwd: null }).state).toBe("unknown");
   });
+
+  // A project entry left for the home folder by an old install sits above
+  // every working folder. The host started this server from the user
+  // entry, which still names its folder, so a restart starts the same
+  // code: an `outdated` verdict here refused every write for good.
+  test("current when the user entry names the own folder beside an older project entry of an ancestor", () => {
+    const cache = makeCache();
+    const own = install(cache.pluginFolder, "2.3.1");
+    const old = install(cache.pluginFolder, "2.0.3");
+    const work = join(cache.home, "projects", "a");
+    mkdirSync(work, { recursive: true });
+    cache.record([userEntry(own, "2.3.1"), projectEntry(old, cache.home, "2.0.3")]);
+    for (const cwd of [work, cache.home]) {
+      const verdict = installedVerdict({ root: own, running: "2.3.1", cwd });
+      expect(verdict.state).toBe("current");
+      expect(verdict.installed).toBe("2.3.1");
+    }
+  });
+
+  test("a project entry of a higher version still outdates the server the user entry names", () => {
+    const cache = makeCache();
+    const own = install(cache.pluginFolder, "2.3.1");
+    const newer = install(cache.pluginFolder, "2.3.2");
+    const project = join(cache.home, "projects", "b");
+    mkdirSync(project, { recursive: true });
+    cache.record([userEntry(own, "2.3.1"), projectEntry(newer, project, "2.3.2")]);
+    const verdict = installedVerdict({ root: own, running: "2.3.1", cwd: project });
+    expect(verdict.state).toBe("outdated");
+    expect(verdict.installed).toBe("2.3.2");
+    expect(installedVerdict({ root: newer, running: "2.3.2", cwd: project }).state).toBe("current");
+  });
+
+  test("outdated when neither the user entry nor the applying entry names the own folder, naming the nearest project entry as before", () => {
+    const cache = makeCache();
+    const own = install(cache.pluginFolder, "2.3.1");
+    const old = install(cache.pluginFolder, "2.0.3");
+    const newer = install(cache.pluginFolder, "2.4.0");
+    const work = join(cache.home, "projects", "a");
+    mkdirSync(work, { recursive: true });
+    cache.record([userEntry(newer, "2.4.0"), projectEntry(old, cache.home, "2.0.3")]);
+    const verdict = installedVerdict({ root: own, running: "2.3.1", cwd: work });
+    expect(verdict.state).toBe("outdated");
+    expect(verdict.installed).toBe("2.0.3");
+    expect(verdict.folder).toBe(real(old));
+  });
+
+  test("a project entry of another folder never makes the code it names current elsewhere", () => {
+    const cache = makeCache();
+    const own = install(cache.pluginFolder, "2.3.1");
+    const newer = install(cache.pluginFolder, "2.3.2");
+    const elsewhere = join(cache.home, "projects", "b");
+    const work = join(cache.home, "projects", "a");
+    mkdirSync(elsewhere, { recursive: true });
+    mkdirSync(work, { recursive: true });
+    cache.record([userEntry(newer, "2.3.2"), projectEntry(own, elsewhere, "2.3.1")]);
+    expect(installedVerdict({ root: own, running: "2.3.1", cwd: work }).state).toBe("outdated");
+  });
+
+  test("the lower of two user entries a reinstall left stays outdated", () => {
+    const cache = makeCache();
+    const own = install(cache.pluginFolder, "2.3.1");
+    const newer = install(cache.pluginFolder, "2.3.2");
+    const work = join(cache.home, "projects", "a");
+    mkdirSync(work, { recursive: true });
+    cache.record([userEntry(newer, "2.3.2"), userEntry(own, "2.3.1")]);
+    const verdict = installedVerdict({ root: own, running: "2.3.1", cwd: work });
+    expect(verdict.state).toBe("outdated");
+    expect(verdict.installed).toBe("2.3.2");
+  });
 });
 
 function rmRecord(cache: PluginCache): void {

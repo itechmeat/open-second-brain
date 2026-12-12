@@ -39,17 +39,31 @@ const ownAppends = new Map<string, OwnAppend[]>();
 /** Appends kept per shard; a chain through an older one is not found, so a reader then hashes. */
 const OWN_APPENDS_MAX = 64;
 
+/** Appends this process has noted so far, to whatever file: it changes once per append. */
+let noted = 0;
+
 function same(a: AppendStamp, b: AppendStamp): boolean {
   return a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 }
 
 /** Note one append of this process: the file's stamp before it and after it. */
 export function noteOwnAppend(path: string, before: AppendStamp, after: AppendStamp): void {
+  noted += 1;
   const key = resolve(path);
   const list = ownAppends.get(key) ?? [];
   list.push({ before, after });
   if (list.length > OWN_APPENDS_MAX) list.shift();
   ownAppends.set(key, list);
+}
+
+/**
+ * How many appends this process has noted since it started. A reader that
+ * keeps what it read over a span of time ({@link appendedByThisProcess}
+ * answers for one shard) learns from a change of this number that the
+ * process wrote somewhere, and reads again.
+ */
+export function ownAppendCount(): number {
+  return noted;
 }
 
 /**

@@ -127,6 +127,52 @@ describe("acquireProcessLock with unknownHolderIsLive", () => {
   });
 });
 
+describe("acquireProcessLock with a holder whose identity is incomplete", () => {
+  // Only Linux records an identity a part of which can be missing: the boot
+  // id, hidden in some containers. Where this process reads none itself
+  // there is none to hide from its record, and nothing to reproduce.
+  const own = processStartIdentity(process.pid);
+  const ownParts = own === null ? null : /^linux:([^:]+):(\d+)$/.exec(own);
+  test.skipIf(ownParts === null)(
+    "a live holder whose record lacks the boot id this side reads is unknown, so a young record keeps the lock",
+    () => {
+      const target = lockTarget();
+      const now = Date.now();
+      // The record a holder writes where the boot id is hidden.
+      const started = `linux::${ownParts?.[2] ?? ""}`;
+      writeHolder(target, { pid: process.pid, started, at: now });
+      // Unknown falls back to the age rule, and the record is young.
+      expect(refused(() => acquireProcessLock(target, { now: () => now, budgetMs: 20 }))).toBe(
+        true,
+      );
+      // Not removed by the refused taker.
+      expect(readProcessLockHolder(target)).toEqual({
+        kind: "record",
+        holder: { pid: process.pid, started, at: now },
+      });
+
+      // Older than the age rule: the default rule takes an unknown holder over.
+      const old = now - 10 * STORE_LOCK_STALE_MS;
+      writeHolder(target, { pid: process.pid, started, at: old });
+      expect(refused(() => acquireProcessLock(target, { now: () => now, budgetMs: 20 }))).toBe(
+        false,
+      );
+
+      // The rule that never takes an unknown holder over by age keeps it, however old.
+      writeHolder(target, { pid: process.pid, started, at: old });
+      expect(
+        refused(() =>
+          acquireProcessLock(target, { now: () => now, budgetMs: 20, unknownHolderIsLive: true }),
+        ),
+      ).toBe(true);
+      expect(readProcessLockHolder(target)).toEqual({
+        kind: "record",
+        holder: { pid: process.pid, started, at: old },
+      });
+    },
+  );
+});
+
 describe("readProcessLockHolder", () => {
   test("absent, a record (with the identity its holder wrote), or unreadable: read only, never judging, never throwing", () => {
     const target = lockTarget();

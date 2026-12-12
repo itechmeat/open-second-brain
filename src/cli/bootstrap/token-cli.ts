@@ -7,23 +7,25 @@
  * a rotation or revocation here lands on a running server's NEXT
  * request with no restart.
  *
- *   o2b mcp token mint --agent codex [--name mcp_token_codex]
- *   o2b mcp token rotate --name mcp_token_codex
- *   o2b mcp token revoke --name mcp_token_codex
+ *   o2b mcp token mint --agent ada [--name mcp_token_ada]
+ *   o2b mcp token rotate --name mcp_token_ada
+ *   o2b mcp token revoke --name mcp_token_ada
  *   o2b mcp token list
  *
  * The material of a mint or rotation is printed exactly once with a
  * shown-once notice; `list` prints metadata only, because the store
  * holds only hashes and prefixes. Exit codes follow the same table
  * style as the install verbs: 0 ok, 1 runtime (unknown name, refused
- * mint), 2 usage (bad verb, missing flag, no vault).
+ * mint), 2 usage (bad verb, missing flag, a placeholder agent, no vault).
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
 import { VAULT_NOT_CONFIGURED_REASON } from "../../core/install/env.ts";
 import {
+  isPlaceholderAgentName,
   isValidMcpTokenName,
   listAgentTokens,
+  McpTokenPlaceholderAgentError,
   McpTokenStoreError,
   mintAgentToken,
   revokeAgentToken,
@@ -76,6 +78,9 @@ function usage(message: string): number {
 }
 
 function storeFailure(e: unknown): number {
+  // A mint refused for its agent is the operator's flag to change, not a
+  // failed write: the same refusal and the same exit as bootstrap's.
+  if (e instanceof McpTokenPlaceholderAgentError) return usage(e.message);
   if (e instanceof McpTokenStoreError) {
     process.stderr.write(`error: ${e.message}\n`);
     return TOKEN_EXIT.runtimeError;
@@ -262,12 +267,22 @@ function tokenList(argv: string[]): number {
     return TOKEN_EXIT.ok;
   }
   const width = Math.max(...records.map((r) => r.name.length));
-  const lines = records.map((r) => {
+  // A live token under a placeholder name keeps authenticating: it was
+  // minted before the mint refused such names, and the flag is where the
+  // operator learns it. A revoked one authenticates nothing, so it is
+  // not flagged.
+  const lines = records.flatMap((r) => {
     const rotated = r.rotated_at !== undefined ? ` rotated ${r.rotated_at}` : "";
-    return (
+    const row =
       `  ${r.name.padEnd(width)}  ${r.status.padEnd(7)}  ${r.agent}  ${r.token_prefix}  ` +
-      `created ${r.created_at}${rotated}`
-    );
+      `created ${r.created_at}${rotated}`;
+    return r.status === "active" && isPlaceholderAgentName(r.agent)
+      ? [
+          row,
+          "    placeholder agent name: the identity layer treats it as absent; " +
+            "mint a token for a real agent name and revoke this one",
+        ]
+      : [row];
   });
   process.stdout.write(`tokens (${records.length})\n${lines.join("\n")}\n`);
   return TOKEN_EXIT.ok;

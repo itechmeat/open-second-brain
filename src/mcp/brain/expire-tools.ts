@@ -14,7 +14,7 @@ import {
 } from "../../core/brain/expiration-set.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, MCPError } from "../protocol.ts";
 import { type ServerContext } from "../tool-contract.ts";
-import { refuseAgentClaim } from "./agent-claim.ts";
+import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { codeForError } from "../tool-error-codes.ts";
 import { coerceStr } from "../coerce.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
@@ -43,13 +43,13 @@ export async function toolBrainExpire(
   // The expiration's audit stamp names who set it; a token caller cannot
   // sign another agent's name to it.
   refuseAgentClaim(ctx.requestIdentity, agent, "brain_expire");
-  // A TOKEN caller that omits `agent` still stamps its own name: the
-  // audit log would otherwise record the writer's DEFAULT_AGENT instead
-  // of the credential's agent. A SHARED-KEY caller keeps the historical
+  // A TOKEN caller stamps its own name whatever `agent` it passes (a
+  // placeholder passes the claim check above): the audit log would
+  // otherwise record the writer's DEFAULT_AGENT or the placeholder
+  // instead of the credential's agent. A SHARED-KEY caller keeps the historical
   // config-path resolution: the shared key is the operator, whose
   // identity is the config's to name.
-  const effectiveAgent =
-    agent ?? (ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : undefined);
+  const effectiveAgent = tokenAgent(ctx.requestIdentity) ?? agent;
   // A record the caller may not read is refused as an unknown id, before
   // anything is written.
   const readable = readableAtContextReachOrUndefined(ctx);

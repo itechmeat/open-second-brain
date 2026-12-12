@@ -35,7 +35,7 @@ import {
 import { INVALID_PARAMS, MCPError } from "../protocol.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { noteWriteResult, parseFrontmatterArg, writeBatchErrorToMcp } from "./notes-tools.ts";
-import { refuseAgentClaim } from "./agent-claim.ts";
+import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import { unknownOperationError } from "../coerce.ts";
@@ -240,13 +240,14 @@ async function toolBrainWriteBatch(
   }
   // The log-writing ops stamp their agent attribution from the caller's
   // override, then the config. A token caller claims neither: the
-  // mismatch is refused, and the identity fills the absent override
-  // (write-side-trust, Task 7).
+  // mismatch is refused, and the token's agent is the attribution
+  // (write-side-trust, Task 7). A shared-key identity names nobody of
+  // its own, so its caller's override and the config decide.
   const resolveAgent = (override?: string): string => {
     refuseAgentClaim(ctx.requestIdentity, override ?? null, "brain_write_batch");
     return (
+      tokenAgent(ctx.requestIdentity) ??
       normalizeAgentArgument(override ?? null) ??
-      ctx.requestIdentity?.agent ??
       resolveAgentName(ctx.configPath ?? undefined)
     );
   };

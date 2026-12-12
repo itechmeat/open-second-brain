@@ -27,6 +27,8 @@ import { join } from "node:path";
 import { startHttp, type HttpServerHandle } from "../../src/mcp/index.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { EXPIRE_TOOL } from "../../src/mcp/brain/expire-tools.ts";
+import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
+import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { bootstrapBrain } from "../../src/core/brain/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/brain/preference.ts";
@@ -35,6 +37,7 @@ import { queryDecisionLedger } from "../../src/core/brain/permissions/ledger.ts"
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { JSONRPC_VERSION } from "../../src/mcp/protocol.ts";
+import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 
 let vault: string;
 let handle: HttpServerHandle | null = null;
@@ -102,6 +105,21 @@ function setGate(mode: string): void {
 function inboxEntries(): string[] {
   const dir = join(vault, "Brain", "inbox");
   return existsSync(dir) ? readdirSync(dir).filter((n) => n.includes("prefer-tests")) : [];
+}
+
+/** The vault files under `Brain/` (and `Sources/`) whose text holds `name`, relative. */
+function filesNaming(name: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (readFileSync(path, "utf8").includes(name)) out.push(path.slice(vault.length + 1));
+    }
+  };
+  walk(vault);
+  return out;
 }
 
 /** Every parsed JSONL row of the audit log, newest file last. */
@@ -249,6 +267,29 @@ describe("write-side decisions answer for the token's agent", () => {
     expect(JSON.stringify(noteRows)).not.toContain("operator");
   });
 
+  test("a token under a placeholder name has its brain_note recorded under that name", async () => {
+    // Minted before the mint refused placeholder names.
+    const tokenMaterial = plantAgentToken(vault, "mcp_token_codex", "codex");
+    await start();
+    const body = await postJson(
+      rpc("tools/call", 1, {
+        name: "brain_note",
+        arguments: { text: "shipped the thing" },
+      }),
+      tokenMaterial,
+    );
+    const result = (body.result as Record<string, any>).structuredContent as Record<string, any>;
+    expect(body.error).toBeUndefined();
+    // The receipt and the log line name the credential's agent as it was
+    // minted, the name the other log writers record for the same caller;
+    // the placeholder filter must not trade it for the config identity.
+    expect(result["agent"]).toBe("codex");
+    const noteRows = logRows().filter((row) => row["kind"] === "note");
+    expect(noteRows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(noteRows)).toContain("codex");
+    expect(JSON.stringify(noteRows)).not.toContain("operator");
+  });
+
   test("a token caller's brain_expire without agent stamps the token's agent in the audit log", async () => {
     const { tokenMaterial } = mintAgentToken(vault, "mcp_token_bob", "bob");
     writePreference(vault, {
@@ -349,5 +390,116 @@ describe("the identity fallback answers for tokens only", () => {
     const setRows = logRows().filter((row) => row["kind"] === "expiration-set");
     expect(setRows).toHaveLength(1);
     expect((setRows[0]!["payload"] as Record<string, unknown>)["agent"]).toBe("bob");
+  });
+
+  test("a token identity under a placeholder name is stamped as it was minted", async () => {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    configHome = mkdtempSync(join(tmpdir(), "o2b-identity-cfg-"));
+    const configPath = join(configHome, "config.yaml");
+    writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
+    const noteTool = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!;
+    const ctx = {
+      vault,
+      configPath,
+      repoRoot: null,
+      requestIdentity: { agent: "codex", via: "token" as const },
+    };
+    const note = (await noteTool.handler(ctx, { text: "token note" })) as Record<string, unknown>;
+    // A placeholder name is filtered out of a caller's `agent` argument;
+    // minted into a credential it is the caller's identity, and is kept.
+    expect(note["agent"]).toBe("codex");
+    const noteRows = logRows().filter((row) => row["kind"] === "note");
+    expect(noteRows).toHaveLength(1);
+    expect(JSON.stringify(noteRows)).not.toContain("cfgagent");
+  });
+
+  function sharedKeyContext() {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    configHome = mkdtempSync(join(tmpdir(), "o2b-identity-cfg-"));
+    const configPath = join(configHome, "config.yaml");
+    writeFileSync(configPath, `vault: ${vault}\nagent_name: cfgagent\n`);
+    return {
+      vault,
+      configPath,
+      repoRoot: null,
+      requestIdentity: { agent: "infiltrator", via: "shared-key" as const },
+    };
+  }
+
+  function noteAgents(): unknown[] {
+    return logRows()
+      .filter((row) => row["kind"] === "note")
+      .map(
+        (row) => (row["payload"] as Record<string, unknown> | undefined)?.["agent"] ?? row["agent"],
+      );
+  }
+
+  test("a shared-key batch log line keeps the agent its caller names, as brain_note does", async () => {
+    const ctx = sharedKeyContext();
+    const noteTool = FEEDBACK_TOOLS.find((t) => t.name === "brain_note")!;
+    const batch = WRITE_BATCH_TOOLS.find((t) => t.name === "brain_write_batch")!;
+    await noteTool.handler(ctx, { text: "via note", agent: "alice" });
+    await batch.handler(ctx, {
+      operations: [{ op: "append_log_line", text: "via batch", agent: "alice" }],
+    });
+    expect(noteAgents()).toEqual(["alice", "alice"]);
+  });
+
+  test("a shared-key batch log line without agent keeps the config resolution", async () => {
+    const ctx = sharedKeyContext();
+    const batch = WRITE_BATCH_TOOLS.find((t) => t.name === "brain_write_batch")!;
+    await batch.handler(ctx, { operations: [{ op: "append_log_line", text: "via batch" }] });
+    expect(noteAgents()).toEqual(["cfgagent"]);
+    expect(JSON.stringify(logRows())).not.toContain("infiltrator");
+  });
+
+  test("a token caller that names a placeholder agent is stamped as the token's agent on an expiration", async () => {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    writePreference(vault, {
+      slug: "expire-claim",
+      topic: "expire claim",
+      principle: "prefer claimed expirations",
+      created_at: "2026-05-01T00:00:00Z",
+      unconfirmed_until: "2026-05-08T00:00:00Z",
+      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      evidenced_by: [],
+      confirmed_at: "2026-05-02T00:00:00Z",
+    });
+    const expireTool = FEEDBACK_TOOLS.find((t) => t.name === EXPIRE_TOOL)!;
+    const ctx = {
+      vault,
+      configPath: null,
+      repoRoot: null,
+      requestIdentity: { agent: "bob", via: "token" as const },
+    };
+    await expireTool.handler(ctx, {
+      id: "pref-expire-claim",
+      expires: "2030-01-01",
+      agent: "codex",
+    });
+    const setRows = logRows().filter((row) => row["kind"] === "expiration-set");
+    expect(setRows).toHaveLength(1);
+    expect((setRows[0]!["payload"] as Record<string, unknown>)["agent"]).toBe("bob");
+  });
+
+  test("a token caller that names a placeholder agent is stamped as the token's agent on an ingest", async () => {
+    setEnv("VAULT_AGENT_NAME", "cfgagent");
+    mkdirSync(join(vault, "Articles"), { recursive: true });
+    writeFileSync(join(vault, "Articles", "claim.md"), "A source about claims.\n");
+    const ingest = INGEST_TOOLS.find((t) => t.name === "brain_ingest_source")!;
+    const ctx = {
+      vault,
+      configPath: null,
+      repoRoot: null,
+      requestIdentity: { agent: "bob", via: "token" as const },
+    };
+    await ingest.handler(ctx, {
+      source_path: "Articles/claim.md",
+      summary: "Claims overview.",
+      entities: [{ category: "concept", name: "Claims" }],
+      agent: "codex",
+    });
+    expect(filesNaming("bob").length).toBeGreaterThan(0);
+    expect(filesNaming("codex")).toEqual([]);
   });
 });
