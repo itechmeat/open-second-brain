@@ -400,7 +400,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       expect(denyReason(await runHook(toolPayload("shell", { command })))).toBe(SHELL_REASON);
     }
     for (const command of [
-      "o2b brain settings set pulse.language en",
+      "o2b brain settings set pulse.turn_reminder false",
       "o2b brain settings get pulse.project_names",
       "o2b brain settings list",
     ]) {
@@ -417,7 +417,9 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
     }
     expectSilent(
-      await runHook(toolPayload("Bash", { command: "o2b brain settings set pulse.language ru" })),
+      await runHook(
+        toolPayload("Bash", { command: "o2b brain settings set pulse.turn_reminder true" }),
+      ),
     );
   });
 

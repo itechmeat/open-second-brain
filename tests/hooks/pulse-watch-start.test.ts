@@ -208,7 +208,7 @@ describe.skipIf(process.platform === "win32")("a session start starts the watch 
         stream: "settings",
         kind: "setting-set",
         agent: "owner",
-        body: { key: "pulse.language", value: i % 2 === 0 ? "en" : "ru", authority: "human" },
+        body: { key: "pulse.turn_reminder", value: i % 2 === 0, authority: "human" },
       });
     }
     const answer = await runStart(m);
