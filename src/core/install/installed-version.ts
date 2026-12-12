@@ -636,6 +636,32 @@ export function applyingEntry(record: InstallRecord, cwd: string | null): Instal
   return machineEntry(record);
 }
 
+/**
+ * The entry a server whose code runs from `real` answers to in working
+ * folder `cwd`: the applying entry ({@link applyingEntry}), except where
+ * that is a `project` or `local` entry naming a version no higher than
+ * the `user` entry's while the `user` entry names `real`. Then the `user`
+ * entry: a project entry an older install left behind (one for the home
+ * folder applies to every working folder) never makes the code the user
+ * install names outdated, so its server is not refused writes for good
+ * by a restart that starts the same code again. A project entry of a
+ * higher version still outdates it, and a server a project entry names
+ * answers to that entry, as before.
+ */
+function entryForRoot(
+  record: InstallRecord,
+  cwd: string | null,
+  real: string,
+): InstalledEntry | null {
+  const applying = applyingEntry(record, cwd);
+  if (applying === null || applying.scope === "user" || applying.installPath === real)
+    return applying;
+  const machine = machineEntry(record);
+  if (machine === null || machine.installPath !== real) return applying;
+  const order = compareVersions(applying.version, machine.version);
+  return order !== null && order <= 0 ? machine : applying;
+}
+
 /** The machine-wide installed version: the counted `user` entry, or `null` with none. */
 export function machineEntry(record: InstallRecord): InstalledEntry | null {
   let best: InstalledEntry | null = null;
@@ -694,9 +720,9 @@ export function installedVerdict(input: InstalledVerdictInput): InstalledVerdict
       : { state: "outdated", installed: version, folder: root, layout: record.layout, record };
   }
 
-  const entry = record.usable ? applyingEntry(record, cwd) : null;
+  const real = realPath(root) ?? resolve(root);
+  const entry = record.usable ? entryForRoot(record, cwd, real) : null;
   if (entry !== null) {
-    const real = realPath(root) ?? resolve(root);
     if (entry.installPath !== real) {
       return {
         state: "outdated",

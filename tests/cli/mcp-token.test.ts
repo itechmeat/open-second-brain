@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 import { listAgentTokens, resolveAgentForToken } from "../../src/core/brain/secrets/token-store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -64,9 +65,9 @@ function custodyAuditRows(): Array<Record<string, any>> {
 
 describe("o2b mcp token mint", () => {
   test("prints the material exactly once with the shown-once notice and stores only the hash", async () => {
-    const r = await runCli(tokenArgs(["mint", "--agent", "codex"]));
+    const r = await runCli(tokenArgs(["mint", "--agent", "bob"]));
     expect(r.returncode).toBe(0);
-    expect(r.stdout).toContain("mcp_token_codex");
+    expect(r.stdout).toContain("mcp_token_bob");
     expect(r.stdout).toContain("shown exactly once");
     // The identity boundary: the material authenticates hand-configured
     // HTTP clients; a stdio server presents no token.
@@ -78,12 +79,12 @@ describe("o2b mcp token mint", () => {
 
     const store = listAgentTokens(vault);
     expect(store).toHaveLength(1);
-    expect(store[0]!.name).toBe("mcp_token_codex");
-    expect(store[0]!.agent).toBe("codex");
+    expect(store[0]!.name).toBe("mcp_token_bob");
+    expect(store[0]!.agent).toBe("bob");
     expect(store[0]!.status).toBe("active");
     expect(resolveAgentForToken(vault, tokenMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
     // The audit records the mint with no values.
     const rows = custodyAuditRows().filter((row) => row["action"] === "mcp_token_minted");
@@ -98,15 +99,15 @@ describe("o2b mcp token mint", () => {
   });
 
   test("an explicit --name that breaks the grammar is a usage refusal", async () => {
-    const r = await runCli(tokenArgs(["mint", "--agent", "codex", "--name", "mcp_token_Codex"]));
+    const r = await runCli(tokenArgs(["mint", "--agent", "bob", "--name", "mcp_token_Bob"]));
     expect(r.returncode).toBe(2);
     expect(r.stderr).toContain("mcp_token_");
   });
 
   test("minting over a live name refuses and names rotate", async () => {
-    const first = await runCli(tokenArgs(["mint", "--agent", "codex"]));
+    const first = await runCli(tokenArgs(["mint", "--agent", "bob"]));
     expect(first.returncode).toBe(0);
-    const second = await runCli(tokenArgs(["mint", "--agent", "codex"]));
+    const second = await runCli(tokenArgs(["mint", "--agent", "bob"]));
     expect(second.returncode).toBe(1);
     expect(second.stderr).toContain("rotate");
   });
@@ -115,15 +116,28 @@ describe("o2b mcp token mint", () => {
     const r = await runCli(tokenArgs(["mint"]));
     expect(r.returncode).toBe(2);
   });
+
+  test("a placeholder agent name is a usage refusal with the reason bootstrap gives", async () => {
+    const r = await runCli(tokenArgs(["mint", "--agent", "codex"]));
+    expect(r.returncode).toBe(2);
+    expect(r.stderr).toContain(
+      'minting mcp_token_codex requires a real agent identity: "codex" is a placeholder name ' +
+        "the identity layer treats as absent. Re-run with --agent <name>.",
+    );
+    // Nothing was minted: no material on stdout, no record, no audit row.
+    expect(r.stdout).not.toContain("o2bt_");
+    expect(listAgentTokens(vault)).toEqual([]);
+    expect(custodyAuditRows()).toEqual([]);
+  });
 });
 
 describe("o2b mcp token rotate", () => {
   test("replaces the material under the same name; the previous material stays live through the grace window named in the output", async () => {
-    const first = await runCli(tokenArgs(["mint", "--agent", "codex"]));
+    const first = await runCli(tokenArgs(["mint", "--agent", "bob"]));
     const oldMaterial = printedMaterial(first.stdout);
     const before = listAgentTokens(vault)[0]!;
 
-    const second = await runCli(tokenArgs(["rotate", "--name", "mcp_token_codex"]));
+    const second = await runCli(tokenArgs(["rotate", "--name", "mcp_token_bob"]));
     expect(second.returncode).toBe(0);
     const newMaterial = printedMaterial(second.stdout);
     expect(newMaterial).not.toBe(oldMaterial);
@@ -135,19 +149,19 @@ describe("o2b mcp token rotate", () => {
     expect(second.stdout).toContain("minutes");
 
     const after = listAgentTokens(vault)[0]!;
-    expect(after.name).toBe("mcp_token_codex");
+    expect(after.name).toBe("mcp_token_bob");
     expect(after.token_hash).not.toBe(before.token_hash);
     expect(after.rotated_at).toBeDefined();
     // Placement grace: the old material still authenticates right after
     // the rotation (the store suite walks its expiry with an injected
     // clock); the new one authenticates beside it.
     expect(resolveAgentForToken(vault, oldMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
     expect(resolveAgentForToken(vault, newMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
 
     const rows = custodyAuditRows().filter((row) => row["action"] === "mcp_token_rotated");
@@ -165,37 +179,54 @@ describe("o2b mcp token rotate", () => {
 
 describe("o2b mcp token revoke", () => {
   test("stops the material; a second revoke refuses", async () => {
-    const minted = await runCli(tokenArgs(["mint", "--agent", "codex"]));
+    const minted = await runCli(tokenArgs(["mint", "--agent", "bob"]));
     const tokenMaterial = printedMaterial(minted.stdout);
 
-    const revoked = await runCli(tokenArgs(["revoke", "--name", "mcp_token_codex"]));
+    const revoked = await runCli(tokenArgs(["revoke", "--name", "mcp_token_bob"]));
     expect(revoked.returncode).toBe(0);
     expect(revoked.stdout).toContain("revoked");
     expect(resolveAgentForToken(vault, tokenMaterial)).toBeNull();
 
-    const again = await runCli(tokenArgs(["revoke", "--name", "mcp_token_codex"]));
+    const again = await runCli(tokenArgs(["revoke", "--name", "mcp_token_bob"]));
     expect(again.returncode).toBe(1);
   });
 });
 
 describe("o2b mcp token list", () => {
   test("shows every record sorted, with prefixes, and never the material", async () => {
-    const codex = await runCli(tokenArgs(["mint", "--agent", "codex"]));
-    const codexMaterial = printedMaterial(codex.stdout);
+    const bob = await runCli(tokenArgs(["mint", "--agent", "bob"]));
+    const bobMaterial = printedMaterial(bob.stdout);
     const aider = await runCli(tokenArgs(["mint", "--agent", "aider"]));
     const aiderMaterial = printedMaterial(aider.stdout);
 
     const r = await runCli(tokenArgs(["list"]));
     expect(r.returncode).toBe(0);
-    const codexAt = r.stdout.indexOf("mcp_token_codex");
+    const bobAt = r.stdout.indexOf("mcp_token_bob");
     const aiderAt = r.stdout.indexOf("mcp_token_aider");
-    expect(codexAt).toBeGreaterThanOrEqual(0);
+    expect(bobAt).toBeGreaterThanOrEqual(0);
     expect(aiderAt).toBeGreaterThanOrEqual(0);
-    expect(aiderAt).toBeLessThan(codexAt);
+    expect(aiderAt).toBeLessThan(bobAt);
     expect(r.stdout).toContain("active");
     expect(r.stdout).toContain("o2bt_"); // the non-secret prefixes
-    expect(r.stdout).not.toContain(codexMaterial);
+    expect(r.stdout).not.toContain(bobMaterial);
     expect(r.stdout).not.toContain(aiderMaterial);
+  });
+
+  test("flags a token minted under a placeholder agent name, and only that one", async () => {
+    plantAgentToken(vault, "mcp_token_bob", "bob");
+    plantAgentToken(vault, "mcp_token_codex", "codex");
+    const r = await runCli(tokenArgs(["list"]));
+    expect(r.returncode).toBe(0);
+    const lines = r.stdout.split("\n");
+    // The flag sits under the row it is about: the row of the token under
+    // a real name is followed by the other row or by nothing.
+    const codexRow = lines.findIndex((line) => line.includes("mcp_token_codex"));
+    const bobRow = lines.findIndex((line) => line.includes("mcp_token_bob"));
+    expect(codexRow).toBeGreaterThanOrEqual(0);
+    expect(bobRow).toBeGreaterThanOrEqual(0);
+    expect(lines[codexRow + 1]).toContain("placeholder agent name");
+    expect(lines[codexRow + 1]).toContain("revoke");
+    expect(lines[bobRow + 1]).not.toContain("placeholder");
   });
 
   test("an empty store answers with zero records", async () => {
@@ -216,7 +247,7 @@ describe("o2b mcp token dispatch", () => {
   });
 
   test("an unconfigured vault is the named usage refusal", async () => {
-    const r = await runCli(["mcp", "token", "mint", "--agent", "codex"]);
+    const r = await runCli(["mcp", "token", "mint", "--agent", "bob"]);
     expect(r.returncode).toBe(2);
     expect(r.stderr).toContain("vault not configured");
   });

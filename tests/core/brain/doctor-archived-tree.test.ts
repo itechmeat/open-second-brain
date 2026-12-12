@@ -18,6 +18,8 @@ import { runDoctor } from "../../../src/core/brain/doctor.ts";
 import type { DreamRunSummary } from "../../../src/core/brain/dream.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { LEGACY_DEVICES_PENDING_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
+import { MCP_TOKEN_PLACEHOLDER_AGENT_CODE } from "../../../src/core/brain/doctor/mcp-token-agent-check.ts";
+import { plantAgentToken } from "../../helpers/mcp-tokens.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
@@ -91,6 +93,17 @@ function archived(): string {
   expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
   return a.vault;
 }
+
+test("the archived pass names a live token minted under a placeholder agent name", () => {
+  const vault = archived();
+  // The token map a reader of the switched vault reads: the per-vault map
+  // until a writer first writes the device copy.
+  plantAgentToken(vault, "mcp_token_codex", "codex");
+  const result = runDoctor(vault);
+  const found = result.warnings.filter((w) => w.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE);
+  expect(found).toHaveLength(1);
+  expect(found[0]?.message).toContain("mcp_token_codex");
+});
 
 test("the archived pass counts the dream verification and the instruction ceiling as every pass does", () => {
   const vault = archived();

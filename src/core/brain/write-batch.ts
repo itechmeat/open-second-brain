@@ -690,6 +690,7 @@ function projectOperation(
         index,
         privacy,
         opts.origin,
+        opts.subject,
       );
     default:
       throw new WriteBatchError(
@@ -1299,7 +1300,8 @@ function projectApplyEvidence(
 /**
  * Project an append_log_line operation. Pre-validates that the text is a
  * non-empty string; the commit delegates to the {@link appendBrainNote}
- * core writer.
+ * core writer, which also takes the batch's subject: a credential's
+ * agent is the line's identity as it was minted.
  */
 function projectAppendLogLine(
   vault: string,
@@ -1307,6 +1309,7 @@ function projectAppendLogLine(
   index: number,
   privacy: OperationPrivacy,
   origin: RecordOrigin | undefined,
+  subject: WriteSubject | undefined,
 ): PlannedOperation {
   const input = op.input;
   if (
@@ -1324,13 +1327,14 @@ function projectAppendLogLine(
   return {
     commit: () => {
       // The origin is the batch's (the server's launch facts), never one an
-      // operation names.
+      // operation names; the subject is the batch's for the same reason.
       const { origin: _named, ...named } = input;
       const res = appendBrainNote({
         vault,
         ...named,
         storePrivate: privacy,
         ...(origin !== undefined ? { origin } : {}),
+        ...(subject !== undefined ? { subject } : {}),
       });
       return { kind: "append_log_line", logged_at: res.logged_at, log_path: res.log_path };
     },

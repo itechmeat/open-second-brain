@@ -19,8 +19,9 @@
  *  - A holder whose process runs keeps the lock for as long as it runs,
  *    however long that is.
  *  - Only a holder that cannot be checked (its pid is alive but its start
- *    identity could not be read, or the record cannot be read) falls back
- *    to the age rule, {@link STORE_LOCK_STALE_MS}.
+ *    identity could not be read, on either side, so the two cannot be
+ *    compared, or the record cannot be read) falls back to the age rule,
+ *    {@link STORE_LOCK_STALE_MS}.
  *
  *   One lock rules age out entirely ({@link ProcessLockOptions.unknownHolderIsLive},
  *   the anticipatory refresh queue's worker): there a live pid whose start

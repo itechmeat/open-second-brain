@@ -94,16 +94,16 @@ describe("the agent token map", () => {
     mkdirSync(vault, { recursive: true });
     writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`);
     bootstrapBrain(vault);
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_codex", "codex");
+    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_teller", "teller");
     expect(hasAnyMcpToken({ vault, configPath })).toBe(true);
     expect(resolveMcpToken({ vault, configPath }, tokenMaterial)).toMatchObject({
-      agent: "codex",
+      agent: "teller",
     });
     expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toBeNull();
     // As the migration does: the per-vault map copied to device config.
     copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
     expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toMatchObject({
-      agent: "codex",
+      agent: "teller",
     });
   });
 
@@ -112,13 +112,13 @@ describe("the agent token map", () => {
     mkdirSync(vault, { recursive: true });
     writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`);
     bootstrapBrain(vault);
-    const { tokenMaterial: copied } = mintAgentToken(vault, "mcp_token_codex", "codex");
+    const { tokenMaterial: copied } = mintAgentToken(vault, "mcp_token_teller", "teller");
     copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
     // A token minted into the per-vault file after the copy is honoured: the
     // writers write that file, so reading a stale copy would hide new tokens
     // and keep revoked ones valid.
     const { tokenMaterial: vaultOnly } = mintAgentToken(vault, "mcp_token_edge", "edge");
-    expect(resolveMcpToken({ vault, configPath }, copied)).toMatchObject({ agent: "codex" });
+    expect(resolveMcpToken({ vault, configPath }, copied)).toMatchObject({ agent: "teller" });
     expect(resolveMcpToken({ vault, configPath }, vaultOnly)).toMatchObject({ agent: "edge" });
     // An empty device map changes nothing for a server with a vault.
     writeFileSync(deviceTokenStorePath(configPath), JSON.stringify({ tokens: {} }, null, 2));

@@ -679,6 +679,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "keyfile is their decision, not a repair this tool can make for them",
   },
   {
+    code: "mcp-token-placeholder-agent",
+    reason:
+      "which agent name replaces the placeholder is the operator's to choose, and the repair is " +
+      "a mint under that name followed by a revoke of the old token; the finding names the " +
+      "token, and no single command can make that choice for them",
+  },
+  {
     code: "signal-invalid",
     reason:
       "the signal file could not be parsed. A signal is a captured observation, so what it was " +

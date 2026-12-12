@@ -60,20 +60,20 @@ describe("the migration's device config", () => {
     const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
     // The fixture's keyfile is a placeholder; minting makes a real one.
     rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
-    const { tokenMaterial } = mintAgentToken(a.vault, "mcp_token_codex", "codex");
+    const { tokenMaterial } = mintAgentToken(a.vault, "mcp_token_teller", "teller");
     expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toBeNull();
 
     const result = runMigration(a.vault, FAST);
     expect(result.device_tokens?.status).toBe("copied");
     expect(resolveMcpToken({ vault: null, configPath }, tokenMaterial)).toMatchObject({
-      agent: "codex",
+      agent: "teller",
     });
 
     const back = rollback(a.vault);
     expect(back.device_tokens_aside).toBeNull();
     expect(existsSync(deviceTokenStorePath(configPath))).toBe(false);
     expect(resolveMcpToken({ vault: a.vault, configPath }, tokenMaterial)).toMatchObject({
-      agent: "codex",
+      agent: "teller",
     });
   });
 
@@ -83,7 +83,7 @@ describe("the migration's device config", () => {
     a.use();
     const configPath = process.env["OPEN_SECOND_BRAIN_CONFIG"]!;
     rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
-    mintAgentToken(a.vault, "mcp_token_codex", "codex");
+    mintAgentToken(a.vault, "mcp_token_teller", "teller");
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     const perVault = readFileSync(tokenStorePath(a.vault), "utf8");
 
