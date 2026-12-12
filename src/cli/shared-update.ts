@@ -1,0 +1,237 @@
+/**
+ * The shared MCP process across an update and an uninstall
+ * (`docs/updating.md` "The shared MCP process").
+ *
+ * `o2b update` installs a new version; new sessions already go to the new
+ * version's shared process, since the version is part of the socket's key.
+ * This step makes the older processes of this code root and machine config
+ * step aside: each is asked to hand over (`o2b_control: handover`), so it
+ * stops accepting, removes its socket, releases its lock, stops its pulse
+ * watch module, keeps serving the sessions it has until they end, and
+ * exits. When one of them ran the watch module, the watch service is
+ * started again for the new version at once (detached, as a session start
+ * starts it), so the board is watched again within a second, not at the
+ * next session.
+ *
+ * Both steps also clear what no process holds any more in the socket
+ * folder: a socket nothing answers on and the lock, start lock and log of
+ * a key no process holds. `o2b uninstall --apply-local` drains every
+ * shared process of this code root instead and leaves the folder empty of
+ * its files.
+ */
+
+import { existsSync, readdirSync, unlinkSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { compareVersions } from "../core/install/semver.ts";
+import { sharedSocketDir, pathsBeside } from "../mcp/shared/protocol.ts";
+import { control, privateFolder, SHARED_CODE_ROOT } from "./mcp-shared.ts";
+
+/** One shared process the step found, and what it did. */
+export interface SharedProcessOutcome {
+  readonly socket: string;
+  readonly pid: number | null;
+  readonly version: string | null;
+  readonly action:
+    | "handed-over"
+    | "would-hand-over"
+    | "drained"
+    | "would-drain"
+    | "current"
+    | "other-install"
+    | "no-answer-removed";
+  /** Sessions it keeps serving until they end (a hand-over). */
+  readonly connections: number;
+  /** Whether its watch module ran and was stopped. */
+  readonly watch: "stopped" | "off";
+}
+
+/** The step's outcome: one line of the run and the `shared_mcp` field of `--json`. */
+export interface SharedUpdateReport {
+  readonly processes: readonly SharedProcessOutcome[];
+  /** The pid of the watch service started for the new version, `null` when none was. */
+  readonly watch_started: number | null;
+  /** Files of keys no process holds that the step removed. */
+  readonly removed: readonly string[];
+  readonly detail: string;
+}
+
+/** What {@link sharedUpdateStep} takes. */
+export interface SharedUpdateInput {
+  readonly configPath: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** This update's version. */
+  readonly running: string;
+  readonly dryRun: boolean;
+  /** `uninstall`: drain every process of this code root, whatever its version. */
+  readonly uninstall?: boolean;
+  /** Start the watch service again for the new version; its pid, `null` when it did not start. */
+  readonly startWatch: () => Promise<number | null>;
+  /** Test seam: the code root whose processes are this install's. */
+  readonly root?: string;
+}
+
+/** Whether a lock file is free: no process holds its `flock`. */
+async function lockFree(path: string): Promise<boolean> {
+  const { takeSharedLock } = await import("../mcp/shared/lock.ts");
+  const lock = await takeSharedLock(path);
+  if (lock === "held" || lock === "unavailable") return false;
+  lock.release();
+  return true;
+}
+
+function remove(path: string, removed: string[]): void {
+  try {
+    unlinkSync(path);
+    removed.push(path);
+  } catch {
+    // gone already
+  }
+}
+
+/** Hand over (or, uninstalling, drain) the older shared processes of this install. */
+export async function sharedUpdateStep(input: SharedUpdateInput): Promise<SharedUpdateReport> {
+  const root = input.root ?? SHARED_CODE_ROOT;
+  const dir = sharedSocketDir(input.env);
+  const processes: SharedProcessOutcome[] = [];
+  const removed: string[] = [];
+  if (!existsSync(dir) || !privateFolder(dir)) {
+    return { processes, watch_started: null, removed, detail: "no shared MCP process" };
+  }
+  const names = readdirSync(dir);
+  const stems = new Set(
+    names
+      .filter((n) => /^s-[0-9a-f]{16}\.(sock|lock|start|log)$/.test(n))
+      .map((n) => n.slice(0, n.lastIndexOf("."))),
+  );
+  let watchStopped = false;
+  for (const stem of [...stems].toSorted()) {
+    const paths = pathsBeside(join(dir, `${stem}.sock`));
+    const start = join(dir, `${stem}.start`);
+    const status = existsSync(paths.socket)
+      ? // oxlint-disable-next-line no-await-in-loop -- one process at a time
+        await control(paths.socket, { o2b_control: "status" })
+      : null;
+    if (status === null) {
+      // Nothing answers: its files go once no process holds its lock.
+      if (input.dryRun) continue;
+      // oxlint-disable-next-line no-await-in-loop
+      if (!(await lockFree(paths.lock))) continue;
+      if (existsSync(paths.socket)) {
+        remove(paths.socket, removed);
+        processes.push({
+          socket: paths.socket,
+          pid: null,
+          version: null,
+          action: "no-answer-removed",
+          connections: 0,
+          watch: "off",
+        });
+      }
+      remove(paths.lock, removed);
+      remove(start, removed);
+      remove(paths.log, removed);
+      continue;
+    }
+    const pid = typeof status["pid"] === "number" ? status["pid"] : null;
+    const version = typeof status["version"] === "string" ? status["version"] : null;
+    const connections = Array.isArray(status["connections"]) ? status["connections"].length : 0;
+    const watchOn =
+      typeof status["watch"] === "object" &&
+      status["watch"] !== null &&
+      (status["watch"] as { state?: unknown }).state === "on";
+    const base = { socket: paths.socket, pid, version, connections };
+    const ours =
+      status["root"] === root &&
+      typeof status["config"] === "string" &&
+      resolve(status["config"]) === resolve(input.configPath);
+    if (!ours) {
+      processes.push({ ...base, action: "other-install", watch: "off" });
+      continue;
+    }
+    if (input.uninstall === true) {
+      if (input.dryRun) {
+        processes.push({ ...base, action: "would-drain", watch: watchOn ? "stopped" : "off" });
+        continue;
+      }
+      // oxlint-disable-next-line no-await-in-loop
+      await control(paths.socket, { o2b_control: "drain" });
+      processes.push({ ...base, action: "drained", watch: watchOn ? "stopped" : "off" });
+      continue;
+    }
+    const order = version === null ? -1 : compareVersions(version, input.running);
+    if (order === null || order >= 0) {
+      processes.push({ ...base, action: "current", watch: watchOn ? "stopped" : "off" });
+      continue;
+    }
+    if (input.dryRun) {
+      processes.push({ ...base, action: "would-hand-over", watch: watchOn ? "stopped" : "off" });
+      continue;
+    }
+    // oxlint-disable-next-line no-await-in-loop
+    const answer = await control(paths.socket, { o2b_control: "handover" });
+    const stopped = answer?.["watch"] === "stopped";
+    watchStopped ||= stopped;
+    processes.push({
+      ...base,
+      action: "handed-over",
+      connections:
+        typeof answer?.["connections"] === "number" ? answer["connections"] : connections,
+      watch: stopped ? "stopped" : "off",
+    });
+  }
+  if (input.uninstall === true && !input.dryRun) {
+    // The drained processes remove their sockets; their locks, start locks
+    // and logs go once no process holds them.
+    const deadline = Date.now() + 5000;
+    for (const stem of [...stems].toSorted()) {
+      const paths = pathsBeside(join(dir, `${stem}.sock`));
+      // oxlint-disable-next-line no-await-in-loop -- waiting for each drained process to let go
+      while (!(await lockFree(paths.lock)) && Date.now() < deadline) await Bun.sleep(50);
+      // oxlint-disable-next-line no-await-in-loop
+      if (!(await lockFree(paths.lock))) continue;
+      if (existsSync(paths.socket)) remove(paths.socket, removed);
+      remove(paths.lock, removed);
+      remove(join(dir, `${stem}.start`), removed);
+      remove(paths.log, removed);
+    }
+  }
+  const watchStarted = watchStopped && !input.dryRun ? await input.startWatch() : null;
+  return {
+    processes,
+    watch_started: watchStarted,
+    removed,
+    detail: detailOf(processes, watchStarted, removed, input.uninstall === true),
+  };
+}
+
+function detailOf(
+  processes: readonly SharedProcessOutcome[],
+  watchStarted: number | null,
+  removed: readonly string[],
+  uninstall: boolean,
+): string {
+  const words: string[] = [];
+  for (const p of processes) {
+    const who = `pid ${p.pid ?? "?"} (${p.version ?? "unknown version"})`;
+    if (p.action === "handed-over") {
+      words.push(
+        `${who} handed over: it serves its ${p.connections} session(s) until they end, then exits` +
+          (p.watch === "stopped" ? "; its watch module stopped" : ""),
+      );
+    } else if (p.action === "would-hand-over") words.push(`would hand over ${who}`);
+    else if (p.action === "drained") words.push(`drained ${who}`);
+    else if (p.action === "would-drain") words.push(`would drain ${who}`);
+  }
+  if (watchStarted !== null) words.push(`the watch service started again (pid ${watchStarted})`);
+  if (removed.length > 0) words.push(`removed ${removed.length} file(s) no process holds`);
+  if (words.length === 0) {
+    return uninstall ? "no shared MCP process of this install" : "no older shared MCP process";
+  }
+  return words.join("; ");
+}
+
+/** The line a run prints for the step. */
+export function describeSharedUpdate(report: SharedUpdateReport): string {
+  return `shared MCP process: ${report.detail}`;
+}

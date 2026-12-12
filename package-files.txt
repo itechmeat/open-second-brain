@@ -363,6 +363,7 @@ src/cli/search/verbs/status.ts
 src/cli/search/verbs/vector-backfill.ts
 src/cli/search/verbs/watch.ts
 src/cli/setup.ts
+src/cli/shared-update.ts
 src/cli/sorted-replacer.ts
 src/cli/state.ts
 src/cli/stdin.ts

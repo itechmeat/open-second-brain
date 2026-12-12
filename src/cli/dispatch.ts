@@ -1574,6 +1574,21 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     "remove-cli": { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  // The shared MCP processes of this install go first, with their sockets,
+  // locks and logs (`./shared-update.ts`): drained, their watch module with
+  // them, so the watch step below finds no service of theirs.
+  const shared = flags["apply-local"]
+    ? await (
+        await import("./shared-update.ts")
+      ).sharedUpdateStep({
+        configPath: config,
+        env: process.env,
+        running: SERVER_VERSION,
+        dryRun: false,
+        uninstall: true,
+        startWatch: async () => null,
+      })
+    : null;
   // The pulse board's watch service and its unit go with the machine-local
   // state (design D10.1): stopped and removed before the config that
   // finds the store goes. The watch unit is `--apply-local`'s alone.
@@ -1587,6 +1602,10 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
   });
   process.stdout.write(renderPlan(plan));
+  if (shared !== null) {
+    const { describeSharedUpdate } = await import("./shared-update.ts");
+    process.stdout.write(`${describeSharedUpdate(shared)}\n`);
+  }
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
   let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {

@@ -482,6 +482,41 @@ describe.skipIf(!canRun)("forwarder", () => {
   );
 
   test(
+    "a hand-over: the old process keeps its session to the end and exits, a new session starts the next one",
+    async () => {
+      const { run, env } = runDir();
+      const first = startSession(env);
+      await handshake(first);
+      const socket = socketOf(env);
+      const oldPid = Number((await statusOf(socket))?.["pid"]);
+      const handover = await openShared(socket, { o2b_control: "handover" });
+      await handover.close();
+      expect(handover.reply["o2b_handover"]).toBe(true);
+      expect(handover.reply["connections"]).toBe(1);
+      expect(existsSync(socket)).toBe(false);
+      // A new session starts the next process on the same key.
+      const second = startSession(env);
+      expect(await handshake(second)).toBeGreaterThan(0);
+      const newPid = Number((await statusOf(socket))?.["pid"]);
+      expect(newPid).not.toBe(oldPid);
+      // The old one still serves the session it had.
+      first.send({ jsonrpc: "2.0", id: 9, method: "tools/list" });
+      const list = await first.answer(9);
+      expect(((list["result"] as { tools: unknown[] }).tools ?? []).length).toBeGreaterThan(0);
+      if (process.platform === "linux") {
+        expect(sharedPidsUnder(run).toSorted()).toEqual([oldPid, newPid].toSorted());
+      }
+      // Its last session ends: it exits; the new one stays.
+      expect(await first.end()).toBe(0);
+      expect(await waitFor(() => !alive(oldPid), 10_000)).toBe(true);
+      expect(alive(newPid)).toBe(true);
+      expect(await second.end()).toBe(0);
+      if (process.platform === "linux") expect(sharedPidsUnder(run)).toEqual([newPid]);
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
     "an idle shared process exits by itself and leaves no socket",
     async () => {
       const { run, env } = runDir();
