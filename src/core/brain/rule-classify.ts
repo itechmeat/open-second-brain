@@ -214,20 +214,22 @@ export function classifyRules(
       continue;
     }
     // The subject goes where the rule is shown (`rule-subject-place.ts`);
-    // it is unchanged only when that partition already folds it, so a
-    // classification an earlier release left in `private` for a shared
-    // rule is written again where the pages read it.
+    // it is unchanged only when that partition already folds it and the
+    // whole store folds it too: a classification an earlier release left
+    // in `private` for a shared rule is written again where the pages read
+    // it, and an older answer in `shared` does not hide a later one in
+    // `private` that the re-home repair would carry over it.
     const partition = subjectPartition(read, item.preference, item);
     const there =
       partition === "shared" ? read.placement.sharedSubjects.get(item.preference) : current;
-    if (
-      there !== undefined &&
-      there.about === item.about &&
-      (there.facet ?? null) === (item.facet ?? null) &&
-      (there.project ?? null) === ((item.project ?? "").trim() || null) &&
-      there.quarantine === null &&
-      (context.authority === "agent" || there.authority === "human")
-    ) {
+    const same = (subject: typeof current): boolean =>
+      subject !== undefined &&
+      subject.about === item.about &&
+      (subject.facet ?? null) === (item.facet ?? null) &&
+      (subject.project ?? null) === ((item.project ?? "").trim() || null) &&
+      subject.quarantine === null &&
+      (context.authority === "agent" || subject.authority === "human");
+    if (same(there) && same(current)) {
       out.push({ preference: item.preference, status: "unchanged" });
       continue;
     }

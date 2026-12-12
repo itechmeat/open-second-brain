@@ -78,6 +78,13 @@ export interface SubjectPlacement {
    * in `private`: only private sources name the project.
    */
   projectWithheld(preference: string, project: string): boolean;
+  /**
+   * Whether `shared` already names project `project` for rule
+   * `preference`: a shared source (the pulse board, a shared topic, a
+   * shared subject) or the rule's shown words. A project subject only
+   * such a name is carried to `shared` from `private`.
+   */
+  projectShared(preference: string, project: string): boolean;
   /** The partition of a subject record `subject` of rule `preference`. */
   subjectPartition(
     preference: string,
@@ -189,13 +196,21 @@ export function subjectPlacement(
       : "shared";
   };
 
+  const projectShared = (preference: string, project: string): boolean => {
+    const key = projectKey(project);
+    if (key === "") return false;
+    if (sharedNames.has(key)) return true;
+    // The words the pages show for the rule name it: nothing new reaches `shared`.
+    const shownWords = historyOf(preference)
+      .filter((r) => isShownSet(r, privateIds))
+      .map(wordsOf);
+    return names(shownWords, project);
+  };
+
   const projectWithheld = (preference: string, project: string): boolean => {
     const key = projectKey(project);
-    if (key === "" || sharedNames.has(key)) return false;
+    if (key === "" || projectShared(preference, project)) return false;
     const history = historyOf(preference);
-    // The words the pages show for the rule name it: nothing new reaches `shared`.
-    const shownWords = history.filter((r) => isShownSet(r, privateIds)).map(wordsOf);
-    if (names(shownWords, project)) return false;
     if (privateNames.has(key)) return true;
     const privateWords = history
       .filter((r) => r.kind === PREFERENCE_SET_KIND && privateIds.has(r.id))
@@ -207,6 +222,7 @@ export function subjectPlacement(
     shownShared: (preference) => shown.has(preference),
     partition,
     projectWithheld,
+    projectShared,
     subjectPartition(preference, subject) {
       const at = partition(preference);
       if (at !== "shared" || subject.about !== "project") return at;
@@ -215,9 +231,14 @@ export function subjectPlacement(
     },
     reasonFor(preference, reason) {
       if (partition(preference) !== "shared" || privateOnly.length === 0) return reason;
-      let out = reason;
-      for (const [, name] of privateOnly.toSorted((a, b) => b[1].length - a[1].length)) {
+      // Found and replaced in one spelling: the normalised one `namedProject`
+      // matches and names (a full-width or a joined name meets its plain form).
+      let out = normalizeRuleText(reason);
+      let masked = false;
+      const plain = privateOnly.map(([, name]) => normalizeRuleText(name).trim());
+      for (const name of plain.toSorted((a, b) => b.length - a.length)) {
         if (namedProject(out, [name]) === null) continue;
+        masked = true;
         const words = name.split(/[\s_.-]+/u).filter((w) => w !== "");
         const pattern = words.map((w) => w.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"));
         out = out.replace(
@@ -225,7 +246,7 @@ export function subjectPlacement(
           PRIVATE_PROJECT_WORDS,
         );
       }
-      return out;
+      return masked ? out : reason;
     },
     sharedSubjects,
     projectNames: [

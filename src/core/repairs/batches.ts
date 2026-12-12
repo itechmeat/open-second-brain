@@ -215,8 +215,13 @@ export function batchProblem(
     }
   }
   const decided = answers.filter((a) => a.about !== "uncertain");
-  // A label is the whole answer: whom, and the facet or the project.
-  const labels = decided.map((a) => `${a.about}/${a.facet ?? ""}/${(a.project ?? "").trim()}`);
+  // A label is the whole answer: whom, and the facet or the project, the
+  // project by its key, as the verdict files it (`atlas` and `ATLAS` are
+  // one project, one label).
+  const labels = decided.map(
+    (a) =>
+      `${a.about}/${a.facet ?? ""}/${a.about === "project" ? projectKey(a.project ?? "") : ""}`,
+  );
   if (decided.length >= COLLAPSE_MIN && new Set(labels).size === 1) {
     return `all ${decided.length} answers are ${labels[0]!.replace(/\/+$/u, "")}: a batch of different rules does not collapse to one label`;
   }

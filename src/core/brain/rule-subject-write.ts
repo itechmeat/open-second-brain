@@ -224,8 +224,22 @@ export function recordSubject(write: SubjectWrite, read: RuleSubjectRead | null)
     read !== null && read.placement.partition(write.preference) === null
       ? (readRuleSubjects(write.configPath) ?? read)
       : read;
-  const partition =
+  const regioned = valueCarriesPrivateRegion([...write.texts, write.raw ?? ""]);
+  const placedAt =
     placed === null ? null : subjectPartition(placed, write.preference, write.subject);
+  // A project the write itself marks private (a `<private>` region) and
+  // that `shared` does not name yet is the write's own private evidence:
+  // the subject that names it stays in `private`, as the re-home repair
+  // then leaves it (`rule-subjects-follow-rules.ts`).
+  const project = (write.subject.project ?? "").trim();
+  const partition =
+    placedAt === "shared" &&
+    regioned &&
+    write.subject.about === "project" &&
+    project !== "" &&
+    !placed!.placement.projectShared(write.preference, project)
+      ? "private"
+      : placedAt;
   writeRuleSubjectRecords(
     [
       {
@@ -233,7 +247,7 @@ export function recordSubject(write: SubjectWrite, read: RuleSubjectRead | null)
         agent: write.agent,
         body: ruleSubjectBody(write.preference, write.subject, write.authority),
         partition,
-        private: partition === null && valueCarriesPrivateRegion([...write.texts, write.raw ?? ""]),
+        private: partition === null && regioned,
       },
     ],
     { ...(write.vault !== undefined ? { vault: write.vault } : {}), ...cfg(write.configPath) },

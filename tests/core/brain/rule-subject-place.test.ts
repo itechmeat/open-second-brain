@@ -15,7 +15,7 @@ import {
   subjectPlacement,
 } from "../../../src/core/brain/rule-subject-place.ts";
 import { readRuleSubjects, rulePartition } from "../../../src/core/brain/rule-subject-store.ts";
-import { closeBatch, nextBatch } from "../../../src/core/repairs/batches.ts";
+import { acceptBatch, closeBatch, nextBatch } from "../../../src/core/repairs/batches.ts";
 import { unclassifiedIds } from "../../../src/core/brain/rule-classify.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
@@ -139,6 +139,25 @@ describe("a private project's name stays out of shared", () => {
     );
   });
 
+  test("a private name in full-width letters is masked in a reason as its plain spelling is", () => {
+    appendRecords(store, [
+      version("shared", "pref-a", "Keep the board tidy."),
+      privateTopic("\uFF48\uFF49\uFF44\uFF44\uFF45\uFF4E-\uFF4C\uFF41\uFF42"),
+    ]);
+    const placement = readRuleSubjects()!.placement;
+    expect(placement.projectWithheld("pref-a", "hidden-lab")).toBe(true);
+    // A refusal names the project as `namedProject` reads it: normalised.
+    expect(placement.reasonFor("pref-a", "refused: it names the project hidden-lab")).toBe(
+      `refused: it names the project ${PRIVATE_PROJECT_WORDS}`,
+    );
+    expect(
+      placement.reasonFor(
+        "pref-a",
+        "it names the project \uFF48\uFF49\uFF44\uFF44\uFF45\uFF4E Lab",
+      ),
+    ).toBe(`it names the project ${PRIVATE_PROJECT_WORDS}`);
+  });
+
   test("the later check holds a shared person rule back in shared, without the private name", () => {
     appendRecords(store, [
       version("shared", "pref-lab", "Keep the Hidden Lab notes short."),
@@ -189,5 +208,41 @@ describe("a batch that has nothing to offer says why", () => {
       uncertain: 1,
       byShape: 1,
     });
+  });
+});
+
+describe("a batch of one project in several spellings collapses", () => {
+  test("six answers that name one known project in six spellings are rejected", () => {
+    appendRecords(store, [
+      {
+        partition: "shared",
+        stream: "pulse",
+        kind: "pulse-project",
+        agent: "t",
+        body: { name: "Atlas", key: "atlas" },
+      },
+      ...["a", "b", "c", "d", "e", "f"].map((x) =>
+        version("shared", `pref-${x}`, `Rule ${x} keeps its own words.`),
+      ),
+    ]);
+    const read = readRuleSubjects()!;
+    const at = Date.now();
+    const next = nextBatch(read, store.deviceStateDir, at, unclassifiedIds(read));
+    if (next.status !== "batch") throw new Error(next.status);
+    expect(next.batch.ids.length).toBe(6);
+    const spellings = ["Atlas", "atlas", "ATLAS", "AtLaS", "aTlAs", "atlaS"];
+    expect(() =>
+      acceptBatch(
+        read,
+        store.deviceStateDir,
+        next.batch.id,
+        next.batch.ids.map((preference, i) => ({
+          preference,
+          about: "project",
+          project: spellings[i]!,
+        })),
+        at,
+      ),
+    ).toThrow(/does not collapse to one label/u);
   });
 });
