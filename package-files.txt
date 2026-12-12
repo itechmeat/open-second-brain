@@ -1526,6 +1526,7 @@ src/core/route-scope.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
 src/core/runtime/host-facts.ts
+src/core/runtime/session-only-env.ts
 src/core/scope-key.ts
 src/core/search/activation/decay.ts
 src/core/search/activation/store.ts

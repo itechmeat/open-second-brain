@@ -19,7 +19,7 @@
 
 import { lstatSync } from "node:fs";
 
-import { SHARED_SESSION_ONLY_ENV } from "../../core/runtime/connection-context.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../../core/runtime/session-only-env.ts";
 import { join } from "node:path";
 
 /** The hello's protocol number; a hello of another is refused. */
@@ -142,7 +142,7 @@ export const PROCESS_PRIVATE_ENV: readonly string[] = Object.freeze([
   "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
 ]);
 
-/** Variables the shared process never starts with (`connection-context.ts`). */
+/** Variables the shared process never starts with (`core/runtime/session-only-env.ts`). */
 export { SHARED_SESSION_ONLY_ENV };
 
 /**

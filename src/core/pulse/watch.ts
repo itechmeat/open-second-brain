@@ -142,7 +142,7 @@ import {
   type PulseWatchWebState,
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
-import { SHARED_SESSION_ONLY_ENV } from "../runtime/connection-context.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../runtime/session-only-env.ts";
 
 /**
  * The longest one wait of the loop lasts before it compares the two
