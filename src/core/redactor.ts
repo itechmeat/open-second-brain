@@ -492,10 +492,208 @@ const LABELS_PAST_LINE_MAX = 256;
  * next one starts ({@link LABEL_PAST_LINE_START}), so that label stays whole
  * for the rules that read it, this one included on its next match. The
  * readings that hide a value to the end of its line read that end so.
+ *
+ * In a pattern it only marks where that reading starts, at the end of a
+ * value; {@link readingRegExp} compiles such a pattern and
+ * {@link replaceReadings} reads the rest in code ({@link lineRestEnd}).
+ * Written in the pattern as a lazy run up to the next such label, the
+ * reading made the regular expression engine leave its fast path on a line
+ * some hundreds of thousands of characters long, and answer no match at
+ * all on a longer one, which left every value on that line standing. The
+ * marker is no valid pattern by itself, so a pattern holding it that is
+ * compiled any other way fails at once.
  */
-const LINE_REST =
-  `(?:[^\\r\\n]*?${LABEL_PAST_LINE}){0,${LABELS_PAST_LINE_MAX}}` +
-  `(?:[^\\r\\n]*?(?=${LABEL_PAST_LINE_START})|[^\\r\\n]*)`;
+const LINE_REST = "(?#rest-of-line)";
+
+/** The next label of {@link LINE_REST} on a line, or the end of that line. */
+const NEXT_LABEL_PAST_LINE_RE = new RegExp(`(${LABEL_PAST_LINE})|[\\r\\n]`, "gi");
+
+/** Where the next label of {@link LINE_REST} starts on a line, or the end of that line. */
+const NEXT_LABEL_PAST_LINE_START_RE = new RegExp(`(${LABEL_PAST_LINE_START})|[\\r\\n]`, "gi");
+
+/**
+ * The next match of `re`'s first group from `from` on the line `from`
+ * stands on, or null when the line ends first. Each start is tried by the
+ * engine's own search, which keeps nothing from one start to the next,
+ * however long the line.
+ */
+function onLineAt(re: RegExp, text: string, from: number): { index: number; end: number } | null {
+  re.lastIndex = from;
+  const found = re.exec(text);
+  if (found === null || found[1] === undefined) return null;
+  return { index: found.index, end: found.index + found[0].length };
+}
+
+/** The end of the line `from` stands on. */
+function lineEnd(text: string, from: number): number {
+  for (let at = from; at < text.length; at += 1) {
+    const unit = text.charCodeAt(at);
+    if (unit === 0x0a || unit === 0x0d) return at;
+  }
+  return text.length;
+}
+
+/**
+ * Where {@link LINE_REST} ends when it starts at `from`: the next label on
+ * the line whose value goes past it is read with that value, again on the
+ * line where the value ends, up to {@link LABELS_PAST_LINE_MAX} of them;
+ * then the line is read to the next such label's start, or to its end.
+ * The same end the pattern read by a lazy run reached: the leftmost label
+ * on the line each time, read as the engine reads it there.
+ */
+function lineRestEnd(text: string, from: number): number {
+  let at = from;
+  for (let read = 0; read < LABELS_PAST_LINE_MAX; read += 1) {
+    const label = onLineAt(NEXT_LABEL_PAST_LINE_RE, text, at);
+    // No such label on the rest of the line, so none starts there either.
+    if (label === null) return lineEnd(text, at);
+    at = label.end;
+  }
+  return onLineAt(NEXT_LABEL_PAST_LINE_START_RE, text, at)?.index ?? lineEnd(text, at);
+}
+
+/** A {@link LINE_REST} marker of a compiled pattern. */
+interface RestMark {
+  /** The number of its empty group. */
+  readonly group: number;
+  /** The numbers of the groups around it: each ends where it does. */
+  readonly enclosing: readonly number[];
+}
+
+/** A pattern with {@link LINE_REST} markers, compiled by {@link readingRegExp}. */
+interface Reading {
+  readonly re: RegExp;
+  readonly marks: readonly RestMark[];
+}
+
+/**
+ * Where the group that opens at `at` (just past its `(`) closes: the index
+ * of its `)`. Escapes and character classes are stepped over.
+ */
+function groupClose(source: string, at: number): number {
+  let depth = 0;
+  for (let i = at; i < source.length; i += 1) {
+    const c = source[i];
+    if (c === "\\") i += 1;
+    else if (c === "[") i = classClose(source, i);
+    else if (c === "(") depth += 1;
+    else if (c === ")") {
+      if (depth === 0) return i;
+      depth -= 1;
+    }
+  }
+  return source.length;
+}
+
+/** The index of the `]` that closes the character class opening at `at`. */
+function classClose(source: string, at: number): number {
+  let i = at + 1;
+  if (source[i] === "^") i += 1;
+  for (; i < source.length && source[i] !== "]"; i += 1) if (source[i] === "\\") i += 1;
+  return i;
+}
+
+/**
+ * True when nothing can be read after `at` in a match that reaches it: up
+ * to the end of the pattern only group closes stand there, and other
+ * alternatives of a group, which a match that reached `at` did not take.
+ */
+function nothingAfter(source: string, at: number): boolean {
+  let i = at;
+  while (i < source.length) {
+    if (source[i] === ")") i += 1;
+    else if (source[i] === "|") i = groupClose(source, i + 1);
+    else return false;
+  }
+  return true;
+}
+
+/**
+ * Compiles a pattern whose {@link LINE_REST} markers each become an empty
+ * group, and records the number of each and of the groups around it. A
+ * marker must end its match ({@link nothingAfter}): the rest of the line
+ * is read past it in code, and the match and those groups are extended to
+ * where it ends ({@link replaceReadings}).
+ */
+function readingRegExp(source: string, flags: string): Reading {
+  // The labels past a line are looked for as every reading reads its own.
+  if (flags !== "gi")
+    throw new Error("redactor: a rest-of-line reading is global and ignores case");
+  const parts = source.split(LINE_REST);
+  const marks: RestMark[] = [];
+  const open: number[] = [];
+  let group = 0;
+  let built = "";
+  parts.forEach((part, k) => {
+    if (k > 0) {
+      if (!nothingAfter(parts.slice(k).join(LINE_REST), 0)) {
+        throw new Error("redactor: a rest-of-line reading must end its match");
+      }
+      group += 1;
+      // Inside a lookaround the marker would not end the match.
+      if (open.includes(-1))
+        throw new Error("redactor: a rest-of-line reading inside a lookaround");
+      marks.push({ group, enclosing: open.filter((g) => g > 0) });
+      built += "()";
+    }
+    for (let i = 0; i < part.length; i += 1) {
+      const c = part[i];
+      if (c === "\\") i += 1;
+      else if (c === "[") i = classClose(part, i);
+      else if (c === "(") {
+        const capturing =
+          part[i + 1] !== "?" ||
+          (part[i + 2] === "<" && part[i + 3] !== "=" && part[i + 3] !== "!");
+        if (capturing) group += 1;
+        const lookaround = !capturing && /^\?(?:[=!]|<[=!])/.test(part.slice(i + 1, i + 4));
+        open.push(capturing ? group : lookaround ? -1 : 0);
+      } else if (c === ")") open.pop();
+    }
+    built += part;
+  });
+  const re = new RegExp(built, flags);
+  if (new RegExp(`${built}|`, flags).exec("")!.length - 1 !== group) {
+    throw new Error("redactor: the groups of a rest-of-line reading were miscounted");
+  }
+  return { re, marks };
+}
+
+/**
+ * `text.replace(reading, replace)` for a pattern compiled by
+ * {@link readingRegExp}: where a {@link LINE_REST} marker took part in a
+ * match, the match, and every group around the marker, run on to where
+ * {@link lineRestEnd} ends, and the next match starts there. `replace` gets
+ * what `String.prototype.replace` gives a function, without the markers'
+ * groups.
+ */
+function replaceReadings(
+  text: string,
+  reading: Reading,
+  replace: (match: string, ...rest: any[]) => string,
+): string {
+  const { re, marks } = reading;
+  const isMark = new Set(marks.map((mark) => mark.group));
+  let out = "";
+  let last = 0;
+  re.lastIndex = 0;
+  for (let found = re.exec(text); found !== null; found = re.exec(text)) {
+    const start = found.index;
+    let end = start + found[0].length;
+    const values: Array<string | undefined> = [...found];
+    const mark = marks.find((m) => found[m.group] !== undefined);
+    if (mark !== undefined) {
+      const restEnd = lineRestEnd(text, end);
+      const rest = text.slice(end, restEnd);
+      for (const g of mark.enclosing) values[g] = `${values[g] ?? ""}${rest}`;
+      end = restEnd;
+    }
+    const groups = values.slice(1).filter((_, i) => !isMark.has(i + 1));
+    out += text.slice(last, start) + replace(text.slice(start, end), ...groups, start, text);
+    last = end;
+    re.lastIndex = end > start ? end : end + 1;
+  }
+  return out + text.slice(last);
+}
 
 /**
  * A quoted value that does not close on its line but on a later one, read
@@ -659,7 +857,7 @@ export function isSecretKeyName(name: unknown): boolean {
 // as before. A `Bearer <token>` value is one value, the scheme word and
 // the whole token, because the Bearer pass below can no longer see a
 // scheme word this pass has replaced ({@link wordValue}).
-const ENV_RE = new RegExp(
+const ENV_RE = readingRegExp(
   `(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=>?\\s*)(${wordValue("none", false)})`,
   "gi",
 );
@@ -670,7 +868,7 @@ const ENV_RE = new RegExp(
  * left, so it only ever hides more; a quoted value is read to its real
  * closing quote ({@link wordValue}).
  */
-const ENV_SUFFIXED_RE = new RegExp(
+const ENV_SUFFIXED_RE = readingRegExp(
   `(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`,
   "gi",
 );
@@ -684,7 +882,7 @@ const ENV_SUFFIXED_RE = new RegExp(
  * value is left to {@link ENV_SUFFIXED_RE}, as before: a base64 run of the
  * token pass may hold the label's last word and the `=`.
  */
-const ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(
+const ENV_SUFFIXED_TOKEN_LABEL_RE = readingRegExp(
   `(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` +
     `(\\s*=>?\\s*)(${wordValue("none", true)})`,
   "gi",
@@ -724,7 +922,7 @@ const BEARER_HEADER_DONE = `Bearer\\s+${PLACEHOLDER_PATTERN}`;
 // A `Bearer <placeholder>` value is the header the
 // Bearer pass already redacted: it is matched as a unit and left as it
 // stands, scheme word included, and the rest of the line is read on.
-const COLON_VALUE_RE = new RegExp(
+const COLON_VALUE_RE = readingRegExp(
   `(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` +
     `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` +
     `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` +
@@ -762,7 +960,7 @@ const COLON_QUOTED_LINES_RE = new RegExp(
  * word stands inside it, else on its own line, else across line breaks and
  * on to the end of the closing quote's line ({@link quotedAcrossLines}).
  */
-const COLON_WIDE_RE = new RegExp(
+const COLON_WIDE_RE = readingRegExp(
   `(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` +
     `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` +
     `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` +
@@ -788,7 +986,7 @@ const SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
  * It runs after the colon rules, on the text they left, so it only ever
  * hides more.
  */
-const FLAG_VALUE_RE = new RegExp(
+const FLAG_VALUE_RE = readingRegExp(
   `(?<![A-Za-z0-9._-])(${SECRET_FLAG_PATTERN})([ \\t]+)` +
     `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`,
   "gi",
@@ -917,7 +1115,7 @@ const JSON_MEMBER_RE = new RegExp(
 // that closes on a later line is hidden to its close and the rest of that
 // line ({@link quotedAcrossLines}), and one that closes on its own line is
 // left to the rules after this one, which hide it to the end of its line.
-const JSON_ENTRY_RE = new RegExp(
+const JSON_ENTRY_RE = readingRegExp(
   `("(?:${KEY_PATTERN})"\\]?\\s*${ENTRY_SIGN}\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`,
   "gi",
 );
@@ -934,7 +1132,7 @@ const JSON_ENTRY_RE = new RegExp(
  * the label's rule would end at its own line and leave the later lines of
  * the value standing.
  */
-const JSON_WIDE_ENTRY_RE = new RegExp(
+const JSON_WIDE_ENTRY_RE = readingRegExp(
   `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` +
     `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` +
     `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` +
@@ -953,7 +1151,7 @@ const JSON_WIDE_ENTRY_RE = new RegExp(
  * same, so it is hidden here. A value a rule already took in part is read
  * to the quote that now closes it.
  */
-const JSON_WIDE_LAST_RE = new RegExp(
+const JSON_WIDE_LAST_RE = readingRegExp(
   `((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` +
     `(${UNFINISHED_HELD}|${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "backslash")}|` +
     `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` +
@@ -1849,7 +2047,8 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // ({@link unfinishedQuote}), in every rule below. A member of an object
   // first, to its closing quote, whatever stands inside it.
   out = out.replace(JSON_MEMBER_RE, jsonWideReplacement);
-  out = out.replace(
+  out = replaceReadings(
+    out,
     JSON_ENTRY_RE,
     (match: string, keyPart: string, value: string, ...where: unknown[]) => {
       const open = unfinishedQuote(value, endsLine(match, where), "backslash");
@@ -1857,7 +2056,7 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
     },
   );
   // The value is quoted as the key is, a number or a literal included.
-  out = out.replace(JSON_WIDE_ENTRY_RE, jsonWideReplacement);
+  out = replaceReadings(out, JSON_WIDE_ENTRY_RE, jsonWideReplacement);
 
   out = out.replace(
     ESCAPED_JSON_ENTRY_RE,
@@ -1868,7 +2067,7 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
         ? `${keyPart}\\${quote}${PLACEHOLDER}\\${quote}`
         : `${keyPart}${PLACEHOLDER}`,
   );
-  out = out.replace(ENV_RE, wordValueReplacement);
+  out = replaceReadings(out, ENV_RE, wordValueReplacement);
 
   // Bearer headers BEFORE the generic colon rule.
   out = out.replace(BEARER_RE, (_match, prefix: string) => `${prefix}${PLACEHOLDER}`);
@@ -1892,15 +2091,16 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   );
 
   out = out.replace(COLON_QUOTED_LINES_RE, quotedLinesReplacement);
-  out = out.replace(COLON_VALUE_RE, redactColonValue);
-  out = out.replace(COLON_WIDE_RE, redactColonValue);
-  out = out.replace(FLAG_VALUE_RE, wordValueReplacement);
+  out = replaceReadings(out, COLON_VALUE_RE, redactColonValue);
+  out = replaceReadings(out, COLON_WIDE_RE, redactColonValue);
+  out = replaceReadings(out, FLAG_VALUE_RE, wordValueReplacement);
 
   // The bare-token pass AFTER every labelled rule: a label can itself be
   // token-shaped (`tenant-12345678-password`), and replaced first it would
   // no longer name its value for the rule that reads it.
   if (opts.redactTokens) {
-    out = out.replace(
+    out = replaceReadings(
+      out,
       ENV_SUFFIXED_TOKEN_LABEL_RE,
       (match: string, key: string, sep: string, value: string, ...where: unknown[]) =>
         bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match,
@@ -1918,8 +2118,8 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // value starts after `=`, which a base64 run of the token pass may hold,
   // so replaced any earlier it would stop that run from hiding the label's
   // own last word.
-  out = out.replace(ENV_SUFFIXED_RE, wordValueReplacement);
-  out = out.replace(JSON_WIDE_LAST_RE, jsonWideReplacement);
+  out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
+  out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
 
   // Last: a placeholder any pass above put into frontmatter value position
   // has to be quoted or the block stops parsing.

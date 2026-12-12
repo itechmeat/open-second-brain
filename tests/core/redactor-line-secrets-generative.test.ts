@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import { type RedactRawOutputOptions, redactRawOutput } from "../../src/core/redactor.ts";
 import { expectLinear, LINEAR_CEILING_MS, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
-import { generateCorpus, generateLongLine } from "../helpers/redactor-corpus.ts";
+import {
+  generateCorpus,
+  generateLongLine,
+  generateLongLineSecrets,
+} from "../helpers/redactor-corpus.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 
 /**
@@ -43,6 +47,40 @@ describe("generated texts with several secrets", () => {
     expect(firstFailure({ redactTokens: true }, SEED + 1)).toBeNull();
     expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
   });
+});
+
+/**
+ * One line of millions of characters. The reading of a value to the end of
+ * its line, through later labels whose values go on past it, once made the
+ * regular expression engine leave its fast path on a line of about 270,000
+ * characters and answer no match at all on one of about 2 million, so
+ * every value under a colon label on such a line stood.
+ */
+describe("a line of millions of characters", () => {
+  const LENGTH = 3 * 1024 * 1024;
+  const WHOLE = { maxInput: Number.POSITIVE_INFINITY, redactTokens: true } as const;
+
+  test(
+    "no generated secret on it survives",
+    () => {
+      const { text, values } = generateLongLineSecrets(SEED + 3, LENGTH);
+      const out = redactRawOutput(text, WHOLE);
+      expect(values.filter((value) => out.includes(value))).toEqual([]);
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
+
+  test(
+    "the value of a colon label at its head is hidden",
+    () => {
+      const out = redactRawOutput(
+        `password: s3cr3tH1 ${generateLongLine(SEED + 4, LENGTH)}`,
+        WHOLE,
+      );
+      expect(out).not.toContain("s3cr3tH1");
+    },
+    LINEAR_TEST_TIMEOUT_MS,
+  );
 });
 
 /** A run of `n` spaces. */

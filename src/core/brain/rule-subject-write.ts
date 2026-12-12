@@ -38,6 +38,7 @@ import {
 import {
   readRuleSubjects,
   rulePartition,
+  subjectPartition,
   writeRuleSubjectRecords,
   type RuleSubjectRead,
 } from "./rule-subject-store.ts";
@@ -177,7 +178,7 @@ export function checkSubject(write: SubjectWrite): RuleSubjectRead | null {
             authority: "agent",
             agent: strikeAgent,
             preference: write.preference,
-            reason: `refused: ${problem}`,
+            reason: read.placement.reasonFor(write.preference, `refused: ${problem}`),
             at: write.now.toISOString(),
           },
           partition: rulePartition(read, write.preference),
@@ -209,16 +210,44 @@ function cfg(configPath: string | undefined): { configPath?: string } {
   return configPath !== undefined ? { configPath } : {};
 }
 
-/** Write the subject record of a checked write (after its rule was written). */
+/**
+ * Write the subject record of a checked write (after its rule was
+ * written). It goes where the rule is shown (`rule-subject-place.ts`):
+ * a rule the read already holds places it; a rule new with this write
+ * takes the operation's partition, raised to `private` by a `<private>`
+ * region of the write.
+ */
 export function recordSubject(write: SubjectWrite, read: RuleSubjectRead | null): void {
+  // A rule new with this write was not in the read taken before it: read
+  // again, so its subject goes where the rule itself landed.
+  const placed =
+    read !== null && read.placement.partition(write.preference) === null
+      ? (readRuleSubjects(write.configPath) ?? read)
+      : read;
+  const regioned = valueCarriesPrivateRegion([...write.texts, write.raw ?? ""]);
+  const placedAt =
+    placed === null ? null : subjectPartition(placed, write.preference, write.subject);
+  // A project the write itself marks private (a `<private>` region) and
+  // that `shared` does not name yet is the write's own private evidence:
+  // the subject that names it stays in `private`, as the re-home repair
+  // then leaves it (`rule-subjects-follow-rules.ts`).
+  const project = (write.subject.project ?? "").trim();
+  const partition =
+    placedAt === "shared" &&
+    regioned &&
+    write.subject.about === "project" &&
+    project !== "" &&
+    !placed!.placement.projectShared(write.preference, project)
+      ? "private"
+      : placedAt;
   writeRuleSubjectRecords(
     [
       {
         kind: RULE_SUBJECT_KIND,
         agent: write.agent,
         body: ruleSubjectBody(write.preference, write.subject, write.authority),
-        partition: read === null ? null : rulePartition(read, write.preference),
-        private: valueCarriesPrivateRegion([...write.texts, write.raw ?? ""]),
+        partition,
+        private: partition === null && regioned,
       },
     ],
     { ...(write.vault !== undefined ? { vault: write.vault } : {}), ...cfg(write.configPath) },

@@ -50,6 +50,70 @@ removes the machine-local config.
 An update from 2.6.2 or earlier has no shared process to hand over: those
 releases have none, so this step reports nothing to do.
 
+## Upgrading to 2.6.4
+
+2.6.4 brings the classification of your rules to the pages. In 2.6.3 a
+rule's subject (whom it is about) was written to the private partition
+whenever the rule had any private history, while About me and `rules.md`
+read the shared partition only. A brain that has run for a while holds
+most of its rules in both, so the rules its repair and its agents
+classified stayed under "Not yet classified" and About me stayed nearly
+empty.
+
+**What changes.** A subject now lives where its rule is shown: in
+`shared` for a rule the shared partition holds, in `private` for a rule
+only `private` holds. Every new classification (an agent's batch,
+`brain_feedback` with `about`, your own classification on the command
+line) is written there, and so are the holds and strikes of the later
+check.
+
+**What the first start of 2.6.4 does.** The new version starts a repair
+pass at the first session start, as 2.6.3 did. Its new store rule
+`rule-subjects-follow-rules` runs in the detached worker after
+`rules-without-subject` and copies each subject that sits in `private`
+for a rule `shared` holds to `shared`: the same answer, ranked as the
+agent's or the product's it was, with its writer, time and repair
+provenance kept, and its hold from About me when it had one. A copy
+stands at the time of the classification it copies, so a classification
+made later, also one that reaches this machine only after the copy, still
+wins, and a hold that arrives later is copied at the next pass. The
+original stays where it is. A second pass writes nothing.
+
+**What you see afterwards.** At the next render (a session start renders
+at most once an hour) About me holds the rules classified as about you,
+and `rules.md` files the others under their projects and under the
+environment. On the next start the agent raises one notice that a repair
+changed what the pages show.
+
+What it leaves for you, listed in `o2b brain repair status`:
+
+1. A rule you classified yourself with 2.6.3 whose classification sat in
+   `private`: no product record carries your authority, so the repair
+   does not copy it. Classify it again (`o2b brain rules classify`); 2.6.4
+   writes it where the pages read it.
+2. A rule classified under a project whose name `shared` does not hold
+   yet but a private source does (a private topic's project, any subject
+   in `private`, which may sit there because a write marked its name
+   private, or the rule's own private words), in whatever case, width,
+   accents or separators (a name of one letter and symbols, or of symbols
+   only, as it is written): the name stays out of `shared`, so the rule
+   stays under "Not yet classified". It moves once `shared` names the
+   project (a pulse board project or a shared topic of that name). The
+   same holds for a `brain_feedback` write whose project the write marks
+   private: its subject goes to `private`, and so does a later
+   classification of that project.
+
+**How to undo.** `o2b brain repair undo --rule rule-subjects-follow-rules`
+takes back the copies; the pages return to what 2.6.3 showed. The undo of
+a 2.6.3 run or of an agent's batch (`--run <id>`) now takes back the
+copies of what it wrote as well.
+
+**What needs you.** Update every machine of the store, the machine that
+writes the human view first: a 2.6.3 view writer reads a copy as the
+weakest subject (so an older agent's subject of the same rule in `shared`
+still wins there) and does not apply a copied hold. Quit and start every
+host process so its sessions run 2.6.4.
+
 ## Upgrading to 2.6.3
 
 2.6.3 brings existing brains in line by content repairs and changes what
@@ -1836,7 +1900,7 @@ The rules a requirement is held to:
   reads them again at a start whenever the settings changed, also with
   every repair switched off.
 
-The repairs of this release:
+The repairs of the releases since 2.6.3:
 
 - `leaked-test-samples`: records a test run wrote into a real store (a test
   fixture's writer name with the fixture's fixed clock, written more than a
@@ -1846,7 +1910,12 @@ The repairs of this release:
   exactly one project the store knows are filed under that project, those
   that hold machine text (a path, a link, a command line, a version, a file
   name) under the environment; none is ever filed as about you. The rest
-  are offered to agents, one small checked batch per session at most.
+  are offered to agents in small checked batches: the session start
+  points one out at a pause in your work, and an agent may take the next
+  one after it.
+- `rule-subjects-follow-rules` (since 2.6.4): a subject that sits in
+  `private` for a rule the shared partition holds is copied to `shared`,
+  where the pages read it; see "Upgrading to 2.6.4".
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
 - `topics-by-project`: topics an earlier release made, and every topic

@@ -1512,6 +1512,24 @@ counted, and neither are your own words: a rule whose wording you wrote is
 never held back, and rewording a held-back rule on `rules.md` ends the
 hold. A rule you removed is not classified, offered or checked.
 
+A subject lives where its rule is shown. The pages read rules and their
+subjects from the shared partition, so the subject of a rule the shared
+partition holds is written there too, however much private history the
+rule has (a long-lived brain holds most of its rules in both partitions),
+and a machine that holds only the shared partition renders the same
+pages. A rule that exists only in the private partition keeps its subject
+there. A project subject whose project's name only private records hold
+(a private topic's project, any subject in the private partition, the
+rule's own private words), in whatever case, width, accents or
+separators (a name of one letter and symbols, or of symbols only, as it
+is written), stays private, so the rule waits under "Not yet classified"
+until the shared partition names the project; a hold's or a strike's
+reason written to the shared partition names no such project.
+Since 2.6.4 the content repair `rule-subjects-follow-rules` carries a
+subject an earlier release left in the private partition for a shared
+rule to the shared one ([updating.md](updating.md), "Upgrading to
+2.6.4").
+
 The session digest lists the rules about you first, then by confidence,
 with ties broken by your own words, the applied count and the newest
 confirmation, never by the rule's name.

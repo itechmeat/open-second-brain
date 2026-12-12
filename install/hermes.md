@@ -171,6 +171,9 @@ What stays process-wide on a multiplexed gateway:
   environment.
 - A gateway that serves a routed profile home without multiplexing
   reads the process environment, as Hermes's own memory providers do.
+- `OPEN_SECOND_BRAIN_MCP_LOCK_WAIT` (see "A memory call that hangs"
+  below) is read from the gateway process environment: the queue it
+  bounds belongs to the gateway, not to a profile.
 
 One install pitfall: Hermes looks for a memory provider in its own
 bundled `plugins/memory/open-second-brain/` before
@@ -190,6 +193,24 @@ for the host-side status. A shared clone was reported as a workaround in
 [issue #308](https://github.com/itechmeat/open-second-brain/issues/308), but
 has not been validated on every Hermes version or platform. Updating a shared
 clone affects every profile that uses it.
+
+### A memory call that hangs
+
+The sessions of a gateway share one `o2b mcp` child, which answers one
+call at a time. A call that gets no answer within
+`OPEN_SECOND_BRAIN_MCP_TIMEOUT` seconds (120 by default; `0` waits
+without a limit) fails, its child is stopped, and the next call starts a
+fresh one. A session that starts meanwhile does not wait for that call.
+
+A call that finds the child busy waits as long as one call may
+legitimately run plus the time to stop a hung child: 133 seconds at the
+default timeout, and without a limit when the timeout is off. Past that
+it fails with a busy error, which the provider treats like an
+unavailable bridge: the turn runs without recall, a tool call reports
+the error, and the turns captured at the end of a session are kept for
+the next flush, with a WARNING in the gateway log. To fail sooner, set
+`OPEN_SECOND_BRAIN_MCP_LOCK_WAIT` to a number of seconds (`0` waits
+without a limit).
 
 ### How Hermes discovers the provider
 
@@ -236,7 +257,7 @@ hermes memory status
 `install/prerequisites.md`.
 
 On a fresh gateway start the log shows
-`Memory provider 'open-second-brain' registered (10 tools)` - the
+`Memory provider 'open-second-brain' registered (12 tools)` - the
 provider advertises its curated `brain_*` tool set at registration
 time, before the internal `o2b mcp` bridge starts. A `(0 tools)`
 registration line indicates a version older than 1.0.1.
