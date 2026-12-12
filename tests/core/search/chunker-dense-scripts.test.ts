@@ -32,13 +32,21 @@ import {
 /** The sentence end of the region U+3000 (one the chunker breaks after). */
 const [SENTENCE_END] = sentenceTerminalsBeyondAscii(1, 0x3000) as [string];
 
+/**
+ * The first code points of the two regions of the code space that hold
+ * ideographs: the first above U+0080 (from U+3400), and the first from
+ * U+4E00.
+ */
+const IDEOGRAPH_REGIONS = [0x80, 0x4e00] as const;
+
 /** Thirty ideographs: a sentence of a script written without word spaces. */
 const IDEOGRAPH_SENTENCE = ideographs(30).join("");
 
 /** A single paragraph of ideographs with no whitespace and no line breaks. */
-function ideographParagraph(chars: number, punctuate: boolean): string {
+function ideographParagraph(chars: number, punctuate: boolean, from = 0x80): string {
+  const sentence = from === 0x80 ? IDEOGRAPH_SENTENCE : ideographs(30, from).join("");
   let out = "";
-  while (out.length < chars) out += IDEOGRAPH_SENTENCE + (punctuate ? SENTENCE_END : "");
+  while (out.length < chars) out += sentence + (punctuate ? SENTENCE_END : "");
   return out.slice(0, chars);
 }
 
@@ -69,21 +77,25 @@ function bodyText(text: string, opts: ChunkOptions): string {
 }
 
 test("a paragraph of 9,004 ideographs is split into chunks within the cap", () => {
-  const text = ideographParagraph(9004, false);
-  const r = chunkMarkdown(text, "doc");
-  expect(r.chunks.length).toBeGreaterThan(1);
-  for (const c of r.chunks) expect(c.tokenCount).toBeLessThanOrEqual(800);
-  // Nothing is lost: the bodies, without overlap, rebuild the paragraph.
-  expect(bodyText(text, {})).toBe(text);
+  for (const from of IDEOGRAPH_REGIONS) {
+    const text = ideographParagraph(9004, false, from);
+    const r = chunkMarkdown(text, "doc");
+    expect(r.chunks.length).toBeGreaterThan(1);
+    for (const c of r.chunks) expect(c.tokenCount).toBeLessThanOrEqual(800);
+    // Nothing is lost: the bodies, without overlap, rebuild the paragraph.
+    expect(bodyText(text, {})).toBe(text);
+  }
 });
 
 test("each ideograph is measured as its own token", () => {
-  const four = ideographs(4).join("");
-  const r = chunkMarkdown(four, "doc");
-  expect(r.chunks[0]?.tokenCount).toBe(4);
-  // Mixed text: the Latin word keeps counting as one word.
-  const mixed = chunkMarkdown(`${four.slice(0, 2)} sqlite ${four.slice(2)}`, "doc");
-  expect(mixed.chunks[0]?.tokenCount).toBe(2 + 1 + 2);
+  for (const from of IDEOGRAPH_REGIONS) {
+    const four = ideographs(4, from).join("");
+    const r = chunkMarkdown(four, "doc");
+    expect(r.chunks[0]?.tokenCount).toBe(4);
+    // Mixed text: the Latin word keeps counting as one word.
+    const mixed = chunkMarkdown(`${four.slice(0, 2)} sqlite ${four.slice(2)}`, "doc");
+    expect(mixed.chunks[0]?.tokenCount).toBe(2 + 1 + 2);
+  }
 });
 
 test("a long paragraph of a script written without word spaces breaks after its sentence end", () => {

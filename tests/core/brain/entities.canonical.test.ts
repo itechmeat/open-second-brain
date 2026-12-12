@@ -32,8 +32,12 @@ import {
 const OUTSIDE_LATIN_NAME = capitalised(wordsOutsideLatin(1, 3, "lower")[0]!);
 /** Two ideographs: a name in a script written without word spaces. */
 const IDEOGRAPH_NAME = ideographs(2).join("");
-/** Ideographs for the boundary tests: letters of a script written without word spaces. */
-const IDEOGRAPHS = ideographs(8);
+/**
+ * Ideographs for the boundary tests: letters of a script written without
+ * word spaces, from the two regions of the code space that hold them: the
+ * first above U+0080 (from U+3400), and the first from U+4E00.
+ */
+const IDEOGRAPH_REGIONS = [ideographs(8), ideographs(8, 0x4e00)] as const;
 /**
  * Caseless letters of a script that writes spaces between words, which the
  * product does not list as written without them: the first syllables from
@@ -413,12 +417,16 @@ describe("matchVariantsOccurIn - the word-boundary rule", () => {
     // adjacency there is not a mid-word hit and the boundary requirement
     // is suspended. The syllabary letters are the first caseless letters
     // from U+3041, chosen by code point.
-    const name = IDEOGRAPHS.slice(0, 4).join("");
-    const other = IDEOGRAPHS.slice(4, 8).join("");
     const [particle, joiner, ending] = caselessLetters(3, 0x3041);
-    expect(matchVariantsOccurIn([name], [`${name}${particle}${other}`])).toBe(true);
-    expect(matchVariantsOccurIn([name], [`${other}${joiner}${name}${ending}${other}`])).toBe(true);
-    expect(matchVariantsOccurIn([name], [`${other}${name}${particle}`])).toBe(true);
+    for (const ideo of IDEOGRAPH_REGIONS) {
+      const name = ideo.slice(0, 4).join("");
+      const other = ideo.slice(4, 8).join("");
+      expect(matchVariantsOccurIn([name], [`${name}${particle}${other}`])).toBe(true);
+      expect(matchVariantsOccurIn([name], [`${other}${joiner}${name}${ending}${other}`])).toBe(
+        true,
+      );
+      expect(matchVariantsOccurIn([name], [`${other}${name}${particle}`])).toBe(true);
+    }
   });
 
   test("the boundary rule still holds between spaced scripts and ideographs", () => {
@@ -426,10 +434,11 @@ describe("matchVariantsOccurIn - the word-boundary rule", () => {
     // leading side still blocks even in text otherwise written in
     // ideographs, while the trailing side is unchecked (H1) - "adable"
     // reads as the hit plus an ending, like "Annas".
-    const [before, after] = IDEOGRAPHS;
-    expect(matchVariantsOccurIn(["ada"], [`${before}ada${after}`])).toBe(true);
-    expect(matchVariantsOccurIn(["ada"], [`${before}adable${after}`])).toBe(true);
-    expect(matchVariantsOccurIn(["ada"], [`xada${after}`])).toBe(false);
+    for (const [before, after] of IDEOGRAPH_REGIONS) {
+      expect(matchVariantsOccurIn(["ada"], [`${before}ada${after}`])).toBe(true);
+      expect(matchVariantsOccurIn(["ada"], [`${before}adable${after}`])).toBe(true);
+      expect(matchVariantsOccurIn(["ada"], [`xada${after}`])).toBe(false);
+    }
   });
 
   test("the other scripts written without word spaces suspend the boundary too", () => {

@@ -10,8 +10,12 @@ import { search } from "../../../src/core/search/index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
 
-/** Three ideographs (Unicode property Ideographic): a script written without word spaces. */
-const IDEOGRAPHS = ideographs(3);
+/**
+ * Three ideographs (Unicode property Ideographic), a script written without
+ * word spaces, from each region of the code space that holds them: the
+ * first above U+0080 (from U+3400), and the first from U+4E00.
+ */
+const IDEOGRAPH_REGIONS = [ideographs(3), ideographs(3, 0x4e00)] as const;
 
 // ─── pure planner ────────────────────────────────────────────────────────────
 
@@ -22,8 +26,10 @@ test("planTrigramPrefilter skips a short query (no term >= 3 chars)", () => {
 });
 
 test("planTrigramPrefilter skips a query that holds ideographs", () => {
-  expect(planTrigramPrefilter(IDEOGRAPHS.join("")).mode).toBe("skip");
-  expect(planTrigramPrefilter(`mix ${IDEOGRAPHS.slice(0, 2).join("")}`).mode).toBe("skip");
+  for (const ideo of IDEOGRAPH_REGIONS) {
+    expect(planTrigramPrefilter(ideo.join("")).mode).toBe("skip");
+    expect(planTrigramPrefilter(`mix ${ideo.slice(0, 2).join("")}`).mode).toBe("skip");
+  }
   expect(planTrigramPrefilter("hello").mode).toBe("match");
 });
 
@@ -100,7 +106,7 @@ test("a short query and a query of one ideograph fall back (byte-identical to di
   await indexVault(enabledCfg, {});
   const offCfg = makeConfig({ vault: v.vault, dbPath: v.dbPath });
 
-  for (const q of ["ab", IDEOGRAPHS[0]!]) {
+  for (const q of ["ab", ...IDEOGRAPH_REGIONS.map((ideo) => ideo[0]!)]) {
     const on = await search(enabledCfg, { query: q, limit: 10 });
     const off = await search(offCfg, { query: q, limit: 10 });
     expect(on.results.map((r) => r.path)).toEqual(off.results.map((r) => r.path));
