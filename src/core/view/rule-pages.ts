@@ -26,7 +26,12 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import type { PreferenceState } from "../store/fold-preferences.ts";
-import { PERSON_FACETS, type PersonFacet, type RuleSubject } from "../brain/rule-subject.ts";
+import {
+  heldBackFromAboutMe,
+  PERSON_FACETS,
+  type PersonFacet,
+  type RuleSubject,
+} from "../brain/rule-subject.ts";
 import { VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { idLine, plainText, type PageLine, type PageModel } from "./pages.ts";
@@ -120,7 +125,11 @@ function personRules(
 ): Array<{ state: PreferenceState; facet: PersonFacet }> {
   return prefs.flatMap((state) => {
     const subject = subjects.get(state.id);
-    if (subject?.about !== "person" || subject.quarantine !== null || subject.facet === null) {
+    if (
+      subject?.about !== "person" ||
+      heldBackFromAboutMe(subject, state) ||
+      subject.facet === null
+    ) {
       return [];
     }
     return [{ state, facet: subject.facet }];
@@ -159,10 +168,10 @@ type Section =
   | { readonly kind: "unclassified" }
   | { readonly kind: "held" };
 
-function sectionOf(subject: RuleSubject | undefined): Section {
+function sectionOf(subject: RuleSubject | undefined, state: PreferenceState): Section {
   if (subject === undefined) return { kind: "unclassified" };
   if (subject.about === "person") {
-    return subject.quarantine !== null ? { kind: "held" } : { kind: "person" };
+    return heldBackFromAboutMe(subject, state) ? { kind: "held" } : { kind: "person" };
   }
   if (subject.about === "project") return { kind: "project", name: subject.project ?? "" };
   return { kind: "environment" };
@@ -185,7 +194,7 @@ export function rulesPage(
   if (prefs.length === 0) lines.push(BLANK, { key: "p:empty", text: strings.rulesEmpty });
   const bySection = new Map<string, { section: Section; rules: PreferenceState[] }>();
   for (const state of prefs) {
-    const section = sectionOf(subjects.get(state.id));
+    const section = sectionOf(subjects.get(state.id), state);
     const key = sectionKey(section);
     const entry = bySection.get(key) ?? { section, rules: [] };
     entry.rules.push(state);
@@ -245,14 +254,16 @@ export function rulesPage(
  */
 export function withoutRuleMarks(text: string, strings: ViewStrings): string {
   let out = text.trimEnd();
-  const marks = [strings.notSeenInUse, strings.heldBack("")];
+  const escape = (t: string): string => t.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Only a mark that is the line's very end: ` _(<mark>)_`, the held-back
+  // reason holding no `)_` of its own.
+  const marks = [
+    new RegExp(` _\\(${escape(strings.notSeenInUse)}\\)_$`, "u"),
+    new RegExp(` _\\(${escape(strings.heldBack(""))}(?:(?!\\)_).)*\\)_$`, "u"),
+  ];
   for (;;) {
     const before = out;
-    for (const mark of marks) {
-      const open = ` _(${mark}`;
-      const at = out.lastIndexOf(open);
-      if (at >= 0 && out.endsWith(")_")) out = out.slice(0, at).trimEnd();
-    }
+    for (const mark of marks) out = out.replace(mark, "").trimEnd();
     if (out === before) return out;
   }
 }

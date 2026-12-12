@@ -194,7 +194,12 @@ export function buildPages(
   // The decision page titles of this read, for every page that names a
   // decision: every shared version folded, none when the read missed one
   // (`topics/decision-titles.ts`).
-  const titles = decisionTitlesOfCatchUp(read, ["shared"]);
+  // The read without what the quarantine hides: a held decision page lends
+  // no title to the pages either.
+  const titles = decisionTitlesOfCatchUp(
+    { ...read, records: new Map([["shared", shared] as const]) },
+    ["shared"],
+  );
   const entries = viewEntries(shared, all, titles);
   const corrections = foldCorrections(shared);
   // Topic records that carry a `<private>` region stay off the pages, as
@@ -209,7 +214,11 @@ export function buildPages(
   // region, as every other family the pages show.
   const subjects = foldRuleSubjects(plain);
   const limit = settingValue(
-    foldSettings(shared.filter((r) => r.kind === "setting-set" || r.kind === "setting-entry")),
+    foldSettings(
+      shared.filter(
+        (r) => r.kind === "setting-set" || r.kind === "setting-unset" || r.kind === "setting-entry",
+      ),
+    ),
     SETTING_VIEW_ABOUT_ME_LIMIT,
   );
   const models = [

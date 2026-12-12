@@ -7,6 +7,7 @@
  * newest first, with older months on one page per year. Records are
  * invented; the store is a temp one.
  */
+import { appendRecord } from "../../../src/core/store/appender.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -312,6 +313,61 @@ describe("decisions pages", () => {
     expect(page("decisions.md")).not.toContain("Edge: Inside");
     expect(page("decisions.md")).toContain("No decisions in the last 90 days.");
     expect(page("decisions/2026.md")).toContain("Edge: Inside");
+  });
+
+  test("a line deleted or reworded on the decisions page stays so on its year page", () => {
+    seedLogEvent(a, NOW - 80 * DAY, "decision-record", { title: "Gone line", chosen: "Hide me" });
+    seedLogEvent(a, NOW - 80 * DAY + 1000, "decision-record", {
+      title: "Kept line",
+      chosen: "Old",
+    });
+    render();
+    const path = join(m.view("dev-a"), "decisions.md");
+    const edited = readFileSync(path, "utf8")
+      .split("\n")
+      .filter((l) => !l.includes("Gone line"))
+      .map((l) =>
+        l.includes("Kept line: Old") ? l.replace("Kept line: Old", "Kept line: Reworded") : l,
+      )
+      .join("\n");
+    writeFileSync(path, edited);
+    clock += 1000;
+    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    clock += 1000;
+    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    expect(page("decisions.md")).not.toContain("Gone line");
+    expect(page("decisions.md")).toContain("Kept line: Reworded");
+    // Past the window both move to the year page, as the owner left them.
+    clock = NOW + 15 * DAY;
+    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    clock += 1000;
+    runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+    const year = page("decisions/2026.md");
+    expect(year).not.toContain("Gone line");
+    expect(year).toContain("Kept line: Reworded");
+    expect(page("decisions.md")).not.toContain("Kept line");
+  });
+
+  test("a decision page held in quarantine lends no title to the pages", () => {
+    decisionPage("decision-held", "Sample title");
+    appendRecord(a, {
+      partition: "shared",
+      stream: "events",
+      kind: "content-quarantine",
+      agent: "owner",
+      body: {
+        authority: "human",
+        target: "lane:decisions/decision-held",
+        quarantined: true,
+        reason: "test-sample",
+      },
+    });
+    seedLogEvent(a, NOW - 3 * DAY, "decision-record", {
+      decision: "[[decision-held]]",
+      chosen: "Kept choice",
+    });
+    render();
+    expect(page("decisions.md")).not.toContain("Sample title");
   });
 
   test("nothing private reaches the page: a board item with a private region is no line", () => {

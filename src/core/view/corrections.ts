@@ -29,7 +29,13 @@
 import { AUTHORITY_FIELD, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet, TOMBSTONE } from "../store/fold.ts";
-import { VIEW_ADDITION_KIND, VIEW_CORRECTION_KIND, VIEW_RULE_PAGES } from "./constants.ts";
+import {
+  VIEW_ADDITION_KIND,
+  VIEW_CORRECTION_KIND,
+  VIEW_DECISIONS_DIR,
+  VIEW_DECISIONS_PAGE,
+  VIEW_RULE_PAGES,
+} from "./constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { withoutRuleMarks } from "./rule-pages.ts";
 import type { EditRecord } from "./edit-record.ts";
@@ -132,12 +138,32 @@ export function foldCorrections(
   return out;
 }
 
+/** A year page of the decisions (`decisions/<YYYY>.md`). */
+const DECISIONS_YEAR_PAGE_RE = new RegExp(`^${VIEW_DECISIONS_DIR}/\\d{4}\\.md$`, "u");
+
+/**
+ * The corrections a page shows. A decision moves from `decisions.md` to
+ * its year page once it is older than the window, under the same key, so
+ * a year page reads the decisions page's deletions and rewordings as its
+ * base layer, its own corrections over them: a line the owner deleted or
+ * reworded stays so when it moves.
+ */
+function correctionsOf(page: string, all: ReadonlyMap<string, PageCorrections>): PageCorrections {
+  const own = all.get(page) ?? EMPTY;
+  if (!DECISIONS_YEAR_PAGE_RE.test(page)) return own;
+  const base = all.get(VIEW_DECISIONS_PAGE);
+  if (base === undefined || base.overrides.size === 0) return own;
+  const overrides = new Map(base.overrides);
+  for (const [key, value] of own.overrides) overrides.set(key, value);
+  return { overrides, additions: own.additions };
+}
+
 /** The page with the user's corrections and additions applied. */
 export function applyCorrections(
   model: PageModel,
   all: ReadonlyMap<string, PageCorrections>,
 ): PageModel {
-  const corrections = all.get(model.page) ?? EMPTY;
+  const corrections = correctionsOf(model.page, all);
   const byAnchor = new Map<string | null, Addition[]>();
   const keys = new Set(model.lines.flatMap((l) => (l.key === null ? [] : [l.key])));
   for (const add of corrections.additions) keys.add(`${ADDITION_KEY_PREFIX}${add.id}`);
@@ -198,7 +224,7 @@ function addition(page: string, after: string | null, text: string): EditRecord 
 }
 
 /** What the edit of a page turned into: its records, and why lines were refused. */
-interface EditOutcome {
+export interface EditOutcome {
   readonly records: EditRecord[];
   readonly refusals: string[];
 }
@@ -247,7 +273,7 @@ export function editRecords(
   return editOutcome(page, base, baseKeys, edited).records;
 }
 
-function editOutcome(
+export function editOutcome(
   page: string,
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,

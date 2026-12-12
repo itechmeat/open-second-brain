@@ -17,14 +17,14 @@
  * agent's shell, as it keeps the board's owner verbs.
  */
 
-import { compareRecords } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { parseHlc } from "../store/hlc.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { DAY_MS, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { catchUp } from "./catch-up.ts";
 import { VIEW_RECOVER_DAYS } from "./constants.ts";
-import { editRecords, isDeletionRecord, pageLines, refusedAsMassDeletion } from "./corrections.ts";
+import { editOutcome, isDeletionRecord, pageLines, refusedAsMassDeletion } from "./corrections.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { ID_LINE_KEY } from "./pages.ts";
 import {
@@ -92,17 +92,28 @@ export function keptLargeEdit(
 ): LargeEdit | NothingToAccept {
   const read = catchUp(store, now);
   const since = now() - VIEW_RECOVER_DAYS * DAY_MS;
-  const version = replacedVersions(read, page)
-    .filter((v) => parseHlc(v.record.hlc)!.physical >= since)
-    .filter((v) =>
-      refusedAsMassDeletion(
-        typeof v.record.body["refused"] === "string" ? v.record.body["refused"] : null,
-      ),
-    )
-    .at(-1);
+  const isRefused = (v: { readonly record: StoreRecord }): boolean =>
+    refusedAsMassDeletion(
+      typeof v.record.body["refused"] === "string" ? v.record.body["refused"] : null,
+    );
+  const versions = replacedVersions(read, page).toSorted((x, y) =>
+    compareRecords(x.record, y.record),
+  );
+  // Only the newest kept version of the page can be accepted: one taken in
+  // after it (the accepted edit itself, or a later edit of the owner's)
+  // makes a refused version stale, so it is applied once and never over a
+  // newer edit.
+  const newest = versions.at(-1);
+  const version =
+    newest !== undefined && isRefused(newest) && parseHlc(newest.record.hlc)!.physical >= since
+      ? newest
+      : undefined;
   if (version === undefined) {
+    const stale = versions.some((v) => isRefused(v) && parseHlc(v.record.hlc)!.physical >= since);
     return {
-      reason: `no edit of ${page} was refused for deleting most of its lines in the last ${VIEW_RECOVER_DAYS} days`,
+      reason: stale
+        ? `the refused edit of ${page} was accepted or the page was edited since; there is nothing to accept (edit the page again if the large edit is still wanted)`
+        : `no edit of ${page} was refused for deleting most of its lines in the last ${VIEW_RECOVER_DAYS} days`,
     };
   }
   const render = rendersOf(read, page)
@@ -129,7 +140,14 @@ export function keptLargeEdit(
         "shows it)",
     };
   }
-  const records = editRecords(page, baseLines, base.keys, edited);
+  const { records, refusals } = editOutcome(page, baseLines, base.keys, edited);
+  if (refusals.length > 0) {
+    return {
+      reason:
+        `the kept edit holds lines the page does not take (${refusals.length}); edit the page ` +
+        "again without them, nothing was applied",
+    };
+  }
   return {
     id: version.record.id,
     page,

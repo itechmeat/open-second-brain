@@ -98,3 +98,33 @@ describe("a large edit of About me", () => {
     for (let i = 0; i < 10; i++) expect(status(`pref-r${i}`)).toBe("confirmed");
   });
 });
+
+describe("a kept large edit is accepted once", () => {
+  function deleteMost(): void {
+    const lines = readFileSync(path(), "utf8").split("\n");
+    writeFileSync(path(), lines.filter((l) => !/^- Invented rule [1-8] /u.test(l)).join("\n"));
+    pass();
+  }
+
+  test("after it was applied, it is no longer offered and cannot be applied again", () => {
+    deleteMost();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now });
+    pass();
+    expect(isLargeEdit(keptLargeEdit(a, "about-me.md", now))).toBe(false);
+    expect(() =>
+      applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now }),
+    ).toThrow();
+  });
+
+  test("a newer edit of the page since makes the refused one stale", () => {
+    deleteMost();
+    // The render put the page back; the owner then rewords one line.
+    const text = readFileSync(path(), "utf8");
+    writeFileSync(path(), text.replace("Invented rule 5 ", "Reworded rule 5 "));
+    pass();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    expect(isLargeEdit(found)).toBe(false);
+  });
+});
