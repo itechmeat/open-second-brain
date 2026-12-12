@@ -70,7 +70,6 @@ import {
   mkdirSync,
   openSync,
   rmdirSync,
-  statSync,
   unlinkSync,
 } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
@@ -733,15 +732,6 @@ function lockDirIdentity(path: string): LockDirIdentity | null {
   return st.ino === 0n ? null : { dev: st.dev, ino: st.ino, birth: st.birthtimeNs };
 }
 
-/** The identity of the directory at `path`, or null when nothing is there or the platform reports none. */
-function lockDirIdentityNow(path: string): LockDirIdentity | null {
-  try {
-    return lockDirIdentity(path);
-  } catch {
-    return null;
-  }
-}
-
 /** Whether two looks are of one directory; true where no identity is reported to tell them apart. */
 function sameLockDir(seen: LockDirIdentity | null, now: LockDirIdentity | null): boolean {
   // Without an identity the directory cannot be told apart.
@@ -765,8 +755,6 @@ function shortHash(text: string): string {
 
 /** A look at a lock directory, or null once nothing is there. */
 interface LockDirLook {
-  /** The directory's identity, or null where the platform reports none. */
-  readonly identity: LockDirIdentity | null;
   /**
    * What names the claim of the directory: its device, inode, birth time
    * and last modification, hashed into a short name (two directories at
@@ -787,10 +775,25 @@ function lookAtLockDir(lockPath: string): LockDirLook | null {
     throw err;
   }
   return {
-    identity: st.ino === 0n ? null : { dev: st.dev, ino: st.ino, birth: st.birthtimeNs },
     stamp: shortHash(`${st.dev}:${st.ino}:${st.birthtimeNs}:${st.mtimeNs}`),
     mtimeNs: st.mtimeNs,
   };
+}
+
+/**
+ * The stamp of the directory at `path` ({@link LockDirLook.stamp}), or
+ * null when nothing is there or it cannot be looked at. Two looks of one
+ * stamp are of one directory that nothing modified in between: unlike the
+ * identity alone, it tells a directory from a later one the file system
+ * gave the same inode where it reports no birth time, and a lock its
+ * holder refreshed from the stale one it was.
+ */
+function stampNow(path: string): string | null {
+  try {
+    return lookAtLockDir(path)?.stamp ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -802,9 +805,9 @@ function lookAtLockDir(lockPath: string): LockDirLook | null {
  * `staleMs` (a takeover takes a few calls), and one whose taker was
  * killed at work once it is as old as that, which is taken over the way a
  * stale lock is, by removing it and creating it again. The claim's
- * identity once the caller holds it, null when another taker does.
+ * stamp once the caller holds it, null when another taker does.
  */
-function claimTakeover(claim: string, staleMs: number): LockDirIdentity | null {
+function claimTakeover(claim: string, staleMs: number): string | null {
   let won = false;
   const make = (): void => {
     try {
@@ -817,13 +820,12 @@ function claimTakeover(claim: string, staleMs: number): LockDirIdentity | null {
   make();
   if (!won) {
     try {
-      const seen = statSync(claim, { bigint: true });
-      if (Date.now() - Number(seen.mtimeMs) < staleMs) return null;
-      const dead =
-        seen.ino === 0n ? null : { dev: seen.dev, ino: seen.ino, birth: seen.birthtimeNs };
+      const seen = lookAtLockDir(claim);
+      if (seen === null) return null;
+      if (seen.mtimeNs / 1_000_000n >= BigInt(Date.now() - staleMs)) return null;
       // Removed only while it is still the claim that was judged dead:
       // another taker may have taken it over since that look.
-      if (sameLockDir(dead, lockDirIdentityNow(claim))) {
+      if (stampNow(claim) === seen.stamp) {
         try {
           rmdirSync(claim);
         } catch (err) {
@@ -837,7 +839,7 @@ function claimTakeover(claim: string, staleMs: number): LockDirIdentity | null {
       throw err;
     }
   }
-  return won ? lockDirIdentityNow(claim) : null;
+  return won ? stampNow(claim) : null;
 }
 
 /**
@@ -852,7 +854,7 @@ function claimTakeover(claim: string, staleMs: number): LockDirIdentity | null {
  * exclusively beside the lock and named after that directory's identity
  * ({@link claimTakeover}), so of the waiters that found the same stale
  * directory one alone removes it; and it removes it, and drops its claim,
- * only while each is still the one it saw.
+ * only while each is still the one it saw, unmodified ({@link stampNow}).
  *
  * What stays open: the directory is still removed by its name. A holder
  * whose lock went stale may release it between the taker's last look and
@@ -883,10 +885,12 @@ function takeOverStaleLock(lockPath: string, staleMs: number): void {
   const mine = claimTakeover(claim, staleMs);
   if (mine === null) return;
   try {
-    // Still the directory the claim names: its holder may have released it
-    // meanwhile, and a look that fails for another reason is the answer.
+    // Still the directory the claim names, unmodified: its holder may have
+    // released or refreshed it meanwhile, or another taker made a new one
+    // the file system gave the same inode. A look that fails for another
+    // reason is the answer.
     const now = lookAtLockDir(lockPath);
-    if (now !== null && sameLockDir(stale.identity, now.identity)) {
+    if (now !== null && now.stamp === stale.stamp) {
       try {
         rmdirSync(lockPath);
       } catch (err) {
@@ -896,7 +900,7 @@ function takeOverStaleLock(lockPath: string, staleMs: number): void {
     }
   } finally {
     // Only its own claim is dropped: a taker stopped for long finds that another took it over since.
-    if (sameLockDir(mine, lockDirIdentityNow(claim))) {
+    if (mine === stampNow(claim)) {
       try {
         rmdirSync(claim);
       } catch {

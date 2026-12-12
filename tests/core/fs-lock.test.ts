@@ -611,6 +611,95 @@ describe("a stale lock two waiters take over", () => {
     expect(existsSync(lockPath)).toBe(false);
   });
 
+  /**
+   * Stop a synchronous waiter at the takeover's own first look at the lock
+   * directory, after that look has read it, and run `meanwhile` there.
+   * Every later look at the lock is answered through `answer`.
+   */
+  function stopAtTakeoverLook(
+    lockPath: string,
+    meanwhile: () => void,
+    answer: (stat: fs.BigIntStats) => fs.BigIntStats = (stat) => stat,
+  ): () => void {
+    const realLstatSync = fs.lstatSync;
+    let pending: (() => void) | null = meanwhile;
+    const looks = spyOn(fs, "lstatSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const stat = (realLstatSync as (...args: unknown[]) => unknown)(path, ...rest);
+      if (String(path) !== lockPath || typeof stat !== "object" || stat === null) return stat;
+      const run = pending;
+      pending = null;
+      run?.();
+      return answer(stat as fs.BigIntStats);
+    }) as typeof fs.lstatSync);
+    return () => looks.mockRestore();
+  }
+
+  test("a waiter stopped after its own look does not remove the lock its holder refreshed since", () => {
+    const target = join(root, "refreshed.md");
+    const lockPath = staleLock(target);
+    const before = directoryAt(lockPath);
+    // The holder, slow but alive, refreshes its lock while the waiter is stopped.
+    const restore = stopAtTakeoverLook(lockPath, () => {
+      const now = new Date();
+      utimesSync(lockPath, now, now);
+    });
+    let caught: unknown;
+    try {
+      lockDirSync(target, { stale: STALE })();
+    } catch (err) {
+      caught = err;
+    }
+    restore();
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("ELOCKED");
+    expect(directoryAt(lockPath)).toBe(before);
+    expect(readdirSync(root)).toEqual([basename(lockPath)]);
+  });
+
+  test("where the file system reports no birth time and reuses the inode, the fresh lock of another taker stands", () => {
+    const target = join(root, "reused.md");
+    const lockPath = staleLock(target);
+    const seen = lstatSync(lockPath, { bigint: true });
+    // Every look reports the stale directory's device and inode and no
+    // birth time, as a file system that hands a freed inode to the next
+    // directory and keeps no birth time does.
+    const reused = (stat: fs.BigIntStats): fs.BigIntStats =>
+      new Proxy(stat, {
+        get(of, key) {
+          if (key === "dev") return seen.dev;
+          if (key === "ino") return seen.ino;
+          if (key === "birthtimeNs") return 0n;
+          if (key === "birthtimeMs") return 0n;
+          return Reflect.get(of, key) as unknown;
+        },
+      });
+    let release: (() => void) | undefined;
+    const restore = stopAtTakeoverLook(
+      lockPath,
+      () => {
+        release = lockDirSync(target, { stale: STALE });
+      },
+      reused,
+    );
+    let caught: unknown;
+    let second: (() => void) | undefined;
+    try {
+      second = lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    restore();
+    second?.();
+    // Non-vacuous: the other taker ran from inside the first one's look.
+    expect(release).toBeDefined();
+    expect(second).toBeUndefined();
+    expect((caught as NodeJS.ErrnoException).code).toBe("ELOCKED");
+    const fresh = directoryAt(lockPath);
+    expect(fresh).not.toBeNull();
+    release?.();
+    expect(directoryAt(lockPath)).toBeNull();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
   test("the taker removes the stale directory once and leaves nothing beside the lock", () => {
     const target = join(root, "diary.md");
     const lockPath = staleLock(target);
