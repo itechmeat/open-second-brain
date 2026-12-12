@@ -11,8 +11,8 @@ The page SHALL be written in the board language: its title, its counts, every st
 - **THEN** the page shows C, A, D, B, the old group under its old label, then "Outside projects"
 
 #### Scenario: A closed item on the page (A9)
-- **WHEN** the board language is `ru` and the page holds a closed item
-- **THEN** the closed item is one line in Russian that does not say it is waiting and shows no deadline or stale mark
+- **WHEN** the board language is the user's language and the page holds a closed item
+- **THEN** the closed item is one line in the user's language that does not say it is waiting and shows no deadline or stale mark
 
 #### Scenario: No machine on an item line
 - **WHEN** an item raised on another machine is shown
@@ -35,12 +35,12 @@ The page SHALL be written in the board language: its title, its counts, every st
 - **THEN** the page lists all fifteen under "News: 15", since nothing on the page opens on request
 
 #### Scenario: A notice the owner ended
-- **WHEN** the owner marked a notice seen on 2026-12-02, with board language `en` and then `ru`
-- **THEN** its closed line starts with its token and reads "seen 2026-12-02", and in Russian "просмотрено 2026-12-02"
+- **WHEN** the owner marked a notice seen on 2026-12-02, with board language `en` and then the user's language
+- **THEN** its closed line starts with its token and reads "seen 2026-12-02", and in the user's language the same word with the date
 
-#### Scenario: A Russian page
-- **WHEN** the board language is `ru` and a project holds three open notices
-- **THEN** the header counts them as "новости: 3", the label line reads "Новости: 3", and the page holds no English fixed word
+#### Scenario: A page in the user's language
+- **WHEN** the board language is the user's language and a project holds three open notices
+- **THEN** the header counts them as 3 news in the user's language, the label line reads the label of the notices with 3 in the user's language, and the page holds no English fixed word
 
 #### Scenario: A notice recorded with a deadline
 - **WHEN** a notice that 2.3.1 recorded with a deadline is open
@@ -56,9 +56,9 @@ The page SHALL be written in the board language: its title, its counts, every st
 
 When an item on the Markdown page replaced open notices, its line SHALL be followed by a line naming their tokens (`Replaces: fx26, fx29` in the board language). In the closed tail, a notice ended by replacement SHALL read `replaced by <token>` with the date in the board language, never `seen`.
 
-#### Scenario: Successor and replaced notice in English and Russian
+#### Scenario: Successor and replaced notice in English and in the user's language
 - **WHEN** the Markdown page renders a successor `al3` that replaced `al1` and `al2`
-- **THEN** `al3` is followed by the replaces line naming `al1, al2`, and `al1` in the closed tail names `al3` as its replacement with the date in both `en` and `ru`
+- **THEN** `al3` is followed by the replaces line naming `al1, al2`, and `al1` in the closed tail names `al3` as its replacement with the date in both English and the user's language
 
 ### Requirement: The details of an item are drawn as blocks inside their quote
 

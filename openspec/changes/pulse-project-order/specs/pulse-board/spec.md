@@ -7,7 +7,7 @@
 The order of the projects SHALL be the shared setting `pulse.project_order`, one for the whole board: 1 to 64 distinct ids, each a project id, `outside`, or `old:<key>` for a group 2.2.0 wrote and nobody adopted. It SHALL be operator-only, and every reader SHALL take it only from records with the owner's authority. A release that does not know it SHALL keep it and ignore it.
 
 #### Scenario: A group of a key in another script
-- **WHEN** a group 2.2.0 wrote under the key `заметки` is on the board and the owner orders `old:заметки` first
+- **WHEN** a group 2.2.0 wrote under a key in letters outside the Latin script ("notes" in the user's language) is on the board and the owner orders `old:` followed by that key first
 - **THEN** the setting, the fold, the page's route and the command each take the id, its key checked by the board's own group-key rule, and the group comes first
 
 #### Scenario: An agent cannot set it

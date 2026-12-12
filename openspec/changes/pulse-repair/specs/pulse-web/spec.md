@@ -87,7 +87,7 @@ The board JSON SHALL be built from the same snapshot as the Markdown page, in th
 - **THEN** `markdown_page` is the page's place inside the vault in the first case and its file name alone in the second, and no value of the document is a path of the machine
 
 #### Scenario: Fixed words in English, content as stored (A16)
-- **WHEN** the board language is `ru` and the page is built from the board JSON
+- **WHEN** the board language is the user's language and the page is built from the board JSON
 - **THEN** every fixed word of the page is English and every summary is exactly as stored
 
 ### Requirement: The board JSON carries the newest change of an item only
@@ -210,8 +210,8 @@ Every answer SHALL carry exactly these headers: `Content-Security-Policy: defaul
 
 The fixed words of the web page SHALL be English whatever the board language; record text SHALL be shown exactly as stored. Times SHALL be shown in the browser's zone with the exact instant available; deadlines SHALL stay calendar dates as stored. The board language rule of `pulse-board` SHALL keep governing the Markdown page, the session block and the reply messages only.
 
-#### Scenario: A Russian board on the web page (A16)
-- **WHEN** the board language is `ru` and the web page is built
+#### Scenario: A board in the user's language on the web page (A16)
+- **WHEN** the board language is the user's language and the web page is built
 - **THEN** its title, counts, state and kind words, the group name "Outside projects" and its marks are English, and every summary is exactly as stored
 
 #### Scenario: Times

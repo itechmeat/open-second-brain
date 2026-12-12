@@ -31,8 +31,8 @@ The page SHALL be written in the board language: its title, its counts, every st
 - **THEN** the page shows C, A, D, B, the old group under its old label, then "Outside projects"
 
 #### Scenario: A closed item on the page (A9)
-- **WHEN** the board language is `ru` and the page holds a closed item
-- **THEN** the closed item is one line in Russian that does not say it is waiting and shows no deadline or stale mark
+- **WHEN** the board language is the user's language and the page holds a closed item
+- **THEN** the closed item is one line in the user's language that does not say it is waiting and shows no deadline or stale mark
 
 #### Scenario: No machine on an item line
 - **WHEN** an item raised on another machine is shown

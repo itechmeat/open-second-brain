@@ -207,8 +207,8 @@ A server started by `o2b mcp` SHALL keep one device-local mark of the store it s
 - **THEN** the next check counts one and removes the ended process's mark
 
 #### Scenario: The words of the line
-- **WHEN** the board language is `ru` and one refused server is counted
-- **THEN** the Markdown page shows the line in Russian from the language table and the web page shows it in English, like every other fixed word of each page
+- **WHEN** the board language is the user's language and one refused server is counted
+- **THEN** the Markdown page shows the line in the user's language from the language table and the web page shows it in English, like every other fixed word of each page
 
 ### Requirement: A check of the marks is bounded
 

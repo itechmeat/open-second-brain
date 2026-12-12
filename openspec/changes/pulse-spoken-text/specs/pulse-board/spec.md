@@ -153,11 +153,11 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **THEN** it is refused `invalid`: naming "a file path" for the first nine and "a file name" for the others, each with the fragment; the last two paths are known by a common directory name and by a file extension, since the number of names alone makes no path
 
 #### Scenario: The dot that closes a sentence
-- **WHEN** a path stands at the end of a sentence (`Исправлен core/pulse/watch.ts.`, `Ошибка в src/core/pulse.`) or a file name does (`Файл watch.ts исправлен.`)
+- **WHEN** a path stands at the end of a sentence written in the user's language ("Fixed core/pulse/watch.ts.", "Error in src/core/pulse.") or a file name does ("File watch.ts fixed.")
 - **THEN** the dot is no part of it: the first is refused `invalid` naming "a file path" with `core/pulse/watch.ts`, never "a file name" with `watch.ts`; the second naming "a file path" with `src/core/pulse`; the third naming "a file name" with `watch.ts`; and the fragment of any kind never ends in that dot
 
 #### Scenario: A set of initials
-- **WHEN** a change text holds a dotted word of single capital letters, each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.`), as in `Release approved by J.C. Smith.`, `Shipped to Washington, D.C.` or `Согласовано с J.C. и M.H.`
+- **WHEN** a change text holds a dotted word of single capital letters, each closed by a dot (`J.C.`, `D.C.`, `M.H.`, `U.S.`), as in `Release approved by J.C. Smith.`, `Shipped to Washington, D.C.` or "Agreed with J.C. and M.H." written in the user's language
 - **THEN** it is accepted: a set of initials is never a file name, a domain or a path, while `main.c`, `Watch.ts` and `README.md` are refused naming "a file name", and so is the same word without its closing dot (`J.C`)
 
 #### Scenario: A directory name is compared as written
@@ -205,7 +205,7 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 - **THEN** it is accepted, since no top-level domain has one letter, while `x.org`, `Example.org` and `example.technology` are refused naming "a domain" with the fragment; the exception makes no domain only, as the file name is looked up first, so a last label that is a file extension is refused naming "a file name" (`main.c`)
 
 #### Scenario: A version before its last label
-- **WHEN** a change text holds a dotted name whose labels before the last are digits only (`Выпуск 2.5.0.beta собран.`, `Версия 1.2.rc готова.`)
+- **WHEN** a change text holds a dotted name whose labels before the last are digits only ("Release 2.5.0.beta built." and "Version 1.2.rc ready.", written in the user's language)
 - **THEN** it is accepted, never a domain; the exception makes no domain only, as the file name is looked up first (`1.2.js` is refused naming "a file name"); a label before the last that holds a letter too is a name, and with a last label of two letters or more a domain (`1password.example.com`)
 
 ### Requirement: A refusal of the ear says what to write instead
@@ -213,7 +213,7 @@ A change text SHALL be refused `invalid` naming its property when it holds, wher
 A refusal of the ear SHALL name the property, the kind of what it found and the fragment in parentheses, which never holds the dot that closes the sentence, and SHALL end with what to write instead. A sentence that breaks several rules SHALL be refused once, by the first of these: address, e-mail address, file path, file name, domain, item token, UUID, word with an underscore, hash, long key, call, command-line flag.
 
 #### Scenario: The example of the change
-- **WHEN** a change text is `Ошибка в src/core/pulse/watch.ts`
+- **WHEN** a change text is "Error in src/core/pulse/watch.ts" written in the user's language
 - **THEN** the refusal is `change_text holds a file path (src/core/pulse/watch.ts): name the file in words`
 
 #### Scenario: The words of each kind

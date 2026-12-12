@@ -48,8 +48,8 @@ On a machine on the brain store, the session start context of a session SHALL ca
 - **WHEN** a session starts on a machine without a store
 - **THEN** the session start context is as it was before the pulse board
 
-#### Scenario: A Russian board (A9)
-- **WHEN** the board language is `ru` and a session starts in a project with items
+#### Scenario: A board in the user's language (A9)
+- **WHEN** the board language is the user's language and a session starts in a project with items
 - **THEN** the pulse block holds no English fixed word
 
 ### Requirement: The block marks stale items and waiting replies
