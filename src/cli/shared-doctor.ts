@@ -112,12 +112,12 @@ export async function checkSharedMcp(input: SharedDoctorInput): Promise<CheckRes
   const serving = new Set<string>();
   for (const found of folder ? await handedOverProcesses(dir) : []) {
     serving.add(found.stem);
-    const { status } = found;
-    if (status.root !== root || resolve(status.config) !== resolve(input.configPath)) continue;
-    const order = compareVersions(status.version, SERVER_VERSION);
+    const aside = found.status;
+    if (aside.root !== root || resolve(aside.config) !== resolve(input.configPath)) continue;
+    const order = compareVersions(aside.version, SERVER_VERSION);
     parts.push(
-      `pid ${String(status.pid)} (${status.version}) handed over and still serves ` +
-        `${status.connections.length} session(s)` +
+      `pid ${String(aside.pid)} (${aside.version}) handed over and still serves ` +
+        `${aside.connections.length} session(s)` +
         (order !== null && order < 0
           ? `: a restart of those sessions runs ${SERVER_VERSION}`
           : " until they end"),

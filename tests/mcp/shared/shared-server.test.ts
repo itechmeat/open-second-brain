@@ -283,6 +283,12 @@ describe("shared server: one connection's context is never another's", () => {
   });
 });
 
+/** The names a connection lists. */
+async function listedNames(client: SharedTestClient): Promise<string[]> {
+  const listed = (await client.request("tools/list"))["result"] as { tools?: { name: string }[] };
+  return (listed.tools ?? []).map((t) => t.name);
+}
+
 describe("shared server: a read-only connection reaches no write tool", () => {
   // The product's narrowest surface is a window of read tools: a connection
   // launched with `--allow-tool` for every read tool and no other. In the
@@ -305,12 +311,7 @@ describe("shared server: a read-only connection reaches no write tool", () => {
       clientInfo: { name: "t", version: "1" },
     };
     await Promise.all([full.request("initialize", init), reader.request("initialize", init)]);
-    const names = async (client: SharedTestClient): Promise<string[]> =>
-      (
-        ((await client.request("tools/list"))["result"] as { tools: { name: string }[] }).tools ??
-        []
-      ).map((t) => t.name);
-    const [fullListed, readerListed] = await Promise.all([names(full), names(reader)]);
+    const [fullListed, readerListed] = await Promise.all([listedNames(full), listedNames(reader)]);
     expect(writeTools.filter((name) => fullListed.includes(name)).length).toBeGreaterThan(0);
     expect(readerListed.length).toBeGreaterThan(0);
     expect(readerListed.filter((name) => writeTools.includes(name))).toEqual([]);
@@ -557,8 +558,8 @@ describe("shared server: hand-over order", () => {
       },
     });
     try {
-      const answer = await handle.handOver();
-      expect(answer.watch).toBe("stopped");
+      const handedOver = await handle.handOver();
+      expect(handedOver.watch).toBe("stopped");
       // A process waiting for the lock (the watch service's start) must find
       // the store's watch claim free once it holds the lock.
       expect(order).toEqual(["watch stopped", "lock released"]);

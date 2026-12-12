@@ -166,6 +166,9 @@ export function descriptorChannel(fd: number, libc: Libc, rest: Buffer): Connect
   });
   // A write after `end()` is dropped, as on a socket, never thrown.
   output.on("error", () => {});
+  const shutBoth = (): void => {
+    if (!closed) libc.shutdown(fd, SHUT_RDWR);
+  };
 
   return {
     kind: "descriptor",
@@ -178,9 +181,6 @@ export function descriptorChannel(fd: number, libc: Libc, rest: Buffer): Connect
       // After the last write is out (the writer's `final`), the read
       // direction is shut too: the reader sees its end of file, and the
       // descriptor closes once, after both.
-      const shutBoth = (): void => {
-        if (!closed) libc.shutdown(fd, SHUT_RDWR);
-      };
       if (output.writableFinished) shutBoth();
       else output.once("finish", shutBoth);
       if (!output.writableEnded) output.end();

@@ -21,7 +21,6 @@ import { lstatSync } from "node:fs";
 
 import { SHARED_SESSION_ONLY_ENV } from "../../core/runtime/connection-context.ts";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
 
 /** The hello's protocol number; a hello of another is refused. */
 export const SHARED_PROTOCOL = 1;
