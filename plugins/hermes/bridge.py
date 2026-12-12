@@ -111,6 +111,14 @@ STDERR_CHUNK_BYTES = 4096
 # Time allowed for the drain thread to finish after the child is torn down,
 # so the excerpt includes the last thing the child managed to write.
 _STDERR_DRAIN_JOIN_SECONDS = 1.0
+# How long a caller may wait for the bridge lock before failing fast. The
+# lock serialises every brain_* call of a profile, and the retry ladder can
+# hold it for minutes when a child hangs. Without this bound every queued
+# caller (turns, background reviews, subagents, further turns) waits for the
+# same stretch, which is how one hung child wedged whole sessions on a
+# multiplexed gateway. A caller that times out here gets a transport error
+# instead, and the provider degrades to a missing context block.
+_BRIDGE_LOCK_WAIT_SECONDS = 15.0
 
 
 def resolve_request_timeout() -> float | None:
@@ -581,8 +589,16 @@ class McpBrainBridge:
             return list(self._tools)
 
     def call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
-        with self._lock:
+        if not self._lock.acquire(timeout=_BRIDGE_LOCK_WAIT_SECONDS):
+            raise BridgeTransportError(
+                "open-second-brain MCP bridge busy: no lock within "
+                f"{_BRIDGE_LOCK_WAIT_SECONDS:.0f}s (another call is hung on "
+                "or restarting the child); failing fast instead of queueing"
+            )
+        try:
             return self._call_tool(name, args)
+        finally:
+            self._lock.release()
 
     def _call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         # Hard cap on restarts: o2b mcp can flake under load (e.g. bun runtime
@@ -611,6 +627,17 @@ class McpBrainBridge:
                     "tools/call", {"name": name, "arguments": args}
                 )
                 return result or {}
+            except BridgeTimeoutError:
+                # A hung-but-alive child does not answer faster on attempt 2
+                # or 3; retrying only stretches how long the bridge lock is
+                # held (observed: one hung child wedged whole sessions on a
+                # multiplexed gateway). Tear the child down now - stop() is
+                # bounded - and let the next call start a fresh one.
+                try:
+                    self.stop()
+                except Exception:  # noqa: BLE001 - the timeout is the report
+                    pass
+                raise
             except BridgeTransportError as exc:
                 last_transport_error = exc
                 if attempt + 1 >= max_attempts:
