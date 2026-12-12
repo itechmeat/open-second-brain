@@ -113,6 +113,7 @@ import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
+import { readBoardFold } from "./read.ts";
 import { hashRegularFile, readRegularHead } from "./regular-file.ts";
 import { readSessionPaths } from "./session-paths.ts";
 import { destinationRefusal } from "./state-destination.ts";
@@ -596,6 +597,20 @@ export async function enumerateSessionLogs(
   // (review round 2, finding 16).
   const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
   let importedKey: ((path: string) => string | undefined) | null = null;
+  // The projects the board holds cards of, read once a pass and only when a
+  // log's folder has a key an earlier release gave otherwise (the resolver's step 5).
+  let heldKeys: ReadonlySet<string> | null = null;
+  const heldProject = (key: string): boolean => {
+    if (heldKeys === null) {
+      const read = readBoardFold(options.vault, { store: options.store });
+      heldKeys = new Set(
+        "refused" in read
+          ? []
+          : [...read.fold.cards.values()].flatMap((c) => (c.project === null ? [] : [c.project])),
+      );
+    }
+    return heldKeys.has(key);
+  };
   const seenKey = realPathKeyLookup(options.seen ?? [], realOf);
   const openKey = realPathKeyLookup(options.open ?? [], realOf);
   const offeredKey = realPathKeyLookup(options.offeredSizes?.keys() ?? [], realOf);
@@ -669,6 +684,7 @@ export async function enumerateSessionLogs(
         : (resolveBoardProject(cwd, options.vault, {
             reach: TRANSPORT_REACH.local,
             homeDir: host.home,
+            heldProject,
           })?.key ?? null);
     const project = linked ?? resolved;
     return {

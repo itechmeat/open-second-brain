@@ -135,14 +135,24 @@ function buildBoard(
     if (store === null) return "";
     const probeMs = Math.min(BOARD_SESSION_PROBE_MS, deadline - Date.now());
     if (probeMs <= 0) return "";
+    const board = options.board;
     const project = resolveBoardProject(options.workspaceDir, options.vault, {
       reach: TRANSPORT_REACH.local,
       // The home folder as the board's tool and verb read it (`boardHomeDir`), never a project.
       homeDir: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
       timeoutMs: probeMs,
+      // The key an earlier release gave is looked up in the read the block makes anyway.
+      ...(board
+        ? {
+            heldProject: (key: string) => {
+              const read = board.readOnce()?.read ?? null;
+              if (read === null || "refused" in read) return false;
+              return [...read.fold.cards.values()].some((card) => card.project === key);
+            },
+          }
+        : {}),
     });
     if (project === null || Date.now() >= deadline) return "";
-    const board = options.board;
     const block = boardSessionBlock(options.vault, {
       project: project.key,
       now: new Date(),
