@@ -9,6 +9,7 @@
 import { homedir } from "node:os";
 
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { ownerQuoteProblem, readCallerTranscript } from "../../core/pulse/rename.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 
@@ -27,9 +28,9 @@ export async function ownerQuoteOfSession(
   }
   try {
     const transcript = await readCallerTranscript({
-      env: process.env,
+      env: callerEnv(),
       harness: ctx.ruleScope?.harness ?? null,
-      home: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
+      home: callerEnv()[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     });
     if (transcript === null) return undefined;
