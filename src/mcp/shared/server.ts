@@ -1,0 +1,546 @@
+/**
+ * The shared MCP process: one Bun process per OS user, code root, version
+ * and machine config, serving every MCP session of that user over a Unix
+ * socket, behind the `OPEN_SECOND_BRAIN_SHARED_SERVER` switch.
+ *
+ * Each session's launcher (`scripts/o2b mcp ...`) runs the native
+ * forwarder instead of a Bun server of its own. The forwarder connects
+ * here, sends a hello (its argv, folder and environment, see
+ * `./protocol.ts`), and then copies the session's stdio both ways. This
+ * process:
+ *
+ * 1. resolves the hello's argv with the same code `o2b mcp` uses
+ *    (`resolveMcpLaunch`), inside the connection's context, so the
+ *    connection's scope, tool window, harness and folder are exactly what
+ *    a process of its own would have had, and refuses what a process of
+ *    its own would refuse;
+ * 2. builds one `MCPServer` per connection, with its own tool table, at
+ *    local reach (the socket's folder admits only this OS user, the same
+ *    fact that makes stdio local), and serves it with the stdio loop;
+ * 3. runs every request of the connection inside `runInConnection`, and
+ *    routes `process.env` and `process.cwd()` by connection
+ *    (`src/core/runtime/connection-context.ts`);
+ * 4. holds ONE write gate for every connection, so writes of all sessions
+ *    run one at a time in arrival order;
+ * 5. exits by itself after `mcp_shared_idle_exit_s` with no connection,
+ *    and answers two control requests, `status` and `drain`.
+ *
+ * A hello is refused - and the session runs as a process of its own - for
+ * another protocol, version, code root or machine config, for a
+ * process-wide variable that differs from this process's, and for an argv
+ * this process does not serve (HTTP, a probe, the dream executor). A
+ * connection can never claim a reach: there is no such field.
+ */
+
+import { lstatSync, unlinkSync } from "node:fs";
+import { createServer, type Server, type Socket } from "node:net";
+import { isAbsolute, resolve } from "node:path";
+import { PassThrough } from "node:stream";
+
+import {
+  connectionFrom,
+  installConnectionScopedProcess,
+  runInConnection,
+  type ConnectionContext,
+} from "../../core/runtime/connection-context.ts";
+import { MCPServer } from "../server.ts";
+import { STDIO_TRANSPORT_REACH, serveStdio, WriteGate, writeFrame } from "../stdio.ts";
+import type { StdioTransportHandle } from "../stdio.ts";
+import { DRAIN_STATE, type DrainOutcome } from "../drain.ts";
+import type { McpLaunch } from "./launch.ts";
+import {
+  PATH_FLAGS,
+  PROCESS_PRIVATE_ENV,
+  PROCESS_WIDE_ENV,
+  PROCESS_WIDE_ENV_PREFIXES,
+  PROCESS_WIDE_PATH_ENV,
+  SHARED_HELLO_MAX_BYTES,
+  SHARED_HELLO_TIMEOUT_MS,
+  SHARED_PROTOCOL,
+  SHARED_REFUSAL,
+  type SharedRefusal,
+} from "./protocol.ts";
+
+/** The launch of one connection this process serves. */
+export type ServedLaunch = Extract<McpLaunch, { kind: "serve" }>;
+
+export interface SharedServerOptions {
+  readonly socketPath: string;
+  /** The machine config this process serves (absolute). */
+  readonly configPath: string;
+  readonly root: string;
+  readonly version: string;
+  readonly idleExitMs: number;
+  /** One line of the process log, without its time stamp. */
+  readonly log: (line: string) => void;
+  /** The process's own environment, against which process-wide variables are compared. */
+  readonly ownEnv: Readonly<Record<string, string | undefined>>;
+  /** Resolves a hello's argv; `resolveMcpLaunch` in the product. */
+  readonly resolveLaunch: (
+    argv: string[],
+    err: (text: string) => void,
+  ) => Promise<McpLaunch | number>;
+  /**
+   * Builds the server of one connection. Defaults to the product's
+   * `MCPServer`; tests pass one whose handlers they control.
+   */
+  readonly makeServer?: (launch: ServedLaunch, send: (frame: object) => void) => MCPServer;
+  /** Called once per vault when a full-scope connection first lists tools. */
+  readonly onFirstToolsList?: (launch: ServedLaunch) => void;
+  /** Test seam: the clock of the idle exit. */
+  readonly setTimer?: (fn: () => void, ms: number) => { cancel(): void };
+}
+
+/** One open connection, as the status request lists it. */
+export interface SharedConnectionStatus {
+  readonly id: string;
+  readonly scope: string;
+  readonly harness: string | null;
+  readonly cwd: string;
+  readonly since: string;
+}
+
+export interface SharedStatus {
+  readonly o2b_status: 1;
+  readonly pid: number;
+  readonly version: string;
+  readonly root: string;
+  readonly config: string;
+  readonly socket: string;
+  readonly started_at: string;
+  readonly idle_exit_s: number;
+  readonly draining: boolean;
+  readonly served_total: number;
+  readonly refused_total: number;
+  readonly connections: readonly SharedConnectionStatus[];
+}
+
+export interface SharedServerHandle {
+  /** Resolves when the process stops serving: by idle exit or a drain. */
+  readonly done: Promise<"idle" | "drained">;
+  status(): SharedStatus;
+  /** Stop accepting, let every connection finish its in-flight requests, stop. */
+  drain(): Promise<DrainOutcome>;
+}
+
+interface LiveConnection {
+  readonly context: ConnectionContext;
+  readonly launch: ServedLaunch;
+  readonly since: string;
+  readonly socket: Socket;
+  handle: StdioTransportHandle | null;
+}
+
+/** A refusal line, then the connection ends. */
+function refuse(socket: Socket, reason: SharedRefusal, message: string): void {
+  socket.end(`${JSON.stringify({ o2b_refused: reason, message })}\n`);
+}
+
+/** Read one line (the hello) from a fresh socket; the rest of the chunk is handed back. */
+function readFirstLine(socket: Socket): Promise<{ line: string; rest: Buffer } | null> {
+  return new Promise((resolveLine) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const timer = setTimeout(() => finish(null), SHARED_HELLO_TIMEOUT_MS);
+    const finish = (result: { line: string; rest: Buffer } | null): void => {
+      clearTimeout(timer);
+      socket.off("data", onData);
+      socket.off("end", onEnd);
+      socket.off("error", onEnd);
+      if (result === null) socket.destroy();
+      else socket.pause();
+      resolveLine(result);
+    };
+    const onEnd = (): void => finish(null);
+    const onData = (chunk: Buffer): void => {
+      chunks.push(chunk);
+      size += chunk.length;
+      const all = Buffer.concat(chunks);
+      const newline = all.indexOf(0x0a);
+      if (newline >= 0) {
+        finish({
+          line: all.subarray(0, newline).toString("utf8"),
+          rest: all.subarray(newline + 1),
+        });
+      } else if (size > SHARED_HELLO_MAX_BYTES) {
+        finish(null);
+      }
+    };
+    socket.on("data", onData);
+    socket.on("end", onEnd);
+    socket.on("error", onEnd);
+  });
+}
+
+/**
+ * Why a connection's environment cannot share this process, or `null`: a
+ * process-wide variable that differs (absent and empty count as equal), a
+ * relative process-wide path, or a variable no connection may bring.
+ */
+export function environmentProblem(
+  connection: Readonly<Record<string, string | undefined>>,
+  own: Readonly<Record<string, string | undefined>>,
+): string | null {
+  const names = new Set(PROCESS_WIDE_ENV);
+  for (const env of [connection, own]) {
+    for (const name of Object.keys(env)) {
+      if (PROCESS_WIDE_ENV_PREFIXES.some((prefix) => name.startsWith(prefix))) names.add(name);
+    }
+  }
+  const differ = [...names].filter((name) => (connection[name] ?? "") !== (own[name] ?? ""));
+  if (differ.length > 0) {
+    return `process-wide variables differ from this server's: ${differ.toSorted().join(", ")}`;
+  }
+  const relative = PROCESS_WIDE_PATH_ENV.filter((name) => {
+    const value = connection[name] ?? "";
+    return value !== "" && !isAbsolute(value);
+  });
+  if (relative.length > 0) return `process-wide paths are relative: ${relative.join(", ")}`;
+  const brought = PROCESS_PRIVATE_ENV.filter((name) => (connection[name] ?? "") !== "");
+  if (brought.length > 0) return `the session carries ${brought.join(", ")}`;
+  return null;
+}
+
+/** `argv` with the value of every path flag made absolute against `cwd`. */
+export function absolutePathFlags(argv: readonly string[], cwd: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const word = argv[i] ?? "";
+    const eq = word.indexOf("=");
+    const flag = eq > 0 ? word.slice(0, eq) : word;
+    if (PATH_FLAGS.includes(flag) && eq > 0) {
+      const value = word.slice(eq + 1);
+      out.push(`${flag}=${value === "" ? value : resolve(cwd, value)}`);
+    } else if (PATH_FLAGS.includes(word) && i + 1 < argv.length) {
+      const value = argv[i + 1] ?? "";
+      out.push(word, value === "" ? value : resolve(cwd, value));
+      i += 1;
+    } else {
+      out.push(word);
+    }
+  }
+  return out;
+}
+
+/**
+ * Listen on `opts.socketPath` and serve. The caller holds the
+ * single-instance lock and has removed a stale socket file.
+ */
+export async function startSharedServer(opts: SharedServerOptions): Promise<SharedServerHandle> {
+  installConnectionScopedProcess();
+  const startedAt = new Date().toISOString();
+  const writeGate = new WriteGate();
+  const live = new Map<string, LiveConnection>();
+  let pending = 0;
+  let sequence = 0;
+  let servedTotal = 0;
+  let refusedTotal = 0;
+  let draining = false;
+  const refreshedVaults = new Set<string>();
+  const setTimer =
+    opts.setTimer ??
+    ((fn: () => void, ms: number) => {
+      const timer = setTimeout(fn, ms);
+      return { cancel: () => clearTimeout(timer) };
+    });
+
+  let finish!: (how: "idle" | "drained") => void;
+  const done = new Promise<"idle" | "drained">((resolveDone) => {
+    finish = resolveDone;
+  });
+
+  let idleTimer: { cancel(): void } | null = null;
+  const armIdle = (): void => {
+    idleTimer?.cancel();
+    idleTimer = null;
+    if (draining || live.size > 0 || pending > 0) return;
+    idleTimer = setTimer(() => {
+      if (live.size > 0 || pending > 0 || draining) return;
+      opts.log(
+        `server: idle for ${Math.round(opts.idleExitMs / 1000)} s with no connection, exiting`,
+      );
+      void stop("idle");
+    }, opts.idleExitMs);
+  };
+
+  const server: Server = createServer({ allowHalfOpen: true }, (socket) => {
+    pending += 1;
+    idleTimer?.cancel();
+    idleTimer = null;
+    socket.on("error", () => {
+      // A peer that went away mid-write: its connection ends below.
+    });
+    void serveConnection(socket).finally(() => {
+      pending -= 1;
+      armIdle();
+    });
+  });
+
+  let socketIno: number | null = null;
+  let stopped = false;
+  const stop = async (how: "idle" | "drained"): Promise<void> => {
+    if (stopped) return;
+    stopped = true;
+    idleTimer?.cancel();
+    await new Promise<void>((closed) => server.close(() => closed()));
+    try {
+      if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
+        unlinkSync(opts.socketPath);
+      }
+    } catch {
+      // already gone
+    }
+    finish(how);
+  };
+
+  const serveConnection = async (socket: Socket): Promise<void> => {
+    const first = await readFirstLine(socket);
+    if (first === null) return;
+    let message: unknown;
+    try {
+      message = JSON.parse(first.line);
+    } catch {
+      refusedTotal += 1;
+      refuse(socket, SHARED_REFUSAL.malformed, "the first line is not JSON");
+      return;
+    }
+    if (typeof message !== "object" || message === null) {
+      refusedTotal += 1;
+      refuse(socket, SHARED_REFUSAL.malformed, "the first line is not a hello");
+      return;
+    }
+    const record = message as Record<string, unknown>;
+    if (record["o2b_control"] === "status") {
+      socket.end(`${JSON.stringify(status())}\n`);
+      return;
+    }
+    if (record["o2b_control"] === "drain") {
+      socket.end(`${JSON.stringify({ o2b_draining: true, connections: live.size })}\n`);
+      void drain();
+      return;
+    }
+    if (record["o2b_hello"] !== 1) {
+      refusedTotal += 1;
+      refuse(socket, SHARED_REFUSAL.malformed, "the first line is not a hello");
+      return;
+    }
+    await serveHello(socket, record, first.rest);
+  };
+
+  const serveHello = async (
+    socket: Socket,
+    hello: Record<string, unknown>,
+    rest: Buffer,
+  ): Promise<void> => {
+    const refused = (reason: SharedRefusal, text: string): void => {
+      refusedTotal += 1;
+      opts.log(`server: refused a hello (${reason}): ${text}`);
+      refuse(socket, reason, text);
+    };
+    if (draining) return refused(SHARED_REFUSAL.draining, "the shared server is draining");
+    if (hello["protocol"] !== SHARED_PROTOCOL) {
+      return refused(
+        SHARED_REFUSAL.protocol,
+        `hello protocol ${JSON.stringify(hello["protocol"])} is not ${SHARED_PROTOCOL}`,
+      );
+    }
+    if (hello["version"] !== opts.version) {
+      return refused(
+        SHARED_REFUSAL.version,
+        `the launcher is version ${JSON.stringify(hello["version"])}, this server ${opts.version}`,
+      );
+    }
+    if (hello["root"] !== opts.root) {
+      return refused(SHARED_REFUSAL.root, `the launcher's code root is not ${opts.root}`);
+    }
+    const argv = hello["argv"];
+    const cwd = hello["cwd"];
+    const env = hello["env"];
+    if (
+      !Array.isArray(argv) ||
+      !argv.every((word) => typeof word === "string") ||
+      typeof cwd !== "string" ||
+      !cwd.startsWith("/") ||
+      typeof env !== "object" ||
+      env === null ||
+      Array.isArray(env)
+    ) {
+      return refused(SHARED_REFUSAL.malformed, "the hello lacks argv, an absolute cwd or env");
+    }
+    const context = connectionFrom(`c${++sequence}`, env as Record<string, unknown>, cwd);
+    const problem = environmentProblem(context.env, opts.ownEnv);
+    if (problem !== null) return refused(SHARED_REFUSAL.environment, problem);
+    let launchText = "";
+    let launch: McpLaunch | number;
+    try {
+      launch = await runInConnection(context, () =>
+        opts.resolveLaunch(absolutePathFlags(argv as string[], cwd), (text) => {
+          launchText += text;
+        }),
+      );
+    } catch (exc) {
+      return refused(SHARED_REFUSAL.launch, (exc as Error).message);
+    }
+    if (typeof launch === "number") {
+      return refused(SHARED_REFUSAL.launch, launchText.trim() || `o2b mcp would exit ${launch}`);
+    }
+    if (launch.kind !== "serve" || launch.transport !== "stdio") {
+      return refused(
+        SHARED_REFUSAL.notShareable,
+        "only a stdio server is served by the shared server",
+      );
+    }
+    if (resolve(launch.config) !== resolve(opts.configPath)) {
+      return refused(SHARED_REFUSAL.config, `the launcher's config is not ${opts.configPath}`);
+    }
+    const served = launch;
+    const send = (frame: object): void => {
+      if (!socket.destroyed) writeFrame(socket, frame as Parameters<typeof writeFrame>[1]);
+    };
+    let mcp: MCPServer;
+    try {
+      mcp = runInConnection(context, () =>
+        opts.makeServer !== undefined
+          ? opts.makeServer(served, send)
+          : new MCPServer(
+              { vault: served.vault, configPath: served.config, repoRoot: served.repoRoot },
+              {
+                scope: served.scope,
+                serverName: served.serverName,
+                capabilityWindow: served.capabilityWindow,
+                hostTarget: served.hostTarget,
+                harness: served.harness,
+                workspaceDir: served.workspaceDir,
+                keepsOutdatedMark: true,
+                sendNotification: send,
+                reach: STDIO_TRANSPORT_REACH,
+              },
+            ),
+      );
+    } catch (exc) {
+      return refused(SHARED_REFUSAL.launch, (exc as Error).message);
+    }
+
+    const connection: LiveConnection = {
+      context,
+      launch: served,
+      since: new Date().toISOString(),
+      socket,
+      handle: null,
+    };
+    live.set(context.id, connection);
+    servedTotal += 1;
+    opts.log(
+      `${context.id}: open, scope ${served.scope}, harness ${served.harness ?? "-"}, cwd ${cwd}`,
+    );
+    socket.write(
+      `${JSON.stringify({ o2b_welcome: 1, connection: context.id, pid: process.pid })}\n`,
+    );
+
+    const input = new PassThrough();
+    if (rest.length > 0) input.write(rest);
+    socket.on("data", (chunk: Buffer) => input.write(chunk));
+    socket.on("end", () => input.end());
+    socket.on("close", () => input.end());
+    socket.resume();
+    try {
+      await serveStdio(
+        { vault: served.vault, configPath: served.config, repoRoot: served.repoRoot },
+        {
+          stdin: input,
+          stdout: socket,
+          server: mcp,
+          writeGate,
+          withinRequest: (fn) => runInConnection(context, fn),
+          onStart: (handle) => {
+            connection.handle = handle;
+          },
+          afterFirstToolsList: () => {
+            const key = served.vault ?? "";
+            if (served.scope !== "full" || served.vault === null || refreshedVaults.has(key)) {
+              return;
+            }
+            refreshedVaults.add(key);
+            runInConnection(context, () => opts.onFirstToolsList?.(served));
+          },
+        },
+      );
+    } catch (exc) {
+      opts.log(`${context.id}: loop ended by an error: ${(exc as Error).message}`);
+    } finally {
+      live.delete(context.id);
+      if (!socket.destroyed) socket.end();
+      opts.log(`${context.id}: closed`);
+    }
+  };
+
+  const status = (): SharedStatus => ({
+    o2b_status: 1,
+    pid: process.pid,
+    version: opts.version,
+    root: opts.root,
+    config: opts.configPath,
+    socket: opts.socketPath,
+    started_at: startedAt,
+    idle_exit_s: Math.round(opts.idleExitMs / 1000),
+    draining,
+    served_total: servedTotal,
+    refused_total: refusedTotal,
+    connections: [...live.values()].map((c) => ({
+      id: c.context.id,
+      scope: c.launch.scope,
+      harness: c.launch.harness ?? null,
+      cwd: c.context.cwd,
+      since: c.since,
+    })),
+  });
+
+  let drained: Promise<DrainOutcome> | null = null;
+  const drain = (): Promise<DrainOutcome> => {
+    drained ??= (async () => {
+      draining = true;
+      idleTimer?.cancel();
+      const started = Date.now();
+      opts.log(`server: draining ${live.size} connection(s)`);
+      server.close();
+      const outcomes = await Promise.all(
+        [...live.values()].map(async (c) => {
+          try {
+            return (await c.handle?.close()) ?? null;
+          } finally {
+            if (!c.socket.destroyed) c.socket.end();
+          }
+        }),
+      );
+      await stop("drained");
+      const abandoned = outcomes.flatMap((o) => (o === null ? [] : [...o.abandoned]));
+      const deadline = outcomes.reduce((most, o) => Math.max(most, o?.deadline_ms ?? 0), 0);
+      return {
+        state: abandoned.length > 0 ? DRAIN_STATE.deadlineExpired : DRAIN_STATE.drained,
+        waited_ms: Date.now() - started,
+        deadline_ms: deadline,
+        abandoned,
+      };
+    })();
+    return drained;
+  };
+
+  await new Promise<void>((listening, failed) => {
+    server.once("error", failed);
+    server.listen(opts.socketPath, () => {
+      server.off("error", failed);
+      listening();
+    });
+  });
+  try {
+    socketIno = lstatSync(opts.socketPath).ino;
+  } catch {
+    socketIno = null;
+  }
+  opts.log(
+    `server: listening on ${opts.socketPath} (pid ${process.pid}, version ${opts.version}, config ${opts.configPath})`,
+  );
+  armIdle();
+
+  return { done, status, drain };
+}

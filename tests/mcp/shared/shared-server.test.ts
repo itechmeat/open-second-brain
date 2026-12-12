@@ -1,0 +1,402 @@
+/**
+ * The shared MCP process's core (`src/mcp/shared/server.ts`), in this test
+ * process, over a real Unix socket in a folder the test owns: per-connection
+ * context under interleaved concurrent calls, the tool table of each
+ * connection's own scope, one write gate for all connections, a crashing
+ * call beside a healthy connection, the refusals that send a session back
+ * to a process of its own, idle exit, status and drain.
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
+import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
+import { currentConnection } from "../../../src/core/runtime/connection-context.ts";
+import { privateWithheld, withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
+import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
+import type { MCPServer } from "../../../src/mcp/server.ts";
+import {
+  startSharedServer,
+  type ServedLaunch,
+  type SharedServerHandle,
+} from "../../../src/mcp/shared/server.ts";
+import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
+
+const mkTemp = tempDirs();
+const SESSION = "OPEN_SECOND_BRAIN_SESSION_ID";
+
+interface Fixture {
+  readonly socket: string;
+  readonly handle: SharedServerHandle;
+  readonly log: string[];
+  readonly clients: SharedTestClient[];
+}
+
+const live: Fixture[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    live.splice(0).map(async (fixture) => {
+      await Promise.all(fixture.clients.map((c) => c.close()));
+      await fixture.handle.drain();
+    }),
+  );
+});
+
+/** A JSON-RPC answer. */
+function answer(id: unknown, result: unknown): Record<string, unknown> {
+  return { jsonrpc: "2.0", id, result };
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((done) => setTimeout(done, ms));
+}
+
+/** A server whose methods report the context they run in (see `serveStdio`'s use of it). */
+function probeServer(launch: ServedLaunch, events: string[]): MCPServer {
+  return {
+    vault: null,
+    reach: "local",
+    classifiesWrite: (request: Record<string, unknown>) => request["method"] === "test/write",
+    async handleRequest(request: Record<string, unknown>) {
+      const id = request["id"];
+      const method = request["method"];
+      if (method === "test/probe") {
+        const seen: string[] = [];
+        for (let i = 0; i < 4; i += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- interleaving is the point
+          await pause(Math.floor(Math.random() * 4));
+          seen.push(
+            `${process.env[SESSION]}|${process.cwd()}|${currentConnection()?.id}|${launch.scope}|${launch.workspaceDir}`,
+          );
+        }
+        return answer(id, { seen });
+      }
+      if (method === "test/withheld") {
+        return answer(id, {
+          seen: await withPrivateWithheld(true, async () => {
+            const seen: boolean[] = [];
+            for (let i = 0; i < 4; i += 1) {
+              // oxlint-disable-next-line no-await-in-loop -- interleaving is the point
+              await pause(2);
+              seen.push(privateWithheld());
+            }
+            return seen;
+          }),
+        });
+      }
+      if (method === "test/local") {
+        const seen: boolean[] = [];
+        for (let i = 0; i < 4; i += 1) {
+          // oxlint-disable-next-line no-await-in-loop -- interleaving is the point
+          await pause(1);
+          seen.push(privateWithheld());
+        }
+        return answer(id, { seen });
+      }
+      if (method === "test/write") {
+        const tag = `${currentConnection()?.id}:${String((request["params"] as { n?: number }).n)}`;
+        events.push(`enter ${tag}`);
+        await pause(3);
+        events.push(`exit ${tag}`);
+        return answer(id, { ok: true });
+      }
+      if (method === "test/crash") throw new Error("a call that crashes");
+      if (method === "test/crash-later") {
+        await pause(1);
+        throw new Error("a call that crashes after an await");
+      }
+      return answer(id, { method });
+    },
+  } as unknown as MCPServer;
+}
+
+async function startFixture(
+  options: { idleExitMs?: number; probe?: boolean; events?: string[] } = {},
+): Promise<Fixture> {
+  const dir = join(mkTemp("o2b-shared-server-"), "run");
+  mkdirSync(dir);
+  chmodSync(dir, 0o700);
+  const socket = join(dir, "s.sock");
+  const log: string[] = [];
+  const events = options.events ?? [];
+  const handle = await startSharedServer({
+    socketPath: socket,
+    configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
+    root: SHARED_CODE_ROOT,
+    version: SERVER_VERSION,
+    idleExitMs: options.idleExitMs ?? 60_000,
+    log: (line) => log.push(line),
+    ownEnv: { ...process.env },
+    resolveLaunch: resolveMcpLaunch,
+    ...(options.probe === true
+      ? { makeServer: (launch: ServedLaunch) => probeServer(launch, events) }
+      : {}),
+  });
+  const fixture = { socket, handle, log, clients: [] as SharedTestClient[] };
+  live.push(fixture);
+  return fixture;
+}
+
+async function connectAs(
+  fixture: Fixture,
+  input: { argv?: string[]; cwd?: string; env?: Record<string, string | undefined> } = {},
+): Promise<SharedTestClient> {
+  const client = await openShared(
+    fixture.socket,
+    helloFor({
+      root: SHARED_CODE_ROOT,
+      version: SERVER_VERSION,
+      argv: input.argv ?? [],
+      cwd: input.cwd ?? mkTemp("o2b-shared-cwd-"),
+      env: { ...process.env, ...input.env },
+    }),
+  );
+  fixture.clients.push(client);
+  return client;
+}
+
+describe("shared server: one connection's context is never another's", () => {
+  test("identity, scope and folder stay per connection under interleaved concurrent calls", async () => {
+    const fixture = await startFixture({ probe: true });
+    const dirA = mkTemp("o2b-shared-a-");
+    const dirB = mkTemp("o2b-shared-b-");
+    const a = await connectAs(fixture, {
+      argv: ["--scope", "writer", "--harness", "claude-code"],
+      cwd: dirA,
+      env: { [SESSION]: "session-a" },
+    });
+    const b = await connectAs(fixture, { cwd: dirB, env: { [SESSION]: "session-b" } });
+    expect(a.reply["o2b_welcome"]).toBe(1);
+    expect(b.reply["o2b_welcome"]).toBe(1);
+    const calls = [];
+    for (let i = 0; i < 12; i += 1) {
+      calls.push(a.request("test/probe").then((r) => ({ who: "a", r })));
+      calls.push(b.request("test/probe").then((r) => ({ who: "b", r })));
+    }
+    const answers = await Promise.all(calls);
+    const idA = String(a.reply["connection"]);
+    const idB = String(b.reply["connection"]);
+    for (const { who, r } of answers) {
+      const seen = (r["result"] as { seen: string[] }).seen;
+      for (const line of seen) {
+        expect(line).toBe(
+          who === "a"
+            ? `session-a|${dirA}|${idA}|writer|${dirA}`
+            : `session-b|${dirB}|${idB}|full|${dirB}`,
+        );
+      }
+    }
+    // Outside every connection the test process reads its own values.
+    expect(process.env[SESSION]).not.toBe("session-a");
+  });
+
+  test("a private-withheld connection beside a local one: the scope never crosses", async () => {
+    const fixture = await startFixture({ probe: true });
+    const a = await connectAs(fixture);
+    const b = await connectAs(fixture);
+    const calls = [];
+    for (let i = 0; i < 8; i += 1) {
+      calls.push(a.request("test/withheld"));
+      calls.push(b.request("test/local"));
+    }
+    const answers = await Promise.all(calls);
+    for (let i = 0; i < answers.length; i += 1) {
+      const seen = ((answers[i] as Record<string, unknown>)["result"] as { seen: boolean[] }).seen;
+      expect(seen).toEqual(i % 2 === 0 ? [true, true, true, true] : [false, false, false, false]);
+    }
+  });
+
+  test("each connection gets the tool table of its own scope, and a call outside it is refused", async () => {
+    const fixture = await startFixture();
+    const writer = await connectAs(fixture, { argv: ["--scope", "writer"] });
+    const full = await connectAs(fixture);
+    const init = {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "t", version: "1" },
+    };
+    await Promise.all([writer.request("initialize", init), full.request("initialize", init)]);
+    const [w, f] = await Promise.all([writer.request("tools/list"), full.request("tools/list")]);
+    const writerTools = ((w["result"] as { tools: { name: string }[] }).tools ?? []).map(
+      (t) => t.name,
+    );
+    const fullTools = ((f["result"] as { tools: { name: string }[] }).tools ?? []).map(
+      (t) => t.name,
+    );
+    expect(writerTools.length).toBeGreaterThan(0);
+    expect(fullTools.length).toBeGreaterThan(writerTools.length);
+    const forbidden = fullTools.filter((name) => !writerTools.includes(name));
+    expect(forbidden.length).toBeGreaterThan(0);
+    const refused = await writer.request("tools/call", { name: forbidden[0], arguments: {} });
+    expect(refused["error"]).toBeDefined();
+    expect(JSON.stringify(refused["error"])).toContain(String(forbidden[0]));
+  });
+});
+
+describe("shared server: one write gate for every connection", () => {
+  test("writes of two connections never overlap and keep their arrival order per connection", async () => {
+    const events: string[] = [];
+    const fixture = await startFixture({ probe: true, events });
+    const a = await connectAs(fixture);
+    const b = await connectAs(fixture);
+    const calls = [];
+    for (let n = 0; n < 5; n += 1) {
+      calls.push(a.request("test/write", { n }));
+      calls.push(b.request("test/write", { n }));
+    }
+    await Promise.all(calls);
+    expect(events.length).toBe(20);
+    for (let i = 0; i < events.length; i += 2) {
+      expect(events[i]?.startsWith("enter ")).toBe(true);
+      expect(events[i + 1]).toBe(`exit ${events[i]?.slice("enter ".length)}`);
+    }
+    const order = (id: string): number[] =>
+      events.filter((e) => e.startsWith(`enter ${id}:`)).map((e) => Number(e.split(":")[1]));
+    expect(order(String(a.reply["connection"]))).toEqual([0, 1, 2, 3, 4]);
+    expect(order(String(b.reply["connection"]))).toEqual([0, 1, 2, 3, 4]);
+  });
+});
+
+describe("shared server: a crashing call ends nothing else", () => {
+  test("a call that throws is answered with an error and both connections go on", async () => {
+    const fixture = await startFixture({ probe: true });
+    const a = await connectAs(fixture, { env: { [SESSION]: "a" } });
+    const b = await connectAs(fixture, { env: { [SESSION]: "b" } });
+    const [crash, later, other] = await Promise.all([
+      a.request("test/crash"),
+      a.request("test/crash-later"),
+      b.request("test/probe"),
+    ]);
+    expect(crash["error"]).toBeDefined();
+    expect(later["error"]).toBeDefined();
+    expect(other["result"]).toBeDefined();
+    const again = await a.request("test/probe");
+    expect(((again["result"] as { seen: string[] }).seen[0] ?? "").startsWith("a|")).toBe(true);
+    expect(fixture.handle.status().connections.length).toBe(2);
+  });
+});
+
+describe("shared server: refusals send the session back to a process of its own", () => {
+  const cases: Array<{
+    name: string;
+    reason: string;
+    hello: (base: Record<string, unknown>) => Record<string, unknown>;
+    contains?: string;
+  }> = [
+    {
+      name: "another installed version",
+      reason: "version",
+      hello: (base) => ({ ...base, version: "0.0.0-other" }),
+      contains: "0.0.0-other",
+    },
+    { name: "another protocol", reason: "protocol", hello: (base) => ({ ...base, protocol: 99 }) },
+    {
+      name: "another code root",
+      reason: "root",
+      hello: (base) => ({ ...base, root: "/elsewhere" }),
+    },
+    {
+      name: "a process-wide variable that differs",
+      reason: "environment",
+      hello: (base) => ({ ...base, env: { ...(base["env"] as object), O2B_DEVICE_ID: "another" } }),
+      contains: "O2B_DEVICE_ID",
+    },
+    {
+      name: "an embedding setting that differs",
+      reason: "environment",
+      hello: (base) => ({
+        ...base,
+        env: { ...(base["env"] as object), OPEN_SECOND_BRAIN_EMBEDDING_CONCURRENCY: "9" },
+      }),
+      contains: "OPEN_SECOND_BRAIN_EMBEDDING_CONCURRENCY",
+    },
+    {
+      name: "the secret store's passphrase",
+      reason: "environment",
+      hello: (base) => ({
+        ...base,
+        env: { ...(base["env"] as object), OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE: "x" },
+      }),
+      contains: "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
+    },
+    {
+      name: "another machine config",
+      reason: "config",
+      hello: (base) => ({ ...base, argv: ["--config", "/somewhere/else.yaml"] }),
+    },
+    {
+      name: "an HTTP server",
+      reason: "not_shareable",
+      hello: (base) => ({ ...base, argv: ["--transport", "http"] }),
+    },
+    {
+      name: "a scope o2b mcp refuses, with its words",
+      reason: "launch",
+      hello: (base) => ({ ...base, argv: ["--scope", "nope"] }),
+      contains: "o2b mcp: invalid --scope value: nope",
+    },
+    {
+      name: "a relative folder",
+      reason: "malformed",
+      hello: (base) => ({ ...base, cwd: "relative/folder" }),
+    },
+  ];
+
+  for (const testCase of cases) {
+    test(testCase.name, async () => {
+      const fixture = await startFixture();
+      const base = helloFor({
+        root: SHARED_CODE_ROOT,
+        version: SERVER_VERSION,
+        cwd: mkTemp("o2b-shared-cwd-"),
+        env: { ...process.env },
+      });
+      const client = await openShared(fixture.socket, testCase.hello(base));
+      fixture.clients.push(client);
+      expect(client.reply["o2b_refused"]).toBe(testCase.reason);
+      if (testCase.contains !== undefined) {
+        expect(String(client.reply["message"])).toContain(testCase.contains);
+      }
+      expect(fixture.handle.status().refused_total).toBe(1);
+      expect(fixture.handle.status().connections.length).toBe(0);
+    });
+  }
+});
+
+describe("shared server: life cycle", () => {
+  test("it exits by itself after the idle period with no connection, and removes its socket", async () => {
+    const fixture = await startFixture({ idleExitMs: 150, probe: true });
+    const a = await connectAs(fixture);
+    await a.request("test/probe");
+    await pause(300);
+    // An open connection keeps it up past the idle period.
+    expect(existsSync(fixture.socket)).toBe(true);
+    await a.close();
+    expect(await fixture.handle.done).toBe("idle");
+    expect(existsSync(fixture.socket)).toBe(false);
+  });
+
+  test("status lists the connections; drain lets a write in flight finish, then stops", async () => {
+    const events: string[] = [];
+    const fixture = await startFixture({ probe: true, events });
+    const a = await connectAs(fixture, { argv: ["--scope", "writer"] });
+    const status = await openShared(fixture.socket, { o2b_control: "status" });
+    expect(status.reply["o2b_status"]).toBe(1);
+    expect((status.reply["connections"] as unknown[]).length).toBe(1);
+    expect((status.reply["connections"] as Array<{ scope: string }>)[0]?.scope).toBe("writer");
+    const write = a.request("test/write", { n: 1 });
+    await pause(1);
+    const drain = await openShared(fixture.socket, { o2b_control: "drain" });
+    expect(drain.reply["o2b_draining"]).toBe(true);
+    expect((await write)["result"]).toEqual({ ok: true });
+    expect(await fixture.handle.done).toBe("drained");
+    expect(events).toEqual([
+      `enter ${String(a.reply["connection"])}:1`,
+      `exit ${String(a.reply["connection"])}:1`,
+    ]);
+  });
+});

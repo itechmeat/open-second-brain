@@ -142,6 +142,28 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
             ]),
           ],
         ),
+        // The shared MCP process behind OPEN_SECOND_BRAIN_SHARED_SERVER:
+        // routed before the server starts, like `token`.
+        command(
+          "shared",
+          "Run, inspect or drain the shared MCP process of this user and config",
+          [],
+          [
+            command("serve", "Serve MCP sessions on a socket (started by the forwarder)", [
+              flag("socket", "string"),
+              flag("config", "string"),
+            ]),
+            command("status", "Show the shared process: pid, version, connections", [
+              flag("socket", "string"),
+              flag("config", "string"),
+              flag("json", "boolean"),
+            ]),
+            command("drain", "Let the shared process finish its calls and exit", [
+              flag("socket", "string"),
+              flag("config", "string"),
+            ]),
+          ],
+        ),
       ],
     ),
     command("version", "Print the installed Open Second Brain version"),

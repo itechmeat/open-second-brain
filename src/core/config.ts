@@ -2414,6 +2414,40 @@ export function resolvePulseWatchIntervalS(
   return resolvePulseMs("pulse_watch_interval_s", PULSE_WATCH_INTERVAL_S, configPath, onIgnored);
 }
 
+/** The shared MCP process's idle exit: default, least and greatest, in seconds. */
+export const MCP_SHARED_IDLE_EXIT_S = Object.freeze({ fallback: 600, min: 1, max: 86400 });
+
+/** The environment twin of `mcp_shared_idle_exit_s`; it wins over the config key. */
+export const MCP_SHARED_IDLE_EXIT_ENV = "OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S";
+
+/**
+ * How long the shared MCP process (`src/mcp/shared/server.ts`, behind the
+ * `OPEN_SECOND_BRAIN_SHARED_SERVER` switch) stays up with no connection
+ * before it exits by itself: the machine config key
+ * `mcp_shared_idle_exit_s` (environment twin
+ * {@link MCP_SHARED_IDLE_EXIT_ENV}), a whole number of seconds from 1 to
+ * 86400, default 600; anything else gives the default, handing the ignored
+ * text to `onIgnored`. Read once, when the process starts.
+ */
+export function resolveMcpSharedIdleExitS(
+  configPath?: string,
+  onIgnored?: (raw: string) => void,
+): number {
+  const twin = process.env[MCP_SHARED_IDLE_EXIT_ENV]?.trim();
+  if (twin !== undefined && twin !== "") {
+    const value = /^\d+$/.test(twin) ? Number(twin) : Number.NaN;
+    if (
+      Number.isSafeInteger(value) &&
+      value >= MCP_SHARED_IDLE_EXIT_S.min &&
+      value <= MCP_SHARED_IDLE_EXIT_S.max
+    ) {
+      return value;
+    }
+    onIgnored?.(twin);
+  }
+  return resolvePulseMs("mcp_shared_idle_exit_s", MCP_SHARED_IDLE_EXIT_S, configPath, onIgnored);
+}
+
 /** The address the pulse web page binds by default: the IPv4 loopback address. */
 export const PULSE_WEB_DEFAULT_BIND = "127.0.0.1";
 
