@@ -33,7 +33,11 @@
  *    A holder that is parked, of an operation this build does not know,
  *    past its life, or {@link DREAM_WORK_HOLD_MS} from its birth with no
  *    live lease is stale: it holds a resource only when no fresh item
- *    needs it, so it waits behind them instead of blocking them.
+ *    needs it, so it waits behind them instead of blocking them. Among
+ *    stale items, one that can still run (waiting, known, within its
+ *    life) comes before one that cannot. An item out on a live lease
+ *    keeps its resources before every other item: an earlier item that
+ *    a retry or a new record makes ready waits for the lease to end.
  *  - Per run, per operation: the leases the run wrote and the time its
  *    leases were out (lease to answer or attempt, a live one until now, an
  *    expired one until it expired), for the fair share of a take
@@ -60,6 +64,7 @@ import {
   DREAM_WORK_APPROVE_KIND,
   DREAM_WORK_HOLD_MS,
   type DreamWorkStateName,
+  firstAskingOccurrence,
 } from "./constants.ts";
 import {
   dreamWorkBodyRejection,
@@ -547,6 +552,17 @@ function compareOrder(a: Building, b: Building): number {
   return a.place - b.place;
 }
 
+/** The question an item asks, the same for each of its askings (`/again-<n>` dropped). */
+function questionOf(body: DreamWorkItemBody): string {
+  return [
+    body.operation,
+    body.subject,
+    body.prompt_version,
+    body.schema_version,
+    firstAskingOccurrence(body.occurrence),
+  ].join("\u0000");
+}
+
 /** States, readiness and order (design D2). */
 function finish(
   items: Map<string, Building>,
@@ -576,13 +592,22 @@ function finish(
       );
     }
   }
-  // Births: a successor keeps the birth of what it superseded. Places grow
-  // along a chain (a successor is written after the item it replaces), so
-  // one walk in place order carries a birth down a whole chain.
+  // Births: a successor keeps the birth of what it superseded, and an
+  // asking again (`/again-<n>`, after the queue closed the earlier
+  // askings) the birth of the question's first asking. Places grow along
+  // a chain (a successor or an asking again is written after the item it
+  // follows), so one walk in place order carries a birth down a whole chain.
   const born = new Map<string, number>();
+  const firstAsked = new Map<string, number>();
   for (const item of [...items.values()].toSorted((a, b) => a.place - b.place)) {
-    const own = Math.min(born.get(item.id) ?? Infinity, physicalOf(item.record));
+    const question = questionOf(item.body);
+    const own = Math.min(
+      born.get(item.id) ?? Infinity,
+      firstAsked.get(question) ?? Infinity,
+      physicalOf(item.record),
+    );
     born.set(item.id, own);
+    if (!firstAsked.has(question)) firstAsked.set(question, own);
     const successor = item.closed?.reason === "superseded" ? item.closed.successor : null;
     if (successor !== null && items.has(successor)) {
       born.set(successor, Math.min(born.get(successor) ?? Infinity, own));
@@ -697,14 +722,37 @@ function finish(
       (state === "waiting" && input.now - born.get(item.id)! >= DREAM_WORK_HOLD_MS)
     );
   };
+  // Holders are chosen in four passes, each in holder order: an item out on
+  // a live lease first (it uses the resource now, so no other item may be
+  // offered it: a retried or newly written item that comes earlier waits
+  // for the lease to end); then the fresh items, an item holding an answer
+  // among them in its place (an earlier item still applies first); then
+  // the stale items that can still run (waiting, of a known operation,
+  // within their life); last the ones that cannot run until someone acts
+  // (parked, of an unknown operation, past their life), so they never
+  // block an item that can.
+  const tier = (item: Building): number => {
+    const state = states.get(item.id)!;
+    if (state === "leased") return 0;
+    if (!stale(item)) return 1;
+    if (
+      state === "waiting" &&
+      traitsOf(item.body.operation) !== undefined &&
+      !lifeOver.has(item.id)
+    ) {
+      return 2;
+    }
+    return 3;
+  };
   const held = new Map<string, string>();
-  for (const fresh of [true, false]) {
-    for (const item of holderOrder) {
-      if (stale(item) === fresh) continue;
+  const tiers = holderOrder.map(tier);
+  for (let pass = 0; pass <= 3; pass += 1) {
+    holderOrder.forEach((item, i) => {
+      if (tiers[i] !== pass) return;
       for (const resource of item.body.resources) {
         if (!held.has(resource)) held.set(resource, item.id);
       }
-    }
+    });
   }
   const out = new Map<string, DreamWorkItem>();
   for (const item of ordered) {

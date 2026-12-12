@@ -36,7 +36,7 @@ The queue SHALL exist only for a brain served from the brain store. A brain that
 
 ### Requirement: Ordered work stays in order and unrelated work proceeds
 
-An item SHALL declare the items it comes after and the resources it touches. An item SHALL be offered only when every predecessor is finished and no earlier item that is neither finished nor closed touches one of its resources, except a stale holder: an item that is parked, of an operation the build does not know, past its life, or 72 hours from its first asking with no live lease SHALL hold a resource only when no other item needs it, and SHALL wait behind the items that do. An item out on a live lease, or holding an answer, SHALL never be a stale holder, whatever its operation.
+An item SHALL declare the items it comes after and the resources it touches. An item SHALL be offered only when every predecessor is finished and no earlier item that is neither finished nor closed touches one of its resources, except a stale holder: an item that is parked, of an operation the build does not know, past its life, or 72 hours from its first asking with no live lease SHALL hold a resource only when no other item needs it, and SHALL wait behind the items that do. An item out on a live lease, or holding an answer, SHALL never be a stale holder, whatever its operation. Among stale holders, one that can still run (waiting, of a known operation, within its life) SHALL come before one that cannot (parked, of an unknown operation, past its life). An item out on a live lease SHALL keep its resources before every other item: an earlier item that a retry or a new record makes ready SHALL wait for that lease to end.
 
 #### Scenario: A newer build's item out on a lease
 
@@ -47,6 +47,16 @@ An item SHALL declare the items it comes after and the resources it touches. An 
 
 - **WHEN** an item that touches a topic is parked and a later item touches the same topic
 - **THEN** the later item is offered, and the parked item waits behind it
+
+#### Scenario: Two old items, one parked
+
+- **WHEN** an earlier parked item and a later waiting item touch the same resource and both are 72 hours from their first asking
+- **THEN** the later item is offered, and the parked item waits behind it
+
+#### Scenario: A retried item behind a live lease
+
+- **WHEN** a parked item is retried while a later item that touches the same resource is out on a live lease
+- **THEN** the retried item is not offered until that lease ends
 
 #### Scenario: A cancelled holder frees its resource
 
@@ -80,6 +90,11 @@ An operation MAY give its items a life: a time since the subject was first asked
 
 - **WHEN** a routing question waited 73 hours and two runs that served routing questions passed without answering it
 - **THEN** the next take closes it with the life-over note, and the topic planner reads its record as free to group
+
+#### Scenario: A routing question asked again
+
+- **WHEN** the queue closed a routing question ten hours after it was first asked, the question was asked again sixty hours after that first asking, and two runs that served routing questions passed since the first asking
+- **THEN** seventy-three hours after the first asking the next take closes the asking again with the life-over note
 
 #### Scenario: A night when hundreds end
 

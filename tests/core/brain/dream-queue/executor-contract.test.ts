@@ -54,6 +54,7 @@ import {
   useOfOperation,
 } from "../../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
+import { DAY_MS } from "../../../../src/core/store/constants.ts";
 import { DECIDE_ASKS } from "../../../../src/core/topics/decide-questions.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
@@ -384,12 +385,16 @@ describe("the seven topic operations are asked, answered and shaped as before (1
   test(
     "a spawned o2b mcp --tool-profile dream-executor serves a topic-new question with the question DECIDE_ASKS registers",
     async () => {
+      // The spawned server reads the wall clock: it rechecks the question's
+      // records for recency (`topics.quiet_days`) and the run for expiry at
+      // the time the suite runs. So the records are written a few days
+      // before that time, not at the fixture's fixed dates, and the run is
+      // made at it: at the fixed dates, the take would serve nothing once
+      // the suite runs a month after them.
+      f.setClock(Math.max(f.still(), Date.now() - 3 * DAY_MS));
       newTopicDecisions();
       produce();
       expect(f.items("topic-new").length).toBe(1);
-      // The spawned server judges the run's expiry by its own clock, the wall
-      // clock: a run made at the fixture's fixed time would have expired ten
-      // minutes after that time, whatever the day the suite runs.
       const run = newRun(["topic-new"], Date.now());
       const lines = [
         { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },

@@ -35,6 +35,7 @@ import {
   type ProduceSpec,
 } from "../brain/dream-queue/queue.ts";
 import {
+  askedAgainOccurrence,
   DREAM_WORK_LIFE_OVER_NOTE,
   type DreamWorkStateName,
 } from "../brain/dream-queue/constants.ts";
@@ -114,7 +115,7 @@ function nextAsking(
     if (item === undefined) return asking;
     if (item.state !== "closed" || item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE) return null;
     if (n > TOPIC_REASK_MAX) return null;
-    asking = { ...spec, occurrence: `${spec.occurrence}/again-${n}` };
+    asking = { ...spec, occurrence: askedAgainOccurrence(spec.occurrence, n) };
   }
 }
 

@@ -76,6 +76,20 @@ export const DREAM_WORK_BACKLOG_MS = 24 * 60 * 60_000;
 export const DREAM_WORK_HOLD_MS = 72 * 60 * 60_000;
 /** The note of the close that ends an item whose life is over (an operation's `life` trait). */
 export const DREAM_WORK_LIFE_OVER_NOTE = "life over: not answered in time";
+/**
+ * The occurrence of the `n`-th asking again of a question whose earlier
+ * askings the queue closed (`/again-<n>` after the first asking's). The
+ * fold reads it back ({@link firstAskingOccurrence}): an asking again is
+ * born when its subject was first asked.
+ */
+export function askedAgainOccurrence(occurrence: string, n: number): string {
+  return `${occurrence}/again-${n}`;
+}
+
+/** The occurrence of the first asking an occurrence of {@link askedAgainOccurrence} repeats. */
+export function firstAskingOccurrence(occurrence: string): string {
+  return occurrence.replace(/(?:\/again-[1-9][0-9]*)+$/u, "");
+}
 /** Longest wait for the queue lock. */
 export const DREAM_WORK_LOCK_BUDGET_MS = 30_000;
 /** Most evidence ids one item carries. */

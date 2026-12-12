@@ -233,6 +233,33 @@ describe("the life of an item", () => {
     expect(state.items.get(idOf(again))).toMatchObject({ born: T0, life_over: true });
   });
 
+  test("a question asked again after the queue closed its asking keeps the birth of the first asking", () => {
+    const first = item(
+      "dev-a",
+      { operation: "route", subject: "q", occurrence: "2026-12-01/q" },
+      T0,
+    );
+    const again = item(
+      "dev-a",
+      { operation: "route", subject: "q", occurrence: "2026-12-01/q/again-1" },
+      T0 + 60 * HOUR,
+    );
+    const records = [
+      c,
+      x,
+      first,
+      closed("dev-a", first, "cancelled", null, T0 + 10 * HOUR),
+      ...night("n1", 1, T0 + 2 * HOUR),
+      ...night("n2", 2, T0 + 26 * HOUR),
+      again,
+    ];
+    expect(fold(records, T0 + 73 * HOUR).items.get(idOf(again))).toMatchObject({
+      born: T0,
+      served_runs: 2,
+      life_over: true,
+    });
+  });
+
   test("an operation without a life never ends", () => {
     const b = item("dev-a", { operation: "board", subject: "b" }, T0);
     const records = [c, b, ...night("n1", 1, T0 + 2 * HOUR), ...night("n2", 2, T0 + 26 * HOUR)];
@@ -269,6 +296,55 @@ describe("a stale holder", () => {
     const state = fold([c, head, later, out], T0 + 72 * HOUR);
     expect(state.items.get(idOf(head))!.state).toBe("leased");
     expect(state.items.get(idOf(later))).toMatchObject({ ready: false, blocked_by: [idOf(head)] });
+  });
+
+  /** Five failed attempts of `of`, the last at `at`: the item is parked. */
+  const parkAt = (of: StoreRecord, at: number): StoreRecord[] =>
+    [1, 2, 3, 4, 5].flatMap((g) => [
+      leaseIn("p1", of, g, at - (6 - g) * 60_000),
+      rec(
+        "dev-a",
+        "dream-work-attempt",
+        {
+          item: idOf(of),
+          generation: g,
+          lease_token: `p1-${g}`,
+          outcome: "failed",
+          reason: "failed for a test",
+          retry_at: null,
+        },
+        at - (6 - g) * 60_000 + 1_000,
+      ),
+    ]);
+
+  test("a parked holder waits behind a waiting one when both are 72 hours old", () => {
+    const parked = parkAt(head, T0 + 60 * HOUR);
+    const state = fold([c, head, later, ...parked], T0 + 130 * HOUR);
+    expect(state.items.get(idOf(head))!.state).toBe("parked");
+    expect(state.items.get(idOf(later))).toMatchObject({ ready: true, blocked_by: [] });
+    expect(state.items.get(idOf(head))!.blocked_by).toEqual([idOf(later)]);
+  });
+
+  test("an item of an unknown operation waits behind a waiting one when both are 72 hours old", () => {
+    const gone = item("dev-a", { operation: "newer", subject: "g", resources: ["record:r1"] }, T0);
+    const state = foldKnown([c, gone, later], T0 + 130 * HOUR);
+    expect(state.items.get(idOf(later))).toMatchObject({ ready: true, blocked_by: [] });
+    expect(state.items.get(idOf(gone))!.blocked_by).toEqual([idOf(later)]);
+  });
+
+  test("a retried item does not take the resource a live lease of a later item holds", () => {
+    const parked = parkAt(head, T0 + 10 * HOUR);
+    const out = leaseIn("n2", later, 1, T0 + 60 * HOUR);
+    const again = rec(
+      "dev-a",
+      "dream-work-retry",
+      { item: idOf(head), authority: "human" },
+      T0 + 60 * HOUR + 1_000,
+    );
+    const state = fold([c, head, later, ...parked, out, again], T0 + 60 * HOUR + 2_000);
+    expect(state.items.get(idOf(later))!.state).toBe("leased");
+    expect(state.items.get(idOf(head))!.state).toBe("waiting");
+    expect(state.items.get(idOf(head))).toMatchObject({ ready: false, blocked_by: [idOf(later)] });
   });
 });
 
