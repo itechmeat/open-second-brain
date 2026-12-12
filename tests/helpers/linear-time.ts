@@ -172,8 +172,10 @@ function described(m: LinearMeasure, factor: number): string {
  * first: a regular expression engine leaves its fast path at a fixed size,
  * a step in cost that is linear on both sides, and such a step can lie
  * inside one window but not inside both, while a term that grows with the
- * square of the input shows in every window. {@link
- * LINEAR_BACKSTOP_MS} bounds one call on the larger input only as a backstop.
+ * square of the input shows in every window. A second measurement that
+ * stays in the first one's window does not grow its smaller input past the
+ * first one's size. {@link LINEAR_BACKSTOP_MS} bounds one call on the
+ * larger input of each measurement a verdict rests on, only as a backstop.
  */
 export function expectLinear<T>(
   build: (size: number) => T,
@@ -184,16 +186,29 @@ export function expectLinear<T>(
   const factor = opts.factor ?? 4;
   const maxRatio = opts.maxRatio ?? factor * 2;
   const ceilingMs = opts.ceilingMs ?? LINEAR_BACKSTOP_MS;
+  const backstop = (m: LinearMeasure): void => {
+    if (m.largeMs / m.repeat > ceilingMs) {
+      throw new Error(`over the backstop of ${ceilingMs} ms: ${described(m, factor)}`);
+    }
+  };
   const first = measureGrowth(build, work, size, opts);
-  if (first.largeMs / first.repeat > ceilingMs) {
-    throw new Error(`over the backstop of ${ceilingMs} ms: ${described(first, factor)}`);
-  }
+  backstop(first);
   if (first.ratio <= maxRatio) return first;
-  const next =
+  const next = Math.max(
     first.largeMs <= LINEAR_NEXT_WINDOW_MS
       ? Math.min(first.size * factor, opts.maxSize ?? Number.POSITIVE_INFINITY)
-      : first.size;
-  const second = measureGrowth(build, work, Math.max(next, first.size), opts);
+      : first.size,
+    first.size,
+  );
+  // In the same window the smaller input stays at the first one's size: a
+  // fresh allowance to grow would build a larger input than the window has.
+  const second = measureGrowth(
+    build,
+    work,
+    next,
+    next === first.size ? { ...opts, maxSize: first.size } : opts,
+  );
+  backstop(second);
   if (second.ratio <= maxRatio) return second;
   throw new Error(
     `not linear, over ${maxRatio} twice: ${described(first, factor)}; ` +
