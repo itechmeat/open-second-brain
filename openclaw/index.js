@@ -2179,12 +2179,15 @@ function attemptDirLockSync(target, options, lockFs) {
   const lockPath = `${resolve2(target)}.lock`;
   const memory = lockMemoryOf(lockPath);
   carryLockMemory(memory, lockFs.fs);
-  const outcome = tryCreateLockName(lockPath, "directory", () => import_proper_lockfile.default.lockSync(target, {
-    stale: options.stale,
-    realpath: false,
-    ...options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised },
-    fs: lockFs.fs
-  }), options.settle);
+  const outcome = tryCreateLockName(lockPath, "directory", () => {
+    lockFs.beginAttempt();
+    return import_proper_lockfile.default.lockSync(target, {
+      stale: options.stale,
+      realpath: false,
+      ...options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised },
+      fs: lockFs.fs
+    });
+  }, options.settle);
   if ("created" in outcome) {
     carryLockMemory(lockFs.fs, memory);
     return outcome.created;
@@ -2199,6 +2202,12 @@ function sameLockDir(seen, now) {
   if (seen === null || now === null)
     return true;
   return seen.dev === now.dev && seen.ino === now.ino && seen.birth === now.birth;
+}
+function libraryStaleMs(stale) {
+  return Math.max(stale || 0, LIBRARY_LEAST_STALE_MS);
+}
+function youngerThan(mtimeNs, staleMs) {
+  return Number(mtimeNs / 1000000n) >= Date.now() - staleMs;
 }
 function shortHash(text) {
   return createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -2241,7 +2250,7 @@ function claimTakeover(claim, staleMs) {
       const seen = lookAtLockDir(claim);
       if (seen === null)
         return null;
-      if (seen.mtimeNs / 1000000n >= BigInt(Date.now() - staleMs))
+      if (youngerThan(seen.mtimeNs, staleMs))
         return null;
       if (stampNow(claim) === seen.stamp) {
         try {
@@ -2262,7 +2271,7 @@ function claimTakeover(claim, staleMs) {
 }
 function takeOverStaleLock(lockPath, staleMs) {
   const stale = lookAtLockDir(lockPath);
-  if (stale === null || stale.mtimeNs / 1000000n >= BigInt(Date.now() - staleMs))
+  if (stale === null || youngerThan(stale.mtimeNs, staleMs))
     return;
   const claim = join3(dirname2(lockPath), `${LOCK_TAKEOVER_CLAIM_PREFIX}${stale.stamp}`);
   const mine = claimTakeover(claim, staleMs);
@@ -2296,6 +2305,7 @@ function callFs(name) {
   return into;
 }
 function lockFsFor(lockPath, stale, ownsRelease) {
+  const staleMs = libraryStaleMs(stale);
   let made;
   let taken = false;
   const isLock = (path) => resolve2(String(path)) === lockPath;
@@ -2330,7 +2340,7 @@ function lockFsFor(lockPath, stale, ownsRelease) {
       return;
     }
     if (!taken) {
-      takeOverStaleLock(lockPath, stale);
+      takeOverStaleLock(lockPath, staleMs);
       return;
     }
     if (ownsRelease && !isOwn()) {
@@ -2379,9 +2389,9 @@ function lockFsFor(lockPath, stale, ownsRelease) {
     },
     rmdirSync: remove
   };
-  return { fs: lockFs, isOwn };
+  return { fs: lockFs, isOwn, beginAttempt: forget };
 }
-var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_MEMORY_FOLDERS = 256, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", FS_CALLS;
+var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_MEMORY_FOLDERS = 256, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", LIBRARY_LEAST_STALE_MS = 2000, FS_CALLS;
 var init_fs_lock = __esm(() => {
   init_fs_atomic();
   import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
