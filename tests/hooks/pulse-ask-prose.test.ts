@@ -357,6 +357,19 @@ describe("the review's values the model must not get", () => {
     expect(closingProse(`UPDATE users SET \`${P}\` = 'two words7rest'`, 600)).toBe("");
   });
 
+  test("a sign after a credential word in inline code past a line break or a long gap: nothing is sent", () => {
+    for (const gap of ["\n", " \n  ", " ".repeat(16), " ".repeat(40), "\t\r\n"]) {
+      for (const sign of ["=", ":", "=>"]) {
+        const text = `Set \`${P}\`${gap}${sign} hunter7rest`;
+        expect(closingProse(text, 600)).toBe("");
+      }
+    }
+  });
+
+  test("inline code with no sign after it, past a line break, is removed as before", () => {
+    expect(closingProse(`Set \`${P}\`\nlater today.`, 600)).toBe("Set later today.");
+  });
+
   test("a hash rocket at the end of inline code: nothing is sent", () => {
     expect(closingProse("Set `api_key =>` zq7s1 in the file.", 600)).toBe("");
   });
@@ -485,6 +498,9 @@ describe("crafted messages cost linear time", () => {
     ["the stem and its numbered copies", (n) => heldCopies(n)],
     // The search for a backtick after each private region is made once.
     ["private regions and no backtick", (n) => atCap(n, "<private>x</private> ")],
+    // The white space after each inline code span is read for a sign once:
+    // the reading after one span ends before the next span's backtick.
+    ["inline code spans and long white space", (n) => atCap(n, `\`x\`${" ".repeat(40)}\n`)],
   ];
   test.each(AT_LIMIT)(
     "at the read limit, %s, the whole preparation is linear",
