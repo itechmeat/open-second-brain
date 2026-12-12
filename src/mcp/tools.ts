@@ -21,6 +21,7 @@
  * only assembles them in a stable order and applies scope filtering.
  */
 
+import { callerEnv } from "../core/runtime/connection-context.ts";
 import { ConfigReadError, discoverConfig } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
 import { resolvedSecretLiterals } from "../core/secret-resolver.ts";
@@ -349,7 +350,7 @@ async function toolVaultHealth(
     // and an unchecked one carries its own reason.
     state_surfaces: inventoryStateSurfaces({
       vault: ctx.vault,
-      env: process.env,
+      env: callerEnv(),
       config: readConfigForStateSurfaces(ctx.configPath),
     }),
   };

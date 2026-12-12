@@ -7,6 +7,7 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
+import { callerCwd } from "./runtime/connection-context.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
@@ -466,7 +467,7 @@ export function resolveVault(
   // byte-identical to before. The walk stops at the filesystem root and
   // reads at most one small JSON per level; malformed pointers and
   // dangling targets fail soft to the next resolution step.
-  const pointerVault = resolvePointerVault(opts.cwd ?? process.cwd());
+  const pointerVault = resolvePointerVault(opts.cwd ?? callerCwd());
   if (pointerVault !== null) return expandTilde(pointerVault);
   // Multi-vault profiles (v0.22.0): an active named profile overrides the
   // bare `vault` key. With no profiles registry the result is unchanged.

@@ -24,6 +24,7 @@
  *    an answer with `refusal`, not an error.
  */
 
+import { callerCwd, callerEnv, currentConnection } from "../../core/runtime/connection-context.ts";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
@@ -75,8 +76,18 @@ const SESSION_MEMORY_MAX = 1024;
 /** The kinds a capture names (design D9.1): every origin but a candidate's and a manual card's. */
 const CAPTURE_KINDS = ORIGIN_KINDS.filter((kind) => kind !== "candidate" && kind !== "manual");
 
-/** The directory a session last named as `workspace`, by session id, for this process. */
+/**
+ * The directory a session last named as `workspace`, by connection and
+ * session id, for this process. Keyed by the connection too: in the shared
+ * MCP process one connection must not be served the folder another
+ * connection's session named, whatever session id it passes.
+ */
 const sessionDirectories = new Map<string, string>();
+
+/** The memory key of `session` for the connection of the call running now. */
+function sessionKey(session: string): string {
+  return `${currentConnection()?.id ?? ""}\0${session}`;
+}
 
 /** What `boardCallContext` gives a call: its workspace and the two projects (D26). */
 export interface BoardCallContext {
@@ -122,7 +133,7 @@ function remember(session: string, directory: string): void {
 
 /** The home folder as the environment names it (HOME, USERPROFILE on Windows), for the resolver. */
 export function boardHomeDir(): string {
-  return process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir();
+  return callerEnv()[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir();
 }
 
 /**
@@ -140,10 +151,10 @@ export function boardCallWorkspace(request: {
   const session = request.session?.trim() ?? "";
   if (request.workspace !== undefined && request.workspace !== "") {
     const workspace = checkedWorkspace(request.workspace);
-    if (session !== "") remember(session, workspace);
+    if (session !== "") remember(sessionKey(session), workspace);
     return workspace;
   }
-  return session !== "" ? (sessionDirectories.get(session) ?? null) : null;
+  return session !== "" ? (sessionDirectories.get(sessionKey(session)) ?? null) : null;
 }
 
 /**
@@ -169,7 +180,7 @@ export function boardCallContext(
     };
   }
   // The server's start directory picks a read's default level only (D27.6).
-  const started = resolveBoardProject(process.cwd(), vault, options);
+  const started = resolveBoardProject(callerCwd(), vault, options);
   return {
     workspace: null,
     project: started === null ? null : { ...started, fromServerStart: true },
