@@ -4306,6 +4306,137 @@ function quotedOnOneLine(quote, escape) {
 function openAcrossLines(quote, escape) {
   return `${quote}(?!${closedRest(quote, escape, false)})${closedRest(quote, escape, true)}`;
 }
+function onLineAt(re, text, from) {
+  re.lastIndex = from;
+  const found = re.exec(text);
+  if (found === null || found[1] === undefined)
+    return null;
+  return { index: found.index, end: found.index + found[0].length };
+}
+function lineEnd(text, from) {
+  for (let at = from;at < text.length; at += 1) {
+    const unit = text.charCodeAt(at);
+    if (unit === 10 || unit === 13)
+      return at;
+  }
+  return text.length;
+}
+function lineRestEnd(text, from) {
+  let at = from;
+  for (let read = 0;read < LABELS_PAST_LINE_MAX; read += 1) {
+    const label = onLineAt(NEXT_LABEL_PAST_LINE_RE, text, at);
+    if (label === null)
+      return lineEnd(text, at);
+    at = label.end;
+  }
+  return onLineAt(NEXT_LABEL_PAST_LINE_START_RE, text, at)?.index ?? lineEnd(text, at);
+}
+function groupClose(source, at) {
+  let depth = 0;
+  for (let i = at;i < source.length; i += 1) {
+    const c = source[i];
+    if (c === "\\")
+      i += 1;
+    else if (c === "[")
+      i = classClose(source, i);
+    else if (c === "(")
+      depth += 1;
+    else if (c === ")") {
+      if (depth === 0)
+        return i;
+      depth -= 1;
+    }
+  }
+  return source.length;
+}
+function classClose(source, at) {
+  let i = at + 1;
+  if (source[i] === "^")
+    i += 1;
+  for (;i < source.length && source[i] !== "]"; i += 1)
+    if (source[i] === "\\")
+      i += 1;
+  return i;
+}
+function nothingAfter(source, at) {
+  let i = at;
+  while (i < source.length) {
+    if (source[i] === ")")
+      i += 1;
+    else if (source[i] === "|")
+      i = groupClose(source, i + 1);
+    else
+      return false;
+  }
+  return true;
+}
+function readingRegExp(source, flags) {
+  if (flags !== "gi")
+    throw new Error("redactor: a rest-of-line reading is global and ignores case");
+  const parts = source.split(LINE_REST);
+  const marks = [];
+  const open = [];
+  let group = 0;
+  let built = "";
+  parts.forEach((part, k) => {
+    if (k > 0) {
+      if (!nothingAfter(parts.slice(k).join(LINE_REST), 0)) {
+        throw new Error("redactor: a rest-of-line reading must end its match");
+      }
+      group += 1;
+      if (open.includes(-1))
+        throw new Error("redactor: a rest-of-line reading inside a lookaround");
+      marks.push({ group, enclosing: open.filter((g) => g > 0) });
+      built += "()";
+    }
+    for (let i = 0;i < part.length; i += 1) {
+      const c = part[i];
+      if (c === "\\")
+        i += 1;
+      else if (c === "[")
+        i = classClose(part, i);
+      else if (c === "(") {
+        const capturing = part[i + 1] !== "?" || part[i + 2] === "<" && part[i + 3] !== "=" && part[i + 3] !== "!";
+        if (capturing)
+          group += 1;
+        const lookaround = !capturing && /^\?(?:[=!]|<[=!])/.test(part.slice(i + 1, i + 4));
+        open.push(capturing ? group : lookaround ? -1 : 0);
+      } else if (c === ")")
+        open.pop();
+    }
+    built += part;
+  });
+  const re = new RegExp(built, flags);
+  if (new RegExp(`${built}|`, flags).exec("").length - 1 !== group) {
+    throw new Error("redactor: the groups of a rest-of-line reading were miscounted");
+  }
+  return { re, marks };
+}
+function replaceReadings(text, reading, replace) {
+  const { re, marks } = reading;
+  const isMark = new Set(marks.map((mark) => mark.group));
+  let out = "";
+  let last = 0;
+  re.lastIndex = 0;
+  for (let found = re.exec(text);found !== null; found = re.exec(text)) {
+    const start = found.index;
+    let end = start + found[0].length;
+    const values = [...found];
+    const mark = marks.find((m) => found[m.group] !== undefined);
+    if (mark !== undefined) {
+      const restEnd = lineRestEnd(text, end);
+      const rest = text.slice(end, restEnd);
+      for (const g of mark.enclosing)
+        values[g] = `${values[g] ?? ""}${rest}`;
+      end = restEnd;
+    }
+    const groups = values.slice(1).filter((_, i) => !isMark.has(i + 1));
+    out += text.slice(last, start) + replace(text.slice(start, end), ...groups, start, text);
+    last = end;
+    re.lastIndex = end > start ? end : end + 1;
+  }
+  return out + text.slice(last);
+}
 function quotedAcrossLines(quote, escape) {
   return `${openAcrossLines(quote, escape)}${LINE_REST}`;
 }
@@ -4531,13 +4662,13 @@ function scanRawOutput(text, opts = {}) {
     out = out.slice(0, maxInput) + SCAN_TRUNCATED_MARKER;
   out = stripPrivateRegions(out);
   out = out.replace(JSON_MEMBER_RE, jsonWideReplacement);
-  out = out.replace(JSON_ENTRY_RE, (match, keyPart, value, ...where) => {
+  out = replaceReadings(out, JSON_ENTRY_RE, (match, keyPart, value, ...where) => {
     const open = unfinishedQuote(value, endsLine(match, where), "backslash");
     return open !== null ? `${keyPart}${open}${PLACEHOLDER}` : `${keyPart}"${PLACEHOLDER}"`;
   });
-  out = out.replace(JSON_WIDE_ENTRY_RE, jsonWideReplacement);
+  out = replaceReadings(out, JSON_WIDE_ENTRY_RE, jsonWideReplacement);
   out = out.replace(ESCAPED_JSON_ENTRY_RE, (_match, keyPart, quote, value) => value.startsWith("\\") ? `${keyPart}\\${quote}${PLACEHOLDER}\\${quote}` : `${keyPart}${PLACEHOLDER}`);
-  out = out.replace(ENV_RE, wordValueReplacement);
+  out = replaceReadings(out, ENV_RE, wordValueReplacement);
   out = out.replace(BEARER_RE, (_match, prefix) => `${prefix}${PLACEHOLDER}`);
   out = out.replace(JWT_RE, PLACEHOLDER);
   out = out.replace(YAML_SECRET_BLOCK_RE, (_match, indent, key) => `${indent}${key}: "${PLACEHOLDER}"
@@ -4545,19 +4676,19 @@ function scanRawOutput(text, opts = {}) {
   out = out.replace(YAML_SECRET_LIST_BLOCK_RE, (_match, indent, gap, key) => `${indent}-${gap}${key}: "${PLACEHOLDER}"
 `);
   out = out.replace(COLON_QUOTED_LINES_RE, quotedLinesReplacement);
-  out = out.replace(COLON_VALUE_RE, redactColonValue);
-  out = out.replace(COLON_WIDE_RE, redactColonValue);
-  out = out.replace(FLAG_VALUE_RE, wordValueReplacement);
+  out = replaceReadings(out, COLON_VALUE_RE, redactColonValue);
+  out = replaceReadings(out, COLON_WIDE_RE, redactColonValue);
+  out = replaceReadings(out, FLAG_VALUE_RE, wordValueReplacement);
   if (opts.redactTokens) {
-    out = out.replace(ENV_SUFFIXED_TOKEN_LABEL_RE, (match, key, sep, value, ...where) => bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match);
+    out = replaceReadings(out, ENV_SUFFIXED_TOKEN_LABEL_RE, (match, key, sep, value, ...where) => bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match);
     out = redactBareTokens(out);
   }
   if (opts.redactInfra)
     out = redactInfraTopology(out);
   else if (opts.redactUrlCredentials)
     out = redactUrlCredentials(out);
-  out = out.replace(ENV_SUFFIXED_RE, wordValueReplacement);
-  out = out.replace(JSON_WIDE_LAST_RE, jsonWideReplacement);
+  out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
+  out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
   out = quoteRedactedFrontmatter(out);
   return { text: out, truncated };
 }
@@ -4739,7 +4870,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -4784,27 +4915,28 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   LABEL_WORD = `(?<![A-Za-z0-9])(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
   LABEL_PAST_LINE = `(?:${LABEL_WORD}` + `(?:(?:${KEY_CLOSE}?[ \\t]*(?:=>|[:=])[ \\t]*|[ \\t]+)${LABEL_VALUE_ACROSS_LINES}|` + `${KEY_CLOSE}(?:[ \\t]*(?:=>|[:=])${ON_LATER_LINE}|${ON_LATER_LINE}(?:=>|[:=])\\s*)` + `(?:${LABEL_VALUE_ACROSS_LINES})?|` + `(?:[ \\t]*=>?${ON_LATER_LINE}|${ON_LATER_LINE}=>?\\s*)(?:${LABEL_VALUE_ACROSS_LINES})?)|` + `(?<![A-Za-z0-9])Bearer${ON_LATER_LINE}(?:${LABEL_VALUE_ACROSS_LINES})?)`;
   LABEL_PAST_LINE_START = `(?<![A-Za-z0-9._-])(?:\\\\?["'\`])?-{0,2}(?:[A-Za-z0-9]+[-_.]){0,8}${LABEL_PAST_LINE}`;
-  LINE_REST = `(?:[^\\r\\n]*?${LABEL_PAST_LINE}){0,${LABELS_PAST_LINE_MAX}}` + `(?:[^\\r\\n]*?(?=${LABEL_PAST_LINE_START})|[^\\r\\n]*)`;
+  NEXT_LABEL_PAST_LINE_RE = new RegExp(`(${LABEL_PAST_LINE})|[\\r\\n]`, "gi");
+  NEXT_LABEL_PAST_LINE_START_RE = new RegExp(`(${LABEL_PAST_LINE_START})|[\\r\\n]`, "gi");
   BEARER_TOKEN = `[${BEARER_CHARS}]+?(?=${GLUED_LABEL}["']?[ \\t]*[:=]|[^${BEARER_CHARS}]|(?![\\s\\S]))`;
   SECRET_KEY_NAME_FRAGMENTS = ["key"];
   SECRET_KEY_NAME_RE = new RegExp(`(?:${KEY_PATTERN}|${SECRET_KEY_NAME_FRAGMENTS.join("|")})`, "i");
-  ENV_RE = new RegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=>?\\s*)(${wordValue("none", false)})`, "gi");
-  ENV_SUFFIXED_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
-  ENV_SUFFIXED_TOKEN_LABEL_RE = new RegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_RE = readingRegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=>?\\s*)(${wordValue("none", false)})`, "gi");
+  ENV_SUFFIXED_RE = readingRegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_SUFFIXED_TOKEN_LABEL_RE = readingRegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
   BEARER_HEADER_DONE = `Bearer\\s+${PLACEHOLDER_PATTERN}`;
-  COLON_VALUE_RE = new RegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"${LINE_REST}|'[^']*'${LINE_REST}|${BEARER_HEADER_DONE}|(?=[^\\r\\n])${LINE_REST})`, "gi");
+  COLON_VALUE_RE = readingRegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"${LINE_REST}|'[^']*'${LINE_REST}|${BEARER_HEADER_DONE}|(?=[^\\r\\n])${LINE_REST})`, "gi");
   COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
-  COLON_WIDE_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `${BEARER_HEADER_DONE}|(?=[^\\r\\n])${LINE_REST})`, "gi");
+  COLON_WIDE_RE = readingRegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `${BEARER_HEADER_DONE}|(?=[^\\r\\n])${LINE_REST})`, "gi");
   REDACTED_BEARER_VALUE_RE = new RegExp(`^Bearer\\s+${PLACEHOLDER_PATTERN}$`, "i");
   SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
-  FLAG_VALUE_RE = new RegExp(`(?<![A-Za-z0-9._-])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
+  FLAG_VALUE_RE = readingRegExp(`(?<![A-Za-z0-9._-])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
   YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
   YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
   NEXT_MEMBER = `(?=\\s*(?:,\\s*(?:"[^"\\\\\\r\\n]{0,${MEMBER_KEY_MAX}}"|'[^'\\\\\\r\\n]{0,${MEMBER_KEY_MAX}}')\\s*(?::|=>)|` + `\\}(?:[ \\t]*[}\\]])*[ \\t]*(?:,[ \\t]*)?(?:\\r|\\n|(?![\\s\\S]))))`;
   JSON_MEMBER_RE = new RegExp(`(${MEMBER_KEY_START}${LABEL_PATTERN}\\2\\s*(?::|=>)\\s*)` + `(${entryValue('"')}|${entryValue("'")})`, "gi");
-  JSON_ENTRY_RE = new RegExp(`("(?:${KEY_PATTERN})"\\]?\\s*${ENTRY_SIGN}\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`, "gi");
-  JSON_WIDE_ENTRY_RE = new RegExp(`((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` + `${BARE_ENTRY_VALUE})`, "gi");
-  JSON_WIDE_LAST_RE = new RegExp(`((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` + `(${UNFINISHED_HELD}|${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "backslash")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")})`, "gi");
+  JSON_ENTRY_RE = readingRegExp(`("(?:${KEY_PATTERN})"\\]?\\s*${ENTRY_SIGN}\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`, "gi");
+  JSON_WIDE_ENTRY_RE = readingRegExp(`((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "backslash")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")}|` + `${BARE_ENTRY_VALUE})`, "gi");
+  JSON_WIDE_LAST_RE = readingRegExp(`((["'\`])${LABEL_PATTERN}\\2\\]?\\s*${ENTRY_SIGN}\\s*)` + `(${UNFINISHED_HELD}|${quotedOnOneLine('"', "backslash")}|${quotedOnOneLine("'", "backslash")}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "backslash")}|` + `${unfinishedQuoted('"', "backslash")}|${unfinishedQuoted("'", "backslash")})`, "gi");
   BEARER_RE = new RegExp(`\\b(Bearer\\s+)(${LABEL_VALUE}|=\\s*${PLACEHOLDER_PATTERN}|[${BEARER_CHARS}]+)`, "gi");
   ESCAPED_JSON_ENTRY_RE = new RegExp(`(\\\\(["'])${LABEL_PATTERN}\\\\\\2\\s*:\\s*)` + `(\\\\\\2${ESCAPED_BODY}\\\\\\2(?=\\s*(?:[,}\\]]|\\\\[nrt]|(?![\\s\\S])))|\\\\\\2[^\\r\\n]*|[^\\s,}\\]\\\\]+)`, "gi");
   JWT_RE = /\b(?:eyJ|eyA|ewo|ew0|ewk)[A-Za-z0-9_-]{9,65533}(?:\.[A-Za-z0-9_-]{4,65536}){2}(?![A-Za-z0-9_-])/g;
