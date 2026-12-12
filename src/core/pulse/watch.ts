@@ -548,29 +548,54 @@ function boundPulseWatchRunLog(path: string): void {
  * itself makes sure it is the only one of the store. Throws when it
  * cannot be started.
  */
-export function spawnPulseWatch(store: StoreHandle, configPath?: string): number {
+export function spawnPulseWatch(
+  store: StoreHandle,
+  configPath?: string,
+  options: { readonly shared?: boolean } = {},
+): number {
   const stderrLog = join(pulseWatchFiles(store).dir, PULSE_WATCH_ERRORS_FILE);
   boundPulseWatchRunLog(stderrLog);
-  // With the shared switch on, the service runs as the shared MCP process,
-  // which starts with the runtime's repeating heap timer off
-  // (`SHARED_GC_TIMER_ENV`, `src/mcp/shared/protocol.ts`).
-  const shared = process.env["OPEN_SECOND_BRAIN_SHARED_SERVER"] === "on";
+  const env = pulseWatchSpawnEnv(process.env, {
+    ...(configPath !== undefined ? { configPath } : {}),
+    ...(options.shared === true ? { shared: true } : {}),
+  });
   const { pid } = spawnSelfDetached([...o2bCommand(), "brain", "pulse", "watch"], {
     stderrLog,
     // Appended: the error output of an earlier service is still there to read.
     appendStderrLog: true,
-    // The service reads the machine config this command read.
-    ...(configPath !== undefined || shared
-      ? {
-          env: {
-            ...process.env,
-            ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
-            ...(shared ? { BUN_GC_TIMER_DISABLE: "1" } : {}),
-          },
-        }
-      : {}),
+    ...(env !== null ? { env } : {}),
   });
   return pid;
+}
+
+/**
+ * The environment of a detached start of the watch service, or `null` when
+ * it inherits this process's as it is. The service reads the machine config
+ * this command read. It runs as the shared MCP process when the switch is
+ * on here or `shared` asks for it (`o2b update` restarting the watch a
+ * shared process ran, whatever its own shell says), and then starts with
+ * the runtime's repeating heap timer off (`SHARED_GC_TIMER_ENV`) and the
+ * stand-in mark (`SHARED_STAND_IN_ENV`): a start of the service itself (its
+ * unit, or a start by hand) takes the place of a detached one, never the
+ * other way round (`src/mcp/shared/protocol.ts`).
+ */
+export function pulseWatchSpawnEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  options: { readonly configPath?: string; readonly shared?: boolean },
+): Record<string, string | undefined> | null {
+  const shared = options.shared === true || env["OPEN_SECOND_BRAIN_SHARED_SERVER"] === "on";
+  if (options.configPath === undefined && !shared) return null;
+  return {
+    ...env,
+    ...(options.configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: options.configPath } : {}),
+    ...(shared
+      ? {
+          OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
+          BUN_GC_TIMER_DISABLE: "1",
+          O2B_PULSE_WATCH_STAND_IN: "1",
+        }
+      : {}),
+  };
 }
 
 /** What {@link startPulseWatch} takes. */

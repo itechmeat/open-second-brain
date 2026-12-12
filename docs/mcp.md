@@ -1563,10 +1563,17 @@ writing nothing while idle; only its process changes:
   machine config and holds the module. A process held this way does not
   exit for idleness. When a shared process of that config already runs (a
   session's forwarder started it), the start asks it to hand over and
-  takes its place. A stop is a clean end (exit 0); a held process that
-  handed over exits 75 after its last session, so its unit starts it
-  again. The installer's unit carries the switch from the installer's
-  environment.
+  takes its place. A detached start (a session start's, or `o2b update`'s
+  restart of the watch after a hand-over, which always starts the shared
+  form) holds the process as a stand-in (`stand_in` in `status`): the
+  unit's or a start by hand takes its place the same way. A held process
+  that is no stand-in is the service already running: a second start
+  beside it says so and exits 0, as with a service of its own, and never
+  hands it over. The process stops its watch module before it releases
+  its lock, so the start that takes its place finds the store's watch
+  free. A stop is a clean end (exit 0); a held process that handed over
+  exits 75 after its last session, so its unit starts it again. The
+  installer's unit carries the switch from the installer's environment.
 - A process a session's forwarder started runs the module only where
   nothing else would: the machine switch
   `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO` allows it, no unit of the installer

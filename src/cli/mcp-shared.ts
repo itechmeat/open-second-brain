@@ -20,6 +20,7 @@ import {
   pathsBeside,
   privateFolder,
   SHARED_GC_TIMER_ENV,
+  SHARED_STAND_IN_ENV,
   sharedPaths,
   type SharedPaths,
 } from "../mcp/shared/protocol.ts";
@@ -86,6 +87,8 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
   const { paths, configPath, log } = opts;
   // Read by the runtime at its start; its children run with the default.
   delete process.env[SHARED_GC_TIMER_ENV];
+  const standIn = process.env[SHARED_STAND_IN_ENV] === "1";
+  delete process.env[SHARED_STAND_IN_ENV];
   if (!privateFolder(paths.dir)) {
     log(`server: ${paths.dir} is not a folder only this user can enter; not serving`);
     return 2;
@@ -155,6 +158,7 @@ export async function runSharedProcess(opts: RunSharedOptions): Promise<number> 
           ownEnv,
           resolveLaunch: resolveMcpLaunch,
           held: opts.watch === "held",
+          standIn,
           releaseLock: () => held.release(),
           ...(watch !== undefined ? { watch } : {}),
           onFirstToolsList: (launch) => {

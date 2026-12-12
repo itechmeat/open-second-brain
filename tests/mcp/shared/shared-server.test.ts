@@ -9,6 +9,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { connect } from "node:net";
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
@@ -24,6 +25,7 @@ import {
   type ServedLaunch,
   type SharedServerHandle,
 } from "../../../src/mcp/shared/server.ts";
+import type { WatchModuleState } from "../../../src/mcp/shared/watch-module.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -522,6 +524,117 @@ describe("shared server: life cycle", () => {
       `enter ${String(a.reply["connection"])}:1`,
       `exit ${String(a.reply["connection"])}:1`,
     ]);
+  });
+});
+
+describe("shared server: hand-over order", () => {
+  test("the lock is released only after the watch module stopped", async () => {
+    const dir = join(mkTemp("o2b-shared-server-"), "run");
+    mkdirSync(dir);
+    chmodSync(dir, 0o700);
+    const order: string[] = [];
+    let state: WatchModuleState = { state: "on", mode: "held", address: null, since: "x" };
+    const handle = await startSharedServer({
+      socketPath: join(dir, "s.sock"),
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
+      root: SHARED_CODE_ROOT,
+      version: SERVER_VERSION,
+      idleExitMs: 60_000,
+      log: () => {},
+      ownEnv: { ...process.env },
+      resolveLaunch: resolveMcpLaunch,
+      held: true,
+      releaseLock: () => order.push("lock released"),
+      watch: {
+        mode: "held",
+        start: async () => state,
+        stop: async () => {
+          await pause(100);
+          state = { state: "off", mode: "held", reason: "stopped" };
+          order.push("watch stopped");
+        },
+        state: () => state,
+      },
+    });
+    try {
+      const answer = await handle.handOver();
+      expect(answer.watch).toBe("stopped");
+      // A process waiting for the lock (the watch service's start) must find
+      // the store's watch claim free once it holds the lock.
+      expect(order).toEqual(["watch stopped", "lock released"]);
+    } finally {
+      await handle.drain();
+    }
+  });
+});
+
+describe("shared server: no session is welcomed by a process on its way out", () => {
+  test("a hello during an idle exit's slow watch stop is never welcomed", async () => {
+    const dir = join(mkTemp("o2b-shared-server-"), "run");
+    mkdirSync(dir);
+    chmodSync(dir, 0o700);
+    const socket = join(dir, "s.sock");
+    let state: WatchModuleState = { state: "on", mode: "auto", address: null, since: "x" };
+    const handle = await startSharedServer({
+      socketPath: socket,
+      configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
+      root: SHARED_CODE_ROOT,
+      version: SERVER_VERSION,
+      idleExitMs: 50,
+      log: () => {},
+      ownEnv: { ...process.env },
+      resolveLaunch: resolveMcpLaunch,
+      watch: {
+        mode: "auto",
+        start: async () => state,
+        stop: async () => {
+          await pause(300);
+          state = { state: "off", mode: "auto", reason: "stopped" };
+        },
+        state: () => state,
+      },
+    });
+    await pause(150);
+    const reply = await openShared(
+      socket,
+      helloFor({
+        root: SHARED_CODE_ROOT,
+        version: SERVER_VERSION,
+        argv: [],
+        cwd: "/",
+        env: { ...process.env },
+      }),
+      2000,
+    ).then(
+      async (client) => {
+        await client.close();
+        return client.reply;
+      },
+      (): Record<string, unknown> => ({ unreachable: true }),
+    );
+    expect(reply["o2b_welcome"]).toBeUndefined();
+    expect(await handle.done).toBe("idle");
+  });
+
+  test("a connection opened before a hand-over and greeted after it is refused", async () => {
+    const fixture = await startFixture();
+    const early = await new Promise<import("node:net").Socket>((ready) => {
+      const raw = connect(fixture.socket, () => ready(raw));
+    });
+    await fixture.handle.handOver();
+    const line = await new Promise<string>((done) => {
+      let text = "";
+      early.on("data", (chunk) => {
+        text += chunk.toString("utf8");
+        if (text.includes("\n")) done(text);
+      });
+      early.on("close", () => done(text));
+      early.write(
+        `${JSON.stringify(helloFor({ root: SHARED_CODE_ROOT, version: SERVER_VERSION, argv: [], cwd: "/", env: { ...process.env } }))}\n`,
+      );
+    });
+    early.destroy();
+    expect(JSON.parse(line.split("\n")[0] ?? "{}")["o2b_refused"]).toBe("draining");
   });
 });
 

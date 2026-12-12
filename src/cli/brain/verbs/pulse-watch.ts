@@ -37,7 +37,7 @@ import {
 } from "../../../core/pulse/watch.ts";
 import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
 import { runningPulseWatch } from "../../../core/pulse/watch-state.ts";
-import { SHARED_SERVER_SWITCH_ENV } from "../../../mcp/shared/protocol.ts";
+import { SHARED_SERVER_SWITCH_ENV, SHARED_STAND_IN_ENV } from "../../../mcp/shared/protocol.ts";
 import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -168,8 +168,17 @@ async function runAsSharedProcess(
   if (!ensurePrivateFolder(paths.dir)) return null;
   const running = runningPulseWatch(store);
   if (running !== null) {
+    // A shared process a session started (its module "auto") is taken
+    // over, and so is a stand-in a detached start holds, by a start of the
+    // service itself; a held one is the watch service already running, as
+    // a service of its own would be, and is reported, never handed over.
     const status = await control(paths.socket, { o2b_control: "status" });
-    if (status === null || status["pid"] !== running.pid) {
+    const selfStandIn = process.env[SHARED_STAND_IN_ENV] === "1";
+    const replaceable =
+      status !== null &&
+      status["pid"] === running.pid &&
+      (status["held"] !== true || (status["stand_in"] === true && !selfStandIn));
+    if (!replaceable) {
       ok(`pulse watch: already running for this store (pid ${running.pid})`);
       return 0;
     }

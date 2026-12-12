@@ -118,6 +118,41 @@ describe.skipIf(!posix)("o2b brain pulse watch with the shared switch on", () =>
     expect(existsSync(pulseWatchFiles(m.store).state)).toBe(false);
   });
 
+  test("a second start beside the held shared process is reported, and the held one keeps serving", async () => {
+    const m = cliMachine(stores, mkTemp, { writer: true, keys: { pulse_web: "off" } });
+    const extra = sharedEnv();
+    const watch = await spawnWatch(m, extra);
+    running.push(watch);
+    const socket = socketOf(m, extra);
+    expect(await until(() => existsSync(socket), 10_000)).toBe(true);
+    const second = await runCli(["brain", "pulse", "watch"], { env: { ...m.env, ...extra } });
+    expect(second.returncode).toBe(0);
+    expect(second.stdout).toContain(`already running for this store (pid ${watch.proc.pid})`);
+    const status = await openShared(socket, { o2b_control: "status" });
+    await status.close();
+    expect(status.reply["pid"]).toBe(watch.proc.pid);
+    expect(status.reply["handed_over"]).toBe(false);
+    expect((status.reply["watch"] as { state: string }).state).toBe("on");
+  });
+
+  test("a stand-in started detached is replaced by a start of the service, which then holds the watch", async () => {
+    const m = cliMachine(stores, mkTemp, { writer: true, keys: { pulse_web: "off" } });
+    const extra = sharedEnv();
+    const standIn = await spawnWatch(m, { ...extra, O2B_PULSE_WATCH_STAND_IN: "1" });
+    running.push(standIn);
+    const socket = socketOf(m, extra);
+    expect(await until(() => existsSync(socket), 10_000)).toBe(true);
+    const unit = await spawnWatch(m, extra);
+    running.push(unit);
+    expect(runningPulseWatch(m.store)?.pid).toBe(unit.proc.pid);
+    // The stand-in handed over and, with no session, ended for the unit to hold.
+    expect(await standIn.proc.exited).toBe(75);
+    const status = await openShared(socket, { o2b_control: "status" });
+    await status.close();
+    expect(status.reply["pid"]).toBe(unit.proc.pid);
+    expect(status.reply["stand_in"]).toBe(false);
+  });
+
   test("a service of its own that already runs is reported, and nothing starts", async () => {
     const m = cliMachine(stores, mkTemp, { writer: true, keys: { pulse_web: "off" } });
     const own = await spawnWatch(m);

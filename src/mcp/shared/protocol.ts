@@ -42,6 +42,16 @@ export const SHARED_SERVER_SWITCH_ENV = "OPEN_SECOND_BRAIN_SHARED_SERVER";
  */
 export const SHARED_GC_TIMER_ENV = "BUN_GC_TIMER_DISABLE";
 
+/**
+ * The mark of a shared process held by a detached start of the watch
+ * service (a session start's, or `o2b update`'s restart after a hand-over):
+ * `1`. Such a process stands in until the service's own start (its unit,
+ * or a start by hand) takes its place; a held process without the mark is
+ * that start, and a later start beside it is told the service runs. Removed
+ * from the process's environment once it runs.
+ */
+export const SHARED_STAND_IN_ENV = "O2B_PULSE_WATCH_STAND_IN";
+
 /** The largest first line the process reads (a hello carries an environment). */
 export const SHARED_HELLO_MAX_BYTES = 1024 * 1024;
 

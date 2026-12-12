@@ -122,6 +122,11 @@ export interface SharedServerOptions {
    * does not exit for idleness while it holds the module.
    */
   readonly held?: boolean;
+  /**
+   * Held by a detached start of the watch service (`SHARED_STAND_IN_ENV`):
+   * the service's own start takes its place.
+   */
+  readonly standIn?: boolean;
   /** Release the single-instance lock: called when the process hands over. */
   readonly releaseLock?: () => void;
 }
@@ -149,6 +154,8 @@ export interface SharedStatus {
   readonly pid: number;
   /** Held by the watch service's start: no idle exit. */
   readonly held: boolean;
+  /** Held by a detached start that the service's own start replaces. */
+  readonly stand_in: boolean;
   /** Stopped accepting for a newer process; exits after its last connection. */
   readonly handed_over: boolean;
   readonly watch: WatchModuleState | null;
@@ -370,8 +377,11 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     if (stopped) return;
     stopped = true;
     idleTimer?.cancel();
-    await opts.watch?.stop();
-    await new Promise<void>((closed) => {
+    // No connection is accepted from here: the listener closes and the
+    // socket goes before the watch module's stop, which can take a while,
+    // so a session that connects now starts the next process instead of
+    // being welcomed by this one.
+    const closing = new Promise<void>((closed) => {
       if (!server.listening) closed();
       else server.close(() => closed());
     });
@@ -382,6 +392,8 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     } catch {
       // already gone
     }
+    await opts.watch?.stop();
+    await closing;
     finish(how);
   };
 
@@ -448,7 +460,9 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       opts.log(`server: refused a hello (${reason}): ${text}`);
       refuse(socket, reason, text);
     };
-    if (draining) return refused(SHARED_REFUSAL.draining, "the shared server is draining");
+    if (draining || stopped) {
+      return refused(SHARED_REFUSAL.draining, "the shared server is draining");
+    }
     if (handedOver) {
       return refused(SHARED_REFUSAL.draining, "the shared server handed over to a newer one");
     }
@@ -506,6 +520,11 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     }
     if (resolve(launch.config) !== resolve(opts.configPath)) {
       return refused(SHARED_REFUSAL.config, `the launcher's config is not ${opts.configPath}`);
+    }
+    // The launch was resolved after an await: a drain, a stop or a hand-over
+    // that came meanwhile still keeps this session out.
+    if (draining || stopped || handedOver) {
+      return refused(SHARED_REFUSAL.draining, "the shared server stopped accepting sessions");
     }
     const served = launch;
     // From here the connection is the session's: taken over as a plain
@@ -602,6 +621,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     o2b_status: 1,
     pid: process.pid,
     held: opts.held === true,
+    stand_in: opts.held === true && opts.standIn === true,
     handed_over: handedOver,
     watch: opts.watch?.state() ?? null,
     version: opts.version,
@@ -663,9 +683,12 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
           // already gone or replaced
         }
       }
-      opts.releaseLock?.();
+      // The watch module stops before the lock goes: a process that waits
+      // for the lock (the watch service's start) then finds the store's
+      // watch claim free and runs the module itself.
       const watchWasOn = opts.watch?.state().state === "on";
       await opts.watch?.stop();
+      opts.releaseLock?.();
       opts.log(
         `server: handed over (watch module ${watchWasOn ? "stopped" : "off"}); serving ${live.size} session(s) until they end`,
       );
