@@ -17,6 +17,7 @@ import { currentConnection } from "../../../src/core/runtime/connection-context.
 import { privateWithheld, withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
+import { buildToolTable } from "../../../src/mcp/tools.ts";
 import {
   environmentProblem,
   startSharedServer,
@@ -277,6 +278,58 @@ describe("shared server: one connection's context is never another's", () => {
     const refused = await writer.request("tools/call", { name: forbidden[0], arguments: {} });
     expect(refused["error"]).toBeDefined();
     expect(JSON.stringify(refused["error"])).toContain(String(forbidden[0]));
+  });
+});
+
+describe("shared server: a read-only connection reaches no write tool", () => {
+  // The product's narrowest surface is a window of read tools: a connection
+  // launched with `--allow-tool` for every read tool and no other. In the
+  // shared process it shares the process with a full connection that holds
+  // every write tool; none of them may be listed or callable for it.
+  const table = buildToolTable("full");
+  const readTools = table.filter((t) => t.kind === "read").map((t) => t.name);
+  const writeTools = table.filter((t) => t.kind !== "read").map((t) => t.name);
+
+  test("every write tool is absent from its list and refused by name, beside a full connection", async () => {
+    expect(writeTools.length).toBeGreaterThan(0);
+    const fixture = await startFixture();
+    const full = await connectAs(fixture);
+    const reader = await connectAs(fixture, {
+      argv: readTools.flatMap((name) => ["--allow-tool", name]),
+    });
+    const init = {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "t", version: "1" },
+    };
+    await Promise.all([full.request("initialize", init), reader.request("initialize", init)]);
+    const names = async (client: SharedTestClient): Promise<string[]> =>
+      (
+        ((await client.request("tools/list"))["result"] as { tools: { name: string }[] }).tools ??
+        []
+      ).map((t) => t.name);
+    const [fullListed, readerListed] = await Promise.all([names(full), names(reader)]);
+    expect(writeTools.filter((name) => fullListed.includes(name)).length).toBeGreaterThan(0);
+    expect(readerListed.length).toBeGreaterThan(0);
+    expect(readerListed.filter((name) => writeTools.includes(name))).toEqual([]);
+    // One row per write tool: the call is refused with the tool named, and
+    // the full connection's interleaved list call keeps its own surface.
+    const reached: string[] = [];
+    for (const name of writeTools) {
+      // oxlint-disable-next-line no-await-in-loop -- one row at a time names the row that fails
+      const [refused, beside] = await Promise.all([
+        reader.request("tools/call", { name, arguments: {} }),
+        full.request("tools/list"),
+      ]);
+      const error = refused["error"] as { message?: string } | undefined;
+      if (error === undefined || !String(error.message).includes(name)) {
+        reached.push(`${name}: ${JSON.stringify(refused).slice(0, 200)}`);
+      }
+      expect(((beside["result"] as { tools: unknown[] }).tools ?? []).length).toBe(
+        fullListed.length,
+      );
+    }
+    expect(reached).toEqual([]);
   });
 });
 
