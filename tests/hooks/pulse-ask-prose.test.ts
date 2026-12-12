@@ -727,5 +727,6 @@ describe("over generated documents with credentials, no value survives any cut",
             throw new Error(`case ${n}, cut ${cut} leaked:\n${text}\n---\n${out}`);
     }
     expect(performance.now() - started).toBeLessThan(8000);
-  });
+    // The body holds itself to 8 s; the runner's 5 s default would end it first on a loaded machine.
+  }, 20_000);
 });
