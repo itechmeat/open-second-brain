@@ -593,6 +593,10 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     if (parity) results.push(parity);
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
+    // The shared MCP process: the mode a session takes, the process, the
+    // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
+    const { checkSharedMcp } = await import("./shared-doctor.ts");
+    results.push(await checkSharedMcp({ configPath: config, env: process.env }));
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
