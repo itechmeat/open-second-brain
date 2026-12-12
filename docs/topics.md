@@ -139,7 +139,7 @@ A content repair (`topics-by-project`, see [updating.md](updating.md)) keeps the
 - **Dormant.** An active topic with no record in the quiet period (`topics.quiet_days`, 30 days), whose status you never set, reads as Dormant: its page and its hub say so, the session start and the nightly routing leave it out, and nothing is closed, hidden or deleted. It is Active again as soon as anything is recorded on it (a note an agent attaches by name, an assignment, a status), and quiet again later it is marked again.
 - **Merges** are never made by the repair: small topics of one project that look like one are asked about in the nightly queue (see "Proposes" above).
 
-`o2b brain repair undo --rule topics-by-project` (or `--target topic-project:<id>` or `topic-dormant:<id>` for one topic) takes either back; that target is left alone from then on.
+`o2b brain repair undo --rule topics-by-project` (or `--target topic-project:<id>` or `topic-dormant:<id>` for one topic) takes either back; that target is left alone from then on. A copy of the same repair another machine made before it saw your undo, synced in later, is taken back by the next pass.
 
 ## Undo
 

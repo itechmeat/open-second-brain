@@ -29,7 +29,11 @@
  * dormant topic too), and only a person or an agent merges.
  *
  * The targets are `topic-project:<id>` and `topic-dormant:<id>`, so the
- * owner can undo either alone. Both kinds go to the `topics` stream in the
+ * owner can undo either alone. The owner's undo voids the repair records
+ * it sees; a copy another machine made before the two synced and that
+ * comes in later is taken back by the next pass, with a topic `undo` of
+ * the weakest authority (`model`), since the topic fold reads only the
+ * topics stream and never the exemption. Both kinds go to the `topics` stream in the
  * topic's own partition, with the product's authority; a release before
  * this change skips both kinds, as it skips every kind its topic fold
  * does not know.
@@ -46,10 +50,11 @@ import {
   TOPIC_PERSONAL_SCOPE,
   TOPIC_PROJECT_KIND,
   TOPIC_STATUS_KIND,
+  TOPIC_UNDO_KIND,
 } from "../../topics/constants.ts";
 import { foldTopics, topicOfRecord } from "../../topics/fold.ts";
 import { isTopicRecordKind } from "../../topics/records.ts";
-import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
+import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND, repairOf } from "../records.ts";
 import type { PlannedRecord, RepairRule, Violation } from "../types.ts";
 
 export const TOPICS_BY_PROJECT_RULE = "topics-by-project";
@@ -89,13 +94,19 @@ function quietDaysOf(records: ReadonlyArray<StoreRecord>): number {
   return typeof value === "number" && value > 0 ? value : DEFAULT_QUIET_DAYS;
 }
 
+/** The target a repair record names in its provenance, or `null`. */
+function repairTarget(record: StoreRecord): string | null {
+  const target = obj(record.body["repair"])["target"];
+  return typeof target === "string" && target !== "" ? target : null;
+}
+
 export const topicsByProjectRule: RepairRule = {
   id: TOPICS_BY_PROJECT_RULE,
   since: "2.7.0",
   scope: "both-stores",
   kind: "mechanical-safe",
   cost: "background",
-  writes: { kinds: [TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND], local: [] },
+  writes: { kinds: [TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND, TOPIC_UNDO_KIND], local: [] },
   after: [],
   reads: [
     { stream: "topics", kinds: ["*"] },
@@ -187,11 +198,37 @@ export const topicsByProjectRule: RepairRule = {
         }
       }
     }
+    // A repair of a target the owner exempted that still stands: a copy
+    // another machine made before the owner's undo reached it.
+    for (const r of topicRecords) {
+      if (r.kind !== TOPIC_PROJECT_KIND && r.kind !== TOPIC_DORMANT_KIND) continue;
+      if (r.topic === null || fold.voided.has(r.id)) continue;
+      const repair = repairOf(r);
+      const target = repairTarget(r);
+      if (repair === null || repair.rule !== TOPICS_BY_PROJECT_RULE || target === null) continue;
+      if (!store.exempt(TOPICS_BY_PROJECT_RULE, target)) continue;
+      out.push({
+        target,
+        partition: store.privateIds.has(r.id) ? "private" : "shared",
+        detail: { topic: r.topic, undo: r.id },
+      });
+    }
     return out;
   },
   plan(violations) {
     const records: PlannedRecord[] = violations.map((v) => {
       const topic = String(v.detail["topic"]);
+      const undo = v.detail["undo"];
+      if (typeof undo === "string") {
+        return {
+          target: v.target,
+          partition: v.partition ?? "shared",
+          stream: "topics",
+          topic,
+          kind: TOPIC_UNDO_KIND,
+          body: { authority: "model", record: undo },
+        };
+      }
       const project = v.detail["project"];
       return {
         target: v.target,

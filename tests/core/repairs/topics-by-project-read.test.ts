@@ -13,7 +13,17 @@ import { topicsByProjectRule } from "../../../src/core/repairs/rules/topics-by-p
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
-import { allRecords, append, newStore, repairsOn, tempRoot, type TempRoot } from "./helpers.ts";
+import {
+  allRecords,
+  append,
+  cloneStore,
+  newStore,
+  repairsOn,
+  syncInto,
+  tempRoot,
+  type TempRoot,
+} from "./helpers.ts";
+import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 
 const DAY = 86_400_000;
 
@@ -175,5 +185,47 @@ describe("what a shared topic's project rests on", () => {
         .toSorted();
     expect(projects(full)).toEqual(projects(sharedOnly));
     expect(projects(full)).toEqual([`topic-project:${mixed}`]);
+  });
+});
+
+describe("an undo on one machine and the same repair from another", () => {
+  test("a copy that syncs in after the owner's undo is taken back by the next pass", () => {
+    const old = Date.now() - 60 * DAY;
+    const topic = newUlid(old);
+    append(store, [
+      {
+        partition: "shared",
+        stream: "topics",
+        kind: "topic-create",
+        topic,
+        body: { authority: "model", title: "Sync engine", scope: "personal" },
+      },
+    ]);
+    for (const text of ["First step", "Second step"]) {
+      const held = note(text, "atlas");
+      append(store, [
+        {
+          partition: "shared",
+          stream: "topics",
+          kind: "assign",
+          topic,
+          body: { authority: "model", record: held.id },
+        },
+      ]);
+    }
+    const b = cloneStore(store, root.dir, "machine-b", "dev-b");
+    // Both machines repair the topic before they sync.
+    runRepairs({ store, only: topicsByProjectRule.id, costs: ["background"] });
+    runRepairs({ store: b, only: topicsByProjectRule.id, costs: ["background"] });
+    // The owner undoes the rule on machine A; then B's copy syncs in.
+    undoRepairs(store, { rule: topicsByProjectRule.id }, { agent: "owner" });
+    syncInto(b, store);
+    const shown = () => foldTopics(allRecords(store)).topics.get(topic)!;
+    runRepairs({ store, only: topicsByProjectRule.id, costs: ["background"] });
+    expect(shown().scope).toBe("personal");
+    expect(shown().status).toBe("active");
+    // Converged: a further pass writes nothing.
+    const again = runRepairs({ store, only: topicsByProjectRule.id, costs: ["background"] });
+    expect(again.results[0]!.wrote).toBe(0);
   });
 });

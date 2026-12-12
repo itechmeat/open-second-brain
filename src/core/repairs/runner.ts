@@ -31,6 +31,7 @@ import {
   TOPIC_DORMANT_KIND,
   TOPIC_PROJECT_KIND,
   TOPIC_SPLIT_KIND,
+  TOPIC_UNDO_KIND,
 } from "../topics/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -263,7 +264,8 @@ function isVisibleRecord(planned: { readonly kind: string }): boolean {
     planned.kind === CONTENT_QUARANTINE_KIND ||
     planned.kind === "rule-subject" ||
     planned.kind === TOPIC_PROJECT_KIND ||
-    planned.kind === TOPIC_DORMANT_KIND
+    planned.kind === TOPIC_DORMANT_KIND ||
+    planned.kind === TOPIC_UNDO_KIND
   );
 }
 
