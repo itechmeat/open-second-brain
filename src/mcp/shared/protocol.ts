@@ -20,7 +20,7 @@
 import { lstatSync } from "node:fs";
 
 import { SHARED_SESSION_ONLY_ENV } from "../../core/runtime/session-only-env.ts";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /** The hello's protocol number; a hello of another is refused. */
 export const SHARED_PROTOCOL = 1;
@@ -318,7 +318,7 @@ export function sharedPaths(input: {
 /** The lock and log paths that sit beside a socket path. */
 export function pathsBeside(socket: string): SharedPaths {
   const stem = socket.endsWith(".sock") ? socket.slice(0, -".sock".length) : socket;
-  const dir = socket.slice(0, Math.max(0, socket.lastIndexOf("/")));
+  const dir = dirname(socket);
   return { dir, socket, lock: `${stem}.lock`, log: `${stem}.log` };
 }
 

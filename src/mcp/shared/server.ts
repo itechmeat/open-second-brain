@@ -525,7 +525,7 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       !Array.isArray(argv) ||
       !argv.every((word) => typeof word === "string") ||
       typeof cwd !== "string" ||
-      !cwd.startsWith("/") ||
+      !isAbsolute(cwd) ||
       typeof env !== "object" ||
       env === null ||
       Array.isArray(env)

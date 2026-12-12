@@ -25,6 +25,7 @@ import {
   type ServedLaunch,
   type SharedServerHandle,
 } from "../../../src/mcp/shared/server.ts";
+import { pathsBeside } from "../../../src/mcp/shared/protocol.ts";
 import type { WatchModuleState } from "../../../src/mcp/shared/watch-module.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { helloFor, openShared, type SharedTestClient } from "../../helpers/shared-client.ts";
@@ -762,5 +763,15 @@ describe("shared server: the machine config is compared as the file it names", (
     expect(
       environmentProblem({ HOME: "/home/u", OPEN_SECOND_BRAIN_CONFIG: "rel.yaml" }, own),
     ).toContain("relative");
+  });
+});
+
+describe("shared server: paths in this platform's own form", () => {
+  test("the folder beside a socket is the one it sits in, whatever the separator", () => {
+    const dir = join(mkTemp("o2b-shared-paths-"), "run");
+    const paths = pathsBeside(join(dir, "s-0123456789abcdef.sock"));
+    expect(paths.dir).toBe(dir);
+    expect(paths.lock).toBe(join(dir, "s-0123456789abcdef.lock"));
+    expect(paths.log).toBe(join(dir, "s-0123456789abcdef.log"));
   });
 });
