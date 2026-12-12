@@ -25,9 +25,11 @@ import copy
 from typing import Any
 
 STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedback',
-        'description': 'Record one Brain taste signal in the signal inbox. With '
-                       '`force_confirmed: true`, create the preference directly (skips the '
-                       'dream trial window).',
+        'description': 'Record a rule the owner states that should outlive the task; look for '
+                       'an existing one first and prefer evidence. `about` says whom it is '
+                       'about: About me is who the owner is, so `person` only for what holds '
+                       "of the owner in any project. `force_confirmed` only on the owner's own "
+                       'words.',
         'inputSchema': {   'type': 'object',
                            'properties': {   'topic': {   'type': 'string',
                                                           'description': 'Stable kebab-slug '
@@ -55,6 +57,33 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                          'matching, e.g. '
                                                                          '`writing`, '
                                                                          '`coding`.'},
+                                             'about': {   'type': 'string',
+                                                          'enum': [   'person',
+                                                                      'project',
+                                                                      'environment'],
+                                                          'description': '`person`: the owner, '
+                                                                         'true in any project '
+                                                                         '(About me). '
+                                                                         '`project`: a '
+                                                                         'project, repo, '
+                                                                         'product or client '
+                                                                         '(name it in '
+                                                                         '`project`). '
+                                                                         '`environment`: a '
+                                                                         'tool, model or '
+                                                                         'account.'},
+                                             'facet': {   'type': 'string',
+                                                          'enum': [   'identity',
+                                                                      'tone',
+                                                                      'working-style',
+                                                                      'personal-project'],
+                                                          'description': 'With about person: '
+                                                                         'the section of About '
+                                                                         'me.'},
+                                             'project': {   'type': 'string',
+                                                            'description': 'With about '
+                                                                           'project: the '
+                                                                           "project's name."},
                                              'source': {   'type': 'array',
                                                            'items': {'type': 'string'},
                                                            'description': 'Optional wikilinks '
@@ -74,20 +103,23 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                        '`## Raw` in the signal '
                                                                        'file).'},
                                              'force_confirmed': {   'type': 'boolean',
-                                                                    'description': 'When true, '
-                                                                                   'also '
-                                                                                   'creates an '
-                                                                                   'immediately-active '
+                                                                    'description': 'Also '
+                                                                                   'create a '
                                                                                    'confirmed '
                                                                                    '`pref-*` '
                                                                                    'alongside '
-                                                                                   'the inbox '
+                                                                                   'the '
                                                                                    'signal, '
                                                                                    'skipping '
-                                                                                   'the '
-                                                                                   'dream-pass '
-                                                                                   'promotion '
-                                                                                   'step.'},
+                                                                                   'the trial '
+                                                                                   'window. '
+                                                                                   'Only when '
+                                                                                   'the owner '
+                                                                                   'asks in '
+                                                                                   'their own '
+                                                                                   'words to '
+                                                                                   'keep it as '
+                                                                                   'a rule.'},
                                              'event_time': {   'type': 'string',
                                                                'description': 'Optional '
                                                                               'ISO-8601 '

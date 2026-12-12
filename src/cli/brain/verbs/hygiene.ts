@@ -36,10 +36,15 @@ function parseDetectors(raw: string | undefined): HygieneDetectorId[] | undefine
   return detectors;
 }
 
-function scanReport(vault: string, detectors: HygieneDetectorId[] | undefined): HygieneScanReport {
+function scanReport(
+  vault: string,
+  detectors: HygieneDetectorId[] | undefined,
+  configPath?: string,
+): HygieneScanReport {
   const report = runHygieneScan(vault, {
     ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
     now: new Date(),
+    ...(configPath !== undefined ? { configPath } : {}),
   });
   let resolverCmd: string | undefined;
   try {
@@ -89,7 +94,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
 
   let report: HygieneScanReport;
   try {
-    report = scanReport(vault, detectors);
+    report = scanReport(vault, detectors, config);
   } catch (exc) {
     return fail(`hygiene scan failed: ${(exc as Error).message ?? exc}`);
   }
@@ -134,6 +139,20 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
     }
     for (const error of report.errors) {
       process.stdout.write(`! ${error.detector}: ${error.message}\n`);
+    }
+    const subjects = report.rule_subjects;
+    if (subjects !== undefined) {
+      process.stdout.write(
+        `Rules: ${subjects.unclassified} not yet classified (brain_rules classify), ` +
+          `${subjects.held_back} held back from About me\n`,
+      );
+      for (const [agent, count] of Object.entries(subjects.strikes).toSorted()) {
+        process.stdout.write(
+          `  ${agent}: ${count} strike(s) in 30 days` +
+            (count >= subjects.limit ? ", rules about the person need the owner's sentence" : "") +
+            "\n",
+        );
+      }
     }
     return 0;
   }

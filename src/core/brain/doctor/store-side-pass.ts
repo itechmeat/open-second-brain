@@ -29,6 +29,8 @@ import { dreamTriggerCheck } from "./dream-trigger-check.ts";
 import { disciplineDoctorCheck, legacyDisciplineJobsCheck } from "./discipline-check.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
 import { boardCheck } from "./board-check.ts";
+import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
+import { repairsCheck } from "./repairs-check.ts";
 
 /** The store-side checks, in the order the vault pass runs them. */
 export const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
@@ -46,6 +48,8 @@ export const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.fre
   legacyDisciplineJobsCheck,
   reviewObligationSharedCheck,
   boardCheck,
+  ruleSubjectsCheck,
+  repairsCheck,
 ]);
 
 /**

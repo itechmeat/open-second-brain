@@ -32,11 +32,13 @@
  * Directories are created `0700` and shards `0600`, in both partitions.
  */
 
+import { assertIsolatedTestWrite } from "./test-isolation.ts";
 import { closeSync, fstatSync, fsyncSync, openSync, readSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { noteOwnAppend } from "./own-appends.ts";
 
+import { assertKindsAllowed } from "../repairs/requirement-gate.ts";
 import { observedClockFloor } from "./clock-floor.ts";
 import { tickClockMany, type WallClock } from "./clock-store.ts";
 import { compareHlc, maxHlc, type Hlc } from "./hlc.ts";
@@ -262,6 +264,11 @@ export function appendRecords(
   options: AppendOptions = {},
 ): AppendResult[] {
   if (inputs.length === 0) return [];
+  // A test runner without the suite's preload never writes a store.
+  assertIsolatedTestWrite();
+  // A kind a store requirement reserves for a newer version is not
+  // written by this one (`repairs/requirements.ts`).
+  assertKindsAllowed(store.deviceStateDir, inputs);
   let target = writeTarget(store);
   for (const input of inputs) {
     if (!target.partitions.has(input.partition)) {

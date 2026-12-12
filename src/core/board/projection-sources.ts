@@ -23,6 +23,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listObligations, obligationStemRel } from "../brain/obligations.ts";
+import { laneTarget, quarantinedTargets } from "../repairs/records.ts";
+import { laneStoreFold } from "../store/lane-fold-cache.ts";
 import { obligationsDir, pledgesDir } from "../brain/paths.ts";
 import { listPledges, pledgeRel } from "../brain/pledges.ts";
 import {
@@ -92,17 +94,23 @@ export function localProjectedSources(
   vault: string | null,
   now: Date,
   readable: (rel: string) => boolean,
+  configPath?: string,
 ): ProjectedSources {
   const root = laneVaultRoot(vault);
   const partial: string[] = [];
+  // A pledge or an obligation a content repair holds in quarantine (a
+  // test run's sample) is not projected (`repairs/records.ts`).
+  const quarantined = laneQuarantine(configPath);
   let pledges: PledgeSource[] = [];
   try {
-    pledges = listPledges(root, { now, readable, includeFulfilled: true }).map((item) => ({
-      slug: item.slug,
-      title: item.title,
-      due: item.due,
-      fulfilled: item.fulfilled,
-    }));
+    pledges = listPledges(root, { now, readable, includeFulfilled: true })
+      .filter((item) => !quarantined.has(laneTarget("pledges", item.slug)))
+      .map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        due: item.due,
+        fulfilled: item.fulfilled,
+      }));
   } catch {
     partial.push(PLEDGES_SOURCE);
   }
@@ -110,6 +118,7 @@ export function localProjectedSources(
   try {
     obligations = listObligations(root, { now })
       .filter((item) => readable(obligationStemRel(item.slug)))
+      .filter((item) => !quarantined.has(laneTarget("obligations", item.slug)))
       .map((item) => {
         const createdMs = msOf(item.createdAt);
         return {
@@ -125,6 +134,15 @@ export function localProjectedSources(
     partial.push(OBLIGATIONS_SOURCE);
   }
   return { pledges, obligations, partial };
+}
+
+/** The lane targets held in quarantine, from the cached lane fold; none when it cannot be read. */
+function laneQuarantine(configPath?: string): ReadonlySet<string> {
+  try {
+    return laneStoreFold(configPath).quarantined ?? new Set();
+  } catch {
+    return new Set();
+  }
 }
 
 function text(value: unknown): string {
@@ -218,9 +236,11 @@ function vaultLaneSources(
   );
   const pledges: PledgeSource[] = [];
   const obligations: ObligationSource[] = [];
+  const quarantined = quarantinedTargets(read.records);
   for (const state of foldLaneEntries(usable).entries.values()) {
     const value = state.value;
     if (value === null || value.entry.includes("/") || isPrivateFrontmatter(value.fields)) continue;
+    if (quarantined.has(laneTarget(value.lane, value.entry))) continue;
     if (value.lane === "pledges" && readable(pledgeRel(value.entry))) {
       pledges.push(pledgeOf(value.entry, value.fields));
     } else if (value.lane === "obligations" && readable(obligationStemRel(value.entry))) {

@@ -31,6 +31,10 @@
  * PostCompact hook + MCP resources") which closes BRAIN-FUT-006.
  */
 
+import { readSource } from "../store/read/read-context.ts";
+import { configuredStore, readEntitiesOf } from "../store/read/store-entities.ts";
+import { foldRuleSubjects, heldBackFromAboutMe } from "./rule-subject.ts";
+import { readRuleSummary } from "./rule-subject-summary.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
@@ -120,6 +124,12 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
    * events of the store's `private` partition. Never reaches the write.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * The machine configuration whose store orders the rules (the person
+   * rules first, the owner's own rules on a tie); the default
+   * configuration when omitted, as the rules themselves are read.
+   */
+  readonly configPath?: string;
 }
 
 /** Who is reading the shared digest: the two read-time narrowings. */
@@ -208,9 +218,10 @@ function renderActiveAt(
   // ordering is on, re-rank stated > deduced > inferred as the primary key
   // (stable, so the confidence order is preserved within a trust band). Off
   // by default -> byte-identical.
+  const order = digestOrder(vault, opts.withholdsPrivate === true, opts.configPath);
   const confirmedByConfidence = preferences
     .filter((p) => p.status === BRAIN_PREFERENCE_STATUS.confirmed)
-    .toSorted(sortByConfidenceThenId);
+    .toSorted((a, b) => compareForDigest(a, b, order));
   const confirmed = sortByProvenanceTrust(
     confirmedByConfidence,
     loadGuardrailsConfigSafe(vault).provenance_trust_ordering,
@@ -674,11 +685,108 @@ function readExistingBody(path: string): string | null {
   }
 }
 
-function sortByConfidenceThenId(a: BrainPreference, b: BrainPreference): number {
-  const order = { high: 0, medium: 1, low: 2 } as const;
-  const ca = order[a.confidence];
-  const cb = order[b.confidence];
-  if (ca !== cb) return ca - cb;
+/** What the digest order reads from the store beside the rules themselves. */
+interface DigestOrder {
+  /** Rules about the owner as a person, not held back (`rule-subject.ts`). */
+  readonly person: ReadonlySet<string>;
+  /** Rules the owner wrote or reworded (a human-authority set). */
+  readonly owner: ReadonlySet<string>;
+}
+
+const NO_ORDER: DigestOrder = { person: new Set(), owner: new Set() };
+
+/**
+ * The person rules and the owner's own rules, from the same source the
+ * rules come from, at no extra read of the store:
+ *
+ *  - a store-only machine: the entity read the rules themselves came from
+ *    (`readEntitiesOf`, cached per store until an `events` shard changes),
+ *    which keeps the subject records beside the preferences;
+ *  - a machine whose rules come from the vault: the device-local rule
+ *    summary the nightly pass, the repair worker, `rules classify` and
+ *    `rules check` keep (`rule-subject-summary.ts`); never a store read.
+ *
+ * A reader below local reach (`withholdsPrivate`) is ordered by the
+ * records of `shared` only. None when nothing can be read (the order then
+ * falls back to the other keys).
+ */
+function digestOrder(
+  vault: string | null,
+  withholdsPrivate: boolean,
+  configPath?: string,
+): DigestOrder {
+  try {
+    const source = readSource({
+      vault,
+      ...(configPath !== undefined ? { configPath } : {}),
+    });
+    if (source.kind === "legacy") {
+      const store = configuredStore(configPath);
+      const summary = store === null ? null : readRuleSummary(store.storeId);
+      if (summary === null) return NO_ORDER;
+      return withholdsPrivate
+        ? { person: new Set(summary.person_shared), owner: new Set(summary.owner_shared) }
+        : { person: new Set(summary.person), owner: new Set(summary.owner) };
+    }
+    if (source.store === null) return NO_ORDER;
+    const entities = readEntitiesOf(source.store);
+    const subjectRecords = entities.ruleSubjectRecords
+      .filter((e) => !withholdsPrivate || e.partition !== "private")
+      .map((e) => e.record);
+    const person = new Set<string>();
+    for (const [id, subject] of foldRuleSubjects(subjectRecords)) {
+      if (
+        subject.about === "person" &&
+        !heldBackFromAboutMe(subject, entities.preferences.get(id)?.state)
+      ) {
+        person.add(id);
+      }
+    }
+    const owner = new Set<string>();
+    for (const [id, entry] of entities.preferences) {
+      if (
+        entry.state.history.some(
+          (r) =>
+            r.kind === "preference-set" &&
+            r.body["authority"] === "human" &&
+            !(withholdsPrivate && entry.privateRecordIds.has(r.id)),
+        )
+      ) {
+        owner.add(id);
+      }
+    }
+    return { person, owner };
+  } catch {
+    return NO_ORDER;
+  }
+}
+
+function timeOf(value: string | null | undefined): number {
+  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * The order of the confirmed rules in the digest: rules about the person
+ * first, then confidence (band, then value), and ties broken by the
+ * owner's authority, the applied count and the newest confirmation. The
+ * id only breaks a full tie, so which rules a session sees first is never
+ * decided by the first letter of a slug.
+ */
+function compareForDigest(a: BrainPreference, b: BrainPreference, order: DigestOrder): number {
+  const person = Number(order.person.has(b.id)) - Number(order.person.has(a.id));
+  if (person !== 0) return person;
+  const bands = { high: 0, medium: 1, low: 2 } as const;
+  const band = bands[a.confidence] - bands[b.confidence];
+  if (band !== 0) return band;
+  const value = (b.confidence_value ?? -1) - (a.confidence_value ?? -1);
+  if (value !== 0) return value;
+  const owner = Number(order.owner.has(b.id)) - Number(order.owner.has(a.id));
+  if (owner !== 0) return owner;
+  const applied = (b.applied_count ?? 0) - (a.applied_count ?? 0);
+  if (applied !== 0) return applied;
+  const newest = timeOf(b.confirmed_at ?? b.created_at) - timeOf(a.confirmed_at ?? a.created_at);
+  if (newest !== 0) return newest;
   return a.id.localeCompare(b.id);
 }
 

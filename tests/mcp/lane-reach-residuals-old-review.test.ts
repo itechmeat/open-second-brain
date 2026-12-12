@@ -236,7 +236,7 @@ describe("the doctor names review obligations written before the reach rule", ()
     });
     expect(laneEntryInPrivate(e.vault, decisionPath(e.vault, titleSlug(TITLE)))).toBe(true);
     expect(
-      laneEntryInPrivate(e.vault, obligationPath(e.vault, recorded.reviewObligationSlug)),
+      laneEntryInPrivate(e.vault, obligationPath(e.vault, recorded.reviewObligationSlug!)),
     ).toBe(true);
     const { ours } = await doctor(localServer(e));
     expect(ours).toEqual([]);

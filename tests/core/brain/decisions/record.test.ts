@@ -102,6 +102,36 @@ describe("recordDecision", () => {
   });
 });
 
+describe("a cheap decision record", () => {
+  test("title and chosen are enough: no assumption, no review date, no review obligation", () => {
+    const res = recordDecision(vault, {
+      title: "Where the weekly report lives",
+      chosen: "One page per week",
+      agent: "tester",
+      now: NOW,
+    });
+    expect(res.record.assumption).toBe("");
+    expect(res.record.reviewDate).toBeNull();
+    expect(res.reviewObligationSlug).toBeNull();
+    expect(res.obligationCreated).toBe(false);
+    expect(listObligations(vault)).toEqual([]);
+    const { entries } = readLogDay(vault, "2026-07-18");
+    const recorded = entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.decisionRecord);
+    expect(recorded.length).toBe(1);
+    expect(recorded[0]!.body["chosen"]).toBe("One page per week");
+    expect(recorded[0]!.body["review_date"]).toBeUndefined();
+    expect(recorded[0]!.body["obligation"]).toBeUndefined();
+    expect(showDecision(vault, res.record.slug)!.reviewDate).toBeNull();
+  });
+
+  test("a review date without an assumption opens its one obligation", () => {
+    const res = recordDecision(vault, baseInput({ assumption: undefined }));
+    expect(res.record.assumption).toBe("");
+    expect(res.obligationCreated).toBe(true);
+    expect(listObligations(vault).length).toBe(1);
+  });
+});
+
 describe("a decision title in any script", () => {
   test("the non-Latin words of a title stay in its slug, so two projects' titles do not collide", () => {
     const first = recordDecision(vault, baseInput({ title: "Проект release checklist format s1" }));

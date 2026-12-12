@@ -48,6 +48,7 @@ import type { StoreRecord } from "../store/envelope.ts";
 import { foldLaneEntries, LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND } from "../store/lane-records.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
+import { BRAIN_TOMBSTONE_STATUS } from "../brain/types.ts";
 
 /** The lane of `Brain/decisions/`, where every decision page lives. */
 const DECISIONS_LANE = "decisions";
@@ -95,13 +96,28 @@ export interface DecisionTitles {
    * live page with one, or the page is private and `withPrivate` is false.
    */
   of(link: unknown, withPrivate: boolean): string | null;
+  /**
+   * Whether the page `link` names was forgotten: removed, or tombstoned
+   * (`_status: tombstoned`) in the version that wins. Only a complete read
+   * says so; an event with no page link, or a page the read does not hold,
+   * is not gone.
+   */
+  gone(link: unknown): boolean;
 }
 
 /** No page titles: a surface reads the event alone. */
-export const NO_DECISION_TITLES: DecisionTitles = Object.freeze({ complete: true, of: () => null });
+export const NO_DECISION_TITLES: DecisionTitles = Object.freeze({
+  complete: true,
+  of: () => null,
+  gone: () => false,
+});
 
 /** The titles of a read that may miss a page version: none, and it says so. */
-const INCOMPLETE_TITLES: DecisionTitles = Object.freeze({ complete: false, of: () => null });
+const INCOMPLETE_TITLES: DecisionTitles = Object.freeze({
+  complete: false,
+  of: () => null,
+  gone: () => false,
+});
 
 /** The page versions a reader holds, and whether that read is complete. */
 export interface DecisionPageRead {
@@ -201,7 +217,8 @@ function pageTitlesOf(read: DecisionPageRead): ReadonlyMap<string, PageTitle> {
 export function decisionTitlesOf(read: DecisionPageRead): DecisionTitles {
   if (!read.complete) return INCOMPLETE_TITLES;
   const titles = pageTitlesOf(read);
-  if (titles.size === 0) return NO_DECISION_TITLES;
+  const gone = gonePagesOf(read);
+  if (titles.size === 0 && gone.size === 0) return NO_DECISION_TITLES;
   return {
     complete: true,
     of(link, withPrivate) {
@@ -210,7 +227,38 @@ export function decisionTitlesOf(read: DecisionPageRead): DecisionTitles {
       if (found === undefined || (found.private && !withPrivate)) return null;
       return found.title;
     },
+    gone(link) {
+      const entry = decisionPageEntryOf(link);
+      return entry !== null && gone.has(entry);
+    },
   };
+}
+
+/**
+ * The decision pages among `read.records` that were forgotten: the
+ * version that wins is a removal, or carries `_status: tombstoned`
+ * (`o2b brain lifecycle tombstone`). The caller has checked that the
+ * read is complete.
+ */
+function gonePagesOf(read: DecisionPageRead): ReadonlySet<string> {
+  const pages = read.records.filter(isDecisionPageRecord);
+  const gone = new Set<string>();
+  if (pages.length === 0) return gone;
+  for (const [key, state] of foldLaneEntries(pages).entries) {
+    if (state.value === null || state.removed) {
+      const entry = key.slice(key.indexOf("/") + 1);
+      if (entry.startsWith("decision-")) gone.add(entry);
+      continue;
+    }
+    if (state.value.lane !== DECISIONS_LANE) continue;
+    // The lifecycle status as `tombstone-read.ts` reads it (`_status`, or
+    // the normalised `status`), spelled here so this read-side module
+    // does not load the lane page store.
+    const fields = state.value.fields;
+    const status = fields["_status"] ?? fields["status"];
+    if (status === BRAIN_TOMBSTONE_STATUS) gone.add(state.value.entry);
+  }
+  return gone;
 }
 
 /**

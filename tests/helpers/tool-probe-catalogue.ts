@@ -315,8 +315,10 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // reach only, so the probe's caller is refused before anything is read.
 // 113 -> 114, the pulse board: brain_pulse, one ownerless recipe -
 // its records carry no `owner:`, and every group is in `shared`.
-export const PROBE_ENTRY_COUNT = 114;
-export const PROBE_RECIPE_COUNT = 257;
+// 114 -> 115, the rule subjects (change about-me): brain_rules, one
+// ownerless recipe - a subject names a rule and whom it is about.
+export const PROBE_ENTRY_COUNT = 115;
+export const PROBE_RECIPE_COUNT = 258;
 export const PROBE_TWO_SIDED_COUNT = 32;
 
 /**
@@ -576,6 +578,11 @@ export const NON_CONTENT: ReadonlyArray<ProbeEntry> = [
     // and the probe only reads the board.
     name: "brain_pulse",
     calls: one({ op: "read" }, REASON.ownerlessLane),
+  },
+  {
+    // Rule subjects carry no owner: the probe lists the rules with none yet.
+    name: "brain_rules",
+    calls: one({ action: "unclassified" }, REASON.ownerlessLane),
   },
   {
     name: "brain_claims",

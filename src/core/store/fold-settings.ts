@@ -38,9 +38,12 @@
 
 import { isPulseGroupKey, PULSE_NAMES_MAX, pulseNamesValueProblem } from "../pulse/name-rule.ts";
 import {
-  PULSE_OWNER_SETTINGS,
+  OWNER_SETTINGS,
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_NAMES,
+  SETTING_VIEW_ABOUT_ME_LIMIT,
+  SETTING_RULES_STRIKE_LIMIT,
+  SETTING_REPAIRS_OFF,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_BOARD_CAPTURE,
   SETTING_BOARD_DONE_WINDOW_DAYS,
@@ -154,6 +157,18 @@ function projectOrder(value: unknown): boolean {
   );
 }
 
+/** A repair rule id: lowercase letters, digits and hyphens. */
+const REPAIR_RULE_ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
+
+/** The kill switch's value: `none`, `all`, or repair rule ids separated by commas or spaces. */
+function repairsOffValue(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const words = value.split(/[\s,]+/u).filter((w) => w !== "");
+  if (words.length === 0) return false;
+  if (words.length === 1 && (words[0] === "none" || words[0] === "all")) return true;
+  return words.every((w) => REPAIR_RULE_ID_RE.test(w) && w !== "none" && w !== "all");
+}
+
 /** The keys this version knows: what a valid value is, and the default. */
 export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.freeze({
   [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
@@ -211,6 +226,21 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
     expected: `a list of 1 to ${PULSE_NAMES_MAX} entries <key> <name>, each key once`,
     fallback: null,
   },
+  [SETTING_VIEW_ABOUT_ME_LIMIT]: {
+    valid: intRange(1, 500),
+    expected: "an integer from 1 to 500",
+    fallback: 40,
+  },
+  [SETTING_REPAIRS_OFF]: {
+    valid: repairsOffValue,
+    expected: "none, all, or repair rule ids separated by commas or spaces",
+    fallback: "none",
+  },
+  [SETTING_RULES_STRIKE_LIMIT]: {
+    valid: intRange(1, 100),
+    expected: "an integer from 1 to 100",
+    fallback: 3,
+  },
 });
 
 function ruleOf(key: string): SettingRule | undefined {
@@ -229,11 +259,12 @@ function rejection(record: StoreRecord): string | null {
   if (recordAuthority(record) === null) return "missing or invalid authority";
   const key = record.body["key"];
   if (typeof key !== "string" || !SETTING_KEY_RE.test(key)) return "missing or invalid key";
-  // The pulse board's settings only the owner writes (change
-  // pulse-project-names, design D4.1: the order and the display names): a
-  // set, a seed, an unset or an entry of any other authority is ignored,
-  // whatever machine wrote it.
-  if (PULSE_OWNER_SETTINGS.has(key) && recordAuthority(record) !== "human") {
+  // The settings only the owner writes (change pulse-project-names, design
+  // D4.1: the board's order and display names; the content repairs' kill
+  // switch and the strike limit of the rules about the person): a set, a
+  // seed, an unset or an entry of any other authority is ignored, whatever
+  // machine wrote it.
+  if (OWNER_SETTINGS.has(key) && recordAuthority(record) !== "human") {
     return `${key} is the owner's: a record of another authority is ignored`;
   }
   if (record.kind === SETTING_UNSET_KIND) return null;

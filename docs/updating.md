@@ -1596,6 +1596,129 @@ an upgrade done.
 The manual `o2b search reindex` / `o2b brain upgrade` commands still exist for
 explicit use; auto-migration just reuses their logic.
 
+## Content repairs
+
+When a release changes what correct content is (a page meant to show only
+one kind of rule, a sample a test run leaked into a real store, a file an
+earlier version left on the machine), the existing brains are brought in
+line by content repairs, on a conveyor, without anyone running a command.
+
+A repair is a rule: an invariant over the folded content plus the way to
+restore it. It is not a step run once per store. "Done" is never recorded
+as a flag: a rule is converged where its detection finds nothing. So when
+another machine, still on an older release, syncs in records of the old
+shape after a repair ran, the next pass finds them and repairs only them.
+
+What runs where:
+
+1. Nothing runs at install time.
+2. A session start and a server start compare a small device-local
+   fingerprint: the product version, the rule registry's hash and the
+   names, sizes and times of the shards the rules read. Unchanged, nothing
+   runs; changed shards alone start a pass at most once an hour; a new
+   release starts one at once. On a store of ten thousand records the
+   unchanged check measured 0.35 ms (median of 25, one Linux machine).
+3. When it changed, the device-local rules run in place and the store rules
+   go to a detached worker, one per store per machine, under its own lock,
+   with a wall-clock budget per pass (10 s). A rule that fails backs off one
+   hour, doubling to twenty-four; the other rules go on. A rule that needs
+   another to converge first names it.
+4. On the machine that writes the human view, the worker renders first,
+   which takes in your edits of the pages before any repair runs. A repair
+   never edits a page: pages follow by the normal render.
+
+What a repair may do by itself: reclassify, annotate, hide (quarantine),
+and move rebuildable device-local files aside (kept fourteen days). It
+never deletes: no tombstone, ever. It never overrides the current effect
+of something you wrote yourself; such a case is left as it is and named as
+a proposal. Every record it writes carries the product's authority (an
+agent's, when an agent did the work) and the rule, the rule's version and
+the run that wrote it.
+
+What you see: one line in `o2b brain doctor`, the rules and the journal of
+runs in `o2b brain repair status`, and, once per release and only when a
+repair changed what your pages show, one notice on the pulse board (an
+agent raises it, in the language it speaks with you). Nothing asks you a
+question.
+
+To undo: `o2b brain repair undo --run <id>` or `--rule <id>` (with
+`--target <target>` for one target; `--dry-run` first names them). What
+those repairs wrote no longer counts, and the rule leaves those targets
+alone from then on. Anything you changed by hand after the repair stays.
+
+To stop: `o2b brain settings set repairs.off all` (or the ids of rules,
+separated by commas) stops them on every machine of the store;
+`O2B_REPAIRS_OFF=all` stops them in one environment. `repairs.off` is
+yours: an agent's record of it counts for nothing, `brain_settings`
+refuses it to an agent, and the write gate denies it to an agent's shell.
+An undo of a run also takes back the same repair another machine made of
+the same target before the two synced.
+
+Store requirements: when a repair needs every machine to stop writing an
+old shape, the newest release writes a requirement into the store naming
+the version that may write a record kind. A release from this one on that
+is older than a requirement keeps reading, does not write that kind, and
+tells you to update (at session start and in `o2b brain doctor`). Each
+release also notes in the store which version each device runs, so the
+session start says once which device runs an older one. Releases before
+this mechanism cannot be taught: the repairs fix what they write when it
+syncs in.
+
+The rules a requirement is held to:
+
+- Only a release writes one (its repair worker, product authority), and
+  only you withdraw one: `o2b brain repair withdraw <rule>` ends it on
+  every machine, and no release publishes it again. The write gate denies
+  that command to an agent's shell; no agent tool writes the record.
+- A requirement that no release could have written (another authority or
+  writer, a version that does not parse, a minimum version above the
+  release that wrote it, a name that is not a record kind) is ignored and
+  shown by `o2b brain doctor` (`store-requirement-ignored`); it blocks
+  nothing.
+- The records a machine needs to keep itself coherent are never gated:
+  every record of the settings stream (settings, the view writer's and the
+  dream owner's claims and releases, device records, the requirements and
+  their withdrawals) and the undo records.
+- One requirement per rule: of two machines' different requirements for
+  one rule, the last in the store's record order holds, the same on every
+  machine once they synced.
+- The machine keeps the requirements themselves in its device-local
+  folder, not a verdict for one version, so a downgrade keeps the gate; it
+  reads them again at a start whenever the settings changed, also with
+  every repair switched off.
+
+The repairs of this release:
+
+- `leaked-test-samples`: records a test run wrote into a real store (a test
+  fixture's writer name with the fixture's fixed clock, written more than a
+  day later than the time they state) are quarantined: they leave
+  `decisions.md`, the history week and the task board.
+- `rules-without-subject`: confirmed rules with no subject. Those that name
+  exactly one project the store knows are filed under that project, those
+  that hold machine text (a path, a link, a command line, a version, a file
+  name) under the environment; none is ever filed as about you. The rest
+  are offered to agents, one small checked batch per session at most.
+- `obsolete-local-files`: `decide-asked.json`, which no release reads any
+  more, is moved aside from the device-local folder.
+
+### How to add a repair
+
+1. Write the rule under `src/core/repairs/rules/<id>.ts`: a new immutable
+   id, `since` (the release that ships it), `scope`, `kind`, `cost`,
+   `writes`, `after`, `reads`, `olderReaders`, `summary`, a pure and
+   bounded `detect`, a deterministic `plan` (no tombstone kind, no record
+   of the owner's authority). A changed logic is a new id.
+2. Add it to `REPAIR_RULES` in `src/core/repairs/registry.ts`.
+3. Add its golden fixture `tests/core/repairs/fixtures/<id>.ts` (a small
+   invented store with the defect, the targets, and where it applies, an
+   older machine's late records and a record of the owner's authority) and
+   register it in `tests/core/repairs/conformance.test.ts`.
+4. Run `bun test tests/core/repairs/`: the conformance suite holds the rule
+   to idempotence, two-machine convergence, late older records, the owner's
+   records, no tombstone, undo, the dry run, privacy and older readers.
+5. Document it in the list above, in `src/core/store/FORMAT.md` if it adds a
+   record kind, and in the CHANGELOG.
+
 ## Why updates used to break (and no longer do)
 
 `hooks/hooks.json` previously invoked the bare `o2b-hook` launcher through a

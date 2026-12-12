@@ -17,6 +17,7 @@
  * migrations and downgrades correctly.
  */
 import { maintainDreamOwner } from "../brain/dream-owner/gate.ts";
+import { repairsAtStart } from "../repairs/start.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../store-migration/worker-log.ts";
@@ -915,6 +916,15 @@ async function ensureVaultCurrentJudged(
     maintainDreamOwner(vault, opts.configPath);
   } catch (e) {
     errors.push(`dream-owner: ${message(e)}`);
+  }
+
+  // 5. Content repairs (`repairs/start.ts`): a start only compares the
+  //    device-local fingerprint; when it changed, the instant rules run in
+  //    place and the store rules go to a detached worker. Never throws, and
+  //    never while a migration owns this start (the worker would find the
+  //    gate closed). Skipped when the kill switch says all.
+  if (background && !migrationOwnsUpgrade(migrationSpawn)) {
+    repairsAtStart(opts.configPath !== undefined ? { configPath: opts.configPath } : {});
   }
 
   return {

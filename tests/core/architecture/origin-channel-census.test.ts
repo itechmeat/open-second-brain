@@ -215,8 +215,11 @@ describe("the unverifiable surface this rule exists for", () => {
    *
    * 29 -> 30: the task-board change adds `brain_board` (the agent a board
    * write is recorded under; the server's own name when absent).
+   *
+   * 30 -> 31: the rule subjects add `brain_rules` (the agent a
+   * classification and a strike are recorded under).
    */
-  const CALLER_SUPPLIED_AGENT_PROPERTIES = 30;
+  const CALLER_SUPPLIED_AGENT_PROPERTIES = 31;
 
   test("is exactly what the rule was argued from, in both directions", () => {
     let count = 0;

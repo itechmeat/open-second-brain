@@ -70,6 +70,7 @@ import {
 } from "../src/core/config.ts";
 import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
+import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/brain/digest-brief.ts";
 import { sessionBoardSource } from "../src/core/board/session-block.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
@@ -145,6 +146,47 @@ import {
   renderDigestCutNote,
 } from "../src/core/agent-context/digest-cut-note.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import { readRuleSummary, ruleSessionLines } from "../src/core/brain/rule-subject-summary.ts";
+import { configuredStore } from "../src/core/store/read/store-entities.ts";
+import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
+import { resolveAgentName } from "../src/core/config.ts";
+
+/** The session notices of the rule subjects; none on any failure. */
+function ruleSubjectNotices(
+  configPath: string | undefined,
+): Array<{ code: string; severity: "info"; message: string }> {
+  try {
+    const store = configuredStore(configPath);
+    if (store === null) return [];
+    const lines = ruleSessionLines(readRuleSummary(store.storeId), resolveAgentName(configPath));
+    // Content repairs: what a release changed on the pages, and a device on
+    // an older version, each said once, from the worker's summary file.
+    const repairs = repairSessionLines(deviceStateDirFor(store.storeId));
+    return [
+      ...lines.map((message) => ({ code: "rule-subjects", severity: "info" as const, message })),
+      ...repairs.map((message) => ({
+        code: "content-repairs",
+        severity: "info" as const,
+        message,
+      })),
+    ];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Mark said the content repair lines that reached the session in
+ * `delivered`: a line the budget cut is said at the next start. Never throws.
+ */
+function markRepairNoticesDelivered(configPath: string | undefined, delivered: string): void {
+  try {
+    const store = configuredStore(configPath);
+    if (store !== null) markRepairLinesTold(deviceStateDirFor(store.storeId), delivered);
+  } catch {
+    // said again next time
+  }
+}
 
 /**
  * Best-effort hook audit line. Never throws: a failure to record must never
@@ -323,12 +365,17 @@ async function main(): Promise<void> {
       dayNote === null
         ? []
         : [{ code: DREAM_DAY_NOTICE_CODE, severity: "info" as const, message: dayNote }];
+    // Whom the rules are about (change about-me): at a session start, the
+    // rules that await classification and this agent's strikes, from the
+    // small summary the nightly pass keeps; never a read of the store.
+    const ruleNotice = startsEpoch ? ruleSubjectNotices(target.config?.path) : [];
     const renderNotices = (withDigest: boolean): string => {
       const notices = [
         ...(withDigest && pendingDigest !== null
           ? [{ code: "dream-digest", severity: "info" as const, message: pendingDigest.text }]
           : []),
         ...dayNotice,
+        ...ruleNotice,
       ];
       return notices.length === 0 ? "" : renderRuntimeNotices(notices);
     };
@@ -575,6 +622,7 @@ async function main(): Promise<void> {
     process.stdout.write(JSON.stringify(out) + "\n");
     unshowDayNote(first);
     recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, first);
+    if (startsEpoch) markRepairNoticesDelivered(target.config?.path, first);
 
     // After stdout, like the meter: the ledger serves later hooks in this
     // session and must never delay or alter what was injected. A split

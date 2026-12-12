@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 import { resolveSessionRootsFor, SESSION_RUNTIME_ID } from "../../src/core/runtime/host-facts.ts";
-import { PULSE_OWNER_SETTINGS } from "../../src/core/store/constants.ts";
+import { OWNER_SETTINGS } from "../../src/core/store/constants.ts";
 
 // Canonical tool names that mutate files across runtimes.
 //   Claude Code: `Write`, `Edit`, `MultiEdit` (native tools — no
@@ -433,18 +433,21 @@ const PULSE_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set([
 /** The subcommands of the settings verb that write a setting. */
 const SETTINGS_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set(["set", "unset"]);
 
+/** The owner's subcommands of the content repairs' verb. */
+const REPAIR_OWNER_SUBCOMMANDS: ReadonlySet<string> = new Set(["undo", "withdraw"]);
+
 /** The prefix the settings command accepts before every setting name. */
 const SETTING_NAME_PREFIX = "brain.";
 
 /**
  * The settings only the owner writes from a shell (change
  * pulse-project-names, design D4.2), by every name the settings command
- * resolves to them: the one list of `PULSE_OWNER_SETTINGS`, each with and
+ * resolves to them: the one list of `OWNER_SETTINGS`, each with and
  * without `brain.`. A word is compared after trimming, as the settings
  * command trims a name.
  */
 const OWNER_SETTING_NAMES: ReadonlySet<string> = new Set(
-  [...PULSE_OWNER_SETTINGS].flatMap((key) => [key, `${SETTING_NAME_PREFIX}${key}`]),
+  [...OWNER_SETTINGS].flatMap((key) => [key, `${SETTING_NAME_PREFIX}${key}`]),
 );
 
 /** Whether a word names a setting only the owner writes. */
@@ -571,10 +574,10 @@ const WINDOWS_BINARY_PATTERN =
  * `pulse` and a writing subcommand at a word end.
  */
 const WINDOWS_VERB_RE = new RegExp(
-  `${WINDOWS_BINARY_PATTERN}\\s+brain\\s+` +
-    `(?:pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
+  `${WINDOWS_BINARY_PATTERN}\\s+(?:view\\s+accept\\b|brain\\s+` +
+    `(?:rules\\s+classify\\b|repair\\s+(?:undo|withdraw)\\b|pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
     `settings\\s+(?:${[...SETTINGS_WRITE_SUBCOMMANDS].join("|")})\\s+(?:\\S+\\s+)*?` +
-    `(?:${[...PULSE_OWNER_SETTINGS].map((key) => `(?:brain\\.)?${key.replaceAll(".", "\\.")}`).join("|")})\\b)`,
+    `(?:${[...OWNER_SETTINGS].map((key) => `(?:brain\\.)?${key.replaceAll(".", "\\.")}`).join("|")})\\b))`,
   "i",
 );
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
@@ -1667,6 +1670,18 @@ function settingNameComputed(args: ReadonlyArray<ShellWord>): boolean {
 function verbAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso): boolean {
   const lead = [binarySlot(binary), wordSlot("brain")];
   return (
+    // The owner's verbs of the rule pages (change about-me): applying a
+    // large edit of a view page and classifying rules as the owner.
+    slotsFrom(words, at, [binarySlot(binary), wordSlot("view"), wordSlot("accept")], () => true) ||
+    slotsFrom(words, at, [...lead, wordSlot("rules"), wordSlot("classify")], () => true) ||
+    // The owner's undo of content repairs (`src/core/repairs/undo.ts`) and
+    // withdrawal of a store requirement (`src/core/repairs/requirements.ts`).
+    slotsFrom(
+      words,
+      at,
+      [...lead, wordSlot("repair"), oneOfSlot(REPAIR_OWNER_SUBCOMMANDS)],
+      () => true,
+    ) ||
     slotsFrom(
       words,
       at,
@@ -2208,8 +2223,10 @@ function fieldReadings(segment: ReadonlyArray<ShellWord>): ReadonlyArray<ShellWo
 /**
  * True when `command` runs `o2b brain pulse answer`, `done`,
  * `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order` or `adopt`,
- * or the settings verb's `set` or `unset` of `pulse.project_names` or
- * `pulse.project_order`, in any of its segments, by the
+ * the settings verb's `set` or `unset` of a key of `OWNER_SETTINGS`
+ * (`pulse.project_names`, `pulse.project_order`, `repairs.off`,
+ * `rules.strike_limit`), `o2b view accept`, `o2b brain rules classify` or
+ * `o2b brain repair undo` or `withdraw`, in any of its segments, by the
  * grammar above. What it does not see is listed there as accepted misses;
  * the server instructions carry the rule for those.
  */

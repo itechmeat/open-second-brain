@@ -29,7 +29,7 @@ export const FEEDBACK_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_feedback",
     kind: "write",
     description:
-      "Record one Brain taste signal in the signal inbox. With `force_confirmed: true`, create the preference directly (skips the dream trial window).",
+      "Record a rule the owner states that should outlive the task; look for an existing one first and prefer evidence. `about` says whom it is about: About me is who the owner is, so `person` only for what holds of the owner in any project. `force_confirmed` only on the owner's own words.",
     inputSchema: {
       type: "object",
       properties: {
@@ -52,6 +52,21 @@ export const FEEDBACK_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           description:
             "Optional soft category for later application-scope matching, e.g. `writing`, `coding`.",
         },
+        about: {
+          type: "string",
+          enum: ["person", "project", "environment"],
+          description:
+            "`person`: the owner, true in any project (About me). `project`: a project, repo, product or client (name it in `project`). `environment`: a tool, model or account.",
+        },
+        facet: {
+          type: "string",
+          enum: ["identity", "tone", "working-style", "personal-project"],
+          description: "With about person: the section of About me.",
+        },
+        project: {
+          type: "string",
+          description: "With about project: the project's name.",
+        },
         source: {
           type: "array",
           items: { type: "string" },
@@ -68,7 +83,7 @@ export const FEEDBACK_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         force_confirmed: {
           type: "boolean",
           description:
-            "When true, also creates an immediately-active confirmed `pref-*` alongside the inbox signal, skipping the dream-pass promotion step.",
+            "Also create a confirmed `pref-*` alongside the signal, skipping the trial window. Only when the owner asks in their own words to keep it as a rule.",
         },
         event_time: {
           type: "string",

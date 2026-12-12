@@ -25,6 +25,9 @@ import {
   SETTING_DREAM_APPLY_DRAFTS,
   SETTING_DREAM_AUTO,
   SETTING_SILENT_DEVICE_DAYS,
+  SETTING_RULES_STRIKE_LIMIT,
+  SETTING_REPAIRS_OFF,
+  SETTING_VIEW_ABOUT_ME_LIMIT,
   type SettingKey,
 } from "../../store/constants.ts";
 import {
@@ -198,6 +201,36 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
       return problem === null ? null : `${SETTING_PULSE_PROJECT_NAMES} must be ${problem}`;
     },
     default: SETTING_RULES[SETTING_PULSE_PROJECT_NAMES].fallback,
+    operatorOnly: true,
+  },
+  // How many rules about the person `about-me.md` shows (change about-me).
+  [SETTING_VIEW_ABOUT_ME_LIMIT]: {
+    invalid: (value: unknown) =>
+      SETTING_RULES[SETTING_VIEW_ABOUT_ME_LIMIT].valid(value)
+        ? null
+        : `${SETTING_VIEW_ABOUT_ME_LIMIT} must be ${SETTING_RULES[SETTING_VIEW_ABOUT_ME_LIMIT].expected}`,
+    default: SETTING_RULES[SETTING_VIEW_ABOUT_ME_LIMIT].fallback,
+  },
+  // From how many strikes an agent's rules about the person need the
+  // owner's sentence (change about-me). Operator-only: an agent must not
+  // lift the gate that holds it.
+  [SETTING_RULES_STRIKE_LIMIT]: {
+    invalid: (value: unknown) =>
+      SETTING_RULES[SETTING_RULES_STRIKE_LIMIT].valid(value)
+        ? null
+        : `${SETTING_RULES_STRIKE_LIMIT} must be ${SETTING_RULES[SETTING_RULES_STRIKE_LIMIT].expected}`,
+    default: SETTING_RULES[SETTING_RULES_STRIKE_LIMIT].fallback,
+    operatorOnly: true,
+  },
+  // The kill switch of the content repairs (`repairs/kill-switch.ts`).
+  // Operator-only: an agent must not stop the repairs that hide what a
+  // test leaked into the store.
+  [SETTING_REPAIRS_OFF]: {
+    invalid: (value: unknown) =>
+      SETTING_RULES[SETTING_REPAIRS_OFF].valid(value)
+        ? null
+        : `${SETTING_REPAIRS_OFF} must be ${SETTING_RULES[SETTING_REPAIRS_OFF].expected}`,
+    default: SETTING_RULES[SETTING_REPAIRS_OFF].fallback,
     operatorOnly: true,
   },
 });

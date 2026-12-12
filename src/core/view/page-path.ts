@@ -6,7 +6,8 @@
  *
  *  1. against the exact shape the renderer produces for its folders
  *     (`topics/<YYYY-MM-DD>-<slug>/topic.md` and `archive.md`,
- *     `reports/<entry>.md`, `sources/<entry>.md`): forward slashes only,
+ *     `reports/<entry>.md`, `sources/<entry>.md`, `decisions/<YYYY>.md`):
+ *     forward slashes only,
  *     no `..`, no backslash, no empty segment, no drive or root;
  *  2. by resolving it under the view folder and requiring the result to
  *     stay strictly inside that folder, on the host's own path rules, as
@@ -20,13 +21,20 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { VIEW_REPORTS_DIR, VIEW_SOURCES_DIR, VIEW_TOPICS_DIR } from "./constants.ts";
+import {
+  VIEW_DECISIONS_DIR,
+  VIEW_REPORTS_DIR,
+  VIEW_SOURCES_DIR,
+  VIEW_TOPICS_DIR,
+} from "./constants.ts";
 
 /** A topic folder: the creation day and a slug of letters and digits of any script, hyphen-joined. */
 const TOPIC_FOLDER_RE = /^\d{4}-\d{2}-\d{2}-[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 const TOPIC_PAGE_RE = /^(?:topic|archive)\.md$/;
 /** A report or source entry file: the lane entry id the renderer accepts, then `.md`. */
 const ENTRY_PAGE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.md$/;
+/** A decisions year page: the year, then `.md`. */
+const YEAR_PAGE_RE = /^\d{4}\.md$/;
 /** Names Windows reserves for devices, refused with any extension. */
 export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 
@@ -38,6 +46,7 @@ export function isRetiringPageShape(page: string): boolean {
   if (parts[0] === VIEW_TOPICS_DIR) {
     return parts.length === 3 && TOPIC_FOLDER_RE.test(parts[1]!) && TOPIC_PAGE_RE.test(parts[2]!);
   }
+  if (parts[0] === VIEW_DECISIONS_DIR) return parts.length === 2 && YEAR_PAGE_RE.test(parts[1]!);
   if (parts[0] === VIEW_REPORTS_DIR || parts[0] === VIEW_SOURCES_DIR) {
     return (
       parts.length === 2 &&

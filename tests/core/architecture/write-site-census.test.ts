@@ -1823,8 +1823,11 @@ const DIRECT_WRITE_ROWS = 94;
  * 125 -> 126: `src/cli/brain/verbs/board.ts` writes the board's export to
  * the path the operator names with `--out` through the shared atomic writer
  * (change task-board, design D9.7), after the shared egress guard.
+ * 126 -> 127: `src/core/brain/rule-subject-summary.ts` keeps the counts of
+ * the rule subjects (change about-me) through the shared atomic writer in
+ * the store's device-local state.
  */
-const SHARED_HELPER_ROWS = 126;
+const SHARED_HELPER_ROWS = 127;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2127,8 +2130,10 @@ const UNSTAMPED_DIRECT_ROWS = 93;
  * that has not arrived, device-local state and no note.
  * 121 -> 122: the board's export to an operator-named path (`o2b brain
  * board export --out`, change task-board), an export file and no note.
+ * 122 -> 123: the summary of the rule subjects (change about-me), counts in
+ * device-local state and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 122;
+const UNSTAMPED_SHARED_ROWS = 123;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

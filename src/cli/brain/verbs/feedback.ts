@@ -29,6 +29,14 @@ import {
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  checkSubject,
+  recordSubject,
+  RuleSubjectRefusedError,
+  subjectOf,
+  type SubjectWrite,
+} from "../../../core/brain/rule-subject-write.ts";
+import type { RuleSubjectRead } from "../../../core/brain/rule-subject-store.ts";
 
 /** How a store-only machine names a record in this verb's output. */
 const STORE_RECORD_PREFIX = "store:";
@@ -48,6 +56,9 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
     date: { type: "string" },
     slug: { type: "string" },
     expires: { type: "string" },
+    about: { type: "string" },
+    facet: { type: "string" },
+    project: { type: "string" },
     json: { type: "boolean" },
   });
 
@@ -107,6 +118,47 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   const now = new Date();
   const date = (flags["date"] as string | undefined) ?? isoDate(now);
   const slug = (flags["slug"] as string | undefined) ?? String(flags["topic"]);
+
+  // Whom the rule is about (`rule-subject.ts`): a rule stated as about the
+  // person is checked before anything is written, as `brain_feedback`
+  // checks it. This verb is the agents' fallback when MCP is unavailable,
+  // so its subject carries an agent's authority; the owner classifies with
+  // `o2b brain rules classify`.
+  let subjectWrite: SubjectWrite | null = null;
+  let subjectRead: RuleSubjectRead | null = null;
+  try {
+    const ruleSubject = subjectOf({
+      about: flags["about"],
+      facet: flags["facet"],
+      project: flags["project"],
+    });
+    if (ruleSubject !== null) {
+      subjectWrite = {
+        preference: `pref-${slug}`,
+        subject: ruleSubject,
+        texts: [
+          String(flags["principle"]),
+          String(flags["topic"]),
+          flags["scope"] ? String(flags["scope"]) : "",
+        ],
+        raw: raw ?? null,
+        agent,
+        authority: "agent",
+        now,
+        vault,
+        configPath: config,
+      };
+      subjectRead = checkSubject(subjectWrite);
+    }
+  } catch (exc) {
+    if (!(exc instanceof RuleSubjectRefusedError)) throw exc;
+    const message = `brain feedback refused (${exc.code}): ${exc.message}`;
+    if (flags["json"]) {
+      okJson({ ok: false, code: exc.code, message });
+      return 1;
+    }
+    return fail(message);
+  }
 
   const signalInput = {
     topic: String(flags["topic"]),
@@ -257,6 +309,16 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
     }
   }
 
+  if (subjectWrite !== null) {
+    try {
+      recordSubject(subjectWrite, subjectRead);
+    } catch (err) {
+      process.stderr.write(
+        `warning: record the rule's subject failed: ${(err as Error).message}\n`,
+      );
+    }
+  }
+
   // A store-only machine wrote records, not files: name them by id
   // (`store:<id>`), never by the legacy path the writer still composes.
   const storeOnly = vault === null || isStoreOnly({ vault, configPath: config });
@@ -273,6 +335,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
     okJson({
       signal_path: named(sigResult.path, sigResult.id),
       signal_id: sigResult.id,
+      about: subjectWrite?.subject.about ?? "unclassified",
       ...mirrorReportFields(mirror),
       ...(advisory !== null ? { advisory } : {}),
       // The machine stream carries the exit as a field, which is where a

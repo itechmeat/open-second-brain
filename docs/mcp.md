@@ -517,7 +517,7 @@ flags for a narrower per-process full server.
 | `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` (`en`, `ru`, or a regional tag of one) names the language of the human view; it is a store record on every machine, switched or not. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling and the trust and owner-scope toggles of `guardrails`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it. A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
-| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and renames the project's letters on its own word or relaying the owner's, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification (with a `spoken_text`, one short sentence for the ear on what changed and what it concerns), and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. Owner-facing text is written in the board language every answer names; `owner_language` on a write seeds an unset board language. | `op` |
+| `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and renames the project's letters on its own word or relaying the owner's, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification (with a `spoken_text`, one short sentence for the ear on what changed and what it concerns), and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. The board has no language of its own: an agent writes every text on it in the language it speaks with the owner, and `owner_language` on a write may name the tag of the language it is written in. | `op` |
 | `brain_entity`              | Read-only lookup in the entity registry: `view: "get"` resolves one entity by name or alias (`query`, required for `get`) to its canonical record, and `view: "list"` enumerates the registry, optionally filtered by `category` (a slug such as `people`) and `status` (`active`, `archived`, `quarantine`). Writes go through `o2b brain entity` and `brain_intake_entities`. | `view` |
 | `brain_board`               | This machine's private task board (see "The task board" below), at local reach only: `show`, `open`, `why`, `export`, `check` read; `capture` records next steps, requests, promises, waits, discovered work and findings; `accept`, `dismiss`, `move`, `close`, `reopen`, `defer`, `edit`, `merge`, `claim`, `release`, `note`, `ack` and `undo` write, with agent authority. Below local reach every call is refused before anything is read; a machine without the private partition has no board. | `action` |
 | `brain_recall_feedback`     | Record explicit up/down recall feedback for one search result; feeds the deterministic learned-weight fold.                                     | `query`, `result_path`, `verdict`              |
@@ -3575,7 +3575,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `brain_lifecycle` (tombstone / supersede / temporal-replace / tip /
   curator), `brain_claims` (claim-graph queries: current truth,
   truth-at-instant, replaced-by, contested-by), `brain_decision`
-  (record / outcome / rate / list / compare / similar / history / recall,
+  (record / outcome / rate / list / compare / similar / history / recall;
+  `record` needs only `title` and `chosen`: `assumption` and
+  `review_date` are optional, and a review obligation is opened only when
+  a review date is given,
   plus the open-decision actions open / list_open / show_open / resolve /
   discard that park a question with enumerated options at
   `Brain/decisions/open-<slug>.md` and later mint the real decision page
@@ -3887,6 +3890,43 @@ format characters), when it contains NUL, or when it exceeds the cap.
   release wrote under the Latin-only slug (a different topic that once
   shared that slug does not hold the name). A panel of the same topic and
   day under the old slug likewise holds its target.
+- `brain_rules` says whom each confirmed rule is about, the person, a
+  project or the environment, which decides the human view's page:
+  `about-me.md` shows only the rules about the person. `unclassified`
+  lists the rules with no subject yet (by `cursor`, at most 100 a page),
+  `classify` sets `about` (a person rule with its `facet`, a project rule
+  with its `project`) on up to 100 existing rules as the caller's
+  classification, and `check` holds back the person rules that name a
+  project the store knows. Nothing is deleted or retired. An agent's
+  person classification is checked as `brain_feedback`'s `about: person`
+  is: refused when it names a known project or holds machine text, and
+  counted as a strike against the server's own identity (a token's
+  agent, or the agent the server resolved), never against a name the call
+  states; from `rules.strike_limit` strikes in 30 days it needs the
+  owner's own sentence in `raw` (a few words restating the rule, not the
+  rule copied; where the host names the calling session's log, words of
+  an owner's turn, else the call is asked to restate it). `raw` is never
+  checked for projects or machine text. A rule whose words the owner
+  wrote is never checked, held back or counted. At a reach that withholds
+  the private partition, `unclassified`, `classify` and `check` read the
+  shared partition only, so no answer or refusal names a private rule or
+  project. The owner's own classification (`o2b brain rules classify`)
+  always wins and is never checked.
+  `brain_feedback` takes `about`, `facet` and `project` the same way, and
+  answers with `about` (`unclassified` when none was given). `batch` hands
+  out one batch of at most 20 rules that the content repair
+  `rules-without-subject` could not file by shape, with the answers it
+  takes (`person`, `project`, `environment`, `uncertain`); `classify` with
+  that `batch` id answers it: every rule of the batch once, `uncertain`
+  allowed. The whole batch is checked before anything is written: ids that
+  do not match the batch, answers that collapse to one label, or a
+  `person` answer for words that name a known project or hold machine text
+  reject it, and after two rejected batches no batch is handed out for a
+  day. An accepted batch is closed once its subjects are written, so a
+  write that fails leaves it to be answered again. It is written with the
+  agent's authority and the
+  repair's provenance, so the owner's `o2b brain repair undo` takes it
+  back; an `uncertain` rule is not offered again for a week.
 - Since v1.52.0 the three needs-llm-step lanes whose artifact is a wikilinked note -
   `brain_diarize`, `brain_design_note`, and the dream pass's rollup rungs -
   additively carry `link_candidates` on their envelope: the note basenames a

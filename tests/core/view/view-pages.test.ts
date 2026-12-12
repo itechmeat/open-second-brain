@@ -78,15 +78,34 @@ describe("view pages", () => {
         "",
         "# About me",
         "",
-        "What the brain knows about you: confirmed rules, grouped by subject. Edit a line to correct a rule, or delete it to retire the rule.",
+        "Who you are and how you want to be spoken to and worked with, as your agents know it: only rules about you as a person that hold in any project. Reword a line to correct its rule, or delete the line to retire the rule.",
         "",
-        "## writing",
+        "## How you work",
         "",
         "- Do not use exclamation marks in docs.",
-        "",
-        "## General",
-        "",
         "- Run only the targeted tests.",
+        "",
+        "Every rule your agents follow, about projects and tools too, is on rules.md.",
+        "",
+      ].join("\n"),
+    );
+    expect(page("rules.md")).toBe(
+      [
+        "<!-- open-second-brain-view store=<store> page=rules.md -->",
+        "",
+        "# Rules",
+        "",
+        "Every confirmed rule your agents follow, by whom it is about and then by subject. Reword a line to correct its rule, or delete the line to retire the rule. A rule marked not yet seen in use was recorded by an agent and no use of it was recorded since.",
+        "",
+        "## About you",
+        "",
+        "### Writing",
+        "",
+        "- Do not use exclamation marks in docs. _(not yet seen in use)_",
+        "",
+        "### General",
+        "",
+        "- Run only the targeted tests. _(not yet seen in use)_",
         "",
       ].join("\n"),
     );
@@ -96,7 +115,9 @@ describe("view pages", () => {
         "",
         "# Decisions",
         "",
-        "Decisions recorded by you and your agents, newest first.",
+        "Decisions of the last 90 days, newest first: the ones recorded by you and your agents, and your answers to questions and approvals on the pulse board, by project. Deleting a line hides it on this page; deleting an answer's line changes nothing on the board.",
+        "",
+        "## November 2026",
         "",
         "- 2026-11-04: Keep the store outside the vault (review on 2026-12-01)",
         "",
@@ -169,11 +190,13 @@ describe("view pages", () => {
     });
     seedLogEvent(a, MON + 8, "note", { text: "Private note." }, "private");
     render();
-    const all = ["about-me.md", "decisions.md", "history/2026-W45.md"].map(page).join("\n");
+    const all = ["about-me.md", "rules.md", "decisions.md", "history/2026-W45.md"]
+      .map(page)
+      .join("\n");
     expect(all).not.toContain("Secret rule");
-    // The private edit's scope must not surface (as a "## work" section or anywhere).
-    expect(all).not.toMatch(/\bwork\b/);
-    expect(page("about-me.md")).toContain("## General\n\n- Run only the targeted tests.");
+    // The private edit's scope must not surface (as a "### Work" section or anywhere).
+    expect(page("rules.md")).not.toMatch(/\bwork\b/i);
+    expect(page("rules.md")).toContain("### General\n\n- Run only the targeted tests.");
     expect(all).not.toContain("doctor");
     expect(all).not.toContain("Private note");
     expect(all).toContain("Do not use exclamation marks in docs.");
@@ -226,7 +249,9 @@ describe("view pages", () => {
     render();
     const decisions = page("decisions.md");
     expect(decisions).toContain("- 2026-11-03: Release page format: one markdown page\n");
-    expect(decisions).toContain("- 2026-11-04: Which release cadence? per release\n");
+    expect(decisions).toContain(
+      "- 2026-11-04: Which release cadence? per release (resolved open decision)\n",
+    );
     expect(decisions).toContain("- 2026-11-05: Keep the store outside the vault\n");
     const week = page("history/2026-W45.md");
     expect(week).toContain("- Decision: Release page format: one markdown page\n");

@@ -308,8 +308,38 @@ export const SETTING_PULSE_PROJECT_NAMES = "pulse.project_names";
  * them, and the write gate denies their shell forms. One list, so the
  * fold, the settings table and the gate cannot disagree.
  */
+/**
+ * How many rules about the owner as a person `about-me.md` shows, the
+ * strongest first; the page's last line names how many more there are
+ * and where (change about-me, design point 2).
+ */
+export const SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit";
+/**
+ * From how many strikes within 30 days an agent's rules about the person
+ * are accepted only with the owner's own sentence in `raw`
+ * (`src/core/brain/rule-subject.ts`).
+ */
+export const SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit";
+/**
+ * The kill switch of the content repairs (`src/core/repairs/kill-switch.ts`):
+ * `all`, or the ids of the repair rules that must not run, separated by
+ * commas or spaces. Operator-only. Default `none`.
+ */
+export const SETTING_REPAIRS_OFF = "repairs.off";
 export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]),
+);
+/**
+ * Every setting only the owner writes, by the same mechanism as the pulse
+ * board's two (`PULSE_OWNER_SETTINGS`): the settings fold ignores a record
+ * of another authority, `brain_settings` refuses it to an agent
+ * (`operator_only_setting`), and the write gate denies an agent's shell
+ * run of `o2b brain settings set` or `unset` of it. Besides the board's
+ * two: the kill switch of the content repairs and the strike limit of the
+ * rules about the person, which an agent must not loosen for itself.
+ */
+export const OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
+  new Set([...PULSE_OWNER_SETTINGS, SETTING_REPAIRS_OFF, SETTING_RULES_STRIKE_LIMIT]),
 );
 export const SETTING_KEYS = Object.freeze([
   SETTING_TOPIC_MIN_RECORDS,
@@ -332,6 +362,9 @@ export const SETTING_KEYS = Object.freeze([
   SETTING_PULSE_TURN_REMINDER,
   SETTING_PULSE_PROJECT_ORDER,
   SETTING_PULSE_PROJECT_NAMES,
+  SETTING_VIEW_ABOUT_ME_LIMIT,
+  SETTING_RULES_STRIKE_LIMIT,
+  SETTING_REPAIRS_OFF,
 ] as const);
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

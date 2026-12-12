@@ -66,10 +66,14 @@ import {
   replacePage,
   type ReplaceHooks,
 } from "./page-io.ts";
+import { boardDecisions, decisionsPages } from "./decisions-page.ts";
+import { aboutMePage, rulesPage } from "./rule-pages.ts";
+import { withoutQuarantined } from "../repairs/records.ts";
+import { foldRuleSubjects } from "../brain/rule-subject.ts";
+import { foldSettings, settingValue } from "../store/fold-settings.ts";
+import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
 import {
-  aboutMePage,
   confirmedPreferences,
-  decisionsPage,
   historyPages,
   isViewInput,
   sharedPreferences,
@@ -171,16 +175,31 @@ export type ViewPassReport =
       readonly notice?: string;
     };
 
-/** Every page the store renders to now, with the user's corrections applied. */
-export function buildPages(store: StoreHandle, read: ViewCatchUp): Map<string, PageModel> {
-  const shared = partitionRecords(read, "shared");
+/**
+ * Every page the store renders to now, with the user's corrections
+ * applied. `now` is the render's clock: the decisions page holds the
+ * decisions of a window before it.
+ */
+export function buildPages(
+  store: StoreHandle,
+  read: ViewCatchUp,
+  now: number = Date.now(),
+): Map<string, PageModel> {
+  // What a content repair holds in quarantine (a test run's samples)
+  // leaves every page (`repairs/records.ts`); nothing is deleted.
+  const shared = withoutQuarantined(partitionRecords(read, "shared"));
   const strings = VIEW_STRINGS;
   const all = sharedPreferences(shared);
   const prefs = confirmedPreferences(all);
   // The decision page titles of this read, for every page that names a
   // decision: every shared version folded, none when the read missed one
   // (`topics/decision-titles.ts`).
-  const titles = decisionTitlesOfCatchUp(read, ["shared"]);
+  // The read without what the quarantine hides: a held decision page lends
+  // no title to the pages either.
+  const titles = decisionTitlesOfCatchUp(
+    { ...read, records: new Map([["shared", shared] as const]) },
+    ["shared"],
+  );
   const entries = viewEntries(shared, all, titles);
   const corrections = foldCorrections(shared);
   // Topic records that carry a `<private>` region stay off the pages, as
@@ -191,9 +210,21 @@ export function buildPages(store: StoreHandle, read: ViewCatchUp): Map<string, P
   const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);
   // A topic page lists the notes and signals it holds (`topic-held.ts`).
   const records = viewHeldRecords(read, topics);
+  // Whom each rule is about, from the shared records with no private
+  // region, as every other family the pages show.
+  const subjects = foldRuleSubjects(plain);
+  const limit = settingValue(
+    foldSettings(
+      shared.filter(
+        (r) => r.kind === "setting-set" || r.kind === "setting-unset" || r.kind === "setting-entry",
+      ),
+    ),
+    SETTING_VIEW_ABOUT_ME_LIMIT,
+  );
   const models = [
-    aboutMePage(store.storeId, prefs, strings),
-    decisionsPage(store.storeId, entries, strings),
+    aboutMePage(store.storeId, prefs, subjects, strings, typeof limit === "number" ? limit : 40),
+    rulesPage(store.storeId, prefs, subjects, strings),
+    ...decisionsPages(store.storeId, entries, boardDecisions(shared, now), strings, now),
     ...historyPages(store.storeId, entries, strings),
     ...topicPages(store.storeId, topics, strings, { records }),
     ...lanePages(store.storeId, shared, strings),
@@ -219,8 +250,13 @@ interface PageContext {
   readonly stats: PageStats;
 }
 
+/** The pass's clock, in ms. */
+function nowOf(ctx: PageContext): number {
+  return (ctx.options.now ?? Date.now)();
+}
+
 function modelOf(ctx: PageContext, page: string): PageModel | undefined {
-  ctx.models ??= buildPages(ctx.store, ctx.read);
+  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
   return ctx.models.get(page);
 }
 
@@ -462,16 +498,16 @@ const PAGE_BUSY_CODES: ReadonlySet<string> = new Set(["EBUSY", "EPERM", "EACCES"
 function renderPages(ctx: PageContext, target: string): PageReport[] {
   recoverIntents(ctx, target);
   const reports: PageReport[] = [];
-  ctx.models ??= buildPages(ctx.store, ctx.read);
+  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
   const retire: RetireContext = {
     store: ctx.store,
     read: () => ctx.read,
-    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read)),
+    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx))),
     stats: ctx.stats,
     ingest: (page, base, text, reason) => ingest(ctx, page, base, text, reason).records,
   };
   reports.push(...retirePages(retire, target, pageFailure, ctx.options.shouldStop));
-  ctx.models ??= buildPages(ctx.store, ctx.read);
+  ctx.models ??= buildPages(ctx.store, ctx.read, nowOf(ctx));
   // The page list of this pass: an ingest may rebuild the models, and a
   // page it renamed is retired by the next pass.
   for (const page of ctx.models.keys()) {

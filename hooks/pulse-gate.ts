@@ -233,9 +233,11 @@ const SUBAGENT_WRITE_REASON =
 
 const SHELL_WRITE_REASON =
   "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
-  "adopt and move, and o2b brain settings set and unset of pulse.project_names and " +
-  "pulse.project_order, record the owner's own authority: an agent writes the board with " +
-  "brain_pulse.";
+  "adopt and move, o2b brain settings set and unset of pulse.project_names, " +
+  "pulse.project_order, repairs.off and rules.strike_limit, o2b view accept, " +
+  "o2b brain rules classify and o2b brain repair undo and withdraw " +
+  "record the owner's own authority: an agent writes the board with brain_pulse and " +
+  "classifies rules with brain_rules.";
 
 const PAGE_POST_REASON =
   "A post to the pulse page (the order of the projects, a notice marked seen) records the " +

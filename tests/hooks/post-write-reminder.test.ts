@@ -296,7 +296,8 @@ describe("the reminder after a write and the pulse board", () => {
     expect(text).not.toContain("release shipped");
     expect(text).not.toContain("PR merged");
     // The paragraphs before and after it are the ones it had.
-    expect(text).toContain("call `brain_feedback` once per signal");
+    expect(text).toContain("look for an existing rule first");
+    expect(text).toContain("About me is who the owner is");
     expect(text).toContain("Trivial edits");
   });
 
@@ -307,12 +308,21 @@ describe("the reminder after a write and the pulse board", () => {
     expect(paragraph).toBeDefined();
     expect(paragraph!.replace(/\s+/g, " ")).toBe(
       "If neither a new preference nor an evidence event fits but this turn still produced a " +
-        "fact worth referencing later (a fact discovered, a decision recorded), call " +
+        "fact worth referencing later (a fact discovered), call " +
         "`brain_note` with a one-line description: it lands in today's brain log, private " +
         "memory the owner does not read on the pulse board. An outcome the owner should see " +
         "is raised as a notice with brain_pulse.",
     );
     expect(paragraph!.endsWith(PULSE_NOTICE_RULE.note)).toBe(true);
+  });
+
+  test("a decision is sent to brain_decision, never to the note log", async () => {
+    const text = (await fullReminder()).replace(/\s+/g, " ");
+    expect(text).toContain(
+      "A decision (a choice between alternatives that binds later work) is recorded with " +
+        "`brain_decision` action `record`: a title and the option chosen are enough.",
+    );
+    expect(text).not.toContain("a decision recorded");
   });
 
   test("the short nudge is unchanged and stays within 200 characters", () => {

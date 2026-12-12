@@ -117,7 +117,7 @@ describe("decisions: the review obligation", () => {
     expect(res.obligationCreated).toBe(true);
     expect(res.reviewObligationSlug).toMatch(new RegExp(`^${slot}-[0-9a-f]{6}$`, "u"));
     expect(obligationTitle("Review decision: 项目 release")).toBe("Review decision: 项目 release");
-    expect(obligationTitle(res.reviewObligationSlug)).toBe("Review decision: 项目 release");
+    expect(obligationTitle(res.reviewObligationSlug!)).toBe("Review decision: 项目 release");
     expect(obligationTitle(claimer)).toBe(claimer);
   });
 
@@ -132,7 +132,7 @@ describe("decisions: the review obligation", () => {
     const res = decide("merge queue v2");
     expect(res.obligationCreated).toBe(true);
     expect(res.reviewObligationSlug).not.toBe(orphan.slug);
-    expect(res.reviewObligationSlug.startsWith(`${orphan.slug}-`)).toBe(true);
+    expect(res.reviewObligationSlug!.startsWith(`${orphan.slug}-`)).toBe(true);
     expect(obligationTitle("Review decision: merge queue v2")).toBe(
       "Review decision: merge queue v2",
     );

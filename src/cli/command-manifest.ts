@@ -257,6 +257,9 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
           flag("date", "string"),
           flag("slug", "string"),
           flag("expires", "string"),
+          flag("about", "string"),
+          flag("facet", "string"),
+          flag("project", "string"),
         ]),
         command(
           "dream",
@@ -738,6 +741,56 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
           flag("expires", "string"),
           flag("agent", "string"),
         ]),
+        command(
+          "rules",
+          "Whom the confirmed rules are about: list the unclassified ones, or classify rules as the owner",
+          [flag("config", "string"), flag("agent", "string"), flag("json", "boolean")],
+          [
+            command("unclassified", "List the confirmed rules no subject classifies yet", [
+              flag("limit", "string"),
+              flag("after", "string"),
+            ]),
+            command(
+              "classify",
+              "Set whom rules are about (person, project, environment), as the owner",
+              [flag("about", "string"), flag("facet", "string"), flag("project", "string")],
+            ),
+            command(
+              "check",
+              "Hold back from About me the person rules that name a project or hold machine text",
+              [flag("dry-run", "boolean")],
+            ),
+          ],
+        ),
+        command(
+          "repair",
+          "Content repairs of the brain: list the rules, run them now or as a dry run, undo what they did, or withdraw a store requirement",
+          [flag("config", "string"), flag("json", "boolean")],
+          [
+            command("status", "List the repair rules, the kill switch and the last runs"),
+            command(
+              "run",
+              "Run the repair rules now; --dry-run names what a run would do and writes nothing",
+              [flag("dry-run", "boolean"), flag("rule", "string"), flag("worker", "boolean")],
+            ),
+            command(
+              "undo",
+              "Undo the repairs of a run or a rule, as the owner: what they wrote no longer counts",
+              [
+                flag("run", "string"),
+                flag("rule", "string"),
+                flag("target", "string"),
+                flag("dry-run", "boolean"),
+                flag("agent", "string"),
+              ],
+            ),
+            command(
+              "withdraw",
+              "Withdraw the store requirement of a repair rule, as the owner: every version may write its kinds again",
+              [flag("agent", "string")],
+            ),
+          ],
+        ),
         command(
           "note-lifecycle",
           "Note FILES or whole FOLDERS: rename, move, archive or delete a file, move-folder or rename-folder a folder, rewriting inbound wikilinks",
@@ -1565,6 +1618,11 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
           flag("config", "string"),
           flag("json", "boolean"),
         ]),
+        command(
+          "accept",
+          "Show what a refused large edit of a view page changes, and apply it as the owner (--apply)",
+          [flag("apply", "string"), flag("config", "string"), flag("json", "boolean")],
+        ),
       ],
     ),
     command(

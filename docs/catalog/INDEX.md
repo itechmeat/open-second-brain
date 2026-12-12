@@ -7,6 +7,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 ## capture - Capture (capture.json)
 
 - `feedback-signals` — Agents record taste signals, applied or violated evidence and log milestones; reminders keep them doing it. | kw: preference learning, feedback capture, memory write tool, explicit memory, user corrections
+- `rule-subjects` — Whom each rule is about (person, project, environment): About me shows person rules; misfiled ones are refused or held. | kw: user profile, about me, memory scoping, project rules, rule classification
 - `session-capture` — Lifecycle hooks turn prompt markers, facts and brain_feedback calls into signals and log session events. | kw: automatic memory capture, conversation logging, lifecycle hooks, passive capture, transcript mining
 - `inline-markers` — @o2b markers and inline citations in notes become captured items, dated events or front matter write-backs. | kw: inline tags, annotation syntax, frontmatter write-back, source citations, note markup
 - `inbox-capture` — Stages captures from the terminal or a Telegram bot and routes them to sources, notes or obligations. | kw: quick capture, inbox triage, mobile capture, chat bot capture, fleeting notes
@@ -100,6 +101,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 
 - `brain-store` — Append-only shared and private record partitions that several machines can sync, with device, partition and shard care. | kw: local-first sync, append-only log, event sourcing, hybrid logical clock, crdt
 - `store-migration` — Moves a legacy brain into the store, upgrades release-owned files and relocates vault state, with dry runs. | kw: data migration, schema migration, dry run, rollback, automatic upgrade
+- `content-repairs` — Rules that bring existing brains in line when a release changes correct content; derived, idempotent, undoable. | kw: data migration, reconciler, backfill, quarantine, self-healing
 - `shared-settings` — Settings every machine of a brain agrees on, read and changed by name, with operator values protected from agents. | kw: shared configuration, config sync, last-writer-wins register, settings management, access policy
 - `storage-report` — Per-surface storage census with a growth forecast against a cap, and compaction of expired receipt records. | kw: disk usage, capacity planning, storage quota, log compaction, growth forecast
 - `maintenance-lane` — A lease-guarded quiet-window lane that runs dream, reindex, links and custom tasks, or prints a cron recipe. | kw: background jobs, scheduled maintenance, job scheduler, cron, distributed lease

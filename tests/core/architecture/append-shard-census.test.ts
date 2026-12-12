@@ -71,6 +71,9 @@ const MIN_REASON_LENGTH = 80;
  * single shared file is still correct.
  */
 const APPEND_ALLOW_LIST: Readonly<Record<string, string>> = Object.freeze({
+  "src/core/repairs/local-state.ts":
+    "the content repairs' journal lives in the device-local state of the store, which is never " +
+    "synced, and only this machine's repair runner appends to it",
   "src/core/brain/dream-queue/run-record.ts":
     "a dream run's call log is one file per run, in the store's device-local state, never synced; " +
     "only that run's own server appends to it",

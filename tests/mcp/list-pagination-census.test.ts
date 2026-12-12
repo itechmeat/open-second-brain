@@ -77,6 +77,7 @@ const EXPECTED_CURSORED: ReadonlyArray<string> = [
   "brain_event_trace",
   "brain_generation_reports",
   "brain_maintenance",
+  "brain_rules",
   "brain_scaffold_stub",
   "brain_search_expand",
   "brain_session_expand",
@@ -171,8 +172,9 @@ describe("list-pagination census", () => {
     // 24 -> 25: brain_write_destinations (actionable-now batch) carries
     // limit + cursor beside brain_writes, so the limit-bearing population
     // grows by one. 25 -> 26: brain_changes (brain store change probe)
-    // pages by its watermark.
-    expect(pagingTools().filter((tool) => tool.hasLimit)).toHaveLength(26);
+    // pages by its watermark. 26 -> 27: brain_rules (unclassified rules)
+    // walks by cursor.
+    expect(pagingTools().filter((tool) => tool.hasLimit)).toHaveLength(27);
     // 11 recorded caps: eight Tier-B report/window caps, the watermark
     // probe and the two Tier-C ranked-retrieval non-goals.
     expect(Object.keys(REPORT_CAPS)).toHaveLength(11);

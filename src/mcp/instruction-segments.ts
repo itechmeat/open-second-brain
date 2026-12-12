@@ -271,6 +271,28 @@ const BOOTSTRAP_PARAGRAPH: InstructionParagraph = Object.freeze({
   ],
 });
 
+/**
+ * What About me is for (change about-me): who the owner is, and what an
+ * agent may record there. After the pulse tail in every body, so the pinned
+ * cuts at 2048 and 4096 stand; the tool's own description carries it too.
+ */
+const ABOUT_ME_PARAGRAPH: InstructionParagraph = Object.freeze({
+  segments: [
+    {
+      tools: ["brain_feedback"],
+      text:
+        "About me (about-me.md) is who the owner is: read it to know how to speak and work " +
+        "with them. Record a rule there (about: person, with a facet) only when it is about " +
+        "the owner as a person and holds in any project; a personal project is one line, as " +
+        "in a resume. A rule about a project, a tool, a model or an account is recorded as " +
+        "such (about: project with its name, or environment), never as person; a misfiled one " +
+        "is refused or held back and counted against you. Look for an existing rule first and " +
+        "prefer evidence or a reword of it; use force_confirmed only when the owner asks in " +
+        "their own words to keep something as a rule.",
+    },
+  ],
+});
+
 /** The pulse board's tool: its three paragraphs render only where it is callable. */
 const PULSE_TOOL = "brain_pulse";
 
@@ -311,7 +333,7 @@ const FULL_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
       unconditional("Memory contract: call", LEAD_IN),
       {
         tools: ["brain_feedback"],
-        text: "brain_feedback once per taste signal the user expresses",
+        text: "brain_feedback for a rule the owner states (an existing rule first; about says whom)",
         separator: CLAUSE,
       },
       {
@@ -339,6 +361,7 @@ const FULL_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
   },
   BOARD_PARAGRAPH,
   PULSE_TAIL_PARAGRAPH,
+  ABOUT_ME_PARAGRAPH,
   {
     end: ".",
     segments: [
@@ -390,6 +413,7 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
   PULSE_CORE_PARAGRAPH,
   PULSE_GUARDS_PARAGRAPH,
   PULSE_TAIL_PARAGRAPH,
+  ABOUT_ME_PARAGRAPH,
   { segments: [unconditional("Open Second Brain — always-loaded MCP surface.")] },
   {
     segments: [
@@ -404,7 +428,7 @@ const WRITER_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
       },
       {
         tools: ["brain_feedback"],
-        text: `${BULLET}brain_feedback        — record one new taste signal the user just expressed.`,
+        text: `${BULLET}brain_feedback        — record a rule the owner states, and whom it is about.`,
         separator: LINE_BREAK,
       },
       {
@@ -529,6 +553,7 @@ const CATALOG_BODY: ReadonlyArray<InstructionParagraph> = Object.freeze([
   },
   BOARD_PARAGRAPH,
   PULSE_TAIL_PARAGRAPH,
+  ABOUT_ME_PARAGRAPH,
 ]);
 
 /**

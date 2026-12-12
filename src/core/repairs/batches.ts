@@ -1,0 +1,305 @@
+/**
+ * Semantic repair work handed to agents in bounded batches: the rules no
+ * subject classifies (`rules/rules-without-subject.ts`), through the tool
+ * that exists, `brain_rules` (actions `batch` and `classify` with `batch`).
+ *
+ *  - The deterministic pre-filter runs first: a rule it can classify by
+ *    shape is never offered (the worker classifies it).
+ *  - A batch is small ({@link BATCH_SIZE}) and has a closed answer set:
+ *    `person` (with a facet), `project` (with its name), `environment`,
+ *    or `uncertain`. An uncertain rule is not offered again for
+ *    {@link UNCERTAIN_DAYS} days and writes nothing.
+ *  - A validator rejects the whole batch when its ids do not match the
+ *    batch one to one, when its answers collapse to one label (at least
+ *    {@link COLLAPSE_MIN} answers, all the same subject, facet and
+ *    project), or when it contradicts
+ *    the pre-filter (a `person` answer for words that name a known
+ *    project or hold machine text).
+ *  - After {@link BREAKER_BAD_BATCHES} rejected batches in a row the
+ *    breaker holds for {@link BREAKER_HOLD_MS}: no batch is offered.
+ *  - An accepted batch is written with the agent's authority and the
+ *    rule's repair provenance (run: the batch id), so the owner's undo
+ *    of the rule takes it back like any repair.
+ *
+ * The session start offers at most one batch (`rule-subject-summary.ts`),
+ * and tells the agent to take it at a pause, never in the middle of the
+ * user's task. No configured model is assumed.
+ */
+
+import { personRuleProblem, PERSON_FACETS, RULE_ABOUT } from "../brain/rule-subject.ts";
+import { ClassifyError, ownerWordsOf, type ClassifyItem } from "../brain/rule-classify.ts";
+import type { RuleSubjectRead } from "../brain/rule-subject-store.ts";
+import { newUlid } from "../store/ulid.ts";
+import { BATCHES_FILE, readJsonObject, repairsPath, writeJsonObject } from "./local-state.ts";
+import { foldRepairUndos, isExempt } from "./records.ts";
+import {
+  prefilterOf,
+  prefTarget,
+  RULES_WITHOUT_SUBJECT_RULE,
+  rulesWithoutSubjectRule,
+} from "./rules/rules-without-subject.ts";
+
+export const BATCH_SIZE = 20;
+export const UNCERTAIN_DAYS = 7;
+export const COLLAPSE_MIN = 6;
+export const BREAKER_BAD_BATCHES = 2;
+export const BREAKER_HOLD_MS = 24 * 60 * 60_000;
+/** The answers of a batch. */
+export const BATCH_ANSWERS = Object.freeze([...RULE_ABOUT, "uncertain"] as const);
+
+export interface BatchRule {
+  readonly preference: string;
+  readonly principle: string;
+  readonly scope: string | null;
+}
+
+export interface OpenBatch {
+  readonly id: string;
+  readonly ids: ReadonlyArray<string>;
+  readonly at: number;
+}
+
+interface BatchState {
+  readonly open: OpenBatch | null;
+  readonly bad: number;
+  readonly breakerUntil: number;
+  /** Rule id to the epoch ms until which it is not offered again. */
+  readonly uncertain: Readonly<Record<string, number>>;
+}
+
+function readState(deviceStateDir: string): BatchState {
+  const raw = readJsonObject(repairsPath(deviceStateDir, BATCHES_FILE)) ?? {};
+  const open = raw["open"] as Record<string, unknown> | undefined;
+  return {
+    open:
+      open !== undefined &&
+      open !== null &&
+      typeof open["id"] === "string" &&
+      Array.isArray(open["ids"]) &&
+      typeof open["at"] === "number"
+        ? { id: open["id"], ids: open["ids"].map(String), at: open["at"] }
+        : null,
+    bad: typeof raw["bad"] === "number" ? raw["bad"] : 0,
+    breakerUntil: typeof raw["breakerUntil"] === "number" ? raw["breakerUntil"] : 0,
+    uncertain:
+      typeof raw["uncertain"] === "object" && raw["uncertain"] !== null
+        ? (raw["uncertain"] as Record<string, number>)
+        : {},
+  };
+}
+
+function writeState(deviceStateDir: string, state: BatchState): void {
+  writeJsonObject(repairsPath(deviceStateDir, BATCHES_FILE), {
+    open: state.open,
+    bad: state.bad,
+    breakerUntil: state.breakerUntil,
+    uncertain: state.uncertain,
+  });
+}
+
+function principleOf(read: RuleSubjectRead, id: string): string {
+  const p = read.prefs.get(id)?.fields["principle"];
+  return typeof p === "string" ? p : "";
+}
+
+function scopeOf(read: RuleSubjectRead, id: string): string | null {
+  const s = read.prefs.get(id)?.fields["scope"];
+  return typeof s === "string" ? s : null;
+}
+
+export type NextBatch =
+  | {
+      readonly status: "batch";
+      readonly batch: OpenBatch;
+      readonly rules: ReadonlyArray<BatchRule>;
+    }
+  | { readonly status: "none" }
+  | { readonly status: "breaker"; readonly until: number };
+
+/**
+ * The next batch: the rules no subject classifies, that the pre-filter
+ * cannot classify, that the owner did not exempt and that were not
+ * answered uncertain lately, oldest id first.
+ */
+export function nextBatch(
+  read: RuleSubjectRead,
+  deviceStateDir: string,
+  now: number,
+  unclassified: ReadonlyArray<string>,
+): NextBatch {
+  const state = readState(deviceStateDir);
+  if (state.breakerUntil > now) return { status: "breaker", until: state.breakerUntil };
+  const undos = foldRepairUndos(read.records);
+  const projects = [...read.projects];
+  const ids = unclassified
+    .filter((id) => !isExempt(undos, RULES_WITHOUT_SUBJECT_RULE, prefTarget(id)))
+    .filter((id) => (state.uncertain[id] ?? 0) <= now)
+    .filter((id) => {
+      // The worker's own test: a rule it leaves (the owner's words) is offered.
+      const state = read.prefs.get(id);
+      return state === undefined || prefilterOf(state, projects) === null;
+    })
+    .slice(0, BATCH_SIZE);
+  if (ids.length === 0) return { status: "none" };
+  const batch: OpenBatch = { id: newUlid(now), ids, at: now };
+  writeState(deviceStateDir, { ...state, open: batch });
+  return {
+    status: "batch",
+    batch,
+    rules: ids.map((id) => ({
+      preference: id,
+      principle: principleOf(read, id),
+      scope: scopeOf(read, id),
+    })),
+  };
+}
+
+/** One answer of a batch. */
+export interface BatchAnswer {
+  readonly preference: string;
+  readonly about: (typeof BATCH_ANSWERS)[number];
+  readonly facet?: string | null;
+  readonly project?: string | null;
+}
+
+/** Why the batch is rejected, or `null` when it passes. */
+export function batchProblem(
+  batch: OpenBatch,
+  answers: ReadonlyArray<BatchAnswer>,
+  read: RuleSubjectRead,
+): string | null {
+  const given = answers.map((a) => a.preference);
+  if (
+    new Set(given).size !== given.length ||
+    given.length !== batch.ids.length ||
+    given.some((id) => !batch.ids.includes(id))
+  ) {
+    return `the answers must name exactly the ${batch.ids.length} rules of batch ${batch.id}, each once`;
+  }
+  for (const a of answers) {
+    if (!(BATCH_ANSWERS as ReadonlyArray<string>).includes(a.about)) {
+      return `${a.preference}: the answer must be one of ${BATCH_ANSWERS.join(", ")}`;
+    }
+    if (a.about === "person" && !(PERSON_FACETS as ReadonlyArray<string>).includes(a.facet ?? "")) {
+      return `${a.preference}: a rule about the person needs a facet, one of ${PERSON_FACETS.join(", ")}`;
+    }
+    if (a.about === "project" && (a.project ?? "").trim() === "") {
+      return `${a.preference}: a rule about a project needs the project's name`;
+    }
+  }
+  const decided = answers.filter((a) => a.about !== "uncertain");
+  // A label is the whole answer: whom, and the facet or the project.
+  const labels = decided.map((a) => `${a.about}/${a.facet ?? ""}/${(a.project ?? "").trim()}`);
+  if (decided.length >= COLLAPSE_MIN && new Set(labels).size === 1) {
+    return `all ${decided.length} answers are ${labels[0]!.replace(/\/+$/u, "")}: a batch of different rules does not collapse to one label`;
+  }
+  const projects = [...read.projects];
+  for (const a of decided) {
+    if (a.about !== "person") continue;
+    // What the owner wrote is never checked.
+    const state = read.prefs.get(a.preference);
+    if (state !== undefined && ownerWordsOf(state)) continue;
+    const problem = personRuleProblem(
+      [principleOf(read, a.preference), scopeOf(read, a.preference) ?? ""],
+      (a.facet ?? null) as (typeof PERSON_FACETS)[number] | null,
+      projects,
+    );
+    if (problem !== null) return `${a.preference} is answered person, but ${problem}`;
+  }
+  return null;
+}
+
+export interface BatchVerdict {
+  /** The batch the verdict answers. */
+  readonly batch: string;
+  /** The items to classify (the uncertain ones left out). */
+  readonly items: ReadonlyArray<ClassifyItem>;
+  readonly uncertain: number;
+  /** The rules answered uncertain, set aside once the batch closes. */
+  readonly uncertainIds: ReadonlyArray<string>;
+  /** The repair provenance the written subjects carry. */
+  readonly repair: {
+    readonly rule: string;
+    readonly version: string;
+    readonly run: string;
+  };
+}
+
+/**
+ * Check `answers` against the open batch `batchId`. A rejection counts
+ * toward the breaker and closes the batch (throws {@link ClassifyError}).
+ * An accepted batch stays open until {@link closeBatch}, which the caller
+ * runs once the classification is written, so a write that fails leaves
+ * the batch to be answered again.
+ */
+export function acceptBatch(
+  read: RuleSubjectRead,
+  deviceStateDir: string,
+  batchId: string,
+  answers: ReadonlyArray<BatchAnswer>,
+  now: number,
+): BatchVerdict {
+  const state = readState(deviceStateDir);
+  if (state.breakerUntil > now) {
+    throw new ClassifyError(
+      `batches are held until ${new Date(state.breakerUntil).toISOString()} after ${BREAKER_BAD_BATCHES} rejected batches`,
+    );
+  }
+  if (state.open === null || state.open.id !== batchId) {
+    throw new ClassifyError(`no open batch ${batchId}; take one with action batch`);
+  }
+  const problem = batchProblem(state.open, answers, read);
+  if (problem !== null) {
+    const bad = state.bad + 1;
+    writeState(deviceStateDir, {
+      ...state,
+      open: null,
+      bad: bad >= BREAKER_BAD_BATCHES ? 0 : bad,
+      breakerUntil: bad >= BREAKER_BAD_BATCHES ? now + BREAKER_HOLD_MS : state.breakerUntil,
+    });
+    throw new ClassifyError(`batch ${batchId} rejected, nothing written: ${problem}`);
+  }
+  const uncertainIds: string[] = [];
+  const items: ClassifyItem[] = [];
+  for (const a of answers) {
+    if (a.about === "uncertain") {
+      uncertainIds.push(a.preference);
+      continue;
+    }
+    items.push({
+      preference: a.preference,
+      about: a.about,
+      ...(a.about === "person" ? { facet: a.facet as ClassifyItem["facet"] } : {}),
+      ...(a.about === "project" ? { project: a.project ?? "" } : {}),
+    });
+  }
+  return {
+    batch: batchId,
+    items,
+    uncertain: answers.length - items.length,
+    uncertainIds,
+    repair: {
+      rule: RULES_WITHOUT_SUBJECT_RULE,
+      version: rulesWithoutSubjectRule.since,
+      run: batchId,
+    },
+  };
+}
+
+/**
+ * Close the batch `verdict` accepted, once its classification is written:
+ * its uncertain rules are set aside for {@link UNCERTAIN_DAYS} days and the
+ * count of rejected batches starts over.
+ */
+export function closeBatch(deviceStateDir: string, verdict: BatchVerdict, now: number): void {
+  const state = readState(deviceStateDir);
+  const uncertain = { ...state.uncertain };
+  for (const [id, until] of Object.entries(uncertain)) if (until <= now) delete uncertain[id];
+  for (const id of verdict.uncertainIds) uncertain[id] = now + UNCERTAIN_DAYS * 86_400_000;
+  writeState(deviceStateDir, {
+    open: state.open !== null && state.open.id === verdict.batch ? null : state.open,
+    bad: 0,
+    breakerUntil: state.breakerUntil,
+    uncertain,
+  });
+}

@@ -539,6 +539,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
+    "src/mcp/brain/owner-quote.ts",
+    "it reads the home folder only to find the calling session's own log, where it looks for " +
+      "the owner's sentence a rule about the person quotes in raw; it reads that log and writes " +
+      "nothing outside the vault or the brain store",
+  ],
+  [
     "src/mcp/brain/pulse-tools.ts",
     "it reads the home folder only to find the calling session's own log for a relayed rename " +
       "of the pulse board (design D3), whose quote it looks for; it reads that log and writes " +

@@ -1,0 +1,40 @@
+/**
+ * The owner's sentence a rule write quotes in `raw`, looked for in the
+ * calling session's log where the host names it (the pulse board's check
+ * of a relayed owner's word, `core/pulse/rename.ts`): a gated agent's rule
+ * about the person stands only on the owner's own words, and an agent that
+ * makes a sentence up is asked to restate it with the owner's exact one.
+ */
+
+import { homedir } from "node:os";
+
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { ownerQuoteProblem, readCallerTranscript } from "../../core/pulse/rename.ts";
+import { contextReach, type ServerContext } from "../tool-contract.ts";
+
+/**
+ * Why `raw` stands in none of the owner's turns of the calling session
+ * (`null`: an owner's turn holds it), or `undefined` when no log can be
+ * read here (a remote caller, a token, a host that names none); the shape
+ * check of the sentence then holds alone.
+ */
+export async function ownerQuoteOfSession(
+  ctx: ServerContext,
+  raw: string,
+): Promise<string | null | undefined> {
+  if (contextReach(ctx) !== TRANSPORT_REACH.local || ctx.requestIdentity !== undefined) {
+    return undefined;
+  }
+  try {
+    const transcript = await readCallerTranscript({
+      env: process.env,
+      harness: ctx.ruleScope?.harness ?? null,
+      home: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
+      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    });
+    if (transcript === null) return undefined;
+    return ownerQuoteProblem(raw, transcript);
+  } catch {
+    return undefined;
+  }
+}

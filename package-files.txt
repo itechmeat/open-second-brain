@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8165310 bytes
-# Maximum unpacked size: 27708676 bytes
+# Maximum packed size: 8344130 bytes
+# Maximum unpacked size: 28326983 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -248,8 +248,10 @@ src/cli/brain/verbs/recurrence.ts
 src/cli/brain/verbs/refresh.ts
 src/cli/brain/verbs/reject.ts
 src/cli/brain/verbs/repair-lane.ts
+src/cli/brain/verbs/repair.ts
 src/cli/brain/verbs/retention.ts
 src/cli/brain/verbs/rollback.ts
+src/cli/brain/verbs/rules.ts
 src/cli/brain/verbs/scaffold-stub.ts
 src/cli/brain/verbs/scan-citations.ts
 src/cli/brain/verbs/scan-inline.ts
@@ -611,10 +613,12 @@ src/core/brain/doctor/record-checks.ts
 src/core/brain/doctor/records.ts
 src/core/brain/doctor/recovery-point-liveness.ts
 src/core/brain/doctor/removed-tool-checks.ts
+src/core/brain/doctor/repairs-check.ts
 src/core/brain/doctor/report.ts
 src/core/brain/doctor/rerank-health-check.ts
 src/core/brain/doctor/review-obligation-check.ts
 src/core/brain/doctor/review-obligation-exit.ts
+src/core/brain/doctor/rule-subjects-check.ts
 src/core/brain/doctor/secrets-sync-check.ts
 src/core/brain/doctor/semantic-health-check.ts
 src/core/brain/doctor/session-identity-check.ts
@@ -1072,6 +1076,11 @@ src/core/brain/retire-siblings.ts
 src/core/brain/retrieval-plan.ts
 src/core/brain/review-candidates.ts
 src/core/brain/rollup-ladder.ts
+src/core/brain/rule-classify.ts
+src/core/brain/rule-subject-store.ts
+src/core/brain/rule-subject-summary.ts
+src/core/brain/rule-subject-write.ts
+src/core/brain/rule-subject.ts
 src/core/brain/runtime-notices.ts
 src/core/brain/safeguard.ts
 src/core/brain/safety/context-guard.ts
@@ -1485,6 +1494,22 @@ src/core/reliability/command-bridge.ts
 src/core/reliability/lock.ts
 src/core/reliability/probe.ts
 src/core/removed-surfaces.ts
+src/core/repairs/batches.ts
+src/core/repairs/fingerprint.ts
+src/core/repairs/kill-switch.ts
+src/core/repairs/local-state.ts
+src/core/repairs/records.ts
+src/core/repairs/registry.ts
+src/core/repairs/requirement-gate.ts
+src/core/repairs/requirements.ts
+src/core/repairs/rules/leaked-test-samples.ts
+src/core/repairs/rules/obsolete-local-files.ts
+src/core/repairs/rules/rules-without-subject.ts
+src/core/repairs/runner.ts
+src/core/repairs/start.ts
+src/core/repairs/summary.ts
+src/core/repairs/types.ts
+src/core/repairs/undo.ts
 src/core/route-scope.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/host-facts.ts
@@ -1822,8 +1847,10 @@ src/core/store/store-privacy.ts
 src/core/store/store-relocation.ts
 src/core/store/store-status.ts
 src/core/store/store-write.ts
+src/core/store/test-isolation.ts
 src/core/store/torn-line.ts
 src/core/store/ulid.ts
+src/core/store/vault-of-store.ts
 src/core/store/verified-prefixes.ts
 src/core/strings.ts
 src/core/surface/descriptor.ts
@@ -1874,6 +1901,7 @@ src/core/vault-scope/index.ts
 src/core/vault-unexaminable.ts
 src/core/vault.ts
 src/core/version.ts
+src/core/view/accept.ts
 src/core/view/auto-render.ts
 src/core/view/board-base.ts
 src/core/view/board-escape.ts
@@ -1884,6 +1912,7 @@ src/core/view/board-page.ts
 src/core/view/catch-up.ts
 src/core/view/constants.ts
 src/core/view/corrections.ts
+src/core/view/decisions-page.ts
 src/core/view/default-folder.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts
@@ -1898,6 +1927,7 @@ src/core/view/pulse-render.ts
 src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
+src/core/view/rule-pages.ts
 src/core/view/target.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
@@ -1959,6 +1989,7 @@ src/mcp/brain/ner-tools.ts
 src/mcp/brain/notes-shared.ts
 src/mcp/brain/notes-tools.ts
 src/mcp/brain/notes-write-tools.ts
+src/mcp/brain/owner-quote.ts
 src/mcp/brain/pack-context-tools.ts
 src/mcp/brain/pack-preset-tools.ts
 src/mcp/brain/pack-receipt-tools.ts
@@ -1984,6 +2015,7 @@ src/mcp/brain/recall-tools.ts
 src/mcp/brain/receipt-tools.ts
 src/mcp/brain/research-tools.ts
 src/mcp/brain/review-tools.ts
+src/mcp/brain/rules-tools.ts
 src/mcp/brain/settings-tools.ts
 src/mcp/brain/shared.ts
 src/mcp/brain/skill-learn-answer.ts

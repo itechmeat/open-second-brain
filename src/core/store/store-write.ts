@@ -47,6 +47,8 @@ import { assertStoreIdentityForWrite, StoreIdentityMismatchError } from "./store
 import { storeOnlyMode, type StoreOnlyOptions } from "./store-only.ts";
 import { NoStoreError } from "./store-open.ts";
 import { StoreRootInsideVaultError, storesStateDir } from "./store-paths.ts";
+import { noVaultRoot } from "../platform-dirs.ts";
+import { foreignVaultProblem } from "./vault-of-store.ts";
 
 /** Why a store-only write failed. */
 export type StoreWriteFailure =
@@ -152,10 +154,19 @@ export function storeWrite(build: DualWriteBuild, context: DualWriteContext = {}
     // The store identity check replaces the vault identity guard for a
     // store-only write (design D14 item 13).
     assertStoreIdentityForWrite(store.root, store.storeId, device);
+    // A write made for another vault than the one bound to this store (a
+    // throwaway vault a test or a tool was handed) never lands here.
+    if (context.store === undefined) assertVaultOfStore(context.vault, context.configPath);
     return appendStoreRecords(store, records, context);
   } catch (err) {
     throw asStoreWriteError(err);
   }
+}
+
+/** Refuse a store write whose vault is not the vault bound to the configured store. */
+function assertVaultOfStore(vault: string | null | undefined, configPath?: string): void {
+  const problem = foreignVaultProblem(vault, configPath);
+  if (problem !== null) throw new StoreWriteError("store-error", problem);
 }
 
 /** What {@link routeWrite} did. */

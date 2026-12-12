@@ -110,9 +110,9 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
         const chosen = normalizeFlagString(flags["chosen"]);
         const assumption = normalizeFlagString(flags["assumption"]);
         const reviewDate = normalizeFlagString(flags["review-date"]);
-        if (!title || !chosen || !assumption || !reviewDate) {
+        if (!title || !chosen) {
           return usageError(
-            "brain decision record requires --title, --chosen, --assumption, --review-date",
+            "brain decision record requires --title and --chosen (--assumption and --review-date are optional)",
           );
         }
         const premortem = normalizeFlagString(flags["premortem"]);
@@ -127,8 +127,8 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
         const res = recordDecision(vault, {
           title,
           chosen,
-          assumption,
-          reviewDate,
+          ...(assumption ? { assumption } : {}),
+          ...(reviewDate ? { reviewDate } : {}),
           ...(premortem ? { premortem } : {}),
           ...(notes ? { notes } : {}),
           ...(rating !== undefined ? { rating } : {}),
@@ -147,7 +147,11 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
             obligation_created: res.obligationCreated,
           });
         } else {
-          ok(`recorded ${res.record.id} (review obligation: ${res.reviewObligationSlug})`);
+          ok(
+            res.reviewObligationSlug === null
+              ? `recorded ${res.record.id} (no review date, no review obligation)`
+              : `recorded ${res.record.id} (review obligation: ${res.reviewObligationSlug})`,
+          );
         }
         return 0;
       }

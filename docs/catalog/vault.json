@@ -97,10 +97,12 @@
       "summary": "Renders plain Markdown pages of rules, history, decisions and topics; editing a page records a human correction.",
       "status": "stable",
       "capabilities": [
-        "Renders `about-me.md`, weekly history, `decisions.md`, topic, report and source pages (default `o2b-memory/`)",
+        "Renders `about-me.md` (person rules only), `rules.md`, history, decisions, topic, report and source pages",
+        "`decisions.md`: 90 days by month, one line per decision and the owner's board answers; older years on pages",
         "Renders on one device only, the view writer (`view writer`)",
         "Spots a human edit against the writer's own renders and three-way merges it, the user winning, into records",
-        "Turns a reworded or deleted rule line of `about-me.md` into a human preference change or retirement",
+        "Turns a reworded or deleted rule line of `about-me.md` or `rules.md` into a human change or retirement",
+        "Applies a large edit the render refused as truncated, on the owner's command after its counts (`view accept`)",
         "Reads sync-tool conflict copies of a page as edits and removes them",
         "Re-renders on the view writer at session start at most hourly (`view-render` hook) and after each dream pass",
         "Keeps replaced page versions as blobs and lists or prints them for 30 days (`view recover <page>`)",
@@ -112,11 +114,13 @@
         "Deleting a page retires nothing: a missing or empty page is rendered again"
       ],
       "surfaces": {
-        "cli": ["view writer", "view render", "view recover"],
-        "hooks": ["view-render"]
+        "cli": ["view writer", "view render", "view recover", "view accept"],
+        "hooks": ["view-render"],
+        "config": ["view.about_me_limit"]
       },
       "docs": [
         "docs/brain-store.md#the-human-view",
+        "docs/brain-store.md#whom-a-rule-is-about",
         "docs/brain-store.md#the-view-writer",
         "docs/brain-store.md#editing-pages-on-a-phone"
       ],

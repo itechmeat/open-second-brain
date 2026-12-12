@@ -366,9 +366,11 @@ store into the `view_target` folder:
 
 | Page | What it holds |
 | --- | --- |
-| `about-me.md` | What the brain knows about you: confirmed rules, grouped by subject |
+| `about-me.md` | Who you are, as your agents know it: only the confirmed rules about you as a person, true in any project, in sections (who you are, how to talk to you, how you work, personal projects), the strongest first, at most `view.about_me_limit` (default 40); its last line names how many more there are |
+| `rules.md` | Every confirmed rule, by whom it is about (you, each project by name, tools and accounts, not yet classified) and then by subject; rules held back from About me are listed with the reason |
 | `history/<YYYY>-W<ww>.md` | One page per week of what happened, in plain language |
-| `decisions.md` | Decisions that were recorded, each as its title with the option chosen (an event that carries no title is named by the title of its decision page, a shared one; the choice alone when there is none) |
+| `decisions.md` | Decisions of the last 90 days by month, newest first: each recorded decision once, as its title with the option chosen (an event that carries no title is named by the title of its decision page, a shared one; the choice alone when there is none), and your own answers to questions and approvals on the pulse board, grouped by project |
+| `decisions/<YYYY>.md` | The decisions older than 90 days, one page per year, by month |
 | `topics/<date>-<slug>/topic.md` | One page per shared topic: status, goal, milestones, decisions, open questions, log and related, with an `archive.md` beside it for older entries |
 | `reports/<entry>.md` | One page per research report |
 | `sources/<entry>.md` | One page per ingested source summary |
@@ -1414,6 +1416,59 @@ else `null`. A project change of such a queue is sent with `spoken`
 key and the values are the source a consumer builds its sentence from;
 `text` is not rebuilt.
 
+### Whom a rule is about
+
+`about-me.md` is about you and nothing else: who you are, how you want to
+be spoken to, how you work, and a personal project named as part of your
+life. A rule about a project, a repository, a product, a client, a tool, a
+model, an account or a machine belongs on `rules.md`. Each confirmed rule
+carries whom it is about in a `rule-subject` record: `person` (with a
+facet: identity, tone, working-style, personal-project), `project` (with
+the project's name) or `environment`. `brain_feedback` and
+`o2b brain feedback` take it as `about` (with `facet` or `project`); a rule
+recorded without it is not yet classified and never stands on About me.
+
+Existing rules start unclassified. An agent classifies them in batches
+with `brain_rules` (`unclassified` lists them, `classify` sets `about` on up
+to 100 at once); you classify with `o2b brain rules classify <pref-id>...
+--about <subject>`, which always wins over an agent's classification.
+Nothing is deleted or retired. The session start tells an agent how many
+rules await classification and names the action; the hygiene report
+(`o2b brain hygiene scan`) counts them too.
+
+The rule is enforced. A rule an agent records as about you is refused,
+with the reason and the right way to record it, when it names a project
+the store knows (the pulse board's projects, the topics' projects, the
+projects named on other rules) or holds the shape of a repository, a path,
+a link, a branch, a command line, a version or a file name. The check
+reads the rule's words after folding invisible characters and line breaks
+inside a link or a path, and finds a project written with spaces,
+hyphens or underscores between its words; a project name of two letters
+counts only written with its capitals (`UI`, `Go`). It does not refuse a
+date (`01.05.1990`), plain words in backticks, or, on an identity rule, your
+one site or profile link. A personal project the store knows stands on
+About me only when your own sentence in `raw` names it. A later check
+(the nightly pass, `o2b brain rules check`, `brain_rules` `check`) holds
+back a person rule that names a project learned since: it leaves About me
+at the next render and is listed on `rules.md` under "Held back from About
+me" with the reason; it is still followed as a rule. Each refusal and each
+hold-back is a strike against the agent that wrote the record (the
+identity the server answers for, never a name the call states); from
+`rules.strike_limit` strikes within 30 days (default 3) that agent's rules
+about you are accepted only with your own sentence quoted in `raw`, until
+the strikes age out: a few words of yours that restate the rule, not the
+rule copied, and, where the host names the session's log, words you wrote
+in this session; an agent that makes one up is asked to restate it with
+your exact words. `raw` itself is never checked. The session start shows an agent its strikes, and
+`o2b brain doctor` names them. Your own classification is never checked or
+counted, and neither are your own words: a rule whose wording you wrote is
+never held back, and rewording a held-back rule on `rules.md` ends the
+hold. A rule you removed is not classified, offered or checked.
+
+The session digest lists the rules about you first, then by confidence,
+with ties broken by your own words, the applied count and the newest
+confirmation, never by the rule's name.
+
 ### Editing pages on a phone
 
 Sync the view folder to your phone and edit a page in any Markdown editor.
@@ -1442,6 +1497,31 @@ The writer keeps the bytes it replaces for 30 days, and when those bytes
 differ from what it rendered last, it records them as an edit and renders
 again, so the edit shows up one render later. A sync-conflict copy of a
 page, when your sync tool makes one, is taken in the same way and removed.
+On `decisions.md` a line is one decision. A resolve of an open decision,
+which records the decision and its resolution, is one line marked
+`(resolved open decision)`. A decision whose page you forgot (`o2b brain
+lifecycle tombstone`, or a removed page) leaves `decisions.md`, its year
+page and its history week at the next render; the log keeps its events.
+An answer of yours on the pulse board (a question or an approval with
+your own words, not withdrawn) is a line "<day>: <item summary>:
+<answer>" under its project's heading; an item an agent ended without
+your words is no line. Deleting such a line hides it on the page and
+changes nothing on the board. A decision older than 90 days moves to its
+year's page, `decisions/<YYYY>.md`, which the last line of
+`decisions.md` links.
+
+On `rules.md` a rule is edited the same way; a mark the page adds after a
+rule, `_(not yet seen in use)_` or `_(held back: ...)_`, is not part of its
+words and is dropped from a reworded line.
+
+An edit that deletes most of a page's rule lines is refused as a possible
+truncation, and the render report names the command for a deliberate one:
+`o2b view accept <page>` shows what the kept edit changes (rules retired,
+lines hidden, reworded, added) and the exact command that applies it,
+`o2b view accept <page> --apply <id>`. A file cut short (the page's first
+lines and nothing after, or a page that lost its id line or title) stays
+refused. Only you run it: the pulse gate keeps it from an agent's shell.
+
 To see or restore an older version of a page:
 
 <!-- doc-test: scenario=setup machine=laptop exit=0 -->
@@ -1451,6 +1531,17 @@ o2b view recover about-me.md
 
 It lists the replaced versions of the last 30 days with an id each;
 `o2b view recover about-me.md --print <id>` prints one.
+
+### Content repairs and the quarantine
+
+A release that changes what correct content is repairs existing stores by
+itself (`docs/updating.md`, "Content repairs"). A repair never deletes: to
+take something off the pages it writes a `content-quarantine` record for
+the target (one record, or one lane entry such as a review obligation).
+The human view and the task board leave a quarantined target out; it stays
+in the store, and `o2b brain repair undo` brings it back. Rules with no
+subject are filed by shape where that is certain, and offered to agents in
+small checked batches (`brain_rules` action `batch`) where it is not.
 
 ## Moving an existing install
 

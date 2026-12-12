@@ -75,9 +75,12 @@ describe("an update from 1.98.0", () => {
       expect(existsSync(join(m.vault, "Brain"))).toBe(false);
       expect(existsSync(join(m.vault, ".open-second-brain"))).toBe(false);
       const view = join(m.vault, VIEW_DEFAULT_DIR);
-      const aboutMe = readFileSync(join(view, "about-me.md"), "utf8");
-      expect(aboutMe).toContain("Use plain words.");
-      expect(aboutMe).toContain("Write the test before the fix.");
+      // Migrated rules are not yet classified: every one is on rules.md,
+      // none on about-me.md until it is classified as about the person.
+      const rules = readFileSync(join(view, "rules.md"), "utf8");
+      expect(rules).toContain("Use plain words.");
+      expect(rules).toContain("Write the test before the fix.");
+      expect(readFileSync(join(view, "about-me.md"), "utf8")).not.toContain("Use plain words.");
       expect(existsSync(join(view, "decisions.md"))).toBe(true);
       expect(readFileSync(join(m.vault, "Notes", "mine.md"), "utf8")).toBe("# My note\n");
       // The store sits in the vault's hidden folder, and only there.

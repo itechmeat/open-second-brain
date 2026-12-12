@@ -74,6 +74,7 @@ Brain verbs (observing memory):
   standing-rules   The operator's standing rules: show, set, clear (--project|--harness|--host)
   set-primary      Declare or clear primary_agent in the brain settings (--clear)
   settings         Shared brain settings: get, set, unset, list (<block>.<field>)
+  repair           Content repairs: status, run (--dry-run), undo (--run|--rule) as the owner
   migrate-store    Move the legacy brain into the brain store
                    (--dry-run | --resume | --rollback | --remove-legacy [--force]
                    | --force-release-gate)
@@ -292,8 +293,40 @@ export const VERB_HELP: Record<string, string> = {
   feedback:
     "usage: o2b brain feedback --topic <slug> --signal positive|negative --principle <text>\n" +
     "  [--scope <slug>] [--source <wikilink>...] [--agent <name>] [--raw <text>|--raw-file <path>]\n" +
-    "  [--force-confirmed] [--vault <path>] [--json]\n" +
-    "Creates a `sig-*.md` in Brain/inbox/. With --force-confirmed also creates a `pref-*.md`.\n",
+    "  [--force-confirmed] [--about person|project|environment [--facet <facet>] [--project <name>]]\n" +
+    "  [--vault <path>] [--json]\n" +
+    "Creates a `sig-*.md` in Brain/inbox/. With --force-confirmed also creates a `pref-*.md`.\n" +
+    "--about states whom the rule is about: person (the owner, true in any project; --facet\n" +
+    "identity|tone|working-style|personal-project), project (--project <name>) or environment\n" +
+    "(a tool, model, account or machine); without it the rule is unclassified. A person rule\n" +
+    "that names a known project or holds a path, link, branch, command, version or file name\n" +
+    "is refused and counted against the agent.\n",
+  rules:
+    "usage: o2b brain rules unclassified [--limit <n>] [--after <id>] [--json]\n" +
+    "       o2b brain rules classify <pref-id>... --about person|project|environment\n" +
+    "         [--facet identity|tone|working-style|personal-project] [--project <name>] [--json]\n" +
+    "       o2b brain rules check [--dry-run] [--json]\n" +
+    "Whom the confirmed rules are about. unclassified lists the rules no subject classifies\n" +
+    "yet; classify sets the subject of up to 100 rules as the owner (human authority, which\n" +
+    "wins over an agent's and is never checked). Nothing is deleted or retired. An agent\n" +
+    "classifies with the brain_rules tool; the pulse gate denies classify to an agent. check\n" +
+    "holds back from About me the person rules an agent classified that name a project the\n" +
+    "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
+    "pass runs it too).\n",
+  repair:
+    "usage: o2b brain repair status [--json]\n" +
+    "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
+    "       o2b brain repair undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json]\n" +
+    "       o2b brain repair withdraw <rule> [--json]\n" +
+    "The content repairs: rules that bring an existing brain in line when a release changes\n" +
+    "what correct content is. A session start runs them by itself in a detached worker. status\n" +
+    "lists the rules, the kill switch and the last runs; run runs them now, and --dry-run\n" +
+    "writes nothing and names every target a run would change; undo is the owner's: what the\n" +
+    "named repairs wrote no longer counts and their targets are exempt from then on (the pulse\n" +
+    "gate denies it to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
+    "a rule (a newer release's reservation of record kinds), and the release never publishes\n" +
+    "it again; status lists the requirements. A repair never deletes. Off: repairs.off or\n" +
+    "O2B_REPAIRS_OFF.\n",
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +
@@ -408,10 +441,11 @@ export const VERB_HELP: Record<string, string> = {
     "marker, and --at / --history are how such a claim is placed in time.\n",
   decision:
     "usage: o2b brain decision <record|outcome|rate|show|list|compare|similar|history|recall|open|list_open|show_open|resolve|discard> [...] [--vault <path>] [--json]\n" +
-    "Decision-record note family under Brain/decisions/. record --title <t> --chosen <c>\n" +
-    "--assumption <a> --review-date <YYYY-MM-DD> [--premortem <p>] [--notes <n>]\n" +
-    "[--rating <1-5>] [--rationale <r>] captures a type: decision note and opens one review\n" +
-    "obligation idempotently; outcome <slug> --outcome <text> backfills the hindsight\n" +
+    "Decision-record note family under Brain/decisions/. A decision is a choice between\n" +
+    "alternatives that binds later work. record --title <t> --chosen <c> [--assumption <a>]\n" +
+    "[--review-date <YYYY-MM-DD>] [--premortem <p>] [--notes <n>] [--rating <1-5>]\n" +
+    "[--rationale <r>] captures a type: decision note; only a given review date opens one\n" +
+    "review obligation, idempotently; outcome <slug> --outcome <text> backfills the hindsight\n" +
     "outcome; rate <slug> --rating <1-5> [--rationale <r>] sets a rating (logged); show\n" +
     "<slug> and list [--rated] read stored decisions (--rated sorts by rating); compare\n" +
     "<slug...> reads decisions side by side; similar --title <t> [--chosen <c>] surfaces\n" +

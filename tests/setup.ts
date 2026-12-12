@@ -14,6 +14,8 @@
  *    (`tests/helpers/test-vault.ts`) or points the variable at its own
  *    config. A vault without `Brain/` is store-only (D14.1); a test of the
  *    legacy layout creates `Brain/` in its vault.
+ *  - **Content repairs off.** `O2B_REPAIRS_OFF` is `all` (the repairs'
+ *    own kill switch), so no start a test drives spawns a repair worker.
  *  - **A device id.** `O2B_DEVICE_ID` is `test-device`, so every brain
  *    store write has a device to name its shards by, and the legacy
  *    per-device ledgers are sharded the way a real machine shards them. A
@@ -71,6 +73,7 @@ import { clearOriginChannel } from "../src/core/origin-channel.ts";
 import { MARKDOWN_NEUTRALIZE_MODE_ENV } from "../src/core/brain/text/neutralize-markdown.ts";
 import { forgetMachineStateCache } from "../src/core/state/machine-state.ts";
 import { storeWriteStatusPath } from "../src/core/store/store-write.ts";
+import { TEST_PRELOAD_ENV } from "../src/core/store/test-isolation.ts";
 import { installInflightRecorder } from "./helpers/inflight-recorder.ts";
 import { envLeak, guardedEnv } from "./helpers/env-leak-guard.ts";
 import { DEFAULT_STORE_ROOT_ENV } from "./helpers/test-store.ts";
@@ -86,6 +89,12 @@ import { endShellCaseLeftovers } from "./helpers/shell-case.ts";
 // names one was written by this process tree and fails the test; any other
 // change fails it only on CI and is otherwise listed at the end of the run.
 const realHomeGuard = installRealHomeGuard({ ...process.env });
+
+// The mark of this preload: a store write from a test runner without it is
+// refused before anything is written (`src/core/store/test-isolation.ts`),
+// so a test file run from another directory never reaches the real store.
+// Children spawned with this environment carry it too.
+process.env[TEST_PRELOAD_ENV] = "1";
 
 // The origin channel (`src/core/origin-channel.ts`) is process-scoped by
 // design: an entry point claims it once and every record written under
@@ -149,6 +158,13 @@ const REMOVE_TREE = { recursive: true, force: true, maxRetries: 5, retryDelay: 1
 if (process.env["O2B_DEVICE_ID"] === undefined) {
   process.env["O2B_DEVICE_ID"] = TEST_DEVICE_ID;
 }
+
+// The content repairs are off for the suite through their own kill switch
+// (`src/core/repairs/kill-switch.ts`): a session start or a server start a
+// test drives would otherwise start a detached repair worker that
+// outlives the test and writes into its temp store. A test of the repairs
+// turns them on for itself (`tests/core/repairs/helpers.ts`).
+process.env["O2B_REPAIRS_OFF"] = "all";
 
 // Under CI's test watchdog, every process writes down which file and test
 // it is running, so a run that stops making progress names the test that

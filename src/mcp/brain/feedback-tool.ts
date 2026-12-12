@@ -60,9 +60,26 @@ import { substrateSubject } from "../../core/brain/write-disposition.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { refuseAgentClaim } from "./agent-claim.ts";
+import { ownerQuoteOfSession } from "./owner-quote.ts";
 import { coerceStr, coerceIsoDate } from "../coerce.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  checkSubject,
+  recordSubject,
+  RuleSubjectRefusedError,
+  subjectOf,
+  type SubjectWrite,
+} from "../../core/brain/rule-subject-write.ts";
+import type { RuleSubjectInput } from "../../core/brain/rule-subject.ts";
+import type { RuleSubjectRead } from "../../core/brain/rule-subject-store.ts";
+
+/** The MCP refusal of a subject the rule pages refuse (`rule-subject-write.ts`). */
+function subjectRefusal(err: RuleSubjectRefusedError): MCPError {
+  return new MCPError(INVALID_PARAMS, `brain_feedback refused (${err.code}): ${err.message}`, {
+    code: err.code,
+  });
+}
 
 export const FORCE_CONFIRMED_EXIT = requireNextStep(
   WRITE_REFUSAL_CODES.forceConfirmedRequiresAllow,
@@ -223,6 +240,19 @@ export async function toolBrainFeedback(
     force_confirmed,
   } = validated.value;
   const forceConfirmed = force_confirmed ?? false;
+  // Whom the rule is about (`rule-subject.ts`). A write that states none
+  // leaves its rule unclassified, never about the person.
+  let ruleSubject: RuleSubjectInput | null;
+  try {
+    ruleSubject = subjectOf({
+      about: args["about"],
+      facet: args["facet"],
+      project: args["project"],
+    });
+  } catch (err) {
+    if (err instanceof RuleSubjectRefusedError) throw subjectRefusal(err);
+    throw err;
+  }
 
   // Identity, resolved once (write-side trust, Task 7). The
   // transport-minted identity WINS over the config resolution, and under
@@ -322,6 +352,42 @@ export async function toolBrainFeedback(
     const met = [...(whole !== slug ? [whole] : []), ...(forceConfirmed ? [slug] : [])];
     if (met.some((s) => preferenceSlugHeldInPrivate(vault, s, ctx.configPath ?? undefined))) {
       throw new LaneEntryWithheldError();
+    }
+  }
+
+  // A rule stated as about the person is checked before anything is
+  // written: a refusal writes the agent's strike and nothing else. Its
+  // `raw`, the owner's sentence a gated agent quotes, is looked for in the
+  // owner's turns of the calling session where the host names its log.
+  const ownerQuote =
+    ruleSubject !== null && ruleSubject.about === "person" && raw
+      ? await ownerQuoteOfSession(ctx, raw)
+      : undefined;
+  const subjectWrite: SubjectWrite | null =
+    ruleSubject === null
+      ? null
+      : {
+          preference: `pref-${slug}`,
+          subject: ruleSubject,
+          texts: [principle, topic, scope ?? ""],
+          raw: raw ?? null,
+          agent,
+          // Strikes count against the server's own identity, never a name
+          // the call states (`SubjectWrite.strikeAgent`).
+          strikeAgent: ctx.agentName ?? agent,
+          ...(ownerQuote !== undefined ? { ownerQuote } : {}),
+          authority: "agent",
+          now: new Date(),
+          vault,
+          ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+        };
+  let subjectRead: RuleSubjectRead | null = null;
+  if (subjectWrite !== null) {
+    try {
+      subjectRead = checkSubject(subjectWrite);
+    } catch (err) {
+      if (err instanceof RuleSubjectRefusedError) throw subjectRefusal(err);
+      throw err;
     }
   }
 
@@ -687,6 +753,21 @@ export async function toolBrainFeedback(
     logConfirmedPreference(prefResult.id);
   }
 
+  // Whom the rule is about, written once the rule's own records landed;
+  // a failure leaves the rule unclassified and says so.
+  let aboutRecorded: boolean | undefined;
+  if (subjectWrite !== null) {
+    try {
+      recordSubject(subjectWrite, subjectRead);
+      aboutRecorded = true;
+    } catch (err) {
+      aboutRecorded = false;
+      process.stderr.write(
+        `warning: record the rule's subject failed: ${(err as Error).message}\n`,
+      );
+    }
+  }
+
   // On a store-only machine the records have no file: both fields name
   // the record (`store:<id>`), as the CLI does.
   const named = (path: string, id: string): string =>
@@ -695,6 +776,8 @@ export async function toolBrainFeedback(
     recordsOnly() ? `${STORE_RECORD_PREFIX}${id}` : resolve(path);
   return {
     kind: prefResult ? "preference" : "signal",
+    about: ruleSubject?.about ?? "unclassified",
+    ...(aboutRecorded !== undefined ? { about_recorded: aboutRecorded } : {}),
     ...mirrorReportFields(mirror),
     ...(advisory !== null ? { advisory } : {}),
     // Same key and same resolution as the CLI's `--json` renderer, from

@@ -163,6 +163,14 @@ export interface StoreEntities {
    */
   readonly pendingBlobs: ReadonlyArray<string>;
   /**
+   * The records of whom a rule is about (`rule-subject`, its quarantine,
+   * and the owner's repair undos), each with its partition, in read order.
+   */
+  readonly ruleSubjectRecords: ReadonlyArray<{
+    readonly record: StoreRecord;
+    readonly partition: StorePartition;
+  }>;
+  /**
    * How many signal lifecycle records (`signal-state`, `signal-removed`)
    * this read left out of the signal fold because their body is a pending
    * blob, quarantined or not. Such a body names its signal, so while any
@@ -221,6 +229,18 @@ const EVENTS = { stream: "events" } as const;
  * attestations, which other folds read; the read keeps only these, so the
  * fold and its kept tails hold no record they do not use.
  */
+/**
+ * The records whom-a-rule-is-about reads (`brain/rule-subject.ts`): kept
+ * by the same scan, so the session digest orders its rules without a
+ * second read of the store. Named here, not imported, to keep the store
+ * layer free of the brain layer.
+ */
+const RULE_SUBJECT_RECORD_KINDS = [
+  "rule-subject",
+  "rule-subject-quarantine",
+  "repair-undo",
+] as const;
+
 const ENTITY_KINDS: ReadonlySet<string> = new Set([
   PREFERENCE_SET_KIND,
   PREFERENCE_REMOVE_KIND,
@@ -230,6 +250,7 @@ const ENTITY_KINDS: ReadonlySet<string> = new Set([
   SIGNAL_REMOVED_KIND,
   PINNED_SET_KIND,
   PINNED_CLEAR_KIND,
+  ...RULE_SUBJECT_RECORD_KINDS,
 ]);
 
 function isEntityRecord(record: StoreRecord): boolean {
@@ -423,6 +444,7 @@ function build(
       partitions: new Set(entry.history.map((r) => partitionOf.get(r.id) ?? "shared")),
     });
   }
+  const subjectKinds: ReadonlySet<string> = new Set(RULE_SUBJECT_RECORD_KINDS);
   return {
     store,
     preferences,
@@ -431,6 +453,7 @@ function build(
     unreadable,
     skippedPending,
     pendingBlobs,
+    ruleSubjectRecords: all.filter((e) => subjectKinds.has(e.record.kind)),
     pendingSignalLifecycle,
     ...(view !== undefined ? { signalTimes: signalTimesOf(signalFold.signals, view) } : {}),
   };

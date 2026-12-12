@@ -120,8 +120,10 @@ async function toolBrainDecision(
       case "record": {
         const title = coerceStr(args, "title", true)!;
         const chosen = coerceStr(args, "chosen", true)!;
-        const assumption = coerceStr(args, "assumption", true)!;
-        const reviewDate = coerceStr(args, "review_date", true)!;
+        // Cheap capture: the assumption and the review date are optional,
+        // and a review obligation is opened only when a date is given.
+        const assumption = coerceStr(args, "assumption", false) ?? undefined;
+        const reviewDate = coerceStr(args, "review_date", false) ?? undefined;
         const premortem = coerceStr(args, "premortem", false) ?? undefined;
         const notes = coerceStr(args, "notes", false) ?? undefined;
         const rating =
@@ -139,8 +141,8 @@ async function toolBrainDecision(
         const res = recordDecision(vault, {
           title,
           chosen,
-          assumption,
-          reviewDate,
+          ...(assumption ? { assumption } : {}),
+          ...(reviewDate ? { reviewDate } : {}),
           ...(premortem ? { premortem } : {}),
           ...(notes ? { notes } : {}),
           ...(rating !== undefined ? { rating } : {}),
@@ -456,7 +458,7 @@ export const DECISIONS_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: TOOL,
     kind: "write",
     description:
-      "Decision tool. record captures a decision note (chosen, assumption, review date); outcome backfills it; rate rates it; show, list, compare and similar read past ones; history reads receipts; recall resurfaces a rated one; open parks a question with its options; resolve picks one; discard closes it.",
+      "Decision tool. A decision is a choice between alternatives that binds later work. record needs title and chosen (a review date opens a review obligation); outcome, rate; show, list, compare, similar; history; recall; open parks a question, resolve picks, discard closes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -492,11 +494,12 @@ export const DECISIONS_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         },
         assumption: {
           type: "string",
-          description: "record: the key assumption the decision rides on.",
+          description: "record: optional key assumption the decision rides on.",
         },
         review_date: {
           type: "string",
-          description: "record: review date (YYYY-MM-DD); opens one review obligation.",
+          description:
+            "record: optional review date (YYYY-MM-DD); only a given date opens a review obligation.",
         },
         premortem: {
           type: "string",

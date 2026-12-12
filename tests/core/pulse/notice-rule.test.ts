@@ -234,7 +234,7 @@ describe("the other texts that carry the rule (design D1)", () => {
     (path) => {
       const text = flat(path);
       expect(text).toContain(
-        "- a fact worth keeping that fits neither (a fact discovered, a decision recorded) → " +
+        "- a fact worth keeping that fits none of these (a fact discovered) → " +
           "`brain_note`: private memory the owner does not read on the pulse board; " +
           "- an outcome the owner should see (a merge, a release, an acceptance verdict, a " +
           "failure) → a notice with `brain_pulse`; `brain_note` only for a milestone the owner " +
@@ -251,8 +251,8 @@ describe("the other texts that carry the rule (design D1)", () => {
 
   test("the aider template holds the two lines of the design", () => {
     expect(flat("templates/install/aider-context.md.tmpl")).toContain(
-      '- `o2b brain note "..."` for durable facts that fit neither category (a fact ' +
-        "discovered, a decision recorded): private memory the owner does not read on the " +
+      '- `o2b brain note "..."` for durable facts that fit no category above (a fact ' +
+        "discovered): private memory the owner does not read on the " +
         "pulse board. " +
         "- An outcome the owner should see (a merge, a release, an acceptance verdict, a " +
         "failure) is a notice on the pulse board: raise it with `o2b tool-call brain_pulse` " +
