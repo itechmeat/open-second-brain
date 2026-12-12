@@ -90,9 +90,6 @@ function ownSockets(): Set<string> {
   return held;
 }
 
-/** What a child started by each runtime API holds open, as `readlink` names it. */
-const CHILD_LINKS = 'for f in /proc/$$/fd/*; do readlink "$f"; done';
-
 describe.skipIf(process.platform !== "linux")("descriptor channel: children", () => {
   test("a child process never inherits a taken-over session's descriptor", async () => {
     const before = ownSockets();
@@ -106,8 +103,14 @@ describe.skipIf(process.platform !== "linux")("descriptor channel: children", ()
     expect(taken!.kind).toBe("descriptor");
     const session = [...ownSockets()].filter((link) => !before.has(link));
     expect(session.length).toBeGreaterThan(0);
-    const viaBun = Bun.spawnSync({ cmd: ["sh", "-c", CHILD_LINKS], stdout: "pipe" });
-    const viaNode = spawnSync("sh", ["-c", CHILD_LINKS], { encoding: "utf8" });
+    // What a child started by each runtime API holds open, as `readlink` names it.
+    const viaBun = Bun.spawnSync({
+      cmd: ["sh", "-c", 'for f in /proc/$$/fd/*; do readlink "$f"; done'],
+      stdout: "pipe",
+    });
+    const viaNode = spawnSync("sh", ["-c", 'for f in /proc/$$/fd/*; do readlink "$f"; done'], {
+      encoding: "utf8",
+    });
     const inherited = [
       ...viaBun.stdout.toString().split("\n"),
       ...String(viaNode.stdout).split("\n"),
