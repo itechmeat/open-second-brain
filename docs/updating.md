@@ -50,6 +50,69 @@ removes the machine-local config.
 An update from 2.6.2 or earlier has no shared process to hand over: those
 releases have none, so this step reports nothing to do.
 
+## Upgrading from 2.6.4
+
+This release takes retired rules off the Rules page. Up to 2.6.4 a rule
+with any record in the private partition (the private history a brain
+gathers beside the shared version the pages show) was retired, confirmed
+or forgotten in that partition whole, while the pages read the shared
+partition only. So a retired rule stayed on `rules.md` under "Not yet
+classified" for good (classification sees it retired and never offers
+it), a rule confirmed later never appeared, and the page counted more
+rules than `o2b brain status`.
+
+**What changes.** The whole write still goes where its privacy puts it.
+For a rule the pages show, the same write now also records the rule's
+state where the pages read it: its status word and the times it became
+so (`status`, `confirmed_at`, `retired_at`, `unconfirmed_until`,
+`expiration_date`), and, when the rule is forgotten, a removal that names
+only the rule. Neither carries the rule's words, a reason, a link, a
+scope or anything that names a private record, and nothing is added for
+a rule only the private partition holds or for a rule you marked private
+(`visibility: private` and its kin). A write that changes no state adds
+nothing.
+
+**What the first start does.** The repair pass of the new version runs
+the new store rule `rule-states-follow-rules`, after
+`rule-subjects-follow-rules`. For each rule the pages show whose status
+in the whole store differs from what the pages read, because the change
+sits in private (and you did not mark it private), it writes a copy of
+that state to `shared`: the status
+and times of the record that decides it, ranked as that record's writer
+(an agent's), at that record's time, so a change made later, also one
+that reaches this machine only after the copy, still wins. The original
+stays where it is. A second pass writes nothing.
+
+**What you see afterwards.** At the next render the retired rules leave
+`rules.md` and About me, rules confirmed in private appear, and the
+number of rules on `rules.md` matches the confirmed count of `o2b brain
+status`. On the next start the agent raises one notice that a repair
+changed what the pages show.
+
+What it leaves for you, listed with the reason for each rule in the
+result of `o2b brain repair run --json` (the `work` of each rule):
+
+1. A rule you retired yourself whose retirement sat in private: no
+   product record carries your authority, so the repair does not copy it.
+   Delete its line from `rules.md` (or About me); that retires it where
+   the pages read it.
+2. A rule forgotten in private that the pages still show: a repair never
+   forgets anything, so it stays on the page.
+
+**How to undo.** `o2b brain repair undo --rule rule-states-follow-rules`
+takes back the copies; the pages return to what 2.6.4 showed, and the
+rule leaves those rules alone from then on.
+
+**What needs you.** Update every machine of the store, the machine that
+writes the human view first: an older release does not read the copies
+(it rejects their product authority and applies nothing), so its pages
+keep the retired rules, and until it is updated `o2b brain doctor` may
+report the preference digest of the shared partition as divergent
+between it and an updated machine (`store-digest-divergent`): the two
+fold the copies differently. The finding ends once both run this release
+and their older digests age out (seven days). Quit and start every host
+process so its sessions write the new way.
+
 ## Upgrading to 2.6.4
 
 2.6.4 brings the classification of your rules to the pages. In 2.6.3 a
@@ -77,7 +140,11 @@ provenance kept, and its hold from About me when it had one. A copy
 stands at the time of the classification it copies, so a classification
 made later, also one that reaches this machine only after the copy, still
 wins, and a hold that arrives later is copied at the next pass. The
-original stays where it is. A second pass writes nothing.
+original stays where it is. A second pass can still write: a project
+subject is copied only once `shared` names its project, and the copies
+of the first pass can name a project there for the first time, so the
+rules of that project the first pass held back are copied by the next
+one. A pass after that writes nothing.
 
 **What you see afterwards.** At the next render (a session start renders
 at most once an hour) About me holds the rules classified as about you,
@@ -85,7 +152,10 @@ and `rules.md` files the others under their projects and under the
 environment. On the next start the agent raises one notice that a repair
 changed what the pages show.
 
-What it leaves for you, listed in `o2b brain repair status`:
+What it leaves for you, listed with the reason for each rule in the
+result of `o2b brain repair run --json` (the `work` of each rule; `o2b
+brain repair status` shows only how many targets each pass found and
+wrote):
 
 1. A rule you classified yourself with 2.6.3 whose classification sat in
    `private`: no product record carries your authority, so the repair
@@ -1916,6 +1986,9 @@ The repairs of the releases since 2.6.3:
 - `rule-subjects-follow-rules` (since 2.6.4): a subject that sits in
   `private` for a rule the shared partition holds is copied to `shared`,
   where the pages read it; see "Upgrading to 2.6.4".
+- `rule-states-follow-rules`: the state of a rule the shared partition
+  holds (retired, confirmed, and when) that sits in `private` is copied to
+  `shared`, where the pages read it; see "Upgrading from 2.6.4".
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
 - `topics-by-project`: topics an earlier release made, and every topic

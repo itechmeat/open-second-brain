@@ -46,7 +46,7 @@ import {
 } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
-import { valueCarriesPrivateRegion } from "../store/private-region.ts";
+import { isShownVersion } from "./rule-state-place.ts";
 import {
   foldRuleSubjects,
   namedProject,
@@ -253,14 +253,6 @@ function wordsOf(record: StoreRecord): string {
   return [f["principle"], f["scope"]].filter((t) => typeof t === "string").join("\n");
 }
 
-function isShownSet(record: StoreRecord, privateIds: ReadonlySet<string>): boolean {
-  return (
-    record.kind === PREFERENCE_SET_KIND &&
-    !privateIds.has(record.id) &&
-    !valueCarriesPrivateRegion(record.body)
-  );
-}
-
 /** The project names a record names: a pulse board project, a topic's project scope. */
 function namesOf(record: StoreRecord): string[] {
   if (record.kind === PULSE_PROJECT_KIND) {
@@ -298,7 +290,7 @@ export function subjectPlacement(
     ).preferences;
   const shown = new Set<string>();
   for (const state of folded.values()) {
-    if (state.history.some((r) => isShownSet(r, privateIds))) shown.add(state.id);
+    if (state.history.some((r) => isShownVersion(r, privateIds))) shown.add(state.id);
   }
   const sharedRecords = records.filter((r) => !privateIds.has(r.id));
   const privateRecords = records.filter((r) => privateIds.has(r.id));
@@ -374,7 +366,7 @@ export function subjectPlacement(
     if (sharedNames.has(key)) return true;
     // The words the pages show for the rule name it: nothing new reaches `shared`.
     const shownWords = historyOf(preference)
-      .filter((r) => isShownSet(r, privateIds))
+      .filter((r) => isShownVersion(r, privateIds))
       .map(wordsOf);
     return names(shownWords, project);
   };

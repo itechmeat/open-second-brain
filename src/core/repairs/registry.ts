@@ -11,6 +11,7 @@
 
 import { leakedTestSamplesRule } from "./rules/leaked-test-samples.ts";
 import { obsoleteLocalFilesRule } from "./rules/obsolete-local-files.ts";
+import { ruleStatesFollowRulesRule } from "./rules/rule-states-follow-rules.ts";
 import { ruleSubjectsFollowRulesRule } from "./rules/rule-subjects-follow-rules.ts";
 import { rulesWithoutSubjectRule } from "./rules/rules-without-subject.ts";
 import { topicsByProjectRule } from "./rules/topics-by-project.ts";
@@ -21,6 +22,7 @@ export const REPAIR_RULES: ReadonlyArray<RepairRule> = Object.freeze([
   leakedTestSamplesRule,
   rulesWithoutSubjectRule,
   ruleSubjectsFollowRulesRule,
+  ruleStatesFollowRulesRule,
   topicsByProjectRule,
 ]);
 

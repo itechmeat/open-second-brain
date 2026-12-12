@@ -1530,6 +1530,19 @@ subject an earlier release left in the private partition for a shared
 rule to the shared one ([updating.md](updating.md), "Upgrading to
 2.6.4").
 
+A rule's state follows it the same way. A rule with any private history
+is retired, confirmed or forgotten in the private partition whole, with
+its words, its reason and its links; for a rule the shared partition
+holds, the same change also records the rule's state there: its status
+and the times it became so, or, for a forgotten rule, a removal that
+names only the rule; a rule you marked private gets nothing there. So a
+retired rule leaves `rules.md` and About me, a
+rule confirmed later appears, and the confirmed count of `o2b brain
+status` matches the rules on `rules.md`. The content repair
+`rule-states-follow-rules` carries the state an earlier release left in
+the private partition for a shared rule to the shared one
+([updating.md](updating.md), "Upgrading from 2.6.4").
+
 The session digest lists the rules about you first, then by confidence,
 with ties broken by your own words, the applied count and the newest
 confirmation, never by the rule's name.

@@ -88,6 +88,7 @@ import {
 } from "./gates/recoverability.ts";
 import { withDestructiveSnapshot } from "./snapshot-gate.ts";
 import { storeUnreachable } from "./governance/store-unreachable.ts";
+import { withRuleState } from "./rule-state-place.ts";
 import { stringArrayField, wikilinkTarget } from "./source-links.ts";
 import { BRAIN_SNAPSHOT_REASON } from "./types.ts";
 import { refuseDocumentDeny, type WriteSubject } from "./write-disposition.ts";
@@ -824,14 +825,19 @@ function removeStorePage(vault: string, relPath: string, abs: string): boolean {
   // page's id (`ret-<slug>`) names no record of its own.
   const preference = `pref-${stripBrainIdPrefix(memory.id)}`;
   const isPrivate = memory.private;
+  // A rule the pages show is forgotten there too: its tombstone, which
+  // names nothing but the rule, also goes to `shared` (`rule-state-place.ts`).
   withOperationPrivacy(isPrivate, () =>
     storeWrite(
-      () => ({
-        stream: "events",
-        kind: PREFERENCE_REMOVE_KIND,
-        private: isPrivate,
-        body: { [AUTHORITY_FIELD]: authorityFromOrigin(), preference },
-      }),
+      () =>
+        withRuleState(preference, [
+          {
+            stream: "events",
+            kind: PREFERENCE_REMOVE_KIND,
+            private: isPrivate,
+            body: { [AUTHORITY_FIELD]: authorityFromOrigin(), preference },
+          },
+        ]),
       { vault },
     ),
   );

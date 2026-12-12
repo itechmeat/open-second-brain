@@ -21,6 +21,19 @@
  *    rejected (it would otherwise propose existence with no field). Evidence never changes a field or the
  *    existence, so a retired preference stays retired however much
  *    evidence later arrives; the evidence is kept in its history.
+ *  - a state copy: a `preference-set` the content repair
+ *    `rule-states-follow-rules` wrote (`authority: "product"`, repair
+ *    provenance, `moved: { authority, at }`, `agent` or `model`) that carries a rule's state
+ *    ({@link PREFERENCE_STATE_FIELDS}) from `private` to `shared`, where
+ *    the pages read. It ranks as the authority of the record it copies
+ *    and stands in the fold at that record's clock (`moved.at`), just
+ *    after it, so it wins exactly where its original wins and a change
+ *    stamped later, wherever it arrives from, beats both. Only its state
+ *    fields are read. A release that does not know it rejects the
+ *    product authority as malformed and applies nothing.
+ *
+ * A repair record the owner's undo voids (`repairs/records.ts`) is read
+ * as never written, when the undo is among the records folded.
  *
  * Output: one {@link PreferenceState} per preference id, with the winning
  * values, the record that won each, the derived counters and the full
@@ -28,15 +41,20 @@
  */
 
 import {
+  AUTHORITY_FIELD,
   EVIDENCE_RESULTS,
   PREFERENCE_COUNTER_FIELDS,
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
+  type Authority,
   type EvidenceResult,
 } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import { repairOf, withoutVoidedRepairs } from "../repairs/records.ts";
+import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { compareHlc, parseHlc, type Hlc } from "./hlc.ts";
 import {
+  isAuthority,
   prepareRecords,
   recordAuthority,
   RegisterSet,
@@ -83,6 +101,77 @@ const COUNTER_OF: Readonly<Record<EvidenceResult, keyof PreferenceCounters>> = {
 };
 
 const COUNTERS = new Set<string>(PREFERENCE_COUNTER_FIELDS);
+
+/**
+ * The fields of a rule's state: what it is (`status`) and when it became
+ * so. Values are a status word or a time, never words of the rule, so
+ * they can be written where a rule is shown whatever partition its other
+ * fields need (`brain/rule-state-place.ts`).
+ */
+export const PREFERENCE_STATE_FIELDS = Object.freeze([
+  "status",
+  "confirmed_at",
+  "retired_at",
+  "unconfirmed_until",
+  "expiration_date",
+] as const);
+const STATE_FIELDS = new Set<string>(PREFERENCE_STATE_FIELDS);
+
+/** The authority of a record the product's code wrote (`repairs/records.ts`). */
+const PRODUCT = "product";
+
+/** The record a state copy copies: its authority and clock (`moved`). */
+interface CopiedFrom {
+  readonly authority: Authority;
+  readonly at: Hlc;
+}
+
+/**
+ * What a state copy says of the record it copies, or `null` when `record`
+ * is no state copy: a `preference-set` with the product's authority,
+ * repair provenance and `moved: { authority, at }`.
+ */
+function copiedFrom(record: StoreRecord): CopiedFrom | null {
+  if (record.kind !== PREFERENCE_SET_KIND || record.body[AUTHORITY_FIELD] !== PRODUCT) return null;
+  if (repairOf(record) === null) return null;
+  const moved = record.body["moved"];
+  if (!isPlainObject(moved)) return null;
+  const authority = moved["authority"];
+  const at = typeof moved["at"] === "string" ? parseHlc(moved["at"]) : null;
+  // No product record carries the owner's authority.
+  return isAuthority(authority) && authority !== "human" && at !== null ? { authority, at } : null;
+}
+
+/**
+ * The authority a preference record ranks as: its own, or, for a state
+ * copy, the authority of the record it copies. `null` when it has none.
+ */
+export function preferenceRecordAuthority(record: StoreRecord): Authority | null {
+  return copiedFrom(record)?.authority ?? recordAuthority(record);
+}
+
+/**
+ * The fold order of preference records: a state copy stands at the clock
+ * of the record it copies, just after it; every other record keeps its
+ * own clock, and the store order breaks the rest.
+ */
+function foldOrder(a: StoreRecord, b: StoreRecord): number {
+  const ka = orderKey(a);
+  const kb = orderKey(b);
+  return compareHlc(ka.hlc, kb.hlc) || ka.copy - kb.copy || compareRecords(a, b);
+}
+
+function orderKey(record: StoreRecord): { readonly hlc: Hlc; readonly copy: number } {
+  const from = copiedFrom(record);
+  return from !== null ? { hlc: from.at, copy: 1 } : { hlc: parseHlc(record.hlc)!, copy: 0 };
+}
+
+/** The fields a set offers: a state copy offers only its state fields. */
+function offeredFields(record: StoreRecord): Array<[string, unknown]> {
+  const all = Object.entries(record.body["fields"] as Record<string, unknown>);
+  return copiedFrom(record) === null ? all : all.filter(([name]) => STATE_FIELDS.has(name));
+}
+
 const KINDS = new Set<string>([
   PREFERENCE_SET_KIND,
   PREFERENCE_REMOVE_KIND,
@@ -108,7 +197,7 @@ function rejection(record: StoreRecord): string | null {
       ? null
       : `evidence result must be one of ${EVIDENCE_RESULTS.join(", ")}`;
   }
-  if (recordAuthority(record) === null) return "missing or invalid authority";
+  if (preferenceRecordAuthority(record) === null) return "missing or invalid authority";
   if (record.kind === PREFERENCE_REMOVE_KIND) return null;
   const fields = record.body["fields"];
   if (!isPlainObject(fields) || Object.keys(fields).length === 0) {
@@ -116,6 +205,9 @@ function rejection(record: StoreRecord): string | null {
   }
   const bad = Object.keys(fields).find((name) => !PREFERENCE_FIELD_RE.test(name));
   if (bad !== undefined) return `invalid field name "${bad}"`;
+  if (copiedFrom(record) !== null && offeredFields(record).length === 0) {
+    return "a state copy names no state field";
+  }
   // A set that names only derived counters would change no field yet still
   // propose that the preference exists (and could undo a removal).
   return Object.keys(fields).some((name) => !COUNTERS.has(name))
@@ -135,7 +227,12 @@ function zeroCounters(): Record<keyof PreferenceCounters, number> {
 
 /** Fold preference records (any order, duplicates allowed) into preference states. */
 export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
-  const { records } = prepareRecords(input);
+  // The owner's undo voids a repair's records; the state copies stand at
+  // the clock of the record they copy.
+  const { records: prepared } = prepareRecords(withoutVoidedRepairs([...input]));
+  const records = prepared.some((r) => copiedFrom(r) !== null)
+    ? prepared.toSorted(foldOrder)
+    : prepared;
   const existence = new RegisterSet<true>();
   const fields = new RegisterSet<unknown>();
   const fieldNames = new Map<string, Set<string>>();
@@ -164,7 +261,7 @@ export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
       counters.set(id, count);
       continue;
     }
-    const authority = recordAuthority(record)!;
+    const authority = preferenceRecordAuthority(record)!;
     if (record.kind === PREFERENCE_REMOVE_KIND) {
       existence.offer(id, { record, authority, value: TOMBSTONE });
       removes.set(id, [...(removes.get(id) ?? []), index]);
@@ -172,7 +269,7 @@ export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
     }
     existence.offer(id, { record, authority, value: true });
     const names = fieldNames.get(id) ?? new Set<string>();
-    for (const [name, value] of Object.entries(record.body["fields"] as Record<string, unknown>)) {
+    for (const [name, value] of offeredFields(record)) {
       if (COUNTERS.has(name)) continue; // derived, never written back
       names.add(name);
       fields.offer(fieldKey(id, name), { record, authority, value });
@@ -204,10 +301,8 @@ export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
       const names = new Set<string>();
       for (const record of history.get(id)!) {
         if (record.kind !== PREFERENCE_SET_KIND || position.get(record.id)! < cut) continue;
-        const authority = recordAuthority(record)!;
-        for (const [name, value] of Object.entries(
-          record.body["fields"] as Record<string, unknown>,
-        )) {
+        const authority = preferenceRecordAuthority(record)!;
+        for (const [name, value] of offeredFields(record)) {
           if (COUNTERS.has(name)) continue;
           names.add(name);
           after.offer(name, { record, authority, value });

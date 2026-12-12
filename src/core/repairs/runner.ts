@@ -261,11 +261,12 @@ function checkPlan(rule: RepairRule, plan: RepairPlan): void {
 }
 
 /** The record a planned record becomes, with its provenance. */
-/** Whether a planned record changes what a page shows (a quarantine, a rule's subject). */
+/** Whether a planned record changes what a page shows (a quarantine, a rule's subject or state). */
 function isVisibleRecord(planned: { readonly kind: string }): boolean {
   return (
     planned.kind === CONTENT_QUARANTINE_KIND ||
     planned.kind === "rule-subject" ||
+    planned.kind === "preference-set" ||
     planned.kind === TOPIC_PROJECT_KIND ||
     planned.kind === TOPIC_DORMANT_KIND ||
     planned.kind === TOPIC_UNDO_KIND

@@ -72,6 +72,7 @@ import {
 import { FileAlreadyExistsError } from "../fs-atomic.ts";
 import { routeWrite, storeWrite } from "../store/store-write.ts";
 import { DERIVED_FIELDS, storeEntryMeta } from "./preference-page-meta.ts";
+import { withRuleState } from "./rule-state-place.ts";
 import {
   fieldsUnchanged,
   isRetiredEntry,
@@ -616,7 +617,14 @@ function writeJudgedPreference(
   // Brain store dual write (task 1.11): off by default, never fails this write.
   dualWrite(
     () =>
-      preferenceStoreRecords(id, written, options.authority ?? authorityFromOrigin(), privacy()),
+      preferenceStoreRecords(
+        id,
+        written,
+        options.authority ?? authorityFromOrigin(),
+        privacy(),
+        [],
+        options.configPath,
+      ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   return { path, id };
@@ -681,7 +689,15 @@ function writeStorePreference(
   }
   const fields = { ...written, ...cleared };
   storeWrite(
-    () => preferenceStoreRecords(id, fields, options.authority ?? authorityFromOrigin(), privacy()),
+    () =>
+      preferenceStoreRecords(
+        id,
+        fields,
+        options.authority ?? authorityFromOrigin(),
+        privacy(),
+        [],
+        options.configPath,
+      ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy);
@@ -1364,7 +1380,10 @@ export function preferencePrivacy(
  * ones this write itself decides) go out in a second record at agent
  * authority, so a later dream write can still win them, as it does on the
  * file. Every record keeps the scope the whole preference has and the
- * partition of the write's one privacy verdict (`isPrivate`).
+ * partition of the write's one privacy verdict (`isPrivate`). A rule the
+ * pages show also gets its state (status and times, no words) in
+ * `shared` when the write lands in `private` (`rule-state-place.ts`);
+ * `configPath` names the store that decides whether `shared` shows it.
  */
 export function preferenceStoreRecords(
   id: string,
@@ -1372,10 +1391,13 @@ export function preferenceStoreRecords(
   authority: Authority,
   isPrivate: boolean,
   decided: ReadonlyArray<string> = [],
+  configPath?: string,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
-  if (authority !== "human") return [whole];
+  // A rule the pages show gets its state where they read it, whatever
+  // partition the write's words go to (`rule-state-place.ts`).
+  if (authority !== "human") return withRuleState(id, [whole], configPath);
   const keep = new Set(decided);
   const own: Record<string, unknown> = {};
   const derived: Record<string, unknown> = {};
@@ -1391,7 +1413,7 @@ export function preferenceStoreRecords(
   ]) {
     if (record !== null) out.push({ ...record, ...placement });
   }
-  return out;
+  return withRuleState(id, out, configPath);
 }
 
 /**
@@ -2003,6 +2025,8 @@ export function moveToRetired(
     // Once switched, a preference the fold holds as private (any of its
     // records sits in `private/`, whatever its fields say) keeps its
     // retire there too: one entity, one partition, as the other writers.
+    // A rule the pages show also gets the retirement's state alone in
+    // `shared` (`rule-state-place.ts`), so it leaves the pages.
     const heldPrivate =
       storeOnly && ((opts.storeEntry ?? storePreferenceEntry(slug))?.private ?? true);
     return preferenceStoreRecords(

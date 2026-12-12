@@ -122,7 +122,7 @@ test("an overwrite of a preference the fold holds as private stays in private", 
   expect(sets("private")).toBeGreaterThan(1);
 });
 
-test("a preference the fold holds as private keeps its retire in private", () => {
+test("a preference the fold holds as private keeps its retire in private, and the shared rule its state alone", () => {
   env = makeStoreEnv("o2b-pref-retire-private-", { dualWrite: false });
   const store = openStore({ root: env.storeRoot, device: "dev-a" });
   appendRecord(store, {
@@ -154,8 +154,21 @@ test("a preference the fold holds as private keeps its retire in private", () =>
           r.kind === PREFERENCE_SET_KIND &&
           (r.body["fields"] as Record<string, unknown>)["status"] === "retired",
       ).length;
-  expect(retires("shared")).toBe(0);
   expect(retires("private")).toBeGreaterThan(0);
+  // The rule the pages show (its first version sits in `shared`) gets the
+  // retirement's state there, nothing else of it (`rule-state-place.ts`).
+  const shared = readPartition(join(env.storeRoot, "shared"))
+    .flatMap((shard) => shard.all)
+    .filter(
+      (r) =>
+        r.kind === PREFERENCE_SET_KIND &&
+        (r.body["fields"] as Record<string, unknown>)["status"] === "retired",
+    );
+  expect(shared).toHaveLength(1);
+  expect(Object.keys(shared[0]!.body["fields"] as object).toSorted()).toEqual([
+    "retired_at",
+    "status",
+  ]);
 });
 
 test("a page rewrite that drops a field clears it in the fold", () => {
