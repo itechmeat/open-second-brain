@@ -629,13 +629,15 @@ function attemptDirLockSync(
   const outcome = tryCreateLockName(
     lockPath,
     "directory",
-    () =>
-      lockfile.lockSync(target, {
+    () => {
+      lockFs.beginAttempt();
+      return lockfile.lockSync(target, {
         stale: options.stale,
         realpath: false,
         ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
         fs: lockFs.fs,
-      }),
+      });
+    },
     options.settle,
   );
   if ("created" in outcome) {
@@ -716,15 +718,16 @@ async function waitForDirLock(
     try {
       // Attempts are sequential by nature: each waits for the one before.
       // oxlint-disable-next-line no-await-in-loop
-      outcome = await tryCreateLockNameAsync(lockPath, "directory", () =>
-        lockfile.lock(target, {
+      outcome = await tryCreateLockNameAsync(lockPath, "directory", () => {
+        lockFs.beginAttempt();
+        return lockfile.lock(target, {
           stale: options.stale,
           realpath: false,
           retries: 0,
           ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
           fs: lockFs.fs,
-        }),
-      );
+        });
+      });
     } catch (err) {
       // Neither held nor releasing: the create failed, or the look at
       // the refused name did. Opted-in callers retry such a failure
@@ -783,6 +786,26 @@ function sameLockDir(seen: LockDirIdentity | null, now: LockDirIdentity | null):
  * so it fits beside a lock whose own name fills the limit.
  */
 const LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-";
+
+/**
+ * The least stale window `proper-lockfile` judges a lock by: it raises a
+ * shorter one to this, and the takeover checks judge by the same window.
+ */
+const LIBRARY_LEAST_STALE_MS = 2_000;
+
+/** The stale window `proper-lockfile` judges by when given `stale`. */
+function libraryStaleMs(stale: number): number {
+  return Math.max(stale || 0, LIBRARY_LEAST_STALE_MS);
+}
+
+/**
+ * Whether a directory last modified at `mtimeNs` is younger than
+ * `staleMs`, compared in milliseconds as the library compares (a window
+ * of a fractional millisecond count included).
+ */
+function youngerThan(mtimeNs: bigint, staleMs: number): boolean {
+  return Number(mtimeNs / 1_000_000n) >= Date.now() - staleMs;
+}
 
 /** The first twelve hex digits of the SHA-256 of `text`. */
 function shortHash(text: string): string {
@@ -858,7 +881,7 @@ function claimTakeover(claim: string, staleMs: number): string | null {
     try {
       const seen = lookAtLockDir(claim);
       if (seen === null) return null;
-      if (seen.mtimeNs / 1_000_000n >= BigInt(Date.now() - staleMs)) return null;
+      if (youngerThan(seen.mtimeNs, staleMs)) return null;
       // Removed only while it is still the claim that was judged dead:
       // another taker may have taken it over since that look.
       if (stampNow(claim) === seen.stamp) {
@@ -898,7 +921,11 @@ function claimTakeover(claim: string, staleMs: number): string | null {
  * newcomer's directory is then the one removed. It takes a release, a
  * create and a taker within two calls of each other, and no call of
  * Node's file system removes a directory by what it is rather than by its
- * name.
+ * name. For the same reason a taker stopped after its last look for
+ * longer than the stale window, long enough for its claim to be taken
+ * over, may remove the lock the next taker made, or that taker's claim:
+ * like a holder stopped that long, which loses its lock to the age rule,
+ * a taker is trusted to finish within the window.
  *
  * A taker killed at work leaves its claim beside the lock. With the stale
  * directory still there, the lock waits until the claim is as old as the
@@ -913,7 +940,7 @@ function claimTakeover(claim: string, staleMs: number): string | null {
  */
 function takeOverStaleLock(lockPath: string, staleMs: number): void {
   const stale = lookAtLockDir(lockPath);
-  if (stale === null || stale.mtimeNs / 1_000_000n >= BigInt(Date.now() - staleMs)) return;
+  if (stale === null || youngerThan(stale.mtimeNs, staleMs)) return;
   // Named after the directory alone: two paths to one lock elect one taker.
   const claim = join(dirname(lockPath), `${LOCK_TAKEOVER_CLAIM_PREFIX}${stale.stamp}`);
   const mine = claimTakeover(claim, staleMs);
@@ -962,6 +989,13 @@ interface LockFs {
   readonly fs: Record<string, unknown>;
   /** Whether the directory at the lock's path is still the one this lock made. */
   readonly isOwn: () => boolean;
+  /**
+   * Start one attempt of the library with no directory held: what an
+   * earlier attempt made and could not remove (its probe failed, and so did
+   * the clean-up) is then another stale lock to the retry, taken over with
+   * the checks of {@link takeOverStaleLock}, never removed by its name.
+   */
+  readonly beginAttempt: () => void;
 }
 
 /**
@@ -994,6 +1028,8 @@ function callFs(name: string): (...args: unknown[]) => unknown {
 const FS_CALLS: Record<string, unknown> = { ...fs };
 
 function lockFsFor(lockPath: string, stale: number, ownsRelease: boolean): LockFs {
+  // The takeover judges by the window the library judges by.
+  const staleMs = libraryStaleMs(stale);
   // undefined: not made yet; null: made, on a platform that reports no inode.
   let made: LockDirIdentity | null | undefined;
   /** Whether the library made the lock directory through this layer. */
@@ -1030,14 +1066,16 @@ function lockFsFor(lockPath: string, stale: number, ownsRelease: boolean): LockF
     }
     // Before this lock made its directory, the library removes a lock it judged stale.
     if (!taken) {
-      takeOverStaleLock(lockPath, stale);
+      takeOverStaleLock(lockPath, staleMs);
       return;
     }
     // The removal of the directory this lock made: its release, or the
     // clean-up of an attempt whose probe of the directory failed, which a
     // caller may retry through this same layer. Either way the layer holds
-    // nothing at the name afterwards, so a stale lock the retry finds there
-    // is taken over with the same checks as at the first attempt.
+    // nothing at the name afterwards, and a retry starts with nothing held
+    // even when this removal failed ({@link LockFs.beginAttempt}), so a
+    // stale lock the retry finds there is taken over with the same checks
+    // as at the first attempt.
     // Still open: a takeover between this look and the removal; a path cannot name the folder.
     if (ownsRelease && !isOwn()) {
       forget();
@@ -1088,7 +1126,7 @@ function lockFsFor(lockPath: string, stale: number, ownsRelease: boolean): LockF
     },
     rmdirSync: remove,
   };
-  return { fs: lockFs, isOwn };
+  return { fs: lockFs, isOwn, beginAttempt: forget };
 }
 
 /** A directory lock that knows the directory it made. */
