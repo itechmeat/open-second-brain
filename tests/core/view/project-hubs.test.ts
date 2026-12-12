@@ -34,7 +34,7 @@ test("one hub per project a shared topic names, with names safe on every file sy
     create("project:atlas", "One"),
     create("project:atlas", "Two"),
     create("project:con", "Three"),
-    create("project:проект", "Четыре"),
+    create("project:նախագիծ", "Չորս"),
     create("personal", "Five"),
   ];
   const secret = create("project:hidden", "Six");
@@ -42,7 +42,7 @@ test("one hub per project a shared topic names, with names safe on every file sy
   expect([...projectHubPages(fold)]).toEqual([
     ["atlas", "hubs/atlas.md"],
     ["con", "hubs/con-project.md"],
-    ["проект", "hubs/проект.md"],
+    ["նախագիծ", "hubs/նախագիծ.md"],
   ]);
   for (const page of projectHubPages(fold).values()) expect(isRetiringPageShape(page)).toBe(true);
   expect(isRetiringPageShape("hubs/con.md")).toBe(false);

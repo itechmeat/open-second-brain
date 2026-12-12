@@ -103,18 +103,12 @@ const ARCHIVED = "openspec/changes/archive/";
 /**
  * Old documents the owner keeps as written ("in old documents like specs:
  * no"): specifications, design plans and brainstorm records of released
- * work, and the superseded playbook versions kept in the repository. Each
- * may hold at most its listed hits per rule, `[letter, naming, tag]`, so a
- * new hit in an old document still fails; a file not listed here, new or
- * old, is in scope. An entry whose file no longer holds a hit is stale and
- * fails until it is dropped.
+ * work. Each may hold at most its listed hits per rule, `[letter, naming,
+ * tag]`, so a new hit in an old document still fails; a file not listed
+ * here, new or old, is in scope. An entry whose file no longer holds a hit
+ * is stale and fails until it is dropped.
  */
 const OLD_DOCUMENTS: Readonly<Record<string, readonly [number, number, number]>> = {
-  ".apb/playbooks/osb-feature-release/1.1.0/playbook.yaml": [17, 0, 0],
-  ".apb/playbooks/osb-feature-release/1.2.0/playbook.yaml": [17, 0, 0],
-  ".apb/playbooks/osb-feature-release/1.3.0/playbook.yaml": [17, 0, 0],
-  ".apb/playbooks/osb-feature-release/1.4.0/playbook.yaml": [17, 0, 0],
-  ".apb/playbooks/osb-feature-release/1.4.1/playbook.yaml": [17, 0, 0],
   "docs/brainstorm/codegraph-mcp-operational-readability/cli-output/prompt.md": [2274, 4, 0],
   "docs/brainstorm/distilled-provenance/plan.md": [0, 1, 0],
   "docs/brainstorm/near-duplicate-defense/plan.md": [0, 1, 0],
