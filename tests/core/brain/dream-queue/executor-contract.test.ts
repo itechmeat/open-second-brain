@@ -149,15 +149,22 @@ afterEach(() => {
   f.cleanup();
 });
 
-/** The five records of one theme from two sessions that ask `topic-new`. */
-function newTopicSignals(): void {
+/**
+ * The five decisions of one theme that ask `topic-new`: from three sessions
+ * on three days, the bar a new topic needs. Decisions, not notes: a note
+ * would add a history question to the pinned counts.
+ */
+function newTopicDecisions(): void {
   [
     "Deprecation windows for the public API start next quarter",
     "Deprecation windows for the public API were drafted",
     "Deprecation windows for the public API got reviewed",
     "Deprecation windows for the public API were approved",
     "Deprecation windows for the public API announced today",
-  ].forEach((text, i) => f.signal(text, { session: i < 2 ? "s1" : "s2" }));
+  ].forEach((text, i) => {
+    if (i === 2 || i === 4) f.nextDay();
+    f.decided(text, { session: `s${Math.ceil(i / 2)}` });
+  });
 }
 
 /** Seeds that ask every one of the seven operations, produced into the queue. */
@@ -171,7 +178,7 @@ function sevenItems(): void {
   f.holdRecord(shard, f.signal("Shard compaction window answered: the nightly one ships first"));
   f.seedItem(shard, TOPIC_MILESTONE_KIND, { text: "Ship the first compaction window" });
   f.holdRecord(shard, f.signal("Shard compaction window shipped and the rollup ledger closed"));
-  newTopicSignals();
+  newTopicDecisions();
   produce();
   for (const op of SEVEN) expect(f.items(op).length).toBeGreaterThan(0);
 }
@@ -377,7 +384,7 @@ describe("the seven topic operations are asked, answered and shaped as before (1
   test(
     "a spawned o2b mcp --tool-profile dream-executor serves a topic-new question with the question DECIDE_ASKS registers",
     async () => {
-      newTopicSignals();
+      newTopicDecisions();
       produce();
       expect(f.items("topic-new").length).toBe(1);
       // The spawned server judges the run's expiry by its own clock, the wall

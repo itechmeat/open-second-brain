@@ -24,6 +24,7 @@ import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
 
@@ -47,6 +48,9 @@ test("projects named in any script keep their own key from the record to the top
   const made = switchedMachine();
   fleet = made.fleet;
   const a = made.machine;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as this test is about the project key, not the bar.
+  lowestTopicBar(a.store());
   const dirs = new Map<string, string>();
   const writes: Array<Promise<unknown>> = [];
   for (const p of PROJECTS) {

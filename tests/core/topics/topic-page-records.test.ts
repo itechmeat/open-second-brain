@@ -21,6 +21,7 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
@@ -41,6 +42,9 @@ async function machineWithRecords(): Promise<Machine> {
   const made = switchedMachine();
   fleet = made.fleet;
   const a = made.machine;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as these tests are not about the bar.
+  lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
   writeVaultPointer(dir, a.vault);
@@ -124,6 +128,9 @@ test("the held listing never shows a signal the product forgot", async () => {
   const made = switchedMachine();
   fleet = made.fleet;
   const a = made.machine;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as these tests are not about the bar.
+  lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
   writeVaultPointer(dir, a.vault);
@@ -211,6 +218,9 @@ async function topicWithSignals(): Promise<{
   const made = switchedMachine();
   fleet = made.fleet;
   const a = made.machine;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as these tests are not about the bar.
+  lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
   writeVaultPointer(dir, a.vault);

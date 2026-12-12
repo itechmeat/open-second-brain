@@ -92,13 +92,18 @@ function sevenItems(): void {
   f.holdRecord(shard, f.signal("Shard compaction window answered: the nightly one ships first"));
   f.seedItem(shard, TOPIC_MILESTONE_KIND, { text: "Ship the first compaction window" });
   f.holdRecord(shard, f.signal("Shard compaction window shipped and the rollup ledger closed"));
+  // Decisions from three sessions on three days, the bar a new topic needs;
+  // not notes, which would add history questions to the pinned counts.
   [
     "Deprecation windows for the public API start next quarter",
     "Deprecation windows for the public API were drafted",
     "Deprecation windows for the public API got reviewed",
     "Deprecation windows for the public API were approved",
     "Deprecation windows for the public API announced today",
-  ].forEach((text, i) => f.signal(text, { session: i < 2 ? "s1" : "s2" }));
+  ].forEach((text, i) => {
+    if (i === 2 || i === 4) f.nextDay();
+    f.decided(text, { session: `s${Math.ceil(i / 2)}` });
+  });
   produceTopicQuestions(f.queue, readTopicQuestionState(f.a, f.still())!, {
     until: Number.POSITIVE_INFINITY,
     clock: f.still,

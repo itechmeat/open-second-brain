@@ -35,10 +35,12 @@ function produced(op: ClosedOperation, subject: string) {
   return f.items(op).find((i) => i.id === id)!;
 }
 
+/** `n` notes of one subject, each on its own day, from three sessions in turn. */
 function garden(n: number): string[] {
-  return Array.from({ length: n }, (_, i) =>
-    f.signal(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i % 2}` }),
-  );
+  return Array.from({ length: n }, (_, i) => {
+    f.nextDay();
+    return f.held(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i % 3}` });
+  });
 }
 
 describe("topic-new", () => {

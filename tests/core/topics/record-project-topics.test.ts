@@ -21,6 +21,7 @@ import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
 
@@ -34,10 +35,15 @@ afterEach(() => {
   fleet = null;
 });
 
-/** A switched machine holding the view writer role. */
+/**
+ * A switched machine holding the view writer role, with the lowest bar for
+ * a new topic: the tools write on the wall clock, in one day, and these
+ * tests are about the project a record carries, not the bar.
+ */
 function machine(): Machine {
   const made = switchedMachine();
   fleet = made.fleet;
+  lowestTopicBar(made.machine.store());
   return made.machine;
 }
 

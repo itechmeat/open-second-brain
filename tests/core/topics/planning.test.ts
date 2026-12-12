@@ -81,10 +81,41 @@ function signal(
   ).record.id;
 }
 
-/** Five records about one subject, from the sessions named. */
+/**
+ * A note, written a day after the record before it: notes (rule signals
+ * never count) from three sessions on three days are the bar a new topic
+ * needs, so a cluster of them spans its days.
+ */
+function note(
+  text: string,
+  meta: { project?: string; session?: string; on?: StoreHandle; partition?: StorePartition } = {},
+): string {
+  clock += DAY;
+  return appendRecord(
+    meta.on ?? a,
+    {
+      partition: meta.partition ?? "shared",
+      stream: "log",
+      kind: "log-event",
+      agent: "agent-1",
+      body: {
+        timestamp: new Date(clock).toISOString(),
+        event_type: "note",
+        body: {
+          text,
+          project: meta.project ?? "o2b",
+          ...(meta.session !== undefined ? { session: meta.session } : {}),
+        },
+      },
+    },
+    { now },
+  ).record.id;
+}
+
+/** Notes about one subject, one a day, from the sessions named. */
 function cluster(sessions: ReadonlyArray<string>, on: StoreHandle = a): string[] {
   return sessions.map((session, i) =>
-    signal(`Shard compaction keeps monthly shard files small ${i}`, { session, on }),
+    note(`Shard compaction keeps monthly shard files small ${i}`, { session, on }),
   );
 }
 
@@ -125,8 +156,8 @@ function fold(device = "dev-a") {
 }
 
 describe("topic planning", () => {
-  test("a cluster from two sessions becomes one topic, listed with its undo command", () => {
-    const members = cluster(["s1", "s1", "s1", "s2", "s2"]);
+  test("a cluster from three sessions on three days becomes one topic, listed with its undo command", () => {
+    const members = cluster(["s1", "s1", "s2", "s2", "s3"]);
     const report = planned(plan());
     expect(report.created).toHaveLength(1);
     const created = report.created[0]!;
@@ -150,16 +181,16 @@ describe("topic planning", () => {
       ["s1", 1],
       ["s2", 2],
       ["s2", 3],
-      ["s2", 4],
+      ["s3", 4],
     ] as const) {
-      signal(`Тема-три release checklist covers step ${i}`, { project: "тема-три", session });
+      note(`Тема-три release checklist covers step ${i}`, { project: "тема-три", session });
     }
     expect(planned(plan()).created[0]!.title).toBe("Тема-три release checklist");
   });
 
   test("a compound whose parts are both subject words is named once in the title", () => {
-    ["s1", "s1", "s2", "s2", "s2"].forEach((session, i) =>
-      signal(`Release-checklist covers notes ${i}`, { session }),
+    ["s1", "s1", "s2", "s2", "s3"].forEach((session, i) =>
+      note(`Release-checklist covers notes ${i}`, { session }),
     );
     expect(planned(plan()).created[0]!.title).toBe("Release-checklist covers notes");
   });
@@ -172,7 +203,7 @@ describe("topic planning", () => {
       "shard compaction policy",
       "shard compaction policy",
     ];
-    texts.forEach((text, i) => signal(text, { session: i < 2 ? "s1" : "s2" }));
+    texts.forEach((text, i) => note(text, { session: `s${Math.ceil(i / 2)}` }));
     expect(planned(plan()).created[0]!.title).toBe("Shard compaction policy");
   });
 
@@ -186,7 +217,7 @@ describe("topic planning", () => {
       "peer network transport",
       "peer network transport",
     ];
-    texts.forEach((text, i) => signal(text, { session: i < 2 ? "s1" : "s2" }));
+    texts.forEach((text, i) => note(text, { session: `s${Math.ceil(i / 2)}` }));
     expect(planned(plan()).created[0]!.title).toBe("Peer network transport");
   });
 
@@ -196,9 +227,9 @@ describe("topic planning", () => {
       ["s1", 1],
       ["s2", 2],
       ["s2", 3],
-      ["s2", 4],
+      ["s3", 4],
     ] as const) {
-      signal(`रिलीज़ सूची नमस्ते ${i}`, { session });
+      note(`रिलीज़ सूची नमस्ते ${i}`, { session });
     }
     expect(planned(plan()).created[0]!.title).toBe("रिलीज़ सूची नमस्ते".normalize("NFC"));
   });
@@ -206,8 +237,8 @@ describe("topic planning", () => {
   test("a cluster written without word spaces still becomes a topic, its title cut to fit", () => {
     const longA = "シャードの圧縮".repeat(18);
     const longB = "毎月の小さなファイル".repeat(12);
-    const members = ["s1", "s1", "s2", "s2", "s2"].map((session, i) =>
-      signal(`${longA}、${longB}、${i}`, { session }),
+    const members = ["s1", "s1", "s2", "s2", "s3"].map((session, i) =>
+      note(`${longA}、${longB}、${i}`, { session }),
     );
     const created = planned(plan()).created[0]!;
     const state = fold();
@@ -223,8 +254,8 @@ describe("topic planning", () => {
     // CJK Extension B: two UTF-16 code units per character.
     const longA = "𠀀𠀁𠀂𠀃𠀄𠀅".repeat(30);
     const longB = "𠁀𠁁𠁂𠁃𠁄".repeat(30);
-    const members = ["s1", "s1", "s2", "s2", "s2"].map((session, i) =>
-      signal(`${longA}、${longB}、${i}`, { session }),
+    const members = ["s1", "s1", "s2", "s2", "s3"].map((session, i) =>
+      note(`${longA}、${longB}、${i}`, { session }),
     );
     const report = planned(plan());
     expect(report.created).toHaveLength(1);
@@ -346,15 +377,18 @@ describe("topic planning", () => {
     expect(plan().status).toBe("planned");
   });
 
-  test("one busy session makes no topic until the subject recurs in another session", () => {
+  test("one busy session makes no topic until the subject recurs in other sessions", () => {
     cluster(["s1", "s1", "s1", "s1", "s1", "s1"]);
     expect(planned(plan()).created).toEqual([]);
-    signal("Shard compaction keeps monthly shard files small again", { session: "s2" });
+    note("Shard compaction keeps monthly shard files small again", { session: "s2" });
+    // Two sessions meet the record thresholds, not the bar of three.
+    expect(planned(plan()).created).toEqual([]);
+    note("Shard compaction keeps monthly shard files small once more", { session: "s3" });
     expect(planned(plan()).created).toHaveLength(1);
   });
 
   test("a later record is routed to the topic; an undone route is never taken again", () => {
-    cluster(["s1", "s1", "s2", "s2", "s2"]);
+    cluster(["s1", "s1", "s2", "s2", "s3"]);
     const topic = planned(plan()).created[0]!.topic;
     const late = signal("Shard compaction should run monthly on each device", { session: "s3" });
     const report = planned(plan());
@@ -375,7 +409,7 @@ describe("topic planning", () => {
   }, 30_000);
 
   test("an agent's undo of an automatic route (as brain_topic writes it) blocks the route too", () => {
-    cluster(["s1", "s1", "s2", "s2", "s2"]);
+    cluster(["s1", "s1", "s2", "s2", "s3"]);
     const topic = planned(plan()).created[0]!.topic;
     const late = signal("Shard compaction should run monthly on each device", { session: "s3" });
     const route = planned(plan()).routed[0]!;
@@ -392,7 +426,7 @@ describe("topic planning", () => {
   }, 30_000);
 
   test("an undone topic is gone and is not created again from the same records", () => {
-    cluster(["s1", "s1", "s2", "s2", "s2"]);
+    cluster(["s1", "s1", "s2", "s2", "s3"]);
     const created = planned(plan()).created[0]!;
     seedTopicRecord(
       a,
@@ -412,8 +446,8 @@ describe("topic planning", () => {
   test("a cluster of private records becomes a private topic", () => {
     // Shared and private records group apart: these five private ones make
     // their own topic, written to `private` with every assign.
-    for (const [i, session] of ["s1", "s1", "s2", "s2", "s2"].entries()) {
-      signal(`Shard compaction keeps monthly shard files small ${i}`, {
+    for (const [i, session] of ["s1", "s1", "s2", "s2", "s3"].entries()) {
+      note(`Shard compaction keeps monthly shard files small ${i}`, {
         session,
         partition: "private",
       });
@@ -432,12 +466,17 @@ describe("topic planning", () => {
     expect(topicRecords.filter((r) => r.kind === "assign")).toHaveLength(5);
   });
 
-  test("a shared record that carries a <private> region makes its cluster's topic private", () => {
-    cluster(["s1", "s1", "s2", "s2"]);
-    signal("Shard compaction keeps monthly shard <private>files of Dr. X</private> small", {
-      session: "s2",
-    });
-    const created = planned(plan()).created[0]!;
+  test("shared records that carry a <private> region make their cluster's topic private", () => {
+    // A shared record with a region counts as private: it groups apart
+    // from the shared records, so the cluster is made of such records.
+    for (const [i, session] of ["s1", "s1", "s2", "s2", "s3"].entries()) {
+      note(`Shard compaction keeps monthly shard <private>files of Dr. X</private> small ${i}`, {
+        session,
+      });
+    }
+    const report = planned(plan());
+    expect(report.created).toHaveLength(1);
+    const created = report.created[0]!;
     const shared = readPartition(join(m.root("dev-a"), "shared"))
       .filter((s) => s.stream === "topics")
       .flatMap((s) => s.records);
@@ -479,7 +518,7 @@ describe("topic planning", () => {
       scope: "project:o2b",
     });
     const records = [
-      ...cluster(["s1", "s1", "s2", "s2", "s2"]),
+      ...cluster(["s1", "s1", "s2", "s2", "s3"]),
       ...["s3", "s3", "s4", "s4", "s4"].map((session, i) =>
         signal(`Phone views render markdown pages offline ${i}`, { session }),
       ),
@@ -496,7 +535,7 @@ describe("topic planning", () => {
 
   test("dream on two machines at once: only the dream owner creates, and one topic exists", () => {
     const b = m.open("dev-b");
-    cluster(["s1", "s1", "s2", "s2", "s2"], b);
+    cluster(["s1", "s1", "s2", "s2", "s3"], b);
     m.sync();
     const onB = plan(b);
     expect(onB).toEqual({ status: "not-writer", writer: "dev-a" });
@@ -512,7 +551,7 @@ describe("topic planning", () => {
     try {
       const c = fresh.open("dev-c");
       claimViewWriter(c, { agent: "t", now });
-      cluster(["s1", "s1", "s2", "s2", "s2"], c);
+      cluster(["s1", "s1", "s2", "s2", "s3"], c);
       expect(plan(c)).toEqual({ status: "waiting-for-claim" });
       fresh.sync();
       const d = fresh.open("dev-d");
@@ -529,7 +568,7 @@ describe("topic planning", () => {
   });
 
   test("a writer move that arrives while the pass holds the planning lock stops it before it plans", () => {
-    cluster(["s1", "s1", "s2", "s2", "s2"]);
+    cluster(["s1", "s1", "s2", "s2", "s3"]);
     m.sync();
     const b = m.open("dev-b");
     const lock = `${topicPlanLockTarget(a)}.lock`;
@@ -554,7 +593,7 @@ describe("topic planning", () => {
   });
 
   test("a write that fails after a topic was created still lists the topic with its undo command", () => {
-    cluster(["s1", "s1", "s2", "s2", "s2"]);
+    cluster(["s1", "s1", "s2", "s2", "s3"]);
     clock += 1000;
     answerClosedQuestions(a, undefined, { now });
     const report = runTopicPlanning(a, {
@@ -575,9 +614,12 @@ describe("topic planning", () => {
   });
 
   test("two planning processes on the view writer wait for the lock and leave one topic per cluster", async () => {
-    cluster(["s1", "s1", "s2", "s2", "s2"]);
-    ["s3", "s3", "s4", "s4", "s4"].forEach((session, i) =>
-      signal(`Phone views render markdown pages offline ${i}`, { session }),
+    // The children plan on the wall clock: the notes are written in the
+    // days before it, so the newest is recent then.
+    clock = Math.max(clock, Date.now() - 20 * DAY);
+    cluster(["s1", "s1", "s2", "s2", "s3"]);
+    ["s3", "s3", "s4", "s4", "s5"].forEach((session, i) =>
+      note(`Phone views render markdown pages offline ${i}`, { session }),
     );
     answerClosedQuestions(a, undefined, { now });
     const start = join(m.parent, "start");

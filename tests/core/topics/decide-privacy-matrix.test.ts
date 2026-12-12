@@ -501,9 +501,11 @@ const KINDS: ReadonlyArray<Kind> = [
         "Deprecation windows for the public API were approved",
         "Deprecation windows for the public API announced today",
       ];
+      // Notes from three sessions on three days: the bar a new topic needs.
       texts.forEach((text, i) => {
+        if (i === 2 || i === 4) clock += DAY_MS;
         const [body, partition] = marked(text, variant !== "none", variant);
-        signal(body, partition, i < 2 ? "s1" : "s2");
+        sessionNote(body, partition, `s${Math.ceil(i / 2)}`);
       });
     },
     answer: (id) => (id.startsWith("new_") ? 0.9 : undefined),

@@ -84,13 +84,18 @@ describe("produceTopicQuestions", () => {
   });
 
   test("produces wording beside an already queued topic question without losing resource barriers", () => {
+    // Notes from three sessions on three days: a group that opens a topic.
     const members = [
-      f.signal("Alley garden beds watering notes from meeting 0", { session: "s1" }),
-      f.signal("Alley garden beds watering notes from meeting 1", { session: "s1" }),
-      f.signal("Alley garden beds watering notes from meeting 2", { session: "s2" }),
-      f.signal("Alley garden beds watering notes from meeting 3", { session: "s2" }),
-      f.signal("Alley garden beds watering notes from meeting 4", { session: "s2" }),
+      f.held("Alley garden beds watering notes from meeting 0", { session: "s1" }),
+      f.held("Alley garden beds watering notes from meeting 1", { session: "s1" }),
     ];
+    f.nextDay();
+    members.push(
+      f.held("Alley garden beds watering notes from meeting 2", { session: "s2" }),
+      f.held("Alley garden beds watering notes from meeting 3", { session: "s2" }),
+    );
+    f.nextDay();
+    members.push(f.held("Alley garden beds watering notes from meeting 4", { session: "s3" }));
     const state = readTopicQuestionState(f.a, f.still())!;
     const question = closedQuestions(state).find(
       (candidate) => candidate.operation === "topic-new",
@@ -125,7 +130,9 @@ describe("produceTopicQuestions", () => {
 
     const result = produce();
 
-    expect(result.produced).toBe(1);
+    // Each note also gets its history question; the wording is the one other item.
+    expect(f.items("human-readable")).toHaveLength(members.length);
+    expect(result.produced).toBe(members.length + 1);
     expect(f.items("topic-new")).toHaveLength(1);
     expect(f.items("topic-wording")).toHaveLength(1);
     expect(f.items("topic-wording")[0]!.body.private_resource_barriers).toContain(
@@ -150,13 +157,17 @@ describe("produceTopicQuestions", () => {
   });
 
   test("the eligibility thresholds still hold a group back", () => {
+    // One note a day, each from its own session: the notes pass the bar,
+    // the record count holds the group back until it has five.
     for (let i = 0; i < 3; i++) {
-      f.signal(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
+      f.nextDay();
+      f.held(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
     }
     produce();
     expect(f.items("topic-new")).toEqual([]);
     for (let i = 3; i < 5; i++) {
-      f.signal(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
+      f.nextDay();
+      f.held(`Alley garden beds watering notes from meeting ${i}`, { session: `s${i}` });
     }
     produce();
     expect(f.items("topic-new")).toHaveLength(1);

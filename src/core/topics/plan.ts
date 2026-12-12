@@ -56,6 +56,8 @@ import {
   type TopicVerdicts,
 } from "./verdicts.ts";
 
+const NO_RULES: ReadonlySet<string> = new Set();
+
 /** At least this many shared subject words route a record to a topic. */
 const MIN_SHARED = 2;
 /** And at least this share of the record's words. */
@@ -79,6 +81,12 @@ export interface PlanSettings {
   readonly minRecords: number;
   readonly minSessions: number;
   readonly quietDays: number;
+  /** Notes and decision events a group needs before a new topic is asked about. */
+  readonly minNotes: number;
+  /** Sessions those notes and decisions come from. */
+  readonly minNoteSessions: number;
+  /** Distinct UTC days they were written on. */
+  readonly minNoteDays: number;
 }
 
 export interface PlannedRoute {
@@ -155,6 +163,12 @@ export interface TopicShortfall {
   readonly vetoed: number;
   /** Groups that qualified and wait for an answer (`topic_new`). */
   readonly asked: number;
+  /**
+   * Groups with the records and sessions a topic needs that are below the
+   * bar for opening one ({@link opensTopic}): too few notes and decisions,
+   * spread over too few sessions or days, or none of them recent.
+   */
+  readonly belowBar: number;
 }
 
 /** A closed question the plan cannot decide without an answer. */
@@ -195,30 +209,49 @@ const isActive = (t: TopicState): boolean => t.mergedInto === null && t.status =
  * that lands in `private` (a private record, or a private topic): a
  * private item, or a title, description or goal whose winning record is
  * private, would otherwise let private words pull a shared record into a
- * topic by a shared assign.
+ * topic by a shared assign. An item a model derived from a rule (its id is
+ * one of `rules`, the signal captures) gives no word: the topic page never
+ * shows it, and a rule's words would pull records toward a topic that
+ * holds no such work.
  */
-function headTokens(topic: TopicState, withPrivate: boolean): Set<string> {
+function headTokens(
+  topic: TopicState,
+  withPrivate: boolean,
+  rules: ReadonlySet<string>,
+): Set<string> {
   // A topic's head is tokenized once per fold, not once per record asked
   // about it: a plan over 14,680 records and 65 topics spent its twelve
   // seconds here.
-  const kept = HEAD_TOKENS.get(topic) ?? {};
-  HEAD_TOKENS.set(topic, kept);
+  let kept = HEAD_TOKENS.get(topic);
+  if (kept === undefined || kept.rules !== rules) {
+    kept = { rules };
+    HEAD_TOKENS.set(topic, kept);
+  }
   return withPrivate
-    ? (kept.withPrivate ??= headTokensOf(topic, true))
-    : (kept.shared ??= headTokensOf(topic, false));
+    ? (kept.withPrivate ??= headTokensOf(topic, true, rules))
+    : (kept.shared ??= headTokensOf(topic, false, rules));
 }
 
-/** The head words of a fold's topic state (states are not changed once folded). */
-const HEAD_TOKENS = new WeakMap<TopicState, { shared?: Set<string>; withPrivate?: Set<string> }>();
+/** The head words of a fold's topic state (states are not changed once folded), per rule set. */
+const HEAD_TOKENS = new WeakMap<
+  TopicState,
+  { rules: ReadonlySet<string>; shared?: Set<string>; withPrivate?: Set<string> }
+>();
 
-function headTokensOf(topic: TopicState, withPrivate: boolean): Set<string> {
+function headTokensOf(
+  topic: TopicState,
+  withPrivate: boolean,
+  rules: ReadonlySet<string>,
+): Set<string> {
   const field = (name: TopicHeadField, value: string | null): string =>
     topic.privateFields[name] && !withPrivate ? "" : (value ?? "");
   const parts = [
     field("title", topic.title),
     field("description", topic.description),
     field("goal", topic.goal),
-    ...topic.items.filter((i) => withPrivate || !i.private).map((i) => i.text),
+    ...topic.items
+      .filter((i) => (withPrivate || !i.private) && !rules.has(i.id))
+      .map((i) => i.text),
   ];
   return subjectTokens(parts.join(" "));
 }
@@ -266,7 +299,11 @@ function holder(fold: TopicFold, candidate: TopicCandidate): string | null {
  * first, then by shared-word count, then by creation. Empty when the
  * deterministic rule routes nowhere.
  */
-export function rankedRouteTopics(fold: TopicFold, candidate: TopicCandidate): string[] {
+export function rankedRouteTopics(
+  fold: TopicFold,
+  candidate: TopicCandidate,
+  rules: ReadonlySet<string> = NO_RULES,
+): string[] {
   const words = subjectTokens(candidate.text);
   if (words.size === 0) return [];
   const scope = candidateScope(candidate);
@@ -279,7 +316,9 @@ export function rankedRouteTopics(fold: TopicFold, candidate: TopicCandidate): s
       createdAt: topic.createdAt,
       n: shared(
         words,
-        candidate.private || topic.private ? headTokens(topic, true) : headTokens(topic, false),
+        candidate.private || topic.private
+          ? headTokens(topic, true, rules)
+          : headTokens(topic, false, rules),
       ),
     }))
     .filter(({ n }) => n >= MIN_SHARED && n / words.size >= MIN_ROUTE_SHARE)
@@ -443,6 +482,29 @@ export function qualifies(group: Group, settings: PlanSettings): boolean {
     group.members.length >= settings.minRecords &&
     new Set(group.members.map((m) => m.session)).size >= settings.minSessions
   );
+}
+
+/**
+ * Whether a group that {@link qualifies} may open a new topic at `nowMs`
+ * (the bar; spec `topics` "A new topic is opened only for lasting, living
+ * work"). A topic is something large that grows over weeks, such as a
+ * product feature, not one note's subject: its notes and decision events
+ * (rule signals never count, and never open a topic by themselves)
+ * number at least `minNotes`, come from at least `minNoteSessions`
+ * sessions on at least `minNoteDays` distinct UTC days, and the newest of
+ * them is no older than `quietDays`. A group below the bar is not frozen:
+ * it is looked at again on every pass, as it gains records.
+ */
+export function opensTopic(group: Group, settings: PlanSettings, nowMs: number): boolean {
+  if (!qualifies(group, settings)) return false;
+  const work = group.members.filter((m) => m.kind !== "signal");
+  if (work.length === 0 || work.length < settings.minNotes) return false;
+  if (new Set(work.map((m) => m.session)).size < settings.minNoteSessions) return false;
+  if (new Set(work.map((m) => Math.floor(m.at / DAY_MS))).size < settings.minNoteDays) {
+    return false;
+  }
+  const newest = Math.max(...work.map((m) => m.at));
+  return nowMs - newest <= settings.quietDays * DAY_MS;
 }
 
 /** A run of letters, marks and digits joined by hyphens, as the records write it. */
@@ -681,6 +743,9 @@ export function planTopics(
   verdicts?: TopicVerdicts,
 ): TopicPlan {
   const ordered = candidates.toSorted(byRecordOrder);
+  // The signal captures: an item a model derived from one is a rule
+  // re-labelled, never topic text.
+  const rules = new Set(candidates.filter((c) => c.kind === "signal").map((c) => c.id));
   const active = [...fold.topics.values()]
     .filter(isActive)
     .toSorted((a, b) => a.createdAt - b.createdAt || compareCodeUnits(a.id, b.id))
@@ -727,7 +792,7 @@ export function planTopics(
     // again: the record is as free as after a `none` answer.
     if (topic === null && verdicts?.expiredRoutes?.has(candidate.id) === true) modelNone = true;
     if (topic === null && !modelNone) {
-      const options = rankedRouteTopics(fold, candidate);
+      const options = rankedRouteTopics(fold, candidate, rules);
       if (options.length > 0) {
         // A routing question waits: the record stays as it is.
         askedRoutes.push({ record: candidate.id, topics: options });
@@ -764,8 +829,13 @@ export function planTopics(
   ];
   let vetoed = 0;
   let asked = 0;
+  let belowBar = 0;
   for (const group of made) {
     if (!qualifies(group, settings)) continue;
+    if (!opensTopic(group, settings, nowMs)) {
+      belowBar += 1;
+      continue;
+    }
     // `topic_new`: a group becomes a topic only with an approval, which
     // rides the create record as its verdict; a veto holds while the
     // group keeps its members, and a group with no answer waits. The
@@ -826,6 +896,7 @@ export function planTopics(
           heldBack,
           vetoed,
           asked,
+          belowBar,
         }
       : null;
   const splits: SplitProposal[] = [];

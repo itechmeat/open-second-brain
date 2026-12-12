@@ -63,6 +63,9 @@ import {
   SETTING_DREAM_AUTO,
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,
+  SETTING_TOPIC_MIN_NOTES,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTE_DAYS,
   SETTING_TOPIC_QUIET_DAYS,
   SETTING_UNSET_KIND,
   type SettingKey,
@@ -174,6 +177,17 @@ export const SETTING_RULES: Readonly<Record<SettingKey, SettingRule>> = Object.f
   [SETTING_TOPIC_MIN_RECORDS]: { valid: positiveInt, expected: "a positive integer", fallback: 5 },
   [SETTING_TOPIC_MIN_SESSIONS]: { valid: positiveInt, expected: "a positive integer", fallback: 2 },
   [SETTING_TOPIC_QUIET_DAYS]: { valid: positiveInt, expected: "a positive integer", fallback: 30 },
+  [SETTING_TOPIC_MIN_NOTES]: { valid: positiveInt, expected: "a positive integer", fallback: 3 },
+  [SETTING_TOPIC_MIN_NOTE_SESSIONS]: {
+    valid: positiveInt,
+    expected: "a positive integer",
+    fallback: 3,
+  },
+  [SETTING_TOPIC_MIN_NOTE_DAYS]: {
+    valid: positiveInt,
+    expected: "a positive integer",
+    fallback: 3,
+  },
   [SETTING_SILENT_DEVICE_DAYS]: {
     valid: silenceDays,
     expected: `an integer from 0 (off) to ${SILENT_DEVICE_DAYS_MAX}`,

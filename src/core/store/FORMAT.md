@@ -185,7 +185,10 @@ Settings every machine must agree on are records in the `settings` stream of the
 - `view.language`: retired. An earlier release read it as the language tag of the generated prose of the human view; the view's fixed words are English now, so a record of it folds as a key this release does not know and has no effect.
 - `topics.new_min_records`: how many related unassigned records start a new topic, a positive integer. Default 5.
 - `topics.new_min_sessions`: from how many sessions those records must come, a positive integer. Default 2.
-- `topics.quiet_days`: after how many days without a record an active topic is offered to the user for a status decision, a positive integer. Default 30.
+- `topics.quiet_days`: after how many days without a record an active topic is offered to the user for a status decision, a positive integer. Default 30. A group of records is asked about as a new topic only while its newest note or decision is no older than this.
+- `topics.new_min_notes`: how many notes and decision events (rule signals never count) a group needs before it is asked about as a new topic, a positive integer. Default 3.
+- `topics.new_min_note_sessions`: from how many sessions those notes and decisions must come, a positive integer. Default 3.
+- `topics.new_min_note_days`: on how many distinct UTC days those notes and decisions must have been written, a positive integer. Default 3. Only the operator sets the `topics.*` keys.
 - `migration.silent_device_days`: after how many days without evidence of life a device of the migration cohort that has not switched counts as retired by silence, so the legacy tree may leave the vault without it; an integer from 0 to 3650, 0 turns the rule off. Default 30. Only the operator sets it.
 - `dream.apply_drafts`: when text a model wrote for dream is applied: `auto` (the next pass applies it) or `review` (it waits in the state `awaiting-review` until a person approves or rejects it). Default `auto`.
 - `dream.auto`: whether a session on the dream owner's machine starts the day's dream pass by itself: `true` or `false`. Default `true`. A brain with no dream owner is never started.

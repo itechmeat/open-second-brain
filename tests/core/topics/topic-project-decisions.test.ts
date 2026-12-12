@@ -27,6 +27,7 @@ import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { isToolErrorCode } from "../../../src/mcp/tool-error-codes.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
 
@@ -60,6 +61,9 @@ function project(): Project {
   const made = switchedMachine();
   fleet = made.fleet;
   const a = made.machine;
+  // The tools write on the wall clock, in one day: the lowest bar for a
+  // new topic, as these tests are not about the bar.
+  lowestTopicBar(a.store());
   savedView = process.env[VIEW_TARGET_ENV];
   process.env[VIEW_TARGET_ENV] = join(fleet.parent, "view");
   const dir = join(fleet.parent, "projects", PROJECT);

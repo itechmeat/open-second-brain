@@ -52,6 +52,9 @@ import {
   LOG_EVENT_KIND,
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,
+  SETTING_TOPIC_MIN_NOTES,
+  SETTING_TOPIC_MIN_NOTE_SESSIONS,
+  SETTING_TOPIC_MIN_NOTE_DAYS,
   SETTING_TOPIC_QUIET_DAYS,
   type StorePartition,
 } from "../store/constants.ts";
@@ -271,7 +274,13 @@ export function verdictOfAnswer(
   };
 }
 
-/** The standing verdicts of the queue's finished closed items, in queue order. */
+/**
+ * The standing verdicts of the queue's finished closed items: about each
+ * subject the one settled last stands. They are read in the order they
+ * were settled, not in the queue's order: an asking again sorts after
+ * the bare asking of a later input, so the queue's order would let an
+ * older verdict replace a newer one.
+ */
 export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
   const none = new Map<string, TopicVerdictBody>();
   const vetoes = new Map<string, TopicVerdictBody>();
@@ -279,8 +288,10 @@ export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
   const approvals = new Map<string, TopicVerdictBody>();
   const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
   const expired = new Set<string>();
-  for (const id of state.order) {
-    const item = state.items.get(id)!;
+  const settled = [...state.items.values()]
+    .filter((item) => item.settled_seq !== null)
+    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
+  for (const item of settled) {
     if (
       item.state === "closed" &&
       item.body.operation === "topic-route" &&
@@ -433,6 +444,9 @@ function topicQuestionBaseOf(read: ViewCatchUp): TopicQuestionBase {
     minRecords: settingValue(settingsFold, SETTING_TOPIC_MIN_RECORDS) as number,
     minSessions: settingValue(settingsFold, SETTING_TOPIC_MIN_SESSIONS) as number,
     quietDays: settingValue(settingsFold, SETTING_TOPIC_QUIET_DAYS) as number,
+    minNotes: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTES) as number,
+    minNoteSessions: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTE_SESSIONS) as number,
+    minNoteDays: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTE_DAYS) as number,
   };
   return {
     fold,
@@ -765,6 +779,10 @@ export function ownedItemKey(item: { readonly owner: string; readonly id: string
 
 function resolvedQuestions(state: TopicQuestionState): ClosedQuestion[] {
   const out: ClosedQuestion[] = [];
+  // An open question a model derived from a rule (its id is a signal
+  // capture's) is a rule re-labelled: the page never shows it, and no
+  // record is asked to resolve it.
+  const rules = new Set(state.candidates.filter((c) => c.kind === "signal").map((c) => c.id));
   for (const candidate of state.candidates) {
     const topicId = holderOf(state.fold, candidate);
     if (topicId === null) continue;
@@ -774,6 +792,7 @@ function resolvedQuestions(state: TopicQuestionState): ClosedQuestion[] {
       .filter(
         (item) =>
           item.kind === "open-question" &&
+          !rules.has(item.id) &&
           item.resolved === undefined &&
           item.resolveProposed === undefined &&
           item.createdAt < candidate.at,

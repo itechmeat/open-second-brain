@@ -175,6 +175,37 @@ function readSignalLifecycles(store: StoreInspection): SignalLifecycles {
   };
 }
 
+/**
+ * Which of `ids` are signal captures in `store` (any partition it opens,
+ * any lifecycle), each with the signal it captures (`null` when no signal
+ * the entity reader folds holds it): an item whose id is one is a rule a
+ * model re-labelled, and several captures of one signal are one rule.
+ */
+export function signalCapturesOf(
+  store: StoreInspection,
+  ids: ReadonlyArray<string>,
+): Map<string, string | null> {
+  const wanted = new Set(ids);
+  const out = new Map<string, string | null>();
+  if (wanted.size === 0) return out;
+  for (const partition of [...store.partitions] as StorePartition[]) {
+    const read = readStreamRecords(
+      store.root,
+      partition,
+      { stream: "events" },
+      { keep: (r) => wanted.has(r.id) && r.kind === SIGNAL_KIND },
+    );
+    for (const record of read.records) out.set(record.id, null);
+  }
+  if (out.size === 0) return out;
+  for (const [signal, entity] of readEntitiesOf(store).signals) {
+    for (const record of entity.history) {
+      if (record.kind === SIGNAL_KIND && out.has(record.id)) out.set(record.id, signal);
+    }
+  }
+  return out;
+}
+
 /** What the held listing can say of one held signal capture, for certain. */
 type HeldSignalVerdict =
   /** Listed with its text (at local reach) by the entity that holds it. */

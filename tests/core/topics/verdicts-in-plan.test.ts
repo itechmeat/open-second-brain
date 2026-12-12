@@ -40,7 +40,14 @@ const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
 const now = () => (clock += 1000);
 
-const SETTINGS = { minRecords: 2, minSessions: 1, quietDays: 30 };
+const SETTINGS = {
+  minRecords: 2,
+  minSessions: 1,
+  quietDays: 30,
+  minNotes: 1,
+  minNoteSessions: 1,
+  minNoteDays: 1,
+};
 
 let m: Machines;
 let a: StoreHandle;
@@ -69,6 +76,26 @@ function signal(text: string, session = "s1"): string {
         frontmatter: { principle: text, project: "o2b", session },
         raw: null,
         raw_shape: "bare",
+      },
+    },
+    { now },
+  ).record.id;
+}
+
+/** A note: what a new topic is made of (rule signals never open one). */
+function note(text: string, session = "s1"): string {
+  clock += 1000;
+  return appendRecord(
+    a,
+    {
+      partition: "shared",
+      stream: "log",
+      kind: "log-event",
+      agent: "agent-1",
+      body: {
+        timestamp: new Date(clock).toISOString(),
+        event_type: "note",
+        body: { text, project: "o2b", session },
       },
     },
     { now },
@@ -135,8 +162,8 @@ describe("planTopics with verdicts", () => {
   test("a model none verdict leaves the record free for grouping", () => {
     seedTopic("Shard compaction keeps monthly shard files small");
     const members = [
-      signal("Shard compaction notes from meeting one", "s1"),
-      signal("Shard compaction notes from meeting two", "s2"),
+      note("Shard compaction notes from meeting one", "s1"),
+      note("Shard compaction notes from meeting two", "s2"),
     ];
     const none = planWith({
       ...emptyTopicVerdicts(),
@@ -155,9 +182,9 @@ describe("planTopics with verdicts", () => {
 
   test("a note the accepted verdicts of the pass hide never joins a group", () => {
     const members = [
-      signal("Shard compaction notes from meeting one", "s1"),
-      signal("Shard compaction notes from meeting two", "s2"),
-      signal("Shard compaction notes from meeting three", "s3"),
+      note("Shard compaction notes from meeting one", "s1"),
+      note("Shard compaction notes from meeting two", "s2"),
+      note("Shard compaction notes from meeting three", "s3"),
     ];
     const hidden = members[2]!;
     const plan = planWith({
@@ -215,8 +242,8 @@ describe("planTopics with verdicts", () => {
 
   test("a veto skips its group until it grows by half; an approval rides the create", () => {
     const members = [
-      signal("Alley garden beds need watering notes", "s1"),
-      signal("Alley garden beds watering schedule drafted", "s2"),
+      note("Alley garden beds need watering notes", "s1"),
+      note("Alley garden beds watering schedule drafted", "s2"),
     ];
     const key = topicGroupKey(members);
     const veto = { verdict: verdictOf("topic_new", 0.2), veto: true, members: 2 };
@@ -224,7 +251,7 @@ describe("planTopics with verdicts", () => {
     expect(vetoed.creates).toEqual([]);
     expect(vetoed.asks.groups).toEqual([]);
     // A group that grew by half (a third record joined) is asked again.
-    members.push(signal("Alley garden beds watering review filed", "s3"));
+    members.push(note("Alley garden beds watering review filed", "s3"));
     const changed = planWith({ ...emptyTopicVerdicts(), vetoes: new Map([[key, veto]]) });
     expect(changed.creates).toEqual([]);
     expect(changed.asks.groups.map((g) => g.key)).toEqual([topicGroupKey(members)]);

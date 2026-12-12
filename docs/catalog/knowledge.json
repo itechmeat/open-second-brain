@@ -13,9 +13,10 @@
         "Holds decision, open-question, log and milestone items; status active, waiting, blocked, on-hold, done, closed",
         "Changes topic membership: assigns notes, signals and decisions, and merges or splits topics",
         "CLI writes default to human authority (`topic record`: agent unless `--as-human`), `brain_topic` to agent",
-        "Renders topic.md; past 10 done milestones, 25 decisions or 15 log entries the oldest move to archive.md",
+        "Renders topics/<name>/<name>.md; past 10 done milestones, 25 decisions or 15 log entries go to its archive",
         "Dream offers an unheld record active topics sharing 2+ and a fifth of its subject words; an answer picks one",
-        "Dream groups unheld records by rare shared words; 5 from 2 sessions become a topic after approval and wording",
+        "Dream groups unheld records by rare shared words; 5 from 2 sessions qualify for a topic question",
+        "A new topic needs 3 notes or decisions from 3 sessions on 3 days, the newest within 30 days",
         "Review proposes merges of same-scope topics with head-word Jaccard >= 0.5 and asks about topics quiet 30 days"
       ],
       "limits": [
@@ -42,7 +43,15 @@
           "topic undo",
           "topic record"
         ],
-        "mcp": ["brain_topic"]
+        "mcp": ["brain_topic"],
+        "config": [
+          "topics.new_min_note_days",
+          "topics.new_min_note_sessions",
+          "topics.new_min_notes",
+          "topics.new_min_records",
+          "topics.new_min_sessions",
+          "topics.quiet_days"
+        ]
       },
       "docs": [
         "docs/topics.md",

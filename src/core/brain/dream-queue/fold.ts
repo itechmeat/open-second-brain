@@ -163,6 +163,13 @@ export interface DreamWorkItem {
   readonly served_runs: number;
   /** Past its operation's life, unanswered and with no live lease: the next take closes it. */
   readonly life_over: boolean;
+  /**
+   * When the item was settled (finished or closed), as the position of
+   * that record in the fold's record order (the store's clock order): a
+   * later settlement has a larger number. `null` while it is open. A
+   * verdict about a subject is read by this, not by the queue's order.
+   */
+  readonly settled_seq: number | null;
 }
 
 export interface DreamWorkState {
@@ -215,6 +222,8 @@ interface Building {
   leased_at: number;
   /** Whether the newest lease's time is already counted (it ended, or its item closed). */
   timed: boolean;
+  /** Position of the record that settled the item in the fold's record order. */
+  settled_seq: number | null;
 }
 
 /**
@@ -255,7 +264,9 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
     rejected.push({ id: record.id, kind: record.kind, reason });
   };
 
+  let seq = -1;
   for (const record of records) {
+    seq += 1;
     if (DREAM_OWNER_KINDS.has(record.kind)) {
       ownerRecords.push(record);
       owner = foldDreamOwner(ownerRecords).owner;
@@ -296,6 +307,7 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
         approved: false,
         leased_at: 0,
         timed: false,
+        settled_seq: null,
       });
       continue;
     }
@@ -311,6 +323,9 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
       continue;
     }
     tally(runs, target, record, before);
+    if (target.settled_seq === null && (target.applied !== null || target.closed !== null)) {
+      target.settled_seq = seq;
+    }
   }
 
   return finish(items, rejected, owner, input, runs);
@@ -760,6 +775,7 @@ function finish(
       born: born.get(item.id)!,
       served_runs: served.get(item.id) ?? (state === "waiting" ? servedRuns(item) : 0),
       life_over: lifeOver.has(item.id),
+      settled_seq: item.settled_seq,
     });
   }
   const used = new Map<string, ReadonlyMap<string, DreamWorkRunUse>>();

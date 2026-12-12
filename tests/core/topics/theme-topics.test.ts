@@ -26,7 +26,14 @@ import {
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
 
-const SETTINGS = { minRecords: 5, minSessions: 2, quietDays: 30 };
+const SETTINGS = {
+  minRecords: 5,
+  minSessions: 2,
+  quietDays: 30,
+  minNotes: 1,
+  minNoteSessions: 1,
+  minNoteDays: 1,
+};
 const SUBJECT = "Shard compaction keeps monthly shard files small";
 
 function candidate(

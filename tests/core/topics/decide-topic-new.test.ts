@@ -27,15 +27,23 @@ afterEach(() => {
   f.cleanup();
 });
 
-/** A qualifying cluster: five records of one subject, two sessions. */
+/**
+ * A qualifying cluster: five notes of one subject from three sessions on
+ * three days, the bar a new topic needs.
+ */
 function cluster(): string[] {
-  return [
-    f.signal("Deprecation windows for the public API start next quarter", { session: "s1" }),
-    f.signal("Deprecation windows for the public API were drafted", { session: "s1" }),
-    f.signal("Deprecation windows for the public API got reviewed", { session: "s2" }),
-    f.signal("Deprecation windows for the public API were approved", { session: "s2" }),
-    f.signal("Deprecation windows for the public API announced today", { session: "s2" }),
+  const ids = [
+    f.held("Deprecation windows for the public API start next quarter", { session: "s1" }),
+    f.held("Deprecation windows for the public API were drafted", { session: "s1" }),
   ];
+  f.nextDay();
+  ids.push(
+    f.held("Deprecation windows for the public API got reviewed", { session: "s2" }),
+    f.held("Deprecation windows for the public API were approved", { session: "s2" }),
+  );
+  f.nextDay();
+  ids.push(f.held("Deprecation windows for the public API announced today", { session: "s3" }));
+  return ids;
 }
 
 function fresh(p: number, extra: { model?: string; fail?: "timeout" } = {}) {
@@ -117,8 +125,8 @@ describe("topic_new on the queue", () => {
 
   test("a group below the thresholds is never asked about and never created", async () => {
     // Two records from one session: below minSessions, whatever p(yes) is.
-    f.signal("Deprecation windows for the public API start next quarter", { session: "s1" });
-    f.signal("Deprecation windows for the public API were drafted", { session: "s1" });
+    f.held("Deprecation windows for the public API start next quarter", { session: "s1" });
+    f.held("Deprecation windows for the public API were drafted", { session: "s1" });
     f.tune("topic_new", { veto_below: 0.3 });
     const fake = fresh(1);
     await ask(f, "topic_new:enforce", fake);

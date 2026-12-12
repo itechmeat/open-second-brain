@@ -49,6 +49,7 @@ import {
   heldRecordIds,
   holdRefusal,
   readHeldRecords,
+  signalCapturesOf,
 } from "./held-records.ts";
 import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
@@ -330,7 +331,11 @@ export function topicHead(topic: TopicState): Record<string, unknown> {
   };
 }
 
-function topicDetail(topic: TopicState, held: number): Record<string, unknown> {
+function topicDetail(
+  topic: TopicState,
+  held: number,
+  rules: ReadonlySet<string> = new Set(),
+): Record<string, unknown> {
   return {
     ...topicHead(topic),
     held_records: held,
@@ -340,21 +345,24 @@ function topicDetail(topic: TopicState, held: number): Record<string, unknown> {
       goal: delivered(p.goal),
       record: p.record,
     })),
-    items: topic.items.map((i) => ({
-      id: i.id,
-      owner: i.owner,
-      kind: i.kind,
-      text: delivered(i.text),
-      ...(i.logClass !== undefined ? { class: i.logClass } : {}),
-      ...(i.reason !== undefined ? { reason: delivered(i.reason) } : {}),
-      ...(i.serves !== undefined ? { serves: i.serves } : {}),
-      authority: i.author.authority,
-      agent: i.author.agent,
-      created_at: new Date(i.createdAt).toISOString(),
-      ...(i.done !== undefined ? { done: new Date(i.done.at).toISOString() } : {}),
-      ...(i.doneProposed !== undefined ? { looks_done: true } : {}),
-      ...(i.resolved !== undefined ? { resolved: new Date(i.resolved.at).toISOString() } : {}),
-    })),
+    // An item a model derived from a rule is never shown (its page leaves it out too).
+    items: topic.items
+      .filter((i) => !rules.has(i.id))
+      .map((i) => ({
+        id: i.id,
+        owner: i.owner,
+        kind: i.kind,
+        text: delivered(i.text),
+        ...(i.logClass !== undefined ? { class: i.logClass } : {}),
+        ...(i.reason !== undefined ? { reason: delivered(i.reason) } : {}),
+        ...(i.serves !== undefined ? { serves: i.serves } : {}),
+        authority: i.author.authority,
+        agent: i.author.agent,
+        created_at: new Date(i.createdAt).toISOString(),
+        ...(i.done !== undefined ? { done: new Date(i.done.at).toISOString() } : {}),
+        ...(i.doneProposed !== undefined ? { looks_done: true } : {}),
+        ...(i.resolved !== undefined ? { resolved: new Date(i.resolved.at).toISOString() } : {}),
+      })),
   };
 }
 
@@ -432,9 +440,10 @@ function visibleTopic(read: TopicRead, id: string): TopicState {
 }
 
 /**
- * The rules among the records `topic` holds, as its page treats them: the
- * held signal captures (an item derived from one is not shown) and how
- * many distinct rules they are (by text; a withheld text counts by id).
+ * The rules of `topic` as its page treats them: which of its items are
+ * signal captures (an item a model derived from a rule, held or not, is
+ * never shown), and how many distinct rules the held signals the caller
+ * may see are (several captures of one signal are one rule).
  */
 function shownRules(
   read: TopicRead,
@@ -442,14 +451,15 @@ function shownRules(
   configPath: string | undefined,
 ): TopicRuleView | undefined {
   const ids = heldRecordIds(read.fold, topic.id);
-  const store = ids.length === 0 ? null : configuredStore(configPath);
+  const items = topic.items.map((i) => i.id);
+  const store = ids.length === 0 && items.length === 0 ? null : configuredStore(configPath);
   if (store === null) return undefined;
-  const signals = readHeldRecords(store, ids).records.filter((r) => r.kind === "signal");
-  const distinct = new Set(signals.map((r) => r.text ?? `#${r.id}`));
-  return {
-    sources: new Set(signals.map((r) => r.id)),
-    learned: new Map([[topic.id, distinct.size]]),
-  };
+  const captures = signalCapturesOf(store, [...ids, ...items]);
+  const signals = ids.length === 0 ? [] : readHeldRecords(store, ids).records;
+  const distinct = new Set(
+    signals.filter((r) => r.kind === "signal").map((r) => captures.get(r.id) ?? `#${r.id}`),
+  );
+  return { sources: new Set(captures.keys()), learned: new Map([[topic.id, distinct.size]]) };
 }
 
 function shownMarkdown(read: TopicRead, topic: TopicState, rules?: TopicRuleView): string {
@@ -635,12 +645,13 @@ export function runTopicAction(
       const derived =
         held > 0 ? withHeldDecisionsOf(read, context.configPath) : { read, incomplete: false };
       const shown = derived.read;
+      const rules = shownRules(read, shown.fold.topics.get(topic.id) ?? topic, context.configPath);
       return {
         action: "show",
         ...(derived.incomplete ? { decisions_incomplete: true } : {}),
-        topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held),
+        topic: topicDetail(shown.fold.topics.get(topic.id) ?? topic, held, rules?.sources),
         ...(input.held === true ? heldListing(read, topic, context.configPath) : {}),
-        page: shownMarkdown(shown, topic, shownRules(read, topic, context.configPath)),
+        page: shownMarkdown(shown, topic, rules),
       };
     }
     case "review": {

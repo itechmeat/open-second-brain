@@ -19,6 +19,7 @@ import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
 import {
   ABSTAINED,
+  STANDING_MARK,
   standingAsVerdicts,
   standingVerdicts,
 } from "../../../src/core/topics/decide-operations.ts";
@@ -29,7 +30,14 @@ import { claim, closed, item, rec, T0, work } from "../brain/dream-queue/records
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
 
-const SETTINGS = { minRecords: 5, minSessions: 2, quietDays: 30 };
+const SETTINGS = {
+  minRecords: 5,
+  minSessions: 2,
+  quietDays: 30,
+  minNotes: 1,
+  minNoteSessions: 1,
+  minNoteDays: 1,
+};
 
 let m: Machines;
 let store: StoreHandle;
@@ -156,4 +164,123 @@ test("a routing answer too unsure to decide ends the question: the record stands
   });
   expect(state.items.get(unsure.body["id"] as string)!.state).toBe("finished");
   expect([...standingVerdicts(state).expired]).toEqual(["rec-1"]);
+});
+
+/** An item of `operation` about `subject` answered with `value` and marked `effect` at `at`. */
+function finished(
+  operation: string,
+  subject: string,
+  occurrence: string,
+  input: string,
+  value: Record<string, unknown>,
+  effect: string,
+  at: number,
+) {
+  const asked = item("dev-a", { operation, subject, occurrence, input }, at);
+  const leased = rec(
+    "dev-a",
+    "dream-work-lease",
+    {
+      item: asked.body["id"],
+      generation: 1,
+      lease_token: `l-${occurrence}`,
+      run: `n-${at}`,
+      owner_revision: "r",
+      expires_at: new Date(at + 900_000).toISOString(),
+    },
+    at + 1,
+  );
+  const body = {
+    item: asked.body["id"] as string,
+    generation: 1,
+    lease_token: `l-${occurrence}`,
+    input_hash: asked.body["input_hash"] as string,
+    value,
+    agent: "claude",
+    model: "m",
+  };
+  const answered = rec(
+    "dev-a",
+    "dream-work-answer",
+    { ...body, receipt: dreamWorkReceipt(body) },
+    at + 2,
+  );
+  const marked = rec(
+    "dev-a",
+    "dream-work-applied",
+    {
+      item: asked.body["id"],
+      generation: 1,
+      lease_token: `l-${occurrence}`,
+      receipt: answered.body["receipt"],
+      effects: [effect],
+    },
+    at + 3,
+  );
+  return [asked, leased, answered, marked];
+}
+
+test("the newest verdict about a subject stands, whatever the queue's sort puts first", () => {
+  const c = claim("dev-a", T0 - 10_000);
+  const verdict = { p: 0.2, confidence: 0.8, provider: "agent", model: "m" };
+  // An earlier asking again (its occurrence sorts after the bare one) was
+  // vetoed; the group grew, and its newer bare asking was approved.
+  const older = finished(
+    "topic-new",
+    "g1",
+    "2026-11-01/r1/again-1",
+    "five",
+    verdict,
+    STANDING_MARK.veto,
+    T0,
+  );
+  const newer = finished(
+    "topic-new",
+    "g1",
+    "2026-11-01/r1",
+    "eight",
+    { ...verdict, p: 0.9 },
+    STANDING_MARK.approved,
+    T0 + 50_000,
+  );
+  const state = foldDreamWork({ work: work([...older, ...newer]), owner: [c], now: T0 + 100_000 });
+  const verdicts = standingVerdicts(state);
+  expect(verdicts.approvals.has("g1")).toBe(true);
+  expect(verdicts.vetoes.has("g1")).toBe(false);
+});
+
+test("a routing question's later end of life replaces an earlier route answer asked again", () => {
+  const c = claim("dev-a", T0 - 10_000);
+  const routed = finished(
+    "topic-route",
+    "rec-1",
+    "2026-11-01/rec-1/again-1",
+    "one",
+    { choice: "T0", confidence: 0.9, provider: "agent", model: "m" },
+    "01TOPIC",
+    T0,
+  );
+  const later = item(
+    "dev-a",
+    { operation: "topic-route", subject: "rec-1", occurrence: "2026-11-01/rec-1", input: "two" },
+    T0 + 50_000,
+  );
+  const end = rec(
+    "dev-a",
+    "dream-work-closed",
+    {
+      item: later.body["id"],
+      reason: "cancelled",
+      note: DREAM_WORK_LIFE_OVER_NOTE,
+      successor: null,
+      authority: "agent",
+    },
+    T0 + 60_000,
+  );
+  const state = foldDreamWork({
+    work: work([...routed, later, end]),
+    owner: [c],
+    now: T0 + 100_000,
+  });
+  expect(standingVerdicts(state).expired.has("rec-1")).toBe(true);
 });

@@ -178,31 +178,36 @@ export function produceTopicQuestions(
   const open = openItemsBySubject(snapshot.items.values());
   const wordings = new Map<string, ProduceSpec>();
   const questions = closedQuestions(state).toSorted(byOccurrence);
-  const newQuestionOf = new Map(
-    questions
-      .filter((q) => q.operation === "topic-new")
-      .map((q) => [q.subject, closedProduceSpec(q)]),
-  );
-  for (const entry of wordingGroups(state)) {
-    const spec = wordingProduceSpec(entry);
-    if (open.has(subjectKey(spec))) continue;
-    // Its `topic-new` question is not asked again while an older one is
-    // open: the wording comes after that one.
-    const newQuestion = newQuestionOf.get(entry.group.key);
-    const asked = newQuestion === undefined ? undefined : open.get(subjectKey(newQuestion));
-    wordings.set(
-      entry.group.key,
-      entry.after !== null && asked !== undefined
-        ? wordingProduceSpec({ ...entry, after: asked })
-        : spec,
-    );
-  }
   const asking = new Map<ClosedQuestion, ProduceSpec>();
   for (const question of questions) {
     const spec = closedProduceSpec(question);
     if (open.has(subjectKey(spec))) continue;
     const next = nextAsking(spec, queued);
     if (next !== null) asking.set(question, next);
+  }
+  const newQuestionOf = new Map(
+    questions.filter((q) => q.operation === "topic-new").map((q) => [q.subject, q]),
+  );
+  for (const entry of wordingGroups(state)) {
+    // A wording follows the live asking of its `topic-new` question: the
+    // open one, or the one asked again now. One whose question is closed
+    // for good is not asked: no approval can come for it.
+    let after = entry.after;
+    if (after !== null) {
+      const question = newQuestionOf.get(entry.group.key);
+      const spec = question === undefined ? undefined : closedProduceSpec(question);
+      const fresh = question === undefined ? undefined : asking.get(question);
+      after =
+        (spec === undefined ? undefined : open.get(subjectKey(spec))) ??
+        (fresh === undefined ? undefined : dreamWorkItemBody(fresh).id) ??
+        after;
+      if (queued.get(after)?.state === "closed") continue;
+    }
+    const spec = wordingProduceSpec(after === entry.after ? entry : { ...entry, after });
+    if (open.has(subjectKey(spec))) continue;
+    // Asked again, like its question, when the queue closed its asking.
+    const next = nextAsking(spec, queued);
+    if (next !== null) wordings.set(entry.group.key, next);
   }
   const pending = questions.filter((question) => asking.has(question));
   const specsOf = (q: ClosedQuestion): ProduceSpec[] => {
