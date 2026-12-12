@@ -11,6 +11,12 @@ import {
   type PulseWebItem,
   type PulseWebLastChange,
 } from "../../../../src/core/pulse/web-page.ts";
+import { rightToLeftLetters } from "../../../helpers/unicode-samples.ts";
+
+/** Two words of right-to-left letters, built from Unicode properties. */
+const RIGHT_TO_LEFT = rightToLeftLetters(8);
+const RTL_FIRST = RIGHT_TO_LEFT.slice(0, 4).join("");
+const RTL_SECOND = RIGHT_TO_LEFT.slice(4).join("");
 
 export type { PulseWebItem, PulseWebLastChange };
 
@@ -117,7 +123,7 @@ export const HOSTILE = Object.freeze([
   '<img src="https://pulse.example.org/x.png" onerror="globalThis.pwned = 1">',
   '<a href="javascript:globalThis.pwned=1" onclick="globalThis.pwned = 1">go</a>',
   "**bold** [link](https://pulse.example.org/) ![image](https://pulse.example.org/i.png)",
-  "שלום world مرحبا ‮reversed‬ end",
+  `${RTL_FIRST} world ${RTL_SECOND} \u202ereversed\u202c end`,
 ]);
 
 /** One hostile text marked with the field it fills. */
@@ -179,7 +185,7 @@ export function hostileBoard(): PulseWebBoard {
       }),
     ],
     {
-      language: "ar",
+      language: "fr",
       generated_at: hostile("generated_at", 0),
       last_change_at: hostile("last_change_at", 1),
       markdown_page: hostile("markdown_page", 2),

@@ -221,15 +221,15 @@ const shownAs = (text: string): string[] => renderPulseText(text, "details").spl
 describe("details as blocks inside the quote (change pulse-notices, D6)", () => {
   test("the owner's text shape: the intro, an empty quote line, then each option behind its number", () => {
     expect(shownAs(OWNER_SHAPE)).toEqual([
-      "> Ποια μορφή να πάρει η αναφορά:",
+      "> Quelle forme doit prendre le rapport :",
       ">",
-      "> 1. να μείνει ως έχει",
-      "> 2. να γίνει μία σελίδα",
-      "> 3. να χωριστεί σε δύο αρχεία",
-      "> 4. να μπει σε πίνακα",
-      "> 5. να πάρει γραφήματα",
-      "> 6. να περιμένει ως την Παρασκευή",
-      "> 7. να φύγει εντελώς. Γράψτε τον αριθμό και συνεχίζω.",
+      "> 1. rester tel quel",
+      "> 2. tenir sur une page",
+      "> 3. être coupé en deux fichiers",
+      "> 4. passer dans un tableau",
+      "> 5. recevoir des graphiques",
+      "> 6. attendre jusqu'à vendredi",
+      "> 7. disparaître complètement. Écrivez le numéro et je continue.",
     ]);
   });
 

@@ -21,6 +21,13 @@ import {
 import { webBody, webGroup, webItem } from "./fixtures/web-boards.ts";
 import { Listeners } from "./fixtures/web-http.ts";
 import { pageToken } from "./fixtures/web-token.ts";
+import {
+  capitalised,
+  caselessLetters,
+  ideographs,
+  letterWithLastingMark,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 const listeners = new Listeners();
 const sockets: Socket[] = [];
@@ -365,15 +372,19 @@ describe("the write", () => {
 });
 
 describe("the closure review of the order route (change pulse-project-order)", () => {
-  test("an old: id is checked by the board's own key rule: a key in another script is taken (finding 3)", async () => {
+  test("an old: id is checked by the board's own key rule: a key of letters outside the Latin script is taken (finding 3)", async () => {
+    // A key of lowercase letters outside the Latin script, and one that
+    // holds a combining mark NFC keeps, built from Unicode properties.
+    const [notes] = wordsOutsideLatin(1, 6, "lower");
+    const marked = `${letterWithLastingMark().text}${caselessLetters(3).join("")}-1`;
     const { origin, post, written } = serve();
     const res = await post(
       `/${TOKEN}/order`,
-      good(origin, { order: ["old:σημειώσεις", "old:บันทึก-1"] }),
+      good(origin, { order: [`old:${notes}`, `old:${marked}`] }),
     );
     expect(res.status).toBe(204);
-    expect(written).toEqual([["old:σημειώσεις", "old:บันทึก-1"]]);
-    for (const bad of ["old:Σημειώσεις", "old:notes-", "old:my notes", "old:"]) {
+    expect(written).toEqual([[`old:${notes}`, `old:${marked}`]]);
+    for (const bad of [`old:${capitalised(notes!)}`, "old:notes-", "old:my notes", "old:"]) {
       const refused = serve();
       // oxlint-disable-next-line no-await-in-loop -- one listener per body
       const r = await refused.post(`/${TOKEN}/order`, good(refused.origin, { order: [bad] }));
@@ -383,11 +394,11 @@ describe("the closure review of the order route (change pulse-project-order)", (
 
   test("the largest valid order, 64 ids of the longest form, is read whole (finding 4)", async () => {
     const { origin, post, written } = serve();
-    // 64 distinct keys of 64 code units of three bytes each, every one escaped as JSON may send it.
-    const ids = Array.from({ length: PULSE_PROJECT_ORDER_MAX }, (_, i) => {
-      const head = String.fromCodePoint(0x4e00 + i);
-      return `old:${head}${"丁".repeat(63)}`;
-    });
+    // 64 distinct keys of 64 code units of three bytes each (ideographs,
+    // built from Unicode properties), every one escaped as JSON may send it.
+    const [filler, ...heads] = ideographs(PULSE_PROJECT_ORDER_MAX + 1, 0x4e00);
+    expect(Buffer.byteLength(filler!)).toBe(3);
+    const ids = heads.map((head) => `old:${head}${filler!.repeat(63)}`);
     // Every character of every id is escaped, the `old:` prefix and its colon
     // included: JSON may write any character as a `\uXXXX` escape.
     const escaped =

@@ -91,7 +91,7 @@ const several = (withNew: boolean): PulseWebBoard =>
 
 const outside = (items: ReadonlyArray<PulseWebItem>): PulseWebBoard =>
   webBoard([
-    webGroup({ id: "outside", name: "プロジェクト外", kind: "outside", letters: "q", items }),
+    webGroup({ id: "outside", name: "Hors des projets", kind: "outside", letters: "q", items }),
   ]);
 
 export const NOTIFY_CASES: ReadonlyArray<NotifyCase> = [

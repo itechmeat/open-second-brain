@@ -37,15 +37,15 @@ function topicRec(
   return rec({ physical: clock, kind, topic: TOPIC, body: { authority, ...body } });
 }
 
-/** A topic with decorated lines; the user's own texts are in a script other than the decorations'. */
+/** A topic with decorated lines; the user's own texts are plain English, whatever words decorate them. */
 const RECORDS: ReadonlyArray<StoreRecord> = [
   topicRec("topic-create", { title: "Brain store", scope: "project:o2b" }, "human"),
-  topicRec("milestone", { item: "m1", text: "마이그레이션" }),
+  topicRec("milestone", { item: "m1", text: "Migration" }),
   topicRec("log-entry", {
     item: "l1",
-    text: "파일 하나",
+    text: "One file",
     class: "rejected",
-    reason: "기기 교체",
+    reason: "devices churn",
   }),
 ];
 
@@ -72,12 +72,12 @@ describe("an edit of a page an earlier version rendered", () => {
   test("in other words: kept whole for recovery, nothing for the store, one report line", () => {
     const { texts, keys, lineOf } = page(page26(english()));
     const i = lineOf(":l:rejected:l1");
-    expect(texts[i]).toBe("- 2026-11-02, απορριφθείσα προσέγγιση: 파일 하나, επειδή 기기 교체");
+    expect(texts[i]).toBe("- 2026-11-02, approche rejetée: One file, parce que devices churn");
     const out = reviewedEdits(
       PAGE,
       texts,
       keys,
-      edit(texts, i, texts[i]!.replace("파일 하나", "기기마다 파일 하나")),
+      edit(texts, i, texts[i]!.replace("One file", "One file per device")),
       { earlierVersion: true },
     );
     expect(out).toEqual({ records: [], refusal: "earlier-version", detail: PARKED });
@@ -95,7 +95,7 @@ describe("an edit of a page an earlier version rendered", () => {
   test("in English words: kept the same way, since nothing proves its words", () => {
     const { texts, keys, lineOf } = page(english());
     const m1 = lineOf(":m:m1");
-    const out = reviewedEdits(PAGE, texts, keys, edit(texts, m1, "- [ ] 데이터 마이그레이션"), {
+    const out = reviewedEdits(PAGE, texts, keys, edit(texts, m1, "- [ ] Data migration"), {
       earlierVersion: true,
     });
     expect(out).toEqual({ records: [], refusal: "earlier-version", detail: PARKED });
@@ -110,7 +110,7 @@ describe("an edit of a page this release rendered", () => {
       PAGE,
       texts,
       keys,
-      edit(texts, i, "- 2026-11-02, rejected approach: 기기마다 파일 하나, because 기기 교체"),
+      edit(texts, i, "- 2026-11-02, rejected approach: One file per device, because devices churn"),
     );
     expect(out.refusal).toBeNull();
     expect(out.records.map((r) => [r.kind, r.body])).toEqual([
@@ -119,9 +119,9 @@ describe("an edit of a page this release rendered", () => {
         {
           authority: "human",
           item: "l1",
-          text: "기기마다 파일 하나",
+          text: "One file per device",
           class: "rejected",
-          reason: "기기 교체",
+          reason: "devices churn",
         },
       ],
     ]);

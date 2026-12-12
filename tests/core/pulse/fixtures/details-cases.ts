@@ -5,6 +5,7 @@
  * same function, and the tests of what the two pages draw.
  */
 import type { PulseDetailsBlock } from "../../../../src/core/pulse/details-blocks.ts";
+import { rightToLeftLetters, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 export interface DetailsCase {
   readonly name: string;
@@ -33,25 +34,36 @@ export const ul = (...items: ReadonlyArray<readonly [string, ...string[]]>): Pul
 
 /**
  * The shape of the text the owner could not read: an intro, seven options
- * written inline as "1) ... 2) ...", and a closing sentence, on one line.
+ * written inline as "1) ... 2) ...", and a closing sentence, on one line,
+ * in a language other than English.
  */
 export const OWNER_SHAPE =
-  "Ποια μορφή να πάρει η αναφορά: 1) να μείνει ως έχει 2) να γίνει μία σελίδα " +
-  "3) να χωριστεί σε δύο αρχεία 4) να μπει σε πίνακα 5) να πάρει γραφήματα " +
-  "6) να περιμένει ως την Παρασκευή 7) να φύγει εντελώς. Γράψτε τον αριθμό και συνεχίζω.";
+  "Quelle forme doit prendre le rapport : 1) rester tel quel 2) tenir sur une page " +
+  "3) être coupé en deux fichiers 4) passer dans un tableau 5) recevoir des graphiques " +
+  "6) attendre jusqu'à vendredi 7) disparaître complètement. Écrivez le numéro et je continue.";
 
 const OWNER_BLOCKS: ReadonlyArray<PulseDetailsBlock> = [
-  p("Ποια μορφή να πάρει η αναφορά:"),
+  p("Quelle forme doit prendre le rapport :"),
   ol(
-    ["1)", "να μείνει ως έχει"],
-    ["2)", "να γίνει μία σελίδα"],
-    ["3)", "να χωριστεί σε δύο αρχεία"],
-    ["4)", "να μπει σε πίνακα"],
-    ["5)", "να πάρει γραφήματα"],
-    ["6)", "να περιμένει ως την Παρασκευή"],
-    ["7)", "να φύγει εντελώς. Γράψτε τον αριθμό και συνεχίζω."],
+    ["1)", "rester tel quel"],
+    ["2)", "tenir sur une page"],
+    ["3)", "être coupé en deux fichiers"],
+    ["4)", "passer dans un tableau"],
+    ["5)", "recevoir des graphiques"],
+    ["6)", "attendre jusqu'à vendredi"],
+    ["7)", "disparaître complètement. Écrivez le numéro et je continue."],
   ),
 ];
+
+/** Words of right-to-left letters, built from Unicode properties. */
+const RTL = Array.from({ length: 6 }, (_, i) =>
+  rightToLeftLetters(24)
+    .slice(i * 4, i * 4 + 4)
+    .join(""),
+);
+
+/** Words of caseless letters outside the Latin script, built from Unicode properties. */
+const OUTSIDE = wordsOutsideLatin(4, 4, "caseless");
 
 /** Texts that are drawn as more than one plain paragraph. */
 export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
@@ -196,13 +208,13 @@ export const DETAILS_SPLIT: ReadonlyArray<DetailsCase> = [
   },
   {
     name: "right-to-left text with an inline enumeration",
-    text: "בחרו אחת: 1) להשאיר 2) לסמן 3) למחוק",
-    blocks: [p("בחרו אחת:"), ol(["1)", "להשאיר"], ["2)", "לסמן"], ["3)", "למחוק"])],
+    text: `${RTL[0]} ${RTL[1]}: 1) ${RTL[2]} 2) ${RTL[3]} 3) ${RTL[4]}`,
+    blocks: [p(`${RTL[0]} ${RTL[1]}:`), ol(["1)", RTL[2]!], ["2)", RTL[3]!], ["3)", RTL[4]!])],
   },
   {
     name: "right-to-left lines and a list",
-    text: "السطر الأول\nالسطر الثاني\n- بند",
-    blocks: [p("السطر الأول", "السطر الثاني"), ul(["-", "بند"])],
+    text: `${RTL[0]} ${RTL[1]}\n${RTL[0]} ${RTL[2]}\n- ${RTL[5]}`,
+    blocks: [p(`${RTL[0]} ${RTL[1]}`, `${RTL[0]} ${RTL[2]}`), ul(["-", RTL[5]!])],
   },
   {
     name: "the inline enumeration of a later paragraph",
@@ -241,9 +253,15 @@ export const DETAILS_KEPT: ReadonlyArray<DetailsCase> = [
   kept("a marker glued to its text", "-dash 1.dot *star"),
   kept("markup", "<b>x</b> and [a](http://x) and **bold** and `code` and # heading"),
   kept("a reference to markers", "See 1) above and 2) below"),
-  kept("a reference to markers in another script", "ระหว่าง 1) กับ 2) ไม่มีความแตกต่าง"),
+  kept(
+    "a reference to markers in letters outside the Latin script",
+    `${OUTSIDE[0]} 1) ${OUTSIDE[1]} 2) ${OUTSIDE[2]}${OUTSIDE[3]}`,
+  ),
   kept("a sentence that names two items", "Items 1. and 2. are missing"),
-  kept("a sentence in another script that names two items", "البندان 1. و 2. منجزان"),
+  kept(
+    "a sentence in letters outside the Latin script that names two items",
+    `${OUTSIDE[0]} 1. ${OUTSIDE[1]} 2. ${OUTSIDE[2]}`,
+  ),
   kept("a sentence about steps", "Steps 1. and 2. take an hour"),
   kept("a list of measurements", "1. 5 and 2. 10"),
   kept("a sentence about space", "I have 1. 5 GB free, need 2. 3 GB"),
@@ -316,8 +334,8 @@ export function joinDetailsBlocks(blocks: ReadonlyArray<PulseDetailsBlock>): str
 export function generatedDetails(count: number, seed = 11): string[] {
   const atoms = [
     "word",
-    "λέξη",
-    "מילה",
+    wordsOutsideLatin(1, 4, "lower")[0]!,
+    RTL[0]!,
     "1)",
     "2)",
     "3)",

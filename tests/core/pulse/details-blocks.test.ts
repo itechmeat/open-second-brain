@@ -29,7 +29,7 @@ const linesOf = (text: string): string[] =>
   );
 
 /** A long option behind its number, as an agent writes one inline. */
-const option = (n: number): string => `${n}) ${"ვარიანტი ".repeat(12).trim()}`;
+const option = (n: number): string => `${n}) ${"élément ".repeat(12).trim()}`;
 
 describe("pulseDetailsBlocks", () => {
   test.each(DETAILS_SPLIT.map((c) => [c.name, c] as const))("%s", (_name, c) => {
@@ -51,11 +51,11 @@ describe("pulseDetailsBlocks", () => {
   });
 
   test("a text of 1500 code points is read whole", () => {
-    let text = "რა ავირჩიო:";
+    let text = "Que faut-il choisir :";
     for (let n = 1; codePoints(`${text} ${option(n)}`) <= PULSE_DETAILS_MAX; n += 1) {
       text = `${text} ${option(n)}`;
     }
-    text = text.padEnd(PULSE_DETAILS_MAX, "ა");
+    text = text.padEnd(PULSE_DETAILS_MAX, "é");
     expect(codePoints(text)).toBe(PULSE_DETAILS_MAX);
     const blocks = pulseDetailsBlocks(text);
     expect(blocks.map((b) => b.kind)).toEqual(["paragraph", "ordered"]);

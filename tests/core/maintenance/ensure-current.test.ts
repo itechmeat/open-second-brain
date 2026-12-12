@@ -25,6 +25,7 @@ import { startFakeHttp } from "../../helpers/fake-http.ts";
 import { rewindToPreV14Schema, stampSchemaVersion } from "../../helpers/schema-rewind.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 let configHome: string;
@@ -181,7 +182,9 @@ describe("ensureVaultCurrent", () => {
 });
 
 describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => {
-  const HAN = "向量索引把每一篇笔记切成若干片段并分别计算嵌入以便语义检索".repeat(300);
+  // A note in a script written without word spaces: ideographs (the
+  // Unicode property Ideographic), built from Unicode properties.
+  const UNSPACED = ideographs(28).join("").repeat(300);
 
   function chunkerStamp(): string | null {
     const db = new Database(dbPath(), { readonly: true });
@@ -201,7 +204,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
       return db
         .query<{ content: string; token_count: number }, []>(
           "SELECT c.content, c.token_count FROM chunks c JOIN documents d ON d.id = c.document_id " +
-            "WHERE d.path = 'zh.md' ORDER BY c.chunk_index",
+            "WHERE d.path = 'ideographs.md' ORDER BY c.chunk_index",
         )
         .all();
     } finally {
@@ -211,19 +214,19 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
 
   /**
    * Turn a current index into one built before the stamp existed, holding
-   * the single oversize chunk the old chunker cut for the Han note.
+   * the single oversize chunk the old chunker cut for the note of ideographs.
    */
   function makePreFixIndex(): void {
     const db = new Database(dbPath());
     try {
       db.run("DELETE FROM index_state WHERE key = 'chunker_version'");
       const doc = db
-        .query<{ id: number }, []>("SELECT id FROM documents WHERE path = 'zh.md'")
+        .query<{ id: number }, []>("SELECT id FROM documents WHERE path = 'ideographs.md'")
         .get()!;
       db.run("DELETE FROM chunks WHERE document_id = ? AND chunk_index > 0", [doc.id]);
       db.run(
         "UPDATE chunks SET content = ?, token_count = 1 WHERE document_id = ? AND chunk_index = 0",
-        [HAN, doc.id],
+        [UNSPACED, doc.id],
       );
     } finally {
       db.close();
@@ -232,7 +235,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
 
   test("an index from before the chunker stamp is rebuilt exactly once", async () => {
     bootstrapBrain(vault, { configPath });
-    atomicWriteFileSync(join(vault, "zh.md"), HAN + "\n");
+    atomicWriteFileSync(join(vault, "ideographs.md"), UNSPACED + "\n");
     await ensureVaultCurrent(vault, { background: false }); // a current index
     expect(chunkerStamp()).toBe(String(CHUNKER_VERSION));
 
@@ -259,7 +262,7 @@ describe("ensureVaultCurrent: chunks cut by older chunking rules (#186)", () => 
 
   test("an index first built by an incremental run is current, not stale", async () => {
     bootstrapBrain(vault, { configPath });
-    atomicWriteFileSync(join(vault, "zh.md"), HAN + "\n");
+    atomicWriteFileSync(join(vault, "ideographs.md"), UNSPACED + "\n");
     await indexVault(resolveSearchConfig({ vault, configPath }));
     expect(chunkerStamp()).toBe(String(CHUNKER_VERSION));
     const r = await ensureVaultCurrent(vault, { background: false });

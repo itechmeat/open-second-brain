@@ -31,24 +31,40 @@ import {
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import {
+  astralLetters,
+  capitalised,
+  casedLettersOutsideLatin,
+  ideographs,
+  rightToLeftLetters,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
-/** Sample texts an owner or an agent writes, in three scripts; the first in the board's script. */
-const BOARD_SUMMARY = "Ποια βάση να διαλέξω;";
-const CJK = "数据库";
-const ARABIC = "قاعدة";
+/**
+ * Sample texts an owner or an agent writes, built from Unicode properties:
+ * a question of cased letters outside the Latin script, a word of
+ * ideographs and a word of right-to-left letters.
+ */
+const [head, middle, tail] = wordsOutsideLatin(3, 5, "lower");
+const BOARD_SUMMARY = `${capitalised(head!)} ${middle} ${tail}?`;
+const IDEOGRAPHS = ideographs(3).join("");
+const RIGHT_TO_LEFT = rightToLeftLetters(5).join("");
+/** A sentence end beyond ASCII (Unicode property Sentence_Terminal). */
+const [FAR_STOP] = sentenceTerminalsBeyondAscii(1);
 
 /** A letter of any script but Latin: no fixed word may hold one, whatever the board's script. */
 const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u;
 
-/** A board an earlier release gave the language `el`, holding one open question of project alpha whose summary is in the board's script. */
+/** A board an earlier release gave the language `fr`, holding one open question of project alpha whose summary is in letters outside the Latin script. */
 function nonLatinBoard() {
   const board = boardStore("o2b-pulse-english-");
-  board.setting("pulse.language", "el");
+  board.setting("pulse.language", "fr");
   board.put(claimAndItem({ at: at(0), summary: BOARD_SUMMARY }).records);
   return board;
 }
 
-describe("a board an earlier release gave the language el", () => {
+describe("a board an earlier release gave a language other than English", () => {
   test("the Markdown page has English fixed words and the agent's summary untouched", () => {
     const board = nonLatinBoard();
     try {
@@ -144,7 +160,7 @@ describe("the fixed sentences a snapshot holds", () => {
           at: at(3),
           authority: "human",
           fixed: true,
-          text: "\u0388\u03ba\u03bb\u03b5\u03b9\u03c3\u03b5.",
+          text: "Fermé par le propriétaire depuis un terminal.",
         }),
         transitionRec({
           item: seen,
@@ -153,7 +169,7 @@ describe("the fixed sentences a snapshot holds", () => {
           authority: "human",
           fixed: true,
           via: "seen",
-          text: "\u03a0\u03c1\u03bf\u03b2\u03bb\u03ae\u03b8\u03b7\u03ba\u03b5.",
+          text: "Marqué comme vu par le propriétaire sur la page.",
         }),
       ]);
       const { snapshot } = board.refresh(at(10));
@@ -172,21 +188,22 @@ describe("the fixed sentences a snapshot holds", () => {
 });
 
 describe("no spoken text is refused for its script", () => {
-  test("a spoken text in any script passes, and so does a Latin word inside another script", () => {
+  test("a spoken text in any script passes, and so does a Latin word among letters outside the Latin script", () => {
     expect(spokenTextProblem(BOARD_SUMMARY, NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${ARABIC}.`, NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${CJK}。`, NO_TOKENS, "spoken_text")).toBeNull();
-    expect(spokenTextProblem(`${ARABIC} merge.`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${RIGHT_TO_LEFT}.`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${IDEOGRAPHS}${FAR_STOP}`, NO_TOKENS, "spoken_text")).toBeNull();
+    expect(spokenTextProblem(`${RIGHT_TO_LEFT} merge.`, NO_TOKENS, "spoken_text")).toBeNull();
   });
 });
 
 describe("texts in any script are counted by code points", () => {
+  // Letters built from Unicode properties, one per property.
   const scripts = [
-    ["Armenian", "ժ"],
-    ["CJK", "字"],
-    ["Arabic", "ع"],
+    ["a cased letter outside the Latin script", casedLettersOutsideLatin(1)[0]!.lower],
+    ["an ideograph", ideographs(1)[0]!],
+    ["a right-to-left letter", rightToLeftLetters(1)[0]!],
     // A letter beyond the Basic Multilingual Plane is two UTF-16 units and one code point.
-    ["CJK extension B", "\u{20000}"],
+    ["a letter beyond the Basic Multilingual Plane", astralLetters(1)[0]!],
   ] as const;
 
   for (const [name, letter] of scripts) {

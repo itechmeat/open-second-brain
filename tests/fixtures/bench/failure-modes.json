@@ -72,10 +72,10 @@
       ]
     },
     {
-      "id": "q-fidelity-non-latin",
+      "id": "q-fidelity-not-english",
       "category": "write_fidelity",
-      "intake_text": "Απόφαση: περιορισμός της δεξαμενής σε ενενήντα συνδέσεις.\nΑνοιχτό ερώτημα: ποιος είναι υπεύθυνος για τη διάθεση;",
-      "expected_labels": ["απόφαση", "ανοιχτό_ερώτημα"],
+      "intake_text": "Décision: limiter le pool à quatre-vingt-dix connexions.\nÉtape suivante: désigner le responsable de la disponibilité.",
+      "expected_labels": ["décision", "étape_suivante"],
       "expected_provenance": [
         "id",
         "kind",

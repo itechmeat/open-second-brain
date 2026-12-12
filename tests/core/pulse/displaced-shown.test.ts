@@ -120,7 +120,7 @@ describe("a 2.2.0 collision: the holder answered, the displaced item open", () =
     ]);
     expect(block).not.toMatch(/@|dev-[ab]/);
     expect(block.length).toBeLessThanOrEqual(PULSE_BLOCK_CHARS);
-    board.setting("pulse.language", "ko");
+    board.setting("pulse.language", "fr");
     // A language an earlier release stored changes nothing: the marks stay English.
     expect(blockOn(board.root, "dev-a", "alpha").split("\n")[2]).toBe(
       "=1 (number is changing) question blocked: Lost one",

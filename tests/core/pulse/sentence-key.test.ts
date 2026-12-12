@@ -210,7 +210,7 @@ type SpokenOf = "null" | "null, summary kept" | "summary" | "writer";
 /** What `language` of a change is: the tag the writing agent stated, or `null`. */
 type LanguageOf = "stated" | "null";
 /** The tag every agent of the handler's board states (`owner_language`). */
-const STATED = "pt-BR";
+const STATED = "fr-CA";
 
 /** One row of the per-op table the contract document shows. */
 interface Row {
@@ -1067,8 +1067,7 @@ describe("a queue an earlier release wrote", () => {
   test("its changes get a key filled in; their text stands as written, and no fixed sentence is spoken", () => {
     // A sentence 2.6.x stored in another language, for an owner's close the
     // snapshot no longer holds; one in English; and an agent's own words.
-    const stored =
-      "\u039a\u03bb\u03b5\u03af\u03c3\u03c4\u03b7\u03ba\u03b5 \u03b1\u03c0\u03cc \u03c4\u03bf\u03bd \u03b9\u03b4\u03b9\u03bf\u03ba\u03c4\u03ae\u03c4\u03b7.";
+    const stored = "Fermé par le propriétaire.";
     const changes = namedQueueChanges(
       queueOf(
         {

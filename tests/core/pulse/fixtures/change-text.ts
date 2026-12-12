@@ -16,17 +16,17 @@ export const LINES_CHANGE_TEXT = "The work lines changed for this test.";
 /**
  * The sentence for the ear a test gives a change of an item when it is not
  * its subject: a plain sentence with no digit, address or token, so the
- * rule for the ear accepts it. No board refuses a letter for its script
- * (change pulse-writing-language); this one is in a non-Latin script only
- * so that the samples are not all English.
+ * rule for the ear accepts it. No board refuses a text for its language
+ * (change pulse-writing-language); this one is not English only so that
+ * the samples are not all English.
  */
-export const SPOKEN_TEXT = "Το στοιχείο άλλαξε για τη δοκιμή.";
+export const SPOKEN_TEXT = "Cet élément a changé pour le test.";
 
 /**
  * The sentence for the ear a test gives a write of the work lines when it
- * is not its subject; a plain sentence too, in another non-Latin script.
+ * is not its subject; a plain sentence too, not in English either.
  */
-export const LINES_SPOKEN_TEXT = "作業の行はテストのために変わりました。";
+export const LINES_SPOKEN_TEXT = "Les lignes de travail ont changé pour le test.";
 
 /** The actions of a write that change an item, and so carry a change text. */
 const ITEM_ACTIONS: ReadonlySet<string> = new Set([

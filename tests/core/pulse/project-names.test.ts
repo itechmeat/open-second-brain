@@ -14,6 +14,20 @@ import {
   pulseNamesValueProblem,
   splitPulseNameEntry,
 } from "../../../src/core/pulse/project-names.ts";
+import {
+  capitalised,
+  caselessLetters,
+  letterWithLastingMark,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
+
+/**
+ * Words of cased letters outside the Latin script, and a word that holds a
+ * combining mark NFC keeps, built from Unicode properties.
+ */
+const [work, main] = wordsOutsideLatin(2, 4, "lower");
+const MAIN_WORK = `${capitalised(main!)} ${work}`;
+const MARKED = `${letterWithLastingMark().text}${caselessLetters(2).join("")}`;
 
 /** Every character of the board's one rule of a line break, found by the rule itself. */
 const LINE_BREAKS = Array.from({ length: 0x2030 }, (_, cp) => String.fromCodePoint(cp)).filter(
@@ -24,8 +38,8 @@ describe("an entry is split at its first ASCII space", () => {
   const cases: ReadonlyArray<readonly [string, string, string]> = [
     ["my-app My App", "my-app", "My App"],
     ["my-app My App 2", "my-app", "My App 2"],
-    ["έργο-1 Κύριο έργο 2", "έργο-1", "Κύριο έργο 2"],
-    ["हिन्दी-1 Main site", "हिन्दी-1", "Main site"],
+    [`${work}-1 ${MAIN_WORK} 2`, `${work}-1`, `${MAIN_WORK} 2`],
+    [`${MARKED}-1 Main site`, `${MARKED}-1`, "Main site"],
   ];
   for (const [entry, key, name] of cases) {
     test(`${entry} is the key ${key} and the name ${name}`, () => {
@@ -90,7 +104,7 @@ describe("the rule of a name", () => {
     ["ma", "another project's letters"],
     ["my-app", "another project's key"],
     ["My App", "another project's name"],
-    ["Κύριο έργο", "a name in another script"],
+    [MAIN_WORK, "a name in letters outside the Latin script"],
   ];
   for (const [name, why] of passes) {
     test(`${why} passes`, () => {

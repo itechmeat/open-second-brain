@@ -1,7 +1,7 @@
 {
   "schema": "o2b.bench.v2",
   "fixture": "failure-modes",
-  "fixture_hash": "96fe4f97194696ed",
+  "fixture_hash": "74c5e9e39cae9c79",
   "quality": {
     "passed": 7,
     "total": 7,
@@ -37,7 +37,7 @@
       "pass": true
     },
     {
-      "id": "q-fidelity-non-latin",
+      "id": "q-fidelity-not-english",
       "category": "write_fidelity",
       "pass": true
     },

@@ -20,6 +20,7 @@ import {
   type GateMode,
   type StampTokens,
 } from "../../../src/core/integrity/stamp.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 function assertNever(value: never): never {
   throw new Error(`unhandled gate mode: ${String(value)}`);
@@ -114,11 +115,13 @@ describe("compareStamps", () => {
   });
 
   test("is domain-agnostic: arbitrary field names are compared the same way", () => {
+    // A field name of ideographs, built from Unicode properties.
+    const other = ideographs(3).join("");
     const found = compareStamps(
-      { "some.unrelated/field": "x", 另一个: "y" },
-      { "some.unrelated/field": "x", 另一个: "z" },
+      { "some.unrelated/field": "x", [other]: "y" },
+      { "some.unrelated/field": "x", [other]: "z" },
     );
-    expect(found).toEqual([{ field: "另一个", expected: "y", actual: "z" }]);
+    expect(found).toEqual([{ field: other, expected: "y", actual: "z" }]);
   });
 
   test("each mismatch record is frozen", () => {

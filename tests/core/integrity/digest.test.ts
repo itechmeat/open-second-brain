@@ -29,6 +29,11 @@ import {
   sha256Hex,
   sha256HexOfFile,
 } from "../../../src/core/integrity/digest.ts";
+import {
+  ideographs,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 /** Independently recomputed, so the test does not restate the implementation. */
 function referenceSha256(input: string | Uint8Array): string {
@@ -56,14 +61,16 @@ describe("sha256Hex", () => {
     expect(sha256Hex(text)).toBe(sha256Hex(new TextEncoder().encode(text)));
   });
 
-  test("is stable over non-Latin text and treats it as opaque bytes", () => {
+  test("is stable over text outside the Latin script and treats it as opaque bytes", () => {
     // No natural-language handling anywhere in the digest path: the only
     // property asserted is that the same bytes give the same digest and
-    // different bytes do not.
+    // different bytes do not. Beside accented text, the samples are built
+    // from Unicode properties: cased letters outside the Latin script,
+    // ideographs and right-to-left letters.
     const samples = [
-      "κανόνας του χειριστή",
-      "運用者の規則",
-      "قاعدة المشغل",
+      wordsOutsideLatin(3, 5, "lower").join(" "),
+      ideographs(6).join(""),
+      rightToLeftLetters(10).join(""),
       "règle de l'opérateur",
     ];
     for (const sample of samples) {

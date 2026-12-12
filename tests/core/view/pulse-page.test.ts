@@ -988,7 +988,7 @@ describe("the layout of the page (design D7)", () => {
       renderPulsePage(snapshotOfRecords(records, at(0) + DAY, language)).split("\n")[4];
     // Seconds are dropped, never rounded up.
     expect(header("en")).toStartWith("Last change: 2026-11-02 23:07 UTC. ");
-    expect(header("ja")).toStartWith("Last change: 2026-11-02 23:07 UTC. ");
+    expect(header("fr")).toStartWith("Last change: 2026-11-02 23:07 UTC. ");
     expect(renderPulsePage(snapshotOfRecords([], at(0))).split("\n")[4]).toStartWith(
       "Last change: none. ",
     );
@@ -1029,8 +1029,8 @@ describe("the layout of the page (design D7)", () => {
         n: 1,
         at: at(0),
         project: "beta",
-        summary: "Ποια βάση παίρνουμε για την έκδοση;",
-        details: "Χρειάζεται ως την Τετάρτη.",
+        summary: "Quelle base retenir pour la version à venir ?",
+        details: "Réponse nécessaire avant mercredi.",
       }),
       itemRec({
         ref: ids[1]!,
@@ -1039,7 +1039,7 @@ describe("the layout of the page (design D7)", () => {
         at: at(1),
         project: "beta",
         kind: "approval",
-        summary: "Μπορούμε να κυκλοφορήσουμε την Παρασκευή;",
+        summary: "Peut-on sortir la version vendredi, comme prévu ?",
       }),
       itemRec({
         ref: ids[2]!,
@@ -1047,7 +1047,7 @@ describe("the layout of the page (design D7)", () => {
         n: 3,
         at: at(2),
         project: "beta",
-        summary: "Ποια θύρα να ανοίξουμε;",
+        summary: "Quel port faut-il ouvrir côté serveur ?",
         deadline: "2026-11-04",
       }),
       itemRec({
@@ -1058,9 +1058,9 @@ describe("the layout of the page (design D7)", () => {
         agent: "agent-2",
         kind: "action",
         waiting: "continuing",
-        meanwhile: "ετοιμάζω τη μετάβαση",
+        meanwhile: "je prépare la migration",
         deadline: "2026-11-06",
-        summary: "Ανανέωση του κλειδιού πρόσβασης",
+        summary: "Renouveler la clé du serveur",
       }),
       itemRec({
         ref: ids[4]!,
@@ -1068,20 +1068,20 @@ describe("the layout of the page (design D7)", () => {
         n: 5,
         at: at(4),
         kind: "notice",
-        summary: "Η κατασκευή ήταν κόκκινη",
+        summary: "La compilation était rouge",
       }),
       linesRec({
         agent: "agent-2",
-        now: "Γράφω τα τεστ της σελίδας",
-        recent: ["Ανέλυσα την αναφορά"],
-        next: ["Κυκλοφορία της έκδοσης"],
+        now: "Écriture des tests de la page",
+        recent: ["Rapport analysé"],
+        next: ["Déploiement de la version"],
         at: at(10),
       }),
-      answerRec({ item: ids[1]!, text: "ναι, την Παρασκευή", at: at(20) }),
+      answerRec({ item: ids[1]!, text: "oui, vendredi", at: at(20) }),
       closeRec({ item: ids[2]!, ref: ref(at(25)), at: at(25), answer: "8080" }),
       closeRec({ item: ids[4]!, ref: ref(at(30)), at: at(30), state: "withdrawn" }),
     ];
-    const rendered = renderPulsePage(snapshotOfRecords(records, at(60), "el"));
+    const rendered = renderPulsePage(snapshotOfRecords(records, at(60), "fr"));
     expect(rendered).toBe(
       [
         VIEW_PULSE_MARKER,
@@ -1093,34 +1093,45 @@ describe("the layout of the page (design D7)", () => {
         "",
         "## beta",
         "",
-        "=1 open · question · blocked · agent-1 · since 2026-11-02: Ποια βάση παίρνουμε για την έκδοση;",
-        "> Χρειάζεται ως την Τετάρτη.",
+        "=1 open · question · blocked · agent-1 · since 2026-11-02: Quelle base retenir pour la version à venir ?",
+        "> Réponse nécessaire avant mercredi.",
         "",
-        "=2 answered (waits for the agent) · approval · blocked · agent-1 · since 2026-11-02: Μπορούμε να κυκλοφορήσουμε την Παρασκευή;",
+        "=2 answered (waits for the agent) · approval · blocked · agent-1 · since 2026-11-02: Peut-on sortir la version vendredi, comme prévu ?",
         "",
-        "=3 done 2026-11-02 · question: Ποια θύρα να ανοίξουμε; — answer: 8080",
+        "=3 done 2026-11-02 · question: Quel port faut-il ouvrir côté serveur ? — answer: 8080",
         "",
         "## alpha",
         "",
-        "=4 open · action · continuing · agent-2 · since 2026-11-02 · by 2026-11-06: Ανανέωση του κλειδιού πρόσβασης",
-        "Meanwhile: ετοιμάζω τη μετάβαση",
+        "=4 open · action · continuing · agent-2 · since 2026-11-02 · by 2026-11-06: Renouveler la clé du serveur",
+        "Meanwhile: je prépare la migration",
         "",
-        "- now: Γράφω τα τεστ της σελίδας",
-        "- recent: Ανέλυσα την αναφορά",
-        "- next: Κυκλοφορία της έκδοσης",
+        "- now: Écriture des tests de la page",
+        "- recent: Rapport analysé",
+        "- next: Déploiement de la version",
         "",
-        "=5 withdrawn 2026-11-02 · notice: Η κατασκευή ήταν κόκκινη",
+        "=5 withdrawn 2026-11-02 · notice: La compilation était rouge",
         "",
         "## Outside projects",
         "",
       ].join("\n"),
     );
-    // The record texts are the only letters beyond the Latin script on the page.
-    const fixed = rendered.replaceAll(
-      /Ποια βάση παίρνουμε για την έκδοση;|Χρειάζεται ως την Τετάρτη\.|Μπορούμε να κυκλοφορήσουμε την Παρασκευή;|Ποια θύρα να ανοίξουμε;|Ανανέωση του κλειδιού πρόσβασης|ετοιμάζω τη μετάβαση|Γράφω τα τεστ της σελίδας|Ανέλυσα την αναφορά|Κυκλοφορία της έκδοσης|Η κατασκευή ήταν κόκκινη/gu,
-      "",
-    );
-    expect(fixed).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
+    // The record texts are the only letters beyond ASCII on the page: each
+    // holds one, and no fixed word does.
+    const texts = [
+      "Quelle base retenir pour la version à venir ?",
+      "Réponse nécessaire avant mercredi.",
+      "Peut-on sortir la version vendredi, comme prévu ?",
+      "Quel port faut-il ouvrir côté serveur ?",
+      "Renouveler la clé du serveur",
+      "je prépare la migration",
+      "Écriture des tests de la page",
+      "Rapport analysé",
+      "Déploiement de la version",
+      "La compilation était rouge",
+    ];
+    for (const written of texts) expect(written).toMatch(/(?![A-Za-z])\p{L}/u);
+    const fixed = texts.reduce((left, written) => left.replaceAll(written, ""), rendered);
+    expect(fixed).not.toMatch(/(?![A-Za-z])\p{L}/u);
   });
 });
 
@@ -1177,7 +1188,7 @@ describe("the line of the outdated servers", () => {
     "the board: restart their sessions.";
   test("the line, singular and plural, after the header, English on a board in another language too", () => {
     const en = snapshotOfRecords([], NOW);
-    const other = snapshotOfRecords([], NOW, "ar");
+    const other = snapshotOfRecords([], NOW, "fr");
     const cases: Array<[typeof en, number, string]> = [
       [en, 1, EN_ONE],
       [en, 2, EN_TWO],
@@ -1323,7 +1334,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       "Last change: 2026-11-02 09:45 UTC. " +
         "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
     );
-    expect(linesOf(records, "pt-BR")[4]).toBe(
+    expect(linesOf(records, "fr-CA")[4]).toBe(
       "Last change: 2026-11-02 09:45 UTC. " +
         "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently.",
     );
@@ -1387,7 +1398,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       "=o2b2 withdrawn 2026-11-02 · notice: item 2",
       "=o2b1 seen 2026-11-02 · notice: item 1",
     ]);
-    expect(linesOf(records, "ko").filter((line) => line.startsWith("=o2b"))).toEqual([
+    expect(linesOf(records, "fr").filter((line) => line.startsWith("=o2b"))).toEqual([
       "=o2b2 withdrawn 2026-11-02 · notice: item 2",
       "=o2b1 seen 2026-11-02 · notice: item 1",
     ]);
@@ -1417,7 +1428,7 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
       "=o2b1 replaced by o2b3 2026-11-02 · notice: item 1",
       "=o2b2 replaced by o2b3 2026-11-02 · notice: item 2",
     ]);
-    expect(linesOf(records, "tr").filter((line) => /^(=o2b|Replaces)/.test(line))).toEqual([
+    expect(linesOf(records, "fr").filter((line) => /^(=o2b|Replaces)/.test(line))).toEqual([
       "=o2b3 notice · agent-1 · since 2026-11-02: item 3",
       "Replaces: o2b1, o2b2",
       "=o2b1 replaced by o2b3 2026-11-02 · notice: item 1",
@@ -1542,14 +1553,19 @@ describe("the notices on the page (change pulse-notices, D6)", () => {
 
   test("a page in another language counts the notices as news in English, the summaries as written", () => {
     const { records } = alpha([
-      { n: 1, kind: "notice", summary: "הבנייה נכשלה" },
-      { n: 2, kind: "notice", summary: "הגרסה יצאה" },
-      { n: 3, kind: "notice", summary: "ההעברה הסתיימה" },
+      { n: 1, kind: "notice", summary: "La compilation a échoué" },
+      { n: 2, kind: "notice", summary: "La version est publiée" },
+      { n: 3, kind: "notice", summary: "La migration est terminée" },
     ]);
-    const rendered = linesOf(records, "he").join("\n");
+    const rendered = linesOf(records, "fr").join("\n");
     expect(rendered).toContain("3 news");
     expect(rendered).toContain("News: 3");
-    const fixed = rendered.replaceAll(/הבנייה נכשלה|הגרסה יצאה|ההעברה הסתיימה/gu, "");
-    expect(fixed).not.toMatch(/(?!\p{Script=Latin})\p{L}/u);
+    // The summaries are the only letters beyond ASCII on the page.
+    const fixed = [
+      "La compilation a échoué",
+      "La version est publiée",
+      "La migration est terminée",
+    ].reduce((left, written) => left.replaceAll(written, ""), rendered);
+    expect(fixed).not.toMatch(/(?![A-Za-z])\p{L}/u);
   });
 });

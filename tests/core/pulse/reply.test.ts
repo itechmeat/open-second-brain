@@ -30,6 +30,7 @@ import {
   ref,
   slotRec,
 } from "./fixtures/records.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 /** The board's snapshot and index file of `records` at `now`, through `refreshPulse` on a test store. */
 const snapshotOf = (records: StoreRecord[], now: number = at(60)): BoardFiles =>
@@ -350,8 +351,11 @@ function crowdedUnderOne(count: number, summary: (i: number) => string): StoreRe
 /** The plain summary of the item `i` of {@link crowdedUnderOne}. */
 const itemSummary = (i: number): string => `Item ${i}`;
 
-/** A 400-code-point summary of CJK whose first characters name `i`. */
-const longSummary = (i: number): string => `${String(i).padStart(3, "0")}${"\u7D30".repeat(397)}`;
+/** One ideograph, built from Unicode properties. */
+const [IDEOGRAPH] = ideographs(1);
+
+/** A 400-code-point summary of ideographs whose first characters name `i`. */
+const longSummary = (i: number): string => `${String(i).padStart(3, "0")}${IDEOGRAPH!.repeat(397)}`;
 
 /** `longSummary(i)` as the hook's candidate list cuts it: 80 code points, the last an ellipsis. */
 const cutSummary = (i: number): string => `${[...longSummary(i)].slice(0, 79).join("")}…`;
@@ -455,7 +459,7 @@ describe("the line of one number (renderReplyLines)", () => {
   });
 
   test("a spelling that names 21 items lists five with 80 code points of summary, the count of the rest, and keeps its closing instruction", () => {
-    // 21 items under one number, each with a 400-code-point CJK summary.
+    // 21 items under one number, each with a 400-code-point summary of ideographs.
     const board = snapshotOf(crowdedUnderOne(21, longSummary));
     expect(board.index.spellings["1"]).toHaveLength(21);
     expect(PULSE_REPLY_CANDIDATES).toBe(5);
@@ -595,8 +599,8 @@ describe("the item's text in the hook's lines is data (review of step S5)", () =
       // The summary's one quotation mark pair is the label's: none of its own is left.
       expect(line.split('"')).toHaveLength(3);
     }
-    const th = boardOfRecords(records, at(60), "th");
-    expect(renderReplyLine(th, "gf", "o2b4", "insist")).toStartWith(
+    const otherBoard = boardOfRecords(records, at(60), "fr-CA");
+    expect(renderReplyLine(otherBoard, "gf", "o2b4", "insist")).toStartWith(
       `Pulse =o2b4 (question, open, project o2b), ${DATA} The owner`,
     );
   });
@@ -681,15 +685,15 @@ describe("five reply lines are read in their order of survival, and the rest are
       otherProject("o2b4", "o2b"),
       "Pulse: 3 reply lines of the owner were not read. Tell the owner to send them again.",
     ]);
-    const ka = boardOfRecords(
+    const nonEnglish = boardOfRecords(
       [projectRec({ key: "o2b", id: ref(at(0)), letters: "o2b", at: at(0) })],
       at(60),
-      "ka",
+      "fr",
     );
     expect(
       renderReplyLines(
-        ka.snapshot,
-        ka.index,
+        nonEnglish.snapshot,
+        nonEnglish.index,
         "gf",
         replyLines("=ab1 x\n=ab2 x\n=ab3 x\n=ab4 x\n=ab5 x\n=ab6 x\n=ab7 x"),
       ).at(-1),

@@ -237,15 +237,16 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
     expect(report.questions[0]!.failure).toContain("confidence_score");
   }, 60_000);
 
-  test("a non-Latin fixture scores on structure, not on a word list", async () => {
+  test("a fixture that is not English scores on structure, not on a word list", async () => {
     const report = await runMemoryBench({ fixture: fixture(), runsDir });
-    const nonLatin = report.questions.find((q) => q.id === "q-fidelity-non-latin")!;
-    expect(nonLatin.pass).toBe(true);
+    const notEnglish = report.questions.find((q) => q.id === "q-fidelity-not-english")!;
+    expect(notEnglish.pass).toBe(true);
     // And it really did extract - a pass over zero records would be a lie.
     const raw = JSON.parse(
-      readFileSync(join(runsDir, report.run_id, "results", "q-fidelity-non-latin.json"), "utf8"),
+      readFileSync(join(runsDir, report.run_id, "results", "q-fidelity-not-english.json"), "utf8"),
     ) as { labels: string[]; dedup_stable: boolean };
-    expect(raw.labels).toEqual(["απόφαση", "ανοιχτό_ερώτημα"]);
+    // The labels are case-folded, a capital beyond ASCII included.
+    expect(raw.labels).toEqual(["décision", "étape_suivante"]);
     expect(raw.dedup_stable).toBe(true);
   }, 60_000);
 });

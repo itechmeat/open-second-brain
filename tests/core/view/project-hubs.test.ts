@@ -12,6 +12,11 @@ import { isRetiringPageShape } from "../../../src/core/view/page-path.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { projectHubPages, projectHubPagesOf } from "../../../src/core/view/project-hubs.ts";
 import { topicFolders } from "../../../src/core/view/topic-pages.ts";
+import {
+  codePointsWhere,
+  OUTSIDE_LATIN_LETTER,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 
 const T0 = Date.UTC(2026, 10, 1);
@@ -30,11 +35,13 @@ function create(scope: string, title: string): StoreRecord {
 }
 
 test("one hub per project a shared topic names, with names safe on every file system", () => {
+  // A project key of lowercase letters outside the Latin script keeps them in its file name.
+  const outsideLatin = wordsOutsideLatin(1, 7, "lower")[0]!;
   const shared = [
     create("project:atlas", "One"),
     create("project:atlas", "Two"),
     create("project:con", "Three"),
-    create("project:նախագիծ", "Չորս"),
+    create(`project:${outsideLatin}`, "Four"),
     create("personal", "Five"),
   ];
   const secret = create("project:hidden", "Six");
@@ -42,7 +49,7 @@ test("one hub per project a shared topic names, with names safe on every file sy
   expect([...projectHubPages(fold)]).toEqual([
     ["atlas", "hubs/atlas.md"],
     ["con", "hubs/con-project.md"],
-    ["նախագիծ", "hubs/նախագիծ.md"],
+    [outsideLatin, `hubs/${outsideLatin}.md`],
   ]);
   for (const page of projectHubPages(fold).values()) expect(isRetiringPageShape(page)).toBe(true);
   expect(isRetiringPageShape("hubs/con.md")).toBe(false);
@@ -62,10 +69,33 @@ function at(physical: number, scope: string, title = `Topic of ${scope}`): Store
   });
 }
 
+/**
+ * Two different lowercase letters outside the Latin script that share one
+ * uppercase form: a file system that ignores case holds two keys that
+ * differ only in them as one name.
+ */
+function lowercaseLettersOfOneUpper(): readonly [string, string] {
+  const [letter] = codePointsWhere((ch) => {
+    if (!/\p{Ll}/u.test(ch) || !OUTSIDE_LATIN_LETTER.test(ch)) return false;
+    const upper = ch.toUpperCase();
+    const other = upper.toLowerCase();
+    return (
+      [...upper].length === 1 &&
+      [...other].length === 1 &&
+      other !== ch &&
+      /\p{Ll}/u.test(other) &&
+      OUTSIDE_LATIN_LETTER.test(other)
+    );
+  }, 1);
+  return [letter!, letter!.toUpperCase().toLowerCase()];
+}
+
 test("two projects never share a hub file, on a file system that ignores case too", () => {
   // The older project keeps its name; a newer one that would collide takes a suffix.
-  const older = [at(T0, "project:con-project"), at(T0 + 1, "project:λόγοσ")];
-  const newer = [at(T0 + 10, "project:con"), at(T0 + 11, "project:λόγος")];
+  const [one, other] = lowercaseLettersOfOneUpper();
+  const stem = wordsOutsideLatin(1, 3, "lower")[0]!;
+  const older = [at(T0, "project:con-project"), at(T0 + 1, `project:${stem}${other}`)];
+  const newer = [at(T0 + 10, "project:con"), at(T0 + 11, `project:${stem}${one}`)];
   const before = projectHubPages(foldTopics(older));
   const hubs = projectHubPages(foldTopics([...older, ...newer]));
   expect(hubs.size).toBe(4);

@@ -1120,7 +1120,7 @@ describe("a change of the settings alone (A9, A11)", () => {
     expect(board()).toContain("First item");
     expect(board()).toContain("# Pulse board");
     const pulseShards = shardBytes();
-    setLanguage("ja");
+    setLanguage("fr");
     const result = refresh(Date.now() + 5 * SECOND, handle, asWriter);
     expect(result.rebuilt).toBe(true);
     expect(result.changes).toEqual({ changes: [], line_changes: [], project_changes: [] });
@@ -1142,7 +1142,7 @@ describe("a change of the settings alone (A9, A11)", () => {
     "settings that cannot be read whole are read again at the next entry point",
     () => {
       raise("first");
-      setLanguage("de");
+      setLanguage("fr-CA");
       expect(refresh(Date.now() + SECOND).snapshot.language).toBe("en");
       const [shard] = listShards(partitionDir(store.root, "shared"), { stream: "settings" });
       chmodSync(shard!.path, 0o000);
@@ -1163,7 +1163,7 @@ describe("a change of the settings alone (A9, A11)", () => {
   test("the cheap check alone sees the new settings shard, with no board entry point", () => {
     raise("first");
     expect(refresh().rebuilt).toBe(false);
-    setLanguage("el");
+    setLanguage("fr-BE");
     const result = refresh(Date.now() + 5 * SECOND);
     expect(result.rebuilt).toBe(true);
     expect(result.snapshot.language).toBe("en");
@@ -1552,7 +1552,7 @@ describe("the spoken name and the actor of a change (change pulse-spoken-name)",
       raiseRec({ at: at(1), item: ref(at(1)), project_id: "outside", n: 1, summary: "of nobody" }),
     ]);
     expect(refresh(at(2)).changes.changes).toEqual([]);
-    setSetting("pulse.language", "ka");
+    setSetting("pulse.language", "fr");
     put([
       raiseRec({
         at: at(3),

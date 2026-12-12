@@ -261,7 +261,7 @@ describe("the block of a group (pulseSessionBlock)", () => {
 
   test("a language an earlier release stored is not named; the block is the one of a store without it", () => {
     const { records } = items([{ summary: "x" }]);
-    expect(blockOf(records, "alpha", { language: "de", full: true })).toBe(
+    expect(blockOf(records, "alpha", { language: "fr", full: true })).toBe(
       blockOf(records, "alpha", { full: true }),
     );
   });

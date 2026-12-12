@@ -20,6 +20,12 @@ import {
   topicPagePath,
 } from "../../../src/core/view/topic-pages.ts";
 import { RESERVED_DEVICE_NAME_RE } from "../../../src/core/view/page-path.ts";
+import {
+  capitalised,
+  codePointsWhere,
+  OUTSIDE_LATIN_LETTER,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 
@@ -56,11 +62,36 @@ test("an empty title takes the id tail, so `untitled` is never two topics' name"
   expect(nameOf(b!.folder)).toBe(`untitled-${tail(b!.id)}`);
 });
 
+/**
+ * Two different lowercase letters outside the Latin script that share one
+ * uppercase form: a file system that ignores case holds two words that
+ * differ only in them as one name.
+ */
+function lowercaseLettersOfOneUpper(): readonly [string, string] {
+  const [letter] = codePointsWhere((ch) => {
+    if (!/\p{Ll}/u.test(ch) || !OUTSIDE_LATIN_LETTER.test(ch)) return false;
+    const upper = ch.toUpperCase();
+    const other = upper.toLowerCase();
+    return (
+      [...upper].length === 1 &&
+      [...other].length === 1 &&
+      other !== ch &&
+      /\p{Ll}/u.test(other) &&
+      OUTSIDE_LATIN_LETTER.test(other)
+    );
+  }, 1);
+  return [letter!, letter!.toUpperCase().toLowerCase()];
+}
+
 test("two names that one case-blind file system holds as one take apart", () => {
-  // Final and medial sigma are both lowercase and upper-case alike.
-  const [a, b] = foldersOf(["Λόγος", "Λόγοσ"]);
-  expect(nameOf(a!.folder)).toBe("λόγος");
-  expect(nameOf(b!.folder)).toBe(`λόγοσ-${tail(b!.id)}`);
+  // Both letters are lowercase, and they are upper-case alike.
+  const [one, other] = lowercaseLettersOfOneUpper();
+  const stem = wordsOutsideLatin(1, 3, "lower")[0]!;
+  expect(one).not.toBe(other);
+  expect(one.toUpperCase()).toBe(other.toUpperCase());
+  const [a, b] = foldersOf([capitalised(`${stem}${one}`), capitalised(`${stem}${other}`)]);
+  expect(nameOf(a!.folder)).toBe(`${stem}${one}`);
+  expect(nameOf(b!.folder)).toBe(`${stem}${other}-${tail(b!.id)}`);
 });
 
 test("a topic's archive name has no space and never is another topic's page name", () => {

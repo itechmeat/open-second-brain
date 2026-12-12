@@ -39,6 +39,13 @@ import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import {
+  capitalised,
+  ideographs,
+  rightToLeftLetters,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
@@ -105,18 +112,33 @@ function expectNoBoardLanguage(answer: unknown): void {
   expect(JSON.stringify(answer)).not.toMatch(/board language/i);
 }
 
-/** Samples of a sentence for the ear in four scripts; none is privileged. */
+/**
+ * Samples of a sentence for the ear in four scripts; none is privileged.
+ * Beside English, each is built from Unicode properties: cased letters
+ * outside the Latin script, ideographs closed by a sentence end beyond
+ * ASCII, and right-to-left letters.
+ */
+const [cased1, cased2, cased3] = wordsOutsideLatin(3, 5, "lower");
+const rightToLeft = rightToLeftLetters(12);
 const SCRIPTS: ReadonlyArray<readonly [string, string, string]> = [
-  ["Latin", "en", "Shipping on Friday."],
-  ["Greek", "el", "Η αποστολή γίνεται την Παρασκευή."],
-  ["Japanese", "ja", "金曜日に出荷します。"],
-  ["Arabic", "ar", "سيتم الشحن يوم الجمعة."],
+  ["English", "en", "Shipping on Friday."],
+  ["cased letters outside the Latin script", "fr", `${capitalised(cased1!)} ${cased2} ${cased3}.`],
+  [
+    "ideographs and a sentence end beyond ASCII",
+    "fr",
+    `${ideographs(6).join("")}${sentenceTerminalsBeyondAscii(1)[0]}`,
+  ],
+  [
+    "right-to-left letters",
+    "fr",
+    `${rightToLeft.slice(0, 4).join("")} ${rightToLeft.slice(4, 8).join("")} ${rightToLeft.slice(8).join("")}.`,
+  ],
 ];
 
 describe("no answer of brain_pulse names a board language", () => {
   test("a write, a read and every refusal, on a store an earlier release gave a board language", () => {
     const { handle } = storeOf("o2b-writing-language-answers-");
-    oldLanguage(handle, "ja");
+    oldLanguage(handle, "fr");
     const agent = agentOf("alpha");
     process.env[STORE_ROOT_ENV] = handle.root;
     try {
@@ -161,8 +183,8 @@ describe("a sentence for the ear in any script is accepted", () => {
   test.each(SCRIPTS)(
     "%s, whatever tag the write states or an old record holds",
     (_, tag, spoken) => {
-      for (const old of [null, "ja", "en"] as const) {
-        for (const stated of [undefined, tag, "en", "ar"] as const) {
+      for (const old of [null, "fr", "en"] as const) {
+        for (const stated of [undefined, tag, "en", "fr-CA"] as const) {
           const { handle } = storeOf("o2b-writing-language-script-");
           if (old !== null) oldLanguage(handle, old, old === "en");
           process.env[STORE_ROOT_ENV] = handle.root;
@@ -191,12 +213,12 @@ describe("a sentence for the ear in any script is accepted", () => {
   test("an owner_language that is no tag is accepted, and tags nothing", async () => {
     const board = documentBoard("o2b-writing-language-not-a-tag-");
     board.agent({
-      owner_language: "Portuguese",
+      owner_language: "English",
       changes: [{ action: "raise", kind: "notice", summary: "Seed." }],
     });
     await board.send();
     board.agent({
-      owner_language: "Portuguese",
+      owner_language: "English",
       changes: [{ action: "raise", kind: "notice", summary: "Second." }],
     });
     const [document] = await board.send();
@@ -210,8 +232,8 @@ describe("a pulse.language an earlier release stored is ignored", () => {
   function boardWith(old: boolean) {
     const { handle } = storeOf("o2b-writing-language-old-store-");
     if (old) {
-      oldLanguage(handle, "ka", true);
-      oldLanguage(handle, "pt-BR");
+      oldLanguage(handle, "fr", true);
+      oldLanguage(handle, "fr-CA");
     }
     process.env[STORE_ROOT_ENV] = handle.root;
     try {
@@ -260,7 +282,7 @@ describe("a pulse.language an earlier release stored is ignored", () => {
         handle,
         agentOf("alpha"),
         withChangeText({
-          owner_language: "pt-BR",
+          owner_language: "fr-CA",
           changes: [{ action: "raise", kind: "notice", summary: "First." }],
         }),
       );
@@ -283,7 +305,7 @@ describe("a pulse.language an earlier release stored is ignored", () => {
       OPEN_SECOND_BRAIN_CONFIG: join(parent, "config.yaml"),
     };
     for (const args of [
-      ["brain", "settings", "set", "pulse.language", "ka"],
+      ["brain", "settings", "set", "pulse.language", "fr"],
       ["brain", "settings", "get", "pulse.language"],
     ]) {
       const result = await runCli(args, { env });
@@ -298,7 +320,7 @@ describe("the session block carries the one instruction and no tag", () => {
   test("its header names no language, and the instruction stands once under it", () => {
     for (const old of [false, true]) {
       const { handle } = storeOf("o2b-writing-language-block-");
-      if (old) oldLanguage(handle, "ka");
+      if (old) oldLanguage(handle, "fr");
       process.env[STORE_ROOT_ENV] = handle.root;
       try {
         write(
@@ -415,7 +437,7 @@ describe("the change document carries the language each writing agent stated", (
     await board.send();
 
     const [asked] = board.agent({
-      owner_language: "pt-BR",
+      owner_language: "fr-CA",
       changes: [
         {
           action: "raise",
@@ -425,13 +447,13 @@ describe("the change document carries the language each writing agent stated", (
         },
       ],
     });
-    board.agent({ owner_language: "ja", lines: { now: "Working on the index." } }, "session-two");
+    board.agent({ owner_language: "fr", lines: { now: "Working on the index." } }, "session-two");
     const [first] = await board.send();
     const raised = first!.changes.find((c) => c["token"] === asked);
-    expect(raised).toMatchObject({ op: "raised", language: "pt-BR" });
-    expect(first!.line_changes.map((c) => c["language"])).toEqual(["ja"]);
+    expect(raised).toMatchObject({ op: "raised", language: "fr-CA" });
+    expect(first!.line_changes.map((c) => c["language"])).toEqual(["fr"]);
     // The newest agent-written change with a tag: the lines, written last.
-    expect(first!.language).toBe("ja");
+    expect(first!.language).toBe("fr");
 
     // The owner's close and rename: no agent wrote them, no tag.
     board.owner({ changes: [{ action: "close", number: asked! }] });
@@ -448,14 +470,14 @@ describe("the change document carries the language each writing agent stated", (
 
     // An agent's rename through its tool, stating its language.
     board.agent({
-      owner_language: "el",
+      owner_language: "fr-BE",
       changes: [{ action: "rename", letters: "ay" }],
     });
     const [third] = await board.send();
     expect(third!.project_changes.map((c) => [c["op"], c["language"], c["spoken"]])).toEqual([
-      ["letters_changed", "el", null],
+      ["letters_changed", "fr-BE", null],
     ]);
-    expect(third!.language).toBe("el");
+    expect(third!.language).toBe("fr-BE");
   });
 
   test("an agent's change without owner_language has a null tag", async () => {
@@ -480,7 +502,7 @@ describe("the change document carries the language each writing agent stated", (
         handle,
         agentOf("alpha"),
         withChangeText({
-          owner_language: "pt-BR",
+          owner_language: "fr-CA",
           changes: [
             {
               action: "raise",

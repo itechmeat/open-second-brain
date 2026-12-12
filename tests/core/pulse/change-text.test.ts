@@ -102,14 +102,14 @@ const records = (): StoreRecord[] => [
   ...readStreamRecords(a.root, "shared", { stream: PULSE_STREAM }).records,
 ];
 
-/** The board language `pt-BR`, a language other than English, set as the owner sets it. */
+/** The board language `fr`, a language other than English, set as the owner sets it. */
 function boardLanguageNonEnglish(): void {
   appendRecord(openStore({ root: a.root, device: a.device }), {
     partition: "shared",
     stream: "settings",
     kind: "setting-set",
     agent: "owner",
-    body: { key: "pulse.language", value: "pt-BR", authority: "human" },
+    body: { key: "pulse.language", value: "fr", authority: "human" },
   });
 }
 
@@ -294,9 +294,9 @@ describe("the refusal rule (design D15)", () => {
     expect(recordsOfKind(a, "pulse-transition")).toHaveLength(0);
   });
 
-  test("on a board whose language is pt-BR the English list applies and a sentence in the board language is accepted as written", () => {
+  test("on a board whose language is fr the English list applies and a sentence in the board language is accepted as written", () => {
     boardLanguageNonEnglish();
-    const token = raise("Qual esquema usar?");
+    const token = raise("Quel schéma faut-il garder ?");
     const edit = (change_text: string) =>
       write(
         { changes: [{ action: "edit", number: token, deadline: "2026-12-04", change_text }] },
@@ -307,7 +307,7 @@ describe("the refusal rule (design D15)", () => {
       status: "refused",
       refusals: [{ field: "change_text" }],
     });
-    expect(edit("adiado para sexta-feira, para chegar a tempo da revisão")).toMatchObject({
+    expect(edit("reporté à vendredi, pour arriver à temps pour la revue")).toMatchObject({
       status: "ok",
     });
   });

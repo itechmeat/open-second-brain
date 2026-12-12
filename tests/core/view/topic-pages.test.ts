@@ -164,7 +164,7 @@ describe("topic pages", () => {
   });
 
   test("a view.language an earlier release stored changes nothing: generated prose stays English", () => {
-    seedSetting(a, T0, "view.language", "ka");
+    seedSetting(a, T0, "view.language", "fr");
     seedFull();
     render();
     const lines = page(topicPage).split("\n");
