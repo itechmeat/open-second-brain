@@ -213,8 +213,11 @@ function pointerPlace(dir: string, vault: string): ProjectPlace | null {
   return null;
 }
 
-/** Whether a repository's folder is no project's: home, a root, a temp root, inside the vault. */
-function refusedFolder(
+/**
+ * Whether a repository's folder is no project's: home, a root, a temp
+ * root, inside the vault. The task board's resolver refuses by it too.
+ */
+export function refusedFolder(
   folder: string,
   vault: string | null,
   options: ProjectIdentityOptions,

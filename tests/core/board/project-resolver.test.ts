@@ -51,8 +51,10 @@ function setup(prefix: string) {
   const sb = (sandbox = gitSandbox(prefix));
   const vault = sb.path("vault", true);
   const home = sb.path("home-of-test", true);
-  const resolve = (dir: string, over: { homeDir?: string; timeoutMs?: number } = {}) =>
-    resolveBoardProject(dir, vault, { reach: "local", homeDir: home, ...over });
+  const resolve = (
+    dir: string,
+    over: { homeDir?: string; timeoutMs?: number; tempRoots?: string[] } = {},
+  ) => resolveBoardProject(dir, vault, { reach: "local", homeDir: home, ...over });
   return { sb, vault, home, resolve };
 }
 
@@ -415,6 +417,13 @@ describe("one project rule for the board and every other reader (change topics-b
         host: null,
       }).files.map((file) => file.key),
     ).toEqual(["app"]);
+    expect(resolve(app)).toEqual(repository("app"));
+    // A temp root is no project's, for the board as for the records.
+    expect(resolve(app, { tempRoots: [app] })).toBeNull();
+    expect(projectKeyOf(app, vault, { tempRoots: [app] })).toBeNull();
+    // A remote whose name gives no key: both fall back to the folder.
+    sb.git("app", "remote", "add", "origin", "https://h.example/o/---.git");
+    expect(projectKeyOf(app, vault)).toBe("app");
     expect(resolve(app)).toEqual(repository("app"));
     // Linked, the same rule applies.
     writeVaultPointer(app, vault);

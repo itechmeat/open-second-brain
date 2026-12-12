@@ -53,7 +53,7 @@ import {
   readGitRepositoryLayout,
   type GitRepositoryLayout,
 } from "../brain/git/reader.ts";
-import { projectPlaceOf, remoteNameOfGitDir } from "../brain/project-identity.ts";
+import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -75,6 +75,8 @@ export interface ResolveBoardProjectOptions {
   readonly homeDir: string;
   /** The wall-clock budget of the git runs; `GIT_PROBE_TIMEOUT_MS` when absent. */
   readonly timeoutMs?: number;
+  /** The temp roots that are no project (`project-identity.ts`; the system ones when absent). */
+  readonly tempRoots?: ReadonlyArray<string>;
 }
 
 /** The real path, or the resolved path when it cannot be resolved. */
@@ -184,14 +186,15 @@ export function projectDirOfLayout(layout: GitRepositoryLayout): string | null {
   return layout.topLevel;
 }
 
-/** Whether `path` is no project's directory: the home folder, a file system root, or inside the vault. */
-function notAProject(path: string, home: string, vault: string): boolean {
-  const realPath = real(path);
-  return (
-    samePath(realPath, home) ||
-    dirname(realPath) === realPath ||
-    isPathInside(realPath, real(vault), process.platform)
-  );
+/**
+ * Whether `path` is no project's directory: the home folder, a file system
+ * root, a temp root or inside the vault, as the project identity refuses.
+ */
+function notAProject(path: string, vault: string, options: ResolveBoardProjectOptions): boolean {
+  return refusedFolder(path, vault, {
+    homeDir: options.homeDir,
+    ...(options.tempRoots !== undefined ? { tempRoots: options.tempRoots } : {}),
+  });
 }
 
 /**
@@ -225,8 +228,7 @@ export function resolveBoardProject(
   }
   const projectDir = projectDirOfLayout(layout);
   if (projectDir === null) return null;
-  const home = options.homeDir;
-  if (notAProject(layout.topLevel, home, vault) || notAProject(projectDir, home, vault)) {
+  if (notAProject(layout.topLevel, vault, options) || notAProject(projectDir, vault, options)) {
     return null;
   }
   let name = basename(projectDir);
@@ -236,7 +238,8 @@ export function resolveBoardProject(
   }
   // The remote names the project before the folder does (`project-identity.ts`),
   // so a card and a record written in one repository name one project.
-  name = remoteNameOfGitDir(layout.commonDir) ?? name;
-  const key = scopedRuleKey(name);
+  // A remote whose name gives no key falls back to the folder, as there.
+  const remote = remoteNameOfGitDir(layout.commonDir);
+  const key = (remote === null ? null : scopedRuleKey(remote)) ?? scopedRuleKey(name);
   return key === null ? null : { key, via: "repository" };
 }
