@@ -93,6 +93,36 @@ stays within 22000 bytes. The catalog and its schema are repository
 documentation under `docs/`, which the npm package does not ship.
 `docs/catalog/README.md` holds the field and slug rules.
 
+## Hermes plugin schemas
+
+`plugins/hermes/_schemas.py` vendors the name, description and input
+schema of every curated Hermes memory tool, and
+`tests/python/test_static_schemas.py` compares them with a live
+`o2b mcp` `tools/list`. So a change to the description or input schema
+of any tool in `MEMORY_TOOLS` (`plugins/hermes/provider.py`) re-vendors
+that file in the same change. Run the Python plugin tests the way CI
+does, with this checkout's own `scripts/` first on `PATH`:
+
+```
+PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v
+```
+
+Without that `PATH` entry the anti-drift test starts whichever `o2b` the
+shell finds first. In a linked worktree that is usually the main
+checkout's launcher, so the test compares the vendored copies with the
+server on `main`, not the branch, and passes on a branch that changed a
+schema. It skips itself when no `o2b` is found at all.
+
+To re-vendor, take the projection of the curated tools from that live
+`tools/list` (the test's `_live_memory_tool_projection` returns it), keep
+the tools in the file's existing order, and write the tuple with
+`pprint.pformat(..., indent=4, width=96, sort_dicts=False)`, the layout
+the file already has, so the diff shows only what the server changed.
+
+CI gates on the Python plugin tests (the `validate` job and the first
+`windows` shard), and both also fail when the anti-drift test skips
+itself. Neither git hook runs them.
+
 ## Windows test shards
 
 The Windows CI job splits the suite into ten shards by
