@@ -124,3 +124,36 @@ export function repositoryRoot(dir: string): RepositoryRoot | null {
 export function repositoryRootName(dir: string): string | null {
   return repositoryRoot(dir)?.name ?? null;
 }
+
+/**
+ * The repository name of `dir` by the rules of the releases before change
+ * topics-by-project, or `null` when it is in no repository: the same walk,
+ * but a common directory counts as a main repository's `.git` and loses a
+ * bare repository's `.git` suffix only in lower case, so a worktree of
+ * a bare `Atlas.GIT` is `Atlas.GIT`. Only the keys those releases gave
+ * are rebuilt from it (the pulse board's earlier and 2.2.0 keys), never a
+ * new project's name.
+ */
+export function repositoryRootNameBefore(dir: string): string | null {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const entry = gitEntry(d);
+    if (entry === "dir" || entry === "other") return basename(d);
+    if (entry === "file") return nameFromGitFileBefore(d);
+    if (dirname(d) === d) return null;
+  }
+}
+
+/** {@link repositoryRootNameBefore} of a folder `d` whose `.git` is a file. */
+function nameFromGitFileBefore(d: string): string {
+  const line = firstLine(join(d, ".git"));
+  const match = line === null ? null : /^gitdir:\s*(.+?)\s*$/.exec(line);
+  if (match === null) return basename(d);
+  const gitdir = resolve(d, match[1]!);
+  const common = firstLine(join(gitdir, "commondir"));
+  if (common === null || common.trim() === "") return basename(d);
+  const commonDir = resolve(gitdir, common.trim());
+  const name = basename(commonDir);
+  if (name === ".git") return basename(dirname(commonDir)) || basename(d);
+  const bare = name.endsWith(".git") ? name.slice(0, -".git".length) : name;
+  return bare === "" ? basename(d) : bare;
+}

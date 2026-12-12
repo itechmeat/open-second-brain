@@ -33,7 +33,7 @@ import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import { writerSessionKey } from "../agent-context/session-identity.ts";
-import { repositoryRoot, repositoryRootName } from "../brain/git/repo-root.ts";
+import { repositoryRoot, repositoryRootNameBefore } from "../brain/git/repo-root.ts";
 import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
@@ -121,8 +121,9 @@ export function pulseProjectAt(
  * directory.
  *
  * That release named a folder outside an association by its repository's
- * root folder (`repositoryRootName`, the main repository's for a linked
- * worktree), refused no folder, and read no remote. A folder whose group
+ * root folder by its own rules (`repositoryRootNameBefore`, the main
+ * repository's for a linked worktree, a bare repository's `.git` suffix
+ * dropped in lower case only), refused no folder, and read no remote. A folder whose group
  * the board holds under that key keeps it: upgrading renames, splits and
  * orphans no group, and the project rule names only a project the board
  * holds no group of yet. Nothing is moved; the owner moves a group.
@@ -139,7 +140,7 @@ export function pulseEarlierProjectOf(
 /** {@link pulseEarlierProjectOf} of the real folder `dir`, whose project is now `now`. */
 function earlierProjectOf(dir: string, now: PulseProject): PulseProjectIdentity | null {
   if (now !== "outside" && now.origin === "association") return null;
-  const name = repositoryRootName(dir);
+  const name = repositoryRootNameBefore(dir);
   const key = name === null ? null : scopedRuleKey(name);
   if (name === null || key === null) return null;
   if (now !== "outside" && now.key === key) return null;
@@ -193,7 +194,7 @@ export function pulseFolderKeyOf(dir: string | null, vault: string | null): stri
     const linked = resolveProjectScope(dir, vault);
     if (linked !== null) return linked;
   }
-  const repository = repositoryRootName(dir);
+  const repository = repositoryRootNameBefore(dir);
   const fromRepository = repository === null ? null : scopedRuleKey(repository);
   if (fromRepository !== null) return fromRepository;
   return scopedRuleKey(basename(resolve(dir)));
