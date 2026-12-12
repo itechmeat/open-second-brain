@@ -58,6 +58,7 @@ import { DRAIN_STATE, type DrainOutcome } from "../drain.ts";
 import { socketChannel, takeOverSocket, type ConnectionChannel } from "./fd-channel.ts";
 import type { McpLaunch } from "./launch.ts";
 import { loadLibc } from "./libc.ts";
+import type { SharedWatchModule, WatchModuleState } from "./watch-module.ts";
 import {
   PATH_FLAGS,
   PROCESS_PRIVATE_ENV,
@@ -108,6 +109,18 @@ export interface SharedServerOptions {
   readonly takeOver?: boolean;
   /** Test seam: the process-wide read cap; {@link SHARED_READ_CONCURRENCY} when absent. */
   readonly readConcurrency?: number;
+  /**
+   * The pulse watch module (`./watch-module.ts`), started once the process
+   * listens and stopped when it stops or hands over. Absent: no module.
+   */
+  readonly watch?: SharedWatchModule;
+  /**
+   * Started as the watch service (`o2b brain pulse watch`): the process
+   * does not exit for idleness while it holds the module.
+   */
+  readonly held?: boolean;
+  /** Release the single-instance lock: called when the process hands over. */
+  readonly releaseLock?: () => void;
 }
 
 /** One open connection, as the status request lists it. */
@@ -124,6 +137,11 @@ export interface SharedConnectionStatus {
 export interface SharedStatus {
   readonly o2b_status: 1;
   readonly pid: number;
+  /** Held by the watch service's start: no idle exit. */
+  readonly held: boolean;
+  /** Stopped accepting for a newer process; exits after its last connection. */
+  readonly handed_over: boolean;
+  readonly watch: WatchModuleState | null;
   readonly version: string;
   readonly root: string;
   readonly config: string;
@@ -136,12 +154,34 @@ export interface SharedStatus {
   readonly connections: readonly SharedConnectionStatus[];
 }
 
+/**
+ * How the process stopped serving: idle with no connection, drained, or
+ * handed over to another process and then left by its last connection.
+ */
+export type SharedServerEnd = "idle" | "drained" | "handed-over";
+
+/** What a `handover` control request answers. */
+export interface SharedHandover {
+  readonly o2b_handover: true;
+  readonly pid: number;
+  readonly version: string;
+  /** Whether the watch module ran here and was stopped for the newer process. */
+  readonly watch: "stopped" | "off";
+  /** Sessions this process keeps serving until they end. */
+  readonly connections: number;
+}
+
 export interface SharedServerHandle {
   /** Resolves when the process stops serving: by idle exit or a drain. */
-  readonly done: Promise<"idle" | "drained">;
+  readonly done: Promise<SharedServerEnd>;
   status(): SharedStatus;
   /** Stop accepting, let every connection finish its in-flight requests, stop. */
   drain(): Promise<DrainOutcome>;
+  /**
+   * Stop accepting, release the lock and the watch module for a newer
+   * process, keep serving the open connections, and stop after the last.
+   */
+  handOver(): Promise<SharedHandover>;
 }
 
 interface LiveConnection {
@@ -267,16 +307,24 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       return { cancel: () => clearTimeout(timer) };
     });
 
-  let finish!: (how: "idle" | "drained") => void;
-  const done = new Promise<"idle" | "drained">((resolveDone) => {
+  let finish!: (how: SharedServerEnd) => void;
+  const done = new Promise<SharedServerEnd>((resolveDone) => {
     finish = resolveDone;
   });
 
+  let handedOver = false;
   let idleTimer: { cancel(): void } | null = null;
   const armIdle = (): void => {
     idleTimer?.cancel();
     idleTimer = null;
+    if (handedOver) {
+      // Handed over: the last connection ending is the end.
+      if (live.size === 0 && pending === 0) void stop("handed-over");
+      return;
+    }
     if (draining || live.size > 0 || pending > 0) return;
+    // Held by the watch service's start: it runs until stopped.
+    if (opts.held === true) return;
     idleTimer = setTimer(() => {
       if (live.size > 0 || pending > 0 || draining) return;
       opts.log(
@@ -301,11 +349,15 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
 
   let socketIno: number | null = null;
   let stopped = false;
-  const stop = async (how: "idle" | "drained"): Promise<void> => {
+  const stop = async (how: SharedServerEnd): Promise<void> => {
     if (stopped) return;
     stopped = true;
     idleTimer?.cancel();
-    await new Promise<void>((closed) => server.close(() => closed()));
+    await opts.watch?.stop();
+    await new Promise<void>((closed) => {
+      if (!server.listening) closed();
+      else server.close(() => closed());
+    });
     try {
       if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
         unlinkSync(opts.socketPath);
@@ -335,6 +387,11 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     const record = message as Record<string, unknown>;
     if (record["o2b_control"] === "status") {
       socket.end(`${JSON.stringify(status())}\n`);
+      return;
+    }
+    if (record["o2b_control"] === "handover") {
+      const answer = await handOver();
+      socket.end(`${JSON.stringify(answer)}\n`);
       return;
     }
     if (record["o2b_control"] === "drain") {
@@ -508,6 +565,9 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
   const status = (): SharedStatus => ({
     o2b_status: 1,
     pid: process.pid,
+    held: opts.held === true,
+    handed_over: handedOver,
+    watch: opts.watch?.state() ?? null,
     version: opts.version,
     root: opts.root,
     config: opts.configPath,
@@ -526,6 +586,39 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
       transport: c.channel.kind,
     })),
   });
+
+  let handing: Promise<SharedHandover> | null = null;
+  const handOver = (): Promise<SharedHandover> => {
+    handing ??= (async () => {
+      handedOver = true;
+      idleTimer?.cancel();
+      idleTimer = null;
+      // No new session: the newer process takes them. The socket file goes
+      // only while it is still the one this process bound.
+      if (server.listening) server.close();
+      try {
+        if (socketIno !== null && lstatSync(opts.socketPath).ino === socketIno) {
+          unlinkSync(opts.socketPath);
+        }
+      } catch {
+        // already gone or replaced
+      }
+      opts.releaseLock?.();
+      const watchWasOn = opts.watch?.state().state === "on";
+      await opts.watch?.stop();
+      opts.log(
+        `server: handed over (watch module ${watchWasOn ? "stopped" : "off"}); serving ${live.size} session(s) until they end`,
+      );
+      return {
+        o2b_handover: true as const,
+        pid: process.pid,
+        version: opts.version,
+        watch: watchWasOn ? ("stopped" as const) : ("off" as const),
+        connections: live.size,
+      };
+    })();
+    return handing;
+  };
 
   let drained: Promise<DrainOutcome> | null = null;
   const drain = (): Promise<DrainOutcome> => {
@@ -573,6 +666,11 @@ export async function startSharedServer(opts: SharedServerOptions): Promise<Shar
     `server: listening on ${opts.socketPath} (pid ${process.pid}, version ${opts.version}, config ${opts.configPath})`,
   );
   armIdle();
+  if (opts.watch !== undefined) {
+    // A held module that cannot run ends the start (the caller's
+    // configuration exit); an auto module that does not start only says why.
+    await opts.watch.start();
+  }
 
-  return { done, status, drain };
+  return { done, status, drain, handOver };
 }

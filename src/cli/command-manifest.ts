@@ -146,12 +146,13 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
         // routed before the server starts, like `token`.
         command(
           "shared",
-          "Run, inspect or drain the shared MCP process of this user and config",
+          "Run, inspect, drain or hand over the shared MCP process of this user and config",
           [],
           [
             command("serve", "Serve MCP sessions on a socket (started by the forwarder)", [
               flag("socket", "string"),
               flag("config", "string"),
+              flag("watch", "string"),
             ]),
             command("status", "Show the shared process: pid, version, connections", [
               flag("socket", "string"),
@@ -162,6 +163,11 @@ export const CLI_COMMAND_MANIFEST: CliRootManifest = Object.freeze({
               flag("socket", "string"),
               flag("config", "string"),
             ]),
+            command(
+              "handover",
+              "Make the shared process stop accepting and its watch module, serve its sessions to the end, and exit",
+              [flag("socket", "string"), flag("config", "string")],
+            ),
           ],
         ),
       ],

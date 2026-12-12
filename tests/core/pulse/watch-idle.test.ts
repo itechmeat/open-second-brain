@@ -15,7 +15,7 @@
  * a holder whose start identity cannot be read proven by its wake channel);
  * and both directions of compatibility of the state file.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   closeSync,
@@ -48,6 +48,7 @@ import {
   runningPulseWatch,
   type PulseWatchState,
 } from "../../../src/core/pulse/watch-state.ts";
+import { pulseWatchModule } from "../../../src/mcp/shared/watch-module.ts";
 import { holderLiveness } from "../../../src/core/store-migration/holder-liveness.ts";
 import { processStartIdentity } from "../../../src/core/store-migration/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -92,8 +93,33 @@ function writerMachine(keys: Readonly<Record<string, string>> = {}): Watched {
   });
 }
 
+/**
+ * How the service under test is started: as the service of its own
+ * (`o2b brain pulse watch` with the shared switch off), or as the module of
+ * the shared MCP process (`src/mcp/shared/watch-module.ts`, held). The
+ * idle guarantees hold for both.
+ */
+type Starter = "own process" | "shared process module";
+let starter: Starter = "own process";
+
 async function start(w: Watched, clock: TestClock): Promise<PulseWatchService> {
   leave.push(enterMachine(w));
+  if (starter === "shared process module") {
+    const module = pulseWatchModule({
+      mode: "held",
+      configPath: w.config,
+      env: process.env,
+      log: () => {},
+      clock,
+    });
+    const state = await module.start();
+    const service = module.service();
+    if (state.state !== "on" || service === null) {
+      throw new Error(`module not on: ${JSON.stringify(state)}`);
+    }
+    services.push(service);
+    return service;
+  }
   const started = await startPulseWatch(w.store, { configPath: w.config, clock });
   if (started.kind !== "started") throw new Error(`not started: ${JSON.stringify(started)}`);
   services.push(started.service);
@@ -179,186 +205,195 @@ function waitsToCover(clock: TestClock, from: number, ms: number): number {
 const sleepFor = (clock: TestClock, from: number, ms: number): Promise<boolean> =>
   until(() => sleptSince(clock, from) >= ms, 30_000);
 
-describe("an idle hour", () => {
-  test("writes no file of the store, of its device-local state or of the view folder", async () => {
-    const a = writerMachine();
-    raiseOn(a.machine, caller, "Waits quietly");
-    const clock = new TestClock();
-    await start(a, clock);
-    expect(a.page()).toContain("Waits quietly");
-    // No time-driven change of the board falls into the hour.
-    const next = readPulseSnapshot(a.store)?.next_change_at ?? null;
-    expect(next === null || Date.parse(next) > clock.now() + 2 * HOUR).toBe(true);
-    // The loop is past its start.
-    expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-    const roots = [a.machine.root, a.store.deviceStateDir, a.view];
-    const before = fingerprint(roots);
-    const from = clock.sleeps.length;
-    expect(await sleepFor(clock, from, HOUR)).toBe(true);
-    expect(changed(before, fingerprint(roots))).toEqual([]);
+describe.each(["own process", "shared process module"] as const)("started as the %s", (kind) => {
+  beforeEach(() => {
+    starter = kind;
+  });
+  afterEach(() => {
+    starter = "own process";
   });
 
-  test("wakes at most once a minute, with one wait per check and no shorter slices", async () => {
-    const a = writerMachine();
-    const clock = new TestClock();
-    await start(a, clock);
-    expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-    const from = clock.sleeps.length;
-    expect(await sleepFor(clock, from, HOUR)).toBe(true);
-    const n = waitsToCover(clock, from, HOUR);
-    expect(n).toBe(60);
-    expect(clock.sleeps.slice(from, from + n).every((ms) => ms === MINUTE)).toBe(true);
-  });
-
-  test("with a longer interval it still waits no longer than the resume bound, a minute", async () => {
-    const a = writerMachine({ pulse_watch_interval_s: "3600" });
-    const clock = new TestClock();
-    await start(a, clock);
-    expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-    const from = clock.sleeps.length;
-    expect(await sleepFor(clock, from, 10 * MINUTE)).toBe(true);
-    expect(WATCH_RESUME_BOUND_MS).toBe(MINUTE);
-    expect(clock.sleeps.slice(from).every((ms) => ms === WATCH_RESUME_BOUND_MS)).toBe(true);
-  });
-
-  test("the state file stays as the start left it, and names a running service all the while", async () => {
-    const a = writerMachine();
-    const clock = new TestClock();
-    await start(a, clock);
-    expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-    const path = pulseWatchFiles(a.store).state;
-    const writtenAt = pulseWatchStateWrittenAt(path);
-    const from = clock.sleeps.length;
-    expect(await sleepFor(clock, from, HOUR)).toBe(true);
-    expect(pulseWatchStateWrittenAt(path)).toBe(writtenAt);
-    expect(runningPulseWatch(a.store)?.pid).toBe(process.pid);
-  });
-});
-
-describe("with no wake channel", () => {
-  test.skipIf(process.platform === "win32")(
-    "the state file stays the heartbeat: written at every check, so a reader without the identity still sees the service",
-    async () => {
+  describe("an idle hour", () => {
+    test("writes no file of the store, of its device-local state or of the view folder", async () => {
       const a = writerMachine();
-      // Something that is no pipe and cannot be replaced holds the channel's path.
-      const dir = join(a.store.deviceStateDir, PULSE_STATE_DIR);
-      mkdirSync(join(dir, PULSE_WAKE_FILE, "occupied"), { recursive: true });
+      raiseOn(a.machine, caller, "Waits quietly");
       const clock = new TestClock();
       await start(a, clock);
-      expect(a.log().some((l) => l.includes("no wake channel could be made"))).toBe(true);
+      expect(a.page()).toContain("Waits quietly");
+      // No time-driven change of the board falls into the hour.
+      const next = readPulseSnapshot(a.store)?.next_change_at ?? null;
+      expect(next === null || Date.parse(next) > clock.now() + 2 * HOUR).toBe(true);
+      // The loop is past its start.
       expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-      const path = pulseWatchFiles(a.store).state;
-      const first = readPulseWatchState(path)!.last_check_at;
-      expect(await sleepFor(clock, clock.sleeps.length, 3 * MINUTE)).toBe(true);
-      expect(await until(() => readPulseWatchState(path)?.last_check_at !== first)).toBe(true);
-    },
-  );
-});
+      const roots = [a.machine.root, a.store.deviceStateDir, a.view];
+      const before = fingerprint(roots);
+      const from = clock.sleeps.length;
+      expect(await sleepFor(clock, from, HOUR)).toBe(true);
+      expect(changed(before, fingerprint(roots))).toEqual([]);
+    });
 
-describe("what still wakes it", () => {
-  test.skipIf(process.platform === "win32")(
-    "a local board write is seen at once through the wake channel",
-    async () => {
-      const a = writerMachine({ pulse_watch_interval_s: "3600" });
-      const clock = new HeldClock();
+    test("wakes at most once a minute, with one wait per check and no shorter slices", async () => {
+      const a = writerMachine();
+      const clock = new TestClock();
       await start(a, clock);
       expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-      // From now on no timer ends a wait: only a wake can start a check.
-      clock.held = true;
-      // The wait in flight when the clock was held ends by its timer; the next one is held.
-      expect(await until(() => clock.heldWaits > 0)).toBe(true);
-      const path = pulseWatchFiles(a.store).state;
-      const before = readPulseWatchState(path)!.last_check_at;
-      const wall = clock.wall;
-      raiseOn(a.machine, caller, "Written here");
-      // The woken check is a check with a cause: the state file names it.
-      expect(
-        await until(() => {
-          const at = readPulseWatchState(path)?.last_check_at ?? null;
-          return at !== before && at !== null && Date.parse(at) >= wall;
-        }, 3000),
-      ).toBe(true);
-      expect(a.page()).toContain("Written here");
-      // No timer ran out: the clock moved only by the cut waits.
-      expect(clock.wall - wall).toBeLessThan(1000);
-    },
-  );
+      const from = clock.sleeps.length;
+      expect(await sleepFor(clock, from, HOUR)).toBe(true);
+      const n = waitsToCover(clock, from, HOUR);
+      expect(n).toBe(60);
+      expect(clock.sleeps.slice(from, from + n).every((ms) => ms === MINUTE)).toBe(true);
+    });
 
-  test("a change that arrives by sync, with no wake, is seen within the poll bound", async () => {
-    const a = writerMachine();
-    const b: Machine = machines(stores, "dev-b")[0]!;
-    const clock = new TestClock();
-    await start(a, clock);
-    expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
-    raiseOn(b, caller, "Arrived by sync");
-    // The arrival: the clock's time when the shards are in place.
-    const arrived = clock.now();
-    deliver(b, a.machine);
-    expect(await until(() => (a.page() ?? "").includes("Arrived by sync"))).toBe(true);
-    // The check that wrote it came within the poll bound of the arrival
-    // (the wait in flight at the arrival included).
-    const checked = loggedAt(a, / change: record /);
-    expect(checked).not.toBeNull();
-    expect(checked! - arrived).toBeLessThanOrEqual(MINUTE);
+    test("with a longer interval it still waits no longer than the resume bound, a minute", async () => {
+      const a = writerMachine({ pulse_watch_interval_s: "3600" });
+      const clock = new TestClock();
+      await start(a, clock);
+      expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
+      const from = clock.sleeps.length;
+      expect(await sleepFor(clock, from, 10 * MINUTE)).toBe(true);
+      expect(WATCH_RESUME_BOUND_MS).toBe(MINUTE);
+      expect(clock.sleeps.slice(from).every((ms) => ms === WATCH_RESUME_BOUND_MS)).toBe(true);
+    });
+
+    test("the state file stays as the start left it, and names a running service all the while", async () => {
+      const a = writerMachine();
+      const clock = new TestClock();
+      await start(a, clock);
+      expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
+      const path = pulseWatchFiles(a.store).state;
+      const writtenAt = pulseWatchStateWrittenAt(path);
+      const from = clock.sleeps.length;
+      expect(await sleepFor(clock, from, HOUR)).toBe(true);
+      expect(pulseWatchStateWrittenAt(path)).toBe(writtenAt);
+      expect(runningPulseWatch(a.store)?.pid).toBe(process.pid);
+    });
   });
 
-  test("a time-driven change comes at its instant with one wait, no slices", async () => {
-    const a = writerMachine({ pulse_watch_interval_s: "3600" });
-    const raised = writeOn(
-      a.machine,
-      caller,
-      withChangeText({
-        changes: [
-          { action: "raise", kind: "question", summary: "Waits for days", waiting: "blocked" },
-        ],
-      }),
+  describe("with no wake channel", () => {
+    test.skipIf(process.platform === "win32")(
+      "the state file stays the heartbeat: written at every check, so a reader without the identity still sees the service",
+      async () => {
+        const a = writerMachine();
+        // Something that is no pipe and cannot be replaced holds the channel's path.
+        const dir = join(a.store.deviceStateDir, PULSE_STATE_DIR);
+        mkdirSync(join(dir, PULSE_WAKE_FILE, "occupied"), { recursive: true });
+        const clock = new TestClock();
+        await start(a, clock);
+        expect(a.log().some((l) => l.includes("no wake channel could be made"))).toBe(true);
+        expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
+        const path = pulseWatchFiles(a.store).state;
+        const first = readPulseWatchState(path)!.last_check_at;
+        expect(await sleepFor(clock, clock.sleeps.length, 3 * MINUTE)).toBe(true);
+        expect(await until(() => readPulseWatchState(path)?.last_check_at !== first)).toBe(true);
+      },
     );
-    expect(raised.status).toBe("ok");
-    const boundary = Date.parse(
-      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+  });
+
+  describe("what still wakes it", () => {
+    test.skipIf(process.platform === "win32")(
+      "a local board write is seen at once through the wake channel",
+      async () => {
+        const a = writerMachine({ pulse_watch_interval_s: "3600" });
+        const clock = new HeldClock();
+        await start(a, clock);
+        expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
+        // From now on no timer ends a wait: only a wake can start a check.
+        clock.held = true;
+        // The wait in flight when the clock was held ends by its timer; the next one is held.
+        expect(await until(() => clock.heldWaits > 0)).toBe(true);
+        const path = pulseWatchFiles(a.store).state;
+        const before = readPulseWatchState(path)!.last_check_at;
+        const wall = clock.wall;
+        raiseOn(a.machine, caller, "Written here");
+        // The woken check is a check with a cause: the state file names it.
+        expect(
+          await until(() => {
+            const at = readPulseWatchState(path)?.last_check_at ?? null;
+            return at !== before && at !== null && Date.parse(at) >= wall;
+          }, 3000),
+        ).toBe(true);
+        expect(a.page()).toContain("Written here");
+        // No timer ran out: the clock moved only by the cut waits.
+        expect(clock.wall - wall).toBeLessThan(1000);
+      },
     );
-    const clock = new TestClock(boundary - 32_500);
-    await start(a, clock);
-    expect(
-      await until(() =>
+
+    test("a change that arrives by sync, with no wake, is seen within the poll bound", async () => {
+      const a = writerMachine();
+      const b: Machine = machines(stores, "dev-b")[0]!;
+      const clock = new TestClock();
+      await start(a, clock);
+      expect(await until(() => clock.sleeps.length >= 3)).toBe(true);
+      raiseOn(b, caller, "Arrived by sync");
+      // The arrival: the clock's time when the shards are in place.
+      const arrived = clock.now();
+      deliver(b, a.machine);
+      expect(await until(() => (a.page() ?? "").includes("Arrived by sync"))).toBe(true);
+      // The check that wrote it came within the poll bound of the arrival
+      // (the wait in flight at the arrival included).
+      const checked = loggedAt(a, / change: record /);
+      expect(checked).not.toBeNull();
+      expect(checked! - arrived).toBeLessThanOrEqual(MINUTE);
+    });
+
+    test("a time-driven change comes at its instant with one wait, no slices", async () => {
+      const a = writerMachine({ pulse_watch_interval_s: "3600" });
+      const raised = writeOn(
+        a.machine,
+        caller,
+        withChangeText({
+          changes: [
+            { action: "raise", kind: "question", summary: "Waits for days", waiting: "blocked" },
+          ],
+        }),
+      );
+      expect(raised.status).toBe("ok");
+      const boundary = Date.parse(
+        refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+      );
+      const clock = new TestClock(boundary - 32_500);
+      await start(a, clock);
+      expect(
+        await until(() =>
+          (a.page() ?? "")
+            .split("\n")
+            .some((l) => l.includes("Waits for days") && l.includes(PULSE_STRINGS.stale)),
+        ),
+      ).toBe(true);
+      expect(clock.sleeps[0]).toBe(32_500);
+    });
+
+    test("a time-driven change the machine slept past comes within the resume bound of the wake", async () => {
+      const a = writerMachine({ pulse_watch_interval_s: "3600" });
+      writeOn(
+        a.machine,
+        caller,
+        withChangeText({
+          changes: [
+            { action: "raise", kind: "question", summary: "Due while asleep", waiting: "blocked" },
+          ],
+        }),
+      );
+      const boundary = Date.parse(
+        refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
+      );
+      const clock = new TestClock(boundary - 30 * MINUTE);
+      await start(a, clock);
+      expect(await until(() => clock.sleeps.length >= 2)).toBe(true);
+      const stale = (): boolean =>
         (a.page() ?? "")
           .split("\n")
-          .some((l) => l.includes("Waits for days") && l.includes(PULSE_STRINGS.stale)),
-      ),
-    ).toBe(true);
-    expect(clock.sleeps[0]).toBe(32_500);
-  });
-
-  test("a time-driven change the machine slept past comes within the resume bound of the wake", async () => {
-    const a = writerMachine({ pulse_watch_interval_s: "3600" });
-    writeOn(
-      a.machine,
-      caller,
-      withChangeText({
-        changes: [
-          { action: "raise", kind: "question", summary: "Due while asleep", waiting: "blocked" },
-        ],
-      }),
-    );
-    const boundary = Date.parse(
-      refreshPulse(a.store, { now: Date.now, configPath: a.config }).snapshot.next_change_at!,
-    );
-    const clock = new TestClock(boundary - 30 * MINUTE);
-    await start(a, clock);
-    expect(await until(() => clock.sleeps.length >= 2)).toBe(true);
-    const stale = (): boolean =>
-      (a.page() ?? "")
-        .split("\n")
-        .some((l) => l.includes("Due while asleep") && l.includes(PULSE_STRINGS.stale));
-    expect(stale()).toBe(false);
-    // The machine sleeps two hours: the wall clock runs on, the monotonic clock does not.
-    const resumed = clock.now() + 2 * HOUR;
-    clock.suspend(2 * HOUR);
-    expect(await until(stale)).toBe(true);
-    // The wake is seen within the resume bound of awake time (the wait in flight included).
-    const seen = loggedAt(a, / wake: the wall clock ran \d+ s ahead/);
-    expect(seen).not.toBeNull();
-    expect(seen! - resumed).toBeLessThanOrEqual(WATCH_RESUME_BOUND_MS);
+          .some((l) => l.includes("Due while asleep") && l.includes(PULSE_STRINGS.stale));
+      expect(stale()).toBe(false);
+      // The machine sleeps two hours: the wall clock runs on, the monotonic clock does not.
+      const resumed = clock.now() + 2 * HOUR;
+      clock.suspend(2 * HOUR);
+      expect(await until(stale)).toBe(true);
+      // The wake is seen within the resume bound of awake time (the wait in flight included).
+      const seen = loggedAt(a, / wake: the wall clock ran \d+ s ahead/);
+      expect(seen).not.toBeNull();
+      expect(seen! - resumed).toBeLessThanOrEqual(WATCH_RESUME_BOUND_MS);
+    });
   });
 });
 

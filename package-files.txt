@@ -2074,6 +2074,7 @@ src/mcp/shared/libc.ts
 src/mcp/shared/lock.ts
 src/mcp/shared/protocol.ts
 src/mcp/shared/server.ts
+src/mcp/shared/watch-module.ts
 src/mcp/skill-tools.ts
 src/mcp/stale-server.ts
 src/mcp/stdio.ts

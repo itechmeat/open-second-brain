@@ -269,7 +269,7 @@
         "The package carries a forwarder binary only for a platform CI built it for"
       ],
       "surfaces": {
-        "cli": ["mcp shared serve", "mcp shared status", "mcp shared drain"]
+        "cli": ["mcp shared serve", "mcp shared status", "mcp shared drain", "mcp shared handover"]
       },
       "docs": [
         "docs/mcp.md#shared-server-behind-open_second_brain_shared_server-off-by-default",
