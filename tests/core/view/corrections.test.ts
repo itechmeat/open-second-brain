@@ -9,11 +9,14 @@ import { describe, expect, test } from "bun:test";
 
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import {
+  additionTopics,
   editRecords,
   foldCorrections,
   pageLines,
   reviewedEdits,
+  withEarlierPages,
   withFixedLinesRestored,
+  withinTopics,
 } from "../../../src/core/view/corrections.ts";
 
 const BASE = [
@@ -129,9 +132,101 @@ describe("a fixed line deleted with an edit of the line below it", () => {
     ]);
   });
 
+  test("a fixed heading reworded and the user's line below it deleted: the line is deleted", () => {
+    // Two base lines, one edited line: the edited line is the heading
+    // reworded (a heading of the same level), so it stands in the fixed
+    // heading's place and the user's line is the one deleted.
+    const headingReworded = ["# Week 49", "", "## My topics", "", "- [[a topic]]"];
+    expect(editRecords(page, base, keys, headingReworded)).toEqual([
+      {
+        stream: "events",
+        kind: "view-correction",
+        body: { authority: "human", page, key: "add:r1", hidden: true },
+      },
+    ]);
+    expect(withFixedLinesRestored(base, keys, headingReworded)).toEqual([
+      "# Week 49",
+      "",
+      "## Topics this week",
+      "",
+      "- [[a topic]]",
+    ]);
+  });
+
+  test("a user's own heading kept while the fixed heading is deleted stays the user's", () => {
+    const own = ["# Week 49", "", "## Topics this week", "## My own heading", "", "- [[a topic]]"];
+    const ownKeys = ["h:title", null, "fixed:h:topics", "add:r1", null, "fixed:w:link:t1"];
+    const edited2 = ["# Week 49", "", "## My own heading", "", "- [[a topic]]"];
+    expect(editRecords(page, own, ownKeys, edited2)).toEqual([]);
+    expect(withFixedLinesRestored(own, ownKeys, edited2)).toEqual(own);
+  });
+
   test("a fixed line reworded is still written back, and nothing is recorded", () => {
     const reworded = ["# Week 49", "", "## My topics", "my old note", "", "- [[a topic]]"];
     expect(editRecords(page, base, keys, reworded)).toEqual([]);
     expect(withFixedLinesRestored(base, keys, reworded)).toEqual(base);
+  });
+});
+
+describe("the same line added on one path by two topics", () => {
+  const P = "topics/a-topic.md";
+  const Q = "topics/b-topic-2.md";
+  function stored(
+    id: string,
+    hlc: string,
+    kind: string,
+    body: Record<string, unknown>,
+  ): StoreRecord {
+    return { v: 1, id, hlc, device: "dev-a", agent: "t", kind, body } as unknown as StoreRecord;
+  }
+  // Topic B held path P and the user added a line at its top; topic A then
+  // took P (B moved to Q), and the user added the same text at A's top.
+  const records = [
+    stored("r1", "1.0", "view-render", { page: P, topic: "topic-b" }),
+    stored("r2", "2.0", "view-addition", {
+      authority: "human",
+      page: P,
+      after: null,
+      text: "- Same.",
+    }),
+    stored("r3", "3.0", "view-render", { page: P, topic: "topic-a" }),
+    stored("r4", "4.0", "view-addition", {
+      authority: "human",
+      page: P,
+      after: null,
+      text: "- Same.",
+    }),
+  ];
+
+  test("each topic's page keeps its own copy", () => {
+    const owners = additionTopics(records);
+    const carried = withinTopics(
+      withEarlierPages(foldCorrections(records, owners), new Map([[Q, [P]]]), owners),
+      new Map([
+        [P, "topic-a"],
+        [Q, "topic-b"],
+      ]),
+      owners,
+    );
+    expect(carried.get(P)?.additions.map((a) => a.id)).toEqual(["r4"]);
+    expect(carried.get(Q)?.additions.map((a) => a.id)).toEqual(["r2"]);
+  });
+
+  test("the same line added twice for one topic is still one addition", () => {
+    const again = [
+      ...records,
+      stored("r5", "5.0", "view-addition", {
+        authority: "human",
+        page: P,
+        after: null,
+        text: "- Same.",
+      }),
+    ];
+    const owners = additionTopics(again);
+    expect(
+      foldCorrections(again, owners)
+        .get(P)
+        ?.additions.map((a) => a.id),
+    ).toEqual(["r2", "r4"]);
   });
 });

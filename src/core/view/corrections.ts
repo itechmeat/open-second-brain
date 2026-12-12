@@ -99,6 +99,7 @@ const EMPTY: PageCorrections = { overrides: new Map(), additions: [] };
 /** Fold correction and addition records into corrections per page. */
 export function foldCorrections(
   input: Iterable<StoreRecord>,
+  owners: ReadonlyMap<string, string> = new Map(),
 ): ReadonlyMap<string, PageCorrections> {
   const { records } = prepareRecords(input);
   const registers = new RegisterSet<string>();
@@ -126,8 +127,9 @@ export function foldCorrections(
       const list = additions.get(page) ?? [];
       // The same line added after the same anchor twice (a conflict copy
       // and the page both carry it, or an ingest that ran again after a
-      // crash) is one addition.
-      if (list.some((a) => a.after === after && a.text === text)) continue;
+      // crash) is one addition; added for two topics that held the path in
+      // turn, it is one for each (`owners`, from {@link additionTopics}).
+      if (list.some((a) => sameAddition(a, { id: record.id, after, text }, owners))) continue;
       additions.set(page, [...list, { id: record.id, after, text }]);
     }
   }
@@ -147,6 +149,15 @@ export function foldCorrections(
   }
   for (const [page, list] of additions) entry(page).additions.push(...list);
   return out;
+}
+
+/**
+ * Whether two additions are the same line: the same text after the same
+ * anchor, added for the same topic (`owners`: an addition's id to the
+ * topic whose page stood at its path; none for a page of no topic).
+ */
+function sameAddition(a: Addition, b: Addition, owners: ReadonlyMap<string, string>): boolean {
+  return a.after === b.after && a.text === b.text && owners.get(a.id) === owners.get(b.id);
 }
 
 /** A year page of the decisions (`decisions/<YYYY>.md`). */
@@ -175,11 +186,15 @@ function correctionsOf(page: string, all: ReadonlyMap<string, PageCorrections>):
  * as a topic page an earlier build named `topics/<day>-<slug>/topic.md`)
  * carried to it: a line the user added there, or a fixed line hidden
  * there, stays on the page under its new name. A correction recorded on
- * the live path wins over one recorded on an earlier path.
+ * the live path wins over one recorded on an earlier path. The same line
+ * added for two topics is kept once for each (`owners`, from
+ * {@link additionTopics}), so the filter by topic that follows still
+ * finds the page's own.
  */
 export function withEarlierPages(
   all: ReadonlyMap<string, PageCorrections>,
   earlier: ReadonlyMap<string, ReadonlyArray<string>>,
+  owners: ReadonlyMap<string, string> = new Map(),
 ): ReadonlyMap<string, PageCorrections> {
   if (earlier.size === 0) return all;
   const out = new Map(all);
@@ -191,7 +206,7 @@ export function withEarlierPages(
       if (c === undefined) continue;
       for (const [key, value] of c.overrides) overrides.set(key, value);
       for (const a of c.additions) {
-        if (!additions.some((b) => b.after === a.after && b.text === a.text)) additions.push(a);
+        if (!additions.some((b) => sameAddition(a, b, owners))) additions.push(a);
       }
     }
     if (overrides.size > 0 || additions.length > 0) out.set(page, { overrides, additions });
@@ -383,7 +398,7 @@ export function editOutcome(
   const out = result.records;
   for (const hunk of diffLines(base, edited)) {
     let anchor = anchorAt(baseKeys, hunk.baseStart - 1);
-    const { pairs, extra } = hunkPairs(hunk, base, baseKeys);
+    const { pairs, extra } = hunkPairs(hunk, base, baseKeys, edited);
     for (let p = 0; p < pairs.length; p++) {
       const other = pairs[p]!;
       if (other === null) {
@@ -438,17 +453,68 @@ function blankBesideFixed(
   );
 }
 
+/** The level of a Markdown heading line (`## A` is 2), or 0 for any other line. */
+function headingLevel(line: string): number {
+  const m = /^(#{1,6})[ \t]/u.exec(line);
+  return m === null ? 0 : m[1]!.length;
+}
+
+/**
+ * The fixed headings of a hunk that the edit rewords, each with the edited
+ * line that stands in its place, in order: a fixed heading and a later
+ * edited line that is a heading of the same level. Only when no line of the
+ * hunk that is the user's is a heading of that level, so the edited heading
+ * can only be the fixed one reworded, and only when each stretch before a
+ * match has at least as many base lines as edited ones, so every line
+ * before it pairs in the hunk as it would without the match.
+ */
+function rewordedHeadings(
+  hunk: {
+    readonly baseStart: number;
+    readonly baseEnd: number;
+    readonly otherStart: number;
+    readonly otherEnd: number;
+  },
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+): ReadonlyArray<readonly [number, number]> {
+  const userLevels = new Set<number>();
+  for (let b = hunk.baseStart; b < hunk.baseEnd; b++) {
+    if (!isFixedLineKey(baseKeys[b])) userLevels.add(headingLevel(base[b]!));
+  }
+  const matches: Array<readonly [number, number]> = [];
+  let lastBase = hunk.baseStart - 1;
+  let lastOther = hunk.otherStart - 1;
+  for (let b = hunk.baseStart; b < hunk.baseEnd; b++) {
+    const level = headingLevel(base[b]!);
+    if (!isFixedLineKey(baseKeys[b]) || level === 0 || userLevels.has(level)) continue;
+    for (let o = lastOther + 1; o < hunk.otherEnd; o++) {
+      if (headingLevel(edited[o]!) !== level) continue;
+      if (b - lastBase - 1 < o - lastOther - 1) break;
+      matches.push([b, o]);
+      lastBase = b;
+      lastOther = o;
+      break;
+    }
+  }
+  return matches;
+}
+
 /**
  * How one hunk's lines pair: per base line of the hunk, the edited line
  * that stands in its place (its index in `edited`), or `null` when the
  * hunk deletes it; and the edited lines left over, which are added. Lines
- * pair in order. When the hunk has fewer edited lines than base lines,
- * the deleted ones are its fixed lines first, then the blank lines beside
- * them, then the last ones: a fixed line comes back with the next render
- * whatever was typed in its place, so a line the user typed is never
- * paired with one and lost (a heading deleted and the line below it
- * reworded keep the reworded line). Both the records of an edit
- * ({@link editOutcome}) and the restore of the fixed lines
+ * pair in order. When the hunk has fewer edited lines than base lines, a
+ * fixed heading the edit rewords (an edited heading of the same level,
+ * {@link rewordedHeadings}) pairs with that edited line, and in each
+ * stretch around it the deleted lines are its fixed lines first, then the
+ * blank lines beside them, then the last ones: a fixed line comes back
+ * with the next render whatever was typed in its place, so a line the user
+ * typed is never paired with one and lost (a heading deleted and the line
+ * below it reworded keep the reworded line), and a heading reworded with
+ * the user's line below it deleted deletes that line. Both the records of
+ * an edit ({@link editOutcome}) and the restore of the fixed lines
  * ({@link withFixedLinesRestored}) read a hunk this one way.
  */
 function hunkPairs(
@@ -460,29 +526,56 @@ function hunkPairs(
   },
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
 ): { readonly pairs: ReadonlyArray<number | null>; readonly extra: ReadonlyArray<number> } {
-  const baseLen = hunk.baseEnd - hunk.baseStart;
-  const otherLen = hunk.otherEnd - hunk.otherStart;
+  const shrinks = hunk.baseEnd - hunk.baseStart > hunk.otherEnd - hunk.otherStart;
+  const matches = shrinks ? rewordedHeadings(hunk, base, baseKeys, edited) : [];
+  const pairs: Array<number | null> = [];
+  let baseFrom = hunk.baseStart;
+  let otherFrom = hunk.otherStart;
+  for (const [b, o] of matches) {
+    pairs.push(...stretchPairs(baseFrom, b, otherFrom, o, base, baseKeys));
+    pairs.push(o);
+    baseFrom = b + 1;
+    otherFrom = o + 1;
+  }
+  const otherEnd = Math.min(hunk.otherEnd, otherFrom + (hunk.baseEnd - baseFrom));
+  pairs.push(...stretchPairs(baseFrom, hunk.baseEnd, otherFrom, otherEnd, base, baseKeys));
+  const extra: number[] = [];
+  for (let other = otherEnd; other < hunk.otherEnd; other++) extra.push(other);
+  return { pairs, extra };
+}
+
+/**
+ * The pairs of base lines `baseStart` to `baseEnd` with edited lines
+ * `otherStart` to `otherEnd`, which are no more: the base lines left over
+ * are deleted, fixed lines first, then the blank lines beside them, then
+ * the last ones.
+ */
+function stretchPairs(
+  baseStart: number,
+  baseEnd: number,
+  otherStart: number,
+  otherEnd: number,
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+): Array<number | null> {
   const dropped = new Set<number>();
-  const drop = baseLen - otherLen;
+  const drop = baseEnd - baseStart - (otherEnd - otherStart);
   if (drop > 0) {
     const take = (pick: (b: number) => boolean): void => {
-      for (let b = hunk.baseStart; b < hunk.baseEnd && dropped.size < drop; b++) {
+      for (let b = baseStart; b < baseEnd && dropped.size < drop; b++) {
         if (!dropped.has(b) && pick(b)) dropped.add(b);
       }
     };
     take((b) => isFixedLineKey(baseKeys[b]));
     take((b) => blankBesideFixed(base, baseKeys, b));
-    for (let b = hunk.baseEnd - 1; b >= hunk.baseStart && dropped.size < drop; b--) dropped.add(b);
+    for (let b = baseEnd - 1; b >= baseStart && dropped.size < drop; b--) dropped.add(b);
   }
   const pairs: Array<number | null> = [];
-  let other = hunk.otherStart;
-  for (let b = hunk.baseStart; b < hunk.baseEnd; b++) {
-    pairs.push(dropped.has(b) ? null : other++);
-  }
-  const extra: number[] = [];
-  for (; other < hunk.otherEnd; other++) extra.push(other);
-  return { pairs, extra };
+  let other = otherStart;
+  for (let b = baseStart; b < baseEnd; b++) pairs.push(dropped.has(b) ? null : other++);
+  return pairs;
 }
 
 /** Why an edit was stored as bytes only, not turned into records. */
@@ -607,7 +700,7 @@ export function withFixedLinesRestored(
   let at = 0;
   for (const hunk of diffLines(base, edited)) {
     out.push(...edited.slice(at, hunk.otherStart));
-    const { pairs, extra } = hunkPairs(hunk, base, baseKeys);
+    const { pairs, extra } = hunkPairs(hunk, base, baseKeys, edited);
     pairs.forEach((other, p) => {
       const b = hunk.baseStart + p;
       if (other !== null) {

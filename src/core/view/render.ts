@@ -218,7 +218,8 @@ export function buildPages(
     ["shared"],
   );
   const entries = viewEntries(shared, all, titles);
-  const corrections = foldCorrections(shared);
+  const owners = additionTopics(shared);
+  const corrections = foldCorrections(shared, owners);
   // Topic records that carry a `<private>` region stay off the pages, as
   // every other record family's do.
   const plain = shared.filter((r) => !valueCarriesPrivateRegion(r.body));
@@ -263,9 +264,9 @@ export function buildPages(
     ...lanePages(store.storeId, shared, strings),
   ];
   const carried = withinTopics(
-    withEarlierPages(corrections, earlierTopicPaths(shared, models)),
+    withEarlierPages(corrections, earlierTopicPaths(shared, models), owners),
     new Map(models.flatMap((m) => (m.topic === undefined ? [] : [[m.page, m.topic] as const]))),
-    additionTopics(shared),
+    owners,
   );
   return new Map(models.map((m) => [m.page, applyCorrections(m, carried)]));
 }
