@@ -92,14 +92,15 @@ What it leaves for you, listed in `o2b brain repair status`:
    does not copy it. Classify it again (`o2b brain rules classify`); 2.6.4
    writes it where the pages read it.
 2. A rule classified under a project whose name `shared` does not hold
-   yet (a private topic's project, the subject of a private rule, the
-   rule's own private words, or a name only its own subject in `private`
-   holds, which may sit there because a write marked it private): the
-   name stays out of `shared`, so the rule stays under "Not yet
-   classified". It moves once `shared` names the project (a pulse board
-   project or a shared topic of that name). The same holds for a
-   `brain_feedback` write whose project the write marks private: its
-   subject goes to `private`.
+   yet but a private source does (a private topic's project, any subject
+   in `private`, which may sit there because a write marked its name
+   private, or the rule's own private words), in whatever case, width,
+   accents or separators: the name stays out of `shared`, so the rule
+   stays under "Not yet classified". It moves once `shared` names the
+   project (a pulse board project or a shared topic of that name). The
+   same holds for a `brain_feedback` write whose project the write marks
+   private: its subject goes to `private`, and so does a later
+   classification of that project.
 
 **How to undo.** `o2b brain repair undo --rule rule-subjects-follow-rules`
 takes back the copies; the pages return to what 2.6.3 showed. The undo of

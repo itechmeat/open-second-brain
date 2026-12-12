@@ -4193,10 +4193,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
   to `shared` for a rule the shared partition holds, however much private
   history it has, so the pages and a machine without `private` read it,
   and to `private` for a rule only `private` holds. A project subject
-  whose project's name only private records hold (a private topic, the
-  subject of a private rule, the rule's own private words) stays in
-  `private`, and a hold's or a strike's reason written to `shared` names
-  no such project.
+  whose project's name only private records hold (a private topic, any
+  subject in `private`, the rule's own private words), in whatever case,
+  width, accents or separators, stays in `private`, and a hold's or a
+  strike's reason written to `shared` names no such project.
 - Since v1.52.0 the three needs-llm-step lanes whose artifact is a wikilinked note -
   `brain_diarize`, `brain_design_note`, and the dream pass's rollup rungs -
   additively carry `link_candidates` on their envelope: the note basenames a

@@ -1519,10 +1519,11 @@ rule has (a long-lived brain holds most of its rules in both partitions),
 and a machine that holds only the shared partition renders the same
 pages. A rule that exists only in the private partition keeps its subject
 there. A project subject whose project's name only private records hold
-(a private topic's project, the subject of a private rule, the rule's own
-private words) stays private, so the rule waits under "Not yet
-classified" until the shared partition names the project; a hold's or a
-strike's reason written to the shared partition names no such project.
+(a private topic's project, any subject in the private partition, the
+rule's own private words), in whatever case, width, accents or
+separators, stays private, so the rule waits under "Not yet classified"
+until the shared partition names the project; a hold's or a strike's
+reason written to the shared partition names no such project.
 Since 2.6.4 the content repair `rule-subjects-follow-rules` carries a
 subject an earlier release left in the private partition for a shared
 rule to the shared one ([updating.md](updating.md), "Upgrading to
