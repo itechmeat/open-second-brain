@@ -42,7 +42,7 @@ describe("the pre-filter", () => {
     ["Push with --force-with-lease.", { about: "environment" }],
     ["Pin node to 22.4.1 everywhere.", { about: "environment" }],
     ["Answer briefly and lead with the result.", null],
-    ["Отвечай коротко, по делу.", null],
+    ["Απάντα σύντομα, επί της ουσίας.", null],
     ["Atlas and atlas-server share the release script.", null],
   ] as const)("%s", (principle, expected) => {
     expect(prefilter(principle, "", projects)).toEqual(expected as never);

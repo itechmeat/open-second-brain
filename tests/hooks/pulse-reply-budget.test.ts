@@ -6,7 +6,7 @@
  * instruction is never cut. With several reply lines the budget is
  * divided among them: every line keeps its own closing instruction, none
  * is dropped, no line names a language (change pulse-writing-language),
- * even on a store an earlier release gave the language `ru`, and the
+ * even on a store an earlier release gave the language `ka`, and the
  * notice of a cut is English. The lines
  * come from the public renderer over the files the refresh writes, and
  * the budget from the helper the hook applies.

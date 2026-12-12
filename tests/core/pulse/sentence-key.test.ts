@@ -1067,15 +1067,15 @@ describe("a queue an earlier release wrote", () => {
   test("its changes get a key filled in; their text stands as written, and no fixed sentence is spoken", () => {
     // A sentence 2.6.x stored in another language, for an owner's close the
     // snapshot no longer holds; one in English; and an agent's own words.
-    const ru =
-      "\u0417\u0430\u043a\u0440\u044b\u0442\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u044c\u0446\u0435\u043c.";
+    const stored =
+      "\u039a\u03bb\u03b5\u03af\u03c3\u03c4\u03b7\u03ba\u03b5 \u03b1\u03c0\u03cc \u03c4\u03bf\u03bd \u03b9\u03b4\u03b9\u03bf\u03ba\u03c4\u03ae\u03c4\u03b7.";
     const changes = namedQueueChanges(
       queueOf(
         {
           ...earlierChange("closed", "An item."),
           actor: "owner",
-          text: ru,
-          spoken: `${ru} An item.`,
+          text: stored,
+          spoken: `${stored} An item.`,
         },
         {
           ...earlierChange("closed", "An item."),
@@ -1108,7 +1108,7 @@ describe("a queue an earlier release wrote", () => {
       // The sentence cannot be told: the one that claims neither the owner
       // nor an agent. The owner made it: silent, its fixed sentence, in
       // whatever language it was stored, never spoken.
-      ["item.closed_by_earlier_version", {}, ru, "An item.", null, null],
+      ["item.closed_by_earlier_version", {}, stored, "An item.", null, null],
       [
         "item.closed_by_owner_terminal",
         {},

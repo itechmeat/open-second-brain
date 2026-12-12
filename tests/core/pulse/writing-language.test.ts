@@ -210,7 +210,7 @@ describe("a pulse.language an earlier release stored is ignored", () => {
   function boardWith(old: boolean) {
     const { handle } = storeOf("o2b-writing-language-old-store-");
     if (old) {
-      oldLanguage(handle, "ru", true);
+      oldLanguage(handle, "ka", true);
       oldLanguage(handle, "pt-BR");
     }
     process.env[STORE_ROOT_ENV] = handle.root;
@@ -283,7 +283,7 @@ describe("a pulse.language an earlier release stored is ignored", () => {
       OPEN_SECOND_BRAIN_CONFIG: join(parent, "config.yaml"),
     };
     for (const args of [
-      ["brain", "settings", "set", "pulse.language", "ru"],
+      ["brain", "settings", "set", "pulse.language", "ka"],
       ["brain", "settings", "get", "pulse.language"],
     ]) {
       const result = await runCli(args, { env });
@@ -298,7 +298,7 @@ describe("the session block carries the one instruction and no tag", () => {
   test("its header names no language, and the instruction stands once under it", () => {
     for (const old of [false, true]) {
       const { handle } = storeOf("o2b-writing-language-block-");
-      if (old) oldLanguage(handle, "ru");
+      if (old) oldLanguage(handle, "ka");
       process.env[STORE_ROOT_ENV] = handle.root;
       try {
         write(
@@ -322,7 +322,7 @@ describe("the session block carries the one instruction and no tag", () => {
         expect(lines[0]).toStartWith("Pulse board, project ");
         expect(lines[1]).toBe(PULSE_LANGUAGE_RULE);
         expect(block.split(PULSE_LANGUAGE_RULE).length - 1).toBe(1);
-        expect(block).not.toMatch(/\((en|ru)\)|Board language/);
+        expect(block).not.toMatch(/\((en|ka)\)|Board language/);
       } finally {
         delete process.env[STORE_ROOT_ENV];
       }

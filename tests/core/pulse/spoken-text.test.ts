@@ -1922,7 +1922,7 @@ describe("the rule of a spoken text", () => {
   });
 
   test("no letter is refused for its script (change pulse-writing-language)", () => {
-    // A Latin name inside a Cyrillic sentence, and a sentence of Latin letters: both pass.
+    // A Latin name inside a sentence of another script, and a sentence of Latin letters: both pass.
     expect(spokenTextProblem("ZCode を新しいバージョンに更新しました", TOKENS, "spoken_text")).toBe(
       null,
     );
