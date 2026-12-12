@@ -17,6 +17,13 @@
  * the two synced. An undo of a private target is written to `private`,
  * one write per partition.
  *
+ * A record a repair copied from another repair's record (a subject the
+ * re-home rule `rule-subjects-follow-rules` carried to `shared`) names the
+ * original's provenance in `moved.repair`: an undo that selects the
+ * original's run or rule selects the copy too, so no copy outlives the
+ * repair it came from. Each copy is voided by an undo of its own pair,
+ * written where the copy is.
+ *
  * The undo reads the store, not the journal: the records carry their
  * provenance, so an undo works on any machine, for repairs another
  * machine made.
@@ -62,6 +69,24 @@ function keep(r: StoreRecord): boolean {
   return r.kind === REPAIR_UNDO_KIND || repairOf(r) !== null;
 }
 
+/** The provenance of the repair record a copy was moved from, or `null`. */
+function movedRepairOf(record: StoreRecord): { rule: string; run: string } | null {
+  const moved = record.body["moved"];
+  if (typeof moved !== "object" || moved === null) return null;
+  const raw = (moved as Record<string, unknown>)["repair"];
+  if (typeof raw !== "object" || raw === null) return null;
+  const rule = (raw as Record<string, unknown>)["rule"];
+  const run = (raw as Record<string, unknown>)["run"];
+  return typeof rule === "string" && typeof run === "string" ? { rule, run } : null;
+}
+
+/** Whether a repair `{ rule, run }` falls in `selection` (the target is checked apart). */
+function selects(selection: UndoSelection, repair: { rule: string; run: string }): boolean {
+  if (selection.run !== undefined && repair.run !== selection.run) return false;
+  if (selection.rule !== undefined && repair.rule !== selection.rule) return false;
+  return true;
+}
+
 function targetOf(record: StoreRecord): string | null {
   const raw = record.body["repair"];
   if (typeof raw !== "object" || raw === null) return null;
@@ -95,14 +120,18 @@ export function undoRepairs(
   const undos = foldRepairUndos(records);
   // The (rule, target) pairs the selection names: by run, rule or target.
   const chosen = new Set<string>();
+  /** The pairs the selection names by a record's own provenance, not only by what it copied. */
+  const chosenOwn = new Set<string>();
   for (const record of records) {
     const repair = repairOf(record);
     const target = targetOf(record);
     if (repair === null || target === null || undos.voided.has(record.id)) continue;
-    if (selection.run !== undefined && repair.run !== selection.run) continue;
-    if (selection.rule !== undefined && repair.rule !== selection.rule) continue;
     if (selection.target !== undefined && target !== selection.target) continue;
+    const moved = movedRepairOf(record);
+    const own = selects(selection, repair);
+    if (!own && (moved === null || !selects(selection, moved))) continue;
     chosen.add(repairKey(repair.rule, target));
+    if (own) chosenOwn.add(repairKey(repair.rule, target));
   }
   // Every live repair record of a chosen pair, whatever run or machine
   // wrote it: two machines that repaired one target before they saw each
@@ -115,6 +144,12 @@ export function undoRepairs(
     if (repair === null || target === null || undos.voided.has(record.id)) continue;
     const key = repairKey(repair.rule, target);
     if (!chosen.has(key)) continue;
+    // A pair named only through what its copies came from loses only those
+    // copies: a copy of another repair of the same target stands.
+    if (!chosenOwn.has(key)) {
+      const moved = movedRepairOf(record);
+      if (moved === null || !selects(selection, moved)) continue;
+    }
     const held = groups.get(key);
     groups.set(key, {
       rule: repair.rule,

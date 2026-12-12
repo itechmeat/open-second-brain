@@ -43,6 +43,7 @@ export { ownerWordsOf };
 import {
   readRuleSubjects,
   rulePartition,
+  subjectPartition,
   writeRuleSubjectRecords,
   type RuleSubjectRead,
   type RuleSubjectWrite,
@@ -206,25 +207,34 @@ export function classifyRules(
       out.push({ preference: item.preference, status: "unknown", reason: "no confirmed rule" });
       continue;
     }
+    // The owner's classification wins wherever it was written.
     const current = read.subjects.get(item.preference);
     if (context.authority === "agent" && current?.authority === "human") {
       out.push({ preference: item.preference, status: "owner-holds" });
       continue;
     }
+    // The subject goes where the rule is shown (`rule-subject-place.ts`);
+    // it is unchanged only when that partition already folds it, so a
+    // classification an earlier release left in `private` for a shared
+    // rule is written again where the pages read it.
+    const partition = subjectPartition(read, item.preference, item);
+    const there =
+      partition === "shared" ? read.placement.sharedSubjects.get(item.preference) : current;
     if (
-      current !== undefined &&
-      current.about === item.about &&
-      (current.facet ?? null) === (item.facet ?? null) &&
-      (current.project ?? null) === ((item.project ?? "").trim() || null) &&
-      current.quarantine === null &&
-      (context.authority === "agent" || current.authority === "human")
+      there !== undefined &&
+      there.about === item.about &&
+      (there.facet ?? null) === (item.facet ?? null) &&
+      (there.project ?? null) === ((item.project ?? "").trim() || null) &&
+      there.quarantine === null &&
+      (context.authority === "agent" || there.authority === "human")
     ) {
       out.push({ preference: item.preference, status: "unchanged" });
       continue;
     }
     const principle = principleOf(state);
-    const partition = rulePartition(read, item.preference);
-    const isPrivate = valueCarriesPrivateRegion(principle);
+    // A rule the read holds is placed by its partition; the region of its
+    // words raises only a rule no partition places yet.
+    const isPrivate = partition === null && valueCarriesPrivateRegion(principle);
     // The words the owner wrote are never checked or counted.
     if (context.authority === "agent" && item.about === "person" && !ownerWordsOf(state)) {
       const owner = ownerSentence(principle);
@@ -248,10 +258,10 @@ export function classifyRules(
             authority: "agent",
             agent: strikeAgent,
             preference: item.preference,
-            reason: `refused: ${problem}`,
+            reason: read.placement.reasonFor(item.preference, `refused: ${problem}`),
             at: context.now.toISOString(),
           },
-          partition,
+          partition: rulePartition(read, item.preference),
           private: isPrivate,
         });
         out.push({
@@ -330,8 +340,17 @@ export function holdBackMisfiled(context: {
   }
   const writes: RuleSubjectWrite[] = [];
   for (const f of found) {
-    const partition = rulePartition(read, f.preference);
-    const isPrivate = valueCarriesPrivateRegion(principles.get(f.preference) ?? "");
+    // The quarantine names the subject record it judged, so it sits where
+    // that record does: a shared record never names a private one (an
+    // earlier release left the subject of a shared rule in `private`; the
+    // re-home repair carries both to `shared`).
+    const partition = read.privateIds.has(f.subject)
+      ? "private"
+      : rulePartition(read, f.preference);
+    const isPrivate =
+      partition === null && valueCarriesPrivateRegion(principles.get(f.preference) ?? "");
+    const reason =
+      partition === "shared" ? read.placement.reasonFor(f.preference, f.reason) : f.reason;
     writes.push(
       {
         kind: RULE_QUARANTINE_KIND,
@@ -339,7 +358,7 @@ export function holdBackMisfiled(context: {
           authority: "agent",
           preference: f.preference,
           subject: f.subject,
-          reason: f.reason,
+          reason,
         },
         partition,
         private: isPrivate,
@@ -350,7 +369,7 @@ export function holdBackMisfiled(context: {
           authority: "agent",
           agent: f.agent,
           preference: f.preference,
-          reason: `held back: ${f.reason}`,
+          reason: `held back: ${reason}`,
           at: context.now.toISOString(),
         },
         partition,

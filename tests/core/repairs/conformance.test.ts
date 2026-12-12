@@ -55,6 +55,7 @@ import type { RepairFixture } from "./fixtures/types.ts";
 const FIXTURES: Record<string, RepairFixture> = {
   "leaked-test-samples": (await import("./fixtures/leaked-test-samples.ts")).fixture,
   "rules-without-subject": (await import("./fixtures/rules-without-subject.ts")).fixture,
+  "rule-subjects-follow-rules": (await import("./fixtures/rule-subjects-follow-rules.ts")).fixture,
   "obsolete-local-files": (await import("./fixtures/obsolete-local-files.ts")).fixture,
   "topics-by-project": (await import("./fixtures/topics-by-project.ts")).fixture,
 };

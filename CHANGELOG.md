@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.4] - 2026-12-12
+
+After rules are classified, About me and the Rules page show it. In 2.6.3 a brain that had run for a while kept nearly all its rules under "Not yet classified" and About me nearly empty, whatever its repair and its agents classified; existing classifications are brought to the pages at the next start.
+
+### Fixed
+
+- **Classified rules reach About me and the Rules page.** The pages read rules and whom each is about from the shared part of the store, but 2.6.3 wrote a rule's subject to the private part whenever the rule had any private history, which is most rules of a long-lived brain. A subject is now written where its rule is shown: beside the shared rule, however much private history it has, and in the private part only for a rule that exists only there. The same holds for a hold from About me and for a strike. A machine that holds only the shared part renders the same pages.
+- **Existing classifications are brought to the pages at the next start.** A new content repair, `rule-subjects-follow-rules`, copies each subject 2.6.3 left in the private part for a shared rule to the shared part, with its authority (an agent's or the product's), writer, time and repair provenance, and with its hold from About me when it had one. It never copies your own classification (no product record carries your authority): such a rule is listed in `o2b brain repair status`, and classifying it again now writes it where the pages read it, which 2.6.3 answered as unchanged. A project whose name only private records hold stays out of the shared part, and its rule waits under "Not yet classified". `o2b brain repair undo --rule rule-subjects-follow-rules` takes the copies back, and the undo of a 2.6.3 run or of an agent's batch now takes back the copies of what it wrote too.
+- **A batch of rules names the projects the store knows.** `brain_rules` `batch` carries `projects`, and an answer that spells one of them in another case or with other separators is filed under the store's spelling, so one project gets one section. When nothing is left to offer, the answer says how many rules rest as uncertain for their week and how many the repair files by shape.
+- **The documentation says what the tool does about batches per session.** The session start points to one batch at a pause in your work; the tool hands out the next whenever the last is answered. The skill and the upgrade notes no longer say "at most one per session".
+- **The comparison links of 2.6.2 and 2.6.3 point at what was published.** 2.6.2 was never tagged: its link compares 2.6.1 with its release commit, and the link of 2.6.3 compares from 2.6.1.
+
 ## [2.6.3] - 2026-12-12
 
 Topics grow again and belong to projects: the working agent adds its notes to its project's topics, every project has a hub page, and a content repair, the new way a release brings an existing brain in line with no command run, gives old topics their project. About me holds only the rules about you, every rule stands on one page, and the Decisions page shows your answers on the pulse board. Every fixed word Open Second Brain writes is English and the pulse board has no language of its own; its rule for asks holds in both halves, and one change of the board sends one change to the change command. The shared redactor hides secrets more reliably, a lock left by a killed process no longer stalls the next hooks or lets two waiters in, and, behind a switch that is off by default, every MCP session of a user can share one server process.
@@ -9563,8 +9575,9 @@ Hermes / Claude Code / Codex / OpenClaw configurations do not change.
 - Sandbox vault and plugin manifest fixtures for tests.
 - GitHub release workflow for tag-based and manually dispatched releases.
 
-[2.6.3]: https://github.com/itechmeat/open-second-brain/compare/v2.6.2...v2.6.3
-[2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.2
+[2.6.4]: https://github.com/itechmeat/open-second-brain/compare/v2.6.3...v2.6.4
+[2.6.3]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...v2.6.3
+[2.6.2]: https://github.com/itechmeat/open-second-brain/compare/v2.6.1...e1e29309eefdca5569ec6b97bdc8873f17242ee7
 [2.6.1]: https://github.com/itechmeat/open-second-brain/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/itechmeat/open-second-brain/compare/v2.5.2...v2.6.0
 [2.5.2]: https://github.com/itechmeat/open-second-brain/compare/v2.5.1...v2.5.2

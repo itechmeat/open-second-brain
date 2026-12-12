@@ -4179,7 +4179,24 @@ format characters), when it contains NUL, or when it exceeds the cap.
   write that fails leaves it to be answered again. It is written with the
   agent's authority and the
   repair's provenance, so the owner's `o2b brain repair undo` takes it
-  back; an `uncertain` rule is not offered again for a week.
+  back; an `uncertain` rule is not offered again for a week. A batch
+  carries `projects`, the project names the store knows (at a reach that
+  withholds the private partition, those `shared` holds), and a `project`
+  answer that spells one of them in another case or with other separators
+  is filed under the store's spelling. The tool hands out the next batch
+  whenever the last one is answered or rejected; the session start points
+  to one batch at a pause in the user's work. When nothing is left to
+  offer, the answer is `status: none` with `uncertain` (rules that rest as
+  uncertain until their week ends) and `by_shape` (rules the repair files
+  by shape at its next pass, never offered).
+  A subject, its hold and a strike are written where the rule is shown:
+  to `shared` for a rule the shared partition holds, however much private
+  history it has, so the pages and a machine without `private` read it,
+  and to `private` for a rule only `private` holds. A project subject
+  whose project's name only private records hold (a private topic, the
+  subject of a private rule, the rule's own private words) stays in
+  `private`, and a hold's or a strike's reason written to `shared` names
+  no such project.
 - Since v1.52.0 the three needs-llm-step lanes whose artifact is a wikilinked note -
   `brain_diarize`, `brain_design_note`, and the dream pass's rollup rungs -
   additively carry `link_candidates` on their envelope: the note basenames a

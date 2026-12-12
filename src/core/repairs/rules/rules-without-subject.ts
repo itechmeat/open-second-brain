@@ -35,6 +35,7 @@ import {
   RULE_QUARANTINE_KIND,
   RULE_SUBJECT_KIND,
 } from "../../brain/rule-subject.ts";
+import { subjectPlacement } from "../../brain/rule-subject-place.ts";
 import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
 import type { PlannedRecord, RepairRule, Violation, WorkItem } from "../types.ts";
 
@@ -146,6 +147,8 @@ export const rulesWithoutSubjectRule: RepairRule = {
       ),
     ).preferences;
     const projects = [...knownProjects(store.records, subjects)];
+    // A subject goes where its rule is shown (`brain/rule-subject-place.ts`).
+    const placement = subjectPlacement(store.records, store.privateIds, prefs);
     const out: Violation[] = [];
     for (const state0 of [...prefs.values()].toSorted((a, b) =>
       a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
@@ -154,13 +157,14 @@ export const rulesWithoutSubjectRule: RepairRule = {
       if (subjects.has(state0.id)) continue;
       const target = prefTarget(state0.id);
       if (store.exempt(RULES_WITHOUT_SUBJECT_RULE, target)) continue;
-      const isPrivate = state0.history.some(
-        (r) => r.kind === PREFERENCE_SET_KIND && store.privateIds.has(r.id),
-      );
       const verdict = prefilterOf(state0, projects);
+      const partition =
+        (verdict === null
+          ? placement.partition(state0.id)
+          : placement.subjectPartition(state0.id, verdict)) ?? "shared";
       out.push({
         target,
-        partition: isPrivate ? "private" : "shared",
+        partition,
         detail: { preference: state0.id, verdict },
       });
     }

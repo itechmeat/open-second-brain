@@ -4,10 +4,13 @@
  * rules, the pulse board's projects and the topics' project scopes) and
  * the writes of subject, quarantine and strike records.
  *
- * A subject record goes to the partition its rule lives in, so a private
- * rule's subject (which may name its project) never reaches `shared`; a
- * rule not yet in the store gets the partition of the operation, raised
- * to `private` when the text carries a `<private>` region.
+ * A subject record goes where its rule is shown (`rule-subject-place.ts`):
+ * to `shared` for a rule the shared partition holds, however much private
+ * history it has, so the pages and a machine without `private` read it;
+ * to `private` for a rule that exists only there, so a private rule's
+ * subject (which may name its project) never reaches `shared`. A rule not
+ * yet in the store gets the partition of the operation, raised to
+ * `private` when the text carries a `<private>` region.
  */
 
 import {
@@ -25,6 +28,7 @@ import type { StoreInspection } from "../store/store-open.ts";
 import { routeWrite } from "../store/store-write.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { REPAIR_UNDO_KIND } from "../repairs/records.ts";
+import { subjectPlacement, type SubjectPlacement } from "./rule-subject-place.ts";
 import {
   foldRuleSubjects,
   knownProjects,
@@ -34,6 +38,7 @@ import {
   RULE_SUBJECT_KIND,
   type RuleStrike,
   type RuleSubject,
+  type RuleSubjectInput,
 } from "./rule-subject.ts";
 
 /** The pulse board's stream and its project records (`pulse/constants.ts`). */
@@ -64,6 +69,8 @@ export interface RuleSubjectRead {
   readonly prefs: ReadonlyMap<string, PreferenceState>;
   readonly strikes: ReadonlyArray<RuleStrike>;
   readonly projects: ReadonlySet<string>;
+  /** Where each rule's subject records live, and what `shared` alone folds. */
+  readonly placement: SubjectPlacement;
 }
 
 /**
@@ -132,6 +139,7 @@ export function readRuleSubjectsOf(store: StoreInspection): RuleSubjectRead {
     prefs,
     strikes: ruleStrikes(records),
     projects: knownProjects(records, subjects),
+    placement: subjectPlacement(records, privateIds, prefs),
   };
 }
 
@@ -141,13 +149,27 @@ export function readRuleSubjects(configPath?: string): RuleSubjectRead | null {
   return store === null ? null : readRuleSubjectsOf(store);
 }
 
-/** The partition rule `preference` lives in, `null` when the read holds no record of it. */
+/**
+ * The partition the records about rule `preference` go to: `shared` when
+ * the shared partition holds the rule (the pages show it from there),
+ * `private` when only `private` does; `null` when the read holds no
+ * record of it.
+ */
 export function rulePartition(read: RuleSubjectRead, preference: string): StorePartition | null {
-  const state = read.prefs.get(preference);
-  if (state === undefined) return null;
-  return state.history.some((r) => read.privateIds.has(r.id) && r.kind === PREFERENCE_SET_KIND)
-    ? "private"
-    : "shared";
+  return read.placement.partition(preference);
+}
+
+/**
+ * The partition of a subject record of rule `preference`: the rule's,
+ * except a project subject whose name only private sources hold, which
+ * stays in `private`.
+ */
+export function subjectPartition(
+  read: RuleSubjectRead,
+  preference: string,
+  subject: RuleSubjectInput,
+): StorePartition | null {
+  return read.placement.subjectPartition(preference, subject);
 }
 
 /** One subject-rule record to write. */

@@ -29,6 +29,7 @@ import { records, repairRecords, repairsOn } from "./helpers.ts";
 const FIXTURES: Record<string, RepairFixture> = {
   "leaked-test-samples": (await import("./fixtures/leaked-test-samples.ts")).fixture,
   "rules-without-subject": (await import("./fixtures/rules-without-subject.ts")).fixture,
+  "rule-subjects-follow-rules": (await import("./fixtures/rule-subjects-follow-rules.ts")).fixture,
   "obsolete-local-files": (await import("./fixtures/obsolete-local-files.ts")).fixture,
   "topics-by-project": (await import("./fixtures/topics-by-project.ts")).fixture,
 };
@@ -74,12 +75,17 @@ describe("an install updated from a release without content repairs", () => {
       // Every rule ran: the device-local rule at the start, the store rules in the worker.
       const journalled = new Set(readJournal(store.deviceStateDir).map((l) => l.rule));
       for (const rule of REPAIR_RULES) expect(journalled.has(rule.id)).toBe(true);
-      // Every store rule repaired its fixture, and named this release on each record.
+      // Every store rule repaired its fixture, and named its own release (no
+      // later than this one) on each record.
       const repaired = repairRecords(store).map((r) => repairOf(r)!);
       for (const rule of REPAIR_RULES.filter((r) => r.scope !== "device-local")) {
         expect(repaired.some((p) => p.rule === rule.id)).toBe(true);
       }
-      for (const p of repaired) expect(p.version).toBe(OPEN_SECOND_BRAIN_VERSION);
+      for (const p of repaired) {
+        const rule = REPAIR_RULES.find((r) => r.id === p.rule)!;
+        expect(p.version).toBe(rule.since);
+        expect(compareVersions(p.version, OPEN_SECOND_BRAIN_VERSION)).toBeLessThanOrEqual(0);
+      }
       // The device's release is recorded for the other machines of the store.
       expect(
         records(store, "shared", "settings").some(
