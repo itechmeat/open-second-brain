@@ -61,6 +61,8 @@ import {
   pageLines,
   reviewedEdits,
   withEarlierPages,
+  withinTopics,
+  additionTopics,
   withFixedLinesRestored,
 } from "./corrections.ts";
 import {
@@ -260,7 +262,11 @@ export function buildPages(
     ...topicPages(store.storeId, topics, strings, { records, rules, weeks: links.topicWeeks }),
     ...lanePages(store.storeId, shared, strings),
   ];
-  const carried = withEarlierPages(corrections, earlierTopicPaths(shared, models));
+  const carried = withinTopics(
+    withEarlierPages(corrections, earlierTopicPaths(shared, models)),
+    new Map(models.flatMap((m) => (m.topic === undefined ? [] : [[m.page, m.topic] as const]))),
+    additionTopics(shared),
+  );
   return new Map(models.map((m) => [m.page, applyCorrections(m, carried)]));
 }
 

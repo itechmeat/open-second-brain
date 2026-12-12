@@ -273,15 +273,41 @@ test("a topic's weeks, a week's topics and a decision's topic are one click apar
   expect(text("decisions/2026.md")).toContain("](../topics/");
 });
 
+test("a decision whose events two topics hold is listed under each of them", () => {
+  const plan = newUlid(W0);
+  const ship = newUlid(W0 + 1);
+  topicRecord(W0, "topic-create", plan, { title: "Release plan", scope: "personal" });
+  topicRecord(W0 + 1, "topic-create", ship, { title: "Shipping day", scope: "personal" });
+  const made = logEvent(W0 + DAY, "decision-record", {
+    decision: "[[decision-cadence]]",
+    title: "Release cadence",
+    chosen: "per release",
+  });
+  const closed = logEvent(W0 + 2 * DAY, "decision-resolved", {
+    decision: "[[decision-cadence]]",
+    title: "Release cadence",
+    choice: "per release",
+  });
+  topicRecord(W0 + 3 * DAY, "assign", plan, { record: made });
+  topicRecord(W0 + 3 * DAY + 1, "assign", ship, { record: closed });
+  clock = W0 + 10 * DAY;
+  render();
+  const decisions = text("decisions.md");
+  expect(decisions).toContain(
+    "- [Release plan](topics/release-plan/release-plan.md): 2026-10-20\n",
+  );
+  expect(decisions).toContain(
+    "- [Shipping day](topics/shipping-day/shipping-day.md): 2026-10-20\n",
+  );
+});
+
 test("an edit of a link line is ignored and the next render writes it again", () => {
   seed();
   render();
   const topic = "topics/search-index-rebuild/search-index-rebuild.md";
   const week = "history/2026-W47.md";
   const original = new Map([topic, week].map((p) => [p, text(p)]));
-  const recordsBefore = readPartition(join(m.root("dev-a"), "shared")).flatMap(
-    (s) => s.records,
-  ).length;
+  const before = sharedIds();
   writeFileSync(
     join(m.view("dev-a"), topic),
     original.get(topic)!.replace("- [2026-W49](../../history/2026-W49.md)", "- [my week](x.md)"),
@@ -292,12 +318,10 @@ test("an edit of a link line is ignored and the next render writes it again", ()
   );
   clock += 1000;
   runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
-  for (const [page, before] of original) expect(text(page)).toBe(before);
-  const written = readPartition(join(m.root("dev-a"), "shared"))
-    .flatMap((s) => s.records)
-    .slice(recordsBefore)
-    .filter((r) => r.kind === "view-correction" || r.kind === "view-addition");
-  expect(written).toEqual([]);
+  for (const [page, was] of original) expect(text(page)).toBe(was);
+  // New records by id, not by their place in the read: the shards read in
+  // path order, and the edits land in `events`, before `log` and `topics`.
+  expect(viewEditsSince(before)).toEqual([]);
   expect(existsSync(join(dirname(join(m.view("dev-a"), topic)), "x.md"))).toBe(false);
 });
 

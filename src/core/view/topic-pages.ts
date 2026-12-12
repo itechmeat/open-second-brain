@@ -335,6 +335,8 @@ interface LineContext {
   readonly records: ReadonlyMap<string, ViewHeldRecord> | undefined;
   /** How many rules were learned in the topic's records. */
   readonly rulesLearned: number;
+  /** Ids of the items a model derived from a rule: never shown, nor named by another line. */
+  readonly ruleSources: ReadonlySet<string>;
   /** The topic's page and its archive page, view-relative. */
   readonly page: string;
   readonly archivePage: string;
@@ -402,7 +404,7 @@ function milestoneLine(c: LineContext, item: TopicItem): PageLine {
 function decisionLine(c: LineContext, item: TopicItem): PageLine {
   const served = (item.serves ?? []).flatMap((id) => {
     const milestone = c.topic.items.find(
-      (i) => i.id === id && i.kind === "milestone" && !i.private,
+      (i) => i.id === id && i.kind === "milestone" && !i.private && !c.ruleSources.has(i.id),
     );
     return milestone === undefined ? [] : [plainText(milestone.text)];
   });
@@ -556,8 +558,9 @@ function topicPage(
     held: held.get(topic.id) ?? 0,
     records,
     rulesLearned: rules?.learned.get(topic.id) ?? 0,
+    ruleSources: rules?.sources ?? NO_RULES,
   };
-  const s = sections(topic, includePrivate, rules?.sources ?? NO_RULES);
+  const s = sections(topic, includePrivate, c.ruleSources);
   const listing = heldListing(c, fold);
   const archive = hasArchive(s);
   const lines: PageLine[] = [topicIdLine(storeId, page, topic.id), BLANK];

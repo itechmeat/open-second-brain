@@ -13,6 +13,7 @@ import {
   foldCorrections,
   pageLines,
   reviewedEdits,
+  withFixedLinesRestored,
 } from "../../../src/core/view/corrections.ts";
 
 const BASE = [
@@ -96,4 +97,41 @@ describe("foldCorrections", () => {
 
 test("pageLines drops a byte order mark", () => {
   expect(pageLines("\uFEFF# A\r\nb\n")).toEqual(["# A", "b"]);
+});
+
+describe("a fixed line deleted with an edit of the line below it", () => {
+  // A history page section: its fixed heading, then a line the user added.
+  const page = "history/2026-w49.md";
+  const base = ["# Week 49", "", "## Topics this week", "my old note", "", "- [[a topic]]"];
+  const keys = ["h:title", null, "fixed:h:topics", "add:r1", null, "fixed:w:link:t1"];
+  // The heading deleted, the user's line reworded in the same place.
+  const edited = ["# Week 49", "", "my new note", "", "- [[a topic]]"];
+
+  test("the reworded line is the user's correction, and nothing of theirs is hidden", () => {
+    const records = editRecords(page, base, keys, edited);
+    expect(records).toEqual([
+      {
+        stream: "events",
+        kind: "view-correction",
+        body: { authority: "human", page, key: "add:r1", text: "my new note" },
+      },
+    ]);
+  });
+
+  test("the heading comes back above the reworded line, which stays", () => {
+    expect(withFixedLinesRestored(base, keys, edited)).toEqual([
+      "# Week 49",
+      "",
+      "## Topics this week",
+      "my new note",
+      "",
+      "- [[a topic]]",
+    ]);
+  });
+
+  test("a fixed line reworded is still written back, and nothing is recorded", () => {
+    const reworded = ["# Week 49", "", "## My topics", "my old note", "", "- [[a topic]]"];
+    expect(editRecords(page, base, keys, reworded)).toEqual([]);
+    expect(withFixedLinesRestored(base, keys, reworded)).toEqual(base);
+  });
 });

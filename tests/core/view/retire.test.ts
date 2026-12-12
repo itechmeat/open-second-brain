@@ -140,6 +140,10 @@ function topicFiles(): string[] {
     .toSorted();
 }
 
+/** `text` with `line` added after the first `after`. */
+const at = (text: string, after: string, line: string): string =>
+  text.replace(after, `${after}\n${line}`);
+
 /** Whether two names are one file on disk. */
 function oneFile(first: string, second: string): boolean {
   try {
@@ -206,6 +210,44 @@ describe("pages leaving the view", () => {
     expect(readFileSync(view("topics", "docs", "docs.md"), "utf8")).toContain(`topic=${second}`);
   });
 
+  test("when a topic made earlier takes a page's name, the line the user added there stays with its own topic only", () => {
+    const first = newUlid(T0 + 600_000);
+    topic(first, "Docs");
+    render();
+    const page = view("topics", "docs", "docs.md");
+    writeFileSync(page, at(readFileSync(page, "utf8"), "# Docs\n", "My own line about the docs"));
+    writeFileSync(
+      page,
+      at(readFileSync(page, "utf8"), `topic=${first} -->\n`, "My line at the top of the page"),
+    );
+    render();
+    expect(readFileSync(page, "utf8")).toContain("My own line about the docs");
+    const second = newUlid(T0);
+    seedTopicRecord(
+      m.open("dev-b"),
+      T0,
+      "topic-create",
+      second,
+      { title: "Docs", scope: "project:o2b" },
+      { authority: "human" },
+    );
+    m.sync();
+    render();
+    const tail = `docs-${first.slice(-6).toLowerCase()}`;
+    const moved = readFileSync(view("topics", tail, `${tail}.md`), "utf8");
+    expect(moved).toContain(`topic=${first}`);
+    expect(moved).toContain("My own line about the docs");
+    expect(moved).toContain("My line at the top of the page");
+    const taken = readFileSync(page, "utf8");
+    expect(taken).toContain(`topic=${second}`);
+    expect(taken).not.toContain("My own line about the docs");
+    expect(taken).not.toContain("My line at the top of the page");
+    // A second render changes no byte.
+    const before = topicFiles().map((f) => readFileSync(view("topics", f), "utf8"));
+    render();
+    expect(topicFiles().map((f) => readFileSync(view("topics", f), "utf8"))).toEqual(before);
+  });
+
   test("pages an earlier release named move to their new names with the user's files, and nothing is left behind", () => {
     const one = newUlid(T0);
     const two = newUlid(T0 + 1);
@@ -228,6 +270,25 @@ describe("pages leaving the view", () => {
     const before = topicFiles().map((f) => readFileSync(view("topics", f), "utf8"));
     render();
     expect(topicFiles().map((f) => readFileSync(view("topics", f), "utf8"))).toEqual(before);
+  });
+
+  test("a user's file named like a page of the new folder stays in the old folder, whatever its case", () => {
+    const id = newUlid(T0);
+    topic(id, "Alpha");
+    render();
+    asEarlierRelease(id, "alpha", "2026-11-02-alpha");
+    writeFileSync(view("topics", "2026-11-02-alpha", "alpha.md"), "my own alpha notes\n");
+    writeFileSync(view("topics", "2026-11-02-alpha", "Alpha-archive.md"), "my archive notes\n");
+    writeFileSync(view("topics", "2026-11-02-alpha", "a-notes.md"), "notes\n");
+    render();
+    expect(readFileSync(view("topics", "2026-11-02-alpha", "alpha.md"), "utf8")).toBe(
+      "my own alpha notes\n",
+    );
+    expect(readFileSync(view("topics", "2026-11-02-alpha", "Alpha-archive.md"), "utf8")).toBe(
+      "my archive notes\n",
+    );
+    expect(readFileSync(view("topics", "alpha", "a-notes.md"), "utf8")).toBe("notes\n");
+    expect(readFileSync(view("topics", "alpha", "alpha.md"), "utf8")).toContain(`topic=${id}`);
   });
 
   test("a hand edit pending on a page under its earlier name is not lost", () => {

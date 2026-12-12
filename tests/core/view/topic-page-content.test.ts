@@ -376,6 +376,25 @@ describe("topic page content", () => {
     expect(records.some((r) => r.id === fromRule && r.body["item"] === rule)).toBe(true);
   });
 
+  test("a milestone a model derived from a rule is not named by a decision that serves it", () => {
+    const rule = signal("Credit the voice actor in every film", T0 - 140 * DAY);
+    createTopic();
+    hold(rule);
+    seedTopicRecord(
+      a,
+      (clock += 60_000),
+      "milestone",
+      topic,
+      { item: rule, text: "Credit the voice actor in every film", source: rule, verdict: {} },
+      { authority: "model" },
+    );
+    rec("milestone", { item: "m1", text: "Publish the launch film" });
+    rec("decision", { item: "d1", text: "Ship it on Friday", serves: [rule, "m1"] });
+    const text = render();
+    expect(text).toContain("- Ship it on Friday (serves: Publish the launch film)");
+    expect(text).not.toContain("voice actor");
+  });
+
   test("an edit of the rules line is ignored and the next render writes it again", () => {
     createTopic();
     hold(signal("Name the models under the hood in every release post", T0 - 140 * DAY));

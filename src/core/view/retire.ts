@@ -131,7 +131,14 @@ function moveFolderCompanions(
   const to = pageFileInside(target, `${moved}/${basename(moved)}.md`);
   const from = pageFileInside(target, page);
   if (to === null || from === null) return;
-  moveCompanions(dirname(from), dirname(to), companionSkip(dirname(from)), only);
+  // A file named like a page of the new folder stays where it is: the
+  // render would write that page over it. Compared without case, as a
+  // case-insensitive volume compares names.
+  const taken = new Set([...companionSkip(dirname(to))].map((n) => n.toLowerCase()));
+  const names = listCompanions(dirname(from), companionSkip(dirname(from))).filter(
+    (n) => !taken.has(n.toLowerCase()) && (only === undefined || only.has(n)),
+  );
+  moveCompanions(dirname(from), dirname(to), companionSkip(dirname(from)), new Set(names));
 }
 
 /**

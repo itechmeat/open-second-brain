@@ -38,6 +38,7 @@ import {
   VIEW_CORRECTION_KIND,
   VIEW_DECISIONS_DIR,
   VIEW_DECISIONS_PAGE,
+  VIEW_RENDER_KIND,
   VIEW_RULE_PAGES,
 } from "./constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
@@ -198,6 +199,54 @@ export function withEarlierPages(
   return out;
 }
 
+/**
+ * Per line the user added (by its record id), the topic whose page stood
+ * at the addition's path when it was recorded: the topic of the newest
+ * render record of that path before it, in the store's order. A path can
+ * pass from one topic to another (a topic made earlier that syncs in late
+ * takes the name), and the line belongs to the topic it was added to.
+ */
+export function additionTopics(input: Iterable<StoreRecord>): ReadonlyMap<string, string> {
+  const { records } = prepareRecords(input);
+  const shown = new Map<string, string>();
+  const out = new Map<string, string>();
+  for (const record of records) {
+    const page = record.body["page"];
+    if (typeof page !== "string") continue;
+    if (record.kind === VIEW_RENDER_KIND) {
+      const topic = record.body["topic"];
+      if (typeof topic === "string") shown.set(page, topic);
+      else shown.delete(page);
+    } else if (record.kind === VIEW_ADDITION_KIND) {
+      const topic = shown.get(page);
+      if (topic !== undefined) out.set(record.id, topic);
+    }
+  }
+  return out;
+}
+
+/**
+ * `all` with each topic page's additions narrowed to its own topic's
+ * (`pageTopic`: a live page to its topic; `owners`, from
+ * {@link additionTopics}): a line added to another topic's page at the
+ * same path, or carried from an earlier path that held another topic, is
+ * not shown. A line whose topic is unknown (no render named one) stays.
+ */
+export function withinTopics(
+  all: ReadonlyMap<string, PageCorrections>,
+  pageTopic: ReadonlyMap<string, string>,
+  owners: ReadonlyMap<string, string>,
+): ReadonlyMap<string, PageCorrections> {
+  const out = new Map(all);
+  for (const [page, topic] of pageTopic) {
+    const c = all.get(page);
+    if (c === undefined) continue;
+    const additions = c.additions.filter((a) => (owners.get(a.id) ?? topic) === topic);
+    if (additions.length !== c.additions.length) out.set(page, { ...c, additions });
+  }
+  return out;
+}
+
 /** The page with the user's corrections and additions applied. */
 export function applyCorrections(
   model: PageModel,
@@ -334,12 +383,19 @@ export function editOutcome(
   const out = result.records;
   for (const hunk of diffLines(base, edited)) {
     let anchor = anchorAt(baseKeys, hunk.baseStart - 1);
-    const baseLen = hunk.baseEnd - hunk.baseStart;
-    const otherLen = hunk.otherEnd - hunk.otherStart;
-    const paired = Math.min(baseLen, otherLen);
-    for (let p = 0; p < paired; p++) {
+    const { pairs, extra } = hunkPairs(hunk, base, baseKeys);
+    for (let p = 0; p < pairs.length; p++) {
+      const other = pairs[p]!;
+      if (other === null) {
+        // A line the hunk deletes.
+        const key = baseKeys[hunk.baseStart + p] ?? null;
+        if (key !== null && key !== ID_LINE_KEY && !isFixedLineKey(key)) {
+          correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
+        }
+        continue;
+      }
       const key = baseKeys[hunk.baseStart + p] ?? null;
-      const text = edited[hunk.otherStart + p]!.trimEnd();
+      const text = edited[other]!.trimEnd();
       if (key === ID_LINE_KEY) {
         // Text typed over the id comment (an editor that hides comments)
         // is the user's, kept as an addition at the top.
@@ -361,18 +417,72 @@ export function editOutcome(
       correctionRecords(result, page, key, before, emptied ? null : text);
       anchor = key;
     }
-    for (let p = paired; p < baseLen; p++) {
-      const key = baseKeys[hunk.baseStart + p] ?? null;
-      if (key !== null && key !== ID_LINE_KEY && !isFixedLineKey(key)) {
-        correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
-      }
-    }
-    for (let p = paired; p < otherLen; p++) {
-      const text = edited[hunk.otherStart + p]!.trimEnd();
+    for (const other of extra) {
+      const text = edited[other]!.trimEnd();
       if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
     }
   }
   return result;
+}
+
+/** A blank line of `base` beside a fixed line: it goes and comes back with it. */
+function blankBesideFixed(
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+  b: number,
+): boolean {
+  return (
+    baseKeys[b] === null &&
+    base[b] === "" &&
+    (isFixedLineKey(baseKeys[b - 1]) || isFixedLineKey(baseKeys[b + 1]))
+  );
+}
+
+/**
+ * How one hunk's lines pair: per base line of the hunk, the edited line
+ * that stands in its place (its index in `edited`), or `null` when the
+ * hunk deletes it; and the edited lines left over, which are added. Lines
+ * pair in order. When the hunk has fewer edited lines than base lines,
+ * the deleted ones are its fixed lines first, then the blank lines beside
+ * them, then the last ones: a fixed line comes back with the next render
+ * whatever was typed in its place, so a line the user typed is never
+ * paired with one and lost (a heading deleted and the line below it
+ * reworded keep the reworded line). Both the records of an edit
+ * ({@link editOutcome}) and the restore of the fixed lines
+ * ({@link withFixedLinesRestored}) read a hunk this one way.
+ */
+function hunkPairs(
+  hunk: {
+    readonly baseStart: number;
+    readonly baseEnd: number;
+    readonly otherStart: number;
+    readonly otherEnd: number;
+  },
+  base: ReadonlyArray<string>,
+  baseKeys: ReadonlyArray<string | null>,
+): { readonly pairs: ReadonlyArray<number | null>; readonly extra: ReadonlyArray<number> } {
+  const baseLen = hunk.baseEnd - hunk.baseStart;
+  const otherLen = hunk.otherEnd - hunk.otherStart;
+  const dropped = new Set<number>();
+  const drop = baseLen - otherLen;
+  if (drop > 0) {
+    const take = (pick: (b: number) => boolean): void => {
+      for (let b = hunk.baseStart; b < hunk.baseEnd && dropped.size < drop; b++) {
+        if (!dropped.has(b) && pick(b)) dropped.add(b);
+      }
+    };
+    take((b) => isFixedLineKey(baseKeys[b]));
+    take((b) => blankBesideFixed(base, baseKeys, b));
+    for (let b = hunk.baseEnd - 1; b >= hunk.baseStart && dropped.size < drop; b--) dropped.add(b);
+  }
+  const pairs: Array<number | null> = [];
+  let other = hunk.otherStart;
+  for (let b = hunk.baseStart; b < hunk.baseEnd; b++) {
+    pairs.push(dropped.has(b) ? null : other++);
+  }
+  const extra: number[] = [];
+  for (; other < hunk.otherEnd; other++) extra.push(other);
+  return { pairs, extra };
 }
 
 /** Why an edit was stored as bytes only, not turned into records. */
@@ -497,22 +607,16 @@ export function withFixedLinesRestored(
   let at = 0;
   for (const hunk of diffLines(base, edited)) {
     out.push(...edited.slice(at, hunk.otherStart));
-    const baseLen = hunk.baseEnd - hunk.baseStart;
-    const otherLen = hunk.otherEnd - hunk.otherStart;
-    const paired = Math.min(baseLen, otherLen);
-    for (let p = 0; p < paired; p++) {
+    const { pairs, extra } = hunkPairs(hunk, base, baseKeys);
+    pairs.forEach((other, p) => {
       const b = hunk.baseStart + p;
-      out.push(isFixedLineKey(baseKeys[b]) ? base[b]! : edited[hunk.otherStart + p]!);
-    }
-    for (let p = paired; p < baseLen; p++) {
-      const b = hunk.baseStart + p;
-      const blankBesideFixed =
-        baseKeys[b] === null &&
-        base[b] === "" &&
-        (isFixedLineKey(baseKeys[b - 1]) || isFixedLineKey(baseKeys[b + 1]));
-      if (isFixedLineKey(baseKeys[b]) || blankBesideFixed) out.push(base[b]!);
-    }
-    out.push(...edited.slice(hunk.otherStart + paired, hunk.otherEnd));
+      if (other !== null) {
+        out.push(isFixedLineKey(baseKeys[b]) ? base[b]! : edited[other]!);
+      } else if (isFixedLineKey(baseKeys[b]) || blankBesideFixed(base, baseKeys, b)) {
+        out.push(base[b]!);
+      }
+    });
+    out.push(...extra.map((other) => edited[other]!));
     at = hunk.otherEnd;
   }
   out.push(...edited.slice(at));

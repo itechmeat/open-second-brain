@@ -212,16 +212,17 @@ const TOPIC_DAYS_SHOWN = 6;
 function byTopicLines(
   page: string,
   lines: ReadonlyArray<Line>,
-  decisionTopic: ReadonlyMap<string, DecisionTopic>,
+  decisionTopic: ReadonlyMap<string, ReadonlyArray<DecisionTopic>>,
   strings: ViewStrings,
 ): PageLine[] {
   const byTopic = new Map<string, { topic: DecisionTopic; days: string[] }>();
   for (const line of lines) {
-    const topic = decisionTopic.get(line.key);
-    if (topic === undefined) continue;
-    const entry = byTopic.get(topic.id) ?? { topic, days: [] };
-    entry.days.push(line.day);
-    byTopic.set(topic.id, entry);
+    // A decision whose events several topics hold is listed under each.
+    for (const topic of decisionTopic.get(line.key) ?? []) {
+      const entry = byTopic.get(topic.id) ?? { topic, days: [] };
+      entry.days.push(line.day);
+      byTopic.set(topic.id, entry);
+    }
   }
   if (byTopic.size === 0) return [];
   const out: PageLine[] = [
@@ -268,7 +269,7 @@ export function decisionsPages(
   board: ReadonlyArray<BoardDecision>,
   strings: ViewStrings,
   now: number,
-  decisionTopic: ReadonlyMap<string, DecisionTopic> = new Map(),
+  decisionTopic: ReadonlyMap<string, ReadonlyArray<DecisionTopic>> = new Map(),
 ): PageModel[] {
   const lines: Line[] = [];
   for (const entry of entries) {

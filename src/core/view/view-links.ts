@@ -6,7 +6,9 @@
  *  - a topic and the history weeks that show the records it holds (a note
  *    or a decision event the week page has a line for);
  *  - a history week and the topics whose records it shows;
- *  - a decision line and the topic that holds its decision event.
+ *  - a decision line and every topic that holds one of its decision
+ *    events (a decision recorded under one topic and resolved under
+ *    another is listed under both).
  *
  * Only rendered topics take part (`topic-pages.ts` `topicFolders`: shared,
  * not merged away), and a link names only a page the render writes, so
@@ -38,8 +40,8 @@ export interface ViewLinks {
   readonly topicWeeks: ReadonlyMap<string, ReadonlyArray<string>>;
   /** History week page to the topics whose records it shows, by title. */
   readonly weekTopics: ReadonlyMap<string, ReadonlyArray<WeekTopicRef>>;
-  /** Decision line key (`rec:<id>`) to the topic that holds its decision. */
-  readonly decisionTopic: ReadonlyMap<string, TopicRef>;
+  /** Decision line key (`rec:<id>`) to the topics that hold its decision events, in topic order. */
+  readonly decisionTopic: ReadonlyMap<string, ReadonlyArray<TopicRef>>;
 }
 
 /** The record ids an entry's line shows: its own key's record and those merged into it. */
@@ -68,7 +70,7 @@ export function viewLinks(
   }
   const topicWeeks = new Map<string, string[]>();
   const weekTopics = new Map<string, WeekTopicRef[]>();
-  const decisionTopic = new Map<string, TopicRef>();
+  const decisionTopic = new Map<string, TopicRef[]>();
   for (const ref of refs.values()) {
     // Per week, the distinct lines that show the topic's records.
     const weeks = new Map<string, Set<string>>();
@@ -80,8 +82,10 @@ export function viewLinks(
       const lines = weeks.get(page) ?? new Set<string>();
       lines.add(entry.key);
       weeks.set(page, lines);
-      if (entry.kind === "decision" && !decisionTopic.has(entry.key)) {
-        decisionTopic.set(entry.key, ref);
+      if (entry.kind === "decision") {
+        const holders = decisionTopic.get(entry.key) ?? [];
+        if (!holders.some((h) => h.id === ref.id)) holders.push(ref);
+        decisionTopic.set(entry.key, holders);
       }
     }
     if (weeks.size === 0) continue;
