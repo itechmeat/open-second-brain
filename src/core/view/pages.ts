@@ -482,6 +482,10 @@ export function historyPages(
   entries: ReadonlyArray<ViewEntry>,
   strings: ViewStrings,
   weekTopics: ReadonlyMap<string, ReadonlyArray<WeekTopic>> = new Map(),
+  weekHubs: ReadonlyMap<
+    string,
+    ReadonlyArray<{ readonly project: string; readonly page: string }>
+  > = new Map(),
 ): PageModel[] {
   const weeks = new Map<string, { year: number; week: number; entries: ViewEntry[] }>();
   for (const entry of entries) {
@@ -527,6 +531,19 @@ export function historyPages(
         ...(more > 0
           ? [{ key: `${FIXED_LINE_KEY_PREFIX}topics-more`, text: `- ${strings.topicsMore(more)}` }]
           : []),
+      );
+    }
+    // The hubs of the projects those topics belong to (change topics-by-project).
+    const hubs = weekHubs.get(path) ?? [];
+    if (hubs.length > 0) {
+      lines.push(
+        BLANK,
+        { key: `${FIXED_LINE_KEY_PREFIX}h:projects`, text: `## ${strings.historyProjects}` },
+        BLANK,
+        ...hubs.map((hub) => ({
+          key: `${FIXED_LINE_KEY_PREFIX}project:${hub.project}`,
+          text: `- [${linkLabel(plainText(hub.project))}](${relativeLink(path, hub.page)})`,
+        })),
       );
     }
     const weekLink = (other: string): string =>

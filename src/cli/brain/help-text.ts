@@ -342,10 +342,13 @@ export const VERB_HELP: Record<string, string> = {
     "  [--agent <name>] [--note <text>] [--vault <path>] [--json]\n" +
     "Appends a single event to today's log. Missing preference exits 2.\n",
   note:
-    "usage: o2b brain note <text> [--agent <name>] [--vault <path>] [--config <path>] [--json]\n" +
+    "usage: o2b brain note <text> [--agent <name>] [--topic <name>] [--vault <path>] [--config <path>] [--json]\n" +
     "Append one narrative-milestone line to today's brain log under the `note`\n" +
     "event kind: a log record in the brain store once this machine is switched,\n" +
     "Brain/log/<today>.md before. Works with no vault on a store-only machine.\n" +
+    "--topic names an open topic of the project the command runs in (its name,\n" +
+    "title or id): the note joins it at once. A name that is no open topic of\n" +
+    "that project writes nothing, exits 2 and lists the open topics.\n" +
     "CLI mirror of the MCP `brain_note` tool, same contract.\n" +
     "Use from cron jobs and shell scripts. Multi-line text collapses to one line.\n",
   lifecycle:

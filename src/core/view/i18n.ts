@@ -7,7 +7,7 @@
 
 import { columnLabel, type BoardColumn } from "../board/constants.ts";
 import type { PersonFacet } from "../brain/rule-subject.ts";
-import type { TopicLogClass, TopicStatus } from "../topics/constants.ts";
+import type { TopicLogClass, TopicShownStatus } from "../topics/constants.ts";
 
 /** Log classes a topic page shows (every class but `routine`). */
 export type EarnedLogClass = Exclude<TopicLogClass, "routine">;
@@ -53,7 +53,7 @@ export interface ViewStrings {
   readonly historyRetired: (text: string) => string;
   /** Monday first, as ISO weeks count. */
   readonly weekdays: ReadonlyArray<string>;
-  readonly topicStatus: Readonly<Record<TopicStatus, string>>;
+  readonly topicStatus: Readonly<Record<TopicShownStatus, string>>;
   /** The status line of a topic page; `resolved` for a done topic. */
   readonly statusLine: (label: string, resolved: string | null) => string;
   /** The label before the status on its line, as {@link statusLine} writes it. */
@@ -108,6 +108,30 @@ export interface ViewStrings {
   readonly historyLater: (link: string) => string;
   /** The heading of a decisions page's links to the topics that hold its decisions. */
   readonly decisionsByTopic: string;
+  /** The heading of a history week's links to the project hubs its topics belong to. */
+  readonly historyProjects: string;
+  /** A topic page's line naming its project, linked to the project's hub. */
+  readonly topicProjectHub: (link: string) => string;
+  /** The title of a project's hub page. */
+  readonly hubTitle: (project: string) => string;
+  /** The fixed line under a hub's title. */
+  readonly hubIntro: string;
+  /** The heading of a hub's living topics. */
+  readonly hubLiving: string;
+  /** The heading of a hub's dormant topics. */
+  readonly hubDormant: string;
+  /** The heading of a hub's topics closed or done lately. */
+  readonly hubClosed: string;
+  /** The heading of a hub's decisions of the last weeks. */
+  readonly hubDecisions: string;
+  /** The heading of a hub's links to the history weeks of its topics. */
+  readonly hubWeeks: string;
+  /** One topic's line on a hub: its link, its status and the day of its last activity. */
+  readonly hubTopicLine: (link: string, status: string, day: string) => string;
+  /** One decision's line on a hub: its day, its text and the topic that holds it. */
+  readonly hubDecisionLine: (day: string, text: string, topic: string) => string;
+  /** The hub's link to every decision. */
+  readonly hubAllDecisions: (link: string) => string;
   /** One topic's line under that heading: its link and the days of its decisions on the page. */
   readonly decisionsOfTopic: (link: string, days: string, more: number) => string;
   /** The kind a held record's line names. */
@@ -185,6 +209,7 @@ const EN: ViewStrings = {
     waiting: "Waiting",
     blocked: "Blocked",
     "on-hold": "On hold",
+    dormant: "Dormant",
     done: "Done",
     closed: "Closed",
   },
@@ -231,6 +256,19 @@ const EN: ViewStrings = {
   historyEarlier: (link) => `Earlier week: ${link}`,
   historyLater: (link) => `Later week: ${link}`,
   decisionsByTopic: "Decisions by topic",
+  historyProjects: "Projects this week",
+  topicProjectHub: (link) => `Project: ${link}`,
+  hubTitle: (project) => `Project ${project}`,
+  hubIntro:
+    "The living work of this project, rendered from its topics: edits of the lines below are not read, and the next render writes them again.",
+  hubLiving: "Living topics",
+  hubDormant: "Dormant topics",
+  hubClosed: "Closed lately",
+  hubDecisions: "Decisions of the last weeks",
+  hubWeeks: "Weeks",
+  hubTopicLine: (link, status, day) => `${link}: ${status}, last activity ${day}`,
+  hubDecisionLine: (day, text, topic) => `${day}: ${text} (${topic})`,
+  hubAllDecisions: (link) => `Every decision: ${link}`,
   decisionsOfTopic: (link, days, more) => `${link}: ${days}${more > 0 ? `, and ${more} more` : ""}`,
   rulesLearned: (count) =>
     `${count} ${count === 1 ? "rule was" : "rules were"} learned here; every rule stands on the rules page`,

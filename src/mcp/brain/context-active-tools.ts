@@ -33,7 +33,8 @@ import {
   type ScopedRuleIdentity,
   type ScopedRules,
 } from "../../core/brain/scoped-rules.ts";
-import { resolveHostScope, resolveProjectScope } from "../../core/brain/scope-identity.ts";
+import { projectKeyOf } from "../../core/brain/project-identity.ts";
+import { resolveHostScope } from "../../core/brain/scope-identity.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
 import {
   regenerateActive,
@@ -488,7 +489,7 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
     host = { host: null, unreadable: true };
   }
   const identity: ScopedRuleIdentity = {
-    project: resolveProjectScope(ctx.ruleScope?.workspaceDir ?? null, ctx.vault),
+    project: projectKeyOf(ctx.ruleScope?.workspaceDir ?? null, ctx.vault),
     harness: ctx.ruleScope?.harness ?? null,
     host: host.host,
   };

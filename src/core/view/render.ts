@@ -127,6 +127,7 @@ import {
 import { isTopicArchivePage, pageFileInside } from "./page-path.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
 import { topicFolders, topicPages } from "./topic-pages.ts";
+import { projectHubPages, projectHubPagesOf, weekHubs } from "./project-hubs.ts";
 import { viewLinks } from "./view-links.ts";
 import { topicRules, viewHeldRecords } from "./topic-held.ts";
 import { withHeldDecisions } from "../topics/held-decisions.ts";
@@ -247,7 +248,11 @@ export function buildPages(
   // The links that carry meaning between the pages (`view-links.ts`):
   // topic and weeks, week and topics, decision and topic. None from About
   // me or the rules page, and no index that links every topic.
-  const links = viewLinks(entries, topics, topicFolders(topics));
+  const folders = topicFolders(topics);
+  const links = viewLinks(entries, topics, folders);
+  // One hub per project its shared topics name, linked from its topics
+  // and from the weeks they touch (change topics-by-project).
+  const hubs = projectHubPages(topics);
   const models = [
     aboutMePage(store.storeId, prefs, subjects, strings, typeof limit === "number" ? limit : 40),
     rulesPage(store.storeId, prefs, subjects, strings),
@@ -259,8 +264,30 @@ export function buildPages(
       now,
       links.decisionTopic,
     ),
-    ...historyPages(store.storeId, entries, strings, links.weekTopics),
-    ...topicPages(store.storeId, topics, strings, { records, rules, weeks: links.topicWeeks }),
+    ...historyPages(
+      store.storeId,
+      entries,
+      strings,
+      links.weekTopics,
+      weekHubs(links.weekTopics, topics, hubs),
+    ),
+    ...topicPages(store.storeId, topics, strings, {
+      records,
+      rules,
+      weeks: links.topicWeeks,
+      hubs,
+    }),
+    ...projectHubPagesOf({
+      storeId: store.storeId,
+      fold: topics,
+      folders,
+      hubs,
+      entries,
+      decisionTopic: links.decisionTopic,
+      topicWeeks: links.topicWeeks,
+      strings,
+      now,
+    }),
     ...lanePages(store.storeId, shared, strings),
   ];
   const carried = withinTopics(

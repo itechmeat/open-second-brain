@@ -149,7 +149,8 @@ export const leakedTestSamplesRule: RepairRule = {
       stream: "events",
       kinds: [LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND, CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND],
     },
-    { stream: "log", kinds: [LOG_EVENT_KIND] },
+    // Only the log events with a sample's signature: a log of years holds far more.
+    { stream: "log", kinds: [LOG_EVENT_KIND], keep: isLeakedTestSample },
   ],
   olderReaders:
     "content-quarantine is a kind an older release does not know: it keeps the record and leaves " +

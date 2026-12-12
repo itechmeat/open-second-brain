@@ -26,6 +26,13 @@ import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import type { StorePartition, StoreStream } from "../store/constants.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
+import {
+  TOPIC_ASSIGN_KIND,
+  TOPIC_DORMANT_KIND,
+  TOPIC_PROJECT_KIND,
+  TOPIC_SPLIT_KIND,
+  TOPIC_UNDO_KIND,
+} from "../topics/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { storeWrite } from "../store/store-write.ts";
@@ -57,6 +64,7 @@ import type {
   PlannedRecord,
   RepairCost,
   RepairPlan,
+  RepairRead,
   RepairRule,
   RepairState,
   RepairStoreState,
@@ -149,32 +157,48 @@ export class RepairContractError extends Error {
 
 // ----- The read ------------------------------------------------------------------------
 
+/** Whether a stream's reads wait for what the topics hold (`RepairRead.held`). */
+function waitsForHeld([, reads]: [StoreStream, RepairRead[]]): boolean {
+  return reads.some((r) => r.held === true);
+}
+
 /** Read what `rules` need from every partition `store` holds, once. */
 export function readRepairState(
   store: StoreHandle,
   rules: ReadonlyArray<RepairRule>,
   now: number,
 ): RepairState {
-  const wanted = new Map<StoreStream, Set<string>>();
-  const want = (stream: StoreStream, kinds: ReadonlyArray<string>): void => {
-    const set = wanted.get(stream) ?? new Set<string>();
-    for (const k of kinds) set.add(k);
-    wanted.set(stream, set);
+  // Every read of each stream; a record is kept when any of them keeps it.
+  const wanted = new Map<StoreStream, RepairRead[]>();
+  const want = (read: RepairRead): void => {
+    wanted.set(read.stream, [...(wanted.get(read.stream) ?? []), read]);
   };
-  for (const rule of rules) for (const read of rule.reads) want(read.stream, read.kinds);
+  for (const rule of rules) for (const read of rule.reads) want(read);
+  const anyHeld = [...wanted.values()].some((reads) => reads.some((r) => r.held === true));
+  // What holds a record: the assignments and splits of the topics stream.
+  if (anyHeld) want({ stream: "topics", kinds: [TOPIC_ASSIGN_KIND, TOPIC_SPLIT_KIND] });
   // The repair kinds themselves, always: the undos and the quarantine.
-  if (wanted.size > 0) want("events", [CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND]);
+  if (wanted.size > 0) {
+    want({ stream: "events", kinds: [CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND] });
+  }
   const records: StoreRecord[] = [];
   const privateIds = new Set<string>();
   let incomplete = false;
-  for (const partition of [...store.partitions].toSorted()) {
-    for (const [stream, kinds] of [...wanted].toSorted(([a], [b]) => (a < b ? -1 : 1))) {
-      const any = kinds.has("*");
+  const held = new Set<string>();
+  const keeps = (reads: ReadonlyArray<RepairRead>, r: StoreRecord): boolean =>
+    reads.some(
+      (read) =>
+        (read.kinds.includes("*") || read.kinds.includes(r.kind)) &&
+        (read.held !== true || r.topic !== null || held.has(r.id)) &&
+        (read.keep === undefined || read.keep(r)),
+    );
+  const readStream = (stream: StoreStream, reads: ReadonlyArray<RepairRead>): void => {
+    for (const partition of [...store.partitions].toSorted()) {
       const read = readStreamRecords(
         store.root,
         partition,
         { stream },
-        { keep: (r) => any || kinds.has(r.kind) },
+        { keep: (r) => keeps(reads, r) },
       );
       if (read.unreadable.length > 0) incomplete = true;
       for (const r of read.records) {
@@ -182,6 +206,20 @@ export function readRepairState(
         if (partition === "private") privateIds.add(r.id);
       }
     }
+  };
+  // First the streams no held read waits on, then (with what a topic holds
+  // known from both partitions) the streams with a held read.
+  const streams = [...wanted].toSorted(([a], [b]) => (a < b ? -1 : 1));
+  for (const entry of streams.filter((e) => !waitsForHeld(e))) readStream(...entry);
+  if (anyHeld) {
+    for (const r of records) {
+      if (r.kind === TOPIC_ASSIGN_KIND && typeof r.body["record"] === "string") {
+        held.add(r.body["record"]);
+      } else if (r.kind === TOPIC_SPLIT_KIND && Array.isArray(r.body["records"])) {
+        for (const id of r.body["records"]) if (typeof id === "string") held.add(id);
+      }
+    }
+    for (const entry of streams.filter(waitsForHeld)) readStream(...entry);
   }
   records.sort(compareRecords);
   const undos = foldRepairUndos(records);
@@ -222,7 +260,13 @@ function checkPlan(rule: RepairRule, plan: RepairPlan): void {
 /** The record a planned record becomes, with its provenance. */
 /** Whether a planned record changes what a page shows (a quarantine, a rule's subject). */
 function isVisibleRecord(planned: { readonly kind: string }): boolean {
-  return planned.kind === CONTENT_QUARANTINE_KIND || planned.kind === "rule-subject";
+  return (
+    planned.kind === CONTENT_QUARANTINE_KIND ||
+    planned.kind === "rule-subject" ||
+    planned.kind === TOPIC_PROJECT_KIND ||
+    planned.kind === TOPIC_DORMANT_KIND ||
+    planned.kind === TOPIC_UNDO_KIND
+  );
 }
 
 export function repairRecord(
@@ -234,6 +278,7 @@ export function repairRecord(
   return {
     stream: planned.stream,
     kind: planned.kind,
+    ...(planned.topic !== undefined ? { topic: planned.topic } : {}),
     agent: REPAIR_AGENT,
     body: {
       ...planned.body,
@@ -349,7 +394,11 @@ export function runRepairs(options: RunOptions): RunReport {
     if (state === null || stale) {
       state =
         store === null
-          ? { store: null, local: localDir === null ? null : { dir: localDir }, now: started }
+          ? {
+              store: null,
+              local: localDir === null ? null : { dir: localDir },
+              now: started,
+            }
           : dry
             ? // A dry run writes no byte, not even the reader's ledger of seen shards.
               withoutSeenRecording(() =>
@@ -398,7 +447,12 @@ export function runRepairs(options: RunOptions): RunReport {
     }
     const backoff = backoffs.get(rule.id);
     if (!dry && backoff !== undefined && started < backoff.until) {
-      settle({ rule: rule.id, status: "backoff", ...empty, error: backoff.error });
+      settle({
+        rule: rule.id,
+        status: "backoff",
+        ...empty,
+        error: backoff.error,
+      });
       continue;
     }
     if (rule.after.some((a) => statusOf.has(a) && !SETTLED.has(statusOf.get(a)!))) {
@@ -417,7 +471,11 @@ export function runRepairs(options: RunOptions): RunReport {
         continue;
       }
       const violations = rule.detect(current).slice(0, MAX_TARGETS_PER_PASS);
-      const plan = rule.plan(violations, { runId, now: started, state: current });
+      const plan = rule.plan(violations, {
+        runId,
+        now: started,
+        state: current,
+      });
       checkPlan(rule, plan);
       const targets = violations.map((v) => v.target);
       const mechanical = plan.records.length + plan.moves.length;
@@ -481,7 +539,11 @@ export function runRepairs(options: RunOptions): RunReport {
       const error = err instanceof Error ? err.message : String(err);
       if (!dry) {
         const failures = (backoffs.get(rule.id)?.failures ?? 0) + 1;
-        backoffs.set(rule.id, { failures, until: started + backoffMs(failures), error });
+        backoffs.set(rule.id, {
+          failures,
+          until: started + backoffMs(failures),
+          error,
+        });
         backoffChanged = true;
       }
       // What a failed rule may have appended before it threw is found again next time.

@@ -63,7 +63,12 @@ import {
   TOPIC_ASSIGN_KIND,
   TOPIC_CREATE_KIND,
   TOPIC_DEFAULT_STATUS,
+  TOPIC_DORMANT_KIND,
+  TOPIC_DORMANT_STATUS,
   TOPIC_GOAL_KIND,
+  TOPIC_PERSONAL_SCOPE,
+  TOPIC_PROJECT_KIND,
+  TOPIC_PROJECT_SCOPE_PREFIX,
   TOPIC_LINK_KIND,
   TOPIC_MERGE_KIND,
   TOPIC_MILESTONE_DONE_KIND,
@@ -75,8 +80,11 @@ import {
   TOPIC_UNDO_KIND,
   type TopicItemKind,
   type TopicLogClass,
+  type TopicShownStatus,
   type TopicStatus,
 } from "./constants.ts";
+import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import { isUlid } from "../store/ulid.ts";
 import {
   canonicalTopicScope,
   isTopicItemKind,
@@ -143,9 +151,19 @@ export interface TopicState {
   readonly description: string | null;
   readonly goal: string | null;
   readonly goalProposals: ReadonlyArray<GoalProposal>;
-  readonly status: TopicStatus;
+  /**
+   * The status as readers see it: the status register's value, or
+   * `dormant` while a repair's `topic-dormant` holds over an active topic
+   * with no topic record after it (see {@link foldTopics}).
+   */
+  readonly status: TopicShownStatus;
   /** `YYYY-MM-DD` the topic was resolved, for `done` (the record's day when none was given). */
   readonly resolved: string | null;
+  /**
+   * The scope: the first create's, or `project:<p>` when a repair's
+   * `topic-project` gave a personal-scope topic the project its records
+   * name (never over a create the owner wrote).
+   */
   readonly scope: string;
   /** Physical clock of the first `topic-create`, in ms. */
   readonly createdAt: number;
@@ -467,7 +485,14 @@ export function foldTopics(
     rejected: [],
   };
   const valid: StoreRecord[] = [];
+  const repairs: StoreRecord[] = [];
   for (const record of records) {
+    if (record.kind === TOPIC_PROJECT_KIND || record.kind === TOPIC_DORMANT_KIND) {
+      const reason = topicRepairRejection(record);
+      if (reason === null) repairs.push(record);
+      else s.rejected.push({ id: record.id, kind: record.kind, reason });
+      continue;
+    }
     if (!isTopicRecordKind(record.kind)) continue;
     const reason = topicBodyRejection(record.kind, record.topic, record.body);
     if (reason === null) valid.push(record);
@@ -500,7 +525,67 @@ export function foldTopics(
       for (const id of (record.body["records"] as string[] | undefined) ?? []) touched.add(id);
     }
   }
-  return { ...assemble(s, voided, privateIds), touched };
+  // A repair record is voided by any undo that stands (the owner's undo of
+  // the repair writes one; its authority is the weakest there is).
+  const undone = new Set(
+    valid
+      .filter((u) => u.kind === TOPIC_UNDO_KIND && !voided.has(u.id))
+      .map((u) => u.body["record"] as string),
+  );
+  const standing = repairs.filter((r) => !undone.has(r.id));
+  for (const r of repairs) if (undone.has(r.id)) voided.add(r.id);
+  return { ...assemble(s, voided, privateIds, standing), touched };
+}
+
+/**
+ * Why a repair record of a topic (`topic-project`, `topic-dormant`) cannot
+ * be read, or `null`: it carries the product's authority and repair
+ * provenance naming its rule and target (so an undo can select it), names
+ * a topic, a `topic-project` names a project key and a `topic-dormant` a
+ * day.
+ */
+function topicRepairRejection(record: StoreRecord): string | null {
+  if (record.topic === null || !isUlid(record.topic))
+    return "the envelope topic must be a topic id";
+  if (record.body["authority"] !== "product")
+    return "a topic repair record carries the product's authority";
+  const repair = record.body["repair"];
+  if (typeof repair !== "object" || repair === null || Array.isArray(repair)) {
+    return "a topic repair record carries its repair provenance";
+  }
+  // The rule and the target an undo selects it by.
+  const { rule, target } = repair as Record<string, unknown>;
+  if (typeof rule !== "string" || rule === "" || typeof target !== "string" || target === "") {
+    return "a topic repair record's provenance names its rule and target";
+  }
+  if (record.kind === TOPIC_DORMANT_KIND) {
+    const day = record.body["quiet_since"];
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      return "quiet_since must be a day, YYYY-MM-DD";
+    }
+  }
+  if (record.kind === TOPIC_PROJECT_KIND) {
+    const project = record.body["project"];
+    if (typeof project !== "string" || scopedRuleKey(project) !== project) {
+      return "project must be a project key";
+    }
+  }
+  return null;
+}
+
+/** The newest standing repair record of each topic, by kind. */
+function repairsByTopic(repairs: ReadonlyArray<StoreRecord>): {
+  project: Map<string, string>;
+  dormant: Map<string, number>;
+} {
+  const project = new Map<string, string>();
+  const dormant = new Map<string, number>();
+  // `repairs` is in fold order: a later record replaces an earlier one.
+  for (const r of repairs) {
+    if (r.kind === TOPIC_PROJECT_KIND) project.set(r.topic!, r.body["project"] as string);
+    else dormant.set(r.topic!, physical(r));
+  }
+  return { project, dormant };
 }
 
 function canonicalResolver(s: Scratch): (id: string) => string | null {
@@ -607,8 +692,10 @@ function assemble(
   s: Scratch,
   voided: Set<string>,
   privateIds: ReadonlySet<string>,
+  repairs: ReadonlyArray<StoreRecord>,
 ): Omit<TopicFold, "touched"> {
   const canonical = canonicalResolver(s);
+  const repaired = repairsByTopic(repairs);
   const items = new Map<string, TopicItem[]>();
   // A topic's activity includes that of the topics merged into it, whose
   // items it shows (an edit of such an item is written under its owner).
@@ -642,8 +729,26 @@ function assemble(
   for (const [id, create] of s.creates) {
     // A topic starts active; the create does not claim the status, so the
     // first `topic-status` of any authority applies (a later human one wins).
-    const status = s.regs.status.get(id)?.value ?? { status: TOPIC_DEFAULT_STATUS, resolved: null };
+    const statusState = s.regs.status.get(id);
+    const status = statusState?.value ?? { status: TOPIC_DEFAULT_STATUS, resolved: null };
     const home = canonical(id)!;
+    const updatedAt = home === id ? activity.get(id)! : (s.updated.get(id) ?? physical(create));
+    // Never over the owner: a status or a create the owner wrote stands as written.
+    const ownerStatus = statusState !== undefined && statusState.winner.authority === "human";
+    const ownerCreate = recordAuthority(create) === "human";
+    const dormantAt = repaired.dormant.get(id);
+    const dormant =
+      dormantAt !== undefined &&
+      status.status === "active" &&
+      !ownerStatus &&
+      home === id &&
+      updatedAt <= dormantAt;
+    const createScope = canonicalTopicScope(create.body["scope"] as string);
+    const project = repaired.project.get(id);
+    const scope =
+      project !== undefined && createScope === TOPIC_PERSONAL_SCOPE && !ownerCreate
+        ? `${TOPIC_PROJECT_SCOPE_PREFIX}${project}`
+        : createScope;
     topics.set(id, {
       id,
       title: s.regs.title.get(id)!.value!,
@@ -651,13 +756,13 @@ function assemble(
       description: s.regs.description.get(id)?.value ?? null,
       goal: s.regs.goal.get(id)?.value ?? null,
       goalProposals: goalProposals(s, id),
-      status: status.status,
+      status: dormant ? TOPIC_DORMANT_STATUS : status.status,
       resolved: status.resolved,
       // Read as every reader compares it, so a hand-made topic written
       // before the scope was keyed on write matches its records' project.
-      scope: canonicalTopicScope(create.body["scope"] as string),
+      scope,
       createdAt: physical(create),
-      updatedAt: home === id ? activity.get(id)! : (s.updated.get(id) ?? physical(create)),
+      updatedAt,
       mergedInto: home === id ? null : home,
       links: (links.get(id) ?? []).toSorted(),
       items: home === id ? (items.get(id) ?? []) : [],

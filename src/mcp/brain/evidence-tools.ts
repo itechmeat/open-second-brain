@@ -7,6 +7,12 @@
  */
 
 import { contextRecordOrigin } from "./shared.ts";
+import {
+  attachNoteToTopic,
+  NoteTopicError,
+  planNoteTopic,
+  type NoteTopicPlan,
+} from "../../core/topics/note-topic.ts";
 import { resolve } from "node:path";
 import { resolveAgentName } from "../../core/config.ts";
 import {
@@ -195,6 +201,24 @@ export async function toolBrainNote(
   // identity is the config's to name.
   const agent =
     agentArg ?? (ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : undefined);
+  const origin = contextRecordOrigin(ctx);
+  // A named topic is checked before the note is written: a name that is no
+  // open topic of the caller's project writes nothing (change topics-by-project).
+  const topicName = coerceStr(args, "topic", false);
+  let topicPlan: NoteTopicPlan | null = null;
+  if (topicName !== null && topicName !== undefined && topicName.trim() !== "") {
+    try {
+      topicPlan = planNoteTopic(
+        topicName,
+        origin.project ?? null,
+        ctx.configPath ?? undefined,
+        vault,
+      );
+    } catch (err) {
+      if (err instanceof NoteTopicError) throw new MCPError(INVALID_PARAMS, err.message);
+      throw err;
+    }
+  }
 
   let res;
   try {
@@ -203,7 +227,7 @@ export async function toolBrainNote(
       text: rawText,
       ...(agent ? { agent } : {}),
       ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-      origin: contextRecordOrigin(ctx),
+      origin,
     });
   } catch (err) {
     // `appendBrainNote` throws one validation error ("text is required");
@@ -213,10 +237,18 @@ export async function toolBrainNote(
     const code = message.startsWith("brain_note:") ? INVALID_PARAMS : INTERNAL_ERROR;
     throw new MCPError(code, message);
   }
+  const topic =
+    topicPlan === null
+      ? null
+      : attachNoteToTopic(topicPlan, res.record_id, {
+          ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+          agent: res.agent,
+        });
   return {
     logged_at: res.logged_at,
     log_path: res.log_path,
     absolute_log_path: res.absolute_log_path,
     agent: res.agent,
+    ...(topic !== null ? { topic } : {}),
   };
 }

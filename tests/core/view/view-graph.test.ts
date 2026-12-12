@@ -273,6 +273,70 @@ test("a topic's weeks, a week's topics and a decision's topic are one click apar
   expect(text("decisions/2026.md")).toContain("](../topics/");
 });
 
+test("every project has a hub: its topics, weeks and recent decisions one click away, and back", () => {
+  const { topics } = seed();
+  // A decision of the last weeks on the alpha project's first topic.
+  const recent = logEvent(NOW - 3 * DAY, "decision-record", {
+    decision: "[[decision-recent]]",
+    title: "Index shard size",
+    chosen: "64 MB",
+  });
+  topicRecord(NOW - 3 * DAY + 1, "assign", topics[0]!, { record: recent });
+  clock = NOW;
+  render();
+  const all = pages();
+  expect(all.filter((p) => p.startsWith("hubs/"))).toEqual([
+    "hubs/alpha.md",
+    "hubs/beta.md",
+    "hubs/gamma.md",
+  ]);
+  const hub = text("hubs/alpha.md");
+  expect(hub).toContain("# Project alpha\n");
+  expect(hub).toContain("## Living topics\n");
+  expect(hub).toContain(
+    "[Search index rebuild](../topics/search-index-rebuild/search-index-rebuild.md)",
+  );
+  expect(hub).toContain(
+    "[Search ranking signals](../topics/search-ranking-signals/search-ranking-signals.md)",
+  );
+  expect(hub).not.toContain("Billing");
+  expect(hub).toContain("## Decisions of the last weeks\n");
+  expect(hub).toMatch(
+    /- 2027-01-22: Index shard size: 64 MB \(\[Search index rebuild\]\(\.\.\/topics\//u,
+  );
+  expect(hub).toContain("Every decision: [decisions](../decisions.md)");
+  expect(hub).toContain("## Weeks\n");
+  expect(hub).toContain("](../history/2026-W47.md)");
+  // A topic links its hub; a week links the hubs of the topics it shows.
+  expect(text("topics/search-index-rebuild/search-index-rebuild.md")).toContain(
+    "- Project: [alpha](../../hubs/alpha.md)\n",
+  );
+  const busy = all.filter((p) => p.startsWith("history/"))[4]!;
+  expect(
+    outgoing(busy)
+      .filter((t) => t.startsWith("hubs/"))
+      .toSorted(),
+  ).toEqual(["hubs/alpha.md", "hubs/beta.md", "hubs/gamma.md"]);
+  // A personal topic has no hub, and no hub names it.
+  expect(text("topics/garden-watering-plan/garden-watering-plan.md")).not.toContain("hubs/");
+  for (const page of all.filter((p) => p.startsWith("hubs/"))) {
+    expect(text(page)).not.toContain("Garden");
+    expect(text(page)).not.toContain(MARKER);
+  }
+  // An edit of a hub line writes nothing and comes back.
+  const was = text("hubs/alpha.md");
+  const before = sharedIds();
+  writeFileSync(join(m.view("dev-a"), "hubs/alpha.md"), was.replace("## Living topics", "## Mine"));
+  clock += 1000;
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now });
+  expect(text("hubs/alpha.md")).toBe(was);
+  expect(viewEditsSince(before)).toEqual([]);
+  // An idle render at the same clock changes no byte.
+  const bytes = pages().map(text);
+  runViewPass(a, { target: m.view("dev-a"), vault: null, agent: "t", now: () => clock });
+  expect(pages().map(text)).toEqual(bytes);
+});
+
 test("a decision whose events two topics hold is listed under each of them", () => {
   const plan = newUlid(W0);
   const ship = newUlid(W0 + 1);

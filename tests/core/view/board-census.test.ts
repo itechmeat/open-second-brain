@@ -140,9 +140,11 @@ function rendered(prefix: string, atRoot: boolean): { e: StoreEnv; written: stri
   const written =
     report.status === "rendered"
       ? report.pages
-          // The view's own pages (the profile, the decisions, the topic page) aside.
+          // The view's own pages (the profile, the decisions, the topic page, its project's hub) aside.
           .filter(
-            (p) => p.status === "written" && !/^(about-me|decisions)\.md$|^topics\//u.test(p.page),
+            (p) =>
+              p.status === "written" &&
+              !/^(about-me|decisions)\.md$|^(topics|hubs)\//u.test(p.page),
           )
           .map((p) => p.page)
       : [];

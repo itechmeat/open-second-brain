@@ -41,6 +41,12 @@ export const VAULT_POINTER_MAX_BYTES = 64 * 1024;
 export interface VaultPointer {
   readonly vault: string;
   readonly linkedAt: string | null;
+  /**
+   * The project's name the operator wrote into the pointer by hand (a
+   * monorepo package, an alias), or `null`: the linked folder's own name
+   * names the project then (`brain/project-identity.ts`).
+   */
+  readonly project: string | null;
 }
 
 export interface PointerProbe {
@@ -80,9 +86,15 @@ export function writeVaultPointer(
   assertNotInsideVault(projectDir, vault);
   const path = join(resolve(projectDir), VAULT_POINTER_FILE);
   const linkedAt = (opts.now ?? new Date()).toISOString();
+  // A project name the operator wrote into the pointer stays across a re-link.
+  const named = probeAt(resolve(projectDir))?.pointer?.project ?? null;
   atomicWriteFileSync(
     path,
-    JSON.stringify({ vault: resolve(vault), linked_at: linkedAt }, null, 2) + "\n",
+    JSON.stringify(
+      { vault: resolve(vault), linked_at: linkedAt, ...(named !== null ? { project: named } : {}) },
+      null,
+      2,
+    ) + "\n",
   );
   return path;
 }
@@ -107,10 +119,12 @@ function probeAt(dir: string): PointerProbe | null {
       return Object.freeze({ path, dir, pointer: null, error: "pointer has no vault field" });
     }
     const linkedAt = typeof raw["linked_at"] === "string" ? raw["linked_at"] : null;
+    const named = raw["project"];
+    const project = typeof named === "string" && named.trim() !== "" ? named.trim() : null;
     return Object.freeze({
       path,
       dir,
-      pointer: Object.freeze({ vault, linkedAt }),
+      pointer: Object.freeze({ vault, linkedAt, project }),
       error: null,
     });
   } catch (exc) {

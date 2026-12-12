@@ -36,6 +36,7 @@ import {
   VIEW_DECISIONS_PAGE,
   VIEW_HISTORY_DIR,
   VIEW_PAGE_EXT,
+  VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
   VIEW_TEMP_PREFIX,
@@ -100,6 +101,7 @@ const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].ma
 const VIEW_DIRS: ReadonlySet<string> = new Set([
   VIEW_HISTORY_DIR,
   VIEW_TOPICS_DIR,
+  VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
 ]);
@@ -109,6 +111,9 @@ const INSTEAD: Readonly<Record<string, string>> = Object.freeze({
   [VIEW_TOPICS_DIR]:
     "a topic page is rendered from topic events: record them with the `brain_topic` tool " +
     "(or the `o2b topic` command) instead",
+  [VIEW_PROJECTS_DIR]:
+    "a project page is rendered from the project's topics: record on a topic with the " +
+    "`brain_topic` tool (or `brain_note` with `topic`) instead",
   [VIEW_REPORTS_DIR]:
     "a report page is rendered from the report: write it with `brain_research_report` instead",
   [VIEW_SOURCES_DIR]:
@@ -118,6 +123,7 @@ const INSTEAD: Readonly<Record<string, string>> = Object.freeze({
 /** Folders a user's own notes may share with a view at the vault root. */
 const SHARED_ROOT_DIRS: ReadonlySet<string> = new Set([
   VIEW_TOPICS_DIR,
+  VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
 ]);

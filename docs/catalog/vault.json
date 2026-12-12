@@ -97,7 +97,7 @@
       "summary": "Renders plain Markdown pages of rules, history, decisions and topics; editing a page records a human correction.",
       "status": "stable",
       "capabilities": [
-        "Renders `about-me.md` (person rules only), `rules.md`, history, decisions, topic, report and source pages",
+        "Renders `about-me.md` (person rules only), `rules.md`, history, decisions, topics, project hubs, reports",
         "`decisions.md`: 90 days by month, one line per decision and the owner's board answers; older years on pages",
         "Renders on one device only, the view writer (`view writer`)",
         "Spots a human edit against the writer's own renders and three-way merges it, the user winning, into records",

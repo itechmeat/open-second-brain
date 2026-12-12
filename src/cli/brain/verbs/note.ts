@@ -1,5 +1,5 @@
 /**
- * `o2b brain note <text> [--agent <name>]` — CLI mirror of the MCP
+ * `o2b brain note <text> [--agent <name>] [--topic <name>]` — CLI mirror of the MCP
  * `brain_note` tool. Writes one `Brain/log/<today>.md` entry under
  * the `note` event kind plus the JSONL sidecar. Intended for cron
  * jobs and shell scripts that cannot reach the MCP surface.
@@ -8,6 +8,12 @@
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { appendBrainNote } from "../../../core/brain/note.ts";
+import {
+  attachNoteToTopic,
+  NoteTopicError,
+  planNoteTopic,
+  type NoteTopicPlan,
+} from "../../../core/topics/note-topic.ts";
 import {
   CliError,
   NO_VAULT_ERROR,
@@ -30,6 +36,7 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
     vault: { type: "string" },
     config: { type: "string" },
     agent: { type: "string" },
+    topic: { type: "string" },
     json: { type: "boolean" },
   });
 
@@ -58,6 +65,19 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
   }
   const vault = servedOptionalVault(vaultFlag, config);
   const explicitAgent = normalizeFlagString(flags["agent"]);
+  // The project of the directory the command runs in (`record-origin.ts`).
+  const origin = recordOriginOf(process.cwd(), vault);
+  // A named topic is checked before the note is written (change topics-by-project).
+  const topicName = normalizeFlagString(flags["topic"]);
+  let topicPlan: NoteTopicPlan | null = null;
+  if (topicName !== null) {
+    try {
+      topicPlan = planNoteTopic(topicName, origin.project ?? null, config, vault);
+    } catch (exc) {
+      if (exc instanceof NoteTopicError) return usageError(exc.message);
+      throw exc;
+    }
+  }
 
   let res;
   try {
@@ -66,13 +86,16 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
       text,
       ...(explicitAgent ? { agent: explicitAgent } : {}),
       configPath: config,
-      // The project of the directory the command runs in (`record-origin.ts`).
-      origin: recordOriginOf(process.cwd(), vault),
+      origin,
     });
   } catch (exc) {
     process.stderr.write(`error: ${(exc as Error).message ?? String(exc)}\n`);
     return 1;
   }
+  const topic =
+    topicPlan === null
+      ? null
+      : attachNoteToTopic(topicPlan, res.record_id, { configPath: config, agent: res.agent });
 
   if (flags["json"]) {
     okJson({
@@ -81,9 +104,20 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
       absolute_log_path: res.absolute_log_path,
       ...(res.record_id !== undefined ? { record_id: res.record_id } : {}),
       agent: res.agent,
+      ...(topic !== null ? { topic } : {}),
     });
     return 0;
   }
   ok(`logged note at ${res.log_path}`);
+  if (topic !== null) {
+    ok(
+      topic.attached
+        ? `attached to topic ${topic.name} (${topic.title})`
+        : `not attached to topic ${topic.name}: ${topic.reason}` +
+            (topic.note !== undefined
+              ? `; the note is ${topic.note}: assign it to the topic rather than writing it again`
+              : ""),
+    );
+  }
   return 0;
 }

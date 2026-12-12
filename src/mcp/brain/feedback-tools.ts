@@ -238,6 +238,11 @@ export const FEEDBACK_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "string",
           description: "Optional agent identity override; defaults to the server-resolved name.",
         },
+        topic: {
+          type: "string",
+          description:
+            "Optional open topic of your project (name, title or id) this note advances; it joins at once. An unknown name writes nothing, lists the open topics, creates none.",
+        },
       },
       required: ["text"],
       additionalProperties: false,

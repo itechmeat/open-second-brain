@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8425134 bytes
-# Maximum unpacked size: 28606480 bytes
+# Maximum packed size: 8462934 bytes
+# Maximum unpacked size: 28737083 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -1030,6 +1030,7 @@ src/core/brain/procedural-hints.ts
 src/core/brain/procedural-memory.ts
 src/core/brain/profile-doc.ts
 src/core/brain/progress.ts
+src/core/brain/project-identity.ts
 src/core/brain/prompt-prefix.ts
 src/core/brain/protect.ts
 src/core/brain/provenance/capture-scope.ts
@@ -1506,6 +1507,7 @@ src/core/repairs/requirements.ts
 src/core/repairs/rules/leaked-test-samples.ts
 src/core/repairs/rules/obsolete-local-files.ts
 src/core/repairs/rules/rules-without-subject.ts
+src/core/repairs/rules/topics-by-project.ts
 src/core/repairs/runner.ts
 src/core/repairs/start.ts
 src/core/repairs/summary.ts
@@ -1874,6 +1876,8 @@ src/core/topics/decision-titles.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
 src/core/topics/held-records.ts
+src/core/topics/named-topic.ts
+src/core/topics/note-topic.ts
 src/core/topics/plan-outcome.ts
 src/core/topics/plan.ts
 src/core/topics/planning.ts
@@ -1923,6 +1927,7 @@ src/core/view/page-io.ts
 src/core/view/page-path.ts
 src/core/view/page-stats.ts
 src/core/view/pages.ts
+src/core/view/project-hubs.ts
 src/core/view/pulse-page.ts
 src/core/view/pulse-render.ts
 src/core/view/recover.ts
