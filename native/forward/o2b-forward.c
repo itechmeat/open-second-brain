@@ -72,6 +72,22 @@ extern char **environ;
 #define HELLO_REPLY_MS 10000
 #define RECONNECTS 3
 
+/*
+ * Variables that name one session, its agent or its secret, never the shared
+ * process (SHARED_SESSION_ONLY_ENV in src/mcp/shared/protocol.ts; a test holds
+ * the two lists equal): removed from the environment the shared process starts
+ * with, so the first session's identity is not the process's own.
+ */
+static const char *const SESSION_ONLY_ENV[] = {
+    "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
+    "OPEN_SECOND_BRAIN_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "OPEN_SECOND_BRAIN_SESSION_ROLE",
+    "OPEN_SECOND_BRAIN_LANE_ID",
+    "OPEN_SECOND_BRAIN_WORK_ID",
+    "VAULT_AGENT_NAME",
+};
+
 static const char *g_root;
 static const char *g_bun;
 static int g_argc;     /* words after "mcp" */
@@ -284,7 +300,8 @@ static int derive_paths(int make_dir, const char **why) {
   char dir[200];
   const char *runtime = getenv("XDG_RUNTIME_DIR");
   if (runtime && runtime[0] == '/') {
-    if (snprintf(dir, sizeof dir, "%s/open-second-brain", runtime) >= (int)sizeof dir) {
+    if (snprintf(dir, sizeof dir, "%.*s/open-second-brain", (int)trimmed_len(runtime), runtime) >=
+        (int)sizeof dir) {
       *why = "the socket folder path is too long";
       return -1;
     }
@@ -366,6 +383,13 @@ static void start_shared(void) {
   }
   if (log >= 0) dup2(log, 2);
   else if (devnull >= 0) dup2(devnull, 2);
+  /* The server keeps nothing of this session but its three standard
+     descriptors: not the two opened here, not one the host handed down. */
+  long open_max = sysconf(_SC_OPEN_MAX);
+  if (open_max < 0 || open_max > 65536) open_max = 65536;
+  for (int fd = 3; fd < open_max; fd++) close(fd);
+  for (size_t k = 0; k < sizeof SESSION_ONLY_ENV / sizeof *SESSION_ONLY_ENV; k++)
+    unsetenv(SESSION_ONLY_ENV[k]);
   char entry[4096];
   snprintf(entry, sizeof entry, "%s/src/cli/main.ts", g_root);
   char *args[12];
@@ -514,47 +538,40 @@ static int handshake(int s, buf_t *rest, char *why_buf, size_t why_len) {
 
 /* ---------- the copy ---------- */
 
-/* Whether a JSON-RPC line is a request of `method` (tolerant of spaces). */
-static int is_method(const char *line, size_t len, const char *method) {
-  const char *key = "\"method\"";
-  size_t kl = strlen(key), ml = strlen(method);
-  for (size_t i = 0; i + kl <= len; i++) {
-    if (memcmp(line + i, key, kl) != 0) continue;
-    size_t j = i + kl;
-    while (j < len && (line[j] == ' ' || line[j] == '\t' || line[j] == ':')) j++;
-    if (j + ml + 2 <= len && line[j] == '"' && memcmp(line + j + 1, method, ml) == 0 &&
-        line[j + 1 + ml] == '"')
-      return 1;
-    return 0;
-  }
-  return 0;
-}
-
 /*
  * The top level of one JSON-RPC line: the raw text of its "id" value (a
- * number or a string, as written) and whether it names a "method". Nested
- * objects and strings are skipped, so an "id" inside "params" is not
- * mistaken for the message's own. 0 when the line is an object.
+ * number or a closed string, as written) and of its "method" value (a closed
+ * string). Nested objects, arrays and strings are skipped, so an "id" or a
+ * "method" inside "params" is never taken for the message's own. -1 when the
+ * line is not an object or a string in it never closes; an id that is neither
+ * a closed string nor a number token is not taken.
  */
 typedef struct {
   const char *id;
   size_t id_len;
-  int has_method;
+  const char *method; /* the string literal, quotes included */
+  size_t method_len;
 } frame_t;
 
+/* l[i] is an opening quote: the index after its closing one, or 0 when it never closes. */
 static size_t skip_string(const char *l, size_t i, size_t len) {
-  /* l[i] is the opening quote; returns the index after the closing one. */
   for (i++; i < len; i++) {
     if (l[i] == '\\') i++;
     else if (l[i] == '"') return i + 1;
   }
-  return len;
+  return 0;
+}
+
+static int number_char(char c) {
+  return (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E';
 }
 
 static int scan_frame(const char *l, size_t len, frame_t *f) {
   f->id = NULL;
   f->id_len = 0;
-  f->has_method = 0;
+  f->method = NULL;
+  f->method_len = 0;
+  if (memchr(l, 0, len)) return -1; /* a NUL is no JSON */
   size_t i = 0;
   while (i < len && (l[i] == ' ' || l[i] == '\t' || l[i] == '\r')) i++;
   if (i >= len || l[i] != '{') return -1;
@@ -567,12 +584,16 @@ static int scan_frame(const char *l, size_t len, frame_t *f) {
     char c = l[i];
     if (c == '"') {
       size_t end = skip_string(l, i, len);
+      if (end == 0) return -1;
       if (depth == 1 && expect_key) {
         key = l + i + 1;
         key_len = end - i - 2;
       } else if (depth == 1 && key && key_len == 2 && memcmp(key, "id", 2) == 0) {
         f->id = l + i;
         f->id_len = end - i;
+      } else if (depth == 1 && key && key_len == 6 && memcmp(key, "method", 6) == 0) {
+        f->method = l + i;
+        f->method_len = end - i;
       }
       i = end;
       continue;
@@ -583,21 +604,26 @@ static int scan_frame(const char *l, size_t len, frame_t *f) {
       depth--;
     } else if (depth == 1 && c == ':') {
       expect_key = 0;
-      if (key && key_len == 6 && memcmp(key, "method", 6) == 0) f->has_method = 1;
     } else if (depth == 1 && c == ',') {
       expect_key = 1;
       key = NULL;
     } else if (depth == 1 && !expect_key && key && key_len == 2 && memcmp(key, "id", 2) == 0 &&
-               c != ' ' && c != '\t') {
+               number_char(c)) {
       size_t start = i;
-      while (i < len && l[i] != ',' && l[i] != '}' && l[i] != ' ' && l[i] != '\t') i++;
+      while (i < len && number_char(l[i])) i++;
       f->id = l + start;
       f->id_len = i - start;
       continue;
     }
     i++;
   }
-  return 0;
+  return depth == 0 ? 0 : -1;
+}
+
+/* Whether a frame's method is `name`. */
+static int method_is(const frame_t *f, const char *name) {
+  size_t n = strlen(name);
+  return f->method && f->method_len == n + 2 && memcmp(f->method + 1, name, n) == 0;
 }
 
 /* The ids of requests the session sent that the server has not answered yet. */
@@ -629,15 +655,13 @@ static void pending_remove(const char *id, size_t len) {
 /* A line the session sent: a request (an id and a method) is in flight until answered. */
 static void note_outgoing(const char *line, size_t len) {
   frame_t f;
-  if (scan_frame(line, len, &f) == 0 && f.id && f.has_method &&
-      !(f.id_len == 4 && memcmp(f.id, "null", 4) == 0))
-    pending_add(f.id, f.id_len);
+  if (scan_frame(line, len, &f) == 0 && f.id && f.method) pending_add(f.id, f.id_len);
 }
 
 /* A line the server sent: an answer (an id, no method) ends that request. */
 static void note_incoming(const char *line, size_t len) {
   frame_t f;
-  if (scan_frame(line, len, &f) == 0 && f.id && !f.has_method) pending_remove(f.id, f.id_len);
+  if (scan_frame(line, len, &f) == 0 && f.id && !f.method) pending_remove(f.id, f.id_len);
 }
 
 /* Answer every request in flight with an error: the server that held it is gone. */
@@ -671,9 +695,12 @@ static void watch_stdin(const char *data, size_t n) {
   char *nl;
   while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
     size_t len = (size_t)(nl - start) + 1;
-    if (!g_init.len && is_method(start, len, "initialize")) buf_add(&g_init, start, len);
-    else if (!g_inited.len && is_method(start, len, "notifications/initialized"))
-      buf_add(&g_inited, start, len);
+    frame_t f;
+    if (scan_frame(start, len - 1, &f) == 0) {
+      if (!g_init.len && method_is(&f, "initialize")) buf_add(&g_init, start, len);
+      else if (!g_inited.len && method_is(&f, "notifications/initialized"))
+        buf_add(&g_inited, start, len);
+    }
     start = nl + 1;
   }
   size_t left = (size_t)(end - start);
@@ -689,7 +716,11 @@ static int spawn_own_child(void) {
   int sv[2];
   if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) return -1;
   pid_t pid = fork();
-  if (pid < 0) return -1;
+  if (pid < 0) {
+    close(sv[0]);
+    close(sv[1]);
+    return -1;
+  }
   if (pid == 0) {
     dup2(sv[1], 0);
     dup2(sv[1], 1);
@@ -707,6 +738,9 @@ static int spawn_own_child(void) {
  * dropped; -1 when none could be made.
  */
 static int reconnect(void) {
+  /* A server of this session's own that ended is reaped here. */
+  while (waitpid(-1, NULL, WNOHANG) > 0) {
+  }
   const char *why = NULL;
   int s = reach_shared(&why);
   buf_t rest = {0};
@@ -716,6 +750,7 @@ static int reconnect(void) {
     if (h != 0) {
       close(s);
       s = -1;
+      rest.len = 0; /* nothing a refusing peer sent reaches the next server */
     }
   }
   if (s < 0) {
@@ -863,6 +898,10 @@ int main(int argc, char **argv) {
     printf("%s\n", g_sock);
     return 0;
   }
+  /* The shared process would refuse such a session (it never holds a
+     session's secret): it runs as a process of its own, starting nothing. */
+  const char *passphrase = getenv("OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE");
+  if (passphrase && passphrase[0]) run_own_server("the session carries the secret store's passphrase");
   if (derive_paths(1, &why) != 0) run_own_server(why);
   int s = reach_shared(&why);
   if (s < 0) run_own_server(why);

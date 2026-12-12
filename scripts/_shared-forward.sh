@@ -21,6 +21,11 @@ o2b_shared_forward() {
   if [[ "$#" -eq 3 && "$1" == "brain" && "$2" == "pulse" && "$3" == "watch" ]] ||
     [[ "${1:-}" == "mcp" && "${2:-}" == "shared" && "${3:-}" == "serve" ]]; then
     export BUN_GC_TIMER_DISABLE=1
+    # Never the identity or secret of the session whose shell started it
+    # (SHARED_SESSION_ONLY_ENV in src/mcp/shared/protocol.ts).
+    unset OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE OPEN_SECOND_BRAIN_SESSION_ID CLAUDE_CODE_SESSION_ID \
+      OPEN_SECOND_BRAIN_SESSION_ROLE OPEN_SECOND_BRAIN_LANE_ID OPEN_SECOND_BRAIN_WORK_ID \
+      VAULT_AGENT_NAME
     return 0
   fi
   [[ "${1:-}" == "mcp" ]] || return 0
@@ -30,7 +35,7 @@ o2b_shared_forward() {
   local word previous=""
   for word in "${@:2}"; do
     case "$word" in
-      --probe | --transport=http) return 0 ;;
+      --probe | --transport=http | -h | --help) return 0 ;;
     esac
     if [[ "$previous" == "--transport" && "$word" == "http" ]]; then return 0; fi
     previous=$word

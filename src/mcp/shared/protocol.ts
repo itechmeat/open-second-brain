@@ -18,6 +18,8 @@
  */
 
 import { lstatSync } from "node:fs";
+
+import { SHARED_SESSION_ONLY_ENV } from "../../core/runtime/connection-context.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -140,6 +142,9 @@ export const PROCESS_WIDE_ENV_PREFIXES: readonly string[] = Object.freeze([
 export const PROCESS_PRIVATE_ENV: readonly string[] = Object.freeze([
   "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
 ]);
+
+/** Variables the shared process never starts with (`connection-context.ts`). */
+export { SHARED_SESSION_ONLY_ENV };
 
 /**
  * The process-wide variables that name a path. A relative value would
@@ -282,9 +287,11 @@ export function sharedSocketKey(input: {
 export function sharedSocketDir(env: Readonly<Record<string, string | undefined>>): string {
   const runtime = env["XDG_RUNTIME_DIR"];
   if (runtime !== undefined && runtime.startsWith("/")) return join(runtime, "open-second-brain");
-  const temp = env["TMPDIR"] !== undefined && env["TMPDIR"] !== "" ? env["TMPDIR"] : "/tmp";
+  // A relative TMPDIR is not used, as the forwarder does not use it.
+  const temp =
+    env["TMPDIR"] !== undefined && env["TMPDIR"].startsWith("/") ? env["TMPDIR"] : "/tmp";
   const uid = typeof process.getuid === "function" ? process.getuid() : 0;
-  return join(temp.startsWith("/") ? temp : tmpdir(), `open-second-brain-${uid}`);
+  return join(temp, `open-second-brain-${uid}`);
 }
 
 /** The socket, lock and log paths of one key. */

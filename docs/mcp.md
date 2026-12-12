@@ -1420,8 +1420,10 @@ its own.
 `native/forward/bin/<platform>/o2b-forward` (source
 `native/forward/o2b-forward.c`, standard C and POSIX only) in place of a
 Bun server when the switch is on, the verb is a stdio `mcp` server (not
-`token`, `shared`, `--transport http` or `--probe`) and the binary for the
-platform exists. The forwarder:
+`token`, `shared`, `--transport http`, `--probe` or `--help`) and the binary
+for the platform exists. A session that carries
+`OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE` runs as a process of its own at
+once, and starts no shared process. Otherwise the forwarder:
 
 1. derives the socket from the code root, the installed version (read from
    `package.json`), the machine config file the session reads (the
@@ -1431,7 +1433,8 @@ platform exists. The forwarder:
    that names no config and the watch service's unit, which names the one
    the installer read, meet on one socket: the socket is
    `s-<digest>.sock` in `$XDG_RUNTIME_DIR/open-second-brain/`, else in
-   `$TMPDIR/open-second-brain-<uid>/` (`/tmp` when `TMPDIR` is unset). The
+   `$TMPDIR/open-second-brain-<uid>/` (`/tmp` when `TMPDIR` is unset or
+   relative; trailing slashes of either variable make no difference). The
    folder must be a real folder of this user with mode 0700; otherwise the
    session runs as a process of its own;
 2. connects; when nothing answers it takes the start lock beside the
@@ -1439,12 +1442,22 @@ platform exists. The forwarder:
    `o2b mcp shared serve --socket <path>` detached (its own session,
    folder `/`, output to the log beside the socket, the runtime's repeating
    heap timer off, see "Wakeups" below), waiting at most 5 seconds
-   (`O2B_FORWARD_START_MS`);
+   (`O2B_FORWARD_START_MS`). The process starts with the session's
+   environment less the variables that name one session, its agent or its
+   secret (`OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE`,
+   `OPEN_SECOND_BRAIN_SESSION_ID`, `CLAUDE_CODE_SESSION_ID`,
+   `OPEN_SECOND_BRAIN_SESSION_ROLE`, `OPEN_SECOND_BRAIN_LANE_ID`,
+   `OPEN_SECOND_BRAIN_WORK_ID`, `VAULT_AGENT_NAME`; the launcher and the
+   watch service's detached start leave them out too), and with no
+   descriptor of the forwarder's but its standard three, so the first
+   session's identity and the host's pipes stay with that session;
 3. sends a hello: protocol number, installed version, code root, the
    launcher's argv, its working folder and its whole environment, and
    reads one line back;
 4. copies whole lines both ways, noting each request the session sends
-   (a top-level `id` and a `method`) and each answer the server sends.
+   (a top-level `id`, a JSON number or string, and a top-level `method`;
+   nested members and a line that is no JSON object are never taken for
+   one) and each answer the server sends.
    When the shared process goes away while the session's input is open
    (a crash, a kill, a drain), every request still in flight is answered
    at once with a JSON-RPC error (`-32603`, "the shared MCP server stopped

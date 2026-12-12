@@ -14,7 +14,10 @@ import { pulseWatchSpawnEnv } from "../../../src/core/pulse/watch.ts";
 
 describe("the environment of a detached start of the watch service", () => {
   test("a start for the shared process carries the switch, the heap timer and the stand-in mark", () => {
-    const env = pulseWatchSpawnEnv({ PATH: "/bin" }, { configPath: "/c.yaml", shared: true });
+    const env = pulseWatchSpawnEnv(
+      { PATH: "/bin", VAULT_AGENT_NAME: "agent-a", CLAUDE_CODE_SESSION_ID: "s-a" },
+      { configPath: "/c.yaml", shared: true },
+    );
     expect(env).toEqual({
       PATH: "/bin",
       OPEN_SECOND_BRAIN_CONFIG: "/c.yaml",

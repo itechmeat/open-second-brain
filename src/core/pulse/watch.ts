@@ -142,6 +142,7 @@ import {
   type PulseWatchWebState,
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../runtime/connection-context.ts";
 
 /**
  * The longest one wait of the loop lasts before it compares the two
@@ -585,8 +586,12 @@ export function pulseWatchSpawnEnv(
 ): Record<string, string | undefined> | null {
   const shared = options.shared === true || env["OPEN_SECOND_BRAIN_SHARED_SERVER"] === "on";
   if (options.configPath === undefined && !shared) return null;
+  const own = { ...env };
+  // The shared process never runs with the identity or the secret of the
+  // session that started it (`SHARED_SESSION_ONLY_ENV`).
+  if (shared) for (const name of SHARED_SESSION_ONLY_ENV) delete own[name];
   return {
-    ...env,
+    ...own,
     ...(options.configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: options.configPath } : {}),
     ...(shared
       ? {

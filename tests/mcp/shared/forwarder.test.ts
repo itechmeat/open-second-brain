@@ -16,17 +16,21 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { createServer, type Socket } from "node:net";
+import { dirname, join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
-import { sharedPaths } from "../../../src/mcp/shared/protocol.ts";
+import { SHARED_SESSION_ONLY_ENV, sharedPaths } from "../../../src/mcp/shared/protocol.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { openShared } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -72,6 +76,8 @@ beforeAll(() => {
 
 /** Pids this file started (forwarders) or found under its own socket folders (shared processes). */
 const started = new Set<number>();
+/** The forwarders among them: ended first, so none starts a new process after the drain below. */
+const forwarders = new Set<number>();
 const runDirs: string[] = [];
 
 function alive(pid: number): boolean {
@@ -110,6 +116,16 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
 }
 
 afterEach(async () => {
+  for (const pid of forwarders) {
+    try {
+      if (readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("o2b-forward")) {
+        process.kill(pid, "SIGKILL");
+      }
+    } catch {
+      // gone, or no /proc: the waits below end it
+    }
+  }
+  forwarders.clear();
   for (const dir of runDirs.splice(0)) {
     const sockets = existsSync(join(dir, "open-second-brain"))
       ? readdirSync(join(dir, "open-second-brain")).filter((n) => n.endsWith(".sock"))
@@ -156,6 +172,10 @@ afterAll(() => {
 interface Session {
   readonly pid: number;
   send(frame: object): void;
+  /** Send one line as it is (it may not be JSON). */
+  sendRaw(line: string): void;
+  /** Every line the session read from the forwarder so far. */
+  lines(): string[];
   /** The next answer with `id`. */
   answer(id: number | string, ms?: number): Promise<Record<string, unknown>>;
   /** End stdin and wait for the exit code. */
@@ -181,19 +201,22 @@ function runDir(): { run: string; env: Record<string, string | undefined> } {
 function startSession(
   env: Record<string, string | undefined>,
   argv: string[] = [],
-  options: { cwd?: string; root?: string } = {},
+  options: { cwd?: string; root?: string; extraFd?: number } = {},
 ): Session {
   const proc = Bun.spawn({
     cmd: [forwarder, options.root ?? SHARED_CODE_ROOT, BUN, "mcp", ...argv],
     env,
     cwd: options.cwd ?? mkTemp("o2b-forward-cwd-"),
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
+    stdio:
+      options.extraFd === undefined
+        ? ["pipe", "pipe", "pipe"]
+        : ["pipe", "pipe", "pipe", options.extraFd],
   });
   started.add(proc.pid);
+  forwarders.add(proc.pid);
   const waiting = new Map<number | string, (frame: Record<string, unknown>) => void>();
   const arrived = new Map<number | string, Record<string, unknown>>();
+  const seen: string[] = [];
   void (async () => {
     const decoder = new TextDecoder();
     let buffer = "";
@@ -205,7 +228,13 @@ function startSession(
         buffer = buffer.slice(newline + 1);
         newline = buffer.indexOf("\n");
         if (line === "") continue;
-        const frame = JSON.parse(line) as Record<string, unknown>;
+        seen.push(line);
+        let frame: Record<string, unknown>;
+        try {
+          frame = JSON.parse(line) as Record<string, unknown>;
+        } catch {
+          continue;
+        }
         const id = frame["id"];
         if (typeof id !== "number" && typeof id !== "string") continue;
         const waiter = waiting.get(id);
@@ -225,6 +254,11 @@ function startSession(
       void proc.stdin.write(`${JSON.stringify(frame)}\n`);
       void proc.stdin.flush();
     },
+    sendRaw(line) {
+      void proc.stdin.write(`${line}\n`);
+      void proc.stdin.flush();
+    },
+    lines: () => [...seen],
     answer(id, ms = 15_000) {
       const ready = arrived.get(id);
       if (ready !== undefined) {
@@ -295,6 +329,8 @@ describe.skipIf(!canRun)("forwarder", () => {
       { argv: ["--scope", "writer", "--config", "/a/b.yaml"], env },
       { argv: ["--config=rel/c.yaml"], env },
       { argv: [], env: { ...env, XDG_RUNTIME_DIR: undefined, TMPDIR: run } },
+      { argv: [], env: { ...env, XDG_RUNTIME_DIR: `${run}/` } },
+      { argv: [], env: { ...env, XDG_RUNTIME_DIR: undefined, TMPDIR: "rel/tmp" } },
       {
         argv: [],
         env: { ...env, OPEN_SECOND_BRAIN_CONFIG: "/x/y.yaml", HOME: "/h", XDG_CONFIG_HOME: "/c" },
@@ -530,6 +566,189 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
+  test.skipIf(process.platform !== "linux")(
+    "the shared process keeps no descriptor the host handed the forwarder",
+    async () => {
+      const { env } = runDir();
+      const held = join(mkTemp("o2b-forward-fd-"), "held.txt");
+      writeFileSync(held, "");
+      const fd = openSync(held, "r");
+      let pid = 0;
+      try {
+        const session = startSession(env, [], { extraFd: fd });
+        await handshake(session);
+        pid = Number((await statusOf(socketOf(env)))?.["pid"]);
+        const links = readdirSync(`/proc/${pid}/fd`).flatMap((name) => {
+          try {
+            return [readlinkSync(`/proc/${pid}/fd/${name}`)];
+          } catch {
+            return [];
+          }
+        });
+        const log = socketOf(env).replace(/\.sock$/, ".log");
+        // Not the descriptor the host handed the forwarder; its log as standard error.
+        expect(links.filter((l) => l === held)).toEqual([]);
+        expect(readlinkSync(`/proc/${pid}/fd/2`)).toBe(log);
+        expect(await session.end()).toBe(0);
+      } finally {
+        closeSync(fd);
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "a session that carries the secret store's passphrase starts no shared process",
+    async () => {
+      const { run, env } = runDir();
+      const session = startSession({ ...env, OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE: "secret" });
+      expect(await handshake(session)).toBeGreaterThan(0);
+      expect(existsSync(socketOf(env))).toBe(false);
+      if (process.platform === "linux") expect(sharedPidsUnder(run)).toEqual([]);
+      expect(await session.end()).toBe(0);
+    },
+    { timeout: 60_000 },
+  );
+
+  test.skipIf(process.platform !== "linux")(
+    "the shared process a session starts does not run with that session's identity",
+    async () => {
+      const { env } = runDir();
+      // Every session-only variable but the passphrase (whose session
+      // starts no shared process at all, the test above).
+      const mine = Object.fromEntries(
+        SHARED_SESSION_ONLY_ENV.filter((n) => n !== "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE").map(
+          (n) => [n, `${n.toLowerCase()}-a`],
+        ),
+      );
+      expect(Object.keys(mine).length).toBe(SHARED_SESSION_ONLY_ENV.length - 1);
+      const session = startSession({ ...env, ...mine });
+      await handshake(session);
+      const pid = Number((await statusOf(socketOf(env)))?.["pid"]);
+      const environ = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+      const names = environ.map((entry) => entry.slice(0, entry.indexOf("=")));
+      expect(names.filter((n) => SHARED_SESSION_ONLY_ENV.includes(n))).toEqual([]);
+      expect(await session.end()).toBe(0);
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "an initialize whose parameters name a method before its own is still replayed after a break",
+    async () => {
+      const { env } = runDir();
+      const socket = socketOf(env);
+      mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
+      chmodSync(dirname(socket), 0o700);
+      // A stand-in for the shared process: it welcomes every hello, answers
+      // every request, and records each connection's lines.
+      const connections: Array<{ conn: Socket; lines: string[] }> = [];
+      const fake = createServer((conn) => {
+        const entry = { conn, lines: [] as string[] };
+        connections.push(entry);
+        let buffer = "";
+        conn.on("data", (chunk: Buffer) => {
+          buffer += chunk.toString("utf8");
+          let newline = buffer.indexOf("\n");
+          while (newline >= 0) {
+            const line = buffer.slice(0, newline);
+            buffer = buffer.slice(newline + 1);
+            newline = buffer.indexOf("\n");
+            entry.lines.push(line);
+            const frame = JSON.parse(line) as Record<string, unknown>;
+            if (frame["o2b_hello"] === 1) conn.write('{"o2b_welcome":1}\n');
+            else if (frame["id"] !== undefined) {
+              conn.write(
+                `${JSON.stringify({ jsonrpc: "2.0", id: frame["id"], result: { ok: 1 } })}\n`,
+              );
+            }
+          }
+        });
+        conn.on("error", () => {});
+      });
+      await new Promise<void>((ready) => fake.listen(socket, () => ready()));
+      try {
+        const session = startSession(env);
+        session.sendRaw(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            params: {
+              protocolVersion: "2025-06-18",
+              capabilities: { experimental: { method: "other" } },
+              clientInfo: { name: "t", version: "1" },
+            },
+            method: "initialize",
+          }),
+        );
+        expect((await session.answer(1))["result"]).toEqual({ ok: 1 });
+        session.send(INITED);
+        expect(await waitFor(() => (connections[0]?.lines.length ?? 0) >= 3, 5000)).toBe(true);
+        // The break: the stand-in ends the first connection.
+        connections[0]!.conn.end();
+        expect(await waitFor(() => connections.length === 2, 5000)).toBe(true);
+        session.send({ jsonrpc: "2.0", id: 3, method: "tools/list" });
+        expect((await session.answer(3))["result"]).toEqual({ ok: 1 });
+        const methods = connections[1]!.lines.map(
+          (line) => (JSON.parse(line) as { method?: string }).method ?? "(hello)",
+        );
+        expect(methods).toEqual([
+          "(hello)",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+        ]);
+        await session.end();
+      } finally {
+        for (const c of connections) c.conn.destroy();
+        await new Promise<void>((done) => fake.close(() => done()));
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "after a break, only unanswered requests get an error, and every line the session reads is JSON",
+    async () => {
+      const { env } = runDir();
+      const session = startSession(env);
+      await handshake(session);
+      const socket = socketOf(env);
+      // Answered before the break: never answered again after it.
+      session.send({ jsonrpc: "2.0", id: 5, method: "tools/list" });
+      expect((await session.answer(5))["result"]).toBeDefined();
+      const before = Number((await statusOf(socket))?.["pid"]);
+      process.kill(before, "SIGSTOP");
+      try {
+        // In flight at the break: one well formed, one line that is no JSON.
+        session.send({ jsonrpc: "2.0", id: 6, method: "tools/list" });
+        session.sendRaw('{"jsonrpc":"2.0","method":"tools/list","id":"unterminated');
+        await Bun.sleep(200);
+      } finally {
+        process.kill(before, "SIGKILL");
+      }
+      expect(await waitFor(() => !alive(before), 5000)).toBe(true);
+      expect(((await session.answer(6, 20_000))["error"] as { code: number }).code).toBe(-32603);
+      session.send({ jsonrpc: "2.0", id: 8, method: "tools/list" });
+      await session.answer(8, 20_000);
+      const unparsable = session.lines().filter((line) => {
+        try {
+          JSON.parse(line);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      expect(unparsable).toEqual([]);
+      const fives = session
+        .lines()
+        .filter((line) => (JSON.parse(line) as { id?: unknown }).id === 5);
+      expect(fives.length).toBe(1);
+      expect(await session.end()).toBe(0);
+    },
+    { timeout: 60_000 },
+  );
+
   test(
     "an idle shared process exits by itself and leaves no socket",
     async () => {
@@ -584,6 +803,33 @@ function launch(
   return { code: run.exitCode ?? -1, out: run.stdout.toString().trim().replace(root, "<root>") };
 }
 
+describe.skipIf(process.platform === "win32")("launcher: the shared process's own start", () => {
+  test("never carries the identity or secret of the session whose shell started it", () => {
+    const script = [
+      `. ${JSON.stringify(join(SHARED_CODE_ROOT, "scripts", "_shared-forward.sh"))}`,
+      'o2b_shared_forward /nowhere "$@"',
+      "env | cut -d= -f1 | sort",
+    ].join("\n");
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
+    };
+    for (const name of SHARED_SESSION_ONLY_ENV) env[name] = "x";
+    for (const argv of [
+      ["brain", "pulse", "watch"],
+      ["mcp", "shared", "serve"],
+    ]) {
+      const run = Bun.spawnSync({
+        cmd: ["bash", "-c", script, "bash", ...argv],
+        env,
+        stdout: "pipe",
+      });
+      const names = run.stdout.toString().split("\n");
+      expect(names.filter((n) => SHARED_SESSION_ONLY_ENV.includes(n))).toEqual([]);
+    }
+  });
+});
+
 describe.skipIf(process.platform === "win32")("launcher switch", () => {
   const cases: Array<{
     name: string;
@@ -626,6 +872,8 @@ describe.skipIf(process.platform === "win32")("launcher switch", () => {
       out: "old path",
     },
     { name: "on, a probe", argv: ["mcp", "--probe"], switchValue: "on", out: "old path" },
+    { name: "on, help", argv: ["mcp", "--help"], switchValue: "on", out: "old path" },
+    { name: "on, help in short", argv: ["mcp", "-h"], switchValue: "on", out: "old path" },
     {
       name: "on, the watch service: the usual path, with the runtime's heap timer off",
       argv: ["brain", "pulse", "watch"],
