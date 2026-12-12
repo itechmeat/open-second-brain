@@ -307,6 +307,33 @@ describe("the readings of long values stay linear", () => {
       (n) => `${`"db_password": 'a token: b\n`.repeat(n / 28)}`,
       SIZE,
     ],
+    // Labels on the line where a value across lines closes, whose own values
+    // go on past their lines, or close there.
+    [
+      "many labels over lines on the closing line of a value",
+      (n) => `password: "a token: b\nc"${' api_key="d\ne"'.repeat(n / 12)}\nx`,
+      SIZE,
+    ],
+    [
+      "many keys over lines on the closing line of a value",
+      (n) => `"password": "a token: b\nc"${', "api_key": "d\ne"'.repeat(n / 20)}\nx`,
+      SIZE,
+    ],
+    [
+      "many labels whose value starts on a later line",
+      (n) => `"password": "a token: b\nc"${" api_key=\nd".repeat(n / 12)}\nx`,
+      SIZE,
+    ],
+    [
+      "a long closing line of labels whose values close on it",
+      (n) => `password: "a token: b\nc"${" token: \"x\" --token 'y'".repeat(n / 24)}\nx`,
+      SIZE,
+    ],
+    [
+      "a long colon value of credential words and quotes that never close",
+      (n) => `password: ${"--token 'x token: \"y ".repeat(n / 24)}\nx`,
+      SIZE,
+    ],
     // A value in escaped quotes, its escapes read as the inner string's.
     [
       "a long escaped JSON value",
@@ -856,9 +883,64 @@ describe("a value with a label inside is read as a member only where it is one",
   /** A label whose value runs to the end of its line, and labels whose value is one word. */
   const LINE_LABELS: readonly string[] = [`${T}: `, `${fakeCredential("api", "_key")}: `];
   const WORD_LABELS: readonly string[] = [`${P}=`, `${P} = `, `--${P} `];
+  const API = fakeCredential("api", "_key");
+  /**
+   * A second labelled value on the line where the first value closes, each
+   * `W` a word of it: quoted and over lines, unquoted, after a flag, a JSON
+   * member, and a sign or a value on the next line.
+   */
+  const SECOND: readonly string[] = [
+    ` ${API}="W\nW"`,
+    ` ${API}='W\nW\nW'`,
+    ` "${API}": "W\nW"`,
+    `, '${DB}': 'W\nW'`,
+    ` --${T} 'W\nW'`,
+    ` --${T} "W\nW"`,
+    ` ${T}: "W\nW"`,
+    ` ${API}=W`,
+    ` ${T}: W W`,
+    ` --${T} W`,
+    `, "${API}": "W"`,
+    `, "${API}": W}`,
+    ` ${API}=\nW`,
+    ` ${API}\n= W`,
+    `, "${API}":\n  "W\nW"`,
+    ` ${fakeCredential("Bear", "er")}\n  W`,
+    ` ${API}="W\nW" ${T}='W\nW'`,
+  ];
 
   test("in a generated mix of places, the words a label inside the value names are hidden", () => {
     const d = new Draw(420);
+    const draw = () => `zq7${d.chars("abcdefghjkmnpqrstuvwxyz", 5, 7)}`;
+    // After the value, on the line where it closes: a second label and its
+    // value, which stays hidden on every line it stands on, as the rule of
+    // its own label hides it. The words in front of the inner label are hidden
+    // with the value, and the line after the second value stays.
+    for (const place of PLACES) {
+      for (const second of SECOND) {
+        for (const quote of ['"', "'"]) {
+          for (const label of [...LINE_LABELS, ...WORD_LABELS]) {
+            const lead = draw();
+            const inner = draw();
+            const lines = d.int(0, 3) === 0 ? [] : [draw()];
+            const words: string[] = [];
+            const tail = second.replace(/W/gu, () => {
+              const w = draw();
+              words.push(w);
+              return w;
+            });
+            const body = `${lead} ${label}${inner}${lines.map((w) => `\n${w}`).join("")}`;
+            const text = `${place.at(d.pick([DB, APP, P]))}${quote}${body}${quote}${tail}\nkeep7 line`;
+            const out = redactRawOutput(text, WHOLE);
+            for (const w of [lead, inner, ...lines, ...words]) {
+              expect(out.includes(w) ? text : "").toBe("");
+            }
+            expect(out.endsWith("\nkeep7 line") ? "" : text).toBe("");
+            expect(redactRawOutput(out, WHOLE)).toBe(out);
+          }
+        }
+      }
+    }
     for (const place of PLACES) {
       for (const after of AFTER) {
         for (const quote of ['"', "'"]) {
@@ -938,6 +1020,55 @@ describe("a value with a label inside is read as a member only where it is one",
           expect(out).not.toContain("zq7inner");
           expect(out).toContain("'note': 'kept7'");
         }
+      }
+    }
+  });
+});
+
+/**
+ * A value with a label inside that closes on a later line is hidden to the
+ * end of the line it closes on. A second label on that line may own a value
+ * that goes on past it: a quoted value that closes on a later line still, or
+ * a sign or a value that stands on the next line. That value is hidden on
+ * every line it stands on, as the rule of its own label hides it, and the
+ * line after it stays.
+ */
+describe("a label on the closing line of a value across lines keeps its own value hidden", () => {
+  const P = fakeCredential("pass", "word");
+  const T = fakeCredential("to", "ken");
+  const DB = fakeCredential("db_pass", "word");
+  const APP = fakeCredential("app.", "to", "ken");
+  const API = fakeCredential("api", "_key");
+  const BEARER = fakeCredential("Bear", "er");
+
+  test("a second value over lines, a sign or a value on the next line", () => {
+    const heads = [
+      `"${P}": "a ${T}: zq7first\nzq7second"`,
+      `{"${P}": "a ${T}: zq7first\nzq7second"`,
+      `config["${P}"] = "a ${T}: zq7first\nzq7second"`,
+      `'${DB}': "a ${T}: zq7first\nzq7second"`,
+      `config['${APP}'] = 'a ${T}: zq7first\nzq7second'`,
+    ];
+    const tails = [
+      ` ${API}="zq7start\nzq7third"`,
+      ` ${API}='zq7start\nzq7third'`,
+      ` "${API}": "zq7start\nzq7third"`,
+      ` --${T} 'zq7start\nzq7third'`,
+      ` ${T}: "zq7start\nzq7third"`,
+      ` ${API}=\nzq7third`,
+      `, "${API}":\n  "zq7third"`,
+      ` ${BEARER}\n  zq7third`,
+      ` ${API}\n= zq7third`,
+    ];
+    for (const head of heads) {
+      for (const tail of tails) {
+        const text = `${head}${tail}\nkeep7 line`;
+        const out = redactRawOutput(text, WHOLE);
+        for (const w of text.match(/zq7[a-z]+/gu) ?? []) {
+          expect(out.includes(w) ? text : "").toBe("");
+        }
+        expect(out.endsWith("\nkeep7 line") ? "" : text).toBe("");
+        expect(redactRawOutput(out, WHOLE)).toBe(out);
       }
     }
   });
