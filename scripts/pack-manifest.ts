@@ -56,7 +56,9 @@ export function normalize(path: string): string {
 export function checkReleaseBinaries(tarVerbose: string, optional: readonly string[]): string[] {
   const modes = new Map<string, string>();
   for (const line of tarVerbose.split(/\r?\n/)) {
-    const match = /^(\S{10})\s.*\s(package\/\S+)$/.exec(line.trim());
+    // The tar of macOS ends a mode with `@` (extended attributes) or `+`
+    // (an access list); the ten mode characters are what is read.
+    const match = /^(\S{10})[@+.]?\s.*\s(package\/\S+)$/.exec(line.trim());
     if (match) modes.set(normalize(match[2]!).slice("package/".length), match[1]!);
   }
   const errors: string[] = [];

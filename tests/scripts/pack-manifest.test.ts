@@ -125,6 +125,16 @@ describe("package manifest checks", () => {
     expect(checkTarball(pack("release.tgz"), manifest, { release: true })).toEqual([]);
   });
 
+  test("a listing by the tar of macOS, whose modes may end in @ or +, is read the same", () => {
+    const path = OPTIONAL_PACKED_PATHS[3]!;
+    for (const mode of ["-rwxr-xr-x@", "-rwxr-xr-x+", "-rwxr-xr-x"]) {
+      const line = `${mode}  0 user staff 40960 Dec 12 10:00 package/${path}`;
+      expect(checkReleaseBinaries(line, [path])).toEqual([]);
+    }
+    const plain = `-rw-r--r--@  0 user staff 40960 Dec 12 10:00 package/${path}`;
+    expect(checkReleaseBinaries(plain, [path])[0]).toContain("not an executable file");
+  });
+
   test.skipIf(process.platform === "win32")(
     "npm pack keeps a built forwarder's execute bit",
     () => {

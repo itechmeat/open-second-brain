@@ -47,8 +47,9 @@ if [[ "$os" == linux ]]; then
 else
   cc=${CC:-cc}
   "$cc" "${flags[@]}" -mmacosx-version-min=11.0 o2b-forward.c -o "$out_dir/o2b-forward"
-  strip -x "$out_dir/o2b-forward" 2>/dev/null || true
-  # strip invalidates the linker's signature on arm64; sign ad hoc again.
-  codesign --force --sign - "$out_dir/o2b-forward" 2>/dev/null || true
+  strip -x "$out_dir/o2b-forward"
+  # strip invalidates the linker's signature on arm64; sign ad hoc again. A
+  # signature that fails is a failed build, never a binary the kernel kills.
+  codesign --force --sign - "$out_dir/o2b-forward"
 fi
 echo "$out_dir/o2b-forward"

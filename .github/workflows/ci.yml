@@ -459,7 +459,7 @@ jobs:
 
       - name: Install musl (Linux static build)
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y --no-install-recommends musl-tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
 
       - name: Build twice and compare
         env:

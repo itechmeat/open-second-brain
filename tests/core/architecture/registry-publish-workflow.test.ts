@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 const workflow = readFileSync(".github/workflows/release.yml", "utf8");
 const publish = workflow.split("  publish:\n")[1]?.split("  publish-smoke:\n")[0] ?? "";
 const smoke = workflow.split("  publish-smoke:\n")[1] ?? "";
+const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+const ciForwarder = ci.split("  forwarder:\n")[1]?.split("\n  mcp-shared-mode:\n")[0] ?? "";
 
 test("registry publish workflow keeps verification and identity boundaries", () => {
   expect(publish).not.toBe("");
@@ -58,6 +60,16 @@ test("the release places the four CI-built forwarder binaries before the pack, a
   expect(place).toBeLessThan(publish.indexOf("Pack checked tarball"));
   expect(publish).toContain("install -m 0755");
   expect(publish).toContain("pattern: release-forwarder-*");
+  // Its package index is fresh before it installs the static C library.
+  for (const job of [forwarder, ciForwarder]) {
+    expect(job).toContain("apt-get update");
+    expect(job.indexOf("apt-get update")).toBeLessThan(job.indexOf("apt-get install"));
+  }
+  // A macOS build whose signature fails is a failed build, never a binary
+  // the kernel kills at its first run.
+  const build = readFileSync("native/forward/build.sh", "utf8");
+  expect(build).not.toMatch(/codesign[^\n]*\|\| true/);
+  expect(build).not.toMatch(/strip -x[^\n]*\|\| true/);
   // The release still starts only on a version tag or by hand.
   const on = workflow.split("\non:\n")[1]?.split("\npermissions:")[0] ?? "";
   expect(on).toContain('      - "v*"');
