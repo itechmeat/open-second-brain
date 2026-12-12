@@ -3134,9 +3134,12 @@ columns or more (one column of the white space after a list or quote
 marker, a tab's included, belongs to the marker), quoted lines and the
 lines after a quoted line up to a blank line or a fence (they may continue
 the quote) are removed; every paragraph loses its inline code (an item
-token alone in a span kept) and is made one line, and only then does the
-redactor read the whole text, in exactly the form that is sent, so a label
-and its value parted by a line break are read together. Every
+token alone in a span kept). The redactor then reads the text twice:
+first as its paragraphs stand, line breaks and indentation kept, so a
+value ends with its line and a block of indented value lines is hidden
+whole; then, every paragraph made one line, in exactly the form that is
+sent, so a label and its value parted by a line break are read together.
+Every
 sanitising step runs on the whole text before any cut; the cut only
 shortens text already sanitised. The token check reads the closing line
 whole, before the cut. A text with nothing left sends nothing. A

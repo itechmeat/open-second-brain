@@ -25,12 +25,14 @@
  * question-mark rule alone decides, as on a machine with no model. For a
  * text in the grammar the prose is its paragraphs with private regions and
  * inline code removed (an item token alone in a span is kept, so the model
- * sees that a line names an item), each paragraph made one line, then
- * secret-shaped tokens redacted by the product's redactor over the whole
- * text in exactly the form that is sent (a label and its value parted by
- * a line break are read as the model reads them, on one line), and only
- * then the whole cut (invariant 6: a cut only ever shortens text that is
- * already sanitised).
+ * sees that a line names an item); secret-shaped tokens redacted by the
+ * product's redactor over the paragraphs as they stand (a value ends with
+ * its line, a block of indented value lines is read whole); each
+ * paragraph made one line, then redacted again over the whole text in
+ * exactly the form that is sent (a label and its value parted by a line
+ * break are read as the model reads them, on one line); and only then the
+ * whole cut (invariant 6: a cut only ever shortens text that is already
+ * sanitised).
  *
  * Every step is a linear scan of characters or lines: no regular
  * expression with a nested or an overlapping repetition handles the
@@ -161,6 +163,8 @@ interface OpenFence {
   readonly lo: number;
   /** The least column the container's content may start at, under any reading. */
   readonly minContent: number;
+  /** The rightmost column a closing run may stand at: three past the container's content column. */
+  readonly closeMax: number;
 }
 
 /**
@@ -170,7 +174,7 @@ interface OpenFence {
  * `minContent` to `lo` is a possible content column: the fence's own
  * indentation is then `lo` less it, at most three.
  */
-function fenceOpening(line: string, prefix: LinePrefix): OpenFence | null {
+function fenceOpening(line: string, prefix: LinePrefix, items: ListItems): OpenFence | null {
   const mark = line.charCodeAt(prefix.first);
   if (mark !== BACKTICK && mark !== TILDE) return null;
   let k = prefix.first;
@@ -181,7 +185,60 @@ function fenceOpening(line: string, prefix: LinePrefix): OpenFence | null {
   if (mark === BACKTICK && line.indexOf("`", k) !== -1) return null;
   const lo = prefix.base + prefix.indent;
   const minContent = Math.max(prefix.base, lo - 3);
-  return { mark, length, quotes: prefix.quotes, lo, minContent };
+  // The rightmost content column the container may have: the line's own
+  // markers' when it has any, else the deepest list item the lines before
+  // left open that reaches no further right than the opening, else the
+  // line's own base (the top level, or its quotes). A closing may stand
+  // three columns past it. An opening four or more columns right of it
+  // may be indented code: then three past the opening, as any reading.
+  const content = prefix.listed ? prefix.base : items.contentAtOrLeftOf(lo, prefix);
+  const closeMax = lo - content > 3 ? lo + 3 : content + 3;
+  return { mark, length, quotes: prefix.quotes, lo, minContent, closeMax };
+}
+
+/**
+ * The content columns of the list items the lines read so far may have
+ * left open, outermost first, at one depth of quotes: a list item's line
+ * ends every item whose content starts at or right of its own; a line
+ * after a blank line that starts left of an item's content ends that item
+ * (a line with no blank line before it may continue a paragraph lazily,
+ * so it ends nothing); a line at another depth of quotes ends them all.
+ */
+class ListItems {
+  #quotes = 0;
+  #contents: number[] = [];
+  #afterBlank = false;
+
+  /** Read one line outside a fence. */
+  see(line: string, prefix: LinePrefix): void {
+    if (blankLine(line)) {
+      this.#afterBlank = true;
+      return;
+    }
+    if (prefix.quotes !== this.#quotes) {
+      this.#quotes = prefix.quotes;
+      this.#contents = [];
+    }
+    if (prefix.listed) {
+      this.#contents = this.#contents.filter((c) => c < prefix.base);
+      this.#contents.push(prefix.base);
+    } else if (this.#afterBlank) {
+      const col = prefix.base + prefix.indent;
+      this.#contents = this.#contents.filter((c) => c <= col);
+    }
+    this.#afterBlank = false;
+  }
+
+  /** The deepest open item's content column at or left of `col`, else the line's own base. */
+  contentAtOrLeftOf(col: number, prefix: LinePrefix): number {
+    if (prefix.quotes === this.#quotes) {
+      for (let n = this.#contents.length - 1; n >= 0; n -= 1) {
+        const c = this.#contents[n]!;
+        if (c <= col && c >= prefix.base) return c;
+      }
+    }
+    return prefix.base;
+  }
 }
 
 /** What a line inside an open fence does to it: content, its closing, or the fence's end before it. */
@@ -200,8 +257,9 @@ type FenceStep = "content" | "close" | "end";
  *   - a line left of every possible content column of the container ends
  *     the container, and the fence with it, before that line;
  *   - a run of the same mark, at least as long, alone on its line, closes
- *     the fence from the container's least content column to three
- *     columns past the opening run; further right it is content.
+ *     the fence from the container's least content column to
+ *     `closeMax` (three columns past the content column the lines before
+ *     established, `fenceOpening`); further right it is content.
  */
 function fenceStep(line: string, fence: OpenFence): FenceStep {
   let k = 0;
@@ -223,7 +281,7 @@ function fenceStep(line: string, fence: OpenFence): FenceStep {
   if (end - k < fence.length) return "content";
   while (end < line.length && isBlank(line.charCodeAt(end))) end += 1;
   if (end !== line.length) return "content";
-  return col <= fence.lo + 3 ? "close" : "content";
+  return col <= fence.closeMax ? "close" : "content";
 }
 
 /**
@@ -238,6 +296,7 @@ function fenceStep(line: string, fence: OpenFence): FenceStep {
  */
 export function fencedLineMask(lines: ReadonlyArray<string>): boolean[] {
   const mask = Array.from({ length: lines.length }, () => false);
+  const items = new ListItems();
   let fence: OpenFence | null = null;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
@@ -251,7 +310,9 @@ export function fencedLineMask(lines: ReadonlyArray<string>): boolean[] {
       // The container ended before this line: it is read again outside.
       fence = null;
     }
-    fence = fenceOpening(line, linePrefix(line));
+    const prefix = linePrefix(line);
+    fence = fenceOpening(line, prefix, items);
+    items.see(line, prefix);
     if (fence !== null) mask[i] = true;
   }
   return mask;
@@ -599,30 +660,75 @@ function oneLine(text: string): string {
 }
 
 /**
+ * `text` as the first run of the redactor reads it: form feeds, vertical
+ * tabs and carriage returns made spaces, every line's end white space
+ * dropped, and blank lines in a row made one. One pass over the lines.
+ */
+function laidOut(text: string): string {
+  const out: string[] = [];
+  let blank = false;
+  for (const raw of text.replace(/[\v\f\r]/gu, " ").split("\n")) {
+    const line = raw.trimEnd();
+    if (line === "") {
+      if (blank) continue;
+      blank = true;
+    } else blank = false;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** The paragraphs of `text`: its runs of lines that are not blank. */
+function paragraphsOf(text: string): string[] {
+  const out: string[] = [];
+  let paragraph: string[] = [];
+  for (const line of linesOf(text)) {
+    if (blankLine(line.text)) {
+      if (paragraph.length > 0) out.push(paragraph.join("\n"));
+      paragraph = [];
+    } else paragraph.push(line.text);
+  }
+  if (paragraph.length > 0) out.push(paragraph.join("\n"));
+  return out;
+}
+
+/**
  * The prose of `text` a model may read, whole, every sanitising step done
  * before any cut (invariant 6), or nothing to send and why: the grammar
  * of the module docblock first, on the original lines; then inline code
- * and private regions removed from every paragraph, and each paragraph
- * made one line, as it is sent; only then the redactor, run once over the
- * whole text in exactly the form that leaves the machine, so no step after
- * it can join a label and a value it read apart (a model reads a label
- * and a value parted by a line break as one line). A cut afterwards may
- * only shorten text that is already sanitised. Nothing to send also when
- * nothing remains, the text is too long to read or the redactor could not
- * scan it whole. Pure, never throws.
+ * and private regions removed from every paragraph. The redactor runs
+ * twice. First over the paragraphs as they stand, their line breaks,
+ * indentation and the blank lines between them kept, so a value is read
+ * to the end of its own line and a block of indented value lines is read
+ * whole, blank lines inside it included. Then each paragraph is made one
+ * line, as it is sent, and the redactor runs again over the whole text in
+ * exactly the form that leaves the machine, so no step after it can join
+ * a label and a value it read apart (a model reads a label and a value
+ * parted by a line break as one line); a value the first run hid stays
+ * hidden and ends where it ended. A cut afterwards may only shorten text
+ * that is already sanitised. Nothing to send also when nothing remains,
+ * the text is too long to read or the redactor could not scan it whole.
+ * Pure, never throws.
  */
 export function prepareAskProse(text: string): PreparedAskProse {
   try {
     if (text.length > ASK_TEXT_MAX_CHARS) return { kind: "nothing", reason: "too_long" };
     const vouched = vouchedParagraphs(text);
     if (!Array.isArray(vouched)) return { kind: "nothing", reason: vouched };
-    // Every run of white space one space: the form that is sent, and the
-    // redactor's colon rule reads no long run (its time grows with the
-    // square of one after a label).
-    const lines = vouched.map(oneLine).filter((line) => line !== "");
-    if (lines.length === 0) return { kind: "nothing", reason: "empty" };
-    // The truncation flag of this scan, not a marker searched for in the
+    // The truncation flag of each scan, not a marker searched for in the
     // result: the text itself may name the marker.
+    // White space a line is made one line over is a space here too, no
+    // line ends in white space, and blank lines in a row are one (they
+    // mean no more), so a label whose value stands after a line break is
+    // read with no value on its line, never with a blank one hidden: its
+    // value is then read by the second run, on one line.
+    const laid = scanRawOutput(laidOut(vouched.join("\n\n")), EGRESS_REDACTION_OPTIONS);
+    if (laid.truncated) return { kind: "nothing", reason: "unscanned" };
+    // Every run of white space one space: the form that is sent.
+    const lines = paragraphsOf(laid.text)
+      .map(oneLine)
+      .filter((line) => line !== "");
+    if (lines.length === 0) return { kind: "nothing", reason: "empty" };
     const scanned = scanRawOutput(lines.join("\n"), EGRESS_REDACTION_OPTIONS);
     if (scanned.truncated) return { kind: "nothing", reason: "unscanned" };
     return scanned.text === ""

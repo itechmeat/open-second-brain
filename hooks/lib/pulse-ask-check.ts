@@ -29,7 +29,10 @@
  * hold it (`- `, `* `, `+ `, `1. `, `1) `, `> `), a backtick fence's info
  * text holding no backtick; it is closed by a line of the same mark at
  * least as long, alone, from its container's least content column to
- * three columns past the opening run; a line out of the fence's quote, or
+ * three columns past the container's content column as the lines before
+ * established it (the opening's own markers, else the deepest list item
+ * still open, else the top level or its quotes), or past the opening run
+ * where that stands four or more columns right of it; a line out of the fence's quote, or
  * left of that column, ends the container and the fence before it; and a
  * fence that never closes runs to the end. A
  * token reference at the end after the question mark is a
@@ -493,26 +496,30 @@ interface GateItem {
   readonly state: string;
   readonly kind: string;
   readonly session?: string | null;
+  /** The tokens the item had before a renumber or a rename of its project. */
+  readonly former_numbers?: ReadonlyArray<string>;
 }
 
 /**
  * Whether an ask the turn raised still asks, by the board's snapshot
  * (every accepted write refreshes it): one of `raised` that the snapshot
- * holds as an open or answered question, approval or action. An ask the
- * owner closed or withdrew from another session before this Stop (a
- * withdrawn item leaves the snapshot) no longer covers the turn.
+ * holds as an open or answered question, approval or action, by its
+ * token now or by one it had when the turn wrote it (a renumber or a
+ * rename of its project since keeps the old token among its former ones).
+ * An ask the owner closed or withdrew from another session before this
+ * Stop (a withdrawn item leaves the snapshot) no longer covers the turn.
  */
 function stillAsks(
   snapshot: { readonly groups: ReadonlyArray<{ readonly items: ReadonlyArray<GateItem> }> },
   raised: ReadonlyArray<string>,
 ): boolean {
   const wanted = new Set(raised);
+  const named = (item: GateItem): boolean =>
+    wanted.has(item.number.toLowerCase()) ||
+    (item.former_numbers ?? []).some((former) => wanted.has(former.toLowerCase()));
   return snapshot.groups.some((group) =>
     group.items.some(
-      (item) =>
-        wanted.has(item.number.toLowerCase()) &&
-        LIVE_STATES.has(item.state) &&
-        ASK_KINDS.has(item.kind),
+      (item) => named(item) && LIVE_STATES.has(item.state) && ASK_KINDS.has(item.kind),
     ),
   );
 }
@@ -672,7 +679,7 @@ export async function pulseAskVerdict(
     const config = examinable ? askVerdictConfig(configPath, vault, options.env) : null;
     const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
     if (questions.length === 0 && !modelOn) return null;
-    const [{ openPulseStore }, { readPulseSnapshot }] = await Promise.all([
+    const [{ openPulseStore }, { pulseSnapshotCurrent, readPulseSnapshot }] = await Promise.all([
       import("../../src/core/pulse/handler.ts"),
       import("../../src/core/pulse/snapshot.ts"),
     ]);
@@ -680,7 +687,14 @@ export async function pulseAskVerdict(
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;
-    if (raised.length > 0 && stillAsks(snapshot, raised)) return null;
+    if (raised.length > 0) {
+      if (stillAsks(snapshot, raised)) return null;
+      // An ask the turn raised that the snapshot does not show is gone
+      // only by a snapshot that is current: a write whose refresh found
+      // the board busy answers ok and leaves the older snapshot on disk,
+      // and then the check cannot tell, so it stays silent.
+      if (!pulseSnapshotCurrent(store, snapshot, Date.now())) return null;
+    }
     // The session's stamp by the one rule both sides resolve it by: the
     // launcher's variable, else the host's own session id on Claude Code.
     const runtime = detectHookRuntime(payload, env as Record<string, string | undefined>);

@@ -19,12 +19,12 @@ import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse
 const ALL = 1_000_000;
 
 describe("the fence reading of the question-mark rule, and what the model is sent", () => {
-  test("a run six columns past a fence opened at three: the model is sent nothing, the question-mark rule reads it as a closing", () => {
-    // Read at the top level it is code, read inside a list item whose
-    // content starts at column three it closes the fence: outside the
-    // grammar, so nothing is sent. The question-mark rule takes the
-    // likelier reading, the closing, and reads the line after it.
-    const message = [
+  test("a run six columns past a fence opened at three: the model is sent nothing; the question-mark rule closes it only inside a list item", () => {
+    // At the top level the run is code; inside a list item whose content
+    // starts at column three it closes the fence. The grammar cannot tell
+    // the two apart, so nothing is sent. The question-mark rule reads the
+    // container the lines before established.
+    const fence = [
       "   ```",
       "const hidden = 1;",
       "      ```",
@@ -32,11 +32,32 @@ describe("the fence reading of the question-mark rule, and what the model is sen
       "   ```",
       "",
       "Waiting for your word.",
-    ].join("\n");
+    ];
+    const message = fence.join("\n");
     expect(closingProse(message, ALL)).toBe("");
-    expect(questionLines(message.replace("continuation", "continuation?"))).toEqual([
+    // No list item before it: the fence is the top level's, and the run is code.
+    expect(fencedLineMask(fence)).toEqual([true, true, true, true, true, false, false]);
+    expect(questionLines(message.replace("continuation", "continuation?"))).toEqual([]);
+    // Inside a list item whose content starts at column three: a closing,
+    // and the last run opens a fence that never closes.
+    const listed = ["1. The patch:", "", ...fence];
+    expect(fencedLineMask(listed)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(questionLines(listed.join("\n").replace("continuation", "continuation?"))).toEqual([
       "confidential continuation?",
     ]);
+    // A list item ended by an unindented paragraph after a blank line no longer holds it.
+    const ended = ["1. The patch:", "", "Then this.", "", ...fence];
+    expect(fencedLineMask(ended).slice(4)).toEqual([true, true, true, true, true, false, false]);
   });
 
   test("a run past every reading's reach is content for the question-mark rule; for the model a nested fence-like line is doubt", () => {
@@ -153,6 +174,26 @@ describe("invariant 6: a cut only shortens text already sanitised", () => {
         expect(closingProse(text, cut), JSON.stringify(text)).not.toContain("hunter2");
         expect(openingProse(text, cut) ?? "", JSON.stringify(text)).not.toContain("hunter2");
       }
+  });
+
+  test("a block of indented value lines is hidden whole, a blank line inside it included", () => {
+    for (const label of ["password", "api_key", "token"]) {
+      const text = `The settings:\n\n${label}: |\n  alpha7\n\n  beta7\n\nWaiting for your word.`;
+      for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+        expect(read, JSON.stringify(text)).not.toContain("alpha7");
+        expect(read, JSON.stringify(text)).not.toContain("beta7");
+        expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+      }
+    }
+  });
+
+  test("a value hidden on its own line keeps the closing sentence on the next line", () => {
+    for (const head of ["password: sample7", "api_key = sample7", "--token sample7"]) {
+      const text = `${head}\nWaiting for your word.`;
+      const read = closingProse(text, ALL);
+      expect(read, JSON.stringify(text)).not.toContain("sample7");
+      expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
   });
 });
 

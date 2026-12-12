@@ -44,6 +44,9 @@ import { readPulseSnapshot, refreshPulse } from "../../src/core/pulse/snapshot.t
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { withSpokenText } from "../core/pulse/fixtures/change-text.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
+import { PULSE_REFRESH_LOCK, PULSE_STATE_DIR } from "../../src/core/pulse/constants.ts";
+import { LOCK_WAIT_BUDGET_ENV } from "../../src/core/brain/sync-lockfile.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_KEY";
 const HOST_SESSION = "host-session-of-the-check";
@@ -571,6 +574,97 @@ describe("the model path over the fixture, with a stubbed verdict", () => {
     ).toEqual(ASKED);
     expect(await run([{ ...viaBridge(raised), result: null }])).toEqual(ASKED);
     expect(await run([])).toEqual(ASKED);
+  });
+
+  test("an ask the turn raised still covers it under its new token after its project was renamed", async () => {
+    // The turn's write, as the host keeps its answer.
+    const written = pulseWrite(
+      { caller: agent },
+      withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
+    );
+    expect(written).toMatchObject({ status: "ok" });
+    const token = (written as unknown as { readonly results: Array<{ readonly token: string }> })
+      .results[0]!.token;
+    const raised: ToolCall = {
+      name: "mcp__open-second-brain__brain_pulse",
+      input: {},
+      result: { text: JSON.stringify(written), isError: false },
+    };
+    // The project is renamed before the Stop: the ask keeps its old token among its former ones.
+    const renamed = pulseWrite(
+      { caller: agent },
+      withSpokenText({ changes: [{ action: "rename", letters: "be" }] } as never),
+    );
+    expect(renamed).toMatchObject({ status: "ok" });
+    const snapshot = readPulseSnapshot(openPulseStore(config).store!);
+    expect(
+      snapshot?.groups.flatMap((g) => g.items.map((i) => [i.number, i.former_numbers])),
+    ).toEqual([["be1", [token]]]);
+    // No session stamp (a host with no launcher stamp): only the turn's own raise covers it.
+    let asked = false;
+    const answer = await pulseAskVerdict(
+      { hook_event_name: "Stop", cwd, last_assistant_message: "Which one should I keep?" },
+      {
+        env: { [KEY_VAR]: FAKE_DECISION_KEY },
+        configPath: config,
+        turn: { toolCalls: [raised], bashCommands: [], userPrompt: null },
+        verdict: async () => {
+          asked = true;
+          return "waiting";
+        },
+      },
+    );
+    expect(answer).toBeNull();
+    expect(asked).toBe(false);
+  });
+
+  test("an ask the turn raised while the snapshot could not be rebuilt leaves the check silent", async () => {
+    const opened = openPulseStore(config).store!;
+    const lock = join(opened.deviceStateDir, PULSE_STATE_DIR, PULSE_REFRESH_LOCK);
+    mkdirSync(join(opened.deviceStateDir, PULSE_STATE_DIR), { recursive: true });
+    const release = acquireDirLock(lock, {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs: 0,
+      label: "store lock",
+      remedy: "-",
+    });
+    let written: unknown;
+    const savedWait = process.env[LOCK_WAIT_BUDGET_ENV];
+    process.env[LOCK_WAIT_BUDGET_ENV] = "50";
+    try {
+      // The write is recorded and answers ok; its refresh finds the lock held.
+      written = pulseWrite(
+        { caller: agent },
+        withSpokenText({ changes: [ask("question", "Which schema?")] } as never),
+      );
+    } finally {
+      release();
+      if (savedWait === undefined) delete process.env[LOCK_WAIT_BUDGET_ENV];
+      else process.env[LOCK_WAIT_BUDGET_ENV] = savedWait;
+    }
+    expect(written).toMatchObject({ status: "ok" });
+    // The snapshot on disk is the one from before the write.
+    expect(readPulseSnapshot(opened)?.groups.flatMap((g) => g.items)).toEqual([]);
+    const raised: ToolCall = {
+      name: "mcp__open-second-brain__brain_pulse",
+      input: {},
+      result: { text: JSON.stringify(written), isError: false },
+    };
+    let asked = false;
+    const answer = await pulseAskVerdict(
+      { hook_event_name: "Stop", cwd, last_assistant_message: "Which one should I keep?" },
+      {
+        env: { [KEY_VAR]: FAKE_DECISION_KEY },
+        configPath: config,
+        turn: { toolCalls: [raised], bashCommands: [], userPrompt: null },
+        verdict: async () => {
+          asked = true;
+          return "waiting";
+        },
+      },
+    );
+    expect(answer).toBeNull();
+    expect(asked).toBe(false);
   });
 
   test("a session that already holds an open ask of its own is left alone; another session's ask does not cover it", async () => {
