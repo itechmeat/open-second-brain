@@ -202,12 +202,13 @@ async function buildHeads(
 ): Promise<{ block: string; dropped: number }> {
   try {
     // The store of the config the decision settings below come from.
+    // A session in no project shows no heads: the topics are not read.
+    const project = projectKeyOf(options.workspaceDir, options.vault);
+    if (project === null) return { block: "", dropped: 0 };
     const store = configuredStore(options.configPath);
     if (store === null) return { block: "", dropped: 0 };
     const read = readTopicsOf(store);
     if (read.unreadable.length > 0) return { block: "", dropped: 0 };
-    const project = projectKeyOf(options.workspaceDir, options.vault);
-    if (project === null) return { block: "", dropped: 0 };
     const candidates = candidateTopicHeads(read.fold, project);
     if (candidates.length === 0) return { block: "", dropped: 0 };
     // The decision use reorders the candidates in `enforce`; the
