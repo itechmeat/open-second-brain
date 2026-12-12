@@ -10,7 +10,7 @@
  *  1. no literal code point of General Category Letter or Mark beyond
  *     ASCII, in code or in a comment (typographic punctuation and symbols
  *     stay allowed);
- *  2. no escape (`\uXXXX`, `\u{X}`, `\x{X}`) that decodes to a letter or
+ *  2. no escape (`\uXXXX`, `\u{X}`, `\x{X}`, `\UXXXXXXXX`) that decodes to a letter or
  *     mark of a script other than Latin, Common or Inherited, except as an
  *     endpoint of a character-class range (a script's block, never a word).
  *
@@ -24,8 +24,23 @@ import { join, relative } from "node:path";
 
 const ROOT = join(import.meta.dir, "..", "..");
 
-/** The shipped source: product code, hooks, scripts, skills, templates, plugins. */
-const ROOTS = ["src", "hooks", "scripts", "skills", "templates", "bin", "plugins", "schemas"];
+/** The shipped source: product code, hooks, scripts, skills, templates, plugins, and the shipped bundle and manifests. */
+const ROOTS = [
+  "src",
+  "hooks",
+  "scripts",
+  "skills",
+  "templates",
+  "bin",
+  "plugins",
+  "schemas",
+  "openclaw",
+  ".claude-plugin",
+  ".codex-plugin",
+];
+
+/** The shipped files at the top of the package. */
+const ROOT_FILES = ["package.json", "openclaw.plugin.json", "plugin.yaml", "__init__.py"];
 
 const SKIPPED: ReadonlySet<string> = new Set(["node_modules", "__pycache__"]);
 
@@ -47,7 +62,8 @@ function* textFiles(dir: string): Generator<{ readonly rel: string; readonly tex
 
 const NON_ASCII_LETTER = /[\p{L}\p{M}]/u;
 const NEUTRAL_SCRIPT = /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]$/u;
-const ESCAPE = /\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x\{([0-9a-fA-F]{1,6})\}/g;
+const ESCAPE =
+  /\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x\{([0-9a-fA-F]{1,6})\}|\\U([0-9a-fA-F]{8})/g;
 
 /** The literal letters and marks beyond ASCII in `text`, as `line: U+XXXX`. */
 function literalLetters(text: string): string[] {
@@ -89,7 +105,7 @@ function scriptEscapes(text: string): string[] {
       at: match.index,
       end: match.index + match[0].length,
       text: match[0],
-      cp: Number.parseInt(match[1] ?? match[2] ?? match[3]!, 16),
+      cp: Number.parseInt(match[1] ?? match[2] ?? match[3] ?? match[4]!, 16),
     }));
     for (let k = 0; k < escapes.length; k++) {
       const escape = escapes[k]!;
@@ -124,11 +140,16 @@ function scriptEscapes(text: string): string[] {
 }
 
 describe("the shipped source holds no language but English", () => {
-  const files = ROOTS.flatMap((root) => [...textFiles(join(ROOT, root))]);
+  const files = [
+    ...ROOTS.flatMap((root) => [...textFiles(join(ROOT, root))]),
+    ...ROOT_FILES.map((rel) => ({ rel, text: readFileSync(join(ROOT, rel), "utf8") })),
+  ];
 
   test("the walk reads the product code", () => {
     expect(files.some((f) => f.rel === "src/core/pulse/i18n.ts")).toBe(true);
     expect(files.some((f) => f.rel.startsWith("skills/"))).toBe(true);
+    expect(files.some((f) => f.rel === "openclaw/index.js")).toBe(true);
+    expect(files.some((f) => f.rel === "package.json")).toBe(true);
     expect(files.length).toBeGreaterThan(500);
   });
 
@@ -159,6 +180,9 @@ describe("the rules themselves", () => {
     expect(scriptEscapes(String.raw`const han = /[\u4e00-\u9fff]+/u;`)).toEqual([]);
     expect(scriptEscapes(String.raw`const e = "\u00e9\u0301";`)).toEqual([]);
     expect(scriptEscapes(String.raw`const vs = "\uFE0F";`)).toEqual([]);
+    // The eight-digit form Python writes.
+    expect(scriptEscapes(String.raw`no = "\U000003bc"`)).toEqual([String.raw`1: \U000003bc`]);
+    expect(scriptEscapes(String.raw`smile = "\U0001F600"`)).toEqual([]);
   });
 
   test("an escaped surrogate pair is read as the letter it spells", () => {
