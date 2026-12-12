@@ -2070,7 +2070,9 @@ src/mcp/resources.ts
 src/mcp/schema-tools.ts
 src/mcp/search-tools.ts
 src/mcp/server.ts
+src/mcp/shared/control.ts
 src/mcp/shared/fd-channel.ts
+src/mcp/shared/handed-over.ts
 src/mcp/shared/launch.ts
 src/mcp/shared/libc.ts
 src/mcp/shared/lock.ts
