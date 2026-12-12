@@ -1440,17 +1440,30 @@ The rule is enforced. A rule an agent records as about you is refused,
 with the reason and the right way to record it, when it names a project
 the store knows (the pulse board's projects, the topics' projects, the
 projects named on other rules) or holds the shape of a repository, a path,
-a link, a branch, a command line, a version or a file name. A later check
+a link, a branch, a command line, a version or a file name. The check
+reads the rule's words after folding invisible characters and line breaks
+inside a link or a path, and finds a project written with spaces,
+hyphens or underscores between its words; a project name of two letters
+counts only written with its capitals (`UI`, `Go`). It does not refuse a
+date (`01.05.1990`), plain words in backticks, or, on an identity rule, your
+one site or profile link. A personal project the store knows stands on
+About me only when your own sentence in `raw` names it. A later check
 (the nightly pass, `o2b brain rules check`, `brain_rules` `check`) holds
 back a person rule that names a project learned since: it leaves About me
 at the next render and is listed on `rules.md` under "Held back from About
 me" with the reason; it is still followed as a rule. Each refusal and each
-hold-back is a strike against the agent that wrote the record; from
+hold-back is a strike against the agent that wrote the record (the
+identity the server answers for, never a name the call states); from
 `rules.strike_limit` strikes within 30 days (default 3) that agent's rules
 about you are accepted only with your own sentence quoted in `raw`, until
-the strikes age out. The session start shows an agent its strikes, and
+the strikes age out: a few words of yours that restate the rule, not the
+rule copied, and, where the host names the session's log, words you wrote
+in this session; an agent that makes one up is asked to restate it with
+your exact words. `raw` itself is never checked. The session start shows an agent its strikes, and
 `o2b brain doctor` names them. Your own classification is never checked or
-counted.
+counted, and neither are your own words: a rule whose wording you wrote is
+never held back, and rewording a held-back rule on `rules.md` ends the
+hold. A rule you removed is not classified, offered or checked.
 
 The session digest lists the rules about you first, then by confidence,
 with ties broken by your own words, the applied count and the newest

@@ -1647,7 +1647,11 @@ alone from then on. Anything you changed by hand after the repair stays.
 
 To stop: `o2b brain settings set repairs.off all` (or the ids of rules,
 separated by commas) stops them on every machine of the store;
-`O2B_REPAIRS_OFF=all` stops them in one environment.
+`O2B_REPAIRS_OFF=all` stops them in one environment. `repairs.off` is
+yours: an agent's record of it counts for nothing, `brain_settings`
+refuses it to an agent, and the write gate denies it to an agent's shell.
+An undo of a run also takes back the same repair another machine made of
+the same target before the two synced.
 
 Store requirements: when a repair needs every machine to stop writing an
 old shape, the newest release writes a requirement into the store naming
@@ -1658,6 +1662,29 @@ release also notes in the store which version each device runs, so the
 session start says once which device runs an older one. Releases before
 this mechanism cannot be taught: the repairs fix what they write when it
 syncs in.
+
+The rules a requirement is held to:
+
+- Only a release writes one (its repair worker, product authority), and
+  only you withdraw one: `o2b brain repair withdraw <rule>` ends it on
+  every machine, and no release publishes it again. The write gate denies
+  that command to an agent's shell; no agent tool writes the record.
+- A requirement that no release could have written (another authority or
+  writer, a version that does not parse, a minimum version above the
+  release that wrote it, a name that is not a record kind) is ignored and
+  shown by `o2b brain doctor` (`store-requirement-ignored`); it blocks
+  nothing.
+- The records a machine needs to keep itself coherent are never gated:
+  every record of the settings stream (settings, the view writer's and the
+  dream owner's claims and releases, device records, the requirements and
+  their withdrawals) and the undo records.
+- One requirement per rule: of two machines' different requirements for
+  one rule, the last in the store's record order holds, the same on every
+  machine once they synced.
+- The machine keeps the requirements themselves in its device-local
+  folder, not a verdict for one version, so a downgrade keeps the gate; it
+  reads them again at a start whenever the settings changed, also with
+  every repair switched off.
 
 The repairs of this release:
 

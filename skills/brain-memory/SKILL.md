@@ -38,7 +38,7 @@ Optional but **strongly recommended**:
 
 Whom the rule is about (`about`); without it the rule is unclassified and stays off About me:
 
-- `person` with a `facet` (`identity`, `tone`, `working-style`, `personal-project`): the owner as a person, true in any project.
+- `person` with a `facet` (`identity`, `tone`, `working-style`, `personal-project`): the owner as a person, true in any project. A `personal-project` rule that names a project the store knows needs the owner's own sentence naming it in `raw`; `raw` is always the owner's exact words, never a sentence you compose.
 - `project` with `project` (its name): anything that names or only makes sense inside a project, repository, product, client or employer.
 - `environment`: routing to a tool, model, account, CLI or machine.
 

@@ -3900,9 +3900,18 @@ format characters), when it contains NUL, or when it exceeds the cap.
   project the store knows. Nothing is deleted or retired. An agent's
   person classification is checked as `brain_feedback`'s `about: person`
   is: refused when it names a known project or holds machine text, and
-  counted as a strike; from `rules.strike_limit` strikes in 30 days it
-  needs the owner's own sentence in `raw`. The owner's own classification
-  (`o2b brain rules classify`) always wins and is never checked.
+  counted as a strike against the server's own identity (a token's
+  agent, or the agent the server resolved), never against a name the call
+  states; from `rules.strike_limit` strikes in 30 days it needs the
+  owner's own sentence in `raw` (a few words restating the rule, not the
+  rule copied; where the host names the calling session's log, words of
+  an owner's turn, else the call is asked to restate it). `raw` is never
+  checked for projects or machine text. A rule whose words the owner
+  wrote is never checked, held back or counted. At a reach that withholds
+  the private partition, `unclassified`, `classify` and `check` read the
+  shared partition only, so no answer or refusal names a private rule or
+  project. The owner's own classification (`o2b brain rules classify`)
+  always wins and is never checked.
   `brain_feedback` takes `about`, `facet` and `project` the same way, and
   answers with `about` (`unclassified` when none was given). `batch` hands
   out one batch of at most 20 rules that the content repair
@@ -3913,7 +3922,9 @@ format characters), when it contains NUL, or when it exceeds the cap.
   do not match the batch, answers that collapse to one label, or a
   `person` answer for words that name a known project or hold machine text
   reject it, and after two rejected batches no batch is handed out for a
-  day. An accepted batch is written with the agent's authority and the
+  day. An accepted batch is closed once its subjects are written, so a
+  write that fails leaves it to be answered again. It is written with the
+  agent's authority and the
   repair's provenance, so the owner's `o2b brain repair undo` takes it
   back; an `uncertain` rule is not offered again for a week.
 - Since v1.52.0 the three needs-llm-step lanes whose artifact is a wikilinked note -
