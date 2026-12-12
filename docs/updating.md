@@ -73,7 +73,10 @@ pass at the first session start, as 2.6.3 did. Its new store rule
 `rules-without-subject` and copies each subject that sits in `private`
 for a rule `shared` holds to `shared`: the same answer, ranked as the
 agent's or the product's it was, with its writer, time and repair
-provenance kept, and its hold from About me when it had one. The
+provenance kept, and its hold from About me when it had one. A copy
+stands at the time of the classification it copies, so a classification
+made later, also one that reaches this machine only after the copy, still
+wins, and a hold that arrives later is copied at the next pass. The
 original stays where it is. A second pass writes nothing.
 
 **What you see afterwards.** At the next render (a session start renders
@@ -88,11 +91,15 @@ What it leaves for you, listed in `o2b brain repair status`:
    `private`: no product record carries your authority, so the repair
    does not copy it. Classify it again (`o2b brain rules classify`); 2.6.4
    writes it where the pages read it.
-2. A rule classified under a project whose name only private records hold
-   (a private topic's project, the subject of a private rule, the rule's
-   own private words): the name stays out of `shared`, so the rule stays
-   under "Not yet classified". It moves once `shared` names the project
-   (a pulse board project or a shared topic of that name).
+2. A rule classified under a project whose name `shared` does not hold
+   yet (a private topic's project, the subject of a private rule, the
+   rule's own private words, or a name only its own subject in `private`
+   holds, which may sit there because a write marked it private): the
+   name stays out of `shared`, so the rule stays under "Not yet
+   classified". It moves once `shared` names the project (a pulse board
+   project or a shared topic of that name). The same holds for a
+   `brain_feedback` write whose project the write marks private: its
+   subject goes to `private`.
 
 **How to undo.** `o2b brain repair undo --rule rule-subjects-follow-rules`
 takes back the copies; the pages return to what 2.6.3 showed. The undo of
