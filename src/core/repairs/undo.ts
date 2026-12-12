@@ -140,8 +140,28 @@ export function undoRepairs(
         : { located: { partition: "shared" as StorePartition, content: true } };
     storeWrite(
       () =>
-        part.flatMap((t): DualWriteRecord[] => [
-          {
+        // A repair record of a topic is voided where the topic fold reads
+        // it: the owner's topic undo, which the topics stream carries. The
+        // streams are committed one after the other, in the order their
+        // records come here, so every topic undo comes before the repair
+        // undo that completes the undo: an undo cut off between the two
+        // leaves the repair undo unwritten, and a retry selects the same
+        // records again, instead of a completed undo whose topic repair
+        // still stands.
+        [
+          ...part.flatMap((t): DualWriteRecord[] =>
+            t.voids
+              .filter((id) => topicOf.has(id))
+              .map((id): DualWriteRecord => ({
+                stream: "topics",
+                kind: TOPIC_UNDO_KIND,
+                topic: topicOf.get(id)!,
+                agent: options.agent,
+                body: { authority: "human", record: id },
+                ...placed(),
+              })),
+          ),
+          ...part.map((t): DualWriteRecord => ({
             stream: "events",
             kind: REPAIR_UNDO_KIND,
             agent: options.agent,
@@ -153,20 +173,8 @@ export function undoRepairs(
               ...(selection.run !== undefined ? { run: selection.run } : {}),
             },
             ...placed(),
-          },
-          // A repair record of a topic is voided where the topic fold reads
-          // it: the owner's topic undo, which the topics stream carries.
-          ...t.voids
-            .filter((id) => topicOf.has(id))
-            .map((id): DualWriteRecord => ({
-              stream: "topics",
-              kind: TOPIC_UNDO_KIND,
-              topic: topicOf.get(id)!,
-              agent: options.agent,
-              body: { authority: "human", record: id },
-              ...placed(),
-            })),
-        ]),
+          })),
+        ],
       { store, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
     );
   }
