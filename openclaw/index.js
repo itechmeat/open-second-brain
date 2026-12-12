@@ -5218,7 +5218,7 @@ var package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "open-second-brain",
-    version: "2.6.2",
+    version: "2.6.3",
     private: false,
     description: "Second brain for AI agents using Obsidian-compatible Markdown vaults. Works with Hermes, Claude Code, Codex, and OpenClaw.",
     keywords: [
