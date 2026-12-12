@@ -8023,7 +8023,11 @@ function copiedFrom(record) {
     return null;
   const authority = moved["authority"];
   const at = typeof moved["at"] === "string" ? parseHlc(moved["at"]) : null;
-  return isAuthority(authority) && authority !== "human" && at !== null ? { authority, at } : null;
+  const device = moved["device"];
+  return isAuthority(authority) && authority !== "human" && at !== null && typeof device === "string" && device !== "" ? { authority, at, device } : null;
+}
+function isStateOnlyRecord(record) {
+  return record.kind === PREFERENCE_SET_KIND && (record.body[STATE_ONLY_FIELD] === true || copiedFrom(record) !== null);
 }
 function preferenceRecordAuthority(record) {
   return copiedFrom(record)?.authority ?? recordAuthority(record);
@@ -8031,15 +8035,15 @@ function preferenceRecordAuthority(record) {
 function foldOrder(a, b) {
   const ka = orderKey(a);
   const kb = orderKey(b);
-  return compareHlc(ka.hlc, kb.hlc) || ka.copy - kb.copy || compareRecords(a, b);
+  return compareHlc(ka.hlc, kb.hlc) || (ka.device === kb.device ? 0 : ka.device < kb.device ? -1 : 1) || ka.copy - kb.copy || compareRecords(a, b);
 }
 function orderKey(record) {
   const from = copiedFrom(record);
-  return from !== null ? { hlc: from.at, copy: 1 } : { hlc: parseHlc(record.hlc), copy: 0 };
+  return from !== null ? { hlc: from.at, device: from.device, copy: -1 } : { hlc: parseHlc(record.hlc), device: record.device, copy: 0 };
 }
 function offeredFields(record) {
   const all = Object.entries(record.body["fields"]);
-  return copiedFrom(record) === null ? all : all.filter(([name]) => STATE_FIELDS.has(name));
+  return isStateOnlyRecord(record) ? all.filter(([name]) => STATE_FIELDS.has(name)) : all;
 }
 function preferenceId(record) {
   const id = record.body["preference"];
@@ -8068,8 +8072,8 @@ function rejection2(record) {
   const bad = Object.keys(fields).find((name) => !PREFERENCE_FIELD_RE.test(name));
   if (bad !== undefined)
     return `invalid field name "${bad}"`;
-  if (copiedFrom(record) !== null && offeredFields(record).length === 0) {
-    return "a state copy names no state field";
+  if (isStateOnlyRecord(record) && offeredFields(record).length === 0) {
+    return "a state record names no state field";
   }
   return Object.keys(fields).some((name) => !COUNTERS.has(name)) ? null : "fields name only derived counters";
 }
@@ -8112,7 +8116,8 @@ function foldPreferences(input) {
       removes.set(id, [...removes.get(id) ?? [], index]);
       continue;
     }
-    existence.offer(id, { record, authority, value: true });
+    if (!isStateOnlyRecord(record))
+      existence.offer(id, { record, authority, value: true });
     const names = fieldNames.get(id) ?? new Set;
     for (const [name, value] of offeredFields(record)) {
       if (COUNTERS.has(name))
@@ -8169,7 +8174,7 @@ function foldPreferences(input) {
   }
   return { preferences, rejected };
 }
-var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, PREFERENCE_STATE_FIELDS, STATE_FIELDS, PRODUCT = "product", KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
+var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, PREFERENCE_STATE_FIELDS, STATE_FIELDS, PRODUCT = "product", STATE_ONLY_FIELD = "state_only", KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
 var init_fold_preferences = __esm(() => {
   init_constants();
   init_records();
