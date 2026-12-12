@@ -14,6 +14,15 @@ import { tmpdir } from "node:os";
 import { distillSource } from "../../../../src/core/brain/distill/distill-source.ts";
 import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
 import { slugify } from "../../../../src/core/vault.ts";
+import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
+
+// Source paths with no ASCII form, built from Unicode properties: a folder
+// and a file name of cased letters outside the Latin script, and a folder
+// and a file name of ideographs.
+const [casedFolder, casedName] = wordsOutsideLatin(2, 5, "lower");
+const [ideographFolder, ideographName] = wordsOutsideLatin(2, 3, "ideograph");
+const CASED_PATH = `${capitalised(casedFolder!)}/${capitalised(casedName!)} release.md`;
+const CASED_WORDS = `${casedFolder}-${casedName}-release-md`;
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -47,18 +56,22 @@ function distill(sourcePath: string, now: Date, withFile = true) {
   );
 }
 
-for (const [sourcePath, words] of [
-  ["Άρθρα/Έργο release.md", "άρθρα-έργο-release-md"],
-  ["文章/重新质押.md", "文章-重新质押-md"],
+for (const [label, sourcePath, words] of [
+  ["cased letters outside Latin", CASED_PATH, CASED_WORDS],
+  [
+    "ideographs",
+    `${ideographFolder}/${ideographName}.md`,
+    `${ideographFolder}-${ideographName}-md`,
+  ],
 ] as const) {
-  test(`a non-Latin source path keeps its words in the distillation page (${sourcePath})`, () => {
+  test(`a non-Latin source path keeps its words in the distillation page (${label})`, () => {
     const res = distill(sourcePath, NOW);
     expect(basename(res.distillationPath)).toMatch(
       new RegExp(`^[a-z]+-${words}-[0-9a-f]{12}\\.md$`, "u"),
     );
   });
 
-  test(`a distillation stored under its old slug is rewritten in place (${sourcePath})`, () => {
+  test(`a distillation stored under its old slug is rewritten in place (${label})`, () => {
     const first = distill(sourcePath, NOW);
     const hash = basename(first.distillationPath).slice(-15, -3);
     const firstName = basename(first.distillationPath);
@@ -80,10 +93,10 @@ test("an ASCII device-name source keeps the stem it always had", () => {
 });
 
 test("an old-slug distillation the caller may not read answers as an absent one", () => {
-  const sourcePath = "Άρθρα/Έργο release.md";
+  const sourcePath = CASED_PATH;
   const first = distill(sourcePath, NOW);
   const firstName = basename(first.distillationPath);
-  const oldName = firstName.replace("άρθρα-έργο-release-md", slugify(sourcePath));
+  const oldName = firstName.replace(CASED_WORDS, slugify(sourcePath));
   const dir = join(vault, first.distillationPath, "..");
   renameSync(join(vault, first.distillationPath), join(dir, oldName));
   // The reach predicate is asked with vault-relative POSIX paths, the

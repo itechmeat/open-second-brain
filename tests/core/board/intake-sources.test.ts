@@ -37,6 +37,12 @@ import { configuredBoardStore, readBoardFold } from "../../../src/core/board/rea
 import * as boardWrite from "../../../src/core/board/write.ts";
 import { VIEW_BOARD_PAGE, VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import {
+  capitalised,
+  ideographs,
+  sentenceTerminalsBeyondAscii,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {
   item,
@@ -271,12 +277,27 @@ describe("a sub-agent's transcript is not the user's (lead ruling A.3, review fi
 });
 
 describe("a quote has a least size: two word segments (review finding 2)", () => {
+  // Words of letters outside the Latin script, built from Unicode
+  // properties: cased words and caseless words, each spaced, and
+  // ideographs written without spaces, where the word segmenter makes each
+  // ideograph a word of its own.
+  const [c1, c2, c3, c4] = wordsOutsideLatin(4, 5, "lower").map((w, i) =>
+    i === 0 ? capitalised(w) : w,
+  );
+  const [k1, k2, k3] = wordsOutsideLatin(3, 4, "caseless");
+  const ideo = ideographs(4);
+  const end = sentenceTerminalsBeyondAscii(1)[0]!;
   const CASES: ReadonlyArray<readonly [string, string, string, string]> = [
     // label, the turn, a one-word quote, a two-word quote
     ["Latin", "ok, go on", "ok", "go on"],
-    ["a spaced non-Latin script", "Γράψε σημειώσεις για τη μετάβαση.", "Γράψε", "Γράψε σημειώσεις"],
-    ["Japanese, written without spaces", "移行メモを書く。", "移行", "移行メモ"],
-    ["Thai, written without spaces", "แมวกินปลา", "แมว", "แมวกิน"],
+    ["a spaced cased script outside Latin", `${c1} ${c2} ${c3} ${c4}.`, c1!, `${c1} ${c2}`],
+    ["a spaced caseless script", `${k1} ${k2} ${k3}`, k1!, `${k1} ${k2}`],
+    [
+      "ideographs, written without spaces",
+      `${ideo.join("")}${end}`,
+      ideo[0]!,
+      ideo.slice(0, 2).join(""),
+    ],
   ];
   for (const [label, turn, one, two] of CASES) {
     test(`${label}: "${one}" is refused quote-missing; "${two}" is accepted`, async () => {

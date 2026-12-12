@@ -17,6 +17,7 @@ import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { __clearEntityIndexCache } from "../../../src/core/brain/entities/index-builder.ts";
 import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/brain/fact-extract.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 let configHome: string;
@@ -210,13 +211,16 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     expect(inboxSignalBodies().every((b) => !b.includes("ent-people-ada"))).toBe(true);
   });
 
-  test("CJK fact text anchors a CJK stored name into a signal", () => {
-    // A kana particle touches the name directly - a script written without
+  test("fact text in ideographs anchors a stored name in ideographs into a signal", () => {
+    // Ideographs touch the name on both sides - a script written without
     // word spaces suspends the word-boundary rule, so the mention anchors.
-    writeEntityNode("people", "ent-people-tanaka-taro", "田中太郎");
+    const [before = "", ...rest] = ideographs(10);
+    const name = rest.slice(0, 4).join("");
+    const after = rest.slice(4).join("");
+    writeEntityNode("people", "ent-people-ideograph-name", name);
     const dedup = new Map<string, DedupIndexEntry>();
     const result = routeExtractedFacts(vault, {
-      facts: [{ family: "quantity", text: "田中太郎は出張を決めた", line: 1 }],
+      facts: [{ family: "quantity", text: `${before}${name}${after}`, line: 1 }],
       agent: "claude-dev-agent",
       now: NOW,
       sessionRef: "session#turn-7",
@@ -225,6 +229,6 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     expect(result.created).toBe(1);
     const anchored = inboxSignalBodies().find((b) => b.includes("entities:"));
     expect(anchored).toBeDefined();
-    expect(anchored!).toContain("ent-people-tanaka-taro");
+    expect(anchored!).toContain("ent-people-ideograph-name");
   });
 });

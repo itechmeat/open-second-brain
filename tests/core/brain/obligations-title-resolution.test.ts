@@ -28,8 +28,22 @@ import {
   showObligation,
 } from "../../../src/core/brain/obligations.ts";
 import { slugify, titleSlug } from "../../../src/core/vault.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-06-18T09:00:00Z");
+
+/** Three lowercase words of cased letters outside the Latin script. */
+const [CASED, FEED, CAT] = wordsOutsideLatin(3, 6, "lower") as [string, string, string];
+/** A title that opens with a capitalised word outside the Latin script. */
+const CHECKLIST = `${capitalised(CASED)} release checklist`;
+/** The same title with that word in lowercase: it keys alike. */
+const CHECKLIST_LOWER = `${CASED} release checklist`;
+const CHECKLIST_SLUG = `${CASED}-release-checklist`;
+/** Two ideographs: a script written without word spaces. */
+const [IDEO_A, IDEO_B] = ideographs(2) as [string, string];
+const IDEO_WORD = `${IDEO_A}${IDEO_B}`;
+/** A title of two words outside the Latin script, the first capitalised. */
+const FEED_CAT = `${capitalised(FEED)} ${CAT}`;
 
 let vault: string;
 
@@ -75,32 +89,32 @@ describe("a title that only keys like a stored one reaches nothing", () => {
     expect(showObligation(vault, "water-the-plants")?.title).toBe("Water the plants");
   });
 
-  test("a cased non-Latin script: a page under its old slug and a title in other case", () => {
-    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
-    expect(reaches("έλεγχος release checklist")).toBe(false);
-    expect(reaches("Έλεγχος release checklist")).toBe(true);
-    expect(showObligation(vault, "release-checklist")?.title).toBe("Έλεγχος release checklist");
+  test("cased letters outside Latin: a page under its old slug and a title in other case", () => {
+    storeUnderOldSlug(CHECKLIST, "release-checklist");
+    expect(reaches(CHECKLIST_LOWER)).toBe(false);
+    expect(reaches(CHECKLIST)).toBe(true);
+    expect(showObligation(vault, "release-checklist")?.title).toBe(CHECKLIST);
   });
 
-  test("CJK: a page under its new slug and a title with other punctuation", () => {
-    const page = add("浇 花");
-    expect(titleSlug("浇,花")).toBe(page.slug);
-    expect(reaches("浇,花")).toBe(false);
-    expect(reaches("浇 花")).toBe(true);
+  test("ideographs: a page under its new slug and a title with other punctuation", () => {
+    const page = add(`${IDEO_A} ${IDEO_B}`);
+    expect(titleSlug(`${IDEO_A},${IDEO_B}`)).toBe(page.slug);
+    expect(reaches(`${IDEO_A},${IDEO_B}`)).toBe(false);
+    expect(reaches(`${IDEO_A} ${IDEO_B}`)).toBe(true);
   });
 
-  test("a CJK page an older release named by its hashed fallback is found by its title", () => {
-    storeUnderOldSlug("浇花");
-    expect(slugify("浇花")).toMatch(/^unnamed-/u);
-    expect(reaches("浇花")).toBe(true);
+  test("an ideographic page an older release named by its hashed fallback is found by its title", () => {
+    storeUnderOldSlug(IDEO_WORD);
+    expect(slugify(IDEO_WORD)).toMatch(/^unnamed-/u);
+    expect(reaches(IDEO_WORD)).toBe(true);
   });
 });
 
 describe("adding next to a page that only keys alike", () => {
-  test("a title of a cased non-Latin script in other case is its own obligation", () => {
-    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
-    expect(existingObligationSlug(vault, "έλεγχος release checklist")).toBeNull();
-    expect(add("έλεγχος release checklist").slug).toBe("έλεγχος-release-checklist");
+  test("a title of cased letters outside Latin in other case is its own obligation", () => {
+    storeUnderOldSlug(CHECKLIST, "release-checklist");
+    expect(existingObligationSlug(vault, CHECKLIST_LOWER)).toBeNull();
+    expect(add(CHECKLIST_LOWER).slug).toBe(CHECKLIST_SLUG);
     expect(listObligations(vault, { now: NOW })).toHaveLength(2);
   });
 
@@ -118,16 +132,14 @@ function withheld(rel: string): boolean {
 
 describe("reach is asked before any page is read", () => {
   test("a withheld old page resolves like an absent one", () => {
-    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
-    const target = resolveObligationTarget(vault, "Έλεγχος release checklist", withheld);
-    expect(target.stem).toBe("έλεγχος-release-checklist");
+    storeUnderOldSlug(CHECKLIST, "release-checklist");
+    const target = resolveObligationTarget(vault, CHECKLIST, withheld);
+    expect(target.stem).toBe(CHECKLIST_SLUG);
   });
 
   test("adding a title whose only page is withheld writes a new page, as over an absent one", () => {
-    storeUnderOldSlug("Έλεγχος release checklist", "release-checklist");
-    expect(add("Έλεγχος release checklist", { readable: withheld }).slug).toBe(
-      "έλεγχος-release-checklist",
-    );
+    storeUnderOldSlug(CHECKLIST, "release-checklist");
+    expect(add(CHECKLIST, { readable: withheld }).slug).toBe(CHECKLIST_SLUG);
   });
 });
 
@@ -173,17 +185,17 @@ function obligationPathFor(slug: string): string {
 
 describe("review suffixes honor exact-title reservations", () => {
   test("the planner and create guard skip a suffix reserved under its legacy slug", () => {
-    add("報告!");
-    const first = obligationSlotPlan(vault, "報告")!;
+    add(`${IDEO_WORD}!`);
+    const first = obligationSlotPlan(vault, IDEO_WORD)!;
     const reservation = add(first.slug);
     const oldSlug = slugify(first.slug);
     renameSync(reservation.path, join(vault, "Brain", "obligations", `${oldSlug}.md`));
 
-    const next = obligationSlotPlan(vault, "報告")!;
+    const next = obligationSlotPlan(vault, IDEO_WORD)!;
     expect(next.slug).not.toBe(first.slug);
     expect(() =>
       addObligation(vault, {
-        title: "報告",
+        title: IDEO_WORD,
         cadence: "weekly",
         agent: "t",
         now: NOW,
@@ -196,7 +208,7 @@ describe("review suffixes honor exact-title reservations", () => {
 describe("a page whose cadence cannot be read", () => {
   test("is left out of show and done, and still archived by its slug or its title", () => {
     const dir = join(vault, "Brain", "obligations");
-    for (const title of ["Feed the cat", "Կերակրել կատվին"]) {
+    for (const title of ["Feed the cat", FEED_CAT]) {
       const page = add(title);
       writeFileSync(
         page.path,
@@ -208,6 +220,6 @@ describe("a page whose cadence cannot be read", () => {
     expect(removeObligation(vault, "feed-the-cat").archivePath).toBe(
       join(dir, "archive", "feed-the-cat.md"),
     );
-    expect(removeObligation(vault, "Կերակրել կատվին").slug).toBe("կերակրել-կատվին");
+    expect(removeObligation(vault, FEED_CAT).slug).toBe(`${FEED}-${CAT}`);
   });
 });

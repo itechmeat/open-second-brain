@@ -64,7 +64,7 @@ describe("samples built from Unicode properties", () => {
     for (const w of wordsOutsideLatin(2, 3, "caseless")) expect(w.toUpperCase()).toBe(w);
     const [word] = wordsOutsideLatin(1, 3);
     expect(capitalised(word!)).not.toBe(word);
-    expect(capitalised(word!).toLowerCase()).toBe(word);
+    expect(capitalised(word!).toLowerCase()).toBe(word!);
   });
 
   test("a composed letter decomposes into a base and a mark, and NFC composes it back", () => {

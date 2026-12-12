@@ -20,6 +20,7 @@ import {
 } from "../../../../src/core/brain/distill/quote-spans.ts";
 
 import { LINEAR_CEILING_MS } from "../../../helpers/linear-time.ts";
+import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const cp = (code: number): string => String.fromCodePoint(code);
 
@@ -105,15 +106,14 @@ describe("findQuoteSpans", () => {
     expect(findQuoteSpans(`x ${cp(0x201c)} ${cp(0x201d)} y`).spans).toHaveLength(0);
   });
 
-  test("corner brackets glued to letters on both sides still pair (CJK running text)", () => {
-    const han = [0x4ed6, 0x8bf4].map(cp).join("");
-    const inner = [0x4f60, 0x597d].map(cp).join("");
+  test("corner brackets glued to letters on both sides still pair (a script without word spaces)", () => {
+    const [before, inner] = wordsOutsideLatin(2, 2, "ideograph");
     for (const [open, close] of [
       [0x300c, 0x300d],
       [0x300e, 0x300f],
     ] as const) {
-      const scan = findQuoteSpans(`${han}${cp(open)}${inner}${cp(close)}${cp(0x3002)}`);
-      expect(scan.spans.map((s) => s.inner)).toEqual([inner]);
+      const scan = findQuoteSpans(`${before}${cp(open)}${inner}${cp(close)}${cp(0x3002)}`);
+      expect(scan.spans.map((s) => s.inner)).toEqual([inner!]);
       expect(scan.unpaired).toBe(0);
     }
   });
@@ -136,14 +136,19 @@ describe("findQuoteSpans", () => {
     expect(scan.unpaired).toBe(2);
   });
 
-  test("corner brackets pair in CJK running text after letters and full-width punctuation", () => {
+  test("corner brackets pair in running text of ideographs after letters and full-width punctuation", () => {
+    // Ideographs and caseless letters, built from Unicode properties: a
+    // script written without word spaces.
+    const [said, hello] = wordsOutsideLatin(2, 2, "ideograph");
+    const [greeting, after] = wordsOutsideLatin(2, 4, "caseless");
+    const [open, close, stop, colon] = [cp(0x300c), cp(0x300d), cp(0x3002), cp(0xff1a)];
     for (const [text, inner] of [
-      ["他说「你好」。", "你好"],
-      ["他说：「你好」。", "你好"],
-      ["「こんにちは」と言った", "こんにちは"],
+      [`${said}${open}${hello}${close}${stop}`, hello],
+      [`${said}${colon}${open}${hello}${close}${stop}`, hello],
+      [`${open}${greeting}${close}${after}`, greeting],
     ] as const) {
       const scan = findQuoteSpans(text);
-      expect(scan.spans.map((s) => s.inner)).toEqual([inner]);
+      expect(scan.spans.map((s) => s.inner)).toEqual([inner!]);
       expect(scan.unpaired).toBe(0);
     }
   });

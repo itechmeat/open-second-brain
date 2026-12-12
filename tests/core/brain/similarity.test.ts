@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { jaccard, tokenise } from "../../../src/core/brain/similarity.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 describe("tokenise", () => {
   test("lowercases and splits on punctuation", () => {
@@ -19,10 +20,11 @@ describe("tokenise", () => {
     expect(tokens.has(";")).toBe(false);
   });
 
-  test("keeps multi-byte tokens of a non-Latin script", () => {
-    const tokens = tokenise("Χρησιμοποίησε προστακτική");
-    expect(tokens.has("χρησιμοποίησε")).toBe(true);
-    expect(tokens.has("προστακτική")).toBe(true);
+  test("keeps multi-byte tokens of letters outside the Latin script", () => {
+    const [first = "", second = ""] = wordsOutsideLatin(2, 6, "lower");
+    const tokens = tokenise(`${capitalised(first)} ${second}`);
+    expect(tokens.has(first)).toBe(true);
+    expect(tokens.has(second)).toBe(true);
   });
 
   test("filters single-character tokens", () => {

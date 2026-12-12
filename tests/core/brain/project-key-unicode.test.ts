@@ -23,6 +23,7 @@ import {
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import type { Fleet } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "../topics/fixtures/record-project.ts";
+import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -32,11 +33,17 @@ afterEach(() => {
   fleet = null;
 });
 
+/** Two words of lowercase letters outside the Latin script, ideographs and a caseless word. */
+const [CASED_FIRST, CASED_SECOND] = wordsOutsideLatin(2, 4, "lower") as [string, string];
+const CASED_NAME = `${CASED_FIRST}-${CASED_SECOND}`;
+const IDEOGRAPH_NAME = `${ideographs(3).join("")}repo`;
+const [SESSION_WORD] = wordsOutsideLatin(1, 5, "caseless") as [string];
+
 /** Linked directory name and the key the writer stamps for it. */
 const PROJECTS = [
-  { dir: "έργο-θέμα", key: "έργο-θέμα" },
+  { dir: CASED_NAME, key: CASED_NAME },
   { dir: "Café", key: "café" },
-  { dir: "日本語repo", key: "日本語repo" },
+  { dir: IDEOGRAPH_NAME, key: IDEOGRAPH_NAME },
 ] as const;
 
 function toolJson(result: unknown): Record<string, unknown> {
@@ -93,17 +100,17 @@ test("brain_session_summary accepts a project scope named in any script", async 
       operation: "write",
       session_id: "session-x",
       decisions: ["Keep one checklist"],
-      project_scope: "Έργο-Θέμα",
+      project_scope: `${capitalised(CASED_FIRST)}-${capitalised(CASED_SECOND)}`,
     }),
   );
-  expect((out["digest"] as Record<string, unknown>)["project"]).toBe("έργο-θέμα");
+  expect((out["digest"] as Record<string, unknown>)["project"]).toBe(CASED_NAME);
 });
 
 test("the composite page scope keeps a project or session named in any script", () => {
   for (const p of PROJECTS) {
-    const page = scopeFromFrontmatter({ project: p.key, session: `სესია-${p.key}` });
+    const page = scopeFromFrontmatter({ project: p.key, session: `${SESSION_WORD}-${p.key}` });
     expect(page.project).toBe(p.key);
-    expect(page.session).toBe(`სესია-${p.key}`);
+    expect(page.session).toBe(`${SESSION_WORD}-${p.key}`);
     // A search filter spelled as the directory reaches the page, and only it.
     const filter = normalizeScopeFilter({ project: p.dir });
     expect(scopeAxisReachable(page.project, filter.project)).toBe(true);

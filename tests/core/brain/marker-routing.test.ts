@@ -28,6 +28,7 @@ import {
 } from "../../../src/core/brain/skill-proposals.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { slugify } from "../../../src/core/vault.ts";
+import { codePointsOf, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
 
@@ -498,14 +499,17 @@ describe("the fact route reads its outcome off the destination's contract", () =
   });
 });
 
-describe("fact markers with a non-Latin topic", () => {
-  // The Latin-only slug dropped every non-Latin letter: "ανάπτυξη
-  // gate" was `pref-gate` and a CJK topic `pref-unnamed-<hash>`.
+describe("fact markers with a topic outside the Latin script", () => {
+  // The Latin-only slug dropped every letter outside the Latin script: a
+  // topic of cased letters outside Latin plus "gate" was `pref-gate`, and a
+  // topic of ideographs `pref-unnamed-<hash>`.
+  const [casedWord] = wordsOutsideLatin(1, 8, "lower");
+  const ideographTopic = ideographs(4).join("");
   for (const [topic, slug] of [
-    ["ανάπτυξη gate", "ανάπτυξη-gate"],
-    ["部署门禁", "部署门禁"],
+    [`${casedWord} gate`, `${casedWord}-gate`],
+    [ideographTopic, ideographTopic],
   ] as const) {
-    test(`the derived preference keeps the topic's words (${topic})`, async () => {
+    test(`the derived preference keeps the topic's words (${codePointsOf(topic)})`, async () => {
       seedPremise("gate-green");
       writeNote(
         "Daily/2026-07-27.md",
@@ -516,7 +520,7 @@ describe("fact markers with a non-Latin topic", () => {
       expect(parsePreference(preferencePath(vault, slug)).topic).toBe(topic);
     });
 
-    test(`a rule filed under the old slug is met, not doubled (${topic})`, async () => {
+    test(`a rule filed under the old slug is met, not doubled (${codePointsOf(topic)})`, async () => {
       seedPremise("gate-green");
       const legacy = slugify(topic);
       writePreference(vault, {

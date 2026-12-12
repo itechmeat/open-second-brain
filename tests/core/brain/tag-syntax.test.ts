@@ -30,6 +30,15 @@ import {
   scopeTagValues,
   topicTagValue,
 } from "../../../src/core/brain/tag-syntax.ts";
+import {
+  caselessLetters,
+  capitalised,
+  letterWithLastingMark,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
+
+/** A lowercase word of cased letters outside the Latin script. */
+const [OUTSIDE_LATIN_WORD = ""] = wordsOutsideLatin(1, 7, "lower");
 
 describe("isObsidianTagValue — the one shared rule", () => {
   test("accepts plain, nested, and underscore-onset values", () => {
@@ -41,7 +50,7 @@ describe("isObsidianTagValue — the one shared rule", () => {
   });
 
   test("accepts Unicode and digit-led non-numeric values (v1.78.0 review round)", () => {
-    expect(isObsidianTagValue("κώδικας")).toBe(true);
+    expect(isObsidianTagValue(OUTSIDE_LATIN_WORD)).toBe(true);
     expect(isObsidianTagValue("2fa")).toBe(true);
     expect(isObsidianTagValue("2024-notes")).toBe(true);
   });
@@ -66,7 +75,7 @@ describe("isObsidianTagValue — the one shared rule", () => {
       "a/b/c",
       "_under",
       "Foo_1-b/c",
-      "κώδικας",
+      OUTSIDE_LATIN_WORD,
       "2fa",
       "2024-notes",
       "foo bar",
@@ -173,14 +182,20 @@ describe("scopeTagValues", () => {
 describe("topicTagValue - the brain/topic segment", () => {
   test("keeps letters of any script when the result passes the tag rule", () => {
     expect(topicTagValue("Prefer Tests")).toBe("prefer-tests");
-    expect(topicTagValue("χωρίς θαυμαστικά")).toBe("χωρίς-θαυμαστικά");
-    expect(topicTagValue("不要感叹号")).toBe("不要感叹号");
+    const [first = "", second = ""] = wordsOutsideLatin(2, 5, "lower");
+    expect(topicTagValue(`${capitalised(first)} ${second}`)).toBe(`${first}-${second}`);
+    const [ideographWord = ""] = wordsOutsideLatin(1, 5, "ideograph");
+    expect(topicTagValue(ideographWord)).toBe(ideographWord);
   });
 
   test("falls back to the Latin-only slug when the readable one fails the rule", () => {
-    // Devanagari words carry combining marks, which the tag rule refuses.
-    expect(isObsidianTagValue("नमस्ते-दुनिया")).toBe(false);
-    expect(topicTagValue("नमस्ते दुनिया")).toMatch(/^unnamed-[0-9a-f]{8}$/u);
+    // Words written with combining marks, which the tag rule refuses.
+    const marked = letterWithLastingMark();
+    const [before = "", after = ""] = caselessLetters(2, marked.base.codePointAt(0));
+    const firstWord = `${before}${marked.text}`;
+    const secondWord = `${after}${marked.text}${before}`;
+    expect(isObsidianTagValue(`${firstWord}-${secondWord}`)).toBe(false);
+    expect(topicTagValue(`${firstWord} ${secondWord}`)).toMatch(/^unnamed-[0-9a-f]{8}$/u);
     // A digit-only topic still refuses with the field named, as it did.
     expect(() => topicTagValue("2026")).toThrow(TagSyntaxError);
   });

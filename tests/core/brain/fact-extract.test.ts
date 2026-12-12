@@ -39,8 +39,8 @@ describe("extractFacts - structural families (language-neutral)", () => {
   test("email: a bare address extracts regardless of surrounding language", () => {
     const en = extractFacts("ping ada@example.com for anything urgent");
     expect(en.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);
-    const jp = extractFacts("連絡先は ada@example.com です");
-    expect(jp.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);
+    const fr = extractFacts("Écrivez à ada@example.com pour toute urgence.");
+    expect(fr.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);
   });
 
   test("quantity: currency symbol, ISO code, and percent extract", () => {

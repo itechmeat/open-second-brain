@@ -297,7 +297,7 @@ describe("source verification (8.2a)", () => {
     const e = setup("o2b-intake-hermes-");
     const turns: ReadonlyArray<FixtureTurn> = [
       { role: "user", text: "Écris les notes de migration avant vendredi." },
-      { role: "assistant", text: "移行メモを金曜日までに書きます。" },
+      { role: "assistant", text: "I will write the migration notes by Friday." },
     ];
     const path = writeHermesTranscript(transcriptPath(e.parent, "h-1"), turns);
     const read = await readSessionTurns(path);
@@ -309,9 +309,13 @@ describe("source verification (8.2a)", () => {
     const source = await sessionSource(path, "h-1", "root-h");
     const { answer } = intakeWithSpy(e, source, [
       item("Notes de migration", [quote("Écris les notes de migration", 0, "user")]),
-      item("移行メモ", [quote("移行メモを金曜日までに書きます", 1, "assistant")], {
-        debtor: "agent:dream-agent",
-      }),
+      item(
+        "Migration notes",
+        [quote("I will write the migration notes by Friday", 1, "assistant")],
+        {
+          debtor: "agent:dream-agent",
+        },
+      ),
     ]);
     expect(answer.refused).toBeNull();
     expect(
@@ -319,8 +323,8 @@ describe("source verification (8.2a)", () => {
         .map((c) => [c.title, c.evidence[0]!.entry.turn, c.evidence[0]!.entry.role])
         .toSorted(),
     ).toEqual([
+      ["Migration notes", 1, "assistant"],
       ["Notes de migration", 0, "user"],
-      ["移行メモ", 1, "assistant"],
     ]);
   });
 

@@ -28,6 +28,7 @@ import {
 } from "../../../src/core/brain/design-note.ts";
 import { recordDecision } from "../../../src/core/brain/decisions/record.ts";
 import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { ResponseCheckError } from "../../../src/core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
 import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
@@ -210,27 +211,30 @@ test("a second note for the same topic and day is refused, never overwritten", (
 
 test("non-Latin topics keep their words, so two same-day notes do not collide", () => {
   // The Latin-only slug folded two topics of one non-Latin script to
-  // `release` and a CJK topic to `unnamed-<hash>`, so the second note of
-  // that script was refused as a duplicate of the first.
-  const first = commitDesignNote(vault, "Έργο release", payload(false, true), {
+  // `release` and a topic of ideographs to `unnamed-<hash>`, so the second
+  // note of that script was refused as a duplicate of the first. The words
+  // are built from Unicode properties.
+  const [project, topic] = wordsOutsideLatin(2, 4, "lower");
+  const [ideographTopic] = wordsOutsideLatin(1, 6, "ideograph");
+  const first = commitDesignNote(vault, `${capitalised(project!)} release`, payload(false, true), {
     agent: "tester",
     now: NOW,
   });
-  const other = commitDesignNote(vault, "Θέμα release", payload(false, true), {
+  const other = commitDesignNote(vault, `${capitalised(topic!)} release`, payload(false, true), {
     agent: "tester",
     now: NOW,
   });
-  const cjk = commitDesignNote(vault, "向量索引存储", payload(false, true), {
+  const ideographNote = commitDesignNote(vault, ideographTopic!, payload(false, true), {
     agent: "tester",
     now: NOW,
   });
   const dir = join(vault, "Brain", "decisions");
-  expect(first.path).toBe(join(dir, "design-2026-08-22-έργο-release.md"));
-  expect(other.path).toBe(join(dir, "design-2026-08-22-θέμα-release.md"));
-  expect(cjk.path).toBe(join(dir, "design-2026-08-22-向量索引存储.md"));
-  const plan = planDesignNote(vault, "向量索引存储", { now: NOW, ownerScope: null });
-  expect(plan.slug).toBe("向量索引存储");
-  expect(plan.targetPath).toBe("Brain/decisions/design-2026-08-22-向量索引存储.md");
+  expect(first.path).toBe(join(dir, `design-2026-08-22-${project}-release.md`));
+  expect(other.path).toBe(join(dir, `design-2026-08-22-${topic}-release.md`));
+  expect(ideographNote.path).toBe(join(dir, `design-2026-08-22-${ideographTopic}.md`));
+  const plan = planDesignNote(vault, ideographTopic!, { now: NOW, ownerScope: null });
+  expect(plan.slug).toBe(ideographTopic!);
+  expect(plan.targetPath).toBe(`Brain/decisions/design-2026-08-22-${ideographTopic}.md`);
 });
 
 test("an ASCII device-name topic keeps the file name it always had", () => {

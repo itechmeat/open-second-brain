@@ -51,10 +51,10 @@ let tempRoot: string;
 let vault: string;
 
 beforeEach(() => {
-  // A vault name with spaces and CJK characters: the store round-trips
+  // A vault name with spaces and accented letters: the store round-trips
   // vault paths no filesystem grammar should have to care about.
   tempRoot = mkdtempSync(join(tmpdir(), "o2b-token-store-"));
-  vault = join(tempRoot, "brain vault 東");
+  vault = join(tempRoot, "brain vault coffre à notes");
   // A legacy Brain/ tree: an unswitched machine (a vault without one is store-only).
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });

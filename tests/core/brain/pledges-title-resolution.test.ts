@@ -27,12 +27,21 @@ import {
   showPledge,
 } from "../../../src/core/brain/pledges.ts";
 import { slugify } from "../../../src/core/vault.ts";
+import { ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
 const SOURCE_REL = "notes/meeting.md";
 const QUOTE = "Ada asked for a written recap";
 const PLAIN = "Ship the parser to Ada";
 const COMMA = "Ship the parser, to Ada";
+/** Words of letters outside the Latin script, which `slugify` drops whole. */
+const [FIRST_WORD, SECOND_WORD, THIRD_WORD, FOURTH_WORD, PREFIX_WORD] = wordsOutsideLatin(
+  5,
+  4,
+  "caseless",
+) as [string, string, string, string, string];
+/** Four ideographs: a word of a script written without word spaces. */
+const IDEOGRAPHIC_WORD = ideographs(4).join("");
 
 let vault: string;
 
@@ -110,18 +119,20 @@ describe("two titles that key alike", () => {
   });
 
   test("a title differing only in whitespace or Unicode form is the same title", () => {
-    const page = add("Στείλε στην Άντα την αναφορά");
-    expect(showPledge(vault, { slug: "  Στείλε   στην Άντα την αναφορά " })?.slug).toBe(page.slug);
-    expect(showPledge(vault, { slug: "Στείλε στην Άντα την αναφορά".normalize("NFD") })?.slug).toBe(
-      page.slug,
-    );
+    const title = "Écris à Adèle le résumé";
+    expect(title.normalize("NFD")).not.toBe(title);
+    const page = add(title);
+    expect(showPledge(vault, { slug: "  Écris   à Adèle le résumé " })?.slug).toBe(page.slug);
+    expect(showPledge(vault, { slug: title.normalize("NFD") })?.slug).toBe(page.slug);
   });
 });
 
 describe("pages an older release wrote", () => {
   test("NFC and NFD reposts match the same legacy suffixed pledge", () => {
     add("Cafe");
-    const decomposed = "รายงาน Cafe\u0301";
+    // The first word holds no ASCII letter, so `slugify` keeps only "cafe".
+    const decomposed = `${PREFIX_WORD} Cafe\u0301`;
+    expect(slugify(decomposed)).toBe("cafe");
     const page = add(decomposed);
     const oldDigest = createHash("sha256")
       .update(`${decomposed}\n2026-06-25\n${SOURCE_REL}`)
@@ -130,8 +141,8 @@ describe("pages an older release wrote", () => {
     const legacy = `cafe-${oldDigest}`;
     renameSync(page.path, join(pledgeDir(), `${legacy}.md`));
 
-    expect(showPledge(vault, { slug: "รายงาน Café" })?.slug).toBe(legacy);
-    expect(() => add("รายงาน Café")).toThrow(/pledge already exists/u);
+    expect(showPledge(vault, { slug: `${PREFIX_WORD} Café` })?.slug).toBe(legacy);
+    expect(() => add(`${PREFIX_WORD} Café`)).toThrow(/pledge already exists/u);
   });
 
   test("a withheld current slot is refused without classifying its contents", () => {
@@ -153,31 +164,27 @@ describe("pages an older release wrote", () => {
   test("an identity-suffixed old slug is found by its title", () => {
     // An older release filed both titles under `release-notes`: the first
     // took the plain slot, the second its identity-suffixed one.
-    const first = add("エイダに release notes を送る");
-    const second = add("グレースに release notes を見せる");
+    const firstTitle = `${FIRST_WORD} release notes ${SECOND_WORD}`;
+    const secondTitle = `${THIRD_WORD} release notes ${FOURTH_WORD}`;
+    expect(slugify(firstTitle)).toBe("release-notes");
+    expect(slugify(secondTitle)).toBe("release-notes");
+    const first = add(firstTitle);
+    const second = add(secondTitle);
     renameSync(first.path, join(pledgeDir(), "release-notes.md"));
     const oldSuffixed = `release-notes-${"a1b2c3"}`;
     renameSync(second.path, join(pledgeDir(), `${oldSuffixed}.md`));
-    expect(showPledge(vault, { slug: "グレースに release notes を見せる" })?.slug).toBe(
-      oldSuffixed,
-    );
-    expect(showPledge(vault, { slug: "エイダに release notes を送る" })?.slug).toBe(
-      "release-notes",
-    );
-    expect(fulfillPledge(vault, { slug: "グレースに release notes を見せる", now: NOW }).slug).toBe(
-      oldSuffixed,
-    );
-    expect(removePledge(vault, { slug: "グレースに release notes を見せる" }).slug).toBe(
-      oldSuffixed,
-    );
-    expect(open()).toEqual(["エイダに release notes を送る"]);
+    expect(showPledge(vault, { slug: secondTitle })?.slug).toBe(oldSuffixed);
+    expect(showPledge(vault, { slug: firstTitle })?.slug).toBe("release-notes");
+    expect(fulfillPledge(vault, { slug: secondTitle, now: NOW }).slug).toBe(oldSuffixed);
+    expect(removePledge(vault, { slug: secondTitle }).slug).toBe(oldSuffixed);
+    expect(open()).toEqual([firstTitle]);
   });
 
   test("a bare device-name old slug is found by its title, and absent it is nothing", () => {
-    const title = "远程办公 CON";
+    const title = `${IDEOGRAPHIC_WORD} CON`;
     expect(showPledge(vault, { slug: title })).toBeNull();
     const page = add(title);
-    expect(page.slug).toBe("远程办公-con");
+    expect(page.slug).toBe(`${IDEOGRAPHIC_WORD}-con`);
     renameSync(page.path, join(pledgeDir(), `${slugify(title)}.md`));
     expect(showPledge(vault, { slug: title })?.slug).toBe("con");
     expect(readdirSync(pledgeDir())).toEqual(["con.md"]);

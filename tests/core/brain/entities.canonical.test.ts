@@ -19,6 +19,27 @@ import type {
   EntityLabelValidation,
   EntityLexiconHandle,
 } from "../../../src/core/brain/entities/canonical.ts";
+import {
+  caselessLetters,
+  capitalised,
+  casedLettersOutsideLatin,
+  codePointsMatching,
+  ideographs,
+  wordsOutsideLatin,
+} from "../../helpers/unicode-samples.ts";
+
+/** A capitalised word of three cased letters outside the Latin script. */
+const OUTSIDE_LATIN_NAME = capitalised(wordsOutsideLatin(1, 3, "lower")[0]!);
+/** Two ideographs: a name in a script written without word spaces. */
+const IDEOGRAPH_NAME = ideographs(2).join("");
+/** Ideographs for the boundary tests: letters of a script written without word spaces. */
+const IDEOGRAPHS = ideographs(8);
+/**
+ * Caseless letters of a script that writes spaces between words, which the
+ * product does not list as written without them: the first syllables from
+ * U+AC00, chosen by code point.
+ */
+const SPACED_CASELESS = caselessLetters(8, 0xac00);
 
 describe("normalizeEntityName", () => {
   test("lowercases and trims", () => {
@@ -35,8 +56,11 @@ describe("normalizeEntityName", () => {
     expect(normalizeEntityName(composed)).toBe(normalizeEntityName(decomposed));
   });
 
-  test("keeps non-latin scripts intact", () => {
-    expect(normalizeEntityName("Άδα")).toBe("άδα");
+  test("keeps letters outside the Latin script, lowercased", () => {
+    const [first, second] = casedLettersOutsideLatin(2);
+    expect(normalizeEntityName(first!.upper + second!.lower + first!.lower)).toBe(
+      first!.lower + second!.lower + first!.lower,
+    );
   });
 });
 
@@ -84,7 +108,16 @@ describe("validateEntityCategory", () => {
 
 describe("sanitizeEntityLabel", () => {
   test("leaves clean labels byte-identical to a trim (backward compatible)", () => {
-    const clean = ["Ada", "Open Second Brain", "café", "Ադա", "北京", "Node.js", "C++", "e.g"];
+    const clean = [
+      "Ada",
+      "Open Second Brain",
+      "café",
+      OUTSIDE_LATIN_NAME,
+      IDEOGRAPH_NAME,
+      "Node.js",
+      "C++",
+      "e.g",
+    ];
     for (const label of clean) {
       expect(sanitizeEntityLabel(label)).toBe(label);
       // The intake pass must not shift the identity key of a clean label.
@@ -123,8 +156,12 @@ describe("sanitizeEntityLabel", () => {
     expect(sanitizeEntityLabel("New York, NY")).toBe("New York, NY");
   });
 
-  test("strips CJK brackets (language-agnostic punctuation classes)", () => {
-    expect(sanitizeEntityLabel("「名前」")).toBe("名前");
+  test("strips brackets beyond ASCII around ideographs (punctuation classes, not a list)", () => {
+    // The first opening and closing brackets of the ideographic punctuation
+    // block, chosen by code point.
+    const [open] = codePointsMatching(/\p{Ps}/u, 1, 0x3008);
+    const [close] = codePointsMatching(/\p{Pe}/u, 1, 0x3009);
+    expect(sanitizeEntityLabel(`${open}${IDEOGRAPH_NAME}${close}`)).toBe(IDEOGRAPH_NAME);
   });
 
   test("iterates nested decoration until stable", () => {
@@ -141,7 +178,7 @@ describe("sanitizeEntityLabel", () => {
 
 describe("validateEntityLabel", () => {
   test("accepts letter/digit labels in any script", () => {
-    for (const label of ["Ada", "café", "Ադա", "北京", "R2D2", "42"]) {
+    for (const label of ["Ada", "café", OUTSIDE_LATIN_NAME, IDEOGRAPH_NAME, "R2D2", "42"]) {
       expect(validateEntityLabel(label)).toEqual({ valid: true });
     }
   });
@@ -201,9 +238,9 @@ describe("assertValidEntityLabel", () => {
 
 describe("entityMatchForms", () => {
   test("sanitizes and normalizes valid forms, dropping junk", () => {
-    expect(entityMatchForms(["**Google**", "Άδα", "***", "Foo."])).toEqual([
+    expect(entityMatchForms(["**Google**", OUTSIDE_LATIN_NAME, "***", "Foo."])).toEqual([
       "google",
-      "άδα",
+      OUTSIDE_LATIN_NAME.toLowerCase(),
       "foo",
     ]);
   });
@@ -370,76 +407,98 @@ describe("matchVariantsOccurIn - the word-boundary rule", () => {
     expect(matchVariantsOccurIn(["\u{1D41A}da"], ["x \u{1D41A}da x"])).toBe(true);
   });
 
-  test("a no-space-script neighbour does not block: CJK text anchors a CJK form", () => {
-    // A particle or another name touches the mention directly - Han and
-    // kana are written without word spaces, so adjacency there is not a
-    // mid-word hit and the boundary requirement is suspended.
-    expect(matchVariantsOccurIn(["田中太郎"], ["田中太郎は出張した"])).toBe(true);
-    expect(matchVariantsOccurIn(["田中太郎"], ["鈴木花子と田中太郎が出席した"])).toBe(true);
+  test("a neighbour from a script written without word spaces does not block", () => {
+    // A particle or another name touches the mention directly - ideographs
+    // and the syllabary letters written with them have no word spaces, so
+    // adjacency there is not a mid-word hit and the boundary requirement
+    // is suspended. The syllabary letters are the first caseless letters
+    // from U+3041, chosen by code point.
+    const name = IDEOGRAPHS.slice(0, 4).join("");
+    const other = IDEOGRAPHS.slice(4, 8).join("");
+    const [particle, joiner, ending] = caselessLetters(3, 0x3041);
+    expect(matchVariantsOccurIn([name], [`${name}${particle}${other}`])).toBe(true);
+    expect(matchVariantsOccurIn([name], [`${other}${joiner}${name}${ending}${other}`])).toBe(true);
+    expect(matchVariantsOccurIn([name], [`${other}${name}${particle}`])).toBe(true);
   });
 
-  test("the boundary rule still holds between spaced scripts and CJK text", () => {
+  test("the boundary rule still holds between spaced scripts and ideographs", () => {
     // The suspension is per neighbour script: a LATIN neighbour on the
-    // leading side still blocks even in otherwise-CJK text, while the
-    // trailing side is unchecked (H1) - "adable" reads as the hit plus
-    // an ending, like "Ελένης" or "Annas".
-    expect(matchVariantsOccurIn(["ada"], ["会ada議"])).toBe(true);
-    expect(matchVariantsOccurIn(["ada"], ["会adable議"])).toBe(true);
-    expect(matchVariantsOccurIn(["ada"], ["xada議"])).toBe(false);
+    // leading side still blocks even in text otherwise written in
+    // ideographs, while the trailing side is unchecked (H1) - "adable"
+    // reads as the hit plus an ending, like "Annas".
+    const [before, after] = IDEOGRAPHS;
+    expect(matchVariantsOccurIn(["ada"], [`${before}ada${after}`])).toBe(true);
+    expect(matchVariantsOccurIn(["ada"], [`${before}adable${after}`])).toBe(true);
+    expect(matchVariantsOccurIn(["ada"], [`xada${after}`])).toBe(false);
   });
 
-  test("the other no-space scripts suspend the boundary like CJK", () => {
-    // Lao, Khmer and Myanmar are written without word spaces too; their
-    // adjacency is no boundary evidence, exactly like Han and kana. The
-    // neighbour before each needle is a BASE letter of the same script -
-    // a consonant, not a combining mark and not the string edge - so the
-    // probe really sees a word character, and only the script suspension
-    // can admit the hit.
-    expect(matchVariantsOccurIn(["ວຽງຈັນ"], ["ເມືອງວຽງຈັນແລ້ວ"])).toBe(true);
-    expect(matchVariantsOccurIn(["ក្រុងព្រៃនគរ"], ["ជិតក្រុងព្រៃនគរក្រោយ"])).toBe(true);
-    expect(matchVariantsOccurIn(["ရန်ကုန်"], ["ကရန်ကုန်မြို့"])).toBe(true);
-    // The suspension is per neighbour script: a spaced-script letter
-    // glued to the same needle is still boundary evidence and blocks.
-    expect(matchVariantsOccurIn(["ວຽງຈັນ"], ["xວຽງຈັນ"])).toBe(false);
+  test("the other scripts written without word spaces suspend the boundary too", () => {
+    // Three more regions of the code space the product lists as written
+    // without word spaces, chosen by code point; their adjacency is no
+    // boundary evidence either. The neighbour before each needle is a BASE
+    // letter of the same region - a consonant, not a combining mark and
+    // not the string edge - so the probe really sees a word character, and
+    // only the script suspension can admit the hit.
+    for (const from of [0xe81, 0x1780, 0x1000]) {
+      const [before, a, b, c, after] = caselessLetters(5, from);
+      const needle = `${a}${b}${c}`;
+      expect(matchVariantsOccurIn([needle], [`${before}${needle}${after}`])).toBe(true);
+      // The suspension is per neighbour script: a spaced-script letter
+      // glued to the same needle is still boundary evidence and blocks.
+      expect(matchVariantsOccurIn([needle], [`x${needle}`])).toBe(false);
+    }
   });
 
-  test("an attached Korean particle does not block: the mention still anchors", () => {
-    // 조사 attach to a noun with no space, so a trailing Hangul letter
-    // on its own is not evidence of a mid-word hit: the pre-rule
-    // literal matching anchored these, and the boundary rule applied
-    // verbatim would have silenced every Korean mention.
-    expect(matchVariantsOccurIn(["김철수"], ["김철수는 출석했다"])).toBe(true);
-    expect(matchVariantsOccurIn(["김철수"], ["회의록: 김철수의 결재"])).toBe(true);
-    expect(matchVariantsOccurIn(["김철수"], ["김철수에서 만났다"])).toBe(true);
-    expect(matchVariantsOccurIn(["김철수"], ["김철수와 김영희"])).toBe(true);
+  test("an attached particle of a caseless spaced script does not block", () => {
+    // The syllables from U+AC00, chosen by code point, belong to a script
+    // that writes spaces between words and attaches its particles to a
+    // noun with no space, so a trailing letter on its own is not evidence
+    // of a mid-word hit: the pre-rule literal matching anchored these, and
+    // the boundary rule applied verbatim would have silenced every such
+    // mention.
+    const [s0, s1, s2, s3, s4, s5, s6, s7] = SPACED_CASELESS;
+    const name = `${s0}${s1}${s2}`;
+    expect(matchVariantsOccurIn([name], [`${name}${s3} ${s4}${s5}`])).toBe(true);
+    expect(matchVariantsOccurIn([name], [`${s5}${s6}${s7}: ${name}${s4} ${s6}${s7}`])).toBe(true);
+    expect(matchVariantsOccurIn([name], [`${name}${s4}${s5} ${s6}${s7}`])).toBe(true);
+    expect(matchVariantsOccurIn([name], [`${name}${s6} ${s0}${s5}${s7}`])).toBe(true);
   });
 
   test("an inflected mention anchors: the boundary rule binds the leading side only", () => {
     // H1 (PR 268 review): every language that attaches endings to a name
-    // with no space lost its matches under the two-sided rule - the Greek
-    // genitive "Ελένης", the Finnish allative "Annalle", the German
-    // genitive "Annas". A trailing character is an ending until proven
-    // otherwise, so only the character BEFORE the hit must be a token edge.
-    expect(matchVariantsOccurIn(["ελένη"], ["ελένη"])).toBe(true);
-    expect(matchVariantsOccurIn(["ελένη"], ["η πρόταση της ελένης εγκρίθηκε"])).toBe(true);
-    expect(matchVariantsOccurIn(["anna"], ["raportti lähetettiin annalle eilen"])).toBe(true);
-    expect(matchVariantsOccurIn(["anna"], ["annas buch liegt hier"])).toBe(true);
+    // with no space lost its matches under the two-sided rule - a case
+    // ending glued to a name in a cased script outside Latin, a Latin
+    // ending such as the "s" of "Annas" or the "lle" of "Annalle". A
+    // trailing character is an ending until proven otherwise, so only the
+    // character BEFORE the hit must be a token edge.
+    const [name, word, ending] = wordsOutsideLatin(3, 4, "lower");
+    expect(matchVariantsOccurIn([name!], [name!])).toBe(true);
+    expect(matchVariantsOccurIn([name!], [`${word} ${name}${ending} ${word}`])).toBe(true);
+    expect(matchVariantsOccurIn(["anna"], ["the report went to annalle yesterday"])).toBe(true);
+    expect(matchVariantsOccurIn(["anna"], ["annas book is here"])).toBe(true);
   });
 
-  test("a trailing Hangul letter no longer blocks (the pre-rule literal behavior)", () => {
-    // The trailing side admits any character, so a NON-particle Hangul
-    // neighbour anchors too - exactly what the pre-rule literal
+  test("a trailing letter of the caseless spaced script no longer blocks (the pre-rule literal behavior)", () => {
+    // The trailing side admits any character, so a NON-particle letter of
+    // that script anchors too - exactly what the pre-rule literal
     // `includes` matching did. The precision the particle probe bought on
     // the trailing side is subsumed by the leading-only rule.
-    expect(matchVariantsOccurIn(["김철수"], ["김철수민"])).toBe(true);
-    expect(matchVariantsOccurIn(["김철수"], ["김철수은행"])).toBe(true);
+    const [s0, s1, s2, s3, s4, s5] = SPACED_CASELESS;
+    const name = `${s0}${s1}${s2}`;
+    expect(matchVariantsOccurIn([name], [`${name}${s3}`])).toBe(true);
+    expect(matchVariantsOccurIn([name], [`${name}${s4}${s5}`])).toBe(true);
   });
 
-  test("a leading-side Korean neighbour still blocks", () => {
-    // Korean attaches no prefixes, so Hangul on the leading side remains
-    // a blocked substring hit - the leading-side rules are untouched.
-    expect(matchVariantsOccurIn(["철수"], ["박철수는 출석했다"])).toBe(false);
-    expect(matchVariantsOccurIn(["김철수"], ["오늘김철수는 출석했다"])).toBe(false);
+  test("a leading neighbour of the caseless spaced script still blocks", () => {
+    // That script attaches no prefixes, so a letter of it on the leading
+    // side remains a blocked substring hit - the leading-side rules are
+    // untouched, and a three-letter name never anchors the two-letter
+    // name it ends with.
+    const [s0, s1, s2, s3, s4, s5, s6] = SPACED_CASELESS;
+    expect(matchVariantsOccurIn([`${s1}${s2}`], [`${s3}${s1}${s2}${s4} ${s5}${s6}`])).toBe(false);
+    expect(
+      matchVariantsOccurIn([`${s0}${s1}${s2}`], [`${s5}${s6}${s0}${s1}${s2}${s4} ${s5}${s6}`]),
+    ).toBe(false);
   });
 });
 
@@ -546,8 +605,12 @@ describe("validateEntityLabel - lexicon verdict growth", () => {
     // Every token common, but no letter carries case: the case-based
     // verdicts do not run for caseless labels.
     expect(validateEntityLabel("the and of", { lexicon: lx })).toEqual({ valid: true });
-    expect(validateEntityLabel("会議 notes", { lexicon: lx })).toEqual({ valid: true });
-    expect(validateEntityLabel("άδα", { lexicon: lx })).toEqual({ valid: true });
+    expect(validateEntityLabel(`${IDEOGRAPH_NAME} notes`, { lexicon: lx })).toEqual({
+      valid: true,
+    });
+    expect(validateEntityLabel(OUTSIDE_LATIN_NAME.toLowerCase(), { lexicon: lx })).toEqual({
+      valid: true,
+    });
   });
 
   test("a caseless-script handle suppresses both case verdicts", () => {

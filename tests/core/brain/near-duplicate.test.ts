@@ -10,6 +10,7 @@ import {
 } from "../../../src/core/brain/near-duplicate.ts";
 import { NEAR_DUPLICATE_JACCARD } from "../../../src/core/brain/page-lint.ts";
 import { tokenise } from "../../../src/core/brain/similarity.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const BASE = "always run the formatter before every commit in this repository";
 
@@ -94,17 +95,22 @@ describe("findNearDuplicates", () => {
     expect(forward.matches.every((m) => m.method === "lexical")).toBe(true);
   });
 
-  test("multilingual tokens score through the shared tokenise", () => {
-    const el = "πάντα τρέχε τον μορφοποιητή πριν από κάθε υποβολή";
-    const zh = "提交 之前 总是 运行 格式化 工具";
-    const elProbe = { ref: "pref-el", tokens: tokenise(el) };
-    const zhProbe = { ref: "pref-zh", tokens: tokenise(zh) };
-    const pool = [entry("pref-el-2", `${el} του έργου`), entry("pref-zh-2", `${zh} 仓库`)];
-    expect(findNearDuplicates(elProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
-      "pref-el-2",
+  test("tokens outside the Latin script score through the shared tokenise", () => {
+    const cased = wordsOutsideLatin(9, 5, "lower");
+    const ideographWords = wordsOutsideLatin(7, 2, "ideograph");
+    const casedText = cased.slice(0, 8).join(" ");
+    const ideographText = ideographWords.slice(0, 6).join(" ");
+    const casedProbe = { ref: "pref-cased", tokens: tokenise(casedText) };
+    const ideographProbe = { ref: "pref-ideographs", tokens: tokenise(ideographText) };
+    const pool = [
+      entry("pref-cased-2", `${casedText} ${cased[8]}`),
+      entry("pref-ideographs-2", `${ideographText} ${ideographWords[6]}`),
+    ];
+    expect(findNearDuplicates(casedProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
+      "pref-cased-2",
     ]);
-    expect(findNearDuplicates(zhProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
-      "pref-zh-2",
+    expect(findNearDuplicates(ideographProbe, pool, opts).matches.map((m) => m.ref)).toEqual([
+      "pref-ideographs-2",
     ]);
   });
 

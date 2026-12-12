@@ -22,6 +22,7 @@ import {
 } from "../../../src/core/brain/scope-identity.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const mkTemp = tempDirs();
 
@@ -56,11 +57,12 @@ describe("resolveProjectScope", () => {
   test("a project whose name has no Latin character still keys", () => {
     const root = mkTemp("o2b-scope-script-");
     const vault = join(root, "vault");
-    const project = join(root, "Έργο Άλφα");
+    const [first = "", second = ""] = wordsOutsideLatin(2, 4, "lower");
+    const project = join(root, `${capitalised(first)} ${capitalised(second)}`);
     mkdirSync(vault, { recursive: true });
     mkdirSync(project, { recursive: true });
     writeVaultPointer(project, vault);
-    expect(resolveProjectScope(project, vault)).toBe("έργο-άλφα");
+    expect(resolveProjectScope(project, vault)).toBe(`${first}-${second}`);
   });
 
   test("a directory whose name has no letter or digit gives null", () => {

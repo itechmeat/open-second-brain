@@ -38,6 +38,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
+import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
@@ -228,16 +229,23 @@ test("rejects overflow calendar dates instead of normalizing them", () => {
 
 /**
  * Move an obligation page to the name an older release gave it: a title's
- * non-Latin words were dropped from its slug, and a device-name title
+ * words outside the Latin script were dropped from its slug, and a device-name title
  * ("NUL") kept the bare device name. No migration renames these pages.
  */
+/** Two lowercase words of cased letters outside the Latin script. */
+const [CHECK_WORD, OTHER_WORD] = wordsOutsideLatin(2, 7, "lower") as [string, string];
+/** A title whose only Latin words are "release checklist". */
+const CHECK_TITLE = `${capitalised(CHECK_WORD)} release checklist`;
+/** Another title that shared the old Latin-only slug `release-checklist`. */
+const OTHER_TITLE = `${capitalised(OTHER_WORD)} release checklist`;
+
 function storeUnderOldSlug(slug: string, oldSlug: string): void {
   const dir = join(vault, "Brain", "obligations");
   renameSync(join(dir, `${slug}.md`), join(dir, `${oldSlug}.md`));
 }
 
 test("an obligation stored under its old Latin-only slug is found by its title", () => {
-  const title = "Ստուգում release checklist";
+  const title = CHECK_TITLE;
   const page = addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW });
   storeUnderOldSlug(page.slug, "release-checklist");
   expect(showObligation(vault, title)?.slug).toBe("release-checklist");
@@ -245,7 +253,7 @@ test("an obligation stored under its old Latin-only slug is found by its title",
   expect(done.lastDone).toBe("2026-06-19");
   expect(done.path).toBe(join(vault, "Brain", "obligations", "release-checklist.md"));
   // A different title that shared the old slug does not reach it.
-  expect(showObligation(vault, "Թեմա release checklist")).toBeNull();
+  expect(showObligation(vault, OTHER_TITLE)).toBeNull();
   const removed = removeObligation(vault, title);
   expect(removed.archivePath).toBe(
     join(vault, "Brain", "obligations", "archive", "release-checklist.md"),
@@ -253,7 +261,7 @@ test("an obligation stored under its old Latin-only slug is found by its title",
 });
 
 test("a resolved target names one page: a page that appears under the new slug later is not taken instead", () => {
-  const title = "Ստուգում release checklist";
+  const title = CHECK_TITLE;
   const page = addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW });
   storeUnderOldSlug(page.slug, "release-checklist");
   const target = resolveObligationTarget(vault, title);
@@ -261,7 +269,7 @@ test("a resolved target names one page: a page that appears under the new slug l
   // Another writer puts a page under the new slug after the target was resolved.
   const dir = join(vault, "Brain", "obligations");
   writeFileSync(
-    join(dir, "ստուգում-release-checklist.md"),
+    join(dir, `${CHECK_WORD}-release-checklist.md`),
     readFileSync(join(dir, "release-checklist.md"), "utf8").replace(
       "cadence: weekly",
       "cadence: daily",
@@ -303,19 +311,19 @@ test.skipIf(IS_WINDOWS)("adding the title of an old device-name page again is re
 });
 
 test("adding the title of an obligation stored under its old Latin-only slug is refused, another title is not", () => {
-  const title = "Ստուգում release checklist";
+  const title = CHECK_TITLE;
   const page = addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW });
   storeUnderOldSlug(page.slug, "release-checklist");
   expect(() => addObligation(vault, { title, cadence: "weekly", agent: "t", now: NOW })).toThrow(
     /obligation already exists: release-checklist /,
   );
   const other = addObligation(vault, {
-    title: "Թեմա release checklist",
+    title: OTHER_TITLE,
     cadence: "weekly",
     agent: "t",
     now: NOW,
   });
-  expect(other.slug).toBe("թեմա-release-checklist");
+  expect(other.slug).toBe(`${OTHER_WORD}-release-checklist`);
 });
 
 // ---------------------------------------------------------------------------

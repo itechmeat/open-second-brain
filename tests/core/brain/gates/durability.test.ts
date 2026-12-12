@@ -19,6 +19,18 @@ import {
   hasTempPath,
   type DurabilitySignal,
 } from "../../../../src/core/brain/gates/durability.ts";
+import {
+  caselessLetters,
+  ideographs,
+  rightToLeftLetters,
+  wordsOutsideLatin,
+} from "../../../helpers/unicode-samples.ts";
+
+/** `letters` cut into words of `length` letters, joined by spaces. */
+const sentenceOf = (letters: readonly string[], length: number): string =>
+  Array.from({ length: Math.ceil(letters.length / length) }, (_, i) =>
+    letters.slice(i * length, (i + 1) * length).join(""),
+  ).join(" ");
 
 describe("classifyDurability - determinism (pure)", () => {
   test("same input yields the same verdict across repeated calls", () => {
@@ -31,7 +43,7 @@ describe("classifyDurability - determinism (pure)", () => {
       "run-20260718-120000",
       "process died with SIGKILL",
       "C’est une règle importante pour toute l’équipe",
-      "重要な設計上の決定です",
+      ideographs(10).join(""),
     ];
     for (const s of samples) {
       const first = classifyDurability(s);
@@ -160,11 +172,11 @@ describe("classifyDurability - verdict + reason naming", () => {
 describe("language agnosticism (no built-in word lists)", () => {
   test("plain non-Latin sentences carry no structural signal - durable", () => {
     const durableNonLatin = [
-      "זהו כלל חשוב עבור הצוות שלנו", // Hebrew
-      "重要な設計上の決定を記録する", // Japanese
-      "هذه قاعدة مهمة للفريق", // Arabic
-      "이것은 팀을 위한 중요한 규칙입니다", // Korean
-      "价格是一百二十美元", // Chinese prose (no digits)
+      sentenceOf(rightToLeftLetters(20), 4), // right-to-left letters, spaced words
+      ideographs(14).join(""), // ideographs, no word spaces
+      sentenceOf(caselessLetters(20, 0x900), 5), // caseless letters, spaced words
+      wordsOutsideLatin(5, 4, "lower").join(" "), // cased letters outside Latin
+      ideographs(9, 0x4e00).join(""), // ideographs only, no digits
     ];
     for (const s of durableNonLatin) {
       expect(classifyDurability(s)).toEqual({ durable: true, reason: null });
@@ -174,8 +186,12 @@ describe("language agnosticism (no built-in word lists)", () => {
   test("structural signals fire regardless of surrounding script", () => {
     // The SAME structural shape embedded in non-Latin prose is still caught -
     // structure, not language, is what the gate reads.
-    expect(classifyDurability("ログは /tmp/run.log にあります").durable).toBe(false);
-    expect(classifyDurability("πρόοδος 3/10 ολοκληρώθηκε").durable).toBe(false);
+    const [before = "", after = ""] = wordsOutsideLatin(2, 6, "lower");
+    expect(
+      classifyDurability(`${ideographs(3).join("")} /tmp/run.log ${ideographs(4, 0x4e00).join("")}`)
+        .durable,
+    ).toBe(false);
+    expect(classifyDurability(`${before} 3/10 ${after}`).durable).toBe(false);
   });
 });
 
