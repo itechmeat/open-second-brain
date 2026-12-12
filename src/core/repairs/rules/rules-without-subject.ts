@@ -109,7 +109,7 @@ export function prefilterOf(
 
 export const rulesWithoutSubjectRule: RepairRule = {
   id: RULES_WITHOUT_SUBJECT_RULE,
-  since: "2.7.0",
+  since: "2.6.3",
   scope: "both-stores",
   kind: "semantic",
   cost: "agent",

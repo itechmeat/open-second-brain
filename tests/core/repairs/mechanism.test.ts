@@ -96,7 +96,7 @@ afterEach(() => {
 function rule(overrides: Partial<RepairRule>): RepairRule {
   return {
     id: "test-rule",
-    since: "2.7.0",
+    since: "2.6.3",
     scope: "shared-store",
     kind: "mechanical-safe",
     cost: "background",

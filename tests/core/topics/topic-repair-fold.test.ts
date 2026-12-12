@@ -45,7 +45,7 @@ function at(
 
 const PROVENANCE = {
   rule: "topics-by-project",
-  version: "2.7.0",
+  version: "2.6.3",
   run: "r1",
   key: "k",
   target: "topic-dormant:x",

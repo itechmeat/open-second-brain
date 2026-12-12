@@ -207,7 +207,7 @@ describe("brain_note with a topic", () => {
         quiet_since: "2026-01-01",
         repair: {
           rule: "topics-by-project",
-          version: "2.7.0",
+          version: "2.6.3",
           run: "r",
           key: "k",
           target: `topic:${topic}`,

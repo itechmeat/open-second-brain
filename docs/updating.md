@@ -47,6 +47,96 @@ over without ending a session:
 sessions among them, and removes their sockets, locks and logs before it
 removes the machine-local config.
 
+An update from 2.6.2 or earlier has no shared process to hand over: those
+releases have none, so this step reports nothing to do.
+
+## Upgrading to 2.6.3
+
+2.6.3 brings existing brains in line by content repairs and changes what
+several pages show. The update itself asks nothing of you on a machine
+that runs 2.6.2; from 2.6.1, one step of 2.6.2 still applies (the last
+item below).
+
+**What `o2b update` does.** It installs the new version, runs a store
+migration only if one is still owed (none is owed between 2.6.x
+releases), re-points the commands on PATH, and keeps the pulse watch
+service running. It runs no content repair.
+
+**What the first start of 2.6.3 does.** A session start of the new
+version (also a resume, a clear or a compaction in a new host process), or
+the start of a full-scope MCP server of the new version once its first
+tool list is answered, compares the repair fingerprint. A device that ran
+2.6.1 or 2.6.2 has none, so the first start begins a pass at once:
+
+1. In the foreground, the one device-local rule `obsolete-local-files`
+   moves `decide-asked.json` into `repairs/attic/<date>/` in the device's
+   state folder (kept fourteen days). This costs a file move.
+2. In a detached worker, which the session does not wait for, the store
+   rules run in this order: `leaked-test-samples`, `rules-without-subject`,
+   `topics-by-project`. On the machine that writes the human view, the
+   worker renders the view first when a repair is about to write, so your
+   own page edits are read before any repair. The worker reads what the
+   rules need once, keeping only what they need (on an invented store of
+   about 700 MB a pass peaks below 1 GB), then gives the rules a budget of
+   10 s for their own work; the read does not count against it.
+   A rule the budget did not reach is owed, and the next session start
+   starts another pass. Each rule handles at most 500 targets per pass;
+   the rest are found by a later pass, at the first start at least an hour
+   after it once anything else changed the store, and a day after it at
+   the latest. A rule that fails backs off one hour, doubling to
+   twenty-four.
+3. The pass records the device's release in the store, so the session
+   start of another machine of the store still on an older release says
+   once that it should be updated.
+
+Nothing of this runs without a brain store: on a vault-only machine, or
+with `O2B_REPAIRS_OFF=all`, no rule runs.
+
+**What you see afterwards.** The two sample decisions a test run left in a
+real store, with their review obligations, are gone from `decisions.md`,
+its year pages, the history week and the task board. Rules whose words
+name one project or hold machine text are filed under that project or
+under the environment on `rules.md`; the rest wait for agents, who
+classify them in small checked batches. Old topics of the personal scope
+show their project and a hub page `hubs/<project>.md`, and topics nobody
+touched in 30 days read as dormant. When a repair changed what a page
+shows, the next session start asks the agent to raise one notice on the
+pulse board; without an agent session, no notice is raised.
+
+The rest is the normal render of this version, not a repair, and comes at
+the next render (a session start renders at most once an hour, and the
+dream pass renders too): About me holds only rules classified as about
+you, so it shows only its introduction and its last line until rules are
+classified; `rules.md` lists every rule; the fixed words of every page are
+English; topic pages move to `topics/<name>/<name>.md`. An edit you made
+on a page an earlier version rendered is not read in: it is kept for
+`o2b view recover`, and the page is rendered fresh. Recover such an edit
+and make it again on the new page.
+
+**How to undo.** `o2b brain repair undo --rule <id>` (or `--run <id>`
+from `o2b brain repair status`) takes back what a store rule wrote. The
+file `obsolete-local-files` moved has no record to undo: copy it back from
+`repairs/attic/<date>/` within fourteen days if you need it. To stop the
+repairs: `o2b brain settings set repairs.off all` on every machine of the
+store, `O2B_REPAIRS_OFF=all` in one environment.
+
+**What needs you.**
+
+1. Quit and start every host process so its sessions run 2.6.3, as after
+   every update; a session of an earlier process is refused writes until
+   it restarts.
+2. Update the machine that writes the human view last: an earlier release
+   on that machine still names topic pages by their day.
+3. Update every machine of the store: until then the session start of the
+   updated ones says which device runs an older version.
+4. Nothing for the shared MCP process: it stays off unless you set
+   `OPEN_SECOND_BRAIN_SHARED_SERVER=on`.
+5. From 2.6.1 only: the Codex hooks changed in 2.6.2, and Codex skips a
+   changed hook until it is trusted again, so review and trust the Open
+   Second Brain hooks (`/hooks` in the Codex CLI, **Review hooks** in the
+   desktop app); `codex exec` skips an untrusted hook without a word. From
+   2.6.2 the hooks are unchanged.
+
 ## Upgrading to 2.3.1
 
 2.3.1 changes what applies an update of the Claude Code plugin and how
@@ -1656,17 +1746,30 @@ What runs where:
 2. A session start and a server start compare a small device-local
    fingerprint: the product version, the rule registry's hash and the
    names, sizes and times of the shards the rules read. Unchanged, nothing
-   runs; changed shards alone start a pass at most once an hour; a new
-   release starts one at once. On a store of ten thousand records the
-   unchanged check measured 0.35 ms (median of 25, one Linux machine).
+   runs, with two exceptions: a pass that left work owed (a rule the
+   budget did not reach, or one in back-off) is started again at the next
+   start, and a rule whose verdict changes with time alone (a topic's
+   quiet period) looks again a day after the last pass. Changed shards
+   alone start a pass at most once an hour; a new release starts one at
+   once, and so does a device that has no fingerprint yet (one that ran a
+   release before 2.6.3). On a store of ten thousand records the unchanged
+   check measured 0.35 ms (median of 25, one Linux machine). Nothing runs
+   on a machine without a brain store.
 3. When it changed, the device-local rules run in place and the store rules
-   go to a detached worker, one per store per machine, under its own lock,
-   with a wall-clock budget per pass (10 s). A rule that fails backs off one
-   hour, doubling to twenty-four; the other rules go on. A rule that needs
-   another to converge first names it.
-4. On the machine that writes the human view, the worker renders first,
-   which takes in your edits of the pages before any repair runs. A repair
-   never edits a page: pages follow by the normal render.
+   go to a detached worker, one per store per machine, under its own lock.
+   The worker reads what its rules need, then gives them a wall-clock
+   budget per pass (10 s) for their own work; the time spent reading the
+   store does not count, so a large store's read does not leave the later
+   rules waiting. A rule handles at most 500 targets per pass; the rest
+   are found by a later pass: the first start at least an hour after it
+   once anything else changed the store, and a day after it at the
+   latest. A rule that
+   fails backs off one hour, doubling to twenty-four; the other rules go
+   on. A rule that needs another to converge first names it.
+4. On the machine that writes the human view, the worker first looks
+   without writing; when a repair is about to write, it renders the view
+   first, which takes in your edits of the pages before any repair runs.
+   A repair never edits a page: pages follow by the normal render.
 
 What a repair may do by itself: reclassify, annotate, hide (quarantine),
 and move rebuildable device-local files aside (kept fourteen days). It
@@ -1678,14 +1781,18 @@ the run that wrote it.
 
 What you see: one line in `o2b brain doctor`, the rules and the journal of
 runs in `o2b brain repair status`, and, once per release and only when a
-repair changed what your pages show, one notice on the pulse board (an
-agent raises it, in the language it speaks with you). Nothing asks you a
+repair changed what your pages show, one notice on the pulse board (the
+next session start asks the agent to raise it, in the language it speaks
+with you; without an agent session there is no notice). Nothing asks you a
 question.
 
 To undo: `o2b brain repair undo --run <id>` or `--rule <id>` (with
 `--target <target>` for one target; `--dry-run` first names them). What
 those repairs wrote no longer counts, and the rule leaves those targets
 alone from then on. Anything you changed by hand after the repair stays.
+A file a rule moved aside has no record to undo: it waits in
+`repairs/attic/<date>/` of the device's state folder for fourteen days,
+and you copy it back by hand.
 
 To stop: `o2b brain settings set repairs.off all` (or the ids of rules,
 separated by commas) stops them on every machine of the store;

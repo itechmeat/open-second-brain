@@ -26,7 +26,7 @@ export const OBSOLETE_LOCAL_FILES: ReadonlyArray<string> = Object.freeze(["decid
 
 export const obsoleteLocalFilesRule: RepairRule = {
   id: OBSOLETE_LOCAL_FILES_RULE,
-  since: "2.7.0",
+  since: "2.6.3",
   scope: "device-local",
   kind: "mechanical-safe",
   cost: "instant",

@@ -111,7 +111,7 @@ function repairTarget(record: StoreRecord): string | null {
 
 export const topicsByProjectRule: RepairRule = {
   id: TOPICS_BY_PROJECT_RULE,
-  since: "2.7.0",
+  since: "2.6.3",
   scope: "both-stores",
   kind: "mechanical-safe",
   cost: "background",

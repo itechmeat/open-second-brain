@@ -138,7 +138,7 @@ function targetOf(record: StoreRecord): string | null {
 
 export const leakedTestSamplesRule: RepairRule = {
   id: LEAKED_TEST_SAMPLES_RULE,
-  since: "2.7.0",
+  since: "2.6.3",
   scope: "both-stores",
   kind: "mechanical-hiding",
   cost: "background",
