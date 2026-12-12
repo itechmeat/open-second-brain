@@ -84,6 +84,14 @@ export interface HeadsBlock {
 
 export const TOPIC_HEADS_HEADING = "## Topics in this project";
 
+/**
+ * The one line under the heading that tells the agent when to name a
+ * topic (change topics-by-project): it grows the topics it works on, and
+ * opens none for a one-off fix.
+ */
+export const TOPIC_HEADS_HINT =
+  "When a note advances one of these, pass its title or id as `topic` to `brain_note`; one-off fixes need no topic.";
+
 /** The untrusted-fence origin of the heads block: agents wrote the topic text. */
 export const TOPIC_HEADS_ORIGIN = "topic-heads";
 
@@ -110,17 +118,26 @@ export function buildHeadsBlock(input: {
   const measure = input.measure ?? ((text: string) => text.length);
   const all = [...input.heads];
   const lines = all.slice(0, Math.max(0, input.max)).map(renderHeadLine);
-  const render = (n: number, cutLine: (dropped: number) => string): string => {
+  const render = (n: number, cutLine: (dropped: number) => string, hint: boolean): string => {
     const cut = cutLine(all.length - n);
-    const body = [TOPIC_HEADS_HEADING, "", ...lines.slice(0, n), ...(cut !== "" ? ["", cut] : [])];
+    const body = [
+      TOPIC_HEADS_HEADING,
+      "",
+      ...(hint ? [TOPIC_HEADS_HINT] : []),
+      ...lines.slice(0, n),
+      ...(cut !== "" ? ["", cut] : []),
+    ];
     return fenceUntrustedContent(body.join("\n"), TOPIC_HEADS_ORIGIN);
   };
-  // The most heads that fit, in rank order: the lowest-ranked go first.
-  for (const cutLine of [input.cutLine, ...(input.shortCutLine ? [input.shortCutLine] : [])]) {
-    for (let n = lines.length; n >= 1; n--) {
-      const text = render(n, cutLine);
-      if (measure(text) <= input.maxChars) {
-        return { text, dropped: all.length - n, shown: all.slice(0, n) };
+  // The most heads that fit, in rank order: the lowest-ranked go first. The
+  // hint goes only when not even one head fits beside it.
+  for (const hint of [true, false]) {
+    for (const cutLine of [input.cutLine, ...(input.shortCutLine ? [input.shortCutLine] : [])]) {
+      for (let n = lines.length; n >= 1; n--) {
+        const text = render(n, cutLine, hint);
+        if (measure(text) <= input.maxChars) {
+          return { text, dropped: all.length - n, shown: all.slice(0, n) };
+        }
       }
     }
   }

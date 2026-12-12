@@ -16,7 +16,9 @@ preserved for backward compatibility with existing client configs):
   - brain_apply_evidence  — record applied | violated | outdated against an
                             active preference for an artifact this turn produced.
   - brain_note            — record one narrative milestone in private memory
-                            (the owner does not read it on the pulse board).
+                            (the owner does not read it on the pulse board);
+                            topic names the open topic of this project it
+                            advances, never a new one.
   - brain_pinned_context  — read/write/append/clear the pinned context for
                             current-task facts that should survive context
                             rotation without becoming permanent preferences.

@@ -1,0 +1,164 @@
+/**
+ * The topic fold reads the two repair kinds of change topics-by-project:
+ * `topic-project` gives a personal topic the project its records name, and
+ * `topic-dormant` makes a quiet active topic read as dormant until a topic
+ * record comes after it. Neither holds over the owner, an undo voids
+ * either, and a malformed one is listed, never applied. The named-topic
+ * lookup an agent's note uses reads the same fold.
+ */
+import { describe, expect, test } from "bun:test";
+
+import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { foldTopics } from "../../../src/core/topics/fold.ts";
+import {
+  callerTopicScope,
+  findNamedTopic,
+  namedTopicRefusal,
+  openTopicsOf,
+} from "../../../src/core/topics/named-topic.ts";
+import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
+
+const T0 = Date.UTC(2026, 10, 1, 9, 0, 0);
+const DAY = 86_400_000;
+const ids = seededRandom(17);
+const TOPIC = seededUlid(ids, T0);
+const OTHER = seededUlid(ids, T0 + 1);
+const NOTE = seededUlid(ids, T0 + 2);
+
+function at(
+  physical: number,
+  kind: string,
+  body: Record<string, unknown>,
+  opts: { topic?: string; authority?: string } = {},
+): StoreRecord {
+  return rec({
+    physical,
+    kind,
+    topic: opts.topic ?? TOPIC,
+    agent: "agent-1",
+    device: "dev-a",
+    body: { authority: opts.authority ?? "agent", ...body },
+  });
+}
+
+const PROVENANCE = { rule: "topics-by-project", version: "2.7.0", run: "r1", key: "k" };
+const create = (
+  opts: { authority?: string; scope?: string; topic?: string; title?: string } = {},
+) =>
+  at(
+    T0,
+    "topic-create",
+    { title: opts.title ?? "Release checklist", scope: opts.scope ?? "personal" },
+    { authority: opts.authority ?? "model", ...(opts.topic ? { topic: opts.topic } : {}) },
+  );
+const project = (physical: number, key: string, topic = TOPIC) =>
+  at(
+    physical,
+    "topic-project",
+    { project: key, repair: PROVENANCE },
+    { authority: "product", topic },
+  );
+const dormant = (physical: number, topic = TOPIC) =>
+  at(
+    physical,
+    "topic-dormant",
+    { quiet_since: "2026-11-01", repair: PROVENANCE },
+    { authority: "product", topic },
+  );
+
+describe("topic repair records in the fold", () => {
+  test("a topic-project gives a personal topic its project; never over the owner's create", () => {
+    const fold = foldTopics([create(), project(T0 + DAY, "atlas")]);
+    expect(fold.topics.get(TOPIC)!.scope).toBe("project:atlas");
+    const owner = foldTopics([create({ authority: "human" }), project(T0 + DAY, "atlas")]);
+    expect(owner.topics.get(TOPIC)!.scope).toBe("personal");
+    const scoped = foldTopics([create({ scope: "project:other" }), project(T0 + DAY, "atlas")]);
+    expect(scoped.topics.get(TOPIC)!.scope).toBe("project:other");
+  });
+
+  test("a dormant topic wakes when any topic record of it comes later", () => {
+    const quiet = foldTopics([create(), dormant(T0 + 40 * DAY)]);
+    expect(quiet.topics.get(TOPIC)!.status).toBe("dormant");
+    const woken = foldTopics([
+      create(),
+      dormant(T0 + 40 * DAY),
+      at(T0 + 41 * DAY, "assign", { record: NOTE }),
+    ]);
+    expect(woken.topics.get(TOPIC)!.status).toBe("active");
+    expect(woken.topics.get(TOPIC)!.updatedAt).toBe(T0 + 41 * DAY);
+    // The dormant mark itself is no activity.
+    expect(quiet.topics.get(TOPIC)!.updatedAt).toBe(T0);
+  });
+
+  test("dormant never holds over a status the owner set, nor over a status that is not active", () => {
+    const owner = foldTopics([
+      create(),
+      at(T0 + 1000, "topic-status", { status: "active" }, { authority: "human" }),
+      dormant(T0 + 40 * DAY),
+    ]);
+    expect(owner.topics.get(TOPIC)!.status).toBe("active");
+    const waiting = foldTopics([
+      create(),
+      at(T0 + 1000, "topic-status", { status: "waiting" }),
+      dormant(T0 + 40 * DAY),
+    ]);
+    expect(waiting.topics.get(TOPIC)!.status).toBe("waiting");
+  });
+
+  test("an undo voids a repair record, and a malformed one is listed and not applied", () => {
+    const mark = dormant(T0 + 40 * DAY);
+    const scope = project(T0 + 40 * DAY, "atlas");
+    const undone = foldTopics([
+      create(),
+      mark,
+      scope,
+      at(T0 + 41 * DAY, "undo", { record: mark.id }, { authority: "human" }),
+      at(T0 + 41 * DAY + 1, "undo", { record: scope.id }, { authority: "human" }),
+    ]);
+    // The undo is a topic record, so the topic has news anyway; the scope is personal again.
+    expect(undone.topics.get(TOPIC)!.status).toBe("active");
+    expect(undone.topics.get(TOPIC)!.scope).toBe("personal");
+    expect(undone.voided.has(mark.id)).toBe(true);
+
+    const wrongAuthority = at(T0 + DAY, "topic-project", { project: "atlas", repair: PROVENANCE });
+    const noProvenance = at(T0 + DAY, "topic-dormant", {}, { authority: "product" });
+    const badKey = project(T0 + DAY, "Not A Key");
+    const fold = foldTopics([create(), wrongAuthority, noProvenance, badKey]);
+    expect(fold.topics.get(TOPIC)!.scope).toBe("personal");
+    expect(fold.topics.get(TOPIC)!.status).toBe("active");
+    expect(fold.rejected.map((r) => r.id).toSorted()).toEqual(
+      [wrongAuthority.id, noProvenance.id, badKey.id].toSorted(),
+    );
+  });
+});
+
+describe("a topic an agent names", () => {
+  const fold = foldTopics([
+    create({ scope: "project:atlas", title: "Sync engine rewrite" }),
+    create({ scope: "project:atlas", title: "Docs site", topic: OTHER }),
+    at(T0 + DAY, "topic-status", { status: "done" }, { topic: OTHER }),
+  ]);
+
+  test("by title, slug or id, inside the caller's own scope only; done topics are not open", () => {
+    const scope = callerTopicScope("atlas");
+    expect(findNamedTopic(fold, scope, "Sync engine rewrite").found?.id).toBe(TOPIC);
+    expect(findNamedTopic(fold, scope, "sync-engine-rewrite").found?.id).toBe(TOPIC);
+    expect(findNamedTopic(fold, scope, TOPIC.toLowerCase()).found?.id).toBe(TOPIC);
+    expect(findNamedTopic(fold, callerTopicScope("other"), "Sync engine rewrite").found).toBeNull();
+    expect(findNamedTopic(fold, scope, "Docs site").found).toBeNull();
+    expect(openTopicsOf(fold, scope).map((t) => t.id)).toEqual([TOPIC]);
+    expect(callerTopicScope(null)).toBe("personal");
+  });
+
+  test("an unknown name is refused with the scope's open topics listed, and creates nothing", () => {
+    const scope = callerTopicScope("atlas");
+    const result = findNamedTopic(fold, scope, "Brand new feature");
+    expect(result.found).toBeNull();
+    if (result.found !== null) return;
+    const text = namedTopicRefusal("Brand new feature", scope, result, fold);
+    expect(text).toContain("names no open topic of project atlas");
+    expect(text).toContain("sync-engine-rewrite (Sync engine rewrite)");
+    expect(text).not.toContain("Docs site");
+    expect(text).toContain("A name never creates a topic");
+  });
+});

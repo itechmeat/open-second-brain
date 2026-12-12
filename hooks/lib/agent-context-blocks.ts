@@ -23,11 +23,10 @@
  * byte-identical to before.
  */
 
-import { basename } from "node:path";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 
-import { resolveProjectScope } from "../../src/core/brain/scope-identity.ts";
+import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
 import { discoverConfig } from "../../src/core/config.ts";
 import { resolveDecisionModelConfig } from "../../src/core/decision-model/config.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
@@ -207,7 +206,7 @@ async function buildHeads(
     if (store === null) return { block: "", dropped: 0 };
     const read = readTopicsOf(store);
     if (read.unreadable.length > 0) return { block: "", dropped: 0 };
-    const project = resolveProjectScope(options.workspaceDir, options.vault);
+    const project = projectKeyOf(options.workspaceDir, options.vault);
     if (project === null) return { block: "", dropped: 0 };
     const candidates = candidateTopicHeads(read.fold, project);
     if (candidates.length === 0) return { block: "", dropped: 0 };
@@ -300,9 +299,4 @@ export function buildPulseBlock(options: {
   readonly measure?: (text: string) => number;
 }): string {
   return pulseSessionBlock({ ...options, budgetMs: PULSE_HOOK_LOCK_BUDGET_MS });
-}
-
-/** The basename of a workspace dir, as the project key's source. */
-export function projectKeyOf(workspaceDir: string | null): string | null {
-  return workspaceDir === null ? null : basename(workspaceDir);
 }
