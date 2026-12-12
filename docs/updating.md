@@ -1714,7 +1714,10 @@ The repairs of this release:
    id, `since` (the release that ships it), `scope`, `kind`, `cost`,
    `writes`, `after`, `reads`, `olderReaders`, `summary`, a pure and
    bounded `detect`, a deterministic `plan` (no tombstone kind, no record
-   of the owner's authority). A changed logic is a new id.
+   of the owner's authority). A changed logic is a new id. A read of a
+   large stream (the log) names what it keeps, so a pass never holds the
+   whole stream in memory: `held` keeps only the records a topic holds,
+   `keep` only the records a test of the record passes (a signature).
 2. Add it to `REPAIR_RULES` in `src/core/repairs/registry.ts`.
 3. Add its golden fixture `tests/core/repairs/fixtures/<id>.ts` (a small
    invented store with the defect, the targets, and where it applies, an
