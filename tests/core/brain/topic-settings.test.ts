@@ -12,6 +12,7 @@ import {
   setBrainSetting,
 } from "../../../src/core/brain/policy/settings-write.ts";
 import {
+  OWNER_SETTINGS,
   SETTING_TOPIC_MIN_NOTE_DAYS,
   SETTING_TOPIC_MIN_NOTE_SESSIONS,
   SETTING_TOPIC_MIN_NOTES,
@@ -54,6 +55,20 @@ describe("the topic settings", () => {
       expect(STORE_NATIVE_SETTINGS[key]).toMatchObject({ default: fallback, operatorOnly: true });
       expect(settingValue(foldSettings([]), key)).toBe(fallback);
     }
+  });
+
+  test("one mechanism: the owner's settings are a stricter tier of the operator-only ones, and no topic setting is in it", () => {
+    // Every owner's setting is operator-only too (brain_settings refuses it
+    // to an agent); the owner's tier adds the fold's rejection of any other
+    // authority and the shell gate. The topic settings tune what the dream
+    // pass may turn into a topic: operator-only, not the owner's alone.
+    for (const key of OWNER_SETTINGS) {
+      expect({ key, operatorOnly: STORE_NATIVE_SETTINGS[key]?.operatorOnly }).toEqual({
+        key,
+        operatorOnly: true,
+      });
+    }
+    for (const [key] of DEFAULTS) expect(OWNER_SETTINGS.has(key)).toBe(false);
   });
 
   test("the operator sets one; an agent may not; a value that is no positive integer is refused", () => {
