@@ -351,8 +351,11 @@ export function holdBackMisfiled(context: {
       : rulePartition(read, f.preference);
     const isPrivate =
       partition === null && valueCarriesPrivateRegion(principles.get(f.preference) ?? "");
+    // Only a record headed for `private` keeps a private project's name.
     const reason =
-      partition === "shared" ? read.placement.reasonFor(f.preference, f.reason) : f.reason;
+      partition === "private" || isPrivate
+        ? f.reason
+        : read.placement.reasonFor(f.preference, f.reason);
     writes.push(
       {
         kind: RULE_QUARANTINE_KIND,

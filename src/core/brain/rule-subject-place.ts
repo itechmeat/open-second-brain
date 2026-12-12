@@ -15,13 +15,19 @@
  *
  * One exception keeps a private project's name out of `shared`: a
  * project subject of a shared rule stays in `private` when its project's
- * name is held only by private sources (a private topic's project, the
- * subject of a rule that exists only in `private`, a private version of
- * this rule's own words) and nothing in `shared` names it (the pulse
- * board, a shared topic, a shared subject, the rule's shown words). A
- * name no record holds yet (an agent's new project) is no private source.
- * The reason a quarantine or a strike gives is written without such a
- * name.
+ * name is held only by private sources (a private topic's project, any
+ * subject record in `private`, a private version of this rule's own
+ * words) and nothing in `shared` names it (the pulse board, a shared
+ * topic, a shared subject, the rule's shown words). A name no record
+ * holds yet (an agent's new project) is no private source. The reason a
+ * quarantine or a strike gives is written without such a name, in any
+ * spelling a private source holds it.
+ *
+ * Two spellings are one name to these checks when their letters and
+ * digits are ({@link nameSkeleton}): case, width, accents, separators and
+ * the punctuation around a name do not tell them apart. Names that differ
+ * only in those meet too, which errs toward keeping a name out of
+ * `shared`.
  *
  * Pure: the caller hands in the records it read and which of them came
  * from `private`. Both the store's subject writers
@@ -42,6 +48,7 @@ import {
   foldRuleSubjects,
   namedProject,
   normalizeRuleText,
+  RULE_SUBJECT_KIND,
   type RuleAbout,
   type RuleSubject,
 } from "./rule-subject.ts";
@@ -65,6 +72,46 @@ export function projectKey(name: string): string {
     .split(/[\s_.-]+/u)
     .filter((w) => w !== "")
     .join("-");
+}
+
+/**
+ * The letters and digits of a name, in lower case, with every mark,
+ * width form, separator and punctuation folded away: `Hidden Lab`,
+ * `hidden-lab`, `(HiddenLab)`, a full-width or an unaccented spelling all
+ * give `hiddenlab`. What the privacy checks compare.
+ */
+export function nameSkeleton(name: string): string {
+  return name
+    .normalize("NFKD")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replaceAll(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/** Escape `text` for a regular expression. */
+function escapeRe(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The pattern of a skeleton in a text folded by `NFKD`: its letters in
+ * order, any run of other characters (a space, a separator, a mark, an
+ * invisible character, punctuation) between them, and no letter or digit
+ * on either side, so a short name inside an ordinary word is no match.
+ */
+function skeletonPattern(skeletons: ReadonlyArray<string>): RegExp {
+  const alternatives = skeletons
+    .toSorted((a, b) => b.length - a.length)
+    .map((s) => [...s].map(escapeRe).join("[^\\p{L}\\p{N}]*"));
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}]\\p{M}*)(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`,
+    "giu",
+  );
+}
+
+/** Whether `text` spells the name of `skeleton` anywhere ({@link skeletonPattern}). */
+function spellsName(text: string, skeleton: string): boolean {
+  return skeletonPattern([skeleton]).test(text.normalize("NFKD"));
 }
 
 /** Where a rule's subject records live, as one read of the records decides it. */
@@ -160,9 +207,8 @@ export function subjectPlacement(
   const sharedRecords = records.filter((r) => !privateIds.has(r.id));
   const privateRecords = records.filter((r) => privateIds.has(r.id));
   const sharedSubjects = foldRuleSubjects(sharedRecords);
-  const privateSubjects = foldRuleSubjects(privateRecords);
 
-  // Project names by key: those `shared` holds, and those only private sources hold.
+  // Project names by key: those `shared` holds, and those private sources hold.
   const sharedNames = new Map<string, string>();
   const privateNames = new Map<string, string>();
   const add = (into: Map<string, string>, name: string): void => {
@@ -173,14 +219,33 @@ export function subjectPlacement(
   for (const subject of sharedSubjects.values()) {
     if (subject.project !== null) add(sharedNames, subject.project);
   }
-  for (const record of privateRecords) for (const name of namesOf(record)) add(privateNames, name);
-  // The subject of a rule that exists only in `private` is a private
-  // source; the subject of a shared rule that sits in `private` (an
-  // earlier release put it there) is not: it is what gets re-homed.
-  for (const [preference, subject] of privateSubjects) {
-    if (subject.project !== null && !shown.has(preference)) add(privateNames, subject.project);
+  // Every spelling a private source holds: a private topic's project, and
+  // the project of every subject record in `private`, whatever rule it
+  // classifies. A subject of a shared rule may sit there because the
+  // write marked its name private, which the record does not tell; a
+  // subject an earlier release misplaced there is carried to `shared` by
+  // the re-home repair only once `shared` names its project anyway.
+  const privateSpellings: string[] = [];
+  for (const record of privateRecords) {
+    privateSpellings.push(...namesOf(record));
+    if (record.kind === RULE_SUBJECT_KIND) {
+      const project = textOf(record.body["project"]);
+      if (project !== null) privateSpellings.push(project);
+    }
   }
-  const privateOnly = [...privateNames].filter(([key]) => !sharedNames.has(key));
+  for (const name of privateSpellings) add(privateNames, name);
+  // The private names `shared` does not hold, in every spelling held: a
+  // short name a source holds as `ui` and another as `UI` is masked in both.
+  const privateOnly = new Set(
+    privateSpellings
+      .filter((name) => !sharedNames.has(projectKey(name)))
+      .map(nameSkeleton)
+      .filter((s) => s !== ""),
+  );
+  // A one-letter name is never named as a project (`namedProject`), and
+  // masking it would rewrite a reason's own words.
+  const maskable = [...privateOnly].filter((s) => [...s].length >= 2);
+  const mask = maskable.length === 0 ? null : skeletonPattern(maskable);
 
   const historyOf = (preference: string): ReadonlyArray<StoreRecord> =>
     folded.get(preference)?.history ?? [];
@@ -208,14 +273,13 @@ export function subjectPlacement(
   };
 
   const projectWithheld = (preference: string, project: string): boolean => {
-    const key = projectKey(project);
-    if (key === "" || projectShared(preference, project)) return false;
-    const history = historyOf(preference);
-    if (privateNames.has(key)) return true;
-    const privateWords = history
+    const skeleton = nameSkeleton(project);
+    if (skeleton === "" || projectShared(preference, project)) return false;
+    if (privateOnly.has(skeleton)) return true;
+    // The rule's private words, in any spelling, a short name in any case too.
+    return historyOf(preference)
       .filter((r) => r.kind === PREFERENCE_SET_KIND && privateIds.has(r.id))
-      .map(wordsOf);
-    return names(privateWords, project);
+      .some((r) => spellsName(wordsOf(r), skeleton));
   };
 
   return {
@@ -230,23 +294,19 @@ export function subjectPlacement(
       return project !== null && projectWithheld(preference, project) ? "private" : at;
     },
     reasonFor(preference, reason) {
-      if (partition(preference) !== "shared" || privateOnly.length === 0) return reason;
-      // Found and replaced in one spelling: the normalised one `namedProject`
-      // matches and names (a full-width or a joined name meets its plain form).
-      let out = normalizeRuleText(reason);
+      // Only a record of a rule only `private` holds keeps the name: a
+      // shared rule's, and one of a rule no record names yet (the
+      // operation's partition, `shared` unless the write is private), drop it.
+      if (mask === null || partition(preference) === "private") return reason;
+      // Found and replaced in one pass over one spelling (compatibility
+      // forms and accents taken apart), so the words put in are never read
+      // again; the result is composed back.
       let masked = false;
-      const plain = privateOnly.map(([, name]) => normalizeRuleText(name).trim());
-      for (const name of plain.toSorted((a, b) => b.length - a.length)) {
-        if (namedProject(out, [name]) === null) continue;
+      const out = reason.normalize("NFKD").replace(mask, () => {
         masked = true;
-        const words = name.split(/[\s_.-]+/u).filter((w) => w !== "");
-        const pattern = words.map((w) => w.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-        out = out.replace(
-          new RegExp(`(?<![\\p{L}\\p{N}])${pattern.join("[\\s_.-]*")}(?![\\p{L}\\p{N}])`, "giu"),
-          PRIVATE_PROJECT_WORDS,
-        );
-      }
-      return masked ? out : reason;
+        return PRIVATE_PROJECT_WORDS;
+      });
+      return masked ? out.normalize("NFC") : reason;
     },
     sharedSubjects,
     projectNames: [
