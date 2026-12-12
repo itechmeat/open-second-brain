@@ -1402,6 +1402,123 @@ legacy `Brain/` tree after that machine moved into the brain store. That
 refusal for the layout keeps its own text: it names no way to the board
 and leaves no mark, so the pages do not count it.
 
+## Shared server (behind `OPEN_SECOND_BRAIN_SHARED_SERVER`, off by default)
+
+Without the switch every MCP session runs its own `o2b mcp` process, two
+per session where the host registers the writer split. With
+`OPEN_SECOND_BRAIN_SHARED_SERVER=on` in the environment the host starts
+its servers with, a stdio `o2b mcp` is served by one shared process per OS
+user, code root, installed version and machine config instead. Host
+configurations do not change: hosts keep calling `scripts/o2b mcp ...`.
+Linux and macOS only; Windows, any other value of the switch, and a
+package without the forwarder binary for the platform keep the process of
+its own.
+
+### The forwarder
+
+`scripts/o2b` (and `scripts/o2b-mcp`) run the native forwarder
+`native/forward/bin/<platform>/o2b-forward` (source
+`native/forward/o2b-forward.c`, standard C and POSIX only) in place of a
+Bun server when the switch is on, the verb is a stdio `mcp` server (not
+`token`, `shared`, `--transport http` or `--probe`) and the binary for the
+platform exists. The forwarder:
+
+1. derives the socket from the code root, the installed version (read from
+   `package.json`), the `--config` argument made absolute, and
+   `OPEN_SECOND_BRAIN_CONFIG`, `HOME` and `XDG_CONFIG_HOME`: the socket is
+   `s-<digest>.sock` in `$XDG_RUNTIME_DIR/open-second-brain/`, else in
+   `$TMPDIR/open-second-brain-<uid>/` (`/tmp` when `TMPDIR` is unset). The
+   folder must be a real folder of this user with mode 0700; otherwise the
+   session runs as a process of its own;
+2. connects; when nothing answers it takes the start lock beside the
+   socket, connects again, and otherwise starts
+   `o2b mcp shared serve --socket <path>` detached (its own session,
+   folder `/`, output to the log beside the socket), waiting at most
+   5 seconds (`O2B_FORWARD_START_MS`);
+3. sends a hello: protocol number, installed version, code root, the
+   launcher's argv, its working folder and its whole environment, and
+   reads one line back;
+4. copies bytes both ways. When the shared process goes away while the
+   session's input is open, it connects again (starting a process when
+   needed), replays the session's cached `initialize` and
+   `notifications/initialized`, drops the answer to that `initialize`, and
+   goes on; requests in flight at the break get no answer. When no shared
+   process can be reached it starts a server of the session's own as its
+   child and replays the same lines to it;
+5. ends when its input ends, after the answers still on their way.
+
+Any failure before the session's first byte is read (no folder, no lock,
+no start within the bound, a refused or unanswered hello) replaces the
+forwarder with the old command, `bun run src/cli/main.ts mcp ...`, with
+one line on its standard error naming why. A session never fails to start
+because of the shared process.
+
+### What a connection gets
+
+The hello's argv is resolved by the same code `o2b mcp` uses, inside the
+connection's context, after its `--config`, `--vault` and `--repo` values
+are made absolute against the hello's folder. A connection therefore gets
+exactly the scope, tool profile, capability window, harness, host target,
+vault and working folder a process of its own would have resolved from the
+same argv and environment, and nothing more: its own server and tool
+table, at local reach (the socket's folder admits only this user, the fact
+that makes stdio local). There is no hello field for reach, scope or
+identity beyond what the argv and environment say.
+
+Every request runs inside the connection's context
+(`src/core/runtime/connection-context.ts`): `callerEnv()` and `callerCwd()`
+answer the connection's environment and folder, and the shared process
+also routes `process.env` and `process.cwd()` by connection, so the
+session, agent and harness variables of one session are never seen by
+another session's call. A child process started for a call gets the
+connection's environment and folder. Writes of all connections pass one
+write gate, one at a time in arrival order, as one process's writes do.
+
+The hello is refused, and the session runs as a process of its own, for:
+
+| refusal | when |
+|---|---|
+| `protocol` | another hello protocol number |
+| `version` | another installed version |
+| `root` | another code root |
+| `config` | another machine config than the one the process serves |
+| `environment` | a process-wide variable differs from the shared process's (`HOME`, `USERPROFILE`, the `XDG_*` data, state, config and cache folders, `APPDATA`, `LOCALAPPDATA`, `OPEN_SECOND_BRAIN_CONFIG`, `OPEN_SECOND_BRAIN_STORE_ROOT`, `OPEN_SECOND_BRAIN_STORE_DUAL_WRITE`, `OPEN_SECOND_BRAIN_SEARCH_DB`, `OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR`, `O2B_DEVICE_ID`, `O2B_INSTALLATION_SECRET`, `VAULT_DIR`, `OPEN_SECOND_BRAIN_VAULT`, `O2B_PLUGIN_ROOT`, `O2B_SKIP_DEP_BOOTSTRAP`, every `OPEN_SECOND_BRAIN_EMBEDDING_*` and `OPEN_SECOND_BRAIN_SEARCH_RERANK_*`), one of them is a relative path, or the session carries `OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE` |
+| `not_shareable` | the argv asks for HTTP, a probe or the dream executor profile |
+| `launch` | `o2b mcp` would refuse the argv; the message is its own |
+| `draining` | the process is draining |
+| `malformed` | the first line is not a hello or control request |
+
+### Life cycle and control
+
+The shared process holds an exclusive `flock` on the `.lock` file beside
+its socket for its whole life, so a second start exits at once; ten
+sessions starting together leave one process. It exits by itself after
+`mcp_shared_idle_exit_s` seconds with no connection (machine config key,
+whole seconds from 1 to 86400, default 600; environment twin
+`OPEN_SECOND_BRAIN_MCP_SHARED_IDLE_EXIT_S`), and removes its socket. A
+signal drains it like a process of its own (`## Shutdown and draining`).
+
+```text
+o2b mcp shared status [--json] [--config <path>] [--socket <path>]
+o2b mcp shared drain  [--config <path>] [--socket <path>]
+```
+
+`status` names the process's pid, version, config, socket and open
+connections (scope, harness, folder); `drain` stops it accepting, lets
+every connection finish its in-flight calls, and exits it (the forwarders
+then start a new one at their next request). The log beside the socket
+(`s-<digest>.log`) has one line per start, connection, refusal and stop,
+each with its connection id; it is cut when it passes 4 MiB at a start.
+
+### Not in this release
+
+The pulse watch service still runs as its own process; an update leaves a
+running shared process to the sessions of its version (the socket is keyed
+by version, so new sessions start a new one) rather than handing it over;
+Windows keeps a process per session (a named pipe, a per-user secret in
+the first frame and a forwarder that copies with two threads are the next
+step); and hosts that could speak HTTP still use the forwarder.
+
 ## Runtime capability window
 
 Runtime capability flags are evaluated after the static scope. They can narrow
