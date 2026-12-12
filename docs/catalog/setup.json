@@ -209,6 +209,7 @@
       "status": "optional",
       "capabilities": [
         "`mcp token mint --agent` creates `mcp_token_<slug>` from 32 random bytes and prints the material exactly once",
+        "Mint refuses a placeholder agent name with exit 2; list and the doctor flag a live token under one",
         "Stores only the sha256 hash and a 12-character prefix in `mcp-tokens.json`, mode 0600 or an owner-only ACL",
         "An HTTP request whose bearer or `X-API-Key` matches a token runs as that token's agent for that request",
         "Keeps the old material valid for 10 minutes after `rotate`, with no restart",

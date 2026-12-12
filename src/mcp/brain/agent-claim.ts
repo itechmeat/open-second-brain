@@ -20,6 +20,19 @@ import type { RequestIdentity } from "../tool-contract.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
 
+/**
+ * The agent a request's credential names when it is a per-agent token,
+ * else `undefined`. A token's agent is who is calling, kept as it was
+ * minted, and wins over a caller's `agent` argument (one that names
+ * another agent is refused by {@link refuseAgentClaim}; a placeholder
+ * such as `codex` passes that check and must not be recorded either). A
+ * shared-key identity names nobody of its own: its caller may name an
+ * agent, and the config resolves the rest.
+ */
+export function tokenAgent(identity: RequestIdentity | undefined): string | undefined {
+  return identity?.via === "token" ? identity.agent : undefined;
+}
+
 export function refuseAgentClaim(
   identity: RequestIdentity | undefined,
   claimed: string | null | undefined,

@@ -25,6 +25,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { JSONRPC_VERSION, PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/mcp/tool-contract.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { plantAgentToken } from "../helpers/mcp-tokens.ts";
 
 const CONFIG_AGENT = "operator";
 const TOKEN_AGENT = "bob";
@@ -165,8 +166,9 @@ function rowAgents(kind: string): unknown[] {
 describe("a token minted for a placeholder name", () => {
   test("the handshake names it as minted, the name the identity-bearing writes record", async () => {
     // `codex` is a placeholder the identity layer drops from a caller's
-    // own `agent` argument; a token minted for it still writes under it.
-    const { tokenMaterial } = mintAgentToken(vault, "mcp_token_codex", "codex");
+    // own `agent` argument; a token minted for it, before the mint refused
+    // such names, still writes under it.
+    const tokenMaterial = plantAgentToken(vault, "mcp_token_codex", "codex");
     writePreference(vault, {
       slug: "handshake-name",
       topic: "handshake name",
@@ -195,7 +197,9 @@ describe("a token minted for a placeholder name", () => {
       id: "pref-handshake-name",
       expires: "2030-01-01",
     });
-    expect([feedback.error, evidence.error, expire.error]).toEqual([
+    const note = await call(5, "brain_note", { text: "named the writer" });
+    expect([feedback.error, evidence.error, expire.error, note.error]).toEqual([
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -204,5 +208,6 @@ describe("a token minted for a placeholder name", () => {
     expect(rowAgents("feedback")).toEqual([told]);
     expect(rowAgents("apply-evidence")).toEqual([told]);
     expect(rowAgents("expiration-set")).toEqual([told]);
+    expect(rowAgents("note")).toEqual([told]);
   });
 });

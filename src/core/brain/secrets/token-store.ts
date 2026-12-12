@@ -34,6 +34,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { renameWithRetry } from "../../fs-atomic.ts";
 import { stampKey } from "../../fs-stamp.ts";
+import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
@@ -160,6 +161,31 @@ export class McpTokenStoreError extends Error {
   }
 }
 
+/**
+ * A mint refused for the agent it named: a blank or placeholder name, one
+ * the identity layer treats as absent ({@link isPlaceholderAgentName}). A
+ * credential under such a name would give its holder an identity no log
+ * can tell from any other holder of the same name, so the mint is where
+ * it stops. The surfaces that mint present it as a usage refusal: the
+ * operator names another agent.
+ */
+export class McpTokenPlaceholderAgentError extends McpTokenStoreError {
+  constructor(message: string) {
+    super(message);
+    this.name = "McpTokenPlaceholderAgentError";
+  }
+}
+
+/**
+ * Whether `agent` names no one: blank, or one of the placeholder names
+ * the identity layer drops from a caller's own `agent` argument. A token
+ * minted before the mint refused such a name still authenticates; the
+ * token listing and the doctor are what flag it.
+ */
+export function isPlaceholderAgentName(agent: string): boolean {
+  return normalizeAgentArgument(agent) === null;
+}
+
 const EMPTY_STORE: TokenStoreFile = Object.freeze({
   version: MCP_TOKENS_SCHEMA_VERSION,
   tokens: Object.freeze({}),
@@ -177,7 +203,9 @@ export function isValidMcpTokenName(name: string): boolean {
  * exactly once - print it, or lose it - and only the hash is persisted.
  * An existing name (active or revoked) refuses with a message naming
  * rotate: a second mint over a live name would silently orphan a
- * credential some agent still holds.
+ * credential some agent still holds. A placeholder agent name refuses
+ * with {@link McpTokenPlaceholderAgentError}: every writer would record
+ * the credential's calls under a name that is nobody in particular.
  */
 export function mintAgentToken(
   vault: string,
@@ -186,7 +214,7 @@ export function mintAgentToken(
   configPath?: string,
 ): { tokenMaterial: string; record: McpTokenRecord } {
   const cleanName = validatedName(name);
-  const cleanAgent = validatedAgent(agent);
+  const cleanAgent = validatedAgent(cleanName, agent);
   const tokenMaterial = mintMaterial();
   const record: McpTokenRecord = {
     name: cleanName,
@@ -287,7 +315,16 @@ export function revokeAgentToken(vault: string, name: string, configPath?: strin
 
 /** Every record, sorted by name. Metadata only - never the material. */
 export function listAgentTokens(vault: string, configPath?: string): McpTokenRecord[] {
-  return Object.values(readTokenStore(vault, configPath).tokens).toSorted((a, b) =>
+  return listAgentTokensAt(readPath(vault, configPath));
+}
+
+/**
+ * {@link listAgentTokens} for the token file at `path`: the per-vault
+ * file, or the device-config copy a machine with no vault serves
+ * ({@link tokenMapReadPath}).
+ */
+export function listAgentTokensAt(path: string): McpTokenRecord[] {
+  return Object.values(readTokenStoreAt(path).tokens).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
 }
@@ -377,9 +414,22 @@ function validatedName(name: string): string {
   return trimmed;
 }
 
-function validatedAgent(agent: string): string {
+function validatedAgent(name: string, agent: string): string {
   const trimmed = agent.trim();
-  if (trimmed.length === 0) throw new McpTokenStoreError("token agent must not be empty");
+  // A blank name is one the identity layer treats as absent too: the
+  // same refusal, so every command answers it as the operator's flag.
+  if (trimmed.length === 0) {
+    throw new McpTokenPlaceholderAgentError(
+      `minting ${name} requires a real agent identity: the agent name is empty. ` +
+        "Re-run with --agent <name>.",
+    );
+  }
+  if (isPlaceholderAgentName(trimmed)) {
+    throw new McpTokenPlaceholderAgentError(
+      `minting ${name} requires a real agent identity: ${JSON.stringify(trimmed)} is a ` +
+        "placeholder name the identity layer treats as absent. Re-run with --agent <name>.",
+    );
+  }
   return trimmed;
 }
 

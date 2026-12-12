@@ -185,6 +185,27 @@ describe("the count", () => {
     expect(marksIn(store)).toEqual([]);
   });
 
+  test("a live server whose record lacks the boot id the reader sees counts for a day, as one with none", () => {
+    const store = storeState();
+    // Recorded where the boot id is hidden, read where it is not: the two
+    // identities differ and still name one process.
+    const read = { identity: () => "linux:6f1c2e8a-0000-4000-8000-000000000001:4711" };
+    writeOutdatedServerMark(store, mark(process.pid, { started: "linux::4711" }));
+    expect(countOutdatedServers(store, NOW, read)).toEqual(exact(1));
+    expect(marksIn(store)).toEqual([`${process.pid}.json`]);
+    expect(countOutdatedServers(store, NOW + DAY_MS - 60_000 - 1, read)).toEqual(exact(1));
+    expect(countOutdatedServers(store, NOW + DAY_MS, read)).toEqual(exact(0));
+    expect(marksIn(store)).toEqual([]);
+  });
+
+  test("a live server whose start ticks are not the recorded ones counts nothing, boot id or not", () => {
+    const store = storeState();
+    writeOutdatedServerMark(store, mark(process.pid, { started: "linux::4711" }));
+    const read = { identity: () => "linux:6f1c2e8a-0000-4000-8000-000000000001:4712" };
+    expect(countOutdatedServers(store, NOW, read)).toEqual(exact(0));
+    expect(marksIn(store)).toEqual([]);
+  });
+
   test("a mark with no start identity counts while its process lives, for a day", () => {
     const store = storeState();
     writeOutdatedServerMark(store, mark(process.pid, { started: null }));

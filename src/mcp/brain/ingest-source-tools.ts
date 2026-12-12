@@ -62,7 +62,7 @@ import {
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
 import type { IngestSourceResult } from "../../core/brain/ingest/ingest.ts";
-import { refuseAgentClaim } from "./agent-claim.ts";
+import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 
 export const TOOL = "brain_ingest_source";
 export const SEARCH_TOOL = "brain_search_by_source";
@@ -210,7 +210,9 @@ export async function toolBrainIngestSource(
   const claimedAgent = parsed.agent && parsed.agent.trim().length > 0 ? parsed.agent : undefined;
   refuseAgentClaim(ctx.requestIdentity, claimedAgent ?? null, TOOL);
   const agent =
-    claimedAgent ?? ctx.requestIdentity?.agent ?? resolveAgentName(ctx.configPath ?? undefined);
+    tokenAgent(ctx.requestIdentity) ??
+    claimedAgent ??
+    resolveAgentName(ctx.configPath ?? undefined);
 
   return wrapToolErrors(TOOL, [IntakeValidationError], async () => {
     // The admission wall, in the validate phase: past this call the write

@@ -1,7 +1,7 @@
 /**
  * `o2b bootstrap` (write-side-trust, Task 14).
  *
- *   o2b bootstrap --target codex --agent codex --token   # provision + mint
+ *   o2b bootstrap --target codex --agent reviewer --token   # provision + mint
  *   o2b bootstrap --target codex --rotate                # re-mint, reprint once
  *   o2b bootstrap --target codex --check                 # drift from InstallEnv alone
  *   o2b bootstrap --target generic --token               # print-and-paste
@@ -49,7 +49,6 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import "../../core/install/adapters/all.ts";
 import { buildInstallEnv, VAULT_NOT_CONFIGURED_REASON } from "../../core/install/env.ts";
 import { buildPayload, PayloadError } from "../../core/install/payload.ts";
@@ -62,7 +61,10 @@ import {
   revokeAgentToken,
   rotateAgentToken,
 } from "../../core/brain/secrets/token-store.ts";
-import { McpTokenStoreError } from "../../core/brain/secrets/token-store.ts";
+import {
+  McpTokenPlaceholderAgentError,
+  McpTokenStoreError,
+} from "../../core/brain/secrets/token-store.ts";
 import { parseFlags } from "../argparse.ts";
 import { HTTP_BOUNDARY_NOTICE, SHOWN_ONCE_NOTICE } from "./token-cli.ts";
 import {
@@ -263,8 +265,10 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
   // one, an existing token keeps the identity it was minted under (a
   // plain re-run must not turn into an identity conflict), and a fresh
   // mint falls back to the target name - which for several targets IS a
-  // placeholder the identity layer treats as absent, and which the mint
-  // refusal below catches.
+  // placeholder the identity layer treats as absent. The store's mint
+  // refuses such a name (`runProvision` presents it as a usage refusal);
+  // the plain (no --token) provision path never mints and keeps working
+  // without --agent.
   const agent = args.agent ?? existing?.agent ?? target;
   if (existing !== null && existing.agent !== agent) {
     process.stderr.write(
@@ -272,21 +276,6 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
         `not ${JSON.stringify(agent)}; mint a separate name with \`o2b mcp token mint\`\n`,
     );
     return BOOTSTRAP_EXIT.runtimeError;
-  }
-
-  // A mint needs a real agent identity. The placeholder vocabulary is the
-  // identity layer's own bottom (`normalizeAgentArgument` answers null
-  // for these), and several bootstrap targets ARE placeholder strings:
-  // minting mcp_token_codex with agent "codex" would hand out a live
-  // credential whose owner the server cannot name. Named refusal, exit 2,
-  // consistent with the mint verb's `requires --agent` grammar; the plain
-  // (no --token) provision path never mints and keeps working without
-  // --agent.
-  if (args.token && existing === null && normalizeAgentArgument(agent) === null) {
-    return usageRefusal(
-      `minting ${name} requires a real agent identity: ${JSON.stringify(agent)} is a ` +
-        "placeholder name the identity layer treats as absent. Re-run with --agent <name>.",
-    );
   }
 
   // Both paths read the receipt, so both owe the operator the same clean
@@ -457,6 +446,9 @@ function runProvision(input: ProvisionInput): number {
       return BOOTSTRAP_EXIT.runtimeError;
     }
   } catch (e) {
+    // The store's mint refuses a placeholder agent; the operator's flag
+    // is what changes, so it is a named usage refusal, never a failed write.
+    if (e instanceof McpTokenPlaceholderAgentError) return usageRefusal(e.message);
     if (e instanceof McpTokenStoreError) {
       process.stderr.write(`error: ${e.message}\n`);
       return BOOTSTRAP_EXIT.runtimeError;

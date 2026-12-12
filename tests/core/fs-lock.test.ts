@@ -12,6 +12,7 @@ import {
   chmodSync,
   closeSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -23,7 +24,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import lockfile from "proper-lockfile";
 import ts from "typescript";
@@ -474,14 +475,20 @@ describe("a stale lock name this process may not remove", () => {
       } catch (err) {
         caught = err;
       }
-      // Non-vacuous: every answer came through the refused look.
+      // Non-vacuous: every answer came through the refused look, and a
+      // name that cannot be looked at is never removed: the taker looks
+      // again before it removes.
       expect(refusedLooks).toBeGreaterThan(1);
-      expect(removals.calls()).toBe(refusedLooks);
+      expect(removals.calls()).toBe(0);
       expect(caught).not.toBeInstanceOf(LockRemovalRefusedError);
       expect((caught as NodeJS.ErrnoException).code).toBe("ELOCKED");
-      // The release finishes: the next attempt takes the lock.
+      // The release finishes, and the name is free: the next attempt
+      // creates the lock, with no stale lock to remove first.
       releasing = false;
+      rmSync(lockPath, { recursive: true, force: true });
       const release = lockDirSync(target, { stale: 2_000 });
+      expect(removals.calls()).toBe(0);
+      expect(existsSync(lockPath)).toBe(true);
       release();
       expect(existsSync(lockPath)).toBe(false);
     } finally {
@@ -490,6 +497,656 @@ describe("a stale lock name this process may not remove", () => {
     }
   });
 });
+
+/** A lock directory another process took long ago and never released. */
+function staleLock(target: string): string {
+  const lockPath = `${target}.lock`;
+  mkdirSync(lockPath);
+  const old = new Date(Date.now() - 5_000);
+  utimesSync(lockPath, old, old);
+  return lockPath;
+}
+
+/** The lock directory at `lockPath` as an exact identity, or null once it is gone. */
+function directoryAt(lockPath: string): bigint | null {
+  try {
+    return lstatSync(lockPath, { bigint: true }).ino;
+  } catch {
+    return null;
+  }
+}
+
+describe("a stale lock two waiters take over", () => {
+  /**
+   * The lock library takes an aged lock over in two steps: a look (the
+   * lock directory is older than the stale window) and the removal of
+   * whatever stands at the lock's name when the removal runs. A waiter
+   * stopped between the two used to remove the fresh lock directory
+   * another taker had made in between, and then to make its own: two
+   * holders. One taker is elected now, by a directory it creates
+   * exclusively and that is named after the stale directory's own
+   * identity, and it looks again before it removes.
+   *
+   * Each test stops one waiter between the look and the removal and lets
+   * the other take the lock whole meanwhile, as an exact interleaving:
+   * the stop is the look's answer, held until the test lets it go, or
+   * given only after the other waiter has run inside it.
+   */
+  const STALE = 2_000;
+
+  test("a waiter stopped after its look does not remove the lock another taker made since", async () => {
+    const target = join(root, "notes.md");
+    const lockPath = staleLock(target);
+    // The first waiter's look: the lock library asks for the lock
+    // directory's age, and the answer is held until the test lets it go.
+    const realStat = fs.stat;
+    let held: (() => void) | undefined;
+    let sayStopped: (goOn: () => void) => void;
+    const stopped = new Promise<() => void>((letGo) => {
+      sayStopped = letGo;
+    });
+    const looks = spyOn(fs, "stat").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) !== lockPath || held !== undefined) {
+        return (realStat as (...args: unknown[]) => unknown)(path, ...rest);
+      }
+      const answer = rest[rest.length - 1] as (
+        err: NodeJS.ErrnoException | null,
+        stat: fs.Stats,
+      ) => void;
+      return (realStat as (...args: unknown[]) => unknown)(
+        path,
+        (err: NodeJS.ErrnoException | null, stat: fs.Stats) => {
+          held = () => answer(err, stat);
+          sayStopped(held);
+        },
+      );
+    }) as typeof fs.stat);
+    const first = lockDir(target, { stale: STALE, retries: 0, minTimeoutMs: 1, maxTimeoutMs: 1 });
+    const goOn = await stopped;
+    looks.mockRestore();
+
+    // Meanwhile the second waiter takes the lock whole.
+    const release = lockDirSync(target, { stale: STALE });
+    const second = directoryAt(lockPath);
+    expect(second).not.toBeNull();
+
+    // The first waiter goes on from a look that is out of date by now.
+    goOn();
+    await expect(first).rejects.toMatchObject({ code: "ELOCKED" });
+    // The second waiter's lock stands, whole, and is its own to release.
+    expect(directoryAt(lockPath)).toBe(second);
+    release();
+    expect(directoryAt(lockPath)).toBeNull();
+  });
+
+  test("a synchronous waiter stopped after its look is refused the same way", () => {
+    const target = join(root, "rules.md");
+    const lockPath = staleLock(target);
+    // The first waiter's look answers with the stale age only once the
+    // second waiter, started inside it, has taken the lock whole.
+    const realStatSync = fs.statSync;
+    let second: (() => void) | null = null;
+    const looks = spyOn(fs, "statSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const stat = (realStatSync as (...args: unknown[]) => unknown)(path, ...rest);
+      const take = second;
+      if (String(path) === lockPath && take !== null) {
+        second = null;
+        take();
+      }
+      return stat;
+    }) as typeof fs.statSync);
+    let release: (() => void) | undefined;
+    second = () => {
+      release = lockDirSync(target, { stale: STALE });
+    };
+    let caught: unknown;
+    try {
+      lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    looks.mockRestore();
+    // Non-vacuous: the second waiter ran from inside the first one's look.
+    expect(release).toBeDefined();
+    expect((caught as NodeJS.ErrnoException).code).toBe("ELOCKED");
+    // The second waiter's lock stands, whole, and is its own to release.
+    expect(existsSync(lockPath)).toBe(true);
+    release?.();
+    expect(existsSync(lockPath)).toBe(false);
+  });
+
+  /**
+   * Stop a synchronous waiter at the takeover's own first look at the lock
+   * directory, after that look has read it, and run `meanwhile` there.
+   * Every later look at the lock is answered through `answer`.
+   */
+  function stopAtTakeoverLook(
+    lockPath: string,
+    meanwhile: () => void,
+    answer: (stat: fs.BigIntStats) => fs.BigIntStats = (stat) => stat,
+  ): () => void {
+    const realLstatSync = fs.lstatSync;
+    let pending: (() => void) | null = meanwhile;
+    const looks = spyOn(fs, "lstatSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const stat = (realLstatSync as (...args: unknown[]) => unknown)(path, ...rest);
+      if (String(path) !== lockPath || typeof stat !== "object" || stat === null) return stat;
+      const run = pending;
+      pending = null;
+      run?.();
+      return answer(stat as fs.BigIntStats);
+    }) as typeof fs.lstatSync);
+    return () => looks.mockRestore();
+  }
+
+  test("a waiter stopped after its own look does not remove the lock its holder refreshed since", () => {
+    const target = join(root, "refreshed.md");
+    const lockPath = staleLock(target);
+    const before = directoryAt(lockPath);
+    // The holder, slow but alive, refreshes its lock while the waiter is stopped.
+    const restore = stopAtTakeoverLook(lockPath, () => {
+      const now = new Date();
+      utimesSync(lockPath, now, now);
+    });
+    let caught: unknown;
+    try {
+      lockDirSync(target, { stale: STALE })();
+    } catch (err) {
+      caught = err;
+    }
+    restore();
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("ELOCKED");
+    expect(directoryAt(lockPath)).toBe(before);
+    expect(readdirSync(root)).toEqual([basename(lockPath)]);
+  });
+
+  test("where the file system reports no birth time and reuses the inode, the fresh lock of another taker stands", () => {
+    const target = join(root, "reused.md");
+    const lockPath = staleLock(target);
+    const seen = lstatSync(lockPath, { bigint: true });
+    // Every look reports the stale directory's device and inode and no
+    // birth time, as a file system that hands a freed inode to the next
+    // directory and keeps no birth time does.
+    const reused = (stat: fs.BigIntStats): fs.BigIntStats =>
+      new Proxy(stat, {
+        get(of, key) {
+          if (key === "dev") return seen.dev;
+          if (key === "ino") return seen.ino;
+          if (key === "birthtimeNs") return 0n;
+          if (key === "birthtimeMs") return 0n;
+          return Reflect.get(of, key) as unknown;
+        },
+      });
+    let release: (() => void) | undefined;
+    const restore = stopAtTakeoverLook(
+      lockPath,
+      () => {
+        release = lockDirSync(target, { stale: STALE });
+      },
+      reused,
+    );
+    let caught: unknown;
+    let second: (() => void) | undefined;
+    try {
+      second = lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    restore();
+    second?.();
+    // Non-vacuous: the other taker ran from inside the first one's look.
+    expect(release).toBeDefined();
+    expect(second).toBeUndefined();
+    expect((caught as NodeJS.ErrnoException).code).toBe("ELOCKED");
+    const fresh = directoryAt(lockPath);
+    expect(fresh).not.toBeNull();
+    release?.();
+    expect(directoryAt(lockPath)).toBeNull();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("the taker removes the stale directory once and leaves nothing beside the lock", () => {
+    const target = join(root, "diary.md");
+    const lockPath = staleLock(target);
+    const release = lockDirSync(target, { stale: STALE });
+    expect(readdirSync(root)).toEqual([basename(lockPath)]);
+    release();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a claim its taker was killed right after making waits for the age rule, then the next taker takes the lock", () => {
+    const target = join(root, "claims.md");
+    const lockPath = staleLock(target);
+    const realLstat = fs.lstatSync;
+    const realRmdir = fs.rmdirSync;
+    const killed = new Error("the taker was killed after its claim");
+    // What a kill leaves: the taker's next step after its claim never
+    // runs, and neither does the removal of its claim.
+    let looks = 0;
+    const stop = spyOn(fs, "lstatSync").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) === lockPath && (looks += 1) === 2) throw killed;
+      return (realLstat as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.lstatSync);
+    const removals = spyOn(fs, "rmdirSync").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) !== lockPath && String(path).startsWith(root)) return undefined;
+      return (realRmdir as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.rmdirSync);
+    let caught: unknown;
+    try {
+      lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    stop.mockRestore();
+    removals.mockRestore();
+    expect(caught).toBe(killed);
+    const claims = readdirSync(root).filter((name) => name !== basename(lockPath));
+    expect(claims).toHaveLength(1);
+    const claim = join(root, claims[0] ?? "");
+
+    // Young: no other taker can tell it from one at work, so the lock waits.
+    let busy: unknown;
+    try {
+      lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      busy = err;
+    }
+    expect((busy as NodeJS.ErrnoException).code).toBe("ELOCKED");
+    expect(existsSync(lockPath)).toBe(true);
+
+    // As old as the age rule: its taker is gone, and the lock is taken over.
+    const old = new Date(Date.now() - 3 * STALE);
+    utimesSync(claim, old, old);
+    const release = lockDirSync(target, { stale: STALE });
+    release();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a second waiter that arrives while the first holds its claim is refused, and the first takes the lock", () => {
+    const target = join(root, "ledger.md");
+    const lockPath = staleLock(target);
+    // The first waiter holds its claim and is about to remove the stale
+    // directory; from inside that call the second waiter asks for the lock.
+    const realRmdir = fs.rmdirSync;
+    let second: (() => void) | null = null;
+    const removals = spyOn(fs, "rmdirSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const ask = String(path) === lockPath ? second : null;
+      if (ask !== null) {
+        second = null;
+        ask();
+      }
+      return (realRmdir as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.rmdirSync);
+    let secondRefused: unknown = null;
+    second = () => {
+      try {
+        lockDirSync(target, { stale: STALE });
+      } catch (err) {
+        secondRefused = err;
+      }
+    };
+    const release = lockDirSync(target, { stale: STALE });
+    removals.mockRestore();
+    // Non-vacuous: the second waiter asked from inside the first one's takeover.
+    expect(second).toBeNull();
+    expect((secondRefused as NodeJS.ErrnoException).code).toBe("ELOCKED");
+    release();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a taker stopped for long drops no claim another taker took over since", () => {
+    const target = join(root, "journal.md");
+    const lockPath = staleLock(target);
+    // The first taker holds its claim and is about to remove the stale
+    // directory when it is stopped for long: its claim grows as old as the
+    // age rule and another taker takes it over (removed and made again,
+    // another directory), before the first goes on.
+    const realRmdir = fs.rmdirSync;
+    const claims = (): string[] => readdirSync(root).filter((name) => name !== basename(lockPath));
+    let stoppedOnce = false;
+    const removals = spyOn(fs, "rmdirSync").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) === lockPath && !stoppedOnce) {
+        stoppedOnce = true;
+        const taken = claims();
+        expect(taken).toHaveLength(1);
+        realRmdir(join(root, taken[0] ?? ""));
+        mkdirSync(join(root, taken[0] ?? ""));
+      }
+      return (realRmdir as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.rmdirSync);
+    const release = lockDirSync(target, { stale: STALE });
+    removals.mockRestore();
+    // The other taker's claim stands; only its own would the first taker drop.
+    const taken = claims();
+    expect(taken).toHaveLength(1);
+    release();
+    rmSync(join(root, taken[0] ?? ""), { recursive: true, force: true });
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a stale directory that holds a file is refused as before, and no claim is left beside it", () => {
+    const target = join(root, "drafts.md");
+    const lockPath = `${target}.lock`;
+    mkdirSync(lockPath);
+    // The file went in before the holder died: a write into a directory
+    // makes it young again, so the age is set after it.
+    writeFileSync(join(lockPath, "a file something else put there"), "");
+    const old = new Date(Date.now() - 5_000);
+    utimesSync(lockPath, old, old);
+    let caught: unknown;
+    try {
+      lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(LockRemovalRefusedError);
+    expect(readdirSync(root)).toEqual([basename(lockPath)]);
+  });
+
+  test("a lock whose name fills the file system's limit is taken over too, and leaves nothing beside it", () => {
+    // 250 characters and ".lock" make a 255-character name, the usual
+    // component limit: no name appended to the lock's fits beside it.
+    const target = join(root, "l".repeat(250));
+    const lockPath = staleLock(target);
+    const release = lockDirSync(target, { stale: STALE });
+    expect(readdirSync(root)).toEqual([basename(lockPath)]);
+    release();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a waiter reaching the lock through a linked folder is refused while a waiter through the real one holds the claim", () => {
+    // One lock, two names for its folder: a waiter that names it through
+    // a link to the folder reaches the same stale directory as one that
+    // names the folder itself.
+    const real = join(root, "real");
+    mkdirSync(real);
+    const linked = join(root, "linked");
+    fs.symlinkSync(real, linked, process.platform === "win32" ? "junction" : "dir");
+    const target = join(real, "notes.md");
+    const lockPath = staleLock(target);
+    // The first waiter holds its claim and has looked again at the stale
+    // directory; from inside that second look, after it has read the
+    // directory, the waiter through the link asks for the lock.
+    const realLstat = fs.lstatSync;
+    let looks = 0;
+    let other: unknown = null;
+    let otherRelease: (() => void) | undefined;
+    const spy = spyOn(fs, "lstatSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const stat = (realLstat as (...args: unknown[]) => unknown)(path, ...rest);
+      if (String(path) === lockPath && (looks += 1) === 2) {
+        try {
+          otherRelease = lockDirSync(join(linked, "notes.md"), { stale: STALE });
+        } catch (err) {
+          other = err;
+        }
+      }
+      return stat;
+    }) as typeof fs.lstatSync);
+    let release: (() => void) | undefined;
+    let caught: unknown;
+    try {
+      release = lockDirSync(target, { stale: STALE });
+    } catch (err) {
+      caught = err;
+    }
+    spy.mockRestore();
+    const held = directoryAt(lockPath);
+    otherRelease?.();
+    release?.();
+    // Non-vacuous: the waiter through the link asked inside the second look.
+    expect(looks).toBeGreaterThanOrEqual(2);
+    expect(caught).toBeUndefined();
+    // One holder: the waiter through the link is refused, not handed a
+    // lock whose directory the first waiter then removes and makes again.
+    expect(otherRelease).toBeUndefined();
+    expect((other as NodeJS.ErrnoException | null)?.code).toBe("ELOCKED");
+    expect(held).not.toBeNull();
+    expect(readdirSync(real)).toEqual([]);
+  });
+
+  test("an attempt retried after its probe failed takes a stale lock over with the same checks", async () => {
+    const target = join(root, "retried.md");
+    const lockPath = `${resolve(target)}.lock`;
+    // The first attempt makes the lock directory, and the library's probe
+    // of it fails: the library removes the directory it made and answers
+    // the error, which this caller retries. Before the retry another
+    // holder's lock is left at the name, stale. The retry's look at it
+    // answers only after a third waiter has taken that stale lock over.
+    const realStat = fs.stat;
+    let stats = 0;
+    let third: (() => void) | undefined;
+    const spy = spyOn(fs, "stat").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) !== lockPath) {
+        return (realStat as (...args: unknown[]) => unknown)(path, ...rest);
+      }
+      stats += 1;
+      const answer = rest.pop() as (err: NodeJS.ErrnoException | null, stat?: fs.Stats) => void;
+      if (stats === 1) {
+        process.nextTick(
+          answer,
+          Object.assign(new Error("simulated probe I/O failure"), { code: "EIO" }),
+        );
+        return undefined;
+      }
+      return (realStat as (...args: unknown[]) => unknown)(
+        path,
+        ...rest,
+        (err: NodeJS.ErrnoException | null, stat: fs.Stats) => {
+          if (stats === 2) third = lockDirSync(target, { stale: STALE });
+          answer(err, stat);
+        },
+      );
+    }) as typeof fs.stat);
+    let release: (() => Promise<void>) | undefined;
+    let caught: unknown;
+    try {
+      release = await lockDir(target, {
+        stale: STALE,
+        retries: 1,
+        minTimeoutMs: 1,
+        maxTimeoutMs: 1,
+        retryOnError: (err) => {
+          if (codeOf(err) === "EIO") staleLock(target);
+          return true;
+        },
+      });
+    } catch (err) {
+      caught = err;
+    }
+    spy.mockRestore();
+    const held = directoryAt(lockPath);
+    await release?.();
+    // Non-vacuous: the third waiter took the stale lock over inside the retry's look.
+    expect(third).toBeDefined();
+    // One holder: the retry is refused, the third waiter's lock stands.
+    expect(release).toBeUndefined();
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("ELOCKED");
+    expect(held).not.toBeNull();
+    third?.();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a stale window of a fractional millisecond count takes a stale lock over as the library judges it", () => {
+    const target = join(root, "fraction.md");
+    staleLock(target);
+    const release = lockDirSync(target, { stale: 2_000.5 });
+    release();
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("a window shorter than the library's least is judged at that least, so a lock its holder refreshed since stands", () => {
+    // The library judges a lock stale only past 2000 ms whatever it is
+    // given. Its look finds the lock stale; before its removal the holder
+    // refreshes it, so the lock is 800 ms old: fresh to the library.
+    const target = join(root, "short.md");
+    const lockPath = staleLock(target);
+    const realStatSync = fs.statSync;
+    let refreshed = false;
+    const spy = spyOn(fs, "statSync").mockImplementation(((path, ...rest: unknown[]) => {
+      const stat = (realStatSync as (...args: unknown[]) => unknown)(path, ...rest);
+      if (String(path) === lockPath && !refreshed) {
+        refreshed = true;
+        const recent = new Date(Date.now() - 800);
+        utimesSync(lockPath, recent, recent);
+      }
+      return stat;
+    }) as typeof fs.statSync);
+    const held = directoryAt(lockPath);
+    let caught: unknown;
+    let release: (() => void) | undefined;
+    try {
+      release = lockDirSync(target, { stale: 500 });
+    } catch (err) {
+      caught = err;
+    }
+    spy.mockRestore();
+    release?.();
+    // Non-vacuous: the holder refreshed its lock after the library's look.
+    expect(refreshed).toBe(true);
+    expect(release).toBeUndefined();
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("ELOCKED");
+    expect(directoryAt(lockPath)).toBe(held);
+  });
+
+  test("an attempt retried after its probe and the probe's clean-up both failed takes its stale leftover over with the same checks", async () => {
+    const target = join(root, "leftover.md");
+    const lockPath = `${resolve(target)}.lock`;
+    // The first attempt makes the lock directory, the library's probe of
+    // it fails, and so does the removal of the directory it made: the
+    // directory stays at the name. Before the retry it goes stale. The
+    // retry's look at it answers only after a third waiter has taken that
+    // stale directory over and made its own lock.
+    const realStat = fs.stat;
+    const realRmdir = fs.rmdirSync;
+    let stats = 0;
+    let removalRefused = false;
+    let third: (() => void) | undefined;
+    const statSpy = spyOn(fs, "stat").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) !== lockPath) {
+        return (realStat as (...args: unknown[]) => unknown)(path, ...rest);
+      }
+      stats += 1;
+      const answer = rest.pop() as (err: NodeJS.ErrnoException | null, stat?: fs.Stats) => void;
+      if (stats === 1) {
+        process.nextTick(
+          answer,
+          Object.assign(new Error("simulated probe I/O failure"), { code: "EIO" }),
+        );
+        return undefined;
+      }
+      return (realStat as (...args: unknown[]) => unknown)(
+        path,
+        ...rest,
+        (err: NodeJS.ErrnoException | null, stat: fs.Stats) => {
+          if (stats === 2) third = lockDirSync(target, { stale: STALE });
+          answer(err, stat);
+        },
+      );
+    }) as typeof fs.stat);
+    const rmdirSpy = spyOn(fs, "rmdirSync").mockImplementation(((path, ...rest: unknown[]) => {
+      if (String(path) === lockPath && !removalRefused) {
+        removalRefused = true;
+        throw Object.assign(new Error("simulated removal failure"), { code: "EBUSY" });
+      }
+      return (realRmdir as (...args: unknown[]) => unknown)(path, ...rest);
+    }) as typeof fs.rmdirSync);
+    let release: (() => Promise<void>) | undefined;
+    let caught: unknown;
+    try {
+      release = await lockDir(target, {
+        stale: STALE,
+        retries: 1,
+        minTimeoutMs: 1,
+        maxTimeoutMs: 1,
+        retryOnError: (err) => {
+          if (codeOf(err) === "EIO") {
+            const old = new Date(Date.now() - 5_000);
+            utimesSync(lockPath, old, old);
+          }
+          return true;
+        },
+      });
+    } catch (err) {
+      caught = err;
+    }
+    statSpy.mockRestore();
+    rmdirSpy.mockRestore();
+    const held = directoryAt(lockPath);
+    await release?.();
+    // Non-vacuous: the clean-up was refused, and the third waiter took the
+    // leftover over inside the retry's look.
+    expect(removalRefused).toBe(true);
+    expect(third).toBeDefined();
+    // One holder: the retry is refused, the third waiter's lock stands.
+    expect(release).toBeUndefined();
+    expect((caught as NodeJS.ErrnoException | undefined)?.code).toBe("ELOCKED");
+    expect(held).not.toBeNull();
+    third?.();
+    expect(readdirSync(root)).toEqual([]);
+  });
+});
+
+describe("what the lock library learns of a file system", () => {
+  test("two first takes on file systems of different time precision both hold their lock", async () => {
+    // A fresh copy of the lock module: nothing learned yet.
+    const fresh = (await import(
+      `../../src/core/fs-lock.ts?precision-${Date.now()}`
+    )) as typeof import("../../src/core/fs-lock.ts");
+    const fine = join(root, "fine");
+    const coarse = join(root, "coarse");
+    mkdirSync(fine);
+    mkdirSync(coarse);
+    // The folder `coarse` keeps modification times to the second, as FAT
+    // and some network mounts do.
+    const realStat = fs.stat;
+    const spy = spyOn(fs, "stat").mockImplementation(((path, ...rest: unknown[]) => {
+      if (!String(path).startsWith(coarse)) {
+        return (realStat as (...args: unknown[]) => unknown)(path, ...rest);
+      }
+      const answer = rest.pop() as (err: NodeJS.ErrnoException | null, stat?: fs.Stats) => void;
+      return (realStat as (...args: unknown[]) => unknown)(
+        path,
+        ...rest,
+        (err: NodeJS.ErrnoException | null, stat: fs.Stats) => {
+          if (err !== null) return answer(err);
+          const second = new Date(Math.floor(stat.mtime.getTime() / 1000) * 1000);
+          answer(
+            null,
+            new Proxy(stat, {
+              get: (of, key) =>
+                key === "mtime"
+                  ? second
+                  : key === "mtimeMs"
+                    ? second.getTime()
+                    : (Reflect.get(of, key) as unknown),
+            }),
+          );
+        },
+      );
+    }) as typeof fs.stat);
+    const options = { stale: 10_000, retries: 0, minTimeoutMs: 1, maxTimeoutMs: 1 };
+    const takes = await Promise.allSettled([
+      fresh.lockDir(join(fine, "a.md"), options),
+      fresh.lockDir(join(coarse, "b.md"), options),
+    ]);
+    spy.mockRestore();
+    await Promise.all(takes.map((take) => (take.status === "fulfilled" ? take.value() : null)));
+    // A lock the library made is never answered as a failure.
+    for (const target of [join(fine, "a.md"), join(coarse, "b.md")]) {
+      try {
+        lockfile.unlockSync(target, { realpath: false });
+      } catch {
+        // Released above.
+      }
+    }
+    expect(takes.map((take) => take.status)).toEqual(["fulfilled", "fulfilled"]);
+    expect(readdirSync(fine)).toEqual([]);
+    expect(readdirSync(coarse)).toEqual([]);
+  });
+});
+
+function codeOf(err: unknown): string | undefined {
+  return (err as NodeJS.ErrnoException | null)?.code;
+}
 
 describe("a record that cannot be written into a lock name", () => {
   test("the write's error is the answer, and the file the create made is gone", () => {

@@ -731,10 +731,10 @@ export class MCPServer {
     // stdio request keep the config identity, as the writers do
     // (`requestIdentity.via === "token"` is the rule they share). The
     // token's agent is named as minted, also a placeholder such as
-    // `codex`, because that is what the request context and the writers
-    // that take it from there record (`brain_feedback`,
-    // `brain_apply_evidence`, `brain_expire`); `brain_note` alone passes it
-    // through the placeholder filter and records the config identity.
+    // `codex` on a token minted before the mint refused such names,
+    // because that is what the request context and the writers that take
+    // it from there record (`brain_feedback`, `brain_apply_evidence`,
+    // `brain_expire`, `brain_note`).
     const identity =
       requestIdentity?.via === "token"
         ? requestIdentity.agent

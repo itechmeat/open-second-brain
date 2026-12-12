@@ -7,11 +7,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
+import { appendBrainNote, brainNotePrivacy } from "../../../src/core/brain/note.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -93,5 +93,40 @@ describe("appendBrainNote", () => {
       now: new Date("2026-05-20T02:00:00Z"),
     });
     expect(res.agent).toBe("explicit-name");
+  });
+});
+
+describe("brainNotePrivacy", () => {
+  let vault: string;
+  beforeEach(() => {
+    vault = mkdtempSync(join(tmpdir(), "o2b-brain-note-privacy-"));
+    bootstrap(vault);
+    mkdirSync(join(vault, "Private"), { recursive: true });
+    writeFileSync(join(vault, "Private", "secret.md"), "---\nvisibility: [private]\n---\nbody\n");
+  });
+  afterEach(() => {
+    rmSync(vault, { recursive: true, force: true });
+  });
+
+  test("judges the agent a token names, as it judges a caller's agent argument", () => {
+    const privateLink = "[[Private/secret.md]]";
+    // The agent argument names the private page: the note is private.
+    expect(brainNotePrivacy(vault, { text: "plain", agent: privateLink })()).toBe(true);
+    // The token's agent is the agent the note records: the same verdict.
+    expect(
+      brainNotePrivacy(vault, { text: "plain", subject: { via: "token", agent: privateLink } })(),
+    ).toBe(true);
+    // An ordinary agent name keeps the note open, by argument or by token.
+    expect(brainNotePrivacy(vault, { text: "plain", agent: "bob" })()).toBe(false);
+    expect(
+      brainNotePrivacy(vault, { text: "plain", subject: { via: "token", agent: "bob" } })(),
+    ).toBe(false);
+    // A shared key names nobody of its own: its subject is not the note's agent.
+    expect(
+      brainNotePrivacy(vault, {
+        text: "plain",
+        subject: { via: "shared-key", agent: privateLink },
+      })(),
+    ).toBe(false);
   });
 });

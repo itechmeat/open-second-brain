@@ -1,0 +1,111 @@
+/**
+ * The doctor's row for MCP tokens minted under a placeholder agent name.
+ *
+ * A token minted for `codex` authenticates its holder as a name the
+ * identity layer treats as absent, so every log line of that caller is
+ * one that nobody in particular wrote. The mint refuses such a name; a
+ * token minted before it did keeps working, and this row is what names
+ * it. It reports and never edits: which name replaces the placeholder
+ * is the operator's decision.
+ */
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runStoreSideDoctor } from "../../../../src/core/brain/doctor/store-side-pass.ts";
+import { deviceTokenStorePath } from "../../../../src/core/brain/secrets/device-token-path.ts";
+import {
+  formatPlaceholderAgentTokens,
+  MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
+} from "../../../../src/core/brain/doctor/mcp-token-agent-check.ts";
+import { tokenStorePath } from "../../../../src/core/brain/secrets/store.ts";
+import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
+import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
+
+let vault: string;
+
+beforeEach(() => {
+  vault = mkdtempSync(join(tmpdir(), "o2b-mcp-token-agent-"));
+  // The Brain layer of an unswitched machine: the token map is the vault's.
+  mkdirSync(join(vault, "Brain"), { recursive: true });
+});
+
+afterEach(() => {
+  rmSync(vault, { recursive: true, force: true });
+});
+
+function findings(): ReadonlyArray<DoctorIssue> {
+  const report = runDoctor(vault);
+  return [...report.warnings, ...report.errors].filter(
+    (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
+  );
+}
+
+describe("the doctor's row for tokens under a placeholder agent name", () => {
+  test("is silent with no token map, and with tokens under real names", () => {
+    expect(findings()).toEqual([]);
+    plantAgentToken(vault, "mcp_token_bob", "bob");
+    expect(findings()).toEqual([]);
+  });
+
+  test("names each active token under a placeholder name and what replaces it", () => {
+    plantAgentToken(vault, "mcp_token_bob", "bob");
+    plantAgentToken(vault, "mcp_token_codex", "codex");
+    const found = findings();
+    expect(found).toHaveLength(1);
+    expect(found[0]!.severity).toBe("warning");
+    expect(found[0]!.path).toBe(tokenStorePath(vault));
+    const message = found[0]!.message;
+    expect(message).toContain("mcp_token_codex");
+    expect(message).toContain('"codex"');
+    expect(message).toContain("placeholder");
+    expect(message).toContain("revoke");
+    expect(message).not.toContain("mcp_token_bob");
+  });
+
+  test("is silent once such a token is revoked", () => {
+    plantAgentToken(vault, "mcp_token_codex", "codex", "revoked");
+    expect(findings()).toEqual([]);
+  });
+});
+
+describe("the row on a machine whose brain is the store", () => {
+  test("the store-side pass with no vault names a token of the device's map", () => {
+    const configDir = join(vault, "device-config");
+    mkdirSync(configDir, { recursive: true });
+    const configPath = join(configDir, "config.yaml");
+    // The device copy of the token map, the one a switched machine serves.
+    plantAgentToken(vault, "mcp_token_codex", "codex");
+    copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
+    const report = runStoreSideDoctor({ configPath }, null);
+    const found = [...report.warnings, ...report.errors].filter(
+      (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.path).toBe(deviceTokenStorePath(configPath));
+    expect(found[0]!.message).toContain("mcp_token_codex");
+  });
+});
+
+describe("the sentence of the row", () => {
+  test("counts the tokens it does not name", () => {
+    const named = ['mcp_token_codex ("codex")', 'mcp_token_bot ("bot")'];
+    const message = formatPlaceholderAgentTokens(named, 7);
+    expect(message).toContain('mcp_token_codex ("codex"), mcp_token_bot ("bot") and 5 more');
+    expect(message).toContain("7 active MCP tokens were minted");
+    expect(message).toContain("revoke each");
+    expect(message).not.toContain("Its calls");
+  });
+
+  test("reads as one token when there is one", () => {
+    const message = formatPlaceholderAgentTokens(['mcp_token_codex ("codex")'], 1);
+    expect(message).toBe(
+      "1 active MCP token was minted under a placeholder agent name, which the identity layer " +
+        'treats as absent: mcp_token_codex ("codex"). Its calls are recorded under a name that ' +
+        "is nobody in particular; mint a token for a real agent name and revoke it",
+    );
+  });
+});

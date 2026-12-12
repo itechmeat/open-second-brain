@@ -11,6 +11,13 @@
  * store's `log` shards are unchanged (their sizes and mtimes), so an event
  * appended during the pass is seen. The cache lives only inside a pass and
  * holds a few stores at most; outside a pass every call reads.
+ *
+ * A pass that reads the whole log ({@link withWholeLogReadPass}, a session
+ * start hook) keeps its one reading also while other processes append to
+ * the log: only an append of the hook's own process ends it. The hook
+ * reads everything before it writes anything, and a session's capture
+ * appends beside it; chasing that append made its next reader read the
+ * whole log a second time.
  */
 
 import { activeStoreReadView } from "../store/read/read-view.ts";
@@ -18,6 +25,7 @@ import { legacyVaultOf } from "./no-vault.ts";
 import { statSync } from "node:fs";
 
 import { STORE_PARTITIONS } from "../store/constants.ts";
+import { ownAppendCount } from "../store/own-appends.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";
 import { readSource } from "../store/read/read-context.ts";
 import { listShards } from "../store/shard-list.ts";
@@ -55,7 +63,21 @@ const PASS_CACHE_LIMIT = 4;
 
 interface CachedDays {
   readonly fingerprint: string;
+  /** Appends this process had noted when the days were read (`own-appends.ts`). */
+  readonly ownAppends: number;
   readonly days: LogDay[];
+}
+
+/**
+ * Whether a pass may serve `cached` now that the log's fingerprint is
+ * `fingerprint`: any pass while the log shards are unchanged; a pass that
+ * reads the whole log also while this process appended nothing since the
+ * days were read, whatever other processes appended.
+ */
+function servesDays(cached: CachedDays, fingerprint: string): boolean {
+  return (
+    cached.fingerprint === fingerprint || (passReadsWhole && cached.ownAppends === ownAppendCount())
+  );
 }
 
 /** The open read pass's cache, by store root and vault; `null` outside a pass. */
@@ -100,11 +122,15 @@ export function withLogReadPass<T>(fn: () => T): T {
 /**
  * {@link withLogReadPass} for asynchronous work, reading the log at most
  * once: every read in it, a read of some event types included, is served
- * from one read of the whole log while its shards are unchanged. For a
- * caller whose readers need the whole log anyway (a session start hook:
- * the digest notice reads the dream events, the active and lessons
- * digests the whole log), so holding it costs nothing more. Inside an
- * open pass it runs `fn` in that pass.
+ * from one read of the whole log. For a caller whose readers need the
+ * whole log anyway (a session start hook: the digest notice reads the
+ * dream events, the active and lessons digests the whole log), so holding
+ * it costs nothing more. Inside an open pass it runs `fn` in that pass.
+ *
+ * What the pass read is what the pass keeps: an event another process
+ * appends to the log while the pass runs is read by the next one, not
+ * chased by every reader after it. An event this process appends is seen
+ * by the readers after it, as in any pass.
  *
  * When the outermost pass ends, what the reads in it verified is written
  * to this machine's memory of verified prefixes (`verified-prefixes.ts`,
@@ -177,11 +203,14 @@ export function storeLogDays(vault: string | null, context: LogDaysContext = {})
   const typesKey = types === undefined ? "*" : [...types].toSorted().join(",");
   // A dream window's view (`read-view.ts`) reads another log than the whole one.
   const viewKey = activeStoreReadView()?.token ?? "";
-  const key = `${source.store.root}\u0000${vault}\u0000${typesKey}\u0000${viewKey}`;
+  // By store id as well as by root: a whole-log pass keeps its reading
+  // whatever other processes append, and must not keep it across a store
+  // put in place of the one it read.
+  const key = `${source.store.storeId}\u0000${source.store.root}\u0000${vault}\u0000${typesKey}\u0000${viewKey}`;
   const fingerprint = logFingerprint(source.store);
   const cached = passCache.get(key);
   let days: LogDay[];
-  if (cached !== undefined && cached.fingerprint === fingerprint) {
+  if (cached !== undefined && servesDays(cached, fingerprint)) {
     stats.cacheHits += 1;
     days = cached.days;
   } else {
@@ -190,7 +219,7 @@ export function storeLogDays(vault: string | null, context: LogDaysContext = {})
       const oldest = passCache.keys().next().value;
       if (oldest !== undefined) passCache.delete(oldest);
     }
-    passCache.set(key, { fingerprint, days });
+    passCache.set(key, { fingerprint, ownAppends: ownAppendCount(), days });
   }
   return types === asked ? days : daysOfTypes(days, asked!);
 }

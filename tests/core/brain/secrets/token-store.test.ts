@@ -28,6 +28,7 @@ import lockfile from "proper-lockfile";
 
 import {
   MCP_TOKENS_SCHEMA_VERSION,
+  McpTokenPlaceholderAgentError,
   ROTATION_GRACE_MS,
   TOKEN_PREFIX_LENGTH,
   listAgentTokens,
@@ -43,6 +44,7 @@ import {
   withSecretsLock,
 } from "../../../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
+import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 
 let tempRoot: string;
@@ -69,7 +71,7 @@ function hashOf(material: string): string {
   return createHash("sha256").update(material).digest("hex");
 }
 
-function mint(name = "mcp_token_codex", agent = "codex") {
+function mint(name = "mcp_token_bob", agent = "bob") {
   return mintAgentToken(vault, name, agent);
 }
 
@@ -94,8 +96,8 @@ describe("mintAgentToken", () => {
     const { tokenMaterial, record } = mint();
     expect(tokenMaterial).toMatch(/^o2bt_/);
     expect(record).toMatchObject({
-      name: "mcp_token_codex",
-      agent: "codex",
+      name: "mcp_token_bob",
+      agent: "bob",
       status: "active",
       token_hash: hashOf(tokenMaterial),
       created_at: expect.any(String),
@@ -112,7 +114,7 @@ describe("mintAgentToken", () => {
       tokens: Record<string, { token_hash: string }>;
     };
     expect(parsed.version).toBe(MCP_TOKENS_SCHEMA_VERSION);
-    expect(parsed.tokens["mcp_token_codex"]?.token_hash).toBe(hashOf(tokenMaterial));
+    expect(parsed.tokens["mcp_token_bob"]?.token_hash).toBe(hashOf(tokenMaterial));
   });
 
   test("a token a released version minted, under its released prefix, still authenticates", () => {
@@ -124,11 +126,11 @@ describe("mintAgentToken", () => {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as {
       tokens: Record<string, { token_hash: string; token_prefix: string }>;
     };
-    parsed.tokens["mcp_token_codex"]!.token_hash = hashOf(released);
-    parsed.tokens["mcp_token_codex"]!.token_prefix = released.slice(0, TOKEN_PREFIX_LENGTH);
+    parsed.tokens["mcp_token_bob"]!.token_hash = hashOf(released);
+    parsed.tokens["mcp_token_bob"]!.token_prefix = released.slice(0, TOKEN_PREFIX_LENGTH);
     writeFileSync(path, JSON.stringify(parsed));
     for (const _read of [1, 2]) {
-      expect(resolveAgentForToken(vault, released)).toMatchObject({ agent: "codex" });
+      expect(resolveAgentForToken(vault, released)).toMatchObject({ agent: "bob" });
     }
     expect(resolveAgentForToken(vault, tokenMaterial)).toBeNull();
   });
@@ -147,11 +149,43 @@ describe("mintAgentToken", () => {
   });
 
   test("names validate mcp_token_<slug> in the $secret: grammar", () => {
-    expect(() => mint("codex")).toThrow(/name/);
+    expect(() => mint("bob")).toThrow(/name/);
     expect(() => mint("mcp_token_")).toThrow(/name/);
     expect(() => mint("MCP_TOKEN_CODEX")).toThrow(/name/);
-    expect(() => mint("mcp-token-codex")).toThrow(/name/);
-    expect(() => mint("mcp_token_codex", " ")).toThrow(/agent/);
+    expect(() => mint("mcp-token-bob")).toThrow(/name/);
+    expect(() => mint("mcp_token_bob", " ")).toThrow(/agent/);
+  });
+
+  test("a placeholder agent name is refused in every spelling, and nothing is written", () => {
+    for (const agent of ["codex", "Codex", "codex_cli", "@codex", "claude-code", " codex "]) {
+      let thrown: unknown;
+      try {
+        mintAgentToken(vault, "mcp_token_codex", agent);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(McpTokenPlaceholderAgentError);
+      // The sentence a token mint gives the operator, wherever it is run.
+      expect((thrown as Error).message).toBe(
+        `minting mcp_token_codex requires a real agent identity: ${JSON.stringify(agent.trim())} is ` +
+          "a placeholder name the identity layer treats as absent. Re-run with --agent <name>.",
+      );
+    }
+    expect(existsSync(tokenStorePath(vault))).toBe(false);
+    expect(auditActions()).toEqual([]);
+  });
+
+  test("a token minted under a placeholder name before the refusal keeps authenticating and rotating", () => {
+    const tokenMaterial = plantAgentToken(vault, "mcp_token_codex", "codex");
+    expect(resolveAgentForToken(vault, tokenMaterial)).toEqual({
+      agent: "codex",
+      name: "mcp_token_codex",
+    });
+    const rotated = rotateAgentToken(vault, "mcp_token_codex");
+    expect(resolveAgentForToken(vault, rotated.tokenMaterial)).toEqual({
+      agent: "codex",
+      name: "mcp_token_codex",
+    });
   });
 
   test("an existing name refuses mint and names rotate", () => {
@@ -175,12 +209,9 @@ describe("mintAgentToken", () => {
   });
 
   test("two named tokens coexist and land one mint audit record each", () => {
-    mint("mcp_token_codex", "codex");
+    mint("mcp_token_bob", "bob");
     mint("mcp_token_grok", "grok");
-    expect(listAgentTokens(vault).map((t) => t.name)).toEqual([
-      "mcp_token_codex",
-      "mcp_token_grok",
-    ]);
+    expect(listAgentTokens(vault).map((t) => t.name)).toEqual(["mcp_token_bob", "mcp_token_grok"]);
     expect(auditActions().filter((a) => a === "mcp_token_minted")).toHaveLength(2);
   });
 });
@@ -188,10 +219,10 @@ describe("mintAgentToken", () => {
 describe("listAgentTokens", () => {
   test("sorted by name, never carrying the material", () => {
     const grok = mint("mcp_token_grok", "grok");
-    const codex = mint("mcp_token_codex", "codex");
+    const bob = mint("mcp_token_bob", "bob");
     const listed = listAgentTokens(vault);
-    expect(listed.map((t) => t.name)).toEqual(["mcp_token_codex", "mcp_token_grok"]);
-    expect(JSON.stringify(listed)).not.toContain(codex.tokenMaterial);
+    expect(listed.map((t) => t.name)).toEqual(["mcp_token_bob", "mcp_token_grok"]);
+    expect(JSON.stringify(listed)).not.toContain(bob.tokenMaterial);
     expect(JSON.stringify(listed)).not.toContain(grok.tokenMaterial);
   });
 });
@@ -200,8 +231,8 @@ describe("resolveAgentForToken", () => {
   test("matches the presented material by hash; unknown material answers null", () => {
     const { tokenMaterial } = mint();
     expect(resolveAgentForToken(vault, tokenMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
     expect(resolveAgentForToken(vault, fakeCredential("o2bt_", "unknown-material"))).toBeNull();
     expect(resolveAgentForToken(vault, "")).toBeNull();
@@ -210,15 +241,15 @@ describe("resolveAgentForToken", () => {
 
   test("a revoked token answers null, exactly like an unknown one", () => {
     const { tokenMaterial } = mint();
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(true);
+    expect(revokeAgentToken(vault, "mcp_token_bob")).toBe(true);
     expect(resolveAgentForToken(vault, tokenMaterial)).toBeNull();
     expect(listAgentTokens(vault)[0]?.status).toBe("revoked");
   });
 
   test("a rotation takes effect on the next call without any restart, with the previous material alive through the grace window", () => {
     const first = mint();
-    expect(resolveAgentForToken(vault, first.tokenMaterial)?.agent).toBe("codex");
-    const second = rotateAgentToken(vault, "mcp_token_codex");
+    expect(resolveAgentForToken(vault, first.tokenMaterial)?.agent).toBe("bob");
+    const second = rotateAgentToken(vault, "mcp_token_bob");
     expect(second.record.status).toBe("active");
     expect(second.record.rotated_at).toEqual(expect.any(String));
     // The store records the hash it replaced, so the old material can
@@ -229,12 +260,12 @@ describe("resolveAgentForToken", () => {
     // resolve - and the old one keeps authenticating beside it, so the
     // caller holding it does not fail while the new one is placed.
     expect(resolveAgentForToken(vault, second.tokenMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
     expect(resolveAgentForToken(vault, first.tokenMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
 
     // The window is bounded: past rotated_at + ROTATION_GRACE_MS the old
@@ -243,27 +274,27 @@ describe("resolveAgentForToken", () => {
     setTokenStoreClock(() => Date.now() + ROTATION_GRACE_MS + 1_000);
     expect(resolveAgentForToken(vault, first.tokenMaterial)).toBeNull();
     expect(resolveAgentForToken(vault, second.tokenMaterial)).toEqual({
-      agent: "codex",
-      name: "mcp_token_codex",
+      agent: "bob",
+      name: "mcp_token_bob",
     });
   });
 
   test("a second rotation moves the grace to the newest replaced hash; the older material dies at once", () => {
     const first = mint();
-    const second = rotateAgentToken(vault, "mcp_token_codex");
-    const third = rotateAgentToken(vault, "mcp_token_codex");
+    const second = rotateAgentToken(vault, "mcp_token_bob");
+    const third = rotateAgentToken(vault, "mcp_token_bob");
     expect(third.record.rotated_from_hash).toBe(second.record.token_hash);
     // Only the PREVIOUS hash is kept: the first material, already two
     // generations old, resolves like an unknown one immediately.
     expect(resolveAgentForToken(vault, first.tokenMaterial)).toBeNull();
-    expect(resolveAgentForToken(vault, second.tokenMaterial)?.agent).toBe("codex");
-    expect(resolveAgentForToken(vault, third.tokenMaterial)?.agent).toBe("codex");
+    expect(resolveAgentForToken(vault, second.tokenMaterial)?.agent).toBe("bob");
+    expect(resolveAgentForToken(vault, third.tokenMaterial)?.agent).toBe("bob");
   });
 
   test("revocation stays immediate across a rotation's grace window", () => {
     const first = mint();
-    const second = rotateAgentToken(vault, "mcp_token_codex");
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(true);
+    const second = rotateAgentToken(vault, "mcp_token_bob");
+    expect(revokeAgentToken(vault, "mcp_token_bob")).toBe(true);
     expect(resolveAgentForToken(vault, first.tokenMaterial)).toBeNull();
     expect(resolveAgentForToken(vault, second.tokenMaterial)).toBeNull();
   });
@@ -273,15 +304,15 @@ describe("resolveAgentForToken", () => {
     // while a long-lived server holds its read cache: rewrite the store
     // file out from under the cache and resolve again.
     const stale = mint();
-    expect(resolveAgentForToken(vault, stale.tokenMaterial)?.agent).toBe("codex");
+    expect(resolveAgentForToken(vault, stale.tokenMaterial)?.agent).toBe("bob");
     const elsewhere = fakeCredential("o2bt_", "rotated-elsewhere-9c22");
     const file = JSON.parse(readFileSync(tokenStorePath(vault), "utf8")) as {
       version: number;
       tokens: Record<string, unknown>;
     };
-    file.tokens["mcp_token_codex"] = {
-      name: "mcp_token_codex",
-      agent: "codex",
+    file.tokens["mcp_token_bob"] = {
+      name: "mcp_token_bob",
+      agent: "bob",
       status: "active",
       token_hash: hashOf(elsewhere),
       token_prefix: elsewhere.slice(0, TOKEN_PREFIX_LENGTH),
@@ -289,14 +320,14 @@ describe("resolveAgentForToken", () => {
     };
     writeFileSync(tokenStorePath(vault), JSON.stringify(file, null, 2) + "\n", { mode: 0o600 });
     expect(resolveAgentForToken(vault, stale.tokenMaterial)).toBeNull();
-    expect(resolveAgentForToken(vault, elsewhere)?.agent).toBe("codex");
+    expect(resolveAgentForToken(vault, elsewhere)?.agent).toBe("bob");
   });
 });
 
 describe("rotateAgentToken", () => {
   test("re-mints under the same name and keeps created_at", () => {
     const first = mint();
-    const second = rotateAgentToken(vault, "mcp_token_codex");
+    const second = rotateAgentToken(vault, "mcp_token_bob");
     expect(second.record.created_at).toBe(first.record.created_at);
     expect(second.record.token_hash).not.toBe(first.record.token_hash);
     expect(listAgentTokens(vault)).toHaveLength(1);
@@ -305,14 +336,14 @@ describe("rotateAgentToken", () => {
   test("an unknown name refuses by name; a revoked one stays revoked", () => {
     expect(() => rotateAgentToken(vault, "mcp_token_ghost")).toThrow(/unknown token/);
     mint();
-    revokeAgentToken(vault, "mcp_token_codex");
-    expect(() => rotateAgentToken(vault, "mcp_token_codex")).toThrow(/revoked/);
+    revokeAgentToken(vault, "mcp_token_bob");
+    expect(() => rotateAgentToken(vault, "mcp_token_bob")).toThrow(/revoked/);
   });
 
   test("revoke then revoke again answers true then false, one audit record", () => {
     mint();
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(true);
-    expect(revokeAgentToken(vault, "mcp_token_codex")).toBe(false);
+    expect(revokeAgentToken(vault, "mcp_token_bob")).toBe(true);
+    expect(revokeAgentToken(vault, "mcp_token_bob")).toBe(false);
     expect(auditActions().filter((a) => a === "mcp_token_revoked")).toHaveLength(1);
   });
 });
@@ -320,8 +351,8 @@ describe("rotateAgentToken", () => {
 describe("custody audit", () => {
   test("mint, rotate and revoke land no-values records; material never appears", () => {
     const minted = mint();
-    rotateAgentToken(vault, "mcp_token_codex");
-    revokeAgentToken(vault, "mcp_token_codex");
+    rotateAgentToken(vault, "mcp_token_bob");
+    revokeAgentToken(vault, "mcp_token_bob");
     const actions = auditActions();
     expect(actions).toContain("mcp_token_minted");
     expect(actions).toContain("mcp_token_rotated");
@@ -333,7 +364,7 @@ describe("custody audit", () => {
 
   test("the rotation audit row carries replaced: true", () => {
     mint();
-    rotateAgentToken(vault, "mcp_token_codex");
+    rotateAgentToken(vault, "mcp_token_bob");
     const auditDir = join(vault, "Brain", "log", "secret-custody");
     const rows = readdirSync(auditDir)
       .flatMap((f) => readFileSync(join(auditDir, f), "utf8").split("\n"))
@@ -341,7 +372,7 @@ describe("custody audit", () => {
       .map((l) => JSON.parse(l) as { action: string; details?: Record<string, unknown> });
     const rotated = rows.filter((r) => r.action === "mcp_token_rotated");
     expect(rotated).toHaveLength(1);
-    expect(rotated[0]?.details).toMatchObject({ replaced: true, agent: "codex" });
+    expect(rotated[0]?.details).toMatchObject({ replaced: true, agent: "bob" });
   });
 });
 

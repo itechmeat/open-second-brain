@@ -3,8 +3,14 @@
  * a reader that walks the log once per preference (the dream pass's
  * evidence collection) reads the store's `log` stream once per read pass,
  * sees an event appended during the pass, and reads again after the pass.
+ *
+ * A pass that reads the whole log (a session start hook) keeps its one
+ * reading while only other processes append to the log: a session's
+ * capture appends beside the hook, and chasing it read the whole log a
+ * second time.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
 
 import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
 import { dream } from "../../../src/core/brain/dream.ts";
@@ -18,8 +24,12 @@ import {
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
 import { writePreference } from "../../../src/core/brain/preference.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures/memory-twins.ts";
+
+// One test starts a process of its own; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -28,6 +38,18 @@ afterEach(() => {
 });
 
 const SLUGS = ["one", "two", "three", "four"];
+
+/** Append one apply-evidence event in a process of its own, as another session does. */
+function appendInAnotherProcess(e: StoreEnv, slug: string): void {
+  const child = Bun.spawnSync(
+    ["bun", join(import.meta.dir, "fixtures", "append-evidence-child.ts"), e.vault, slug],
+    { env: { ...process.env }, stdout: "pipe", stderr: "pipe", timeout: CLI_SPAWN_BUDGET_MS },
+  );
+  expect({ exit: child.exitCode, stderr: child.stderr.toString() }).toEqual({
+    exit: 0,
+    stderr: "",
+  });
+}
 
 function switchedWithEvidence(): StoreEnv {
   const e = makeStoreEnv("o2b-wp2b-logdays-", { dualWrite: false });
@@ -150,6 +172,37 @@ describe("a pass that reads the whole log", () => {
     expect(logReadStats().storeReads - before).toBe(1);
     // The pass ends with the promise: a later read reads again.
     expect(logDayReader(vault).dates).toEqual(wholeAlone.map((d) => d.date));
+    expect(logReadStats().storeReads - before).toBe(2);
+  });
+
+  test("an event another process appends during the pass is not chased: the log is read once", async () => {
+    env = switchedWithEvidence();
+    const vault = env.vault;
+    const before = logReadStats().storeReads;
+    await withWholeLogReadPass(async () => {
+      expect(evidenceOf(vault, "one").applied).toHaveLength(1);
+      // Between two readers of the pass, in another process.
+      appendInAnotherProcess(env!, "one");
+      expect(evidenceOf(vault, "two").applied).toHaveLength(1);
+    });
+    expect(logReadStats().storeReads - before).toBe(1);
+    // The pass kept its one reading of the log; after it the event is there.
+    expect(evidenceOf(vault, "one").applied).toHaveLength(2);
+  });
+
+  test("an event this process appends during the pass is seen, as in any pass", async () => {
+    env = switchedWithEvidence();
+    const vault = env.vault;
+    const before = logReadStats().storeReads;
+    await withWholeLogReadPass(async () => {
+      expect(evidenceOf(vault, "one").applied).toHaveLength(1);
+      appendApplyEvidence(
+        vault,
+        { pref_id: "pref-one", artifact: "[[notes/b]]", agent: "claude", result: "applied" },
+        { now: new Date("2026-11-05T10:00:00Z") },
+      );
+      expect(evidenceOf(vault, "one").applied).toHaveLength(2);
+    });
     expect(logReadStats().storeReads - before).toBe(2);
   });
 });

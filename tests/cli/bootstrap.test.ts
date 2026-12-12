@@ -647,6 +647,18 @@ describe("o2b bootstrap refusals", () => {
     expect(listAgentTokens(vault)).toHaveLength(1);
   }, 20000);
 
+  test("a mint under a blank agent is the same usage refusal, and nothing is written", async () => {
+    // A blank name is one the identity layer treats as absent, like a placeholder.
+    const blank = await runCli(bootstrapArgs(["--target", "codex", "--agent", "   ", "--token"]), {
+      env: { CODEX_HOME: codexHome },
+    });
+    expect(blank.returncode).toBe(2);
+    expect(blank.stderr).toContain("mcp_token_codex");
+    expect(blank.stderr).toContain("--agent");
+    expect(listAgentTokens(vault)).toHaveLength(0);
+    expect(existsSync(codexConfigPath())).toBe(false);
+  }, 20000);
+
   test("a corrupted receipt refuses --check through the clean error path, not a crash", async () => {
     mkdirSync(join(vault, ".open-second-brain"), { recursive: true });
     writeFileSync(receiptPath(), "{ not json");
