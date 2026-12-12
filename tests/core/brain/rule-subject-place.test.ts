@@ -245,4 +245,55 @@ describe("a batch of one project in several spellings collapses", () => {
       ),
     ).toThrow(/does not collapse to one label/u);
   });
+
+  test("an answer that drops the separators of a known name is filed under its spelling", () => {
+    appendRecords(store, [
+      {
+        partition: "shared",
+        stream: "pulse",
+        kind: "pulse-project",
+        agent: "t",
+        body: { name: "Hidden Lab", key: "hidden-lab" },
+      },
+      ...["a", "b", "c", "d", "e", "f"].map((x) =>
+        version("shared", `pref-${x}`, `Rule ${x} keeps its own words.`),
+      ),
+    ]);
+    const read = readRuleSubjects()!;
+    const at = Date.now();
+    const next = nextBatch(read, store.deviceStateDir, at, unclassifiedIds(read));
+    if (next.status !== "batch") throw new Error(next.status);
+    // Six answers, three spelled as stored and three without the space, are one label.
+    expect(() =>
+      acceptBatch(
+        read,
+        store.deviceStateDir,
+        next.batch.id,
+        next.batch.ids.map((preference, i) => ({
+          preference,
+          about: "project",
+          project: i % 2 === 0 ? "Hidden Lab" : "HiddenLab",
+        })),
+        at,
+      ),
+    ).toThrow(/does not collapse to one label/u);
+    const again = nextBatch(read, store.deviceStateDir, at, unclassifiedIds(read));
+    if (again.status !== "batch") throw new Error(again.status);
+    const accepted = acceptBatch(
+      read,
+      store.deviceStateDir,
+      again.batch.id,
+      again.batch.ids.map((preference, i) =>
+        i === 0
+          ? { preference, about: "project", project: "HiddenLab" }
+          : { preference, about: "environment" },
+      ),
+      at,
+    );
+    expect(accepted.items[0]).toEqual({
+      preference: again.batch.ids[0]!,
+      about: "project",
+      project: "Hidden Lab",
+    });
+  });
 });

@@ -135,6 +135,27 @@ export function batchProjects(read: RuleSubjectRead): string[] {
   return [...read.placement.projectNames].toSorted((a, b) => a.localeCompare(b));
 }
 
+/** A project key with its words run together (`hidden-lab` and `hiddenlab` alike). */
+function runTogether(key: string): string {
+  return key.replaceAll("-", "");
+}
+
+/**
+ * The name a `project` answer is filed under: the known name of the same
+ * key (case and separators: `atlas` for `Atlas`), else the one known name
+ * whose words, joined, are the answer's (`HiddenLab` for `Hidden Lab`),
+ * else the answer as given.
+ */
+export function filedProject(known: ReadonlyArray<string>, answer: string): string {
+  const name = answer.trim();
+  const key = projectKey(name);
+  if (key === "") return name;
+  const same = known.find((n) => projectKey(n) === key);
+  if (same !== undefined) return same;
+  const close = known.filter((n) => runTogether(projectKey(n)) === runTogether(key));
+  return close.length === 1 ? close[0]! : name;
+}
+
 /**
  * The next batch: the rules no subject classifies, that the pre-filter
  * cannot classify, that the owner did not exempt and that were not
@@ -216,11 +237,14 @@ export function batchProblem(
   }
   const decided = answers.filter((a) => a.about !== "uncertain");
   // A label is the whole answer: whom, and the facet or the project, the
-  // project by its key, as the verdict files it (`atlas` and `ATLAS` are
-  // one project, one label).
+  // project by the key of the name it is filed under (`atlas`, `ATLAS` and,
+  // for a known `Hidden Lab`, `HiddenLab` are each one project, one label).
+  const known = read.placement.projectNames;
   const labels = decided.map(
     (a) =>
-      `${a.about}/${a.facet ?? ""}/${a.about === "project" ? projectKey(a.project ?? "") : ""}`,
+      `${a.about}/${a.facet ?? ""}/${
+        a.about === "project" ? projectKey(filedProject(known, a.project ?? "")) : ""
+      }`,
   );
   if (decided.length >= COLLAPSE_MIN && new Set(labels).size === 1) {
     return `all ${decided.length} answers are ${labels[0]!.replace(/\/+$/u, "")}: a batch of different rules does not collapse to one label`;
@@ -294,8 +318,9 @@ export function acceptBatch(
   const uncertainIds: string[] = [];
   const items: ClassifyItem[] = [];
   // A project the store knows is filed under the name it knows, whatever
-  // the case and separators of the answer (`atlas`, `Atlas`): one section.
-  const known = new Map(read.placement.projectNames.map((n) => [projectKey(n), n] as const));
+  // the case and separators of the answer (`atlas`, `Atlas`, `HiddenLab`
+  // for `Hidden Lab`): one section.
+  const known = read.placement.projectNames;
   for (const a of answers) {
     if (a.about === "uncertain") {
       uncertainIds.push(a.preference);
@@ -305,9 +330,7 @@ export function acceptBatch(
       preference: a.preference,
       about: a.about,
       ...(a.about === "person" ? { facet: a.facet as ClassifyItem["facet"] } : {}),
-      ...(a.about === "project"
-        ? { project: known.get(projectKey(a.project ?? "")) ?? (a.project ?? "").trim() }
-        : {}),
+      ...(a.about === "project" ? { project: filedProject(known, a.project ?? "") } : {}),
     });
   }
   return {
