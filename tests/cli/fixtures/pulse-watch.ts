@@ -62,9 +62,12 @@ export interface WatchProcess {
 }
 
 /** Run `o2b brain pulse watch` on `m` until the service names its listener's state. */
-export async function spawnWatch(m: CliMachine): Promise<WatchProcess> {
+export async function spawnWatch(
+  m: CliMachine,
+  extra: Record<string, string> = {},
+): Promise<WatchProcess> {
   const proc = Bun.spawn([process.execPath, "run", CLI_ENTRY, "brain", "pulse", "watch"], {
-    env: processEnv(m),
+    env: processEnv(m, extra),
     stdout: "pipe",
     stderr: "pipe",
   });

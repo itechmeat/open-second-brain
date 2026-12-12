@@ -726,6 +726,16 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "inside `withDestructiveSnapshot`, which the destructive-site census holds, and the " +
       "plan is re-measured inside that recovery point so a newly referenced payload survives.",
   },
+  "src/mcp/shared/server.ts": {
+    categories: [C.machineArtifact],
+    calls: ["renameSync", "unlinkSync"],
+    reason:
+      "the shared MCP process (behind OPEN_SECOND_BRAIN_SHARED_SERVER) removes its own Unix " +
+      "socket when it stops, and moves it to a name of its own when it hands over to a newer " +
+      "process, in both cases only while the file is still the one it bound (same inode). " +
+      "The socket lives in the user's runtime folder, never in a vault, and is no content a " +
+      "shared writer could author.",
+  },
   "src/core/brain/anticipatory-queue.ts": {
     categories: [C.machineArtifact, C.lockPrimitive],
     calls: ["renameSync", "unlinkSync", "writeFileSync"],
@@ -1538,8 +1548,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 91 -> 92: `src/core/brain/dream-trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 93 -> 94: the anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
+ * 94 -> 95: the shared MCP process (`src/mcp/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  */
-const DIRECT_WRITE_ROWS = 94;
+const DIRECT_WRITE_ROWS = 95;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1964,8 +1975,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
  * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/brain/anticipatory-queue.ts`), device-local machine state, no note.
+ * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/mcp/shared/server.ts`), machine state, no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 93;
+const UNSTAMPED_DIRECT_ROWS = 94;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

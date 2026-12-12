@@ -9,6 +9,7 @@
  * `secret_exec_denied`.
  */
 
+import { callerSpawnCwd } from "../../runtime/connection-context.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { escapeRegex } from "../../strings.ts";
@@ -171,6 +172,8 @@ export async function runWithSecret(
   childEnv[resolved.env_var] = resolved.value;
   const proc = Bun.spawn([...argv], {
     env: childEnv,
+    // The session's folder in the shared MCP process; inherited elsewhere.
+    ...callerSpawnCwd(),
     stdout: "pipe",
     stderr: "pipe",
   });

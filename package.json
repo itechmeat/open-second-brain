@@ -50,6 +50,10 @@
     "scripts/o2b-aider.cmd",
     "scripts/_bun-precheck.sh",
     "scripts/_macos-sqlite.sh",
+    "scripts/_shared-forward.sh",
+    "native/forward/o2b-forward.c",
+    "native/forward/build.sh",
+    "native/forward/bin/",
     "README.md",
     "LICENSE",
     "pyproject.toml",
@@ -84,6 +88,7 @@
     "check:hermes-scan": "bun run scripts/hermes-plugin-scan.ts",
     "hooks:install": "git config core.hooksPath .githooks && echo 'git hooks enabled (core.hooksPath=.githooks)'",
     "pack:check": "bun run scripts/pack-manifest.ts --check",
+    "test:mcp-modes": "bun run scripts/test-mcp-modes.ts",
     "catalog:build": "bun run scripts/feature-catalog.ts build",
     "catalog:check": "bun run scripts/feature-catalog.ts --check"
   },

@@ -62,6 +62,9 @@ export const PULSE_WATCH_UNIT_ENV: ReadonlyArray<string> = Object.freeze([
   "XDG_STATE_HOME",
   "XDG_CACHE_HOME",
   PULSE_WATCH_AUTO_ENV,
+  // The shared switch (`SHARED_SERVER_SWITCH_ENV`, `src/mcp/shared/protocol.ts`):
+  // set in the installer run, the service runs as the shared MCP process.
+  "OPEN_SECOND_BRAIN_SHARED_SERVER",
 ]);
 
 /** Whether `text` holds a control character, which no unit line can carry. */
