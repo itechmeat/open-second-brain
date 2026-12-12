@@ -64,8 +64,8 @@ first; the checks of sections 3 and 5 stand in for tests.
 
 ## 6. Summary
 
-- [ ] 6.1 Write a summary: the four files and their line counts, the result of each check of sections 3 and 5, every deviation from `design.md` with its reason, and every fact of "Context" that did not match the tree.
+- [x] 6.1 Write a summary: the four files and their line counts, the result of each check of sections 3 and 5, every deviation from `design.md` with its reason, and every fact of "Context" that did not match the tree.
 
 ## 7. Archive
 
-- [ ] 7.1 Archive the change as `openspec/project.md` describes, so that `openspec/specs/modularity-conventions/spec.md` ships with it.
+- [x] 7.1 Archive the change as `openspec/project.md` describes, so that `openspec/specs/modularity-conventions/spec.md` ships with it.
