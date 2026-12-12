@@ -126,7 +126,7 @@ The slices (`--slice`): `board` (the default), `next` (the ready list), `owed` (
 A card's project is decided once, when it is captured, in this order:
 
 1. **A name the capture gives** (`project`, or `--project` on the command line). The empty string means no project.
-2. **A linked directory**: a directory linked to the vault with `o2b brain project link` gives its project (the pointer's `project` field, else the directory's name).
+2. **A linked directory**: a directory linked to the vault with `o2b brain project link` gives its project (the pointer's `project` field, else the directory's name). A pointer in the home folder, a temp folder, a file system root or inside the vault names no project; the directory is then resolved as if it were not there. A session log the board reads is named by the same rule.
 3. **A git repository**: otherwise, the repository the directory is in gives a project named by the repository name of its network remote, else by its main checkout's directory, so every worktree and every clone of one repository is one project. A submodule is a project of its own; a bare repository `app.git` and its worktrees are the project `app`.
 4. **None.**
 
