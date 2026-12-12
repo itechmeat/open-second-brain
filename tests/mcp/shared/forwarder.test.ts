@@ -157,7 +157,7 @@ interface Session {
   readonly pid: number;
   send(frame: object): void;
   /** The next answer with `id`. */
-  answer(id: number, ms?: number): Promise<Record<string, unknown>>;
+  answer(id: number | string, ms?: number): Promise<Record<string, unknown>>;
   /** End stdin and wait for the exit code. */
   end(): Promise<number>;
   stderr(): Promise<string>;
@@ -192,8 +192,8 @@ function startSession(
     stderr: "pipe",
   });
   started.add(proc.pid);
-  const waiting = new Map<number, (frame: Record<string, unknown>) => void>();
-  const arrived = new Map<number, Record<string, unknown>>();
+  const waiting = new Map<number | string, (frame: Record<string, unknown>) => void>();
+  const arrived = new Map<number | string, Record<string, unknown>>();
   void (async () => {
     const decoder = new TextDecoder();
     let buffer = "";
@@ -207,7 +207,7 @@ function startSession(
         if (line === "") continue;
         const frame = JSON.parse(line) as Record<string, unknown>;
         const id = frame["id"];
-        if (typeof id !== "number") continue;
+        if (typeof id !== "number" && typeof id !== "string") continue;
         const waiter = waiting.get(id);
         if (waiter !== undefined) {
           waiting.delete(id);
@@ -413,6 +413,44 @@ describe.skipIf(!canRun)("forwarder", () => {
       expect(log.match(/server: listening on/g)?.length).toBe(2);
       expect(await session.end()).toBe(0);
       if (process.platform === "linux") expect(sharedPidsUnder(run).length).toBe(1);
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "a request in flight when the shared process is killed is answered with an error, and the session goes on",
+    async () => {
+      const { run, env } = runDir();
+      const session = startSession(env);
+      await handshake(session);
+      const socket = socketOf(env);
+      const before = Number((await statusOf(socket))?.["pid"]);
+      expect(before).toBeGreaterThan(0);
+      // Frozen, the process cannot answer: request 7 is in flight for certain
+      // when the process dies.
+      process.kill(before, "SIGSTOP");
+      try {
+        session.send({ jsonrpc: "2.0", id: 7, method: "tools/list" });
+        session.send({ jsonrpc: "2.0", id: "seven", method: "tools/list" });
+        await Bun.sleep(200);
+      } finally {
+        process.kill(before, "SIGKILL");
+      }
+      expect(await waitFor(() => !alive(before), 5000)).toBe(true);
+      const lost = await session.answer(7, 20_000);
+      expect(lost["result"]).toBeUndefined();
+      expect((lost["error"] as { code: number }).code).toBe(-32603);
+      expect(String((lost["error"] as { message: string }).message)).toContain("send it again");
+      const lostToo = await session.answer("seven", 20_000);
+      expect((lostToo["error"] as { code: number }).code).toBe(-32603);
+      // The session reconnected (a new shared process) and serves again.
+      session.send({ jsonrpc: "2.0", id: 8, method: "tools/list" });
+      const list = await session.answer(8, 20_000);
+      expect(((list["result"] as { tools: unknown[] }).tools ?? []).length).toBeGreaterThan(0);
+      const after = Number((await statusOf(socket))?.["pid"]);
+      expect(after).not.toBe(before);
+      expect(await session.end()).toBe(0);
+      if (process.platform === "linux") expect(sharedPidsUnder(run)).toEqual([after]);
     },
     { timeout: 60_000 },
   );

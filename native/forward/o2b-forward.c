@@ -34,9 +34,12 @@
  *    open (the shared process crashed or was drained), it connects again
  *    (starting a process if needed), sends the hello and the cached
  *    `initialize` and `notifications/initialized` lines, drops the answer to
- *    that `initialize`, and goes on. Requests in flight at the break get no
- *    answer. If no process can be reached it starts the Bun server of its
- *    own as a child and replays the same lines to it.
+ *    that `initialize`, and goes on. Lines pass whole in both directions, so
+ *    a break never leaves half a line: every request the session sent and
+ *    the server had not answered at the break is answered here with a
+ *    JSON-RPC error naming the break, before the reconnect. If no process
+ *    can be reached it starts the Bun server of its own as a child and
+ *    replays the same lines to it.
  * 5. Ends when stdin ends: it half-closes the socket, copies what is still
  *    coming to stdout, and exits when the socket ends.
  *
@@ -482,6 +485,135 @@ static int is_method(const char *line, size_t len, const char *method) {
   return 0;
 }
 
+/*
+ * The top level of one JSON-RPC line: the raw text of its "id" value (a
+ * number or a string, as written) and whether it names a "method". Nested
+ * objects and strings are skipped, so an "id" inside "params" is not
+ * mistaken for the message's own. 0 when the line is an object.
+ */
+typedef struct {
+  const char *id;
+  size_t id_len;
+  int has_method;
+} frame_t;
+
+static size_t skip_string(const char *l, size_t i, size_t len) {
+  /* l[i] is the opening quote; returns the index after the closing one. */
+  for (i++; i < len; i++) {
+    if (l[i] == '\\') i++;
+    else if (l[i] == '"') return i + 1;
+  }
+  return len;
+}
+
+static int scan_frame(const char *l, size_t len, frame_t *f) {
+  f->id = NULL;
+  f->id_len = 0;
+  f->has_method = 0;
+  size_t i = 0;
+  while (i < len && (l[i] == ' ' || l[i] == '\t' || l[i] == '\r')) i++;
+  if (i >= len || l[i] != '{') return -1;
+  i++;
+  int depth = 1;
+  int expect_key = 1;
+  const char *key = NULL;
+  size_t key_len = 0;
+  while (i < len && depth > 0) {
+    char c = l[i];
+    if (c == '"') {
+      size_t end = skip_string(l, i, len);
+      if (depth == 1 && expect_key) {
+        key = l + i + 1;
+        key_len = end - i - 2;
+      } else if (depth == 1 && key && key_len == 2 && memcmp(key, "id", 2) == 0) {
+        f->id = l + i;
+        f->id_len = end - i;
+      }
+      i = end;
+      continue;
+    }
+    if (c == '{' || c == '[') {
+      depth++;
+    } else if (c == '}' || c == ']') {
+      depth--;
+    } else if (depth == 1 && c == ':') {
+      expect_key = 0;
+      if (key && key_len == 6 && memcmp(key, "method", 6) == 0) f->has_method = 1;
+    } else if (depth == 1 && c == ',') {
+      expect_key = 1;
+      key = NULL;
+    } else if (depth == 1 && !expect_key && key && key_len == 2 && memcmp(key, "id", 2) == 0 &&
+               c != ' ' && c != '\t') {
+      size_t start = i;
+      while (i < len && l[i] != ',' && l[i] != '}' && l[i] != ' ' && l[i] != '\t') i++;
+      f->id = l + start;
+      f->id_len = i - start;
+      continue;
+    }
+    i++;
+  }
+  return 0;
+}
+
+/* The ids of requests the session sent that the server has not answered yet. */
+static char **g_pending;
+static size_t g_pending_len, g_pending_cap;
+
+static void pending_add(const char *id, size_t len) {
+  if (g_pending_len == g_pending_cap) {
+    size_t cap = g_pending_cap ? g_pending_cap * 2 : 16;
+    char **d = realloc(g_pending, cap * sizeof *d);
+    if (!d) return;
+    g_pending = d;
+    g_pending_cap = cap;
+  }
+  char *copy = strndup(id, len);
+  if (copy) g_pending[g_pending_len++] = copy;
+}
+
+static void pending_remove(const char *id, size_t len) {
+  for (size_t i = 0; i < g_pending_len; i++) {
+    if (strlen(g_pending[i]) == len && memcmp(g_pending[i], id, len) == 0) {
+      free(g_pending[i]);
+      g_pending[i] = g_pending[--g_pending_len];
+      return;
+    }
+  }
+}
+
+/* A line the session sent: a request (an id and a method) is in flight until answered. */
+static void note_outgoing(const char *line, size_t len) {
+  frame_t f;
+  if (scan_frame(line, len, &f) == 0 && f.id && f.has_method &&
+      !(f.id_len == 4 && memcmp(f.id, "null", 4) == 0))
+    pending_add(f.id, f.id_len);
+}
+
+/* A line the server sent: an answer (an id, no method) ends that request. */
+static void note_incoming(const char *line, size_t len) {
+  frame_t f;
+  if (scan_frame(line, len, &f) == 0 && f.id && !f.has_method) pending_remove(f.id, f.id_len);
+}
+
+/* Answer every request in flight with an error: the server that held it is gone. */
+static int answer_pending(void) {
+  int rc = 0;
+  for (size_t i = 0; i < g_pending_len; i++) {
+    buf_t b = {0};
+    if (buf_str(&b, "{\"jsonrpc\":\"2.0\",\"id\":") == 0 && buf_str(&b, g_pending[i]) == 0 &&
+        buf_str(&b,
+                ",\"error\":{\"code\":-32603,\"message\":\"the shared MCP server stopped while "
+                "this request ran; the session continues on a new server, and the request was "
+                "not completed: send it again\"}}\n") == 0) {
+      if (write_all(1, b.data, b.len) != 0) rc = -1;
+    }
+    free(b.data);
+    free(g_pending[i]);
+  }
+  g_pending_len = 0;
+  return rc;
+}
+
 static buf_t g_init, g_inited; /* cached handshake lines, newline included */
 
 /* Look at whole lines of stdin as they pass, to cache the handshake. */
@@ -504,6 +636,8 @@ static void watch_stdin(const char *data, size_t n) {
   g_inbuf.len = left;
   if (g_inbuf.len > LINE_MAX_BYTES) g_inbuf.len = 0; /* a giant line is never a handshake */
 }
+
+static int from_server(const char *data, size_t n);
 
 /* Start the Bun server of its own as a child on a socket pair; the pair's end, or -1. */
 static int spawn_own_child(void) {
@@ -560,13 +694,58 @@ static int reconnect(void) {
     free(line.data);
     if (g_inited.len && write_all(s, g_inited.data, g_inited.len) != 0) goto broken;
   }
-  if (rest.len && write_all(1, rest.data, rest.len) != 0) goto broken;
+  if (rest.len && from_server(rest.data, rest.len) != 0) goto broken;
   free(rest.data);
   return s;
 broken:
   free(rest.data);
   close(s);
   return -1;
+}
+
+/* Bytes of each direction since its last whole line. */
+static buf_t g_up, g_down;
+
+/* Take what came from the server: write its whole lines to the session, noting answers. */
+static int from_server(const char *data, size_t n) {
+  if (buf_add(&g_down, data, n)) return -1;
+  char *start = g_down.data;
+  char *end = g_down.data + g_down.len;
+  char *nl;
+  char *done = start;
+  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
+    note_incoming(start, (size_t)(nl - start));
+    start = nl + 1;
+    done = start;
+  }
+  int rc = 0;
+  if (done > g_down.data) rc = write_all(1, g_down.data, (size_t)(done - g_down.data));
+  size_t left = (size_t)(end - done);
+  memmove(g_down.data, done, left);
+  g_down.len = left;
+  return rc;
+}
+
+/* Take what came from the session: send its whole lines to the server, noting requests. */
+static int from_session(int s, const char *data, size_t n) {
+  if (buf_add(&g_up, data, n)) return -1;
+  char *start = g_up.data;
+  char *end = g_up.data + g_up.len;
+  char *nl;
+  char *done = start;
+  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
+    size_t len = (size_t)(nl - start) + 1;
+    watch_stdin(start, len);
+    note_outgoing(start, len - 1);
+    start = nl + 1;
+    done = start;
+  }
+  int rc = 0;
+  if (done > g_up.data) rc = write_all(s, g_up.data, (size_t)(done - g_up.data));
+  size_t left = (size_t)(end - done);
+  memmove(g_up.data, done, left);
+  g_up.len = left;
+  return rc;
 }
 
 static int copy_loop(int s) {
@@ -584,10 +763,14 @@ static int copy_loop(int s) {
       ssize_t n = read(s, chunk, sizeof chunk);
       if (n < 0 && errno == EINTR) continue;
       if (n > 0) {
-        if (write_all(1, chunk, (size_t)n) != 0) return 0; /* the host stopped reading */
+        if (from_server(chunk, (size_t)n) != 0) return 0; /* the host stopped reading */
       } else {
         close(s);
-        if (!stdin_open) return 0; /* the session's end */
+        /* Half a line from the server is half an answer: dropped, its request answered below. */
+        g_down.len = 0;
+        if (!stdin_open && g_pending_len == 0) return 0; /* the session's end */
+        if (answer_pending() != 0) return 0;
+        if (!stdin_open) return 0;
         if (++reconnects > RECONNECTS || (s = reconnect()) < 0) {
           note("lost the shared server; ending this session");
           return 1;
@@ -599,13 +782,13 @@ static int copy_loop(int s) {
       ssize_t n = read(0, chunk, sizeof chunk);
       if (n < 0 && errno == EINTR) continue;
       if (n > 0) {
-        watch_stdin(chunk, (size_t)n);
-        if (write_all(s, chunk, (size_t)n) != 0) {
+        if (from_session(s, chunk, (size_t)n) != 0) {
           /* the read side shows the break on the next turn */
           shutdown(s, SHUT_WR);
         }
       } else {
         stdin_open = 0;
+        if (g_up.len && write_all(s, g_up.data, g_up.len) == 0) g_up.len = 0;
         shutdown(s, SHUT_WR);
       }
     }
@@ -645,7 +828,7 @@ int main(int argc, char **argv) {
     close(s);
     run_own_server(h > 0 ? refusal : "the shared server did not answer the hello");
   }
-  if (rest.len && write_all(1, rest.data, rest.len) != 0) return 0;
+  if (rest.len && from_server(rest.data, rest.len) != 0) return 0;
   free(rest.data);
   return copy_loop(s);
 }
