@@ -1915,6 +1915,7 @@ src/core/view/constants.ts
 src/core/view/corrections.ts
 src/core/view/decisions-page.ts
 src/core/view/default-folder.ts
+src/core/view/edit-merge.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts
 src/core/view/lane-view-pages.ts
