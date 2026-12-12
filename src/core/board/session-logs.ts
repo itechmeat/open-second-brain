@@ -54,10 +54,12 @@
  *    it under) still matches its key by real path: the key itself first,
  *    and after a first miss every key resolved once a pass (review round
  *    2, finding 16). Nothing is rewritten.
- *    The project of an admitted log is its link's, else the board
- *    resolver's (`resolveBoardProject`, D27): a worktree of an unlinked
- *    repository `app` gives `app`, a working directory gone before the
- *    pass gives none.
+ *    The project of an admitted log is the board resolver's
+ *    (`resolveBoardProject`, D27), its link step included: a linked
+ *    folder gives the link's project (the pointer's `project` field, else
+ *    the folder's name), a pointer in the home folder or another refused
+ *    folder gives none, a worktree of an unlinked repository `app` gives
+ *    `app`, a working directory gone before the pass gives none.
  *  - **What is read** (review of WP12, rulings 5 and 7). Regular files
  *    only (`regular-file.ts`): a FIFO, a socket, a device or a directory
  *    under a root is skipped, a symlink is followed only to a regular file.
@@ -113,6 +115,7 @@ import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
+import { readBoardFold } from "./read.ts";
 import { hashRegularFile, readRegularHead } from "./regular-file.ts";
 import { readSessionPaths } from "./session-paths.ts";
 import { destinationRefusal } from "./state-destination.ts";
@@ -596,6 +599,20 @@ export async function enumerateSessionLogs(
   // (review round 2, finding 16).
   const imported = options.vault === null ? {} : readSessionLedger(options.vault).entries;
   let importedKey: ((path: string) => string | undefined) | null = null;
+  // The projects the board holds cards of, read once a pass and only when a
+  // log's folder has a key an earlier release gave otherwise (the resolver's step 5).
+  let heldKeys: ReadonlySet<string> | null = null;
+  const heldProject = (key: string): boolean => {
+    if (heldKeys === null) {
+      const read = readBoardFold(options.vault, { store: options.store });
+      heldKeys = new Set(
+        "refused" in read
+          ? []
+          : [...read.fold.cards.values()].flatMap((c) => (c.project === null ? [] : [c.project])),
+      );
+    }
+    return heldKeys.has(key);
+  };
   const seenKey = realPathKeyLookup(options.seen ?? [], realOf);
   const openKey = realPathKeyLookup(options.open ?? [], realOf);
   const offeredKey = realPathKeyLookup(options.offeredSizes?.keys() ?? [], realOf);
@@ -650,7 +667,7 @@ export async function enumerateSessionLogs(
   grown.reverse();
   /** The log `file` gives, or `null` when it is not read (too large, a dream's, unreadable). */
   const accept = async (file: Admitted): Promise<SessionLog | null> => {
-    const { cwd, session, linked } = file;
+    const { cwd, session } = file;
     const tooLarge = `${file.path}: larger than ${SESSION_LOG_HASH_MAX_BYTES} bytes, not read`;
     if (file.size > SESSION_LOG_HASH_MAX_BYTES) {
       unreadable.push(tooLarge);
@@ -663,14 +680,19 @@ export async function enumerateSessionLogs(
       return null;
     }
     const hash = hashed.hash;
-    const resolved =
-      linked !== null || cwd === null
+    // The project is named by the board resolver alone, the link included,
+    // so a log names the project a card written there names: a pointer's
+    // `project` field counts, and a pointer in a refused folder (the home
+    // folder) names none. The link above only admits the log.
+    const resolution =
+      cwd === null
         ? null
-        : (resolveBoardProject(cwd, options.vault, {
+        : resolveBoardProject(cwd, options.vault, {
             reach: TRANSPORT_REACH.local,
             homeDir: host.home,
-          })?.key ?? null);
-    const project = linked ?? resolved;
+            heldProject,
+          });
+    const project = resolution?.key ?? null;
     return {
       path: file.path,
       ...(file.read !== file.path ? { readPath: file.read } : {}),
@@ -681,7 +703,7 @@ export async function enumerateSessionLogs(
       cwd,
       mtimeMs: file.mtimeMs,
       project,
-      projectVia: linked !== null ? "linked" : resolved !== null ? "repository" : null,
+      projectVia: resolution?.via ?? null,
     };
   };
   const taken = { fresh: [] as SessionLog[], grown: [] as SessionLog[] };

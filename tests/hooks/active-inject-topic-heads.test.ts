@@ -609,4 +609,31 @@ describe("head_select at hook level", () => {
     expect(context).toContain("Memory body line.");
     expect(context.split("\n").filter((l) => /^- .*\[active\] \(/.test(l))).toHaveLength(2);
   });
+
+  test("a session in an unlinked worktree of the project's repository gets the heads and the hint", async () => {
+    // No pointer: the repository's remote names the project (change topics-by-project).
+    const work = dirname(projectDir);
+    const main = join(work, "checkout");
+    mkdirSync(join(main, ".git", "worktrees", "wt"), { recursive: true });
+    writeFileSync(
+      join(main, ".git", "config"),
+      '[remote "origin"]\n\turl = https://h/org/o2b.git\n',
+    );
+    writeFileSync(join(main, ".git", "worktrees", "wt", "commondir"), "../..\n");
+    const worktree = join(work, "feature-wt");
+    mkdirSync(worktree, { recursive: true });
+    writeFileSync(join(worktree, ".git"), `gitdir: ${join(main, ".git", "worktrees", "wt")}\n`);
+    writeActive("Memory body line.\n");
+    seedTopics(2, "project:o2b");
+    const result = await runHook({
+      hook_event_name: "SessionStart",
+      cwd: worktree,
+      session_id: "s2",
+    });
+    expect(result.exit).toBe(0);
+    const context = injected(result.stdout);
+    expect(context).toContain("## Topics in this project");
+    expect(context).toContain("pass its title or id as `topic` to `brain_note`");
+    expect(context.split("\n").filter((l) => /^- .*\[active\] \(/.test(l))).toHaveLength(2);
+  });
 });

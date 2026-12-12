@@ -13,7 +13,12 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PULSE_OUTSIDE_GROUP } from "../../../src/core/pulse/constants.ts";
-import { pulseGroupOf, pulseProjectOf } from "../../../src/core/pulse/identity.ts";
+import {
+  pulseEarlierProjectOf,
+  pulseFolderKeyOf,
+  pulseGroupOf,
+  pulseProjectOf,
+} from "../../../src/core/pulse/identity.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
@@ -197,5 +202,44 @@ describe("pulseGroupOf", () => {
     expect(pulseGroupOf(named, vault)).toBe("outside");
     expect(pulseGroupOf(named, vault)).not.toBe(PULSE_OUTSIDE_GROUP);
     expect(pulseGroupOf(null, vault)).toBeNull();
+  });
+});
+
+describe("the keys earlier releases gave", () => {
+  test("a worktree of a bare repository with an upper-case .GIT suffix keeps the earlier key", () => {
+    const { root, vault } = setup("o2b-project-bare-upper-");
+    // A bare repository `Atlas.GIT` and a linked worktree of it, as git lays them out.
+    const bare = join(root, "Atlas.GIT");
+    const gitdir = join(bare, "worktrees", "wt");
+    mkdirSync(gitdir, { recursive: true });
+    writeFileSync(join(bare, "HEAD"), "ref: refs/heads/main\n");
+    writeFileSync(join(bare, "config"), "[core]\n\tbare = true\n");
+    writeFileSync(join(gitdir, "commondir"), "../..\n");
+    const wt = join(root, "trees", "wt");
+    mkdirSync(wt, { recursive: true });
+    writeFileSync(join(wt, ".git"), `gitdir: ${gitdir}\n`);
+    // Today the suffix goes in any case; the earlier releases kept `.GIT`.
+    expect(pulseProjectOf(wt, vault)).toMatchObject({ key: "atlas" });
+    expect(pulseEarlierProjectOf(wt, vault)).toEqual({
+      origin: "repository",
+      name: "Atlas.GIT",
+      key: "atlas-git",
+    });
+    expect(pulseFolderKeyOf(wt, vault)).toBe("atlas-git");
+    // A board that holds the earlier project keeps the worktree in it.
+    expect(pulseProjectOf(wt, vault, (key) => key === "atlas-git")).toMatchObject({
+      key: "atlas-git",
+    });
+    // A lower-case suffix was stripped then too: the keys agree and nothing is kept.
+    const lower = join(root, "Zephyr.git");
+    const lowerGitdir = join(lower, "worktrees", "wt2");
+    mkdirSync(lowerGitdir, { recursive: true });
+    writeFileSync(join(lower, "HEAD"), "ref: refs/heads/main\n");
+    writeFileSync(join(lowerGitdir, "commondir"), "../..\n");
+    const wt2 = join(root, "trees", "wt2");
+    mkdirSync(wt2, { recursive: true });
+    writeFileSync(join(wt2, ".git"), `gitdir: ${lowerGitdir}\n`);
+    expect(pulseEarlierProjectOf(wt2, vault)).toBeNull();
+    expect(pulseFolderKeyOf(wt2, vault)).toBe("zephyr");
   });
 });

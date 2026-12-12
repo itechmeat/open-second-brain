@@ -182,6 +182,26 @@ describe("enumerateSessionLogs (12.1)", () => {
     expect(found.withheld).toBe(0);
   });
 
+  test("a log under a pointer in the home folder names no project; a pointer's project field names the log's", async () => {
+    const { e, sb, home, store, host } = setup("o2b-logs-home-pointer-");
+    // The home folder is named after the account; its pointer admits the log but names nothing.
+    writeVaultPointer(home, e.vault);
+    const documents = join(home, "Documents");
+    mkdirSync(documents, { recursive: true });
+    claudeLog(home, "s-home", documents, 1);
+    const web = sb.path("web-package", true);
+    writeFileSync(
+      join(web, ".o2b-vault.json"),
+      JSON.stringify({ vault: e.vault, linked_at: null, project: "Atlas Web" }),
+    );
+    claudeLog(home, "s-web", web, 2);
+    const found = await enumerateSessionLogs({ vault: e.vault, store, host });
+    expect(found.logs.map((log) => [log.session, log.project, log.projectVia])).toEqual([
+      ["s-home", null, null],
+      ["s-web", "atlas-web", "linked"],
+    ]);
+  });
+
   test("a Codex log and a Grok log of the linked folder: the working directory and session id each records, in the fixtures' shape", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-hosts-");
     const cafe = sb.path("Café", true);

@@ -562,6 +562,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
+    "src/core/brain/project-identity.ts",
+    "it names the home folder and the temp roots only to compare a repository's folder with " +
+      "them, so a dotfiles home or a scratch folder names no project; it reads a repository's " +
+      "git config to learn its remote and writes nothing, inside the vault or outside it",
+  ],
+  [
     "src/mcp/brain/owner-quote.ts",
     "it reads the home folder only to find the calling session's own log, where it looks for " +
       "the owner's sentence a rule about the person quotes in raw; it reads that log and writes " +

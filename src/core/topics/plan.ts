@@ -44,7 +44,11 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import { DAY_MS } from "../store/constants.ts";
-import { TOPIC_PERSONAL_SCOPE, TOPIC_PROJECT_SCOPE_PREFIX } from "./constants.ts";
+import {
+  TOPIC_DORMANT_STATUS,
+  TOPIC_PERSONAL_SCOPE,
+  TOPIC_PROJECT_SCOPE_PREFIX,
+} from "./constants.ts";
 import { subjectTokens, type TopicCandidate, type TopicCandidateKind } from "./candidates.ts";
 import { canonicalTopicScope, TOPIC_TITLE_MAX } from "./records.ts";
 import { routeKey, type TopicFold, type TopicHeadField, type TopicState } from "./fold.ts";
@@ -636,6 +640,57 @@ export function topicPairsForSame(
     .slice(0, maxPairs);
 }
 
+/** The most records a dormant topic holds and still counts as small (change topics-by-project). */
+export const SMALL_TOPIC_MAX_RECORDS = 4;
+
+/**
+ * Pairs of small topics of one project, at least one of them dormant, whose
+ * heads share subject words at `minJaccard` or more (change
+ * topics-by-project, advice section 6): the first batch of topics left many
+ * small ones that a repair later gave one project. They are only asked
+ * about (`topic-same`); nothing merges them but a person or an agent. A
+ * pair of active topics is {@link topicPairsForSame}'s, never this one's.
+ */
+export function smallTopicPairs(
+  fold: TopicFold,
+  minJaccard: number,
+): Array<{ readonly a: string; readonly b: string; readonly score: number }> {
+  const held = new Map<string, number>();
+  for (const topic of fold.assignments.values()) {
+    if (topic !== null) held.set(topic, (held.get(topic) ?? 0) + 1);
+  }
+  const small = [...fold.topics.values()]
+    .filter(
+      (t) =>
+        t.mergedInto === null &&
+        t.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX) &&
+        (t.status === "active" || t.status === TOPIC_DORMANT_STATUS) &&
+        (held.get(t.id) ?? 0) <= SMALL_TOPIC_MAX_RECORDS,
+    )
+    .toSorted((a, b) => compareCodeUnits(a.id, b.id))
+    .map((topic) => ({
+      topic,
+      tokens: subjectTokens([topic.title, topic.description ?? "", topic.goal ?? ""].join(" ")),
+    }));
+  const pairs: Array<{ a: string; b: string; score: number }> = [];
+  for (let i = 0; i < small.length; i++) {
+    for (let j = i + 1; j < small.length; j++) {
+      const a = small[i]!;
+      const b = small[j]!;
+      if (a.topic.scope !== b.topic.scope) continue;
+      if (a.topic.status !== TOPIC_DORMANT_STATUS && b.topic.status !== TOPIC_DORMANT_STATUS)
+        continue;
+      const n = shared(a.tokens, b.tokens);
+      const union = a.tokens.size + b.tokens.size - n;
+      const score = union === 0 ? 0 : n / union;
+      if (score >= minJaccard) pairs.push({ a: a.topic.id, b: b.topic.id, score });
+    }
+  }
+  return pairs.toSorted(
+    (x, y) => y.score - x.score || compareCodeUnits(x.a, y.a) || compareCodeUnits(x.b, y.b),
+  );
+}
+
 /**
  * Model merge verdicts (design D10, `topic_same`): a `same` at or above
  * the threshold joins the proposals (the model adds, never removes); a
@@ -645,6 +700,11 @@ export function topicPairsForSame(
  */
 function mergePairKey(pair: readonly [string, string]): string {
   return [...pair].toSorted().join(",");
+}
+
+/** Open for a merge: not merged away, active or dormant. */
+function mergeable(t: TopicState): boolean {
+  return t.mergedInto === null && (t.status === "active" || t.status === TOPIC_DORMANT_STATUS);
 }
 
 function applySameVerdicts(
@@ -670,12 +730,18 @@ function applySameVerdicts(
     kept.push(merge);
   }
   // A model-only pair was judged before the planning lock: it is
-  // proposed only while both topics are still active in one scope.
+  // proposed only while both topics are still open in one scope, active or
+  // dormant (a small dormant topic is asked about with a like one of its
+  // project, `smallTopicPairs`).
   const stillPair = (x: string, y: string): boolean => {
     const tx = fold.topics.get(x);
     const ty = fold.topics.get(y);
     return (
-      tx !== undefined && ty !== undefined && isActive(tx) && isActive(ty) && tx.scope === ty.scope
+      tx !== undefined &&
+      ty !== undefined &&
+      mergeable(tx) &&
+      mergeable(ty) &&
+      tx.scope === ty.scope
     );
   };
   for (const entry of same) {

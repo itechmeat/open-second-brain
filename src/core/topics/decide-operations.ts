@@ -76,7 +76,13 @@ import { TOPIC_ROUTE_LIFE } from "./constants.ts";
 import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
-import { planTopics, topicPairsForSame, type PlanSettings, type TopicPlan } from "./plan.ts";
+import {
+  planTopics,
+  smallTopicPairs,
+  topicPairsForSame,
+  type PlanSettings,
+  type TopicPlan,
+} from "./plan.ts";
 import { judgedHistoryNotes } from "./verdict-writes.ts";
 import {
   itemIdOf,
@@ -717,11 +723,20 @@ function newQuestions(state: TopicQuestionState): ClosedQuestion[] {
 }
 
 function sameQuestions(state: TopicQuestionState): ClosedQuestion[] {
-  const pairs = topicPairsForSame(
+  const active = topicPairsForSame(
     state.fold,
     TOPIC_SAME_QUESTIONS.pairJaccard,
     Number.POSITIVE_INFINITY,
   );
+  // Small topics of one project, one of them dormant (the first batch's
+  // leftovers): asked about the same way, never merged by a rule.
+  const seen = new Set(active.map((p) => `${p.a}..${p.b}`));
+  const pairs = [
+    ...active,
+    ...smallTopicPairs(state.fold, TOPIC_SAME_QUESTIONS.pairJaccard).filter(
+      (p) => !seen.has(`${p.a}..${p.b}`),
+    ),
+  ];
   return pairs.map((pair) => {
     const a = state.fold.topics.get(pair.a)!;
     const b = state.fold.topics.get(pair.b)!;

@@ -174,3 +174,36 @@ A topic SHALL belong to a project scope or to the personal scope. Agents SHALL s
 #### Scenario: Agent in another project
 - **WHEN** an agent works in project P
 - **THEN** topic heads from project Q are not injected unless the agent searches for them or the user links the topics
+
+### Requirement: A project's identity
+One rule SHALL name the project of a working folder for every reader and writer that needs one (the records a session writes, topic scopes, project hubs, the session start, the scoped rules, the pulse board and the task board), the first that applies: the nearest `.o2b-vault.json` that names the serving vault and is not in a folder this rule refuses below (its `project` field, else the linked folder's name; a pointer in the home folder SHALL name no project); else the git repository the folder is in, read from its files, by the repository name of its network remote (`origin`, else its only remote), so every worktree and every clone is one project; else by the repository's main folder; else no project. A remote an `[include] path` file of the repository's config defines SHALL count, at most ten files deep, each file read at most once and at most 32 files and 1 MiB in all for one resolution; a conditional include SHALL NOT be followed. A folder in no repository SHALL name no project, and a repository whose folder or whose caller's worktree is the home folder, a file system root, a temp folder or lies inside the vault, or whose `.git` leads to no git directory, SHALL name none; a machine with no vault SHALL name the project by the same rule. Only the project's key SHALL be stored or shown: never a path, a host, an owner, a credential, a remote address, or a query, fragment or config comment of a remote, also when the query follows the host with no path. Upgrading SHALL rename, split or move no group of the pulse board or the task board: where the key the release before this rule gave a folder outside a pointer (its repository's main folder name, by that release's own naming rules) differs from the key above and the pulse board holds a project of it, or the task board a card of it, that surface SHALL keep naming the folder by it; the key above SHALL name only a project that surface holds no group of yet. A pointer's `project` field SHALL name the project at once.
+
+#### Scenario: Two worktrees and a clone
+- **WHEN** an agent writes notes in two worktrees of one repository and in a clone of it on another machine under another folder name, with no link
+- **THEN** every note carries the same project, the repository name its remote names
+
+#### Scenario: An arbitrary folder
+- **WHEN** an agent writes a note in a folder that is in no repository and under no pointer
+- **THEN** the note carries no project
+
+#### Scenario: An upgrade keeps the groups
+- **WHEN** a store written by the release before holds pulse items and cards of a clone `checkout-a` whose remote names `atlas`, and an agent works there and in its worktree after the upgrade
+- **THEN** its new pulse items and cards join `checkout-a`, and a repository with no group yet takes its remote's name
+
+### Requirement: The working agent grows topics
+`brain_note` and `o2b brain note` SHALL take an optional topic naming an open topic (not done, closed or merged away) of the caller's project, or of the personal scope for a caller in no project, by its page name, title or id. Such a note SHALL be attached at once with the agent's authority, without a nightly question, and the topic's activity SHALL move with it. A name that names no open topic of that scope, or several, SHALL write nothing, and the answer SHALL list the open topics of the scope; a name SHALL be looked up by id, then page name, then the slug of a title, the first that names one topic. A machine that writes notes to the vault's day log SHALL refuse a topic before writing. An assignment of a private record SHALL be written to the private partition, whatever topic it names, and so SHALL its removal and its move by a split, also when only a private assignment of it remains on the machine. The answer SHALL name the note's record id, attached or not, and the topic the assignment named (the one the planned topic was merged into, when it was merged away meanwhile). A refusal SHALL give the id of each listed topic whose name another open topic has. A name SHALL never create a topic. The session start SHALL list the active, waiting and blocked topics of the session's project within the digest's budget for topic heads, with one line saying when to name a topic.
+
+#### Scenario: A feature grows over days
+- **WHEN** an agent writes notes naming the topic of the feature it works on, on eight days of a month
+- **THEN** the topic holds every one of them, its page links each week they fall in, and no new topic opens for them
+
+#### Scenario: An unknown name
+- **WHEN** an agent names a topic its project does not have
+- **THEN** nothing is written, no topic is created, and the answer lists the project's open topics
+
+### Requirement: Old and quiet topics are repaired, never closed
+A content repair SHALL give a topic of the personal scope that the owner did not create the one project its records name (by at least two records, or by its only one), and SHALL mark an active topic with no topic record in the quiet period, whose status the owner never set, dormant. A shared topic SHALL be judged from its shared records alone (the records it holds, whether it was merged away, its activity, the day it went quiet, the owner's status), so no private record reaches a shared repair record. A dormant mark SHALL carry the full clock of the newest activity the repair saw; a dormant topic SHALL read as dormant on its page and its hub, SHALL be left out of the session start and of nightly routing, and SHALL be active again as soon as any topic record of it is newer, by the full clock, than that activity. A store nothing changed SHALL be looked at again a day after the last pass. An undo cut off between its writes SHALL stay selectable, so running it again finishes it. The repair SHALL close, merge, hide or delete nothing; small topics of one project, one of them dormant, whose heads share words SHALL be asked about as possible merges in the nightly queue. The owner's undo SHALL take either repair back and exempt the topic from it; a copy of the repair another machine made before it saw the undo SHALL be taken back by the next pass.
+
+#### Scenario: The first batch
+- **WHEN** a topic an earlier release made holds notes stamped with project P and nobody touched it for forty days
+- **THEN** it reads as a dormant topic of P on P's hub, and an agent's note naming it makes it active again

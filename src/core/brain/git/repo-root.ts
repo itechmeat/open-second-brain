@@ -10,17 +10,19 @@
  *    `gitdir: <path>`: the git directory `G` is `<path>` resolved from
  *    `d`. When `G/commondir` is a regular file of at most 4096 bytes, its
  *    first line resolved from `G` is the common directory `C`, and the
- *    name is that of the folder holding `C` when `C` is named `.git` (a
- *    linked worktree of a main repository), else `C`'s own name without a
- *    trailing `.git` (a bare main repository). Without `commondir` (a
+ *    name is that of the folder holding `C` when `C` is named `.git` in
+ *    any case (a linked worktree of a main repository), else `C`'s own
+ *    name without a trailing `.git` in any case (a bare main repository). Without `commondir` (a
  *    submodule, a separate git directory) the name is `basename(d)`;
- *  - anything unreadable or malformed on the way: `basename(d)`.
+ *  - anything unreadable or malformed on the way: `basename(d)`, with no
+ *    git directory (`gitDir: null`); the project identity takes such a
+ *    folder, or one whose git directory is gone, for no repository.
  *
  * `null` when no folder up to the root has a `.git`. Nothing in
  * `reader.ts` is reused: every function there starts `git`.
  */
 
-import { closeSync, openSync, readSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 /** The largest `.git` or `commondir` file read, in bytes. */
@@ -32,11 +34,15 @@ function firstLine(path: string): string | null {
   try {
     const stat = statSync(path);
     if (!stat.isFile() || stat.size > POINTER_MAX_BYTES) return null;
-    fd = openSync(path, "r");
+    // Never blocks on a FIFO swapped in after the check, and reads only a
+    // regular file of the size checked.
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   } catch {
     return null;
   }
   try {
+    const opened = fstatSync(fd);
+    if (!opened.isFile() || opened.size > POINTER_MAX_BYTES) return null;
     const buffer = Buffer.alloc(POINTER_MAX_BYTES + 1);
     const read = readSync(fd, buffer, 0, buffer.length, 0);
     if (read > POINTER_MAX_BYTES) return null;
@@ -66,32 +72,49 @@ export interface RepositoryRoot {
    * repository's folder for a linked worktree, the bare repository itself.
    */
   readonly folder: string;
+  /** The folder holding the `.git` the walk found: the checkout itself, a linked worktree's own. */
+  readonly checkout: string;
+  /**
+   * The repository's git directory that holds its `config`: the common
+   * directory (`.git` of the main working tree, a bare repository), the
+   * git directory a submodule's `.git` file names, or `null` when it could
+   * not be found by reading files.
+   */
+  readonly gitDir: string | null;
 }
 
 /** The repository root for a folder `d` whose `.git` is a file. */
 function rootFromGitFile(d: string): RepositoryRoot {
-  const own: RepositoryRoot = { name: basename(d), folder: d };
+  const unknown: RepositoryRoot = { name: basename(d), folder: d, checkout: d, gitDir: null };
   const line = firstLine(join(d, ".git"));
   const match = line === null ? null : /^gitdir:\s*(.+?)\s*$/.exec(line);
-  if (match === null) return own;
+  if (match === null) return unknown;
   const gitdir = resolve(d, match[1]!);
+  const own: RepositoryRoot = { name: basename(d), folder: d, checkout: d, gitDir: gitdir };
   const common = firstLine(join(gitdir, "commondir"));
   if (common === null || common.trim() === "") return own;
   const commonDir = resolve(gitdir, common.trim());
   const name = basename(commonDir);
-  if (name === ".git") {
+  if (name.toLowerCase() === ".git") {
+    // The main repository's folder, a file system root included (its name
+    // is empty, and no caller takes a root for a project).
     const main = dirname(commonDir);
-    return basename(main) === "" ? own : { name: basename(main), folder: main };
+    return { name: basename(main), folder: main, checkout: d, gitDir: commonDir };
   }
-  const bare = name.endsWith(".git") ? name.slice(0, -".git".length) : name;
-  return bare === "" ? own : { name: bare, folder: commonDir };
+  const bare = /\.git$/i.test(name) ? name.slice(0, -".git".length) : name;
+  return bare === ""
+    ? { ...own, gitDir: commonDir }
+    : { name: bare, folder: commonDir, checkout: d, gitDir: commonDir };
 }
 
 /** The repository root of `dir` (see the module docblock), or `null` when it is in no repository. */
 export function repositoryRoot(dir: string): RepositoryRoot | null {
   for (let d = resolve(dir); ; d = dirname(d)) {
     const entry = gitEntry(d);
-    if (entry === "dir" || entry === "other") return { name: basename(d), folder: d };
+    if (entry === "dir") {
+      return { name: basename(d), folder: d, checkout: d, gitDir: join(d, ".git") };
+    }
+    if (entry === "other") return { name: basename(d), folder: d, checkout: d, gitDir: null };
     if (entry === "file") return rootFromGitFile(d);
     if (dirname(d) === d) return null;
   }
@@ -100,4 +123,37 @@ export function repositoryRoot(dir: string): RepositoryRoot | null {
 /** The repository name of `dir`, or `null` when it is in no repository. */
 export function repositoryRootName(dir: string): string | null {
   return repositoryRoot(dir)?.name ?? null;
+}
+
+/**
+ * The repository name of `dir` by the rules of the releases before change
+ * topics-by-project, or `null` when it is in no repository: the same walk,
+ * but a common directory counts as a main repository's `.git` and loses a
+ * bare repository's `.git` suffix only in lower case, so a worktree of
+ * a bare `Atlas.GIT` is `Atlas.GIT`. Only the keys those releases gave
+ * are rebuilt from it (the pulse board's earlier and 2.2.0 keys), never a
+ * new project's name.
+ */
+export function repositoryRootNameBefore(dir: string): string | null {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const entry = gitEntry(d);
+    if (entry === "dir" || entry === "other") return basename(d);
+    if (entry === "file") return nameFromGitFileBefore(d);
+    if (dirname(d) === d) return null;
+  }
+}
+
+/** {@link repositoryRootNameBefore} of a folder `d` whose `.git` is a file. */
+function nameFromGitFileBefore(d: string): string {
+  const line = firstLine(join(d, ".git"));
+  const match = line === null ? null : /^gitdir:\s*(.+?)\s*$/.exec(line);
+  if (match === null) return basename(d);
+  const gitdir = resolve(d, match[1]!);
+  const common = firstLine(join(gitdir, "commondir"));
+  if (common === null || common.trim() === "") return basename(d);
+  const commonDir = resolve(gitdir, common.trim());
+  const name = basename(commonDir);
+  if (name === ".git") return basename(dirname(commonDir)) || basename(d);
+  const bare = name.endsWith(".git") ? name.slice(0, -".git".length) : name;
+  return bare === "" ? basename(d) : bare;
 }

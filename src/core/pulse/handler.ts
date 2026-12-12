@@ -91,7 +91,14 @@ import {
 import { appendInOrder } from "./append-order.ts";
 import { partialWrite } from "./partial-write.ts";
 import { PulseFolder, foldPulse, readPulseRecords, type PulseFold } from "./fold.ts";
-import { pulseGroupKey, type PulseProject } from "./identity.ts";
+import {
+  pulseGroupKey,
+  pulseKnownIn,
+  settledPulseProject,
+  type PulseKnownProject,
+  type PulseProject,
+  type PulseProjectIdentity,
+} from "./identity.ts";
 import {
   planChange,
   planLines,
@@ -142,6 +149,14 @@ export interface PulseCaller {
    * project's key, and none for outside projects.
    */
   readonly folderKey?: string | null;
+  /**
+   * The project the release before change topics-by-project gave the
+   * caller's folder, when it differs from `project`
+   * (`pulseEarlierProjectOf`): the caller's project is that one while the
+   * board holds a project of its key, so upgrading renames and splits no
+   * group. Absent or `null`: none.
+   */
+  readonly earlier?: PulseProjectIdentity | null;
   /** The agent its records carry; absent: the configured agent name. */
   readonly agent?: string;
   /** The session stamp its records carry, `null` for none. */
@@ -394,8 +409,51 @@ export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteA
   const store = opened.store;
   if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
   if (store === null) return notOnStore(opened.cause);
+  const settled = settledCall(call, () => {
+    try {
+      const refreshed = refreshPulse(store, {
+        now: Date.now,
+        ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+      });
+      return pulseKnownIn(refreshed.snapshot);
+    } catch {
+      // The refresh also reads the settings; a stream that cannot be listed
+      // must not stop the write, which needs only the pulse records to
+      // settle the project. The write commits, and its own refresh after
+      // the records landed answers `board_error`, as before.
+      return knownInRecords(store);
+    }
+  });
   // No mark: the tool and the verb never carry the owner's mark of a notice.
-  return writeBoard(call, input, store).answer;
+  return writeBoard(settled, input, store).answer;
+}
+
+/**
+ * Whether the pulse records of `store` hold a project of a key (its
+ * projects, empty ones included, and the groups of an earlier build), read
+ * from the records alone, with no settings; none when they cannot be read.
+ */
+function knownInRecords(store: StoreHandle): PulseKnownProject {
+  try {
+    const fold = foldPulse(readPulseRecords(store).records, { now: Date.now() });
+    const keys = new Set([...fold.projects.keys(), ...fold.groups.keys()]);
+    return (key) => keys.has(key);
+  } catch {
+    return () => false;
+  }
+}
+
+/**
+ * `call` with its caller's project settled against the board (see
+ * {@link PulseCaller.earlier}): `known` is asked only when the caller has
+ * an earlier project, so a caller whose folder both rules name alike reads
+ * nothing more.
+ */
+function settledCall(call: PulseCall, known: () => PulseKnownProject): PulseCall {
+  const { caller } = call;
+  if (caller.earlier === undefined || caller.earlier === null) return call;
+  const project = settledPulseProject(caller.project, caller.earlier, known());
+  return project === caller.project ? call : { ...call, caller: { ...caller, project } };
 }
 
 type PulseWriteDone = Extract<PulseWriteAnswer, { readonly status: "ok" }>;
@@ -1107,19 +1165,23 @@ export function pulseSessionEnd(call: PulseCall): PulseSessionEndOutcome {
 }
 
 /** {@link pulseSessionEnd} within its lock budget. */
-function sessionEnd(call: PulseCall): PulseSessionEndOutcome {
-  const { caller } = call;
-  if (isChildSession() || caller.session === null || caller.project === null) return "nothing";
-  const opened = openPulseStore(call.configPath);
+function sessionEnd(unsettled: PulseCall): PulseSessionEndOutcome {
+  if (isChildSession() || unsettled.caller.session === null || unsettled.caller.project === null)
+    return "nothing";
+  const opened = openPulseStore(unsettled.configPath);
   if (opened.store === null) return "nothing";
   const store = opened.store;
   const options = {
     now: Date.now,
     budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
-    ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+    ...(unsettled.configPath !== undefined ? { configPath: unsettled.configPath } : {}),
   };
   const refreshed = refreshPulse(store, options);
   const snapshot = refreshed.incomplete.length > 0 ? readPulseSnapshot(store) : refreshed.snapshot;
+  if (snapshot === null) return "nothing";
+  const call = settledCall(unsettled, () => pulseKnownIn(snapshot));
+  const { caller } = call;
+  if (caller.project === null) return "nothing";
   const group = pulseGroupKey(caller.project);
   const shown = snapshot?.groups.find((g) => g.project === group);
   const projectId = caller.project === "outside" ? PULSE_OUTSIDE_ID : (shown?.id ?? null);
@@ -1191,8 +1253,8 @@ function namesInForce(
  * without hooks gets the rule from no hook, so the tool's answer repeats
  * it; the pulse ask rule).
  */
-export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnswer {
-  const opened = openPulseStore(call.configPath);
+export function pulseRead(unsettled: PulseCall, input: PulseReadInput): PulseReadAnswer {
+  const opened = openPulseStore(unsettled.configPath);
   if (opened.store === null) return notOnStore(opened.cause);
   const store = opened.store;
   if (input.tokens !== undefined) {
@@ -1207,8 +1269,9 @@ export function pulseRead(call: PulseCall, input: PulseReadInput): PulseReadAnsw
   }
   const refreshed = refreshPulse(store, {
     now: Date.now,
-    ...(call.configPath !== undefined ? { configPath: call.configPath } : {}),
+    ...(unsettled.configPath !== undefined ? { configPath: unsettled.configPath } : {}),
   });
+  const call = settledCall(unsettled, () => pulseKnownIn(refreshed.snapshot));
   if (input.tokens !== undefined) {
     // The refresh's own fold when it folded; else one read, whose
     // unreadable shards join `incomplete` too.

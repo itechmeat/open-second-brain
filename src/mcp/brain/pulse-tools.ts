@@ -41,7 +41,12 @@ import {
   type PulseCaller,
   type PulseWriteInput,
 } from "../../core/pulse/handler.ts";
-import { pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } from "../../core/pulse/identity.ts";
+import {
+  pulseEarlierProjectOf,
+  pulseFolderKeyOf,
+  pulseProjectOf,
+  pulseSessionOf,
+} from "../../core/pulse/identity.ts";
 import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
@@ -270,6 +275,8 @@ function callerOf(ctx: ServerContext): PulseCaller {
     project: pulseProjectOf(dir, vault),
     // The 2.2.0 key of the same folder, whose old group a write adopts (design D4.3).
     folderKey: pulseFolderKeyOf(dir, vault),
+    // The group an earlier release gave the folder, kept while the board holds it.
+    earlier: pulseEarlierProjectOf(dir, vault),
     ...(agent !== undefined ? { agent } : {}),
     session,
     authority: "agent",

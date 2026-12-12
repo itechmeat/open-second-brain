@@ -78,6 +78,45 @@ export type TopicStatus = (typeof TOPIC_STATUSES)[number];
 export const TOPIC_DEFAULT_STATUS: TopicStatus = "active";
 
 /**
+ * The repair records of a topic (change topics-by-project): written to the
+ * `topics` stream only by the content repair `topics-by-project`, with the
+ * product's authority and repair provenance, never by a tool or a page
+ * edit. A release before them skips both kinds, as it skips every kind
+ * that is not one of {@link TOPIC_RECORD_KINDS}.
+ *
+ *  - `topic-project` `{ authority: "product", project, repair }`: the
+ *    project of a personal-scope topic its held records name; the topic
+ *    reads as `project:<project>` from then on, unless the owner made it.
+ *  - `topic-dormant` `{ authority: "product", quiet_since, repair }`: a
+ *    topic with no activity in the quiet period reads as dormant until any
+ *    topic record of it comes later (a record attached, a status, an
+ *    edit), and never over a status the owner set.
+ */
+export const TOPIC_PROJECT_KIND = "topic-project";
+export const TOPIC_DORMANT_KIND = "topic-dormant";
+export const TOPIC_REPAIR_KINDS = Object.freeze([TOPIC_PROJECT_KIND, TOPIC_DORMANT_KIND] as const);
+
+/**
+ * The status a topic reads with while a `topic-dormant` holds: not one of
+ * {@link TOPIC_STATUSES}, which records and page edits set, so nobody sets
+ * it by hand; it is the product's reading of an active topic that went
+ * quiet.
+ */
+export const TOPIC_DORMANT_STATUS = "dormant";
+
+/** A topic's status as readers see it: a recorded status, or dormant. */
+export type TopicShownStatus = TopicStatus | typeof TOPIC_DORMANT_STATUS;
+
+/** The statuses of an open topic: one an agent may attach a record to. */
+export const TOPIC_OPEN_STATUSES: ReadonlySet<TopicShownStatus> = new Set([
+  "active",
+  "waiting",
+  "blocked",
+  "on-hold",
+  TOPIC_DORMANT_STATUS,
+]);
+
+/**
  * Classes of a `log-entry`. Only the earned ones reach the topic page
  * (spec "Log entries are earned"); `routine` progress stays in the store.
  * `note` is a line the user wrote into the log section of the page.

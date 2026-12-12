@@ -14,6 +14,7 @@ import { isTopicArchivePage, isTopicMainPage } from "../../../src/core/view/page
 import { viewAcceptCommand } from "../../../src/core/view/corrections.ts";
 import { linkLabel } from "../../../src/core/view/pages.ts";
 import {
+  projectHubNames,
   topicArchivePath,
   topicFolders,
   topicPagePath,
@@ -92,4 +93,38 @@ test("the command that applies a refused edit names its page as one shell word",
   expect(viewAcceptCommand("topics/x/x archive.md")).toBe(
     "o2b view accept 'topics/x/x archive.md'",
   );
+});
+
+/** A topic made `i` seconds after T0 with this title and scope, and its create record. */
+function scoped(title: string, scope: string, i: number) {
+  const id = newUlid(T0 + i * 1000);
+  return {
+    id,
+    record: buildRecord({
+      hlc: { physical: T0 + i * 1000, counter: 0 },
+      device: "dev-a",
+      agent: "seed",
+      kind: TOPIC_CREATE_KIND,
+      topic: id,
+      body: { authority: "human", title, scope },
+    }),
+  };
+}
+
+test("a topic's archive never takes a project hub's file name", () => {
+  // Project `atlas-archive` has the hub `hubs/atlas-archive.md`; a topic `Atlas` of another
+  // project would have the archive `atlas-archive.md`.
+  const hubbed = scoped("Release plan", "project:atlas-archive", 0);
+  const atlas = scoped("Atlas", "project:beta", 1);
+  const fold = foldTopics([hubbed.record, atlas.record]);
+  const hubs = new Set(projectHubNames(fold).values());
+  expect(hubs.has("atlas-archive")).toBe(true);
+  const folder = topicFolders(fold).get(atlas.id)!;
+  const archive = topicArchivePath(folder).split("/").at(-1)!.replace(/\.md$/u, "");
+  expect(hubs.has(archive)).toBe(false);
+  expect(nameOf(folder)).toBe(`atlas-${tail(atlas.id)}`);
+  // A topic whose name and archive name are both free keeps its slug.
+  const beta = scoped("Beta notes", "project:beta", 2);
+  const folders = topicFolders(foldTopics([hubbed.record, beta.record]));
+  expect(nameOf(folders.get(beta.id)!)).toBe("beta-notes");
 });

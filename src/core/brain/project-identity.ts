@@ -1,0 +1,379 @@
+/**
+ * A project's identity (change topics-by-project): the one function that
+ * names the project of a working folder, for every reader and writer that
+ * needs one (the records a session writes, the topics and their hubs, the
+ * session start, the scoped rules, the pulse board and the task board).
+ *
+ * The first that applies:
+ *
+ *  1. **The pointer.** The nearest `.o2b-vault.json` up the tree that names
+ *     the serving vault (`o2b brain project link`): its `project` field
+ *     when the operator wrote one (a monorepo package, an alias; via
+ *     `named`), else the linked folder's own name (via `linked`), the key
+ *     every record written under a link already carries. A pointer naming
+ *     another vault neither names nor hides a project, and neither does a
+ *     pointer in a folder step 4 refuses (the home folder, a root, a temp
+ *     root, inside the vault): the home folder's name is the account's.
+ *  2. **The repository's remote.** The repository the folder is in, found
+ *     by reading files (`git/repo-root.ts`, no process is started): its
+ *     common directory, so every linked worktree is the main repository,
+ *     and from that directory's `config` the remote `origin` (else the
+ *     only remote) reduced to the repository's name: no scheme, host,
+ *     port, owner, group or credential, no `.git` (via `remote`). Two
+ *     clones on two machines, under any folder names, are one project.
+ *  3. **The repository's folder.** Without a usable remote, the main
+ *     working tree's folder name (a bare repository's without `.git`; via
+ *     `repository`).
+ *  4. **No project.** A folder in no repository, never a guess from an
+ *     arbitrary folder's name. A repository whose folder is the home
+ *     folder, a file system root, a temp root (the system's temp folder,
+ *     `/tmp`, `/var/tmp`) or lies inside the vault names no project
+ *     either, so working in a dotfiles home or a scratch folder files
+ *     nothing under a project.
+ *
+ * Only the key and the name leave this module, never a path, a host, a
+ * user name or a remote URL. The key is the scoped-rule key of the name
+ * (`scoped-rule-key.ts`), the key records, topic scopes, scoped rules and
+ * the pulse board compare.
+ *
+ * Never throws: a folder, pointer or config that cannot be read names no
+ * project, or the next step's.
+ */
+
+import { realpathSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+
+import { readOwnRegularFile } from "../board/regular-file.ts";
+import { isPathInside } from "../store/store-paths.ts";
+import { repositoryRoot } from "./git/repo-root.ts";
+import { findVaultPointer } from "./portability/pointer.ts";
+import { scopedRuleKey } from "./scoped-rule-key.ts";
+
+/** How a project was found. */
+export type ProjectVia = "named" | "linked" | "remote" | "repository";
+
+/** A working folder's project. */
+export interface ProjectIdentity {
+  /** The project key (`scopedRuleKey` of the name). */
+  readonly key: string;
+  /** The name as it was found: the pointer's, the remote repository's or the folder's. */
+  readonly name: string;
+  readonly via: ProjectVia;
+}
+
+/** A project with the folder it was found from, for the readers that show that folder's files. */
+export interface ProjectPlace {
+  readonly identity: ProjectIdentity;
+  /** The linked folder, or the repository's main folder (a bare repository itself). */
+  readonly root: string;
+}
+
+export interface ProjectIdentityOptions {
+  /** The home folder; the user's home when absent. */
+  readonly homeDir?: string;
+  /** Temp roots a repository folder must not be; the system's when absent. */
+  readonly tempRoots?: ReadonlyArray<string>;
+}
+
+/** The largest git `config` read, in bytes. */
+const CONFIG_MAX_BYTES = 256 * 1024;
+
+/** The real path, or the resolved path when it cannot be resolved. */
+function real(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+function samePath(a: string, b: string): boolean {
+  const ra = real(a);
+  const rb = real(b);
+  return isPathInside(ra, rb, process.platform) && isPathInside(rb, ra, process.platform);
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** A URL with a scheme (`https://`, `ssh://`, `file://`, `git+ssh://`). */
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+/** An scp-like remote, `[user@]host:path`; a one-letter host alias too (`h:org/x`). */
+const SCP_RE = /^(?:[^@/\\\s]+@)?[^@/\\:\s]+:(.*)$/;
+/** A Windows drive path (`C:\x`, `C:/x`, `C:`), which is on this machine, never an scp host. */
+const DRIVE_RE = /^[a-z]:(?:[/\\]|$)/i;
+
+/** A URL whose scheme names this machine's files, never a host. */
+const FILE_SCHEME_RE = /^file:\/\//i;
+
+/**
+ * The repository name a network remote URL names: the last segment of its
+ * path without `.git`. `null` when the remote names no path (a host alone,
+ * an empty value) and for a remote on this machine's files (a path, a
+ * `file://` URL): such a remote names a folder another clone does not
+ * share, so the repository's own folder names the project instead. Never
+ * returns any other part of the URL.
+ */
+export function remoteRepositoryName(url: string): string | null {
+  const value = url.trim().replace(/^["']|["']$/g, "");
+  if (value === "" || FILE_SCHEME_RE.test(value)) return null;
+  let path: string;
+  if (SCHEME_RE.test(value)) {
+    // A query or a fragment ends the authority too (`https://host?x=/y`):
+    // cut before looking for the path, so its text never names one.
+    const afterScheme = value.replace(SCHEME_RE, "").replace(/[?#].*$/s, "");
+    const slash = afterScheme.indexOf("/");
+    // `https://host` with no slash names no path.
+    path = slash === -1 ? "" : afterScheme.slice(slash);
+  } else {
+    const scp = DRIVE_RE.test(value) ? null : SCP_RE.exec(value);
+    // A plain path (`/srv/git/x.git`, `../x`, `C:\\x`) is on this machine.
+    if (scp === null) return null;
+    path = scp[1]!;
+  }
+  // A query or a fragment (`?token=…`, `#main`) is no part of the name.
+  const bare = path.replace(/[?#].*$/s, "");
+  const segments = bare.split(/[/\\]+/).filter((s) => s !== "" && s !== "." && s !== "..");
+  const last = segments.at(-1);
+  if (last === undefined) return null;
+  const name = last.replace(/\.git$/i, "");
+  return name === "" ? null : name;
+}
+
+/** How deep `[include]` files are followed, as git bounds it. */
+const INCLUDE_DEPTH_MAX = 10;
+/** How many config files one resolution reads at most, the repository's own included. */
+const INCLUDE_FILES_MAX = 32;
+/** How many bytes of config one resolution reads at most, all files together. */
+const INCLUDE_BYTES_MAX = 1024 * 1024;
+
+/** What one resolution has read so far: every file once, within a fixed budget. */
+interface IncludeBudget {
+  readonly seen: Set<string>;
+  files: number;
+  bytes: number;
+}
+
+/**
+ * The remotes the git `config` file `file` names, `name` to `url`, in
+ * order, with each `[include] path` read where it stands, as git reads
+ * it: a relative path from the including file's folder, `~/` from the
+ * home folder, at most {@link INCLUDE_DEPTH_MAX} deep. Each file is read
+ * at most once per resolution (a file included again, or including
+ * itself, adds nothing: the first definition of a remote wins), and the
+ * whole traversal reads at most {@link INCLUDE_FILES_MAX} files and
+ * {@link INCLUDE_BYTES_MAX} bytes, so a crafted include tree cannot make
+ * the resolution slow. A conditional `[includeIf]` is not followed: git
+ * decides it from facts this rule does not read.
+ */
+function remotesOfFile(
+  file: string,
+  home: string,
+  depth = 0,
+  out: Array<{ name: string; url: string }> = [],
+  budget: IncludeBudget = { seen: new Set(), files: 0, bytes: 0 },
+): Array<{ name: string; url: string }> {
+  if (depth > INCLUDE_DEPTH_MAX) return out;
+  const place = real(file);
+  if (budget.seen.has(place)) return out;
+  budget.seen.add(place);
+  if (budget.files >= INCLUDE_FILES_MAX) return out;
+  budget.files++;
+  const room = INCLUDE_BYTES_MAX - budget.bytes;
+  if (room <= 0) return out;
+  const text = readOwnRegularFile(file, Math.min(CONFIG_MAX_BYTES, room), { whole: true });
+  if (text === null) return out;
+  budget.bytes += Buffer.byteLength(text, "utf8");
+  let section: "remote" | "include" | null = null;
+  let remote: string | null = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#") || line.startsWith(";")) continue;
+    const header = /^\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/.exec(line);
+    if (header !== null) {
+      const name = header[1]!.toLowerCase();
+      remote = name === "remote" && header[2] !== undefined ? header[2] : null;
+      section =
+        remote !== null
+          ? "remote"
+          : name === "include" && header[2] === undefined
+            ? "include"
+            : null;
+      continue;
+    }
+    if (section === null) continue;
+    const kv = /^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$/.exec(line);
+    if (kv === null) continue;
+    const key = kv[1]!.toLowerCase();
+    if (section === "include" && key === "path") {
+      const path = configValue(kv[2]!);
+      if (path === "") continue;
+      const target = path.startsWith("~/")
+        ? join(home, path.slice(2))
+        : resolve(dirname(file), path);
+      remotesOfFile(target, home, depth + 1, out, budget);
+      continue;
+    }
+    if (section !== "remote" || remote === null || key !== "url") continue;
+    if (out.some((r) => r.name === remote)) continue;
+    out.push({ name: remote, url: configValue(kv[2]!) });
+  }
+  return out;
+}
+
+/**
+ * A git config value as git reads it: double quotes taken off, and an
+ * unquoted `#` or `;` starting a comment that is no part of it.
+ */
+function configValue(raw: string): string {
+  let out = "";
+  let quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (c === "\\" && i + 1 < raw.length) {
+      out += raw[++i]!;
+    } else if (c === '"') {
+      quoted = !quoted;
+    } else if (!quoted && (c === "#" || c === ";")) {
+      break;
+    } else {
+      out += c;
+    }
+  }
+  return out.trim();
+}
+
+/**
+ * The repository name of `gitDir`'s remote `origin`, else of its only
+ * remote, else `null`; a remote an `[include]` file defines counts too.
+ */
+export function remoteNameOfGitDir(gitDir: string, home: string = homedir()): string | null {
+  const remotes = remotesOfFile(join(gitDir, "config"), home);
+  const chosen =
+    remotes.find((r) => r.name === "origin") ?? (remotes.length === 1 ? remotes[0] : undefined);
+  return chosen === undefined ? null : remoteRepositoryName(chosen.url);
+}
+
+/**
+ * The folder of the nearest pointer naming the serving vault, with the
+ * name it gives. A pointer in a refused folder ({@link refusedFolder}: the
+ * home folder, a root, a temp root, inside the vault) names no project
+ * and hides none, as a pointer naming another vault: the walk goes on up,
+ * then to the repository, so the account name a home folder carries never
+ * becomes a project key.
+ */
+function pointerPlace(
+  dir: string,
+  vault: string,
+  options: ProjectIdentityOptions,
+): ProjectPlace | null {
+  const serving = real(vault);
+  let probe = findVaultPointer(dir);
+  while (probe !== null) {
+    if (
+      probe.pointer !== null &&
+      real(resolve(probe.dir, probe.pointer.vault)) === serving &&
+      !refusedFolder(probe.dir, vault, options)
+    ) {
+      const named = probe.pointer.project;
+      const name = named ?? basename(probe.dir);
+      const key = scopedRuleKey(name);
+      if (key === null) return null;
+      return { identity: { key, name, via: named !== null ? "named" : "linked" }, root: probe.dir };
+    }
+    const parent = dirname(probe.dir);
+    if (parent === probe.dir) return null;
+    probe = findVaultPointer(parent);
+  }
+  return null;
+}
+
+/**
+ * Whether a repository's folder is no project's: home, a root, a temp
+ * root, inside the vault. The task board's resolver refuses by it too.
+ */
+export function refusedFolder(
+  folder: string,
+  vault: string | null,
+  options: ProjectIdentityOptions,
+): boolean {
+  const path = real(folder);
+  if (dirname(path) === path) return true;
+  if (samePath(path, options.homeDir ?? homedir())) return true;
+  const temps = options.tempRoots ?? [tmpdir(), "/tmp", "/var/tmp"];
+  if (temps.some((t) => samePath(path, t))) return true;
+  return vault !== null && isPathInside(path, real(vault), process.platform);
+}
+
+/**
+ * The project of a caller working in `dir` against `vault` (see the
+ * module docblock) with the folder it was found from; `null` for none.
+ */
+export function projectPlaceOf(
+  dir: string | null | undefined,
+  vault: string | null,
+  options: ProjectIdentityOptions = {},
+): ProjectPlace | null {
+  if (dir === null || dir === undefined || dir.trim() === "") return null;
+  try {
+    const start = real(dir);
+    if (vault !== null) {
+      const linked = pointerPlace(start, vault, options);
+      if (linked !== null) return linked;
+      if (isPathInside(start, real(vault), process.platform)) return null;
+    }
+    const repository = repositoryRoot(start);
+    if (repository === null || !isDirectory(repository.folder)) return null;
+    // A `.git` that leads to no git directory (a worktree whose main
+    // repository moved, a file naming nothing) is no repository: git
+    // itself refuses to work there, and a folder's name alone is no project.
+    if (repository.gitDir === null || !isDirectory(repository.gitDir)) return null;
+    // Both the caller's own checkout (a linked worktree's folder) and the
+    // repository's main folder: a worktree checked out at the home folder
+    // is no project, as the task board refuses it.
+    if (
+      refusedFolder(repository.checkout, vault, options) ||
+      refusedFolder(repository.folder, vault, options)
+    ) {
+      return null;
+    }
+    const remote =
+      repository.gitDir === null
+        ? null
+        : remoteNameOfGitDir(repository.gitDir, options.homeDir ?? homedir());
+    const remoteKey = remote === null ? null : scopedRuleKey(remote);
+    if (remote !== null && remoteKey !== null) {
+      return { identity: { key: remoteKey, name: remote, via: "remote" }, root: repository.folder };
+    }
+    const key = scopedRuleKey(repository.name);
+    return key === null
+      ? null
+      : { identity: { key, name: repository.name, via: "repository" }, root: repository.folder };
+  } catch {
+    return null;
+  }
+}
+
+/** The project of a caller working in `dir` against `vault`, or `null`. */
+export function projectIdentityOf(
+  dir: string | null | undefined,
+  vault: string | null,
+  options: ProjectIdentityOptions = {},
+): ProjectIdentity | null {
+  return projectPlaceOf(dir, vault, options)?.identity ?? null;
+}
+
+/** The project key of a caller working in `dir` against `vault`, or `null`. */
+export function projectKeyOf(
+  dir: string | null | undefined,
+  vault: string | null,
+  options: ProjectIdentityOptions = {},
+): string | null {
+  return projectIdentityOf(dir, vault, options)?.key ?? null;
+}

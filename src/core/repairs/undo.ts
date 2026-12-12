@@ -28,6 +28,7 @@ import type { DualWriteRecord } from "../store/dual-write.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { storeWrite } from "../store/store-write.ts";
+import { TOPIC_UNDO_KIND } from "../topics/constants.ts";
 import { foldRepairUndos, repairKey, repairOf, REPAIR_UNDO_KIND } from "./records.ts";
 
 export interface UndoSelection {
@@ -79,11 +80,14 @@ export function undoRepairs(
   }
   const records: StoreRecord[] = [];
   const partitionOf = new Map<string, StorePartition>();
+  /** The topic of each repair record of the `topics` stream. */
+  const topicOf = new Map<string, string>();
   for (const partition of [...store.partitions].toSorted()) {
-    for (const stream of ["events", "settings"] as const) {
+    for (const stream of ["events", "settings", "topics"] as const) {
       for (const r of readStreamRecords(store.root, partition, { stream }, { keep }).records) {
         records.push(r);
         partitionOf.set(r.id, partition);
+        if (stream === "topics" && r.topic !== null) topicOf.set(r.id, r.topic);
       }
     }
   }
@@ -130,23 +134,47 @@ export function undoRepairs(
   for (const partition of ["shared", "private"] as const) {
     const part = targets.filter((t) => t.partition === partition);
     if (part.length === 0) continue;
+    const placed = (): Pick<DualWriteRecord, "private" | "located"> =>
+      partition === "private"
+        ? { private: true }
+        : { located: { partition: "shared" as StorePartition, content: true } };
     storeWrite(
       () =>
-        part.map((t): DualWriteRecord => ({
-          stream: "events",
-          kind: REPAIR_UNDO_KIND,
-          agent: options.agent,
-          body: {
-            authority: "human",
-            rule: t.rule,
-            target: t.target,
-            voids: [...t.voids],
-            ...(selection.run !== undefined ? { run: selection.run } : {}),
-          },
-          ...(partition === "private"
-            ? { private: true }
-            : { located: { partition: "shared" as StorePartition, content: true } }),
-        })),
+        // A repair record of a topic is voided where the topic fold reads
+        // it: the owner's topic undo, which the topics stream carries. The
+        // streams are committed one after the other, in the order their
+        // records come here, so every topic undo comes before the repair
+        // undo that completes the undo: an undo cut off between the two
+        // leaves the repair undo unwritten, and a retry selects the same
+        // records again, instead of a completed undo whose topic repair
+        // still stands.
+        [
+          ...part.flatMap((t): DualWriteRecord[] =>
+            t.voids
+              .filter((id) => topicOf.has(id))
+              .map((id): DualWriteRecord => ({
+                stream: "topics",
+                kind: TOPIC_UNDO_KIND,
+                topic: topicOf.get(id)!,
+                agent: options.agent,
+                body: { authority: "human", record: id },
+                ...placed(),
+              })),
+          ),
+          ...part.map((t): DualWriteRecord => ({
+            stream: "events",
+            kind: REPAIR_UNDO_KIND,
+            agent: options.agent,
+            body: {
+              authority: "human",
+              rule: t.rule,
+              target: t.target,
+              voids: [...t.voids],
+              ...(selection.run !== undefined ? { run: selection.run } : {}),
+            },
+            ...placed(),
+          })),
+        ],
       { store, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
     );
   }

@@ -109,7 +109,7 @@ describe("topic pages", () => {
         "",
         "## Related",
         "",
-        "- Project: o2b",
+        "- Project: [o2b](../../hubs/o2b.md)",
         "",
       ].join("\n"),
     );
@@ -156,7 +156,7 @@ describe("topic pages", () => {
         "",
         "## Related",
         "",
-        "- Project: o2b",
+        "- Project: [o2b](../../hubs/o2b.md)",
         "- [Docs](../docs/docs.md)",
         "",
       ].join("\n"),

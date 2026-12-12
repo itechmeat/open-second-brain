@@ -23,11 +23,10 @@
  * byte-identical to before.
  */
 
-import { basename } from "node:path";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 
-import { resolveProjectScope } from "../../src/core/brain/scope-identity.ts";
+import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
 import { discoverConfig } from "../../src/core/config.ts";
 import { resolveDecisionModelConfig } from "../../src/core/decision-model/config.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
@@ -136,14 +135,24 @@ function buildBoard(
     if (store === null) return "";
     const probeMs = Math.min(BOARD_SESSION_PROBE_MS, deadline - Date.now());
     if (probeMs <= 0) return "";
+    const board = options.board;
     const project = resolveBoardProject(options.workspaceDir, options.vault, {
       reach: TRANSPORT_REACH.local,
       // The home folder as the board's tool and verb read it (`boardHomeDir`), never a project.
       homeDir: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
       timeoutMs: probeMs,
+      // The key an earlier release gave is looked up in the read the block makes anyway.
+      ...(board
+        ? {
+            heldProject: (key: string) => {
+              const read = board.readOnce()?.read ?? null;
+              if (read === null || "refused" in read) return false;
+              return [...read.fold.cards.values()].some((card) => card.project === key);
+            },
+          }
+        : {}),
     });
     if (project === null || Date.now() >= deadline) return "";
-    const board = options.board;
     const block = boardSessionBlock(options.vault, {
       project: project.key,
       now: new Date(),
@@ -203,12 +212,13 @@ async function buildHeads(
 ): Promise<{ block: string; dropped: number }> {
   try {
     // The store of the config the decision settings below come from.
+    // A session in no project shows no heads: the topics are not read.
+    const project = projectKeyOf(options.workspaceDir, options.vault);
+    if (project === null) return { block: "", dropped: 0 };
     const store = configuredStore(options.configPath);
     if (store === null) return { block: "", dropped: 0 };
     const read = readTopicsOf(store);
     if (read.unreadable.length > 0) return { block: "", dropped: 0 };
-    const project = resolveProjectScope(options.workspaceDir, options.vault);
-    if (project === null) return { block: "", dropped: 0 };
     const candidates = candidateTopicHeads(read.fold, project);
     if (candidates.length === 0) return { block: "", dropped: 0 };
     // The decision use reorders the candidates in `enforce`; the
@@ -300,9 +310,4 @@ export function buildPulseBlock(options: {
   readonly measure?: (text: string) => number;
 }): string {
   return pulseSessionBlock({ ...options, budgetMs: PULSE_HOOK_LOCK_BUDGET_MS });
-}
-
-/** The basename of a workspace dir, as the project key's source. */
-export function projectKeyOf(workspaceDir: string | null): string | null {
-  return workspaceDir === null ? null : basename(workspaceDir);
 }

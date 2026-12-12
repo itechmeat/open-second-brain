@@ -59,6 +59,20 @@ export type RepairCost = (typeof REPAIR_COSTS)[number];
 export interface RepairRead {
   readonly stream: "events" | "log" | "settings" | "pulse" | "topics";
   readonly kinds: ReadonlyArray<string>;
+  /**
+   * Keep only the records of these kinds that a topic holds: a record an
+   * `assign` or a `split` of the `topics` stream names (in either
+   * partition, whatever the fold makes of it later), or one that carries a
+   * topic itself. A rule that needs a few held notes reads them without
+   * holding the whole log in memory.
+   */
+  readonly held?: boolean;
+  /**
+   * Keep only the records of these kinds this test passes, judged by the
+   * envelope and body as each line is read (a signature): the rest are
+   * never held. It must not depend on anything but the record.
+   */
+  readonly keep?: (record: StoreRecord) => boolean;
 }
 
 /** What a rule may write. */
@@ -121,7 +135,9 @@ export interface RepairState {
 export interface PlannedRecord {
   readonly target: string;
   readonly partition: StorePartition;
-  readonly stream: "events" | "settings";
+  readonly stream: "events" | "settings" | "topics";
+  /** The topic a `topics` record belongs to (the envelope `topic`). */
+  readonly topic?: string;
   readonly kind: string;
   /** The body without the repair provenance; the runner adds it. */
   readonly body: Readonly<Record<string, unknown>>;
@@ -167,9 +183,19 @@ export interface RepairRule {
   /** One line a person reads in `o2b brain repair status`. */
   readonly summary: string;
   readonly requires?: ReadonlyArray<RepairRequirement>;
+  /**
+   * For a rule whose verdict changes with time alone (a quiet period that
+   * passes), how long after the last pass a start looks again although no
+   * shard changed; absent: only a change looks again.
+   */
+  readonly recheckMs?: number;
   detect(state: RepairState): Violation[];
   plan(violations: ReadonlyArray<Violation>, context: PlanContext): RepairPlan;
 }
 
 /** An empty plan. */
-export const NO_PLAN: RepairPlan = Object.freeze({ records: [], moves: [], work: [] });
+export const NO_PLAN: RepairPlan = Object.freeze({
+  records: [],
+  moves: [],
+  work: [],
+});

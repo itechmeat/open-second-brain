@@ -740,7 +740,9 @@ describe("the pulse rule in three parts (change pulse-notices, design D2)", () =
     const text = rendered(TOOL_SCOPE.writer);
     expect(text).toContain(
       "  - brain_note            — record one narrative milestone in private memory\n" +
-        "                            (the owner does not read it on the pulse board).",
+        "                            (the owner does not read it on the pulse board);\n" +
+        "                            topic names the open topic of this project it\n" +
+        "                            advances, never a new one.",
     );
     expect(text).toContain(
       "  - brain_pulse       — read the pulse board; write work lines,\n" +

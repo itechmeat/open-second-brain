@@ -45,7 +45,13 @@ import { acquireProcessLock, processLockHeld } from "../store/process-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
-import { currentFingerprint, idle, readFingerprint, writeFingerprint } from "./fingerprint.ts";
+import {
+  currentFingerprint,
+  idle,
+  readFingerprint,
+  timeRecheckMs,
+  writeFingerprint,
+} from "./fingerprint.ts";
 import { envRepairsOff, repairsOff, ruleOff, type RepairsOff } from "./kill-switch.ts";
 import { repairsDir, repairsPath, WORKER_LOCK, WORKER_LOG } from "./local-state.ts";
 import { DEVICE_RELEASE_KIND, REPAIR_AGENT, STORE_REQUIREMENT_KIND } from "./records.ts";
@@ -128,7 +134,9 @@ export function repairsAtStart(options: StartOptions = {}): StartDecision {
       deviceStateDir: store.deviceStateDir,
       rules,
     });
-    if (idle(readFingerprint(store.deviceStateDir), fingerprint, now())) return "idle";
+    // A rule whose verdict changes with time alone looks again on an unchanged store.
+    const recheck = timeRecheckMs(rules.filter((r) => r.scope !== "device-local"));
+    if (idle(readFingerprint(store.deviceStateDir), fingerprint, now(), recheck)) return "idle";
     const off = repairsOff(store.root);
     runRepairs({
       store,

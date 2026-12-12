@@ -710,22 +710,25 @@ the vault-wide `Brain/standing-rules.md`:
 
 | File                                           | Matches when                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| `Brain/standing-rules/project/<key>.md`        | the session runs in a project linked to the vault whose key is `<key>` |
+| `Brain/standing-rules/project/<key>.md`        | the session runs in the project whose key is `<key>`                   |
 | `Brain/standing-rules/harness/<harness id>.md` | the MCP server was launched for that harness                           |
 | `Brain/standing-rules/host/<device id>.md`     | the session runs on the device with that id                            |
 
 The scope identity is resolved by the server from facts the operator
 or the packager wrote, never from anything a caller names about itself:
 
-- **Project:** the directory holding the nearest `.o2b-vault.json`
-  pointer found from the workspace directory (the pointer
-  `o2b brain project link` writes), by its basename. The hook uses the
+- **Project:** the one project rule (see [topics.md](topics.md), "A
+  project's identity"): the nearest `.o2b-vault.json` pointer found from
+  the workspace directory (the pointer `o2b brain project link` writes),
+  by its `project` field or its basename, else the git repository the
+  directory is in, by its network remote's repository name or its main
+  folder. The hook uses the
   payload's `cwd` (else its own working directory), the MCP server the
   directory it was started in.
   Only a pointer that names the vault serving the session counts: a
   pointer naming another vault, or one that cannot be read, is skipped
-  and the walk continues upward. No such pointer matches no project
-  file.
+  and the walk continues upward. A folder under no such pointer and in
+  no repository matches no project file.
 - **Harness:** the `--harness <id>` option of `o2b mcp`, falling back to
   `--host-target`. The Claude Code plugin registers both of its servers
   with `--harness claude-code` and the Hermes plugin launches its bridge

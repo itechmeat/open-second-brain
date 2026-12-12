@@ -70,7 +70,7 @@ import { openPulseStore } from "../src/core/pulse/handler.ts";
 import type { StoreHandle } from "../src/core/store/store-open.ts";
 import { PULSE_STRINGS } from "../src/core/pulse/i18n.ts";
 import { PULSE_LANGUAGE_RULE } from "../src/core/pulse/language-rule.ts";
-import { pulseFolderKeyOf, pulseGroupOf } from "../src/core/pulse/identity.ts";
+import { pulseFolderKeyOf, pulseGroupOf, pulseKnownIn } from "../src/core/pulse/identity.ts";
 import { renderReplyBusy, renderReplyContext, replyLines } from "../src/core/pulse/reply.ts";
 import {
   PulseBoardBusyError,
@@ -202,7 +202,7 @@ function boardReply(
     const text = renderReplyContext(
       snapshot,
       index,
-      pulseGroupOf(cwd, vault),
+      pulseGroupOf(cwd, vault, pulseKnownIn(snapshot)),
       replies,
       { measure: room.measure, ceiling: room.ceiling },
       pulseFolderKeyOf(cwd, vault),

@@ -138,12 +138,29 @@ export function writeFingerprint(deviceStateDir: string, value: StoredFingerprin
 /**
  * Whether a start has nothing to do: the same release and registry, and
  * either the same shards with no pending work due, or changed shards
- * within {@link RECHECK_MS} of the last pass.
+ * within {@link RECHECK_MS} of the last pass. With `recheckMs` (the
+ * soonest {@link timeRecheckMs} of the rules), the same shards look again
+ * once that long has passed since the last pass, so a rule whose verdict
+ * changes with time alone runs on a store nothing changed.
  */
-export function idle(stored: StoredFingerprint | null, now: Fingerprint, at: number): boolean {
+export function idle(
+  stored: StoredFingerprint | null,
+  now: Fingerprint,
+  at: number,
+  recheckMs?: number,
+): boolean {
   if (stored === null) return false;
   if (stored.version !== now.version || stored.registry !== now.registry) return false;
   if (stored.shards !== now.shards)
     return at - stored.passAt >= 0 && at - stored.passAt < RECHECK_MS;
+  if (recheckMs !== undefined && (at - stored.passAt >= recheckMs || at < stored.passAt)) {
+    return false;
+  }
   return !stored.pending || at < stored.retryAt;
+}
+
+/** The soonest time-driven recheck of `rules` (`RepairRule.recheckMs`), or `undefined`. */
+export function timeRecheckMs(rules: ReadonlyArray<RepairRule>): number | undefined {
+  const times = rules.flatMap((r) => (r.recheckMs === undefined ? [] : [r.recheckMs]));
+  return times.length === 0 ? undefined : Math.min(...times);
 }

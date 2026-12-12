@@ -38,6 +38,7 @@
  * what it shows, so an edit maps back to a topic record (`topic-edits.ts`).
  */
 
+import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import { heldRecordCounts, heldRecordIds } from "../topics/held-records.ts";
 import { isUlid, ulidTime } from "../store/ulid.ts";
 import { compareCodeUnits } from "../store/compare.ts";
@@ -117,6 +118,7 @@ const RESERVED_NAMES: ReadonlySet<string> = new Set([
   "board",
   "history",
   "topics",
+  "hubs",
   "reports",
   "sources",
   "topic",
@@ -179,6 +181,11 @@ export interface TopicPageOptions {
    * {@link TOPIC_WEEKS_SHOWN} and counts the rest.
    */
   readonly weeks?: ReadonlyMap<string, ReadonlyArray<string>>;
+  /**
+   * Project key to its hub page (`project-hubs.ts`): the project line of a
+   * topic of that project links its hub.
+   */
+  readonly hubs?: ReadonlyMap<string, string>;
 }
 
 /** How many history weeks a topic page links; the earlier ones are counted. */
@@ -205,13 +212,20 @@ export function renderedTopics(fold: TopicFold, options: TopicPageOptions = {}):
  * The name is the slug of the topic's first title, so a rename keeps the
  * page where it is (links into it, and a notes application's graph, stay
  * whole for the weeks a topic lives); the creation day is on the page, not
- * in the name. A name another topic made earlier holds, or a reserved one
+ * in the name. A name another topic made earlier holds, a hub's name, a
+ * name whose archive page would have a hub's name, or a reserved one
  * ({@link RESERVED_NAMES}), takes the tail of the topic's id; a counter
  * after that keeps even such a name unique.
  */
 export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): Map<string, string> {
   const out = new Map<string, string>();
-  const taken = new Set<string>();
+  // A hub's name is taken: a topic named after a project gives way to its
+  // hub, and so does a topic whose archive page would take a hub's name
+  // (`atlas` beside the hub `atlas-archive`).
+  const hubs = new Set([...projectHubNames(fold).values()].map(caseBlind));
+  const taken = new Set(hubs);
+  const clash = (name: string): boolean =>
+    taken.has(caseBlind(name)) || hubs.has(caseBlind(`${name}${VIEW_TOPIC_ARCHIVE_SUFFIX}`));
   for (const topic of renderedTopics(fold, options)) {
     const slug = topicSlug(topic.firstTitle === "" ? topic.title : topic.firstTitle);
     const tail = topic.id.slice(-6).toLowerCase();
@@ -220,12 +234,47 @@ export function topicFolders(fold: TopicFold, options: TopicPageOptions = {}): M
       RESERVED_NAMES.has(slug) ||
       RESERVED_SHAPE_RE.test(slug) ||
       RESERVED_DEVICE_NAME_RE.test(slug);
-    let name = taken.has(caseBlind(slug)) || reserved ? `${slug}-${tail}` : slug;
-    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${slug}-${tail}-${n}`;
+    let name = clash(slug) || reserved ? `${slug}-${tail}` : slug;
+    for (let n = 2; clash(name); n++) name = `${slug}-${tail}-${n}`;
     taken.add(caseBlind(name));
     out.set(topic.id, `${VIEW_TOPICS_DIR}/${name}`);
   }
   return out;
+}
+
+/**
+ * The file name (without `.md`) of the hub page of every project a
+ * rendered shared topic belongs to, project key to name, in key order
+ * (`project-hubs.ts`). A key Windows reserves takes `-project`. Names are
+ * given oldest project first (by its oldest rendered topic), so a project
+ * that comes later and would share a file name with one already there
+ * (`con` beside `con-project`, two keys one name where case is ignored)
+ * takes `-2`, `-3`, and no hub that exists is renamed. A topic page never
+ * takes a hub's name ({@link topicFolders}).
+ */
+export function projectHubNames(fold: TopicFold): Map<string, string> {
+  const oldest = new Map<string, number>();
+  for (const topic of renderedTopics(fold)) {
+    if (!topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)) continue;
+    const project = topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length);
+    // Only a project key names a file: a scope that keys to nothing (a
+    // hand-written `project:/../`) is kept as written, so its topic is
+    // shown with no hub rather than a hub outside `hubs/`.
+    if (project === "" || scopedRuleKey(project) !== project) continue;
+    const seen = oldest.get(project);
+    if (seen === undefined || topic.createdAt < seen) oldest.set(project, topic.createdAt);
+  }
+  const byAge = [...oldest].toSorted(([a, x], [b, y]) => x - y || compareCodeUnits(a, b));
+  const taken = new Set<string>();
+  const named = new Map<string, string>();
+  for (const [key] of byAge) {
+    const base = RESERVED_DEVICE_NAME_RE.test(key) ? `${key}-project` : key;
+    let name = base;
+    for (let n = 2; taken.has(caseBlind(name)); n++) name = `${base}-${n}`;
+    taken.add(caseBlind(name));
+    named.set(key, name);
+  }
+  return new Map([...named].toSorted(([a], [b]) => compareCodeUnits(a, b)));
 }
 
 /** The page of a topic in `folder`: `<name>.md`. */
@@ -342,6 +391,8 @@ interface LineContext {
   readonly archivePage: string;
   /** The history week pages that show its records, newest first. */
   readonly weeks: ReadonlyArray<string>;
+  /** The hub page of the topic's project, when the view renders one. */
+  readonly hub: string | null;
 }
 
 /** When an item's event happened: the held record it names, else when it was recorded. */
@@ -459,15 +510,20 @@ function relatedLines(
 ): PageLine[] {
   const { topic, strings } = c;
   // A personal topic names no project, so the line is left out.
+  // A project with a hub is named by a link to it: a fixed line, as the
+  // hub is derived from the topics (change topics-by-project).
+  const project = plainText(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length));
   const out: PageLine[] =
     topic.scope === TOPIC_PERSONAL_SCOPE
       ? []
-      : [
-          {
-            key: c.key("scope"),
-            text: `- ${strings.scopeProject(plainText(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length)))}`,
-          },
-        ];
+      : c.hub !== null && !c.includePrivate
+        ? [
+            {
+              key: `${FIXED_LINE_KEY_PREFIX}${topic.id}:hub`,
+              text: `- ${strings.topicProjectHub(`[${linkLabel(project)}](${relativeLink(c.page, c.hub)})`)}`,
+            },
+          ]
+        : [{ key: c.key("scope"), text: `- ${strings.scopeProject(project)}` }];
   const linked = new Set(topic.links.map((id) => fold.canonical(id)).filter((id) => id !== null));
   linked.delete(topic.id);
   for (const id of [...linked].toSorted()) {
@@ -544,6 +600,7 @@ function topicPage(
   records: ReadonlyMap<string, ViewHeldRecord> | undefined,
   rules: TopicRuleView | undefined,
   weeks: ReadonlyArray<string>,
+  hub: string | null,
 ): PageModel[] {
   const folder = folders.get(topic.id)!;
   const page = topicPagePath(folder);
@@ -551,6 +608,7 @@ function topicPage(
     page,
     archivePage: topicArchivePath(folder),
     weeks,
+    hub,
     includePrivate,
     topic,
     strings,
@@ -690,6 +748,9 @@ export function topicPages(
       options.records,
       options.rules,
       options.weeks?.get(topic.id) ?? [],
+      topic.scope.startsWith(TOPIC_PROJECT_SCOPE_PREFIX)
+        ? (options.hubs?.get(topic.scope.slice(TOPIC_PROJECT_SCOPE_PREFIX.length)) ?? null)
+        : null,
     ),
   );
 }

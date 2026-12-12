@@ -4,18 +4,22 @@
  *
  * A card's project without `o2b brain project link`: the linked project,
  * else the git repository named by its verified main working tree, else
- * none. The resolver is the board's own: `resolveProjectScope`,
- * `recordOriginOf`, the scoped rules and the topic records keep their
- * linked-only rule (D27.10), so a record that is not a card still has a
- * project only under a link.
+ * none. Since change topics-by-project the records, the topics, the scoped
+ * rules and the pulse board name a project by the same rule
+ * (`project-identity.ts`, which reads files only); the board keeps its own
+ * verified git run for the project folder, and names the project the way
+ * that module does: the remote's repository name, else the folder's.
  *
- *  1. **Linked.** `resolveProjectScope(dir, vault)`; when it names a key,
- *     that key with `via: "linked"`. Nothing else is consulted.
+ *  1. **Linked.** The pointer step of `projectPlaceOf` (the pointer's
+ *     `project` field, else the linked folder's name); when it names a
+ *     key, that key with `via: "linked"`. Nothing else is consulted.
  *  2. **Repository.** One `git` run through the git reader
  *     (`readGitRepositoryLayout`, a second one only when the layout needs
  *     it), and the project directory {@link projectDirOfLayout} names; the
- *     key is `scopedRuleKey` of its base name, a bare repository's losing a
- *     trailing `.git`, with `via: "repository"`.
+ *     key is `scopedRuleKey` of the repository name its common directory's
+ *     remote names (`project-identity.ts`), else of the directory's base
+ *     name, a bare repository's losing a trailing `.git`, with
+ *     `via: "repository"`.
  *  3. **Not a project.** No repository project when `dir` lies inside the
  *     serving vault, or when the working tree of `dir` or the project
  *     directory is the home folder, a file system root, or lies inside the
@@ -23,6 +27,13 @@
  *     file system folds case.
  *  4. **No directory.** No vault, or a caller below local reach, resolves
  *     nothing (L3).
+ *  5. **The key an earlier release gave.** The release before change
+ *     topics-by-project keyed a repository by its project directory's base
+ *     name and refused only the home folder, a root and the vault. When
+ *     that key differs from the one above and the board holds a card of
+ *     it, that key is kept: upgrading renames, splits and orphans no
+ *     group of cards, and the rule above names only a project the board
+ *     holds no card of yet. Nothing is moved.
  *
  * Every call resolves the directory again; nothing is kept (D27.5). A
  * failure or a timeout gives no project, never a guess, and so does a
@@ -49,10 +60,11 @@ import {
   readGitRepositoryLayout,
   type GitRepositoryLayout,
 } from "../brain/git/reader.ts";
-import { resolveProjectScope } from "../brain/scope-identity.ts";
+import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
 import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
+import { readBoardFold } from "./read.ts";
 import { isPathInside } from "../store/store-paths.ts";
 
 /** A card's project as the resolver found it. */
@@ -71,6 +83,27 @@ export interface ResolveBoardProjectOptions {
   readonly homeDir: string;
   /** The wall-clock budget of the git runs; `GIT_PROBE_TIMEOUT_MS` when absent. */
   readonly timeoutMs?: number;
+  /** The temp roots that are no project (`project-identity.ts`; the system ones when absent). */
+  readonly tempRoots?: ReadonlyArray<string>;
+  /**
+   * Whether the board holds a card of project `key` (step 5), asked only
+   * when the key an earlier release gave differs from today's; absent:
+   * the configured board is read then.
+   */
+  readonly heldProject?: (key: string) => boolean;
+}
+
+/** Whether the configured board holds a card of project `key`; `false` when it cannot be read. */
+function configuredBoardHolds(vault: string | null): (key: string) => boolean {
+  return (key) => {
+    try {
+      const read = readBoardFold(vault);
+      if ("refused" in read) return false;
+      return [...read.fold.cards.values()].some((card) => card.project === key);
+    } catch {
+      return false;
+    }
+  };
 }
 
 /** The real path, or the resolved path when it cannot be resolved. */
@@ -180,14 +213,15 @@ export function projectDirOfLayout(layout: GitRepositoryLayout): string | null {
   return layout.topLevel;
 }
 
-/** Whether `path` is no project's directory: the home folder, a file system root, or inside the vault. */
-function notAProject(path: string, home: string, vault: string): boolean {
-  const realPath = real(path);
-  return (
-    samePath(realPath, home) ||
-    dirname(realPath) === realPath ||
-    isPathInside(realPath, real(vault), process.platform)
-  );
+/**
+ * Whether `path` is no project's directory: the home folder, a file system
+ * root, a temp root or inside the vault, as the project identity refuses.
+ */
+function notAProject(path: string, vault: string, options: ResolveBoardProjectOptions): boolean {
+  return refusedFolder(path, vault, {
+    homeDir: options.homeDir,
+    ...(options.tempRoots !== undefined ? { tempRoots: options.tempRoots } : {}),
+  });
 }
 
 /**
@@ -201,11 +235,12 @@ export function resolveBoardProject(
   options: ResolveBoardProjectOptions,
 ): BoardProjectResolution | null {
   if (vault === null || options.reach !== "local" || privateWithheld()) return null;
-  try {
-    const linked = resolveProjectScope(dir, vault);
-    if (linked !== null) return { key: linked, via: "linked" };
-  } catch {
-    // A pointer that cannot be read is no link; the repository rule still runs.
+  const pointed = projectPlaceOf(dir, vault, {
+    homeDir: options.homeDir,
+    ...(options.tempRoots !== undefined ? { tempRoots: options.tempRoots } : {}),
+  });
+  if (pointed !== null && (pointed.identity.via === "linked" || pointed.identity.via === "named")) {
+    return { key: pointed.identity.key, via: "linked" };
   }
   if (isPathInside(real(dir), real(vault), process.platform)) return null;
   const layout = readGitRepositoryLayout(dir, {
@@ -223,15 +258,49 @@ export function resolveBoardProject(
   }
   const projectDir = projectDirOfLayout(layout);
   if (projectDir === null) return null;
-  const home = options.homeDir;
-  if (notAProject(layout.topLevel, home, vault) || notAProject(projectDir, home, vault)) {
-    return null;
-  }
   let name = basename(projectDir);
   // A bare repository's folder loses a trailing `.git` before keying (D27.2 item 4).
   if (layout.bare === true && samePath(projectDir, layout.commonDir)) {
     name = name.replace(/\.git$/i, "");
   }
-  const key = scopedRuleKey(name);
+  const key = currentKey(layout, projectDir, name, vault, options);
+  // The key the release before gave (step 5): its refusals, the folder's name.
+  const earlier =
+    earlierRefused(layout.topLevel, vault, options.homeDir) ||
+    earlierRefused(projectDir, vault, options.homeDir)
+      ? null
+      : scopedRuleKey(name);
+  if (earlier !== null && earlier !== key) {
+    const held = options.heldProject ?? configuredBoardHolds(vault);
+    if (held(earlier)) return { key: earlier, via: "repository" };
+  }
   return key === null ? null : { key, via: "repository" };
+}
+
+/** The key of steps 2 and 3: the remote's repository name, else the folder's; `null` for a refused folder. */
+function currentKey(
+  layout: GitRepositoryLayout,
+  projectDir: string,
+  name: string,
+  vault: string,
+  options: ResolveBoardProjectOptions,
+): string | null {
+  if (notAProject(layout.topLevel, vault, options) || notAProject(projectDir, vault, options)) {
+    return null;
+  }
+  // The remote names the project before the folder does (`project-identity.ts`),
+  // so a card and a record written in one repository name one project.
+  // A remote whose name gives no key falls back to the folder, as there.
+  const remote = remoteNameOfGitDir(layout.commonDir, options.homeDir);
+  return (remote === null ? null : scopedRuleKey(remote)) ?? scopedRuleKey(name);
+}
+
+/** Whether the release before refused `path`: the home folder, a file system root, inside the vault. */
+function earlierRefused(path: string, vault: string, home: string): boolean {
+  const realPath = real(path);
+  return (
+    samePath(realPath, home) ||
+    dirname(realPath) === realPath ||
+    isPathInside(realPath, real(vault), process.platform)
+  );
 }

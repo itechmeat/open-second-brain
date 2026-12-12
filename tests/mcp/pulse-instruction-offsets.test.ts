@@ -117,7 +117,7 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       tail: [2600, 3980],
       board: null,
       lastGuardEnd: 2598,
-      total: 6406,
+      total: 6535,
     },
   ],
   [
@@ -156,7 +156,7 @@ const TABLE: ReadonlyArray<readonly [string, ToolScope, string, Offsets]> = [
       tail: [2655, 4035],
       board: null,
       lastGuardEnd: 2653,
-      total: 6461,
+      total: 6590,
     },
   ],
   [

@@ -115,7 +115,8 @@ import {
   BRAIN_STANDING_RULES_FILE,
 } from "../src/core/brain/path-constants.ts";
 import { readScopedRules } from "../src/core/brain/scoped-rules.ts";
-import { resolveHostScope, resolveProjectScope } from "../src/core/brain/scope-identity.ts";
+import { projectKeyOf } from "../src/core/brain/project-identity.ts";
+import { resolveHostScope } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/brain/standing-rules.ts";
 import { readDeviceId } from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
@@ -256,7 +257,7 @@ function scopedEvidencePaths(
     }
     return readScopedRules(
       vault,
-      { project: resolveProjectScope(workspaceDir, vault), harness: null, host: host.host },
+      { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
       { maxChars, hostUnreadable: host.unreadable },
     ).files.map((file) => file.path);
   } catch {

@@ -21,6 +21,7 @@ import { canonicalJson } from "../../../src/core/integrity/digest.ts";
 import { foldRuleSubjects } from "../../../src/core/brain/rule-subject.ts";
 import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
 import { foldQuarantine } from "../../../src/core/repairs/records.ts";
+import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
@@ -113,16 +114,18 @@ export function append(
 export function records(
   store: StoreHandle,
   partition: StorePartition,
-  stream: "events" | "log" | "settings" = "events",
+  stream: "events" | "log" | "settings" | "topics" = "events",
 ): StoreRecord[] {
   return [...readStreamRecords(store.root, partition, { stream }).records];
 }
 
-/** Every record of the store's events, log and settings streams, both partitions. */
+/** Every record of the store's events, log, settings and topics streams, both partitions. */
 export function allRecords(store: StoreHandle): StoreRecord[] {
   const out: StoreRecord[] = [];
   for (const p of ["shared", "private"] as const) {
-    for (const s of ["events", "log", "settings"] as const) out.push(...records(store, p, s));
+    for (const s of ["events", "log", "settings", "topics"] as const) {
+      out.push(...records(store, p, s));
+    }
   }
   return out;
 }
@@ -136,7 +139,8 @@ export function repairRecords(store: StoreHandle): StoreRecord[] {
 
 /**
  * The folded state a repair changes, as canonical JSON: which targets are
- * quarantined, and whom each rule is about (with the deciding authority).
+ * quarantined, whom each rule is about (with the deciding authority), and
+ * each topic's scope and status.
  */
 export function observed(store: StoreHandle): string {
   const events = [...records(store, "shared"), ...records(store, "private")];
@@ -147,7 +151,16 @@ export function observed(store: StoreHandle): string {
   const subjects = [...foldRuleSubjects(events)]
     .map(([id, s]) => [id, s.about, s.project, s.facet, s.authority])
     .toSorted();
-  return canonicalJson({ quarantine, subjects });
+  // What a topic repair changes: each topic's scope and status as the fold reads them.
+  const topics = [
+    ...foldTopics([
+      ...records(store, "shared", "topics"),
+      ...records(store, "private", "topics"),
+    ]).topics.values(),
+  ]
+    .map((t) => [t.id, t.scope, t.status])
+    .toSorted();
+  return canonicalJson({ quarantine, subjects, topics });
 }
 
 /** Every file under `dir` with its bytes, for a "wrote nothing" check. */

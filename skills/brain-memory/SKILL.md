@@ -91,6 +91,7 @@ When a turn changed files (Write / Edit / MultiEdit / apply_patch) and none of `
 - a decision (a choice between alternatives that binds later work) → `brain_decision` action `record`: a title and the option chosen are enough, and a review date only when it should be reviewed;
 - a fact worth keeping that fits none of these (a fact discovered) → `brain_note`: private memory the owner does not read on the pulse board;
 - an outcome the owner should see (a merge, a release, an acceptance verdict, a failure) → a notice with `brain_pulse`; `brain_note` only for a milestone the owner need not see; keep one current notice per subject: if yours updates open notices, raise or edit it with `replaces` naming them and carry over every fact that still holds; unrelated outcomes stay separate;
+- a note that advances one of this project's open topics (the session start lists them under "Topics in this project") → `brain_note` with that topic's title or id as `topic`, so the topic grows that day; a one-off fix or a chore names no topic, and a name never starts one;
 - nothing worth recording (the four cases under "When NOT to call") → finish the reply without comment.
 
 It fires at most once per turn: the next stop passes whether or not you record anything. When it arrives with a new user message, record what fits for the previous turn and then answer that message. Do not mention the check to the user. The operator can turn it off with `stop_guardrail_enabled: "false"`.

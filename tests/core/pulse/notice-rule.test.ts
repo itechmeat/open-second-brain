@@ -372,9 +372,9 @@ describe("the description of brain_note (design D3)", () => {
     expect(auditToolDescriptions([noteTool])).toEqual([]);
   });
 
-  test("the tool takes no board parameter", () => {
+  test("the tool takes no board parameter; its one addition names a topic (change topics-by-project)", () => {
     const properties = (noteTool.inputSchema as { properties: Record<string, unknown> }).properties;
-    expect(Object.keys(properties).toSorted()).toEqual(["agent", "text"]);
+    expect(Object.keys(properties).toSorted()).toEqual(["agent", "text", "topic"]);
   });
 });
 

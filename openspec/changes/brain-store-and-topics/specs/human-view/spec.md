@@ -78,6 +78,13 @@ Pages SHALL link one another only by what they share, with relative Markdown lin
 - **WHEN** a history week shows records of thirty topics
 - **THEN** its page links the ten topics with the most lines there and says how many more there are
 
+### Requirement: A hub page per project
+The view SHALL render one hub page per project key a shared topic belongs to (a scope that keys to nothing SHALL make no hub), `hubs/<project key>.md` (a key Windows reserves as a device name taking `-project`; a project whose name an older project's hub already has, also where the file system ignores case, taking `-2`, `-3`; no topic page or topic archive page SHALL take a hub's name): the project's living topics (active, waiting, blocked, on hold), newest activity first, then its dormant topics and those done or closed in the last six weeks (by the time of the closure), each linked with its status and the day of its last activity; the decisions its topics hold from the last four weeks, newest first, each linking the topic that holds it, and a link to every decision; and the history weeks its topics' records show, the newest eight, then a count. A topic page of a project SHALL link the project's hub, and a history week SHALL link the hubs of the topics it shows. A hub SHALL hold links and counts only, derived with no model from shared records: every line SHALL be fixed, and an idle render at the same clock SHALL change no byte.
+
+#### Scenario: One click to the project
+- **WHEN** the owner opens the newest history week
+- **THEN** a feature topic touched that week is one click away and its project's hub one more, and the hub links back to the topic
+
 ### Requirement: Language of the view
 The fixed words of the view (headings, introductions, labels) SHALL be English. Quoted source text (a rule, a note, a decision, a board answer) SHALL stay as written, in any language.
 

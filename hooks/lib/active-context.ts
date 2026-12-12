@@ -52,7 +52,8 @@ import {
   SCOPED_RULES_HEADER,
   SCOPED_RULES_NOTICE_RESERVE,
 } from "../../src/core/brain/scoped-rules.ts";
-import { resolveHostScope, resolveProjectScope } from "../../src/core/brain/scope-identity.ts";
+import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
+import { resolveHostScope } from "../../src/core/brain/scope-identity.ts";
 import {
   collectRuntimeNotices,
   renderRuntimeNotices,
@@ -295,7 +296,7 @@ export function renderScopedBlock(
     }
     block = readScopedRules(
       vault,
-      { project: resolveProjectScope(workspaceDir, vault), harness: null, host: host.host },
+      { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
       { maxChars, hostUnreadable: host.unreadable },
     ).text;
   } catch {

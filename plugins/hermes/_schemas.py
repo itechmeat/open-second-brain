@@ -236,7 +236,17 @@ STATIC_TOOL_SCHEMAS: tuple[dict[str, Any], ...] = (   {   'name': 'brain_feedbac
                                                                          'identity override; '
                                                                          'defaults to the '
                                                                          'server-resolved '
-                                                                         'name.'}},
+                                                                         'name.'},
+                                             'topic': {   'type': 'string',
+                                                          'description': 'Optional open topic '
+                                                                         'of your project '
+                                                                         '(name, title or id) '
+                                                                         'this note advances; '
+                                                                         'it joins at once. An '
+                                                                         'unknown name writes '
+                                                                         'nothing, lists the '
+                                                                         'open topics, creates '
+                                                                         'none.'}},
                            'required': ['text'],
                            'additionalProperties': False}},
     {   'name': 'brain_pinned_context',

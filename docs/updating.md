@@ -1741,6 +1741,13 @@ The repairs of this release:
   are offered to agents, one small checked batch per session at most.
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
+- `topics-by-project`: topics an earlier release made, and every topic
+  after them. A topic of the personal scope you did not make, whose
+  records name exactly one project, joins that project; an active topic
+  nobody touched in the quiet period (30 days) whose status you never set
+  reads as dormant until anything is recorded on it. Nothing is closed or
+  merged: small topics of one project that look like one are asked about
+  in the nightly queue. See [topics.md](topics.md), "Old and quiet topics".
 
 ### How to add a repair
 
@@ -1748,7 +1755,10 @@ The repairs of this release:
    id, `since` (the release that ships it), `scope`, `kind`, `cost`,
    `writes`, `after`, `reads`, `olderReaders`, `summary`, a pure and
    bounded `detect`, a deterministic `plan` (no tombstone kind, no record
-   of the owner's authority). A changed logic is a new id.
+   of the owner's authority). A changed logic is a new id. A read of a
+   large stream (the log) names what it keeps, so a pass never holds the
+   whole stream in memory: `held` keeps only the records a topic holds,
+   `keep` only the records a test of the record passes (a signature).
 2. Add it to `REPAIR_RULES` in `src/core/repairs/registry.ts`.
 3. Add its golden fixture `tests/core/repairs/fixtures/<id>.ts` (a small
    invented store with the defect, the targets, and where it applies, an
