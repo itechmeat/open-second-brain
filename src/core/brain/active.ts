@@ -31,7 +31,10 @@
  * PostCompact hook + MCP resources") which closes BRAIN-FUT-006.
  */
 
-import { readRuleSubjects } from "./rule-subject-store.ts";
+import { readSource } from "../store/read/read-context.ts";
+import { configuredStore, readEntitiesOf } from "../store/read/store-entities.ts";
+import { foldRuleSubjects, heldBackFromAboutMe } from "./rule-subject.ts";
+import { readRuleSummary } from "./rule-subject-summary.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
@@ -121,6 +124,12 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
    * events of the store's `private` partition. Never reaches the write.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * The machine configuration whose store orders the rules (the person
+   * rules first, the owner's own rules on a tie); the default
+   * configuration when omitted, as the rules themselves are read.
+   */
+  readonly configPath?: string;
 }
 
 /** Who is reading the shared digest: the two read-time narrowings. */
@@ -209,7 +218,7 @@ function renderActiveAt(
   // ordering is on, re-rank stated > deduced > inferred as the primary key
   // (stable, so the confidence order is preserved within a trust band). Off
   // by default -> byte-identical.
-  const order = digestOrder();
+  const order = digestOrder(vault, opts.withholdsPrivate === true, opts.configPath);
   const confirmedByConfidence = preferences
     .filter((p) => p.status === BRAIN_PREFERENCE_STATUS.confirmed)
     .toSorted((a, b) => compareForDigest(a, b, order));
@@ -684,30 +693,71 @@ interface DigestOrder {
   readonly owner: ReadonlySet<string>;
 }
 
+const NO_ORDER: DigestOrder = { person: new Set(), owner: new Set() };
+
 /**
- * The person rules and the owner's own rules of the configured store;
- * none without a store or when it cannot be read (the order then falls
- * back to the other keys).
+ * The person rules and the owner's own rules, from the same source the
+ * rules come from, at no extra read of the store:
+ *
+ *  - a store-only machine: the entity read the rules themselves came from
+ *    (`readEntitiesOf`, cached per store until an `events` shard changes),
+ *    which keeps the subject records beside the preferences;
+ *  - a machine whose rules come from the vault: the device-local rule
+ *    summary the nightly pass, the repair worker, `rules classify` and
+ *    `rules check` keep (`rule-subject-summary.ts`); never a store read.
+ *
+ * A reader below local reach (`withholdsPrivate`) is ordered by the
+ * records of `shared` only. None when nothing can be read (the order then
+ * falls back to the other keys).
  */
-function digestOrder(): DigestOrder {
+function digestOrder(
+  vault: string | null,
+  withholdsPrivate: boolean,
+  configPath?: string,
+): DigestOrder {
   try {
-    const read = readRuleSubjects();
-    if (read === null) return { person: new Set(), owner: new Set() };
+    const source = readSource({
+      vault,
+      ...(configPath !== undefined ? { configPath } : {}),
+    });
+    if (source.kind === "legacy") {
+      const store = configuredStore(configPath);
+      const summary = store === null ? null : readRuleSummary(store.storeId);
+      if (summary === null) return NO_ORDER;
+      return withholdsPrivate
+        ? { person: new Set(summary.person_shared), owner: new Set(summary.owner_shared) }
+        : { person: new Set(summary.person), owner: new Set(summary.owner) };
+    }
+    if (source.store === null) return NO_ORDER;
+    const entities = readEntitiesOf(source.store);
+    const subjectRecords = entities.ruleSubjectRecords
+      .filter((e) => !withholdsPrivate || e.partition !== "private")
+      .map((e) => e.record);
     const person = new Set<string>();
-    for (const [id, subject] of read.subjects) {
-      if (subject.about === "person" && subject.quarantine === null) person.add(id);
+    for (const [id, subject] of foldRuleSubjects(subjectRecords)) {
+      if (
+        subject.about === "person" &&
+        !heldBackFromAboutMe(subject, entities.preferences.get(id)?.state)
+      ) {
+        person.add(id);
+      }
     }
     const owner = new Set<string>();
-    for (const [id, state] of read.prefs) {
+    for (const [id, entry] of entities.preferences) {
       if (
-        state.history.some((r) => r.kind === "preference-set" && r.body["authority"] === "human")
+        entry.state.history.some(
+          (r) =>
+            r.kind === "preference-set" &&
+            r.body["authority"] === "human" &&
+            !(withholdsPrivate && entry.privateRecordIds.has(r.id)),
+        )
       ) {
         owner.add(id);
       }
     }
     return { person, owner };
   } catch {
-    return { person: new Set(), owner: new Set() };
+    return NO_ORDER;
   }
 }
 

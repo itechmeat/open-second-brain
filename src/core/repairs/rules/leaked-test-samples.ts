@@ -45,6 +45,12 @@ import { parseHlc } from "../../store/hlc.ts";
 import { LOG_EVENT_KIND } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import {
+  foldLaneEntries,
+  LANE_ENTRY_KIND,
+  LANE_ENTRY_REMOVE_KIND,
+  laneEntryKey,
+} from "../../store/lane-records.ts";
+import {
   CONTENT_QUARANTINE_KIND,
   foldQuarantine,
   laneTarget,
@@ -73,7 +79,6 @@ export const FIXTURE_SAMPLES: ReadonlyArray<FixtureSample> = Object.freeze([
 ]);
 
 const DAY_MS = 86_400_000;
-const LANE_ENTRY_KIND = "lane-entry";
 
 function obj(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -140,7 +145,10 @@ export const leakedTestSamplesRule: RepairRule = {
   writes: { kinds: [CONTENT_QUARANTINE_KIND], local: [] },
   after: [],
   reads: [
-    { stream: "events", kinds: [LANE_ENTRY_KIND, CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND] },
+    {
+      stream: "events",
+      kinds: [LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND, CONTENT_QUARANTINE_KIND, REPAIR_UNDO_KIND],
+    },
     { stream: "log", kinds: [LOG_EVENT_KIND] },
   ],
   olderReaders:
@@ -151,18 +159,20 @@ export const leakedTestSamplesRule: RepairRule = {
     const store = state.store;
     if (store === null) return [];
     const quarantine = foldQuarantine(store.records);
-    // The current record of each lane entry decides whether the owner holds it.
-    const laneWinner = new Map<string, StoreRecord>();
-    for (const record of store.records) {
-      if (record.kind !== LANE_ENTRY_KIND) continue;
-      const target = targetOf(record);
-      if (target === null) continue;
-      const held = laneWinner.get(target);
-      const authority = record.body["authority"];
-      if (held === undefined || held.body["authority"] !== "human" || authority === "human") {
-        laneWinner.set(target, record);
-      }
-    }
+    // The lane fold's winner of each entry decides whether it is gone (its
+    // tombstone wins: nothing to hide) and whether the owner holds it.
+    const lanes = foldLaneEntries(
+      store.records.filter((r) => r.kind === LANE_ENTRY_KIND || r.kind === LANE_ENTRY_REMOVE_KIND),
+    ).entries;
+    const byId = new Map(store.records.map((r) => [r.id, r] as const));
+    const laneState = (record: StoreRecord) => {
+      if (record.kind !== LANE_ENTRY_KIND) return null;
+      const lane = str(record.body["lane"]);
+      const entry = str(record.body["entry"]);
+      return lane === null || entry === null
+        ? null
+        : (lanes.get(laneEntryKey(lane, entry)) ?? null);
+    };
     const seen = new Set<string>();
     const out: Violation[] = [];
     for (const record of store.records) {
@@ -174,7 +184,9 @@ export const leakedTestSamplesRule: RepairRule = {
       // Quarantined already, or released by the owner: nothing to do.
       const state0 = quarantine.get(target);
       if (state0 !== undefined && (state0.quarantined || state0.authority === "human")) continue;
-      const winner = laneWinner.get(target);
+      const lane = laneState(record);
+      if (lane?.removed === true) continue;
+      const winner = lane === null ? undefined : byId.get(lane.winner);
       out.push({
         target,
         partition: store.privateIds.has((winner ?? record).id) ? "private" : "shared",

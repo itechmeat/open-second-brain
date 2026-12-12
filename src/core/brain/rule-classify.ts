@@ -34,8 +34,12 @@ import {
   strikeGateRemedy,
   subjectInputProblem,
   PERSON_REFUSAL_REMEDY,
+  ownerWordsOf,
   type RuleSubjectInput,
+  type RuleWords,
 } from "./rule-subject.ts";
+
+export { ownerWordsOf };
 import {
   readRuleSubjects,
   rulePartition,
@@ -133,6 +137,17 @@ export interface ClassifyContext {
   /** The owner's own sentence a gated agent quotes, if any. */
   readonly raw?: string | null;
   /**
+   * The identity strikes count against and the gate answers for: the
+   * server's own, never a name the call states (`rule-subject-write.ts`
+   * `SubjectWrite.strikeAgent`). Defaults to {@link agent}.
+   */
+  readonly strikeAgent?: string;
+  /**
+   * Why `raw` is no owner's turn of the calling session, where its log
+   * could be read; absent where none could (`SubjectWrite.ownerQuote`).
+   */
+  readonly ownerQuote?: string | null;
+  /**
    * The repair provenance the written subjects carry: a batch of the
    * subject repair (`repairs/batches.ts`), so the owner's undo of the
    * repair takes them back.
@@ -173,11 +188,16 @@ export function classifyRules(
   const read = readRuleSubjects(context.configPath);
   if (read === null) throw new ClassifyError("no brain store on this machine to classify in");
   const at = context.now.getTime();
-  const agentGated =
-    context.authority === "agent" &&
-    activeStrikes(read.strikes, context.agent, at).length >= strikeLimitOf(read) &&
-    !holdsOwnerSentence(context.raw ?? null);
-  const strikes = activeStrikes(read.strikes, context.agent, at).length;
+  const strikeAgent = context.strikeAgent ?? context.agent;
+  const strikes = activeStrikes(read.strikes, strikeAgent, at).length;
+  const overLimit = context.authority === "agent" && strikes >= strikeLimitOf(read);
+  /** The owner's sentence the call carries for a rule with `principle`, or `null`. */
+  const ownerSentence = (principle: string): string | null => {
+    const raw = context.raw ?? null;
+    if (raw === null || !holdsOwnerSentence(raw, principle)) return null;
+    if (context.ownerQuote !== undefined && context.ownerQuote !== null) return null;
+    return raw;
+  };
   const writes: RuleSubjectWrite[] = [];
   const out: ClassifyOutcome[] = [];
   for (const item of items) {
@@ -205,8 +225,10 @@ export function classifyRules(
     const principle = principleOf(state);
     const partition = rulePartition(read, item.preference);
     const isPrivate = valueCarriesPrivateRegion(principle);
-    if (context.authority === "agent" && item.about === "person") {
-      if (agentGated) {
+    // The words the owner wrote are never checked or counted.
+    if (context.authority === "agent" && item.about === "person" && !ownerWordsOf(state)) {
+      const owner = ownerSentence(principle);
+      if (overLimit && owner === null) {
         out.push({
           preference: item.preference,
           status: "refused",
@@ -215,14 +237,16 @@ export function classifyRules(
         continue;
       }
       const scope = typeof state.fields["scope"] === "string" ? String(state.fields["scope"]) : "";
-      const problem = personRuleProblem([principle, scope], item.facet ?? null, read.projects);
+      const problem = personRuleProblem([principle, scope], item.facet ?? null, read.projects, {
+        ownerSentence: owner,
+      });
       if (problem !== null) {
         writes.push({
           kind: RULE_STRIKE_KIND,
           agent: context.agent,
           body: {
             authority: "agent",
-            agent: context.agent,
+            agent: strikeAgent,
             preference: item.preference,
             reason: `refused: ${problem}`,
             at: context.now.toISOString(),
@@ -290,10 +314,17 @@ export function holdBackMisfiled(context: {
   const read = readRuleSubjects(context.configPath);
   if (read === null) return [];
   const principles = new Map<string, string>();
+  const words = new Map<string, RuleWords>();
   for (const state of read.prefs.values()) {
-    if (isConfirmed(state)) principles.set(state.id, principleOf(state));
+    if (!isConfirmed(state)) continue;
+    principles.set(state.id, principleOf(state));
+    words.set(state.id, {
+      principle: principleOf(state),
+      scope: typeof state.fields["scope"] === "string" ? String(state.fields["scope"]) : "",
+      ownerWords: ownerWordsOf(state),
+    });
   }
-  const found = misfiledPersonRules(read.subjects, principles, read.projects);
+  const found = misfiledPersonRules(read.subjects, words, read.projects);
   if (found.length === 0 || context.dryRun === true) {
     return found.map((f) => ({ preference: f.preference, agent: f.agent, reason: f.reason }));
   }

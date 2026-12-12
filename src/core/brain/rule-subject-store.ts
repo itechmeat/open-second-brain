@@ -12,12 +12,14 @@
 
 import {
   PREFERENCE_EVIDENCE_KIND,
+  PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
   type StorePartition,
 } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
+import { privateWithheld } from "../store/caller-reach.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import type { StoreInspection } from "../store/store-open.ts";
 import { routeWrite } from "../store/store-write.ts";
@@ -44,6 +46,8 @@ const EVENT_KINDS: ReadonlySet<string> = new Set([
   RULE_QUARANTINE_KIND,
   RULE_STRIKE_KIND,
   PREFERENCE_SET_KIND,
+  // A removed rule's tombstone: the rule is gone, not classified or checked.
+  PREFERENCE_REMOVE_KIND,
   PREFERENCE_EVIDENCE_KIND,
   // The owner's undo of a repair voids a subject the product wrote.
   REPAIR_UNDO_KIND,
@@ -62,11 +66,18 @@ export interface RuleSubjectRead {
   readonly projects: ReadonlySet<string>;
 }
 
-/** Read the subject rules' records of `store`. */
+/**
+ * Read the subject rules' records of `store`. For a caller below local
+ * reach (`privateWithheld`) only `shared` is read: its rules, subjects,
+ * strikes and projects are what a machine without `private` would fold, so
+ * no answer, check or refusal it gets can name a private rule or project.
+ */
 export function readRuleSubjectsOf(store: StoreInspection): RuleSubjectRead {
   const records: StoreRecord[] = [];
   const privateIds = new Set<string>();
+  const withheld = privateWithheld();
   for (const partition of store.partitions) {
+    if (withheld && partition === "private") continue;
     const take = (list: ReadonlyArray<StoreRecord>): void => {
       for (const record of list) {
         records.push(record);
@@ -106,7 +117,12 @@ export function readRuleSubjectsOf(store: StoreInspection): RuleSubjectRead {
   }
   const subjects = foldRuleSubjects(records);
   const prefs = foldPreferences(
-    records.filter((r) => r.kind === PREFERENCE_SET_KIND || r.kind === PREFERENCE_EVIDENCE_KIND),
+    records.filter(
+      (r) =>
+        r.kind === PREFERENCE_SET_KIND ||
+        r.kind === PREFERENCE_REMOVE_KIND ||
+        r.kind === PREFERENCE_EVIDENCE_KIND,
+    ),
   ).preferences;
   return {
     store,
@@ -154,6 +170,16 @@ export function writeRuleSubjectRecords(
   context: { readonly vault?: string | null; readonly configPath?: string } = {},
 ): void {
   if (writes.length === 0) return;
+  // One write per partition: an operation never mixes shared and private.
+  const isPrivate = (w: RuleSubjectWrite): boolean =>
+    w.private === true || w.partition === "private";
+  const privateWrites = writes.filter(isPrivate);
+  const sharedWrites = writes.filter((w) => !isPrivate(w));
+  if (privateWrites.length > 0 && sharedWrites.length > 0) {
+    writeRuleSubjectRecords(sharedWrites, context);
+    writeRuleSubjectRecords(privateWrites, context);
+    return;
+  }
   routeWrite({
     legacy: () => null,
     store: () =>

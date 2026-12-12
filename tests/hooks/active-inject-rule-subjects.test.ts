@@ -70,6 +70,10 @@ test("the count of rules to classify and this agent's strikes ride the session s
     held_back: 1,
     strikes: { claude: 3, "other-agent": 1 },
     limit: 3,
+    person: [],
+    person_shared: [],
+    owner: [],
+    owner_shared: [],
   });
   const context = await sessionStart();
   expect(context).toContain(
@@ -85,13 +89,33 @@ test("nothing to say, nothing shown", () => {
   expect(ruleSessionLines(null, "claude")).toEqual([]);
   expect(
     ruleSessionLines(
-      { at: "x", unclassified: 0, held_back: 0, strikes: { other: 2 }, limit: 3 },
+      {
+        at: "x",
+        unclassified: 0,
+        held_back: 0,
+        strikes: { other: 2 },
+        limit: 3,
+        person: [],
+        person_shared: [],
+        owner: [],
+        owner_shared: [],
+      },
       "claude",
     ),
   ).toEqual([]);
   expect(
     ruleSessionLines(
-      { at: "x", unclassified: 0, held_back: 0, strikes: { claude: 1 }, limit: 3 },
+      {
+        at: "x",
+        unclassified: 0,
+        held_back: 0,
+        strikes: { claude: 1 },
+        limit: 3,
+        person: [],
+        person_shared: [],
+        owner: [],
+        owner_shared: [],
+      },
       "claude",
     ),
   ).toEqual([

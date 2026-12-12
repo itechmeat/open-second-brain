@@ -140,7 +140,6 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
           String(flags["principle"]),
           String(flags["topic"]),
           flags["scope"] ? String(flags["scope"]) : "",
-          raw ?? "",
         ],
         raw: raw ?? null,
         agent,

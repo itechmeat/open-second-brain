@@ -23,7 +23,8 @@
  * rule from this repair (and from the agents' queue).
  */
 
-import { PREFERENCE_SET_KIND } from "../../store/constants.ts";
+import { PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND } from "../../store/constants.ts";
+import { ownerWordsOf } from "../../brain/rule-classify.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../../store/fold-preferences.ts";
 import {
@@ -57,24 +58,6 @@ function principleOf(state: PreferenceState): string {
 function scopeOf(state: PreferenceState): string {
   const s = state.fields["scope"];
   return typeof s === "string" ? s : "";
-}
-
-/** Whether the owner wrote the rule's words: its principle register is held by a human record. */
-function ownerWords(state: PreferenceState): boolean {
-  let winner: StoreRecord | null = null;
-  for (const record of state.history) {
-    if (record.kind !== PREFERENCE_SET_KIND) continue;
-    const fields = record.body["fields"];
-    if (typeof fields !== "object" || fields === null || !("principle" in fields)) continue;
-    if (
-      winner === null ||
-      winner.body["authority"] !== "human" ||
-      record.body["authority"] === "human"
-    ) {
-      winner = record;
-    }
-  }
-  return winner?.body["authority"] === "human";
 }
 
 /**
@@ -111,6 +94,19 @@ export function prefilter(
   return personRuleProblem([text], null, []) !== null ? { about: "environment" } : null;
 }
 
+/**
+ * The pre-filter's verdict on a rule as it stands: none for a rule whose
+ * words the owner wrote (no product verdict is put on the owner's words;
+ * agents classify it), else {@link prefilter}. The worker and the agents'
+ * batches use this one test, so a rule the worker leaves is offered.
+ */
+export function prefilterOf(
+  state: PreferenceState,
+  projects: ReadonlyArray<string>,
+): PrefilterVerdict | null {
+  return ownerWordsOf(state) ? null : prefilter(principleOf(state), scopeOf(state), projects);
+}
+
 export const rulesWithoutSubjectRule: RepairRule = {
   id: RULES_WITHOUT_SUBJECT_RULE,
   since: "2.7.0",
@@ -122,7 +118,13 @@ export const rulesWithoutSubjectRule: RepairRule = {
   reads: [
     {
       stream: "events",
-      kinds: [PREFERENCE_SET_KIND, RULE_SUBJECT_KIND, RULE_QUARANTINE_KIND, REPAIR_UNDO_KIND],
+      kinds: [
+        PREFERENCE_SET_KIND,
+        PREFERENCE_REMOVE_KIND,
+        RULE_SUBJECT_KIND,
+        RULE_QUARANTINE_KIND,
+        REPAIR_UNDO_KIND,
+      ],
     },
     { stream: "pulse", kinds: ["pulse-project"] },
     { stream: "topics", kinds: ["*"] },
@@ -137,8 +139,11 @@ export const rulesWithoutSubjectRule: RepairRule = {
     const store = state.store;
     if (store === null) return [];
     const subjects = foldRuleSubjects(store.records);
+    // A removed rule (its tombstone wins) is not classified.
     const prefs = foldPreferences(
-      store.records.filter((r) => r.kind === PREFERENCE_SET_KIND),
+      store.records.filter(
+        (r) => r.kind === PREFERENCE_SET_KIND || r.kind === PREFERENCE_REMOVE_KIND,
+      ),
     ).preferences;
     const projects = [...knownProjects(store.records, subjects)];
     const out: Violation[] = [];
@@ -152,9 +157,7 @@ export const rulesWithoutSubjectRule: RepairRule = {
       const isPrivate = state0.history.some(
         (r) => r.kind === PREFERENCE_SET_KIND && store.privateIds.has(r.id),
       );
-      const verdict = ownerWords(state0)
-        ? null
-        : prefilter(principleOf(state0), scopeOf(state0), projects);
+      const verdict = prefilterOf(state0, projects);
       out.push({
         target,
         partition: isPrivate ? "private" : "shared",

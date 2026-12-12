@@ -105,10 +105,29 @@ export function strikeLimitOf(read: RuleSubjectRead): number {
 export interface SubjectWrite {
   readonly preference: string;
   readonly subject: RuleSubjectInput;
-  /** The words of the write the check reads: principle, topic, scope, raw. */
+  /**
+   * The words of the write the check reads: principle (first), topic,
+   * scope. Never `raw`: that is the owner's own sentence, which is never
+   * checked or counted.
+   */
   readonly texts: ReadonlyArray<string>;
   readonly raw: string | null;
   readonly agent: string;
+  /**
+   * The identity strikes count against and the gate answers for: the
+   * server's own (a token's agent, or the identity the server resolved),
+   * never a name the call states, so an agent cannot leave its strikes
+   * behind by naming itself anew, nor write strikes against another.
+   * Defaults to {@link agent}.
+   */
+  readonly strikeAgent?: string;
+  /**
+   * Why `raw` is not the owner's words of the calling session, when the
+   * caller could read the session's log (`ownerQuoteProblem`); `null` when
+   * it stands in an owner's turn; absent when no log could be read (the
+   * shape check of {@link holdsOwnerSentence} holds alone then).
+   */
+  readonly ownerQuote?: string | null;
   readonly authority: "human" | "agent";
   readonly now: Date;
   readonly vault?: string | null;
@@ -125,13 +144,28 @@ export function checkSubject(write: SubjectWrite): RuleSubjectRead | null {
   const read = readRuleSubjects(write.configPath);
   if (write.subject.about !== "person" || write.authority === "human") return read;
   const at = write.now.getTime();
+  const strikeAgent = write.strikeAgent ?? write.agent;
+  const ownerSentence = ownerSentenceOf(write);
   if (read !== null) {
-    const strikes = activeStrikes(read.strikes, write.agent, at);
-    if (strikes.length >= strikeLimitOf(read) && !holdsOwnerSentence(write.raw)) {
-      throw new RuleSubjectRefusedError("person_rule_gated", strikeGateRemedy(strikes.length));
+    const strikes = activeStrikes(read.strikes, strikeAgent, at);
+    if (strikes.length >= strikeLimitOf(read) && ownerSentence === null) {
+      throw new RuleSubjectRefusedError(
+        "person_rule_gated",
+        strikeGateRemedy(strikes.length) +
+          (write.raw !== null && write.ownerQuote !== undefined && write.ownerQuote !== null
+            ? ` The raw given is not the owner's: ${write.ownerQuote}; restate it with the owner's exact sentence.`
+            : ""),
+      );
     }
   }
-  const problem = personRuleProblem(write.texts, write.subject.facet ?? null, read?.projects ?? []);
+  const problem = personRuleProblem(
+    write.texts,
+    write.subject.facet ?? null,
+    read?.projects ?? [],
+    {
+      ownerSentence,
+    },
+  );
   if (problem === null) return read;
   if (read !== null) {
     writeRuleSubjectRecords(
@@ -141,13 +175,13 @@ export function checkSubject(write: SubjectWrite): RuleSubjectRead | null {
           agent: write.agent,
           body: {
             authority: "agent",
-            agent: write.agent,
+            agent: strikeAgent,
             preference: write.preference,
             reason: `refused: ${problem}`,
             at: write.now.toISOString(),
           },
           partition: rulePartition(read, write.preference),
-          private: valueCarriesPrivateRegion(write.texts),
+          private: valueCarriesPrivateRegion([...write.texts, write.raw ?? ""]),
         },
       ],
       { ...(write.vault !== undefined ? { vault: write.vault } : {}), ...cfg(write.configPath) },
@@ -157,6 +191,18 @@ export function checkSubject(write: SubjectWrite): RuleSubjectRead | null {
     "person_rule_misfiled",
     `this rule is not about the owner as a person: ${problem}. ${PERSON_REFUSAL_REMEDY}`,
   );
+}
+
+/**
+ * The owner's sentence a write carries, or `null` when it carries none
+ * that can be one: the shape check ({@link holdsOwnerSentence}, against
+ * the principle), and, where the caller read the session's log, an
+ * owner's turn that holds it.
+ */
+function ownerSentenceOf(write: SubjectWrite): string | null {
+  if (write.raw === null || !holdsOwnerSentence(write.raw, write.texts[0] ?? null)) return null;
+  if (write.ownerQuote !== undefined && write.ownerQuote !== null) return null;
+  return write.raw;
 }
 
 function cfg(configPath: string | undefined): { configPath?: string } {
@@ -172,7 +218,7 @@ export function recordSubject(write: SubjectWrite, read: RuleSubjectRead | null)
         agent: write.agent,
         body: ruleSubjectBody(write.preference, write.subject, write.authority),
         partition: read === null ? null : rulePartition(read, write.preference),
-        private: valueCarriesPrivateRegion(write.texts),
+        private: valueCarriesPrivateRegion([...write.texts, write.raw ?? ""]),
       },
     ],
     { ...(write.vault !== undefined ? { vault: write.vault } : {}), ...cfg(write.configPath) },

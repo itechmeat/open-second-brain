@@ -19,6 +19,7 @@ import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts"
 import {
   acceptBatch,
   BREAKER_BAD_BATCHES,
+  closeBatch,
   nextBatch,
   type BatchAnswer,
 } from "../../../src/core/repairs/batches.ts";
@@ -186,6 +187,7 @@ test("an accepted batch writes agent subjects with provenance; uncertain writes 
     repair: verdict.repair,
   });
   expect(outcomes.every((o) => o.status === "classified")).toBe(true);
+  closeBatch(store.deviceStateDir, verdict, Date.now());
   const after = readRuleSubjects()!;
   expect(after.subjects.size).toBe(ids.length - 1);
   // The uncertain rule is not offered again at once.

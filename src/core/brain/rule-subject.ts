@@ -261,11 +261,48 @@ export function activeStrikes(
   return strikes.filter((s) => s.agent === agent && s.at >= since && s.at <= now + DAY_MS);
 }
 
-/** Whether `raw` holds the owner's own sentence: a few words, not a token. */
-export function holdsOwnerSentence(raw: string | null | undefined): boolean {
+/**
+ * The stems of the words of `text` of four letters or more: lower case,
+ * their first five characters, so `answer` and `answers`, `plain` and
+ * `plainly` meet.
+ */
+function contentWords(text: string): Set<string> {
+  return new Set(
+    (
+      normalizeRuleText(text)
+        .toLowerCase()
+        .match(/[\p{L}\p{N}]{4,}/gu) ?? []
+    ).map((w) => [...w].slice(0, 5).join("")),
+  );
+}
+
+/**
+ * Whether `raw` can be the owner's own sentence behind a rule: a few words
+ * (at least three, {@link OWNER_SENTENCE_MIN} characters), not the
+ * principle copied, and, given the principle, sharing at least one word
+ * stem with it (the rule restates what the owner said). A
+ * caller that can read the session's log checks the sentence against the
+ * owner's turns as well (`ownerQuoteProblem`); this shape check is what
+ * holds where no log can be read.
+ */
+export function holdsOwnerSentence(
+  raw: string | null | undefined,
+  principle?: string | null,
+): boolean {
   if (typeof raw !== "string") return false;
-  const text = raw.trim();
-  return text.length >= OWNER_SENTENCE_MIN && /\s/u.test(text);
+  const text = normalizeRuleText(raw).trim();
+  if (text.length < OWNER_SENTENCE_MIN || !/\s/u.test(text)) return false;
+  if (text.split(/\s+/u).filter((w) => w !== "").length < 3) return false;
+  if (typeof principle !== "string" || principle.trim() === "") return true;
+  const fold = (t: string): string =>
+    normalizeRuleText(t)
+      .toLowerCase()
+      .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  if (fold(text) === fold(principle)) return false;
+  const said = contentWords(text);
+  for (const word of contentWords(principle)) if (said.has(word)) return true;
+  return false;
 }
 
 // ----- The deterministic check of a rule about the person -----------------------
@@ -274,6 +311,10 @@ export function holdsOwnerSentence(raw: string | null | undefined): boolean {
  * Shapes of machine text a rule about the person never holds. Each is
  * matched on the rule's own words, never on a list of a language's words.
  */
+/** A version `1.2.3` (with an optional `v` and suffix); a date `DD.MM.YYYY` is left out. */
+const VERSION_RE =
+  /(?<![\w.])v?(?!(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d\d(?![\w.]))\d+\.\d+\.\d+(?:[-+][\w.]+)?(?![\w.])/u;
+
 const MACHINE_SHAPES: ReadonlyArray<{ readonly re: RegExp; readonly what: string }> = [
   { re: /\b[a-z][a-z0-9+.-]*:\/\/\S+/iu, what: "a link" },
   { re: /\bwww\.[\w-]+\.[a-z]{2,}/iu, what: "a link" },
@@ -291,10 +332,12 @@ const MACHINE_SHAPES: ReadonlyArray<{ readonly re: RegExp; readonly what: string
   { re: /(?:^|\s)--[a-z][\w-]+/u, what: "a command line" },
   { re: /(?:^|[\s`])\$ \S+/u, what: "a command line" },
   {
-    re: /`[^`\s]+\s+[^`]*`/u,
+    // A span in backticks that reads as a command: it starts with a
+    // program a shell runs, or holds a flag, a pipe, a chain or a path.
+    re: /`(?:(?:sudo\s+)?(?:o2b|git|gh|bun|bunx|npm|npx|pnpm|yarn|node|deno|docker|kubectl|cargo|rustc|go|pip|pip3|python|python3|uv|make|curl|wget|ssh|scp|rsync|brew|apt|apt-get|dnf|systemctl|journalctl|tsc|eslint|prettier|pytest|jest|vitest|terraform|helm|aws|gcloud|az)\s[^`]*|[^`]*(?:\s-{1,2}[a-z][\w-]*|\s\||&&|\s>|(?:^|\s)(?:~|\.{1,2})?\/[\w.@-]+\/)[^`]*)`/u,
     what: "a command line",
   },
-  { re: /(?<![\w.])v?\d+\.\d+\.\d+(?:[-+][\w.]+)?(?![\w.])/u, what: "a version" },
+  { re: VERSION_RE, what: "a version" },
   { re: /(?<![\w.])v\d+\.\d+(?![\w.])/u, what: "a version" },
   {
     re: /(?<![\w/])[\w-]+\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|py|rs|go|java|kt|rb|php|sh|yaml|yml|toml|lock|sql|css|scss|html|cpp|c|h|swift|cs|env)(?![\p{L}\p{N}])/iu,
@@ -307,34 +350,109 @@ function escapeRe(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** The first known project `text` names, by its whole name in any case; `null` when none. */
+/**
+ * The text a check reads: compatibility forms folded (NFKC), invisible
+ * format characters (zero-width spaces and joiners, the soft hyphen, a
+ * byte-order mark) dropped, and white space right after a link's `://`
+ * or a path's slash closed up, so a link or a path broken by a line or an
+ * invisible character still reads as one.
+ */
+export function normalizeRuleText(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replaceAll(/[\p{Cf}\u00AD]/gu, "")
+    .replaceAll(/(:\/\/|[\w.~-]\/)[ \t]*\r?\n\s*/gu, "$1")
+    .replaceAll(/:\s*\/\/\s*/gu, "://");
+}
+
+/** The pattern of a project name: its words joined by any run of separators, or none. */
+function projectPattern(name: string): string {
+  const words = name.split(/[\s_.-]+/u).filter((w) => w !== "");
+  return words.map(escapeRe).join("[\\s_.-]*");
+}
+
+/**
+ * The first known project `text` names, by its whole name in any case and
+ * with any separators between its words (`open-second-brain`, `open second
+ * brain`, `open_second_brain`); `null` when none. A name shorter than three
+ * characters counts only with a capital letter and written in its own
+ * case (`UI`, `Go`), so everyday short words are no project.
+ */
 export function namedProject(text: string, projects: Iterable<string>): string | null {
-  const names = [...new Set([...projects].map((p) => p.trim()).filter((p) => p.length >= 2))];
+  const normalized = normalizeRuleText(text);
+  const names = [...new Set([...projects].map((p) => normalizeRuleText(p).trim()))].filter(
+    (p) => [...p].length >= 3 || ([...p].length === 2 && /\p{Lu}/u.test(p)),
+  );
   // The longest names first, so a project whose name holds another's is named whole.
   for (const name of names.toSorted((a, b) => b.length - a.length)) {
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?![\\p{L}\\p{N}])`, "iu");
-    if (re.test(text)) return name;
+    const short = [...name].length < 3;
+    const re = new RegExp(
+      `(?<![\\p{L}\\p{N}])${short ? escapeRe(name) : projectPattern(name)}(?![\\p{L}\\p{N}])`,
+      short ? "u" : "iu",
+    );
+    if (re.test(normalized)) return name;
   }
   return null;
 }
 
+/** Whether every link in `text` is a site or a profile: a host, and at most one path segment. */
+function onlyPersonalLinks(text: string): boolean {
+  const links =
+    text.match(
+      /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/[^\s]*)?/giu,
+    ) ?? [];
+  if (links.length !== 1) return false;
+  const link = links[0]!.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, "").replace(/[).,;:!?]+$/u, "");
+  const path = link
+    .split("/")
+    .slice(1)
+    .filter((p) => p !== "");
+  return path.length <= 1 && !/\.git$/iu.test(link);
+}
+
+/** Options of {@link personRuleProblem}. */
+export interface PersonCheckOptions {
+  /**
+   * The owner's own sentence the write carries (`raw`), never itself
+   * checked: a personal project the store knows stands when the owner's
+   * sentence names it too.
+   */
+  readonly ownerSentence?: string | null;
+}
+
 /**
  * Why a rule about the person, with these words, does not belong on
- * `about-me.md`: it names a project the store knows (a personal project
- * named as part of the owner's life is the exception), or holds the shape
- * of machine text. `null` when it may stand there.
+ * `about-me.md`: it names a project the store knows, or holds the shape
+ * of machine text. A personal project (facet `personal-project`) may name
+ * a known project only when the owner's own sentence names it as well;
+ * an identity rule may give the owner's one site or profile link. The
+ * text is normalised first ({@link normalizeRuleText}). `null` when it may
+ * stand there.
  */
 export function personRuleProblem(
   texts: ReadonlyArray<string>,
   facet: PersonFacet | null,
   projects: Iterable<string>,
+  options: PersonCheckOptions = {},
 ): string | null {
-  const text = texts.filter((t) => t.trim() !== "").join("\n");
-  if (facet !== "personal-project") {
-    const project = namedProject(text, projects);
-    if (project !== null) return `it names the project ${project}`;
+  const text = normalizeRuleText(texts.filter((t) => t.trim() !== "").join("\n"));
+  const known = [...projects];
+  const project = namedProject(text, known);
+  if (project !== null) {
+    const owner = options.ownerSentence ?? null;
+    if (facet !== "personal-project") return `it names the project ${project}`;
+    if (owner === null || namedProject(owner, [project]) === null) {
+      return (
+        `it names the project ${project}; a personal project the store knows stands on About ` +
+        "me only with the owner's own sentence naming it in raw"
+      );
+    }
   }
+  const linkAllowed = facet === "identity" && onlyPersonalLinks(text);
   for (const shape of MACHINE_SHAPES) {
+    // The one site or profile link of an identity rule; a repository
+    // (two path segments, `.git`) never passes `onlyPersonalLinks`.
+    if (linkAllowed && (shape.what === "a link" || shape.what === "a repository")) continue;
     if (shape.re.test(text)) return `it holds ${shape.what}`;
   }
   return null;
@@ -400,15 +518,24 @@ export interface MisfiledRule {
   readonly reason: string;
 }
 
+/** What the later check reads of one rule. */
+export interface RuleWords {
+  readonly principle: string;
+  readonly scope: string;
+  /** The owner's own words: the rule's principle is held by a human record. */
+  readonly ownerWords: boolean;
+}
+
 /**
  * The person rules among `subjects` that the check refuses now (a
- * project learned since, a shape it holds): each with the subject record
- * it judged. The owner's own classification, a rule already held back,
- * and a rule with no text are left alone.
+ * project learned since, a shape it holds), reading the principle and the
+ * scope: each with the subject record it judged. The owner's own
+ * classification, a rule whose words the owner wrote, a rule already held
+ * back, and a rule with no text are left alone.
  */
 export function misfiledPersonRules(
   subjects: ReadonlyMap<string, RuleSubject>,
-  principles: ReadonlyMap<string, string>,
+  words: ReadonlyMap<string, RuleWords>,
   projects: Iterable<string>,
 ): MisfiledRule[] {
   const known = [...projects];
@@ -416,12 +543,47 @@ export function misfiledPersonRules(
   for (const [preference, subject] of subjects) {
     if (subject.about !== "person" || subject.authority === "human") continue;
     if (subject.quarantine !== null) continue;
-    const principle = principles.get(preference);
-    if (principle === undefined) continue;
-    const reason = personRuleProblem([principle], subject.facet, known);
+    const rule = words.get(preference);
+    if (rule === undefined || rule.ownerWords) continue;
+    const reason = personRuleProblem([rule.principle, rule.scope], subject.facet, known);
     if (reason !== null) {
       out.push({ preference, subject: subject.recordId, agent: subject.agent, reason });
     }
   }
   return out;
+}
+
+/**
+ * Whether the owner wrote the rule's words: the record that holds its
+ * principle register is a human one (the owner's own rule, or the owner's
+ * rewording on a page). What the owner wrote is never checked, counted or
+ * held back.
+ */
+export function ownerWordsOf(state: { readonly history: ReadonlyArray<StoreRecord> }): boolean {
+  let winner: StoreRecord | null = null;
+  for (const record of state.history) {
+    if (record.kind !== "preference-set") continue;
+    const fields = record.body["fields"];
+    if (typeof fields !== "object" || fields === null || !("principle" in fields)) continue;
+    if (
+      winner === null ||
+      winner.body["authority"] !== "human" ||
+      record.body["authority"] === "human"
+    ) {
+      winner = record;
+    }
+  }
+  return winner?.body["authority"] === "human";
+}
+
+/**
+ * Whether a person rule is held back from About me: its subject's
+ * quarantine holds, and the rule's words are not the owner's (the owner's
+ * rewording of a held-back rule ends the hold).
+ */
+export function heldBackFromAboutMe(
+  subject: RuleSubject,
+  state: { readonly history: ReadonlyArray<StoreRecord> } | undefined,
+): boolean {
+  return subject.quarantine !== null && !(state !== undefined && ownerWordsOf(state));
 }

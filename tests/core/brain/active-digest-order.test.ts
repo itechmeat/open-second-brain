@@ -8,7 +8,12 @@
  */
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 
-import { renderActive } from "../../../src/core/brain/active.ts";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { activeDigestPathForRead, renderActive } from "../../../src/core/brain/active.ts";
+import { appendRecords } from "../../../src/core/store/appender.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { toolBrainFeedback } from "../../../src/mcp/brain/feedback-tool.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -54,4 +59,52 @@ test("person rules first, then the newest at equal confidence, never the slug", 
   const body = renderActive(env.vault).body;
   const ids = [...body.matchAll(/^- `(pref-[a-z-]+)`/gmu)].map((m) => m[1]);
   expect(ids).toEqual(["pref-z-person", "pref-m-newer", "pref-b-older", "pref-a-first"]);
+});
+
+test("a reader below local reach is ordered by shared records only", async () => {
+  await rule(T, "a-first");
+  await rule(T, "b-second");
+  setSystemTime();
+  // A person subject of b-second held in `private` only.
+  const store = openStore({ root: env.storeRoot, device: "dev-a" });
+  appendRecords(store, [
+    {
+      partition: "private",
+      stream: "events",
+      kind: "rule-subject",
+      agent: "agent-a",
+      body: { authority: "agent", preference: "pref-b-second", about: "person", facet: "tone" },
+    },
+  ]);
+  const ids = (withholdsPrivate: boolean) =>
+    [...renderActive(env.vault, { withholdsPrivate }).body.matchAll(/^- `(pref-[a-z-]+)`/gmu)].map(
+      (m) => m[1],
+    );
+  expect(ids(false)[0]).toBe("pref-b-second");
+  expect(ids(true)).toEqual(["pref-a-first", "pref-b-second"]);
+});
+
+test("the digest order reads no stream beyond what the digest read before it", async () => {
+  await rule(T, "a-first", { about: "person", facet: "tone" });
+  setSystemTime();
+  const store = openStore({ root: env.storeRoot, device: "dev-a" });
+  appendRecords(store, [
+    {
+      partition: "shared",
+      stream: "pulse",
+      kind: "pulse-project",
+      agent: "agent-a",
+      body: { name: "Atlas", key: "atlas" },
+    },
+  ]);
+  for (const name of readdirSync(store.deviceStateDir)) {
+    if (name.startsWith("seen-shards")) rmSync(join(store.deviceStateDir, name), { force: true });
+  }
+  activeDigestPathForRead(env.vault);
+  const ledger = readdirSync(store.deviceStateDir)
+    .filter((n) => n.startsWith("seen-shards"))
+    .map((n) => readFileSync(join(store.deviceStateDir, n), "utf8"))
+    .join("\n");
+  expect(ledger).not.toContain("pulse/");
+  expect(ledger).not.toContain("topics/");
 });

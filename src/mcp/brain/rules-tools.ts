@@ -23,11 +23,13 @@ import {
 import { readRuleSubjects } from "../../core/brain/rule-subject-store.ts";
 import {
   acceptBatch,
+  closeBatch,
   BATCH_ANSWERS,
   nextBatch,
   type BatchAnswer,
 } from "../../core/repairs/batches.ts";
 import { deviceStateDirFor } from "../../core/store/store-paths.ts";
+import { ownerQuoteOfSession } from "./owner-quote.ts";
 import { writeRuleSummary } from "../../core/brain/rule-subject-summary.ts";
 import { PERSON_FACETS, RULE_ABOUT } from "../../core/brain/rule-subject.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
@@ -128,6 +130,14 @@ export async function toolBrainRules(
         refuseAgentClaim(identity, claimed, TOOL);
         const agent = claimed ?? identity?.agent ?? resolveAgentName(configPath);
         const raw = coerceStr(args, "raw", false) ?? null;
+        // Strikes count against the server's own identity, never a stated
+        // name; the owner's sentence is looked for in the session's log.
+        const strikeAgent = ctx.agentName ?? agent;
+        const ownerQuote = raw !== null ? await ownerQuoteOfSession(ctx, raw) : undefined;
+        const who = {
+          strikeAgent,
+          ...(ownerQuote !== undefined ? { ownerQuote } : {}),
+        };
         const batchId = coerceStr(args, "batch", false) ?? null;
         if (batchId !== null) {
           const read = readRuleSubjects(configPath);
@@ -145,6 +155,7 @@ export async function toolBrainRules(
               ? []
               : classifyRules(verdict.items, {
                   agent,
+                  ...who,
                   authority: "agent",
                   now: new Date(),
                   raw,
@@ -152,6 +163,8 @@ export async function toolBrainRules(
                   vault: contextVault(ctx),
                   ...(configPath !== undefined ? { configPath } : {}),
                 });
+          // Closed only now: a classification that failed leaves the batch open.
+          closeBatch(deviceStateDirFor(read.store.storeId), verdict, Date.now());
           writeRuleSummary(new Date(), configPath);
           return {
             action,
@@ -163,6 +176,7 @@ export async function toolBrainRules(
         }
         const outcomes = classifyRules(itemsOf(args["items"]), {
           agent,
+          ...who,
           authority: "agent",
           now: new Date(),
           raw,

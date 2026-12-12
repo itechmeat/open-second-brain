@@ -130,11 +130,13 @@ export function withViewPass(
   // rule it holds back leaves About me on this very pass. Fail-open: a
   // check that cannot run leaves the pages as they were.
   try {
+    // The pass's own clock, so a pass run for another instant stamps it.
+    const at = opts.now ?? new Date();
     holdBackMisfiled({
-      now: new Date(),
+      now: at,
       ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
     });
-    writeRuleSummary(new Date(), opts.configPath);
+    writeRuleSummary(at, opts.configPath);
   } catch {
     // the next pass checks again
   }

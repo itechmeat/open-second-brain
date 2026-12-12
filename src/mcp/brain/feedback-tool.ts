@@ -60,6 +60,7 @@ import { substrateSubject } from "../../core/brain/write-disposition.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { refuseAgentClaim } from "./agent-claim.ts";
+import { ownerQuoteOfSession } from "./owner-quote.ts";
 import { coerceStr, coerceIsoDate } from "../coerce.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
@@ -355,16 +356,26 @@ export async function toolBrainFeedback(
   }
 
   // A rule stated as about the person is checked before anything is
-  // written: a refusal writes the agent's strike and nothing else.
+  // written: a refusal writes the agent's strike and nothing else. Its
+  // `raw`, the owner's sentence a gated agent quotes, is looked for in the
+  // owner's turns of the calling session where the host names its log.
+  const ownerQuote =
+    ruleSubject !== null && ruleSubject.about === "person" && raw
+      ? await ownerQuoteOfSession(ctx, raw)
+      : undefined;
   const subjectWrite: SubjectWrite | null =
     ruleSubject === null
       ? null
       : {
           preference: `pref-${slug}`,
           subject: ruleSubject,
-          texts: [principle, topic, scope ?? "", raw ?? ""],
+          texts: [principle, topic, scope ?? ""],
           raw: raw ?? null,
           agent,
+          // Strikes count against the server's own identity, never a name
+          // the call states (`SubjectWrite.strikeAgent`).
+          strikeAgent: ctx.agentName ?? agent,
+          ...(ownerQuote !== undefined ? { ownerQuote } : {}),
           authority: "agent",
           now: new Date(),
           vault,

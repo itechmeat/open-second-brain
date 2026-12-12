@@ -115,6 +115,9 @@ function scanWithResolver(
     now,
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
+    ...(ctx.configPath !== null && ctx.configPath !== undefined
+      ? { configPath: ctx.configPath }
+      : {}),
   });
   const resolverCmd = resolverCmdFromConfig(vault);
   if (resolverCmd === undefined) return report;

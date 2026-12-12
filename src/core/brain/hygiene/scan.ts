@@ -54,6 +54,8 @@ export interface RunHygieneScanOptions {
   readonly now: Date;
   /** Handed to every detector; see `HygieneDetectorContext.readable`. */
   readonly readable?: (rel: string) => boolean;
+  /** The machine configuration whose store the rule subjects' counts read (default: the default one). */
+  readonly configPath?: string;
 }
 
 export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): HygieneScanReport {
@@ -85,7 +87,7 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
     }
   }
 
-  const subjects = ruleSubjectsOfScan(opts.now);
+  const subjects = ruleSubjectsOfScan(opts.now, opts.configPath);
   return Object.freeze({
     generated_at: opts.now.toISOString(),
     detectors_run: Object.freeze([...requested]),
@@ -97,9 +99,12 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
 }
 
 /** The rule subjects' counts for the report; `null` with no store or nothing to say. */
-function ruleSubjectsOfScan(now: Date): HygieneScanReport["rule_subjects"] | null {
+function ruleSubjectsOfScan(
+  now: Date,
+  configPath?: string,
+): HygieneScanReport["rule_subjects"] | null {
   try {
-    const read = readRuleSubjects();
+    const read = readRuleSubjects(configPath);
     if (read === null) return null;
     const summary = ruleSummaryOf(read, now);
     if (

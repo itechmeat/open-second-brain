@@ -27,13 +27,13 @@
  */
 
 import { personRuleProblem, PERSON_FACETS, RULE_ABOUT } from "../brain/rule-subject.ts";
-import { ClassifyError, type ClassifyItem } from "../brain/rule-classify.ts";
+import { ClassifyError, ownerWordsOf, type ClassifyItem } from "../brain/rule-classify.ts";
 import type { RuleSubjectRead } from "../brain/rule-subject-store.ts";
 import { newUlid } from "../store/ulid.ts";
 import { BATCHES_FILE, readJsonObject, repairsPath, writeJsonObject } from "./local-state.ts";
 import { foldRepairUndos, isExempt } from "./records.ts";
 import {
-  prefilter,
+  prefilterOf,
   prefTarget,
   RULES_WITHOUT_SUBJECT_RULE,
   rulesWithoutSubjectRule,
@@ -134,7 +134,11 @@ export function nextBatch(
   const ids = unclassified
     .filter((id) => !isExempt(undos, RULES_WITHOUT_SUBJECT_RULE, prefTarget(id)))
     .filter((id) => (state.uncertain[id] ?? 0) <= now)
-    .filter((id) => prefilter(principleOf(read, id), scopeOf(read, id) ?? "", projects) === null)
+    .filter((id) => {
+      // The worker's own test: a rule it leaves (the owner's words) is offered.
+      const state = read.prefs.get(id);
+      return state === undefined || prefilterOf(state, projects) === null;
+    })
     .slice(0, BATCH_SIZE);
   if (ids.length === 0) return { status: "none" };
   const batch: OpenBatch = { id: newUlid(now), ids, at: now };
@@ -192,6 +196,9 @@ export function batchProblem(
   const projects = [...read.projects];
   for (const a of decided) {
     if (a.about !== "person") continue;
+    // What the owner wrote is never checked.
+    const state = read.prefs.get(a.preference);
+    if (state !== undefined && ownerWordsOf(state)) continue;
     const problem = personRuleProblem(
       [principleOf(read, a.preference), scopeOf(read, a.preference) ?? ""],
       (a.facet ?? null) as (typeof PERSON_FACETS)[number] | null,
@@ -203,9 +210,13 @@ export function batchProblem(
 }
 
 export interface BatchVerdict {
+  /** The batch the verdict answers. */
+  readonly batch: string;
   /** The items to classify (the uncertain ones left out). */
   readonly items: ReadonlyArray<ClassifyItem>;
   readonly uncertain: number;
+  /** The rules answered uncertain, set aside once the batch closes. */
+  readonly uncertainIds: ReadonlyArray<string>;
   /** The repair provenance the written subjects carry. */
   readonly repair: {
     readonly rule: string;
@@ -216,8 +227,10 @@ export interface BatchVerdict {
 
 /**
  * Check `answers` against the open batch `batchId`. A rejection counts
- * toward the breaker and closes the batch (throws {@link ClassifyError});
- * an accepted batch is closed, its uncertain rules set aside.
+ * toward the breaker and closes the batch (throws {@link ClassifyError}).
+ * An accepted batch stays open until {@link closeBatch}, which the caller
+ * runs once the classification is written, so a write that fails leaves
+ * the batch to be answered again.
  */
 export function acceptBatch(
   read: RuleSubjectRead,
@@ -246,12 +259,11 @@ export function acceptBatch(
     });
     throw new ClassifyError(`batch ${batchId} rejected, nothing written: ${problem}`);
   }
-  const uncertain = { ...state.uncertain };
-  for (const [id, until] of Object.entries(uncertain)) if (until <= now) delete uncertain[id];
+  const uncertainIds: string[] = [];
   const items: ClassifyItem[] = [];
   for (const a of answers) {
     if (a.about === "uncertain") {
-      uncertain[a.preference] = now + UNCERTAIN_DAYS * 86_400_000;
+      uncertainIds.push(a.preference);
       continue;
     }
     items.push({
@@ -261,14 +273,33 @@ export function acceptBatch(
       ...(a.about === "project" ? { project: a.project ?? "" } : {}),
     });
   }
-  writeState(deviceStateDir, { open: null, bad: 0, breakerUntil: state.breakerUntil, uncertain });
   return {
+    batch: batchId,
     items,
     uncertain: answers.length - items.length,
+    uncertainIds,
     repair: {
       rule: RULES_WITHOUT_SUBJECT_RULE,
       version: rulesWithoutSubjectRule.since,
       run: batchId,
     },
   };
+}
+
+/**
+ * Close the batch `verdict` accepted, once its classification is written:
+ * its uncertain rules are set aside for {@link UNCERTAIN_DAYS} days and the
+ * count of rejected batches starts over.
+ */
+export function closeBatch(deviceStateDir: string, verdict: BatchVerdict, now: number): void {
+  const state = readState(deviceStateDir);
+  const uncertain = { ...state.uncertain };
+  for (const [id, until] of Object.entries(uncertain)) if (until <= now) delete uncertain[id];
+  for (const id of verdict.uncertainIds) uncertain[id] = now + UNCERTAIN_DAYS * 86_400_000;
+  writeState(deviceStateDir, {
+    open: state.open !== null && state.open.id === verdict.batch ? null : state.open,
+    bad: 0,
+    breakerUntil: state.breakerUntil,
+    uncertain,
+  });
 }

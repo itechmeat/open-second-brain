@@ -53,10 +53,15 @@ describe("the check of a rule about the person", () => {
     expect(personRuleProblem([text], "working-style", ["Beta Shop"])).toBe(expected);
   });
 
-  test("a personal project named as part of the owner's life may name it", () => {
+  test("a personal project named as part of the owner's life may name it, on the owner's words", () => {
+    expect(
+      personRuleProblem(["Runs Beta Shop as a hobby."], "personal-project", ["Beta Shop"], {
+        ownerSentence: "Beta Shop is my hobby, I run it on weekends",
+      }),
+    ).toBe(null);
     expect(
       personRuleProblem(["Runs Beta Shop as a hobby."], "personal-project", ["Beta Shop"]),
-    ).toBe(null);
+    ).toContain("the owner's own sentence");
   });
 
   test("a person needs a facet, a project needs its name", () => {
