@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8344130 bytes
-# Maximum unpacked size: 28326983 bytes
+# Maximum packed size: 8425134 bytes
+# Maximum unpacked size: 28606480 bytes
 .claude-plugin/marketplace.json
 .claude-plugin/plugin.json
 .codex-plugin/plugin.json
@@ -657,6 +657,7 @@ src/core/brain/dream-queue/agent-verified.ts
 src/core/brain/dream-queue/constants.ts
 src/core/brain/dream-queue/decision-executor.ts
 src/core/brain/dream-queue/dream-session.ts
+src/core/brain/dream-queue/fair-share.ts
 src/core/brain/dream-queue/fold.ts
 src/core/brain/dream-queue/operations.ts
 src/core/brain/dream-queue/pass.ts
@@ -1933,6 +1934,7 @@ src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
 src/core/view/vault-guard.ts
+src/core/view/view-links.ts
 src/core/view/view-records.ts
 src/core/view/writer-fold.ts
 src/core/view/writer.ts
