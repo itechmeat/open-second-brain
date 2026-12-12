@@ -315,7 +315,16 @@ export function revokeAgentToken(vault: string, name: string, configPath?: strin
 
 /** Every record, sorted by name. Metadata only - never the material. */
 export function listAgentTokens(vault: string, configPath?: string): McpTokenRecord[] {
-  return Object.values(readTokenStore(vault, configPath).tokens).toSorted((a, b) =>
+  return listAgentTokensAt(readPath(vault, configPath));
+}
+
+/**
+ * {@link listAgentTokens} for the token file at `path`: the per-vault
+ * file, or the device-config copy a machine with no vault serves
+ * ({@link tokenMapReadPath}).
+ */
+export function listAgentTokensAt(path: string): McpTokenRecord[] {
+  return Object.values(readTokenStoreAt(path).tokens).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
 }

@@ -31,6 +31,7 @@ import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
 import { boardCheck } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
+import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
 
 /** The store-side checks, in the order the vault pass runs them. */
 export const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.freeze([
@@ -50,6 +51,9 @@ export const STORE_SIDE_CHECKS: ReadonlyArray<StoreSideDoctorCheck> = Object.fre
   boardCheck,
   ruleSubjectsCheck,
   repairsCheck,
+  // The names of the HTTP MCP callers: the device's token map is served
+  // with no vault too.
+  mcpTokenAgentCheck,
 ]);
 
 /**

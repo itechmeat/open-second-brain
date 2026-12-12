@@ -20,11 +20,11 @@
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import {
   isPlaceholderAgentName,
-  listAgentTokens,
+  listAgentTokensAt,
   tokenMapReadPath,
 } from "../secrets/token-store.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { pushUncertain } from "./uncertain-stream.ts";
 
 /** Doctor issue code for a live token minted under a placeholder agent name. */
@@ -49,14 +49,21 @@ export function formatPlaceholderAgentTokens(named: ReadonlyArray<string>, total
   );
 }
 
-export const mcpTokenAgentCheck: DoctorCheck = {
+/**
+ * The row reads the token map a server of this machine serves
+ * ({@link tokenMapReadPath}): the vault's, or once the machine is on the
+ * store the device copy, which is all there is with no vault. So it runs
+ * in every doctor pass, the store-side ones included (`store-side-pass.ts`).
+ */
+export const mcpTokenAgentCheck: StoreSideDoctorCheck = {
   failSoft: true,
-  run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const flagged = listAgentTokens(ctx.vault, ctx.configPath).filter(
+  run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+    const map = tokenMapReadPath(ctx.vault, ctx.configPath);
+    if (map === null) return;
+    const flagged = listAgentTokensAt(map).filter(
       (record) => record.status === "active" && isPlaceholderAgentName(record.agent),
     );
     if (flagged.length === 0) return;
-    const map = tokenMapReadPath(ctx.vault, ctx.configPath) ?? undefined;
     // Which tokens, and how many, is a local-reach fact. Below local
     // reach the finding is stated by name only, with no names.
     if (ctx.reach !== undefined && ctx.reach !== TRANSPORT_REACH.local) {

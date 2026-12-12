@@ -10,11 +10,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runStoreSideDoctor } from "../../../../src/core/brain/doctor/store-side-pass.ts";
+import { deviceTokenStorePath } from "../../../../src/core/brain/secrets/device-token-path.ts";
 import {
   formatPlaceholderAgentTokens,
   MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
@@ -67,6 +69,24 @@ describe("the doctor's row for tokens under a placeholder agent name", () => {
   test("is silent once such a token is revoked", () => {
     plantAgentToken(vault, "mcp_token_codex", "codex", "revoked");
     expect(findings()).toEqual([]);
+  });
+});
+
+describe("the row on a machine whose brain is the store", () => {
+  test("the store-side pass with no vault names a token of the device's map", () => {
+    const configDir = join(vault, "device-config");
+    mkdirSync(configDir, { recursive: true });
+    const configPath = join(configDir, "config.yaml");
+    // The device copy of the token map, the one a switched machine serves.
+    plantAgentToken(vault, "mcp_token_codex", "codex");
+    copyFileSync(tokenStorePath(vault), deviceTokenStorePath(configPath));
+    const report = runStoreSideDoctor({ configPath }, null);
+    const found = [...report.warnings, ...report.errors].filter(
+      (issue) => issue.code === MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.path).toBe(deviceTokenStorePath(configPath));
+    expect(found[0]!.message).toContain("mcp_token_codex");
   });
 });
 
