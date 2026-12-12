@@ -12,7 +12,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { questionLines } from "../../hooks/lib/pulse-ask-check.ts";
-import { ASK_TEXT_MAX_CHARS } from "../../src/core/pulse/ask-prose.ts";
+import { ASK_TEXT_MAX_CHARS, closingParts } from "../../src/core/pulse/ask-prose.ts";
+import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { closingProse, fencedLineMask, openingProse } from "../../src/core/pulse/ask-verdict.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 
@@ -242,6 +243,99 @@ describe("invariant 6: a cut only shortens text already sanitised", () => {
         }
         expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
       }
+    }
+  });
+});
+
+describe("the third review: placeholders the answer holds, and values wrapped after their label", () => {
+  const PH = REDACTION_PLACEHOLDER;
+
+  test("a placeholder the answer itself holds hides nothing: the closing line under it is sent", () => {
+    for (const head of [`Done. ${PH}`, `Done. "${PH}"`, `The log said ${PH}`]) {
+      const text = `${head}\n  Waiting for your word.`;
+      const parts = closingParts(text, ALL);
+      expect(parts.closing, JSON.stringify(text)).toContain("Waiting for your word.");
+      expect(parts.lastLine, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
+  });
+
+  test("a placeholder that stands as a label's value still hides the lines indented under it", () => {
+    for (const head of [`password: ${PH}`, `--token ${PH}`, fakeCredential("api_key=", PH)]) {
+      const text = `${head}\n  rest7 more\nWaiting for your word.`;
+      const read = closingProse(text, ALL);
+      expect(read, JSON.stringify(text)).not.toContain("rest7");
+      expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+    }
+  });
+
+  test("a word in the answer that looks like the marker or the probe changes nothing", () => {
+    for (const word of ["q7probe", "q7held", "q7held0", "q7probe0"]) {
+      const kept = closingProse(`Done ${word}. ${PH}\n  Waiting for your word.`, ALL);
+      expect(kept, word).toContain("Waiting for your word.");
+      const hidden = closingProse(`${word} --password\n  sample7 tail7\n\nWaiting.`, ALL);
+      expect(hidden, word).not.toContain("sample7");
+      expect(hidden, word).not.toContain("tail7");
+      expect(hidden, word).toContain("Waiting.");
+    }
+  });
+
+  test("a value wrapped over the lines after a label that ends its line is never sent", () => {
+    for (const label of [
+      "--password",
+      "Run it with --token",
+      fakeCredential("PASS", "WORD="),
+      "api_key =",
+      "password:",
+      "Authorization: Bearer",
+      "SECRET_KEY=",
+    ]) {
+      for (const wrap of [
+        "\n  sample7\n  tail7 more",
+        "\nsample7\ntail7 more",
+        "\n    sample7 tail7",
+      ]) {
+        const text = `${label}${wrap}\n\nWaiting for your word.`;
+        for (const read of [closingProse(text, ALL), openingProse(text, ALL) ?? ""]) {
+          expect(read, JSON.stringify(text)).not.toContain("sample7");
+          expect(read, JSON.stringify(text)).not.toContain("tail7");
+          expect(read, JSON.stringify(text)).toContain("Waiting for your word.");
+        }
+      }
+    }
+  });
+
+  test("over generated paragraphs, no part of a wrapped value survives and the next paragraph does", () => {
+    const LABELS = [
+      "--password",
+      "--api-key",
+      fakeCredential("PASS", "WORD="),
+      "token =",
+      "secret:",
+      "Authorization: Bearer",
+      "DB_PASSWORD=",
+      "q7probe --token",
+    ];
+    const next = random(0x2026_1216);
+    const pick = <T>(xs: ReadonlyArray<T>): T => xs[Math.floor(next() * xs.length)]!;
+    for (let n = 0; n < 400; n += 1) {
+      const parts: string[] = [];
+      const lines: string[] = [];
+      for (let k = 1 + Math.floor(next() * 3); k > 0; k -= 1) {
+        const words = Array.from({ length: 1 + Math.floor(next() * 3) }, () => {
+          const part = `wv${n}x${parts.length}q`;
+          parts.push(part);
+          return part;
+        });
+        lines.push(`${pick(["", "  ", "    ", "\t"])}${words.join(" ")}`);
+      }
+      const lead = pick(["", "Set it: ", "Then run "]);
+      const text = `${lead}${pick(LABELS)}\n${lines.join("\n")}\n\nClosing ${n} words.`;
+      const read = closingProse(text, ALL);
+      for (const part of parts) {
+        if (read.includes(part))
+          throw new Error(`${part} sent: ${JSON.stringify(text)} -> ${JSON.stringify(read)}`);
+      }
+      expect(read).toContain(`Closing ${n} words.`);
     }
   });
 });

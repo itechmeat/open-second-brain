@@ -327,6 +327,58 @@ describe("appendAuditRecord: readings across strings", () => {
     expect(details["when"]).toBe("1970-01-01T00:00:00.000Z");
   });
 
+  test("a label after a word that looks like the probe still hides the string after it", () => {
+    // The redactor is probed with a word after the string; a string that
+    // already holds that word must not read as one whose probe stayed.
+    for (const head of ["q7probe ", "q7probe q7probe0 ", "a q7probe1 "]) {
+      const { line, details } = written({ allow: [fakeCredential(head, "PASS", "WORD="), "ab9q"] });
+      expect(line, head).not.toContain("ab9q");
+      expect((details["allow"] as unknown[])[1], head).toBe(REDACTION_PLACEHOLDER);
+    }
+  });
+
+  test("a key named __proto__ is kept as an entry of its own", () => {
+    const { details } = written(
+      JSON.parse('{"__proto__":{"note":"kept"},"other":"plain"}') as Record<string, unknown>,
+    );
+    expect(Object.hasOwn(details, "__proto__")).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(details, "__proto__")?.value).toEqual({ note: "kept" });
+    expect(details["other"]).toBe("plain");
+  });
+
+  test("a label at the end of a line inside a string hides the value on its next line", () => {
+    // In the row a line break inside a string is the two characters `\n`,
+    // so the whole-row reading joins the label to the next line's value.
+    for (const note of [
+      fakeCredential("password", ":\nab9q more"),
+      fakeCredential("see this\n--password", "\nab9q"),
+      fakeCredential("PASS", "WORD=\n ab9q"),
+    ]) {
+      const { line } = written({ note, tail: "kept" });
+      expect(line, note).not.toContain("ab9q");
+    }
+  });
+
+  test("whatever the whole-row reading hides stays hidden when its result is no JSON", () => {
+    const { line, details } = written({
+      first: "x",
+      pair: [fakeCredential("PASS", "WORD="), ["ab9q", ["gh9q"]]],
+      list: [fakeCredential("token", ":"), { deeper: "cd9q" }],
+      last: ["x", fakeCredential("--pass", "word")],
+      after: { inner: "ij9q" },
+      tail: "kept",
+    });
+    for (const value of ["ab9q", "cd9q", "gh9q", "ij9q"]) expect(line).not.toContain(value);
+    expect(details["first"]).toBe("x");
+  });
+
+  test("a record whose JSON form is no object writes nothing", () => {
+    const auditRoot = join(tmp, "Brain", "log", "not-an-object");
+    const record = { ...RECORD, toJSON: () => "a string" };
+    expect(() => appendAuditRecord(auditRoot, record)).toThrow();
+    expect(existsSync(auditRoot)).toBe(false);
+  });
+
   test("a record JSON cannot hold writes nothing", () => {
     const auditRoot = join(tmp, "Brain", "log", "unserialisable");
     expect(() =>

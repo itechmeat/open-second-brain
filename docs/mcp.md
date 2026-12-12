@@ -3134,12 +3134,16 @@ columns or more (one column of the white space after a list or quote
 marker, a tab's included, belongs to the marker), quoted lines and the
 lines after a quoted line up to a blank line or a fence (they may continue
 the quote) are removed; every paragraph loses its inline code (an item
-token alone in a span kept). The redactor then reads the text twice:
+token alone in a span kept). The lines after a line that ends with a
+label (the redactor would hide a word set after it) are removed up to a
+blank line: they are its value, wrapped or not, and the label keeps a
+placeholder as its value. The redactor then reads the text twice:
 first as its paragraphs stand, line breaks and indentation kept, so a
 value ends with its line and a block of indented value lines is hidden
 whole (a quoted value that never closes keeps an unfinished placeholder,
-and the lines indented under a hidden value are dropped, so neither
-leaves the rest of a value standing once the lines are joined); then,
+and the lines indented under a value this read hid, never a placeholder
+the text itself holds, are dropped, so neither leaves the rest of a value
+standing once the lines are joined); then,
 every paragraph made one line, in exactly the form that is sent, so a
 label and its value parted by a line break are read together.
 Every

@@ -43,10 +43,12 @@
 
 import { EGRESS_REDACTION_OPTIONS } from "../egress/guard.ts";
 import {
+  endsWithLabel,
   PRIVATE_CLOSE_TAG_RE,
   PRIVATE_OPEN_TAG_RE,
   REDACTION_PLACEHOLDER,
   scanRawOutput,
+  wordAbsentFrom,
 } from "../redactor.ts";
 import { TOKEN_PATTERN } from "./resolver.ts";
 
@@ -626,13 +628,24 @@ function vouchedParagraphs(text: string): string[] | AskProseRefusal {
     out.push(code.text);
     return null;
   };
+  // A prose line that ends with a label: the lines after it, up to a blank
+  // line, are its value, whatever they are read as, and none is sent. The
+  // label keeps the placeholder as its value, so no later reading takes the
+  // next paragraph (joined after a line break) for the value it lost.
+  let valueRuns = false;
   for (let i = 0; i < lines.length; i += 1) {
+    if (valueRuns) {
+      if (!blankLine(lines[i]!.text)) continue;
+      valueRuns = false;
+    }
     if (kinds[i] !== "prose") {
       const refused = flush();
       if (refused !== null) return refused;
       continue;
     }
-    paragraph.push(residue(lines[i]!, spans, firstSpan[i]!, true));
+    const line = residue(lines[i]!, spans, firstSpan[i]!, true);
+    valueRuns = endsWithLabel(line, EGRESS_REDACTION_OPTIONS);
+    paragraph.push(valueRuns ? `${line.trimEnd()} ${REDACTION_PLACEHOLDER}` : line);
   }
   const refused = flush();
   return refused ?? out;
@@ -763,10 +776,20 @@ export function prepareAskProse(text: string): PreparedAskProse {
     // mean no more), so a label whose value stands after a line break is
     // read with no value on its line, never with a blank one hidden: its
     // value is then read by the second run, on one line.
-    const laid = scanRawOutput(laidOut(vouched.join("\n\n")), EGRESS_REDACTION_OPTIONS);
+    // A placeholder the answer itself holds is read as the word it is, not
+    // as a value this run hid: it stands in for a word the answer does not
+    // hold, and is put back once the hidden values are known.
+    const joined = vouched.join("\n\n");
+    const held = wordAbsentFrom(joined, "q7held");
+    const laid = scanRawOutput(
+      laidOut(joined.replaceAll(REDACTION_PLACEHOLDER, held)),
+      EGRESS_REDACTION_OPTIONS,
+    );
     if (laid.truncated) return { kind: "nothing", reason: "unscanned" };
     // Every run of white space one space: the form that is sent.
-    const lines = paragraphsOf(withoutContinuations(laid.text))
+    const lines = paragraphsOf(
+      withoutContinuations(laid.text).replaceAll(held, REDACTION_PLACEHOLDER),
+    )
       .map(oneLine)
       .filter((line) => line !== "");
     if (lines.length === 0) return { kind: "nothing", reason: "empty" };

@@ -2,6 +2,7 @@ import { closeSync, fsyncSync, mkdirSync, openSync, writeFileSync } from "node:f
 import { basename, join } from "node:path";
 
 import {
+  endsWithLabel as redactorEndsWithLabel,
   privateRegionSpans,
   REDACTION_PLACEHOLDER,
   redactRawOutput,
@@ -240,26 +241,31 @@ function keyHidesValue(key: string): boolean {
   return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
 }
 
-/** A word no rule reads as a credential, set after a string to see whether it is read as a value. */
-const PROBE = "q7probe";
-
 /**
- * Whether the string `text` ends with a label whose value would be the
- * text after it: read with a word after it, the redactor hides that word,
- * and not merely as more of a value the string already holds (a value
- * that stands in the string ends where the string ends). A string whose
- * value opens a quote and never closes it ends unfinished, and its value
- * runs on too.
+ * Whether a string ends with a label whose value is what follows it in the
+ * row ({@link redactorEndsWithLabel}, whose probe word is one the string
+ * does not hold).
  */
 function endsWithLabel(text: string): boolean {
-  const head = text.trimEnd();
-  if (head === "") return false;
-  const alone = redactRawOutput(head, WHOLE);
-  if (alone.endsWith(`"${REDACTION_PLACEHOLDER}`) || alone.endsWith(`'${REDACTION_PLACEHOLDER}`)) {
-    return true;
-  }
-  const read = redactRawOutput(`${head} ${PROBE}`, WHOLE);
-  return !read.includes(PROBE) && read !== alone;
+  return redactorEndsWithLabel(text, WHOLE);
+}
+
+/**
+ * Whether a string with line breaks holds a reading across them, and so
+ * its value runs on past a line break: a line that ends with a label
+ * ({@link endsWithLabel}) names the lines after it, as a label at the end
+ * of a string names the next value; and in the row a line break is the two
+ * characters `\\n`, so a reading of the row runs from one line into the
+ * next. The string, redacted on its own, is read once more with its line
+ * breaks written as the row writes them; a reading that still finds
+ * something to hide there crosses them.
+ */
+function readsAcrossLines(text: string): boolean {
+  const lines = text.split(/\r\n|\n|\r/u);
+  if (lines.length === 1) return false;
+  if (lines.slice(0, -1).some((line) => endsWithLabel(line))) return true;
+  const joined = redactRawOutput(text, WHOLE).replace(/\r\n|\n|\r/gu, "\\n");
+  return redactRawOutput(joined, WHOLE) !== joined;
 }
 
 /** The text of a JSON scalar as a row shows it: a string itself, else its JSON. */
@@ -268,34 +274,86 @@ function scalarText(value: unknown): string {
 }
 
 /**
+ * One key or value of the record, in the order its JSON row holds them:
+ * its text, whether it is a key, and its depth (the keys and the scalar
+ * values of an object, and the scalar items of a list, share the depth of
+ * their container; what a nested list or object holds is one deeper).
+ */
+interface RowText {
+  readonly text: string;
+  readonly key: boolean;
+  readonly depth: number;
+}
+
+/**
  * Every key and value of the record, in the order its JSON row holds them:
  * the record's own field names and the values of the kept fields left out.
  */
-function rowTexts(value: unknown, top: boolean, out: string[] = []): string[] {
+function rowTexts(value: unknown, top: boolean, depth = 0, out: RowText[] = []): RowText[] {
   if (value === null || typeof value !== "object") {
-    out.push(scalarText(value));
+    out.push({ text: scalarText(value), key: false, depth });
   } else if (Array.isArray(value)) {
-    for (const item of value) rowTexts(item, false, out);
+    for (const item of value) {
+      rowTexts(item, false, item !== null && typeof item === "object" ? depth + 1 : depth, out);
+    }
   } else {
     for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
       if (keptField(top, key, child)) continue;
-      if (!(top && RECORD_FIELDS.has(key))) out.push(key);
-      rowTexts(child, false, out);
+      if (!(top && RECORD_FIELDS.has(key))) out.push({ text: key, key: true, depth });
+      const nested = child !== null && typeof child === "object";
+      rowTexts(child, false, nested ? depth + 1 : depth, out);
     }
   }
   return out;
 }
 
 /**
- * The keys and values (by their place in {@link rowTexts}) hidden whole
- * because a reading of the row crosses into them from another string: a
- * private region opened in one string and closed in a later one (or never
- * closed, which hides everything after it), every string it touches; and
- * the string after one that ends with a label ({@link endsWithLabel}).
- * Read on the raw strings: redacted one by one first, an open tag alone
- * would already be gone, and so would the region it opens.
+ * The places of the value a key at `at` names: its scalar right after it,
+ * or every key and value of the list or object it holds (none for an
+ * empty one).
  */
-function crossedTexts(texts: readonly string[]): Set<number> {
+function valueOfKey(texts: readonly RowText[], at: number): number[] {
+  const depth = texts[at]!.depth;
+  const next = texts[at + 1];
+  if (next === undefined) return [];
+  if (!next.key && next.depth === depth) return [at + 1];
+  const out: number[] = [];
+  for (let k = at + 1; k < texts.length && texts[k]!.depth > depth; k += 1) out.push(k);
+  return out;
+}
+
+/**
+ * The places of the next value in the row after the string at `at`, the
+ * value a label at its end names: for a key, the value it names; else the
+ * next item whole - a scalar, an entry (its key and its value), or a list
+ * or an object with everything it holds - wherever in the row it stands.
+ */
+function nextValue(texts: readonly RowText[], at: number): number[] {
+  const here = texts[at]!;
+  if (here.key) return valueOfKey(texts, at);
+  const next = texts[at + 1];
+  if (next === undefined) return [];
+  if (next.depth > here.depth) {
+    const out: number[] = [];
+    for (let k = at + 1; k < texts.length && texts[k]!.depth > here.depth; k += 1) out.push(k);
+    return out;
+  }
+  return next.key ? [at + 1, ...valueOfKey(texts, at + 1)] : [at + 1];
+}
+
+/**
+ * The keys and values (by their place in {@link rowTexts}) hidden whole
+ * because a reading of the row crosses into them from another string, or
+ * across a line break of their own: a private region opened in one string
+ * and closed in a later one (or never closed, which hides everything after
+ * it), every string it touches; the whole next value after a string that
+ * ends with a label ({@link endsWithLabel}, {@link nextValue}); and a
+ * string whose lines a reading joins ({@link readsAcrossLines}). Read on
+ * the raw strings: redacted one by one first, an open tag alone would
+ * already be gone, and so would the region it opens.
+ */
+function crossedTexts(rows: readonly RowText[]): Set<number> {
+  const texts = rows.map((row) => row.text);
   const hidden = new Set<number>();
   const starts: number[] = [];
   let at = 0;
@@ -313,7 +371,10 @@ function crossedTexts(texts: readonly string[]): Set<number> {
     });
   }
   texts.forEach((text, k) => {
-    if (k + 1 < texts.length && endsWithLabel(text)) hidden.add(k + 1);
+    if (readsAcrossLines(text)) hidden.add(k);
+    if (k + 1 < texts.length && endsWithLabel(text)) {
+      for (const place of nextValue(rows, k)) hidden.add(place);
+    }
   });
   return hidden;
 }
@@ -349,7 +410,9 @@ function rebuilt(
   if (Array.isArray(value)) {
     return value.map((item) => rebuilt(item, hidden, place, false, underCredential));
   }
-  const out: Record<string, unknown> = {};
+  // No prototype: an entry named `__proto__` is an own entry, never the
+  // object's prototype, so it is written and no entry is lost.
+  const out = Object.create(null) as Record<string, unknown>;
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     if (keptField(top, key, child)) {
       out[key] = typeof child === "string" ? redactRawOutput(child, WHOLE) : child;
@@ -366,30 +429,66 @@ function rebuilt(
 }
 
 /**
+ * Whether `scanned` (a value the whole-row scan's result parsed to) has the
+ * shape of `row`: the same lists of the same lengths, objects with as
+ * many entries, the same numbers, flags and nulls, and strings where the
+ * row has strings. A scan result of that shape changed only the text
+ * inside strings, so it hides more and loses nothing; any other result
+ * (entries merged into one string, a list cut short) is no row to keep.
+ */
+function sameShape(row: unknown, scanned: unknown): boolean {
+  if (row === null || typeof row !== "object") {
+    return typeof row === "string" ? typeof scanned === "string" : Object.is(row, scanned);
+  }
+  if (scanned === null || typeof scanned !== "object") return false;
+  if (Array.isArray(row)) {
+    return (
+      Array.isArray(scanned) &&
+      row.length === scanned.length &&
+      row.every((item, k) => sameShape(item, scanned[k]))
+    );
+  }
+  if (Array.isArray(scanned)) return false;
+  const own = Object.values(row);
+  const theirs = Object.values(scanned);
+  return own.length === theirs.length && own.every((value, k) => sameShape(value, theirs[k]));
+}
+
+/**
  * The audit row as written: one JSON line with every credential hidden.
  *
  * The record is first made the plain JSON tree its row is (`toJSON`
- * applied, functions and `undefined` dropped; a record JSON cannot hold
- * throws here, as it always did, and nothing is written). Redacting the
- * serialised row alone is unsafe: a rule that reads a value to the end of
- * a word or a line runs on past the closing quote of a string and takes
- * the JSON around it, and the row is then no JSON. So every key and value
- * is redacted on its own, and a reading that crosses from one string into
- * another (a private region, a label whose value is the next string) hides
- * the strings it crosses whole ({@link crossedTexts}); the tree is then
- * serialised, which is always JSON. The serialised row is scanned whole
- * once more: that result is kept when it is still a JSON object; else the
- * line stands, every crossing reading already resolved in it.
+ * applied, functions and `undefined` dropped; a record JSON cannot hold,
+ * or one whose JSON is no object, throws here, and nothing is written).
+ * Redacting the serialised row alone is unsafe: a rule that reads a value
+ * to the end of a word or a line runs on past the closing quote of a
+ * string and takes the JSON around it, and the row is then no JSON, or JSON
+ * with entries merged into one string. So every key and value is redacted
+ * on its own, and a reading that crosses from one string into another (a
+ * private region, a label whose value is the next value) or across a line
+ * break inside a string hides what it crosses whole ({@link crossedTexts});
+ * the tree is then serialised, which is always JSON with every entry. The
+ * serialised row is scanned whole once more: that result is kept when it
+ * has the row's shape ({@link sameShape}, the typed record fields
+ * included); else the line stands, every crossing reading already
+ * resolved in it.
  */
 function redactedAuditLine(record: AuditRecord): string {
   const tree = JSON.parse(JSON.stringify(record)) as unknown;
+  if (tree === null || typeof tree !== "object" || Array.isArray(tree)) {
+    throw new Error("an audit record must be a JSON object");
+  }
   const hidden = crossedTexts(rowTexts(tree, true));
-  const line = JSON.stringify(rebuilt(tree, hidden, { next: 0 }, true, false));
+  const row = rebuilt(tree, hidden, { next: 0 }, true, false);
+  const line = JSON.stringify(row);
   const scanned = redactRawOutput(line, WHOLE);
   if (scanned === line) return line;
   try {
-    const parsed = JSON.parse(scanned) as unknown;
-    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) return scanned;
+    const parsed = JSON.parse(scanned) as Record<string, unknown>;
+    const kept = [...KEPT_FIELDS].every((field) =>
+      Object.is(parsed[field], (row as Record<string, unknown>)[field]),
+    );
+    if (kept && sameShape(row, parsed)) return scanned;
   } catch {
     // The scan took JSON delimiters with a value; every reading across
     // strings is resolved in the line already.
