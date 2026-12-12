@@ -54,8 +54,8 @@ function targetDocId(store: Store, sourceId: number): number | null {
 
 test("normalizeAlias lower-cases, trims, and NFC-normalises", () => {
   expect(normalizeAlias("  Project Alpha ")).toBe("project alpha");
-  // U+0041 U+0301 (decomposed) -> U+00C1 -> lowercased U+00E1
-  expect(normalizeAlias("Á")).toBe("á");
+  // U+0045 U+0301 (decomposed) -> U+00C9 -> lowercased U+00E9
+  expect(normalizeAlias("E\u0301")).toBe("é");
 });
 
 describe("replaceDocAliases / aliasesForDocument", () => {

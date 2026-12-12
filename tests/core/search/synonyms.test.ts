@@ -4,6 +4,7 @@ import {
   deriveExpansionTerms,
   DEFAULT_EXPANSION,
 } from "../../../src/core/search/synonyms.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 test("tokenizeForExpansion splits on non-letter/digit and lowercases", () => {
   expect(tokenizeForExpansion("Deploy the Gateway-v2, now!")).toEqual([
@@ -15,9 +16,10 @@ test("tokenizeForExpansion splits on non-letter/digit and lowercases", () => {
   ]);
 });
 
-test("tokenizeForExpansion treats a CJK run as one structural token (no segmentation)", () => {
+test("tokenizeForExpansion treats a run of ideographs as one structural token (no segmentation)", () => {
   // No language-specific segmenter: a continuous letter run is one token.
-  expect(tokenizeForExpansion("配置部署 staging")).toEqual(["配置部署", "staging"]);
+  const [run] = wordsOutsideLatin(1, 4, "ideograph") as [string];
+  expect(tokenizeForExpansion(`${run} staging`)).toEqual([run, "staging"]);
 });
 
 test("no candidate texts yields no expansion (no-op)", () => {

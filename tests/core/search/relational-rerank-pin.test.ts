@@ -197,7 +197,7 @@ async function build(): Promise<void> {
   writeMd(
     vault,
     "hub.md",
-    ["---", 'related: "[[neighbor]]"', "---", "", "zulu qque bravo document."].join("\n"),
+    ["---", 'related: "[[neighbor]]"', "---", "", "yankee qque bravo document."].join("\n"),
   );
   writeMd(
     vault,

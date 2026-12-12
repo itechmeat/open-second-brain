@@ -31,6 +31,7 @@ import {
   windowStart,
 } from "../../../src/core/search/snippet-window.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../../src/core/search/types.ts";
+import { ideographs } from "../../helpers/unicode-samples.ts";
 
 /** Mirrors `CARD_SNIPPET_CHARS` in `src/core/search/cards.ts`. */
 const CARD_SNIPPET_CHARS = 240;
@@ -108,12 +109,13 @@ describe("the anchoring kernel", () => {
     // There used to be a length floor here, inherited from
     // `significantTerms`, and a two-character query therefore had no
     // terms at all and anchored nothing. That floor was an English-shaped
-    // stopword rule: it also erased every one- and two-character CJK
-    // query, whose words are that long. With it gone, a short term is a
+    // stopword rule: it also erased every one- and two-character query
+    // in ideographs, whose words are that long. With it gone, a short term is a
     // term, and the only cost is the one this module's docblock already
     // accepted - a window may open where a common word does.
     expect(matchOffset("an ox in the field", "ox")).toBe("an ox in the field".indexOf("ox"));
-    expect(matchOffset("the 検索 pipeline", "検索")).toBe("the 検索 pipeline".indexOf("検索"));
+    const word = ideographs(2).join("");
+    expect(matchOffset(`the ${word} pipeline`, word)).toBe(`the ${word} pipeline`.indexOf(word));
     // A term genuinely absent still reports the sentinel.
     expect(matchOffset("an ox in the field", "zz")).toBe(NO_MATCH_OFFSET);
   });

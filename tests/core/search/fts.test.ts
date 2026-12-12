@@ -5,6 +5,10 @@ import { buildExpandedFtsMatch, buildFtsMatch, runFtsQuery } from "../../../src/
 import { FTS_MATCH_MODE } from "../../../src/core/search/fts-match-mode.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig } from "../../helpers/search-fixtures.ts";
+import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+
+/** Five words of caseless letters outside the Latin script, five letters each. */
+const OUTSIDE_LATIN_WORDS = wordsOutsideLatin(5, 5, "caseless");
 
 let vault: string;
 let dbPath: string;
@@ -44,7 +48,7 @@ async function fixture() {
     },
     {
       chunkIndex: 1,
-      content: "הלכתי ברחובות השקטים של העיר. white nights.",
+      content: `${OUTSIDE_LATIN_WORDS.join(" ")}. white nights.`,
       contentHash: "c2",
       startLine: 2,
       endLine: 2,
@@ -120,9 +124,9 @@ test("runFtsQuery respects path_prefix filter", async () => {
   await store.close();
 });
 
-test("runFtsQuery finds content in a non-Latin script", async () => {
+test("runFtsQuery finds content written in letters outside the Latin script", async () => {
   const { store, d1 } = await fixture();
-  const hits = runFtsQuery(store, "השקטים", { limit: 10 });
+  const hits = runFtsQuery(store, OUTSIDE_LATIN_WORDS[2]!, { limit: 10 });
   expect(hits.length).toBe(1);
   expect(hits[0]?.documentId).toBe(d1);
   await store.close();

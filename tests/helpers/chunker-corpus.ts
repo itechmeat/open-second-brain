@@ -7,8 +7,13 @@
  * The notes cover every block kind the chunker distinguishes (frontmatter,
  * headings, paragraphs, lists, tables, fenced code) and are long enough to
  * produce several chunks with overlap. Lines stay short (at most ~18
- * words), which is what real prose notes look like.
+ * words), which is what real prose notes look like. One word is built
+ * from cased letters outside the Latin script (below U+0E00, where the
+ * chunker keeps the word count), so the corpus also holds a spaced word
+ * beyond Latin.
  */
+
+import { capitalised, wordsOutsideLatin } from "./unicode-samples.ts";
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -65,7 +70,7 @@ const WORDS = [
   "Café",
   "naïve",
   "résumé",
-  "Χαίρετε",
+  capitalised(wordsOutsideLatin(1, 7, "lower")[0]!),
   "emoji🙂",
   "don't",
   "x=1;",
