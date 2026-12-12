@@ -36,7 +36,12 @@ The queue SHALL exist only for a brain served from the brain store. A brain that
 
 ### Requirement: Ordered work stays in order and unrelated work proceeds
 
-An item SHALL declare the items it comes after and the resources it touches. An item SHALL be offered only when every predecessor is finished and no earlier item that is neither finished nor closed touches one of its resources, except a stale holder: an item that is parked, of an operation the build does not know, past its life, or 72 hours from its first asking with no live lease SHALL hold a resource only when no other item needs it, and SHALL wait behind the items that do.
+An item SHALL declare the items it comes after and the resources it touches. An item SHALL be offered only when every predecessor is finished and no earlier item that is neither finished nor closed touches one of its resources, except a stale holder: an item that is parked, of an operation the build does not know, past its life, or 72 hours from its first asking with no live lease SHALL hold a resource only when no other item needs it, and SHALL wait behind the items that do. An item out on a live lease, or holding an answer, SHALL never be a stale holder, whatever its operation.
+
+#### Scenario: A newer build's item out on a lease
+
+- **WHEN** an item of an operation this build does not know is out on a live lease and a later item touches the same resource
+- **THEN** the later item is not offered until the lease ends
 
 #### Scenario: A stuck head
 
@@ -55,21 +60,36 @@ An item SHALL declare the items it comes after and the resources it touches. An 
 
 ### Requirement: No kind of question starves another
 
-A run SHALL be handed work in a fair share per operation: each operation with ready work the run may take SHALL get an equal part of the run's item budget and time budget; the next item SHALL come from the operation that has used the least of its part (the larger of its share of leases and its share of time); an operation with nothing ready SHALL give its part to the others; within an operation the item whose subject was asked first SHALL come first. The queue's own order SHALL decide only which item holds a resource.
+A run SHALL be handed work in a fair share per operation: each operation with ready work the run may take SHALL get an equal part of the run's item budget and time budget; the next item SHALL come from the operation that has used the least of its part (the larger of its share of leases and its share of time); an operation with nothing ready SHALL give its part to the others; within an operation the item whose subject was asked first SHALL come first. The queue's own order SHALL decide only which item holds a resource. A lease's time SHALL count from the lease until its answer or attempt, its item's close, a later lease, or its expiry, whichever is first; leases of one operation out at once in one run SHALL count their shared time once.
 
 #### Scenario: Board intake ahead of topic questions
 
 - **WHEN** thirty board items whose occurrences sort first and ten topic routing questions are ready, and a run may take ten items
 - **THEN** the run takes five of each
 
+#### Scenario: A batch of one kind
+
+- **WHEN** a run takes five items of one operation at once and answers them all a minute later
+- **THEN** that operation has used one minute of the run's time, not five
+
 ### Requirement: An item with a life is dropped when it ends
 
-An operation MAY give its items a life: a time since the subject was first asked and a number of runs that served the operation since then. An item waiting or parked past both, with no live lease, SHALL NOT be offered and SHALL be closed by the next take with the note `life over: not answered in time`. Its question SHALL NOT be asked again. A question that still stands after the queue closed its asking for another reason SHALL be asked again, at most five times.
+An operation MAY give its items a life: a time since the subject was first asked and a number of runs that served the operation since then. An item waiting or parked past both, with no live lease, SHALL NOT be offered and SHALL be closed by the next take with the note `life over: not answered in time`. Its question SHALL NOT be asked again. A question that still stands after the queue closed its asking for another reason SHALL be asked again, at most five times, and the items that come after it SHALL follow its new asking (asked again themselves when the queue closed theirs). The take SHALL close every item whose life ended in one batch, with one write, however many there are. A standing verdict about a subject SHALL be the one settled last, by the store's clock, whatever the queue's order of the items.
 
 #### Scenario: A routing question nobody answered
 
 - **WHEN** a routing question waited 73 hours and two runs that served routing questions passed without answering it
 - **THEN** the next take closes it with the life-over note, and the topic planner reads its record as free to group
+
+#### Scenario: A night when hundreds end
+
+- **WHEN** five hundred routing questions end their life before one take
+- **THEN** that take closes them all with one batch write
+
+#### Scenario: A new-topic question asked again
+
+- **WHEN** the queue closed a new-topic question and its wording question, and the group still stands
+- **THEN** both are asked again, the wording waits for the new asking's answer, and an approval and a wording create the topic
 
 ### Requirement: One live lease per item
 

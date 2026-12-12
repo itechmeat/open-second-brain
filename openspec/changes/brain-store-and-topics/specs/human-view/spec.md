@@ -64,7 +64,7 @@ Pages SHALL be plain Markdown readable in any viewer, without YAML frontmatter a
 - **THEN** the file opens with YAML frontmatter naming it a view of this store, and has no leading view comment, while every other page of the view still has no frontmatter and opens with its comment line
 
 ### Requirement: Pages link by meaning
-Pages SHALL link one another only by what they share, with relative Markdown links that resolve to a page the render writes, derived from records with no model: a topic page SHALL link the history weeks that show its records (the newest eight, then a count); a history week SHALL link the shared topics whose records it shows and the nearest earlier and later weeks that have a page; each decisions page SHALL close with one line per topic that holds a decision it shows, without changing its decision lines or their month order; a topic SHALL link another topic only where a `link` record says so. About me and the rules page SHALL link no topic, and no page SHALL list every topic. These lines SHALL be fixed: an edit of one SHALL write no record, and the next render SHALL write it again. A re-render SHALL be enough to add them to existing pages, with no record but the view's own.
+Pages SHALL link one another only by what they share, with relative Markdown links that resolve to a page the render writes, derived from records with no model: a topic page SHALL link the history weeks that show its records (the newest eight, then a count); a history week SHALL link the shared topics whose records it shows (the ten with the most lines on the week, then a count) and the nearest earlier and later weeks that have a page; each decisions page SHALL close with one line per topic that holds a decision it shows (the ten with the most decisions there, then a count), without changing its decision lines or their month order; a topic SHALL link another topic only where a `link` record says so. About me and the rules page SHALL link no topic, and no page SHALL list every topic. These lines SHALL be fixed: an edit of one SHALL write no record, and the next render SHALL write it again, with the blank lines around them when a section was deleted whole. A line the user adds inside such a section SHALL be kept and anchored to the section's heading, never to a link line that leaves when the records change. A link's text SHALL escape brackets. A re-render SHALL be enough to add them to existing pages, with no record but the view's own.
 
 #### Scenario: A notes application draws the graph
 - **WHEN** a view of several projects' topics over eight weeks is opened in a notes application
@@ -73,6 +73,10 @@ Pages SHALL link one another only by what they share, with relative Markdown lin
 #### Scenario: A link line edited
 - **WHEN** the user rewords or deletes a week link on a topic page
 - **THEN** no record is written, and the next render writes the line again
+
+#### Scenario: A week of many topics
+- **WHEN** a history week shows records of thirty topics
+- **THEN** its page links the ten topics with the most lines there and says how many more there are
 
 ### Requirement: Language of the view
 The fixed words of the view (headings, introductions, labels) SHALL be English. Quoted source text (a rule, a note, a decision, a board answer) SHALL stay as written, in any language.
@@ -113,6 +117,10 @@ Only the view writer device, named by a shared human settings record, SHALL writ
 #### Scenario: Forced move
 - **WHEN** the old writer is unreachable and the user forces the move
 - **THEN** this machine renders at once, the command warns about a possible extra render by the old writer, and the old writer stops at its first catch-up after the change
+
+#### Scenario: The role moves to a machine with an earlier release
+- **WHEN** the role moves to a machine whose release names topic pages by their day (`topics/<date>-<slug>/topic.md`)
+- **THEN** that machine writes the dated pages beside the ones this release wrote, and once the role is back on this release the dated pages retire; the user is told to update the view writer's machine last and not to move the role to an earlier release
 
 #### Scenario: Silent view writer
 - **WHEN** the view writer has published nothing for 3 days
