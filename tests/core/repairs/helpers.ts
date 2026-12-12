@@ -139,8 +139,9 @@ export function repairRecords(store: StoreHandle): StoreRecord[] {
 
 /**
  * The folded state a repair changes, as canonical JSON: which targets are
- * quarantined, whom each rule is about (with the deciding authority), and
- * each topic's scope and status.
+ * quarantined, whom each rule is about (with the deciding authority) in
+ * the whole store and as `shared` alone folds it (what the pages and a
+ * machine without `private` read), and each topic's scope and status.
  */
 export function observed(store: StoreHandle): string {
   const events = [...records(store, "shared"), ...records(store, "private")];
@@ -148,9 +149,12 @@ export function observed(store: StoreHandle): string {
     .filter(([, s]) => s.quarantined)
     .map(([t, s]) => [t, s.authority])
     .toSorted();
-  const subjects = [...foldRuleSubjects(events)]
-    .map(([id, s]) => [id, s.about, s.project, s.facet, s.authority])
-    .toSorted();
+  const fold = (list: ReadonlyArray<StoreRecord>) =>
+    [...foldRuleSubjects(list)]
+      .map(([id, s]) => [id, s.about, s.project, s.facet, s.authority, s.quarantine])
+      .toSorted();
+  const subjects = fold(events);
+  const shown = fold(records(store, "shared"));
   // What a topic repair changes: each topic's scope and status as the fold reads them.
   const topics = [
     ...foldTopics([
@@ -160,7 +164,7 @@ export function observed(store: StoreHandle): string {
   ]
     .map((t) => [t.id, t.scope, t.status])
     .toSorted();
-  return canonicalJson({ quarantine, subjects, topics });
+  return canonicalJson({ quarantine, subjects, shown, topics });
 }
 
 /** Every file under `dir` with its bytes, for a "wrote nothing" check. */

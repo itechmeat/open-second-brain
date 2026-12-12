@@ -100,6 +100,11 @@ XDG_CONFIG_HOME_ENV = "XDG_CONFIG_HOME"
 LOCALAPPDATA_ENV = "LOCALAPPDATA"
 #: Per-request deadline of the MCP bridge, read by ``bridge.py``.
 REQUEST_TIMEOUT_ENV = "OPEN_SECOND_BRAIN_MCP_TIMEOUT"
+#: How long a caller waits for a busy MCP bridge, read by ``bridge.py``. Not
+#: in :data:`PROFILE_SCOPED_ENV` on purpose: the queue it bounds belongs to
+#: the gateway process, and the capture thread that also queues in it has no
+#: profile scope to read a profile's value from.
+LOCK_WAIT_ENV = "OPEN_SECOND_BRAIN_MCP_LOCK_WAIT"
 
 #: The settings that belong to a Hermes profile rather than to the process.
 #: On a multiplexed gateway these come from the bound profile scope only.

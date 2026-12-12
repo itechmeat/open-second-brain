@@ -111,16 +111,20 @@ export async function toolBrainRules(
         if (next.status === "breaker") {
           return { action, status: "held", until: new Date(next.until).toISOString() };
         }
-        if (next.status === "none") return { action, status: "none" };
+        if (next.status === "none") {
+          return { action, status: "none", uncertain: next.uncertain, by_shape: next.byShape };
+        }
         return {
           action,
           status: "batch",
           batch: next.batch.id,
           answers: [...BATCH_ANSWERS],
+          projects: next.projects,
           rules: next.rules,
           how:
             "Answer every rule once with action classify, this batch id and items of preference and about " +
             "(person with a facet, project with its name, environment, or uncertain when unsure). " +
+            "A project the store knows is one of projects; use that name. " +
             "The whole batch is checked first; nothing is written when it fails.",
         };
       }

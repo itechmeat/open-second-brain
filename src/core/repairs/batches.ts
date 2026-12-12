@@ -21,13 +21,19 @@
  *    rule's repair provenance (run: the batch id), so the owner's undo
  *    of the rule takes it back like any repair.
  *
- * The session start offers at most one batch (`rule-subject-summary.ts`),
+ * The session start points at most one batch (`rule-subject-summary.ts`),
  * and tells the agent to take it at a pause, never in the middle of the
- * user's task. No configured model is assumed.
+ * user's task; the tool itself hands out the next batch whenever the last
+ * one is answered or dropped. A batch names the project names the store
+ * knows, and a `project` answer that spells one of them another way is
+ * filed under the store's spelling. When none is left, the answer says
+ * how many rules rest as uncertain and how many the repair files by
+ * shape. No configured model is assumed.
  */
 
 import { personRuleProblem, PERSON_FACETS, RULE_ABOUT } from "../brain/rule-subject.ts";
 import { ClassifyError, ownerWordsOf, type ClassifyItem } from "../brain/rule-classify.ts";
+import { projectKey } from "../brain/rule-subject-place.ts";
 import type { RuleSubjectRead } from "../brain/rule-subject-store.ts";
 import { newUlid } from "../store/ulid.ts";
 import { BATCHES_FILE, readJsonObject, repairsPath, writeJsonObject } from "./local-state.ts";
@@ -112,9 +118,43 @@ export type NextBatch =
       readonly status: "batch";
       readonly batch: OpenBatch;
       readonly rules: ReadonlyArray<BatchRule>;
+      /** The project names the store knows, each once: the names a `project` answer uses. */
+      readonly projects: ReadonlyArray<string>;
     }
-  | { readonly status: "none" }
+  | {
+      readonly status: "none";
+      /** Unclassified rules answered uncertain lately, set aside until their week ends. */
+      readonly uncertain: number;
+      /** Unclassified rules the repair files by shape at its next pass, never offered. */
+      readonly byShape: number;
+    }
   | { readonly status: "breaker"; readonly until: number };
+
+/** The project names a batch offers: the store's, each once by its key, sorted. */
+export function batchProjects(read: RuleSubjectRead): string[] {
+  return [...read.placement.projectNames].toSorted((a, b) => a.localeCompare(b));
+}
+
+/** A project key with its words run together (`hidden-lab` and `hiddenlab` alike). */
+function runTogether(key: string): string {
+  return key.replaceAll("-", "");
+}
+
+/**
+ * The name a `project` answer is filed under: the known name of the same
+ * key (case and separators: `atlas` for `Atlas`), else the one known name
+ * whose words, joined, are the answer's (`HiddenLab` for `Hidden Lab`),
+ * else the answer as given.
+ */
+export function filedProject(known: ReadonlyArray<string>, answer: string): string {
+  const name = answer.trim();
+  const key = projectKey(name);
+  if (key === "") return name;
+  const same = known.find((n) => projectKey(n) === key);
+  if (same !== undefined) return same;
+  const close = known.filter((n) => runTogether(projectKey(n)) === runTogether(key));
+  return close.length === 1 ? close[0]! : name;
+}
 
 /**
  * The next batch: the rules no subject classifies, that the pre-filter
@@ -131,16 +171,23 @@ export function nextBatch(
   if (state.breakerUntil > now) return { status: "breaker", until: state.breakerUntil };
   const undos = foldRepairUndos(read.records);
   const projects = [...read.projects];
-  const ids = unclassified
-    .filter((id) => !isExempt(undos, RULES_WITHOUT_SUBJECT_RULE, prefTarget(id)))
-    .filter((id) => (state.uncertain[id] ?? 0) <= now)
-    .filter((id) => {
-      // The worker's own test: a rule it leaves (the owner's words) is offered.
-      const state = read.prefs.get(id);
-      return state === undefined || prefilterOf(state, projects) === null;
-    })
-    .slice(0, BATCH_SIZE);
-  if (ids.length === 0) return { status: "none" };
+  const open = unclassified.filter(
+    (id) => !isExempt(undos, RULES_WITHOUT_SUBJECT_RULE, prefTarget(id)),
+  );
+  // The worker's own test: a rule it leaves (the owner's words) is offered.
+  const byShape = (id: string): boolean => {
+    const rule = read.prefs.get(id);
+    return rule !== undefined && prefilterOf(rule, projects) !== null;
+  };
+  const resting = (id: string): boolean => (state.uncertain[id] ?? 0) > now;
+  const ids = open.filter((id) => !resting(id) && !byShape(id)).slice(0, BATCH_SIZE);
+  if (ids.length === 0) {
+    return {
+      status: "none",
+      uncertain: open.filter((id) => resting(id) && !byShape(id)).length,
+      byShape: open.filter(byShape).length,
+    };
+  }
   const batch: OpenBatch = { id: newUlid(now), ids, at: now };
   writeState(deviceStateDir, { ...state, open: batch });
   return {
@@ -151,6 +198,7 @@ export function nextBatch(
       principle: principleOf(read, id),
       scope: scopeOf(read, id),
     })),
+    projects: batchProjects(read),
   };
 }
 
@@ -188,8 +236,16 @@ export function batchProblem(
     }
   }
   const decided = answers.filter((a) => a.about !== "uncertain");
-  // A label is the whole answer: whom, and the facet or the project.
-  const labels = decided.map((a) => `${a.about}/${a.facet ?? ""}/${(a.project ?? "").trim()}`);
+  // A label is the whole answer: whom, and the facet or the project, the
+  // project by the key of the name it is filed under (`atlas`, `ATLAS` and,
+  // for a known `Hidden Lab`, `HiddenLab` are each one project, one label).
+  const known = read.placement.projectNames;
+  const labels = decided.map(
+    (a) =>
+      `${a.about}/${a.facet ?? ""}/${
+        a.about === "project" ? projectKey(filedProject(known, a.project ?? "")) : ""
+      }`,
+  );
   if (decided.length >= COLLAPSE_MIN && new Set(labels).size === 1) {
     return `all ${decided.length} answers are ${labels[0]!.replace(/\/+$/u, "")}: a batch of different rules does not collapse to one label`;
   }
@@ -261,6 +317,10 @@ export function acceptBatch(
   }
   const uncertainIds: string[] = [];
   const items: ClassifyItem[] = [];
+  // A project the store knows is filed under the name it knows, whatever
+  // the case and separators of the answer (`atlas`, `Atlas`, `HiddenLab`
+  // for `Hidden Lab`): one section.
+  const known = read.placement.projectNames;
   for (const a of answers) {
     if (a.about === "uncertain") {
       uncertainIds.push(a.preference);
@@ -270,7 +330,7 @@ export function acceptBatch(
       preference: a.preference,
       about: a.about,
       ...(a.about === "person" ? { facet: a.facet as ClassifyItem["facet"] } : {}),
-      ...(a.about === "project" ? { project: a.project ?? "" } : {}),
+      ...(a.about === "project" ? { project: filedProject(known, a.project ?? "") } : {}),
     });
   }
   return {

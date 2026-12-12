@@ -43,8 +43,9 @@
 
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { prepareRecords, recordAuthority, RegisterSet } from "../store/fold.ts";
-import { PRODUCT_AUTHORITY, withoutVoidedRepairs } from "../repairs/records.ts";
+import { PRODUCT_AUTHORITY, repairOf, withoutVoidedRepairs } from "../repairs/records.ts";
 import { DAY_MS } from "../store/constants.ts";
+import { compareHlc, parseHlc, type Hlc } from "../store/hlc.ts";
 
 /** Events stream: whom a rule is about. */
 export const RULE_SUBJECT_KIND = "rule-subject";
@@ -179,12 +180,37 @@ export function foldRuleSubjects(input: Iterable<StoreRecord>): Map<string, Rule
   const { records } = prepareRecords(withoutVoidedRepairs([...input]));
   const registers = new RegisterSet<StoreRecord>();
   const quarantined = new Map<string, string>();
-  for (const record of records) {
+  /**
+   * Quarantines a re-home wrote, by the repair key of the subject they
+   * hold, each with the time of the classification it judged
+   * (`subject_at`, the copy's `moved.at`; `null` on a hold without one).
+   */
+  const quarantinedKeys = new Map<string, Array<{ at: string | null; reason: string }>>();
+  for (const record of records.toSorted(subjectOrder)) {
+    const product = record.body["authority"] === PRODUCT_AUTHORITY;
+    if (product && record.kind === RULE_QUARANTINE_KIND) {
+      // A quarantine a re-home copied (`rule-subjects-follow-rules`): it
+      // holds the subject of the same repair, or the shared subject it names.
+      const key = textOf(record.body["subject_key"]);
+      const subject = textOf(record.body["subject"]);
+      const reason = textOf(record.body["reason"]);
+      if (reason === null || repairOf(record) === null) continue;
+      if (key !== null) {
+        const held = quarantinedKeys.get(key) ?? [];
+        held.push({ at: textOf(record.body["subject_at"]), reason });
+        quarantinedKeys.set(key, held);
+      } else if (subject !== null) quarantined.set(subject, reason);
+      continue;
+    }
     // The product ranks below every authority of the format; `model` is
-    // the weakest the register knows, and no model writes subjects.
+    // the weakest the register knows, and no model writes subjects. A
+    // subject the product re-homed ranks as the agent's it was moved from
+    // ({@link movedAuthority}).
     const authority =
-      record.body["authority"] === PRODUCT_AUTHORITY && record.kind === RULE_SUBJECT_KIND
-        ? "model"
+      product && record.kind === RULE_SUBJECT_KIND
+        ? movedAuthority(record) === "agent"
+          ? "agent"
+          : "model"
         : recordAuthority(record);
     if (authority === null) continue;
     if (record.kind === RULE_SUBJECT_KIND) {
@@ -212,20 +238,78 @@ export function foldRuleSubjects(input: Iterable<StoreRecord>): Map<string, Rule
     const record = state.value;
     if (state.removed || record === null) continue;
     const about = record.body["about"] as RuleAbout;
-    const authority = String(record.body["authority"]);
+    const moved = movedAuthority(record);
+    const authority =
+      record.body["authority"] === PRODUCT_AUTHORITY && moved === "agent"
+        ? "agent"
+        : String(record.body["authority"]);
+    const key = repairOf(record)?.key ?? null;
+    // A copied hold holds the copy of the classification it judged only.
+    const at = movedAt(record);
+    const keyHold =
+      key === null
+        ? undefined
+        : quarantinedKeys.get(key)?.find((h) => h.at === null || h.at === at)?.reason;
     out.set(preference, {
       about,
       facet: about === "person" ? (record.body["facet"] as PersonFacet) : null,
       project: about === "project" ? textOf(record.body["project"]) : null,
       recordId: record.id,
       authority,
-      agent: record.agent,
+      agent: movedAgent(record) ?? record.agent,
       // The owner's own classification is never held back.
       quarantine:
-        about === "person" && authority !== "human" ? (quarantined.get(record.id) ?? null) : null,
+        about === "person" && authority !== "human"
+          ? (quarantined.get(record.id) ?? keyHold ?? null)
+          : null,
     });
   }
   return out;
+}
+
+/**
+ * The authority a re-homed subject was moved with (`moved.authority` of a
+ * subject the product wrote, `repairs/rules/rule-subjects-follow-rules.ts`):
+ * `agent` or `product`, never more. The owner's classification is never
+ * re-homed by the product, so no product record ranks as the owner's.
+ */
+export function movedAuthority(record: StoreRecord): "agent" | "product" | null {
+  if (record.body["authority"] !== PRODUCT_AUTHORITY) return null;
+  const moved = record.body["moved"];
+  if (typeof moved !== "object" || moved === null) return null;
+  const authority = (moved as Record<string, unknown>)["authority"];
+  return authority === "agent" || authority === PRODUCT_AUTHORITY ? authority : null;
+}
+
+/** The clock of the subject a re-homed copy was moved from (`moved.at`), or `null`. */
+export function movedAt(record: StoreRecord): string | null {
+  if (movedAuthority(record) === null) return null;
+  const at = textOf((record.body["moved"] as Record<string, unknown>)["at"]);
+  return at !== null && parseHlc(at) !== null ? at : null;
+}
+
+/**
+ * The fold order of subject records: a re-homed copy stands at the clock
+ * of the subject it copies (`moved.at`), just after that subject, so it
+ * wins exactly where its original wins and a classification stamped
+ * later, wherever it arrives from, beats both. Every other record keeps
+ * its own clock; the store order breaks the rest.
+ */
+function subjectOrder(a: StoreRecord, b: StoreRecord): number {
+  const ka = orderKey(a);
+  const kb = orderKey(b);
+  return compareHlc(ka.hlc, kb.hlc) || ka.copy - kb.copy || compareRecords(a, b);
+}
+
+function orderKey(record: StoreRecord): { readonly hlc: Hlc; readonly copy: number } {
+  const at = record.kind === RULE_SUBJECT_KIND ? movedAt(record) : null;
+  return at !== null ? { hlc: parseHlc(at)!, copy: 1 } : { hlc: parseHlc(record.hlc)!, copy: 0 };
+}
+
+/** The agent a re-homed subject's classification came from, or `null`. */
+function movedAgent(record: StoreRecord): string | null {
+  if (movedAuthority(record) === null) return null;
+  return textOf((record.body["moved"] as Record<string, unknown>)["agent"]);
 }
 
 /** One strike against an agent. */

@@ -489,12 +489,27 @@ export function generateCorpus(seed: number, count: number): CorpusText[] {
   return Array.from({ length: count }, () => generateText(d));
 }
 
-/** A long single line of generated secrets, at least `minLength` characters. */
-export function generateLongLine(seed: number, minLength: number): string {
+/**
+ * A long single line of generated secrets, at least `minLength` characters,
+ * and the values of those secrets that must not survive (a value with a
+ * line break in it is left out: the line holds it with a space instead).
+ */
+export function generateLongLineSecrets(
+  seed: number,
+  minLength: number,
+): { text: string; values: string[] } {
   const d = new Draw(seed);
   let text = "";
+  const values: string[] = [];
   while (text.length < minLength) {
-    text += `${d.pick(INLINE_KINDS)(d).text.replace(/\r?\n/g, " ")}${d.pick(SEPARATORS)}${d.pick(ORDINARY)} `;
+    const secret = d.pick(INLINE_KINDS)(d);
+    for (const value of secret.values) if (!/[\r\n]/.test(value)) values.push(value);
+    text += `${secret.text.replace(/\r?\n/g, " ")}${d.pick(SEPARATORS)}${d.pick(ORDINARY)} `;
   }
-  return text;
+  return { text, values };
+}
+
+/** A long single line of generated secrets, at least `minLength` characters. */
+export function generateLongLine(seed: number, minLength: number): string {
+  return generateLongLineSecrets(seed, minLength).text;
 }
