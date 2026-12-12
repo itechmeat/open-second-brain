@@ -43,7 +43,13 @@ function at(
   });
 }
 
-const PROVENANCE = { rule: "topics-by-project", version: "2.7.0", run: "r1", key: "k" };
+const PROVENANCE = {
+  rule: "topics-by-project",
+  version: "2.7.0",
+  run: "r1",
+  key: "k",
+  target: "topic-dormant:x",
+};
 const create = (
   opts: { authority?: string; scope?: string; topic?: string; title?: string } = {},
 ) =>
@@ -125,11 +131,31 @@ describe("topic repair records in the fold", () => {
     const wrongAuthority = at(T0 + DAY, "topic-project", { project: "atlas", repair: PROVENANCE });
     const noProvenance = at(T0 + DAY, "topic-dormant", {}, { authority: "product" });
     const badKey = project(T0 + DAY, "Not A Key");
-    const fold = foldTopics([create(), wrongAuthority, noProvenance, badKey]);
+    // A mark with no day, a day that is no date, provenance an undo cannot select.
+    const noDay = at(
+      T0 + 40 * DAY,
+      "topic-dormant",
+      { repair: PROVENANCE },
+      { authority: "product" },
+    );
+    const badDay = at(
+      T0 + 40 * DAY,
+      "topic-dormant",
+      { quiet_since: "yesterday", repair: PROVENANCE },
+      { authority: "product" },
+    );
+    const emptyRepair = at(
+      T0 + 40 * DAY,
+      "topic-dormant",
+      { quiet_since: "2026-11-01", repair: {} },
+      { authority: "product" },
+    );
+    const malformed = [wrongAuthority, noProvenance, badKey, noDay, badDay, emptyRepair];
+    const fold = foldTopics([create(), ...malformed]);
     expect(fold.topics.get(TOPIC)!.scope).toBe("personal");
     expect(fold.topics.get(TOPIC)!.status).toBe("active");
     expect(fold.rejected.map((r) => r.id).toSorted()).toEqual(
-      [wrongAuthority.id, noProvenance.id, badKey.id].toSorted(),
+      malformed.map((r) => r.id).toSorted(),
     );
   });
 });

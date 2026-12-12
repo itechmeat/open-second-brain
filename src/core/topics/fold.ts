@@ -540,7 +540,9 @@ export function foldTopics(
 /**
  * Why a repair record of a topic (`topic-project`, `topic-dormant`) cannot
  * be read, or `null`: it carries the product's authority and repair
- * provenance, names a topic, and a `topic-project` names a project key.
+ * provenance naming its rule and target (so an undo can select it), names
+ * a topic, a `topic-project` names a project key and a `topic-dormant` a
+ * day.
  */
 function topicRepairRejection(record: StoreRecord): string | null {
   if (record.topic === null || !isUlid(record.topic))
@@ -550,6 +552,17 @@ function topicRepairRejection(record: StoreRecord): string | null {
   const repair = record.body["repair"];
   if (typeof repair !== "object" || repair === null || Array.isArray(repair)) {
     return "a topic repair record carries its repair provenance";
+  }
+  // The rule and the target an undo selects it by.
+  const { rule, target } = repair as Record<string, unknown>;
+  if (typeof rule !== "string" || rule === "" || typeof target !== "string" || target === "") {
+    return "a topic repair record's provenance names its rule and target";
+  }
+  if (record.kind === TOPIC_DORMANT_KIND) {
+    const day = record.body["quiet_since"];
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      return "quiet_since must be a day, YYYY-MM-DD";
+    }
   }
   if (record.kind === TOPIC_PROJECT_KIND) {
     const project = record.body["project"];
