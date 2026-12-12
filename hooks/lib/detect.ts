@@ -2223,9 +2223,10 @@ function fieldReadings(segment: ReadonlyArray<ShellWord>): ReadonlyArray<ShellWo
 /**
  * True when `command` runs `o2b brain pulse answer`, `done`,
  * `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order` or `adopt`,
- * the settings verb's `set` or `unset` of `pulse.project_names` or
- * `pulse.project_order`, `o2b view accept`, `o2b brain rules classify` or
- * `o2b brain repair undo`, in any of its segments, by the
+ * the settings verb's `set` or `unset` of a key of `OWNER_SETTINGS`
+ * (`pulse.project_names`, `pulse.project_order`, `repairs.off`,
+ * `rules.strike_limit`), `o2b view accept`, `o2b brain rules classify` or
+ * `o2b brain repair undo` or `withdraw`, in any of its segments, by the
  * grammar above. What it does not see is listed there as accepted misses;
  * the server instructions carry the rule for those.
  */

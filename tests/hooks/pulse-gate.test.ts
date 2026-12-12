@@ -31,8 +31,9 @@ const SUBAGENT_REASON =
   "put the question for the owner into your report.";
 const SHELL_REASON =
   "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
-  "adopt and move, o2b brain settings set and unset of pulse.project_names and " +
-  "pulse.project_order, o2b view accept, o2b brain rules classify and o2b brain repair undo " +
+  "adopt and move, o2b brain settings set and unset of pulse.project_names, " +
+  "pulse.project_order, repairs.off and rules.strike_limit, o2b view accept, " +
+  "o2b brain rules classify and o2b brain repair undo and withdraw " +
   "record the owner's own authority: an agent writes the board with brain_pulse and " +
   "classifies rules with brain_rules.";
 const PAGE_REASON =
@@ -418,6 +419,18 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     expectSilent(
       await runHook(toolPayload("Bash", { command: "o2b brain settings set pulse.language ru" })),
     );
+  });
+
+  test("the owner's repair verbs and repair settings are denied with the reason that names them", async () => {
+    for (const command of [
+      "o2b brain repair undo --rule leaked-test-samples",
+      "o2b brain repair withdraw leaked-test-samples",
+      "o2b brain settings set repairs.off all",
+      "o2b brain settings unset rules.strike_limit",
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    }
   });
 
   test("Bash with a subcommand in ANSI-C quoting is denied on the main thread", async () => {
