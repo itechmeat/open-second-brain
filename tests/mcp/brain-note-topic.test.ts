@@ -68,6 +68,9 @@ function logNotes(): number {
     .filter((r) => r.body["event_type"] === "note").length;
 }
 
+/** A call as the server runs a remote caller's tools/call: below local reach. */
+const remote = (args: Answer): Promise<Answer> => withPrivateWithheld(true, () => call(args));
+
 async function refusal(pending: Promise<unknown>): Promise<MCPError> {
   try {
     await pending;
@@ -166,8 +169,6 @@ describe("brain_note with a topic: reach, no vault, a failed attachment", () => 
     create("Public roadmap", "personal");
     ctx = { ...ctx, reach: TRANSPORT_REACH.remote };
     const notes = logNotes();
-    // The server runs every remote tools/call below local reach.
-    const remote = (args: Answer) => withPrivateWithheld(true, () => call(args));
     const err = await refusal(remote({ text: "x", topic: "nonexistent" }));
     expect(err.message).toContain("public-roadmap (Public roadmap)");
     for (const hidden of ["Secret merger", "secret-merger", "codename"]) {

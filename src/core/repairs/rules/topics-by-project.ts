@@ -173,9 +173,9 @@ export const topicsByProjectRule: RepairRule = {
       if (topic.scope === TOPIC_PERSONAL_SCOPE && !ownerCreate.has(topic.id)) {
         const tally = (topic.private ? allTallies : sharedTallies).get(topic.id);
         if (tally !== undefined && tally.projects.size === 1) {
-          const [project, count] = [...tally.projects][0]!;
+          const [project, naming] = [...tally.projects][0]!;
           const target = topicProjectTarget(topic.id);
-          if (count >= Math.min(2, tally.held) && !store.exempt(TOPICS_BY_PROJECT_RULE, target)) {
+          if (naming >= Math.min(2, tally.held) && !store.exempt(TOPICS_BY_PROJECT_RULE, target)) {
             out.push({ target, partition, detail: { topic: topic.id, project } });
           }
         }
