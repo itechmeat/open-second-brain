@@ -241,7 +241,6 @@ describe("shared-process context census", () => {
         "O2B_INSTALLATION_SECRET",
         "O2B_PLUGIN_ROOT",
         "O2B_SKIP_DEP_BOOTSTRAP",
-        "OPEN_SECOND_BRAIN_CONFIG",
         "OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR",
         "OPEN_SECOND_BRAIN_SEARCH_DB",
         "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE",

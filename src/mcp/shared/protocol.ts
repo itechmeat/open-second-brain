@@ -66,6 +66,12 @@ export type SharedRefusal = (typeof SHARED_REFUSAL)[keyof typeof SHARED_REFUSAL]
  * its own. Every other variable is the connection's own
  * (`docs/mcp.md` "Shared server"; the audit is pinned by
  * `tests/mcp/shared/context-census.test.ts`).
+ *
+ * `OPEN_SECOND_BRAIN_CONFIG` is not on the list: the process compares the
+ * config file each hello resolves to with its own and refuses another
+ * (`config`), so a session that names no config and a process started with
+ * the same file named (the watch service's unit) share it. A relative value
+ * is still refused ({@link PROCESS_WIDE_PATH_ENV}).
  */
 export const PROCESS_WIDE_ENV: readonly string[] = Object.freeze([
   "HOME",
@@ -76,7 +82,6 @@ export const PROCESS_WIDE_ENV: readonly string[] = Object.freeze([
   "XDG_CACHE_HOME",
   "LOCALAPPDATA",
   "APPDATA",
-  "OPEN_SECOND_BRAIN_CONFIG",
   "OPEN_SECOND_BRAIN_STORE_ROOT",
   "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE",
   "OPEN_SECOND_BRAIN_SEARCH_DB",
@@ -187,9 +192,45 @@ export function configArgOf(argv: readonly string[], cwd: string): string {
   return `${cwd}/${found}`;
 }
 
+/** `text` without trailing slashes (one `/` stays). */
+function trimSlashes(text: string): string {
+  let end = text.length;
+  while (end > 1 && text[end - 1] === "/") end -= 1;
+  return text.slice(0, end);
+}
+
 /**
- * The socket key: root, version, the `--config` argument and the three
- * variables that pick the default config, joined by NUL bytes.
+ * The machine config a launcher with this argv and environment reads, by
+ * plain string rules the forwarder repeats in C: the `--config` argument
+ * (made absolute against `cwd`), else `OPEN_SECOND_BRAIN_CONFIG` (a leading
+ * `~/` against `HOME`), else `$XDG_CONFIG_HOME/open-second-brain/config.yaml`,
+ * else `$HOME/.config/open-second-brain/config.yaml` (`defaultConfigPath` on
+ * Linux and macOS). It names the socket; the process itself compares the
+ * resolved paths.
+ */
+export function configForKey(
+  argv: readonly string[],
+  cwd: string,
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  const arg = configArgOf(argv, cwd);
+  if (arg !== "") return arg;
+  const home = trimSlashes(env["HOME"] ?? "");
+  const tilde = (value: string): string =>
+    value === "~" ? home : value.startsWith("~/") ? `${home}/${value.slice(2)}` : value;
+  const override = env["OPEN_SECOND_BRAIN_CONFIG"] ?? "";
+  if (override !== "") return tilde(override);
+  const xdg = env["XDG_CONFIG_HOME"] ?? "";
+  if (xdg !== "") return `${trimSlashes(tilde(xdg))}/open-second-brain/config.yaml`;
+  return `${home}/.config/open-second-brain/config.yaml`;
+}
+
+/**
+ * The socket key: root, version, the machine config the launcher reads
+ * ({@link configForKey}) and `HOME`, joined by NUL bytes. The config is
+ * keyed by the file it resolves to, not by how it was named, so a session
+ * that names no config and the watch service's unit, which always names
+ * the one the installer read, meet on one socket.
  */
 export function sharedSocketKey(input: {
   readonly root: string;
@@ -201,10 +242,8 @@ export function sharedSocketKey(input: {
   const parts = [
     input.root,
     input.version,
-    configArgOf(input.argv, input.cwd),
-    input.env["OPEN_SECOND_BRAIN_CONFIG"] ?? "",
+    configForKey(input.argv, input.cwd, input.env),
     input.env["HOME"] ?? "",
-    input.env["XDG_CONFIG_HOME"] ?? "",
   ];
   return fnv1a64Hex(new TextEncoder().encode(parts.join("\0")));
 }

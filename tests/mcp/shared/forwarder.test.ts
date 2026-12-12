@@ -272,6 +272,21 @@ async function statusOf(socket: string): Promise<Record<string, unknown> | null>
 }
 
 describe.skipIf(!canRun)("forwarder", () => {
+  test("a session that names no config and the watch unit that names the default one share a socket", () => {
+    const session = { HOME: "/home/u", XDG_RUNTIME_DIR: "/run/user/1" };
+    const unit = {
+      ...session,
+      OPEN_SECOND_BRAIN_CONFIG: "/home/u/.config/open-second-brain/config.yaml",
+    };
+    expect(socketOf(unit)).toBe(socketOf(session));
+    const xdg = { ...session, XDG_CONFIG_HOME: "/x" };
+    const xdgUnit = { ...xdg, OPEN_SECOND_BRAIN_CONFIG: "/x/open-second-brain/config.yaml" };
+    expect(socketOf(xdgUnit)).toBe(socketOf(xdg));
+    expect(socketOf({ ...session, OPEN_SECOND_BRAIN_CONFIG: "/elsewhere.yaml" })).not.toBe(
+      socketOf(session),
+    );
+  });
+
   test("derives the socket path the TypeScript code derives", () => {
     const { run, env } = runDir();
     const cwd = mkTemp("o2b-forward-cwd-");
@@ -283,6 +298,17 @@ describe.skipIf(!canRun)("forwarder", () => {
       {
         argv: [],
         env: { ...env, OPEN_SECOND_BRAIN_CONFIG: "/x/y.yaml", HOME: "/h", XDG_CONFIG_HOME: "/c" },
+      },
+      { argv: [], env: { ...env, OPEN_SECOND_BRAIN_CONFIG: "~/y.yaml", HOME: "/h/" } },
+      { argv: [], env: { ...env, OPEN_SECOND_BRAIN_CONFIG: undefined, XDG_CONFIG_HOME: "/c//" } },
+      {
+        argv: [],
+        env: {
+          ...env,
+          OPEN_SECOND_BRAIN_CONFIG: undefined,
+          XDG_CONFIG_HOME: undefined,
+          HOME: "/h",
+        },
       },
     ];
     for (const c of cases) {

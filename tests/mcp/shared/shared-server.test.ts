@@ -18,6 +18,7 @@ import { privateWithheld, withPrivateWithheld } from "../../../src/core/store/ca
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import {
+  environmentProblem,
   startSharedServer,
   type ServedLaunch,
   type SharedServerHandle,
@@ -468,5 +469,19 @@ describe("shared server: life cycle", () => {
       `enter ${String(a.reply["connection"])}:1`,
       `exit ${String(a.reply["connection"])}:1`,
     ]);
+  });
+});
+
+describe("shared server: the machine config is compared as the file it names", () => {
+  test("a session that names no config beside a process started with the config named is no environment problem", () => {
+    const own = {
+      HOME: "/home/u",
+      OPEN_SECOND_BRAIN_CONFIG: "/home/u/.config/open-second-brain/config.yaml",
+    };
+    expect(environmentProblem({ HOME: "/home/u" }, own)).toBeNull();
+    // A relative one is still refused: it would resolve against the process's folder.
+    expect(
+      environmentProblem({ HOME: "/home/u", OPEN_SECOND_BRAIN_CONFIG: "rel.yaml" }, own),
+    ).toContain("relative");
   });
 });

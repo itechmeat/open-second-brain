@@ -13,9 +13,10 @@
  * What it does, in order (docs/mcp.md "Shared server"):
  *
  * 1. Reads the installed version from <code-root>/package.json and derives the
- *    socket path from the code root, the version, the --config argument and
- *    OPEN_SECOND_BRAIN_CONFIG, HOME and XDG_CONFIG_HOME (64-bit FNV-1a; the
- *    TypeScript twin is src/mcp/shared/protocol.ts, a test holds them equal).
+ *    socket path from the code root, the version, the machine config file the
+ *    session reads (--config, else OPEN_SECOND_BRAIN_CONFIG, else the
+ *    XDG_CONFIG_HOME or HOME default) and HOME (64-bit FNV-1a; the TypeScript
+ *    twin is src/mcp/shared/protocol.ts, a test holds them equal).
  *    The socket folder is $XDG_RUNTIME_DIR/open-second-brain, else
  *    $TMPDIR/open-second-brain-<uid>; it must be a real folder of this user
  *    with mode 0700, or the session runs as a process of its own.
@@ -237,6 +238,47 @@ static void find_config_arg(void) {
   if (getcwd(cwd, sizeof cwd)) snprintf(g_config_arg, sizeof g_config_arg, "%s/%s", cwd, found);
 }
 
+/* `s` without trailing slashes (one `/` stays), as `len`. */
+static size_t trimmed_len(const char *s) {
+  size_t n = strlen(s);
+  while (n > 1 && s[n - 1] == '/') n--;
+  return n;
+}
+
+/*
+ * The machine config this launcher reads, by the plain rules the TypeScript
+ * twin `configForKey` (src/mcp/shared/protocol.ts) states: --config, else
+ * OPEN_SECOND_BRAIN_CONFIG (a leading ~/ against HOME), else
+ * $XDG_CONFIG_HOME/open-second-brain/config.yaml, else
+ * $HOME/.config/open-second-brain/config.yaml.
+ */
+static void config_for_key(char *out, size_t size) {
+  if (g_config_arg[0]) {
+    snprintf(out, size, "%s", g_config_arg);
+    return;
+  }
+  const char *home = env_or_empty("HOME");
+  int hl = (int)trimmed_len(home);
+  if (!home[0]) hl = 0;
+  const char *over = env_or_empty("OPEN_SECOND_BRAIN_CONFIG");
+  if (over[0]) {
+    if (strcmp(over, "~") == 0) snprintf(out, size, "%.*s", hl, home);
+    else if (strncmp(over, "~/", 2) == 0) snprintf(out, size, "%.*s/%s", hl, home, over + 2);
+    else snprintf(out, size, "%s", over);
+    return;
+  }
+  const char *xdg = env_or_empty("XDG_CONFIG_HOME");
+  if (xdg[0]) {
+    char base[4096];
+    if (strcmp(xdg, "~") == 0) snprintf(base, sizeof base, "%.*s", hl, home);
+    else if (strncmp(xdg, "~/", 2) == 0) snprintf(base, sizeof base, "%.*s/%s", hl, home, xdg + 2);
+    else snprintf(base, sizeof base, "%s", xdg);
+    snprintf(out, size, "%.*s/open-second-brain/config.yaml", (int)trimmed_len(base), base);
+    return;
+  }
+  snprintf(out, size, "%.*s/.config/open-second-brain/config.yaml", hl, home);
+}
+
 /* 0 when the paths are set and the folder is this user's alone. */
 static int derive_paths(int make_dir, const char **why) {
   char dir[200];
@@ -257,13 +299,13 @@ static int derive_paths(int make_dir, const char **why) {
       return -1;
     }
   }
+  char config[4096];
+  config_for_key(config, sizeof config);
   uint64_t h = 0xcbf29ce484222325ULL;
   h = fnv_add(h, g_root, 1);
   h = fnv_add(h, g_version, 1);
-  h = fnv_add(h, g_config_arg, 1);
-  h = fnv_add(h, env_or_empty("OPEN_SECOND_BRAIN_CONFIG"), 1);
-  h = fnv_add(h, env_or_empty("HOME"), 1);
-  h = fnv_add(h, env_or_empty("XDG_CONFIG_HOME"), 0);
+  h = fnv_add(h, config, 1);
+  h = fnv_add(h, env_or_empty("HOME"), 0);
   char stem[224];
   snprintf(stem, sizeof stem, "%s/s-%016llx", dir, (unsigned long long)h);
   snprintf(g_sock, sizeof g_sock, "%s.sock", stem);
