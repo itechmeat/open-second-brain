@@ -213,11 +213,16 @@ interface Building {
   approved: boolean;
   /** Physical clock of the newest lease, in ms. */
   leased_at: number;
+  /** Whether the newest lease's time is already counted (it ended, or its item closed). */
+  timed: boolean;
 }
 
-/** What the fold gathers per run: per operation the use, and when it last leased one. */
+/**
+ * What the fold gathers per run: per operation the leases, the spans of
+ * time they were out (`[from, to)`, ms), and when it last leased one.
+ */
 interface RunTally {
-  readonly use: Map<string, { takes: number; busy_ms: number }>;
+  readonly use: Map<string, { takes: number; spans: Array<readonly [number, number]> }>;
   readonly last: Map<string, number>;
 }
 
@@ -290,6 +295,7 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
         last_release: null,
         approved: false,
         leased_at: 0,
+        timed: false,
       });
       continue;
     }
@@ -298,7 +304,7 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
       reject(record, "names an item this fold does not hold");
       continue;
     }
-    const before = { lease: target.newest, ended: target.ended };
+    const before = target.newest;
     const reason = applyRecord(target, record);
     if (reason !== null) {
       reject(record, reason);
@@ -310,38 +316,44 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
   return finish(items, rejected, owner, input, runs);
 }
 
-/** Count what an applied record means for its run's use (leases, the time they were out). */
+/**
+ * Count what an applied record means for its run's use: a lease counts
+ * one take, and a lease's time is out from it until it ends, its item
+ * closes, a later lease takes it over, or it expires, whichever is first.
+ */
 function tally(
   runs: Map<string, RunTally>,
   item: Building,
   record: StoreRecord,
-  before: { readonly lease: DreamWorkLease | null; readonly ended: boolean },
+  before: DreamWorkLease | null,
 ): void {
   const at = physicalOf(record);
   const operation = item.body.operation;
-  if (record.kind === DREAM_WORK_LEASE_KIND && item.newest !== before.lease) {
+  if (record.kind === DREAM_WORK_LEASE_KIND && item.newest !== before) {
     // A lease that replaces one still out (an expired lease taken over)
     // ends that one's time at its expiry.
-    if (before.lease !== null && !before.ended) {
-      addBusy(runs, before.lease.run, operation, endOf(before.lease, item.leased_at, at));
+    if (before !== null && !item.timed) {
+      addSpan(runs, before.run, operation, item.leased_at, endOf(before, at));
     }
+    item.timed = false;
     item.leased_at = at;
     const run = runTally(runs, item.newest!.run);
-    const use = run.use.get(operation) ?? { takes: 0, busy_ms: 0 };
+    const use = run.use.get(operation) ?? { takes: 0, spans: [] };
     use.takes += 1;
     run.use.set(operation, use);
     run.last.set(operation, Math.max(run.last.get(operation) ?? 0, at));
     return;
   }
-  if (item.newest !== null && !before.ended && item.ended) {
-    addBusy(runs, item.newest.run, operation, endOf(item.newest, item.leased_at, at));
+  if (item.newest !== null && !item.timed && (item.ended || item.closed !== null)) {
+    addSpan(runs, item.newest.run, operation, item.leased_at, endOf(item.newest, at));
+    item.timed = true;
   }
 }
 
 /** When a lease's time ended: at `at`, or at its expiry when that came first. */
-function endOf(lease: DreamWorkLease, leasedAt: number, at: number): number {
+function endOf(lease: DreamWorkLease, at: number): number {
   const expires = Date.parse(lease.expires_at);
-  return Math.max(0, Math.min(at, Number.isFinite(expires) ? expires : at) - leasedAt);
+  return Math.min(at, Number.isFinite(expires) ? expires : at);
 }
 
 function runTally(runs: Map<string, RunTally>, run: string): RunTally {
@@ -353,11 +365,41 @@ function runTally(runs: Map<string, RunTally>, run: string): RunTally {
   return entry;
 }
 
-function addBusy(runs: Map<string, RunTally>, run: string, operation: string, ms: number): void {
+function addSpan(
+  runs: Map<string, RunTally>,
+  run: string,
+  operation: string,
+  from: number,
+  to: number,
+): void {
+  if (to <= from) return;
   const entry = runTally(runs, run);
-  const use = entry.use.get(operation) ?? { takes: 0, busy_ms: 0 };
-  use.busy_ms += ms;
+  const use = entry.use.get(operation) ?? { takes: 0, spans: [] };
+  use.spans.push([from, to]);
   entry.use.set(operation, use);
+}
+
+/**
+ * The time covered by `spans`: leases of one kind out at once in one run
+ * (a batch take) count their shared time once, so a run's use of a kind
+ * never exceeds the time the run lasted.
+ */
+function coveredMs(spans: ReadonlyArray<readonly [number, number]>): number {
+  const sorted = spans.toSorted((a, b) => a[0] - b[0]);
+  let total = 0;
+  let from = -Infinity;
+  let to = -Infinity;
+  for (const [a, b] of sorted) {
+    if (a > to) {
+      if (to > from) total += to - from;
+      from = a;
+      to = b;
+    } else if (b > to) {
+      to = b;
+    }
+  }
+  if (to > from) total += to - from;
+  return total;
 }
 
 /** Apply one record to its item; the rejection reason, or `null` when applied. */
@@ -509,12 +551,13 @@ function finish(
   // A lease still out (or expired with nothing ending it) has used its
   // run's time until now, or until it expired.
   for (const item of items.values()) {
-    if (item.newest !== null && !item.ended) {
-      addBusy(
+    if (item.newest !== null && !item.timed) {
+      addSpan(
         runs,
         item.newest.run,
         item.body.operation,
-        endOf(item.newest, item.leased_at, input.now),
+        item.leased_at,
+        endOf(item.newest, input.now),
       );
     }
   }
@@ -535,7 +578,9 @@ function finish(
   const lastLeases = new Map<string, number[]>();
   for (const run of runs.values()) {
     for (const [operation, at] of run.last) {
-      lastLeases.set(operation, [...(lastLeases.get(operation) ?? []), at]);
+      const list = lastLeases.get(operation);
+      if (list === undefined) lastLeases.set(operation, [at]);
+      else list.push(at);
     }
   }
   for (const list of lastLeases.values()) list.sort((a, b) => a - b);
@@ -625,8 +670,11 @@ function finish(
   }
   // A stale holder holds a resource only when no fresh item needs it: it
   // waits behind the others instead of blocking them for ever.
+  // An item out on a live lease, or holding an answer, is never stale,
+  // whatever its operation: two answers on one resource never run at once.
   const stale = (item: Building): boolean => {
     const state = states.get(item.id)!;
+    if (state === "leased" || state === "accepted" || state === "awaiting-review") return false;
     return (
       state === "parked" ||
       traitsOf(item.body.operation) === undefined ||
@@ -718,7 +766,12 @@ function finish(
   for (const [run, entry] of runs) {
     used.set(
       run,
-      new Map([...entry.use].map(([op, use]) => [op, { takes: use.takes, busy_ms: use.busy_ms }])),
+      new Map(
+        [...entry.use].map(([op, use]) => [
+          op,
+          { takes: use.takes, busy_ms: coveredMs(use.spans) },
+        ]),
+      ),
     );
   }
   return { items: out, order: ordered.map((i) => i.id), rejected, owner, runs: used };

@@ -271,3 +271,86 @@ describe("a stale holder", () => {
     expect(state.items.get(idOf(later))).toMatchObject({ ready: false, blocked_by: [idOf(head)] });
   });
 });
+
+const use = (state: ReturnType<typeof fold>, run: string, op: string) =>
+  state.runs.get(run)?.get(op);
+
+describe("the time a run used", () => {
+  const c = claim("dev-a", T0 - 10_000);
+
+  test("a lease whose item is closed while it is out stops counting at the close", () => {
+    const x = item("dev-a", { operation: "board", subject: "x" }, T0);
+    const out = leaseIn("n1", x, 1, T0 + 1_000);
+    const shut = closed("dev-a", x, "superseded", null, T0 + 6_000);
+    const refused = rec(
+      "dev-a",
+      "dream-work-attempt",
+      {
+        item: idOf(x),
+        generation: 1,
+        lease_token: "n1-1",
+        outcome: "refused",
+        reason: "the input changed while the item was out",
+        retry_at: null,
+      },
+      T0 + 6_001,
+    );
+    const state = fold([c, x, out, shut, refused], T0 + 20 * 60_000);
+    expect(use(state, "n1", "board")).toEqual({ takes: 1, busy_ms: 5_000 });
+  });
+
+  test("leases of one kind out at once in one run count their time once", () => {
+    const xs = Array.from({ length: 5 }, (_, i) =>
+      item("dev-a", { operation: "board", subject: `p${i}` }, T0 + i),
+    );
+    const leases = xs.map((x) => leaseIn("n1", x, 1, T0 + 1_000));
+    const ends = xs.map((x) => releaseIn("n1", x, 1, T0 + 61_000));
+    const state = fold([c, ...xs, ...leases, ...ends], T0 + HOUR);
+    expect(use(state, "n1", "board")).toEqual({ takes: 5, busy_ms: 60_000 });
+  });
+
+  test("leases of one kind one after another add their times", () => {
+    const xs = Array.from({ length: 3 }, (_, i) =>
+      item("dev-a", { operation: "board", subject: `s${i}` }, T0 + i),
+    );
+    const records = xs.flatMap((x, i) => [
+      leaseIn("n1", x, 1, T0 + 1_000 + i * 20_000),
+      releaseIn("n1", x, 1, T0 + 11_000 + i * 20_000),
+    ]);
+    const state = fold([c, ...xs, ...records], T0 + HOUR);
+    expect(use(state, "n1", "board")).toEqual({ takes: 3, busy_ms: 30_000 });
+  });
+});
+
+const known = (op: string): DreamWorkTraits | undefined =>
+  op === "newer" ? undefined : { closedPredecessor: "release" };
+
+const foldKnown = (records: ReadonlyArray<StoreRecord>, now: number) =>
+  foldDreamWork({
+    work: work(records.filter((r) => !r.kind.startsWith("dream-owner-"))),
+    owner: records.filter((r) => r.kind.startsWith("dream-owner-")),
+    now,
+    operations: known,
+  });
+
+describe("a holder of an operation this build does not know", () => {
+  const c = claim("dev-a", T0 - 10_000);
+  const head = item("dev-a", { operation: "newer", subject: "head", resources: ["record:r1"] }, T0);
+  const later = item(
+    "dev-a",
+    { operation: "board", subject: "later", resources: ["record:r1"] },
+    T0 + HOUR,
+  );
+
+  test("keeps its resource while a live lease holds it", () => {
+    const out = leaseIn("n1", head, 1, T0 + 2 * HOUR);
+    const state = foldKnown([c, head, later, out], T0 + 2 * HOUR + 60_000);
+    expect(state.items.get(idOf(head))!.state).toBe("leased");
+    expect(state.items.get(idOf(later))).toMatchObject({ ready: false, blocked_by: [idOf(head)] });
+  });
+
+  test("waits behind a fresh item when nothing holds it", () => {
+    const state = foldKnown([c, head, later], T0 + 2 * HOUR);
+    expect(state.items.get(idOf(later))).toMatchObject({ ready: true, blocked_by: [] });
+  });
+});

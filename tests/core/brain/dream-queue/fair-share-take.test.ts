@@ -15,6 +15,7 @@ import { registerDreamWorkOperation } from "../../../../src/core/brain/dream-que
 import {
   dreamQueueOn,
   produceWork,
+  produceWorkBatch,
   readDreamWork,
   releaseWork,
   takeWorkBatch,
@@ -132,4 +133,38 @@ test("a question that waited past its life is closed by the next take, with the 
       closed: { reason: "cancelled", note: DREAM_WORK_LIFE_OVER_NOTE },
     });
   }
+});
+
+test("a take that closes hundreds of questions at the end of their life costs one batch, not one write per item", () => {
+  const ids = produceWorkBatch(
+    q,
+    Array.from({ length: 500 }, (_, i) =>
+      spec(ROUTE, `rec-${i}`, `2026-12-01/${String(i).padStart(4, "0")}`),
+    ),
+  ).items.map((item) => item.id);
+  const first = ids[0]!;
+  for (const [run, at] of [
+    ["night-1", NOW + 2 * HOUR],
+    ["night-2", NOW + 26 * HOUR],
+  ] as const) {
+    clock = at;
+    const got = takeWorkBatch(q, { run, max: 1, filter: (item) => item.id === first }).items[0]!;
+    releaseWork(q, {
+      item: first,
+      generation: got.generation,
+      lease_token: got.lease_token,
+      reason: "later",
+    });
+  }
+  clock = NOW + 73 * HOUR;
+  const started = performance.now();
+  expect(takeWorkBatch(q, { run: "night-4", max: 5 }).items).toEqual([]);
+  const took = performance.now() - started;
+  const state = readDreamWork(q.store, { now: clock });
+  expect(ids.every((id) => state.items.get(id)!.closed?.note === DREAM_WORK_LIFE_OVER_NOTE)).toBe(
+    true,
+  );
+  // One write and one rebuild per item took about 0.9 s here on a RAM
+  // disk (quadratic in the items); one batch takes about 0.03 s.
+  expect(took).toBeLessThan(450);
 });

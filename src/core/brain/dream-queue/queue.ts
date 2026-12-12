@@ -699,10 +699,30 @@ class Step {
    * every dependant of a closed item under the `cancel` rule.
    */
   settle(): void {
-    for (const id of this.fold().order) {
-      const item = this.fold().items.get(id)!;
-      if (!this.store.partitions.has(item.partition)) continue;
-      if (item.expired !== null) {
+    // One fold per round and one batch append per round: a mass expiry (a
+    // night when hundreds of questions end their life) costs a few folds
+    // and one write, not one of each per item. A close can end a
+    // dependant's predecessor, so rounds repeat until one writes nothing;
+    // an item is settled at most once per kind of write, so they are bounded.
+    const released = new Set<string>();
+    const closed = new Set<string>();
+    for (;;) {
+      const state = this.fold();
+      let wrote = false;
+      this.gather(() => {
+        wrote = this.#settleRound(state, released, closed);
+      });
+      if (!wrote) return;
+    }
+  }
+
+  #settleRound(state: DreamWorkState, released: Set<string>, closed: Set<string>): boolean {
+    let wrote = false;
+    for (const id of state.order) {
+      const item = state.items.get(id)!;
+      if (!this.store.partitions.has(item.partition) || closed.has(id)) continue;
+      if (item.expired !== null && !released.has(id)) {
+        released.add(id);
         this.attempt(
           item,
           item.expired.generation,
@@ -710,9 +730,12 @@ class Step {
           "released",
           "the lease expired",
         );
+        wrote = true;
       }
       if (item.life_over) {
         this.close(item, "cancelled", DREAM_WORK_LIFE_OVER_NOTE, null, "agent");
+        closed.add(id);
+        wrote = true;
         continue;
       }
       if (
@@ -727,8 +750,11 @@ class Step {
           null,
           "agent",
         );
+        closed.add(id);
+        wrote = true;
       }
     }
+    return wrote;
   }
 
   /**
