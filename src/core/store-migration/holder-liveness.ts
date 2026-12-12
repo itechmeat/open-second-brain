@@ -3,7 +3,10 @@
  * worker lock share, on top of a process's start identity
  * (`process-identity.ts`): a recorded holder (pid, start identity) runs
  * when its pid is alive and its start identity, when both sides can be
- * read, is the recorded one.
+ * read, is the recorded one. An identity of which a part could not be
+ * read (the boot id some containers hide) cannot be compared with one
+ * that is whole, and a holder recorded or read that way is unknown, never
+ * dead.
  *
  * Reading an identity can cost an external query (PowerShell on Windows,
  * `ps` on macOS and the BSDs). Paths that must stay cheap (a session
@@ -11,7 +14,7 @@
  * alone and leave the exact check to the worker and the manual verb.
  */
 
-import { processStartIdentity } from "./process-identity.ts";
+import { identitiesNameTwoProcesses, processStartIdentity } from "./process-identity.ts";
 
 /**
  * Whether process `pid` exists. A signal-0 probe, which Node answers on
@@ -35,19 +38,42 @@ export type HolderLiveness =
   | "dead"
   /** The pid is alive and its start identity is the recorded one. */
   | "alive"
-  /** The pid is alive, but no identity was recorded or none can be read now. */
+  /**
+   * The pid is alive, but the two cannot be told apart: no identity was
+   * recorded, none can be read now, or one of the two is incomplete
+   * (`identitiesNameTwoProcesses`).
+   */
   | "unknown";
 
 /** How long the identity query of a liveness check may take. */
 const QUERY_TIMEOUT_MS = 15_000;
 
 /**
+ * The liveness rule from the two identities of a live pid, for a caller
+ * that reads the current one itself within a deadline of its own (the
+ * pulse's count of outdated servers): the holder is `alive` when the
+ * identity read now is the recorded one, `dead` when the two name two
+ * processes, and `unknown` when one is missing or the two cannot be
+ * compared. Never dead on an identity a part of which could not be read.
+ */
+export function holderLivenessOf(
+  started: string | null | undefined,
+  current: string | null,
+): HolderLiveness {
+  if (started === undefined || started === null || current === null) return "unknown";
+  if (current === started) return "alive";
+  return identitiesNameTwoProcesses(started, current) ? "dead" : "unknown";
+}
+
+/**
  * The liveness rule the migration gate and the automatic migration's
  * worker lock share: a recorded holder (pid, start identity) runs when
  * its pid is alive and its start identity, when both sides can be read,
- * is the recorded one. The identity is read only for a live pid, so a
- * dead holder costs one signal probe. `identity` reads a start identity
- * within the bound it is given, for a caller with a deadline of its own.
+ * is the recorded one; one that differs is another process only where the
+ * two identities can be compared ({@link holderLivenessOf}). The identity
+ * is read only for a live pid, so a dead holder costs one signal probe.
+ * `identity` reads a start identity within the bound it is given, for a
+ * caller with a deadline of its own.
  */
 export function holderLiveness(
   pid: number,
@@ -56,9 +82,7 @@ export function holderLiveness(
 ): HolderLiveness {
   if (!processAlive(pid)) return "dead";
   if (started === undefined || started === null) return "unknown";
-  const now = identity(pid, QUERY_TIMEOUT_MS);
-  if (now === null) return "unknown";
-  return now === started ? "alive" : "dead";
+  return holderLivenessOf(started, identity(pid, QUERY_TIMEOUT_MS));
 }
 
 /** How a gate's holder is judged: the pid alone (a start), or its start identity too. */

@@ -73,7 +73,11 @@ import { join } from "node:path";
 import { readOwnRegularFile } from "../board/regular-file.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { processAlive, type HolderLiveness } from "../store-migration/holder-liveness.ts";
+import {
+  holderLivenessOf,
+  processAlive,
+  type HolderLiveness,
+} from "../store-migration/holder-liveness.ts";
 import { processStartIdentity } from "../store-migration/process-identity.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
 import {
@@ -434,7 +438,7 @@ export function countOutdatedServers(
       ) {
         // The rule of `holderLiveness`, with the query bounded by the check's deadline.
         const current = identity(mark.pid, OUTDATED_MARK_IDENTITY_TIMEOUT_MS);
-        liveness = current === null ? "unknown" : current === mark.started ? "alive" : "dead";
+        liveness = holderLivenessOf(mark.started, current);
       } else {
         // Out of time for a query: a live mark left unjudged counts by its time and stays.
         complete = false;
