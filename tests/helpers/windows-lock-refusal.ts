@@ -3,19 +3,15 @@
  * process releases the same name: the create is refused with EPERM or
  * EACCES instead of EEXIST. The lock code reads that answer the same way
  * on every platform, so no platform needs faking.
+ *
+ * The calls are spied on `node:fs`: the lock code hands the lock library
+ * a layer of it (`fs-lock.ts`) that makes every call to the lock's name
+ * itself, so a spy there is the one the lock answers to.
  */
 
 import { spyOn } from "bun:test";
+import * as fs from "node:fs";
 import type { MakeDirectoryOptions, PathLike } from "node:fs";
-import { createRequire } from "node:module";
-
-/**
- * The graceful-fs instance `proper-lockfile` creates its lock directories
- * through, resolved from that package so the spy lands on the same object.
- */
-const gracefulFs = createRequire(require.resolve("proper-lockfile"))(
-  "graceful-fs",
-) as typeof import("node:fs");
 
 /** The error Windows gives a create of `path` while the name is being deleted. */
 export function windowsRefusal(
@@ -47,20 +43,14 @@ export function refuseLockMkdir(
     calls += 1;
     return onCall(calls);
   };
-  const realSync = gracefulFs.mkdirSync;
-  spyOn(gracefulFs, "mkdirSync").mockImplementation(((
-    path: PathLike,
-    options?: MakeDirectoryOptions,
-  ) => {
+  const realSync = fs.mkdirSync;
+  spyOn(fs, "mkdirSync").mockImplementation(((path: PathLike, options?: MakeDirectoryOptions) => {
     const err = refusal(path);
     if (err !== null) throw err;
     return realSync(path, options);
-  }) as typeof gracefulFs.mkdirSync);
-  const realAsync = gracefulFs.mkdir;
-  spyOn(gracefulFs, "mkdir").mockImplementation(((
-    path: PathLike,
-    ...rest: [unknown, ...unknown[]]
-  ) => {
+  }) as typeof fs.mkdirSync);
+  const realAsync = fs.mkdir;
+  spyOn(fs, "mkdir").mockImplementation(((path: PathLike, ...rest: [unknown, ...unknown[]]) => {
     const callback = rest[rest.length - 1] as (err: NodeJS.ErrnoException | null) => void;
     const err = refusal(path);
     if (err !== null) {
@@ -68,7 +58,7 @@ export function refuseLockMkdir(
       return;
     }
     (realAsync as (...args: unknown[]) => void)(path, ...rest);
-  }) as typeof gracefulFs.mkdir);
+  }) as typeof fs.mkdir);
   return { calls: () => calls };
 }
 
@@ -93,17 +83,14 @@ export function refuseLockRmdir(
     calls += 1;
     return onCall(calls);
   };
-  const realSync = gracefulFs.rmdirSync;
-  spyOn(gracefulFs, "rmdirSync").mockImplementation(((path: PathLike, ...rest: unknown[]) => {
+  const realSync = fs.rmdirSync;
+  spyOn(fs, "rmdirSync").mockImplementation(((path: PathLike, ...rest: unknown[]) => {
     const err = refusal(path);
     if (err !== null) throw err;
     return (realSync as (...args: unknown[]) => unknown)(path, ...rest);
-  }) as typeof gracefulFs.rmdirSync);
-  const realAsync = gracefulFs.rmdir;
-  spyOn(gracefulFs, "rmdir").mockImplementation(((
-    path: PathLike,
-    ...rest: [unknown, ...unknown[]]
-  ) => {
+  }) as typeof fs.rmdirSync);
+  const realAsync = fs.rmdir;
+  spyOn(fs, "rmdir").mockImplementation(((path: PathLike, ...rest: [unknown, ...unknown[]]) => {
     const callback = rest[rest.length - 1] as (err: NodeJS.ErrnoException | null) => void;
     const err = refusal(path);
     if (err !== null) {
@@ -111,6 +98,6 @@ export function refuseLockRmdir(
       return;
     }
     (realAsync as (...args: unknown[]) => void)(path, ...rest);
-  }) as typeof gracefulFs.rmdir);
+  }) as typeof fs.rmdir);
   return { calls: () => calls };
 }

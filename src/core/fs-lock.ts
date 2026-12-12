@@ -41,6 +41,16 @@
  * after removing a dead holder's claim, is not lost to a release that has
  * already finished.
  *
+ * An aged lock directory is taken over by one waiter only. The library
+ * takes one over in two steps, a look and a removal by name, so a waiter
+ * stopped between them used to remove the fresh lock another taker had
+ * made since, and both held the lock. The removal is made here instead
+ * ({@link takeOverStaleLock}), through the file system layer every lock
+ * hands the library ({@link lockFsFor}): the taker looks again, is
+ * elected by a directory it creates exclusively beside the lock, named
+ * after the stale directory's own identity, and removes only the
+ * directory it saw.
+ *
  * Two failures are neither contention nor something a wait can clear, and
  * both are surfaced at once with their path and cause: a lock name this
  * process may not REMOVE ({@link LockRemovalRefusedError} - the lock
@@ -53,15 +63,17 @@
 
 import * as fs from "node:fs";
 import {
+  type BigIntStats,
   closeSync,
   fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
   rmdirSync,
+  statSync,
   unlinkSync,
 } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 
 import lockfile from "proper-lockfile";
@@ -542,6 +554,24 @@ export interface DirLockAttemptOptions {
 }
 
 /**
+ * What the lock library remembered about the file system it was handed,
+ * it keeps on that object itself: the precision of a directory's
+ * modification time, which it probes with one write per object. Every
+ * lock is handed a layer of its own ({@link lockFsFor}), so what the
+ * layer of the lock taken last learned is carried to the next
+ * ({@link carryLockMemory}), and the probe stays one per process.
+ */
+const lockMemory: object = {};
+
+/** Carry what the layer `from` remembered ({@link lockMemory}) over to the layer `to`. */
+function carryLockMemory(from: object, to: object): void {
+  for (const key of Object.getOwnPropertySymbols(from)) {
+    const remembered = Object.getOwnPropertyDescriptor(from, key);
+    if (remembered !== undefined) Object.defineProperty(to, key, remembered);
+  }
+}
+
+/**
  * One attempt at the `proper-lockfile` directory lock of `target`
  * (`<target>.lock`): its release, or an `ELOCKED` error when another holder
  * has it, Windows' delete-pending answer included. A directory that refuses
@@ -549,16 +579,21 @@ export interface DirLockAttemptOptions {
  * is rethrown as it is.
  */
 export function lockDirSync(target: string, options: DirLockAttemptOptions): () => void {
-  return attemptDirLockSync(target, options, undefined);
+  return attemptDirLockSync(
+    target,
+    options,
+    lockFsFor(`${resolve(target)}.lock`, options.stale, false),
+  );
 }
 
-/** {@link lockDirSync}, through the file system `lockFs` when one is given. */
+/** {@link lockDirSync}, through the file system layer `lockFs` ({@link lockFsFor}). */
 function attemptDirLockSync(
   target: string,
   options: DirLockAttemptOptions,
-  lockFs: OwnedLockFs["fs"] | undefined,
+  lockFs: LockFs,
 ): () => void {
   const lockPath = `${resolve(target)}.lock`;
+  carryLockMemory(lockMemory, lockFs.fs);
   const outcome = tryCreateLockName(
     lockPath,
     "directory",
@@ -567,11 +602,14 @@ function attemptDirLockSync(
         stale: options.stale,
         realpath: false,
         ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
-        ...(lockFs === undefined ? {} : { fs: lockFs }),
+        fs: lockFs.fs,
       }),
     options.settle,
   );
-  if ("created" in outcome) return outcome.created;
+  if ("created" in outcome) {
+    carryLockMemory(lockFs.fs, lockMemory);
+    return outcome.created;
+  }
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
 }
 
@@ -624,16 +662,21 @@ export async function lockDir(
   target: string,
   options: DirLockWaitOptions,
 ): Promise<() => Promise<void>> {
-  return waitForDirLock(target, options, undefined);
+  return waitForDirLock(
+    target,
+    options,
+    lockFsFor(`${resolve(target)}.lock`, options.stale, false),
+  );
 }
 
-/** {@link lockDir}, through the file system `lockFs` when one is given. */
+/** {@link lockDir} for an owned lock too ({@link lockDirOwned}). */
 async function waitForDirLock(
   target: string,
   options: DirLockWaitOptions,
-  lockFs: OwnedLockFs["fs"] | undefined,
+  lockFs: LockFs,
 ): Promise<() => Promise<void>> {
   const lockPath = `${resolve(target)}.lock`;
+  carryLockMemory(lockMemory, lockFs.fs);
   let delay = options.minTimeoutMs;
   for (let attempt = 0; ; attempt++) {
     let outcome: LockCreateOutcome<() => Promise<void>>;
@@ -646,7 +689,7 @@ async function waitForDirLock(
           realpath: false,
           retries: 0,
           ...(options.onCompromised === undefined ? {} : { onCompromised: options.onCompromised }),
-          ...(lockFs === undefined ? {} : { fs: lockFs }),
+          fs: lockFs.fs,
         }),
       );
     } catch (err) {
@@ -661,7 +704,10 @@ async function waitForDirLock(
       delay = Math.min(options.maxTimeoutMs, delay * (options.factor ?? 1));
       continue;
     }
-    if ("created" in outcome) return outcome.created;
+    if ("created" in outcome) {
+      carryLockMemory(lockFs.fs, lockMemory);
+      return outcome.created;
+    }
     if (attempt >= options.retries) {
       throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
     }
@@ -687,42 +733,247 @@ function lockDirIdentity(path: string): LockDirIdentity | null {
   return st.ino === 0n ? null : { dev: st.dev, ino: st.ino, birth: st.birthtimeNs };
 }
 
+/** The identity of the directory at `path`, or null when nothing is there or the platform reports none. */
+function lockDirIdentityNow(path: string): LockDirIdentity | null {
+  try {
+    return lockDirIdentity(path);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether two looks are of one directory; true where no identity is reported to tell them apart. */
+function sameLockDir(seen: LockDirIdentity | null, now: LockDirIdentity | null): boolean {
+  // Without an identity the directory cannot be told apart.
+  if (seen === null || now === null) return true;
+  return seen.dev === now.dev && seen.ino === now.ino && seen.birth === now.birth;
+}
+
 /**
- * The file system an owned lock hands to `proper-lockfile`, and what it saw.
+ * Prefix of the directory beside a stale lock directory that elects the
+ * one taker of it ({@link takeOverStaleLock}): in the lock's folder, this
+ * prefix, a hash of the lock's own path and a hash of the stale
+ * directory's identity. Its name is as long as this whatever the lock is
+ * called, so it fits beside a lock whose own name fills the limit.
+ */
+const LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-";
+
+/** The first twelve hex digits of the SHA-256 of `text`. */
+function shortHash(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 12);
+}
+
+/** A look at a lock directory, or null once nothing is there. */
+interface LockDirLook {
+  /** The directory's identity, or null where the platform reports none. */
+  readonly identity: LockDirIdentity | null;
+  /**
+   * What names the claim of the directory: its device, inode, birth time
+   * and last modification, hashed into a short name (two directories at
+   * one name never share all four).
+   */
+  readonly stamp: string;
+  /** When it was last modified, in nanoseconds: the age a lock is judged stale by. */
+  readonly mtimeNs: bigint;
+}
+
+/** Look at the lock directory at `lockPath`. Throws for every failure but its absence. */
+function lookAtLockDir(lockPath: string): LockDirLook | null {
+  let st: BigIntStats;
+  try {
+    st = lstatSync(lockPath, { bigint: true });
+  } catch (err) {
+    if (codeOf(err) === "ENOENT") return null;
+    throw err;
+  }
+  return {
+    identity: st.ino === 0n ? null : { dev: st.dev, ino: st.ino, birth: st.birthtimeNs },
+    stamp: shortHash(`${st.dev}:${st.ino}:${st.birthtimeNs}:${st.mtimeNs}`),
+    mtimeNs: st.mtimeNs,
+  };
+}
+
+/**
+ * Make this caller the one taker of the stale lock directory the claim
+ * `claim` is named after, if no other is: the claim is a directory beside
+ * the lock, created exclusively, so of two waiters that found the same
+ * stale directory one creates it and the other finds it there. A claim
+ * found there is another taker's: one at work while it is younger than
+ * `staleMs` (a takeover takes a few calls), and one whose taker was
+ * killed at work once it is as old as that, which is taken over the way a
+ * stale lock is, by removing it and creating it again. The claim's
+ * identity once the caller holds it, null when another taker does.
+ */
+function claimTakeover(claim: string, staleMs: number): LockDirIdentity | null {
+  let won = false;
+  const make = (): void => {
+    try {
+      mkdirSync(claim);
+      won = true;
+    } catch (err) {
+      if (codeOf(err) !== "EEXIST") throw err;
+    }
+  };
+  make();
+  if (!won) {
+    try {
+      const seen = statSync(claim, { bigint: true });
+      if (Date.now() - Number(seen.mtimeMs) < staleMs) return null;
+      const dead =
+        seen.ino === 0n ? null : { dev: seen.dev, ino: seen.ino, birth: seen.birthtimeNs };
+      // Removed only while it is still the claim that was judged dead:
+      // another taker may have taken it over since that look.
+      if (sameLockDir(dead, lockDirIdentityNow(claim))) {
+        try {
+          rmdirSync(claim);
+        } catch (err) {
+          if (codeOf(err) !== "ENOENT") throw err;
+        }
+        make();
+      }
+    } catch (err) {
+      // Gone: its taker is done, and the lock is whoever's create made it.
+      if (codeOf(err) === "ENOENT") return null;
+      throw err;
+    }
+  }
+  return won ? lockDirIdentityNow(claim) : null;
+}
+
+/**
+ * Remove the lock directory at `lockPath` that the lock library judged
+ * stale, for the one waiter the file system elects.
+ *
+ * The library's look may be long behind the caller: a waiter stopped
+ * between that look and this removal finds, since, the fresh lock another
+ * taker made, and removing that made two holders. So the taker looks
+ * again, and goes on only while the directory at the name is stale; it
+ * claims the takeover of the directory it saw, by a directory created
+ * exclusively beside the lock and named after that directory's identity
+ * ({@link claimTakeover}), so of the waiters that found the same stale
+ * directory one alone removes it; and it removes it, and drops its claim,
+ * only while each is still the one it saw.
+ *
+ * What stays open: the directory is still removed by its name. A holder
+ * whose lock went stale may release it between the taker's last look and
+ * its removal while a newcomer takes the lock in the same instant; that
+ * newcomer's directory is then the one removed. It takes a release, a
+ * create and a taker within two calls of each other, and no call of
+ * Node's file system removes a directory by what it is rather than by its
+ * name.
+ *
+ * A taker killed at work leaves its claim beside the lock. With the stale
+ * directory still there, the lock waits until the claim is as old as the
+ * stale window and the next taker takes the claim over with the lock;
+ * without it, the claim stays as an empty directory nothing reads again,
+ * since no directory has that identity twice. Nothing is ever put inside
+ * a lock directory, so no state is left that the lock library or an
+ * earlier release cannot handle.
+ *
+ * The removal's own failure (a refusal, a directory that is not empty) is
+ * the answer, as the library's removal made it.
+ */
+function takeOverStaleLock(lockPath: string, staleMs: number): void {
+  const stale = lookAtLockDir(lockPath);
+  if (stale === null || stale.mtimeNs / 1_000_000n >= BigInt(Date.now() - staleMs)) return;
+  const claim = join(
+    dirname(lockPath),
+    `${LOCK_TAKEOVER_CLAIM_PREFIX}${shortHash(lockPath)}-${stale.stamp}`,
+  );
+  const mine = claimTakeover(claim, staleMs);
+  if (mine === null) return;
+  try {
+    // Still the directory the claim names: its holder may have released it
+    // meanwhile, and a look that fails for another reason is the answer.
+    const now = lookAtLockDir(lockPath);
+    if (now !== null && sameLockDir(stale.identity, now.identity)) {
+      try {
+        rmdirSync(lockPath);
+      } catch (err) {
+        // Released or taken over since the look: nothing is left to remove.
+        if (codeOf(err) !== "ENOENT") throw err;
+      }
+    }
+  } finally {
+    // Only its own claim is dropped: a taker stopped for long finds that another took it over since.
+    if (sameLockDir(mine, lockDirIdentityNow(claim))) {
+      try {
+        rmdirSync(claim);
+      } catch {
+        // A claim that cannot be removed is left, and taken over once it is as old as the age rule.
+      }
+    }
+  }
+}
+
+/**
+ * The file system a lock hands to `proper-lockfile`, and what it saw.
  *
  * The library creates the lock directory through `mkdir`, and removes it
  * through `rmdir` on release and `rmdirSync` in its clean-up at the
  * process's exit, each by path. So the directory's identity is read right
- * after the library made it, and every later removal of it first looks
- * whether the directory at the path is still that one: when another holder
- * took the lock over, its directory is left in place and the library only
- * forgets the lock. A removal before the lock is made (a stale lock the
- * library clears to take it over) is not this lock's and passes as it is.
+ * after the library made it, and a removal before the lock is made (a
+ * stale lock the library clears to take it over) is the takeover of
+ * {@link takeOverStaleLock} instead of the library's own. An owned lock
+ * (`ownsRelease`, the launcher's) also looks before every later removal
+ * of its directory whether the one at the path is still that one: when
+ * another holder took the lock over, its directory is left in place and
+ * the library only forgets the lock.
  */
-interface OwnedLockFs {
+interface LockFs {
   readonly fs: Record<string, unknown>;
   /** Whether the directory at the lock's path is still the one this lock made. */
   readonly isOwn: () => boolean;
 }
 
-function ownedLockFs(lockPath: string): OwnedLockFs {
+/**
+ * A removal of a lock directory the lock code leaves to the file system,
+ * by its name.
+ */
+function plainRemoval(path: fs.PathLike, ...rest: unknown[]): void {
+  (fs.rmdirSync as (p: fs.PathLike, ...r: unknown[]) => void)(path, ...rest);
+}
+
+/**
+ * A call into `node:fs`, read from the module as it runs rather than
+ * copied when this module loaded.
+ */
+function callFs(name: string): (...args: unknown[]) => unknown {
+  const into = (fs as unknown as Record<string, ((...call: unknown[]) => unknown) | undefined>)[
+    name
+  ];
+  if (into === undefined) throw new TypeError(`node:fs has no ${name}`);
+  return into;
+}
+
+/**
+ * The calls into `node:fs` as one plain object. A lock layer is made for
+ * every take, and copying the module's namespace costs about ten
+ * microseconds where copying this costs a fraction of one. The calls the
+ * lock library makes are not taken from it: each layer reads them from
+ * the module as it runs.
+ */
+const FS_CALLS: Record<string, unknown> = { ...fs };
+
+function lockFsFor(lockPath: string, stale: number, ownsRelease: boolean): LockFs {
   // undefined: not made yet; null: made, on a platform that reports no inode.
   let made: LockDirIdentity | null | undefined;
+  /** Whether the library made the lock directory through this layer. */
+  let taken = false;
   const isLock = (path: unknown): boolean => resolve(String(path)) === lockPath;
   const isOwn = (): boolean => {
     if (made === undefined) return false;
     try {
-      const now = lockDirIdentity(lockPath);
-      // Without an identity the directory cannot be told apart: the
-      // caller's own ownership mark decides.
-      if (made === null || now === null) return true;
-      return now.dev === made.dev && now.ino === made.ino && now.birth === made.birth;
+      return sameLockDir(made, lockDirIdentity(lockPath));
     } catch {
       return false;
     }
   };
   const record = (path: unknown): void => {
     if (!isLock(path)) return;
+    taken = true;
+    // Only a lock that looks before its release needs to know its directory.
+    if (!ownsRelease) return;
     try {
       made = lockDirIdentity(lockPath);
     } catch {
@@ -730,12 +981,25 @@ function ownedLockFs(lockPath: string): OwnedLockFs {
     }
   };
   const remove = (path: fs.PathLike, ...rest: unknown[]): void => {
-    if (made !== undefined && isLock(path) && !isOwn()) return;
+    // Before this lock made its directory, the library removes a lock it judged stale.
+    if (!taken) {
+      if (isLock(path)) takeOverStaleLock(lockPath, stale);
+      else plainRemoval(path, ...rest);
+      return;
+    }
     // Still open: a takeover between this look and the removal; a path cannot name the folder.
-    (fs.rmdirSync as (p: fs.PathLike, ...r: unknown[]) => void)(path, ...rest);
+    if (ownsRelease && isLock(path) && !isOwn()) return;
+    plainRemoval(path, ...rest);
   };
   const lockFs: Record<string, unknown> = {
-    ...fs,
+    ...FS_CALLS,
+    // Every call the lock library makes.
+    stat: callFs("stat"),
+    statSync: callFs("statSync"),
+    utimes: callFs("utimes"),
+    utimesSync: callFs("utimesSync"),
+    realpath: callFs("realpath"),
+    realpathSync: callFs("realpathSync"),
     mkdir: (path: fs.PathLike, ...rest: unknown[]): void => {
       const done = rest.pop() as (error: NodeJS.ErrnoException | null) => void;
       (fs.mkdir as (...a: unknown[]) => void)(
@@ -788,8 +1052,8 @@ export async function lockDirOwned(
   target: string,
   options: DirLockWaitOptions,
 ): Promise<OwnedDirLock<() => Promise<void>>> {
-  const owned = ownedLockFs(`${resolve(target)}.lock`);
-  const release = await waitForDirLock(target, options, owned.fs);
+  const owned = lockFsFor(`${resolve(target)}.lock`, options.stale, true);
+  const release = await waitForDirLock(target, options, owned);
   return { isOwn: owned.isOwn, release };
 }
 
@@ -798,7 +1062,7 @@ export function lockDirSyncOwned(
   target: string,
   options: DirLockAttemptOptions,
 ): OwnedDirLock<() => void> {
-  const owned = ownedLockFs(`${resolve(target)}.lock`);
-  const release = attemptDirLockSync(target, options, owned.fs);
+  const owned = lockFsFor(`${resolve(target)}.lock`, options.stale, true);
+  const release = attemptDirLockSync(target, options, owned);
   return { isOwn: owned.isOwn, release };
 }
