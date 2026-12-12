@@ -174,3 +174,32 @@ A topic SHALL belong to a project scope or to the personal scope. Agents SHALL s
 #### Scenario: Agent in another project
 - **WHEN** an agent works in project P
 - **THEN** topic heads from project Q are not injected unless the agent searches for them or the user links the topics
+
+### Requirement: A project's identity
+One rule SHALL name the project of a working folder for every reader and writer that needs one (the records a session writes, topic scopes, project hubs, the session start, the scoped rules, the pulse board and the task board), the first that applies: the nearest `.o2b-vault.json` that names the serving vault (its `project` field, else the linked folder's name); else the git repository the folder is in, read from its files, by the repository name of its network remote (`origin`, else its only remote), so every worktree and every clone is one project; else by the repository's main folder; else no project. A folder in no repository SHALL name no project, and a repository whose folder is the home folder, a file system root, a temp folder or lies inside the vault SHALL name none. Only the project's key SHALL be stored or shown: never a path, a host, an owner, a credential or a remote address.
+
+#### Scenario: Two worktrees and a clone
+- **WHEN** an agent writes notes in two worktrees of one repository and in a clone of it on another machine under another folder name, with no link
+- **THEN** every note carries the same project, the repository name its remote names
+
+#### Scenario: An arbitrary folder
+- **WHEN** an agent writes a note in a folder that is in no repository and under no pointer
+- **THEN** the note carries no project
+
+### Requirement: The working agent grows topics
+`brain_note` and `o2b brain note` SHALL take an optional topic naming an open topic (not done, closed or merged away) of the caller's project, or of the personal scope for a caller in no project, by its page name, title or id. Such a note SHALL be attached at once with the agent's authority, without a nightly question, and the topic's activity SHALL move with it. A name that names no open topic of that scope, or several, SHALL write nothing, and the answer SHALL list the open topics of the scope. A name SHALL never create a topic. The session start SHALL list the active, waiting and blocked topics of the session's project within the digest's budget for topic heads, with one line saying when to name a topic.
+
+#### Scenario: A feature grows over days
+- **WHEN** an agent writes notes naming the topic of the feature it works on, on eight days of a month
+- **THEN** the topic holds every one of them, its page links each week they fall in, and no new topic opens for them
+
+#### Scenario: An unknown name
+- **WHEN** an agent names a topic its project does not have
+- **THEN** nothing is written, no topic is created, and the answer lists the project's open topics
+
+### Requirement: Old and quiet topics are repaired, never closed
+A content repair SHALL give a topic of the personal scope that the owner did not create the one project its records name (by at least two records, or by its only one; a shared topic reading only its shared records), and SHALL mark an active topic with no topic record in the quiet period, whose status the owner never set, dormant. A dormant topic SHALL read as dormant on its page and its hub, SHALL be left out of the session start and of nightly routing, and SHALL be active again as soon as any topic record of it comes later. The repair SHALL close, merge, hide or delete nothing; small topics of one project, one of them dormant, whose heads share words SHALL be asked about as possible merges in the nightly queue. The owner's undo SHALL take either repair back and exempt the topic from it.
+
+#### Scenario: The first batch
+- **WHEN** a topic an earlier release made holds notes stamped with project P and nobody touched it for forty days
+- **THEN** it reads as a dormant topic of P on P's hub, and an agent's note naming it makes it active again

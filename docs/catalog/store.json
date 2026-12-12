@@ -122,10 +122,10 @@
         "Files rules with no subject by shape (a known project, machine text), never as about the person",
         "Hands the remaining rules to agents in small checked batches (`brain_rules` action `batch`)",
         "Moves obsolete device-local files aside for fourteen days instead of deleting them",
-        "Undoes a run or a rule as the owner (`brain repair undo`); the target is exempt from then on",
-        "Names every target of a pass without writing a byte (`brain repair run --dry-run`)",
+        "Undoes a run or a rule as the owner (`brain repair undo`); `run --dry-run` names targets, writing nothing",
         "Publishes store requirements and each device's version; an older release stops writing a reserved kind",
-        "Withdraws a store requirement as the owner (`brain repair withdraw`); a release never publishes it again"
+        "Withdraws a store requirement as the owner (`brain repair withdraw`); a release never publishes it again",
+        "Gives an old topic the one project its records name, and reads a topic quiet 30 days as dormant"
       ],
       "limits": [
         "Never writes a tombstone and never overrides a record of the owner's authority",

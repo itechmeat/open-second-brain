@@ -1700,6 +1700,13 @@ The repairs of this release:
   are offered to agents, one small checked batch per session at most.
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
+- `topics-by-project`: topics an earlier release made, and every topic
+  after them. A topic of the personal scope you did not make, whose
+  records name exactly one project, joins that project; an active topic
+  nobody touched in the quiet period (30 days) whose status you never set
+  reads as dormant until anything is recorded on it. Nothing is closed or
+  merged: small topics of one project that look like one are asked about
+  in the nightly queue. See [topics.md](topics.md), "Old and quiet topics".
 
 ### How to add a repair
 

@@ -17,7 +17,8 @@
         "Dream offers an unheld record active topics sharing 2+ and a fifth of its subject words; an answer picks one",
         "Dream groups unheld records by rare shared words; 5 from 2 sessions qualify for a topic question",
         "A new topic needs 3 notes or decisions from 3 sessions on 3 days, the newest within 30 days",
-        "Review proposes merges of same-scope topics with head-word Jaccard >= 0.5 and asks about topics quiet 30 days"
+        "Review proposes merges of same-scope topics with head-word Jaccard >= 0.5 and asks about topics quiet 30 days",
+        "`brain_note` `topic` joins a note to an open topic of the caller's project at once; a name never opens one"
       ],
       "limits": [
         "Requires the brain store: a machine without one refuses every topic write",
